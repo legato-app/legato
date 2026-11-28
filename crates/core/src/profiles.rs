@@ -9,12 +9,15 @@ use anyhow::{Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use crate::random;
 
 /// The file's name, in the app's data folder.
 pub const FILE: &str = "profiles.json";
+/// A launch's request for a profile: `--profile <id>` or `--profile=<id>`.
+pub const ARGUMENT: &str = "--profile";
 /// The first profile's id: today's data.
 pub const MAIN: &str = "main";
 /// The first profile's id in Sync Mode, the same on every computer: a snapshot that names no profile is its.
@@ -158,6 +161,12 @@ impl Profiles {
         Ok(serde_json::to_string_pretty(&file)?)
     }
 
+    /// The profile a launch opens: the one it asks for, else the last one; the first for one that isn't listed.
+    pub fn launch(&self, asked: Option<&str>) -> &str {
+        let wanted = asked.unwrap_or(&self.last);
+        self.profiles.iter().map(|profile| profile.id.as_str()).find(|id| *id == wanted).unwrap_or(MAIN)
+    }
+
     /// A new profile, with an id and uid of its own.
     pub fn add(&mut self, name: &str, color: &str) -> Result<&Profile> {
         ensure!(!self.damaged, "profiles.json couldn't be read whole: no profile added");
@@ -169,6 +178,37 @@ impl Profiles {
         self.profiles.push(profile);
         Ok(&self.profiles[self.profiles.len() - 1])
     }
+}
+
+/// The profile a launch's arguments (the program's name first) ask for. None when they carry a `legato:` link: a link's
+/// text, which anyone may write, never picks whose data opens.
+pub fn asked_by(arguments: &[String]) -> Option<&str> {
+    let mut rest = arguments.iter().skip(1).map(String::as_str);
+    if arguments.iter().any(|argument| argument.get(..7).is_some_and(|start| start.eq_ignore_ascii_case("legato:"))) {
+        return None;
+    }
+    while let Some(argument) = rest.next() {
+        match argument.strip_prefix(ARGUMENT) {
+            Some("") => return rest.next(),
+            Some(joined) if joined.starts_with('=') => return Some(&joined[1..]),
+            _ => {}
+        }
+    }
+    None
+}
+
+/// A launch's arguments without that request: what a restart on another profile starts with.
+pub fn without_asking(arguments: Vec<OsString>) -> Vec<OsString> {
+    let mut kept = Vec::new();
+    let mut rest = arguments.into_iter();
+    while let Some(argument) = rest.next() {
+        match argument.to_str().and_then(|text| text.strip_prefix(ARGUMENT)) {
+            Some("") => drop(rest.next()),
+            Some(joined) if joined.starts_with('=') => {}
+            _ => kept.push(argument),
+        }
+    }
+    kept
 }
 
 /// Where one profile's own data lives. What every profile shares (the image cache, covers, the diagnostics log) stays
@@ -315,6 +355,43 @@ mod tests {
             assert!(profiles.add(name, color).is_err(), "{name:?} {color}");
         }
         assert!(profiles.add(&"é".repeat(MAX_NAME), DEFAULT_COLOR).is_ok());
+    }
+
+    #[test]
+    fn a_launch_takes_what_it_asks_then_the_last_then_the_first() {
+        let mut profiles = Profiles::default();
+        let other = profiles.add("Sam", DEFAULT_COLOR).unwrap().id.clone();
+        assert_eq!(profiles.launch(None), MAIN);
+        assert_eq!(profiles.launch(Some(&other)), other);
+        profiles.last = other.clone();
+        assert_eq!(profiles.launch(None), other);
+        assert_eq!(profiles.launch(Some(MAIN)), MAIN);
+        // Not listed, asked or last: the first.
+        assert_eq!(profiles.launch(Some(ID)), MAIN);
+        profiles.last = ID.into();
+        assert_eq!(profiles.launch(None), MAIN);
+        assert_eq!(Profiles::read(Some("torn")).0.launch(Some(&other)), MAIN);
+    }
+
+    #[test]
+    fn a_launchs_request_is_read_and_taken_out() {
+        let arguments = |list: &[&str]| list.iter().map(|argument| argument.to_string()).collect::<Vec<_>>();
+        for (given, asked) in [
+            (&["app", "--profile", ID][..], Some(ID)),
+            (&["app", "--other", "--profile=main"], Some("main")),
+            (&["app", "--profile"], None),
+            (&["app", "--profiles", ID], None),
+            (&["app", ID], None),
+            (&["--profile"], None),
+            (&["app", "LEGATO://playlist/x", "--profile", ID], None),
+            (&["app", "--profile", ID, "legato://x"], None),
+        ] {
+            assert_eq!(asked_by(&arguments(given)), asked, "{given:?}");
+        }
+        let kept = |list: &[&str]| without_asking(list.iter().map(OsString::from).collect());
+        assert_eq!(kept(&["app", "--profile", ID, "--keep"]), ["app", "--keep"]);
+        assert_eq!(kept(&["app", "--profile=main", "--profiles", "--keep"]), ["app", "--profiles", "--keep"]);
+        assert_eq!(kept(&["app", "--profile"]), ["app"]);
     }
 
     #[test]
