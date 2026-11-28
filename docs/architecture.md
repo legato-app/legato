@@ -225,6 +225,8 @@ the tray menu is the only exit. Measured: WebView2 working set 867 MB shown → 
 
 Third-party plugins: local folders the user installs after approving their permissions, each in its own
 QuickJS runtime (`crates/plugins`, `src-tauri/src/plugins.rs`, `features/plugins/`, [plugins.md](plugins.md)).
+A theme's own code is to run there too, as a kind of its own with its own table of methods
+(`crates/plugins/src/theme.rs`, `perms::THEME_METHODS`); nothing starts one yet.
 
 Discord Rich Presence is one, bundled (`examples/plugins/discord-presence`): its `discord.set` talks to the local Discord
 app over its IPC pipe (`crates/connectors/src/discord.rs`), from a dedicated thread in `src-tauri/src/discord.rs`.

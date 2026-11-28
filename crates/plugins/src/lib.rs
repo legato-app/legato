@@ -9,8 +9,10 @@ pub mod net;
 pub mod perms;
 pub mod quiz;
 pub mod runtime;
+pub mod theme;
 pub mod verify;
 
 pub use manifest::{API, Manifest};
-pub use perms::{Permission, Route};
+pub use perms::{Kind, Permission, Route};
 pub use runtime::{Call, Outbox, Running};
+pub use theme::{THEME_API, ThemeScript};

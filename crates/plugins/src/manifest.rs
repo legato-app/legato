@@ -2,6 +2,7 @@
 //! permissions at install (and again when an update asks for more).
 
 use crate::perms::Permission;
+use crate::theme;
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -64,6 +65,7 @@ impl Manifest {
     pub fn parse(json: &str) -> Result<Self> {
         let mut m: Manifest = serde_json::from_str(json).map_err(|e| anyhow::anyhow!("manifest: {e}"))?;
         ensure!(id_ok(&m.id), "manifest: id must be 3-64 characters: a-z, 0-9, dots and dashes");
+        ensure!(!m.id.starts_with(theme::ID_PREFIX), "manifest: an id starting with \"{}\" is a theme's", theme::ID_PREFIX);
         ensure!(!m.name.trim().is_empty() && m.name.chars().count() <= 60, "manifest: name must be 1-60 characters");
         ensure!(!m.author.trim().is_empty() && m.author.chars().count() <= 60, "manifest: author must be 1-60 characters");
         ensure!(!m.version.is_empty() && m.version.len() <= 20, "manifest: version must be 1-20 characters");
@@ -78,7 +80,9 @@ impl Manifest {
         ensure!(m.tags.len() <= 5 && m.tags.iter().all(|tag| !tag.trim().is_empty() && tag.chars().count() <= 20), "manifest: tags must be 5 at most, 1-20 characters each");
         ensure!(m.permissions.len() <= 32, "manifest: too many permissions");
         for p in &m.permissions {
-            let since = Permission::parse(p)?.since_api();
+            let permission = Permission::parse(p)?;
+            ensure!(permission.for_plugins(), "manifest: {p} is not a permission a plugin can ask for");
+            let since = permission.since_api();
             ensure!(since <= m.api, "manifest: {p} needs plugin API {since}");
         }
         for (field, link) in [("homepage", &m.homepage), ("repository", &m.repository)] {
@@ -148,9 +152,22 @@ mod tests {
     }
 
     #[test]
+    fn a_plugin_never_takes_a_themes_id() {
+        let named = |id: &str| Manifest::parse(&json("").replace("com.example.timer", id));
+        for taken in [theme::plugin_id("custom-night"), theme::plugin_id("custom-Night"), "theme.anything".into()] {
+            assert!(named(&taken).unwrap_err().to_string().contains("is a theme's"), "{taken}");
+        }
+        // The prefix alone is theirs.
+        for free in ["theme", "themes.pack", "com.example.theme"] {
+            assert!(named(free).is_ok(), "{free}");
+        }
+    }
+
+    #[test]
     fn bad_fields_are_refused() {
         for bad in [
             json(r#","permissions":["files:all"]"#),
+            json(r#","permissions":["lyrics:read"]"#),
             json(r#","main":"../x.js""#),
             json(r#","main":"main.py""#),
             json(r#","homepage":"http://x""#),

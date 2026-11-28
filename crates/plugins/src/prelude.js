@@ -1,5 +1,6 @@
-// Plugin side of the bridge: the `app` object (Promise-based), timers and console. Runs before the plugin's code, in
-// the plugin's own QuickJS runtime: no DOM, no network, no files; everything goes through `__host` (Rust).
+// Plugin side of the bridge: the `app` object (a theme's code: `theme`), Promise-based, timers and console. Runs before
+// the plugin's code, in the plugin's own QuickJS runtime: no DOM, no network, no files; everything goes through `__host`
+// (Rust).
 'use strict'
 ;(() => {
   const host = globalThis.__host
@@ -156,6 +157,25 @@
       fetch: (url, opts = {}) => call('net.fetch', { url, method: opts.method, headers: Object.entries(opts.headers ?? {}), body: opts.body }),
     },
   }
-  for (const v of Object.values(app)) if (v && typeof v === 'object') Object.freeze(v)
-  globalThis.app = Object.freeze(app)
+  // A theme's code: `theme` in place of `app`, its own things, what plays and how the app looks (`THEME_METHODS`).
+  const theme = {
+    id: info.id,
+    api: info.api,
+    appVersion: info.appVersion,
+    /** Events: 'state' (what plays), 'position', 'queue', 'visualizer', 'lyrics', 'page', 'window', 'scheme'. */
+    on: app.on,
+    style: (css) => call('theme.style', { css: String(css) }),
+    /** CSS variables, 30 times a second at most; nothing waits for an answer. */
+    vars: (vars) => call('theme.vars', { vars }),
+    classes: (surface, names) => call('theme.classes', { surface, names }),
+    layout: (layout) => call('theme.layout', { layout }),
+    slot: (id, parts) => call('theme.slot', { id, parts }),
+    navigate: (page) => call('theme.navigate', { page }),
+    action: (id) => call('theme.action', { id }),
+    player: { state: app.player.state, queue: app.player.queue },
+    storage: app.storage,
+  }
+  const bridge = info.theme ? theme : app
+  for (const v of Object.values(bridge)) if (v && typeof v === 'object') Object.freeze(v)
+  globalThis[info.theme ? 'theme' : 'app'] = Object.freeze(bridge)
 })()

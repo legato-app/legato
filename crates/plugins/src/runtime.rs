@@ -1,9 +1,10 @@
 //! One plugin = one thread with its own QuickJS runtime: 64 MB of memory, 1 s per entry (an event, a reply, a timer)
-//! before it's interrupted, nothing but the `app` bridge. Calls leave as `Call`s (permission checked here first);
-//! answers and events come back through `Running`.
+//! before it's interrupted, nothing but the `app` bridge (`theme` for a theme's code). Calls leave as `Call`s (permission
+//! checked here first); answers and events come back through `Running`.
 
 use crate::manifest::Manifest;
-use crate::perms::{self, Permission, Route};
+use crate::perms::{Kind, Permission, Route};
+use crate::theme::ThemeScript;
 use rquickjs::{CatchResultExt, Context, Ctx, Function, Runtime};
 use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
@@ -27,6 +28,8 @@ const MAX_TIMERS: usize = 64;
 const MIN_INTERVAL_MS: u64 = 50;
 /// Notes (calls nothing answers: the visualizer's drawings): this many a second, each this big at most.
 const MAX_NOTES: u32 = 60;
+/// A theme's notes are its CSS variables: fewer, each one restyles the app.
+const MAX_THEME_NOTES: u32 = 30;
 const MAX_NOTE_BYTES: usize = 256 << 10;
 
 /// A plugin asks the app for something (permission already granted).
@@ -57,6 +60,7 @@ enum Msg {
 /// A started plugin.
 pub struct Running {
     pub manifest: Manifest,
+    kind: Kind,
     granted: Vec<Permission>,
     tx: Sender<Msg>,
     thread: Option<JoinHandle<()>>,
@@ -67,6 +71,17 @@ pub struct Running {
 impl Running {
     /// Starts `code` with the permissions the user approved (a subset of the manifest's).
     pub fn start(manifest: Manifest, granted: Vec<Permission>, code: String, app_version: &str, out: Arc<dyn Outbox>) -> Self {
+        Self::spawn(Kind::Plugin, manifest, granted, code, app_version, out)
+    }
+
+    /// Starts a theme's code with the permissions the user approved: only those the script asks for count.
+    pub fn start_theme(theme_id: &str, name: &str, script: ThemeScript, approved: &[Permission], app_version: &str, out: Arc<dyn Outbox>) -> Self {
+        let manifest = script.manifest(theme_id, name);
+        let granted = script.permissions.iter().filter(|asked| approved.contains(asked)).cloned().collect();
+        Self::spawn(Kind::Theme, manifest, granted, script.code, app_version, out)
+    }
+
+    fn spawn(kind: Kind, manifest: Manifest, granted: Vec<Permission>, code: String, app_version: &str, out: Arc<dyn Outbox>) -> Self {
         let (tx, rx) = mpsc::channel();
         let frame = Arc::new(Mutex::new(None));
         let (m, g, v, slot) = (manifest.clone(), granted.clone(), app_version.to_string(), frame.clone());
@@ -74,16 +89,16 @@ impl Running {
             .name(format!("plugin {}", manifest.id))
             .spawn(move || {
                 let id = m.id.clone();
-                let error = run(m, g, code, &v, out.clone(), rx, slot).err();
+                let error = run(kind, m, g, code, &v, out.clone(), rx, slot).err();
                 out.stopped(&id, error);
             })
             .ok();
-        Self { manifest, granted, tx, thread, frame }
+        Self { manifest, kind, granted, tx, thread, frame }
     }
 
     /// An app event, if the plugin may hear it.
     pub fn event(&self, name: &str, payload: Value) {
-        if perms::may_receive(&self.granted, name) {
+        if self.kind.may_receive(&self.granted, name) {
             let _ = self.tx.send(Msg::Event(name.into(), payload));
         }
     }
@@ -91,7 +106,7 @@ impl Running {
     /// The visualizer's frame, if the plugin may hear it. Never queued: the latest waits, alone; a plugin slower than
     /// the frames skips some.
     pub fn frame(&self, payload: Value) {
-        if !perms::may_receive(&self.granted, "visualizer") {
+        if !self.kind.may_receive(&self.granted, "visualizer") {
             return;
         }
         let was_empty = self.frame.lock().unwrap().replace(payload).is_none();
@@ -171,7 +186,8 @@ fn thrown(ctx: &Ctx, e: rquickjs::Error) -> String {
     }
 }
 
-fn run(m: Manifest, granted: Vec<Permission>, code: String, app_version: &str, out: Arc<dyn Outbox>, rx: Receiver<Msg>, frame: Arc<Mutex<Option<Value>>>) -> Result<(), String> {
+#[allow(clippy::too_many_arguments)]
+fn run(kind: Kind, m: Manifest, granted: Vec<Permission>, code: String, app_version: &str, out: Arc<dyn Outbox>, rx: Receiver<Msg>, frame: Arc<Mutex<Option<Value>>>) -> Result<(), String> {
     let rt = Runtime::new().map_err(|e| e.to_string())?;
     rt.set_memory_limit(MEMORY);
     rt.set_max_stack_size(STACK);
@@ -186,6 +202,11 @@ fn run(m: Manifest, granted: Vec<Permission>, code: String, app_version: &str, o
     let pending = Rc::new(Cell::new(0usize));
     let next_call = Rc::new(Cell::new(0u64));
     let notes = Rc::new(Cell::new((Instant::now(), 0u32)));
+
+    let note_cap = match kind {
+        Kind::Plugin => MAX_NOTES,
+        Kind::Theme => MAX_THEME_NOTES,
+    };
 
     // Host function: every call from the plugin. Answers JSON: {ok}, {pending: id} or {err}.
     let host = {
@@ -206,7 +227,7 @@ fn run(m: Manifest, granted: Vec<Permission>, code: String, app_version: &str, o
                     out.log(&plugin, args["level"].as_str().unwrap_or("info"), args["text"].as_str().unwrap_or_default());
                     json!({ "ok": null })
                 }
-                _ => match perms::check(&granted, &method, &args) {
+                _ => match kind.check(&granted, &method, &args) {
                     Err(e) => json!({ "err": e }),
                     // Nothing answers a note: out at once, counted a second at a time instead.
                     Ok(Route::UiNote) => {
@@ -215,8 +236,8 @@ fn run(m: Manifest, granted: Vec<Permission>, code: String, app_version: &str, o
                         notes.set((since, n));
                         if size > MAX_NOTE_BYTES {
                             json!({ "err": "Too big: 256 kB at most" })
-                        } else if n >= MAX_NOTES {
-                            json!({ "err": "Too many: 60 a second at most" })
+                        } else if n >= note_cap {
+                            json!({ "err": format!("Too many: {note_cap} a second at most") })
                         } else {
                             notes.set((since, n + 1));
                             out.call(Call { plugin: plugin.clone(), id: 0, method, args, route: Route::UiNote });
@@ -237,7 +258,7 @@ fn run(m: Manifest, granted: Vec<Permission>, code: String, app_version: &str, o
         }
     };
 
-    let info = json!({ "id": m.id, "api": m.api, "appVersion": app_version }).to_string();
+    let info = json!({ "id": m.id, "api": m.api, "appVersion": app_version, "theme": kind == Kind::Theme }).to_string();
     arm();
     let started: Result<(), String> = ctx.with(|ctx| {
         let g = ctx.globals();
@@ -276,11 +297,11 @@ fn run(m: Manifest, granted: Vec<Permission>, code: String, app_version: &str, o
             }
             Err(RecvTimeoutError::Timeout) => timers.borrow_mut().fire().into_iter().map(|id| ("timer", json!({ "id": id }).to_string())).collect(),
         };
-        for (kind, payload) in entries {
+        for (entry, payload) in entries {
             arm();
             let r: Result<(), String> = ctx.with(|ctx| {
                 let f: Function = ctx.globals().get("__dispatch").map_err(|e| e.to_string())?;
-                f.call::<_, ()>((kind, payload)).map_err(|e| thrown(&ctx, e))
+                f.call::<_, ()>((entry, payload)).map_err(|e| thrown(&ctx, e))
             });
             disarm();
             if let Err(e) = r {
@@ -504,6 +525,39 @@ mod tests {
         let list = find("visualizer.draw").unwrap().args["list"].clone();
         assert!(list.as_array().unwrap().len() > 31, "{list}");
         assert!(spy.stopped.lock().unwrap().is_none(), "{:?}", spy.logs.lock().unwrap());
+    }
+
+    fn start_theme(code: &str, asked: &[&str], approved: &[Permission]) -> (Running, Arc<Spy>) {
+        let spy = Arc::new(Spy::default());
+        let script = ThemeScript::parse(&json!({ "api": 1, "code": code, "permissions": asked })).unwrap();
+        let running = Running::start_theme("custom-night", "Night", script, approved, "1.2.3", spy.clone());
+        (running, spy)
+    }
+
+    #[test]
+    fn a_themes_code_gets_its_own_bridge_and_nothing_of_a_plugins() {
+        let code = "console.log(typeof app, typeof theme.net, typeof theme.library, theme.id, theme.api); theme.layout({ v: 1 }); theme.action('next').catch((e) => console.log('refused:', e.message))";
+        let (_running, spy) = start_theme(code, &[], &[Permission::PlayerControl]);
+        wait_for(|| spy.logs.lock().unwrap().len() >= 2 && !spy.calls.lock().unwrap().is_empty());
+        let logs = spy.logs.lock().unwrap().join("\n");
+        assert!(logs.contains("undefined undefined undefined theme.custom-night 1"), "{logs}");
+        // Approved but never asked for: not granted.
+        assert!(logs.contains("refused: Permission needed: player:control"), "{logs}");
+        let calls = spy.calls.lock().unwrap();
+        assert_eq!((calls.len(), calls[0].method.as_str(), calls[0].args["layout"]["v"].as_u64()), (1, "theme.layout", Some(1)));
+    }
+
+    #[test]
+    fn a_themes_events_and_variables_are_checked_and_capped() {
+        let code = "theme.on('state', (s) => console.log('state', s.title)); theme.on('page', (p) => console.log('page', p.name)); for (let i = 0; i < 50; i++) theme.vars({ '--n': String(i) }).catch((e) => i === 49 && console.log(e.message))";
+        let (running, spy) = start_theme(code, &["player:read"], &[]);
+        wait_for(|| spy.logs.lock().unwrap().iter().any(|line| line.contains("30 a second")));
+        assert_eq!(spy.calls.lock().unwrap().len(), 30);
+        // Asked for but not approved: the song's event never arrives, the page's does.
+        running.event("state", json!({ "title": "Song" }));
+        running.event("page", json!({ "name": "home" }));
+        wait_for(|| spy.logs.lock().unwrap().iter().any(|line| line == "info: page home"));
+        assert!(!spy.logs.lock().unwrap().iter().any(|line| line.contains("state Song")));
     }
 
     #[test]

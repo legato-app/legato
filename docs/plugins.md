@@ -39,7 +39,7 @@ no `legato.manifest`, and it still works:
 }
 ```
 
-- `id`: 3-64 characters, `a-z 0-9 . -`. Installing a folder with the same id updates the plugin; new permissions
+- `id`: 3-64 characters, `a-z 0-9 . -`, not starting with `theme.` (themes' own). Installing a folder with the same id updates the plugin; new permissions
   are pointed out and approved again.
 - `api`: the plugin API version you wrote for. This app offers **2**; a plugin asking for more is refused with "needs
   a newer version of Legato". Versions only grow: a later app keeps running API 1 plugins. The API 2 permissions need

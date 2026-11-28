@@ -1162,6 +1162,11 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
     - Review fixes (2026-11-28): the limits count UTF-8 bytes (Rust the same in slice 2); after a sync or a backup, a
       theme that comes back without its script takes the one this PC held (`withKeptScripts`). Slice 1 must ship in a
       Beta, then a Stable, before slice 3 makes scripts.
+  - [x] Slice 2 (2026-11-28), Rust only, nothing starts a theme's code yet: `theme.rs` reads the block, `Kind::Theme`
+    has its own tables (`perms.rs`), `Running::start_theme` and the `theme` global; `lyrics:read` for themes only.
+    - Decided alone (2026-11-28): no plugin's manifest takes an id starting `theme.`. For slice 3, the approval covers
+      a fingerprint of the code, the sorted permissions and the API, never the JSON text. For slices 4 and 5, the host
+      answers a theme's `player.state` and `player.queue` with title, artist, album and an `art:` handle only.
 - [x] `S-M` A theme file dropped on the app applies at once and joins My themes; a small warning only when it changes
       the layout (`askAboutLayout`, `themeLayoutImport.ts`, the drop handler in `PlayerBar.tsx`). The owner's word,
       2026-11-27: themes "dynamique et rapide", the app really user-friendly. Builder: Sonnet.
