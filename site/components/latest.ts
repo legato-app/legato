@@ -17,18 +17,22 @@ export function installers(assets: Asset[]) {
 
 export type LinuxDownload = { name: string; href: string }
 
-/** What each Linux file's name ends with (Tauri's own names): an AppImage or a .deb, for one processor. */
+/** What each Linux file's name ends with (Tauri's own names): an AppImage, a .deb or an .rpm, for one processor. */
 const LINUX_FILES: [name: string, endings: string[]][] = [
   ['AppImage x86_64', ['_amd64.AppImage', '_x86_64.AppImage']],
   ['AppImage ARM64', ['_aarch64.AppImage', '_arm64.AppImage']],
   ['.deb x86_64', ['_amd64.deb']],
   ['.deb ARM64', ['_arm64.deb']],
+  ['.rpm x86_64', ['.x86_64.rpm']],
+  ['.rpm ARM64', ['.aarch64.rpm']],
 ]
 
-/** One edition's Linux files among a release's (release.yml's `linux-attach` job): listed means there. */
+/** One edition's Linux files among a release's (release.yml's `linux-attach` job): listed means there. An .rpm's name
+ *  goes on with `-`, the others' with `_`. */
 export function linuxDownloads(assets: Asset[], product: 'Legato' | 'Legato.Lite'): LinuxDownload[] {
+  const named = new RegExp(`^${product.replace('.', '\\.')}[_-]`)
   return LINUX_FILES.flatMap(([name, endings]) => {
-    const file = assets.find((asset) => asset.name.startsWith(`${product}_`) && endings.some((ending) => asset.name.endsWith(ending)))
+    const file = assets.find((asset) => named.test(asset.name) && endings.some((ending) => asset.name.endsWith(ending)))
     return file ? [{ name, href: file.browser_download_url }] : []
   })
 }

@@ -45,3 +45,15 @@ it('lists each edition’s Linux files that are there, in a fixed order, never a
   expect(linuxDownloads(files, 'Legato.Lite')).toEqual([{ name: '.deb x86_64', href: 'https://example.test/Legato.Lite_1.2.5_amd64.deb' }])
   expect(linuxDownloads([asset('Legato_1.2.5_x64-setup.exe')], 'Legato')).toEqual([])
 })
+
+it('gives each edition its own .rpm, named with dashes', () => {
+  const files = ['Legato.Lite-1.2.5-1.x86_64.rpm', 'Legato-1.2.5-1.aarch64.rpm', 'Legato-1.2.5-1.x86_64.rpm', 'Legato.Lite-1.2.5-1.aarch64.rpm'].map(asset)
+  expect(linuxDownloads(files, 'Legato')).toEqual([
+    { name: '.rpm x86_64', href: 'https://example.test/Legato-1.2.5-1.x86_64.rpm' },
+    { name: '.rpm ARM64', href: 'https://example.test/Legato-1.2.5-1.aarch64.rpm' },
+  ])
+  expect(linuxDownloads(files, 'Legato.Lite')).toEqual([
+    { name: '.rpm x86_64', href: 'https://example.test/Legato.Lite-1.2.5-1.x86_64.rpm' },
+    { name: '.rpm ARM64', href: 'https://example.test/Legato.Lite-1.2.5-1.aarch64.rpm' },
+  ])
+})
