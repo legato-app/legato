@@ -11,18 +11,19 @@ changes; older versions are in git. Updated 2026-11-28, window 7.
   AppImages (amd64, aarch64), the Lite and full `.deb` (amd64, arm64), the Windows installers, the `.msi` and the Android
   APK. It has **no full-edition AppImage**: `4f772292`, on platforms, fixes it for the next Beta. The Beta before it:
   v1.2.456 (`23ce8341`).
-- **platforms** on origin = `9ef6f596`. Push `platforms` after each reviewed lot (no release). master only by push, on the
+- **platforms** on origin = `7f71970a`. Push `platforms` after each reviewed lot (no release). master only by push, on the
   owner's word.
-- **Local, not pushed**: the commit that holds this handoff.
+- **Local, not pushed**: the Flatpak and AUR packaging (`ca1ceb7b` to `f1669dc1`) and the docs commits after them. Opus has
+  not reviewed these four yet (Next 2).
 - **Linux trial**: the CLI part ran in the owner's Linux environment, on the full `.deb` of 1.2.552; details in the
   private note. The UI part is still to try (Next 1).
-- **Theme code, slice 2**: applied in the working tree (`crates/plugins`: lib.rs, manifest.rs, perms.rs, prelude.js,
-  runtime.rs, plus the new theme.rs), not committed, not compiled. Opus found one MED to fix first. Review notes are in
-  `report-inbox.md`.
+- **Theme code, slices 1 and 2**: slice 2 is committed (`03d4e010`, `7003ddbe`); Sonnet's tests passed (46 Rust, clippy,
+  37 Vitest) and Opus found no MED left. Review notes are in `report-inbox.md`.
 - **On platforms, not in v1.2.552**: Linux 4's filter fixes and Linux 6 (`ef89862f`, `42ab7c2f`, `20a42e28`), the `.lmix`
-  (`025ca068`), Linux 5's packages fix and `.deb` fixes (`4f772292`, `d0de3c42`); rearrange slices 4 to 7 (`295442be` to
-  `b0736187`; 7 is the docs, the Figma pages are open); Spotify on the phone, step M (`1674fb72`); theme code slice 1
-  (`b41c4fc0`: a `script` block is kept as it came, never run); the design updates and docs.
+  (`025ca068`), Linux 5's packages fix and `.deb` fixes (`4f772292`, `d0de3c42`), the `.rpm` bundle and its site rows,
+  and the distro list (`33823ad8` to `7f71970a`); rearrange slices 4 to 7 (`295442be` to `b0736187`; 7 is the docs, the
+  Figma pages are open); Spotify on the phone, step M (`1674fb72`); theme code slices 1 and 2 (`b41c4fc0`: a `script`
+  block is kept as it came, never run; `03d4e010`, `7003ddbe`); the design updates and docs.
 - **Not tried for real**: Linux beyond the CLI run (no UI pass yet; no full AppImage in v1.2.552), Spotify on the phone,
   Add from a backup, the swapped-title fix on a second PC, Lite 9-10, the rearrange mode on a real window, the theme
   `script` block.
@@ -34,35 +35,38 @@ changes; older versions are in git. Updated 2026-11-28, window 7.
    auto-update switch on `.deb`, an update notice instead), launch at startup, close quits. The CLI run did not prove the
    MPRIS media panel, autostart or the system tray (no tray in that environment). Whether that is enough for "Linux fully
    tried for real" is the owner's call.
-2. **Theme code slice 2 patch**: fix Opus's MED first (the `theme.` prefix), then the UTF-16 byte count with its inverted
-   test, then compile and test the crate, clippy included, once the machine allows heavy work (Traps). Then commit.
-3. **Review, then push platforms.** Opus reviews the lot before the push.
-4. **Linux formats** (plan-v2, each its own commit with an Opus review): the `rpm` bundle (full and Lite, both arches), a
-   `.flatpak` bundle (GNOME runtime, keyring through the portal, the `.deb`-style update notice), `packaging/aur/PKGBUILD`
-   (legato-bin from the release), the arm64 builds of every format, and the site and README saying which distros work.
-5. **Next Beta**, on the owner's word: it carries the full AppImage (`4f772292`), Spotify step M (`1674fb72`) and theme
-   slice 1.
-6. **Stable**, after the Linux formats and the Linux trial: the owner's word, the strict gate (release-check skill), then
+2. **Opus reviews the four local commits** (`ca1ceb7b` to `f1669dc1`: the Flatpak sandbox, the `.flatpak` job, the site
+   rows, the AUR packages). Then push `platforms`.
+3. **Check the formats in the next Beta**: the `.rpm`'s dependencies on both arches and one install; the `.flatpak` built,
+   installed and run; `makepkg` on the AUR packages. Then the owner's Flathub and AUR submissions (Waiting on the owner).
+4. **Next Beta**, on the owner's word: it carries the full AppImage (`4f772292`), Spotify step M (`1674fb72`), the Linux
+   formats so far and theme slices 1 and 2.
+5. **Stable**, after the Linux formats and the Linux trial: the owner's word, the strict gate (release-check skill), then
    the white-hat pass.
-7. **macOS release** (plan-v2 item 19), after the Stable: the shield on WKWebView first (`src-tauri/src/lib.rs` has it for
+6. **macOS release** (plan-v2 item 19), after the Stable: the shield on WKWebView first (`src-tauri/src/lib.rs` has it for
    Windows and Linux only). No Mac here, so it ships as an untested Beta, on its own branch `macos`, never mixed into the
    next Beta.
-8. **Profiles, slice 1** (plan-v2, `M-L`): `crates/core/src/profiles.rs`, pure Rust, no callers.
-9. **Figma pages for the rearrange mode**, light and dark (plan-v2 line; needs the owner's Figma open).
-10. **Theme code, slices 3 and up**, only after the Stable that carries slice 1 (plan-v2:1164).
+7. **Profiles, slice 1** (plan-v2, `M-L`): `crates/core/src/profiles.rs`, pure Rust, no callers.
+8. **Figma pages for the rearrange mode**, light and dark (plan-v2 line; needs the owner's Figma open).
+9. **Theme code, slices 3 and up**, only after the Stable that carries slice 1 (plan-v2:1164).
 
 Open LOWs, to clear with the next lot that touches them:
-- A Lite AppImage missing also takes the full packages of that architecture (`4f772292`).
-- "Eight calls" remains in plan-v2 (line 1317).
+- "Eight calls" remains in plan-v2 (the profiles text).
 - The width edge's keyboard (`ac319561`): arrow keys only, Alt ignored, Delete resets the width; nothing said at the bound.
-- Theme patch: `player.state` must give a theme a cleaned model; the `"log"` entry of `THEME_METHODS` is never used.
-- Theme patch: the save pause can lose data on close (item 2 covers the byte count).
+- Theme code: `player.state` must give a theme a cleaned model, and the `"log"` entry of `THEME_METHODS` is still never used.
+- Theme code: a small window between the sync write and `reload()` closes only with a per-theme merge in Rust (a plan
+  line, not a fix now).
+- rpm: check that the CLI 2.12.4 that `gst_plugin::download` calls at build downloads nothing surprising.
+- Docs: two lines of `CONTRIBUTING.md` run past 120 columns; one French phrase of the site's Linux text needs wording
+  for "the next version".
 
 ## Waiting on the owner
 - The next Beta: a push to master, on their word.
-- The Flathub submission (their GitHub account) and the AUR package (their AUR account).
+- The Flathub submission (their GitHub account) and the AUR packages (their AUR account).
 - Apple signing (their Apple Developer account) for the macOS release.
 - The white-hat pass before the Stable: the owner's word on when it runs.
+- A decision to know, not to make: refusing a `theme.` id in a plugin manifest narrows a rule inside API 2. No known
+  plugin is touched, and `plugins.md` says so. Opus accepts it.
 - The two bench runs: `node scripts/bench.mjs --skip-build`, then `node scripts/bench.mjs --lite --skip-build`, about
   20 minutes each, with nothing else heavy running.
 - Fixing every song saved swapped for sure would take one YouTube request per song: the owner's call.
