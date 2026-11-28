@@ -1391,6 +1391,11 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
         - Linux: check that `app.restart()` relaunches the AppImage (Tauri reads `APPIMAGE`). The single-instance guard
           passes `--profile` over D-Bus. Autostart still starts on `last`.
         - Lite keeps profiles under its own identifier. "Add a profile" is `DESKTOP_ONLY`; nothing in `liteCuts.ts`.
+        - [x] Slice 1 (2026-11-28), no callers yet: `crates/core/src/profiles.rs` (`Profiles::read` / `to_json` / `add`,
+          `ProfilePaths::of`, `hash_code` / `check_code`). Decided alone: the first profile's uid is the word `main` on
+          every computer, so older snapshots and two computers' first profiles match; an id is `main` or 16 hex (nothing
+          else becomes a folder); a file not read whole, or a first profile this version can't read, is never written
+          over; other unread entries are written back as they came.
         - Brief, slice 1 (`M`): `crates/core/src/profiles.rs`, pure Rust, no callers: the model, tolerant read and write,
           `ProfilePaths::of` (Main = today's paths), salted `hash_code` / `check_code`, `add`. Tests: no file gives Main; a
           damaged file gives Main with a warning that names nothing; unknown keys survive; Main's paths are unchanged; on
