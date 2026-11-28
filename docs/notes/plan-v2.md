@@ -1396,6 +1396,11 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
           every computer, so older snapshots and two computers' first profiles match; an id is `main` or 16 hex (nothing
           else becomes a folder); a file not read whole, or a first profile this version can't read, is never written
           over; other unread entries are written back as they came.
+        - [x] Slice 2 (2026-11-28), not tried for real: `src-tauri/src/profile.rs` (the choice at launch, the folders, every
+          web window, `profile_switch`, a second launch's `--profile`), a test over the sources. Still to confirm on a
+          real run: WebView2 with another folder, and the restart on Windows and from a Linux AppImage. Decided alone: a
+          launch that carries a `legato:` link never picks a profile; the restart drops the launch's `--profile`.
+          Server secrets are still each profile's own until slice 3 (`SharedSecrets`).
         - Brief, slice 1 (`M`): `crates/core/src/profiles.rs`, pure Rust, no callers: the model, tolerant read and write,
           `ProfilePaths::of` (Main = today's paths), salted `hash_code` / `check_code`, `add`. Tests: no file gives Main; a
           damaged file gives Main with a warning that names nothing; unknown keys survive; Main's paths are unchanged; on

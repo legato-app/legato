@@ -95,7 +95,7 @@ pub async fn image(app: &tauri::AppHandle, path: &str, size: Option<u32>) -> Opt
 
 /// Folder of playlist images the user picked (copied in, the original can move).
 pub fn covers_dir(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
-    Some(app.path().app_data_dir().ok()?.join("covers"))
+    Some(crate::profile::root(app).ok()?.join("covers"))
 }
 
 /// Name as written by `save_cover` only: no path tricks.

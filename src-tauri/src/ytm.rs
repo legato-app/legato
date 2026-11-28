@@ -3,7 +3,7 @@
 //! The sign-in window gets no capability: remote pages can't reach IPC.
 
 use std::time::Duration;
-use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, Url, WebviewUrl};
 
 pub const SITE: &str = "https://music.youtube.com/";
 const LABEL: &str = "ytm-sign-in";
@@ -34,7 +34,7 @@ pub fn open(app: &AppHandle, add_account: bool) -> tauri::Result<()> {
         return w.set_focus();
     }
     let url = Url::parse(if add_account { ADD_ACCOUNT } else { SIGN_IN }).expect("valid url");
-    WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(url)).additional_browser_args(&crate::background::browser_args()).title("Sign in with Google · YouTube Music").inner_size(520.0, 720.0).build()?;
+    crate::profile::web_window(app, LABEL, WebviewUrl::External(url)).title("Sign in with Google · YouTube Music").inner_size(520.0, 720.0).build()?;
     #[cfg(any(windows, target_os = "linux"))]
     if let Some(wv) = app.get_webview(LABEL) {
         let _ = crate::shield::watch(&wv);
@@ -72,7 +72,7 @@ pub async fn refresh(app: &AppHandle) -> bool {
     let url = Url::parse(SIGN_IN).expect("valid url");
     // Never focused: by default the new webview takes the keyboard focus even hidden (wry's MoveFocus), and the app's
     // window went inactive under the user 90 s after launch (Nov 2026 report, with a window-styling mod).
-    let Ok(w) = WebviewWindowBuilder::new(app, REFRESH, WebviewUrl::External(url)).additional_browser_args(&crate::background::browser_args()).visible(false).focused(false).focusable(false).skip_taskbar(true).initialization_script_for_all_frames(NO_PASSKEY).build() else { return false };
+    let Ok(w) = crate::profile::web_window(app, REFRESH, WebviewUrl::External(url)).visible(false).focused(false).focusable(false).skip_taskbar(true).initialization_script_for_all_frames(NO_PASSKEY).build() else { return false };
     #[cfg(any(windows, target_os = "linux"))]
     let _ = crate::shield::watch(w.as_ref());
     let mut back = false;
@@ -113,17 +113,19 @@ mod tests {
     #[test]
     fn hidden_windows_never_take_the_focus() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-        let mut bad = Vec::new();
+        let (mut seen, mut bad) = (0, Vec::new());
         for entry in std::fs::read_dir(&dir).unwrap().flatten() {
             let Ok(text) = std::fs::read_to_string(entry.path()) else { continue };
-            // Built from parts: this test's own lines don't count.
-            let (made, hidden) = (["WebviewWindowBuilder", "::new"].concat(), [".visible", "(false)"].concat());
+            // Built from parts: this test's own lines don't count. Every window but the app's comes from `profile`.
+            let (made, hidden) = (["profile::web_", "window("].concat(), [".visible", "(false)"].concat());
             for line in text.lines().filter(|l| l.contains(&made) && l.contains(&hidden)) {
+                seen += 1;
                 if !line.contains(".focused(false)") {
                     bad.push(format!("{}: {}", entry.file_name().to_string_lossy(), line.trim()));
                 }
             }
         }
+        assert!(seen > 0, "no hidden window found: the test looks for the wrong words");
         assert!(bad.is_empty(), "hidden windows that take the focus: {bad:?}");
     }
 }

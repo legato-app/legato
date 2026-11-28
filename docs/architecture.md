@@ -61,6 +61,8 @@ src-tauri/              thin shell: commands, keychain, webview hooks, media pan
   UI hides on Linux is `MISSING_ON_LINUX` in `ui/src/shared/platform.ts`. Packages: AppImage (updates itself), .deb
   and .rpm (they only say a new version is out). In Flatpak's sandbox (`desktop_file::flatpak`): MPRIS under the
   app's id, the tray icon's file in the shared runtime folder, no open at startup.
+- Profiles: `src-tauri/src/profile.rs` picks one at start (`music_core::profiles`) and is the only place that names the
+  app's folders and builds web windows; without a `profiles.json`, the one profile is the data where it always was.
 - `crates/plugins`: one QuickJS runtime each.
 - `ui/`: React 19 + Zustand + Tailwind v4.
 - Android: `src-tauri/gen/android` (`MainActivity.kt`, `PlaybackService.kt`).

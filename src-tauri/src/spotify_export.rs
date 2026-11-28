@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::webview::DownloadEvent;
-use tauri::{AppHandle, Emitter, Manager, State, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, State, Url, WebviewUrl};
 use tokio::sync::mpsc::error::TryRecvError;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
@@ -134,7 +134,7 @@ pub async fn spotify_export_open(app: AppHandle, state: State<'_, AppState>) -> 
         return w.set_focus().map_err(err);
     }
     let page = Url::parse(PAGE).map_err(err)?;
-    WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::External(page)).additional_browser_args(&crate::background::browser_args()).title("Exportify").inner_size(1000.0, 720.0).initialization_script(music_shield::EXPORTIFY_SCRIPT).on_download(on_download).build().map_err(err)?;
+    crate::profile::web_window(&app, LABEL, WebviewUrl::External(page)).title("Exportify").inner_size(1000.0, 720.0).initialization_script(music_shield::EXPORTIFY_SCRIPT).on_download(on_download).build().map_err(err)?;
     #[cfg(any(windows, target_os = "linux"))]
     if let Some(wv) = app.get_webview(LABEL) {
         let _ = crate::shield::watch(&wv);

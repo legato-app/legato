@@ -56,7 +56,7 @@ pub fn turn_backwards_titles(app: &AppHandle) {
 
 /// A copy of the library next to it before a cleanup (`copy` = which).
 pub fn back_up_before(app: &AppHandle, copy: &str) -> anyhow::Result<()> {
-    music_core::library::back_up_before_cleanup(&app.path().app_data_dir()?.join("library.db"), copy)?;
+    music_core::library::back_up_before_cleanup(&crate::profile::dirs(app).library, copy)?;
     Ok(())
 }
 
@@ -67,8 +67,7 @@ pub fn drop_old_cleanup_backups(app: &AppHandle) {
 
 /// Removes those copies `kept` or more old; a failure is only logged.
 pub fn drop_cleanup_backups(app: &AppHandle, kept: std::time::Duration) {
-    let removed = app.path().app_data_dir().map_err(anyhow::Error::from).and_then(|dir| music_core::library::remove_cleanup_backups(&dir.join("library.db"), kept));
-    if let Err(e) = removed {
+    if let Err(e) = music_core::library::remove_cleanup_backups(&crate::profile::dirs(app).library, kept) {
         crate::diag::warn("library", "a copy of the library not removed", &format!("{e:#}"));
     }
 }
@@ -76,7 +75,7 @@ pub fn drop_cleanup_backups(app: &AppHandle, kept: std::time::Duration) {
 /// A consistent copy of the library at `path`, the user's pick.
 #[tauri::command]
 pub async fn library_backup(app: AppHandle, path: String) -> CmdResult<()> {
-    let db = app.path().app_data_dir().map_err(err)?.join("library.db");
+    let db = crate::profile::dirs(&app).library;
     tauri::async_runtime::spawn_blocking(move || music_core::library::back_up(&db, Path::new(&path))).await.map_err(err)?.map_err(err)
 }
 

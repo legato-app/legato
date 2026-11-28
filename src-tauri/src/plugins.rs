@@ -99,7 +99,7 @@ impl Drop for Searching<'_> {
 }
 
 fn dir(app: &AppHandle) -> CmdResult<PathBuf> {
-    Ok(app.path().app_data_dir().map_err(err)?.join("plugins"))
+    Ok(crate::profile::dirs(app).plugins)
 }
 
 fn registry(state: &AppState) -> HashMap<String, Entry> {

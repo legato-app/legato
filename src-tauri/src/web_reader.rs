@@ -14,7 +14,7 @@ use music_core::model::{PlaylistRead, Source, Track};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::webview::Cookie;
-use tauri::{AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, Url, WebviewUrl};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::time::timeout;
 
@@ -76,7 +76,7 @@ impl Site {
             return window.set_focus();
         }
         let page = if self.signed_in(app) { self.player } else { self.sign_in };
-        WebviewWindowBuilder::new(app, self.label, WebviewUrl::External(Url::parse(page).expect("valid url"))).additional_browser_args(&crate::background::browser_args()).title(self.name).inner_size(1100.0, 760.0).initialization_script(self.script).build()?;
+        crate::profile::web_window(app, self.label, WebviewUrl::External(Url::parse(page).expect("valid url"))).title(self.name).inner_size(1100.0, 760.0).initialization_script(self.script).build()?;
         #[cfg(any(windows, target_os = "linux"))]
         if let Some(webview) = app.get_webview(self.label) {
             let _ = crate::shield::watch(&webview);

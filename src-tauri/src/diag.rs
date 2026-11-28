@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::sync::mpsc::{Sender, channel};
 use std::time::{Duration, SystemTime};
-use tauri::{Manager, State};
+use tauri::State;
 
 enum Job {
     Line(String),
@@ -202,7 +202,7 @@ fn facts(state: &AppState, details: bool) -> (Vec<(String, String)>, PathBuf) {
     if crate::ytm::session(&app).is_some() {
         signed_in.push("YouTube Music");
     }
-    let dir = app.path().app_data_dir().unwrap_or_default();
+    let dir = crate::profile::root(&app).unwrap_or_default();
     let (system_label, webview_label) = labels(std::env::consts::OS);
     let mut facts = vec![
         ("Version".to_string(), format!("{}{}", app.package_info().version, if cfg!(debug_assertions) { " (dev build)" } else { "" })),

@@ -41,8 +41,8 @@ pub struct Storage {
 pub async fn storage(app: tauri::AppHandle) -> CmdResult<Storage> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
-        let dir = app.path().app_data_dir().map_err(err)?;
-        let webview = if cfg!(desktop) { app.path().app_local_data_dir().ok().map(|d| music_core::storage::size(&d.join("EBWebView"))) } else { None };
+        let dir = crate::profile::dirs(&app).data;
+        let webview = if cfg!(desktop) { crate::profile::web_data(&app).map(|folder| music_core::storage::size(&folder)) } else { None };
         let caches = state.lib().caches_bytes().map_err(err)?;
         // The caches live in the library's file: counted once, as caches.
         let library = music_core::storage::library(&dir).saturating_sub(caches);
