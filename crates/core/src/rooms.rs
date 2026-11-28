@@ -289,7 +289,7 @@ pub fn new_code() -> String {
 
 /// A room's id: 16 hex, new for each room (its mDNS name, its QR link).
 pub fn new_id() -> String {
-    (0..8).map(|_| format!("{:02x}", rand::random::<u8>())).collect()
+    crate::random::hex(8)
 }
 
 fn room_id(id: &str) -> bool {

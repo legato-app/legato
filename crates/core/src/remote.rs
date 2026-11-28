@@ -10,7 +10,7 @@ pub const MAX_HEAD: usize = 8 * 1024;
 
 /// A new secret for the link: 128 random bits, hex.
 pub fn new_token() -> String {
-    (0..16).map(|_| format!("{:02x}", rand::random::<u8>())).collect()
+    crate::random::hex(16)
 }
 
 /// Only this network's devices: private, link-local and loopback addresses.

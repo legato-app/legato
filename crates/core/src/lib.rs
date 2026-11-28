@@ -12,6 +12,7 @@ pub mod history;
 pub mod itunes_xml;
 pub mod matching;
 pub mod plugin_view;
+pub mod random;
 pub mod chapters;
 pub mod mixes;
 pub mod walk;

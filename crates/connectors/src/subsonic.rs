@@ -59,7 +59,7 @@ pub fn token(password: &str, salt: &str) -> String {
 
 /// A fresh salt: 12 random hex characters.
 fn salt() -> String {
-    (0..6).map(|_| format!("{:02x}", rand::random::<u8>())).collect()
+    music_core::random::hex(6)
 }
 
 /// Subsonic error codes in words.

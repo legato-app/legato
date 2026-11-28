@@ -1081,8 +1081,7 @@ pub fn device_file(device: &str) -> Option<String> {
 
 /// New PC id (32 hex chars).
 pub fn new_device_id() -> String {
-    let b: [u8; 16] = rand::random();
-    b.iter().map(|x| format!("{x:02x}")).collect()
+    crate::random::hex(16)
 }
 
 impl std::fmt::Display for Merged {

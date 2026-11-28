@@ -123,7 +123,7 @@ pub(crate) fn safe_id(id: &str) -> bool {
 
 /// Random hex id (`bytes` long): a sign-in's own device id, never the PC's.
 pub(crate) fn random_id(bytes: usize) -> String {
-    (0..bytes).map(|_| format!("{:02x}", rand::random::<u8>())).collect()
+    music_core::random::hex(bytes)
 }
 
 /// A whole read of a server.
