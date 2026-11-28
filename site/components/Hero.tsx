@@ -30,13 +30,13 @@ export function Hero() {
           </motion.span>
         ))}
       </h1>
-      <motion.p variants={rise} className="max-w-[700px] text-[clamp(16px,min(1.5vw,2.3vh),20px)] leading-[1.4] text-ink-2 text-balance">
+      <motion.p data-hero-lead variants={rise} className="max-w-[700px] text-[clamp(16px,min(1.5vw,2.3vh),20px)] leading-[1.4] text-ink-2 text-balance">
         {c.hero.lead}
       </motion.p>
       <motion.div variants={rise} className="flex w-full justify-center story:hidden">
         <DeviceStill />
       </motion.div>
-      <motion.ul variants={rise} className="flex flex-wrap justify-center gap-x-10 gap-y-2.5 text-[15px] font-medium story:mt-auto max-[600px]:grid max-[600px]:grid-cols-2 max-[600px]:gap-x-5 max-[600px]:text-left max-[600px]:text-[13px]">
+      <motion.ul data-hero-band variants={rise} className="flex flex-wrap justify-center gap-x-10 gap-y-2.5 text-[15px] font-medium story:mt-auto max-[600px]:grid max-[600px]:grid-cols-2 max-[600px]:gap-x-5 max-[600px]:text-left max-[600px]:text-[13px]">
         {c.hero.criteria.map((criterion, n) => {
           const Icon = CRITERIA_ICONS[n] ?? Sparkle
           return (
