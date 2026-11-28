@@ -11,7 +11,7 @@
 //! `linux/legato-remix.xml`; Lite's `legato-lite.desktop` the link only); the system picks one when both are installed,
 //! and the full app, once run, takes it from a Lite for this user. An AppImage installs nothing, so the app writes its
 //! entry and that declaration for this user and asks for the types (`xdg-mime`). Between the two editions the same rule
-//! both ways (`takes_over`).
+//! both ways (`takes_over`). Flatpak: nothing is asked from inside the sandbox, the entry it exports names both types.
 
 // Windows and Linux register; the argument parsing below is tested on every system.
 #![cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
@@ -102,7 +102,7 @@ pub fn register() {
         let _ = win::register(&exe);
     }
     #[cfg(target_os = "linux")]
-    if !cfg!(debug_assertions) && crate::identity::installed() {
+    if !cfg!(debug_assertions) && crate::identity::installed() && crate::desktop_file::flatpak().is_none() {
         // Off the start: `xdg-mime` is a shell script.
         std::thread::spawn(|| {
             let registered = match crate::desktop_file::appimage() {
