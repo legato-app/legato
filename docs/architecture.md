@@ -58,8 +58,8 @@ src-tauri/              thin shell: commands, keychain, webview hooks, media pan
 - Linux: `src-tauri/src/media/linux.rs` (MPRIS), `desktop.rs` (tray and keyring support), `desktop_file.rs`
   (autostart entry), `shield_linux.rs` (WebKitGTK asks no one before a request: the lists are compiled into its content
   filter, once per version of them, and each request sent is noted; what is blocked is not reported by WebKit). What the
-  UI hides on Linux is `MISSING_ON_LINUX` in `ui/src/shared/platform.ts`. Packages: AppImage (updates itself) and .deb
-  (only says a new version is out).
+  UI hides on Linux is `MISSING_ON_LINUX` in `ui/src/shared/platform.ts`. Packages: AppImage (updates itself), .deb
+  and .rpm (they only say a new version is out).
 - `crates/plugins`: one QuickJS runtime each.
 - `ui/`: React 19 + Zustand + Tailwind v4.
 - Android: `src-tauri/gen/android` (`MainActivity.kt`, `PlaybackService.kt`).

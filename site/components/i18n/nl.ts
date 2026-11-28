@@ -113,7 +113,7 @@ export const nl: Copy = {
     ],
     lite: 'Legato Lite downloaden',
     liteAbout: 'Voor kleine pc’s: het belangrijkste van Legato, zonder Live Editor, visualisatie, crossfade, nummerherkenning, plugins, luisterkamers, telefoonafstandsbediening, streamingoverlay, Discord, huiskamermodus, karaoke, blindtest, podcasts en luisterboeken. Wordt naast Legato geïnstalleerd, met een eigen bibliotheek.',
-    linuxAbout: 'Linux, nieuw en weinig getest: een AppImage werkt zichzelf bij, een .deb zegt wanneer je de volgende kunt downloaden.',
+    linuxAbout: 'Linux, nieuw en weinig getest (Ubuntu 22.04, Debian 12, Fedora 37 of nieuwer, en andere die even recent zijn): een AppImage werkt zichzelf bij, een .deb of .rpm zegt wanneer je de volgende kunt downloaden.',
   },
   next: {
     title: 'Wat er nog komt',

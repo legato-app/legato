@@ -113,7 +113,7 @@ export const tr: Copy = {
     ],
     lite: 'Legato Lite’ı indir',
     liteAbout: 'Mütevazı bilgisayarlar için: Legato’nun temel özellikleri; Live Editor, görselleştirici, geçişli çalma, şarkı tanıma, eklentiler, dinleme odaları, telefondan kumanda, yayın katmanı, Discord, oturma odası modu, karaoke, kör test, podcast’ler ve sesli kitaplar olmadan. Legato’nun yanına, kendi kitaplığıyla kurulur.',
-    linuxAbout: 'Linux, yeni ve az denenmiş: AppImage kendini günceller, .deb ise sıradakini ne zaman indireceğinizi söyler.',
+    linuxAbout: 'Linux, yeni ve az denenmiş (Ubuntu 22.04, Debian 12, Fedora 37 veya daha yenisi ve aynı derecede güncel diğer dağıtımlar): AppImage kendini günceller, .deb ya da .rpm ise sıradakini ne zaman indireceğinizi söyler.',
   },
   next: {
     title: 'Sırada ne var',

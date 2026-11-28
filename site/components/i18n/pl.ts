@@ -113,7 +113,7 @@ export const pl: Copy = {
     ],
     lite: 'Pobierz Legato Lite',
     liteAbout: 'Na słabsze komputery: to, co w Legato najważniejsze, bez Live Editora, wizualizacji, przenikania utworów, rozpoznawania utworów, wtyczek, pokojów słuchania, pilota w telefonie, nakładki do streamingu, Discorda, trybu salonowego, karaoke, testu w ciemno, podcastów i audiobooków. Instaluje się obok Legato, z własną biblioteką.',
-    linuxAbout: 'Linux, nowość mało sprawdzona: AppImage aktualizuje się sam, a .deb informuje, kiedy pobrać następną wersję.',
+    linuxAbout: 'Linux, nowość mało sprawdzona (Ubuntu 22.04, Debian 12, Fedora 37 lub nowsze oraz inne równie aktualne): AppImage aktualizuje się sam, a .deb lub .rpm informuje, kiedy pobrać następną wersję.',
   },
   next: {
     title: 'Co dalej',

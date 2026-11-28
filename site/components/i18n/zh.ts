@@ -113,7 +113,7 @@ export const zh: Copy = {
     ],
     lite: '下载 Legato Lite',
     liteAbout: '面向配置较低的电脑：只保留 Legato 的核心功能，不含 Live Editor、可视化、交叉淡入淡出、歌曲识别、插件、收听房间、手机遥控、直播叠加层、Discord、客厅模式、卡拉OK、盲听测试、播客和有声书。与 Legato 并排安装，使用独立的资料库。',
-    linuxAbout: 'Linux 版刚推出，测试还不多：AppImage 会自行更新，.deb 会在有新版本可下载时提醒你。',
+    linuxAbout: 'Linux 版刚推出，测试还不多（适用于 Ubuntu 22.04、Debian 12、Fedora 37 或更新版本，以及其他同样新的发行版）：AppImage 会自行更新，.deb 和 .rpm 会在有新版本可下载时提醒你。',
   },
   next: {
     title: '接下来',

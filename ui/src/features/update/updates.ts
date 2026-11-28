@@ -68,7 +68,7 @@ function onPhone(s: UpdateStatus) {
   }
 }
 
-/** The new version's page in the browser: a copy that can't install it (a Linux .deb) is updated from there. */
+/** The new version's page in the browser: a copy that can't install it (a Linux .deb or .rpm) is updated from there. */
 export const openReleasePage = (version: string) => void openUrl(releasePage(version)).catch(notifyError)
 
 /** Pure: the version such a copy tells of now, each one once. */

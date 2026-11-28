@@ -113,7 +113,7 @@ export const it: Copy = {
     ],
     lite: 'Scarica Legato Lite',
     liteAbout: 'Per PC poco potenti: l’essenziale di Legato, senza Live Editor, visualizzatore, dissolvenza incrociata, riconoscimento dei brani, plugin, stanze d’ascolto, telecomando dal telefono, overlay per lo streaming, Discord, modalità salotto, karaoke, blind test, podcast e audiolibri. Si installa accanto a Legato, con la sua libreria.',
-    linuxAbout: 'Linux, nuovo e poco provato: un’AppImage si aggiorna da sola, un .deb ti dice quando scaricare la successiva.',
+    linuxAbout: 'Linux, nuovo e poco provato (Ubuntu 22.04, Debian 12, Fedora 37 o successive, e altre altrettanto recenti): un’AppImage si aggiorna da sola, un .deb o un .rpm ti dice quando scaricare la versione successiva.',
   },
   next: {
     title: 'In arrivo',

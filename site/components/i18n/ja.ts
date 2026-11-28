@@ -113,7 +113,7 @@ export const ja: Copy = {
     ],
     lite: 'Legato Lite をダウンロード',
     liteAbout: '性能の控えめなPC向け：Legatoの基本機能のみ。Live Editor、ビジュアライザー、クロスフェード、曲の認識、プラグイン、リスニングルーム、スマホリモコン、配信用オーバーレイ、Discord、リビングルームモード、カラオケ、ブラインドテスト、ポッドキャスト、オーディオブックはありません。Legatoと並べてインストールでき、ライブラリは別です。',
-    linuxAbout: 'Linux 版は新しく、まだあまり試されていません。AppImage は自動で更新され、.deb は次の版をダウンロードする時期を知らせます。',
+    linuxAbout: 'Linux 版は新しく、まだあまり試されていません（Ubuntu 22.04、Debian 12、Fedora 37 以降と、同じくらい新しいディストリビューション向け）。AppImage は自動で更新され、.deb と .rpm は次の版をダウンロードする時期を知らせます。',
   },
   next: {
     title: '今後の予定',

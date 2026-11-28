@@ -30,7 +30,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
 
 /**
  * False for an entry whose row this copy doesn't have: a PC's own on a phone, the updates' switch where the app can't
- * install them (a Linux .deb, asked at run time: `desktop.rs`).
+ * install them (a Linux .deb or .rpm, asked at run time: `desktop.rs`).
  */
 export function shownHere({ label, section }: SettingEntry, { phone, selfUpdate }: { phone: boolean; selfUpdate: boolean }): boolean {
   if (!selfUpdate && SELF_UPDATE_SETTINGS.has(label)) return false

@@ -157,7 +157,7 @@ export function AboutSection() {
       <section data-setting="Updates" className="flex flex-col gap-2.5">
         <h2 className="kicker">{tr('Updates')}</h2>
         <div className="rounded-xl border border-line bg-raised">
-          {/* A .deb installs nothing by itself: no switch for it. */}
+          {/* A .deb or .rpm installs nothing by itself: no switch for it. */}
           {selfUpdate && (
             <Row label={msg('Automatic updates')} sub={tr('Checked at every launch. Downloads in the background and installs between two songs or once nothing plays, then the app picks up where it was')}>
               <Toggle label={tr('Automatic updates')} checked={s.autoUpdate} onChange={(autoUpdate) => update({ autoUpdate })} />

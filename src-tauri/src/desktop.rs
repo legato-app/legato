@@ -20,7 +20,7 @@ pub async fn desktop_support() -> DesktopSupport {
     DesktopSupport { tray: crate::tray::host_seen(), keychain: crate::secrets::keychain_kept(), self_update: installs_updates() }
 }
 
-/// Every build installs its updates but a Linux one outside an AppImage: a .deb's files are the system packages' own.
+/// Every build installs its updates but a Linux one outside an AppImage: a .deb's or .rpm's files are the system packages' own.
 #[cfg(target_os = "linux")]
 pub fn installs_updates() -> bool {
     crate::desktop_file::appimage().is_some()

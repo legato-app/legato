@@ -27,8 +27,13 @@ For a small PC, releases that carry `Legato.Lite_…_x64-setup.exe` offer Legato
 - **Legato Lite** (Windows): a lighter build with its own library. It leaves out the Live Editor, the visualizer, song
   fades, the Music Detector, Discord, plugins, listening rooms, the phone remote, the streaming overlay, the blind test,
   living-room mode, karaoke, podcasts and audiobooks.
-- **Linux**: in progress. CI checks it on Linux, and the maintainers build a trial AppImage to test it on a real desktop;
-  there is no release yet.
+- **Linux**: new and little tried (on Debian only so far). The Beta releases carry an AppImage, a `.deb` and an `.rpm`
+  of Legato and Legato Lite, for x86_64 and ARM64. They are made for distributions with glibc 2.35 or newer and
+  WebKitGTK 4.1: Ubuntu 22.04+, Linux Mint 21+, Pop!_OS 22.04+, Debian 12+, Fedora 37+, openSUSE Tumbleweed and
+  Leap 16, and Arch or Manjaro (the AppImage). Older ones (Ubuntu 20.04, Debian 11, RHEL 9 and its rebuilds) and
+  musl ones (Alpine) can't run them. Install a package with `sudo apt install ./Legato_…_amd64.deb`,
+  `sudo dnf install ./Legato-….x86_64.rpm` or `sudo zypper install ./Legato-….x86_64.rpm`; an AppImage needs only to be
+  made executable. The AppImage updates itself; a package only says a new version is out.
 - **Android**: the APK is in the releases, as a Beta (the newest one is on the `beta` release). Connect Spotify opens
   Exportify in your browser, then takes the export file you saved. This way is not yet tried on a phone.
 - **Backups**: Add from a backup (Settings › Library and storage) merges a backup file into your library, removing

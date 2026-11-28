@@ -113,7 +113,7 @@ export const vi: Copy = {
     ],
     lite: 'Tải Legato Lite',
     liteAbout: 'Cho máy tính yếu: những phần cốt lõi của Legato, không có Live Editor, hình ảnh âm thanh, chuyển bài chồng mờ, nhận diện bài hát, plugin, phòng nghe chung, điều khiển bằng điện thoại, lớp phủ phát trực tiếp, Discord, chế độ phòng khách, karaoke, thử nghe đoán, podcast và sách nói. Cài song song với Legato, với thư viện riêng.',
-    linuxAbout: 'Linux, mới và ít được thử: AppImage tự cập nhật, còn .deb báo cho bạn khi nào tải bản tiếp theo.',
+    linuxAbout: 'Linux, mới và ít được thử (Ubuntu 22.04, Debian 12, Fedora 37 trở lên và các bản phân phối mới tương đương): AppImage tự cập nhật, còn .deb hoặc .rpm báo cho bạn khi nào tải bản tiếp theo.',
   },
   next: {
     title: 'Sắp có gì',

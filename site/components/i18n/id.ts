@@ -113,7 +113,7 @@ export const id: Copy = {
     ],
     lite: 'Unduh Legato Lite',
     liteAbout: 'Untuk PC kecil: inti Legato, tanpa Live Editor, visualisasi, crossfade, pengenalan lagu, plugin, ruang dengar, remote ponsel, overlay streaming, Discord, mode ruang tamu, karaoke, tes buta, podcast, dan buku audio. Terpasang di samping Legato, dengan pustakanya sendiri.',
-    linuxAbout: 'Linux, baru dan belum banyak dicoba: AppImage memperbarui dirinya sendiri, .deb memberi tahu saat versi berikutnya bisa diunduh.',
+    linuxAbout: 'Linux, baru dan belum banyak dicoba (Ubuntu 22.04, Debian 12, Fedora 37 atau lebih baru, dan distro lain yang sama barunya): AppImage memperbarui dirinya sendiri, .deb atau .rpm memberi tahu saat versi berikutnya bisa diunduh.',
   },
   next: {
     title: 'Yang akan datang',
