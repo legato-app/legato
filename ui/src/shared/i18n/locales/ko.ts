@@ -978,6 +978,7 @@ const ko: Record<string, string> = {
   'Version {version}': '버전 {version}',
   'Restart and update': '다시 시작하고 업데이트',
   'Download update': '업데이트 다운로드',
+  'Update Legato from your software centre, or download the new .flatpak file.': '소프트웨어 센터에서 Legato를 업데이트하거나 새 .flatpak 파일을 내려받으세요.',
   'Check now': '지금 확인',
   'Updates': '업데이트',
   'Checked at every launch. Downloads in the background and installs between two songs or once nothing plays, then the app picks up where it was': '실행할 때마다 확인합니다. 백그라운드에서 다운로드하고 곡과 곡 사이 또는 아무것도 재생하지 않을 때 설치한 뒤, 앱이 하던 곳에서 이어집니다',

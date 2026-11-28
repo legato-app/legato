@@ -978,6 +978,7 @@ const id: Record<string, string> = {
   'Version {version}': 'Versi {version}',
   'Restart and update': 'Mulai ulang dan perbarui',
   'Download update': 'Unduh pembaruan',
+  'Update Legato from your software centre, or download the new .flatpak file.': 'Perbarui Legato dari pusat perangkat lunak Anda, atau unduh berkas .flatpak yang baru.',
   'Check now': 'Periksa sekarang',
   'Updates': 'Pembaruan',
   'Checked at every launch. Downloads in the background and installs between two songs or once nothing plays, then the app picks up where it was': 'Diperiksa setiap kali dibuka. Diunduh di latar belakang dan dipasang di antara dua lagu atau saat tidak ada yang diputar, lalu aplikasi melanjutkan dari posisi sebelumnya',

@@ -948,6 +948,7 @@ const he: Record<string, string> = {
   'Version {version}': 'גרסה {version}',
   'Restart and update': 'הפעלה מחדש ועדכון',
   'Download update': 'הורדת העדכון',
+  'Update Legato from your software centre, or download the new .flatpak file.': 'עדכנו את Legato ממרכז התוכנות, או הורידו את קובץ ‎.flatpak החדש.',
   'Check now': 'בדיקה עכשיו',
   'Updates': 'עדכונים',
   'Checked at every launch. Downloads in the background and installs between two songs or once nothing plays, then the app picks up where it was': 'נבדק בכל הפעלה. יורד ברקע ומותקן בין שני שירים או כשדבר לא מתנגן, ואז האפליקציה ממשיכה מאיפה שהייתה',

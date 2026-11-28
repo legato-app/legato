@@ -12,4 +12,8 @@ keychain: boolean,
 /**
  * This copy installs a new version itself (`installs_updates`).
  */
-selfUpdate: boolean, };
+selfUpdate: boolean, 
+/**
+ * It runs in Flatpak's sandbox: updated by the software centre or a newer `.flatpak`, never opened at sign-in.
+ */
+flatpak: boolean, };

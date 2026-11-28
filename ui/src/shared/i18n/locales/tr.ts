@@ -978,6 +978,7 @@ const tr: Record<string, string> = {
   'Version {version}': 'Sürüm {version}',
   'Restart and update': 'Yeniden başlat ve güncelle',
   'Download update': 'Güncellemeyi indir',
+  'Update Legato from your software centre, or download the new .flatpak file.': 'Legato’yu yazılım merkezinizden güncelleyin ya da yeni .flatpak dosyasını indirin.',
   'Check now': 'Şimdi denetle',
   'Updates': 'Güncellemeler',
   'Checked at every launch. Downloads in the background and installs between two songs or once nothing plays, then the app picks up where it was': 'Her açılışta denetlenir. Arka planda indirilir ve iki şarkı arasında ya da hiçbir şey çalmadığında yüklenir, sonra uygulama kaldığı yerden devam eder',

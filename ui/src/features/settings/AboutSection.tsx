@@ -84,7 +84,7 @@ function Stat({ value, name }: { value: string; name: string }) {
 export function AboutSection() {
   const { settings: s, update } = useSettings()
   const status = useUpdate((u) => u.status)
-  const { selfUpdate } = useDesktopSupport()
+  const { selfUpdate, flatpak } = useDesktopSupport()
   const { tracks, playlists, stats, notify } = useStore(useShallow(({ tracks, playlists, stats, notify }) => ({ tracks, playlists, stats, notify })))
   const [cache, setCache] = useState<CacheStats>()
   // Copy diagnostics: with details = song titles, account names and file paths too.
@@ -133,6 +133,7 @@ export function AboutSection() {
             <span className={`size-2 rounded-full ${pulse ? 'animate-pulse' : ''}`} style={{ background: color }} />
             {label(status)}
           </p>
+          {flatpak && state === 'available' && <p className="text-xs text-ink-2">{tr('Update Legato from your software centre, or download the new .flatpak file.')}</p>}
         </div>
         {state === 'ready' ? (
           <Button onClick={() => void installUpdate()}>

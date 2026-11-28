@@ -59,7 +59,8 @@ src-tauri/              thin shell: commands, keychain, webview hooks, media pan
   (autostart entry), `shield_linux.rs` (WebKitGTK asks no one before a request: the lists are compiled into its content
   filter, once per version of them, and each request sent is noted; what is blocked is not reported by WebKit). What the
   UI hides on Linux is `MISSING_ON_LINUX` in `ui/src/shared/platform.ts`. Packages: AppImage (updates itself), .deb
-  and .rpm (they only say a new version is out).
+  and .rpm (they only say a new version is out). In Flatpak's sandbox (`desktop_file::flatpak`): MPRIS under the
+  app's id, the tray icon's file in the shared runtime folder, no open at startup.
 - `crates/plugins`: one QuickJS runtime each.
 - `ui/`: React 19 + Zustand + Tailwind v4.
 - Android: `src-tauri/gen/android` (`MainActivity.kt`, `PlaybackService.kt`).

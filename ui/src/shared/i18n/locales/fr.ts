@@ -987,6 +987,7 @@ const fr: Record<string, string> = {
   'Version {version}': 'Version {version}',
   'Restart and update': 'Redémarrer et mettre à jour',
   'Download update': 'Télécharger la mise à jour',
+  'Update Legato from your software centre, or download the new .flatpak file.': 'Mettez Legato à jour depuis votre logithèque, ou téléchargez le nouveau fichier .flatpak.',
   'Check now': 'Vérifier maintenant',
   'Updates': 'Mises à jour',
   'Checked at every launch. Downloads in the background and installs between two songs or once nothing plays, then the app picks up where it was': 'Vérifiées à chaque lancement. Téléchargées en arrière-plan et installées entre deux titres ou quand rien ne joue, puis l’application reprend où elle en était',

@@ -978,6 +978,7 @@ const es: Record<string, string> = {
   'Version {version}': 'Versión {version}',
   'Restart and update': 'Reiniciar y actualizar',
   'Download update': 'Descargar actualización',
+  'Update Legato from your software centre, or download the new .flatpak file.': 'Actualiza Legato desde tu centro de software o descarga el nuevo archivo .flatpak.',
   'Check now': 'Comprobar ahora',
   'Updates': 'Actualizaciones',
   'Checked at every launch. Downloads in the background and installs between two songs or once nothing plays, then the app picks up where it was': 'Se comprueban en cada inicio. Se descargan en segundo plano y se instalan entre dos canciones o cuando no suena nada, y la app sigue donde estaba',

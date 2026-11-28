@@ -948,6 +948,7 @@ const ar: Record<string, string> = {
   'Version {version}': 'الإصدار {version}',
   'Restart and update': 'إعادة التشغيل والتحديث',
   'Download update': 'تنزيل التحديث',
+  'Update Legato from your software centre, or download the new .flatpak file.': 'حدّث Legato من متجر البرامج لديك، أو نزّل ملف ‎.flatpak الجديد.',
   'Check now': 'افحص الآن',
   'Updates': 'التحديثات',
   'Checked at every launch. Downloads in the background and installs between two songs or once nothing plays, then the app picks up where it was': 'يُفحص عند كل تشغيل. يُنزَّل في الخلفية ويُثبَّت بين أغنيتين أو عندما لا يُشغَّل شيء، ثم يستأنف التطبيق من حيث كان',

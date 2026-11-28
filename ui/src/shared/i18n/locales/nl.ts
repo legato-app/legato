@@ -978,6 +978,7 @@ const nl: Record<string, string> = {
   'Version {version}': 'Versie {version}',
   'Restart and update': 'Opnieuw starten en bijwerken',
   'Download update': 'Update downloaden',
+  'Update Legato from your software centre, or download the new .flatpak file.': 'Werk Legato bij via je softwarecentrum, of download het nieuwe .flatpak-bestand.',
   'Check now': 'Nu controleren',
   'Updates': 'Updates',
   'Checked at every launch. Downloads in the background and installs between two songs or once nothing plays, then the app picks up where it was': 'Bij elke start gecontroleerd. Wordt op de achtergrond gedownload en tussen twee nummers geïnstalleerd of zodra er niets speelt, daarna gaat de app verder waar hij was',

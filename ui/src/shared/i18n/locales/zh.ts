@@ -978,6 +978,7 @@ const zh: Record<string, string> = {
   'Version {version}': '版本 {version}',
   'Restart and update': '重启并更新',
   'Download update': '下载更新',
+  'Update Legato from your software centre, or download the new .flatpak file.': '请通过软件中心更新 Legato，或下载新的 .flatpak 文件。',
   'Check now': '立即检查',
   'Updates': '更新',
   'Checked at every launch. Downloads in the background and installs between two songs or once nothing plays, then the app picks up where it was': '每次启动时检查。在后台下载，并在两首歌之间或没有播放时安装，然后应用会回到原来的状态',

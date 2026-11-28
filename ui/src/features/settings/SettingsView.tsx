@@ -1104,8 +1104,8 @@ function PlaybackSection() {
 /** Search box over the section list: results replace it while typing, Enter opens the first. */
 function SettingsSearch({ onPick }: { onPick: (e: SettingEntry) => void }) {
   const [q, setQ] = useState('')
-  const { selfUpdate } = useDesktopSupport()
-  const hits = searchSettings(q).filter((entry) => shownHere(entry, { phone: phoneApp, selfUpdate })).slice(0, 12)
+  const { selfUpdate, flatpak } = useDesktopSupport()
+  const hits = searchSettings(q).filter((entry) => shownHere(entry, { phone: phoneApp, selfUpdate, flatpak })).slice(0, 12)
   const pick = (e: SettingEntry) => {
     setQ('')
     onPick(e)

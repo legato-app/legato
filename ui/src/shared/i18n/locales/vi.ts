@@ -978,6 +978,7 @@ const vi: Record<string, string> = {
   'Version {version}': 'Phiên bản {version}',
   'Restart and update': 'Khởi động lại và cập nhật',
   'Download update': 'Tải bản cập nhật',
+  'Update Legato from your software centre, or download the new .flatpak file.': 'Cập nhật Legato từ trung tâm phần mềm của bạn hoặc tải tệp .flatpak mới.',
   'Check now': 'Kiểm tra ngay',
   'Updates': 'Cập nhật',
   'Checked at every launch. Downloads in the background and installs between two songs or once nothing plays, then the app picks up where it was': 'Kiểm tra mỗi lần khởi động. Tải xuống ở chế độ nền và cài đặt giữa hai bài hoặc khi không phát gì, rồi ứng dụng tiếp tục ở chỗ cũ',

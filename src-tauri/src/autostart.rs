@@ -1,6 +1,7 @@
 //! Opens at sign-in (Settings › Advanced). Windows: the HKCU Run entry Task Manager › Startup apps lists.
 //! Task Manager's own switch lives in StartupApproved: read here, and turned back on with ours. Linux: a file of ours in
-//! the XDG autostart folder, a desktop's own switch in it read the same way. Elsewhere: not offered.
+//! the XDG autostart folder, a desktop's own switch in it read the same way. Elsewhere, and in Flatpak's sandbox
+//! (its autostart folder is the app's own, which no desktop reads): not offered.
 
 /// Run value name (Task Manager falls back to it when the exe has no description): the edition's product name, the one
 /// its uninstaller deletes. Lite's own entry: both editions may open at sign-in, neither changes the other's.
@@ -10,12 +11,13 @@ const NAME: &str = crate::identity::PRODUCT;
 #[cfg(all(windows, not(feature = "lite")))]
 const OLD_NAME: &str = "Music App";
 
-/// Some(on) on Windows and Linux: this app registered and not turned off by the system's own switch. None elsewhere.
+/// Some(on) on Windows and Linux: this app registered and not turned off by the system's own switch. None elsewhere,
+/// and in Flatpak's sandbox.
 pub fn get() -> Option<bool> {
     #[cfg(windows)]
     return Some(std::env::current_exe().is_ok_and(|exe| win::get(NAME, &exe)));
     #[cfg(target_os = "linux")]
-    return Some(linux::get());
+    return crate::desktop_file::flatpak().is_none().then(linux::get);
     #[cfg(not(any(windows, target_os = "linux")))]
     None
 }
@@ -38,6 +40,7 @@ pub fn set(on: bool) -> anyhow::Result<()> {
     #[cfg(target_os = "linux")]
     {
         may_write(on)?;
+        anyhow::ensure!(crate::desktop_file::flatpak().is_none(), "Open at startup isn't offered in Flatpak");
         linux::set(on)
     }
     #[cfg(not(any(windows, target_os = "linux")))]

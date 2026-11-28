@@ -30,10 +30,12 @@ export const SETTINGS_INDEX: SettingEntry[] = [
 
 /**
  * False for an entry whose row this copy doesn't have: a PC's own on a phone, the updates' switch where the app can't
- * install them (a Linux .deb or .rpm, asked at run time: `desktop.rs`).
+ * install them (a Linux .deb or .rpm), open at startup in Flatpak's sandbox. The last two asked at run time
+ * (`desktop.rs`).
  */
-export function shownHere({ label, section }: SettingEntry, { phone, selfUpdate }: { phone: boolean; selfUpdate: boolean }): boolean {
+export function shownHere({ label, section }: SettingEntry, { phone, selfUpdate, flatpak }: { phone: boolean; selfUpdate: boolean; flatpak: boolean }): boolean {
   if (!selfUpdate && SELF_UPDATE_SETTINGS.has(label)) return false
+  if (flatpak && label === 'Open at startup') return false
   return !phone || !(DESKTOP_ONLY.has(label) || DESKTOP_ONLY_SECTIONS.has(section))
 }
 

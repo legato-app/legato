@@ -978,6 +978,7 @@ const uk: Record<string, string> = {
   'Version {version}': 'Версія {version}',
   'Restart and update': 'Перезапустити й оновити',
   'Download update': 'Завантажити оновлення',
+  'Update Legato from your software centre, or download the new .flatpak file.': 'Оновіть Legato через центр програм або завантажте новий файл .flatpak.',
   'Check now': 'Перевірити зараз',
   'Updates': 'Оновлення',
   'Checked at every launch. Downloads in the background and installs between two songs or once nothing plays, then the app picks up where it was': 'Перевіряються під час кожного запуску. Завантажуються у фоні й встановлюються між двома піснями або коли нічого не грає, після чого застосунок продовжує з того самого місця',

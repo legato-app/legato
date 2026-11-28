@@ -6,10 +6,13 @@ const labels = (q: string) => searchSettings(q).map((e) => e.label)
 
 describe('settings search', () => {
   it('leaves out the rows this copy doesn’t have', () => {
-    const shown = (phone: boolean, selfUpdate: boolean) => searchSettings('automatic updates').filter((entry) => shownHere(entry, { phone, selfUpdate })).map((entry) => entry.label)
+    const shown = (phone: boolean, selfUpdate: boolean) => searchSettings('automatic updates').filter((entry) => shownHere(entry, { phone, selfUpdate, flatpak: false })).map((entry) => entry.label)
     expect(shown(false, true)).toContain('Automatic updates')
     expect(shown(false, false)).not.toContain('Automatic updates')
     expect(shown(true, true)).not.toContain('Automatic updates')
+    const startup = (flatpak: boolean) => searchSettings('open at startup').filter((entry) => shownHere(entry, { phone: false, selfUpdate: false, flatpak })).map((entry) => entry.label)
+    expect(startup(false)).toContain('Open at startup')
+    expect(startup(true)).not.toContain('Open at startup')
   })
 
   it('finds by label or keyword, every word must match', () => {

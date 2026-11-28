@@ -13,11 +13,23 @@ pub struct DesktopSupport {
     pub keychain: bool,
     /// This copy installs a new version itself (`installs_updates`).
     pub self_update: bool,
+    /// It runs in Flatpak's sandbox: updated by the software centre or a newer `.flatpak`, never opened at sign-in.
+    pub flatpak: bool,
 }
 
 #[tauri::command]
 pub async fn desktop_support() -> DesktopSupport {
-    DesktopSupport { tray: crate::tray::host_seen(), keychain: crate::secrets::keychain_kept(), self_update: installs_updates() }
+    DesktopSupport { tray: crate::tray::host_seen(), keychain: crate::secrets::keychain_kept(), self_update: installs_updates(), flatpak: sandboxed() }
+}
+
+#[cfg(target_os = "linux")]
+fn sandboxed() -> bool {
+    crate::desktop_file::flatpak().is_some()
+}
+
+#[cfg(not(target_os = "linux"))]
+fn sandboxed() -> bool {
+    false
 }
 
 /// Every build installs its updates but a Linux one outside an AppImage: a .deb's or .rpm's files are the system packages' own.

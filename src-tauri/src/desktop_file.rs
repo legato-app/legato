@@ -1,5 +1,6 @@
 //! The `.desktop` files this app writes for itself on Linux (open at sign-in, the `legato://` link), as the Desktop
-//! Entry and Base Directory specs have them. Pure but for the environment, so tested on every system.
+//! Entry and Base Directory specs have them, and what its packaging says of the run (AppImage, Flatpak's sandbox). Pure
+//! but for the environment, so tested on every system.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -13,6 +14,25 @@ fn rooted(value: OsString) -> Option<PathBuf> {
 #[cfg(target_os = "linux")]
 pub fn appimage() -> Option<PathBuf> {
     std::env::var_os("APPIMAGE").and_then(rooted)
+}
+
+/// The app's id in Flatpak's sandbox, None outside one.
+#[cfg(target_os = "linux")]
+pub fn flatpak() -> Option<String> {
+    std::fs::read_to_string("/.flatpak-info").ok().and_then(|info| flatpak_id(&info))
+}
+
+/// The `name` of the `[Application]` group in `/.flatpak-info`, the file Flatpak puts in every sandbox.
+fn flatpak_id(info: &str) -> Option<String> {
+    let application = info.lines().skip_while(|line| line.trim() != "[Application]").skip(1);
+    let name = application.take_while(|line| !line.starts_with('[')).find_map(|line| line.strip_prefix("name="))?.trim();
+    (!name.is_empty()).then(|| name.to_string())
+}
+
+/// The folder under the session's runtime folder (`$XDG_RUNTIME_DIR`) that a sandboxed app shares with the desktop,
+/// under the same path on both sides: the rest of it, and `/tmp`, are the sandbox's own.
+pub fn shared_runtime_folder(runtime: Option<OsString>, id: &str) -> Option<PathBuf> {
+    runtime.and_then(rooted).map(|runtime| runtime.join("app").join(id))
 }
 
 /// What starts this app again.
@@ -103,6 +123,18 @@ mod tests {
         let moved = with_exec(&text, Path::new("/new/Legato.AppImage"));
         assert_eq!(exec_of(&moved).as_deref(), Some(Path::new("/new/Legato.AppImage")));
         assert!(!enabled(&moved) && moved.lines().count() == text.lines().count());
+    }
+
+    #[test]
+    fn a_sandbox_names_its_app() {
+        let info = "[Application]\nname=io.github.legato_app.legato\nruntime=runtime/org.gnome.Platform/x86_64/51\n\n[Instance]\nname=other\n";
+        assert_eq!(flatpak_id(info).as_deref(), Some("io.github.legato_app.legato"));
+        for bad in ["", "[Application]\n\n[Instance]\nname=other\n", "[Instance]\nname=other\n", "[Application]\nname=\n"] {
+            assert_eq!(flatpak_id(bad), None, "{bad:?}");
+        }
+        let folder = shared_runtime_folder(Some(OsString::from("/run/user/1000")), "io.github.legato_app.legato");
+        assert_eq!(folder, Some(Path::new("/run/user/1000").join("app").join("io.github.legato_app.legato")));
+        assert_eq!(shared_runtime_folder(None, "io.github.legato_app.legato"), None);
     }
 
     #[test]

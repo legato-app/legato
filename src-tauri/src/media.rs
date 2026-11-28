@@ -170,9 +170,13 @@ pub fn playback_status(now: Option<&NowPlaying>) -> &'static str {
     }
 }
 
-/// The end of the name on the bus: only the installed app takes its edition's, any other build never does.
+/// The end of the name on the bus: only the installed app takes its edition's, any other build never does. In Flatpak's
+/// sandbox (`flatpak`: the app's id there) it is that id, the one name the sandbox lets an app own without asking.
 #[cfg(any(target_os = "linux", test))]
-pub fn bus_suffix(installed: bool, lite: bool, process: u32) -> String {
+pub fn bus_suffix(installed: bool, lite: bool, process: u32, flatpak: Option<&str>) -> String {
+    if let Some(id) = flatpak {
+        return id.into();
+    }
     match (installed, lite) {
         (true, false) => "legato".into(),
         (true, true) => "legato_lite".into(),
@@ -261,9 +265,10 @@ mod tests {
     fn mpris_names_the_song_and_the_build() {
         assert_eq!((toggle_key(true), toggle_key(false)), ("pause", "play"));
         assert_eq!((playback_status(None), playback_status(Some(&song(true, 0, None))), playback_status(Some(&song(false, 0, None)))), ("Stopped", "Playing", "Paused"));
-        assert_eq!(bus_suffix(true, false, 7), "legato");
-        assert_eq!(bus_suffix(true, true, 7), "legato_lite");
-        assert_eq!(bus_suffix(false, true, 7), "legato.instance7");
+        assert_eq!(bus_suffix(true, false, 7, None), "legato");
+        assert_eq!(bus_suffix(true, false, 7, Some("io.github.legato_app.legato")), "io.github.legato_app.legato");
+        assert_eq!(bus_suffix(true, true, 7, None), "legato_lite");
+        assert_eq!(bus_suffix(false, true, 7, None), "legato.instance7");
         assert_eq!((art_extension(b"\x89PNG\r\n"), art_extension(b"RIFF\0\0\0\0WEBPVP8 "), art_extension(&[0xff, 0xd8, 0xff])), ("png", "webp", "jpg"));
         let file = std::env::temp_dir().join("now cover.jpg");
         let fields = metadata_of(&song(true, 0, Some(320_000)), Some(&file), 3);

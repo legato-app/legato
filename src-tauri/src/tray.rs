@@ -66,6 +66,11 @@ impl Tray {
         if let Some(icon) = app.default_window_icon() {
             builder = builder.icon(icon.clone());
         }
+        // Flatpak's sandbox: the panel outside reads the icon's file, so it goes where both see it.
+        #[cfg(target_os = "linux")]
+        if let Some(folder) = crate::desktop_file::flatpak().and_then(|id| crate::desktop_file::shared_runtime_folder(std::env::var_os("XDG_RUNTIME_DIR"), &id)) {
+            builder = builder.temp_dir_path(folder.join("tray-icon"));
+        }
         Ok(Self { icon: builder.build(app)?, now, toggle, next, prev, show, quit, last: Mutex::default() })
     }
 

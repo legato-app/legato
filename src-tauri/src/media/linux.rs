@@ -49,10 +49,10 @@ impl Root {
         crate::identity::PRODUCT.into()
     }
 
-    /// The name of the installed `.desktop` file, to confirm with the first .deb.
+    /// The name of the installed `.desktop` file, to confirm with the first .deb. Flatpak names it after the app's id.
     #[zbus(property)]
     fn desktop_entry(&self) -> String {
-        crate::identity::PRODUCT.into()
+        crate::desktop_file::flatpak().unwrap_or_else(|| crate::identity::PRODUCT.into())
     }
 
     #[zbus(property)]
@@ -237,7 +237,7 @@ impl Media {
     pub fn install(window: &tauri::WebviewWindow) -> anyhow::Result<Self> {
         let app = window.app_handle().clone();
         let art_folder = app.path().app_cache_dir()?.join("media");
-        let name = format!("org.mpris.MediaPlayer2.{}", bus_suffix(crate::identity::installed(), cfg!(feature = "lite"), std::process::id()));
+        let name = format!("org.mpris.MediaPlayer2.{}", bus_suffix(crate::identity::installed(), cfg!(feature = "lite"), std::process::id(), crate::desktop_file::flatpak().as_deref()));
         let player = Player { app: app.clone(), now: None, told: Instant::now(), art: None, track: 0 };
         let connection = zbus::blocking::connection::Builder::session()?.serve_at(PATH, Root { app })?.serve_at(PATH, player)?.name(name)?.build()?;
         let player = connection.object_server().interface::<_, Player>(PATH)?;
