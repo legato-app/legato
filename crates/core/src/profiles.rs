@@ -37,16 +37,28 @@ pub struct Profile {
     /// Who it is in Sync Mode: `MAIN_UID`, or 32 hex characters.
     #[serde(default)]
     pub uid: String,
-    /// Empty: never named (the interface says its own word for the first profile).
+    /// Empty: never named (the interface says its own word for the first profile). As the file says it, unchecked: shown
+    /// as text only.
     #[serde(default)]
     pub name: String,
-    /// The avatar's colour, `#rrggbb`.
+    /// The avatar's colour as the file says it, unchecked: put in a page through `shown_color` only.
     #[serde(default)]
     pub color: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code: Option<Code>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
+}
+
+impl Profile {
+    /// The avatar's colour, safe to put in a page: `DEFAULT_COLOR` for anything but `#rrggbb`.
+    pub fn shown_color(&self) -> &str {
+        if is_color(&self.color) { &self.color } else { DEFAULT_COLOR }
+    }
+}
+
+fn is_color(text: &str) -> bool {
+    text.strip_prefix('#').is_some_and(|digits| digits.len() == 6 && digits.bytes().all(|byte| byte.is_ascii_hexdigit()))
 }
 
 /// A 4-digit code as kept: salted and hashed. A lock against mistakes, not protection: ten thousand codes are tried in
@@ -70,8 +82,8 @@ pub struct Profiles {
     pub profiles: Vec<Profile>,
     /// The profile to open at the next launch (`set_last`). A `last` of another shape stays in `extra`, this at `MAIN`.
     last: String,
-    /// Entries this version couldn't use, written back as they came.
-    unread: Vec<Value>,
+    /// Entries this version couldn't use, each with its place in the file's list: written back there, as they came.
+    unread: Vec<(usize, Value)>,
     /// Keys beside `profiles` and `last`, written back as they came.
     extra: Map<String, Value>,
     /// The file couldn't be read whole: it stays as it is.
@@ -122,7 +134,7 @@ impl Profiles {
         }
         read.extra = file;
         let mut listed: Vec<Profile> = Vec::new();
-        for entry in entries {
+        for (place, entry) in entries.into_iter().enumerate() {
             let profile = Profile::deserialize(&entry).ok().filter(|profile| {
                 let uid_fits = profile.id == MAIN || hex_of_length(&profile.uid, 2 * UID_BYTES);
                 valid_id(&profile.id) && uid_fits && !listed.iter().any(|other| other.id == profile.id)
@@ -139,12 +151,13 @@ impl Profiles {
                     // The first profile's own entry: writing a plain one beside it would take its place.
                     read.damaged |= id == MAIN && !listed.iter().any(|other| other.id == MAIN);
                     problems.push(Problem { what: "a profile not read", detail: id.into() });
-                    read.unread.push(entry);
+                    read.unread.push((place, entry));
                 }
             }
         }
         if !listed.iter().any(|profile| profile.id == MAIN) {
             listed.insert(0, main_profile());
+            read.unread.iter_mut().for_each(|(place, _)| *place += 1);
         }
         read.profiles = listed;
         (read, problems)
@@ -158,10 +171,18 @@ impl Profiles {
         for profile in &self.profiles {
             entries.push(serde_json::to_value(profile)?);
         }
-        entries.extend(self.unread.iter().cloned());
+        // In the order read, so each lands where it was.
+        for (place, entry) in &self.unread {
+            entries.insert((*place).min(entries.len()), entry.clone());
+        }
         file.insert("profiles".into(), Value::Array(entries));
         file.entry("last").or_insert_with(|| self.last.clone().into());
         Ok(serde_json::to_string_pretty(&file)?)
+    }
+
+    /// The file couldn't be read whole: nothing is added to it or written until it can be.
+    pub fn is_damaged(&self) -> bool {
+        self.damaged
     }
 
     /// The profile a launch opens: the one it asks for, else the last one; the first for one that isn't listed.
@@ -184,8 +205,7 @@ impl Profiles {
         ensure!(!self.damaged, "profiles.json couldn't be read whole: no profile added");
         let name = name.trim();
         ensure!(!name.is_empty() && name.chars().count() <= MAX_NAME, "A profile's name is 1 to {MAX_NAME} characters");
-        let is_color = color.strip_prefix('#').is_some_and(|digits| digits.len() == 6 && digits.bytes().all(|byte| byte.is_ascii_hexdigit()));
-        ensure!(is_color, "A profile's colour is #rrggbb");
+        ensure!(is_color(color), "A profile's colour is #rrggbb");
         let profile = Profile { id: random::hex(ID_BYTES), uid: random::hex(UID_BYTES), name: name.into(), color: color.into(), code: None, extra: Map::new() };
         self.profiles.push(profile);
         Ok(&self.profiles[self.profiles.len() - 1])
@@ -297,6 +317,7 @@ mod tests {
     fn no_file_is_the_first_profile_alone() {
         let (profiles, problems) = Profiles::read(None);
         assert_eq!((ids(&profiles), profiles.last.as_str(), problems.len()), (vec![MAIN], MAIN, 0));
+        assert!(!profiles.is_damaged());
         assert_eq!((profiles.profiles[0].uid.as_str(), profiles.profiles[0].name.as_str()), (MAIN_UID, ""));
         // Written and read again: the same.
         let (again, problems) = Profiles::read(Some(&profiles.to_json().unwrap()));
@@ -310,7 +331,7 @@ mod tests {
             assert_eq!(ids(&profiles), [MAIN], "{damaged}");
             assert_eq!(problems.len(), 1, "{damaged}");
             assert!(!format!("{problems:?}").contains("Alex"), "{problems:?}");
-            assert!(profiles.to_json().is_err(), "{damaged}");
+            assert!(profiles.is_damaged() && profiles.to_json().is_err(), "{damaged}");
             assert!(profiles.add("Sam", DEFAULT_COLOR).is_err(), "{damaged}");
         }
     }
@@ -322,8 +343,8 @@ mod tests {
             "last": ID,
             "profiles": [
                 { "id": "main", "uid": "main", "name": "Alex", "color": "#112233", "picture": "a.png" },
-                { "id": ID, "uid": UID, "name": "Sam", "color": "#445566", "code": { "salt": "00", "hash": "ff" } },
                 { "id": "a-newer-shape", "name": "Robin" },
+                { "id": ID, "uid": UID, "name": "Sam", "color": "#445566", "code": { "salt": "00", "hash": "ff" } },
                 "a bare word"
             ]
         });
@@ -332,6 +353,20 @@ mod tests {
         assert_eq!(problems, vec![Problem { what: "a profile not read", detail: String::new() }; 2]);
         let written: Value = serde_json::from_str(&profiles.to_json().unwrap()).unwrap();
         assert_eq!(written, newer);
+        // A list without the first profile gains it at the head, the rest in order after it.
+        let (profiles, _) = read(&json!({ "profiles": ["a bare word", { "id": ID, "uid": UID }] }));
+        let written: Value = serde_json::from_str(&profiles.to_json().unwrap()).unwrap();
+        let places: Vec<&Value> = written["profiles"].as_array().unwrap().iter().collect();
+        assert_eq!((places[0]["id"].as_str(), places[1].as_str(), places[2]["id"].as_str()), (Some(MAIN), Some("a bare word"), Some(ID)));
+    }
+
+    #[test]
+    fn only_a_real_colour_is_shown() {
+        let (profiles, _) = read(&json!({ "profiles": [{ "id": "main", "color": "#A1b2C3" }, { "id": ID, "uid": UID, "color": "red; } body {" }] }));
+        let shown: Vec<&str> = profiles.profiles.iter().map(Profile::shown_color).collect();
+        assert_eq!(shown, ["#A1b2C3", DEFAULT_COLOR]);
+        // Kept as it came all the same.
+        assert!(profiles.to_json().unwrap().contains("red; } body {"));
     }
 
     #[test]

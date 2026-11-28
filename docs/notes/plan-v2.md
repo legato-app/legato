@@ -1401,6 +1401,8 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
           real run: WebView2 with another folder, and the restart on Windows and from a Linux AppImage. Decided alone: a
           launch that carries a `legato:` link never picks a profile; the restart drops the launch's `--profile`.
           Server secrets are still each profile's own until slice 3 (`SharedSecrets`).
+          For slice 5: a colour goes into the page through `Profile::shown_color` only, a name as text only (neither is
+          checked on reading), and `Profiles::is_damaged` says why "Add a profile" is refused.
         - Brief, slice 1 (`M`): `crates/core/src/profiles.rs`, pure Rust, no callers: the model, tolerant read and write,
           `ProfilePaths::of` (Main = today's paths), salted `hash_code` / `check_code`, `add`. Tests: no file gives Main; a
           damaged file gives Main with a warning that names nothing; unknown keys survive; Main's paths are unchanged; on
