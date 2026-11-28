@@ -17,7 +17,7 @@ export function installers(assets: Asset[]) {
 
 export type LinuxDownload = { name: string; href: string }
 
-/** What each Linux file's name ends with (Tauri's own names): an AppImage, a .deb or an .rpm, for one processor. */
+/** What each Linux file's name ends with (Tauri's own names, release.yml's for the .flatpak): one format, one processor. */
 const LINUX_FILES: [name: string, endings: string[]][] = [
   ['AppImage x86_64', ['_amd64.AppImage', '_x86_64.AppImage']],
   ['AppImage ARM64', ['_aarch64.AppImage', '_arm64.AppImage']],
@@ -25,6 +25,8 @@ const LINUX_FILES: [name: string, endings: string[]][] = [
   ['.deb ARM64', ['_arm64.deb']],
   ['.rpm x86_64', ['.x86_64.rpm']],
   ['.rpm ARM64', ['.aarch64.rpm']],
+  ['.flatpak x86_64', ['_x86_64.flatpak']],
+  ['.flatpak ARM64', ['_aarch64.flatpak']],
 ]
 
 /** One edition's Linux files among a release's (release.yml's `linux-attach` job): listed means there. An .rpm's name

@@ -57,3 +57,11 @@ it('gives each edition its own .rpm, named with dashes', () => {
     { name: '.rpm ARM64', href: 'https://example.test/Legato.Lite-1.2.5-1.aarch64.rpm' },
   ])
 })
+
+it('lists the .flatpak, which the full app alone has, under the name the release workflow gives it', () => {
+  const files = ['Legato_1.2.5_aarch64.flatpak', 'Legato_1.2.5_x86_64.flatpak'].map(asset)
+  expect(linuxDownloads(files, 'Legato').map((download) => download.name)).toEqual(['.flatpak x86_64', '.flatpak ARM64'])
+  expect(linuxDownloads(files, 'Legato.Lite')).toEqual([])
+  const workflow = readFileSync(new URL('../../.github/workflows/release.yml', import.meta.url), 'utf8')
+  expect(workflow).toContain('bundle: Legato_${{ steps.package.outputs.version }}_${{ matrix.arch }}.flatpak')
+})

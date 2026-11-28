@@ -113,7 +113,7 @@ export const es: Copy = {
     ],
     lite: 'Descargar Legato Lite',
     liteAbout: 'Para PC modestos: lo esencial de Legato, sin Live Editor, visualizador, fundido encadenado, reconocimiento de canciones, plugins, salas de escucha, mando en el móvil, superposición para streaming, Discord, modo salón, karaoke, prueba a ciegas, pódcasts ni audiolibros. Se instala junto a Legato, con su propia biblioteca.',
-    linuxAbout: 'Linux, nuevo y poco probado (Ubuntu 22.04, Debian 12, Fedora 37 o posteriores, y otras igual de recientes): un AppImage se actualiza solo; un .deb o un .rpm te avisa cuando toca descargar el siguiente.',
+    linuxAbout: 'Linux, nuevo y poco probado (Ubuntu 22.04, Debian 12, Fedora 37 o posteriores, y otras igual de recientes; las más antiguas usan el .flatpak, que obtiene su entorno GNOME de Flathub): un AppImage se actualiza solo; los demás te avisan cuando toca descargar la siguiente versión.',
   },
   next: {
     title: 'Lo próximo',

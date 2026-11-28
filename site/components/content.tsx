@@ -130,7 +130,7 @@ export const PRIVACY: [string, string][] = [
   ['Phone remote', "Off until you turn it on in Settings › Playback. Then this PC answers, on its own network only, the phones that have its link (a secret in its QR code): what plays, its cover and what's next go to them, and their taps come back. Nothing goes through the internet, and a new link ends the old one."],
   ['Streaming overlay', "Off until you turn it on in Settings › Playback. Then a page for OBS on this PC shows what plays and its cover, and the visualizer's bars if you turn them on (measured only while the page is shown); only this PC is answered."],
   ['YouTube embedding check', "When a YouTube song starts, its video id (and the next two) goes to YouTube's oEmbed, to learn whether its owner allows embedding. The answer is kept a day."],
-  ['Updates', "At launch and every 6 hours, the app asks GitHub whether a newer version exists. On Windows and from a Linux AppImage it installs it between two songs (a Linux .deb or .rpm only tells you, and opens the release page in your browser when you ask); on Android it downloads the new APK from GitHub only when you tap Update, and Android's installer asks you first."],
+  ['Updates', "At launch and every 6 hours, the app asks GitHub whether a newer version exists. On Windows and from a Linux AppImage it installs it between two songs (a Linux .deb, .rpm or .flatpak only tells you, and opens the release page in your browser when you ask); on Android it downloads the new APK from GitHub only when you tap Update, and Android's installer asks you first."],
   ['Error log', 'Errors and playback switches are noted in a small log on this PC (5 MB at most). Nothing sends it: Settings › About › Copy diagnostics puts a summary in your clipboard for a bug report, without song titles or account names unless you ask.'],
 ]
 
@@ -237,7 +237,7 @@ export const en: Copy = {
     ],
     lite: 'Download Legato Lite',
     liteAbout: 'For small PCs: Legato’s essentials, without the Live Editor, the visualizer, crossfade, song recognition, plugins, listening rooms, the phone remote, the streaming overlay, Discord, living-room mode, karaoke, the blind test, podcasts and audiobooks. It installs beside Legato, with its own library.',
-    linuxAbout: 'Linux, new and little tried (Ubuntu 22.04, Debian 12, Fedora 37 or newer, and others as recent): an AppImage updates itself, a .deb or .rpm tells you when to download the next one.',
+    linuxAbout: 'Linux, new and little tried (Ubuntu 22.04, Debian 12, Fedora 37 or newer, and others as recent; older ones take the .flatpak, which gets its GNOME runtime from Flathub): an AppImage updates itself, the others tell you when to download the next one.',
   },
   // Unlike every other list here, what isn't out yet: docs/notes/plan-v2.md › Roadmap, in its order, minus what shipped.
   next: {

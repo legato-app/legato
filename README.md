@@ -28,12 +28,14 @@ For a small PC, releases that carry `Legato.Lite_…_x64-setup.exe` offer Legato
   fades, the Music Detector, Discord, plugins, listening rooms, the phone remote, the streaming overlay, the blind test,
   living-room mode, karaoke, podcasts and audiobooks.
 - **Linux**: new and little tried. The Beta releases carry an AppImage, a `.deb` and an `.rpm`
-  of Legato and Legato Lite, for x86_64 and ARM64. They are made for distributions with glibc 2.35 or newer and
-  WebKitGTK 4.1: Ubuntu 22.04+, Linux Mint 21+, Pop!_OS 22.04+, Debian 12+, Fedora 37+, openSUSE Tumbleweed and
-  Leap 16, and Arch or Manjaro (the AppImage). Older ones (Ubuntu 20.04, Debian 11, RHEL 9 and its rebuilds) and
-  musl ones (Alpine) can't run them. Install a package with `sudo apt install ./Legato_…_amd64.deb`,
-  `sudo dnf install ./Legato-….x86_64.rpm` or `sudo zypper install ./Legato-….x86_64.rpm`; an AppImage needs only to be
-  made executable. The AppImage updates itself; a package only says a new version is out.
+  of Legato and Legato Lite, and a `.flatpak` of Legato, for x86_64 and ARM64. The first three are made for
+  distributions with glibc 2.35 or newer and WebKitGTK 4.1: Ubuntu 22.04+, Linux Mint 21+, Pop!_OS 22.04+,
+  Debian 12+, Fedora 37+, openSUSE Tumbleweed and Leap 16, and Arch or Manjaro (the AppImage). Older ones (Ubuntu
+  20.04, Debian 11, RHEL 9 and its rebuilds) and musl ones (Alpine) take the `.flatpak`, which brings its own
+  libraries: installing it fetches the GNOME runtime from Flathub. Install a package with
+  `sudo apt install ./Legato_…_amd64.deb`, `sudo dnf install ./Legato-….x86_64.rpm`,
+  `sudo zypper install ./Legato-….x86_64.rpm` or `flatpak install --user ./Legato_…_x86_64.flatpak`; an AppImage needs
+  only to be made executable. The AppImage updates itself; the others only say a new version is out.
 - **Android**: the APK is in the releases, as a Beta (the newest one is on the `beta` release). Connect Spotify opens
   Exportify in your browser, then takes the export file you saved. This way is not yet tried on a phone.
 - **Backups**: Add from a backup (Settings › Library and storage) merges a backup file into your library, removing
