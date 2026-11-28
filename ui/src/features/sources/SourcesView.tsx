@@ -8,7 +8,7 @@ import { DiscordAccount } from './DiscordAccount'
 import { AppleImport } from '../add/AppleConnect'
 import { openAppInfo } from '../add/phoneMic'
 import { MUSIC_REFUSED, phoneFolders, withPhone } from '../add/phoneMusic'
-import { SpotifyImport } from '../add/SpotifyConnect'
+import { ANY_ACCOUNT, PhoneSpotifyWays, SpotifyImport } from '../add/SpotifyConnect'
 import { useScan } from '../library/scanProgress'
 import { accountKey, api, type Direction, type PlexPin, type PlexServer, type ServerExposure, type ServerKind, type ServerStatus, type YtmAccount } from '../../shared/api'
 import { useGoogleAccounts } from './google'
@@ -116,17 +116,25 @@ function ServiceRow({ service }: { service: 'spotify' }) {
     if (!(await ask({ title: tr('Also remove what Spotify brought?'), body: body.join('\n'), ok: tr('Remove'), cancel: tr('Keep') }))) return
     await api.removeSpotifyImports().then(refresh, (e: unknown) => useStore.setState({ error: String(e) }))
   }
+  const connect = () => go({ name: 'settings', section: 'sources', wizard: service })
+  // A phone not connected: Exportify's way under the line, the key after it.
+  const phoneWays = phoneApp && !connected
   return (
     <div data-setting={sourceLabel[service]} className={`flex flex-col gap-3 border-b border-line-soft px-4 py-3.5 ${selected ? 'bg-bg' : ''}`}>
-      <AccountLine on={connected} icon={<SourceIcon source={service} size={16} />} title={sourceLabel[service]} pitch={tr(guides[service].pitch)} state={connected ? tr('Connected') : tr('Not connected')}>
+      <AccountLine on={connected} icon={<SourceIcon source={service} size={16} />} title={sourceLabel[service]} pitch={tr(phoneWays ? ANY_ACCOUNT : guides[service].pitch)} state={connected ? tr('Connected') : tr('Not connected')}>
         {connected ? (
           <Button variant="ghost" disabled={busy} onClick={() => void leave()}>
             {tr('Disconnect')}
           </Button>
         ) : (
-          <Button onClick={() => go({ name: 'settings', section: 'sources', wizard: service })}>{tr('Connect')}</Button>
+          !phoneWays && <Button onClick={connect}>{tr('Connect')}</Button>
         )}
       </AccountLine>
+      {phoneWays && (
+        <div className="ms-13 @max-lg:ms-0">
+          <PhoneSpotifyWays ownKey={tr(guides[service].pitch)} onOwnKey={connect} />
+        </div>
+      )}
       {connected && (
         <div className="ms-13 @max-lg:ms-0">
           <DirectionPicker service={sourceLabel[service]} value={dirs.spotify ?? 'both'} onChange={(d) => setDir('spotify', d)} receives={false} />

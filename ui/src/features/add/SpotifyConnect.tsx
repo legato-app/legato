@@ -182,16 +182,47 @@ function SpotifyFile() {
   )
 }
 
-/** On the phone, a window of the app for Exportify would cover it with no way back (FromPc): it opens in the browser,
- *  and the file saved there is picked here. */
-export function SpotifyConnect() {
+/** What Exportify's way gives, said wherever it is offered. */
+export const ANY_ACCOUNT = msg('Import your playlists and Liked Songs, private ones too, with any free account.')
+
+/** A phone's Exportify way: a window of the app for it would cover the app with no way back (FromPc), so it opens in the
+ *  browser, and the file saved there is picked here. */
+function PhoneExportify({ className = '' }: { className?: string }) {
   return (
-    <Card icon={SpotifyLogo} title={tr('Connect Spotify')} sub={tr('Import your playlists and Liked Songs, private ones too, with any free account.')}>
-      <span className="mt-auto flex flex-wrap gap-2">
-        {phoneApp ? <Button onClick={() => void openUrl(EXPORTIFY).catch(notifyError)}>{tr('Open Exportify')}</Button> : <SpotifyImport label={tr('Connect')} />}
+    <>
+      <span className={`flex flex-wrap gap-2 ${className}`}>
+        <Button onClick={() => void openUrl(EXPORTIFY).catch(notifyError)}>{tr('Open Exportify')}</Button>
         <SpotifyFile />
       </span>
-      {phoneApp && <p className="text-xs text-ink-3">{tr('Exportify is a free open-source tool, not ours. It opens in your browser: sign in with Spotify there, export your lists to a file, then come back here and choose that file.')}</p>}
+      <p className="text-xs text-ink-3">{tr('Exportify is a free open-source tool, not ours. It opens in your browser: sign in with Spotify there, export your lists to a file, then come back here and choose that file.')}</p>
+    </>
+  )
+}
+
+/** A phone's Spotify row in Settings › Accounts, not connected: Exportify first (any account), then your own key. */
+export function PhoneSpotifyWays({ ownKey, onOwnKey }: { ownKey: string; onOwnKey: () => void }) {
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <PhoneExportify />
+      <p className="text-xs text-ink-2">{ownKey}</p>
+      <Button variant="ghost" onClick={onOwnKey}>
+        {tr('Connect')}
+      </Button>
+    </div>
+  )
+}
+
+export function SpotifyConnect() {
+  return (
+    <Card icon={SpotifyLogo} title={tr('Connect Spotify')} sub={tr(ANY_ACCOUNT)}>
+      {phoneApp ? (
+        <PhoneExportify className="mt-auto" />
+      ) : (
+        <span className="mt-auto flex flex-wrap gap-2">
+          <SpotifyImport label={tr('Connect')} />
+          <SpotifyFile />
+        </span>
+      )}
     </Card>
   )
 }
