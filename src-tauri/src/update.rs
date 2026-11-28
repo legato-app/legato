@@ -391,7 +391,7 @@ mod tests {
     fn linux_feeds_both_updater_files_without_holding_the_others_back() {
         let release = include_str!("../../.github/workflows/release.yml").replace("\r\n", "\n");
         let jobs: Vec<&str> = release.lines().filter(|line| line.trim_start().starts_with("needs:") && line.contains("linux")).collect();
-        assert_eq!(jobs, ["    needs: [release, lite-attach, linux]"], "only the attach job waits for Linux");
+        assert_eq!(jobs, ["    needs: linux", "    needs: [release, lite-attach, linux, flatpak]"], "only the .flatpak and attach jobs wait for Linux");
         assert!(release.contains(r#""latest.json Legato" "latest-lite.json Legato.Lite""#));
         // The AppImage packs the build machine's GStreamer plugins: PulseAudio's output among them, in both workflows.
         assert!([release.as_str(), include_str!("../../.github/workflows/linux-trial.yml")].iter().all(|workflow| workflow.contains("gstreamer1.0-libav gstreamer1.0-pulseaudio")));
@@ -416,6 +416,23 @@ mod tests {
         for package in ["deb", "rpm"] {
             assert_eq!(lite["bundle"]["linux"][package].get("files"), Some(&serde_json::Value::Null), "the Lite .{package} owns no file of the full app's");
         }
+    }
+
+    #[test]
+    fn the_flatpak_is_repacked_from_the_release_under_one_id() {
+        let release = include_str!("../../.github/workflows/release.yml").replace("\r\n", "\n");
+        let manifest = include_str!("../../packaging/flatpak/io.github.legato_app.legato.yml");
+        let metainfo = include_str!("../../packaging/flatpak/io.github.legato_app.legato.metainfo.xml");
+        // The build's container holds the runtime the manifest names.
+        assert!(manifest.contains("runtime-version: '51'") && release.contains("image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51"));
+        assert!(manifest.starts_with('#') && manifest.contains("\nid: io.github.legato_app.legato"));
+        assert!(metainfo.contains("<id>io.github.legato_app.legato</id>") && metainfo.contains(">io.github.legato_app.legato.desktop</launchable>"));
+        // The sign-ins' service by name, never the whole home folder.
+        assert!(manifest.contains("--talk-name=org.freedesktop.secrets") && !manifest.contains("--filesystem=home") && !manifest.contains("--filesystem=host"));
+        // The full app's package only, and under a name `linux-attach` picks up.
+        assert!(release.contains("deb=$(ls linux/Legato_*.deb)") && release.contains("name: linux-flatpak-${{ matrix.arch }}"));
+        // Another's action, at one commit.
+        assert!(release.contains("flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3"));
     }
 
     #[test]

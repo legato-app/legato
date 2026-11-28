@@ -1,0 +1,47 @@
+# Legato as a .flatpak, repacked from the release's full .deb (release.yml `flatpak`, which puts it beside this file as
+# legato.deb and clones flathub/shared-modules here). The Flatpak id is not the app's identifier: the app stays
+# app.legato.desktop, its data under ~/.var/app/<id>/. Flathub builds from source only: it takes another manifest.
+id: io.github.legato_app.legato
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+command: legato
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # PipeWire serves it too.
+  - --socket=pulseaudio
+  # Sign-ins: the keyring crate speaks Secret Service on the bus itself.
+  - --talk-name=org.freedesktop.secrets
+  # The notification area icon.
+  - --talk-name=org.kde.StatusNotifierWatcher
+  # The local library. Another folder: `flatpak override --user --filesystem=<folder> io.github.legato_app.legato`.
+  - --filesystem=xdg-music:ro
+modules:
+  - shared-modules/libayatana-appindicator/libayatana-appindicator-gtk3.json
+  - name: legato
+    buildsystem: simple
+    sources:
+      - type: file
+        path: legato.deb
+      - type: file
+        path: io.github.legato_app.legato.metainfo.xml
+    # Flatpak exports only the files named after the id.
+    build-commands:
+      - ar -x legato.deb
+      - tar -xf data.tar.*
+      - install -Dm755 usr/bin/legato /app/bin/legato
+      # The app's resources, where it looks for them from /app/bin.
+      - install -Dm644 usr/lib/Legato/third-party-licenses.html /app/lib/Legato/third-party-licenses.html
+      - install -Dm644 usr/share/applications/Legato.desktop /app/share/applications/io.github.legato_app.legato.desktop
+      - desktop-file-edit --set-icon=io.github.legato_app.legato /app/share/applications/io.github.legato_app.legato.desktop
+      - |
+        for icon in usr/share/icons/hicolor/*/apps/legato.png; do
+          size=$(basename "$(dirname "$(dirname "$icon")")")
+          install -Dm644 "$icon" "/app/share/icons/hicolor/$size/apps/io.github.legato_app.legato.png"
+        done
+      - install -Dm644 usr/share/mime/packages/app.legato.desktop.xml /app/share/mime/packages/io.github.legato_app.legato.xml
+      - install -Dm644 io.github.legato_app.legato.metainfo.xml /app/share/metainfo/io.github.legato_app.legato.metainfo.xml

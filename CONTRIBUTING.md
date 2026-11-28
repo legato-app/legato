@@ -121,7 +121,9 @@ Updates (the `updateChannel` setting, kept per PC, not synced):
   `ubuntu-22.04-arm`) build an AppImage, a .deb and an .rpm of both editions, without write access; the AppImages are signed with
   the same key. `linux-attach` then puts the files on `vX.Y.Z` and adds `linux-x86_64` / `linux-aarch64` to
   `latest.json` and `latest-lite.json` (`scripts/linux-feed.mjs`), there and on `beta`. A Linux failure holds neither
-  Windows nor Android back. A .deb or .rpm installs nothing by itself: it opens the new release's page. As for the Lite, promote
+  Windows nor Android back. A .deb or .rpm installs nothing by itself: it opens the new release's page. The `flatpak`
+  jobs then repack each architecture's full .deb into a `.flatpak` (`packaging/flatpak`), attached the same way; it
+  fetches the GNOME runtime from Flathub when installed, and nothing is submitted to Flathub. As for the Lite, promote
   once the release run is over.
 - **Phones** follow Beta: each Beta's APK is what the Android app offers (Settings › About, a toast), downloaded when
   the user taps Update and installed by Android's installer. Stable carries no APK yet. The website's Android link is

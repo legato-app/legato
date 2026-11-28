@@ -15,5 +15,10 @@ dist
 /graphify-out
 /.claude/worktrees
 
+# What the .flatpak build puts beside its manifest (release.yml `flatpak`).
+/packaging/flatpak/legato.deb
+/packaging/flatpak/shared-modules
+/packaging/flatpak/.flatpak-builder
+
 # The owner's private session reports (the repo is public).
 docs/notes/report*.md

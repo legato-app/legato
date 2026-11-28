@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What a software centre says of Legato's .flatpak. @VERSION@ and @DATE@: filled by release.yml's `flatpak` job. -->
+<component type="desktop-application">
+  <id>io.github.legato_app.legato</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary=https://github.com/legato-app/legato/blob/master/LICENSE</project_license>
+  <name>Legato</name>
+  <summary>One player for all your music</summary>
+  <developer id="io.github.legato_app">
+    <name>Legato</name>
+  </developer>
+  <description>
+    <p>
+      Legato plays YouTube, your music servers and your own files in one player, and brings in your Spotify playlists.
+    </p>
+    <p>No server of ours: your library stays on your computer.</p>
+  </description>
+  <launchable type="desktop-id">io.github.legato_app.legato.desktop</launchable>
+  <url type="homepage">https://legato-app.github.io/legato/</url>
+  <url type="bugtracker">https://github.com/legato-app/legato/issues</url>
+  <url type="vcs-browser">https://github.com/legato-app/legato</url>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://legato-app.github.io/legato/shots/library-dark.webp</image>
+      <caption>The library</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://legato-app.github.io/legato/shots/karaoke-dark.webp</image>
+      <caption>Lyrics that follow the song</caption>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="@VERSION@" date="@DATE@" />
+  </releases>
+</component>

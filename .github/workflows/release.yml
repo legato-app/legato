@@ -491,10 +491,85 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  # The full app as a .flatpak, repacked from the .deb `linux` built, for each processor. Flathub gets nothing from here.
+  flatpak:
+    needs: linux
+    if: ${{ !cancelled() && needs.linux.result != 'skipped' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+          - arch: aarch64
+            runner: ubuntu-22.04-arm
+    runs-on: ${{ matrix.runner }}
+    # The GNOME runtime and SDK the manifest names, already installed. flatpak-builder needs the privileges.
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-${{ matrix.arch }}
+          path: linux
+
+      - name: The runtime has the web view
+        shell: bash
+        run: |
+          runtime=$(flatpak info --show-location org.gnome.Platform//51)
+          if [ -z "$(find "$runtime/files/lib" -name 'libwebkit2gtk-4.1.so.0')" ]; then
+            echo "::error::org.gnome.Platform 51 has no WebKitGTK 4.1"
+            exit 1
+          fi
+
+      - name: The package to repack
+        id: package
+        shell: bash
+        run: |
+          deb=$(ls linux/Legato_*.deb)
+          name=$(basename "$deb")
+          version=${name#Legato_}
+          version=${version%_*}
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          cp "$deb" packaging/flatpak/legato.deb
+          sed -i "s/@VERSION@/$version/; s/@DATE@/$(date -u +%F)/" packaging/flatpak/io.github.legato_app.legato.metainfo.xml
+          # The tray library's build, as Flathub shares it, at one commit.
+          git clone --filter=blob:none --no-checkout https://github.com/flathub/shared-modules packaging/flatpak/shared-modules
+          git -C packaging/flatpak/shared-modules -c safe.directory='*' checkout 34add58f536223b780a3c9f077980cdaa51fc81f
+
+      # No cache in the privileged run, as in `linux`. Installing the bundle fetches its runtime from Flathub.
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3 # v6.8
+        with:
+          manifest-path: packaging/flatpak/io.github.legato_app.legato.yml
+          bundle: Legato_${{ steps.package.outputs.version }}_${{ matrix.arch }}.flatpak
+          arch: ${{ matrix.arch }}
+          repository-url: https://dl.flathub.org/repo/flathub.flatpakrepo
+          cache: false
+          restore-cache: false
+          upload-artifact: false
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-flatpak-${{ matrix.arch }}
+          path: Legato_${{ steps.package.outputs.version }}_${{ matrix.arch }}.flatpak
+          if-no-files-found: error
+          retention-days: 3
+
   # What Linux built, onto the versioned release, then into its updater files and Beta's. After `lite-attach`, which
-  # writes latest-lite.json. Runs once the Windows release is there, even if the Lite or one architecture failed.
+  # writes latest-lite.json. Runs once the Windows release is there, even if the Lite, the .flatpak or one architecture
+  # failed.
   linux-attach:
-    needs: [release, lite-attach, linux]
+    needs: [release, lite-attach, linux, flatpak]
     if: ${{ !cancelled() && needs.release.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
