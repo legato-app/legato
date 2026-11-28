@@ -153,6 +153,17 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined
 // Audiobooks turned on or off, a folder marked: songs to read again once saved.
 let booksChanged = false
 
+const save = (settings: Settings) =>
+  api
+    .saveSettings(settings)
+    .then(async () => {
+      if (!booksChanged) return
+      booksChanged = false
+      // Rust judges the songs again once the setting is saved: read them.
+      await useStore.getState().refreshChanged()
+    })
+    .catch((e) => useStore.setState({ error: String(e) }))
+
 export const useSettings = create<SettingsState>((set, get) => ({
   settings: DEFAULTS,
   systemDark: systemDark.matches,
@@ -171,13 +182,15 @@ export const useSettings = create<SettingsState>((set, get) => ({
   async reload() {
     clearTimeout(saveTimer)
     const held = get().settings.customThemes
-    const s = sanitize(await api.loadSettings().catch(() => null))
+    const arrived = sanitize(await api.loadSettings().catch(() => null))
+    const customThemes = withKeptScripts(arrived.customThemes, held)
+    const restored = customThemes !== arrived.customThemes
+    const s = restored ? { ...arrived, customThemes } : arrived
     set({ settings: s })
     apply(s)
     sorts(s)
-    // Saved again at once, so the script travels back to the other PCs.
-    const customThemes = withKeptScripts(s.customThemes, held)
-    if (customThemes !== s.customThemes) get().update({ customThemes })
+    // Saved without update's pause, so the script travels back to the other PCs: quitting meanwhile would lose it.
+    if (restored) await save(s)
   },
 
   // Applied at once, saved after a short pause (sliders fire many updates).
@@ -188,19 +201,7 @@ export const useSettings = create<SettingsState>((set, get) => ({
     set({ settings: s })
     apply(s)
     clearTimeout(saveTimer)
-    saveTimer = setTimeout(
-      () =>
-        api
-          .saveSettings(s)
-          .then(async () => {
-            if (!booksChanged) return
-            booksChanged = false
-            // Rust judges the songs again once the setting is saved: read them.
-            await useStore.getState().refreshChanged()
-          })
-          .catch((e) => useStore.setState({ error: String(e) })),
-      400,
-    )
+    saveTimer = setTimeout(() => save(s), 400)
   },
 
   current: (theme = get().settings.theme) => resolveTheme({ ...get().settings, theme }, systemDark.matches, systemAccent, get().coverAccent),
