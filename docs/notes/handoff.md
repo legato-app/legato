@@ -7,48 +7,41 @@ Where the work stands, for a session with no history here. Rewrite it, short, wh
 changes; older versions are in git. Updated 2026-11-28, window 7.
 
 ## Where things stand
-- **Beta v1.2.552 is out**: master = `a7361874`, released 2026-11-28 14:56Z, every release job green. It carries the Lite
-  AppImages (amd64, aarch64), the Lite and full `.deb` (amd64, arm64), the Windows installers, the `.msi` and the Android
-  APK. It has **no full-edition AppImage**: `4f772292`, on platforms, fixes it for the next Beta. The Beta before it:
-  v1.2.456 (`23ce8341`).
-- **platforms** on origin = `7f71970a`. Push `platforms` after each reviewed lot (no release). master only by push, on the
-  owner's word.
-- **Local, not pushed**: the Flatpak and AUR packaging (`ca1ceb7b` to `f1669dc1`) and the docs commits after them. Opus has
-  not reviewed these four yet (Next 2).
-- **Linux trial**: the CLI part ran in the owner's Linux environment, on the full `.deb` of 1.2.552; details in the
-  private note. The UI part is still to try (Next 1).
-- **Theme code, slices 1 and 2**: slice 2 is committed (`03d4e010`, `7003ddbe`); Sonnet's tests passed (46 Rust, clippy,
-  37 Vitest) and Opus found no MED left. Review notes are in `report-inbox.md`.
-- **On platforms, not in v1.2.552**: Linux 4's filter fixes and Linux 6 (`ef89862f`, `42ab7c2f`, `20a42e28`), the `.lmix`
-  (`025ca068`), Linux 5's packages fix and `.deb` fixes (`4f772292`, `d0de3c42`), the `.rpm` bundle and its site rows,
-  and the distro list (`33823ad8` to `7f71970a`); rearrange slices 4 to 7 (`295442be` to `b0736187`; 7 is the docs, the
-  Figma pages are open); Spotify on the phone, step M (`1674fb72`); theme code slices 1 and 2 (`b41c4fc0`: a `script`
-  block is kept as it came, never run; `03d4e010`, `7003ddbe`); the design updates and docs.
-- **Not tried for real**: Linux beyond the CLI run (no UI pass yet; no full AppImage in v1.2.552), Spotify on the phone,
-  Add from a backup, the swapped-title fix on a second PC, Lite 9-10, the rearrange mode on a real window, the theme
-  `script` block.
+- **Beta v1.2.552 is out**: master = `a7361874`, released 2026-11-28 14:56Z, every release job green. It has **no
+  full-edition AppImage**; the next Beta brings it. The Beta before it: v1.2.456 (`23ce8341`).
+- **platforms** on origin = `746f3ddd`. It holds the Flatpak sandbox fix (`b25c3744`), profiles slices 1 and 2
+  (`a92554a4` to `746f3ddd`), the rpm, Flatpak and AUR packaging, and the site fix. Push after each reviewed lot, no
+  release. master only by push, on the owner's word.
+- **Local, not reviewed**: profiles slice 3 (`da0aa2b0`, `d355a9be`).
+- **Linux trial build**: green on `93f393cd` with the full AppImage built (the `linux-trial` workflow). The artifact is
+  about 299 MB. The CLI part of the trial ran in the owner's Linux environment; the UI part is still to try.
+- **Theme code, slices 1 and 2**: on origin, not in any release. Slice 2 was reviewed by Opus with no MED left; the
+  review notes are in `report-inbox.md`.
+- **Not in v1.2.552**: Linux 4's filter fixes and Linux 6, the `.lmix`, Linux 5's packages and `.deb` fixes, the Linux
+  formats, rearrange slices 4 to 7 (slice 7 is the docs; the Figma pages are open), Spotify on the phone step M
+  (`1674fb72`), theme code slices 1 and 2, profiles.
+- **Not tried for real**: Linux UI (no full AppImage run yet), the `.rpm`, the `.flatpak`, the AUR packages, Spotify on
+  the phone, Add from a backup, the swapped-title fix on a second PC, Lite 9-10, the rearrange mode on a real window,
+  the theme `script` block, profiles.
 
 ## Next, in order
-1. **Linux trial, UI part.** The CLI run (see the private note) started the app, handed a second launch to the running
-   instance, registered MPRIS, brought up the secret service and downloaded the shield's lists. Still to try: YouTube
-   signed out (search, play, pause, seek, next), local files in ~/Music, Settings › Privacy hosts, Settings › About (no
-   auto-update switch on `.deb`, an update notice instead), launch at startup, close quits. The CLI run did not prove the
-   MPRIS media panel, autostart or the system tray (no tray in that environment). Whether that is enough for "Linux fully
-   tried for real" is the owner's call.
-2. **Opus reviews the four local commits** (`ca1ceb7b` to `f1669dc1`: the Flatpak sandbox, the `.flatpak` job, the site
-   rows, the AUR packages). Then push `platforms`.
-3. **Check the formats in the next Beta**: the `.rpm`'s dependencies on both arches and one install; the `.flatpak` built,
-   installed and run; `makepkg` on the AUR packages. Then the owner's Flathub and AUR submissions (Waiting on the owner).
-4. **Next Beta**, on the owner's word: it carries the full AppImage (`4f772292`), Spotify step M (`1674fb72`), the Linux
-   formats so far and theme slices 1 and 2.
-5. **Stable**, after the Linux formats and the Linux trial: the owner's word, the strict gate (release-check skill), then
+1. **Opus reviews profiles slice 3** (`da0aa2b0`, `d355a9be`), then push `platforms`.
+2. **Linux trial, UI part**: the owner downloads the trial AppImage artifact and tries YouTube signed out (search, play,
+   pause, seek, next), local files in ~/Music, Settings › Privacy hosts, Settings › About (an update notice, no auto-update
+   switch on `.deb`), launch at startup, close quits. The CLI run did not prove the MPRIS media panel, autostart or the
+   system tray. Whether that is enough for "Linux fully tried for real" is the owner's call.
+3. **Next Beta**, on the owner's word: it brings the full AppImage (`4f772292`), Spotify on the phone (`1674fb72`), the
+   rpm, the Flatpak, the AUR files, the site hero fix, theme slices 1 and 2, profiles slices 1 and 2. Then check the
+   formats: the `.rpm`'s dependencies on both arches and one install; the `.flatpak` installed and run; `makepkg` on the
+   AUR packages.
+4. **Stable**, not before about 2 Dec (three days of Beta): the owner's word, the strict gate (release-check skill), then
    the white-hat pass.
-6. **macOS release** (plan-v2 item 19), after the Stable: the shield on WKWebView first (`src-tauri/src/lib.rs` has it for
-   Windows and Linux only). No Mac here, so it ships as an untested Beta, on its own branch `macos`, never mixed into the
-   next Beta.
-7. **Profiles, slice 1** (plan-v2, `M-L`): `crates/core/src/profiles.rs`, pure Rust, no callers.
-8. **Figma pages for the rearrange mode**, light and dark (plan-v2 line; needs the owner's Figma open).
-9. **Theme code, slices 3 and up**, only after the Stable that carries slice 1 (plan-v2:1164).
+5. **macOS release** (plan-v2 item 19), after the Stable: an Opus brief is in progress. The shield on WKWebView comes
+   first (`src-tauri/src/lib.rs` has it for Windows and Linux only). No Mac here, so it ships as an untested Beta, on its
+   own branch `macos`, never mixed into the next Beta.
+6. **Profiles, slices 4 and up** (plan-v2, `M-L`).
+7. **Figma pages for the rearrange mode**, light and dark (plan-v2 line; needs the owner's Figma open).
+8. **Theme code, slices 3 and up**, only after the Stable that carries slice 1 (plan-v2:1164).
 
 Open LOWs, to clear with the next lot that touches them:
 - "Eight calls" remains in plan-v2 (the profiles text).
@@ -62,9 +55,10 @@ Open LOWs, to clear with the next lot that touches them:
 
 ## Waiting on the owner
 - The next Beta: a push to master, on their word.
-- The Flathub submission (their GitHub account) and the AUR packages (their AUR account).
-- Apple signing (their Apple Developer account) for the macOS release.
+- The trial AppImage artifact (about 299 MB): download and try the UI part (Next 2).
 - The white-hat pass before the Stable: the owner's word on when it runs.
+- Flathub: the owner's own submission, in person, never an agent. The AUR packages: their AUR account.
+- Apple signing (their Apple Developer account, $99 a year) for the macOS release.
 - A decision to know, not to make: refusing a `theme.` id in a plugin manifest narrows a rule inside API 2. No known
   plugin is touched, and `plugins.md` says so. Opus accepts it.
 - The two bench runs: `node scripts/bench.mjs --skip-build`, then `node scripts/bench.mjs --lite --skip-build`, about
