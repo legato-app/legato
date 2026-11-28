@@ -690,7 +690,7 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
           the Unix socket `$XDG_RUNTIME_DIR/discord-ipc-0` (cut in the Lite). Device name (`devices.rs`) → host name.
       - Packages and updates: AppImage (the only format Tauri's updater updates) + .deb (no apt repository of ours, no
         server: the app says "new version, download it" instead of installing; `update.rs` knows the install type). No
-        .rpm or Flatpak in v1 (Flathub builds by a third party: decide later). `latest.json` gains `linux-x86_64` and
+        .rpm or Flatpak in v1 (superseded 2026-11-28: formats 8 and 9 below). `latest.json` gains `linux-x86_64` and
         `linux-aarch64` (tauri-action adds them; older Windows versions ignore them). `latest-lite.json`: the `lite` job's
         script merges the platforms. `promote.mjs` unchanged (`withNotes` already requires url and signature everywhere).
         Same signing key.
@@ -719,6 +719,20 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
         6 `S` [x] Built 2026-11-28, the site not seen with Linux files (none released yet): downloads per edition and
           processor once the latest Stable release lists them, privacy rows, architecture, development, CONTRIBUTING.
         7 `S` Measure the Lite on a small aarch64 machine (RAM, CPU while playing) against the Windows target.
+      - Formats and LOWs after slice 7 (the owner, 2026-11-28: every Linux format, then the Stable). Each its own commit,
+        Opus reviews the workflow YAML; Flathub and AUR are submitted from the owner's accounts.
+        8 `M` [ ] `rpm` bundle in the release job, full and Lite, x86_64 and aarch64; its rows in `site/components/latest.ts`
+          and the site's download list.
+        9 `L` [ ] `.flatpak` bundle built in CI, x86_64 and aarch64 (GNOME runtime, keyring through the portal, the
+          `.deb`-style update notice instead of auto-update), attached to the release. The privacy rows stay true: Flathub
+          serves the file, not the app.
+        10 `S` [ ] `packaging/aur/PKGBUILD` (legato-bin, from the release, both arches).
+        11 `S` [ ] The site and the README say which distros work: glibc 2.35+, WebKitGTK 4.1 (Ubuntu 22.04+, Debian 12+,
+          Fedora 36+). Out of reach: Alpine (musl), Snap (an account), NixOS (appimage-run).
+        12 `S` [ ] LOW: the `.deb`'s `Categories=` is empty (no `bundle.category` in `tauri.conf.json`): set
+          `"category": "Music"` and `shortDescription` (for `Comment=`).
+        13 `S` [ ] LOW: `Gtk-CRITICAL gtk_widget_get_scale_factor` and `Gdk-CRITICAL gdk_seat_get_keyboard` at every start on
+          a Wayland seat, in the first trial run. Harmless so far: check on a real desktop.
       - To decide alone (2026-11-27, Opus): AppImage + .deb only; no plain text without a keyring; no global shortcuts under
         Wayland; aarch64 from the first release.
       - Not tried for real: everything. There is no Linux on the PC used for the design; the embed, codecs, MPRIS, tray and
