@@ -97,8 +97,7 @@ pub fn web_view(app: &AppHandle, label: &str, page: WebviewUrl) -> tauri::webvie
 #[cfg(any(desktop, test))]
 fn remember(root: &Path, id: &str) -> Result<()> {
     let (mut profiles, _) = listed(root);
-    anyhow::ensure!(profiles.launch(Some(id)) == id, "No such profile");
-    profiles.last = id.into();
+    profiles.set_last(id)?;
     // Written beside, then put in place: a torn file would count as damaged for good.
     let part = root.join(format!("{}.part", profiles::FILE));
     std::fs::write(&part, profiles.to_json()?)?;
@@ -192,8 +191,8 @@ mod tests {
         assert_eq!(launched(root, &[]).0, other);
 
         // The last one gone: the first.
-        profiles.last = "0123456789abcdef".into();
-        std::fs::write(root.join(profiles::FILE), profiles.to_json().unwrap()).unwrap();
+        let gone = std::fs::read_to_string(root.join(profiles::FILE)).unwrap().replace(&format!("\"last\": \"{other}\""), "\"last\": \"0123456789abcdef\"");
+        std::fs::write(root.join(profiles::FILE), gone).unwrap();
         assert_eq!(launched(root, &[]).0, MAIN);
     }
 

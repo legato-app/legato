@@ -68,8 +68,8 @@ pub struct Problem {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Profiles {
     pub profiles: Vec<Profile>,
-    /// The profile to open at the next launch.
-    pub last: String,
+    /// The profile to open at the next launch (`set_last`). A `last` of another shape stays in `extra`, this at `MAIN`.
+    last: String,
     /// Entries this version couldn't use, written back as they came.
     unread: Vec<Value>,
     /// Keys beside `profiles` and `last`, written back as they came.
@@ -114,8 +114,11 @@ impl Profiles {
             problems.push(Problem { what: "profiles file has no list", detail: String::new() });
             return (read, problems);
         };
-        if let Some(Value::String(last)) = file.remove("last") {
-            read.last = last;
+        match file.remove("last") {
+            Some(Value::String(last)) => read.last = last,
+            // A newer version's own shape: back as it came.
+            Some(other) => drop(file.insert("last".into(), other)),
+            None => {}
         }
         read.extra = file;
         let mut listed: Vec<Profile> = Vec::new();
@@ -157,7 +160,7 @@ impl Profiles {
         }
         entries.extend(self.unread.iter().cloned());
         file.insert("profiles".into(), Value::Array(entries));
-        file.insert("last".into(), self.last.clone().into());
+        file.entry("last").or_insert_with(|| self.last.clone().into());
         Ok(serde_json::to_string_pretty(&file)?)
     }
 
@@ -165,6 +168,15 @@ impl Profiles {
     pub fn launch(&self, asked: Option<&str>) -> &str {
         let wanted = asked.unwrap_or(&self.last);
         self.profiles.iter().map(|profile| profile.id.as_str()).find(|id| *id == wanted).unwrap_or(MAIN)
+    }
+
+    /// Keeps `id`, a listed profile, as the one to open next. A `last` this version couldn't read gives way: the pick
+    /// is the user's.
+    pub fn set_last(&mut self, id: &str) -> Result<()> {
+        ensure!(self.profiles.iter().any(|profile| profile.id == id), "No such profile");
+        self.extra.remove("last");
+        self.last = id.into();
+        Ok(())
     }
 
     /// A new profile, with an id and uid of its own.
@@ -320,6 +332,20 @@ mod tests {
         assert_eq!(problems, vec![Problem { what: "a profile not read", detail: String::new() }; 2]);
         let written: Value = serde_json::from_str(&profiles.to_json().unwrap()).unwrap();
         assert_eq!(written, newer);
+    }
+
+    #[test]
+    fn a_last_that_isnt_text_stays_until_a_profile_is_picked() {
+        let newer = json!({ "profiles": [{ "id": "main" }], "last": { "id": ID, "since": 3 } });
+        let (mut profiles, problems) = read(&newer);
+        assert_eq!((profiles.launch(None), problems.len()), (MAIN, 0));
+        profiles.add("Sam", DEFAULT_COLOR).unwrap();
+        let written = |profiles: &Profiles| serde_json::from_str::<Value>(&profiles.to_json().unwrap()).unwrap()["last"].clone();
+        assert_eq!(written(&profiles), newer["last"]);
+        assert!(profiles.set_last(ID).is_err());
+        assert_eq!(written(&profiles), newer["last"]);
+        profiles.set_last(MAIN).unwrap();
+        assert_eq!(written(&profiles), json!(MAIN));
     }
 
     #[test]
