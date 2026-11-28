@@ -398,14 +398,24 @@ mod tests {
         // The .deb brings the libraries the binary links, under either of their names (before and after Ubuntu 24.04).
         let linux = include_str!("../tauri.linux.conf.json");
         assert!(linux.contains(r#""libasound2t64 | libasound2", "libssl3t64 | libssl3""#));
+        // The .rpm asks for them by soname: Fedora and openSUSE name the packages differently, both provide these.
+        for library in ["libwebkit2gtk-4.1.so.0", "libgtk-3.so.0", "libayatana-appindicator3.so.1", "libasound.so.2", "libssl.so.3"] {
+            assert!(linux.contains(&format!(r#""{library}()(64bit)""#)), "{library}");
+        }
         // The full app's packages are copied out before the Lite's build, which writes to the same folders.
         let step = |text: &str| release.find(text).unwrap_or_else(|| panic!("{text}"));
-        let full = step("take target/release/bundle/appimage/Legato_*.AppImage target/release/bundle/deb/Legato_*.deb");
-        assert!(step("pnpm tauri build --bundles appimage,deb") < full && full < step("--config src-tauri/tauri.lite-linux.conf.json"));
-        assert!(step(r#"take "target/release/bundle/appimage/Legato Lite_"*.AppImage "target/release/bundle/deb/Legato Lite_"*.deb"#) > full);
-        // Two .deb packages can't own the same file.
+        let full = step("take target/release/bundle/appimage/Legato_*.AppImage target/release/bundle/deb/Legato_*.deb target/release/bundle/rpm/Legato-*.rpm");
+        assert!(step("pnpm tauri build --bundles appimage,deb,rpm") < full && full < step("--config src-tauri/tauri.lite-linux.conf.json"));
+        assert!(step(r#"take "target/release/bundle/appimage/Legato Lite_"*.AppImage "target/release/bundle/deb/Legato Lite_"*.deb "target/release/bundle/rpm/Legato Lite-"*.rpm"#) > full);
+        // A failed Lite build holds nothing back: what was taken is signed, then uploaded, and only once signed.
+        assert!(release.contains("        id: sign\n        if: ${{ !cancelled() }}\n"));
+        assert!(release.contains("      - uses: actions/upload-artifact@v7\n        if: ${{ !cancelled() && steps.sign.outcome == 'success' }}\n        with:\n          name: linux-"));
+        // Two .deb or .rpm packages can't own the same file.
         let lite: serde_json::Value = serde_json::from_str(include_str!("../tauri.lite-linux.conf.json")).unwrap();
         assert_eq!(lite["mainBinaryName"], "legato-lite");
+        for package in ["deb", "rpm"] {
+            assert_eq!(lite["bundle"]["linux"][package].get("files"), Some(&serde_json::Value::Null), "the Lite .{package} owns no file of the full app's");
+        }
     }
 
     #[test]

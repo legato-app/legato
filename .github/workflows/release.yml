@@ -459,13 +459,16 @@ jobs:
               cp "$package" "$out/${name// /.}"
             done
           }
-          pnpm tauri build --bundles appimage,deb --no-sign
-          take target/release/bundle/appimage/Legato_*.AppImage target/release/bundle/deb/Legato_*.deb
-          pnpm tauri build --features lite --config src-tauri/tauri.lite.conf.json --config src-tauri/tauri.lite-linux.conf.json --bundles appimage,deb --no-sign -- --no-default-features
-          take "target/release/bundle/appimage/Legato Lite_"*.AppImage "target/release/bundle/deb/Legato Lite_"*.deb
+          pnpm tauri build --bundles appimage,deb,rpm --no-sign
+          take target/release/bundle/appimage/Legato_*.AppImage target/release/bundle/deb/Legato_*.deb target/release/bundle/rpm/Legato-*.rpm
+          pnpm tauri build --features lite --config src-tauri/tauri.lite.conf.json --config src-tauri/tauri.lite-linux.conf.json --bundles appimage,deb,rpm --no-sign -- --no-default-features
+          take "target/release/bundle/appimage/Legato Lite_"*.AppImage "target/release/bundle/deb/Legato Lite_"*.deb "target/release/bundle/rpm/Legato Lite-"*.rpm
 
-      # The updater installs AppImages only (a .deb's new version is downloaded by hand: desktop.rs).
+      # The updater installs AppImages only (a .deb's or .rpm's new version is downloaded by hand: desktop.rs).
+      # Even after a failed Lite build: what was taken before it is signed and attached, the job still red.
       - name: Sign the AppImages
+        id: sign
+        if: ${{ !cancelled() }}
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -479,7 +482,9 @@ jobs:
             pnpm tauri signer sign --app-version "$VERSION" "$image"
           done
 
+      # Never an unsigned AppImage: the updater files can't take one.
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.sign.outcome == 'success' }}
         with:
           name: linux-${{ matrix.arch }}
           path: ${{ runner.temp }}/linux
