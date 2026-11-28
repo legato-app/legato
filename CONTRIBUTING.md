@@ -123,7 +123,9 @@ Updates (the `updateChannel` setting, kept per PC, not synced):
   `latest.json` and `latest-lite.json` (`scripts/linux-feed.mjs`), there and on `beta`. A Linux failure holds neither
   Windows nor Android back. A .deb or .rpm installs nothing by itself: it opens the new release's page. The `flatpak`
   jobs then repack each architecture's full .deb into a `.flatpak` (`packaging/flatpak`), attached the same way; it
-  fetches the GNOME runtime from Flathub when installed, and nothing is submitted to Flathub. As for the Lite, promote
+  fetches the GNOME runtime from Flathub when installed, and nothing is submitted to Flathub. `linux-attach` also fills
+  the two AUR packages (`packaging/aur`, `scripts/aur.mjs`) and attaches them as `Legato_…_aur.tar.gz`: nothing goes to
+  the AUR by itself. As for the Lite, promote
   once the release run is over.
 - **Phones** follow Beta: each Beta's APK is what the Android app offers (Settings › About, a toast), downloaded when
   the user taps Update and installed by Android's installer. Stable carries no APK yet. The website's Android link is

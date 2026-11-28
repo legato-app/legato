@@ -611,6 +611,19 @@ jobs:
             fi
           done
 
+      # The AUR's PKGBUILDs for this version, one archive on the release. Publishing them there is done by hand.
+      - name: Fill the AUR packages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          node scripts/aur.mjs linux aur
+          if [ -d aur ]; then
+            tar -czf "Legato_${VERSION}_aur.tar.gz" -C aur .
+            gh release upload "v$VERSION" "Legato_${VERSION}_aur.tar.gz" --clobber
+          fi
+
   # The APK onto the versioned release, once the Windows job has made it.
   apk:
     needs: [release, android]
