@@ -79,6 +79,7 @@ pub async fn set_local_folders(state: State<'_, AppState>, folders: Vec<String>)
     // Trust boundary: existing absolute folders only.
     let clean: Vec<String> = folders.into_iter().map(|f| f.trim().to_string()).filter(|f| Path::new(f).is_absolute() && Path::new(f).is_dir()).take(music_core::local::MAX_FOLDERS).collect();
     state.lib().set_setting("folders", &serde_json::json!(clean)).map_err(err)?;
+    crate::profile::give_shared(&state.app, &state.lib());
     folders::watch(&state.app, &clean);
     rescan(&state, clean).await
 }

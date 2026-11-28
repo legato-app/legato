@@ -371,7 +371,7 @@ async fn load_settings(state: State<'_, AppState>) -> CmdResult<Option<serde_jso
 }
 
 #[tauri::command]
-async fn save_settings(#[cfg_attr(mobile, allow(unused_variables))] app: tauri::AppHandle, state: State<'_, AppState>, settings: serde_json::Value) -> CmdResult<()> {
+async fn save_settings(app: tauri::AppHandle, state: State<'_, AppState>, settings: serde_json::Value) -> CmdResult<()> {
     // Trust boundary: object only, bounded size (custom themes included).
     if !settings.is_object() || settings.to_string().len() > 256 * 1024 {
         return Err("Invalid settings".into());
@@ -380,6 +380,7 @@ async fn save_settings(#[cfg_attr(mobile, allow(unused_variables))] app: tauri::
     let channel = update::Channel::from_ui(state.lib().setting("ui").map_err(err)?.as_ref());
     // Stamped key by key: Sync Mode merges settings by their newest change.
     state.lib().save_ui_settings(&settings, music_core::library::now_ms()).map_err(err)?;
+    profile::give_shared(&app, &state.lib());
     // Update channel picked: the updater looks at the new one now (saved first, it reads the setting).
     #[cfg(desktop)]
     if update::Channel::from_ui(Some(&settings)) != channel
@@ -814,6 +815,8 @@ pub fn run() {
                 // Damaged file (the copy before a migration fails too): say where it is rather than vanish.
                 Err(e) => stop_with(&format!("Legato can't open its library ({e:#}).\n\nThe file is {}; copies made before updates and each day sit next to it (library-before-v*.db, library-daily.db).", opened.library.display())),
             };
+            // The look and sound the profiles share, before anything reads this one's settings.
+            profile::take_shared(app.handle(), &lib);
             // Daily copy of the library, off the startup path (best effort: a full disk mustn't stop the app).
             let db_path = opened.library.clone();
             std::thread::spawn(move || {
@@ -913,7 +916,7 @@ pub fn run() {
                 }
             });
 
-            app.manage(AppState { app: app.handle().clone(), lib: Mutex::new(lib), store: secrets::store(&opened.keychain, &root), open, player: Player::spawn(), shield, art: music_connectors::art::ArtCache::new(root.join("art"), storage::DEFAULT_ART_CAP_MB << 20), cache: Caches::default(), nearby: Arc::new(Mutex::new(NearbyState::Idle)), nearby_task: Mutex::default(), media, media_last: Mutex::default(), tray, playing_artist: Mutex::default(), discord: discord::Discord::spawn() });
+            app.manage(AppState { app: app.handle().clone(), lib: Mutex::new(lib), store: profile::secrets(app.handle(), &root), open, player: Player::spawn(), shield, art: music_connectors::art::ArtCache::new(root.join("art"), storage::DEFAULT_ART_CAP_MB << 20), cache: Caches::default(), nearby: Arc::new(Mutex::new(NearbyState::Idle)), nearby_task: Mutex::default(), media, media_last: Mutex::default(), tray, playing_artist: Mutex::default(), discord: discord::Discord::spawn() });
             // The output device picked in the player menu.
             outputs::apply(&app.state::<AppState>());
             // Reads the library's settings: after AppState.

@@ -4,9 +4,13 @@
 //! always was. Phones have the one profile and never read the file.
 
 use crate::background;
-use anyhow::Result;
-use music_core::profiles::{self, Problem, ProfilePaths, Profiles};
+use anyhow::{Context, Result};
+use music_core::library::Library;
+use music_core::model::SecretStore;
+use music_core::profile_share::{self, Shared, SharedSecrets};
+use music_core::profiles::{self, MAIN, Problem, ProfilePaths, Profiles};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, Wry};
 
 /// What this launch opened.
@@ -62,6 +66,75 @@ pub fn web_data(app: &AppHandle) -> Option<PathBuf> {
     dirs(app).web.or_else(|| app.path().app_local_data_dir().ok().map(|local| local.join("EBWebView")))
 }
 
+/// The open profile's keychain, the shared entries (the music servers' accounts) kept with the first's.
+pub fn secrets(app: &AppHandle, root: &Path) -> Arc<dyn SecretStore> {
+    let identifier = &app.config().identifier;
+    let service = dirs(app).keychain;
+    let own = crate::secrets::store(&service, root);
+    if service == *identifier {
+        return own;
+    }
+    Arc::new(SharedSecrets { own, first: crate::secrets::store(identifier, root) })
+}
+
+/// `shared.json` as it is. None: there is none. An error: there and unreadable, so left alone.
+fn shared_in(root: &Path) -> Result<Option<Shared>> {
+    match std::fs::read_to_string(root.join(profile_share::FILE)) {
+        Ok(text) => Shared::read(&text).map(Some).context("shared.json isn't readable"),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// With one profile there is nothing to share, and nothing is written: everything stays as it always was.
+fn several(root: &Path) -> bool {
+    !cfg!(mobile) && listed(root).0.profiles.len() > 1
+}
+
+/// A profile as it opens: what the profiles share laid over its library. The first one makes the file when there is none.
+fn share_in(root: &Path, id: &str, library: &Library) -> Result<()> {
+    if !several(root) {
+        return Ok(());
+    }
+    match shared_in(root)? {
+        Some(shared) => library.take_shared(&shared, music_core::library::now_ms()),
+        None => share_out(root, id, library),
+    }
+}
+
+/// A profile's shared settings into `shared.json`. Only the first profile makes the file: another's untouched defaults
+/// would reach everyone.
+fn share_out(root: &Path, id: &str, library: &Library) -> Result<()> {
+    if !several(root) {
+        return Ok(());
+    }
+    let Some(mut shared) = shared_in(root)?.or_else(|| (id == MAIN).then(Shared::default)) else { return Ok(()) };
+    library.give_shared(&mut shared)?;
+    replace(&root.join(profile_share::FILE), &shared.to_json()?)
+}
+
+/// `share_in` for the open profile, before anything reads its settings. A failure is only logged.
+pub fn take_shared(app: &AppHandle, library: &Library) {
+    if let Err(error) = root(app).map_err(Into::into).and_then(|root| share_in(&root, &app.state::<Open>().id, library)) {
+        crate::diag::warn("profiles", "shared settings not read", &format!("{error:#}"));
+    }
+}
+
+/// `share_out` for the open profile, once a shared setting is saved. A failure is only logged.
+pub fn give_shared(app: &AppHandle, library: &Library) {
+    if let Err(error) = root(app).map_err(Into::into).and_then(|root| share_out(&root, &app.state::<Open>().id, library)) {
+        crate::diag::warn("profiles", "shared settings not saved", &format!("{error:#}"));
+    }
+}
+
+/// Written beside, then put in place: a torn file would count as damaged for good.
+fn replace(file: &Path, text: &str) -> Result<()> {
+    let part = file.with_extension("json.part");
+    std::fs::write(&part, text)?;
+    std::fs::rename(&part, file)?;
+    Ok(())
+}
+
 // Every web view of one launch: the same browser arguments and, past the first profile, the same data folder (WebView2
 // starts one browser a folder, with one set of arguments). The first profile names none: the web view's own default.
 
@@ -98,11 +171,7 @@ pub fn web_view(app: &AppHandle, label: &str, page: WebviewUrl) -> tauri::webvie
 fn remember(root: &Path, id: &str) -> Result<()> {
     let (mut profiles, _) = listed(root);
     profiles.set_last(id)?;
-    // Written beside, then put in place: a torn file would count as damaged for good.
-    let part = root.join(format!("{}.part", profiles::FILE));
-    std::fs::write(&part, profiles.to_json()?)?;
-    std::fs::rename(&part, root.join(profiles::FILE))?;
-    Ok(())
+    replace(&root.join(profiles::FILE), &profiles.to_json()?)
 }
 
 /// Opens another profile: kept as the one to open next, then the app starts again on it (a web view's folder is fixed
@@ -114,6 +183,10 @@ fn switch(app: &AppHandle, id: &str) -> Result<()> {
         return Ok(());
     }
     remember(&root(app)?, id)?;
+    // The next profile may open before the first ever saved a setting with it there: what is shared goes out now.
+    if let Some(state) = app.try_state::<crate::AppState>() {
+        give_shared(app, &state.lib());
+    }
     let handle = app.clone();
     app.run_on_main_thread(move || restart(&handle))?;
     Ok(())
@@ -149,7 +222,8 @@ pub async fn profile_switch(app: AppHandle, id: String) -> crate::CmdResult<()> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use music_core::profiles::{DEFAULT_COLOR, MAIN};
+    use music_core::profiles::DEFAULT_COLOR;
+    use serde_json::json;
 
     const APP: &str = "app.legato.desktop";
 
@@ -210,6 +284,54 @@ mod tests {
         std::fs::remove_file(&file).unwrap();
         std::fs::create_dir(&file).unwrap();
         assert_eq!((launched(root, &[]).0.as_str(), launched(root, &[]).2), (MAIN, 1));
+    }
+
+    fn library(ui: serde_json::Value) -> Library {
+        let library = Library::in_memory().unwrap();
+        library.set_setting("ui", &ui).unwrap();
+        library
+    }
+
+    fn theme(library: &Library) -> serde_json::Value {
+        library.setting("ui").unwrap().unwrap()["theme"].clone()
+    }
+
+    #[test]
+    fn one_profile_shares_nothing_and_writes_nothing() {
+        let folder = tempfile::tempdir().unwrap();
+        let first = library(json!({ "theme": "dark" }));
+        share_in(folder.path(), MAIN, &first).unwrap();
+        share_out(folder.path(), MAIN, &first).unwrap();
+        assert_eq!(std::fs::read_dir(folder.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn the_first_profile_starts_what_is_shared_and_each_change_reaches_the_others() {
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path();
+        let mut profiles = Profiles::default();
+        let id = profiles.add("Sam", DEFAULT_COLOR).unwrap().id.clone();
+        std::fs::write(root.join(profiles::FILE), profiles.to_json().unwrap()).unwrap();
+        let (first, other) = (library(json!({ "theme": "dark", "language": "fr" })), library(json!({ "theme": "light" })));
+
+        // Another profile alone never starts the file.
+        share_in(root, &id, &other).unwrap();
+        share_out(root, &id, &other).unwrap();
+        assert_eq!(shared_in(root).unwrap(), None);
+
+        share_in(root, MAIN, &first).unwrap();
+        share_in(root, &id, &other).unwrap();
+        assert_eq!(theme(&other), json!("dark"));
+        other.set_setting("ui", &json!({ "theme": "sepia", "language": "de" })).unwrap();
+        share_out(root, &id, &other).unwrap();
+        share_in(root, MAIN, &first).unwrap();
+        // The first library holds it all: an older version opens it as usual.
+        assert_eq!(first.setting("ui").unwrap().unwrap(), json!({ "theme": "sepia", "language": "fr" }));
+
+        let file = root.join(profile_share::FILE);
+        std::fs::write(&file, "{ torn").unwrap();
+        assert!(share_in(root, MAIN, &first).is_err() && share_out(root, MAIN, &first).is_err());
+        assert_eq!((std::fs::read_to_string(&file).unwrap().as_str(), theme(&first)), ("{ torn", json!("sepia")));
     }
 
     /// A window or a folder taken elsewhere would be the first profile's, whoever's is open.
