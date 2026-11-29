@@ -1,8 +1,9 @@
-# Linux trial (plan-v2 "Linux for both versions", slice 0): a debug AppImage of the full app as an artifact, to try on a
-# real Linux (the embed, its codecs, `live.js`, the Google sign-in). Never released, never signed: no secret here.
+# Linux trial (plan-v2 "Linux for both versions", slice 0): a debug AppImage and .deb of the full app as an artifact,
+# to try on a real Linux (the embed, its codecs, `live.js`, the Google sign-in). Never released, never signed: no
+# secret here.
 # Run by a push to `platforms` whose last commit says `[linux trial]` in its message (the body is enough), or by hand
 # (Actions › linux trial) once this file is on master: the hand trigger only reads master's copy. Any other push to
-# `platforms` skips the job: no AppImage each time.
+# `platforms` skips the job: no build each time.
 name: linux trial
 
 on:
@@ -18,7 +19,7 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  appimage:
+  bundles:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[linux trial]')
     # On the job, not the workflow: a skipped push never cancels a trial under way, a newer trial does.
     concurrency:
@@ -57,13 +58,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       # A guest identifier (its own data, no update, nothing outside its folders: identity.rs).
-      - run: pnpm tauri build --debug --bundles appimage --config src-tauri/tauri.linux-trial.conf.json
+      - run: pnpm tauri build --debug --bundles appimage,deb --config src-tauri/tauri.linux-trial.conf.json
         env:
           APPIMAGE_EXTRACT_AND_RUN: 1
 
       - uses: actions/upload-artifact@v7
         with:
           name: legato-linux-trial
-          path: target/debug/bundle/appimage/*.AppImage
+          path: |
+            target/debug/bundle/appimage/*.AppImage
+            target/debug/bundle/deb/*.deb
           if-no-files-found: error
           retention-days: 7
