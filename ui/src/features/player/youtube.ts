@@ -12,8 +12,17 @@ export function embedUrl(videoId: string, origin: string, { controls = false, st
   return `${YT_ORIGIN}/embed/${encodeURIComponent(videoId)}?enablejsapi=1&autoplay=${autoplay ? 1 : 0}&playsinline=1${bare}${at}&origin=${encodeURIComponent(origin)}`
 }
 
+/** Linux: the origin of the local page the embed sits in (src-tauri/src/embed_relay.rs). Null: the frame is YouTube's. */
+let relayOrigin: string | null = null
+export const setRelay = (origin: string | null) => void (relayOrigin = origin)
+
+/** That page's address for a video, the embed's own address in its query: reloading the frame reloads the page. */
+export function relayUrl(origin: string, videoId: string, options: Parameters<typeof embedUrl>[2] = {}) {
+  return `${origin}/embed?${embedUrl(videoId, origin, options).slice(`${YT_ORIGIN}/embed/`.length)}`
+}
+
 export function ytPost(frame: HTMLIFrameElement | null, event: 'listening' | 'command', func?: string, args: unknown[] = []) {
-  frame?.contentWindow?.postMessage(JSON.stringify({ event, func, args, id: 1, channel: 'widget' }), YT_ORIGIN)
+  frame?.contentWindow?.postMessage(JSON.stringify({ event, func, args, id: 1, channel: 'widget' }), relayOrigin ?? YT_ORIGIN)
 }
 
 /** state: -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued. error: 153 = no Referer. */
@@ -30,9 +39,9 @@ export interface YtUpdate {
   refused?: number
 }
 
-/** Embed message → update. Undefined if not from YouTube or not relevant. */
+/** Embed message → update. Undefined if not from YouTube (or the page around it) or not relevant. */
 export function parseYt(origin: string, data: unknown): YtUpdate | undefined {
-  if (origin !== YT_ORIGIN || typeof data !== 'string') return
+  if ((origin !== YT_ORIGIN && origin !== relayOrigin) || typeof data !== 'string') return
   let msg: { event?: string; info?: unknown; legato?: string; status?: unknown }
   try {
     msg = JSON.parse(data)

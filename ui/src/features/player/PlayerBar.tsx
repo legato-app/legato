@@ -24,7 +24,7 @@ import { artistName } from '../../shared/artistName'
 import { answerTail, bindFrame, useNowTrack, usePlayer, useVideoSlot } from './store'
 import { volumeWheelRef } from './volume'
 import { pop } from '../../shared/motion'
-import { embedUrl, parseYt, ytPost } from './youtube'
+import { embedUrl, parseYt, relayUrl, setRelay, ytPost } from './youtube'
 import { DOWN_MS, retryWait } from './ytDown'
 import { useCoverFull } from './coverFull'
 import { useKaraoke } from './karaokeMode'
@@ -35,7 +35,7 @@ import { bindLiveFrame, sendLive } from './live'
 import { useLiveSync } from './liveSync'
 import { toggleLike, useLiked } from './like'
 import { locale, tr } from '../../shared/i18n/i18n'
-import { phoneApp } from '../../shared/platform'
+import { linuxApp, phoneApp } from '../../shared/platform'
 import { takeDrop } from './drop'
 import { discordText, takeLink } from '../library/discordDrop'
 import { ownFile, type DropKind } from '../library/dropKinds'
@@ -55,13 +55,25 @@ function viaTitle(via: string, path?: string) {
   return tr('Playing from {source}', { source: via === 'youtube' ? 'YouTube' : 'Spotify' })
 }
 
+/** The page the embed sits in on Linux (youtube.ts), null elsewhere: the embed is the frame itself. Undefined while
+ *  asked: no frame yet. */
+function useEmbedRelay() {
+  const [relay, setFound] = useState<string | null | undefined>(linuxApp ? undefined : null)
+  useEffect(() => {
+    if (!linuxApp) return
+    const found = (origin: string | null) => (setRelay(origin), setFound(origin))
+    void api.embedHost().then(found, () => found(null))
+  }, [])
+  return relay
+}
+
 /**
  * YouTube rules: player stays visible, min 200×200. Follows the Now Playing slot when open. One embed for a whole run
  * of YouTube tracks: the next video is loaded into the player already running (loadVideoById), no page reload, so
  * songs follow each other without the embed's loading time. Overlapping songs: tail = the old embed, unseen, fading out
  * on its own until its video ends; idle = stopped there, waiting to take the next overlap's song.
  */
-function YouTubeFrame({ frameKey, videoId, tail = false, idle = false, cue = false }: { frameKey: number; videoId: string; tail?: boolean; idle?: boolean; cue?: boolean }) {
+function YouTubeFrame({ relay, frameKey, videoId, tail = false, idle = false, cue = false }: { relay: string | null; frameKey: number; videoId: string; tail?: boolean; idle?: boolean; cue?: boolean }) {
   const onYoutube = usePlayer((s) => s.onYoutube)
   const rect = useVideoSlot((s) => s.rect)
   const hidden = useVideoSlot((s) => s.hidden)
@@ -230,7 +242,7 @@ function YouTubeFrame({ frameKey, videoId, tail = false, idle = false, cue = fal
         bindLiveFrame(el)
       }}
       title={tr('YouTube player')}
-      src={embedUrl(src.first, location.origin, src)}
+      src={relay ? relayUrl(relay, src.first, src) : embedUrl(src.first, location.origin, src)}
       allow="autoplay; encrypted-media; picture-in-picture"
       referrerPolicy="strict-origin-when-cross-origin"
       onLoad={(e) => {
@@ -363,6 +375,7 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
   // The theme's order and hidden parts (the phone keeps its own bar).
   const choice = useShellLayout().parts.playerBar
   const away = useSidePanelAway()
+  const relay = useEmbedRelay()
   useLiveSync()
   // Engine plays local files, server songs and previews: poll it.
   const local = now && (now.via === 'local' || now.via === 'server' || now.via === 'preview')
@@ -518,9 +531,10 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
     <footer dir="ltr" data-surface="playerBar" ref={volumeWheelRef} onContextMenu={onMenu(() => barEntries(true))} style={{ order }} className={`relative flex shrink-0 items-center justify-between gap-6 px-4 phone:h-16 phone:gap-2 phone:px-3 ${hidden ? 'h-0' : 'h-22'}`}>
       {/* In key order: each iframe keeps its place as the two swap roles (a moved iframe reloads). */}
       {now?.youtubeId &&
+        relay !== undefined &&
         [...(tail ? [tail] : []), { key: frameKey, videoId: now.youtubeId }]
           .sort((a, b) => a.key - b.key)
-          .map((f) => <YouTubeFrame key={f.key} frameKey={f.key} videoId={f.videoId} tail={f === tail} idle={f === tail && !!tail?.done} cue={f === tail && !!tail?.cue} />)}
+          .map((f) => <YouTubeFrame key={f.key} relay={relay} frameKey={f.key} videoId={f.videoId} tail={f === tail} idle={f === tail && !!tail?.done} cue={f === tail && !!tail?.cue} />)}
       {!hidden && (
         <>
       {phone && now && <ProgressLine className="absolute inset-x-3 top-0" />}

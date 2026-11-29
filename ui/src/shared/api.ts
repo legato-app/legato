@@ -481,6 +481,8 @@ export const api = {
   setGlobalShortcuts: (list: ShortcutEntry[]) => invoke<string[]>('set_global_shortcuts', { list }),
   /** A global shortcut was pressed (app in the background too). */
   onShortcut: (cb: (id: string) => void) => listen<string>('shortcut', (e) => cb(e.payload)),
+  /** Linux: where the local page that holds the YouTube embed is served; null elsewhere (embed_relay.rs). */
+  embedHost: () => invoke<string | null>('embed_host'),
   /** Blocked embed (101 / 150): the video plays from YouTube's watch page in a webview over the slot. Physical px. */
   ytwatchOpen: (video: string, start: number, rect: WatchRect | null) => invoke<void>('ytwatch_open', { video, start, rect }),
   /** null = hidden (cover mode), still playing. */

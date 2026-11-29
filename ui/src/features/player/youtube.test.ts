@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { embedUrl, parseYt, YT_ORIGIN } from './youtube'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { embedUrl, parseYt, relayUrl, setRelay, YT_ORIGIN, ytPost } from './youtube'
 
 const msg = (o: object) => JSON.stringify(o)
 
@@ -45,5 +45,32 @@ describe('embedUrl', () => {
     expect(embedUrl('x', origin, { start: 61.8 })).toContain('&start=61&')
     expect(embedUrl('x', origin, { autoplay: false })).toContain('autoplay=0')
     expect(embedUrl('x', origin, { start: 0.4 })).not.toContain('start=')
+  })
+})
+
+describe('the local page around the embed (Linux)', () => {
+  const relay = 'http://127.0.0.1:4321'
+  afterEach(() => setRelay(null))
+  const sentTo = () => {
+    const postMessage = vi.fn()
+    ytPost({ contentWindow: { postMessage } } as unknown as HTMLIFrameElement, 'listening')
+    return postMessage.mock.calls[0][1]
+  }
+
+  it('carries the embed’s address, with itself as the embed’s origin', () => {
+    const address = relayUrl(relay, 'dQw4w9WgXcQ', { start: 61 })
+    expect(address.startsWith(`${relay}/embed?dQw4w9WgXcQ?enablejsapi=1&`)).toBe(true)
+    expect(address).toContain('&start=61&')
+    expect(address).toContain(`origin=${encodeURIComponent(relay)}`)
+  })
+
+  it('is heard and written to once known, and no third origin is', () => {
+    const progress = msg({ event: 'onStateChange', info: 1 })
+    expect(parseYt(relay, progress)).toBeUndefined()
+    expect(sentTo()).toBe(YT_ORIGIN)
+    setRelay(relay)
+    expect(parseYt(relay, progress)).toEqual({ state: 1 })
+    expect(sentTo()).toBe(relay)
+    for (const other of ['http://127.0.0.1:4322', 'https://evil.example']) expect(parseYt(other, progress)).toBeUndefined()
   })
 })
