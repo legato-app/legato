@@ -130,7 +130,7 @@ fn share_in(root: &Path, id: &str, library: &Library) -> Result<()> {
         return Ok(());
     }
     if let Some(shared) = shared_in(root)? {
-        library.take_shared(&shared)?;
+        library.take_shared(&shared, id == MAIN)?;
     }
     if id == MAIN { share_out(root, id, library) } else { Ok(()) }
 }
@@ -169,7 +169,7 @@ pub fn take_others_settings(app: &AppHandle) {
             return Ok(());
         }
         let Some(mut shared) = shared_in(&root)? else { return Ok(()) };
-        shared.forget_setting_times();
+        shared.forget_setting_times(music_core::library::now_ms());
         replace(&root.join(profile_share::FILE), &shared.to_json()?)
     };
     if let Err(error) = forget() {
