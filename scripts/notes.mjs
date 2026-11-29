@@ -36,6 +36,11 @@ const INTERNAL_SUBJECTS = new Set([
   "keep a theme's script through a sync with an older app",
   // A theme's code runs in Rust, but nothing starts one yet.
   "run a theme's code as a plugin of its own kind",
+  // Cover layouts' plumbing: the layouts themselves have their own lines.
+  "read and set a playlist's cover layout",
+  "a playlist's cover layout, kept in its own synced row",
+  // A test fix with no change a listener meets.
+  'list the profile row, not its group, as desktop only',
 ])
 /** Subjects already in the history worth telling, in a developer's words: said in the reader's. */
 const REWORDED = new Map([
