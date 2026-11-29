@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { notesFrom } from './notes.mjs'
 import { betaTitle, compareTags, currentStable, newestBeta, parseTag, promoteArgs, refusal, stableTitle, toTag, updaterFiles, withNotes } from './promote.mjs'
 
+/** The update card's text for these commit subjects. */
+const said = (subjects: string[]) => notesFrom(subjects.map((subject) => ({ subject }))).feed
+
 const rel = (tagName: string, isPrerelease = true, isDraft = false) => ({ tagName, isPrerelease, isDraft })
 
 describe('promote', () => {
@@ -77,11 +80,11 @@ describe('promote', () => {
   })
 
   it('words the notes like a release does: feat, fix and perf only, grouped', () => {
-    expect(notesFrom(['feat(player): smoother fades', 'docs: x', 'fix(sync): no loop', 'chore: y', 'perf: faster'])).toBe('### Added\n- Smoother fades\n\n### Fixed\n- No loop\n\n### Performance improved\n- Faster')
-    expect(notesFrom(['docs: x', 'ci: y'])).toBe('Small fixes and improvements.')
+    expect(said(['feat(player): smoother fades', 'docs: x', 'fix(sync): no loop', 'chore: y', 'perf: faster'])).toBe('### Added\n- Smoother fades\n\n### Fixed\n- No loop\n\n### Performance improved\n- Faster')
+    expect(said(['docs: x', 'ci: y'])).toBe('Small fixes and improvements.')
     // The website isn't in the app.
-    expect(notesFrom(['feat(site): a 3D window', 'fix(player): no black video', 'fix(sites): kept'])).toBe('### Fixed\n- No black video\n- Kept')
-    expect(notesFrom(['feat(site): a 3D window'])).toBe('Small fixes and improvements.')
+    expect(said(['feat(site): a 3D window', 'fix(player): no black video', 'fix(sites): kept'])).toBe('### Fixed\n- No black video\n- Kept')
+    expect(said(['feat(site): a 3D window'])).toBe('Small fixes and improvements.')
     // Nothing only a developer meets: the repository's tools, Linux before it ships, file names and build words.
     const internal = [
       'fix(ci): the macOS check runs',
@@ -92,16 +95,16 @@ describe('promote', () => {
       'feat(lite): the Lite edition in the shell, its own identifier and update feed',
       "feat(themes): the moves of a rearranged layout, within the theme rules, written back as a theme's layout",
     ]
-    expect(notesFrom([...internal, 'feat(lite): one YouTube embed', 'fix: a .lmix opens', 'fix(themes): the CSS of a theme'])).toBe('### Added\n- One YouTube embed\n\n### Fixed\n- A .lmix opens\n- The CSS of a theme')
+    expect(said([...internal, 'feat(lite): one YouTube embed', 'fix: a .lmix opens', 'fix(themes): the CSS of a theme'])).toBe('### Added\n- One YouTube embed\n\n### Fixed\n- A .lmix opens\n- The CSS of a theme')
     // Work with no screen yet: profiles, and a theme's code (its block carried, nothing starting it).
     const unseen = ["feat(themes): run a theme's code as a plugin of its own kind", 'feat(profiles): each profile syncs apart', "feat(core): a sync snapshot says its profile, another's is refused", 'feat(core): the model of profiles on one computer', "fix(themes): keep a theme's script through a sync with an older app"]
-    expect(notesFrom([...unseen, 'fix(android): offer Exportify where Spotify is listed on the phone'])).toBe('### Fixed\n- Offer Exportify where Spotify is listed on the phone')
+    expect(said([...unseen, 'fix(android): offer Exportify where Spotify is listed on the phone'])).toBe('### Fixed\n- Offer Exportify where Spotify is listed on the phone')
     // The website's scene, and old subjects in a developer's words: hidden, or said in the reader's.
-    expect(notesFrom(['feat(landing): the six moves rendered again', 'feat(diag): log stalls, a phone leaving the screen and three stack frames', 'fix(ui): album and artist pages load on their first visit, the launch JS back under its budget'])).toBe('### Fixed\n- Album and artist pages load on their first visit, for a quicker launch')
+    expect(said(['feat(landing): the six moves rendered again', 'feat(diag): log stalls, a phone leaving the screen and three stack frames', 'fix(ui): album and artist pages load on their first visit, the launch JS back under its budget'])).toBe('### Fixed\n- Album and artist pages load on their first visit, for a quicker launch')
     // Every line, however many (the owner's rule, 2026-11-05).
     const many = Array.from({ length: 60 }, (_, i) => `fix: n${i}`)
-    expect(notesFrom(many).split('\n')).toHaveLength(61)
-    expect(notesFrom(many).split('\n').at(-1)).toBe('- N59')
+    expect(said(many).split('\n')).toHaveLength(61)
+    expect(said(many).split('\n').at(-1)).toBe('- N59')
   })
 })
 
@@ -122,5 +125,23 @@ describe('release titles (MonitoRSS filters the releases feed on the word "beta"
     const { readFileSync } = await import('node:fs')
     const yml = readFileSync(new URL('../.github/workflows/release.yml', import.meta.url), 'utf8')
     expect(yml).toContain('releaseName: Legato v${{ steps.release.outputs.version }} beta')
+  })
+
+  it("lays the release page out like GitHub's notes, and the update card as lists every version reads", () => {
+    const commits = [
+      { subject: 'feat(player): smoother fades', login: 'first-author' },
+      { subject: 'fix(sync): no loop', login: 'second-author' },
+      { subject: 'fix(sync): kept' },
+      { subject: 'perf: faster', login: 'first-author' },
+      // A hidden line brings no contributor.
+      { subject: 'docs: a page', login: 'third-author' },
+    ]
+    const { page, feed } = notesFrom(commits, { previous: 'v1.0.9', tag: 'v1.0.11' })
+    const changes = '### Added\n- Smoother fades by @first-author\n\n### Fixed\n- No loop by @second-author\n- Kept\n\n### Performance improved\n- Faster by @first-author'
+    const link = 'https://github.com/legato-app/legato/compare/v1.0.9...v1.0.11'
+    expect(page).toBe(`## What's Changed\n${changes}\n\n**Full Changelog**: ${link}\n\n## Contributors\n@first-author\n@second-author`)
+    expect(feed).toBe(`${changes}\n\n### Full Changelog\n- ${link}\n\n### Contributors\n- @first-author\n- @second-author`)
+    // The first release: nothing to compare with.
+    expect(notesFrom([{ subject: 'docs: x' }], { tag: 'v1.0.0' })).toEqual({ feed: 'Small fixes and improvements.', page: "## What's Changed\nSmall fixes and improvements." })
   })
 })

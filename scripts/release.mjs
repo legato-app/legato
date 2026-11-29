@@ -2,13 +2,13 @@
 // + n = commits since that MAJOR.MINOR's base (BASES below): patch = n % 1000 and the minor one up per 1000 (versionOf),
 // higher with every push, back to 0 after a bump.
 // Written into tauri.conf.json and package.json (CI copy, never committed). Notes = feat / fix / perf subjects since the
-// last v* tag (the previous beta): the app's update card shows them. A Stable gets longer ones when it is promoted
-// (scripts/promote.mjs).
+// last v* tag (the previous beta): the app's update card shows them (`notes`), the release's page lays them out like
+// GitHub's own (`page`, scripts/notes.mjs). A Stable gets longer ones when it is promoted (scripts/promote.mjs).
 // Usage: node scripts/release.mjs [--dry-run]   (--dry-run: print, write nothing)
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-import { notesFrom } from './notes.mjs'
+import { authorsOr, commitsIn, notesFrom } from './notes.mjs'
 
 /**
  * MAJOR.MINOR → the last commit before its bump; the patch counts the commits after it. A bump adds a line here in the
@@ -54,15 +54,19 @@ function release() {
   } catch {
     // First release.
   }
-  const notes = notesFrom(git('log', '--no-merges', '--format=%s', previous ? `${previous}..HEAD` : 'HEAD').split('\n'))
+  const dryRun = process.argv.includes('--dry-run')
+  // A dry run that can't ask GitHub shows where the logins would stand.
+  const unknown = dryRun ? { get: () => '<login>' } : new Map()
+  const commits = commitsIn(previous ? `${previous}..HEAD` : 'HEAD', authorsOr(unknown, previous, git('rev-parse', 'HEAD')))
+  const { feed, page } = notesFrom(commits, { previous, tag: `v${version}` })
 
-  if (!process.argv.includes('--dry-run')) {
+  if (!dryRun) {
     for (const file of [CONF, 'package.json']) {
       writeFileSync(file, readFileSync(file, 'utf8').replace(/"version": "[^"]*"/, `"version": "${version}"`))
     }
-    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\nnotes<<NOTES_END\n${notes}\nNOTES_END\n`)
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\nnotes<<NOTES_END\n${feed}\nNOTES_END\npage<<NOTES_END\n${page}\nNOTES_END\n`)
   }
-  console.log(`v${version} (since ${previous || 'the start'})\n${notes}`)
+  console.log(`v${version} (since ${previous || 'the start'})\n\n--- The release's page\n${page}\n\n--- The app's update card\n${feed}`)
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) release()

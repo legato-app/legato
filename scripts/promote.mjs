@@ -9,7 +9,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { notesFrom } from './notes.mjs'
+import { authorsOr, commitsIn, notesFrom } from './notes.mjs'
 
 /** "v1.0.375" → [1, 0, 375]. The rolling "beta" release and anything else → null. */
 export function parseTag(tag) {
@@ -101,22 +101,23 @@ function main(argv) {
   const why = refusal(release, stable)
   if (why) throw new Error(why)
 
-  const notes = notesFrom(run('git', 'log', '--no-merges', '--format=%s', stable ? `${stable}..${tag}` : tag).split('\n'))
+  const commits = commitsIn(stable ? `${stable}..${tag}` : tag, authorsOr(new Map(), stable, tag))
+  const { feed, page } = notesFrom(commits, { previous: stable, tag })
   const dir = mkdtempSync(join(tmpdir(), 'promote-'))
   // Every file checked before anything is written.
   const manifests = updaterFiles(release.assets.map((asset) => asset.name)).map((name) => {
     run('gh', 'release', 'download', tag, '--pattern', name, '--dir', dir)
     const file = join(dir, name)
-    return { file, text: withNotes(readFileSync(file, 'utf8'), tag.slice(1), notes, name) }
+    return { file, text: withNotes(readFileSync(file, 'utf8'), tag.slice(1), feed, name) }
   })
   // No Lite file: Lite PCs on Stable find no update (a 404) until a Stable that has one.
   if (manifests.length === 1) console.warn(`${tag} has no latest-lite.json: Legato Lite stays where it is`)
-  console.log(`${tag} becomes Stable (now ${stable ?? 'none'})\n${notes}`)
+  console.log(`${tag} becomes Stable (now ${stable ?? 'none'})\n${page}`)
   if (dry) return
 
   for (const { file, text } of manifests) writeFileSync(file, text)
   const notesFile = join(dir, 'notes.md')
-  writeFileSync(notesFile, notes)
+  writeFileSync(notesFile, page)
   run('gh', 'release', 'upload', tag, ...manifests.map(({ file }) => file), '--clobber')
   run('gh', 'release', 'edit', tag, '--notes-file', notesFile)
   // Last: until here it is still a prerelease and nobody's update changes. The title goes back to the Stable one in the same call.

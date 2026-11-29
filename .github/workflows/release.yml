@@ -95,6 +95,9 @@ jobs:
 
       - name: Version and notes
         id: release
+        env:
+          # Reads the commits' authors (scripts/notes.mjs).
+          GH_TOKEN: ${{ github.token }}
         run: node scripts/release.mjs
 
       # Third-party notices bundled in the installer (docs/licenses.md), from this commit's Cargo.lock and
@@ -137,6 +140,18 @@ jobs:
           # Beta only: a prerelease is never GitHub's "latest", so Stable's latest.json stays where it is.
           prerelease: true
           updaterJsonPreferNsis: true
+
+      # tauri-action put the app's notes in latest.json and on the page: the page gets GitHub's own layout.
+      - name: Release page notes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.release.outputs.version }}
+          PAGE: ${{ steps.release.outputs.page }}
+        run: |
+          printf '%s\n' "$PAGE" > "$RUNNER_TEMP/page.md"
+          gh release edit "v$VERSION" --notes-file "$RUNNER_TEMP/page.md"
 
       # Beta's file: the release called `beta` (made once, a prerelease, never "latest") carries only this latest.json (and the Lite's),
       # replaced at every release; its installer link points at the release above.
@@ -288,6 +303,9 @@ jobs:
 
       - name: Version and notes
         id: release
+        env:
+          # Reads the commits' authors (scripts/notes.mjs).
+          GH_TOKEN: ${{ github.token }}
         run: node scripts/release.mjs
 
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11

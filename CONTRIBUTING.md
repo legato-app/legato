@@ -98,7 +98,9 @@ Updates (the `updateChannel` setting, kept per PC, not synced):
   (`.github/workflows/release.yml`) as a *prerelease*: signed installer, `latest.json`, tag `vX.Y.Z`, and notes made of
   the `feat`, `fix` and `perf` commit subjects since the previous release, every one of them, under Added, Fixed and
   Performance improved (`scripts/notes.mjs`; the app's update card shows them: write a `feat` / `fix` / `perf` subject
-  for the user; the website's and the tools' scopes, and subjects with developer words, stay out). The
+  for the user; the website's and the tools' scopes, and subjects with developer words, stay out). Each line ends
+  with its author's GitHub login (asked of GitHub, none for a commit no account is linked to), then come the full
+  changelog's link and the contributors; the release's page lays this out like GitHub's own notes. The
   workflow then copies that `latest.json` to the rolling release named `beta` (made on the first run), which Beta PCs
   read: `releases/download/beta/latest.json`.
 - **Stable** (the default): a beta that was tried, promoted by hand. Actions › promote › Run workflow
