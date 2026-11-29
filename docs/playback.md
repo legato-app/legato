@@ -114,6 +114,8 @@ Songs started in the last 24 h (play stats) come after all the others, spread th
   `unloadModule` captions / cc once per video unless Settings › Playback turns them on. YouTube's new embed player (2026-10-22) draws its own
   controls layer (`.ytPlayerControlsContainerHost`…): hidden the same way.
 - One embed per run of YouTube tracks: the next video goes into the running player (`loadVideoById`), no reload.
+  After a player error that player may ignore it and sit unstarted (seen on Linux, 2026-11-29): the next video gets a
+  new iframe. Linux has no watch page: a refused video goes straight to another upload (below).
 - Any embed error but 100 (101 / 150 owner turned embedding off, 152 / 153 player configuration, 5…; widened
   2026-10-23, plus an embed that never starts), 2026-10-20: the same video plays from YouTube's own watch page, in a
   child webview of the main window placed exactly over the video slot (`src-tauri/src/ytwatch.rs`, Tauri multi-webview,
