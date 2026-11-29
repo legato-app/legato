@@ -1050,6 +1050,72 @@ fn a_library_from_before_chapters_gains_their_column_and_keeps_its_songs() -> Re
     Ok(())
 }
 
+/// What an older library holds, read the same way before and after: each query's rows as one text.
+fn held(db: &Connection, queries: &[&str]) -> Result<Vec<String>> {
+    queries.iter().map(|query| Ok(db.query_row(&format!("SELECT coalesce(group_concat(row, ';'), '') FROM ({query})"), [], |r| r.get(0))?)).collect()
+}
+
+/// Songs, playlists in order, plays, likes (never / less) and ratings: what every version since 22 holds.
+const KEPT: [&str; 6] = [
+    "SELECT id || ' ' || title || ' ' || artist AS row FROM tracks ORDER BY id",
+    "SELECT id || ' ' || source || ' ' || source_id || ' ' || name AS row FROM playlists ORDER BY id",
+    "SELECT playlist_id || ' ' || track_id || ' ' || position AS row FROM playlist_tracks ORDER BY playlist_id, position",
+    "SELECT track_id || ' ' || started_at || ' ' || listened_ms || ' ' || completed AS row FROM plays ORDER BY started_at",
+    "SELECT track_id || ' ' || pref AS row FROM track_prefs ORDER BY track_id",
+    "SELECT track_id || ' ' || stars AS row FROM track_ratings ORDER BY track_id",
+];
+const ADDED: &str = "SELECT playlist_id || ' ' || track_id || ' ' || at AS row FROM playlist_added ORDER BY playlist_id, track_id";
+const PUSH: &str = "SELECT playlist_id || ' ' || track_id || ' ' || tries AS row FROM pending_push ORDER BY playlist_id, track_id";
+
+/// A library filled today, taken back to what `version` had (`downgrade`: what later versions added, undone on a plain
+/// connection, without this run's triggers), then opened again: everything `queries` read is still there.
+fn keeps_everything_from(version: i64, downgrade: &str, queries: &[&str]) -> Result<Library> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("library.db");
+    let library = Library::open(&path)?;
+    let list = library.save_playlist(Source::Youtube, "p1", "Road trip", &[song(1), song(2)])?;
+    let (first, added) = (library.upsert_track(&song(1))?, library.upsert_track(&song(9))?);
+    library.edit_playlist(PlaylistEdit::Add { id: list, track_ids: vec![added] })?;
+    library.add_pending_push(list, &[added])?;
+    library.record_play(&crate::history::Play { track_id: first, started_at: 100, listened_ms: 200_000, completed: true })?;
+    library.set_pref(first, Some(crate::history::Pref::Less))?;
+    library.set_rating(added, 8)?;
+    drop(library);
+    let old = Connection::open(&path)?;
+    old.execute_batch(&format!("{downgrade} PRAGMA user_version = {version};"))?;
+    let before = held(&old, queries)?;
+    assert!(before.iter().all(|rows| !rows.is_empty()), "a fixture with nothing to keep: {before:?}");
+    drop(old);
+    let library = Library::open(&path)?;
+    assert_eq!(library.db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))?, SCHEMA_VERSION);
+    assert_eq!(held(&library.db, queries)?, before);
+    // The folder goes with `dir`: the open library is only read from here on.
+    Ok(library)
+}
+
+#[test]
+fn a_version_22_library_gains_added_songs_and_keeps_everything() -> Result<()> {
+    let library = keeps_everything_from(22, "ALTER TABLE tracks DROP COLUMN chapters; DROP TABLE pending_push; DROP TABLE playlist_added;", &KEPT)?;
+    assert_eq!(held(&library.db, &[ADDED, PUSH])?, ["", ""]);
+    Ok(())
+}
+
+#[test]
+fn a_version_23_library_gains_pending_pushes_and_keeps_its_added_songs() -> Result<()> {
+    let queries = [&KEPT[..], &[ADDED]].concat();
+    let library = keeps_everything_from(23, "ALTER TABLE tracks DROP COLUMN chapters; DROP TABLE pending_push; ALTER TABLE playlist_added DROP COLUMN sent;", &queries)?;
+    assert_eq!(held(&library.db, &[PUSH])?, [""]);
+    Ok(())
+}
+
+#[test]
+fn a_version_24_library_keeps_its_waiting_songs_none_marked_sent() -> Result<()> {
+    let queries = [&KEPT[..], &[ADDED, PUSH]].concat();
+    let library = keeps_everything_from(24, "ALTER TABLE tracks DROP COLUMN chapters; ALTER TABLE playlist_added DROP COLUMN sent;", &queries)?;
+    assert_eq!(library.db.query_row("SELECT count(*) FROM playlist_added WHERE sent != 0", [], |r| r.get::<_, i64>(0))?, 0);
+    Ok(())
+}
+
 #[test]
 fn a_backup_comes_back_whole_and_only_a_library_is_taken() -> Result<()> {
     let dir = tempfile::tempdir()?;
