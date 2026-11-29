@@ -4,7 +4,7 @@ import path from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
 import { afterAll, describe, expect, it } from 'vitest'
 import { carriesId } from '../scripts/guest.mjs'
-import { answer, known, startMock } from './mock.mjs'
+import { PASTED_SONG, answer, known, startMock } from './mock.mjs'
 import { decodePng, strongShare } from './png.mjs'
 import { DEFERRED_BY, E2E_ID, FEATURE_MARK, SHOTS, STEPS, appEnv, clearShots, deferredStarts, e2eFolders, flat, pace, parseArgs, shotFiles } from './smoke.mjs'
 import { DEMO_SONGS, sineWav, writeDemo } from './wav.mjs'
@@ -166,6 +166,7 @@ describe('mock network', () => {
     expect(body('GET', '/deezer/playlist/2477790684/tracks', 'index=0&limit=100').data).toHaveLength(2)
     expect(body('GET', '/deezer/playlist/2477790684/tracks', 'index=2&limit=100').data).toEqual([])
     expect(body('GET', '/suggest', 'q=paper')[1]).toContain('paper glass harbour')
+    expect(body('GET', '/youtube-oembed').title).toBe(`${PASTED_SONG.artist} - ${PASTED_SONG.title}`)
   })
 
   it('finds one song of each pasted list on YouTube, a second late, and none for the other', () => {

@@ -8,6 +8,7 @@
 //   GET  /lrclib/...         lyrics                           not found
 //   GET  /sponsorblock/...   non-music parts (off by default)  none
 //   GET  /deezer/playlist/<id>[/tracks]  a pasted Deezer playlist   e2e/fixtures/deezer-playlist*.json
+//   GET  /youtube-oembed     the name of a pasted YouTube link's video
 // The song searches answer by the typed text. One song of the pasted Deezer playlist and one of the pasted Apple album
 // have a YouTube version (a second late, so the walk sees the import's progress toast), the other of each has none: "1 of 2
 // found". Any other text gets the default results. Paths /deezer-link and /applepage (short links, Apple playlists) are
@@ -26,6 +27,9 @@ const fixture = (name) => readFileSync(path.join(FIXTURES, name), 'utf8')
 /** The pasted links the walk uses. */
 export const DEEZER_LINK = 'https://www.deezer.com/playlist/2477790684'
 export const APPLE_LINK = 'https://music.apple.com/us/album/in-between-dreams-bonus-track-version/1440857781'
+export const YOUTUBE_LINK = 'https://youtu.be/e2ePasted01'
+/** The song that link leads to, as oEmbed names it. */
+export const PASTED_SONG = { artist: 'Marble Arcade', title: 'Late Tram' }
 
 /** Songs of those lists that exist on YouTube: [what the typed text holds, uploader, title, length]. */
 const ON_YOUTUBE = [
@@ -65,6 +69,7 @@ const ROUTES = {
   'GET /itunes/lookup': (query) => (query.get('id') === '1440857781' ? fixture('itunes-lookup-album.json') : JSON.stringify({ resultCount: 0, results: [] })),
   'GET /deezer/playlist/2477790684': () => fixture('deezer-playlist.json'),
   'GET /deezer/playlist/2477790684/tracks': (query) => (query.get('index') === '0' ? fixture('deezer-playlist-tracks.json') : JSON.stringify({ data: [], total: 153 })),
+  'GET /youtube-oembed': () => JSON.stringify({ title: `${PASTED_SONG.artist} - ${PASTED_SONG.title}`, author_name: PASTED_SONG.artist }),
   'GET /suggest': (query) => {
     const q = query.get('q') ?? ''
     return JSON.stringify([q, [q, `${q} glass harbour`, `${q} lyrics`], [], { 'google:suggestsubtypes': [] }])

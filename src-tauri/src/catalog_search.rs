@@ -67,7 +67,7 @@ fn as_songs(state: &AppState, videos: &[WebVideo]) -> Vec<(Track, Musicness)> {
 pub async fn youtube_link(state: &AppState, link: &str) -> anyhow::Result<Track> {
     // Unread, the title is taken as written: the song comes all the same.
     let known = state.lib().artist_keys().unwrap_or_default();
-    music_connectors::youtube::track_from_link(link, music_connectors::youtube::OEMBED, |key| known.contains(key)).await
+    music_connectors::youtube::track_from_link(link, crate::hosts::get().youtube_oembed, |key| known.contains(key)).await
 }
 
 #[derive(Serialize, ts_rs::TS)]
