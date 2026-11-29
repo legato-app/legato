@@ -392,9 +392,9 @@ function playOnWatchPage(video: string, startMs: number) {
   const rect = videoRect()
   // The embed stops for good: no second player in the background.
   ytPost(frame, 'command', 'pauseVideo')
-  if (!rect) return void tryOtherUpload(usePlayer.getState().now?.trackId ?? 0, video, tr('This video can’t play in apps'), 'no room for the watch page')
+  if (!rect) return void tryOtherUpload(video, tr('This video can’t play in apps'), 'no room for the watch page')
   // Cover mode: made hidden, it plays unseen.
-  openWatch(video, startMs / 1000, useVideoSlot.getState().hidden ? null : rect).catch(() => tryOtherUpload(usePlayer.getState().now?.trackId ?? 0, video, tr('This video can’t play in apps'), 'the watch page failed to open'))
+  openWatch(video, startMs / 1000, useVideoSlot.getState().hidden ? null : rect).catch(() => tryOtherUpload(video, tr('This video can’t play in apps'), 'the watch page failed to open'))
   // The watch page can sit unstarted too (cookie wall, sign-in page): checked again, a little longer.
   watchForStuck(usePlayer.getState().playId, 15_000)
 }
@@ -545,7 +545,7 @@ function watchForStuck(playId: number, wait = 6_000) {
       block(id)
       return playOnWatchPage(id, 0)
     }
-    void tryOtherUpload(p.now?.trackId ?? 0, id, tr('This video can’t play in apps'), 'the watch page never started')
+    void tryOtherUpload(id, tr('This video can’t play in apps'), 'the watch page never started')
   }
   stuckTimer = setTimeout(check, wait)
 }
@@ -585,16 +585,19 @@ function tooMany(detail?: string) {
 }
 
 /** `why` = the notice's words; `cause` = the same in English for the diagnostics log (no title, no name). */
-async function tryOtherUpload(trackId: number, failed: string, why: string, cause: string) {
+async function tryOtherUpload(failed: string, why: string, cause: string) {
   // Offline, nothing can be told about the video (waitForNetwork).
   if (offline()) return waitForNetwork(usePlayer.getState().playId)
+  const song = nowTrack()
+  if (!song) return
   unplayable.add(failed)
   closeWatch()
   const mine = seq
-  if (others?.trackId !== trackId) {
-    const ids = await api.alternativeVideos(trackId, [...blocked]).catch(() => [])
+  if (others?.trackId !== song.id) {
+    // The song itself is sent: one from a search or a recommendation isn't in the library.
+    const ids = await api.alternativeVideos(song, [...blocked]).catch(() => [])
     if (mine !== seq) return
-    others = { trackId, ids }
+    others = { trackId: song.id, ids }
   }
   const next = others.ids.find((v) => !unplayable.has(v))
   const { notify } = useStore.getState()
@@ -604,7 +607,7 @@ async function tryOtherUpload(trackId: number, failed: string, why: string, caus
     // Same embed: the frame loads the new id (loadVideoById).
     return usePlayer.setState((s) => (s.now ? { now: { ...s.now, youtubeId: next }, playId: s.playId + 1, positionMs: 0, playing: true } : {}))
   }
-  failedRun.add(trackId)
+  failedRun.add(song.id)
   const p = usePlayer.getState()
   // Whole queue failed in a row: stop once, repeat would loop over it forever (2026-10-28: ~80 songs a second).
   if (p.order.every((j) => failedRun.has(p.list[j].id) || passOver(p.list[j], p.skipLong))) {
@@ -991,7 +994,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     // Watch page can't play it either (region, age, removed): another upload of the song, else the next song.
     if (u.unplayable !== undefined) {
       if (u.lost && now?.youtubeId) markBroken(now.youtubeId, u.unplayable)
-      if (now?.trackId && now.youtubeId) return void tryOtherUpload(now.trackId, now.youtubeId, tr('This video can’t play here ({reason})', { reason: u.unplayable }), 'unplayable on the watch page')
+      if (now?.trackId && now.youtubeId) return void tryOtherUpload(now.youtubeId, tr('This video can’t play here ({reason})', { reason: u.unplayable }), 'unplayable on the watch page')
       useStore.getState().notify(tr('This video can’t play here ({reason}): skipped', { reason: u.unplayable }), { kind: 'error' })
       return get().step(1)
     }
@@ -999,14 +1002,14 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       // Network gone mid-song (player error 5…): the video isn't to blame, nothing is blocked.
       if (offline()) return waitForNetwork(get().playId)
       // 100: removed. Another upload of the same song, else the next song.
-      if (now?.trackId && now.youtubeId && u.error === 100) return void tryOtherUpload(now.trackId, now.youtubeId, tr('This video was removed'), 'removed (error 100)')
+      if (now?.trackId && now.youtubeId && u.error === 100) return void tryOtherUpload(now.youtubeId, tr('This video was removed'), 'removed (error 100)')
       // Any other refusal (101 / 150 embedding off, 152 / 153 player configuration, 5 player error…): same video from
       // its watch page, invisible switch. Refused there too: another upload, never a dead stop.
       if (now?.youtubeId && !watching(now.youtubeId)) {
         block(now.youtubeId)
         return playOnWatchPage(now.youtubeId, get().positionMs)
       }
-      if (now?.trackId && now.youtubeId) return void tryOtherUpload(now.trackId, now.youtubeId, tr('YouTube playback failed (error {code}).', { code: u.error }), `player error ${u.error}`)
+      if (now?.trackId && now.youtubeId) return void tryOtherUpload(now.youtubeId, tr('YouTube playback failed (error {code}).', { code: u.error }), `player error ${u.error}`)
       useStore.setState({ error: tr('YouTube playback failed (error {code}).', { code: u.error }) })
       return set({ playing: false })
     }

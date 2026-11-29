@@ -6,7 +6,7 @@ use anyhow::{Context, Result, bail};
 use async_trait::async_trait;
 use music_core::lyrics::Line;
 use music_core::library::is_made_up_mix;
-use music_core::matching::{best_match, is_count, primary_artist};
+use music_core::matching::{best_match, is_count, primary_artist, same_song_upload};
 use music_core::model::{Connector, PlaylistRead, PlaylistRef, Source, Track};
 use music_core::musicness::{Clues, VideoType, classify};
 use regex::Regex;
@@ -424,6 +424,22 @@ impl YouTubeMusic {
             Err(e) if self.sapisid.is_some() && e.to_string().starts_with(SIGNED_OUT) => Ok(rows(&Self::anonymous_with_api(&self.api).call("search", body).await?)),
             r => Ok(rows(&r?)),
         }
+    }
+
+    /// Other uploads of a song whose video won't play, at most 5 video ids, the official song first. Never one of
+    /// `exclude`. Empty: nothing else plays it (a failed search too).
+    pub async fn other_uploads(&self, song: &Track, exclude: &[String]) -> Vec<String> {
+        let songs = self.search_songs(&format!("{} {}", song.artist, song.title)).await.unwrap_or_default();
+        let videos = self.search_videos(&song.title).await.unwrap_or_default();
+        let mut uploads: Vec<String> = Vec::new();
+        for found in songs.iter().chain(&videos) {
+            let Some(video) = found.ids.get(&Source::Youtube) else { continue };
+            if !exclude.contains(video) && !uploads.contains(video) && same_song_upload(song, found) {
+                uploads.push(video.clone());
+            }
+        }
+        uploads.truncate(5);
+        uploads
     }
 
     /// Playlist page + continuations: the playlist shelf of the first page (no suggestions), then each continuation.
@@ -979,6 +995,20 @@ mod tests {
         let e = YouTubeMusic::with_api(&s.url(), COOKIE).unwrap().search_songs("a").await.unwrap_err().to_string();
         assert!(e.contains("429"), "{e}");
         refused.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn other_uploads_of_a_song_are_the_ones_with_its_title_and_length() {
+        let mut s = Server::new_async().await;
+        let upload = |video: &str, title: &str, length: &str| row(video, title, vec![run("Video", None), run(" • ", None), run("A Channel", None)], Some(length));
+        let songs = json!([upload("official", "Paper Lanterns", "3:21"), upload("blocked", "Paper Lanterns", "3:20")]);
+        let videos = json!([upload("official", "Paper Lanterns", "3:21"), upload("hour", "Paper Lanterns", "1:00:00"), upload("another", "Tidewater", "3:21"), upload("reupload", "Paper Lanterns", "3:24")]);
+        for (params, page) in [(SONGS, songs), (VIDEOS, videos)] {
+            s.mock("POST", "/search").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "params": params }))).with_body(page.to_string()).create_async().await;
+        }
+        let song = Track { title: "Paper Lanterns".into(), artist: "Glass Harbour".into(), duration_ms: Some(201_000), ..Default::default() };
+        let uploads = YouTubeMusic::anonymous_with_api(&s.url()).other_uploads(&song, &["blocked".into()]).await;
+        assert_eq!(uploads, ["official", "reupload"]);
     }
 
     #[tokio::test]

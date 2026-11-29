@@ -63,6 +63,22 @@ describe('queue of refused videos on repeat all', () => {
   })
 })
 
+describe('a refused video of a song outside the library', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('gets another upload, searched from the song itself', async () => {
+    const search = vi.spyOn(api, 'alternativeVideos').mockResolvedValue(['upload00001'])
+    useStore.setState({ notify: vi.fn(() => 0), tracks: [] })
+    // From a search: not in the library, a negative id.
+    const found = { ...song(-1), title: 'Paper Lanterns', durationMs: 201_000, ids: { youtube: 'refused0001' } }
+    usePlayer.getState().playTracks([found], 0)
+    usePlayer.getState().onYoutube({ error: 150 })
+    await settle()
+    expect(search).toHaveBeenCalledWith(expect.objectContaining({ title: 'Paper Lanterns', artist: 'Artist', durationMs: 201_000 }), expect.arrayContaining(['refused0001']))
+    expect(usePlayer.getState()).toMatchObject({ playing: true, now: { trackId: -1, youtubeId: 'upload00001' } })
+  })
+})
+
 describe('network gone', () => {
   const notify = vi.fn()
   beforeEach(() => {

@@ -197,23 +197,11 @@ pub async fn embed_refused(state: State<'_, AppState>, videos: Vec<String>) -> C
 }
 
 /// Video whose owner turned embedding off (error 101 / 150): other uploads of the same song, best first, at most 5.
-/// Never the blocked ones (`exclude`). Empty = nothing else plays it.
+/// Never the blocked ones (`exclude`). Empty = nothing else plays it. The song itself, not a library id: one played
+/// from a search or a recommendation isn't in the library.
 #[tauri::command]
-pub async fn alternative_videos(state: State<'_, AppState>, track_id: i64, exclude: Vec<String>) -> CmdResult<Vec<String>> {
-    let t = state.lib().tracks().map_err(err)?.into_iter().find(|t| t.id == track_id).ok_or("Track not found")?.track;
-    let yt = state.ytm_or_public();
-    let mut out: Vec<String> = Vec::new();
-    // Official song first, then uploads of it.
-    let songs = yt.search_songs(&format!("{} {}", t.artist, t.title)).await.unwrap_or_default();
-    let videos = yt.search_videos(&t.title).await.unwrap_or_default();
-    for c in songs.iter().chain(&videos) {
-        let Some(v) = c.ids.get(&Source::Youtube) else { continue };
-        if !exclude.contains(v) && !out.contains(v) && music_core::matching::same_song_upload(&t, c) {
-            out.push(v.clone());
-        }
-    }
-    out.truncate(5);
-    Ok(out)
+pub async fn alternative_videos(state: State<'_, AppState>, song: Track, exclude: Vec<String>) -> CmdResult<Vec<String>> {
+    Ok(state.ytm_or_public().other_uploads(&song, &exclude).await)
 }
 
 /// Apple 30 s preview into the local engine. Returns store page (shown as "Listen on Apple Music").
