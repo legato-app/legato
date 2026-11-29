@@ -287,6 +287,7 @@ const ru: Record<string, string> = {
   'Grid of 4 songs': 'Сетка из 4 песен',
   'Split of two songs': 'Две песни по диагонали',
   'Stack of songs': 'Стопка песен',
+  'Strips of songs': 'Полосы из песен',
   'Custom image (change…)': 'Своё изображение (изменить…)',
   'Custom image…': 'Своё изображение…',
   'Playlist cover': 'Обложка плейлиста',

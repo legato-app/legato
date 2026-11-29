@@ -264,6 +264,7 @@ function coverMenu(p: LibraryPlaylist): MenuEntry {
       mode('grid', tr('Grid of 4 songs')),
       arranged('split', tr('Split of two songs')),
       arranged('stack', tr('Stack of songs')),
+      arranged('strips', tr('Strips of songs')),
       {
         label: cur.image ? tr('Custom image (change…)') : tr('Custom image…'),
         checked: cur.mode === 'image',

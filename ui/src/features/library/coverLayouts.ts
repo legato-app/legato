@@ -4,7 +4,7 @@ import { api } from '../../shared/api'
 import type { PlaylistCover } from '../../shared/theme/theme'
 
 /** The layouts this version draws, in the Cover menu's order. */
-export const COVER_LAYOUTS = ['split', 'stack'] as const
+export const COVER_LAYOUTS = ['split', 'stack', 'strips'] as const
 export type CoverLayout = (typeof COVER_LAYOUTS)[number]
 
 /**

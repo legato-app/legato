@@ -287,6 +287,7 @@ const zh: Record<string, string> = {
   'Grid of 4 songs': '4 首歌的网格',
   'Split of two songs': '两首歌斜分',
   'Stack of songs': '歌曲叠放',
+  'Strips of songs': '歌曲条纹',
   'Custom image (change…)': '自定义图片（更改…）',
   'Custom image…': '自定义图片…',
   'Playlist cover': '歌单封面',

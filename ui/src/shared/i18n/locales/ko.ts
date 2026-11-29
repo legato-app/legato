@@ -287,6 +287,7 @@ const ko: Record<string, string> = {
   'Grid of 4 songs': '4곡 그리드',
   'Split of two songs': '두 곡 대각선 분할',
   'Stack of songs': '노래 겹치기',
+  'Strips of songs': '노래 띠',
   'Custom image (change…)': '사용자 지정 이미지 (변경…)',
   'Custom image…': '사용자 지정 이미지…',
   'Playlist cover': '플레이리스트 커버',

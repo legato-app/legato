@@ -287,6 +287,7 @@ const id: Record<string, string> = {
   'Grid of 4 songs': 'Kisi 4 lagu',
   'Split of two songs': 'Dua lagu terbelah',
   'Stack of songs': 'Tumpukan lagu',
+  'Strips of songs': 'Setrip lagu',
   'Custom image (change…)': 'Gambar kustom (ganti…)',
   'Custom image…': 'Gambar kustom…',
   'Playlist cover': 'Sampul playlist',

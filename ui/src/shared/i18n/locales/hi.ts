@@ -287,6 +287,7 @@ const hi: Record<string, string> = {
   'Grid of 4 songs': '4 गानों का ग्रिड',
   'Split of two songs': 'दो गाने तिरछे बँटे',
   'Stack of songs': 'गानों का ढेर',
+  'Strips of songs': 'गानों की पट्टियाँ',
   'Custom image (change…)': 'कस्टम इमेज (बदलें…)',
   'Custom image…': 'कस्टम इमेज…',
   'Playlist cover': 'प्लेलिस्ट कवर',

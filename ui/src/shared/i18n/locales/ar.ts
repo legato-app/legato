@@ -263,6 +263,7 @@ const ar: Record<string, string> = {
   'Grid of 4 songs': 'شبكة من 4 أغانٍ',
   'Split of two songs': 'غلافان مقسومان',
   'Stack of songs': 'حزمة من الأغاني',
+  'Strips of songs': 'شرائط من الأغاني',
   'Custom image (change…)': 'صورة مخصصة (تغيير…)',
   'Custom image…': 'صورة مخصصة…',
   'Playlist cover': 'غلاف قائمة التشغيل',

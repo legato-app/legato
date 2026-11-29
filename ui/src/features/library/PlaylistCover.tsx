@@ -8,6 +8,7 @@ import { Cover } from '../../shared/ui/Cover'
 import { CoverGrid } from '../../shared/ui/CoverGrid'
 import { CoverSplit } from '../../shared/ui/CoverSplit'
 import { CoverStack } from '../../shared/ui/CoverStack'
+import { CoverStrips } from '../../shared/ui/CoverStrips'
 import { SourceIcon } from '../../shared/ui/SourceIcon'
 import { layoutOf, useCoverLayouts, type CoverLayout } from './coverLayouts'
 import { coverTracks, shownMode } from './covers'
@@ -17,6 +18,7 @@ import { coverTracks, shownMode } from './covers'
 const LAYOUTS: Record<CoverLayout, { takes: number; needs: number; from: number; draw: ComponentType<{ arts: string[][]; size: number; className?: string }> }> = {
   split: { takes: 2, needs: 2, from: 24, draw: CoverSplit },
   stack: { takes: 3, needs: 2, from: 32, draw: CoverStack },
+  strips: { takes: 6, needs: 3, from: 32, draw: CoverStrips },
 }
 
 /**

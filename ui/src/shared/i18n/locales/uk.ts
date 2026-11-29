@@ -287,6 +287,7 @@ const uk: Record<string, string> = {
   'Grid of 4 songs': 'Сітка з 4 пісень',
   'Split of two songs': 'Дві пісні по діагоналі',
   'Stack of songs': 'Стос пісень',
+  'Strips of songs': 'Смуги з пісень',
   'Custom image (change…)': 'Власне зображення (змінити…)',
   'Custom image…': 'Власне зображення…',
   'Playlist cover': 'Обкладинка плейлиста',

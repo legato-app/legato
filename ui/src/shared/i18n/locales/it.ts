@@ -287,6 +287,7 @@ const it: Record<string, string> = {
   'Grid of 4 songs': 'Griglia di 4 brani',
   'Split of two songs': 'Due brani in diagonale',
   'Stack of songs': 'Pila di brani',
+  'Strips of songs': 'Strisce di brani',
   'Custom image (change…)': 'Immagine personalizzata (cambia…)',
   'Custom image…': 'Immagine personalizzata…',
   'Playlist cover': 'Copertina della playlist',
