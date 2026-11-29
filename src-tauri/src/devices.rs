@@ -392,6 +392,9 @@ async fn answer(app: &AppHandle, s: TcpStream) {
     let port = dev(app).inner.lock().unwrap().port;
     match inc.hello.clone() {
         Hello::Pair => {
+            if syncmode::network_profile(app).is_err() {
+                return inc.refuse().await;
+            }
             let Some((code, trust)) = offered(app) else { return inc.refuse().await };
             match inc.pair(&code, &Intro { card, port, trust }).await {
                 Ok(p) => {
@@ -612,6 +615,7 @@ async fn sync_with(app: &AppHandle, peer: &Peer) -> CmdResult<Merged> {
 /// Shows a code (and its QR code) for another device to pair with this one.
 #[tauri::command]
 pub async fn device_offer(app: AppHandle, state: State<'_, AppState>, trust: bool) -> CmdResult<OfferView> {
+    syncmode::network_profile(&app)?;
     on(&app).await?;
     // The device showing the code is the reference for settings never synced before.
     {
@@ -661,6 +665,8 @@ pub async fn device_pair(app: AppHandle, state: State<'_, AppState>, code: Strin
 }
 
 async fn pair(app: AppHandle, state: &AppState, code: String, link: Option<String>, trust: bool) -> CmdResult<Merged> {
+    // First: nothing of this library changes for a pairing that can't happen.
+    syncmode::network_profile(&app)?;
     let was_on = !dev(&app).tasks.lock().unwrap().is_empty();
     on(&app).await?;
     let (code, addrs) = match link.as_deref() {

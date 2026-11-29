@@ -474,11 +474,12 @@ pub async fn sync_dismiss(state: State<'_, AppState>) -> CmdResult<()> {
     save_config(&state, &c)
 }
 
-/// Over the network only the first profile syncs for now: an older Legato merges whatever it gets, so another
-/// profile's snapshot never leaves that way. (A sync folder keeps the others apart by their own folder.)
+/// Over the network only the first profile pairs and syncs, until it is decided how a device joins a profile: an older
+/// Legato merges whatever it gets, so another profile's snapshot never leaves that way. (A sync folder keeps the others
+/// apart by their own folder.)
 pub(crate) fn network_profile(app: &AppHandle) -> CmdResult<()> {
     if crate::profile::uid(app) != music_core::profiles::MAIN_UID {
-        return Err(sm::OTHER_PROFILE.into());
+        return Err("Only the first profile pairs with other devices for now".into());
     }
     Ok(())
 }
