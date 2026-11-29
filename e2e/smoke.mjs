@@ -207,12 +207,18 @@ const TITLEBAR_CLOSE = `(() => {
   return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
 })()`
 
-/** Middle-left of the first row of the songs table that shows this text (clear of the row's buttons). */
+/** Middle-left of the first row of the songs table that shows this text (clear of the row's buttons), scrolled into view:
+ *  a short window keeps rows below its fold. `free` as above. */
 const rowWith = (text) => `(() => {
   const el = [...document.querySelectorAll('[role=grid] [role=row]')].find((r) => r.innerText.includes(${JSON.stringify(text)}))
   if (!el) return null
+  el.scrollIntoView({ block: 'center' })
   const r = el.getBoundingClientRect()
-  return r.height ? { x: r.x + Math.min(200, r.width / 3), y: r.y + r.height / 2 } : null
+  if (!r.height) return null
+  const x = r.x + Math.min(200, r.width / 3)
+  const y = r.y + r.height / 2
+  const top = document.elementFromPoint(x, y)
+  return { x, y, free: !!top && el.contains(top) }
 })()`
 
 /** The search box of the Add music page (its page has a section; the top bar has not). */
@@ -228,6 +234,9 @@ const pasteEvent = (text) => `document.dispatchEvent(Object.assign(new Event('pa
 
 /** The open menu's entries: [text, aria-checked]. */
 const MENU_ENTRIES = `[...${SCOPES.menu}.querySelectorAll('[role=menuitem]')].map((item) => [item.innerText.trim(), item.getAttribute('aria-checked')])`
+
+/** What a scope's controls say, for a failure's message. */
+const shownIn = (scope) => `[...${SCOPES[scope]}.querySelectorAll('button, [role=menuitem], [role=option]')].map((e) => (e.getAttribute('aria-label') || e.innerText || '').split(/\\s+/).join(' ').trim()).filter(Boolean).slice(0, 40)`
 
 /** The slanted halves a split cover is drawn with. */
 const SPLIT_HALVES = `document.querySelectorAll('[style*="polygon"]').length`
@@ -263,14 +272,20 @@ class Page {
     })
   }
 
-  /** Clicks the control the user would: found by its label, not covered. A toast over it is dismissed first. */
-  async press(label, { scope = 'dialog', timeout = 15000 } = {}) {
+  /** Clicks the control the user would: found by its label, not covered. */
+  press(label, { scope = 'dialog', timeout = 15000 } = {}) {
+    const missing = async () => `no "${label}" button; the ${scope} shows ${JSON.stringify(await this.cdp.evaluate(shownIn(scope)).catch(() => []))}`
+    return this.clickFree(where(label, scope), `"${label}"`, { missing, timeout })
+  }
+
+  /** Clicks what `expression` finds ({ x, y, free }) once nothing stands over it; a toast in the way is dismissed first. */
+  async clickFree(expression, what, { missing = () => `no ${what} on the page`, button, timeout = 15000 } = {}) {
     const end = Date.now() + timeout
     for (;;) {
-      const at = await this.cdp.evaluate(where(label, scope)).catch(() => null)
-      if (at?.free) return this.cdp.click(at.x, at.y)
+      const at = await this.cdp.evaluate(expression).catch(() => null)
+      if (at?.free) return this.cdp.click(at.x, at.y, { button })
       if (at) await this.dismiss()
-      if (Date.now() > end) throw new Error(at ? `"${label}" is covered by something that cannot be dismissed` : `no "${label}" button`)
+      if (Date.now() > end) throw new Error(at ? `${what} is covered by something that cannot be dismissed` : await missing())
       await sleep(200)
     }
   }
@@ -291,16 +306,18 @@ class Page {
     })
   }
 
-  async clickAt(expression, what, options) {
+  async clickAt(expression, what) {
     const at = await this.cdp.waitFor(expression, { timeout: 15000 }).catch(() => {
       throw new Error(`no ${what} on the page`)
     })
-    await this.cdp.click(at.x, at.y, options)
+    await this.cdp.click(at.x, at.y)
   }
 
-  /** Right-clicks and waits for the menu that opens. */
+  /** Right-clicks and waits for the menu that opens. Notices go first: one over a menu's entry could only be dismissed
+   *  by a click that closes the menu. */
   async openMenuOn(expression, what) {
-    await this.clickAt(expression, what, { button: 'right' })
+    for (let tries = 0; tries < 10 && (await this.cdp.evaluate(where('Dismiss', 'page'))); tries++) await this.dismiss()
+    await this.clickFree(expression, what, { button: 'right' })
     await this.waitUntil("!!document.querySelector('[role=menu]')", `a right-click on the ${what} opened no menu`)
   }
 
@@ -735,6 +752,8 @@ async function walk(o, dataDirs) {
       // The field comes with its text selected: typing replaces it.
       await app.cdp.send('Input.insertText', { text: playlist })
       await app.cdp.enter()
+      // The playlist shows before its song is in: the notice says both are done.
+      await page.waitText(`Added to ${playlist}`)
       await page.waitUntil(playlistEntry, `the sidebar does not show the playlist ${playlist}`)
       await page.openMenuOn(rowWith(two), `row of ${two}`)
       await page.press('Add to playlist', { scope: 'menu' })
