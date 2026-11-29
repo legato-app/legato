@@ -81,6 +81,32 @@ pub struct Problem {
     pub detail: String,
 }
 
+/// A profile as the interface sees it: never its code.
+#[derive(Debug, Clone, PartialEq, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ProfileView {
+    pub id: String,
+    /// Empty: the first profile, never named.
+    pub name: String,
+    /// `#rrggbb`, safe to put in the page.
+    pub color: String,
+    pub has_code: bool,
+    pub open: bool,
+}
+
+/// The computer's profiles as the interface sees them.
+#[derive(Debug, Clone, PartialEq, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ProfilesView {
+    pub profiles: Vec<ProfileView>,
+    /// The file couldn't be read whole: nothing is added or changed.
+    pub damaged: bool,
+    /// The open profile waits for its code.
+    pub locked: bool,
+}
+
 /// What `profiles.json` holds. The first profile is always there.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Profiles {
@@ -183,6 +209,12 @@ impl Profiles {
         file.insert("profiles".into(), Value::Array(entries));
         file.entry("last").or_insert_with(|| self.last.clone().into());
         Ok(serde_json::to_string_pretty(&file)?)
+    }
+
+    /// For the interface, `open` the profile this run opened.
+    pub fn view(&self, open: &str, locked: bool) -> ProfilesView {
+        let seen = |profile: &Profile| ProfileView { id: profile.id.clone(), name: profile.name.clone(), color: profile.shown_color().into(), has_code: profile.code.is_some(), open: profile.id == open };
+        ProfilesView { profiles: self.profiles.iter().map(seen).collect(), damaged: self.damaged, locked }
     }
 
     /// The file couldn't be read whole: nothing is added to it or written until it can be.

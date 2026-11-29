@@ -8,9 +8,12 @@ use anyhow::{Context, Result};
 use music_core::library::Library;
 use music_core::model::SecretStore;
 use music_core::profile_share::{self, Shared, SharedSecrets};
+#[cfg(desktop)]
+use music_core::profiles::ProfilesView;
 use music_core::profiles::{self, MAIN, MAIN_UID, Problem, ProfilePaths, Profiles};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, Wry};
 
 /// What this launch opened.
@@ -21,6 +24,22 @@ struct Open {
     /// Who it is in Sync Mode.
     uid: String,
     paths: ProfilePaths,
+}
+
+/// The open profile waits for its code: set at start for one that has one.
+struct Lock(AtomicBool);
+
+/// The commands a locked profile still answers: the lock screen's own, and what draws it.
+const BEFORE_UNLOCK: &[&str] = &["profile_list", "profile_unlock", "profile_switch", "load_settings", "system_accent", "set_ui_language"];
+
+/// Whether `command` waits for the code.
+fn waits(locked: bool, command: &str) -> bool {
+    locked && !BEFORE_UNLOCK.contains(&command)
+}
+
+/// Whether `command` is refused for now: the open profile is locked and the lock screen doesn't need it.
+pub fn refuses(app: &AppHandle, command: &str) -> bool {
+    app.try_state::<Lock>().is_some_and(|lock| waits(lock.0.load(Ordering::Relaxed), command))
 }
 
 /// The app's data folder: what every profile shares (covers, images, the ad lists, the diagnostics log), and the first
@@ -57,6 +76,9 @@ pub fn choose(app: &AppHandle, arguments: &[String]) -> Result<ProfilePaths> {
     }
     let paths = open.paths.clone();
     std::fs::create_dir_all(&paths.data)?;
+    // A phone has the one profile, and no code.
+    let locked = !cfg!(mobile) && listed(&root).0.profiles.iter().any(|profile| profile.id == open.id && profile.code.is_some());
+    app.manage(Lock(AtomicBool::new(locked)));
     app.manage(open);
     Ok(paths)
 }
@@ -241,6 +263,72 @@ pub fn asked_while_running(app: &AppHandle, id: &str) {
     }
 }
 
+/// `profiles.json` changed by `edit`: read, changed, written whole.
+#[cfg(any(desktop, test))]
+fn change(root: &Path, edit: impl FnOnce(&mut Profiles) -> Result<()>) -> Result<Profiles> {
+    let (mut profiles, _) = listed(root);
+    edit(&mut profiles)?;
+    replace(&root.join(profiles::FILE), &profiles.to_json()?)?;
+    Ok(profiles)
+}
+
+#[cfg(desktop)]
+fn view(app: &AppHandle, profiles: &Profiles) -> ProfilesView {
+    profiles.view(&app.state::<Open>().id, app.state::<Lock>().0.load(Ordering::Relaxed))
+}
+
+/// The open profile changed by `edit`, as the interface then sees them all.
+#[cfg(desktop)]
+fn change_open(app: &AppHandle, edit: impl FnOnce(&mut Profiles, &str) -> Result<()>) -> crate::CmdResult<ProfilesView> {
+    let id = app.state::<Open>().id.clone();
+    let profiles = change(&root(app).map_err(crate::err)?, |profiles| edit(profiles, &id)).map_err(crate::err)?;
+    Ok(view(app, &profiles))
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn profile_list(app: AppHandle) -> crate::CmdResult<ProfilesView> {
+    Ok(view(&app, &listed(&root(&app).map_err(crate::err)?).0))
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn profile_add(app: AppHandle, name: String, color: String) -> crate::CmdResult<ProfilesView> {
+    let profiles = change(&root(&app).map_err(crate::err)?, |profiles| profiles.add(&name, &color).map(drop)).map_err(crate::err)?;
+    // The new one opens with this look: the first profile writes what is shared, now there is someone to share with.
+    give_shared(&app, &app.state::<crate::AppState>().lib());
+    Ok(view(&app, &profiles))
+}
+
+/// The open profile's name and colour.
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn profile_edit(app: AppHandle, name: String, color: String) -> crate::CmdResult<ProfilesView> {
+    change_open(&app, |profiles, id| profiles.edit(id, &name, &color))
+}
+
+/// The open profile's code: set, changed or taken off (`code` None). `current`: the one it has.
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn profile_code(app: AppHandle, current: Option<String>, code: Option<String>) -> crate::CmdResult<ProfilesView> {
+    change_open(&app, |profiles, id| profiles.set_code(id, current.as_deref(), code.as_deref()))
+}
+
+/// The lock screen's code. True: unlocked.
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn profile_unlock(app: AppHandle, code: String) -> crate::CmdResult<bool> {
+    let profiles = listed(&root(&app).map_err(crate::err)?).0;
+    let id = app.state::<Open>().id.clone();
+    let kept = profiles.profiles.iter().find(|profile| profile.id == id).and_then(|profile| profile.code.as_ref());
+    // A file damaged since the start says no code: the lock stays.
+    let right = kept.is_some_and(|kept| profiles::check_code(kept, &code));
+    if right {
+        app.state::<Lock>().0.store(false, Ordering::Relaxed);
+    }
+    Ok(right)
+}
+
 #[cfg(desktop)]
 #[tauri::command]
 pub async fn profile_switch(app: AppHandle, id: String) -> crate::CmdResult<()> {
@@ -361,6 +449,28 @@ mod tests {
         std::fs::write(&file, "{ torn").unwrap();
         assert!(share_in(root, MAIN, &first).is_err() && share_out(root, MAIN, &first).is_err());
         assert_eq!((std::fs::read_to_string(&file).unwrap().as_str(), theme(&first)), ("{ torn", json!("sepia")));
+    }
+
+    #[test]
+    fn a_locked_profile_answers_only_its_lock_screen() {
+        for command in ["library", "playlist_tracks", "save_settings", "profile_add", "profile_code", "profile_edit"] {
+            assert!(waits(true, command) && !waits(false, command), "{command}");
+        }
+        let handler = include_str!("lib.rs");
+        for command in BEFORE_UNLOCK {
+            assert!(!waits(true, command));
+            // A name the app answers: one misspelt would lock the lock screen out.
+            assert!(handler.contains(command), "{command}");
+        }
+    }
+
+    #[test]
+    fn a_profile_is_added_to_a_new_file() {
+        let folder = tempfile::tempdir().unwrap();
+        let profiles = change(folder.path(), |profiles| profiles.add("Sam", DEFAULT_COLOR).map(drop)).unwrap();
+        assert_eq!(listed(folder.path()).0, profiles);
+        assert!(change(folder.path(), |profiles| profiles.add("", DEFAULT_COLOR).map(drop)).is_err());
+        assert_eq!(listed(folder.path()).0, profiles);
     }
 
     /// A window or a folder taken elsewhere would be the first profile's, whoever's is open.
