@@ -211,6 +211,7 @@ const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   // Picture-in-picture: the page stays as it is, no window to shrink.
   pip: () => null,
   playlist_tracks: ({ id }) => inList(id as number),
+  profile_list: () => ({ profiles: [{ id: 'main', name: '', color: '#7cb8ff', hasCode: false, open: true }], damaged: false, locked: false }),
   cover_layouts: () => ({}),
   set_cover_layout: () => ({}),
   sources_status: () => [['spotify', { configured: true, connected: true }], ['youtube', { configured: true, connected: true }]],

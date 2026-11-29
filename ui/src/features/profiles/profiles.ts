@@ -12,7 +12,8 @@ export const PROFILE_COLORS = ['#7cb8ff', '#ff8f8f', '#ffb86b', '#f2d15c', '#7fd
 
 /** The computer's profiles, once asked (a PC's: a phone has one, and none of this shows). */
 export const useProfiles = create<{ view?: ProfilesView; load: () => Promise<void> }>((set) => ({
-  load: () => api.profileList().then((view) => set({ view }), () => {}),
+  // Anything but a list of profiles (a fake backend): none, never a broken top bar.
+  load: () => api.profileList().then((view) => set({ view: Array.isArray(view?.profiles) ? view : undefined }), () => {}),
 }))
 
 /** The first profile has no name until given one. */
