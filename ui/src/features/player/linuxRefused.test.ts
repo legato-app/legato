@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '../../app/store'
 import { api, type LibraryTrack } from '../../shared/api'
-import { usePlayer } from './store'
+import { bindFrame, usePlayer } from './store'
 import { useWatch } from './watch'
 
 // Linux: no watch page (shared/platform.ts).
@@ -12,7 +12,16 @@ const song = (id: number): LibraryTrack => ({ id, added: 0, addedAt: null, title
 const settle = () => new Promise((resolve) => setTimeout(resolve))
 
 describe('a refused video where there is no watch page', () => {
-  afterEach(() => vi.restoreAllMocks())
+  const sent = vi.fn<(message: string) => void>()
+  const pauses = () => sent.mock.calls.filter(([message]) => message.includes('pauseVideo')).length
+  beforeEach(() => {
+    sent.mockClear()
+    bindFrame({ contentWindow: { postMessage: sent }, getBoundingClientRect: () => null } as unknown as HTMLIFrameElement)
+  })
+  afterEach(() => {
+    bindFrame(null)
+    vi.restoreAllMocks()
+  })
 
   it('goes straight to another upload', async () => {
     const watchPage = vi.spyOn(api, 'ytwatchOpen')
@@ -21,6 +30,8 @@ describe('a refused video where there is no watch page', () => {
     usePlayer.getState().playTracks([song(1)], 0)
     usePlayer.getState().onYoutube({ error: 150 })
     await settle()
+    // The embed that failed is sent no pause.
+    expect(pauses()).toBe(0)
     expect(watchPage).not.toHaveBeenCalled()
     expect(useWatch.getState().video).toBeNull()
     expect(usePlayer.getState()).toMatchObject({ playing: true, now: { youtubeId: 'upload00001' } })
@@ -45,6 +56,8 @@ describe('a refused video where there is no watch page', () => {
     // Refused by the first test.
     usePlayer.getState().playTracks([{ ...song(3), ids: { youtube: 'video1' } }], 0)
     expect(search).toHaveBeenCalledTimes(1)
+    // No error this time: the embed may still be playing the song before.
+    expect(pauses()).toBe(1)
     await settle()
     expect(usePlayer.getState().now?.youtubeId).toBe('upload00003')
   })

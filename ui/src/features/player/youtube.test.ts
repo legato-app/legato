@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { embedUrl, parseYt, relayUrl, setRelay, YT_ORIGIN, ytPost } from './youtube'
+import { embedUrl, loadVideo, parseYt, relayUrl, setRelay, YT_ORIGIN, ytPost } from './youtube'
 
 const msg = (o: object) => JSON.stringify(o)
 
@@ -72,5 +72,23 @@ describe('the local page around the embed (Linux)', () => {
     expect(parseYt(relay, progress)).toEqual({ state: 1 })
     expect(sentTo()).toBe(relay)
     for (const other of ['http://127.0.0.1:4322', 'https://evil.example']) expect(parseYt(other, progress)).toBeUndefined()
+  })
+})
+
+describe('another video for the player already there', () => {
+  const postMessage = vi.fn()
+  const frame = { contentWindow: { postMessage } } as unknown as HTMLIFrameElement
+  const sent = () => postMessage.mock.calls.map(([message]) => JSON.parse(message))
+
+  it('is loaded, or cued when it must not start', () => {
+    expect(loadVideo(frame, 'dQw4w9WgXcQ', { start: 12, autoplay: true })).toBe(true)
+    expect(loadVideo(frame, 'dQw4w9WgXcQ', { start: 0, autoplay: false })).toBe(true)
+    expect(sent()).toMatchObject([{ func: 'loadVideoById', args: ['dQw4w9WgXcQ', 12] }, { func: 'cueVideoById', args: ['dQw4w9WgXcQ', 0] }])
+  })
+
+  it('is not sent to a player that answered with an error', () => {
+    postMessage.mockClear()
+    expect(loadVideo(frame, 'dQw4w9WgXcQ', { start: 0, autoplay: true, failed: true })).toBe(false)
+    expect(postMessage).not.toHaveBeenCalled()
   })
 })

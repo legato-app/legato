@@ -387,11 +387,12 @@ function videoRect(): DOMRect | null {
 }
 
 /** Embed refused the video (owner turned embedding off): same video from YouTube's watch page, where it was. No watch
- *  page on this system (Linux): another upload of the song. */
-function playOnWatchPage(video: string, startMs: number) {
+ *  page on this system (Linux): another upload of the song. `embedFailed`: it answered with an error, nothing plays
+ *  there. */
+function playOnWatchPage(video: string, startMs: number, embedFailed = false) {
   const rect = videoRect()
-  // The embed stops for good: no second player in the background.
-  ytPost(frame, 'command', 'pauseVideo')
+  // The embed stops for good: no second player in the background. A failed one is sent nothing.
+  if (!embedFailed) ytPost(frame, 'command', 'pauseVideo')
   if (!offered('watchPage')) {
     // Nothing is left to wait for from this video.
     clearTimeout(stuckTimer)
@@ -1020,7 +1021,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       // its watch page, invisible switch. Refused there too: another upload, never a dead stop.
       if (now?.youtubeId && !watching(now.youtubeId)) {
         block(now.youtubeId)
-        return playOnWatchPage(now.youtubeId, get().positionMs)
+        return playOnWatchPage(now.youtubeId, get().positionMs, true)
       }
       if (now?.trackId && now.youtubeId) return void tryOtherUpload(now.youtubeId, tr('YouTube playback failed (error {code}).', { code: u.error }), `player error ${u.error}`)
       useStore.setState({ error: tr('YouTube playback failed (error {code}).', { code: u.error }) })

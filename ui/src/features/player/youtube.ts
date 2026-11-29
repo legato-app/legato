@@ -25,6 +25,16 @@ export function ytPost(frame: HTMLIFrameElement | null, event: 'listening' | 'co
   frame?.contentWindow?.postMessage(JSON.stringify({ event, func, args, id: 1, channel: 'widget' }), relayOrigin ?? YT_ORIGIN)
 }
 
+/**
+ * Another video for the player already in a frame: loaded, or cued when it mustn't start. A player that answered with
+ * an error may ignore that and sit unstarted: nothing sent, false (the frame needs a new page).
+ */
+export function loadVideo(frame: HTMLIFrameElement | null, videoId: string, { start, autoplay, failed = false }: { start: number; autoplay: boolean; failed?: boolean }) {
+  if (failed) return false
+  ytPost(frame, 'command', autoplay ? 'loadVideoById' : 'cueVideoById', [videoId, start])
+  return true
+}
+
 /** state: -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued. error: 153 = no Referer. */
 export interface YtUpdate {
   state?: number
