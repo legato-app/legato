@@ -26,6 +26,7 @@ const INTERNAL_SUBJECTS = new Set([
   'which profile a launch opens, read from its arguments',
   'what the profiles of one computer share',
   "a sync snapshot says its profile, another's is refused",
+  'a profile renamed, its code set or taken off',
   // A theme's script block, kept and carried before any screen shows it.
   "keep a theme's script block as it came, never run",
   'save a restored theme script at once',
