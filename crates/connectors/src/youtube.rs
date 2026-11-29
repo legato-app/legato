@@ -2,7 +2,7 @@
 //! Account features (library, search, export) live in `ytmusic` (Google sign-in).
 
 use anyhow::Result;
-use music_core::matching::reversed_credit;
+use music_core::matching::read_credit;
 use music_core::model::{Source, Track};
 use regex::Regex;
 use serde::Deserialize;
@@ -15,25 +15,26 @@ static DASH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(.+?)\s+[-–—]\
 static CHANNEL_NOISE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\s*VEVO$|\s*-?\s*Official$").unwrap());
 static VIDEO_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts/|embed/|live/)|youtu\.be/)([\w-]{11})").unwrap());
 
-/// Guess (artist, title). "X - Topic" channel = clean metadata; else "Artist - Title"; else channel.
+/// Guess (artist, title). "X - Topic" channel = clean metadata; else "Artist - Title", bracketed tags kept out of the
+/// artist (`read_credit`); else channel.
 pub fn parse_video(title: &str, channel: &str) -> (String, String) {
     if let Some(c) = TOPIC.captures(channel) {
         return (c[1].to_string(), title.to_string());
     }
     if let Some(c) = DASH.captures(title) {
-        return (c[1].to_string(), c[2].to_string());
+        return read_credit(&c[1], &c[2], |_| false);
     }
     (CHANNEL_NOISE.replace_all(channel, "").into_owned(), title.to_string())
 }
 
-/// `parse_video`'s split put right for a video titled backwards (`music_core::matching::reversed_credit`).
+/// `parse_video`'s reading put right for a video titled backwards (`music_core::matching::read_credit`).
 pub fn turn_round(track: &mut Track, raw_title: &str, channel: &str, known: impl Fn(&str) -> bool) {
     // Only what the dash split: a topic channel and a channel's name are the artist already.
-    if TOPIC.is_match(channel) || !DASH.is_match(raw_title) {
+    if TOPIC.is_match(channel) {
         return;
     }
-    if let Some((artist, title)) = reversed_credit(&track.artist, &track.title, known) {
-        (track.artist, track.title) = (artist, title);
+    if let Some(sides) = DASH.captures(raw_title) {
+        (track.artist, track.title) = read_credit(&sides[1], &sides[2], known);
     }
 }
 
@@ -89,6 +90,28 @@ mod tests {
         ] {
             assert_eq!(parse_video(title, channel), (artist.to_string(), out.to_string()), "{title}");
         }
+    }
+
+    #[test]
+    fn a_bracketed_tag_never_lands_in_the_artist() {
+        let known = |key: &str| key == "playboi carti";
+        for (open, close) in [("[", "]"), ("(", ")")] {
+            let tag = format!("{open}Alternate intro{close}");
+            for raw in [format!("Playboi Carti - Long Time {tag}"), format!("Long Time {tag} - Playboi Carti"), format!("{tag} Playboi Carti - Long Time"), format!("Playboi Carti - {tag} Long Time"), format!("Long Time - {tag} Playboi Carti")] {
+                for channel in ["Some Uploads", "PlayboiCartiVEVO"] {
+                    let (artist, title) = parse_video(&raw, channel);
+                    let mut track = Track { artist, title, ..Default::default() };
+                    turn_round(&mut track, &raw, channel, known);
+                    assert_eq!(track.artist, "Playboi Carti", "{raw}");
+                    // A tag already after the title stays as written, a moved one comes in parentheses.
+                    assert!(track.title == format!("Long Time {tag}") || track.title == "Long Time (Alternate intro)", "{raw}: {}", track.title);
+                }
+                // A topic channel's metadata: its name is the artist, the title whole.
+                assert_eq!(parse_video(&raw, "Playboi Carti - Topic"), ("Playboi Carti".to_string(), raw.clone()));
+            }
+        }
+        // Before the artists are known, a tag still stays out of the name.
+        assert_eq!(parse_video("Long Time [Alternate intro] - Playboi Carti", "x"), ("Long Time".to_string(), "Playboi Carti (Alternate intro)".to_string()));
     }
 
     #[test]

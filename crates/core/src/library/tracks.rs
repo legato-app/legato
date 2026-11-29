@@ -17,14 +17,17 @@ fn is_a_video_s_own(source: &str, id: &str, album: Option<&str>, art: Option<&st
     album.is_none() && source == Source::Youtube.as_str() && art == Some(crate::model::youtube_art(id).as_str())
 }
 
-/// A video-only song read backwards, put right (`matching::reversed_credit`); `artists`: the library's (`artist_keys`).
-/// An unknown channel posting "Doja Cat *slowed*" reads the same and turns too: only the video's raw title, not kept,
+/// A video-only song read backwards, or with a tag in its artist's name, put right (`matching::read_credit`);
+/// `artists`: the library's (`artist_keys`). An unknown channel posting "Doja Cat *slowed*" reads the same and turns too: only the video's raw title, not kept,
 /// could tell. True: it did.
 pub fn turn_video_only(track: &mut Track, artists: &HashSet<String>) -> bool {
-    if !is_video_only(track) || track.duration_ms.is_some_and(|length| length > TURNED_MAX_MS) {
+    if !is_video_only(track) {
         return false;
     }
-    let Some((artist, title)) = reversed_credit(&track.artist, &track.title, |key| artists.contains(key)) else { return false };
+    let turnable = track.duration_ms.is_none_or(|length| length <= TURNED_MAX_MS);
+    let known = |key: &str| turnable && artists.contains(key);
+    let read = if has_tag(&track.artist) { Some(read_credit(&track.artist, &track.title, known)) } else { reversed_credit(&track.artist, &track.title, known) };
+    let Some((artist, title)) = read.filter(|(artist, title)| (artist, title) != (&track.artist, &track.title)) else { return false };
     (track.artist, track.title) = (artist, title);
     true
 }
@@ -177,11 +180,12 @@ impl Library {
         })
     }
 
-    /// Once: the songs older versions saved backwards ("doja cat *slowed*" by "like that") are turned round
-    /// (`turn_video_only`). A sync never renames a song a PC has: two versions don't undo each other. How many were.
+    /// Once: the songs older versions saved backwards ("doja cat *slowed*" by "like that"), or with a tag in the
+    /// artist's name, are put right (`turn_video_only`). A sync never renames a song a PC has: two versions don't undo each other. How many were.
     pub fn turn_backwards_titles(&self) -> Result<usize> {
         // 2: the first rule asked for a proof few libraries had. 3: a merge could bring such a song after the pass.
-        const DONE: &str = "backwardsTitles3";
+        // 4: bracketed tags leave the artist's name.
+        const DONE: &str = "backwardsTitles4";
         if self.setting(DONE)?.is_some() {
             return Ok(0);
         }

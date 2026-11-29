@@ -6,19 +6,26 @@ use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 /// YouTube clip often has intro/outro audio lacks. Allow slack.
 const DURATION_TOLERANCE_MS: u32 = 10_000;
 
-static BRACKET_NOISE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(
-        r"(?i)[(\[][^)\]]*\b(?:feat|ft|with|official|lyrics?|audio|video|remaster(?:ed)?|hd|hq|explicit|clean|visuali[sz]er|mv)\b[^)\]]*[)\]]",
-    )
-    .unwrap()
+/// What a bracketed tag may say that isn't part of the song's name.
+const NOISE_WORDS: &str = r"feat|ft|with|official|lyrics?|audio|video|remaster(?:ed)?|hd|hq|explicit|clean|visuali[sz]er|mv";
+/// What an upload at another speed or with another sound says of itself.
+const EDIT_WORDS: &str = r"super\s+slowed|slowed|sped[\s-]*up|speed[\s-]*up|reverb(?:ed)?|nightcore|daycore|bass[\s-]*boost(?:ed)?|8d";
+/// What tells one version of a song from another, and who else made it.
+const VERSION_WORDS: &str = r"featuring|intro|outro|alternate|alt|version|remix|mix|edit|live|prod|acoustic|instrumental|demo|snippet|leak(?:ed)?|unreleased|cdq|extended";
+
+static BRACKET_NOISE: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!(r"(?i)[(\[][^)\]]*\b(?:{NOISE_WORDS})\b[^)\]]*[)\]]")).unwrap());
+/// A bracketed tag and what it says: "(Alternate intro)", "[prod. X]". A name's own brackets ("(G)I-DLE") hold none of
+/// these words.
+static TAG: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(&format!(r"(?i)[(\[{{]([^()\[\]{{}}]*\b(?:{NOISE_WORDS}|{EDIT_WORDS}|{VERSION_WORDS})\b[^()\[\]{{}}]*)[)\]}}]")).unwrap()
 });
+/// A tag naming who else is on the song.
+static FEATURED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(?:featuring|feat|ft)\b\.?\s*(.+)$").unwrap());
 static REMASTER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\s+-\s+(?:\d{4}\s+)?remaster(?:ed)?\b.*$").unwrap());
 static FEAT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s(?:feat|ft)\.?\s.*$").unwrap());
 /// A slowed, sped up… upload's marker after a name, with what it opens: "doja cat *slowed*", "X (sped up + reverb)".
-static EDIT_MARKER: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\s*[*(\[~|]*\s*\b(?:super\s+slowed|slowed|sped[\s-]*up|speed[\s-]*up|reverb(?:ed)?|nightcore|daycore|bass[\s-]*boost(?:ed)?|8d)\b.*$").unwrap()
-});
+static EDIT_MARKER: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!(r"(?i)\s*[*(\[~|]*\s*\b(?:{EDIT_WORDS})\b.*$")).unwrap());
 static ARTIST_SPLIT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i),|&|;|/|\s(?:feat|ft)\.?\s|\sx\s|\svs\.?\s").unwrap());
 
@@ -91,6 +98,43 @@ pub fn reversed_credit(left: &str, right: &str, known: impl Fn(&str) -> bool) ->
     let is_artist = |key: String| !key.is_empty() && known(&key);
     // The right side whole, not its first credit: it may well be a title ("Love & Hate" with an artist called Love).
     (!left.trim().is_empty() && !is_artist(primary_artist(left)) && is_artist(normalize(name))).then(|| (name.to_string(), format!("{left} {edit}").trim_end().to_string()))
+}
+
+/// Whether a name carries a bracketed tag (`read_credit` takes it out).
+pub fn has_tag(name: &str) -> bool {
+    TAG.is_match(name)
+}
+
+/// The two sides of a video titled "A - B" as (artist, title). No bracketed tag stays in the artist's name: a featured
+/// artist stays credited ("A feat. B"); any other tag goes after the title ("Long Time (Alternate intro)"), as does one
+/// the title began with. The order is judged without them (`reversed_credit`, by the artists `known`).
+pub fn read_credit(left: &str, right: &str, known: impl Fn(&str) -> bool) -> (String, String) {
+    let mut tags: Vec<&str> = TAG.captures_iter(left).map(|found| found.get(1).map_or("", |said| said.as_str().trim())).collect();
+    let name = TAG.replace_all(left, " ").split_whitespace().collect::<Vec<_>>().join(" ");
+    // Nothing but tags on the left: no name to read there.
+    if name.is_empty() {
+        return (left.to_string(), right.to_string());
+    }
+    let mut song = right.trim();
+    while let Some(found) = TAG.captures(song) {
+        let (Some(whole), Some(said)) = (found.get(0), found.get(1)) else { break };
+        let rest = song[whole.end()..].trim_start();
+        // A tag alone is the song's whole name.
+        if whole.start() != 0 || rest.is_empty() {
+            break;
+        }
+        tags.push(said.as_str().trim());
+        song = rest;
+    }
+    let (mut artist, mut title) = reversed_credit(&name, song, known).unwrap_or_else(|| (name.clone(), song.to_string()));
+    for tag in tags {
+        if let Some(featured) = FEATURED.captures(tag) {
+            artist = format!("{artist} feat. {}", &featured[1]);
+        } else if !title.to_lowercase().contains(&tag.to_lowercase()) {
+            title = format!("{title} ({tag})");
+        }
+    }
+    (artist, title)
 }
 
 /// First credited artist, normalized ("A, B & C feat. D" → "a").
@@ -207,6 +251,21 @@ pub fn album_slots(catalog: &[Track], mine: &[Track]) -> Vec<Option<usize>> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_tag_leaves_the_artists_name_and_a_names_own_brackets_stay() {
+        let read = |left: &str, right: &str| read_credit(left, right, |_| false);
+        let pair = |artist: &str, title: &str| (artist.to_string(), title.to_string());
+        assert_eq!(read("[Alternate intro] Playboi Carti", "Long Time"), pair("Playboi Carti", "Long Time (Alternate intro)"));
+        assert_eq!(read("Playboi Carti (slowed + reverb)", "Long Time"), pair("Playboi Carti", "Long Time (slowed + reverb)"));
+        assert_eq!(read("Playboi Carti [prod. Someone]", "(sped up) Long Time"), pair("Playboi Carti", "Long Time (prod. Someone) (sped up)"));
+        // Who is featured stays credited; a tag the title already says isn't said twice.
+        assert_eq!(read("Playboi Carti (ft. Someone)", "Long Time"), pair("Playboi Carti feat. Someone", "Long Time"));
+        assert_eq!(read("Playboi Carti [Live]", "Long Time (live)"), pair("Playboi Carti", "Long Time (live)"));
+        for name in ["(G)I-DLE", "Sunn O)))", "[Alternate intro]"] {
+            assert_eq!(read(name, "Song"), pair(name, "Song"));
+        }
+    }
+
     #[test]
     fn album_slots_take_each_song_once() {
         let t = |title: &str, ms: u32| Track { title: title.into(), artist: "Daft Punk".into(), album: Some("Discovery".into()), duration_ms: Some(ms), isrc: None, ids: Default::default(), art: None, musicness: None, explicit: false };

@@ -1735,6 +1735,15 @@ fn songs_saved_backwards_are_turned_once_by_the_artists_the_library_names() -> R
     assert_eq!(names(long)?, pair("paint the town", "doja cat *sped up*"));
     assert_eq!(names(usual)?, pair("Doja Cat", "Love"));
     assert_eq!(names(named)?, pair("Say So", "Doja Cat"));
+    // A tag an older version left in the artist's name leaves it, at the next version of the rule; an album's own
+    // credits stay.
+    let tagged = lib.upsert_track(&video("v9", "Long Time", "[Alternate intro] Doja Cat"))?;
+    let credited = lib.upsert_track(&Track { album: Some("Album".into()), art: None, ..video("v10", "Other Song", "Someone (Live)") })?;
+    lib.set_setting("backwardsTitles3", &serde_json::json!(true))?;
+    lib.db.execute("DELETE FROM settings WHERE key = 'backwardsTitles4'", [])?;
+    assert_eq!(lib.turn_backwards_titles()?, 1);
+    assert_eq!(names(tagged)?, pair("Doja Cat", "Long Time (Alternate intro)"));
+    assert_eq!(names(credited)?, pair("Someone (Live)", "Other Song"));
     // Once: what comes later is left as it is.
     let later = lib.upsert_track(&video("v7", "Doja Cat", "Streets"))?;
     assert_eq!(lib.turn_backwards_titles()?, 0);

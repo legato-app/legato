@@ -1,6 +1,6 @@
 use crate::local::LocalSong;
 use crate::lyrics::{self, LyricHit, Lyrics};
-use crate::matching::{is_count, match_key, reversed_credit, same_track};
+use crate::matching::{has_tag, is_count, match_key, read_credit, reversed_credit, same_track};
 use crate::model::{Source, Track};
 use crate::musicness::Musicness;
 use anyhow::{Context, Result};
