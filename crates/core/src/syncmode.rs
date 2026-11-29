@@ -353,7 +353,8 @@ pub fn settings_by_code(folder: bool, paired: bool, left: bool) -> OwnSettings {
 }
 
 impl Library {
-    fn times(&self) -> Result<Map<String, Value>> {
+    /// When each shared setting last changed (`ui.<key>`, a shared row's key): what a merge compares.
+    pub(crate) fn times(&self) -> Result<Map<String, Value>> {
         Ok(self.setting(TIMES)?.and_then(|v| v.as_object().cloned()).unwrap_or_default())
     }
 

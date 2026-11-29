@@ -93,7 +93,10 @@ pub async fn add_dropped(app: tauri::AppHandle, state: State<'_, AppState>, path
     let folders = music_core::local::take_drop(&dropped, &mut dirs, &mut loose);
     {
         let lib = state.lib();
-        lib.set_setting("folders", &serde_json::json!(dirs)).map_err(err)?;
+        if folders > 0 {
+            lib.save_shared_setting("folders", &serde_json::json!(dirs), music_core::library::now_ms()).map_err(err)?;
+            crate::profile::give_shared(&app, &lib);
+        }
         lib.set_setting("files", &serde_json::json!(loose)).map_err(err)?;
     }
     if folders > 0 {

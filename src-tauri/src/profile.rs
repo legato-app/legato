@@ -101,15 +101,16 @@ fn several(root: &Path) -> bool {
     !cfg!(mobile) && listed(root).0.profiles.len() > 1
 }
 
-/// A profile as it opens: what the profiles share laid over its library. The first one makes the file when there is none.
+/// A profile as it opens: what the profiles share laid over its library. The first one then gives back what it holds
+/// newer (a sync, an older version), and makes the file when there is none.
 fn share_in(root: &Path, id: &str, library: &Library) -> Result<()> {
     if !several(root) {
         return Ok(());
     }
-    match shared_in(root)? {
-        Some(shared) => library.take_shared(&shared, music_core::library::now_ms()),
-        None => share_out(root, id, library),
+    if let Some(shared) = shared_in(root)? {
+        library.take_shared(&shared)?;
     }
+    if id == MAIN { share_out(root, id, library) } else { Ok(()) }
 }
 
 /// A profile's shared settings into `shared.json`. Only the first profile makes the file: another's untouched defaults
@@ -119,7 +120,7 @@ fn share_out(root: &Path, id: &str, library: &Library) -> Result<()> {
         return Ok(());
     }
     let Some(mut shared) = shared_in(root)?.or_else(|| (id == MAIN).then(Shared::default)) else { return Ok(()) };
-    library.give_shared(&mut shared)?;
+    library.give_shared(&mut shared, id == MAIN)?;
     replace(&root.join(profile_share::FILE), &shared.to_json()?)
 }
 
@@ -323,7 +324,7 @@ mod tests {
         let mut profiles = Profiles::default();
         let id = profiles.add("Sam", DEFAULT_COLOR).unwrap().id.clone();
         std::fs::write(root.join(profiles::FILE), profiles.to_json().unwrap()).unwrap();
-        let (first, other) = (library(json!({ "theme": "dark", "language": "fr" })), library(json!({ "theme": "light" })));
+        let (first, other) = (library(json!({ "theme": "dark", "language": "fr" })), library(json!({})));
 
         // Another profile alone never starts the file.
         share_in(root, &id, &other).unwrap();
@@ -333,7 +334,7 @@ mod tests {
         share_in(root, MAIN, &first).unwrap();
         share_in(root, &id, &other).unwrap();
         assert_eq!(theme(&other), json!("dark"));
-        other.set_setting("ui", &json!({ "theme": "sepia", "language": "de" })).unwrap();
+        other.save_ui_settings(&json!({ "theme": "sepia", "language": "de" }), 1_000).unwrap();
         share_out(root, &id, &other).unwrap();
         share_in(root, MAIN, &first).unwrap();
         // The first library holds it all: an older version opens it as usual.

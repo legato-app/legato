@@ -3,6 +3,8 @@
 //!
 //! `shared.json`, beside the first library, is laid over a profile's settings as it opens; a shared setting saved goes
 //! there and into the profile's library, so each library stays complete: an older version opens the first one as usual.
+//! Each value travels with the time it last changed, as in Sync Mode: both ways the newest wins, so neither a stale
+//! file nor a profile that was away undoes a later choice (made through Sync Mode, or in an older version).
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
@@ -11,7 +13,7 @@ use std::sync::Arc;
 
 use crate::library::Library;
 use crate::model::SecretStore;
-use crate::syncmode::Snapshot;
+use crate::syncmode::{Snapshot, TIMES};
 
 /// The file's name, in the app's data folder.
 pub const FILE: &str = "shared.json";
@@ -48,6 +50,9 @@ pub struct Shared {
     /// The local folders, once some profile has said them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     folders: Option<Value>,
+    /// When each value last changed, under the library's own names (`ui.<key>`, `folders`). None: time 0.
+    #[serde(default)]
+    times: Map<String, Value>,
     #[serde(flatten)]
     extra: Map<String, Value>,
 }
@@ -61,6 +66,20 @@ impl Shared {
     pub fn to_json(&self) -> Result<String> {
         Ok(serde_json::to_string_pretty(self)?)
     }
+
+    fn time(&self, name: &str) -> i64 {
+        time_in(&self.times, name)
+    }
+
+    /// Whether a library's value changed at `mine` replaces this file's: a later one does; at the same time, only the
+    /// first profile's.
+    fn gives_way(&self, name: &str, mine: i64, first: bool) -> bool {
+        mine > self.time(name) || (first && mine == self.time(name))
+    }
+}
+
+fn time_in(times: &Map<String, Value>, name: &str) -> i64 {
+    times.get(name).and_then(Value::as_i64).unwrap_or(0)
 }
 
 impl Snapshot {
@@ -72,39 +91,68 @@ impl Snapshot {
 }
 
 impl Library {
-    /// Lays what is shared over this profile's settings, and saves it here: only the keys this version shares, each
-    /// stamped as a change (Sync Mode).
-    pub fn take_shared(&self, shared: &Shared, now: i64) -> Result<()> {
-        let held = self.setting("ui")?;
-        let mut ui = held.as_ref().and_then(Value::as_object).cloned().unwrap_or_default();
-        for key in SHARED_KEYS {
-            if let Some(value) = shared.ui.get(*key) {
-                ui.insert((*key).into(), value.clone());
+    /// Lays what is shared over this profile's settings, and saves it here: each value this library lacks, or holds
+    /// from an earlier time, with the time it changed. Only the keys this version shares.
+    pub fn take_shared(&self, shared: &Shared) -> Result<()> {
+        let mut times = self.times()?;
+        let mut ui = self.setting("ui")?.as_ref().and_then(Value::as_object).cloned().unwrap_or_default();
+        let (mut ui_changed, mut times_changed) = (false, false);
+        let mut stamp = |times: &mut Map<String, Value>, name: String| {
+            let at = shared.time(&name);
+            if at > 0 {
+                times.insert(name, at.into());
+                times_changed = true;
             }
+        };
+        for key in SHARED_KEYS {
+            let Some(value) = shared.ui.get(*key) else { continue };
+            let name = format!("ui.{key}");
+            if ui.contains_key(*key) && shared.time(&name) <= time_in(&times, &name) {
+                continue;
+            }
+            ui_changed |= ui.insert((*key).into(), value.clone()).as_ref() != Some(value);
+            stamp(&mut times, name);
         }
-        let ui = Value::Object(ui);
-        if !shared.ui.is_empty() && held.as_ref() != Some(&ui) {
-            self.save_ui_settings(&ui, now)?;
+        let folders = match &shared.folders {
+            Some(folders) if self.setting(FOLDERS)?.is_none() || shared.time(FOLDERS) > time_in(&times, FOLDERS) => {
+                stamp(&mut times, FOLDERS.into());
+                Some(folders)
+            }
+            _ => None,
+        };
+        if ui_changed {
+            self.set_setting("ui", &Value::Object(ui))?;
         }
-        if let Some(folders) = &shared.folders
-            && self.setting(FOLDERS)?.as_ref() != Some(folders)
-        {
+        if let Some(folders) = folders {
             self.set_setting(FOLDERS, folders)?;
+        }
+        if times_changed {
+            self.set_setting(TIMES, &Value::Object(times))?;
         }
         Ok(())
     }
 
-    /// Puts this profile's shared settings into `shared`. What it never set stays as `shared` had it.
-    pub fn give_shared(&self, shared: &mut Shared) -> Result<()> {
+    /// Puts into `shared` each of this profile's shared settings that is newer than the file's, or that it lacks;
+    /// `first`: the first profile, whose values also win at the same time (an older version changes some without one).
+    pub fn give_shared(&self, shared: &mut Shared, first: bool) -> Result<()> {
+        let times = self.times()?;
         if let Some(Value::Object(ui)) = self.setting("ui")? {
             for key in SHARED_KEYS {
-                if let Some(value) = ui.get(*key) {
+                let Some(value) = ui.get(*key) else { continue };
+                let name = format!("ui.{key}");
+                let mine = time_in(&times, &name);
+                if !shared.ui.contains_key(*key) || shared.gives_way(&name, mine, first) {
                     shared.ui.insert((*key).into(), value.clone());
+                    shared.times.insert(name, mine.into());
                 }
             }
         }
         if let Some(folders) = self.setting(FOLDERS)? {
-            shared.folders = Some(folders);
+            let mine = time_in(&times, FOLDERS);
+            if shared.folders.is_none() || shared.gives_way(FOLDERS, mine, first) {
+                shared.folders = Some(folders);
+                shared.times.insert(FOLDERS.into(), mine.into());
+            }
         }
         Ok(())
     }
@@ -145,42 +193,108 @@ mod tests {
         library
     }
 
+    /// A library whose settings were saved at `at`.
+    fn saved(ui: Value, at: i64) -> Library {
+        let library = Library::in_memory().unwrap();
+        library.save_ui_settings(&ui, at).unwrap();
+        library
+    }
+
+    /// The file as a profile's library gives it, read back.
+    fn file_of(library: &Library) -> Shared {
+        let mut shared = Shared::default();
+        library.give_shared(&mut shared, true).unwrap();
+        Shared::read(&shared.to_json().unwrap()).unwrap()
+    }
+
+    fn ui(library: &Library) -> Value {
+        library.setting("ui").unwrap().unwrap()
+    }
+
     #[test]
     fn what_one_profile_shares_reaches_another_and_nothing_else() {
-        let first = library(json!({ "theme": "dark", "fade": 4, "language": "fr", "pinnedPlaylists": [3], "defaultsVersion": 12 }));
-        first.set_setting(FOLDERS, &json!(["/music"])).unwrap();
-        let mut shared = Shared::default();
-        first.give_shared(&mut shared).unwrap();
-        let shared = Shared::read(&shared.to_json().unwrap()).unwrap();
+        let first = saved(json!({ "theme": "dark", "fade": 4, "language": "fr", "pinnedPlaylists": [3], "defaultsVersion": 12 }), 500);
+        first.save_shared_setting(FOLDERS, &json!(["/music"]), 500).unwrap();
+        let shared = file_of(&first);
 
-        let other = library(json!({ "theme": "light", "language": "de", "welcomed": true }));
-        other.take_shared(&shared, 1_000).unwrap();
-        assert_eq!(other.setting("ui").unwrap().unwrap(), json!({ "theme": "dark", "fade": 4, "language": "de", "welcomed": true, "defaultsVersion": 12 }));
+        let other = saved(json!({ "theme": "light", "language": "de", "welcomed": true }), 100);
+        other.take_shared(&shared).unwrap();
+        assert_eq!(ui(&other), json!({ "theme": "dark", "fade": 4, "language": "de", "welcomed": true, "defaultsVersion": 12 }));
         assert_eq!(other.setting(FOLDERS).unwrap().unwrap(), json!(["/music"]));
+        // Stamped with the time of the choice, not of its arrival: an older one elsewhere loses, a later one wins.
+        assert_eq!(other.times().unwrap()["ui.theme"], json!(500));
         // A new profile, nothing saved yet: the shared settings alone, the interface's defaults for the rest.
         let new = Library::in_memory().unwrap();
-        new.take_shared(&shared, 1_000).unwrap();
-        assert_eq!(new.setting("ui").unwrap().unwrap(), json!({ "theme": "dark", "fade": 4, "defaultsVersion": 12 }));
+        new.take_shared(&shared).unwrap();
+        assert_eq!(ui(&new), json!({ "theme": "dark", "fade": 4, "defaultsVersion": 12 }));
+    }
+
+    #[test]
+    fn the_newest_value_wins_both_ways() {
+        let first = saved(json!({ "theme": "dark", "fade": 4 }), 100);
+        first.save_shared_setting(FOLDERS, &json!(["/old"]), 100).unwrap();
+        let mut shared = file_of(&first);
+        // Later on the first profile (a sync merge, or an older version that only edits its library): a new theme.
+        first.save_ui_settings(&json!({ "theme": "sepia", "fade": 4 }), 200).unwrap();
+        // The file, behind, doesn't undo it; it catches up.
+        first.take_shared(&shared).unwrap();
+        assert_eq!(ui(&first)["theme"], json!("sepia"));
+        first.give_shared(&mut shared, true).unwrap();
+        assert_eq!((&shared.ui["theme"], shared.time("ui.theme")), (&json!("sepia"), 200));
+
+        // A profile that was away holds older values: it takes the file's, and gives nothing older back.
+        let away = saved(json!({ "theme": "light", "fade": 9 }), 150);
+        away.give_shared(&mut shared, false).unwrap();
+        assert_eq!((&shared.ui["theme"], &shared.ui["fade"]), (&json!("sepia"), &json!(9)));
+        away.take_shared(&shared).unwrap();
+        assert_eq!(ui(&away), json!({ "theme": "sepia", "fade": 9 }));
+        first.take_shared(&shared).unwrap();
+        assert_eq!(ui(&first), json!({ "theme": "sepia", "fade": 9 }));
+        // An older version changes the folders without a time: the first profile's stand at the same time.
+        first.set_setting(FOLDERS, &json!(["/new"])).unwrap();
+        first.take_shared(&shared).unwrap();
+        first.give_shared(&mut shared, true).unwrap();
+        assert_eq!((shared.folders.clone(), first.setting(FOLDERS).unwrap().unwrap()), (Some(json!(["/new"])), json!(["/new"])));
+    }
+
+    #[test]
+    fn a_file_without_times_is_the_oldest() {
+        // As the first version of `shared.json` wrote it.
+        let old = Shared::read(&json!({ "ui": { "theme": "dark", "fade": 4 }, "folders": ["/old"] }).to_string()).unwrap();
+        let first = saved(json!({ "theme": "light" }), 100);
+        first.set_setting(FOLDERS, &json!(["/mine"])).unwrap();
+        first.take_shared(&old).unwrap();
+        // What it holds stays; what it lacks comes in, with no time to claim.
+        assert_eq!(ui(&first), json!({ "theme": "light", "fade": 4 }));
+        assert_eq!(first.setting(FOLDERS).unwrap().unwrap(), json!(["/mine"]));
+        assert!(first.times().unwrap().get("ui.fade").is_none());
+        let mut shared = old.clone();
+        first.give_shared(&mut shared, true).unwrap();
+        assert_eq!((&shared.ui["theme"], shared.folders.clone()), (&json!("light"), Some(json!(["/mine"]))));
+        // Another profile's untimed values never replace the file's.
+        let other = library(json!({ "theme": "sepia" }));
+        other.give_shared(&mut shared, false).unwrap();
+        assert_eq!(shared.ui["theme"], json!("light"));
     }
 
     #[test]
     fn nothing_shared_changes_nothing() {
         let library = library(json!({ "theme": "light" }));
-        library.take_shared(&Shared::default(), 1_000).unwrap();
-        assert_eq!((library.setting("ui").unwrap().unwrap(), library.setting(FOLDERS).unwrap()), (json!({ "theme": "light" }), None));
+        library.take_shared(&Shared::default()).unwrap();
+        assert_eq!((ui(&library), library.setting(FOLDERS).unwrap()), (json!({ "theme": "light" }), None));
         let empty = Library::in_memory().unwrap();
-        empty.take_shared(&Shared::default(), 1_000).unwrap();
+        empty.take_shared(&Shared::default()).unwrap();
         assert_eq!(empty.setting("ui").unwrap(), None);
     }
 
     #[test]
     fn a_newer_files_keys_stay_in_it_and_out_of_the_library() {
-        let newer = json!({ "ui": { "theme": "dark", "aNewerKey": 1, "language": "ja" }, "eq": { "default": "Rock" } });
+        let newer = json!({ "ui": { "theme": "dark", "aNewerKey": 1, "language": "ja" }, "times": { "ui.theme": 50, "ui.aNewerKey": 60 }, "eq": { "default": "Rock" } });
         let mut shared = Shared::read(&newer.to_string()).unwrap();
         let library = library(json!({ "theme": "light", "language": "de" }));
-        library.take_shared(&shared, 1_000).unwrap();
-        assert_eq!(library.setting("ui").unwrap().unwrap(), json!({ "theme": "dark", "language": "de" }));
-        library.give_shared(&mut shared).unwrap();
+        library.take_shared(&shared).unwrap();
+        assert_eq!(ui(&library), json!({ "theme": "dark", "language": "de" }));
+        library.give_shared(&mut shared, true).unwrap();
         assert_eq!(serde_json::from_str::<Value>(&shared.to_json().unwrap()).unwrap(), newer);
         assert_eq!(Shared::read("{ torn"), None);
     }

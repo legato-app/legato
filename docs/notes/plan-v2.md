@@ -1407,9 +1407,13 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
           `SharedSecrets` for the `servers` keychain entry), laid over the library at launch, written on each save of the
           settings or the folders. Decided alone: nothing is written with one profile; only the first profile creates
           `shared.json`; language, shortcuts, sidebar choices and pins stay each profile's own. Left: the equalizer
-          presets per output live in the web view's storage, so they are per profile; slice 4 writes `shared.json` after
+          presets per output stay each profile's (they follow the hardware and the web view); slice 4 writes `shared.json` after
           a sync merge into the first profile; slice 6 removes it when one profile is left (a stale one would be laid
           over the first again).
+          Review fix (2026-11-29): `shared.json` keeps each value's time and the newest wins both ways. Left: a profile
+          can skip a default's move on one of its own keys once another advanced the shared `defaultsVersion`; each
+          save rewrites the file even when no shared key changed; a first profile that joins a sync while several
+          profiles exist can see its older values reapplied from the file at the next launch.
         - [x] Slice 4 (2026-11-29), not tried for real: a snapshot names its profile when it isn't the first one
           (`Snapshot::profile`; older files are the first's), another profile's is refused (`is_of`), other profiles
           sync in `Legato Sync/<uid>/` and neither send nor take the shared settings; a settings merge into the first
