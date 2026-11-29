@@ -93,8 +93,8 @@ describe('promote', () => {
       "feat(themes): the moves of a rearranged layout, within the theme rules, written back as a theme's layout",
     ]
     expect(notesFrom([...internal, 'feat(lite): one YouTube embed', 'fix: a .lmix opens', 'fix(themes): the CSS of a theme'])).toBe('### Added\n- One YouTube embed\n\n### Fixed\n- A .lmix opens\n- The CSS of a theme')
-    // Work with no screen yet: profiles, and a theme's script block being carried.
-    const unseen = ['feat(profiles): each profile syncs apart', "feat(core): a sync snapshot says its profile, another's is refused", 'feat(core): the model of profiles on one computer', "fix(themes): keep a theme's script through a sync with an older app"]
+    // Work with no screen yet: profiles, and a theme's code (its block carried, nothing starting it).
+    const unseen = ["feat(themes): run a theme's code as a plugin of its own kind", 'feat(profiles): each profile syncs apart', "feat(core): a sync snapshot says its profile, another's is refused", 'feat(core): the model of profiles on one computer', "fix(themes): keep a theme's script through a sync with an older app"]
     expect(notesFrom([...unseen, 'fix(android): offer Exportify where Spotify is listed on the phone'])).toBe('### Fixed\n- Offer Exportify where Spotify is listed on the phone')
     // Every line, however many (the owner's rule, 2026-11-05).
     const many = Array.from({ length: 60 }, (_, i) => `fix: n${i}`)

@@ -30,6 +30,8 @@ const INTERNAL_SUBJECTS = new Set([
   "keep a theme's script block as it came, never run",
   'save a restored theme script at once',
   "keep a theme's script through a sync with an older app",
+  // A theme's code runs in Rust, but nothing starts one yet.
+  "run a theme's code as a plugin of its own kind",
 ])
 /** "feat(player): smoother fades" → "Smoother fades" under "### Added". Other kinds (docs, ci, chore…) left out, and what
  *  only the code's readers care about (above): the update card is the app's. */
