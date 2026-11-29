@@ -210,11 +210,14 @@ We still pin the policy on the iframe: a meta tag or header added later can't br
 | `useHttpsScheme: true` (window) | origin `https://tauri.localhost` | origin changes, so the webview's localStorage, IndexedDB and cookies are lost for existing installs (we keep nothing there today); Windows and Android only |
 | `Referer` forced through WebView2 `WebResourceRequested` (`https://app.legato.desktop`) | follows YouTube's rule for desktop apps to the letter (`Referer` header = app id over HTTPS) | Windows-only code (`webview2-com`), to redo per platform |
 | `tauri-plugin-localhost` | whole UI served on `http://localhost:PORT` | server open to every local process, IPC exposed to a plain http origin; discouraged by Tauri |
-| Relay page on `127.0.0.1` | loopback `Referer` for the iframe only | small loopback server, double iframe, messages to relay |
+| Relay page on `127.0.0.1` (used on Linux, below) | loopback `Referer` for the iframe only | small loopback server, double iframe, messages to relay |
 
 **Open risks**
-- macOS and Linux (untested): the `tauri://localhost` origin probably sends no `Referer`, so 153 is likely.
-  Lead: the loopback relay page, which keeps the main window on the Tauri origin.
+- Linux: WebKitGTK sends no `Referer` from `tauri://localhost`, so every embed is refused (152 / 153). There the embed
+  sits in a fixed page on `127.0.0.1` that passes the player's messages both ways (`src-tauri/src/embed_relay.rs`, the
+  Linux configurations' `frame-src`); the app keeps its own origin. Not yet tried on a real Linux. The watch page doesn't
+  run there: a video with embedding off gives way to another upload.
+- macOS (untested): the same origin, so probably the same need.
 - The `postMessage` protocol is undocumented, but it has been stable for years and players like vidstack rely on it.
   If it breaks: load `iframe_api` in an isolated iframe with no IPC access.
 - A video that can't be embedded returns error 101 or 150, shown in the app's alert.
