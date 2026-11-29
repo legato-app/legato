@@ -2333,6 +2333,8 @@ const pl: Record<string, string> = {
   'Couldn’t download the update': 'Nie udało się pobrać aktualizacji',
   'The update installs as this song ends': 'Aktualizacja zainstaluje się po zakończeniu tego utworu',
   'Performance improved': 'Poprawiona wydajność',
+  'Full Changelog': 'Pełna lista zmian',
+  'Contributors': 'Współtwórcy',
   'Glow': 'Poświata',
   'A soft light around what plays: the play button, the playing song, the played part, the sung line and the cover. Strongest in dark themes': 'Delikatne światło wokół tego, co gra: przycisk odtwarzania, grany utwór, odtworzona część, śpiewany wers i okładka. Najsilniejsze w ciemnych motywach',
   'glow light halo shine neon bloom': 'poświata światło aureola blask neon',

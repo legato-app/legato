@@ -2273,6 +2273,8 @@ const he: Record<string, string> = {
   'Couldn’t download the update': 'לא ניתן היה להוריד את העדכון',
   'The update installs as this song ends': 'העדכון יותקן כשהשיר הזה ייגמר',
   'Performance improved': 'הביצועים השתפרו',
+  'Full Changelog': 'יומן השינויים המלא',
+  'Contributors': 'תורמים',
   'Glow': 'זוהר',
   'A soft light around what plays: the play button, the playing song, the played part, the sung line and the cover. Strongest in dark themes': 'אור רך סביב מה שמתנגן: כפתור הניגון, השיר המתנגן, החלק שהושמע, השורה המושרת והעטיפה. החזק ביותר בערכות נושא כהות',
   'glow light halo shine neon bloom': 'זוהר אור הילה ברק ניאון פריחה',

@@ -2333,6 +2333,8 @@ const ru: Record<string, string> = {
   'Couldn’t download the update': 'Не удалось загрузить обновление',
   'The update installs as this song ends': 'Обновление установится, когда закончится эта песня',
   'Performance improved': 'Улучшена производительность',
+  'Full Changelog': 'Полный список изменений',
+  'Contributors': 'Участники',
   'Glow': 'Свечение',
   'A soft light around what plays: the play button, the playing song, the played part, the sung line and the cover. Strongest in dark themes': 'Мягкий свет вокруг того, что играет: кнопка воспроизведения, текущая песня, проигранная часть, исполняемая строка и обложка. Сильнее всего в тёмных темах',
   'glow light halo shine neon bloom': 'свечение свет ореол сияние неон',

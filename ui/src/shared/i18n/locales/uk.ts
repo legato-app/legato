@@ -2333,6 +2333,8 @@ const uk: Record<string, string> = {
   'Couldn’t download the update': 'Не вдалося завантажити оновлення',
   'The update installs as this song ends': 'Оновлення встановиться, коли закінчиться ця пісня',
   'Performance improved': 'Покращено продуктивність',
+  'Full Changelog': 'Повний список змін',
+  'Contributors': 'Учасники',
   'Glow': 'Сяйво',
   'A soft light around what plays: the play button, the playing song, the played part, the sung line and the cover. Strongest in dark themes': "М'яке світло довкола того, що грає: кнопка відтворення, поточна пісня, програна частина, рядок, що співається, і обкладинка. Найсильніше в темних темах",
   'glow light halo shine neon bloom': 'сяйво світло ореол блиск неон',

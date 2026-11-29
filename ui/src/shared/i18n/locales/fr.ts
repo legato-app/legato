@@ -2333,6 +2333,8 @@ const fr: Record<string, string> = {
   'Couldn’t download the update': 'Impossible de télécharger la mise à jour',
   'The update installs as this song ends': 'La mise à jour s’installe à la fin de ce titre',
   'Performance improved': 'Performances améliorées',
+  'Full Changelog': 'Journal complet des changements',
+  'Contributors': 'Contributeurs',
   'Glow': 'Lueur',
   'A soft light around what plays: the play button, the playing song, the played part, the sung line and the cover. Strongest in dark themes': 'Une lumière douce autour de ce qui joue : le bouton de lecture, le morceau en cours, la partie écoutée, la ligne chantée et la pochette. Plus marquée dans les thèmes sombres',
   'glow light halo shine neon bloom': 'lueur lumière halo éclat néon briller',

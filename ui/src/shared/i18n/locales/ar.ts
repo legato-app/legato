@@ -2273,6 +2273,8 @@ const ar: Record<string, string> = {
   'Couldn’t download the update': 'تعذّر تنزيل التحديث',
   'The update installs as this song ends': 'يُثبَّت التحديث عند انتهاء هذه الأغنية',
   'Performance improved': 'تحسّن الأداء',
+  'Full Changelog': 'سجل التغييرات الكامل',
+  'Contributors': 'المساهمون',
   'Glow': 'توهّج',
   'A soft light around what plays: the play button, the playing song, the played part, the sung line and the cover. Strongest in dark themes': 'ضوء ناعم حول ما يُشغَّل: زر التشغيل والأغنية الجارية والجزء المُشغَّل والسطر المغنّى والغلاف. أقوى في السمات الداكنة',
   'glow light halo shine neon bloom': 'توهّج ضوء هالة لمعان نيون إزهار',

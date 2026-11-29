@@ -2333,6 +2333,8 @@ const ja: Record<string, string> = {
   'Couldn’t download the update': 'アップデートをダウンロードできませんでした',
   'The update installs as this song ends': 'アップデートはこの曲が終わるとインストールされます',
   'Performance improved': 'パフォーマンスの改善',
+  'Full Changelog': 'すべての変更履歴',
+  'Contributors': 'コントリビューター',
   'Glow': 'グロー',
   'A soft light around what plays: the play button, the playing song, the played part, the sung line and the cover. Strongest in dark themes': '再生中のものを包む柔らかな光：再生ボタン、再生中の曲、再生済みの部分、歌われている行、カバー。ダークテーマで最も強くなります',
   'glow light halo shine neon bloom': 'グロー 光 ハロー 輝き ネオン',
