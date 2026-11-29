@@ -165,7 +165,7 @@ fn fill(page: &str, labels: &HashMap<String, String>) -> String {
 }
 
 /// Request line and headers, at most `MAX_HEAD` bytes. Bodies are never needed: everything is in the query.
-fn read_head(stream: &mut TcpStream) -> std::io::Result<String> {
+pub(crate) fn read_head(stream: &mut TcpStream) -> std::io::Result<String> {
     let mut head = Vec::with_capacity(1024);
     let mut chunk = [0u8; 1024];
     while head.len() < remote::MAX_HEAD && !head.windows(4).any(|w| w == b"\r\n\r\n") {

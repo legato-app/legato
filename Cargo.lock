@@ -3157,6 +3157,7 @@ name = "legato"
 version = "1.2.0"
 dependencies = [
  "anyhow",
+ "base64 0.23.1",
  "if-addrs",
  "jni 0.21.1",
  "keyring",
@@ -3173,6 +3174,7 @@ dependencies = [
  "percent-encoding",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
  "tauri",
  "tauri-build",
  "tauri-plugin-barcode-scanner",
