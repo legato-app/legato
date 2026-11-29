@@ -513,11 +513,18 @@ async fn paired(app: &AppHandle, p: Paired, trust: bool) -> CmdResult<Merged> {
         c.network = true;
         syncmode::save_config(&state, &c)?;
     }
-    swap(app, p.session, &p.theirs).await
+    let swapped = swap(app, p.session, &p.theirs).await;
+    // Another profile's device: not kept as paired, every round with it would be refused.
+    if swapped.as_ref().is_err_and(|error| error == sm::OTHER_PROFILE) {
+        forget(&app.state::<AppState>(), &p.theirs.card.id)?;
+    }
+    swapped
 }
 
 /// Both snapshots swapped and merged; the device's row brought up to date.
 async fn swap(app: &AppHandle, session: Session, theirs: &Intro) -> CmdResult<Merged> {
+    // Before anything of this library is sent.
+    syncmode::network_profile(app)?;
     let addr = session.peer_addr();
     let a = app.clone();
     let (mine, sent, sent_at) = tauri::async_runtime::spawn_blocking(move || {
@@ -708,13 +715,18 @@ pub async fn devices_wake(app: AppHandle) -> CmdResult<()> {
 /// No longer trusted here: its key and row go.
 #[tauri::command]
 pub async fn device_forget(app: AppHandle, state: State<'_, AppState>, id: String) -> CmdResult<()> {
-    let mut c = syncmode::config(&state);
-    c.peers.retain(|p| p.card.id != id);
-    c.left_a_sync = true;
-    syncmode::save_config(&state, &c)?;
-    state.store.set(&format!("{KEY}{id}"), None).map_err(err)?;
+    forget(&state, &id)?;
     emit(&app);
     Ok(())
+}
+
+/// A paired device no longer trusted: out of the list, its key gone.
+fn forget(state: &AppState, id: &str) -> CmdResult<()> {
+    let mut c = syncmode::config(state);
+    c.peers.retain(|p| p.card.id != id);
+    c.left_a_sync = true;
+    syncmode::save_config(state, &c)?;
+    state.store.set(&format!("{KEY}{id}"), None).map_err(err)
 }
 
 /// At start (network on: listening and heard), then the automatic round every minute, or seconds after a change here

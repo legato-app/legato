@@ -26,11 +26,15 @@ const KEY: &str = "sync_key";
 const FIRST: Duration = Duration::from_secs(15);
 const EVERY: Duration = Duration::from_secs(60);
 
-/// Sync files' folder inside the chosen one. The first name's folder is carried over first (`rename.rs`, installed app only).
-fn sync_dir(folder: &Path) -> PathBuf {
+/// The open profile's sync folder inside the chosen one (`sm::profile_folder`). The first name's folder is carried over
+/// first (`rename.rs`, installed app only; the first profile's alone had one).
+fn sync_dir(app: &AppHandle, folder: &Path) -> PathBuf {
+    let uid = crate::profile::uid(app);
     #[cfg(not(feature = "lite"))]
-    crate::rename::sync_folder(folder);
-    folder.join(DIR)
+    if uid == music_core::profiles::MAIN_UID {
+        crate::rename::sync_folder(folder);
+    }
+    sm::profile_folder(&folder.join(DIR), &uid)
 }
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
@@ -211,13 +215,32 @@ fn others(dir: &Path, me: &str) -> Vec<PathBuf> {
 pub(crate) fn snapshot(state: &AppState, device: &str, sealed: bool) -> anyhow::Result<Snapshot> {
     let accounts = Accounts { spotify: state.spotify().is_some_and(|s| s.is_connected()), youtube: ytm::session(&state.app).is_some() };
     let secrets = sealed.then(|| Secrets { spotify_client_id: state.credentials().spotify_client_id, audd_token: state.store.load(AUDD_TOKEN), servers: crate::servers::sealed() });
-    state.lib().snapshot(device, &device_name(), accounts, secrets)
+    let mut mine = state.lib().snapshot(device, &device_name(), accounts, secrets)?;
+    let uid = crate::profile::uid(&state.app);
+    if uid != music_core::profiles::MAIN_UID {
+        mine.without_shared_settings();
+        mine.profile = Some(uid);
+    }
+    Ok(mine)
 }
 
 /// What another PC brought: merged in, its secrets fill what's missing here (never replace), the UI reloads.
 pub(crate) fn take(app: &AppHandle, s: &Snapshot) -> anyhow::Result<Merged> {
     let state = app.state::<AppState>();
-    let merged = state.lib().merge(s)?;
+    // Another profile's: another person's library. Nothing of it comes in.
+    let uid = crate::profile::uid(app);
+    s.is_of(&uid)?;
+    let merged = if uid == music_core::profiles::MAIN_UID {
+        let merged = state.lib().merge(s)?;
+        if merged.settings > 0 {
+            crate::profile::give_shared(app, &state.lib());
+        }
+        merged
+    } else {
+        let mut own = s.clone();
+        own.without_shared_settings();
+        state.lib().merge(&own)?
+    };
     if let Some(secrets) = &s.secrets {
         let mut creds = state.credentials();
         if creds.spotify_client_id.is_none()
@@ -267,7 +290,7 @@ fn folder_round(app: &AppHandle) -> anyhow::Result<Merged> {
     let sync = app.state::<SyncMode>();
     let c = config(&state);
     let Some(folder) = c.folder else { return Ok(Merged::default()) };
-    let dir = sync_dir(Path::new(&folder));
+    let dir = sync_dir(app, Path::new(&folder));
     let manifest = read_manifest(&dir).ok_or_else(|| anyhow::anyhow!("The sync folder is gone (moved, or OneDrive is off)"))?;
     let key = if manifest.protected { Some(file_key(&state).ok_or_else(|| anyhow::anyhow!("Enter the sync password on this PC"))?) } else { None };
     let mut total = Merged::default();
@@ -279,6 +302,12 @@ fn folder_round(app: &AppHandle) -> anyhow::Result<Merged> {
         // OneDrive may still be writing it: next round.
         let Ok(bytes) = std::fs::read(&path) else { continue };
         let s = sm::decode(&bytes, key.as_ref())?;
+        // A file of another profile put here by hand: passed over, this profile's own round goes on.
+        if let Err(error) = s.is_of(&crate::profile::uid(app)) {
+            crate::diag::warn("syncmode", "a sync file passed over", &error.to_string());
+            sync.inner.lock().unwrap().seen.insert(path, modified);
+            continue;
+        }
         let m = take(app, &s)?;
         total = Merged { playlists: total.playlists + m.playlists, deleted: total.deleted + m.deleted, songs: total.songs + m.songs, removed: total.removed + m.removed, plays: total.plays + m.plays, edits: total.edits + m.edits, settings: total.settings + m.settings };
         sync.inner.lock().unwrap().seen.insert(path, modified);
@@ -343,7 +372,7 @@ pub fn spawn(app: AppHandle) {
 #[tauri::command]
 pub async fn sync_status(state: State<'_, AppState>, sync: State<'_, SyncMode>) -> CmdResult<Status> {
     let c = config(&state);
-    let protected = c.folder.as_ref().and_then(|f| read_manifest(&sync_dir(Path::new(f)))).is_some_and(|m| m.protected);
+    let protected = c.folder.as_ref().and_then(|f| read_manifest(&sync_dir(&state.app, Path::new(f)))).is_some_and(|m| m.protected);
     let onedrive = sm::onedrive_folders(|k| std::env::var(k).ok()).into_iter().filter(|p| p.is_dir()).map(|p| p.display().to_string()).collect();
     let inner = sync.inner.lock().unwrap();
     let mut devices: Vec<Device> = inner.devices.values().cloned().collect();
@@ -354,7 +383,7 @@ pub async fn sync_status(state: State<'_, AppState>, sync: State<'_, SyncMode>) 
 /// Before setting up `folder`: does another PC sync there already, with a password?
 #[tauri::command]
 pub async fn sync_probe(state: State<'_, AppState>, folder: String) -> CmdResult<Probe> {
-    let dir = sync_dir(Path::new(&folder));
+    let dir = sync_dir(&state.app, Path::new(&folder));
     let me = config(&state).device;
     Ok(match read_manifest(&dir) {
         Some(m) => Probe { exists: true, protected: m.protected, devices: others(&dir, &me).len() },
@@ -370,7 +399,7 @@ pub async fn sync_setup(app: AppHandle, state: State<'_, AppState>, folder: Stri
     if !root.is_absolute() || !root.is_dir() {
         return Err("This folder can't be found".into());
     }
-    let dir = sync_dir(&root);
+    let dir = sync_dir(&app, &root);
     let password = password.filter(|p| !p.is_empty());
     let (key, first) = match read_manifest(&dir) {
         Some(m) if m.protected => {
@@ -445,8 +474,18 @@ pub async fn sync_dismiss(state: State<'_, AppState>) -> CmdResult<()> {
     save_config(&state, &c)
 }
 
+/// Over the network only the first profile syncs for now: an older Legato merges whatever it gets, so another
+/// profile's snapshot never leaves that way. (A sync folder keeps the others apart by their own folder.)
+pub(crate) fn network_profile(app: &AppHandle) -> CmdResult<()> {
+    if crate::profile::uid(app) != music_core::profiles::MAIN_UID {
+        return Err(sm::OTHER_PROFILE.into());
+    }
+    Ok(())
+}
+
 /// An older Legato's code (the one-off swap): `devices.rs` falls back to it when no new device shows one.
 pub(crate) async fn join(app: AppHandle, state: &AppState, code: String) -> CmdResult<Merged> {
+    network_profile(&app)?;
     let mine = sm::pack(&snapshot(state, &config(state).device, true).map_err(err)?).map_err(err)?;
     let theirs = nearby::sync_join(code.trim(), &mine).await.map_err(err)?;
     tauri::async_runtime::spawn_blocking(move || sm::unpack(&theirs).and_then(|s| take(&app, &s))).await.map_err(err)?.map_err(err)

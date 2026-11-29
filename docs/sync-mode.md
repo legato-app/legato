@@ -164,3 +164,10 @@ wrong password and downgrade, OneDrive variables, network swap and wrong code. L
 of 2,944 songs): protected folder set up in 1.1 s, snapshot 287 KB sealed, a round 0.2 s; another PC's identical file
 merged in 0.4 s with nothing written; a playlist made "on another PC" arrived; network sync with itself over mDNS in
 3.9 s. Not tested: two real PCs through a real OneDrive account.
+
+## Profiles
+
+A computer with several profiles (plan-v2 "Profiles") syncs each apart. The first profile uses the folder as before,
+so an older Legato sees its files alone; another profile uses `Legato Sync/<its uid>/`, with a password of its own, and
+neither sends nor takes the settings the profiles share (`profile_share`). A snapshot of another profile is never
+merged. Over the network only the first profile syncs for now.

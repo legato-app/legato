@@ -1410,6 +1410,13 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
           presets per output live in the web view's storage, so they are per profile; slice 4 writes `shared.json` after
           a sync merge into the first profile; slice 6 removes it when one profile is left (a stale one would be laid
           over the first again).
+        - [x] Slice 4 (2026-11-29), not tried for real: a snapshot names its profile when it isn't the first one
+          (`Snapshot::profile`; older files are the first's), another profile's is refused (`is_of`), other profiles
+          sync in `Legato Sync/<uid>/` and neither send nor take the shared settings; a settings merge into the first
+          profile rewrites `shared.json`. Left: two computers' own profiles never match (each draws its uid), and a
+          phone (the first profile only) can't sync with another profile: how a device joins one is the owner's call. Decided
+          alone: over the network only the first profile syncs for now (nothing of another is sent: an older app would
+          merge it), and the pairing it refused isn't kept.
         - Brief, slice 1 (`M`): `crates/core/src/profiles.rs`, pure Rust, no callers: the model, tolerant read and write,
           `ProfilePaths::of` (Main = today's paths), salted `hash_code` / `check_code`, `add`. Tests: no file gives Main; a
           damaged file gives Main with a warning that names nothing; unknown keys survive; Main's paths are unchanged; on

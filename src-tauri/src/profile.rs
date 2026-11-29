@@ -8,15 +8,18 @@ use anyhow::{Context, Result};
 use music_core::library::Library;
 use music_core::model::SecretStore;
 use music_core::profile_share::{self, Shared, SharedSecrets};
-use music_core::profiles::{self, MAIN, Problem, ProfilePaths, Profiles};
+use music_core::profiles::{self, MAIN, MAIN_UID, Problem, ProfilePaths, Profiles};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, Wry};
 
 /// What this launch opened.
+#[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(mobile, allow(dead_code))]
 struct Open {
     id: String,
+    /// Who it is in Sync Mode.
+    uid: String,
     paths: ProfilePaths,
 }
 
@@ -35,30 +38,37 @@ fn listed(root: &Path) -> (Profiles, Vec<Problem>) {
     }
 }
 
-/// The profile a launch with these arguments opens: its id, where its data lives, what its file couldn't say.
-fn pick(root: &Path, local: &Path, identifier: &str, arguments: &[String]) -> Result<(String, ProfilePaths, Vec<Problem>)> {
+/// The profile a launch with these arguments opens, and what the file couldn't say.
+fn pick(root: &Path, local: &Path, identifier: &str, arguments: &[String]) -> Result<(Open, Vec<Problem>)> {
     let (profiles, problems) = if cfg!(mobile) { Profiles::read(None) } else { listed(root) };
     let id = profiles.launch(profiles::asked_by(arguments)).to_string();
+    let uid = profiles.profiles.iter().find(|profile| profile.id == id).map_or(MAIN_UID, |profile| &profile.uid).to_string();
     let paths = ProfilePaths::of(&id, root, local, identifier)?;
-    Ok((id, paths, problems))
+    Ok((Open { id, uid, paths }, problems))
 }
 
 /// Chooses this launch's profile and makes its folder: first in `setup`, once the diagnostics log runs.
 pub fn choose(app: &AppHandle, arguments: &[String]) -> Result<ProfilePaths> {
     let root = root(app)?;
     let local = app.path().app_local_data_dir().unwrap_or_else(|_| root.clone());
-    let (id, paths, problems) = pick(&root, &local, &app.config().identifier, arguments)?;
+    let (open, problems) = pick(&root, &local, &app.config().identifier, arguments)?;
     for problem in problems {
         crate::diag::warn("profiles", problem.what, &problem.detail);
     }
+    let paths = open.paths.clone();
     std::fs::create_dir_all(&paths.data)?;
-    app.manage(Open { id, paths: paths.clone() });
+    app.manage(open);
     Ok(paths)
 }
 
 /// Where the open profile's data lives. After `choose` only.
 pub fn dirs(app: &AppHandle) -> ProfilePaths {
     app.state::<Open>().paths.clone()
+}
+
+/// The open profile's name in Sync Mode (`MAIN_UID` for the first).
+pub fn uid(app: &AppHandle) -> String {
+    app.state::<Open>().uid.clone()
 }
 
 /// The folder the open profile's web views keep their data in, when known.
@@ -229,8 +239,9 @@ mod tests {
 
     fn launched(root: &Path, arguments: &[&str]) -> (String, ProfilePaths, usize) {
         let arguments: Vec<String> = ["legato"].iter().chain(arguments).map(|argument| argument.to_string()).collect();
-        let (id, paths, problems) = pick(root, &root.join("local"), APP, &arguments).unwrap();
-        (id, paths, problems.len())
+        let (open, problems) = pick(root, &root.join("local"), APP, &arguments).unwrap();
+        assert_eq!(open.uid == MAIN_UID, open.id == MAIN, "{open:?}");
+        (open.id, open.paths, problems.len())
     }
 
     #[test]
