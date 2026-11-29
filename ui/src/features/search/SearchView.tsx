@@ -213,8 +213,12 @@ export function SearchView() {
 
   // The song a pasted link brought: the one result for that text.
   const [added, setAdded] = useState<{ q: string; id: number }>()
+  // The link still being added: "No results" would be early.
+  const [adding, setAdding] = useState<string>()
   const addSong = async (link: string, into?: number) => {
+    setAdding(link)
     const id = await useStore.getState().addLink(link.trim())
+    setAdding((current) => (current === link ? undefined : current))
     if (id === undefined) return
     setAdded({ q: link, id })
     // Pasted while the bar searched a playlist the user can edit: into it too.
@@ -435,7 +439,7 @@ export function SearchView() {
     </ul>
   )
   const anySongs = mine.songs.length > 0 || (everywhere && songs.length > 0)
-  const nothing = !busy && !anySongs && !sungMine.length && !videos.length && !others.length && !mine.artists.length && !mine.albums.length && !mine.playlists.length && !identified
+  const nothing = !busy && adding !== q && !anySongs && !sungMine.length && !videos.length && !others.length && !mine.artists.length && !mine.albums.length && !mine.playlists.length && !identified
 
   const all = (
     <div className="flex flex-col gap-8">
