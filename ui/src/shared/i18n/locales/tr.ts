@@ -285,6 +285,7 @@ const tr: Record<string, string> = {
   'Longest first': 'Önce en uzun',
   'First song': 'İlk şarkı',
   'Grid of 4 songs': '4 şarkılık ızgara',
+  'Split of two songs': 'İki şarkı çapraz bölünmüş',
   'Custom image (change…)': 'Özel görüntü (değiştir…)',
   'Custom image…': 'Özel görüntü…',
   'Playlist cover': 'Çalma listesi kapağı',

@@ -285,6 +285,7 @@ const ru: Record<string, string> = {
   'Longest first': 'Сначала длинные',
   'First song': 'Первая песня',
   'Grid of 4 songs': 'Сетка из 4 песен',
+  'Split of two songs': 'Две песни по диагонали',
   'Custom image (change…)': 'Своё изображение (изменить…)',
   'Custom image…': 'Своё изображение…',
   'Playlist cover': 'Обложка плейлиста',

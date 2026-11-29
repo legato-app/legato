@@ -285,6 +285,7 @@ const id: Record<string, string> = {
   'Longest first': 'Terpanjang dulu',
   'First song': 'Lagu pertama',
   'Grid of 4 songs': 'Kisi 4 lagu',
+  'Split of two songs': 'Dua lagu terbelah',
   'Custom image (change…)': 'Gambar kustom (ganti…)',
   'Custom image…': 'Gambar kustom…',
   'Playlist cover': 'Sampul playlist',

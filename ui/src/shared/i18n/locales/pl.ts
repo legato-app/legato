@@ -285,6 +285,7 @@ const pl: Record<string, string> = {
   'Longest first': 'Najdłuższe najpierw',
   'First song': 'Pierwszy utwór',
   'Grid of 4 songs': 'Siatka 4 utworów',
+  'Split of two songs': 'Dwa utwory po przekątnej',
   'Custom image (change…)': 'Własny obraz (zmień…)',
   'Custom image…': 'Własny obraz…',
   'Playlist cover': 'Okładka playlisty',

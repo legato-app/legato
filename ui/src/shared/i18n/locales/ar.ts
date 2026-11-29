@@ -261,6 +261,7 @@ const ar: Record<string, string> = {
   'Longest first': 'الأطول أولًا',
   'First song': 'الأغنية الأولى',
   'Grid of 4 songs': 'شبكة من 4 أغانٍ',
+  'Split of two songs': 'غلافان مقسومان',
   'Custom image (change…)': 'صورة مخصصة (تغيير…)',
   'Custom image…': 'صورة مخصصة…',
   'Playlist cover': 'غلاف قائمة التشغيل',

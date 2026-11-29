@@ -21,6 +21,7 @@ import { navOf, withHidden } from './sidebar/navHidden'
 import { isStation } from './radio/station'
 import { clearLoop, markLoop, useLoop } from './player/abLoop'
 import { toggleMetronome, useMetronome } from './player/metronome'
+import { layoutOf, setCoverLayout, useCoverLayouts, type CoverLayout } from './library/coverLayouts'
 import { shownMode } from './library/covers'
 import { addToPlaylist, markMusic, markNotExplicit, removeFromPlaylist, removePositions, removeTrackFromPlaylist, songs } from './library/edits'
 import { ownLiked, youtubeLiked } from './library/likedMusic'
@@ -238,20 +239,37 @@ function coverMenu(p: LibraryPlaylist): MenuEntry {
     const all = useSettings.getState().settings.playlistCovers
     useSettings.getState().update({ playlistCovers: { ...all, [key]: { ...cur, ...patch } } })
   }
-  const mode = (m: PlaylistCover['mode'], label: string) => ({ label, checked: shownMode(cur) === m, onSelect: () => set({ mode: m }) })
+  const layouts = useCoverLayouts.getState().layouts
+  const layout = layoutOf(cur, layouts, key)
+  // A cover picked without a layout takes the playlist's off.
+  const plain = (patch: Partial<PlaylistCover>) => {
+    set(patch)
+    if (layouts[key]) void setCoverLayout(key, null)
+  }
+  const mode = (m: PlaylistCover['mode'], label: string) => ({ label, checked: shownMode(cur) === m && !layout, onSelect: () => plain({ mode: m }) })
+  // A layout saves the cover as a grid: what an older version shows in its place.
+  const arranged = (l: CoverLayout, label: string) => ({
+    label,
+    checked: layout === l,
+    onSelect: () => {
+      set({ mode: 'grid' })
+      void setCoverLayout(key, l)
+    },
+  })
   return {
     label: tr('Cover'),
     icon: <ImageSquare size={16} />,
     items: [
       mode('first', tr('First song')),
       mode('grid', tr('Grid of 4 songs')),
+      arranged('split', tr('Split of two songs')),
       {
         label: cur.image ? tr('Custom image (change…)') : tr('Custom image…'),
         checked: cur.mode === 'image',
         onSelect: async () => {
           const path = await pickFile({ title: tr('Playlist cover'), filters: [{ name: tr('Images'), extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }] }).catch((e) => void notifyError(e))
           if (!path) return
-          api.saveCover(p.id, path).then((image) => set({ mode: 'image', image }), notifyError)
+          api.saveCover(p.id, path).then((image) => plain({ mode: 'image', image }), notifyError)
         },
       },
       '-',

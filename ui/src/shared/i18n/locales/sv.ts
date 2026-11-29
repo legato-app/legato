@@ -285,6 +285,7 @@ const sv: Record<string, string> = {
   'Longest first': 'Längsta först',
   'First song': 'Första låten',
   'Grid of 4 songs': 'Rutnät med 4 låtar',
+  'Split of two songs': 'Två låtar delade',
   'Custom image (change…)': 'Egen bild (ändra…)',
   'Custom image…': 'Egen bild…',
   'Playlist cover': 'Spellistans omslag',

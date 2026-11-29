@@ -285,6 +285,7 @@ const uk: Record<string, string> = {
   'Longest first': 'Спочатку довші',
   'First song': 'Перша пісня',
   'Grid of 4 songs': 'Сітка з 4 пісень',
+  'Split of two songs': 'Дві пісні по діагоналі',
   'Custom image (change…)': 'Власне зображення (змінити…)',
   'Custom image…': 'Власне зображення…',
   'Playlist cover': 'Обкладинка плейлиста',

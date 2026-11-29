@@ -285,6 +285,7 @@ const hi: Record<string, string> = {
   'Longest first': 'सबसे लंबे पहले',
   'First song': 'पहला गाना',
   'Grid of 4 songs': '4 गानों का ग्रिड',
+  'Split of two songs': 'दो गाने तिरछे बँटे',
   'Custom image (change…)': 'कस्टम इमेज (बदलें…)',
   'Custom image…': 'कस्टम इमेज…',
   'Playlist cover': 'प्लेलिस्ट कवर',

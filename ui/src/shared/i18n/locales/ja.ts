@@ -285,6 +285,7 @@ const ja: Record<string, string> = {
   'Longest first': '長い順',
   'First song': '最初の曲',
   'Grid of 4 songs': '4曲のグリッド',
+  'Split of two songs': '2 曲を斜めに分割',
   'Custom image (change…)': 'カスタム画像（変更…）',
   'Custom image…': 'カスタム画像…',
   'Playlist cover': 'プレイリストのカバー',

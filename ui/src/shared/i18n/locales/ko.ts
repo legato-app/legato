@@ -285,6 +285,7 @@ const ko: Record<string, string> = {
   'Longest first': '긴 곡 먼저',
   'First song': '첫 번째 곡',
   'Grid of 4 songs': '4곡 그리드',
+  'Split of two songs': '두 곡 대각선 분할',
   'Custom image (change…)': '사용자 지정 이미지 (변경…)',
   'Custom image…': '사용자 지정 이미지…',
   'Playlist cover': '플레이리스트 커버',
