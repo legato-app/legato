@@ -143,6 +143,8 @@ jobs:
 
       # tauri-action put the app's notes in latest.json and on the page: the page gets GitHub's own layout.
       - name: Release page notes
+        # Only the page's layout: Beta is pointed and the other jobs run whatever happens here.
+        continue-on-error: true
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -151,7 +153,7 @@ jobs:
           PAGE: ${{ steps.release.outputs.page }}
         run: |
           printf '%s\n' "$PAGE" > "$RUNNER_TEMP/page.md"
-          gh release edit "v$VERSION" --notes-file "$RUNNER_TEMP/page.md"
+          gh release edit "v$VERSION" --notes-file "$RUNNER_TEMP/page.md" || echo "::warning::release page notes not written"
 
       # Beta's file: the release called `beta` (made once, a prerelease, never "latest") carries only this latest.json (and the Lite's),
       # replaced at every release; its installer link points at the release above.
