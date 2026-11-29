@@ -188,6 +188,14 @@ function roomJoin(): RoomStatus {
   return room
 }
 
+// Playlist covers' layouts, by playlist key, kept while the page is open.
+const coverLayouts: Record<string, string> = {}
+function setCoverLayout({ key, layout }: Record<string, unknown>) {
+  if (typeof layout === 'string') coverLayouts[key as string] = layout
+  else delete coverLayouts[key as string]
+  return { ...coverLayouts }
+}
+
 // Sign in with Plex: each sign-in (and Cancel) moves it on, so an older wait stops.
 let plexRound = 0
 
@@ -212,8 +220,8 @@ const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   pip: () => null,
   playlist_tracks: ({ id }) => inList(id as number),
   profile_list: () => ({ profiles: [{ id: 'main', name: '', color: '#7cb8ff', hasCode: false, open: true }], damaged: false, locked: false }),
-  cover_layouts: () => ({}),
-  set_cover_layout: () => ({}),
+  cover_layouts: () => ({ ...coverLayouts }),
+  set_cover_layout: setCoverLayout,
   sources_status: () => [['spotify', { configured: true, connected: true }], ['youtube', { configured: true, connected: true }]],
   // The app's first window, a little less sidebar: titles read whole.
   // The page's language (?lang=, from the site's other languages): the interface speaks it too.
