@@ -34,6 +34,7 @@ import { copyText } from '../../app/copyText'
 import { FadeEditor } from './FadeEditor'
 import { BrowserScene, CountsScene, CoverShapes, DensityScene, FadeScene, ListCoversScene, MiniPlayerScene, MixCoverScene, MotionScene, NowPlayingScene, ProgressScene, SleepButtonScene, SourceIconScene, TunerScene, VolumeScene } from './previews'
 import { searchSettings, shownHere, type SettingEntry } from './search'
+import { useProfileDialog } from '../profiles/ProfileViews'
 import { CATEGORIES, categoryOf, groupDef, labelOf, type Category } from './catalog'
 import { locale, msg, tr } from '../../shared/i18n/i18n'
 import { nextAlarm } from '../player/alarmTime'
@@ -824,6 +825,17 @@ function GeneralSection() {
   const desktop = useDesktopSupport()
   return (
     <div className="contents">
+      {!phoneApp && (
+        <Group title={msg('Profiles')}>
+          <div className="rounded-xl border border-line bg-raised">
+            <Row label={msg('Add a profile')} sub={tr('Everyone keeps their own library, likes and history. The look, sound, local folders and music servers are shared.')}>
+              <Button variant="ghost" onClick={() => useProfileDialog.setState({ open: 'add' })}>
+                {tr('Add')}
+              </Button>
+            </Row>
+          </div>
+        </Group>
+      )}
       <Group title={msg('Language')}>
         <LanguagePicker value={s.language} onChange={(language) => update({ language })} />
       </Group>

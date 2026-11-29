@@ -1423,6 +1423,12 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
           phone (the first profile only) can't sync with another profile: how a device joins one is the owner's call. Decided
           alone: over the network only the first profile pairs and syncs for now (nothing of another is sent: an older app
           would merge it).
+        - [x] Slice 5 (2026-11-29), not tried for real: the commands (`profile_list`, `_add`, `_edit`, `_code`,
+          `_unlock`), a locked profile refusing every command but its lock screen's (`profile::refuses`), the lock screen,
+          the avatar after Settings once there are two profiles, "Add a profile" in Settings › General, desktop only.
+          Decided alone: no "Manage" entry until slice 6 gives it something to do, and no account menu exists to add one
+          to; an open profile edits only itself. The lock covers commands only: a locked profile's background rounds
+          (sync, plugins) still run.
         - Brief, slice 1 (`M`): `crates/core/src/profiles.rs`, pure Rust, no callers: the model, tolerant read and write,
           `ProfilePaths::of` (Main = today's paths), salted `hash_code` / `check_code`, `add`. Tests: no file gives Main; a
           damaged file gives Main with a warning that names nothing; unknown keys survive; Main's paths are unchanged; on

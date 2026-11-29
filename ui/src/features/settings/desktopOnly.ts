@@ -23,6 +23,9 @@ export const DESKTOP_ONLY: ReadonlySet<string> = new Set([
   'Pause when headphones disconnect',
   // Android stops a background app's timers: a phone's alarm needs its AlarmManager.
   'Alarm',
+  // A phone has one profile.
+  'Profiles',
+  'Add a profile',
   // Accounts: Spotify's import window (FromPc says where it is).
   'Connect Spotify',
 ])

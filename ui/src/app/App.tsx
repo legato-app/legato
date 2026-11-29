@@ -60,6 +60,8 @@ import { useStore, type View } from './store'
 import { pushNotice } from './pushNotice'
 import { Toasts } from './Toasts'
 import { PhoneTabs } from './PhoneTabs'
+import { ProfileButton, ProfileDialogs } from '../features/profiles/ProfileViews'
+import { phoneApp } from '../shared/platform'
 import { Asker } from '../shared/ui/Ask'
 import { WebcamScan } from '../features/share/WebcamScan'
 import { tr, trn, useLang } from '../shared/i18n/i18n'
@@ -213,6 +215,7 @@ function TopBar({ brand, bare, order, choice }: { brand: boolean; bare: boolean;
         <button className={`${winBtn} turn rounded-full! ${inSettings ? 'bg-raised' : ''}`} aria-label={tr('Settings')} title={tr('Settings')} onClick={() => go({ name: 'settings', section: 'general' })} onContextMenu={onMenu(() => navMenu({ name: 'settings', section: 'general' }))}>
           <Gear size={18} weight={inSettings ? 'fill' : 'regular'} />
         </button>
+        {!phoneApp && <ProfileButton />}
       </span>
       <span className={`flex items-center phone:hidden ${full ? 'glass rounded-lg' : ''}`}>
         <button className={winBtn} aria-label={tr('Minimize')} title={tr('Minimize')} onClick={minimizeWindow}>
@@ -523,6 +526,7 @@ export function App() {
       )}
       <Toasts />
       <Asker />
+      <ProfileDialogs />
       <WebcamScan />
       <EditInfoHost />
       <CastHost />

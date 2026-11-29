@@ -40,6 +40,7 @@ export interface GroupDef {
 /** On each page in this order. */
 export const GROUPS: GroupDef[] = [
   { id: 'Language', category: 'general' },
+  { id: 'Profiles', category: 'general' },
   { id: 'Starting and closing', category: 'general' },
   { id: 'Updates', category: 'general' },
   { id: 'Notifications', category: 'general' },
@@ -146,6 +147,7 @@ export const SETTINGS: SettingDef[] = [
   { id: msg('Play with'), in: 'Clicks', keywords: msg('single double click row') },
   { id: msg('Sidebar entries'), in: 'Lists and navigation', keywords: msg('hide show menu left home mixes radio stats add music sections') },
   { id: msg('Counts in the sidebar'), label: msg('Sidebar counts'), in: 'Lists and navigation', keywords: msg('numbers songs') },
+  { id: msg('Add a profile'), in: 'Profiles', keywords: msg('account person user code lock') },
   { id: msg('Open on'), in: 'Starting and closing', keywords: msg('start screen launch home') },
   { id: msg('Update channel'), in: 'Updates', keywords: msg('beta stable release early preview prerelease testing new features updates version') },
   { id: msg('Cover cache size'), in: 'Cover cache', keywords: msg('covers pictures images artwork cache disk space storage size limit clear delete empty free') },
