@@ -8,6 +8,7 @@
 
 use crate::library::{Library, is_made_up_mix, now_ms, copy_to, open_backup};
 use crate::model::{Source, Track};
+use crate::profiles::MAIN_UID;
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce};
@@ -19,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::Read;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub const FORMAT: u32 = 1;
 /// Settings that describe this PC, not the user: never synced (the update channel too: one PC can be the Beta one; the
@@ -111,7 +112,27 @@ impl PlaylistSnap {
     }
 }
 
+/// Said to a device that syncs another profile than the open one: nothing of it is merged.
+pub const OTHER_PROFILE: &str = "This device syncs another profile: nothing was merged";
+
+/// A profile's folder inside the sync folder: the first profile's is the folder itself, as before profiles, so an older
+/// app sees that one's files alone.
+pub fn profile_folder(sync: &Path, uid: &str) -> PathBuf {
+    if uid == MAIN_UID { sync.to_path_buf() } else { sync.join(uid) }
+}
+
 impl Snapshot {
+    /// Whose it is.
+    pub fn profile_uid(&self) -> &str {
+        self.profile.as_deref().unwrap_or(MAIN_UID)
+    }
+
+    /// Refused unless it is the profile `uid`'s.
+    pub fn is_of(&self, uid: &str) -> Result<()> {
+        ensure!(self.profile_uid() == uid, OTHER_PROFILE);
+        Ok(())
+    }
+
     /// Tracks (indexes) its made-up mixes hold, only YouTube can play and nothing of the user's names: no other list,
     /// add, preference, rating, play or edit (`library::cleanup`'s rule, as far as a snapshot tells).
     fn only_in_made_up_mixes(&self) -> HashSet<u32> {
@@ -222,6 +243,9 @@ pub struct Snapshot {
     /// Absent from older apps' files, and from a session saved without its time.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub now: Option<NowSnap>,
+    /// The profile it is of, when not the first (`profiles::MAIN_UID`): older apps' files name none and are the first's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
 }
 
 /// What a merge changed here.
@@ -508,6 +532,8 @@ impl Library {
             settings,
             accounts,
             secrets,
+            // The first profile's, unless the caller names another.
+            profile: None,
         })
     }
 
@@ -1065,6 +1091,7 @@ pub fn changes_since(s: &Snapshot, since: i64) -> Snapshot {
         accounts: s.accounts.clone(),
         secrets: None,
         now: None,
+        profile: s.profile.clone(),
         // Last: `keep` above has seen every index.
         // A bad index of our own: no songs, so the merge refuses it rather than shift them.
         tracks: used.iter().map(|i| s.tracks.get(*i as usize).cloned()).collect::<Option<_>>().unwrap_or_default(),
@@ -1104,6 +1131,32 @@ mod tests {
 
     fn song(title: &str, yt: &str) -> Track {
         Track { title: title.into(), artist: "Artist".into(), album: None, duration_ms: Some(200_000), isrc: None, ids: BTreeMap::from([(Source::Youtube, yt.into())]), art: None, musicness: None, explicit: false }
+    }
+
+    #[test]
+    fn a_snapshot_is_one_profiles_and_older_files_the_firsts() {
+        let library = Library::in_memory().unwrap();
+        library.set_setting("ui", &serde_json::json!({ "theme": "dark", "language": "fr" })).unwrap();
+        library.stamp_all_settings(5).unwrap();
+        let mut mine = snap(&library);
+        // The first profile's names none, as before profiles: an older app reads it, and its files are the first's.
+        let written = serde_json::to_value(&mine).unwrap();
+        assert!(written.get("profile").is_none(), "{written}");
+        let older: Snapshot = serde_json::from_value(written).unwrap();
+        assert_eq!(older.profile_uid(), MAIN_UID);
+        assert!(older.is_of(MAIN_UID).is_ok());
+        let other = "0123456789abcdef0123456789abcdef";
+        assert_eq!(older.is_of(other).unwrap_err().to_string(), OTHER_PROFILE);
+        mine.profile = Some(other.into());
+        assert!(mine.is_of(other).is_ok() && mine.is_of(MAIN_UID).is_err());
+        assert_eq!(decode(&encode(&mine, None).unwrap(), None).unwrap().profile_uid(), other);
+        assert_eq!(changes_since(&mine, 0).profile_uid(), other);
+        // The shared settings stay out of another profile's snapshot, the rest travels.
+        assert!(mine.settings.contains_key("ui.theme"));
+        mine.without_shared_settings();
+        assert!(!mine.settings.contains_key("ui.theme") && mine.settings.contains_key("ui.language"), "{:?}", mine.settings.keys());
+        assert_eq!(profile_folder(Path::new("/sync"), MAIN_UID), Path::new("/sync"));
+        assert_eq!(profile_folder(Path::new("/sync"), other), Path::new("/sync").join(other));
     }
 
     fn snap(lib: &Library) -> Snapshot {

@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use crate::library::Library;
 use crate::model::SecretStore;
+use crate::syncmode::Snapshot;
 
 /// The file's name, in the app's data folder.
 pub const FILE: &str = "shared.json";
@@ -59,6 +60,14 @@ impl Shared {
 
     pub fn to_json(&self) -> Result<String> {
         Ok(serde_json::to_string_pretty(self)?)
+    }
+}
+
+impl Snapshot {
+    /// Takes out the settings the profiles of one computer share: in Sync Mode only the first profile's travel, so
+    /// another profile neither sends nor takes them.
+    pub fn without_shared_settings(&mut self) {
+        self.settings.retain(|key, _| !key.strip_prefix("ui.").is_some_and(|key| SHARED_KEYS.contains(&key)));
     }
 }
 
