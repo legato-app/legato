@@ -1,4 +1,4 @@
-import type { Rgb } from './ambient'
+import type { Rgb } from './coverColors'
 
 /** Hue slices the colours are sorted into. */
 const SLICES = 12

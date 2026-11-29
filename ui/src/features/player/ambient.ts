@@ -1,32 +1,9 @@
 import { useEffect, useState } from 'react'
-import { boxOf, sourceRect } from '../../shared/artfit'
+import { coverColors, pixels, type Rgb } from '../../shared/coverColors'
 import { contrast, type Theme } from '../../shared/theme/theme'
 import type { Palette } from '../../shared/theme/theme'
-import { paletteOf } from './coverPalette'
 
-export type Rgb = [number, number, number]
-
-/** An image's pixels (RGBA) drawn `size` px square; null when it can't be read. Needs CORS: the art scheme sends it. */
-function pixels(src: string, size: number): Promise<Uint8ClampedArray | null> {
-  return new Promise((resolve) => {
-    const img = new Image()
-    img.crossOrigin = 'anonymous'
-    img.onerror = () => resolve(null)
-    img.onload = () => {
-      try {
-        const c = document.createElement('canvas')
-        c.width = c.height = size
-        const ctx = c.getContext('2d')!
-        // Video frames: black bars would darken the colours.
-        ctx.drawImage(img, ...sourceRect(img, boxOf(img, src)), 0, 0, size, size)
-        resolve(ctx.getImageData(0, 0, size, size).data)
-      } catch {
-        resolve(null)
-      }
-    }
-    img.src = src
-  })
-}
+export type { Rgb }
 
 /** Average color of an image, colorful pixels weighted up (plain average is mud). */
 export async function averageColor(src: string): Promise<Rgb | null> {
@@ -42,12 +19,6 @@ export async function averageColor(src: string): Promise<Rgb | null> {
     sum[3] += w
   }
   return [sum[0] / sum[3], sum[1] / sum[3], sum[2] / sum[3]]
-}
-
-/** An image's colours, the most present first (coverPalette.ts); null when it can't be read, none when it's grey. */
-export async function coverColors(src: string): Promise<Rgb[] | null> {
-  const d = await pixels(src, 24)
-  return d && paletteOf(d)
 }
 
 /** Hue (degrees) and saturation (0–1) of a colour. */
