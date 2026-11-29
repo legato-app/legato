@@ -43,6 +43,8 @@ const INTERNAL_SUBJECTS = new Set([
   // Cover layouts' plumbing: the layouts themselves have their own lines.
   "read and set a playlist's cover layout",
   "a playlist's cover layout, kept in its own synced row",
+  // A fix to a fix no release carried yet.
+  'the tagged-name pass leaves a song turned back since the last one',
   // A test fix with no change a listener meets.
   'list the profile row, not its group, as desktop only',
 ])
