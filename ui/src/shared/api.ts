@@ -427,6 +427,9 @@ export const api = {
   systemAccent: () => invoke<SystemAccent | null>('system_accent'),
   restartApp: () => invoke<void>('restart_app'),
   /** The computer's profiles (desktop only). */
+  /** Each playlist's cover layout, by playlist key. */
+  coverLayouts: () => invoke<Record<string, string>>('cover_layouts'),
+  setCoverLayout: (key: string, layout: string | null) => invoke<Record<string, string>>('set_cover_layout', { key, layout }),
   profileList: () => invoke<ProfilesView>('profile_list'),
   profileAdd: (name: string, color: string) => invoke<ProfilesView>('profile_add', { name, color }),
   /** The open profile's name and colour. */

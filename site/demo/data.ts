@@ -211,6 +211,8 @@ const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   // Picture-in-picture: the page stays as it is, no window to shrink.
   pip: () => null,
   playlist_tracks: ({ id }) => inList(id as number),
+  cover_layouts: () => ({}),
+  set_cover_layout: () => ({}),
   sources_status: () => [['spotify', { configured: true, connected: true }], ['youtube', { configured: true, connected: true }]],
   // The app's first window, a little less sidebar: titles read whole.
   // The page's language (?lang=, from the site's other languages): the interface speaks it too.

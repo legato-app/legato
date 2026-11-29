@@ -1,5 +1,6 @@
 //! The library for the interface: songs and playlists, changes since a version, local folders and their rescans, a pasted link added.
 
+use std::collections::BTreeMap;
 use super::*;
 
 #[derive(Serialize, ts_rs::TS)]
@@ -89,6 +90,22 @@ pub async fn set_local_folders(state: State<'_, AppState>, folders: Vec<String>)
 pub async fn rescan_local(state: State<'_, AppState>) -> CmdResult<usize> {
     let dirs = folders(&state.lib());
     rescan(&state, dirs).await
+}
+
+/// Each playlist's cover layout (`music_core::cover_layouts`).
+#[tauri::command]
+pub async fn cover_layouts(state: State<'_, AppState>) -> CmdResult<BTreeMap<String, String>> {
+    Ok(state.lib().setting_as(music_core::cover_layouts::ROW).unwrap_or_default())
+}
+
+/// One playlist's cover layout set (None: taken off), stamped for Sync Mode. Returns them all.
+#[tauri::command]
+pub async fn set_cover_layout(state: State<'_, AppState>, key: String, layout: Option<String>) -> CmdResult<BTreeMap<String, String>> {
+    use music_core::cover_layouts::{ROW, set_layout};
+    let lib = state.lib();
+    let row = set_layout(lib.setting(ROW).map_err(err)?.as_ref(), &key, layout.as_deref()).map_err(err)?;
+    lib.save_shared_setting(ROW, &row, music_core::library::now_ms()).map_err(err)?;
+    Ok(lib.setting_as(ROW).unwrap_or_default())
 }
 
 /// Pasted link → library track: a YouTube video, or a SoundCloud song found on YouTube. Returns its library id, and

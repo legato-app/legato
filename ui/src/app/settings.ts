@@ -5,6 +5,7 @@ import { api } from '../shared/api'
 import { coverImage } from '../shared/art'
 import { BRAND_GUARD } from '../shared/css'
 import { cssVars, DEFAULTS, isVideo, resolveTheme, sanitize, withKeptScripts, type Settings, type SystemAccent, type Theme } from '../shared/theme/theme'
+import { useCoverLayouts } from '../features/library/coverLayouts'
 import { effectiveFade } from '../features/player/fade'
 import { usePlayer } from '../features/player/store'
 import { useStore } from './store'
@@ -189,6 +190,8 @@ export const useSettings = create<SettingsState>((set, get) => ({
     set({ settings: s })
     apply(s)
     sorts(s)
+    // The rows beside the interface settings that a sync brings with them.
+    void useCoverLayouts.getState().load()
     // Saved without update's pause, so the script travels back to the other PCs: quitting meanwhile would lose it.
     if (restored) await save(s)
   },
