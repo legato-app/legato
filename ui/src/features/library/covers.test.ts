@@ -12,6 +12,12 @@ describe('coverTracks', () => {
     expect(coverTracks([1, 3, 4, 2, 5], byId, 'playlist', 4).map((x) => x.id)).toEqual([1, 2, 5])
   })
 
+  it('counts local files with no saved cover once per album, or each on its own', () => {
+    const file = (id: number, album: string | null): LibraryTrack => ({ ...t(id, `file ${id}`), album, ids: { local: `C:/music/${id}.mp3` } })
+    const files = new Map([file(1, 'First'), file(2, 'First'), file(3, 'Second'), file(4, null), file(5, null)].map((song) => [song.id, song]))
+    expect(coverTracks([1, 2, 3, 4, 5], files, 'playlist', 6).map((song) => song.id)).toEqual([1, 3, 4, 5])
+  })
+
   it('library sort when picked', () => {
     expect(coverTracks([1, 2, 5], byId, 'title', 1).map((x) => x.id)).toEqual([2])
     expect(coverTracks([1, 2, 5], byId, 'recent', 2).map((x) => x.id)).toEqual([5, 2])
