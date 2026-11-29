@@ -18,6 +18,7 @@ import { libraryMatches } from './results'
 import { phoneApp } from '../../shared/platform'
 import { usePhone } from '../../shared/phone'
 import { withoutBooks } from '../books/books'
+import { isTextQuery } from '../welcome/firstRun'
 
 // Pages that filter their own list as you type.
 const FILTERS = ['songs', 'playlist', 'albums', 'artists']
@@ -101,7 +102,7 @@ export function SearchBar({ children }: { children?: ReactNode }) {
   }
 
   // YouTube's suggestions, asked once typing pauses; a late answer for older text is dropped.
-  const wantSuggestions = open && !scope && !!text && searchSuggestions
+  const wantSuggestions = open && !scope && !!text && searchSuggestions && isTextQuery(text)
   useEffect(() => {
     if (!wantSuggestions) return
     let live = true

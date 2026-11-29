@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isListLink, linkKind, shouldWelcome, youtubeLink } from './firstRun'
+import { isListLink, isTextQuery, linkKind, shouldWelcome, songLink, youtubeLink } from './firstRun'
 
 describe('welcome', () => {
   it('shows once, on an empty library only', () => {
@@ -44,4 +44,12 @@ describe('welcome', () => {
     for (const text of ['https://evil.example/soundcloud.com/a/b', 'https://soundcloud.com.evil.example/a/b', 'hear soundcloud.com/forss/flickermood']) expect(linkKind(text), text).toBeNull()
     expect(linkKind('https://soundcloud.com/someone/youtube-remix')).toBe('soundcloud')
   })
+})
+
+it('never takes a pasted link for a text query', () => {
+  for (const link of ['https://youtu.be/dQw4w9WgXcQ', 'https://music.youtube.com/watch?v=dQw4w9WgXcQ&si=x', ' youtube.com/watch?v=dQw4w9WgXcQ ', 'https://soundcloud.com/artist/song']) {
+    expect([songLink(link), isTextQuery(link)], link).toEqual([true, false])
+  }
+  expect([songLink('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'), isTextQuery('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M')]).toEqual([false, false])
+  for (const words of ['youtube rewind', 'dQw4w9WgXcQ', '']) expect([songLink(words), isTextQuery(words)], words).toEqual([false, true])
 })

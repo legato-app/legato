@@ -88,7 +88,8 @@ interface State {
   /** Last "search everywhere" (top bar Enter): the Search page runs it. n changes on each ask, same text too. found = a
    *  song the Music Detector named, shown above the results. */
   /** `pick`: a song not found whose version the user picks among the results (Songs not found › Find this song). */
-  search: { q: string; n: number; found?: Track; pick?: VersionPick } | null
+  /** `into`: the playlist the search bar was scoped to when asked (a song's link pasted there goes into it too). */
+  search: { q: string; n: number; found?: Track; pick?: VersionPick; into?: number } | null
   searchFor: (q: string, found?: Track, pick?: VersionPick) => void
   /** Bumped by "Identify a song" (mic menu): the Music Detector on the Add music page starts listening. */
   identify: number
@@ -136,7 +137,8 @@ interface State {
   disconnect: (source: Service) => Promise<void>
   /** Returns new playlist id for create / duplicate. */
   editPlaylist: (edit: PlaylistEdit) => Promise<number | null>
-  addLink: (url: string) => Promise<void>
+  /** The song's library id once added. */
+  addLink: (url: string) => Promise<number | undefined>
   /** Public Spotify playlist / album link: import it and open it. */
   importSpotify: (url: string) => Promise<void>
   /** A Deezer or Apple Music playlist / album link: a playlist of yours with the songs found on YouTube. */
@@ -314,7 +316,9 @@ export const useStore = create<State>((set, get) => {
     setQuery: (query) => set({ query }),
     setScoped: (scoped) => set({ scoped }),
     searchFor: (q, found, pick) => {
-      set({ search: { q, n: (get().search?.n ?? 0) + 1, found, pick }, query: q })
+      const { view, scoped } = get()
+      const into = scoped && view.name === 'playlist' ? view.id : undefined
+      set({ search: { q, n: (get().search?.n ?? 0) + 1, found, pick, into }, query: q })
       if (get().view.name !== 'search') get().go({ name: 'search' })
     },
     identifySong: () => {
@@ -341,10 +345,12 @@ export const useStore = create<State>((set, get) => {
     connect: (source, credentials) => run(() => api.connect(source, credentials)),
     disconnect: (source) => run(() => api.disconnect(source)).then(() => {}),
     async addLink(url) {
-      let added = ''
+      let added: [number, string] | undefined
       // A SoundCloud song is found on YouTube first: a few seconds.
       if (soundcloudLink(url)) get().notify(tr('Finding this song on YouTube…'))
-      if (await run(async () => (added = await api.addLink(url)), false)) get().notify(tr('Added: {title}', { title: added }))
+      if (!(await run(async () => (added = await api.addLink(url)), false)) || !added) return undefined
+      get().notify(tr('Added: {title}', { title: added[1] }))
+      return added[0]
     },
     async importSongList(name, text, path) {
       get().notify(tr('Importing your list… (finding each song on YouTube)'))

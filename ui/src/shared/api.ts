@@ -41,7 +41,7 @@ export const api = {
   /** Songs not found: a search hit becomes the version of row `trackId` (no row of its own). */
   pickVersion: (trackId: number, track: Track) => invoke<void>('pick_version', { trackId, track }),
   /** Pasted YouTube link → library. Returns "Artist – Title". */
-  addLink: (url: string) => invoke<string>('add_link', { url }),
+  addLink: (url: string) => invoke<[number, string]>('add_link', { url }),
   searchCatalogs: (query: string, country: string) => invoke<SearchResults>('search_catalogs', { query, country }),
   /** What YouTube's search box would suggest (lang = interface language). */
   searchSuggestions: (query: string, lang: string, country: string) => invoke<string[]>('search_suggestions', { query, lang, country }),

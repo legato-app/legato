@@ -18,5 +18,14 @@ export function linkKind(text: string): LinkKind | null {
 /** Nothing but a YouTube link: "youtube rewind" typed in search stays a search. */
 export const youtubeLink = (text: string) => /^(https?:\/\/)?([\w-]+\.)?(youtube\.com|youtu\.be)\/\S+$/i.test(text.trim())
 
+/** A single song's link (YouTube, SoundCloud): added to the library, and the search shows that song. */
+export const songLink = (text: string) => {
+  const kind = linkKind(text)
+  return kind === 'soundcloud' || (kind === 'youtube' && youtubeLink(text))
+}
+
+/** A link is not a text query: no catalog, lyrics or suggestion is asked about it. */
+export const isTextQuery = (text: string) => !isListLink(text) && !songLink(text)
+
 /** A link that imports a whole playlist or album (not a single YouTube song). */
 export const isListLink = (text: string) => ['spotify', 'deezer', 'apple'].includes(linkKind(text) ?? '')

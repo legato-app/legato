@@ -24,9 +24,9 @@ import { HiddenExplicit, HiddenFold } from '../library/HiddenVideos'
 import { useExplicit } from '../library/useExplicit'
 import { PlaylistCover } from '../library/PlaylistCover'
 import { TrackTable } from '../library/TrackTable'
-import { hitMenu, playlistMenu, trackMenu, tracksMenu } from '../menus'
+import { dropOn, editable, hitMenu, playlistMenu, trackMenu, tracksMenu } from '../menus'
 import { remoteTrack, usePlayer } from '../player/store'
-import { isListLink, linkKind, youtubeLink } from '../welcome/firstRun'
+import { isTextQuery, linkKind, songLink } from '../welcome/firstRun'
 import { addRecent } from './recent'
 import { countBy, errorOf, isSong, isVideo, libraryMatches, topOf, type Kind, type LibraryMatches, type Scope } from './results'
 import { withoutBooks } from '../books/books'
@@ -211,6 +211,17 @@ export function SearchView() {
   const [round, setRound] = useState(0)
   const everywhere = scope === 'everywhere'
 
+  // The song a pasted link brought: the one result for that text.
+  const [added, setAdded] = useState<{ q: string; id: number }>()
+  const addSong = async (link: string, into?: number) => {
+    const id = await useStore.getState().addLink(link.trim())
+    if (id === undefined) return
+    setAdded({ q: link, id })
+    // Pasted while the bar searched a playlist the user can edit: into it too.
+    const playlist = useStore.getState().playlists.find((p) => p.id === into)
+    if (playlist && editable(playlist)) dropOn(playlist, [id])
+  }
+
   // Latest search only: a slow answer for the previous text must not land.
   const latest = useRef(0)
   const run = async (text: string) => {
@@ -241,7 +252,7 @@ export function SearchView() {
     if (link === 'spotify') return void useStore.getState().importSpotify(request.q.trim())
     if (link === 'deezer' || link === 'apple') return void useStore.getState().importLink(request.q.trim(), link)
     // A song's link is added, like pasted anywhere (the phone has no Ctrl+V outside a field).
-    if (link === 'soundcloud' || (link === 'youtube' && youtubeLink(request.q))) return void useStore.getState().addLink(request.q.trim())
+    if (songLink(request.q)) return void addSong(request.q, request.into)
     // A song named by the Music Detector isn't something you typed.
     if (rememberSearches && !t) addRecent(request.q)
     if (everywhere) void run(request.q)
@@ -250,15 +261,18 @@ export function SearchView() {
   const switched = useRef(false)
   useEffect(() => {
     if (!switched.current) return void (switched.current = true)
-    if (everywhere && q && res?.q !== q && !isListLink(q)) void run(q)
+    if (everywhere && q && res?.q !== q && isTextQuery(q)) void run(q)
   }, [scope])
 
   const groups = useMemo(() => ({ artists: groupArtists(tracks), albums: groupAlbums(tracks) }), [tracks])
-  const lib = useMemo(() => libraryMatches(tracks, playlists, q, groups, stats), [tracks, playlists, q, groups, stats])
+  const lib = useMemo(() => {
+    const linked = added?.q === q ? tracks.find((t) => t.id === added.id) : undefined
+    return linked ? { ...NONE, songs: [linked] } : libraryMatches(tracks, playlists, q, groups, stats)
+  }, [tracks, playlists, q, groups, stats, added])
   // Your songs whose lyrics, cached when they were shown, hold the text: "In the lyrics". Local, in both scopes.
   const [sung, setSung] = useState<{ q: string; hits: LyricHit[] }>()
   useEffect(() => {
-    if (!q.trim() || isListLink(q)) return
+    if (!q.trim() || !isTextQuery(q)) return
     let live = true
     api.searchLyrics(q).then(
       (hits) => live && setSung({ q, hits }),

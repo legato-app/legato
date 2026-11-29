@@ -91,10 +91,10 @@ pub async fn rescan_local(state: State<'_, AppState>) -> CmdResult<usize> {
     rescan(&state, dirs).await
 }
 
-/// Pasted link → library track: a YouTube video, or a SoundCloud song found on YouTube. Returns "Artist – Title" for
-/// the notice.
+/// Pasted link → library track: a YouTube video, or a SoundCloud song found on YouTube. Returns its library id, and
+/// "Artist – Title" for the notice.
 #[tauri::command]
-pub async fn add_link(state: State<'_, AppState>, url: String) -> CmdResult<String> {
+pub async fn add_link(state: State<'_, AppState>, url: String) -> CmdResult<(i64, String)> {
     // Trust boundary: clipboard text.
     if url.len() > 2048 {
         return Err("Link too long".into());
@@ -104,11 +104,11 @@ pub async fn add_link(state: State<'_, AppState>, url: String) -> CmdResult<Stri
         Some(t) => t,
         None => youtube_link(&state, url).await.map_err(err)?,
     };
-    {
+    let id = {
         // Added by hand: a song removed earlier comes back.
         let lib = state.lib();
         lib.unremove(&t).map_err(err)?;
-        lib.upsert_track(&t).map_err(err)?;
-    }
-    Ok(format!("{} – {}", t.artist, t.title))
+        lib.upsert_track(&t).map_err(err)?
+    };
+    Ok((id, format!("{} – {}", t.artist, t.title)))
 }

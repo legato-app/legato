@@ -171,6 +171,8 @@ async function addToYoutubePlaylist(p: LibraryPlaylist, ids: number[]) {
 const writable = (p: LibraryPlaylist) => !p.custom && ((p.source === 'youtube' && app().status.youtube.connected) || takesEdits(p))
 
 /** Songs dropped on a playlist (sidebar): yours, one written at its source, another imported one (kept here). False = can't take them. */
+/** A playlist the user can edit: their own, or one written at its service. */
+export const editable = (p: LibraryPlaylist) => p.custom || writable(p)
 export function canDropOn(p: LibraryPlaylist): boolean {
   return p.custom || writable(p) || addsHere(p, writable)
 }
