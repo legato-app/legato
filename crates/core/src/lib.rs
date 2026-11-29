@@ -3,6 +3,7 @@ pub mod artcache;
 pub mod audiobooks;
 pub mod cache;
 pub mod cover;
+pub mod cover_layouts;
 pub mod devices;
 pub mod diag;
 pub mod discover;

@@ -36,7 +36,7 @@ pub const LOCAL_SETTINGS: [&str; 32] = [
 /// Library settings row holding when each interface setting last changed (unix ms).
 pub(crate) const TIMES: &str = "sync_times";
 /// Other library settings rows that travel (key → its stamp in TIMES).
-const SHARED_ROWS: [&str; 2] = ["ytm_accounts", crate::sync::DIRECTIONS];
+const SHARED_ROWS: [&str; 3] = ["ytm_accounts", crate::sync::DIRECTIONS, crate::cover_layouts::ROW];
 /// Unpacked snapshot limit: a hostile file can't fill memory.
 const MAX_SNAPSHOT: u64 = 64 << 20;
 const MAGIC: &[u8; 6] = b"MASYNC";
@@ -321,7 +321,8 @@ fn swap_playlist_keys(value: &Value, map: &HashMap<String, String>) -> Value {
         v => v.clone(),
     }
 }
-const PLAYLIST_KEYED: [&str; 2] = ["hiddenPlaylists", "playlistCovers"];
+/// The interface settings, and the rows, that name playlists.
+const PLAYLIST_KEYED: [&str; 3] = ["hiddenPlaylists", "playlistCovers", crate::cover_layouts::ROW];
 
 /// What a PC's settings become as it starts syncing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -511,6 +512,7 @@ impl Library {
         }
         for k in SHARED_ROWS {
             if let Some(value) = self.setting(k)? {
+                let value = if PLAYLIST_KEYED.contains(&k) { swap_playlist_keys(&value, &portable) } else { value };
                 settings.insert(k.to_string(), Stamped { value, at: times.get(k).and_then(Value::as_i64).unwrap_or(0) });
             }
         }
@@ -864,9 +866,10 @@ impl Library {
                 ui_changed |= differs;
                 differs
             } else if SHARED_ROWS.contains(&k.as_str()) {
-                let differs = self.setting(k)?.as_ref() != Some(&st.value);
+                let value = if PLAYLIST_KEYED.contains(&k.as_str()) { swap_playlist_keys(&st.value, &here_keys) } else { st.value.clone() };
+                let differs = self.setting(k)?.as_ref() != Some(&value);
                 if differs {
-                    self.set_setting(k, &st.value)?;
+                    self.set_setting(k, &value)?;
                 }
                 differs
             } else {
@@ -1158,6 +1161,27 @@ mod tests {
         assert!(!mine.settings.contains_key("ui.theme") && mine.settings.contains_key("ui.language"), "{:?}", mine.settings.keys());
         assert_eq!(profile_folder(Path::new("/sync"), MAIN_UID), Path::new("/sync"));
         assert_eq!(profile_folder(Path::new("/sync"), other), Path::new("/sync").join(other));
+    }
+
+    #[test]
+    fn cover_layouts_travel_with_their_playlists() -> Result<()> {
+        let row = crate::cover_layouts::ROW;
+        let (here, there) = (Library::in_memory()?, Library::in_memory()?);
+        // Another playlist first there: the same one has another row id on each computer.
+        there.edit_playlist(crate::library::PlaylistEdit::Create { name: "Other".into() })?;
+        let id = here.edit_playlist(crate::library::PlaylistEdit::Create { name: "Road".into() })?.unwrap();
+        here.save_shared_setting(row, &serde_json::json!({ format!("custom:{id}"): "split", "youtube:a": "vinyl" }), 100)?;
+        there.merge(&snap(&here))?;
+        let theirs = there.playlist_keys()?.len();
+        assert_eq!(theirs, 2);
+        let road = there.playlists()?.into_iter().find(|p| p.name == "Road").unwrap().id;
+        assert_eq!(there.setting(row)?.unwrap(), serde_json::json!({ format!("custom:{road}"): "split", "youtube:a": "vinyl" }));
+        // An older version's snapshot has no such row: nothing changes.
+        let mut older = snap(&here);
+        older.settings.remove(row);
+        there.merge(&older)?;
+        assert!(there.setting(row)?.is_some());
+        Ok(())
     }
 
     fn snap(lib: &Library) -> Snapshot {
