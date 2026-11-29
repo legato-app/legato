@@ -96,6 +96,8 @@ describe('promote', () => {
     // Work with no screen yet: profiles, and a theme's code (its block carried, nothing starting it).
     const unseen = ["feat(themes): run a theme's code as a plugin of its own kind", 'feat(profiles): each profile syncs apart', "feat(core): a sync snapshot says its profile, another's is refused", 'feat(core): the model of profiles on one computer', "fix(themes): keep a theme's script through a sync with an older app"]
     expect(notesFrom([...unseen, 'fix(android): offer Exportify where Spotify is listed on the phone'])).toBe('### Fixed\n- Offer Exportify where Spotify is listed on the phone')
+    // The website's scene, and old subjects in a developer's words: hidden, or said in the reader's.
+    expect(notesFrom(['feat(landing): the six moves rendered again', 'feat(diag): log stalls, a phone leaving the screen and three stack frames', 'fix(ui): album and artist pages load on their first visit, the launch JS back under its budget'])).toBe('### Fixed\n- Album and artist pages load on their first visit, for a quicker launch')
     // Every line, however many (the owner's rule, 2026-11-05).
     const many = Array.from({ length: 60 }, (_, i) => `fix: n${i}`)
     expect(notesFrom(many).split('\n')).toHaveLength(61)
