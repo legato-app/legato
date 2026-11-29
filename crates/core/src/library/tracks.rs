@@ -190,10 +190,19 @@ impl Library {
             return Ok(0);
         }
         self.tx(|| {
-            let turned = self.turn_songs_backwards(None)?;
+            // After the third pass only a tagged name is new to this one: a song turned back by hand since stays.
+            let tagged = if self.setting("backwardsTitles3")?.is_some() { Some(self.tagged_artist_songs()?) } else { None };
+            let turned = self.turn_songs_backwards(tagged.as_deref())?;
             self.set_setting(DONE, &serde_json::json!(true))?;
             Ok(turned)
         })
+    }
+
+    /// The songs whose artist's name carries a bracketed tag.
+    fn tagged_artist_songs(&self) -> Result<Vec<i64>> {
+        let mut statement = self.db.prepare("SELECT id, artist FROM tracks")?;
+        let songs = statement.query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))?.collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(songs.into_iter().filter(|(_, artist)| has_tag(artist)).map(|(id, _)| id).collect())
     }
 
     /// `turn_video_only` over these songs (None: the whole library), by the artists it names now. How many it renamed.
