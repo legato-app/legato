@@ -386,12 +386,18 @@ function videoRect(): DOMRect | null {
   return useVideoSlot.getState().rect ?? frame?.getBoundingClientRect() ?? null
 }
 
-/** Embed refused the video (owner turned embedding off): same video from YouTube's watch page, where it was. */
+/** Embed refused the video (owner turned embedding off): same video from YouTube's watch page, where it was. No watch
+ *  page on this system (Linux): another upload of the song. */
 function playOnWatchPage(video: string, startMs: number) {
-  note('playback', 'youtube: the embed refused the video, playing it from its watch page')
   const rect = videoRect()
   // The embed stops for good: no second player in the background.
   ytPost(frame, 'command', 'pauseVideo')
+  if (!offered('watchPage')) {
+    // Nothing is left to wait for from this video.
+    clearTimeout(stuckTimer)
+    return void tryOtherUpload(video, tr('This video can’t play in apps'), 'the embed refused the video')
+  }
+  note('playback', 'youtube: the embed refused the video, playing it from its watch page')
   if (!rect) return void tryOtherUpload(video, tr('This video can’t play in apps'), 'no room for the watch page')
   // Cover mode: made hidden, it plays unseen.
   openWatch(video, startMs / 1000, useVideoSlot.getState().hidden ? null : rect).catch(() => tryOtherUpload(video, tr('This video can’t play in apps'), 'the watch page failed to open'))
@@ -584,6 +590,9 @@ function tooMany(detail?: string) {
   usePlayer.setState({ playing: false })
 }
 
+// The search for another upload now running (play and video): a refused video may be reported again meanwhile.
+let searching = ''
+
 /** `why` = the notice's words; `cause` = the same in English for the diagnostics log (no title, no name). */
 async function tryOtherUpload(failed: string, why: string, cause: string) {
   // Offline, nothing can be told about the video (waitForNetwork).
@@ -594,8 +603,12 @@ async function tryOtherUpload(failed: string, why: string, cause: string) {
   closeWatch()
   const mine = seq
   if (others?.trackId !== song.id) {
+    const search = `${mine} ${failed}`
+    if (searching === search) return
+    searching = search
     // The song itself is sent: one from a search or a recommendation isn't in the library.
     const ids = await api.alternativeVideos(song, [...blocked]).catch(() => [])
+    searching = ''
     if (mine !== seq) return
     others = { trackId: song.id, ids }
   }
