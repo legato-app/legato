@@ -283,8 +283,6 @@ const zh: Record<string, string> = {
   'Artist': '艺人',
   'Album': '专辑',
   'Longest first': '时长最长优先',
-  'Playlist icon': '歌单图标',
-  'Service logo': '服务标志',
   'First song': '第一首歌',
   'Grid of 4 songs': '4 首歌的网格',
   'Custom image (change…)': '自定义图片（更改…）',

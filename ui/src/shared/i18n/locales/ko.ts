@@ -283,8 +283,6 @@ const ko: Record<string, string> = {
   'Artist': '아티스트',
   'Album': '앨범',
   'Longest first': '긴 곡 먼저',
-  'Playlist icon': '플레이리스트 아이콘',
-  'Service logo': '서비스 로고',
   'First song': '첫 번째 곡',
   'Grid of 4 songs': '4곡 그리드',
   'Custom image (change…)': '사용자 지정 이미지 (변경…)',

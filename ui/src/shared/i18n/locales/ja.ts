@@ -283,8 +283,6 @@ const ja: Record<string, string> = {
   'Artist': 'アーティスト',
   'Album': 'アルバム',
   'Longest first': '長い順',
-  'Playlist icon': 'プレイリストのアイコン',
-  'Service logo': 'サービスのロゴ',
   'First song': '最初の曲',
   'Grid of 4 songs': '4曲のグリッド',
   'Custom image (change…)': 'カスタム画像（変更…）',

@@ -283,8 +283,6 @@ const hi: Record<string, string> = {
   'Artist': 'कलाकार',
   'Album': 'एल्बम',
   'Longest first': 'सबसे लंबे पहले',
-  'Playlist icon': 'प्लेलिस्ट आइकन',
-  'Service logo': 'सेवा का लोगो',
   'First song': 'पहला गाना',
   'Grid of 4 songs': '4 गानों का ग्रिड',
   'Custom image (change…)': 'कस्टम इमेज (बदलें…)',

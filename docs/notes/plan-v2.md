@@ -1785,6 +1785,7 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
 - [ ] `S` A video refused before, reached by an overlap or by Next into the cued embed with Now Playing closed: no embed
       is bound yet, so `videoRect()` finds no place and another upload plays instead of its watch page (read in
       `playOnWatchPage`, not reproduced).
+- [x] `S` Playlist covers: the first song by default, no service logo (the owner, 2026-11-29).
 - [ ] `S` Share page: no covers and no player yet (covers would load from YouTube's host for the visitor).
 - [x] `S` Stats recap cards. Ticked 2026-11-18 (lot 63, audit of the line): the recap shipped (`812a8d96` a year or a month as cards to share, `d725d9fe` the profile card; `features/stats/RecapView.tsx`, `recapCards.ts`, `recapDraw.ts`, tested in `recap.test.ts`). What the line still asked is a try by hand (the card from the web page, the QR's look and size): Check live.
 - [x] `M` Whole-app security pass (for Opus): read-only pass done 2026-11-28, fixes landed; details in the owner's private notes. Not tried for real.

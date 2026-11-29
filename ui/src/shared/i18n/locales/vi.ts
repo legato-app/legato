@@ -283,8 +283,6 @@ const vi: Record<string, string> = {
   'Artist': 'Nghệ sĩ',
   'Album': 'Album',
   'Longest first': 'Dài nhất trước',
-  'Playlist icon': 'Biểu tượng danh sách phát',
-  'Service logo': 'Logo dịch vụ',
   'First song': 'Bài hát đầu tiên',
   'Grid of 4 songs': 'Lưới 4 bài hát',
   'Custom image (change…)': 'Ảnh tùy chỉnh (đổi…)',

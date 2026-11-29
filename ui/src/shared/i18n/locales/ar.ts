@@ -259,8 +259,6 @@ const ar: Record<string, string> = {
   'Artist': 'الفنان',
   'Album': 'الألبوم',
   'Longest first': 'الأطول أولًا',
-  'Playlist icon': 'أيقونة قائمة التشغيل',
-  'Service logo': 'شعار الخدمة',
   'First song': 'الأغنية الأولى',
   'Grid of 4 songs': 'شبكة من 4 أغانٍ',
   'Custom image (change…)': 'صورة مخصصة (تغيير…)',

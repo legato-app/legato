@@ -283,8 +283,6 @@ const nl: Record<string, string> = {
   'Artist': 'Artiest',
   'Album': 'Album',
   'Longest first': 'Langste eerst',
-  'Playlist icon': 'Playlistpictogram',
-  'Service logo': 'Logo van de dienst',
   'First song': 'Eerste nummer',
   'Grid of 4 songs': 'Raster van 4 nummers',
   'Custom image (change…)': 'Eigen afbeelding (wijzigen…)',

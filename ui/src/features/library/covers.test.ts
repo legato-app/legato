@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { LibraryTrack } from '../../shared/api'
-import { coverTracks } from './covers'
+import { coverTracks, shownMode } from './covers'
 
 vi.mock('@tauri-apps/api/core', () => ({ convertFileSrc: (p: string, s: string) => `http://${s}.localhost/${encodeURIComponent(p)}`, invoke: vi.fn() }))
 
@@ -21,4 +21,10 @@ describe('coverTracks', () => {
     expect(coverTracks([99], byId, 'playlist', 1)).toEqual([])
     expect(coverTracks(undefined, byId, 'playlist', 4)).toEqual([])
   })
+})
+
+it('shows the first song for a playlist with no cover picked, or the service logo saved before', () => {
+  expect(shownMode(undefined)).toBe('first')
+  expect(shownMode({ mode: 'source', order: 'title' })).toBe('first')
+  for (const mode of ['first', 'grid', 'image'] as const) expect(shownMode({ mode, order: 'playlist' })).toBe(mode)
 })

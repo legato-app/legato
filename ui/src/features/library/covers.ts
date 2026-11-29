@@ -3,6 +3,14 @@ import { trackArt } from '../../shared/art'
 import type { PlaylistCover } from '../../shared/theme/theme'
 import { sortTracks } from './filter'
 
+/**
+ * How a playlist's cover is drawn: its first song's when nothing was picked. `source` (the service's logo, offered until
+ * 2026-11-29) reads the same, and stays as saved: nothing is rewritten, and an older version still knows it.
+ */
+export function shownMode(pick: PlaylistCover | undefined): Exclude<PlaylistCover['mode'], 'source'> {
+  return !pick || pick.mode === 'source' ? 'first' : pick.mode
+}
+
 /** First `n` songs with artwork, in the playlist's order or a library sort. */
 export function coverTracks(ids: number[] | undefined, byId: Map<number, LibraryTrack>, order: PlaylistCover['order'], n: number): LibraryTrack[] {
   const list = (ids ?? []).flatMap((id) => byId.get(id) ?? [])

@@ -283,8 +283,6 @@ const sv: Record<string, string> = {
   'Artist': 'Artist',
   'Album': 'Album',
   'Longest first': 'Längsta först',
-  'Playlist icon': 'Spellisteikon',
-  'Service logo': 'Tjänstens logotyp',
   'First song': 'Första låten',
   'Grid of 4 songs': 'Rutnät med 4 låtar',
   'Custom image (change…)': 'Egen bild (ändra…)',

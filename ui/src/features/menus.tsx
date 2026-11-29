@@ -21,6 +21,7 @@ import { navOf, withHidden } from './sidebar/navHidden'
 import { isStation } from './radio/station'
 import { clearLoop, markLoop, useLoop } from './player/abLoop'
 import { toggleMetronome, useMetronome } from './player/metronome'
+import { shownMode } from './library/covers'
 import { addToPlaylist, markMusic, markNotExplicit, removeFromPlaylist, removePositions, removeTrackFromPlaylist, songs } from './library/edits'
 import { ownLiked, youtubeLiked } from './library/likedMusic'
 import { addsHere } from './library/addTo'
@@ -229,20 +230,19 @@ function addTo(tracks: () => LibraryTrack[] | Promise<LibraryTrack[]>, only?: Li
 
 const orderLabels: Record<PlaylistCover['order'], string> = { playlist: msg('Playlist order'), recent: msg('Recently added'), title: msg('Title'), artist: msg('Artist'), album: msg('Album'), duration: msg('Longest first') }
 
-/** "Cover ›": service logo, first song, grid of 4, picked image; songs taken in which order. */
+/** "Cover ›": first song, grid of 4, picked image; songs taken in which order. */
 function coverMenu(p: LibraryPlaylist): MenuEntry {
   const key = playlistKey(p)
-  const cur = useSettings.getState().settings.playlistCovers[key] ?? { mode: 'grid', order: 'playlist' }
+  const cur = useSettings.getState().settings.playlistCovers[key] ?? { mode: 'first', order: 'playlist' }
   const set = (patch: Partial<PlaylistCover>) => {
     const all = useSettings.getState().settings.playlistCovers
     useSettings.getState().update({ playlistCovers: { ...all, [key]: { ...cur, ...patch } } })
   }
-  const mode = (m: PlaylistCover['mode'], label: string) => ({ label, checked: cur.mode === m, onSelect: () => set({ mode: m }) })
+  const mode = (m: PlaylistCover['mode'], label: string) => ({ label, checked: shownMode(cur) === m, onSelect: () => set({ mode: m }) })
   return {
     label: tr('Cover'),
     icon: <ImageSquare size={16} />,
     items: [
-      mode('source', p.custom ? tr('Playlist icon') : tr('Service logo')),
       mode('first', tr('First song')),
       mode('grid', tr('Grid of 4 songs')),
       {
@@ -255,7 +255,7 @@ function coverMenu(p: LibraryPlaylist): MenuEntry {
         },
       },
       '-',
-      { label: tr('Songs taken in'), disabled: cur.mode === 'source' || cur.mode === 'image', items: COVER_ORDERS.map((o) => ({ label: tr(orderLabels[o]), checked: cur.order === o, onSelect: () => set({ order: o }) })) },
+      { label: tr('Songs taken in'), disabled: cur.mode === 'image', items: COVER_ORDERS.map((o) => ({ label: tr(orderLabels[o]), checked: cur.order === o, onSelect: () => set({ order: o }) })) },
     ],
   }
 }

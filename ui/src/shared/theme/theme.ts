@@ -196,7 +196,7 @@ export const TOAST_PLACES = ['bottom', 'bottomRight', 'top', 'topRight'] as cons
 export const COVER_CACHE_MB = [250, 500, 1000, 2000] as const
 
 /** Mini player resting spots: corners and edge middles (t = top, b = bottom, l = left, r = right). */
-/** Playlist icon: service logo, first song's cover, grid of the first 4, or a picked image. */
+/** Playlist icon: first song's cover (the default), grid of the first 4, or a picked image; `source` (the service's logo, no longer offered) reads as the first song (`library/covers.ts` `shownMode`). */
 export const COVER_MODES = ['source', 'first', 'grid', 'image'] as const
 /** Visualizer looks (VizCanvas.tsx): LED segments with held peaks, bars from the bottom, mirrored from the middle, bars with falling peaks, a wave, left and right as two glowing curves; a ring around the cover, particles on the beat (vizParticles.ts), two VU needles, two PPM needles (peaks), a scrolling spectrogram, the last seconds as a 3D terrain (vizTerrain.ts), presets' pictures that zoom, turn and flow (vizPreset.ts), an oscilloscope's trace (vizScope.ts), a vectorscope with its correlation meter (vizVector.ts), a loudness meter (vizLoud.ts), a plugin's look (features/plugins/pluginViz.ts). */
 export const VISUALIZER_STYLES = ['led', 'bars', 'mirror', 'peaks', 'wave', 'curve', 'radial', 'particles', 'vu', 'ppm', 'spectrogram', 'terrain', 'preset', 'scope', 'vectorscope', 'loudness', 'plugin'] as const

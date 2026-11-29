@@ -259,8 +259,6 @@ const he: Record<string, string> = {
   'Artist': 'אמן',
   'Album': 'אלבום',
   'Longest first': 'הארוכים תחילה',
-  'Playlist icon': 'סמל רשימת ההשמעה',
-  'Service logo': 'לוגו השירות',
   'First song': 'השיר הראשון',
   'Grid of 4 songs': 'רשת של 4 שירים',
   'Custom image (change…)': 'תמונה מותאמת (שינוי…)',

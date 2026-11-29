@@ -283,8 +283,6 @@ const uk: Record<string, string> = {
   'Artist': 'Виконавець',
   'Album': 'Альбом',
   'Longest first': 'Спочатку довші',
-  'Playlist icon': 'Значок плейлиста',
-  'Service logo': 'Логотип сервісу',
   'First song': 'Перша пісня',
   'Grid of 4 songs': 'Сітка з 4 пісень',
   'Custom image (change…)': 'Власне зображення (змінити…)',

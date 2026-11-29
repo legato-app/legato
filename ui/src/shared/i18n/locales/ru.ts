@@ -283,8 +283,6 @@ const ru: Record<string, string> = {
   'Artist': 'Исполнитель',
   'Album': 'Альбом',
   'Longest first': 'Сначала длинные',
-  'Playlist icon': 'Значок плейлиста',
-  'Service logo': 'Логотип сервиса',
   'First song': 'Первая песня',
   'Grid of 4 songs': 'Сетка из 4 песен',
   'Custom image (change…)': 'Своё изображение (изменить…)',

@@ -283,8 +283,6 @@ const it: Record<string, string> = {
   'Artist': 'Artista',
   'Album': 'Album',
   'Longest first': 'Prima i più lunghi',
-  'Playlist icon': 'Icona della playlist',
-  'Service logo': 'Logo del servizio',
   'First song': 'Primo brano',
   'Grid of 4 songs': 'Griglia di 4 brani',
   'Custom image (change…)': 'Immagine personalizzata (cambia…)',

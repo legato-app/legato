@@ -283,8 +283,6 @@ const tr: Record<string, string> = {
   'Artist': 'Sanatçı',
   'Album': 'Albüm',
   'Longest first': 'Önce en uzun',
-  'Playlist icon': 'Çalma listesi simgesi',
-  'Service logo': 'Hizmet logosu',
   'First song': 'İlk şarkı',
   'Grid of 4 songs': '4 şarkılık ızgara',
   'Custom image (change…)': 'Özel görüntü (değiştir…)',

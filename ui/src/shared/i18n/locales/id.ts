@@ -283,8 +283,6 @@ const id: Record<string, string> = {
   'Artist': 'Artis',
   'Album': 'Album',
   'Longest first': 'Terpanjang dulu',
-  'Playlist icon': 'Ikon playlist',
-  'Service logo': 'Logo layanan',
   'First song': 'Lagu pertama',
   'Grid of 4 songs': 'Kisi 4 lagu',
   'Custom image (change…)': 'Gambar kustom (ganti…)',
