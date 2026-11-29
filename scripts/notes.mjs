@@ -8,8 +8,8 @@ const KINDS = [
   ['perf', 'Performance improved'],
 ]
 /** Scopes whose changes nobody meets in the app: the website (2026-11-01: a beta's card listed the scroll story's six),
- *  the repository's own tools, and Linux until a release carries it. */
-const HIDDEN_SCOPES = new Set(['site', 'ci', 'test', 'e2e', 'release', 'promote', 'scripts', 'bench', 'dev', 'build', 'deps', 'types', 'linux'])
+ *  the repository's own tools, Linux until a release carries it, and profiles until their screen lands (slice 5). */
+const HIDDEN_SCOPES = new Set(['site', 'ci', 'test', 'e2e', 'release', 'promote', 'scripts', 'bench', 'dev', 'build', 'deps', 'types', 'linux', 'profiles'])
 /** Words only a developer reads: a subject carrying one stays out. */
 const DEVELOPER_WORDS = /__\w+__|\.(?:ts|tsx|rs|mjs|yml|toml)\b|\bpnpm\b|\bcargo\b|\bclippy\b|\bCI\b|\bcompile error\b|\bthe tests\b/
 /** Subjects already in the history that tell the code's inner workings in plain words. */
@@ -21,6 +21,15 @@ const INTERNAL_SUBJECTS = new Set([
   'the event names stay in the api call, not a hand-written type',
   // Rearrange's first slice: helpers only, nothing to see in the app until its screen lands.
   "the moves of a rearranged layout, within the theme rules, written back as a theme's layout",
+  // Profiles' core halves, nothing to see until their screen (slice 5).
+  'the model of profiles on one computer',
+  'which profile a launch opens, read from its arguments',
+  'what the profiles of one computer share',
+  "a sync snapshot says its profile, another's is refused",
+  // A theme's script block, kept and carried before any screen shows it.
+  "keep a theme's script block as it came, never run",
+  'save a restored theme script at once',
+  "keep a theme's script through a sync with an older app",
 ])
 /** "feat(player): smoother fades" → "Smoother fades" under "### Added". Other kinds (docs, ci, chore…) left out, and what
  *  only the code's readers care about (above): the update card is the app's. */
