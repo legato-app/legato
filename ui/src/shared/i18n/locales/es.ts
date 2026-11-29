@@ -286,6 +286,7 @@ const es: Record<string, string> = {
   'First song': 'Primera canción',
   'Grid of 4 songs': 'Cuadrícula de 4 canciones',
   'Split of two songs': 'Dos canciones en diagonal',
+  'Stack of songs': 'Pila de canciones',
   'Custom image (change…)': 'Imagen personalizada (cambiar…)',
   'Custom image…': 'Imagen personalizada…',
   'Playlist cover': 'Portada de la playlist',

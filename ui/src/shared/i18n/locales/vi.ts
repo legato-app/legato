@@ -286,6 +286,7 @@ const vi: Record<string, string> = {
   'First song': 'Bài hát đầu tiên',
   'Grid of 4 songs': 'Lưới 4 bài hát',
   'Split of two songs': 'Hai bài chia chéo',
+  'Stack of songs': 'Chồng bài hát',
   'Custom image (change…)': 'Ảnh tùy chỉnh (đổi…)',
   'Custom image…': 'Ảnh tùy chỉnh…',
   'Playlist cover': 'Ảnh bìa danh sách phát',

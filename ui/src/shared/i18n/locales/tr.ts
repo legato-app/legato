@@ -286,6 +286,7 @@ const tr: Record<string, string> = {
   'First song': 'İlk şarkı',
   'Grid of 4 songs': '4 şarkılık ızgara',
   'Split of two songs': 'İki şarkı çapraz bölünmüş',
+  'Stack of songs': 'Şarkı yığını',
   'Custom image (change…)': 'Özel görüntü (değiştir…)',
   'Custom image…': 'Özel görüntü…',
   'Playlist cover': 'Çalma listesi kapağı',

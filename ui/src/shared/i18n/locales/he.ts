@@ -262,6 +262,7 @@ const he: Record<string, string> = {
   'First song': 'השיר הראשון',
   'Grid of 4 songs': 'רשת של 4 שירים',
   'Split of two songs': 'שני שירים באלכסון',
+  'Stack of songs': 'ערימת שירים',
   'Custom image (change…)': 'תמונה מותאמת (שינוי…)',
   'Custom image…': 'תמונה מותאמת…',
   'Playlist cover': 'עטיפת רשימת ההשמעה',
