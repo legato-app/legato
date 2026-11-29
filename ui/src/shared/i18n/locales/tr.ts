@@ -288,6 +288,7 @@ const tr: Record<string, string> = {
   'Split of two songs': 'İki şarkı çapraz bölünmüş',
   'Stack of songs': 'Şarkı yığını',
   'Strips of songs': 'Şarkı şeritleri',
+  'Colour aura': 'Renk halesi',
   'Custom image (change…)': 'Özel görüntü (değiştir…)',
   'Custom image…': 'Özel görüntü…',
   'Playlist cover': 'Çalma listesi kapağı',

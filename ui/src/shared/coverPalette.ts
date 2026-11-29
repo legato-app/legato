@@ -7,6 +7,12 @@ const MIN_SHARE = 0.08
 /** Two colours closer than this (RGB distance) are one. */
 const SAME = 48
 
+/** A colour of its own: neither grey, nor close to black or white. */
+export const isColourful = (r: number, g: number, b: number) => Math.max(r, g, b) - Math.min(r, g, b) >= 0.12 * 255 && Math.max(r, g, b) >= 30
+
+/** Far enough from another colour to count as a second one. */
+export const standsApart = (a: Rgb, b: Rgb) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) >= SAME
+
 /**
  * Up to `count` colours of a picture (RGBA bytes, small: a cover drawn at 24 px), the most present first: its colourful
  * pixels sorted by hue into 12 slices, weighted by how colourful they are, each slice's mean colour. Greys, black and
@@ -21,7 +27,7 @@ export function paletteOf(data: ArrayLike<number>, count = 4): Rgb[] {
     const max = Math.max(r, g, b)
     const min = Math.min(r, g, b)
     const chroma = (max - min) / 255
-    if (chroma < 0.12 || max < 30 || data[i + 3] < 128) continue
+    if (!isColourful(r, g, b) || data[i + 3] < 128) continue
     const d = max - min
     const h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4
     const s = sums[Math.min(SLICES - 1, Math.floor((h / 6) * SLICES))]
@@ -35,7 +41,7 @@ export function paletteOf(data: ArrayLike<number>, count = 4): Rgb[] {
   for (const s of ranked) {
     if (out.length >= count || s[3] < ranked[0][3] * MIN_SHARE) break
     const rgb: Rgb = [s[0] / s[3], s[1] / s[3], s[2] / s[3]]
-    if (out.every((o) => Math.hypot(o[0] - rgb[0], o[1] - rgb[1], o[2] - rgb[2]) >= SAME)) out.push(rgb)
+    if (out.every((other) => standsApart(other, rgb))) out.push(rgb)
   }
   return out
 }

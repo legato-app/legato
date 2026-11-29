@@ -288,6 +288,7 @@ const ko: Record<string, string> = {
   'Split of two songs': '두 곡 대각선 분할',
   'Stack of songs': '노래 겹치기',
   'Strips of songs': '노래 띠',
+  'Colour aura': '컬러 오라',
   'Custom image (change…)': '사용자 지정 이미지 (변경…)',
   'Custom image…': '사용자 지정 이미지…',
   'Playlist cover': '플레이리스트 커버',

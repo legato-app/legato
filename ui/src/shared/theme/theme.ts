@@ -1253,9 +1253,10 @@ export function contrastReport(t: Palette) {
 }
 
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
-const hex = (c: number[]) => `#${c.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('')}`.toUpperCase()
+/** Red, green and blue (0–255) as `#RRGGBB`. */
+export const hexOf = (c: number[]) => `#${c.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('')}`.toUpperCase()
 /** a → b by t (0..1), in sRGB. */
-export const mix = (a: string, b: string, t: number) => hex(rgb(a).map((v, i) => v + (rgb(b)[i] - v) * t))
+export const mix = (a: string, b: string, t: number) => hexOf(rgb(a).map((v, i) => v + (rgb(b)[i] - v) * t))
 
 /** Moves `c` toward `toward` until it reaches `min` contrast on every one of `on`. */
 function readable(c: string, toward: string, on: string[], min: number): string {

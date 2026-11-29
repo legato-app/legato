@@ -10,3 +10,15 @@ export function initialOf(name: string): string {
   const m = name.match(/[\p{L}\p{N}]/u)
   return m ? m[0].toUpperCase() : '?'
 }
+
+/** A hue (degrees), saturation and lightness (0–1) as `#RRGGBB`. */
+export function hslHex(h: number, s: number, l: number): string {
+  const a = s * Math.min(l, 1 - l)
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12
+    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))))
+      .toString(16)
+      .padStart(2, '0')
+  }
+  return `#${f(0)}${f(8)}${f(4)}`.toUpperCase()
+}

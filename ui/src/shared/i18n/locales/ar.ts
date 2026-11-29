@@ -264,6 +264,7 @@ const ar: Record<string, string> = {
   'Split of two songs': 'غلافان مقسومان',
   'Stack of songs': 'حزمة من الأغاني',
   'Strips of songs': 'شرائط من الأغاني',
+  'Colour aura': 'هالة ألوان',
   'Custom image (change…)': 'صورة مخصصة (تغيير…)',
   'Custom image…': 'صورة مخصصة…',
   'Playlist cover': 'غلاف قائمة التشغيل',

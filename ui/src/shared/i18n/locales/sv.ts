@@ -288,6 +288,7 @@ const sv: Record<string, string> = {
   'Split of two songs': 'Två låtar delade',
   'Stack of songs': 'Hög med låtar',
   'Strips of songs': 'Låtränder',
+  'Colour aura': 'Färgaura',
   'Custom image (change…)': 'Egen bild (ändra…)',
   'Custom image…': 'Egen bild…',
   'Playlist cover': 'Spellistans omslag',

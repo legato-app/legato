@@ -288,6 +288,7 @@ const nl: Record<string, string> = {
   'Split of two songs': 'Twee nummers gesplitst',
   'Stack of songs': 'Stapel nummers',
   'Strips of songs': 'Stroken nummers',
+  'Colour aura': 'Kleurenaura',
   'Custom image (change…)': 'Eigen afbeelding (wijzigen…)',
   'Custom image…': 'Eigen afbeelding…',
   'Playlist cover': 'Playlistcover',

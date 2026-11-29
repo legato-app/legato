@@ -288,6 +288,7 @@ const vi: Record<string, string> = {
   'Split of two songs': 'Hai bài chia chéo',
   'Stack of songs': 'Chồng bài hát',
   'Strips of songs': 'Dải bài hát',
+  'Colour aura': 'Hào quang màu',
   'Custom image (change…)': 'Ảnh tùy chỉnh (đổi…)',
   'Custom image…': 'Ảnh tùy chỉnh…',
   'Playlist cover': 'Ảnh bìa danh sách phát',

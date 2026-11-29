@@ -5,6 +5,7 @@ import { useStore } from '../../app/store'
 import { playlistKey, type LibraryPlaylist } from '../../shared/api'
 import { coverImage, trackArt } from '../../shared/art'
 import { Cover } from '../../shared/ui/Cover'
+import { CoverAura } from '../../shared/ui/CoverAura'
 import { CoverGrid } from '../../shared/ui/CoverGrid'
 import { CoverSplit } from '../../shared/ui/CoverSplit'
 import { CoverStack } from '../../shared/ui/CoverStack'
@@ -15,10 +16,12 @@ import { coverTracks, shownMode } from './covers'
 
 // Each layout: the songs it takes, the fewest it needs, and the size under which the first cover alone is drawn
 // (two triangles, or a cascade, can't be told apart smaller).
-const LAYOUTS: Record<CoverLayout, { takes: number; needs: number; from: number; draw: ComponentType<{ arts: string[][]; size: number; className?: string }> }> = {
+const LAYOUTS: Record<CoverLayout, { takes: number; needs: number; from: number; draw: ComponentType<{ arts: string[][]; name: string; size: number; className?: string }> }> = {
   split: { takes: 2, needs: 2, from: 24, draw: CoverSplit },
   stack: { takes: 3, needs: 2, from: 32, draw: CoverStack },
   strips: { takes: 6, needs: 3, from: 32, draw: CoverStrips },
+  // With no readable cover, the name gives the colours: an empty playlist has its aura too.
+  aura: { takes: 4, needs: 0, from: 0, draw: CoverAura },
 }
 
 /**
@@ -43,7 +46,7 @@ export function PlaylistCover({ p, size, big = false }: { p: LibraryPlaylist; si
   const round = big ? '' : 'rounded-[4px]!'
 
   if (mode === 'image' && pick?.image) return <Cover title={p.name} art={[coverImage(pick.image)]} size={size} eager={big} className={round} />
-  if (arranged && songs.length >= arranged.needs && size >= arranged.from) return <arranged.draw arts={songs.map(trackArt)} size={size} className={round} />
+  if (arranged && songs.length >= arranged.needs && size >= arranged.from) return <arranged.draw arts={songs.map(trackArt)} name={p.name} size={size} className={round} />
   if (mode === 'grid' && !layout && songs.length === 4)
     return <CoverGrid arts={songs.map(trackArt)} size={size} className={round} />
   if (songs.length) return <Cover title={p.name} art={trackArt(songs[0])} size={size} eager={big} className={round} />

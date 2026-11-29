@@ -288,6 +288,7 @@ const pl: Record<string, string> = {
   'Split of two songs': 'Dwa utwory po przekątnej',
   'Stack of songs': 'Stos utworów',
   'Strips of songs': 'Paski utworów',
+  'Colour aura': 'Kolorowa aura',
   'Custom image (change…)': 'Własny obraz (zmień…)',
   'Custom image…': 'Własny obraz…',
   'Playlist cover': 'Okładka playlisty',

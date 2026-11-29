@@ -288,6 +288,7 @@ const ja: Record<string, string> = {
   'Split of two songs': '2 曲を斜めに分割',
   'Stack of songs': '曲を重ねる',
   'Strips of songs': '曲の縞模様',
+  'Colour aura': 'カラーオーラ',
   'Custom image (change…)': 'カスタム画像（変更…）',
   'Custom image…': 'カスタム画像…',
   'Playlist cover': 'プレイリストのカバー',

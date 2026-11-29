@@ -288,6 +288,7 @@ const ru: Record<string, string> = {
   'Split of two songs': 'Две песни по диагонали',
   'Stack of songs': 'Стопка песен',
   'Strips of songs': 'Полосы из песен',
+  'Colour aura': 'Цветовая аура',
   'Custom image (change…)': 'Своё изображение (изменить…)',
   'Custom image…': 'Своё изображение…',
   'Playlist cover': 'Обложка плейлиста',

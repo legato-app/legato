@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { coverColors, pixels, type Rgb } from '../../shared/coverColors'
+import { hslHex } from '../../shared/hue'
 import { contrast, type Theme } from '../../shared/theme/theme'
 import type { Palette } from '../../shared/theme/theme'
 
@@ -34,17 +35,6 @@ export function hue(rgb: Rgb): [number, number] {
   return [(h * 60 + 360) % 360, s]
 }
 
-function hex(h: number, s: number, l: number): string {
-  const a = s * Math.min(l, 1 - l)
-  const f = (n: number) => {
-    const k = (n + h / 30) % 12
-    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))))
-      .toString(16)
-      .padStart(2, '0')
-  }
-  return `#${f(0)}${f(8)}${f(4)}`.toUpperCase()
-}
-
 /** The cover's hue, vivid, at least 3:1 on the theme's background (the visualizer's "Cover's color"); null for a grey cover. */
 export function vivid(rgb: Rgb, dark: boolean): string | null {
   if ((Math.max(...rgb) - Math.min(...rgb)) / 255 < 0.08) return null
@@ -52,15 +42,15 @@ export function vivid(rgb: Rgb, dark: boolean): string | null {
   const sat = Math.min(0.8, Math.max(0.5, s))
   const back = dark ? '#121212' : '#FFFFFF'
   let l = dark ? 0.62 : 0.45
-  while (contrast(hex(h, sat, l), back) < 3 && l > 0.05 && l < 0.95) l += dark ? 0.02 : -0.02
-  return hex(h, sat, l)
+  while (contrast(hslHex(h, sat, l), back) < 3 && l > 0.05 && l < 0.95) l += dark ? 0.02 : -0.02
+  return hslHex(h, sat, l)
 }
 
 /** Surfaces tinted by the cover, flat, in the theme's brightness family. Text colors stay the theme's. */
 export function tintPalette(rgb: Rgb, theme: Pick<Theme, 'dark' | 'ink3'>): Partial<Palette> {
   const [h, s] = hue(rgb)
   const sat = Math.min(s, theme.dark ? 0.45 : 0.35)
-  const at = (l: number) => hex(h, sat, Math.min(1, Math.max(0, l)))
+  const at = (l: number) => hslHex(h, sat, Math.min(1, Math.max(0, l)))
   // Bright hues (green, yellow) read lighter: push bg away from text until muted text keeps AA on it, its panels and
   // its cards.
   const o = theme.dark ? 1 : -1

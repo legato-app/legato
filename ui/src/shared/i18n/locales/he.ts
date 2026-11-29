@@ -264,6 +264,7 @@ const he: Record<string, string> = {
   'Split of two songs': 'שני שירים באלכסון',
   'Stack of songs': 'ערימת שירים',
   'Strips of songs': 'פסי שירים',
+  'Colour aura': 'הילת צבעים',
   'Custom image (change…)': 'תמונה מותאמת (שינוי…)',
   'Custom image…': 'תמונה מותאמת…',
   'Playlist cover': 'עטיפת רשימת ההשמעה',

@@ -288,6 +288,7 @@ const id: Record<string, string> = {
   'Split of two songs': 'Dua lagu terbelah',
   'Stack of songs': 'Tumpukan lagu',
   'Strips of songs': 'Setrip lagu',
+  'Colour aura': 'Aura warna',
   'Custom image (change…)': 'Gambar kustom (ganti…)',
   'Custom image…': 'Gambar kustom…',
   'Playlist cover': 'Sampul playlist',

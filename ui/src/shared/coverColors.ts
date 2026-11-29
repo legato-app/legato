@@ -30,3 +30,20 @@ export async function coverColors(src: string): Promise<Rgb[] | null> {
   const d = await pixels(src, 24)
   return d && paletteOf(d)
 }
+
+// How many pictures' colours are remembered, the oldest forgotten first.
+const REMEMBERED = 500
+const remembered = new Map<string, Rgb[]>()
+
+/** coverColors kept in memory by image address. A picture that couldn't be read is tried again next time. */
+export const rememberedColors = {
+  get: (src: string) => remembered.get(src),
+  async read(src: string): Promise<Rgb[] | null> {
+    const colours = remembered.get(src) ?? (await coverColors(src))
+    if (colours) {
+      remembered.set(src, colours)
+      if (remembered.size > REMEMBERED) remembered.delete(remembered.keys().next().value!)
+    }
+    return colours
+  },
+}
