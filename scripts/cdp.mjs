@@ -105,12 +105,12 @@ export class Cdp {
     }
   }
 
-  /** A real mouse click at page pixels; count 2 = double click. */
-  async click(x, y, { count = 1 } = {}) {
-    const at = { x, y, button: 'left', pointerType: 'mouse' }
+  /** A real mouse click at page pixels; count 2 = double click, button 'right' = the one that opens a menu. */
+  async click(x, y, { count = 1, button = 'left' } = {}) {
+    const at = { x, y, button, pointerType: 'mouse' }
     await this.send('Input.dispatchMouseEvent', { ...at, type: 'mouseMoved', button: 'none' })
     for (let n = 1; n <= count; n++) {
-      await this.send('Input.dispatchMouseEvent', { ...at, type: 'mousePressed', clickCount: n, buttons: 1 })
+      await this.send('Input.dispatchMouseEvent', { ...at, type: 'mousePressed', clickCount: n, buttons: button === 'right' ? 2 : 1 })
       await this.send('Input.dispatchMouseEvent', { ...at, type: 'mouseReleased', clickCount: n, buttons: 0 })
     }
   }

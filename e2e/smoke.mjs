@@ -12,6 +12,11 @@
 //   karaoke      K opens the lyrics screen, Esc closes it
 //   search       typed text: suggestions, then YouTube, YouTube Music and Apple results, all from e2e/mock.mjs; the song plays on
 //   links        a pasted Deezer playlist (Add music) and Apple album (Ctrl+V): the progress toast, Cancel, the playlist made
+//   history      the sidebar's History lists what played, under today
+//   covers       a playlist of two songs made from their menus; its Cover menu's layouts, the diagonal split drawn
+//   paste-in-playlist  a YouTube link pasted in the search bar scoped to a playlist: the song is the result, and in it
+//   profiles     a second profile added in Settings; the top bar's switcher opens on it
+//   arrange      Arrange the app entered and discarded: the settings as they were
 //   quit         "Close to tray" (Keep running in the notification area) off, the window's Close: the app ends by itself, exit code 0
 //   relaunch     the same data again: no welcome, the library is there; one more quit
 // The native folder picker is an OS dialog a page can't drive: the script answers its IPC request (CDP Fetch). Nothing
@@ -34,7 +39,7 @@ import { decodePng, strongShare } from './png.mjs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Cdp, sleep, waitForPage } from '../scripts/cdp.mjs'
 import { carriesId, freePort, inputsHash } from '../scripts/guest.mjs'
-import { APPLE_LINK, DEEZER_LINK, startMock } from './mock.mjs'
+import { APPLE_LINK, DEEZER_LINK, PASTED_SONG, YOUTUBE_LINK, startMock } from './mock.mjs'
 import { DEMO_SONGS, writeDemo } from './wav.mjs'
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -94,8 +99,8 @@ export const flat = (s) => String(s).replace(/\s+/g, ' ').trim()
 
 /** The pictures the walk takes (`shot`) and its steps (`step`, named in FAIL-<step>.png): e2e.test.ts keeps both lists equal
  *  to the walk's own calls. */
-export const SHOTS = ['1-welcome', '2-library', '3-songs', '4-playing', '8-visualizer', '9-visualizer-full', '10-radial', '10-radial-full', '11-vu', '11-vu-full', '12-spectrogram', '12-spectrogram-full', '5-search', '5-imported', '6-settings', '7-relaunch']
-export const STEPS = ['launch', 'welcome', 'songs', 'play', 'viz', 'pause-play', 'visualizer', 'karaoke', 'search', 'links', 'quit', 'relaunch']
+export const SHOTS = ['1-welcome', '2-library', '3-songs', '4-playing', '8-visualizer', '9-visualizer-full', '10-radial', '10-radial-full', '11-vu', '11-vu-full', '12-spectrogram', '12-spectrogram-full', '5-search', '5-imported', '13-history', '14-cover', '15-pasted', '16-profiles', '17-arrange', '6-settings', '7-relaunch']
+export const STEPS = ['launch', 'welcome', 'songs', 'play', 'viz', 'pause-play', 'visualizer', 'karaoke', 'search', 'links', 'history', 'covers', 'paste-in-playlist', 'profiles', 'arrange', 'quit', 'relaunch']
 
 /** What the app's log says started its deferred work (src-tauri/src/deferred.rs), once per launch. */
 export const DEFERRED_BY = { ready: 'deferred start by the UI ready signal', timer: 'deferred start by the timer' }
@@ -164,19 +169,26 @@ function ensureBuild(o) {
 
 /** Where to look: 'dialog' = in the open dialog if there is one (what a modal covers cannot be pressed), else the page;
  *  'page' = the whole page (a toast over a dialog); 'transport' = the player's own buttons (Shuffle, Previous, Play,
- *  Next, Repeat), not a list's Play button of the same name. */
+ *  Next, Repeat), not a list's Play button of the same name; 'menu' = the menu opened last (a submenu over its parent);
+ *  'sidebar' = the sidebar's entries. */
 const SCOPES = {
   dialog: "(document.querySelector('[role=dialog]') || document)",
   page: 'document',
   transport: "([...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Previous' && b.getBoundingClientRect().width)?.parentElement ?? document.createElement('div'))",
+  menu: "([...document.querySelectorAll('[role=menu]')].at(-1) ?? document.createElement('div'))",
+  sidebar: "(document.querySelector('[data-surface=sidebar]') ?? document.createElement('div'))",
 }
 
-/** The first button, link, tab, switch or option that carries this text (or aria-label), in a scope above. `free` = nothing
- *  stands over its middle (a toast would eat the click). */
+/** Where the label may be any line of the text, not only the first: an entry with a small cover starts with its initials. */
+const ANY_LINE = ['menu', 'sidebar']
+
+/** The first button, link, tab, switch, option or menu item that carries this text (or aria-label), in a scope above.
+ *  `free` = nothing stands over its middle (a toast would eat the click). */
 const where = (label, scope = 'dialog') => `(() => {
   const want = ${JSON.stringify(label)}
   const root = ${SCOPES[scope]}
-  const el = [...root.querySelectorAll('button, a, [role=button], [role=tab], [role=switch], [role=option]')].find((e) => (e.getAttribute('aria-label') || e.innerText || '').trim().split('\\n')[0].trim() === want)
+  const lines = (e) => (e.getAttribute('aria-label') || e.innerText || '').trim().split('\\n').map((line) => line.trim())
+  const el = [...root.querySelectorAll('button, a, [role=button], [role=tab], [role=switch], [role=option]')].find((e) => ${ANY_LINE.includes(scope) ? 'lines(e).includes(want)' : 'lines(e)[0] === want'})
   if (!el) return null
   el.scrollIntoView({ block: 'center' })
   const r = el.getBoundingClientRect()
@@ -213,6 +225,12 @@ const ADD_BOX = `(() => {
 
 /** Ctrl+V outside a text field, as the page gets it: a paste event on the document that carries `text`. */
 const pasteEvent = (text) => `document.dispatchEvent(Object.assign(new Event('paste', { bubbles: true }), { clipboardData: { getData: () => ${JSON.stringify(text)} } }))`
+
+/** The open menu's entries: [text, aria-checked]. */
+const MENU_ENTRIES = `[...${SCOPES.menu}.querySelectorAll('[role=menuitem]')].map((item) => [item.innerText.trim(), item.getAttribute('aria-checked')])`
+
+/** The slanted halves a split cover is drawn with. */
+const SPLIT_HALVES = `document.querySelectorAll('[style*="polygon"]').length`
 
 /** The songs table's rows, as text. */
 const ROWS = "[...document.querySelectorAll('[role=grid] [role=row]')].map((r) => r.innerText)"
@@ -273,11 +291,24 @@ class Page {
     })
   }
 
-  async clickAt(expression, what) {
+  async clickAt(expression, what, options) {
     const at = await this.cdp.waitFor(expression, { timeout: 15000 }).catch(() => {
       throw new Error(`no ${what} on the page`)
     })
-    await this.cdp.click(at.x, at.y)
+    await this.cdp.click(at.x, at.y, options)
+  }
+
+  /** Right-clicks and waits for the menu that opens. */
+  async openMenuOn(expression, what) {
+    await this.clickAt(expression, what, { button: 'right' })
+    await this.waitUntil("!!document.querySelector('[role=menu]')", `a right-click on the ${what} opened no menu`)
+  }
+
+  /** Polls `expression` until it is truthy; `failure` says what a user did not see. */
+  waitUntil(expression, failure, timeout = 10000) {
+    return this.cdp.waitFor(expression, { timeout }).catch(() => {
+      throw new Error(failure)
+    })
   }
 
   invoke(command) {
@@ -681,6 +712,111 @@ async function walk(o, dataDirs) {
       if (stray.length) throw new Error(`calls the mock has no answer for: ${stray.map((r) => `${r.method} ${r.path}`).join(', ')}`)
     })
 
+    await step('history', async () => {
+      // Moving on ends the listen: the song the walk has been playing is in the history from then.
+      await page.press('Next', { scope: 'transport' })
+      await sleep(1000)
+      await page.press('History', { scope: 'sidebar' })
+      await page.waitUntil(String.raw`/\bToday\b/.test(document.body.innerText) && [...document.querySelectorAll('[role=listitem]')].some((row) => row.innerText.includes(${JSON.stringify(first.title)}))`, `History does not list ${first.title} under Today`)
+      await shot('13-history')
+    })
+
+    const playlist = 'Walk covers'
+    const playlistEntry = where(playlist, 'sidebar')
+
+    await step('covers', async () => {
+      // Two songs the imports found, each with its own cover.
+      const [one, two] = ["Can't Hold Us", 'Better Together']
+      await page.press('Songs', { scope: 'sidebar' })
+      await page.openMenuOn(rowWith(one), `row of ${one}`)
+      await page.press('Add to playlist', { scope: 'menu' })
+      await page.press('New playlist…', { scope: 'menu' })
+      await page.waitDialog('Name of the new playlist')
+      // The field comes with its text selected: typing replaces it.
+      await app.cdp.send('Input.insertText', { text: playlist })
+      await app.cdp.enter()
+      await page.waitUntil(playlistEntry, `the sidebar does not show the playlist ${playlist}`)
+      await page.openMenuOn(rowWith(two), `row of ${two}`)
+      await page.press('Add to playlist', { scope: 'menu' })
+      await page.press(playlist, { scope: 'menu' })
+      await page.press(playlist, { scope: 'sidebar' })
+      await page.waitUntil(`[${JSON.stringify(one)}, ${JSON.stringify(two)}].every((title) => ${ROWS}.some((row) => row.includes(title)))`, `the playlist ${playlist} does not list ${one} and ${two}`)
+      const before = await app.cdp.evaluate(SPLIT_HALVES)
+
+      await page.openMenuOn(playlistEntry, `sidebar entry ${playlist}`)
+      await page.press('Cover', { scope: 'menu' })
+      await page.waitUntil(`${MENU_ENTRIES}.some(([text]) => text === 'First song')`, 'the Cover menu did not open')
+      const entries = await app.cdp.evaluate(MENU_ENTRIES)
+      const labels = entries.map(([text]) => text)
+      for (const want of ['First song', 'Split of two songs', 'Stack of songs', 'Strips of songs', 'Colour aura']) if (!labels.includes(want)) throw new Error(`the Cover menu lacks "${want}": ${JSON.stringify(labels)}`)
+      if (labels.includes('Service logo')) throw new Error('the Cover menu still offers "Service logo"')
+      const checked = entries.filter(([, state]) => state === 'true').map(([text]) => text)
+      if (checked.join() !== 'First song') throw new Error(`the Cover menu checks ${JSON.stringify(checked)}, not First song alone`)
+      await page.press('Split of two songs', { scope: 'menu' })
+      await page.waitUntil(`${SPLIT_HALVES} >= ${before + 2}`, 'the playlist cover did not turn into the diagonal split')
+      await shot('14-cover')
+    })
+
+    await step('paste-in-playlist', async () => {
+      await page.waitText(`In ${playlist}`)
+      await page.clickAt(SEARCH_BOX, 'search box')
+      await app.cdp.send('Input.insertText', { text: YOUTUBE_LINK })
+      await app.cdp.enter()
+      const { title } = PASTED_SONG
+      await page.waitUntil(`!!document.querySelector(${JSON.stringify(`button[aria-label="Play ${title}"]`)})`, `the pasted link's song "${title}" is not the search result`, 20000)
+      if ((await page.text()).includes('No results.')) throw new Error('the search says "No results." beside the pasted link\'s song')
+      await shot('15-pasted')
+      await page.press(playlist, { scope: 'sidebar' })
+      await page.waitUntil(`${ROWS}.some((row) => row.includes(${JSON.stringify(title)}))`, `the pasted song did not land in ${playlist}`)
+      if (mock.to('GET', '/youtube-oembed').length !== 1) throw new Error('the pasted link was not read once')
+      const stray = mock.unexpected()
+      if (stray.length) throw new Error(`calls the mock has no answer for: ${stray.map((r) => `${r.method} ${r.path}`).join(', ')}`)
+    })
+
+    // The app has no way to remove a profile yet: the added one goes with the walk's data folders.
+    await step('profiles', async () => {
+      const added = 'Guest'
+      await page.press('Settings')
+      await page.press('General', { scope: 'page' })
+      await page.press('Add', { scope: 'page' })
+      await page.waitDialog('Add a profile')
+      await app.cdp.send('Input.insertText', { text: added })
+      await page.press('Add')
+      await page.waitUntil("!document.querySelector('[role=dialog]')", 'the new profile\'s dialog stayed open')
+      // The first profile has no name of its own: "Me". Its avatar shows in the top bar once there are two.
+      await page.press('Me', { scope: 'page' })
+      await page.waitUntil(`${MENU_ENTRIES}.some(([text]) => text === ${JSON.stringify(`Switch to ${added}`)})`, `the profile switcher does not offer ${added}`)
+      const labels = (await app.cdp.evaluate(MENU_ENTRIES)).map(([text]) => text)
+      for (const want of ['Edit profile', 'Add a profile']) if (!labels.includes(want)) throw new Error(`the profile switcher lacks "${want}": ${JSON.stringify(labels)}`)
+      await shot('16-profiles')
+      await app.cdp.key('Escape', 'Escape', { vk: 27 })
+      await page.waitUntil("!document.querySelector('[role=menu]')", 'Esc did not close the profile switcher')
+      const { profiles } = await page.invoke('profile_list')
+      const open = profiles.find((profile) => profile.open)
+      if (profiles.length !== 2 || open?.id !== 'main') throw new Error(`not Main open beside the new profile: ${JSON.stringify(profiles)}`)
+    })
+
+    await step('arrange', async () => {
+      const arrangement = async () => {
+        const { theme, customThemes } = (await page.invoke('load_settings')) ?? {}
+        return JSON.stringify({ theme, customThemes })
+      }
+      const before = await arrangement()
+      const bar = `document.querySelector('[role=toolbar][aria-label="Arranging the app"]')`
+      await page.press('Appearance', { scope: 'page' })
+      await page.press('Arrange…', { scope: 'page' })
+      await page.waitUntil(`!!${bar}`, 'Arrange the app did not open its bar')
+      await shot('17-arrange')
+      await page.press('Discard', { scope: 'page' })
+      await page.waitUntil(`!${bar}`, 'Discard did not leave the arrange mode')
+      // A change would be saved a moment later.
+      await sleep(1000)
+      const after = await arrangement()
+      if (after !== before) throw new Error(`discarding changed the settings: ${before} to ${after}`)
+      // Settings opens on the section it was left on: back to General, where the quit step looks.
+      await page.press('General', { scope: 'page' })
+    })
+
     await step('quit', async () => {
       await page.press('Settings')
       // The page's first rows move down when the startup row appears (it asks Windows first): wait for it, or the click lands on it.
@@ -695,8 +831,8 @@ async function walk(o, dataDirs) {
 
     await step('relaunch', async () => {
       app = await launch(mock, errors)
-      // The count fills in once the library is read: a first look says 0. 3 demo songs + the 2 the imports found.
-      await app.cdp.waitFor(String.raw`/All your songs\s*·\s*5\b/.test(document.body.innerText)`, { timeout: 15000 }).catch(() => {
+      // The count fills in once the library is read: a first look says 0. 3 demo songs, the 2 the imports found, the pasted one.
+      await app.cdp.waitFor(String.raw`/All your songs\s*·\s*6\b/.test(document.body.innerText)`, { timeout: 15000 }).catch(() => {
         throw new Error('the library lost its songs')
       })
       // The welcome would show at once; give it a moment.
