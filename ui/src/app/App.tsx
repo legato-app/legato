@@ -1,6 +1,5 @@
-import { CaretDown, CopySimple, DotsThree, Gear, Minus, PuzzlePiece, Square, Warning, WifiSlash, X } from '@phosphor-icons/react'
+import { CaretDown, DotsThree, Gear, PuzzlePiece, Warning, WifiSlash, X } from '@phosphor-icons/react'
 import { CaretLeft, CaretRight } from '../shared/ui/directional'
-import { getCurrentWindow } from '@tauri-apps/api/window'
 import { lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { AddonsView, AddView, AlbumsView, AlbumView, ArtistsView, ArtistView, BlindTest, ConnectWizard, CoverScreen, HealthView, PipScreen, HistoryView, HomeView, ImportDialog, ImportScreen, Karaoke, MixesView, MixView, BooksView, NotFoundView, OnScreenKeyboard, PodcastsView, TvHome, RadioView, NowPlaying, PlaylistView, PluginColumn, preloadHome, RoomDialog, SearchView, SettingsView, ShareDialog, SmartView, SongsView, StatsView, VizScreen, Welcome } from './pages'
@@ -62,6 +61,7 @@ import { Toasts } from './Toasts'
 import { PhoneTabs } from './PhoneTabs'
 import { ProfileButton, ProfileDialogs } from '../features/profiles/ProfileViews'
 import { phoneApp } from '../shared/platform'
+import { WindowButtons, winBtn } from './WindowButtons'
 import { Asker } from '../shared/ui/Ask'
 import { WebcamScan } from '../features/share/WebcamScan'
 import { tr, trn, useLang } from '../shared/i18n/i18n'
@@ -73,9 +73,6 @@ const ArrangeBar = lazy(() => import('../features/arrange/ArrangeBar'))
 // Pages load on first visit (pages.ts), Home's download starts now, in parallel with the settings and the library.
 preloadHome()
 
-const win = getCurrentWindow()
-// Full contrast: grey window buttons were hard to find (user, 2026-10-23).
-const winBtn = 'grid h-9 w-11 phone:size-11 place-items-center rounded-md text-ink transition hover:bg-raised'
 const navBtn = 'grid size-8 phone:size-10 place-items-center rounded-full bg-raised text-ink-2 transition hover:text-ink disabled:pointer-events-none disabled:opacity-40'
 
 /**
@@ -135,13 +132,6 @@ function TopBar({ brand, bare, order, choice }: { brand: boolean; bare: boolean;
   const page = useStore((s) => s.view.name)
   const { canBack, canForward, goBack, goForward } = useStore(useShallow((s) => ({ canBack: s.back.length > 0, canForward: s.fwd.length > 0, goBack: s.goBack, goForward: s.goForward })))
   const online = useOnline()
-  const [maximized, setMaximized] = useState(false)
-  useEffect(() => {
-    const check = () => void win.isMaximized().then(setMaximized, () => {})
-    check()
-    const off = win.onResized(check)
-    return () => void off.then((f) => f())
-  }, [])
   const shown: string[] = bare ? ['search'] : arrangeParts(choice, PART_GROUPS.topbar[0])
   const addons = !full && offered('plugins') && shown.includes('addons') && (
     <button className={`${winBtn} rounded-full! phone:hidden ${page === 'addons' ? 'bg-raised' : ''}`} aria-label={tr('Add-ons')} title={tr('Add-ons')} onClick={() => go({ name: 'addons' })} onContextMenu={onMenu(() => navMenu({ name: 'addons' }))}>
@@ -217,17 +207,7 @@ function TopBar({ brand, bare, order, choice }: { brand: boolean; bare: boolean;
         </button>
         {!phoneApp && <ProfileButton />}
       </span>
-      <span className={`flex items-center phone:hidden ${full ? 'glass rounded-lg' : ''}`}>
-        <button className={winBtn} aria-label={tr('Minimize')} title={tr('Minimize')} onClick={minimizeWindow}>
-          <Minus size={16} />
-        </button>
-        <button className={winBtn} aria-label={maximized ? tr('Restore') : tr('Maximize')} title={maximized ? tr('Restore') : tr('Maximize')} onClick={() => win.toggleMaximize()}>
-          {maximized ? <CopySimple size={15} /> : <Square size={14} />}
-        </button>
-        <button className={`${winBtn} hover:bg-danger! hover:text-white!`} aria-label={tr('Close')} title={tr('Close')} onClick={() => win.close()}>
-          <X size={16} />
-        </button>
-      </span>
+      <WindowButtons onMinimize={minimizeWindow} className={full ? 'glass rounded-lg' : ''} />
     </header>
   )
 }

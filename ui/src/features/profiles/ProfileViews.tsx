@@ -1,11 +1,13 @@
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useEffect, useState, type FormEvent } from 'react'
 import { create } from 'zustand'
 import { notifyError } from '../../app/notifyError'
+import { WindowButtons } from '../../app/WindowButtons'
 import { api } from '../../shared/api'
 import type { ProfileView } from '../../shared/generated'
 import { tr } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
-import { openMenu } from '../../shared/ui/ContextMenu'
+import { onMenu, openMenu } from '../../shared/ui/ContextMenu'
 import { Dialog } from '../../shared/ui/Dialog'
 import { PROFILE_COLORS, profileEntries, profileName, switchProfile, useProfiles } from './profiles'
 
@@ -31,7 +33,7 @@ export function ProfileButton() {
   if (!view || !open || view.profiles.length < 2) return null
   const actions = { edit: () => useProfileDialog.setState({ open: 'edit' }), add: () => useProfileDialog.setState({ open: 'add' }), switchTo: switchProfile }
   return (
-    <button className="grid size-9 place-items-center rounded-full hover:bg-raised" aria-label={profileName(open)} title={profileName(open)} onClick={(event) => openMenu(event, profileEntries(view, actions), { place: 'below' })}>
+    <button className="grid size-9 place-items-center rounded-full hover:bg-raised" aria-label={profileName(open)} title={profileName(open)} onClick={(event) => openMenu(event, profileEntries(view, actions), { place: 'below' })} onContextMenu={onMenu(() => profileEntries(view, actions))}>
       <Avatar profile={open} />
     </button>
   )
@@ -126,6 +128,8 @@ export function LockScreen({ onUnlock }: { onUnlock: () => void }) {
     }, notifyError)
   return (
     <main data-tauri-drag-region className="fixed inset-0 grid place-items-center bg-bg p-6 text-ink">
+      {/* The window has no frame, and the top bar isn't there. No picture in picture from a locked profile. */}
+      <WindowButtons onMinimize={() => void getCurrentWindow().minimize()} className="fixed top-0 end-0" />
       <div className="flex w-72 flex-col items-center gap-5">
         <Avatar profile={open} size={72} />
         <h1 className="text-center text-xl font-bold">{tr('Enter the code for {name}', { name: profileName(open) })}</h1>

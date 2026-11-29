@@ -26,8 +26,18 @@ struct Open {
     paths: ProfilePaths,
 }
 
-/// The open profile waits for its code: set at start for one that has one.
-struct Lock(AtomicBool);
+/// The open profile waits for its code: set at start for one that has one. `wrong`: the wrong codes tried since, one
+/// try at a time.
+struct Lock {
+    locked: AtomicBool,
+    wrong: tokio::sync::Mutex<u32>,
+}
+
+/// How long a wrong code is held back: nothing for the first four, then twice as long each time, a minute at most.
+#[cfg(any(desktop, test))]
+fn pause_after(wrong: u32) -> std::time::Duration {
+    std::time::Duration::from_secs(if wrong < 5 { 0 } else { (1u64 << (wrong - 5).min(6)).min(60) })
+}
 
 /// The commands a locked profile still answers: the lock screen's own, and what draws it.
 const BEFORE_UNLOCK: &[&str] = &["profile_list", "profile_unlock", "profile_switch", "load_settings", "system_accent", "set_ui_language"];
@@ -39,7 +49,7 @@ fn waits(locked: bool, command: &str) -> bool {
 
 /// Whether `command` is refused for now: the open profile is locked and the lock screen doesn't need it.
 pub fn refuses(app: &AppHandle, command: &str) -> bool {
-    app.try_state::<Lock>().is_some_and(|lock| waits(lock.0.load(Ordering::Relaxed), command))
+    app.try_state::<Lock>().is_some_and(|lock| waits(lock.locked.load(Ordering::Relaxed), command))
 }
 
 /// The app's data folder: what every profile shares (covers, images, the ad lists, the diagnostics log), and the first
@@ -78,7 +88,7 @@ pub fn choose(app: &AppHandle, arguments: &[String]) -> Result<ProfilePaths> {
     std::fs::create_dir_all(&paths.data)?;
     // A phone has the one profile, and no code.
     let locked = !cfg!(mobile) && listed(&root).0.profiles.iter().any(|profile| profile.id == open.id && profile.code.is_some());
-    app.manage(Lock(AtomicBool::new(locked)));
+    app.manage(Lock { locked: AtomicBool::new(locked), wrong: Default::default() });
     app.manage(open);
     Ok(paths)
 }
@@ -274,7 +284,7 @@ fn change(root: &Path, edit: impl FnOnce(&mut Profiles) -> Result<()>) -> Result
 
 #[cfg(desktop)]
 fn view(app: &AppHandle, profiles: &Profiles) -> ProfilesView {
-    profiles.view(&app.state::<Open>().id, app.state::<Lock>().0.load(Ordering::Relaxed))
+    profiles.view(&app.state::<Open>().id, app.state::<Lock>().locked.load(Ordering::Relaxed))
 }
 
 /// The open profile changed by `edit`, as the interface then sees them all.
@@ -321,10 +331,17 @@ pub async fn profile_unlock(app: AppHandle, code: String) -> crate::CmdResult<bo
     let profiles = listed(&root(&app).map_err(crate::err)?).0;
     let id = app.state::<Open>().id.clone();
     let kept = profiles.profiles.iter().find(|profile| profile.id == id).and_then(|profile| profile.code.as_ref());
+    let lock = app.state::<Lock>();
+    // Held through the pause: tries queue rather than run side by side.
+    let mut wrong = lock.wrong.lock().await;
     // A file damaged since the start says no code: the lock stays.
     let right = kept.is_some_and(|kept| profiles::check_code(kept, &code));
     if right {
-        app.state::<Lock>().0.store(false, Ordering::Relaxed);
+        *wrong = 0;
+        lock.locked.store(false, Ordering::Relaxed);
+    } else {
+        *wrong = wrong.saturating_add(1);
+        tokio::time::sleep(pause_after(*wrong)).await;
     }
     Ok(right)
 }
@@ -462,6 +479,12 @@ mod tests {
             // A name the app answers: one misspelt would lock the lock screen out.
             assert!(handler.contains(command), "{command}");
         }
+    }
+
+    #[test]
+    fn wrong_codes_wait_longer_and_longer() {
+        let seconds: Vec<u64> = [1, 4, 5, 6, 8, 11, 12, u32::MAX].iter().map(|wrong| pause_after(*wrong).as_secs()).collect();
+        assert_eq!(seconds, [0, 0, 1, 2, 8, 60, 60, 60]);
     }
 
     #[test]

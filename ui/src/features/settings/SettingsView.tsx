@@ -825,6 +825,9 @@ function GeneralSection() {
   const desktop = useDesktopSupport()
   return (
     <div className="contents">
+      <Group title={msg('Language')}>
+        <LanguagePicker value={s.language} onChange={(language) => update({ language })} />
+      </Group>
       {!phoneApp && (
         <Group title={msg('Profiles')}>
           <div className="rounded-xl border border-line bg-raised">
@@ -836,9 +839,6 @@ function GeneralSection() {
           </div>
         </Group>
       )}
-      <Group title={msg('Language')}>
-        <LanguagePicker value={s.language} onChange={(language) => update({ language })} />
-      </Group>
       <Group title={msg('Starting and closing')}>
         <div className="rounded-xl border border-line bg-raised">
           <OpenAtStartup />
