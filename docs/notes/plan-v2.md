@@ -723,10 +723,12 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
         Opus reviews the workflow YAML; Flathub and AUR are submitted from the owner's accounts.
         8 `M` [x] `rpm` bundle in the release job, full and Lite, x86_64 and aarch64; its rows in `site/components/latest.ts`
           and the site's download list. Built 2026-11-28 (`33823ad8`, `e7eaff27`), not run: no `.rpm` built yet.
-        9 `L` [ ] `.flatpak` bundle built in CI, x86_64 and aarch64 (GNOME runtime, keyring through
+        9 `L` [x] `.flatpak` bundle built in CI, x86_64 and aarch64 (GNOME runtime, keyring through
           `--talk-name=org.freedesktop.secrets`, the `.deb`-style update notice instead of auto-update), attached to the
-          release. The privacy rows stay true: Flathub serves the file, not the app.
-        10 `S` [ ] `packaging/aur/PKGBUILD` (legato-bin, from the release, both arches).
+          release. The privacy rows stay true: Flathub serves the file, not the app. Code landed 2026-11-28 (`e17469f2`,
+          `ca1ceb7b`, `b25c3744`): not built by a release yet, not tried for real.
+        10 `S` [x] `packaging/aur/PKGBUILD` (legato-bin, from the release, both arches). Code landed 2026-11-28 (`f1669dc1`):
+          not built by a release yet, not tried for real (no `makepkg` run).
         11 `S` [x] The site and the README say which distros work: glibc 2.35+, WebKitGTK 4.1 (Ubuntu 22.04+, Debian 12+,
           Fedora 37+). Out of reach: Alpine (musl), Snap (an account), NixOS (appimage-run). Built 2026-11-28 (`755d4dde`,
           `7f71970a`).
