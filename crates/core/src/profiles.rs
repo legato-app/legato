@@ -5,7 +5,7 @@
 //! A file from a newer version is kept: keys and entries this one can't use go back as they came, and a file it can't
 //! read whole is never written over.
 
-use anyhow::{Result, bail, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
@@ -55,6 +55,11 @@ impl Profile {
     pub fn shown_color(&self) -> &str {
         if is_color(&self.color) { &self.color } else { DEFAULT_COLOR }
     }
+}
+
+fn check_name(name: &str, may_be_empty: bool) -> Result<()> {
+    ensure!((may_be_empty || !name.is_empty()) && name.chars().count() <= MAX_NAME, "A profile's name is 1 to {MAX_NAME} characters");
+    Ok(())
 }
 
 fn is_color(text: &str) -> bool {
@@ -200,11 +205,37 @@ impl Profiles {
         Ok(())
     }
 
+    fn listed(&mut self, id: &str) -> Result<&mut Profile> {
+        ensure!(!self.damaged, "profiles.json couldn't be read whole: left as it is");
+        self.profiles.iter_mut().find(|profile| profile.id == id).context("No such profile")
+    }
+
+    /// A listed profile's name and colour. The first one may go unnamed again.
+    pub fn edit(&mut self, id: &str, name: &str, color: &str) -> Result<()> {
+        let name = name.trim();
+        check_name(name, id == MAIN)?;
+        ensure!(is_color(color), "A profile's colour is #rrggbb");
+        let profile = self.listed(id)?;
+        profile.name = name.into();
+        profile.color = color.into();
+        Ok(())
+    }
+
+    /// Sets a listed profile's 4-digit code (None: takes it off). `current`: the code it has, asked before either.
+    pub fn set_code(&mut self, id: &str, current: Option<&str>, code: Option<&str>) -> Result<()> {
+        let profile = self.listed(id)?;
+        if let Some(kept) = &profile.code {
+            ensure!(current.is_some_and(|current| check_code(kept, current)), "Wrong code");
+        }
+        profile.code = code.map(hash_code).transpose()?;
+        Ok(())
+    }
+
     /// A new profile, with an id and uid of its own.
     pub fn add(&mut self, name: &str, color: &str) -> Result<&Profile> {
         ensure!(!self.damaged, "profiles.json couldn't be read whole: no profile added");
         let name = name.trim();
-        ensure!(!name.is_empty() && name.chars().count() <= MAX_NAME, "A profile's name is 1 to {MAX_NAME} characters");
+        check_name(name, false)?;
         ensure!(is_color(color), "A profile's colour is #rrggbb");
         let profile = Profile { id: random::hex(ID_BYTES), uid: random::hex(UID_BYTES), name: name.into(), color: color.into(), code: None, extra: Map::new() };
         self.profiles.push(profile);
@@ -484,6 +515,24 @@ mod tests {
         }
         assert_ne!(one.keychain, two.keychain);
         assert_ne!(one.keychain, main.keychain);
+    }
+
+    #[test]
+    fn a_profile_is_renamed_and_its_code_asks_for_the_one_it_has() {
+        let mut profiles = Profiles::default();
+        let id = profiles.add("Sam", DEFAULT_COLOR).unwrap().id.clone();
+        profiles.edit(&id, " Robin ", "#112233").unwrap();
+        profiles.edit(MAIN, "", DEFAULT_COLOR).unwrap();
+        assert_eq!((profiles.profiles[1].name.as_str(), profiles.profiles[1].color.as_str()), ("Robin", "#112233"));
+        assert!(profiles.edit(&id, "", DEFAULT_COLOR).is_err() && profiles.edit(&id, "Robin", "red").is_err() && profiles.edit(ID, "Robin", DEFAULT_COLOR).is_err());
+
+        profiles.set_code(&id, None, Some("1234")).unwrap();
+        assert!(profiles.set_code(&id, None, None).is_err() && profiles.set_code(&id, Some("4321"), Some("0000")).is_err());
+        assert!(check_code(profiles.profiles[1].code.as_ref().unwrap(), "1234"));
+        assert!(profiles.set_code(&id, Some("1234"), Some("12")).is_err());
+        profiles.set_code(&id, Some("1234"), None).unwrap();
+        assert_eq!(profiles.profiles[1].code, None);
+        assert!(Profiles::read(Some("torn")).0.edit(MAIN, "Sam", DEFAULT_COLOR).is_err());
     }
 
     #[test]
