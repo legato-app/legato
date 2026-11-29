@@ -431,7 +431,10 @@ pub async fn sync_setup(app: AppHandle, state: State<'_, AppState>, folder: Stri
     let wrote_here = sm::device_file(&c.device).is_some_and(|name| dir.join(name).is_file());
     match sm::settings_through_folder(first, configured, wrote_here, !c.peers.is_empty()) {
         sm::OwnSettings::Reference => state.lib().stamp_all_settings(now_ms()).map_err(err)?,
-        sm::OwnSettings::TakeOthers => state.lib().take_others_settings().map_err(err)?,
+        sm::OwnSettings::TakeOthers => {
+            state.lib().take_others_settings().map_err(err)?;
+            crate::profile::take_others_settings(&app);
+        }
         sm::OwnSettings::Keep => {}
     }
     c.folder = Some(folder);

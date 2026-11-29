@@ -692,6 +692,7 @@ async fn pair(app: AppHandle, state: &AppState, code: String, link: Option<Strin
     let config = syncmode::config(state);
     if music_core::syncmode::settings_by_code(config.folder.is_some(), !config.peers.is_empty(), config.left_a_sync) == music_core::syncmode::OwnSettings::TakeOthers {
         state.lib().take_others_settings().map_err(err)?;
+        crate::profile::take_others_settings(&app);
     }
     if addrs.is_empty() {
         return syncmode::join(app, state, code).await.map_err(|_| "No device is showing a code on this network".to_string());

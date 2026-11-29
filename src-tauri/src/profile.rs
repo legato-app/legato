@@ -138,6 +138,23 @@ pub fn give_shared(app: &AppHandle, library: &Library) {
     }
 }
 
+/// This profile takes others' settings (a sync joined): when it is the first and others share with it, the file's
+/// settings stop counting as chosen at a time, as the library's do. A failure is only logged.
+pub fn take_others_settings(app: &AppHandle) {
+    let forget = || -> Result<()> {
+        let root = root(app)?;
+        if app.state::<Open>().id != MAIN || !several(&root) {
+            return Ok(());
+        }
+        let Some(mut shared) = shared_in(&root)? else { return Ok(()) };
+        shared.forget_setting_times();
+        replace(&root.join(profile_share::FILE), &shared.to_json()?)
+    };
+    if let Err(error) = forget() {
+        crate::diag::warn("profiles", "shared settings not saved", &format!("{error:#}"));
+    }
+}
+
 /// Written beside, then put in place: a torn file would count as damaged for good.
 fn replace(file: &Path, text: &str) -> Result<()> {
     let part = file.with_extension("json.part");

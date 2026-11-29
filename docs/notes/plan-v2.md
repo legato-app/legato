@@ -1412,8 +1412,8 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
           over the first again).
           Review fix (2026-11-29): `shared.json` keeps each value's time and the newest wins both ways. Left: a profile
           can skip a default's move on one of its own keys once another advanced the shared `defaultsVersion`; each
-          save rewrites the file even when no shared key changed; a first profile that joins a sync while several
-          profiles exist can see its older values reapplied from the file at the next launch.
+          save rewrites the file even when no shared key changed. (A first profile that joins a sync now clears the
+          file's setting times.)
         - [x] Slice 4 (2026-11-29), not tried for real: a snapshot names its profile when it isn't the first one
           (`Snapshot::profile`; older files are the first's), another profile's is refused (`is_of`), other profiles
           sync in `Legato Sync/<uid>/` and neither send nor take the shared settings; a settings merge into the first

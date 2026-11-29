@@ -67,6 +67,12 @@ impl Shared {
         Ok(serde_json::to_string_pretty(self)?)
     }
 
+    /// The first profile joins others' sync: as its library's (`take_others_settings`), the settings here count as never
+    /// changed, so none is laid back over theirs as they arrive.
+    pub fn forget_setting_times(&mut self) {
+        self.times.retain(|name, _| !name.starts_with("ui."));
+    }
+
     fn time(&self, name: &str) -> i64 {
         time_in(&self.times, name)
     }
@@ -275,6 +281,22 @@ mod tests {
         let other = library(json!({ "theme": "sepia" }));
         other.give_shared(&mut shared, false).unwrap();
         assert_eq!(shared.ui["theme"], json!("light"));
+    }
+
+    #[test]
+    fn joining_a_sync_lets_the_others_settings_stand() {
+        let first = saved(json!({ "theme": "dark" }), 500);
+        let mut shared = file_of(&first);
+        // Joining: this library's settings count as never changed, and so must the file's.
+        first.take_others_settings().unwrap();
+        shared.forget_setting_times();
+        // Theirs arrive, chosen before ours were.
+        first.set_setting("ui", &json!({ "theme": "light" })).unwrap();
+        first.set_setting(TIMES, &json!({ "ui.theme": 100 })).unwrap();
+        first.take_shared(&shared).unwrap();
+        assert_eq!(ui(&first), json!({ "theme": "light" }));
+        first.give_shared(&mut shared, true).unwrap();
+        assert_eq!((&shared.ui["theme"], shared.time("ui.theme")), (&json!("light"), 100));
     }
 
     #[test]
