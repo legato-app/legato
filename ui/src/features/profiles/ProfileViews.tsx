@@ -117,15 +117,23 @@ export function LockScreen({ onUnlock }: { onUnlock: () => void }) {
   const { view, load } = useProfiles()
   const [code, setCode] = useState('')
   const [wrong, setWrong] = useState(false)
+  const [checking, setChecking] = useState(false)
   useEffect(() => void load(), [load])
   const open = view?.profiles.find((profile) => profile.open)
   if (!view || !open) return null
-  const unlock = (value: string) =>
-    api.profileUnlock(value).then((right) => {
-      if (right) return onUnlock()
-      setWrong(true)
-      setCode('')
-    }, notifyError)
+  // The answer to a wrong code comes after a pause: no second try queues behind it.
+  const ready = code.length === 4 && !checking
+  const unlock = (value: string) => {
+    setChecking(true)
+    return api
+      .profileUnlock(value)
+      .then((right) => {
+        if (right) return onUnlock()
+        setWrong(true)
+        setCode('')
+      }, notifyError)
+      .finally(() => setChecking(false))
+  }
   return (
     <main data-tauri-drag-region className="fixed inset-0 grid place-items-center bg-bg p-6 text-ink">
       {/* The window has no frame, and the top bar isn't there. No picture in picture from a locked profile. */}
@@ -137,7 +145,7 @@ export function LockScreen({ onUnlock }: { onUnlock: () => void }) {
           className="flex w-full flex-col gap-3"
           onSubmit={(event) => {
             event.preventDefault()
-            if (code.length === 4) void unlock(code)
+            if (ready) void unlock(code)
           }}
         >
           <input autoFocus aria-label={tr('Current code')} className={`${field} text-center text-lg tracking-[0.6em]`} type="password" inputMode="numeric" autoComplete="off" value={code} onChange={(event) => (setWrong(false), setCode(event.target.value.replace(/\D/g, '').slice(0, 4)))} />
@@ -146,7 +154,7 @@ export function LockScreen({ onUnlock }: { onUnlock: () => void }) {
               {tr('Wrong code')}
             </p>
           )}
-          <Button type="submit" disabled={code.length !== 4}>
+          <Button type="submit" disabled={!ready}>
             {tr('Unlock')}
           </Button>
         </form>
