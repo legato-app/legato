@@ -253,6 +253,14 @@ desktop with Plugins › Development › Figma Bridge running. `screenshot {node
 Variables: collections Theme (light), Dark (`dark/` keys; free plan = one mode per collection), Brand, Scale. The file's
 light ink3 is still #6B6B6B; the app uses #606060 (AA on cover tints, `ambient.test.ts`).
 
+## Playlist covers
+
+Right-click › Cover: the first song's cover (the default), a grid of 4 songs, an image of the user's, or one of four
+layouts of several songs: a diagonal split of two, a stack of three, six upright strips, or a colour aura (a gradient
+of the first covers' colours, the playlist's name on it from 120 px: the one gradient surface, a cover being a picture).
+Small sizes show the first cover where a layout can't be told apart (Split under 24 px, Stack and Strips under 32 px).
+A layout is saved over the grid, in its own synced row (`cover_layouts`), so an older version shows the grid.
+
 ## Shape, icons, motion
 
 - Radius: 4 covers, 6 rows and tiles, 8 panels and cards, pill for buttons, chips and search, round for the play

@@ -14,6 +14,7 @@ Everything the user made, from one PC to the others:
 - Live Editor versions and presets (songs found by their ids on the other side);
 - settings, key by key, except this PC's own: interface size, mini player spot and width, update channel, cover cache size, phone remote, streaming overlay and its visualizer, defaults version, sidebar width, mini player place, close to tray, automatic updates, keyboard shortcuts, the welcome, reopen, microphone choices, Discord, the alarm (both PCs would ring), picture-in-picture's place and opening it on minimize, keep the screen on, the Discord sign-in (its keychain is this PC's), scanning QR codes with the webcam (this PC's camera), asking this PC's media players first (its media session), the folders marked as audiobooks, animations and background motion (what this PC draws; Legato Lite starts with them off);
 - the YouTube Music accounts picked for sync;
+- how playlist covers are arranged (the `cover_layouts` row: one time for the whole row, the latest wins);
 - the list of connected services ("Signed in there, not here", with a button to Accounts);
 - the song played last and where it stopped (2026-11-02, `now`: the saved session's current song and position, with its
   time). Another PC where nothing plays offers it when it is newer than its own: a toast once, then "Resume … from …" in
@@ -138,7 +139,8 @@ a code after it forgot one). Changing to a folder that holds other PCs is joinin
 setting a PC saves for the first time (an update's new one) carries none.
 
 Playlists made in the app got random ids at schema v10 (were `custom-<row id>`, which two PCs could both make).
-Settings naming playlists by row id (`hiddenPlaylists`, `playlistCovers`) are translated to portable keys and back.
+Settings naming playlists by row id (`hiddenPlaylists`, `playlistCovers`, and the `cover_layouts` row) are translated to
+portable keys and back.
 
 ## Code
 
