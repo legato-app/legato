@@ -1300,6 +1300,7 @@ const zh: Record<string, string> = {
   'Backdrop motion': '背景动效',
   'Theme saved': '主题已保存',
   'Save as a .theme file': '另存为 .theme 文件',
+  'Small file (.ltheme, needs an up-to-date Legato)': '小文件（.ltheme，需要最新版 Legato）',
   'Copy as text (without the picture)': '复制为文本（不含图片）',
   'Theme part': '主题部分',
   'From one color': '从一种颜色生成',

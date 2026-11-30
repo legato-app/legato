@@ -11,6 +11,7 @@ import { contrastReport, duplicateTheme, FITS, FONTS, isVideo, LOOK_KEYS, lookOf
 import { LAYOUT_API } from '../../shared/theme/layout'
 import { joinThemes } from './themeJoin'
 import { askAboutLayout } from './themeLayoutImport'
+import { askChoice } from '../../shared/ui/Ask'
 import { Button } from '../../shared/ui/Button'
 import { Led, RoundButton, Segmented, Toggle } from '../../shared/ui/controls'
 import { notifyError } from '../../app/notifyError'
@@ -155,7 +156,11 @@ function ThemeEditor({ id, onClose }: { id: string; onClose: () => void }) {
     }
   }
   const exportFile = async () => {
-    await saveFile({ defaultPath: `${t.name}.theme`, filters: [{ name: 'Legato theme', extensions: ['theme'] }] }, (path) => api.exportTheme(path, t)).then((name) => name && useStore.getState().notify(tr('Theme saved'), { kind: 'ok' }), notifyError)
+    // The plain file by default: older versions of the app open that one only.
+    const choice = await askChoice({ title: tr('Save as a .theme file'), ok: tr('Save'), other: tr('Small file (.ltheme, needs an up-to-date Legato)') })
+    if (!choice) return
+    const extension = choice === 'ok' ? 'theme' : 'ltheme'
+    await saveFile({ defaultPath: `${t.name}.${extension}`, filters: [{ name: 'Legato theme', extensions: [extension] }] }, (path) => api.exportTheme(path, t)).then((name) => name && useStore.getState().notify(tr('Theme saved'), { kind: 'ok' }), notifyError)
   }
   const report = contrastReport(t)
   return (
@@ -342,7 +347,7 @@ export function ThemeStudio() {
   }
   const fresh = (t: Partial<Theme>) => sanitizeTheme({ ...current(), ...t, id: undefined })
   const importFile = async () => {
-    const file = await pickFile({ filters: [{ name: 'Legato theme', extensions: ['theme', 'json'] }] }).catch((e) => void notifyError(e))
+    const file = await pickFile({ filters: [{ name: 'Legato theme', extensions: ['theme', 'ltheme', 'json'] }] }).catch((e) => void notifyError(e))
     if (!file) return
     try {
       const t = sanitizeTheme({ ...((await api.importTheme(file)) as object), id: undefined })

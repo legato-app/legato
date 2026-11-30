@@ -1,4 +1,4 @@
-//! Theme pictures and `.theme` files: backgrounds kept in the covers folder by content (`music_core::themefile`),
+//! Theme pictures and theme files (`.theme`, `.ltheme`): backgrounds kept in the covers folder by content (`music_core::themefile`),
 //! served by the `art` scheme. Also the visualizer's preset files (`.milk`, `.json`), read and written as text.
 
 use crate::{CmdResult, art, err};
@@ -32,12 +32,17 @@ pub async fn forget_background(app: tauri::AppHandle, name: String) -> CmdResult
     Ok(())
 }
 
-/// A `.theme` file: the theme and its background picture in one.
+/// A theme file: the theme and its background picture in one; small when the picked name says `.ltheme`.
 #[tauri::command]
 pub async fn export_theme(app: tauri::AppHandle, path: String, theme: serde_json::Value) -> CmdResult<()> {
     let picture = theme["background"]["image"].as_str().filter(|n| art::valid_cover_name(n)).and_then(|n| std::fs::read(art::covers_dir(&app)?.join(n)).ok());
-    let file = crate::picked::expected_file(&path, &["theme"])?;
-    std::fs::write(file, music_core::themefile::pack(&theme, picture.as_deref()).map_err(err)?).map_err(err)
+    let file = crate::picked::expected_file(&path, &["theme", "ltheme"])?;
+    let small = file.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("ltheme"));
+    let bytes = match small {
+        true => music_core::themefile::pack_small(&theme, picture.as_deref()),
+        false => music_core::themefile::pack(&theme, picture.as_deref()).map(String::into_bytes),
+    };
+    std::fs::write(file, bytes.map_err(err)?).map_err(err)
 }
 
 /// A preset file's largest size, bytes (a MilkDrop preset is a few kB; its shaders, left out, make the big ones).
@@ -62,13 +67,13 @@ pub async fn write_preset(path: String, text: String) -> CmdResult<()> {
     std::fs::write(crate::picked::expected_file(&path, &["json"])?, text).map_err(err)
 }
 
-/// A `.theme` file read back: its picture stored, the theme returned for the interface to check.
+/// A theme file of either kind read back: its picture stored, the theme returned for the interface to check.
 #[tauri::command]
 pub async fn import_theme(app: tauri::AppHandle, path: String) -> CmdResult<serde_json::Value> {
     if std::fs::metadata(&path).map_err(err)?.len() > (music_core::themefile::MAX_VIDEO * 4 / 3 + (1 << 20)) as u64 {
         return Err("File too big for a theme".into());
     }
-    let (mut theme, picture) = music_core::themefile::unpack(&std::fs::read_to_string(&path).map_err(err)?).map_err(err)?;
+    let (mut theme, picture) = music_core::themefile::unpack_bytes(&std::fs::read(&path).map_err(err)?).map_err(err)?;
     if let Some(p) = picture {
         let name = store_background(&app, &p)?;
         if let Some(bg) = theme.get_mut("background").and_then(|b| b.as_object_mut()) {

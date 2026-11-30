@@ -1264,6 +1264,7 @@ const ar: Record<string, string> = {
   'Backdrop motion': 'حركة الخلفية',
   'Theme saved': 'تم حفظ السمة',
   'Save as a .theme file': 'حفظ كملف .theme',
+  'Small file (.ltheme, needs an up-to-date Legato)': 'ملف صغير (‎.ltheme، يتطلب Legato محدَّثًا)',
   'Copy as text (without the picture)': 'نسخ كنص (بدون الصورة)',
   'Theme part': 'جزء السمة',
   'From one color': 'من لون واحد',

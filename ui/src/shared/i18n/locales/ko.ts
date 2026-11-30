@@ -1300,6 +1300,7 @@ const ko: Record<string, string> = {
   'Backdrop motion': '배경 움직임',
   'Theme saved': '테마가 저장되었습니다',
   'Save as a .theme file': '.theme 파일로 저장',
+  'Small file (.ltheme, needs an up-to-date Legato)': '작은 파일 (.ltheme, 최신 Legato 필요)',
   'Copy as text (without the picture)': '텍스트로 복사 (사진 제외)',
   'Theme part': '테마 항목',
   'From one color': '한 가지 색으로',

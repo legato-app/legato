@@ -1300,6 +1300,7 @@ const sv: Record<string, string> = {
   'Backdrop motion': 'Bakgrundsrörelse',
   'Theme saved': 'Temat sparat',
   'Save as a .theme file': 'Spara som en .theme-fil',
+  'Small file (.ltheme, needs an up-to-date Legato)': 'Liten fil (.ltheme, kräver en uppdaterad Legato)',
   'Copy as text (without the picture)': 'Kopiera som text (utan bilden)',
   'Theme part': 'Del av temat',
   'From one color': 'Från en färg',

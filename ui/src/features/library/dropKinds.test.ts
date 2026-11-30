@@ -19,3 +19,7 @@ it('names a list from its file', () => {
   expect(nameOfFile('/home/me/mix.v2.csv')).toBe('mix.v2')
   expect(nameOfFile('C:\\.txt')).toBe('Playlist')
 })
+
+it('takes a small theme file as a theme', () => {
+  expect(ownFile(['C:\\a\\night.LTHEME'])).toEqual({ kind: 'theme', path: 'C:\\a\\night.LTHEME' })
+})

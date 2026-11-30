@@ -1300,6 +1300,7 @@ const uk: Record<string, string> = {
   'Backdrop motion': 'Рух тла',
   'Theme saved': 'Тему збережено',
   'Save as a .theme file': 'Зберегти як файл .theme',
+  'Small file (.ltheme, needs an up-to-date Legato)': 'Малий файл (.ltheme, потрібна свіжа версія Legato)',
   'Copy as text (without the picture)': 'Копіювати як текст (без картинки)',
   'Theme part': 'Частина теми',
   'From one color': 'З одного кольору',

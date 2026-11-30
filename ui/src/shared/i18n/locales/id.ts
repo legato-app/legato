@@ -1300,6 +1300,7 @@ const id: Record<string, string> = {
   'Backdrop motion': 'Gerakan latar',
   'Theme saved': 'Tema disimpan',
   'Save as a .theme file': 'Simpan sebagai file .theme',
+  'Small file (.ltheme, needs an up-to-date Legato)': 'File kecil (.ltheme, perlu Legato terbaru)',
   'Copy as text (without the picture)': 'Salin sebagai teks (tanpa gambar)',
   'Theme part': 'Bagian tema',
   'From one color': 'Dari satu warna',

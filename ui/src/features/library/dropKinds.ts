@@ -5,7 +5,7 @@ export type DropKind = 'remix' | 'backup' | 'theme' | 'songlist'
 const KINDS: [DropKind, RegExp][] = [
   ['remix', /\.lmix$/i],
   ['backup', /\.legato$/i],
-  ['theme', /\.theme$/i],
+  ['theme', /\.l?theme$/i],
   ['songlist', /\.(m3u8?|xspf|csv|tsv|txt)$/i],
 ]
 

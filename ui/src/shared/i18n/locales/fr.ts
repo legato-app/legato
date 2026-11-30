@@ -1309,6 +1309,7 @@ const fr: Record<string, string> = {
   'Backdrop motion': 'Mouvement de l’arrière-plan',
   'Theme saved': 'Thème enregistré',
   'Save as a .theme file': 'Enregistrer dans un fichier .theme',
+  'Small file (.ltheme, needs an up-to-date Legato)': 'Petit fichier (.ltheme, demande un Legato à jour)',
   'Copy as text (without the picture)': 'Copier en texte (sans l’image)',
   'Theme part': 'Partie du thème',
   'From one color': 'À partir d’une couleur',

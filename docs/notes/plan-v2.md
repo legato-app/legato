@@ -71,7 +71,8 @@ batch: the five lines down to "Back in the app"; the others after it.
       guessed and a link can't be withdrawn. The website's link page to check.
 - [ ] `M` Themes exported as small as possible, as an option: CSS trimmed, zlib (`flate2` is there), the picture as bytes
       instead of base64 (`themefile.rs`) and re-encoded, most of the weight. Older apps can't read it: JSON stays the
-      default.
+      default. Slice 1/2 (re-encode left), 2026-11-30: an optional `.ltheme` (zlib, the picture as bytes), `.theme` JSON
+      still the default; not tried in the app.
 - [ ] `S` Study: playlists offline, legally, with no subscription. Never YouTube's, Spotify's or Apple's audio. Leads: the
       user's own files copied to the phone, their own server's files, freely licensed music.
 - [x] `S` Dragging an image from Discord shows a forbidden cursor on Windows: wry 0.57 accepts only real files. The

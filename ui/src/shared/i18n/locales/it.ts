@@ -1300,6 +1300,7 @@ const it: Record<string, string> = {
   'Backdrop motion': 'Movimento dello sfondo',
   'Theme saved': 'Tema salvato',
   'Save as a .theme file': 'Salva come file .theme',
+  'Small file (.ltheme, needs an up-to-date Legato)': 'File piccolo (.ltheme, richiede Legato aggiornato)',
   'Copy as text (without the picture)': 'Copia come testo (senza l\'immagine)',
   'Theme part': 'Parte del tema',
   'From one color': 'Da un colore',

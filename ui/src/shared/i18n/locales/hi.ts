@@ -1300,6 +1300,7 @@ const hi: Record<string, string> = {
   'Backdrop motion': 'बैकड्रॉप मोशन',
   'Theme saved': 'थीम सेव हुई',
   'Save as a .theme file': '.theme फ़ाइल के रूप में सेव करें',
+  'Small file (.ltheme, needs an up-to-date Legato)': 'छोटी फ़ाइल (.ltheme, अप-टू-डेट Legato चाहिए)',
   'Copy as text (without the picture)': 'टेक्स्ट के रूप में कॉपी करें (तस्वीर के बिना)',
   'Theme part': 'थीम का हिस्सा',
   'From one color': 'एक रंग से',

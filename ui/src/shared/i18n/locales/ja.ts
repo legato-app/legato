@@ -1300,6 +1300,7 @@ const ja: Record<string, string> = {
   'Backdrop motion': '背景の動き',
   'Theme saved': 'テーマを保存しました',
   'Save as a .theme file': '.themeファイルとして保存',
+  'Small file (.ltheme, needs an up-to-date Legato)': '小さいファイル（.ltheme、最新の Legato が必要）',
   'Copy as text (without the picture)': 'テキストとしてコピー（画像なし）',
   'Theme part': 'テーマの部分',
   'From one color': '1色から作成',

@@ -1300,6 +1300,7 @@ const vi: Record<string, string> = {
   'Backdrop motion': 'Chuyển động nền',
   'Theme saved': 'Đã lưu chủ đề',
   'Save as a .theme file': 'Lưu thành tệp .theme',
+  'Small file (.ltheme, needs an up-to-date Legato)': 'Tệp nhỏ (.ltheme, cần Legato bản mới nhất)',
   'Copy as text (without the picture)': 'Sao chép dạng văn bản (không kèm ảnh)',
   'Theme part': 'Thành phần chủ đề',
   'From one color': 'Từ một màu',

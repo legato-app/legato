@@ -1300,6 +1300,7 @@ const nl: Record<string, string> = {
   'Backdrop motion': 'Achtergrondbeweging',
   'Theme saved': 'Thema opgeslagen',
   'Save as a .theme file': 'Opslaan als .theme-bestand',
+  'Small file (.ltheme, needs an up-to-date Legato)': 'Klein bestand (.ltheme, vereist een bijgewerkte Legato)',
   'Copy as text (without the picture)': 'Kopiëren als tekst (zonder afbeelding)',
   'Theme part': 'Themaonderdeel',
   'From one color': 'Uit één kleur',

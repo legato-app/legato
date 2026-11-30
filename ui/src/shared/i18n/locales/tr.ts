@@ -1300,6 +1300,7 @@ const tr: Record<string, string> = {
   'Backdrop motion': 'Arka plan hareketi',
   'Theme saved': 'Tema kaydedildi',
   'Save as a .theme file': '.theme dosyası olarak kaydet',
+  'Small file (.ltheme, needs an up-to-date Legato)': 'Küçük dosya (.ltheme, güncel Legato gerekir)',
   'Copy as text (without the picture)': 'Metin olarak kopyala (resim olmadan)',
   'Theme part': 'Tema bölümü',
   'From one color': 'Tek renkten',

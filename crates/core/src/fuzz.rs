@@ -103,6 +103,12 @@ fn theme_files_never_panic_and_pictures_are_checked() {
             assert!(themefile::background_name(&picture).is_ok());
         }
     });
+    let small = themefile::pack_small(&theme, Some(&[0x89, b'P', b'N', b'G', 1])).unwrap();
+    hammer(&[&small, b"LGTHEME\x01\x04\0\0\0zlib"], 3_000, |b| {
+        if let Ok((_, Some(picture))) = themefile::unpack_bytes(b) {
+            assert!(themefile::background_name(&picture).is_ok());
+        }
+    });
 }
 
 #[test]

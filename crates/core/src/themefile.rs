@@ -1,15 +1,23 @@
-//! `.theme` files: a theme's JSON, its background picture or video inside (base64) so one file carries everything. Pictures
-//! are kept by content: the same picture twice is one file.
+//! Theme files: a theme and its background picture or video in one. `.theme`, the default, is its JSON with the picture
+//! inside (base64); `.ltheme` is the small one (`pack_small`). Pictures are kept by content: the same picture twice is one
+//! file.
 
 use anyhow::{Result, bail, ensure};
 use base64::Engine;
+use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
 use serde_json::Value;
 use std::hash::{Hash, Hasher};
+use std::io::{Read, Write};
 
 /// A picture a theme can use: PNG, JPEG, WebP or GIF, 15 MB at most.
 pub const MAX_IMAGE: usize = 15 << 20;
 /// Or a video (MP4, WebM), played muted in a loop: 40 MB at most.
 pub const MAX_VIDEO: usize = 40 << 20;
+
+/// A small theme file's first bytes, its format's version last.
+const SMALL: &[u8] = b"LGTHEME\x01";
+/// A small file's theme once unpacked: far past any real one, and a bound on a zlib bomb.
+const MAX_JSON: usize = 1 << 20;
 
 /// Picture or video kind from its first bytes.
 pub fn image_ext(bytes: &[u8]) -> Option<&'static str> {
@@ -50,6 +58,40 @@ pub fn pack(theme: &Value, picture: Option<&[u8]>) -> Result<String> {
         obj.insert("backgroundData".into(), base64::engine::general_purpose::STANDARD.encode(p).into());
     }
     Ok(serde_json::to_string_pretty(&t)?)
+}
+
+/// Theme (+ its picture) → the small file: `SMALL`, the length of what follows (u32, little-endian), the theme's compact
+/// JSON under zlib, then the picture's bytes as they are.
+pub fn pack_small(theme: &Value, picture: Option<&[u8]>) -> Result<Vec<u8>> {
+    let mut bare = theme.clone();
+    bare.as_object_mut().ok_or_else(|| anyhow::anyhow!("Not a theme"))?.remove("backgroundData");
+    let json = serde_json::to_vec(&bare)?;
+    ensure!(json.len() <= MAX_JSON, "File too big for a theme");
+    let mut encoder = ZlibEncoder::new(Vec::new(), Compression::best());
+    encoder.write_all(&json)?;
+    let packed = encoder.finish()?;
+    Ok([SMALL, &u32::try_from(packed.len())?.to_le_bytes(), &packed, picture.unwrap_or_default()].concat())
+}
+
+/// Either kind of theme file → theme JSON (still to be checked by the interface) and its picture, if any.
+pub fn unpack_bytes(bytes: &[u8]) -> Result<(Value, Option<Vec<u8>>)> {
+    let Some(rest) = bytes.strip_prefix(SMALL) else {
+        return unpack(std::str::from_utf8(bytes).map_err(|_| anyhow::anyhow!("Not a theme file"))?);
+    };
+    let damaged = || anyhow::anyhow!("Damaged theme file");
+    let (length, rest) = rest.split_first_chunk::<4>().ok_or_else(damaged)?;
+    let (packed, picture) = rest.split_at_checked(u32::from_le_bytes(*length) as usize).ok_or_else(damaged)?;
+    let mut json = Vec::new();
+    ZlibDecoder::new(packed).take(MAX_JSON as u64 + 1).read_to_end(&mut json).map_err(|_| damaged())?;
+    ensure!(json.len() <= MAX_JSON, "File too big for a theme");
+    let mut theme: Value = serde_json::from_slice(&json).map_err(|_| damaged())?;
+    theme.as_object_mut().ok_or_else(damaged)?.remove("backgroundData");
+    if picture.is_empty() {
+        return Ok((theme, None));
+    }
+    // The picture check bounds its size too.
+    background_name(picture)?;
+    Ok((theme, Some(picture.to_vec())))
 }
 
 /// File text → theme JSON (still to be checked by the interface) and its picture, if any.
@@ -117,5 +159,62 @@ mod tests {
         assert!(unpack("{\"backgroundData\": \"TVqQ\"}").is_err());
         assert!(unpack("[1]").is_err());
         assert_eq!(unpack(&pack(&theme, None).unwrap()).unwrap().1, None);
+    }
+
+    #[test]
+    fn a_small_file_carries_the_same_theme_and_picture() {
+        let theme = json!({ "name": "Night", "bg": "#000000", "css": ".kicker { letter-spacing: 0.2em; }\n", "background": { "image": "bg-0000000000000000.png" } });
+        for picture in [Some(PNG), None] {
+            let (back, found) = unpack_bytes(&pack_small(&theme, picture).unwrap()).unwrap();
+            assert_eq!((back, found.as_deref()), (theme.clone(), picture));
+        }
+    }
+
+    #[test]
+    fn an_older_json_file_still_opens() {
+        let old = "{\n  \"name\": \"Old\",\n  \"backgroundData\": \"iVBORwECAw==\"\n}";
+        let (theme, picture) = unpack_bytes(old.as_bytes()).unwrap();
+        assert_eq!((theme, picture.as_deref()), (json!({ "name": "Old" }), Some(PNG)));
+    }
+
+    #[test]
+    fn a_damaged_small_file_is_refused() {
+        let good = pack_small(&json!({ "name": "Night" }), None).unwrap();
+        // Cut inside the zlib block, with its length made to match.
+        let mut cut = good[..good.len() - 6].to_vec();
+        let length = (cut.len() - 12) as u32;
+        cut[8..12].copy_from_slice(&length.to_le_bytes());
+        let mut long = good.clone();
+        long[8..12].copy_from_slice(&u32::MAX.to_le_bytes());
+        // Two megabytes of one letter pack into a few kilobytes.
+        let mut encoder = ZlibEncoder::new(Vec::new(), Compression::best());
+        encoder.write_all(format!("{{\"name\":\"{}\"}}", "a".repeat(2 << 20)).as_bytes()).unwrap();
+        let packed = encoder.finish().unwrap();
+        let bomb = [SMALL, &(packed.len() as u32).to_le_bytes(), &packed].concat();
+        for bad in [SMALL.to_vec(), good[..10].to_vec(), long, cut, bomb] {
+            assert!(unpack_bytes(&bad).is_err(), "{} bytes", bad.len());
+        }
+        // Bytes after the theme that are no picture.
+        assert!(unpack_bytes(&[&good[..], b"MZ"].concat()).is_err());
+    }
+
+    #[test]
+    fn a_small_file_is_smaller() {
+        let colors: serde_json::Map<String, Value> = ["bg", "panel", "raised", "recess", "line", "lineSoft", "ink", "ink2", "ink3", "ink4", "accent", "onAccent", "ledOff"].iter().map(|key| (key.to_string(), "#112233".into())).collect();
+        let mut theme = Value::Object(colors);
+        theme["name"] = "Sample".into();
+        theme["css"] = (0..40).map(|n| format!(".part-{n} {{\n  letter-spacing: 0.2em;\n  border-radius: {n}px;\n}}\n")).collect::<String>().into();
+        // A picture's bytes don't compress: noise stands for them.
+        let mut noise = 7u32;
+        let mut picture = PNG[..4].to_vec();
+        picture.extend((0..300_000).map(|_| {
+            noise = noise.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            (noise >> 16) as u8
+        }));
+        for picture in [None, Some(picture.as_slice())] {
+            let (json, small) = (pack(&theme, picture).unwrap().len(), pack_small(&theme, picture).unwrap().len());
+            eprintln!("theme file: JSON {json} bytes, small {small} bytes");
+            assert!(small * 5 < json * 4, "{small} against {json}");
+        }
     }
 }

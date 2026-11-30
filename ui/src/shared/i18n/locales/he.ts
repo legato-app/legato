@@ -1264,6 +1264,7 @@ const he: Record<string, string> = {
   'Backdrop motion': 'תנועת רקע',
   'Theme saved': 'ערכת הנושא נשמרה',
   'Save as a .theme file': 'שמירה כקובץ ‎.theme',
+  'Small file (.ltheme, needs an up-to-date Legato)': 'קובץ קטן (‎.ltheme, דורש Legato מעודכן)',
   'Copy as text (without the picture)': 'העתקה כטקסט (בלי התמונה)',
   'Theme part': 'חלק מערכת הנושא',
   'From one color': 'מצבע אחד',
