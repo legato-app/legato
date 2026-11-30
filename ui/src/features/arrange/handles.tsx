@@ -24,7 +24,7 @@ export function focusOnceDrawn(selector: string, tries = 20) {
 }
 
 export interface Movable {
-  /** Names its handle (`data-arrange`) and its Show button (`data-show`). */
+  /** Names its handle (`data-arrange`). */
   id: string
   /** As the user reads it. */
   name: string
@@ -39,7 +39,7 @@ export interface Movable {
 /** Hides, and the keyboard's focus follows to the Show button (or stays, when it may not hide). */
 export function hideAndFollow(id: string, hiding: NonNullable<Movable['hiding']>) {
   hiding.hide()
-  focusOnceDrawn(hiding.isHidden() ? `[data-show="${id}"]` : `[data-arrange="${id}"]`)
+  focusOnceDrawn(hiding.isHidden() ? '[data-show]' : `[data-arrange="${id}"]`)
 }
 
 /**

@@ -1351,7 +1351,6 @@ const ru: Record<string, string> = {
   'Drag it, or use Alt and the arrows': 'Перетащите или используйте Alt со стрелками',
   'Move left': 'Переместить влево',
   'Move right': 'Переместить вправо',
-  'Show {part}': 'Показать: {part}',
   'Buttons': 'Кнопки',
   'Play controls': 'Управление воспроизведением',
   'Back and forward': 'Назад и вперёд',

@@ -1351,7 +1351,6 @@ const id: Record<string, string> = {
   'Drag it, or use Alt and the arrows': 'Seret, atau gunakan Alt dan tombol panah',
   'Move left': 'Pindahkan ke kiri',
   'Move right': 'Pindahkan ke kanan',
-  'Show {part}': 'Tampilkan {part}',
   'Buttons': 'Tombol',
   'Play controls': 'Kontrol pemutaran',
   'Back and forward': 'Mundur dan maju',

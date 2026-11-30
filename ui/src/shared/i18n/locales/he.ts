@@ -1315,7 +1315,6 @@ const he: Record<string, string> = {
   'Drag it, or use Alt and the arrows': 'גררו, או השתמשו ב-Alt ובחצים',
   'Move left': 'הזזה שמאלה',
   'Move right': 'הזזה ימינה',
-  'Show {part}': 'הצגת {part}',
   'Buttons': 'לחצנים',
   'Play controls': 'פקדי ההשמעה',
   'Back and forward': 'אחורה וקדימה',

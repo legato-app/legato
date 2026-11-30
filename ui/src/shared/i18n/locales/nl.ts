@@ -1351,7 +1351,6 @@ const nl: Record<string, string> = {
   'Drag it, or use Alt and the arrows': 'Sleep het, of gebruik Alt en de pijltjes',
   'Move left': 'Naar links',
   'Move right': 'Naar rechts',
-  'Show {part}': '{part} tonen',
   'Buttons': 'Knoppen',
   'Play controls': 'Afspeelknoppen',
   'Back and forward': 'Terug en vooruit',

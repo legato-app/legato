@@ -1351,7 +1351,6 @@ const vi: Record<string, string> = {
   'Drag it, or use Alt and the arrows': 'Kéo, hoặc dùng Alt và các phím mũi tên',
   'Move left': 'Sang trái',
   'Move right': 'Sang phải',
-  'Show {part}': 'Hiện {part}',
   'Buttons': 'Nút',
   'Play controls': 'Điều khiển phát',
   'Back and forward': 'Quay lại và tiến tới',

@@ -1315,7 +1315,6 @@ const ar: Record<string, string> = {
   'Drag it, or use Alt and the arrows': 'اسحبه، أو استخدم Alt والأسهم',
   'Move left': 'نقل إلى اليسار',
   'Move right': 'نقل إلى اليمين',
-  'Show {part}': 'إظهار {part}',
   'Buttons': 'الأزرار',
   'Play controls': 'أزرار التشغيل',
   'Back and forward': 'رجوع وتقدّم',

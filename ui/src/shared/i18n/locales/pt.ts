@@ -1351,7 +1351,6 @@ const pt: Record<string, string> = {
   'Drag it, or use Alt and the arrows': 'Arraste, ou use Alt e as setas',
   'Move left': 'Mover para a esquerda',
   'Move right': 'Mover para a direita',
-  'Show {part}': 'Mostrar {part}',
   'Buttons': 'Botões',
   'Play controls': 'Controles de reprodução',
   'Back and forward': 'Voltar e avançar',

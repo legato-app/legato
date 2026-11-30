@@ -1351,7 +1351,6 @@ const ja: Record<string, string> = {
   'Drag it, or use Alt and the arrows': 'ドラッグするか、Alt と矢印キー',
   'Move left': '左へ移動',
   'Move right': '右へ移動',
-  'Show {part}': '{part}を表示',
   'Buttons': 'ボタン',
   'Play controls': '再生コントロール',
   'Back and forward': '戻る・進む',

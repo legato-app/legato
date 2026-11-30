@@ -1351,7 +1351,6 @@ const zh: Record<string, string> = {
   'Drag it, or use Alt and the arrows': '拖动它，或用 Alt 加方向键',
   'Move left': '向左移动',
   'Move right': '向右移动',
-  'Show {part}': '显示{part}',
   'Buttons': '按钮',
   'Play controls': '播放控件',
   'Back and forward': '后退和前进',

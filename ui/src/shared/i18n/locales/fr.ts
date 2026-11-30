@@ -1360,7 +1360,6 @@ const fr: Record<string, string> = {
   'Drag it, or use Alt and the arrows': 'Faites-la glisser, ou Alt et les flèches',
   'Move left': 'Déplacer à gauche',
   'Move right': 'Déplacer à droite',
-  'Show {part}': 'Afficher : {part}',
   'Buttons': 'Boutons',
   'Play controls': 'Commandes de lecture',
   'Back and forward': 'Précédent et suivant',

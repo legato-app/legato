@@ -1351,7 +1351,6 @@ const sv: Record<string, string> = {
   'Drag it, or use Alt and the arrows': 'Dra den, eller använd Alt och piltangenterna',
   'Move left': 'Flytta åt vänster',
   'Move right': 'Flytta åt höger',
-  'Show {part}': 'Visa {part}',
   'Buttons': 'Knappar',
   'Play controls': 'Uppspelningskontroller',
   'Back and forward': 'Bakåt och framåt',

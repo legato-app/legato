@@ -1351,7 +1351,6 @@ const hi: Record<string, string> = {
   'Drag it, or use Alt and the arrows': 'खींचें, या Alt और तीर दबाएँ',
   'Move left': 'बाएँ खिसकाएँ',
   'Move right': 'दाएँ खिसकाएँ',
-  'Show {part}': '{part} दिखाएँ',
   'Buttons': 'बटन',
   'Play controls': 'प्लेबैक नियंत्रण',
   'Back and forward': 'पीछे और आगे',

@@ -1351,7 +1351,6 @@ const ko: Record<string, string> = {
   'Drag it, or use Alt and the arrows': '끌거나 Alt와 화살표 키를 쓰세요',
   'Move left': '왼쪽으로 이동',
   'Move right': '오른쪽으로 이동',
-  'Show {part}': '{part} 표시',
   'Buttons': '버튼',
   'Play controls': '재생 컨트롤',
   'Back and forward': '뒤로 및 앞으로',

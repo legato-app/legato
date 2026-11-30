@@ -1351,7 +1351,6 @@ const tr: Record<string, string> = {
   'Drag it, or use Alt and the arrows': 'Sürükleyin ya da Alt ile ok tuşlarını kullanın',
   'Move left': 'Sola taşı',
   'Move right': 'Sağa taşı',
-  'Show {part}': '{part} öğesini göster',
   'Buttons': 'Düğmeler',
   'Play controls': 'Oynatma denetimleri',
   'Back and forward': 'Geri ve ileri',

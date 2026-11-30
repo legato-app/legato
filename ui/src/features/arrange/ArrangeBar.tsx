@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, ArrowUUpLeft, ArrowUUpRight, Check, Eye, Layout, X } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowUUpLeft, ArrowUUpRight, CaretDown, Check, Eye, Layout, X } from '@phosphor-icons/react'
 import { useEffect } from 'react'
 import { useArrangeDraft } from '../../app/arrangeDraft'
 import { useSettings } from '../../app/settings'
@@ -7,7 +7,7 @@ import { tr } from '../../shared/i18n/i18n'
 import { hiddenParts } from '../../shared/theme/arrange'
 import { Button } from '../../shared/ui/Button'
 import { RoundButton } from '../../shared/ui/controls'
-import { onMenu } from '../../shared/ui/ContextMenu'
+import { onMenu, openMenu } from '../../shared/ui/ContextMenu'
 import { useDrag } from '../../shared/ui/drag'
 import { usePlayer } from '../player/store'
 import { usePlugins } from '../plugins/host'
@@ -75,19 +75,30 @@ export default function ArrangeBar() {
         <RoundButton label={tr('Redo')} size="sm" disabled={!canRedo} onClick={redoMove}>
           <ArrowUUpRight size={16} />
         </RoundButton>
-        {hiddenThings.map(({ id, name, show }) => (
+        {/* One menu, however much is hidden: a button each filled the bar. */}
+        {hiddenThings.length > 0 && (
           <Button
-            key={id}
-            data-show={id}
+            data-show=""
             variant="ghost"
-            onClick={() => {
-              show()
-              focusOnceDrawn(`[data-arrange="${id}"]`)
-            }}
+            aria-haspopup="menu"
+            onClick={(e) =>
+              openMenu(
+                e,
+                hiddenThings.map(({ id, name, show }) => ({
+                  label: name,
+                  onSelect: () => {
+                    show()
+                    focusOnceDrawn(`[data-arrange="${id}"]`)
+                  },
+                })),
+                // The bar sits at the window's foot.
+                { place: 'above' },
+              )
+            }
           >
-            <Eye size={14} /> {tr('Show {part}', { part: name })}
+            <Eye size={14} /> {tr('Show')} <CaretDown size={12} />
           </Button>
-        ))}
+        )}
         <Button variant="ghost" onClick={arrangeDefault}>
           <ArrowCounterClockwise size={14} /> {tr('Default layout')}
         </Button>

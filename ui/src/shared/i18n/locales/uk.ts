@@ -1351,7 +1351,6 @@ const uk: Record<string, string> = {
   'Drag it, or use Alt and the arrows': 'Перетягніть або скористайтеся Alt зі стрілками',
   'Move left': 'Перемістити ліворуч',
   'Move right': 'Перемістити праворуч',
-  'Show {part}': 'Показати: {part}',
   'Buttons': 'Кнопки',
   'Play controls': 'Керування відтворенням',
   'Back and forward': 'Назад і вперед',
