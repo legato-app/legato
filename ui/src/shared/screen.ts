@@ -1,8 +1,9 @@
 import { create } from 'zustand'
+import { report } from './diag'
 
 declare global {
   interface Window {
-    legatoScreen?: (on?: boolean) => void
+    legatoScreen?: (on?: boolean, processSeconds?: number) => void
   }
 }
 
@@ -23,9 +24,20 @@ export function onScreen(fn: (on: boolean) => void): () => void {
   return () => void listeners.delete(fn)
 }
 
-/** `win.legatoScreen`: the one function the shell calls, fanning out to the listeners. */
-export function installScreen(win: { legatoScreen?: (on?: boolean) => void }) {
-  win.legatoScreen = (on?: boolean) => {
+/** `win.legatoScreen`: the one function the shell calls, fanning out to the listeners. Each way back is logged, to tell
+ *  a page or a process started anew from one that stayed (plan-v2 "Back in the app"). */
+export function installScreen(win: { legatoScreen?: (on?: boolean, processSeconds?: number) => void }) {
+  // Page time (ms) the screen was left; none: this page never heard it leave.
+  let leftAt: number | undefined
+  win.legatoScreen = (on?: boolean, processSeconds?: number) => {
+    if (on === false) leftAt = performance.now()
+    else if (on === true) {
+      const now = performance.now()
+      const ages = `page ${Math.round(now / 1000)}s, process ${processSeconds ?? '?'}s`
+      if (leftAt === undefined) report('info', 'app', 'back on screen, page new', ages)
+      else report('info', 'app', 'back on screen', `away ${Math.round((now - leftAt) / 1000)}s, ${ages}`)
+      leftAt = undefined
+    }
     if (typeof on === 'boolean' && on !== useScreen.getState().on) useScreen.setState({ on })
     for (const l of [...listeners]) l(useScreen.getState().on)
   }

@@ -148,9 +148,13 @@ class MainActivity : TauriActivity() {
     screen()
   }
 
-  // The page never sees visibilitychange (KeepVisible): it hears the screen here (`window.legatoScreen(on)`, shared/screen.ts: Sync Mode
-  // and our extras that rest while the screen is off).
-  private fun screen() = web?.evaluateJavascript("window.legatoScreen && window.legatoScreen($onScreen)", null)
+  // The page never sees visibilitychange (KeepVisible): it hears the screen here (`window.legatoScreen(on, processSeconds)`,
+  // shared/screen.ts: Sync Mode and our extras that rest while the screen is off). The process's age, for the log: a young
+  // one on the way back means Android had ended the app.
+  private fun screen() {
+    val processSeconds = (android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()) / 1000
+    web?.evaluateJavascript("window.legatoScreen && window.legatoScreen($onScreen, $processSeconds)", null)
+  }
 
   // wry pauses no WebView here (wryWebView): the music goes on behind other apps. A wry whose field wasn't found pauses
   // it, media with it: undone at once.

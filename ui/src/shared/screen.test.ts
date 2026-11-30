@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
+import { report } from './diag'
 import { installScreen, screenOn, onScreen, useScreen } from './screen'
+
+vi.mock('./diag', () => ({ report: vi.fn() }))
 
 describe('the phone screen state', () => {
   it('Kotlin tells the page: legatoScreen(false) off, legatoScreen(true) on; the state follows', () => {
@@ -23,6 +26,24 @@ describe('the phone screen state', () => {
     win.legatoScreen!(true)
     expect(a.mock.calls).toEqual([[false]])
     expect(b.mock.calls).toEqual([[false], [true]])
+  })
+  it('logs each way back: how long away, and the age of the page and of the process', () => {
+    const win: { legatoScreen?: (on?: boolean, processSeconds?: number) => void } = {}
+    installScreen(win)
+    vi.mocked(report).mockClear()
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(4_000)
+    // This page never heard the screen leave: it, or the whole process, started since.
+    win.legatoScreen!(true, 5)
+    clock.mockReturnValue(10_000)
+    win.legatoScreen!(false, 11)
+    clock.mockReturnValue(70_000)
+    win.legatoScreen!(true, 71)
+    win.legatoScreen!()
+    expect(vi.mocked(report).mock.calls).toEqual([
+      ['info', 'app', 'back on screen, page new', 'page 4s, process 5s'],
+      ['info', 'app', 'back on screen', 'away 60s, page 70s, process 71s'],
+    ])
+    clock.mockRestore()
   })
   it('a call with no argument (an older shell) keeps the state and still reaches the listeners (Sync Mode’s wake)', () => {
     const win: { legatoScreen?: (on?: boolean) => void } = {}
