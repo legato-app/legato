@@ -124,6 +124,12 @@ export function summary(list: Shared) {
 }
 
 /** A colour for a name, 0 to 359: the same playlist always looks the same (the page has no cover to show). */
+/** Every YouTube video of the list, one link per line (a song seen twice once): what "Get all YouTube links" copies. */
+export function youtubeLinks(list: Shared): string {
+  const ids = new Set(list.items.flatMap((item) => (item.kind === 'youtube' ? [item.id] : [])))
+  return [...ids].map((id) => `https://www.youtube.com/watch?v=${id}`).join('\n')
+}
+
 export function hueOf(name: string): number {
   let h = 0
   for (const c of name) h = (h * 31 + c.codePointAt(0)!) % 360

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { avatarUrl, fromFragment, hueOf, readShare, summary } from './sharelink'
+import { avatarUrl, fromFragment, hueOf, readShare, summary, youtubeLinks } from './sharelink'
 
 // Written by Rust (`share::tests::a_web_link_reads_like_the_app_link` prints it): both sides read the same bytes.
 const LINK = '#eNpj4g3KT0xRKCnKLFB4NKOBhaWUx-Lw1QWxR7iDMpOzFRyLS3JSK8X9UstSixTc8_PyEhXcM8tSFSLzSxVCC64yMu3rW7KMiZk9uKQoPzcxlc8xJ7-oWCE_TyElMa84lbHnijiDvkeoDABd0yPS'
@@ -86,5 +86,14 @@ describe('what the preview page shows', () => {
     expect(hueOf('Road trip')).toBe(hueOf('Road trip'))
     expect(hueOf('Road trip')).not.toBe(hueOf('Road trips'))
     for (const n of ['', 'é', '☀☀☀', 'x'.repeat(1000)]) expect([hueOf(n) >= 0, hueOf(n) < 360]).toEqual([true, true])
+  })
+})
+
+describe('the YouTube links of a shared list', () => {
+  it('are one per line, only the YouTube songs, a repeated video once', async () => {
+    const list = await fromFragment(LINK)
+    expect(youtubeLinks(list)).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ\nhttps://www.youtube.com/watch?v=jNQXAC9IVRw')
+    expect(youtubeLinks({ ...list, items: [...list.items, list.items[0]] }).split('\n')).toHaveLength(2)
+    expect(youtubeLinks({ ...list, items: [] })).toBe('')
   })
 })
