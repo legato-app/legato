@@ -235,6 +235,10 @@ pub struct Snapshot {
     pub ratings: Vec<(u32, u8, i64)>,
     /// [track index, started (unix s), listened ms, completed].
     pub plays: Vec<(u32, i64, u32, bool)>,
+    /// [track index, started (unix s), kind, name]: where a play's queue was started, a playlist's name being its `key`.
+    /// Beside `plays`, which older apps read as before; absent from their files.
+    #[serde(default)]
+    pub play_from: Vec<(u32, i64, String, Option<String>)>,
     pub edits: Vec<EditSnap>,
     pub settings: BTreeMap<String, Stamped>,
     pub accounts: Accounts,
@@ -453,12 +457,14 @@ impl Library {
     pub fn snapshot(&self, device: &str, device_name: &str, accounts: Accounts, secrets: Option<Secrets>) -> Result<Snapshot> {
         let mut refs = Refs::default();
         let mut playlists = Vec::new();
+        let mut list_keys = HashMap::new();
         {
             let mut stmt = self.db.prepare("SELECT id, source || ':' || source_id, name, custom, newest_first, order_manual, updated FROM playlists ORDER BY id")?;
             let rows: Vec<(i64, PlaylistSnap)> = stmt
                 .query_map([], |r| Ok((r.get(0)?, PlaylistSnap { key: r.get(1)?, name: r.get(2)?, custom: r.get(3)?, newest_first: r.get(4)?, order_manual: r.get(5)?, tracks: Vec::new(), updated: r.get(6)?, added: Vec::new() })))?
                 .collect::<rusqlite::Result<_>>()?;
             for (id, mut p) in rows {
+                list_keys.insert(id, p.key.clone());
                 let ids: Vec<i64> = self.db.prepare_cached("SELECT track_id FROM playlist_tracks WHERE playlist_id = ?1 ORDER BY position")?.query_map([id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
                 p.tracks = ids.into_iter().map(|t| refs.of(self, t)).collect::<Result<_>>()?;
                 p.added = self.added_rows(id)?.into_iter().map(|(t, at)| Ok((refs.of(self, t)?, at))).collect::<Result<_>>()?;
@@ -480,9 +486,20 @@ impl Library {
         let prefs = prefs_rows.into_iter().map(|(t, p, at)| Ok((refs.of(self, t)?, p, at))).collect::<Result<_>>()?;
         let rating_rows: Vec<(i64, u8, i64)> = self.db.prepare("SELECT track_id, stars, at FROM track_ratings")?.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<rusqlite::Result<_>>()?;
         let ratings = rating_rows.into_iter().map(|(t, s, at)| Ok((refs.of(self, t)?, s, at))).collect::<Result<_>>()?;
-        let play_rows: Vec<(i64, i64, u32, bool)> =
-            self.db.prepare("SELECT track_id, started_at, listened_ms, completed FROM plays ORDER BY started_at")?.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.collect::<rusqlite::Result<_>>()?;
-        let plays = play_rows.into_iter().map(|(t, s, l, c)| Ok((refs.of(self, t)?, s, l, c))).collect::<Result<_>>()?;
+        let (mut plays, mut play_from) = (Vec::new(), Vec::new());
+        for play in self.plays()? {
+            let i = refs.of(self, play.track_id)?;
+            plays.push((i, play.started_at, play.listened_ms, play.completed));
+            let Some(kind) = play.from_kind else { continue };
+            let name = if kind == "playlist" {
+                // Gone since: nothing to name.
+                let Some(key) = play.from_id.and_then(|id| list_keys.get(&id)) else { continue };
+                Some(key.clone())
+            } else {
+                play.from_name
+            };
+            play_from.push((i, play.started_at, kind, name));
+        }
         let edit_rows: Vec<(String, Option<String>, String, String, bool, i64)> = self
             .db
             .prepare("SELECT uid, song, name, effects, active, updated FROM edits WHERE uid IS NOT NULL")?
@@ -531,6 +548,7 @@ impl Library {
             prefs,
             ratings,
             plays,
+            play_from,
             edits,
             settings,
             accounts,
@@ -815,6 +833,25 @@ impl Library {
             )?;
         }
         self.db.execute("DELETE FROM plays WHERE id IN (SELECT id FROM plays ORDER BY started_at DESC LIMIT -1 OFFSET 50000)", [])?;
+        // Where each was started, filled in where this PC doesn't know: a known one is never replaced.
+        for (i, started, kind, name) in &s.play_from {
+            if started * 1000 < cleared || kind.len() > 20 || name.as_ref().is_some_and(|name| name.chars().count() > 300) {
+                continue;
+            }
+            let Some(t) = row(*i, &mut m)? else { continue };
+            // A playlist travels by its key: its id here, or nothing yet (a later merge may bring the list).
+            let (list, name) = if kind == "playlist" {
+                let Some((source, source_id)) = name.as_deref().and_then(|key| key.split_once(':')) else { continue };
+                let here: Option<i64> = self.db.query_row("SELECT id FROM playlists WHERE source = ?1 AND source_id = ?2", params![source, source_id], |r| r.get(0)).optional()?;
+                if here.is_none() {
+                    continue;
+                }
+                (here, None)
+            } else {
+                (None, name.as_deref())
+            };
+            self.db.prepare_cached("UPDATE plays SET from_kind = ?3, from_id = ?4, from_name = ?5 WHERE track_id = ?1 AND started_at = ?2 AND from_kind IS NULL")?.execute(params![t, started, kind, list, name])?;
+        }
 
         // 7. Live Editor versions and presets.
         for e in &s.edits {
@@ -1066,6 +1103,7 @@ pub fn changes_since(s: &Snapshot, since: i64) -> Snapshot {
     let prefs = s.prefs.iter().filter(|p| p.2 > since).map(|(i, p, at)| (keep(*i), p.clone(), *at)).collect();
     let ratings = s.ratings.iter().filter(|r| r.2 > since).map(|(i, st, at)| (keep(*i), *st, *at)).collect();
     let plays = s.plays.iter().filter(|p| p.1 * 1000 > since - PLAYS_BACK_MS).map(|(i, st, ms, c)| (keep(*i), *st, *ms, *c)).collect();
+    let play_from = s.play_from.iter().filter(|p| p.1 * 1000 > since - PLAYS_BACK_MS).map(|(i, st, kind, name)| (keep(*i), *st, kind.clone(), name.clone())).collect();
     let edits = s
         .edits
         .iter()
@@ -1090,6 +1128,7 @@ pub fn changes_since(s: &Snapshot, since: i64) -> Snapshot {
         prefs,
         ratings,
         plays,
+        play_from,
         edits,
         settings: s.settings.iter().filter(|(_, st)| st.at > since).map(|(k, st)| (k.clone(), st.clone())).collect(),
         accounts: s.accounts.clone(),
@@ -1214,6 +1253,48 @@ mod tests {
         let now = snap(&a).now.unwrap();
         assert_eq!(now.track.ids, BTreeMap::from([(Source::Youtube, "r1".to_string())]));
         assert_eq!(b.pickup_row(&now)?, None);
+        Ok(())
+    }
+
+    #[test]
+    fn where_a_play_came_from_travels_beside_it_and_is_never_undone() -> Result<()> {
+        let (a, b) = (Library::in_memory()?, Library::in_memory()?);
+        // Other ids on the second PC.
+        b.edit_playlist(PlaylistEdit::Create { name: "Chill".into() })?;
+        let x = a.upsert_track(&song("X", "x1"))?;
+        let gym = a.edit_playlist(PlaylistEdit::Create { name: "Gym".into() })?.unwrap();
+        a.edit_playlist(PlaylistEdit::Add { id: gym, track_ids: vec![x] })?;
+        let heard = |started_at| Play { track_id: x, started_at, listened_ms: 60_000, completed: true, ..Default::default() };
+        a.record_play(&Play { from_kind: Some("playlist".into()), from_id: Some(gym), ..heard(1_000) })?;
+        a.record_play(&Play { from_kind: Some("album".into()), from_name: Some("Harbour".into()), ..heard(2_000) })?;
+        let new = snap(&a);
+        // As an older app writes it: the same file without the field, which this one still reads.
+        let mut file = serde_json::to_value(&new)?;
+        assert!(file.as_object_mut().unwrap().remove("playFrom").is_some());
+        let old: Snapshot = serde_json::from_value(file)?;
+        assert!(old.play_from.is_empty());
+
+        let sources = |lib: &Library| -> Result<Vec<(Option<String>, Option<i64>, Option<String>)>> { Ok(lib.plays()?.into_iter().map(|p| (p.from_kind, p.from_id, p.from_name)).collect()) };
+        b.merge(&old)?;
+        assert_eq!(sources(&b)?, [(None, None, None), (None, None, None)]);
+        b.merge(&new)?;
+        let there = b.playlists()?.into_iter().find(|p| p.name == "Gym").unwrap().id;
+        assert_ne!(there, gym);
+        let kept = [(Some("playlist".into()), Some(there), None), (Some("album".into()), None, Some("Harbour".into()))];
+        assert_eq!(sources(&b)?, kept);
+        // The older app's file again, then another word on the same plays: neither undoes it.
+        b.merge(&old)?;
+        let mut other = new.clone();
+        for from in &mut other.play_from {
+            (from.2, from.3) = ("radio".into(), Some("Elsewhere".into()));
+        }
+        b.merge(&other)?;
+        assert_eq!(sources(&b)?, kept);
+        // Back on the first PC, its own ids.
+        a.merge(&snap(&b))?;
+        assert_eq!(sources(&a)?[0], (Some("playlist".into()), Some(gym), None));
+        // A change-only snapshot carries it for the plays it carries.
+        assert_eq!(changes_since(&new, 0).play_from.len(), 2);
         Ok(())
     }
 
