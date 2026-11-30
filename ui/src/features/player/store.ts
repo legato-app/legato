@@ -490,7 +490,10 @@ async function lookUp(index: number, t: LibraryTrack, opts: { auto?: boolean; fr
   if (mine !== seq) return
   const p = usePlayer.getState()
   if (found) return void p.playAt(index, 'youtube', opts)
-  if (t.ids.apple) return void p.playAt(index, 'preview', opts)
+  if (t.ids.apple) {
+    note('playback', `youtube: ${found === false ? 'not found' : 'not looked up'}, preview played`)
+    return void p.playAt(index, 'preview', opts)
+  }
   if (found === false) notify(tr('“{title}” wasn’t found on YouTube: skipped', { title: t.title }), { kind: 'info' })
   else if (Date.now() < findOff) notify(`YouTube: ${tr('Too many requests for now: wait a few minutes, then try again.')}`, { kind: 'error' })
   p.step(1)
@@ -757,6 +760,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (t && !via && findable(t)) return lookUp(index, t, { auto, from, hold })
     const how = via ?? (t && vias(t)[0])
     if (!t || !how || !vias(t).includes(how)) return
+    // It would have been looked up, but YouTube refused a lookup lately.
+    if (!via && how === 'preview' && Date.now() < findOff && toFind(t, new Set(useStore.getState().notFound))) note('playback', 'youtube: lookups paused, preview played')
     const mine = ++seq
     reachedAuto = auto
     // The last song's pause isn't this one's.
