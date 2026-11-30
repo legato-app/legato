@@ -8,25 +8,28 @@ changes; older versions are in git. Updated 2026-11-30.
 
 ## Where things stand
 - **Stable v1.2.629** (2026-11-29, tag on `436dd094`); its Beta is the same code. The owner waived gate items 4 and 7.
-- **platforms**: the first batch of the owner's 2026-11-30 list is built, reviewed (GO) and committed. Origin is at
-  `e3db8187`; the commits after it (`4eed0f7d` to `370ff69c`, and the docs commit) go up with the orchestrator's push.
-  **No Beta from it.**
+- **platforms**: the two batches of the owner's 2026-11-30 list are built, reviewed (GO) and committed (`4af578c4` to
+  `fc36fcd2`, the `.ltheme` file `360df489`, and the docs commits). Origin is at `e3db8187`; the rest goes up with the
+  orchestrator's push. **No Beta from it.** CI `check` on `56a63f1d`: green except macOS (no GitHub macOS machine; re-run).
 - **Linux playback** is still open. Two Debian VM trials of the logging build: trial 2 went through a queue without a
   durable stop, but three songs stuck with state -1 and no YouTube error code. The cause of state -1 is unknown. Error
   150 is supposed to mean embedding turned off by the video's owner.
-- **Phone song list**: checked on the site's demo at several sizes; on its side at opening the page header still takes
-  the whole height (new `S` line). Not tried on a real phone.
-- **Built, tested, not tried for real**: History's "Played N times", the Show menu, the Discord drag on Windows.
+- **Phone song list, on its side**: checked on the site's demo. Under 420 px tall the header is compact: one row at
+  opening, three when scrolling; 568 × 320 still shows 2. Not tried on a real phone. Open: a row's artist overlaps at
+  200 %, and a title can vanish at 640 × 360 (desktop layout).
+- **Built, tested, not tried for real**: History's "Played N times" and "played from" (schema 27; not seen on a real
+  library), the Show menu, the Discord drag on Windows, the `.ltheme` file.
 - **Android "back in the app"**: only the measurement is built (Kotlin not compiled). The restore is next.
 - **Profiles** on master, slices 1 to 5. Only Main is used until a second profile exists.
 - **Theme code**: slices 1 and 2 are in Stable.
 
 ## Next, in order
-1. **Linux**: find the cause of state -1 without a code; decide with the owner whether more trials are needed.
-2. **The owner's 2026-11-30 list**, the rest of it in plan-v2 order: the restore after "back in the app" (once the
-   measurement is read), the phone on its side, the Vitest `*.test.tsx` include, the Spotify Exportify guide, the
-   "less text" screen for the owner to judge, the history source, the shared-playlist password, the smaller theme file,
-   Study.
+1. **The rest of the owner's 2026-11-30 list**, in this order: the shared-playlist password; the Spotify Exportify guide
+   in pictures; "less text" (one screen first, for the owner to judge); Study (offline playlists, legal sources only);
+   the smaller themes (slice 2: re-encode an opaque picture to JPEG when smaller); the Linux cause of state -1 without
+   a code (no lead tested yet).
+2. **Still open from the first batch**: the restore after "back in the app" (once the measurement is read); the 200 %
+   and 640 × 360 row defects; the History playlist-id reuse and its performance on a big library.
 3. **A Beta** from it, on the owner's word, once Linux is understood or the owner accepts it as is.
 4. **macOS** (branch `macos`, brief M1 to M16 in the private notes; untested Beta, no Mac).
 5. **Theme code**, slices 3 and up, and **Profiles**, slices 6 and up (once the join decision is made): plan-v2.
@@ -36,6 +39,7 @@ changes; older versions are in git. Updated 2026-11-30.
   (`990e2e9b`, `4eed0f7d`).
 - Reading the Android measure: Settings › About › copy diagnostics, then the "back on screen" lines (`e3db8187`,
   `58b9d0ff`).
+- A try of the `.ltheme` file: export a theme, import it back (`360df489`), and an answer to the export question.
 - The go for a Beta, and every Beta push.
 - A screenshot of a phone where the song list is barely visible; the first "less text" screen to judge.
 - Flathub: the owner's own submission, in person, never an agent (manifest to turn into url + sha256 first). AUR:
@@ -55,7 +59,8 @@ changes; older versions are in git. Updated 2026-11-30.
 - Theme code: a small window between the sync write and `reload()` closes only with a per-theme merge in Rust.
 - rpm: check that the CLI 2.12.4 that `gst_plugin::download` calls at build downloads nothing surprising.
 - Docs: two lines of `CONTRIBUTING.md` run past 120 columns.
-- Vitest's include takes `*.test.ts` only: a `*.test.tsx` never runs (`vitest.config.ts:3`).
+- History: a deleted playlist's id can be reused (the new name shows); at each merge, up to 50,000 UPDATEs and an
+  uncached playlist query per entry (LOW, to measure on a big library).
 
 ## Traps
 - Light local checks: vitest per file with `--maxWorkers=1`; one cargo command at a time with `CARGO_BUILD_JOBS=2`.
@@ -85,4 +90,4 @@ builder's work is reviewed by the other model before a push.
 Rename to Legato (2026-10-29); Stable 1.2.10 (2026-11-14); organization moved to `legato-app` (2026-11-25); Beta v1.2.416
 (2026-11-27); Beta v1.2.456 (2026-11-27); Beta v1.2.552 from `a7361874` (2026-11-28 14:56Z); Beta v1.2.629 from
 `436dd094` (2026-11-29, release green); Stable v1.2.629 (2026-11-29, promoted); platforms first batch of the 2026-11-30
-list (`4af578c4` to `370ff69c`, no release). The rest is in the release notes and `git log`.
+list (`4af578c4` to `370ff69c`, no release); second batch (`1e3c51ca` to `fc36fcd2`, `360df489`, no release). The rest is in the release notes and `git log`.

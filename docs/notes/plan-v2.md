@@ -40,8 +40,9 @@ batch: the five lines down to "Back in the app"; the others after it.
       800×360, at 100% and 200%; 568×320 gives 2 (page 147 px), so that size is not met. Not tried on a real phone.
 - [x] `S` Phone on its side: the page header takes the whole height at opening (740×360: 0 rows; header 302 px for a
       220 px page). Done 2026-11-30, checked on the demo, not on a phone: under 420 px tall, 157 px of header and a row at
-      opening (640 to 800 × 360). Left: at 200 % text a row's artist overlaps the next title (row heights in px), and
-      568 × 320 shows 2 rows.
+      opening (640 to 800 × 360). Left: 568 × 320 shows 2 rows.
+- [ ] `S` At 200% text a row's artist overlaps the next row (row heights in px).
+- [ ] `S` At 640×360 (desktop layout) a row's title can vanish.
 - [x] `S` History: a song played several times in a row is one row, "Played X times" (`trn`, 17 locales). Pure rule in
       `features/history/days.ts` with its test: same song, same day, next to each other; playing from a row still works.
       Done 2026-11-30 (`36e373c8`): tests green; "Played N times" never seen on screen (the demo has no repeats): not
@@ -63,6 +64,8 @@ batch: the five lines down to "Back in the app"; the others after it.
       `fromLabel.ts` `contextOf` already names some places. Done 2026-11-30: kept (schema 27), shown on the History page,
       carried by Sync Mode beside the plays; not seen on a real library.
   - [ ] A deleted playlist's id can be reused, History then shows the new name.
+  - [ ] LOW, performance: at each merge, up to 50,000 UPDATEs and a playlist query not cached per entry. Measure on a
+        big library.
 - [ ] `S` Connect Spotify: a guide for Exportify per system and device, in pictures (`SpotifyConnect.tsx`, `guides.ts`).
 - [ ] `L` Less text everywhere, the phone first (two asks in one): delete explanations, an icon where a screen loses its
       meaning, reuse labels already translated. Rewriting means 17 translations each: last resort. One screen first, for
@@ -73,7 +76,10 @@ batch: the five lines down to "Back in the app"; the others after it.
 - [ ] `M` Themes exported as small as possible, as an option: CSS trimmed, zlib (`flate2` is there), the picture as bytes
       instead of base64 (`themefile.rs`) and re-encoded, most of the weight. Older apps can't read it: JSON stays the
       default. Slice 1/2 (re-encode left), 2026-11-30: an optional `.ltheme` (zlib, the picture as bytes), `.theme` JSON
-      still the default; not tried in the app.
+      still the default; not tried in the app. Sizes: 2,902 → 374 bytes without a picture; 402,934 → 300,378 bytes with
+      a 300 KB picture (`360df489`, slice 1 of 2).
+  - [ ] Slice 2: re-encode an opaque PNG to JPEG when smaller.
+  - [ ] A question for the export screen, for the owner.
 - [ ] `S` Study: playlists offline, legally, with no subscription. Never YouTube's, Spotify's or Apple's audio. Leads: the
       user's own files copied to the phone, their own server's files, freely licensed music.
 - [x] `S` Dragging an image from Discord shows a forbidden cursor on Windows: wry 0.57 accepts only real files. The
