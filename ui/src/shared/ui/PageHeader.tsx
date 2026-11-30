@@ -27,8 +27,9 @@ export function PageHeader({ kicker, title, sub, notice, actions, side, art, tin
     // Beside, in a row: a narrow pane gives the actions a line of their own, so the title keeps its room.
     const wraps = beside && place !== 'top'
     const picture = place !== 'none' && (
-      // The phone: the cover centered over the title, as phone players do.
-      <div data-header-art="" className="shrink-0 phone:self-center phone:*:size-40!">{resized(art, choice?.artSize)}</div>
+      // The phone: the cover centered over the title, as phone players do. A low screen (a phone on its side) leaves it out:
+      // the songs come first.
+      <div data-header-art="" className="shrink-0 phone:self-center phone:*:size-40! [@media(max-height:480px)]:hidden">{resized(art, choice?.artSize)}</div>
     )
     const words = (
       <div className={`flex min-w-0 flex-col gap-2 ${backdrop ? 'max-w-[70%] phone:max-w-none' : ''} ${wraps || place === 'end' ? 'flex-1' : ''}`}>
