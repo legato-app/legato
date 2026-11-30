@@ -5,9 +5,11 @@
 use anyhow::{Result, bail, ensure};
 use base64::Engine;
 use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
+use image::{ImageFormat, ImageReader, codecs::jpeg::JpegEncoder};
 use serde_json::Value;
+use std::borrow::Cow;
 use std::hash::{Hash, Hasher};
-use std::io::{Read, Write};
+use std::io::{Cursor, Read, Write};
 
 /// A picture a theme can use: PNG, JPEG, WebP or GIF, 15 MB at most.
 pub const MAX_IMAGE: usize = 15 << 20;
@@ -61,7 +63,7 @@ pub fn pack(theme: &Value, picture: Option<&[u8]>) -> Result<String> {
 }
 
 /// Theme (+ its picture) → the small file: `SMALL`, the length of what follows (u32, little-endian), the theme's compact
-/// JSON under zlib, then the picture's bytes as they are.
+/// JSON under zlib, then the picture's bytes (an opaque PNG as a JPEG when that is smaller).
 pub fn pack_small(theme: &Value, picture: Option<&[u8]>) -> Result<Vec<u8>> {
     let mut bare = theme.clone();
     bare.as_object_mut().ok_or_else(|| anyhow::anyhow!("Not a theme"))?.remove("backgroundData");
@@ -70,7 +72,30 @@ pub fn pack_small(theme: &Value, picture: Option<&[u8]>) -> Result<Vec<u8>> {
     let mut encoder = ZlibEncoder::new(Vec::new(), Compression::best());
     encoder.write_all(&json)?;
     let packed = encoder.finish()?;
-    Ok([SMALL, &u32::try_from(packed.len())?.to_le_bytes(), &packed, picture.unwrap_or_default()].concat())
+    let picture = picture.map(slimmed).unwrap_or_default();
+    Ok([SMALL, &u32::try_from(packed.len())?.to_le_bytes(), &packed, &picture].concat())
+}
+
+/// JPEG quality of a re-encoded picture: no loss one sees behind a window's panels.
+const JPEG_QUALITY: u8 = 85;
+
+/// The picture at its smallest without losing what it shows: an opaque PNG as a JPEG, when smaller. A video, a GIF, an
+/// animated or see-through PNG, or anything that doesn't decode stays as it is.
+fn slimmed(picture: &[u8]) -> Cow<'_, [u8]> {
+    // `acTL`: an animated PNG, of which a JPEG would keep the first frame only.
+    if image_ext(picture) != Some("png") || picture.windows(4).any(|chunk| chunk == b"acTL") {
+        return picture.into();
+    }
+    // The reader's own limits bound what a small file can unfold to.
+    let Ok(decoded) = ImageReader::with_format(Cursor::new(picture), ImageFormat::Png).decode() else { return picture.into() };
+    if decoded.color().has_alpha() && decoded.to_rgba8().pixels().any(|pixel| pixel[3] != u8::MAX) {
+        return picture.into();
+    }
+    let mut jpeg = Vec::new();
+    match JpegEncoder::new_with_quality(&mut jpeg, JPEG_QUALITY).encode_image(&decoded.to_rgb8()) {
+        Ok(()) if jpeg.len() < picture.len() => jpeg.into(),
+        _ => picture.into(),
+    }
 }
 
 /// Either kind of theme file → theme JSON (still to be checked by the interface) and its picture, if any.
@@ -168,6 +193,32 @@ mod tests {
             let (back, found) = unpack_bytes(&pack_small(&theme, picture).unwrap()).unwrap();
             assert_eq!((back, found.as_deref()), (theme.clone(), picture));
         }
+    }
+
+    #[test]
+    fn an_opaque_png_travels_as_a_smaller_jpeg_and_a_see_through_one_as_it_is() {
+        // Noise in a gradient: what a PNG packs badly.
+        let mut noise = 7u32;
+        let mut pixels = image::RgbaImage::from_fn(128, 128, |x, y| {
+            noise = noise.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            image::Rgba([x as u8, y as u8, (noise >> 16) as u8, 255])
+        });
+        let png = |pixels: &image::RgbaImage| {
+            let mut bytes = Vec::new();
+            pixels.write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png).unwrap();
+            bytes
+        };
+        let carried = |picture: &[u8]| unpack_bytes(&pack_small(&json!({ "name": "Night" }), Some(picture)).unwrap()).unwrap().1.unwrap();
+        let opaque = png(&pixels);
+        let kept = carried(&opaque);
+        assert_eq!(image_ext(&kept), Some("jpg"));
+        assert!(kept.len() < opaque.len(), "{} against {}", kept.len(), opaque.len());
+        // One pixel seen through: not a byte changed.
+        pixels.put_pixel(3, 3, image::Rgba([0, 0, 0, 254]));
+        let see_through = png(&pixels);
+        assert_eq!(carried(&see_through), see_through);
+        // The plain file never re-encodes.
+        assert_eq!(unpack(&pack(&json!({}), Some(&opaque)).unwrap()).unwrap().1, Some(opaque));
     }
 
     #[test]
