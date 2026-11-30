@@ -75,7 +75,7 @@ batch: the five lines down to "Back in the app"; the others after it.
       page now takes the drop (`990e2e9b`), paths come through `postMessageWithAdditionalObjects`, the origin is checked
       (`4eed0f7d`). Done 2026-11-30, not tried for real: to try on Windows (a folder, files, a `.lmix`, a theme, a QR
       image alone, an image from Discord).
-- [ ] `S` Vitest include takes `*.test.ts` only: a `*.test.tsx` never runs (`vitest.config.ts:3`).
+- [x] `S` Vitest include takes `*.test.ts` only: a `*.test.tsx` never runs (`vitest.config.ts:3`). Done 2026-11-30.
 - Plugin manifest in TOML (the owner asked, left the choice to us): no. It is JSON already (`legato.manifest`, the older
   `plugin.json`), natural next to a JavaScript plugin, and both formats would have to be read for good.
 
