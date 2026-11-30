@@ -2,8 +2,9 @@
 // start the demo (`node node_modules/vite/bin/vite.js --config site/demo/vite.config.ts`), open a playlist, pick a
 // viewport, then in the page's console: (await import('/@fs/<repository>/site/demo/listRows.ts')).listRows('200%')
 
-/** Scrolls the page to its end and counts the rows wholly in sight. `textSize`: the root font size to try, '' = the app's. */
-export async function listRows(textSize = '') {
+/** Counts the rows wholly in sight, the page scrolled to its end, or as it opens (`atOpen`). `textSize`: the root font
+ *  size to try, '' = the app's. */
+export async function listRows(textSize = '', { atOpen = false } = {}) {
   const page = document.querySelector<HTMLElement>('[data-page-scroll]')
   // The last one: folds of hidden songs sit above the page's own list.
   const list = [...document.querySelectorAll<HTMLElement>('[data-page-scroll] [data-list]')].pop()
@@ -14,7 +15,8 @@ export async function listRows(textSize = '') {
   const frame = () => new Promise(requestAnimationFrame)
   await frame()
   await frame()
-  page.scrollTop = page.scrollHeight
+  page.scrollTop = atOpen ? 0 : page.scrollHeight
+  list.scrollTop = 0
   await frame()
   await frame()
   const pageBox = page.getBoundingClientRect()
@@ -25,7 +27,7 @@ export async function listRows(textSize = '') {
     const box = row.getBoundingClientRect()
     return box.top >= top - 1 && box.bottom <= bottom + 1
   }).length
-  const result = { size: `${window.innerWidth}x${window.innerHeight}`, textSize: textSize || 'app', pageHeight: page.clientHeight, listHeight: list.clientHeight, pageScrolls: page.scrollHeight - page.clientHeight, rows, passes: rows >= 3 }
+  const result = { size: `${window.innerWidth}x${window.innerHeight}`, textSize: textSize || 'app', atOpen, pageHeight: page.clientHeight, listHeight: list.clientHeight, pageScrolls: page.scrollHeight - page.clientHeight, rows, passes: rows >= (atOpen ? 1 : 3) }
   root.style.fontSize = ownSize
   return result
 }

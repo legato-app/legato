@@ -11,6 +11,14 @@
   }
 }
 
+/* A low screen (a phone on its side): headers shrink so a list shows at once. Never a desktop window, which is 480 px
+   tall at least in CSS pixels (600 at the biggest interface size). `useShort()` (shared/phone.ts) is the same height. */
+@custom-variant short {
+  @media (height < 420px) {
+    @slot;
+  }
+}
+
 /* Colors come from CSS variables set by app/settings.ts (shared/theme). Defaults = System (Modern / Modern Dark), for first paint. */
 @theme inline {
   --font-sans: var(--font-ui);

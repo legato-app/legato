@@ -38,8 +38,10 @@ batch: the five lines down to "Back in the app"; the others after it.
       real `ui/`, invented data). Done 2026-11-30 (`ffe5bcc4`, `d019d53b`, `6094f4f9`), checked with
       `site/demo/listRows.ts` in the demo's console: after scrolling, at least 3 rows at 375×640, 740×360, 640×360 and
       800×360, at 100% and 200%; 568×320 gives 2 (page 147 px), so that size is not met. Not tried on a real phone.
-- [ ] `S` Phone on its side: the page header takes the whole height at opening (740×360: 0 rows; header 302 px for a
-      220 px page).
+- [x] `S` Phone on its side: the page header takes the whole height at opening (740×360: 0 rows; header 302 px for a
+      220 px page). Done 2026-11-30, checked on the demo, not on a phone: under 420 px tall, 157 px of header and a row at
+      opening (640 to 800 × 360). Left: at 200 % text a row's artist overlaps the next title (row heights in px), and
+      568 × 320 shows 2 rows.
 - [x] `S` History: a song played several times in a row is one row, "Played X times" (`trn`, 17 locales). Pure rule in
       `features/history/days.ts` with its test: same song, same day, next to each other; playing from a row still works.
       Done 2026-11-30 (`36e373c8`): tests green; "Played N times" never seen on screen (the demo has no repeats): not

@@ -30,7 +30,7 @@ import { dragSource, landing, useDrag, useDropTarget } from '../../shared/ui/dra
 import { all, NONE, pick, picked, pickedRows, step, type Selection } from './selection'
 import { tr, trn } from '../../shared/i18n/i18n'
 import { pop } from '../../shared/motion'
-import { usePhone } from '../../shared/phone'
+import { usePhone, useShort } from '../../shared/phone'
 import { fitColumns } from './fitColumns'
 
 const ROW = { compact: 40, comfort: 52, airy: 64 }
@@ -81,6 +81,7 @@ export function TrackTable({ tracks, empty, editId, rowActions, sort, onSort, fo
   const liked = useLikedIds()
   // Phone layout: the song, its artist under it and More, no header; one tap plays (no hover, no double click).
   const phone = usePhone()
+  const short = useShort()
   const single = clickToPlay === 'single' || phone
   // The rows' width, the scroller's (its vertical scrollbar off: the whole grid's kept a column that didn't fit, a
   // sideways scrollbar, the owner's report 2026-11-06). A narrow one (small window, a pane beside it) drops the least
@@ -195,9 +196,10 @@ export function TrackTable({ tracks, empty, editId, rowActions, sort, onSort, fo
     )
 
   // Three songs at least (all of a shorter list: no empty box in a fold of hidden songs), under the column header (36 + 8 px,
-  // in rem; none on the phone): a short screen or large text left the list no height at all. The page scrolls then (App.tsx).
+  // in rem; none on the phone or a low screen): a short screen or large text left the list no height at all. The page scrolls
+  // then (App.tsx).
   const leastRows = Math.min(3, Math.max(tracks.length, 1))
-  const leastHeight = phone ? leastRows * row : `calc(2.75rem + ${leastRows * row}px)`
+  const leastHeight = phone || short ? leastRows * row : `calc(2.75rem + ${leastRows * row}px)`
 
   return (
     <div role="grid" aria-rowcount={tracks.length} aria-multiselectable className="flex flex-1 flex-col" style={{ minHeight: leastHeight }}>
@@ -224,7 +226,7 @@ export function TrackTable({ tracks, empty, editId, rowActions, sort, onSort, fo
           </button>
         </div>
       )}
-      <div role="row" onContextMenu={onMenu(columnsMenu)} className="mb-2 grid h-9 shrink-0 items-center gap-4 border-b border-line px-2 phone:hidden" style={grid}>
+      <div role="row" onContextMenu={onMenu(columnsMenu)} className="mb-2 grid h-9 shrink-0 items-center gap-4 border-b border-line px-2 phone:hidden short:hidden" style={grid}>
         <span role="columnheader" className="text-end text-xs text-ink-3">#</span>
         <Head label={tr('Title')} sorts={headSorts.title} sort={sort} onSort={onSort} />
         {artistCol && <Head label={tr('Artist')} sorts={['artist', 'artist']} sort={sort} onSort={onSort} />}

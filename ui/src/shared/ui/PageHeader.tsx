@@ -13,7 +13,7 @@ const resized = (art: ReactNode, size: number | undefined) => (size && isValidEl
  */
 export function PageHeader({ kicker, title, sub, notice, actions, side, art, tint, backdrop, onContextMenu }: { kicker?: string; title: ReactNode; sub?: ReactNode; notice?: ReactNode; actions?: ReactNode; side?: ReactNode; art?: ReactNode; tint?: Record<string, string>; backdrop?: ReactNode; onContextMenu?: (e: React.MouseEvent) => void }) {
   const choice = useContext(PageLayout).header
-  const kickerLine = choice?.kicker !== false && kicker && <p className="kicker">{kicker}</p>
+  const kickerLine = choice?.kicker !== false && kicker && <p className="kicker short:hidden">{kicker}</p>
   const shownSub = choice?.sub !== false && sub
   const subLine = (shownSub || notice) && (
     <div className="text-[0.8125rem] text-ink-2">
@@ -35,7 +35,7 @@ export function PageHeader({ kicker, title, sub, notice, actions, side, art, tin
       <div className={`flex min-w-0 flex-col gap-2 ${backdrop ? 'max-w-[70%] phone:max-w-none' : ''} ${wraps || place === 'end' ? 'flex-1' : ''}`}>
         {kickerLine}
         {/* Display L (docs/design.md): Roboto Black, 56 / 60. Phone layout: 28, two lines, the cover above. */}
-        <h1 className="truncate pb-1 text-[3.5rem] leading-[1.07] font-black tracking-[-0.015em] phone:line-clamp-2 phone:text-[1.75rem] phone:whitespace-normal">{title}</h1>
+        <h1 className="truncate pb-1 text-[3.5rem] leading-[1.07] font-black tracking-[-0.015em] phone:line-clamp-2 phone:text-[1.75rem] phone:whitespace-normal short:line-clamp-1 short:text-[1.75rem]">{title}</h1>
         {subLine}
       </div>
     )
@@ -46,17 +46,18 @@ export function PageHeader({ kicker, title, sub, notice, actions, side, art, tin
       </>
     )
     const buttons = (actions || side) && (
-      <div className={beside ? 'ms-auto flex flex-wrap items-center justify-end gap-3' : 'flex flex-wrap items-center gap-3 px-6 py-5 phone:gap-1.5 phone:px-4 phone:py-3'}>
+      // A low screen keeps them on one line, scrolled sideways; an open panel under one of them (a song count's details) shows whole.
+      <div className={beside ? 'ms-auto flex flex-wrap items-center justify-end gap-3' : 'no-scrollbar flex flex-wrap items-center gap-3 px-6 py-5 phone:gap-1.5 phone:px-4 phone:py-3 short:flex-nowrap short:overflow-x-auto short:py-2 short:*:shrink-0 short:has-aria-expanded:overflow-visible'}>
         {actions}
         {/* A narrow pane wraps it under the actions. */}
-        {side && <div className="ms-auto flex min-w-0 flex-wrap items-center gap-2 phone:gap-1">{side}</div>}
+        {side && <div className="ms-auto flex min-w-0 flex-wrap items-center gap-2 phone:gap-1 short:flex-nowrap short:*:shrink-0">{side}</div>}
       </div>
     )
     return (
       // The page's px-6 / pt-5 undone (main pane's edges); a page that scrolls around it gives it the same room.
       <div className="-mx-6 -mt-5 flex shrink-0 flex-col phone:-mx-4 phone:-mt-3">
         {/* `backdrop`: drawn behind the header at its own size (a playlist's wall of covers); the text goes white over it. */}
-        <header data-page-header="art" onContextMenu={onContextMenu} style={backdrop ? undefined : tint} className={`relative flex min-w-0 gap-7 px-6 py-5 transition-colors duration-500 phone:flex-col phone:items-stretch phone:gap-3 phone:px-4 phone:pt-4 phone:pb-4 ${place === 'top' ? 'flex-col items-start' : 'items-end'} ${wraps ? 'flex-wrap' : ''} ${backdrop ? 'isolate overflow-hidden bg-bg text-white [&_.kicker]:text-white/85! [&_.text-ink-2]:text-white/90!' : 'bg-bg'}`}>
+        <header data-page-header="art" onContextMenu={onContextMenu} style={backdrop ? undefined : tint} className={`relative flex min-w-0 gap-7 px-6 py-5 transition-colors duration-500 phone:flex-col phone:items-stretch phone:gap-3 phone:px-4 phone:pt-4 phone:pb-4 short:py-3 ${place === 'top' ? 'flex-col items-start' : 'items-end'} ${wraps ? 'flex-wrap' : ''} ${backdrop ? 'isolate overflow-hidden bg-bg text-white [&_.kicker]:text-white/85! [&_.text-ink-2]:text-white/90!' : 'bg-bg'}`}>
           {backdrop && (
             <div aria-hidden className="absolute inset-0 -z-10">
               {backdrop}
