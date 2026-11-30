@@ -230,11 +230,13 @@ let nfOf: number[] | undefined
 let nfSet: ReadonlySet<number> = new Set()
 let findOff = 0
 const REFUSED_MS = 5 * 60_000
-const findable = (t: LibraryTrack) => {
+/** The songs not found, as a set built once per list. */
+function notFoundSet() {
   const { notFound } = useStore.getState()
   if (notFound !== nfOf) [nfOf, nfSet] = [notFound, new Set(notFound)]
-  return Date.now() >= findOff && toFind(t, nfSet)
+  return nfSet
 }
+const findable = (t: LibraryTrack) => Date.now() >= findOff && toFind(t, notFoundSet())
 /** Plays here, or will once its YouTube version is looked up (Against Liner 13). */
 export const canPlay = (t: LibraryTrack) => vias(t).length > 0 || findable(t)
 // The queue passes over it: nothing to play it with, or longer than Skip long songs (known lengths only).
@@ -771,7 +773,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     const how = via ?? (t && vias(t)[0])
     if (!t || !how || !vias(t).includes(how)) return
     // It would have been looked up, but YouTube refused a lookup lately.
-    if (!via && how === 'preview' && Date.now() < findOff && toFind(t, new Set(useStore.getState().notFound))) note('playback', 'youtube: lookups paused, preview played')
+    if (!via && how === 'preview' && Date.now() < findOff && toFind(t, notFoundSet())) note('playback', 'youtube: lookups paused, preview played')
     const mine = ++seq
     reachedAuto = auto
     // The last song's pause isn't this one's.
