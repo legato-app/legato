@@ -1,4 +1,5 @@
 import type { View } from '../../app/store'
+import type { Play } from '../../shared/api'
 
 /** What a queue was started from: the page's kind, for the icon beside its name in Now Playing's "From …". */
 export const FROM_KINDS = ['playlist', 'album', 'artist', 'songs', 'radio', 'mix', 'walk', 'dj'] as const
@@ -14,6 +15,19 @@ export function contextOf(view: View, playlists: { id: number; name: string }[],
   if (view.name === 'artist') return { from: view.artist, kind: 'artist' }
   if (view.name === 'songs') return { from: words.songs, kind: 'songs' }
   return undefined
+}
+
+/** What a play keeps of where its queue was started. */
+export type PlaySource = Pick<Play, 'fromKind' | 'fromId' | 'fromName'>
+
+/** The kinds a play keeps a name for: the others are named when shown. */
+const NAMED: readonly FromKind[] = ['album', 'artist', 'mix', 'radio']
+
+/** The queue's source as a play keeps it: its kind; a playlist by its id (it may be renamed), an album, an artist, a mix or a radio by name. */
+export function playSource(kind: FromKind | undefined, name: string | undefined, id: number | undefined): PlaySource {
+  if (!kind) return {}
+  if (kind === 'playlist') return { fromKind: kind, fromId: id }
+  return NAMED.includes(kind) ? { fromKind: kind, fromName: name } : { fromKind: kind }
 }
 
 /** The accessible name of the whole label. */

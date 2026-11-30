@@ -1,5 +1,6 @@
 import { api, type Play } from '../../shared/api'
 import { useBlind } from '../blind/blindOpen'
+import type { PlaySource } from './fromLabel'
 import { usePickWhy } from './pickWhyStore'
 
 /** Current listen, reported once when it ends (feeds mixes). */
@@ -15,6 +16,10 @@ interface Listen {
   remote?: boolean
   /** A blind test's snippet: no play, no verdict, wherever it ends. */
   quiz?: boolean
+  /** Asks where the queue was started, once the song is first heard: a radio or a mix names itself just after it starts. */
+  source?: () => PlaySource
+  /** The answer, kept for the whole listen: the queue may be another by its end. */
+  from?: PlaySource
 }
 
 let cur: Listen | null = null
@@ -23,7 +28,7 @@ let cur: Listen | null = null
 export function toPlay(l: Listen, ended: boolean): Play | null {
   const completed = ended || (!!l.durationMs && l.lastMs >= 0.9 * l.durationMs)
   if (!completed && l.heardMs < 2000) return null
-  return { trackId: l.trackId, startedAt: l.startedAt, listenedMs: Math.round(l.heardMs), completed }
+  return { trackId: l.trackId, startedAt: l.startedAt, listenedMs: Math.round(l.heardMs), completed, ...l.from }
 }
 
 /** Others want finished listens too (Last.fm, ListenBrainz), with the song's length. Returns the way out. */
@@ -75,13 +80,14 @@ export function endListen(ended: boolean) {
 }
 
 /** Ends the previous listen (not completed), starts one for `trackId` (none = dropped file, untracked; `remote`: a catalog song). */
-export function startListen(trackId: number | undefined, durationMs: number | null, remote = false) {
+export function startListen(trackId: number | undefined, durationMs: number | null, remote = false, source?: () => PlaySource) {
   endListen(false)
-  if (trackId !== undefined) cur = { trackId, startedAt: Math.floor(Date.now() / 1000), heardMs: 0, lastMs: 0, durationMs, remote, quiz: useBlind.getState().open }
+  if (trackId !== undefined) cur = { trackId, startedAt: Math.floor(Date.now() / 1000), heardMs: 0, lastMs: 0, durationMs, remote, quiz: useBlind.getState().open, source }
 }
 
 export function progress(positionMs: number, durationMs?: number | null) {
   if (!cur) return
+  cur.from ??= cur.source?.()
   const step = positionMs - cur.lastMs
   // Polls come every ~250 ms; bigger jumps are seeks.
   if (step > 0 && step < 5000) cur.heardMs += step

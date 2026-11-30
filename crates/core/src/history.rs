@@ -26,7 +26,7 @@ PRAGMA user_version = 2;
 const MAX_PLAYS: i64 = 50_000;
 
 /// One listen. `started_at` = unix seconds.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, ts_rs::TS)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Play {
@@ -34,6 +34,26 @@ pub struct Play {
     pub started_at: i64,
     pub listened_ms: u32,
     pub completed: bool,
+    /// Where the queue was started: the page's kind (the front's `FROM_KINDS`). None: not known (an older play, one from
+    /// another PC).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub from_kind: Option<String>,
+    /// A playlist's id: its name is read when shown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub from_id: Option<i64>,
+    /// An album's, artist's, mix's or radio's name, as it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub from_name: Option<String>,
+}
+
+/// What `play_row` reads, in order.
+const PLAY_COLUMNS: &str = "track_id, started_at, listened_ms, completed, from_kind, from_id, from_name";
+
+fn play_row(row: &rusqlite::Row) -> rusqlite::Result<Play> {
+    Ok(Play { track_id: row.get(0)?, started_at: row.get(1)?, listened_ms: row.get(2)?, completed: row.get(3)?, from_kind: row.get(4)?, from_id: row.get(5)?, from_name: row.get(6)? })
 }
 
 /// What the recommendation reads about a library song (`taste_signals`; a song with none of it is left out: absent = zero).
@@ -95,33 +115,36 @@ impl Pref {
 
 impl Library {
     pub fn record_play(&self, p: &Play) -> Result<()> {
-        self.db.execute("INSERT INTO plays (track_id, started_at, listened_ms, completed) VALUES (?1, ?2, ?3, ?4)", params![p.track_id, p.started_at, p.listened_ms, p.completed])?;
+        self.db.execute(
+            &format!("INSERT INTO plays ({PLAY_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)"),
+            params![p.track_id, p.started_at, p.listened_ms, p.completed, p.from_kind, p.from_id, p.from_name],
+        )?;
         self.db.execute("DELETE FROM plays WHERE id <= (SELECT max(id) FROM plays) - ?1", [MAX_PLAYS])?;
         Ok(())
     }
 
     /// Oldest first.
     pub fn plays(&self) -> Result<Vec<Play>> {
-        let mut stmt = self.db.prepare_cached("SELECT track_id, started_at, listened_ms, completed FROM plays ORDER BY started_at, id")?;
-        Ok(stmt.query_map([], |r| Ok(Play { track_id: r.get(0)?, started_at: r.get(1)?, listened_ms: r.get(2)?, completed: r.get(3)? }))?.collect::<rusqlite::Result<_>>()?)
+        let mut stmt = self.db.prepare_cached(&format!("SELECT {PLAY_COLUMNS} FROM plays ORDER BY started_at, id"))?;
+        Ok(stmt.query_map([], play_row)?.collect::<rusqlite::Result<_>>()?)
     }
 
     /// Plays started at or after `since` (unix s), oldest first. Home's Your week.
     pub fn plays_since(&self, since: i64) -> Result<Vec<Play>> {
-        let mut stmt = self.db.prepare_cached("SELECT track_id, started_at, listened_ms, completed FROM plays WHERE started_at >= ?1 ORDER BY started_at, id")?;
-        Ok(stmt.query_map([since], |r| Ok(Play { track_id: r.get(0)?, started_at: r.get(1)?, listened_ms: r.get(2)?, completed: r.get(3)? }))?.collect::<rusqlite::Result<_>>()?)
+        let mut stmt = self.db.prepare_cached(&format!("SELECT {PLAY_COLUMNS} FROM plays WHERE started_at >= ?1 ORDER BY started_at, id"))?;
+        Ok(stmt.query_map([since], play_row)?.collect::<rusqlite::Result<_>>()?)
     }
 
     /// A page of the history, newest first: about `limit` plays started before `before` (unix s; None: the newest). Plays
     /// of the page's last second all come with it, so the next page (before that second) misses none.
     pub fn plays_before(&self, before: Option<i64>, limit: u32) -> Result<Vec<Play>> {
-        let mut stmt = self.db.prepare_cached(
-            "SELECT track_id, started_at, listened_ms, completed FROM plays
+        let mut stmt = self.db.prepare_cached(&format!(
+            "SELECT {PLAY_COLUMNS} FROM plays
              WHERE started_at < ?1 AND started_at >= coalesce((SELECT started_at FROM plays WHERE started_at < ?1 ORDER BY started_at DESC LIMIT 1 OFFSET ?2), -9223372036854775807)
-             ORDER BY started_at DESC, id DESC",
-        )?;
+             ORDER BY started_at DESC, id DESC"
+        ))?;
         let last = i64::from(limit.max(1)) - 1;
-        Ok(stmt.query_map([before.unwrap_or(i64::MAX), last], |r| Ok(Play { track_id: r.get(0)?, started_at: r.get(1)?, listened_ms: r.get(2)?, completed: r.get(3)? }))?.collect::<rusqlite::Result<_>>()?)
+        Ok(stmt.query_map([before.unwrap_or(i64::MAX), last], play_row)?.collect::<rusqlite::Result<_>>()?)
     }
 
     /// Per track: listens (full ones, or 30 s heard) and the last start. For "Most played" / "Recently played" sorts.
@@ -170,7 +193,7 @@ impl Library {
         let mut out: HashMap<i64, TasteSignal> = HashMap::new();
         let blank = |id| TasteSignal { id, plays_decayed: 0.0, plays_long: 0.0, last_played: 0, skips_recent: 0, liked: false, less: false, never: false, hours: 0, replays: 0, near: Vec::new() };
         let mut stmt = self.db.prepare_cached("SELECT p.track_id, p.started_at, p.listened_ms, p.completed, t.duration_ms FROM plays p JOIN tracks t ON t.id = p.track_id ORDER BY p.started_at")?;
-        let rows = stmt.query_map([], |r| Ok((Play { track_id: r.get(0)?, started_at: r.get(1)?, listened_ms: r.get(2)?, completed: r.get(3)? }, r.get::<_, Option<u32>>(4)?)))?;
+        let rows = stmt.query_map([], |r| Ok((Play { track_id: r.get(0)?, started_at: r.get(1)?, listened_ms: r.get(2)?, completed: r.get(3)?, ..Default::default() }, r.get::<_, Option<u32>>(4)?)))?;
         // Song → song heard next to it → times; the last listen heard (finished or 30 s), with its start.
         let mut links: HashMap<i64, HashMap<i64, u32>> = HashMap::new();
         let mut prev: Option<(i64, i64)> = None;
@@ -306,11 +329,27 @@ mod tests {
     }
 
     #[test]
+    fn a_play_keeps_where_it_came_from_or_none() -> Result<()> {
+        let lib = Library::in_memory()?;
+        let song = lib.upsert_track(&crate::model::Track { title: "Song".into(), artist: "Artist".into(), ..Default::default() })?;
+        let bare = Play { track_id: song, started_at: 10, listened_ms: 1000, ..Default::default() };
+        let sourced = Play { started_at: 20, from_kind: Some("album".into()), from_name: Some("Harbour".into()), ..bare.clone() };
+        let listed = Play { started_at: 30, from_kind: Some("playlist".into()), from_id: Some(7), ..bare.clone() };
+        for play in [&bare, &sourced, &listed] {
+            lib.record_play(play)?;
+        }
+        assert_eq!(lib.plays()?, [bare.clone(), sourced.clone(), listed.clone()]);
+        assert_eq!(lib.plays_since(20)?, [sourced.clone(), listed.clone()]);
+        assert_eq!(lib.plays_before(None, 10)?, [listed, sourced, bare]);
+        Ok(())
+    }
+
+    #[test]
     fn records_plays_and_prefs() -> Result<()> {
         let lib = Library::in_memory()?;
         let a = track(&lib, "A", Source::Youtube, "a");
-        lib.record_play(&Play { track_id: a, started_at: 20, listened_ms: 1000, completed: false })?;
-        lib.record_play(&Play { track_id: a, started_at: 10, listened_ms: 200_000, completed: true })?;
+        lib.record_play(&Play { track_id: a, started_at: 20, listened_ms: 1000, completed: false, ..Default::default() })?;
+        lib.record_play(&Play { track_id: a, started_at: 10, listened_ms: 200_000, completed: true, ..Default::default() })?;
         assert_eq!(lib.plays()?.iter().map(|p| p.started_at).collect::<Vec<_>>(), [10, 20]);
         assert_eq!(lib.plays_since(15)?.iter().map(|p| p.started_at).collect::<Vec<_>>(), [20]);
         // 1 s listen doesn't count, the full one does; last start is the latest.
@@ -320,7 +359,7 @@ mod tests {
         assert_eq!(lib.prefs()?[&a], Pref::Never);
         lib.set_pref(a, None)?;
         assert!(lib.prefs()?.is_empty());
-        assert!(lib.record_play(&Play { track_id: 999, started_at: 1, listened_ms: 1, completed: true }).is_err(), "unknown track");
+        assert!(lib.record_play(&Play { track_id: 999, started_at: 1, listened_ms: 1, completed: true, ..Default::default() }).is_err(), "unknown track");
         lib.clear_history()?;
         assert!(lib.plays()?.is_empty());
         Ok(())
@@ -331,7 +370,7 @@ mod tests {
         let lib = Library::in_memory()?;
         let song = track(&lib, "a", Source::Youtube, "a");
         for started_at in [10, 20, 30, 30, 40] {
-            lib.record_play(&Play { track_id: song, started_at, listened_ms: 1000, completed: false })?;
+            lib.record_play(&Play { track_id: song, started_at, listened_ms: 1000, completed: false, ..Default::default() })?;
         }
         let page = |before| lib.plays_before(before, 2).map(|plays| plays.iter().map(|p| p.started_at).collect::<Vec<_>>());
         assert_eq!(page(None)?, [40, 30, 30]);
@@ -348,7 +387,7 @@ mod tests {
         let (a, b, c, d) = (track(&lib, "A", Source::Youtube, "a"), track(&lib, "B", Source::Youtube, "b"), track(&lib, "C", Source::Youtube, "c"), track(&lib, "D", Source::Youtube, "d"));
         // A: a full listen now, one 30 days ago (half the weight), two recent skips, an old one (90 days).
         for (at, ms, done) in [(now - 5, 200_000, true), (now - 30 * 86_400, 200_000, true), (now - 10, 5_000, false), (now - 86_400, 29_000, false), (now - 90 * 86_400, 1_000, false)] {
-            lib.record_play(&Play { track_id: a, started_at: at, listened_ms: ms, completed: done })?;
+            lib.record_play(&Play { track_id: a, started_at: at, listened_ms: ms, completed: done, ..Default::default() })?;
         }
         lib.set_pref(b, Some(Pref::Never))?;
         lib.set_pref(c, Some(Pref::Less))?;
@@ -379,7 +418,7 @@ mod tests {
         let now = 200 * 86_400 + 12 * 3600;
         // 10:30 UTC two days ago, finished: with a +1 h offset that is local hour 11. A skip at 03:00 and a play 100 days ago leave no hour.
         for (at, ms, done) in [(now - 2 * 86_400 - 5_400, 200_000, true), (now - 86_400 - 9 * 3600, 5_000, false), (now - 100 * 86_400, 200_000, true)] {
-            lib.record_play(&Play { track_id: a, started_at: at, listened_ms: ms, completed: done })?;
+            lib.record_play(&Play { track_id: a, started_at: at, listened_ms: ms, completed: done, ..Default::default() })?;
         }
         let s = lib.taste_signals(now, 3600)?.into_iter().find(|s| s.id == a).unwrap();
         assert_eq!(s.hours, 1 << 11);
@@ -392,8 +431,8 @@ mod tests {
         let [a, b, c, d, e] = ["a", "b", "c", "d", "e"].map(|k| track(&lib, k, Source::Youtube, k));
         let now = 100 * 86_400;
         // A and B back and forth (4 links), A and C (2), then A, a skip of D, E: A goes with E, D with nobody. An hour later, B: no link to E.
-        let heard = |id, at| Play { track_id: id, started_at: at, listened_ms: 200_000, completed: true };
-        for p in [heard(a, 0), heard(b, 200), heard(a, 400), heard(b, 600), heard(a, 800), heard(c, 1000), heard(a, 1200), Play { track_id: d, started_at: 1400, listened_ms: 3_000, completed: false }, heard(e, 1420), heard(b, 1420 + 3600)] {
+        let heard = |id, at| Play { track_id: id, started_at: at, listened_ms: 200_000, completed: true, ..Default::default() };
+        for p in [heard(a, 0), heard(b, 200), heard(a, 400), heard(b, 600), heard(a, 800), heard(c, 1000), heard(a, 1200), Play { track_id: d, started_at: 1400, listened_ms: 3_000, completed: false, ..Default::default() }, heard(e, 1420), heard(b, 1420 + 3600)] {
             lib.record_play(&Play { started_at: now - 10_000 + p.started_at, ..p })?;
         }
         let got = lib.taste_signals(now, 0)?;
@@ -410,9 +449,9 @@ mod tests {
         let lib = Library::in_memory()?;
         let [a, b, c] = ["a", "b", "c"].map(|k| track(&lib, k, Source::Youtube, k));
         let now = 100 * 86_400;
-        let heard = |id, at| Play { track_id: id, started_at: now - at, listened_ms: 200_000, completed: true };
+        let heard = |id, at| Play { track_id: id, started_at: now - at, listened_ms: 200_000, completed: true, ..Default::default() };
         // A: heard, again 3 h later (a replay), again 3 days later (not within a day). B: heard twice 2 days apart. C: a skip then a full listen.
-        for p in [heard(a, 5 * 86_400), heard(a, 5 * 86_400 - 10_800), heard(a, 2 * 86_400), heard(b, 9 * 86_400), heard(b, 7 * 86_400), Play { track_id: c, started_at: now - 3_000, listened_ms: 2_000, completed: false }, heard(c, 2_900)] {
+        for p in [heard(a, 5 * 86_400), heard(a, 5 * 86_400 - 10_800), heard(a, 2 * 86_400), heard(b, 9 * 86_400), heard(b, 7 * 86_400), Play { track_id: c, started_at: now - 3_000, listened_ms: 2_000, completed: false, ..Default::default() }, heard(c, 2_900)] {
             lib.record_play(&p)?;
         }
         let got = lib.taste_signals(now, 0)?;
@@ -426,8 +465,8 @@ mod tests {
         let lib = Library::in_memory()?;
         let [a, b, c] = ["a", "b", "c"].map(|k| track(&lib, k, Source::Youtube, k));
         let now = 100 * 86_400;
-        let heard = |id, at| Play { track_id: id, started_at: now - 100_000 + at, listened_ms: 200_000, completed: true };
-        let skipped = |id, at| Play { track_id: id, started_at: now - 100_000 + at, listened_ms: 3_000, completed: false };
+        let heard = |id, at| Play { track_id: id, started_at: now - 100_000 + at, listened_ms: 200_000, completed: true, ..Default::default() };
+        let skipped = |id, at| Play { track_id: id, started_at: now - 100_000 + at, listened_ms: 3_000, completed: false, ..Default::default() };
         // A and B go together twice (B heard right after A), A and C once. Then B is skipped right after A: once, B stays; a second time, B goes.
         let mut plays = vec![heard(a, 0), heard(b, 300), heard(a, 1000), heard(b, 1300), heard(a, 2000), heard(c, 2300), heard(a, 3000), skipped(b, 3300)];
         for p in &plays {
@@ -448,7 +487,7 @@ mod tests {
     fn ratings_come_with_the_stats_and_outlive_cleared_history() -> Result<()> {
         let lib = Library::in_memory()?;
         let (a, b) = (track(&lib, "A", Source::Youtube, "a"), track(&lib, "B", Source::Youtube, "b"));
-        lib.record_play(&Play { track_id: a, started_at: 20, listened_ms: 200_000, completed: true })?;
+        lib.record_play(&Play { track_id: a, started_at: 20, listened_ms: 200_000, completed: true, ..Default::default() })?;
         lib.set_rating(a, 9)?;
         lib.set_rating(b, 4)?;
         let stats = lib.play_stats()?;
@@ -470,8 +509,8 @@ mod tests {
         let a = lib.upsert_track(&song(Some("AAAAA0000001"), &[(Source::Youtube, "y")]))?;
         let b = lib.upsert_track(&song(Some("BBBBB0000002"), &[(Source::Apple, "1")]))?;
         assert_ne!(a, b);
-        lib.record_play(&Play { track_id: a, started_at: 1, listened_ms: 1, completed: true })?;
-        lib.record_play(&Play { track_id: b, started_at: 2, listened_ms: 1, completed: true })?;
+        lib.record_play(&Play { track_id: a, started_at: 1, listened_ms: 1, completed: true, ..Default::default() })?;
+        lib.record_play(&Play { track_id: b, started_at: 2, listened_ms: 1, completed: true, ..Default::default() })?;
         lib.set_pref(b, Some(Pref::Less))?;
         lib.upsert_track(&song(None, &[(Source::Youtube, "y"), (Source::Apple, "1")]))?;
         assert_eq!(lib.plays()?.iter().map(|p| p.track_id).collect::<Vec<_>>(), [a, a]);

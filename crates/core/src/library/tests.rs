@@ -76,7 +76,7 @@ fn a_partial_read_of_a_server_drops_nothing() -> Result<()> {
     let lib = Library::in_memory()?;
     lib.replace_server("s1", &served("s1", 3), true)?;
     let played = lib.tracks()?.into_iter().find(|t| t.track.ids.get(&Source::Server).is_some_and(|id| id == "s1:tr-2")).unwrap().id;
-    lib.record_play(&crate::history::Play { track_id: played, started_at: 1, listened_ms: 200_000, completed: true })?;
+    lib.record_play(&crate::history::Play { track_id: played, started_at: 1, listened_ms: 200_000, completed: true, ..Default::default() })?;
     // Albums failed to come: only the first song read. The others stay, with their plays.
     assert_eq!(lib.replace_server("s1", &served("s1", 1), false)?, 3);
     assert_eq!(lib.tracks()?.len(), 3);
@@ -1041,7 +1041,7 @@ fn a_library_from_before_chapters_gains_their_column_and_keeps_its_songs() -> Re
     // As version 25 left it.
     let old = Library::open(&path)?;
     old.upsert_track(&song(1))?;
-    old.db.execute_batch("DROP TRIGGER temp.song_set; ALTER TABLE tracks DROP COLUMN chapters; PRAGMA user_version = 25;")?;
+    old.db.execute_batch(&format!("DROP TRIGGER temp.song_set; {BEFORE_V27} ALTER TABLE tracks DROP COLUMN chapters; PRAGMA user_version = 25;"))?;
     drop(old);
     let lib = Library::open(&path)?;
     assert_eq!(lib.db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))?, SCHEMA_VERSION);
@@ -1049,6 +1049,9 @@ fn a_library_from_before_chapters_gains_their_column_and_keeps_its_songs() -> Re
     assert_eq!(lib.tracks()?.len(), 1);
     Ok(())
 }
+
+/// Takes today's library back before v27: a play without where it came from.
+const BEFORE_V27: &str = "ALTER TABLE plays DROP COLUMN from_kind; ALTER TABLE plays DROP COLUMN from_id; ALTER TABLE plays DROP COLUMN from_name;";
 
 /// What an older library holds, read the same way before and after: each query's rows as one text.
 fn held(db: &Connection, queries: &[&str]) -> Result<Vec<String>> {
@@ -1077,12 +1080,12 @@ fn keeps_everything_from(version: i64, downgrade: &str, queries: &[&str]) -> Res
     let (first, added) = (library.upsert_track(&song(1))?, library.upsert_track(&song(9))?);
     library.edit_playlist(PlaylistEdit::Add { id: list, track_ids: vec![added] })?;
     library.add_pending_push(list, &[added])?;
-    library.record_play(&crate::history::Play { track_id: first, started_at: 100, listened_ms: 200_000, completed: true })?;
+    library.record_play(&crate::history::Play { track_id: first, started_at: 100, listened_ms: 200_000, completed: true, ..Default::default() })?;
     library.set_pref(first, Some(crate::history::Pref::Less))?;
     library.set_rating(added, 8)?;
     drop(library);
     let old = Connection::open(&path)?;
-    old.execute_batch(&format!("{downgrade} PRAGMA user_version = {version};"))?;
+    old.execute_batch(&format!("{BEFORE_V27} {downgrade} PRAGMA user_version = {version};"))?;
     let before = held(&old, queries)?;
     assert!(before.iter().all(|rows| !rows.is_empty()), "a fixture with nothing to keep: {before:?}");
     drop(old);
@@ -1091,6 +1094,14 @@ fn keeps_everything_from(version: i64, downgrade: &str, queries: &[&str]) -> Res
     assert_eq!(held(&library.db, queries)?, before);
     // The folder goes with `dir`: the open library is only read from here on.
     Ok(library)
+}
+
+#[test]
+fn a_version_26_library_gains_where_a_play_came_from_and_keeps_its_plays() -> Result<()> {
+    let library = keeps_everything_from(26, "", &KEPT)?;
+    let play = library.plays()?.remove(0);
+    assert_eq!((play.listened_ms, play.from_kind, play.from_id, play.from_name), (200_000, None, None, None));
+    Ok(())
 }
 
 #[test]
@@ -1369,7 +1380,7 @@ fn changes_follow_likes_adds_edits_and_removals() -> Result<()> {
     // Seen again, nothing new: nothing logged. A play: only the play counts to read again.
     lib.upsert_track(&song(3))?;
     assert_eq!(lib.take_changes(1000)?, Some(Changes::default()));
-    lib.record_play(&crate::history::Play { track_id: a, started_at: 1, listened_ms: 1000, completed: false })?;
+    lib.record_play(&crate::history::Play { track_id: a, started_at: 1, listened_ms: 1000, completed: false, ..Default::default() })?;
     assert_eq!(lib.take_changes(1000)?, Some(Changes { history: true, ..Default::default() }));
     // Another source for a song, a rename, an unlike, a playlist gone.
     patched_equals_whole(&lib, || lib.upsert_track(&Track { ids: BTreeMap::from([(Source::Spotify, "s2".into())]), ..song(2) }))?;
@@ -1535,7 +1546,7 @@ fn per_song_statements_skip_whole_scans_at_50k_songs() -> Result<()> {
     op!("upsert, known", lib.upsert_track(&scale_song(20_001))?);
     let fresh = Track { title: "Brand New".into(), artist: "Someone".into(), ids: BTreeMap::from([(Source::Youtube, "ytnew".into())]), ..Default::default() };
     let fresh = op!("upsert, new", lib.upsert_track(&fresh)?);
-    op!("record a play", lib.record_play(&Play { track_id: 20_000, started_at: now, listened_ms: 200_000, completed: true })?);
+    op!("record a play", lib.record_play(&Play { track_id: 20_000, started_at: now, listened_ms: 200_000, completed: true, ..Default::default() })?);
     op!("rate", lib.set_rating(20_000, 8)?);
     op!("bookmark", lib.add_bookmark(20_000, 60_000, "", now)?);
     op!("bookmarks", lib.bookmarks(20_000)?);

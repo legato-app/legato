@@ -154,7 +154,7 @@ mod tests {
     fn library() -> (Vec<LibraryTrack>, Vec<Play>) {
         let artists = ["Alpha", "Alpha", "Bravo", "Bravo", "Charlie", "Charlie", "Delta"];
         let tracks = artists.iter().enumerate().map(|(i, a)| t(i as i64 + 1, a)).collect();
-        let play = |id: i64, day: i64| Play { track_id: id, started_at: NOW - day * 86_400 + id * 240, listened_ms: 200_000, completed: true };
+        let play = |id: i64, day: i64| Play { track_id: id, started_at: NOW - day * 86_400 + id * 240, listened_ms: 200_000, completed: true, ..Default::default() };
         let plays = vec![play(7, 9), play(1, 5), play(3, 5), play(4, 3), play(5, 3)];
         (tracks, plays)
     }
@@ -192,7 +192,7 @@ mod tests {
         let (mut tracks, mut plays) = library();
         // A second way Alpha → Charlie through Echo, met once only.
         tracks.push(t(8, "Echo"));
-        plays.extend([Play { track_id: 1, started_at: NOW - 20 * 86_400, listened_ms: 200_000, completed: true }, Play { track_id: 8, started_at: NOW - 20 * 86_400 + 240, listened_ms: 200_000, completed: true }, Play { track_id: 5, started_at: NOW - 30 * 86_400, listened_ms: 200_000, completed: true }, Play { track_id: 8, started_at: NOW - 30 * 86_400 + 240, listened_ms: 200_000, completed: true }]);
+        plays.extend([Play { track_id: 1, started_at: NOW - 20 * 86_400, listened_ms: 200_000, completed: true, ..Default::default() }, Play { track_id: 8, started_at: NOW - 20 * 86_400 + 240, listened_ms: 200_000, completed: true, ..Default::default() }, Play { track_id: 5, started_at: NOW - 30 * 86_400, listened_ms: 200_000, completed: true, ..Default::default() }, Play { track_id: 8, started_at: NOW - 30 * 86_400 + 240, listened_ms: 200_000, completed: true, ..Default::default() }]);
         plays.sort_by_key(|p| p.started_at);
         let prefs = HashMap::from([(3, Pref::Never)]);
         let walk = artist_path(&input(&tracks, &plays, &prefs), "Alpha", "Charlie").unwrap();

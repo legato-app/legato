@@ -49,7 +49,7 @@ mod tests {
     #[test]
     fn recent_plays_keep_their_order_and_drop_songs_gone() {
         let songs = library();
-        let play = |track_id: i64, started_at: i64| Play { track_id, started_at, listened_ms: 1, completed: true };
+        let play = |track_id: i64, started_at: i64| Play { track_id, started_at, listened_ms: 1, completed: true, ..Default::default() };
         let plays = [play(songs[0].id, 30), play(9999, 20), play(songs[1].id, 10)];
         assert_eq!(recent_plays(&plays, &songs).iter().map(|(play, _)| play.started_at).collect::<Vec<_>>(), [30, 10]);
     }

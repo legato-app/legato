@@ -969,7 +969,7 @@ mod tests {
     }
 
     fn play(id: i64, at: i64, completed: bool) -> Play {
-        Play { track_id: id, started_at: at, listened_ms: if completed { 200_000 } else { 5_000 }, completed }
+        Play { track_id: id, started_at: at, listened_ms: if completed { 200_000 } else { 5_000 }, completed, ..Default::default() }
     }
 
     /// Artists A, B (ids 1..=6) listened together on day -2; C, D (ids 7..=12) together on day -1.
@@ -1038,7 +1038,7 @@ mod tests {
         let (tracks, plays, old) = then_and_now();
         let playlists = [old.clone()];
         // One listen of each new artist, three weeks ago: under the floor, still what is played now.
-        let light: Vec<Play> = plays.iter().filter(|p| p.track_id <= 12).copied().chain([play(101, NOW - 21 * DAY, true), play(107, NOW - 21 * DAY + 600, true)]).collect();
+        let light: Vec<Play> = plays.iter().filter(|p| p.track_id <= 12).cloned().chain([play(101, NOW - 21 * DAY, true), play(107, NOW - 21 * DAY + 600, true)]).collect();
         let input = Input { tracks: &tracks, plays: &light, playlists: &playlists, saved: &[], liked: &old, prefs: &HashMap::new(), now: NOW, utc_offset: 0, seed: 3, found: &[] };
         let daily: Vec<Mix> = mixes(&input).into_iter().filter(|m| m.kind == "daily").collect();
         assert!(!daily.is_empty(), "a light listener gets one");
@@ -1058,13 +1058,13 @@ mod tests {
         let now_mix = moment(&plays).expect("six recent songs make it");
         assert!(now_mix.track_ids.iter().all(|id| *id >= 11), "{:?}", now_mix.track_ids);
         // Only three recent songs: no mix, rather than one filled with the old ones.
-        let few: Vec<Play> = plays.iter().filter(|p| p.track_id <= 3 || p.track_id <= 13).copied().collect();
+        let few: Vec<Play> = plays.iter().filter(|p| p.track_id <= 3 || p.track_id <= 13).cloned().collect();
         assert!(moment(&few).is_none(), "too little recent history");
     }
 
     #[test]
     fn weights_and_decay() {
-        let w = |completed, listened_ms, length| play_weight(&Play { track_id: 1, started_at: 0, listened_ms, completed }, length);
+        let w = |completed, listened_ms, length| play_weight(&Play { track_id: 1, started_at: 0, listened_ms, completed, ..Default::default() }, length);
         assert!(w(true, 200_000, None) > w(false, 60_000, None) && w(false, 60_000, None) > 0.0 && w(false, 5_000, None) < 0.0);
         // More of the song heard, more weight; earlier skip, worse; one skip stays above the floor.
         assert!(w(false, 150_000, Some(200_000)) > w(false, 40_000, Some(200_000)) && w(false, 40_000, Some(200_000)) > 0.0);
@@ -1438,7 +1438,7 @@ mod tests {
         assert!(m.track_ids.iter().all(|id| *id <= 10), "{m:?}");
         // The same songs as Fridays: no second mix of them.
         assert!(out.iter().all(|m| m.id != "weekday"), "{out:?}");
-        let once: Vec<Play> = plays.iter().copied().filter(|p| p.track_id > 10 || p.track_id % 2 == 0).collect();
+        let once: Vec<Play> = plays.iter().cloned().filter(|p| p.track_id > 10 || p.track_id % 2 == 0).collect();
         assert!(run(&tracks, &once, &HashMap::new(), 1).iter().all(|m| m.id != "daylist"));
     }
 
@@ -1455,7 +1455,7 @@ mod tests {
         let m = out.iter().find(|m| m.id == "weekday").unwrap_or_else(|| panic!("{out:?}"));
         assert_eq!((m.title.as_str(), m.kind), ("Your Fridays", "moment"));
         assert!(m.track_ids.iter().all(|id| *id <= 10), "{m:?}");
-        let once: Vec<Play> = plays.iter().copied().filter(|p| p.track_id > 10 || p.track_id % 2 == 0).collect();
+        let once: Vec<Play> = plays.iter().cloned().filter(|p| p.track_id > 10 || p.track_id % 2 == 0).collect();
         assert!(run(&tracks, &once, &HashMap::new(), 1).iter().all(|m| m.id != "weekday"));
     }
 

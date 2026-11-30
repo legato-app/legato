@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS settings (
 ";
 
 /// Schema version this code writes (user_version after migrations).
-pub const SCHEMA_VERSION: i64 = 26;
+pub const SCHEMA_VERSION: i64 = 27;
 
 /// The library was made by a newer version of the app.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -570,6 +570,10 @@ impl Library {
         if lib.db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? < 26 {
             // v26: how many chapters a local .m4a holds (audiobooks), filled by the next scan.
             lib.db.execute_batch("BEGIN; ALTER TABLE tracks ADD COLUMN chapters INTEGER; PRAGMA user_version = 26; COMMIT;")?;
+        }
+        if lib.db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? < 27 {
+            // v27: where a play's queue was started from (History's "From …"). Older plays stay without.
+            lib.db.execute_batch("BEGIN; ALTER TABLE plays ADD COLUMN from_kind TEXT; ALTER TABLE plays ADD COLUMN from_id INTEGER; ALTER TABLE plays ADD COLUMN from_name TEXT; PRAGMA user_version = 27; COMMIT;")?;
         }
         lib.db.execute_batch(CHANGE_LOG)?;
         // Statements on logged tables compile their triggers too: kept, not rebuilt per call.

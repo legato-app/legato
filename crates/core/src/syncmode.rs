@@ -1224,7 +1224,7 @@ mod tests {
         let x = a.upsert_track(&song("X", "x1"))?;
         let gym = a.edit_playlist(PlaylistEdit::Create { name: "Gym".into() })?.unwrap();
         a.edit_playlist(PlaylistEdit::Add { id: gym, track_ids: vec![x] })?;
-        a.record_play(&Play { track_id: x, started_at: 1_000, listened_ms: 60_000, completed: true })?;
+        a.record_play(&Play { track_id: x, started_at: 1_000, listened_ms: 60_000, completed: true, ..Default::default() })?;
         a.save_playlist(Source::Youtube, "PL1", "Imported", &[song("Y", "y1")])?;
         b.edit_playlist(PlaylistEdit::Create { name: "Chill".into() })?;
 
@@ -1492,7 +1492,7 @@ mod tests {
         let id = |name: &str| b.find(&from_spotify(name)).map(|found| found.unwrap());
         let mine = b.edit_playlist(PlaylistEdit::Create { name: "Mine".into() })?.unwrap();
         b.edit_playlist(PlaylistEdit::Add { id: mine, track_ids: vec![id("listed")?] })?;
-        b.record_play(&Play { track_id: id("played")?, started_at: 2_000, listened_ms: 1, completed: true })?;
+        b.record_play(&Play { track_id: id("played")?, started_at: 2_000, listened_ms: 1, completed: true, ..Default::default() })?;
         b.set_rating(id("rated")?, 8)?;
         std::thread::sleep(std::time::Duration::from_millis(5));
         a.remove_spotify_imports()?;
@@ -1642,7 +1642,7 @@ mod tests {
         assert!(b.prefs()?.is_empty());
         // A play on B, then history cleared on A later: gone from B too.
         let zb = b.tracks()?[0].id;
-        b.record_play(&Play { track_id: zb, started_at: 2_000, listened_ms: 1, completed: false })?;
+        b.record_play(&Play { track_id: zb, started_at: 2_000, listened_ms: 1, completed: false, ..Default::default() })?;
         a.clear_history()?;
         b.merge(&snap(&a))?;
         assert!(b.plays()?.is_empty());
@@ -1883,20 +1883,20 @@ mod tests {
         {
             let old = Library::open(&file)?;
             let kept = old.upsert_track(&song("Kept", "k1"))?;
-            old.record_play(&Play { track_id: kept, started_at: 1_000, listened_ms: 60_000, completed: true })?;
-            old.record_play(&Play { track_id: kept, started_at: 2_000, listened_ms: 60_000, completed: true })?;
+            old.record_play(&Play { track_id: kept, started_at: 1_000, listened_ms: 60_000, completed: true, ..Default::default() })?;
+            old.record_play(&Play { track_id: kept, started_at: 2_000, listened_ms: 60_000, completed: true, ..Default::default() })?;
             old.save_playlist(Source::Youtube, "PLshared", "Shared", &[song("Kept", "k1")])?;
             old.save_playlist(Source::Youtube, "PLold", "Only in the backup", &[song("Old", "o1")])?;
             old.save_playlist(Source::Youtube, "RDmix", "A made-up mix", &[song("Mixed", "m1")])?;
             old.save_ui_settings(&serde_json::json!({ "theme": "custom-night", "customThemes": [{ "id": "custom-night" }], "zoom": 150 }), 10)?;
             // An older app's schema (v25): brought up to date in a copy only.
-            old.db.execute_batch("DROP TRIGGER temp.song_set; ALTER TABLE tracks DROP COLUMN chapters; PRAGMA user_version = 25;")?;
+            old.db.execute_batch("DROP TRIGGER temp.song_set; ALTER TABLE plays DROP COLUMN from_kind; ALTER TABLE plays DROP COLUMN from_id; ALTER TABLE plays DROP COLUMN from_name; ALTER TABLE tracks DROP COLUMN chapters; PRAGMA user_version = 25;")?;
         }
         let before = std::fs::read(&file)?;
 
         let library = Library::open(dir.join("library.db"))?;
         let here = library.upsert_track(&song("Here", "h1"))?;
-        library.record_play(&Play { track_id: here, started_at: 5_000, listened_ms: 60_000, completed: true })?;
+        library.record_play(&Play { track_id: here, started_at: 5_000, listened_ms: 60_000, completed: true, ..Default::default() })?;
         // Older here than in the backup, and shorter on purpose: it stays as it is.
         library.save_playlist(Source::Youtube, "PLshared", "Shared, renamed here", &[song("Here", "h1")])?;
         library.db.execute("UPDATE playlists SET updated = 1", [])?;

@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { api } from '../../shared/api'
 import { closeBlind, openBlind } from '../blind/blindOpen'
+import { playSource } from './fromLabel'
 import { endListen, onListenEnd, progress, session, startListen, toPlay } from './listens'
 
 vi.mock('@tauri-apps/api/core', () => ({ convertFileSrc: (p: string) => p, invoke: vi.fn(async () => undefined) }))
@@ -14,6 +15,29 @@ it('records completes, skips, ignores stray clicks', () => {
   // Seeked near the end and listened out: complete.
   expect(toPlay(listen(20_000, 185_000), false)).toMatchObject({ completed: true })
   expect(toPlay(listen(20_000, 185_000, null), false)).toMatchObject({ completed: false })
+})
+
+it('a play carries where its queue was started when first heard, whatever plays by its end', () => {
+  const record = vi.spyOn(api, 'recordPlay')
+  record.mockClear()
+  let queue = playSource('songs', 'Songs', undefined)
+  startListen(31, 200_000, false, () => queue)
+  // A radio names itself just after its first song starts, before anything of it is heard.
+  queue = playSource('radio', 'Harbour radio', undefined)
+  progress(4000)
+  queue = playSource('playlist', 'Road trip', 7)
+  progress(8000)
+  endListen(false)
+  expect(record.mock.calls[0][0]).toMatchObject({ trackId: 31, fromKind: 'radio', fromName: 'Harbour radio' })
+  expect(record.mock.calls[0][0].fromId).toBeUndefined()
+  record.mockClear()
+})
+
+it('keeps a playlist by its id, a list by its name, the rest by kind alone', () => {
+  expect(playSource('playlist', 'Road trip', 7)).toEqual({ fromKind: 'playlist', fromId: 7 })
+  expect(playSource('album', 'Harbour', undefined)).toEqual({ fromKind: 'album', fromName: 'Harbour' })
+  expect(playSource('dj', 'Auto-DJ', undefined)).toEqual({ fromKind: 'dj' })
+  expect(playSource(undefined, undefined, undefined)).toEqual({})
 })
 
 it('a blind test’s snippets are never plays, the song heard before it still is', () => {

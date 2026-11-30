@@ -12,7 +12,7 @@ import { insertAt, keepQueued, moveInOrder, nextIndex, playOrder, queued, tooLon
 import { moveToSlot } from '../../shared/order'
 import { offered } from '../../shared/liteCuts'
 import { keepParts, partIn, partOf, partRows } from './videoParts'
-import { contextOf, type FromKind } from './fromLabel'
+import { contextOf, playSource, type FromKind } from './fromLabel'
 import { lowRated, type Variety } from './score'
 import { RECENT_S, shapedOrder, SHARP, shuffleWeight, smartOrder, steered } from './shuffle'
 import { primaryArtist } from '../library/filter'
@@ -657,6 +657,12 @@ function skipFailed(trackId: number | undefined, why: string, cause: string) {
   p.step(1)
 }
 
+/** Where the queue now playing was started, for the play it records. */
+function queueSource() {
+  const { fromKind, from, fromId } = usePlayer.getState()
+  return playSource(fromKind, from, fromId)
+}
+
 /** The page a queue is played from, for Up next's "Then from …" and Now Playing's "From …". */
 function contextName() {
   const { view, playlists } = useStore.getState()
@@ -781,7 +787,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     // Watch page belongs to one video: anything else plays elsewhere.
     if (how !== 'youtube') closeWatch()
     // A catalog song: no history (not in the library), only this session's verdict (its skip steers the picks).
-    startListen(t.id, t.durationMs, isRemote(t))
+    startListen(t.id, t.durationMs, isRemote(t), queueSource)
     const base: NowPlaying = { title: t.title, artist: t.artist, trackId: t.id, via: how }
     // A part of a split video starts where it does; times stay the video's, so its length is the video's (known once
     // the same video plays on, else from YouTube's first report: a part's own length would end it at once).
@@ -1134,7 +1140,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     const i = s.path && now?.trackId ? list.findIndex((t, j) => j >= index && (t.ids.local === s.path || (!!t.ids.server && SERVER_PATH + t.ids.server === s.path))) : -1
     if (i > index) {
       endListen(true)
-      startListen(list[i].id, s.durationMs)
+      startListen(list[i].id, s.durationMs, false, queueSource)
       // The run moved on: the engine learns the silences and gains of the songs now ahead of it.
       void prepareLocal(localPaths(list.slice(i, i + 4)))
     }

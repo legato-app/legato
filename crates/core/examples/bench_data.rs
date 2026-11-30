@@ -94,7 +94,7 @@ fn main() -> Result<()> {
     let now = now_ms() / 1000;
     for j in 0..PLAYS {
         let track_id = ids[(j * j + 7 * j) % ids.len()];
-        lib.record_play(&Play { track_id, started_at: now - 1700 * j as i64, listened_ms: 30_000 + (j as u32 % 7) * 20_000, completed: j % 3 != 0 })?;
+        lib.record_play(&Play { track_id, started_at: now - 1700 * j as i64, listened_ms: 30_000 + (j as u32 % 7) * 20_000, completed: j % 3 != 0, ..Default::default() })?;
     }
     println!("{songs} songs, {PLAYLISTS} playlists, {PLAYS} plays in {}", dir.display());
     Ok(())

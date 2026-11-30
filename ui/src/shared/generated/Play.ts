@@ -3,4 +3,17 @@
 /**
  * One listen. `started_at` = unix seconds.
  */
-export type Play = { trackId: number, startedAt: number, listenedMs: number, completed: boolean, };
+export type Play = { trackId: number, startedAt: number, listenedMs: number, completed: boolean, 
+/**
+ * Where the queue was started: the page's kind (the front's `FROM_KINDS`). None: not known (an older play, one from
+ * another PC).
+ */
+fromKind?: string, 
+/**
+ * A playlist's id: its name is read when shown.
+ */
+fromId?: number, 
+/**
+ * An album's, artist's, mix's or radio's name, as it was.
+ */
+fromName?: string, };
