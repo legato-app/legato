@@ -11,8 +11,8 @@
   }
 }
 
-/* A low screen (a phone on its side): headers shrink so a list shows at once. Never a desktop window, which is 480 px
-   tall at least in CSS pixels (600 at the biggest interface size). `useShort()` (shared/phone.ts) is the same height. */
+/* A low screen (a phone on its side): headers shrink so a list shows at once. Never a desktop window: 600 px tall at
+   least, 480 CSS px at the biggest interface size. `useShort()` (shared/phone.ts) is the same height. */
 @custom-variant short {
   @media (height < 420px) {
     @slot;
