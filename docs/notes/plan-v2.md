@@ -90,6 +90,16 @@ batch: the five lines down to "Back in the app"; the others after it.
       (`4eed0f7d`). Done 2026-11-30, not tried for real: to try on Windows (a folder, files, a `.lmix`, a theme, a QR
       image alone, an image from Discord).
 - [x] `S` Vitest include takes `*.test.ts` only: a `*.test.tsx` never runs (`vitest.config.ts:3`). Done 2026-11-30.
+- [ ] `M` Listening rooms over the internet don't work (the owner, 2026-11-30, hearsay: not reproduced). The meeting goes
+      through two public Nostr relays (`relay.damus.io`, `nos.lol`, `crates/connectors/src/roomsignal.rs:23`), then
+      WebRTC straight between the two PCs. Leads, none tested: a relay refusing or rate-limiting the ephemeral kind
+      25473, a NAT that WebRTC can't cross without a TURN server, the 30 s wait (`WAIT`). First: reproduce with two
+      instances (installed + `pnpm dev`) and log which step stops (relay connect, offer sent, answer received, data
+      channel open), each with its own words.
+- [ ] `S` `.ltheme` smaller still (the owner, 2026-11-30). Today: zlib JSON, raw image bytes, an opaque PNG as JPEG 85
+      when smaller (2 902 → 374 bytes without a picture, -25 % with a 300 KB one: the picture is the weight). Next, in
+      order: scale a picture larger than 2560 px down, WebP (or AVIF) instead of JPEG (check the encoder's licence and the
+      app's size), zstd at its highest level for the text part. Videos stay untouched.
 - Plugin manifest in TOML (the owner asked, left the choice to us): no. It is JSON already (`legato.manifest`, the older
   `plugin.json`), natural next to a JavaScript plugin, and both formats would have to be read for good.
 
