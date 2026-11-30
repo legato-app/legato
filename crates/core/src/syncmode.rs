@@ -833,7 +833,10 @@ impl Library {
             )?;
         }
         self.db.execute("DELETE FROM plays WHERE id IN (SELECT id FROM plays ORDER BY started_at DESC LIMIT -1 OFFSET 50000)", [])?;
-        // Where each was started, filled in where this PC doesn't know: a known one is never replaced.
+        // Where each was started, filled in where this PC doesn't know: a known one is never replaced. The lists' ids by
+        // their keys, read once: one file can name a list for thousands of plays.
+        let lists: HashMap<String, i64> = self.db.prepare("SELECT source || ':' || source_id, id FROM playlists")?.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+        let mut fill = self.db.prepare_cached("UPDATE plays SET from_kind = ?3, from_id = ?4, from_name = ?5 WHERE track_id = ?1 AND started_at = ?2 AND from_kind IS NULL")?;
         for (i, started, kind, name) in &s.play_from {
             if started * 1000 < cleared || kind.len() > 20 || name.as_ref().is_some_and(|name| name.chars().count() > 300) {
                 continue;
@@ -841,17 +844,14 @@ impl Library {
             let Some(t) = row(*i, &mut m)? else { continue };
             // A playlist travels by its key: its id here, or nothing yet (a later merge may bring the list).
             let (list, name) = if kind == "playlist" {
-                let Some((source, source_id)) = name.as_deref().and_then(|key| key.split_once(':')) else { continue };
-                let here: Option<i64> = self.db.query_row("SELECT id FROM playlists WHERE source = ?1 AND source_id = ?2", params![source, source_id], |r| r.get(0)).optional()?;
-                if here.is_none() {
-                    continue;
-                }
-                (here, None)
+                let Some(here) = name.as_ref().and_then(|key| lists.get(key)) else { continue };
+                (Some(*here), None)
             } else {
                 (None, name.as_deref())
             };
-            self.db.prepare_cached("UPDATE plays SET from_kind = ?3, from_id = ?4, from_name = ?5 WHERE track_id = ?1 AND started_at = ?2 AND from_kind IS NULL")?.execute(params![t, started, kind, list, name])?;
+            fill.execute(params![t, started, kind, list, name])?;
         }
+        drop(fill);
 
         // 7. Live Editor versions and presets.
         for e in &s.edits {

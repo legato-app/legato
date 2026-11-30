@@ -66,8 +66,8 @@ batch: the five lines down to "Back in the app"; the others after it.
       `fromLabel.ts` `contextOf` already names some places. Done 2026-11-30: kept (schema 27), shown on the History page,
       carried by Sync Mode beside the plays; not seen on a real library.
   - [ ] A deleted playlist's id can be reused, History then shows the new name.
-  - [ ] LOW, performance: at each merge, up to 50,000 UPDATEs and a playlist query not cached per entry. Measure on a
-        big library.
+  - [ ] LOW, performance: at each merge, up to 50,000 UPDATEs. Measure on a big library. The playlist query per entry
+        went (2026-11-30: the keys read once, the UPDATE prepared once).
 - [ ] `S` Connect Spotify: a guide for Exportify per system and device, in pictures (`SpotifyConnect.tsx`, `guides.ts`).
 - [ ] `L` Less text everywhere, the phone first (two asks in one): delete explanations, an icon where a screen loses its
       meaning, reuse labels already translated. Rewriting means 17 translations each: last resort. One screen first, for
