@@ -59,10 +59,23 @@ pub async fn youtube_version(state: &AppState, track: &Track) -> Option<Answer> 
     Some(Answer { song: track.clone(), seen, doubt: Vec::new() })
 }
 
+/// A title or an artist from the UI, bounded.
+fn short_text(text: &str) -> bool {
+    text.chars().count() <= 300
+}
+
+fn ok_text(text: &str) -> bool {
+    !text.trim().is_empty() && short_text(text)
+}
+
+/// Trust boundary: a song from the UI whose text goes into a search. An untagged file's song has no artist.
+fn searchable(song: &Track) -> bool {
+    ok_text(&song.title) && short_text(&song.artist)
+}
+
 /// Trust boundary: a search hit from the UI. Catalog ids only (none yet: a song the Music Detector named without a
 /// catalog link), bounded text, https art.
 pub fn checked_hit(track: Track) -> Result<Track, String> {
-    let ok_text = |s: &str| !s.trim().is_empty() && s.chars().count() <= 300;
     if !ok_text(&track.title) || !ok_text(&track.artist) || track.ids.len() > 8 || track.ids.iter().any(|(s, id)| *s == Source::Local || id.is_empty() || id.len() > 64) {
         return Err("Invalid title".into());
     }
@@ -201,6 +214,9 @@ pub async fn embed_refused(state: State<'_, AppState>, videos: Vec<String>) -> C
 /// from a search or a recommendation isn't in the library.
 #[tauri::command]
 pub async fn alternative_videos(state: State<'_, AppState>, song: Track, exclude: Vec<String>) -> CmdResult<Vec<String>> {
+    if !searchable(&song) {
+        return Err("Invalid title".into());
+    }
     Ok(state.ytm_or_public().other_uploads(&song, &exclude).await)
 }
 
@@ -211,4 +227,19 @@ pub async fn play_preview(state: State<'_, AppState>, id: String, country: Strin
     let bytes = music_connectors::itunes::preview_audio(&p).await.map_err(err)?;
     state.player.send(Command::PlayMemory { label: format!("apple:{id}").into(), bytes: bytes.into() });
     Ok(p.page)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_search_takes_bounded_song_text_only() {
+        let song = |title: &str, artist: &str| Track { title: title.into(), artist: artist.into(), ..Track::default() };
+        assert!(searchable(&song("Paper Lanterns", "Artist")));
+        assert!(searchable(&song(&"é".repeat(300), "")), "300 characters, no artist");
+        assert!(!searchable(&song("  ", "Artist")));
+        assert!(!searchable(&song(&"a".repeat(301), "Artist")));
+        assert!(!searchable(&song("Paper Lanterns", &"a".repeat(301))));
+    }
 }
