@@ -19,7 +19,7 @@ vi.mock('./ArrangeSurfaces', () => ({ ArrangeSurfaces: () => null }))
 vi.mock('./ArrangeHeader', () => ({ HEADER_ART_ID: 'headerArt' }))
 vi.mock('./handles', () => ({ focusOnceDrawn: vi.fn() }))
 vi.mock('./shown', () => ({ ownersShown: () => [], headerHasHandle: () => false }))
-vi.mock('./session', () => ({ useArrange: (select: (s: object) => unknown) => select({ history: { past: [], future: [] } }), hideSurface: vi.fn() }))
+vi.mock('./session', () => ({ useArrange: (select: (s: object) => unknown) => select({ history: { past: [], future: [] } }), hideSurface: vi.fn(), hidePart: vi.fn(), chooseHeader: vi.fn(), arrangeDefault: vi.fn(), discardArrangement: vi.fn(), finishArranging: vi.fn(), undoMove: vi.fn(), redoMove: vi.fn() }))
 vi.mock('../../shared/ui/ContextMenu', () => ({ onMenu: () => () => {}, openMenu }))
 vi.mock('../../shared/ui/Button', () => ({
   Button: (props: ButtonProps) => {
