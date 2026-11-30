@@ -3,7 +3,6 @@ import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrangePart } from '../../app/ArrangePart'
 import { useSettings } from '../../app/settings'
-import { useStore } from '../../app/store'
 import { api, type Source } from '../../shared/api'
 import { formatDuration } from '../../shared/format'
 import { Bar, Knob, RoundButton } from '../../shared/ui/controls'
@@ -36,12 +35,11 @@ import { useLiveSync } from './liveSync'
 import { toggleLike, useLiked } from './like'
 import { locale, tr } from '../../shared/i18n/i18n'
 import { linuxApp, phoneApp } from '../../shared/platform'
-import { takeDrop } from './drop'
+import { takePaths } from './drop'
 import { discordText, takeLink } from '../library/discordDrop'
-import { ownFile, type DropKind } from '../library/dropKinds'
+import { onWindowDragOver, onWindowDrop } from '../library/windowDrop'
 import { pickUp, usePickup } from '../syncmode/pickup'
 import { usePip } from './pipMode'
-import { offered } from '../../shared/liteCuts'
 
 export const clock = (ms: number | null) => formatDuration(ms) || '0:00'
 export const fileFormat = (path?: string) => path?.split('.').pop()?.toUpperCase()
@@ -391,46 +389,29 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
   // Engine plays local files, server songs and previews: poll it.
   const local = now && (now.via === 'local' || now.via === 'server' || now.via === 'preview')
 
-  // Files or folders dropped from Explorer = added (takeDrop). An image alone = read a shared playlist QR code.
+  // Files dropped on the window: from Tauri's own handler (Linux, macOS), or back from Rust on Windows, where the page
+  // takes the drop (windowDrop.ts).
   useEffect(() => {
-    const off = getCurrentWebview().onDragDropEvent((e) => {
-      if (e.payload.type !== 'drop') return
-      const { paths } = e.payload
-      const image = paths.find((p) => /\.(png|jpe?g)$/i.test(p))
-      // Legato's own files: a remix plays with the Live Editor open on its settings; a song list, a theme or a backup opens
-      // like its page opens it.
-      const own = ownFile(paths)
-      // A remix plays in the Live Editor: Lite leaves a dropped one alone.
-      if (own?.kind === 'remix') return void (offered('liveEditor') && import('../editor/remixFile').then((m) => m.openRemix(own.path)))
-      if (own) return void import('../library/dropFiles').then((m) => m.openDropped(own.kind as Exclude<DropKind, 'remix'>, own.path))
-      void takeDrop(paths).then((took) => {
-        if (!took && image)
-          api
-            .shareReadImage(image)
-            .then((incoming) => useStore.setState({ incoming }))
-            .catch((err) => useStore.setState({ error: String(err) }))
-      })
-    })
-    return () => void off.then((f) => f())
+    const offs = [getCurrentWebview().onDragDropEvent((e) => void (e.payload.type === 'drop' && takePaths(e.payload.paths))), api.onFilesDropped(takePaths)]
+    return () => offs.forEach((off) => void off.then((f) => f()))
   }, [])
 
-  // A Discord link pasted, or dragged where the WebView gives the page its text (Windows may hand a drag to Tauri's file drop
-  // only: then a paste does it). Rust checks and fetches it. Text fields keep their own paste.
+  // Drags over the window (windowDrop.ts), and a Discord link pasted: Rust checks and fetches it. Text fields keep their
+  // own paste.
   useEffect(() => {
-    const take = (e: ClipboardEvent | DragEvent) => {
-      const text = discordText(e instanceof ClipboardEvent ? e.clipboardData : e.dataTransfer)
-      if (!text || (e instanceof ClipboardEvent && (e.target as HTMLElement | null)?.closest?.('input, textarea, [contenteditable]'))) return
+    const paste = (e: ClipboardEvent) => {
+      const text = discordText(e.clipboardData)
+      if (!text || (e.target as HTMLElement | null)?.closest?.('input, textarea, [contenteditable]')) return
       e.preventDefault()
       void takeLink(text)
     }
-    const over = (e: DragEvent) => e.dataTransfer?.types.includes('text/uri-list') && e.preventDefault()
-    window.addEventListener('paste', take)
-    window.addEventListener('drop', take)
-    window.addEventListener('dragover', over)
+    window.addEventListener('paste', paste)
+    window.addEventListener('drop', onWindowDrop)
+    window.addEventListener('dragover', onWindowDragOver)
     return () => {
-      window.removeEventListener('paste', take)
-      window.removeEventListener('drop', take)
-      window.removeEventListener('dragover', over)
+      window.removeEventListener('paste', paste)
+      window.removeEventListener('drop', onWindowDrop)
+      window.removeEventListener('dragover', onWindowDragOver)
     }
   }, [])
 

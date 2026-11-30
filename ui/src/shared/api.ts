@@ -237,6 +237,8 @@ export const api = {
   /** Saves folders, rescans. Returns local file count. */
   setLocalFolders: (folders: string[]) => invoke<number>('set_local_folders', { folders }),
   rescanLocal: () => invoke<number>('rescan_local'),
+  /** Windows: the paths of files dropped on the window (file_drop.rs). */
+  onFilesDropped: (cb: (paths: string[]) => void) => listen<string[]>('files-dropped', (e) => cb(e.payload)),
   /** A watched local folder changed and was scanned again (src-tauri folders.rs): local file count. */
   onLocalChanged: (cb: (count: number) => void) => listen<number>('local-changed', (e) => cb(e.payload)),
   /** A change a service refused after the fact (push.rs): kept to be sent again, or already undone in the library. */

@@ -71,6 +71,8 @@ mod jumplist;
 mod lang;
 mod libfile;
 mod discord_drop;
+#[cfg(windows)]
+mod file_drop;
 #[cfg(not(feature = "lite"))]
 mod lmix;
 mod links;
@@ -850,6 +852,11 @@ pub fn run() {
             window = window.initialization_script_for_all_frames(music_shield::BARE_SCRIPT);
             window = window.initialization_script_for_all_frames(music_shield::REFUSED_SCRIPT);
             window = window.initialization_script_for_all_frames(music_shield::LIVE_SCRIPT);
+            // The page takes the window's drops itself (file_drop.rs); a dropped file never replaces it.
+            #[cfg(windows)]
+            {
+                window = window.disable_drag_drop_handler().on_navigation(|url| url.scheme() != "file");
+            }
             let window = window.build()?;
             // Close = back to the tray (setting closeToTray, on by default); Quit in the tray menu really quits.
             let handle = app.handle().clone();
@@ -879,6 +886,8 @@ pub fn run() {
             let _ = webview_watch::install(app.handle(), window.as_ref());
             #[cfg(windows)]
             shield::browser_keys_off(window.as_ref())?;
+            #[cfg(windows)]
+            file_drop::install(window.as_ref())?;
             let media = media::Media::install(&window).ok();
             // Previous / Play / Next under the taskbar thumbnail.
             let _ = thumbbar::install(&window);
