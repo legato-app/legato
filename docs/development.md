@@ -25,12 +25,15 @@ Windows is the app's platform. In CI, macOS builds the whole app and passes ever
 and on a Rust change runs clippy on the app shell, full and Lite (`check.yml`). Linux has its own pieces: the MPRIS media
 panel and media keys, open at startup through the desktop's autostart folder, `legato://` links from the .deb or AppImage
 (with both .deb installed, the full app takes the link from Lite when it starts),
-the ad blocker as a WebKit content filter (its blocked count is not shown), and the sound mixer names Legato. The app has never been driven on a real Linux desktop. What Linux still hides is one
+the ad blocker as a WebKit content filter (its blocked count is not shown), and the sound mixer names Legato. It was driven once, in a Debian VM (2026-11-29): YouTube songs mostly fail there (plan-v2, 2026-11-30). What Linux still hides is one
 table, `MISSING_ON_LINUX` in `ui/src/shared/platform.ts`, which sits beside `liteCuts.ts`.
 
 **Trying on Linux.** `.github/workflows/linux-trial.yml` builds a debug AppImage and `.deb`, kept 7 days as one
 artifact. Trigger: a push to `platforms` whose head commit message contains `[linux trial]` (the body counts too), or
-the workflow run by hand once the file is on master. The job installs the packages above, plus `file`, `patchelf` and GStreamer's tools.
+the workflow run by hand (`gh workflow run linux-trial.yml --ref platforms`). The job installs the packages above, plus `file`, `patchelf` and GStreamer's tools.
+
+Reading a trial: the diagnostics log says a same line once a minute (`shared/diag.ts`), so count the songs that failed on
+screen (Up next), never in the log.
 
 **Without a tray or a keyring.** Without a tray icon (GNOME without an extension), closing the window quits Legato; the
 `closeToTray` setting is kept as it is. Without a keyring, sign-ins last until Legato closes (`src-tauri/src/desktop.rs`,
