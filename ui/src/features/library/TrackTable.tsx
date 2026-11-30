@@ -312,13 +312,18 @@ export function TrackTable({ tracks, empty, editId, rowActions, sort, onSort, fo
                       </RoundButton>
                     )}
                   </span>
-                  <span role="gridcell" className="flex min-w-0 items-center gap-3">
-                    {listCovers && <Cover title={t.album ?? t.title} art={trackArt(t)} size={cover} />}
+                  {/* A tight cell (a very narrow list) keeps the title: the Sample tag leaves, then the cover. */}
+                  <span role="gridcell" className="@container flex min-w-0 items-center gap-3">
+                    {listCovers && (
+                      <span className="contents @max-[6rem]:hidden">
+                        <Cover title={t.album ?? t.title} art={trackArt(t)} size={cover} />
+                      </span>
+                    )}
                     <span className="min-w-0">
                       <span className="flex items-center gap-2 text-sm font-medium">
                         <span className="truncate">{t.title}</span>
                         {playable && !isFull(t) && (
-                          <span title={tr('30-second preview')} className="shrink-0 rounded-[3px] border border-line px-1 text-[0.625rem] font-normal text-ink-3">
+                          <span title={tr('30-second preview')} className="shrink-0 rounded-[3px] border border-line px-1 text-[0.625rem] font-normal text-ink-3 @max-[11rem]:hidden">
                             {tr('Sample')}
                           </span>
                         )}

@@ -43,7 +43,8 @@ batch: the five lines down to "Back in the app"; the others after it.
       opening (640 to 800 × 360). Left: 568 × 320 shows 2 rows.
 - [x] `S` At 200% text a row's artist overlaps the next row (row heights in px). Done 2026-11-30: rows grow with a text
       larger than the app's own sizes; checked on the demo (root font at 200%), not on a phone.
-- [ ] `S` At 640×360 (desktop layout) a row's title can vanish.
+- [x] `S` At 640×360 (desktop layout) a row's title can vanish. Done 2026-11-30: in a tight title cell the Sample tag,
+      then the cover, leave; checked on the demo (the title shows, cut).
 - [x] `S` History: a song played several times in a row is one row, "Played X times" (`trn`, 17 locales). Pure rule in
       `features/history/days.ts` with its test: same song, same day, next to each other; playing from a row still works.
       Done 2026-11-30 (`36e373c8`): tests green; "Played N times" never seen on screen (the demo has no repeats): not
