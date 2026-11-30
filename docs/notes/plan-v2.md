@@ -60,7 +60,8 @@ batch: the five lines down to "Back in the app"; the others after it.
   - [ ] Then restore the page, scroll and queue (the line stays open until then).
 - [ ] `M` History says where a song was played from (playlist, mix, autoplay, radio...). `plays` (`history.rs:10`) has no
       such column: a migration with its old fixture, the sync with an older app kept, nothing invented for older plays.
-      `fromLabel.ts` `contextOf` already names some places.
+      `fromLabel.ts` `contextOf` already names some places. 2/3, sync left (2026-11-30): kept (schema 27) and shown on the
+      History page, not seen on a real library.
 - [ ] `S` Connect Spotify: a guide for Exportify per system and device, in pictures (`SpotifyConnect.tsx`, `guides.ts`).
 - [ ] `L` Less text everywhere, the phone first (two asks in one): delete explanations, an icon where a screen loses its
       meaning, reuse labels already translated. Rewriting means 17 translations each: last resort. One screen first, for

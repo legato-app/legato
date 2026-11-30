@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contextOf, FROM_KINDS, fromAria, type FromKind } from './fromLabel'
+import { contextOf, FROM_KINDS, fromAria, type FromKind, playContext } from './fromLabel'
 
 const playlists = [{ id: 4, name: 'Late piano' }, { id: 9, name: '' }]
 const words = { songs: 'Songs' }
@@ -27,5 +27,22 @@ describe('the "From" label of Now Playing', () => {
 
   it('reads as "From <name>" to a screen reader', () => {
     expect(fromAria('From', 'Late piano')).toBe('From Late piano')
+  })
+})
+
+describe('where a kept play came from', () => {
+  const words = { songs: 'Songs', dj: 'Auto-DJ' }
+  const playlists = [{ id: 7, name: 'Road trip, renamed' }]
+  const said = (play: Parameters<typeof playContext>[0]) => playContext(play, playlists, words)?.from
+
+  it('names a playlist as it is now, the rest as it was or by its kind', () => {
+    expect(playContext({ fromKind: 'playlist', fromId: 7 }, playlists, words)).toEqual({ from: 'Road trip, renamed', kind: 'playlist', id: 7 })
+    expect(said({ fromKind: 'album', fromName: 'Harbour' })).toBe('Harbour')
+    expect(said({ fromKind: 'songs' })).toBe('Songs')
+    expect(said({ fromKind: 'dj' })).toBe('Auto-DJ')
+  })
+
+  it('says nothing for an older play, a gone playlist, a kind with no name or one of a newer app', () => {
+    for (const play of [{}, { fromKind: 'playlist', fromId: 8 }, { fromKind: 'walk' }, { fromKind: 'hologram', fromName: 'x' }]) expect(said(play)).toBeUndefined()
   })
 })

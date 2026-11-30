@@ -11,6 +11,8 @@ import { onMenu } from '../../shared/ui/ContextMenu'
 import { Cover } from '../../shared/ui/Cover'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { navMenu, trackMenu } from '../menus'
+import { playContext } from '../player/fromLabel'
+import { FromLine } from '../player/FromTag'
 import { PlayingMark } from '../player/PlayingMark'
 import { usePlayer } from '../player/store'
 import { historyRows, type HistoryRow } from './days'
@@ -25,6 +27,7 @@ const PLAY_HEIGHT = 56
 /** What you listened to, newest first, day by day. All from this device's history, the one the mixes read. */
 export function HistoryView() {
   const tracks = useStore((s) => s.tracks)
+  const playlists = useStore((s) => s.playlists)
   const play = usePlayer((s) => s.playTracks)
   const playingId = usePlayer((s) => s.now?.trackId)
   const phone = usePhone()
@@ -124,6 +127,7 @@ export function HistoryView() {
               )
             const song = songs[row.index]
             const start = () => play(songs, row.index)
+            const context = playContext(row.play, playlists, { songs: tr('Songs'), dj: tr('Auto-DJ') })
             return (
               <div key={item.key} role="listitem" className="absolute inset-x-0" style={place}>
                 <button
@@ -138,6 +142,7 @@ export function HistoryView() {
                     <span className="truncate text-sm font-medium">{song.title}</span>
                     <span className="truncate text-[0.8125rem] text-ink-2">{artistName(song.artist)}</span>
                   </span>
+                  {context && <FromLine as="span" {...context} className="max-w-[35%] shrink" />}
                   {song.id === playingId && <PlayingMark />}
                   {row.count > 1 && <span className="shrink-0 text-xs text-ink-3">{trn(row.count, 'Played {n} time', 'Played {n} times')}</span>}
                   {row.skipped && <span className="shrink-0 text-xs text-ink-3">{tr('Skipped')}</span>}
