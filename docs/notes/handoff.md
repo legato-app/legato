@@ -4,41 +4,40 @@
 you need. Private notes are `docs/notes/report*.md`, on the PC that wrote them only; they are not in git.
 
 Where the work stands, for a session with no history here. Rewrite it, short, when a branch, a release or the next step
-changes; older versions are in git. Updated 2026-11-29, window 10 (paused).
+changes; older versions are in git. Updated 2026-11-30.
 
 ## Where things stand
-- **Stable v1.2.629** was promoted on 2026-11-29 (tag on `436dd094`, the `promote` run green), on the owner's word.
-  The owner waived gate items 4 (three days of Beta) and 7 (a real update on one PC).
-  - Item 10: an Opus defensive security review found 0 HIGH, 0 MED and 3 LOW.
-  - Item 5: five new e2e steps cover history, covers, paste-in-playlist, profiles and arrange. All green locally and on CI.
-  - Item 3: the full local gate, run in a worktree, was green. Update signing is CI-only, by design.
-  - Linux was tried from the command line only: the AppImage starts, the UI is ready, MPRIS works. The UI was not seen.
-- **Beta v1.2.629** is the same code as Stable; the `release` run for it is green.
-- **platforms** on origin = `b6b03f07`, `check` green. It is the next Beta's content.
-- **Next Beta at 30 points** since v1.2.629 (plan-v2, S = 1, M = 2, L = 3). Count is about 0 so far.
+- **Stable v1.2.629** (2026-11-29, tag on `436dd094`); its Beta is the same code. The owner waived gate items 4 and 7.
+- **Linux playback is broken in it, and not fixed.** A relay page (`955dc008`, `b4375b04`) lets a song play, but in the
+  Debian VM about 6 songs in a row failed before one did. The cause is unknown. An earlier reading of that trial
+  ("videos whose owner turned embedding off") was wrong: no error code was ever seen.
+- **platforms** on origin = `9868928d`, `check` green, the Linux trial build green (run 46455542916, not tried, kept 7
+  days). It carries the relay, `044a5b49` to `9868928d` (reviewed, 2 LOW) and the artist fixes `58ce6952`, `0fce6e82`.
+  Commits after it are docs, local only. **No Beta from it until Linux is understood.**
+- **The owner's new list** (2026-11-30) is the first section of plan-v2, in order. Nothing of it is started.
 - **Profiles** on master, slices 1 to 5. Only Main is used until a second profile exists.
-- **Theme code**: slices 1 and 2 are in Stable. Slices 3 and up are no longer blocked by the Stable (plan-v2:1164).
-- **The run is paused** at 70% weekly usage, until the reset on 2026-12-01 at 21:00 UTC, or until the owner says otherwise.
+- **Theme code**: slices 1 and 2 are in Stable.
 
 ## Next, in order
-1. **macOS** on branch `macos`, from the brief M1 to M16 in `report-inbox.md` ("macOS brief (Opus)"). It ships as an
-   untested Beta: no Mac here. Signing waits for the owner's Apple Developer account.
-2. **Next Beta at 30 points** since v1.2.629, on the owner's standing word. Any commit not yet reviewed gets Opus's
-   review before a push.
-3. **Theme code, slices 3 and up** (plan-v2:1164).
-4. **Profiles, slices 6 and up** (plan-v2 `M-L`), once the join decision is made.
+1. **plan-v2 "The owner's asks of 2026-11-30", first batch**: Linux playback, the phone's song list, "Played X times",
+   the "Show" menu, and measuring the rebuild on return. Waits for the owner's go.
+2. **A Beta** from it, on the owner's word, once Linux is tried on several songs and the rest is reviewed and green.
+3. The rest of that list, then **macOS** (branch `macos`, brief M1 to M16 in the private notes; untested Beta, no Mac).
+4. **Theme code**, slices 3 and up, and **Profiles**, slices 6 and up (once the join decision is made): plan-v2.
 
 ## Waiting on the owner
-- Linux UI on a real PC: the trial's UI part (the AppImage starts and MPRIS works; the UI itself was not seen).
-- The next Beta push (standing word: every 30 points).
-- Flathub: the owner's own submission, in person, never an agent. The AUR packages: their AUR account.
-- Apple signing for macOS (their Apple Developer account, $99 a year).
+- The go for the first batch, and every Beta push.
+- A screenshot of a phone where the song list is barely visible; the first "less text" screen to judge.
+- Flathub: the owner's own submission, in person, never an agent (manifest to turn into url + sha256 first). AUR:
+  skipped, its registration is closed. winget: the pull request for 1.2.629 waits for Microsoft; its three manifests sit
+  untracked in `packaging/winget/`.
+- Apple signing for macOS (their Apple Developer account).
 - How a device joins a profile other than Main.
 - The two bench runs (`node scripts/bench.mjs --skip-build`, then `--lite --skip-build`), and the Spotify legal questions.
 
 ## Open LOWs
-- The 3 LOW findings of the Stable's security review (item 10): not yet listed here by id; see the Opus notes in
-  `report-inbox.md`.
+- The 3 LOW findings of the Stable's security review: in the private notes only.
+- The relay: one thread per connection, no cap. `sharing.rs` and `versions.rs` call `youtube::OEMBED` directly.
 - plan-v2 "Eight calls" wording in the profiles text.
 - Profiles: `defaultsVersion` is shared; each save rereads `profiles.json` and rewrites `shared.json`.
 - The width edge's keyboard (`ac319561`): arrow keys only, Alt ignored, Delete resets the width.
@@ -52,6 +51,8 @@ changes; older versions are in git. Updated 2026-11-29, window 10 (paused).
   No bench, no `pnpm build`, no e2e while the machine is in use.
 - `git rev-parse <a> <b>` fails: one call per revision.
 - Google refuses lists, radios and artist pages for 15 minutes after a refusal (`searchpace::Quiet`): never retry in a loop.
+- **A log is not a count**: the diagnostics say a same line once a minute. Count failed songs on screen.
+- **A cause is a fact only once seen** (an error code, a reproduction): a brief says which of the two it has.
 - **CRLF / LF**: an empty-diff `M` in `git status` is a line-ending artefact: never commit it.
 - `pnpm dev:lite` can't run beside `pnpm dev` (same port and exe).
 - Uncommitted files in the working tree belong to other sessions: stage by name only.
