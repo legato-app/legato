@@ -391,14 +391,15 @@ function videoRect(): DOMRect | null {
  *  there. `why`: which path refused it, for the diagnostics log. */
 function playOnWatchPage(video: string, startMs: number, why: string, embedFailed = false) {
   const rect = videoRect()
-  // The embed stops for good: no second player in the background. A failed one is sent nothing.
-  if (!embedFailed) ytPost(frame, 'command', 'pauseVideo')
   const refusal = `the embed refused the video (${why})`
   if (!offered('watchPage')) {
     // Nothing is left to wait for from this video.
     clearTimeout(stuckTimer)
     return void tryOtherUpload(video, tr('This video can’t play in apps'), refusal)
   }
+  // The embed stops for good: no second player in the background. A failed one is sent nothing. No watch page (above):
+  // the embed is the only player, the next upload loads into it.
+  if (!embedFailed) ytPost(frame, 'command', 'pauseVideo')
   note('playback', `youtube: ${refusal}, playing it from its watch page`)
   if (!rect) return void tryOtherUpload(video, tr('This video can’t play in apps'), 'no room for the watch page')
   // Cover mode: made hidden, it plays unseen.

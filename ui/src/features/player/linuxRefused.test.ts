@@ -53,6 +53,20 @@ describe('a refused video where there is no watch page', () => {
     expect(usePlayer.getState().now?.youtubeId).toBe('upload00002')
   })
 
+  it('sends no pause to a video that never started, before loading another upload into the same embed', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(api, 'alternativeVideos').mockResolvedValue(['upload00004'])
+    useStore.setState({ notify: vi.fn(() => 0) })
+    usePlayer.getState().playTracks([song(4)], 0)
+    // Loaded again after 6 s, still unstarted 6 s later: refused.
+    await vi.advanceTimersByTimeAsync(6_000)
+    usePlayer.getState().onYoutube({ state: -1 })
+    await vi.advanceTimersByTimeAsync(6_000)
+    expect(usePlayer.getState().now?.youtubeId).toBe('upload00004')
+    expect(pauses()).toBe(0)
+    vi.useRealTimers()
+  })
+
   it('asks for another upload at once for a video refused before', async () => {
     const search = vi.spyOn(api, 'alternativeVideos').mockResolvedValue(['upload00003'])
     const log = vi.spyOn(api, 'diagLog').mockResolvedValue(undefined)
@@ -60,8 +74,8 @@ describe('a refused video where there is no watch page', () => {
     // Refused by the first test.
     usePlayer.getState().playTracks([{ ...song(3), ids: { youtube: 'video1' } }], 0)
     expect(search).toHaveBeenCalledTimes(1)
-    // No error this time: the embed may still be playing the song before.
-    expect(pauses()).toBe(1)
+    // The embed is the only player here: never paused.
+    expect(pauses()).toBe(0)
     expect(log.mock.calls.map(([, , message]) => message)).toContain('youtube: the embed refused the video (already blocked)')
     await settle()
     expect(usePlayer.getState().now?.youtubeId).toBe('upload00003')
