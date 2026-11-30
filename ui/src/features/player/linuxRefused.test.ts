@@ -26,12 +26,15 @@ describe('a refused video where there is no watch page', () => {
   it('goes straight to another upload', async () => {
     const watchPage = vi.spyOn(api, 'ytwatchOpen')
     vi.spyOn(api, 'alternativeVideos').mockResolvedValue(['upload00001'])
+    const log = vi.spyOn(api, 'diagLog').mockResolvedValue(undefined)
     useStore.setState({ notify: vi.fn(() => 0) })
     usePlayer.getState().playTracks([song(1)], 0)
     usePlayer.getState().onYoutube({ error: 150 })
     await settle()
     // The embed that failed is sent no pause.
     expect(pauses()).toBe(0)
+    // The log names the path and the player's code.
+    expect(log.mock.calls.map(([, , message]) => message)).toContain('youtube: the embed refused the video (player error 150)')
     expect(watchPage).not.toHaveBeenCalled()
     expect(useWatch.getState().video).toBeNull()
     expect(usePlayer.getState()).toMatchObject({ playing: true, now: { youtubeId: 'upload00001' } })
@@ -52,12 +55,14 @@ describe('a refused video where there is no watch page', () => {
 
   it('asks for another upload at once for a video refused before', async () => {
     const search = vi.spyOn(api, 'alternativeVideos').mockResolvedValue(['upload00003'])
+    const log = vi.spyOn(api, 'diagLog').mockResolvedValue(undefined)
     useStore.setState({ notify: vi.fn(() => 0) })
     // Refused by the first test.
     usePlayer.getState().playTracks([{ ...song(3), ids: { youtube: 'video1' } }], 0)
     expect(search).toHaveBeenCalledTimes(1)
     // No error this time: the embed may still be playing the song before.
     expect(pauses()).toBe(1)
+    expect(log.mock.calls.map(([, , message]) => message)).toContain('youtube: the embed refused the video (already blocked)')
     await settle()
     expect(usePlayer.getState().now?.youtubeId).toBe('upload00003')
   })

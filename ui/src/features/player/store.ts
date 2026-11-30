@@ -388,17 +388,18 @@ function videoRect(): DOMRect | null {
 
 /** Embed refused the video (owner turned embedding off): same video from YouTube's watch page, where it was. No watch
  *  page on this system (Linux): another upload of the song. `embedFailed`: it answered with an error, nothing plays
- *  there. */
-function playOnWatchPage(video: string, startMs: number, embedFailed = false) {
+ *  there. `why`: which path refused it, for the diagnostics log. */
+function playOnWatchPage(video: string, startMs: number, why: string, embedFailed = false) {
   const rect = videoRect()
   // The embed stops for good: no second player in the background. A failed one is sent nothing.
   if (!embedFailed) ytPost(frame, 'command', 'pauseVideo')
+  const refusal = `the embed refused the video (${why})`
   if (!offered('watchPage')) {
     // Nothing is left to wait for from this video.
     clearTimeout(stuckTimer)
-    return void tryOtherUpload(video, tr('This video can’t play in apps'), 'the embed refused the video')
+    return void tryOtherUpload(video, tr('This video can’t play in apps'), refusal)
   }
-  note('playback', 'youtube: the embed refused the video, playing it from its watch page')
+  note('playback', `youtube: ${refusal}, playing it from its watch page`)
   if (!rect) return void tryOtherUpload(video, tr('This video can’t play in apps'), 'no room for the watch page')
   // Cover mode: made hidden, it plays unseen.
   openWatch(video, startMs / 1000, useVideoSlot.getState().hidden ? null : rect).catch(() => tryOtherUpload(video, tr('This video can’t play in apps'), 'the watch page failed to open'))
@@ -550,7 +551,7 @@ function watchForStuck(playId: number, wait = 6_000) {
       // Google limits this network: the video isn't to blame, and its watch page is Google's too.
       if (refusedPlay === playId) return tooMany()
       block(id)
-      return playOnWatchPage(id, 0)
+      return playOnWatchPage(id, 0, `stuck after a reload, ${ytState === undefined ? 'no state' : `state ${ytState}`}`)
     }
     void tryOtherUpload(id, tr('This video can’t play in apps'), 'the watch page never started')
   }
@@ -600,6 +601,8 @@ async function tryOtherUpload(failed: string, why: string, cause: string) {
   if (offline()) return waitForNetwork(usePlayer.getState().playId)
   const song = nowTrack()
   if (!song) return
+  // Said before the search: one already running, or a song left meanwhile, ends here without its own line.
+  note('playback', `youtube: ${cause}`)
   unplayable.add(failed)
   closeWatch()
   const mine = seq
@@ -791,7 +794,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       // Fade in starts silent: volume set before the embed loads the next video (it keeps the last one).
       get().applyVolume(true)
       // Refused by the embed before: its watch page at once.
-      if (blocked.has(video) && !watching(video)) playOnWatchPage(video, start)
+      if (blocked.has(video) && !watching(video)) playOnWatchPage(video, start, 'already blocked')
       // Not known yet: oEmbed says whether its owner turned embedding off, for this one and the next ones (Rust caches
       // it a day), so the switch doesn't wait for the embed to fail. Late answer for a song gone: only remembered.
       const playId = get().playId
@@ -802,8 +805,10 @@ export const usePlayer = create<PlayerState>((set, get) => ({
           .embedRefused(ask)
           .then((refused) => {
             refused.forEach(block)
+            // The next songs too: later they only say "already blocked".
+            if (refused.length) note('playback', 'youtube: the embed check refused a video, remembered')
             const p = get()
-            if (refused.includes(video) && p.playId === playId && p.now?.youtubeId === video && !watching(video)) playOnWatchPage(video, p.positionMs)
+            if (refused.includes(video) && p.playId === playId && p.now?.youtubeId === video && !watching(video)) playOnWatchPage(video, p.positionMs, 'embed check')
           })
           .catch(() => {})
       return
@@ -1021,7 +1026,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       // its watch page, invisible switch. Refused there too: another upload, never a dead stop.
       if (now?.youtubeId && !watching(now.youtubeId)) {
         block(now.youtubeId)
-        return playOnWatchPage(now.youtubeId, get().positionMs, true)
+        return playOnWatchPage(now.youtubeId, get().positionMs, `player error ${u.error}`, true)
       }
       if (now?.trackId && now.youtubeId) return void tryOtherUpload(now.youtubeId, tr('YouTube playback failed (error {code}).', { code: u.error }), `player error ${u.error}`)
       useStore.setState({ error: tr('YouTube playback failed (error {code}).', { code: u.error }) })
