@@ -32,7 +32,7 @@ export function HiddenFold({ count, children, className = '', menu, text }: { co
 export function HiddenExplicit({ tracks }: { tracks: LibraryTrack[] }) {
   return (
     <HiddenFold count={tracks.length} className="mb-2" text={trn(tracks.length, '{n} explicit song hidden', '{n} explicit songs hidden')} menu={() => [{ label: tr('Not explicit'), onSelect: () => void markNotExplicit(tracks.map((t) => t.id), true) }, '-', ...tracksMenu(tracks)]}>
-      <div className="flex max-h-[min(22rem,45vh)] flex-col px-1 py-1">
+      <div className="flex max-h-[min(22rem,45vh)] flex-col overflow-y-auto px-1 py-1">
         <TrackTable
           tracks={tracks}
           empty={null}
@@ -52,7 +52,7 @@ export function HiddenVideos({ tracks }: { tracks: LibraryTrack[] }) {
   return (
     <HiddenFold count={tracks.length} className="mb-2" menu={() => [{ label: trn(tracks.length, 'It’s music: show {n} video with your songs', 'It’s music: show {n} videos with your songs'), icon: <MusicNotesSimple size={16} />, onSelect: () => void markMusic(tracks.map((t) => t.id), true) }, '-', ...tracksMenu(tracks)]}>
       {/* Grows with the list, up to a cap (one video = one row, no empty box). */}
-      <div className="flex max-h-[min(22rem,45vh)] flex-col px-1 py-1">
+      <div className="flex max-h-[min(22rem,45vh)] flex-col overflow-y-auto px-1 py-1">
         <TrackTable
           tracks={tracks}
           empty={null}

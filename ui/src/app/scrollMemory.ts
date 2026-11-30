@@ -17,8 +17,10 @@ export function scroller(): HTMLElement | null {
     if (e.scrollHeight <= e.clientHeight + 1) continue
     const o = getComputedStyle(e).overflowY
     if (o !== 'auto' && o !== 'scroll') continue
-    if (e.clientHeight * e.clientWidth > area) {
-      area = e.clientHeight * e.clientWidth
+    // The page's own box (App.tsx) scrolls only on a short screen: a list inside it comes first.
+    const size = e.hasAttribute('data-page-scroll') ? 1 : e.clientHeight * e.clientWidth
+    if (size > area) {
+      area = size
       best = e
     }
   }

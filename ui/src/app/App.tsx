@@ -411,7 +411,8 @@ export function App() {
           <Alerts />
           {/* New page: a short rise (styles.css .page-in), not when only its details change. Its padding is what a
               page band undoes to reach the pane's edges (PageHeader). */}
-          <div key={pageKey(view)} className="page-in flex min-h-0 flex-1 flex-col px-6 pt-5 phone:px-4 phone:pt-3">
+          {/* It scrolls only when the screen can't hold the page (its header and three rows of a list). */}
+          <div key={pageKey(view)} data-page-scroll className="page-in flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-6 pt-5 phone:px-4 phone:pt-3">
             {/* No page before the start screen is known: another one would show, and load, for nothing. */}
             {/* Settings and Add-ons keep the app's own pages, whatever the theme: the way back, the permission review. */}
             {settingsIn && (

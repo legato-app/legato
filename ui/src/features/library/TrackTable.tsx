@@ -194,8 +194,12 @@ export function TrackTable({ tracks, empty, editId, rowActions, sort, onSort, fo
       </span>
     )
 
+  // Three songs at least, under the column header (36 + 8 px, in rem; none on the phone): a short screen or large text left
+  // the list no height at all. The page scrolls then (App.tsx).
+  const leastHeight = phone ? 3 * row : `calc(2.75rem + ${3 * row}px)`
+
   return (
-    <div role="grid" aria-rowcount={tracks.length} aria-multiselectable className="flex min-h-0 flex-1 flex-col">
+    <div role="grid" aria-rowcount={tracks.length} aria-multiselectable className="flex flex-1 flex-col" style={{ minHeight: leastHeight }}>
       {chosen.length > 0 && (
         <div className="mb-2 flex shrink-0 flex-wrap items-center gap-1.5 rounded-xl border border-line bg-raised px-3 py-1.5">
           <span className="me-auto text-[0.8125rem] font-semibold">{trn(chosen.length, '{n} song selected', '{n} songs selected')}</span>
