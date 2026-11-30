@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, ArrowUUpLeft, ArrowUUpRight, CaretDown, Check, Eye, Layout, X } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowUUpLeft, ArrowUUpRight, CaretUp, Check, Eye, Layout, X } from '@phosphor-icons/react'
 import { useEffect } from 'react'
 import { useArrangeDraft } from '../../app/arrangeDraft'
 import { useSettings } from '../../app/settings'
@@ -96,7 +96,7 @@ export default function ArrangeBar() {
               )
             }
           >
-            <Eye size={14} /> {tr('Show')} <CaretDown size={12} />
+            <Eye size={14} /> {tr('Show')} <CaretUp size={12} />
           </Button>
         )}
         <Button variant="ghost" onClick={arrangeDefault}>
