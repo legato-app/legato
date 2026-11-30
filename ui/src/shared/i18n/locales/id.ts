@@ -457,6 +457,8 @@ const id: Record<string, string> = {
   'No matching artists.': 'Tidak ada artis yang cocok.',
   '{n} play': '{n} kali diputar',
   '{n} plays': '{n} kali diputar',
+  'Played {n} time': 'Diputar {n} kali',
+  'Played {n} times': 'Diputar {n} kali',
   // Mixes
   'Your mornings': 'Pagimu',
   'What you usually play in the morning': 'Yang biasa kamu putar di pagi hari',

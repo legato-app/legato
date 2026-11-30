@@ -457,6 +457,8 @@ const zh: Record<string, string> = {
   'No matching artists.': '没有匹配的艺人。',
   '{n} play': '{n} 次播放',
   '{n} plays': '{n} 次播放',
+  'Played {n} time': '播放了 {n} 次',
+  'Played {n} times': '播放了 {n} 次',
   // Mixes
   'Your mornings': '你的早晨',
   'What you usually play in the morning': '你早上常听的歌',

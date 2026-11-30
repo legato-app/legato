@@ -5,7 +5,7 @@ import { useStore } from '../../app/store'
 import { api, type LibraryTrack, type Play } from '../../shared/api'
 import { trackArt } from '../../shared/art'
 import { artistName } from '../../shared/artistName'
-import { tr } from '../../shared/i18n/i18n'
+import { tr, trn } from '../../shared/i18n/i18n'
 import { usePhone } from '../../shared/phone'
 import { onMenu } from '../../shared/ui/ContextMenu'
 import { Cover } from '../../shared/ui/Cover'
@@ -78,14 +78,13 @@ export function HistoryView() {
     return () => window.removeEventListener('focus', again)
   }, [load])
 
-  // The plays of songs still in the library, and their songs: the list playing from a row goes through.
-  const { shown, songs } = useMemo(() => {
-    const byId = new Map(tracks.map((t) => [t.id, t]))
-    const shown = (plays ?? []).filter((p) => byId.has(p.trackId))
-    return { shown, songs: shown.map((p) => byId.get(p.trackId) as LibraryTrack) }
-  }, [plays, tracks])
+  // The plays of songs still in the library, as rows, and the rows' songs: the list playing from a row goes through.
   // `plays` is a new list at every answer: the day names are worked out again with it.
-  const rows = useMemo(() => historyRows(shown, Date.now()), [shown])
+  const { rows, songs } = useMemo(() => {
+    const byId = new Map(tracks.map((t) => [t.id, t]))
+    const rows = historyRows((plays ?? []).filter((p) => byId.has(p.trackId)), Date.now())
+    return { rows, songs: rows.flatMap((row) => (row.kind === 'play' ? [byId.get(row.play.trackId) as LibraryTrack] : [])) }
+  }, [plays, tracks])
 
   const scroller = useRef<HTMLDivElement>(null)
   const virtual = useVirtualizer({ count: rows.length, getScrollElement: () => scroller.current, estimateSize: (i) => (rows[i].kind === 'day' ? DAY_HEIGHT : PLAY_HEIGHT), getItemKey: (i) => keyOf(rows[i]), overscan: 10 })
@@ -140,7 +139,8 @@ export function HistoryView() {
                     <span className="truncate text-[0.8125rem] text-ink-2">{artistName(song.artist)}</span>
                   </span>
                   {song.id === playingId && <PlayingMark />}
-                  {!row.play.completed && <span className="shrink-0 text-xs text-ink-3">{tr('Skipped')}</span>}
+                  {row.count > 1 && <span className="shrink-0 text-xs text-ink-3">{trn(row.count, 'Played {n} time', 'Played {n} times')}</span>}
+                  {row.skipped && <span className="shrink-0 text-xs text-ink-3">{tr('Skipped')}</span>}
                   <time className="shrink-0 text-xs text-ink-3 tabular-nums" dateTime={new Date(row.play.startedAt * 1000).toISOString()}>
                     {new Date(row.play.startedAt * 1000).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' })}
                   </time>

@@ -457,6 +457,8 @@ const hi: Record<string, string> = {
   'No matching artists.': 'कोई मिलता-जुलता कलाकार नहीं।',
   '{n} play': '{n} बार चलाया',
   '{n} plays': '{n} बार चलाया',
+  'Played {n} time': '{n} बार चलाया',
+  'Played {n} times': '{n} बार चलाया',
   // Mixes
   'Your mornings': 'आपकी सुबह',
   'What you usually play in the morning': 'आप सुबह आमतौर पर क्या सुनते हैं',

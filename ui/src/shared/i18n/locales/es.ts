@@ -457,6 +457,8 @@ const es: Record<string, string> = {
   'No matching artists.': 'No hay artistas que coincidan.',
   '{n} play': '{n} reproducción',
   '{n} plays': '{n} reproducciones',
+  'Played {n} time': 'Reproducida {n} vez',
+  'Played {n} times': 'Reproducida {n} veces',
   // Mixes
   'Your mornings': 'Tus mañanas',
   'What you usually play in the morning': 'Lo que sueles escuchar por la mañana',

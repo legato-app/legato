@@ -457,6 +457,8 @@ const ja: Record<string, string> = {
   'No matching artists.': '一致するアーティストはいません。',
   '{n} play': '{n}回再生',
   '{n} plays': '{n}回再生',
+  'Played {n} time': '{n}回再生',
+  'Played {n} times': '{n}回再生',
   // Mixes
   'Your mornings': 'あなたの朝',
   'What you usually play in the morning': '朝によく聴く曲',

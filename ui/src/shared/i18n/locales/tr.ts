@@ -457,6 +457,8 @@ const tr: Record<string, string> = {
   'No matching artists.': 'Eşleşen sanatçı yok.',
   '{n} play': '{n} dinlenme',
   '{n} plays': '{n} dinlenme',
+  'Played {n} time': '{n} kez dinlendi',
+  'Played {n} times': '{n} kez dinlendi',
   // Mixes
   'Your mornings': 'Sabahların',
   'What you usually play in the morning': 'Sabahları genelde dinlediklerin',

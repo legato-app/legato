@@ -457,6 +457,8 @@ const sv: Record<string, string> = {
   'No matching artists.': 'Inga matchande artister.',
   '{n} play': '{n} spelning',
   '{n} plays': '{n} spelningar',
+  'Played {n} time': 'Spelad {n} gång',
+  'Played {n} times': 'Spelad {n} gånger',
   // Mixes
   'Your mornings': 'Dina morgnar',
   'What you usually play in the morning': 'Det du brukar spela på morgonen',

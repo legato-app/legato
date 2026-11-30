@@ -457,6 +457,8 @@ const ru: Record<string, string> = {
   'No matching artists.': 'Подходящих исполнителей нет.',
   '{n} play': '{n} прослушивание',
   '{n} plays': 'Прослушиваний: {n}',
+  'Played {n} time': 'Прослушано раз: {n}',
+  'Played {n} times': 'Прослушано раз: {n}',
   // Mixes
   'Your mornings': 'Твои утра',
   'What you usually play in the morning': 'Что ты обычно слушаешь утром',

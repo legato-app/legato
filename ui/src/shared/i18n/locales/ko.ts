@@ -457,6 +457,8 @@ const ko: Record<string, string> = {
   'No matching artists.': '일치하는 아티스트가 없습니다.',
   '{n} play': '{n}회 재생',
   '{n} plays': '{n}회 재생',
+  'Played {n} time': '{n}회 재생',
+  'Played {n} times': '{n}회 재생',
   // Mixes
   'Your mornings': '나의 아침',
   'What you usually play in the morning': '아침에 주로 듣는 곡',

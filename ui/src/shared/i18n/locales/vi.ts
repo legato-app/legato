@@ -457,6 +457,8 @@ const vi: Record<string, string> = {
   'No matching artists.': 'Không có nghệ sĩ phù hợp.',
   '{n} play': '{n} lượt phát',
   '{n} plays': '{n} lượt phát',
+  'Played {n} time': 'Đã phát {n} lần',
+  'Played {n} times': 'Đã phát {n} lần',
   // Mixes
   'Your mornings': 'Buổi sáng của bạn',
   'What you usually play in the morning': 'Những gì bạn thường nghe vào buổi sáng',

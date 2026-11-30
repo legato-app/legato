@@ -457,6 +457,8 @@ const nl: Record<string, string> = {
   'No matching artists.': 'Geen overeenkomende artiesten.',
   '{n} play': '{n} keer afgespeeld',
   '{n} plays': '{n} keer afgespeeld',
+  'Played {n} time': '{n} keer afgespeeld',
+  'Played {n} times': '{n} keer afgespeeld',
   // Mixes
   'Your mornings': 'Jouw ochtenden',
   'What you usually play in the morning': 'Wat je meestal \'s ochtends afspeelt',

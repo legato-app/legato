@@ -428,6 +428,8 @@ const ar: Record<string, string> = {
   'No matching artists.': 'لا يوجد فنانون مطابقون.',
   '{n} play': '{n} تشغيل',
   '{n} plays': '{n} تشغيلات',
+  'Played {n} time': 'مرات التشغيل: {n}',
+  'Played {n} times': 'مرات التشغيل: {n}',
   'Your mornings': 'صباحاتك',
   'What you usually play in the morning': 'ما تشغّله عادةً في الصباح',
   'Your afternoons': 'فترات ما بعد ظهرك',

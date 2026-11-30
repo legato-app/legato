@@ -428,6 +428,8 @@ const he: Record<string, string> = {
   'No matching artists.': 'אין אמנים תואמים.',
   '{n} play': '{n} השמעה',
   '{n} plays': '{n} השמעות',
+  'Played {n} time': 'הושמע {n} פעם',
+  'Played {n} times': 'הושמע {n} פעמים',
   'Your mornings': 'הבקרים שלכם',
   'What you usually play in the morning': 'מה שאתם בדרך כלל מנגנים בבוקר',
   'Your afternoons': 'אחר הצהריים שלכם',
