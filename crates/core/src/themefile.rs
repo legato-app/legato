@@ -5,7 +5,7 @@
 use anyhow::{Result, bail, ensure};
 use base64::Engine;
 use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
-use image::{ImageFormat, ImageReader, codecs::jpeg::JpegEncoder};
+use image::{GenericImageView, ImageFormat, ImageReader, Limits, codecs::jpeg::JpegEncoder};
 use serde_json::Value;
 use std::borrow::Cow;
 use std::hash::{Hash, Hasher};
@@ -78,21 +78,27 @@ pub fn pack_small(theme: &Value, picture: Option<&[u8]>) -> Result<Vec<u8>> {
 
 /// JPEG quality of a re-encoded picture: no loss one sees behind a window's panels.
 const JPEG_QUALITY: u8 = 85;
+/// A picture wider or taller than this is carried as it is, never unfolded in memory.
+const MAX_SIDE: u32 = 8192;
 
 /// The picture at its smallest without losing what it shows: an opaque PNG as a JPEG, when smaller. A video, a GIF, an
-/// animated or see-through PNG, or anything that doesn't decode stays as it is.
+/// animated, see-through or color-profiled PNG, one past `MAX_SIDE`, or anything that doesn't decode stays as it is.
 fn slimmed(picture: &[u8]) -> Cow<'_, [u8]> {
-    // `acTL`: an animated PNG, of which a JPEG would keep the first frame only.
-    if image_ext(picture) != Some("png") || picture.windows(4).any(|chunk| chunk == b"acTL") {
+    // `acTL`: an animated PNG, of which a JPEG would keep the first frame only. `iCCP`: a color profile the JPEG would lose.
+    if image_ext(picture) != Some("png") || picture.windows(4).any(|chunk| chunk == b"acTL" || chunk == b"iCCP") {
         return picture.into();
     }
-    // The reader's own limits bound what a small file can unfold to.
-    let Ok(decoded) = ImageReader::with_format(Cursor::new(picture), ImageFormat::Png).decode() else { return picture.into() };
-    if decoded.color().has_alpha() && decoded.to_rgba8().pixels().any(|pixel| pixel[3] != u8::MAX) {
+    // Bounds on what a small file can unfold to: the sides here, the memory by the reader's defaults.
+    let mut reader = ImageReader::with_format(Cursor::new(picture), ImageFormat::Png);
+    let mut limits = Limits::default();
+    (limits.max_image_width, limits.max_image_height) = (Some(MAX_SIDE), Some(MAX_SIDE));
+    reader.limits(limits);
+    let Ok(decoded) = reader.decode() else { return picture.into() };
+    if decoded.color().has_alpha() && decoded.pixels().any(|(_, _, pixel)| pixel[3] != u8::MAX) {
         return picture.into();
     }
     let mut jpeg = Vec::new();
-    match JpegEncoder::new_with_quality(&mut jpeg, JPEG_QUALITY).encode_image(&decoded.to_rgb8()) {
+    match JpegEncoder::new_with_quality(&mut jpeg, JPEG_QUALITY).encode_image(&decoded.into_rgb8()) {
         Ok(()) if jpeg.len() < picture.len() => jpeg.into(),
         _ => picture.into(),
     }
@@ -213,6 +219,16 @@ mod tests {
         let kept = carried(&opaque);
         assert_eq!(image_ext(&kept), Some("jpg"));
         assert!(kept.len() < opaque.len(), "{} against {}", kept.len(), opaque.len());
+        // The same with a color profile, a real chunk after the header: not a byte changed.
+        let mut encoder = ZlibEncoder::new(Vec::new(), Compression::best());
+        encoder.write_all(b"a profile").unwrap();
+        let chunk = [&b"iCCPicc  "[..], &encoder.finish().unwrap()].concat();
+        let mut crc = flate2::Crc::new();
+        crc.update(&chunk);
+        // 8 bytes of signature, 25 of header chunk.
+        let profiled = [&opaque[..33], &(chunk.len() as u32 - 4).to_be_bytes(), &chunk, &crc.sum().to_be_bytes(), &opaque[33..]].concat();
+        assert!(image::load_from_memory(&profiled).is_ok());
+        assert_eq!(carried(&profiled), profiled);
         // One pixel seen through: not a byte changed.
         pixels.put_pixel(3, 3, image::Rgba([0, 0, 0, 254]));
         let see_through = png(&pixels);
