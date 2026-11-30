@@ -81,6 +81,22 @@ describe('a refused video of a song outside the library', () => {
   })
 })
 
+describe('a refused video whose song is gone', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('moves the queue on instead of staying at 0:00', () => {
+    const search = vi.spyOn(api, 'alternativeVideos')
+    useStore.setState({ notify: vi.fn(() => 0), tracks: [] })
+    usePlayer.setState({ repeat: 'off' })
+    usePlayer.getState().playTracks([song(31), song(32)], 0)
+    // What plays names a song neither the library nor the queue holds.
+    usePlayer.setState((s) => ({ now: s.now && { ...s.now, trackId: 999 } }))
+    usePlayer.getState().onYoutube({ error: 100 })
+    expect(search).not.toHaveBeenCalled()
+    expect(usePlayer.getState()).toMatchObject({ playing: true, now: { youtubeId: 'video32' } })
+  })
+})
+
 describe('network gone', () => {
   const notify = vi.fn()
   beforeEach(() => {

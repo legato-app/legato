@@ -603,12 +603,16 @@ let searching = ''
 async function tryOtherUpload(failed: string, why: string, cause: string) {
   // Offline, nothing can be told about the video (waitForNetwork).
   if (offline()) return waitForNetwork(usePlayer.getState().playId)
-  const song = nowTrack()
-  if (!song) return
   // Said before the search: one already running, or a song left meanwhile, ends here without its own line.
   note('playback', `youtube: ${cause}`)
   unplayable.add(failed)
   closeWatch()
+  const song = nowTrack()
+  if (!song) {
+    // Nothing to search with (its song is gone): counted failed, the queue moves on, never left at 0:00.
+    const { now, list, index } = usePlayer.getState()
+    return now && skipFailed(list[index]?.id, why, cause)
+  }
   const mine = seq
   if (others?.trackId !== song.id) {
     const search = `${mine} ${failed}`
@@ -628,8 +632,14 @@ async function tryOtherUpload(failed: string, why: string, cause: string) {
     // Same embed: the frame loads the new id (loadVideoById).
     return usePlayer.setState((s) => (s.now ? { now: { ...s.now, youtubeId: next }, playId: s.playId + 1, positionMs: 0, playing: true } : {}))
   }
-  failedRun.add(song.id)
+  skipFailed(song.id, why, cause)
+}
+
+/** No video left for the song that plays: the next one, or a stop once none in the queue can play. */
+function skipFailed(trackId: number | undefined, why: string, cause: string) {
+  if (trackId !== undefined) failedRun.add(trackId)
   const p = usePlayer.getState()
+  const { notify } = useStore.getState()
   // Whole queue failed in a row: stop once, repeat would loop over it forever (2026-10-28: ~80 songs a second).
   if (p.order.every((j) => failedRun.has(p.list[j].id) || passOver(p.list[j], p.skipLong))) {
     failedRun.clear()
