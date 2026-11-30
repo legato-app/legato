@@ -11,7 +11,7 @@ import { ArrangePart } from '../../app/ArrangePart'
 import { useSettings } from '../../app/settings'
 import type { LibraryTrack, Source } from '../../shared/api'
 import { formatCount, formatDuration } from '../../shared/format'
-import { COLUMNS, type Column } from '../../shared/theme/theme'
+import { COLUMNS, TEXT_SCALES, type Column } from '../../shared/theme/theme'
 import type { Sort } from './filter'
 import { RoundButton } from '../../shared/ui/controls'
 import { trackArt } from '../../shared/art'
@@ -31,6 +31,7 @@ import { all, NONE, pick, picked, pickedRows, step, type Selection } from './sel
 import { tr, trn } from '../../shared/i18n/i18n'
 import { pop } from '../../shared/motion'
 import { usePhone, useShort } from '../../shared/phone'
+import { useTextZoom } from '../../shared/textZoom'
 import { fitColumns } from './fitColumns'
 
 const ROW = { compact: 40, comfort: 52, airy: 64 }
@@ -72,7 +73,9 @@ const headSorts: Partial<Record<Column | 'title', [Sort, Sort]>> = { title: ['ti
  */
 export function TrackTable({ tracks, empty, editId, rowActions, sort, onSort, footer }: { tracks: LibraryTrack[]; empty: React.ReactNode; editId?: number; rowActions?: (t: LibraryTrack) => React.ReactNode; sort?: Sort; onSort?: (s: Sort) => void; footer?: React.ReactNode }) {
   const scroller = useRef<HTMLDivElement>(null)
-  const { density, columns, listCovers, clickToPlay } = useSettings(useShallow((s) => ({ density: s.settings.density, columns: s.settings.columns, listCovers: s.settings.listCovers, clickToPlay: s.settings.clickToPlay })))
+  const { density, columns, listCovers, clickToPlay, textSize } = useSettings(useShallow((s) => ({ density: s.settings.density, columns: s.settings.columns, listCovers: s.settings.listCovers, clickToPlay: s.settings.clickToPlay, textSize: s.settings.textSize })))
+  // Rows are laid out in px: they grow with a text made larger from outside (the system's), or its lines would run into the next row.
+  const zoom = useTextZoom(TEXT_SCALES[textSize])
   const play = usePlayer((s) => s.playTracks)
   const editPlaylist = useStore((s) => s.editPlaylist)
   const playingId = usePlayer((s) => s.now?.trackId)
@@ -100,7 +103,7 @@ export function TrackTable({ tracks, empty, editId, rowActions, sort, onSort, fo
   const artistCol = fit.artistCol && !phone
   // A finger's row on the phone: two lines with room between songs, whatever the density. Compact with the artist under
   // the title (a narrow list): comfort's height, room for both lines.
-  const row = phone ? Math.max(ROW[density], PHONE_ROW) : density === 'compact' && !artistCol ? ROW.comfort : ROW[density]
+  const row = Math.round(zoom * (phone ? Math.max(ROW[density], PHONE_ROW) : density === 'compact' && !artistCol ? ROW.comfort : ROW[density]))
   const virtual = useVirtualizer({ count: tracks.length, getScrollElement: () => scroller.current, estimateSize: () => row, overscan: 12 })
   // New row height (density, a list narrowed or widened): the rows are laid out again.
   useEffect(() => virtual.measure(), [row, virtual])
