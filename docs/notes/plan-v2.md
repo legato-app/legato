@@ -87,8 +87,8 @@ batch: the five lines down to "Back in the app"; the others after it.
       user's own files copied to the phone, their own server's files, freely licensed music.
 - [x] `S` Dragging an image from Discord shows a forbidden cursor on Windows: wry 0.57 accepts only real files. The
       page now takes the drop (`990e2e9b`), paths come through `postMessageWithAdditionalObjects`, the origin is checked
-      (`4eed0f7d`). Done 2026-11-30, not tried for real: to try on Windows (a folder, files, a `.lmix`, a theme, a QR
-      image alone, an image from Discord).
+      (`4eed0f7d`). Done 2026-11-30; an image from Discord seen working for real (dev build). Drops from Explorer (a
+      folder, files, a `.lmix`, a theme, a QR image alone) not tried for real.
 - [x] `S` Vitest include takes `*.test.ts` only: a `*.test.tsx` never runs (`vitest.config.ts:3`). Done 2026-11-30.
 - [ ] `M` Listening rooms over the internet don't work (the owner, 2026-11-30, hearsay: not reproduced). The meeting goes
       through two public Nostr relays (`relay.damus.io`, `nos.lol`, `crates/connectors/src/roomsignal.rs:23`), then

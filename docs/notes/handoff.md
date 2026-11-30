@@ -9,7 +9,7 @@ changes; older versions are in git. Updated 2026-11-30.
 ## Where things stand
 - **Stable v1.2.629** (2026-11-29, tag on `436dd094`); its Beta is the same code. The owner waived gate items 4 and 7.
 - **platforms**: the three batches of the owner's 2026-11-30 list are built, reviewed (GO) and committed (`4af578c4` to
-  `aa24c1a6`, with the docs commits). Origin is at `e3db8187`; the orchestrator pushes up to the latest `docs(notes)` commit. **No Beta from it.** CI `check` on `56a63f1d`: green except macOS (no GitHub macOS machine; re-run).
+  `aa24c1a6`, with the docs commits). Origin is up to date with the latest `docs(notes)` commit. **No Beta from it.** CI `check` on `56a63f1d`: green except macOS (no GitHub macOS machine; re-run).
 - **Linux playback** is still open. Two Debian VM trials of the logging build: trial 2 went through a queue without a
   durable stop, but three songs stuck with state -1 and no YouTube error code. The cause of state -1 is unknown. Error
   150 is supposed to mean embedding turned off by the video's owner.
@@ -17,7 +17,8 @@ changes; older versions are in git. Updated 2026-11-30.
   opening, three when scrolling; 568 × 320 still shows 2. Not tried on a real phone. Rows now grow with a larger text
   and keep a title in a narrow cell (`fa56bdf5`, `897078d0`), checked on the demo.
 - **Built, tested, not tried for real**: History's "Played N times" and "played from" (schema 27; not seen on a real
-  library), the Show menu, the Discord drag on Windows, the `.ltheme` file.
+  library), the Show menu, the `.ltheme` file, drops from Explorer.
+- **Seen for real** (dev build, Windows, 2026-11-30): an image dragged from a Discord share card loads its song.
 - **Android "back in the app"**: only the measurement is built (Kotlin not compiled). The restore is next.
 - **Profiles** on master, slices 1 to 5. Only Main is used until a second profile exists.
 - **Theme code**: slices 1 and 2 are in Stable.
@@ -27,14 +28,16 @@ changes; older versions are in git. Updated 2026-11-30.
    in pictures; "less text" (one screen first, for the owner to judge); Study (offline playlists, legal sources only);
    the Linux cause of state -1 without
    a code (no lead tested yet).
-2. **Still open from the first batch**: the restore after "back in the app" (once the measurement is read); the History playlist-id reuse and its performance on a big library.
-3. **A Beta** from it, on the owner's word, once Linux is understood or the owner accepts it as is.
-4. **macOS** (branch `macos`, brief M1 to M16 in the private notes; untested Beta, no Mac).
-5. **Theme code**, slices 3 and up, and **Profiles**, slices 6 and up (once the join decision is made): plan-v2.
+2. **Listening rooms over the internet**, reported broken (hearsay): reproduce first with two instances, log each step
+   (plan-v2, `M` line). Then `.ltheme` smaller still (`S`).
+3. **Still open from the first batch**: the restore after "back in the app" (once the measurement is read); the History playlist-id reuse and its performance on a big library.
+4. **A Beta** from it, on the owner's word, once Linux is understood or the owner accepts it as is.
+5. **macOS** (branch `macos`, brief M1 to M16 in the private notes; untested Beta, no Mac).
+6. **Theme code**, slices 3 and up, and **Profiles**, slices 6 and up (once the join decision is made): plan-v2.
 
 ## Waiting on the owner
-- A Windows try of the drag and drop: a folder, files, a `.lmix`, a theme, a QR image alone, an image from Discord
-  (`990e2e9b`, `4eed0f7d`).
+- A Windows try of drops from Explorer: a folder, files, a `.lmix`, a theme, a QR image alone (`990e2e9b`,
+  `4eed0f7d`; the screen access given to an agent allows a click in Explorer, not a drag).
 - Reading the Android measure: Settings › About › copy diagnostics, then the "back on screen" lines (`e3db8187`,
   `58b9d0ff`).
 - A try of the `.ltheme` file: export a theme, import it back (`360df489`), and an answer to the export question.
@@ -68,6 +71,7 @@ changes; older versions are in git. Updated 2026-11-30.
 - **A log is not a count**: the diagnostics say a same line once a minute. Count failed songs on screen.
 - **A cause is a fact only once seen** (an error code, a reproduction): a brief says which of the two it has.
 - **CRLF / LF**: an empty-diff `M` in `git status` is a line-ending artefact: never commit it.
+- `pnpm dev` needs pnpm 11.9.0 (`packageManager`); pnpm 9 stops with "packages field missing or empty".
 - `pnpm dev:lite` can't run beside `pnpm dev` (same port and exe).
 - Uncommitted files in the working tree belong to other sessions: stage by name only.
 - Reports (`docs/notes/report*.md`) are never staged. Before a push: a clean tree, and
