@@ -20,24 +20,42 @@ batch: the five lines down to "Back in the app"; the others after it.
       `playOnWatchPage` (`store.ts:392`) logs the same words for a real player error (`:1024`), the stuck check
       (`:553`) and a remembered `blocked` video (`:794`), and the log says a same line once a minute (`shared/diag.ts`).
       Leads, none tested: the relay page (`embed_relay.rs`), WebKitGTK's autoplay rule, a frame inside a frame.
-  - [ ] Log the player's error code and which of those paths spoke, then try about ten songs, two searches at most, with
-        `blocked` emptied first. Only then a fix. Done: the ten play, or each failure has its code and reason.
-  - [ ] `044a5b49`, `26ff97de`, `cd86cfb1` (built 2026-11-29, reviewed, on `platforms`, never tried for real) fix a real
-        bug, a song outside the library finding no other upload, and may hide the cause above: judge each again with it.
-  - [ ] `tryOtherUpload` leaves the song at 0:00 when `nowTrack()` finds none (`store.ts`): count it failed and step on.
-  - [ ] `alternative_videos` (`versions.rs`): bound the song's text with `ok_text`, like `add_track`.
-- [ ] `M` Phone: a playlist's songs are sometimes barely visible, or not at all. The list is
+  - [x] 2026-11-30: the error code and the path that spoke are logged (`4af578c4`, `0d2f6a08`, `223352dc`, `e3fba72d`,
+        `013ddd34`, `c61f891d`). Tried on the Debian VM with `blocked` emptied first. Trial 1 (`4af578c4`): error 150 on
+        several songs, one title left at 0:00, seven Apple previews in a row with no YouTube try logged (supposed: searches
+        cut for 5 min after a failure, `findOff`). Trial 2 (`e3db8187`, ten next-clicks): the queue went from 29 to 42, no
+        durable stop, no 150, no preview; three refusals "stuck after a reload, state -1" with no YouTube code, each
+        followed by another version or a skip, then a song that played (position moving).
+  - [x] 2026-11-30: `044a5b49`, `26ff97de`, `cd86cfb1` judged again with the trial above.
+  - [x] 2026-11-30: `tryOtherUpload` steps on when `nowTrack()` finds none (`e3fba72d`).
+  - [x] 2026-11-30: `alternative_videos` bounded with `ok_text` (`013ddd34`).
+  - [ ] Open: `state -1` without a code on Linux, cause unknown (leads, none tested: WebKitGTK's autoplay rule, a
+        particular video). Error 150 = embedding turned off by the video's owner (supposed; Windows hides it through the
+        watch page).
+- [x] `M` Phone: a playlist's songs are sometimes barely visible, or not at all. The list is
       `features/library/TrackTable.tsx` (lead: what takes its height on a short screen). Done: about three rows at least
       on every size tried, upright and on its side, text at 200% too; a repeatable size check, on the site's demo (the
-      real `ui/`, invented data).
-- [ ] `S` History: a song played several times in a row is one row, "Played X times" (`trn`, 17 locales). Pure rule in
+      real `ui/`, invented data). Done 2026-11-30 (`ffe5bcc4`, `d019d53b`, `6094f4f9`), checked with
+      `site/demo/listRows.ts` in the demo's console: after scrolling, at least 3 rows at 375×640, 740×360, 640×360 and
+      800×360, at 100% and 200%; 568×320 gives 2 (page 147 px), so that size is not met. Not tried on a real phone.
+- [ ] `S` Phone on its side: the page header takes the whole height at opening (740×360: 0 rows; header 302 px for a
+      220 px page).
+- [x] `S` History: a song played several times in a row is one row, "Played X times" (`trn`, 17 locales). Pure rule in
       `features/history/days.ts` with its test: same song, same day, next to each other; playing from a row still works.
-- [ ] `S` Layout editor: one "Show" menu listing what is hidden, instead of one button each (`ArrangeBar.tsx:88`).
-      Through `shared/ui/ContextMenu`, keyboard included; keep `data-show` and the focus on what comes back.
+      Done 2026-11-30 (`36e373c8`): tests green; "Played N times" never seen on screen (the demo has no repeats): not
+      tried for real.
+- [x] `S` Layout editor: one "Show" menu listing what is hidden, instead of one button each (`ArrangeBar.tsx:88`).
+      Through `shared/ui/ContextMenu`, keyboard included; keep `data-show` and the focus on what comes back. Done 2026-11-30
+      (`aa709ca7`, `fe75705e`, `370ff69c`): not tried for real; the keyboard was read in the code only.
 - [ ] `M` Back in the app, it rebuilds instead of staying as left (the phone above all). First slice `S`, measure only:
       did Android end the process or the page, or did we load again (diagnostics, `MainActivity.kt` onPause / onResume /
       onDestroy; `HistoryView` loads again at every focus)? Then restore page, scroll and queue: Android ending an app
       can't be prevented.
+  - [x] 2026-11-30, measure slice (`e3db8187`, `58b9d0ff`): the diagnostics' "back on screen" lines give away, page and
+        process. Reading: a process older than away = Android ended the process; a page older than away with an old
+        process = the page loaded again; both old = our code. Kotlin not compiled; the owner reads it in Settings › About
+        › copy diagnostics.
+  - [ ] Then restore the page, scroll and queue (the line stays open until then).
 - [ ] `M` History says where a song was played from (playlist, mix, autoplay, radio...). `plays` (`history.rs:10`) has no
       such column: a migration with its old fixture, the sync with an older app kept, nothing invented for older plays.
       `fromLabel.ts` `contextOf` already names some places.
@@ -53,6 +71,11 @@ batch: the five lines down to "Back in the app"; the others after it.
       default.
 - [ ] `S` Study: playlists offline, legally, with no subscription. Never YouTube's, Spotify's or Apple's audio. Leads: the
       user's own files copied to the phone, their own server's files, freely licensed music.
+- [x] `S` Dragging an image from Discord shows a forbidden cursor on Windows: wry 0.57 accepts only real files. The
+      page now takes the drop (`990e2e9b`), paths come through `postMessageWithAdditionalObjects`, the origin is checked
+      (`4eed0f7d`). Done 2026-11-30, not tried for real: to try on Windows (a folder, files, a `.lmix`, a theme, a QR
+      image alone, an image from Discord).
+- [ ] `S` Vitest include takes `*.test.ts` only: a `*.test.tsx` never runs (`vitest.config.ts:3`).
 - Plugin manifest in TOML (the owner asked, left the choice to us): no. It is JSON already (`legato.manifest`, the older
   `plugin.json`), natural next to a JavaScript plugin, and both formats would have to be read for good.
 
