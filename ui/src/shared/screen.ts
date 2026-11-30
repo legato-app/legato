@@ -27,13 +27,15 @@ export function onScreen(fn: (on: boolean) => void): () => void {
 /** `win.legatoScreen`: the one function the shell calls, fanning out to the listeners. Each way back is logged, to tell
  *  a page or a process started anew from one that stayed (plan-v2 "Back in the app"). */
 export function installScreen(win: { legatoScreen?: (on?: boolean, processSeconds?: number) => void }) {
-  // Page time (ms) the screen was left; none: this page never heard it leave.
+  // Wall clock, which counts the phone's sleep as the process's age does (performance.now may stop during it).
+  const pageStart = Date.now()
+  // When the screen was left; none: this page never heard it leave.
   let leftAt: number | undefined
   win.legatoScreen = (on?: boolean, processSeconds?: number) => {
-    if (on === false) leftAt = performance.now()
+    if (on === false) leftAt = Date.now()
     else if (on === true) {
-      const now = performance.now()
-      const ages = `page ${Math.round(now / 1000)}s, process ${processSeconds ?? '?'}s`
+      const now = Date.now()
+      const ages = `page ${Math.round((now - pageStart) / 1000)}s, process ${processSeconds ?? '?'}s`
       if (leftAt === undefined) report('info', 'app', 'back on screen, page new', ages)
       else report('info', 'app', 'back on screen', `away ${Math.round((now - leftAt) / 1000)}s, ${ages}`)
       leftAt = undefined
