@@ -77,7 +77,7 @@ batch: the five lines down to "Back in the app"; the others after it.
       guessed and a link can't be withdrawn. The website's link page to check.
 - [x] `M` Themes exported as small as possible, as an option: CSS trimmed, zlib (`flate2` is there), the picture as bytes
       instead of base64 (`themefile.rs`) and re-encoded, most of the weight. Older apps can't read it: JSON stays the
-      default. Slice 1/2 (re-encode left), 2026-11-30: an optional `.ltheme` (zlib, the picture as bytes), `.theme` JSON
+      default. Slices 1 and 2, 2026-11-30: an optional `.ltheme` (zlib, the picture as bytes), `.theme` JSON
       still the default; not tried in the app. Sizes: 2,902 → 374 bytes without a picture; 402,934 → 300,378 bytes with
       a 300 KB picture (`360df489`, slice 1 of 2).
   - [x] Slice 2: re-encode an opaque PNG to JPEG when smaller. Done 2026-11-30 (JPEG 85, in `.ltheme` only; CSS kept as
