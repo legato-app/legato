@@ -4,11 +4,57 @@ Open work only. Tick a line when it lands; drop ticked lines once a release ship
 (phases 1 to 8, the big update, the redesign, the product pass, roadmap milestones 0 to 2, the user's choices along the
 way) is in git: `git log -p docs/notes/plan-v2.md`, and in the release notes.
 
-Stable: 1.2.10 (2026-11-14). Next: the lines the owner chose on 2026-11-07 (their answers: Waiting on the user),
-then milestone 3, Platforms; Against Liner 6 with the owner at the PC. Where the work stands: [handoff.md](handoff.md).
+Stable: 1.2.629 (2026-11-29). Next: "The owner's asks of 2026-11-30" below, then the lines the owner chose on
+2026-11-07 (their answers: Waiting on the user), then milestone 3, Platforms; Against Liner 6 with the owner at the PC. Where the work stands: [handoff.md](handoff.md).
 
 Every idea here stays: the user wants them all built in the end, just later (user's choice 2026-10-31). The roadmap sets
 the order; a line leaves only when it ships or the user drops it.
+
+## The owner's asks of 2026-11-30
+
+In the order proposed to the owner on 2026-11-30. `file:line` was read in the code that day unless marked "lead". First
+batch: the five lines down to "Back in the app"; the others after it.
+
+- [ ] `M` Linux: YouTube songs fail (1.2.629 too). Debian VM, 2026-11-29, trial of `a2a160db`: about 6 songs in a row
+      failed before one played (position moving, sound stream active). Cause unknown. No YouTube error code was seen:
+      `playOnWatchPage` (`store.ts:392`) logs the same words for a real player error (`:1024`), the stuck check
+      (`:553`) and a remembered `blocked` video (`:794`), and the log says a same line once a minute (`shared/diag.ts`).
+      Leads, none tested: the relay page (`embed_relay.rs`), WebKitGTK's autoplay rule, a frame inside a frame.
+  - [ ] Log the player's error code and which of those paths spoke, then try about ten songs, two searches at most, with
+        `blocked` emptied first. Only then a fix. Done: the ten play, or each failure has its code and reason.
+  - [ ] `044a5b49`, `26ff97de`, `cd86cfb1` (built 2026-11-29, reviewed, on `platforms`, never tried for real) fix a real
+        bug, a song outside the library finding no other upload, and may hide the cause above: judge each again with it.
+  - [ ] `tryOtherUpload` leaves the song at 0:00 when `nowTrack()` finds none (`store.ts`): count it failed and step on.
+  - [ ] `alternative_videos` (`versions.rs`): bound the song's text with `ok_text`, like `add_track`.
+- [ ] `M` Phone: a playlist's songs are sometimes barely visible, or not at all. The list is
+      `features/library/TrackTable.tsx` (lead: what takes its height on a short screen). Done: about three rows at least
+      on every size tried, upright and on its side, text at 200% too; a repeatable size check, on the site's demo (the
+      real `ui/`, invented data).
+- [ ] `S` History: a song played several times in a row is one row, "Played X times" (`trn`, 17 locales). Pure rule in
+      `features/history/days.ts` with its test: same song, same day, next to each other; playing from a row still works.
+- [ ] `S` Layout editor: one "Show" menu listing what is hidden, instead of one button each (`ArrangeBar.tsx:88`).
+      Through `shared/ui/ContextMenu`, keyboard included; keep `data-show` and the focus on what comes back.
+- [ ] `M` Back in the app, it rebuilds instead of staying as left (the phone above all). First slice `S`, measure only:
+      did Android end the process or the page, or did we load again (diagnostics, `MainActivity.kt` onPause / onResume /
+      onDestroy; `HistoryView` loads again at every focus)? Then restore page, scroll and queue: Android ending an app
+      can't be prevented.
+- [ ] `M` History says where a song was played from (playlist, mix, autoplay, radio...). `plays` (`history.rs:10`) has no
+      such column: a migration with its old fixture, the sync with an older app kept, nothing invented for older plays.
+      `fromLabel.ts` `contextOf` already names some places.
+- [ ] `S` Connect Spotify: a guide for Exportify per system and device, in pictures (`SpotifyConnect.tsx`, `guides.ts`).
+- [ ] `L` Less text everywhere, the phone first (two asks in one): delete explanations, an icon where a screen loses its
+      meaning, reuse labels already translated. Rewriting means 17 translations each: last resort. One screen first, for
+      the owner to judge. Stay: legal warnings (Spotify, Apple), privacy, confirmations of a deletion, accessible names.
+- [ ] `M` A password on a shared playlist. `core` has Argon2id and ChaCha20-Poly1305 (`syncmode.rs`). A new version of
+      the `LG1` format (`share.rs`); an older app says to update. Say plainly: no server, so a weak password can be
+      guessed and a link can't be withdrawn. The website's link page to check.
+- [ ] `M` Themes exported as small as possible, as an option: CSS trimmed, zlib (`flate2` is there), the picture as bytes
+      instead of base64 (`themefile.rs`) and re-encoded, most of the weight. Older apps can't read it: JSON stays the
+      default.
+- [ ] `S` Study: playlists offline, legally, with no subscription. Never YouTube's, Spotify's or Apple's audio. Leads: the
+      user's own files copied to the phone, their own server's files, freely licensed music.
+- Plugin manifest in TOML (the owner asked, left the choice to us): no. It is JSON already (`legato.manifest`, the older
+  `plugin.json`), natural next to a JavaScript plugin, and both formats would have to be read for good.
 
 ## The owner's reports and asks of 2026-11-18
 
@@ -739,8 +785,9 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
       - To decide alone (2026-11-27, Opus; rpm, Flatpak and AUR added by the owner, 2026-11-28, formats 8 to 10): AppImage +
         .deb only; no plain text without a keyring; no global shortcuts under
         Wayland; aarch64 from the first release.
-      - Not tried for real: everything. There is no Linux on the PC used for the design; the embed, codecs, MPRIS, tray and
-        Secret Service are seen only in slice 0, on the owner's machine.
+      - Not tried for real when designed. 2026-11-29, a Debian 13 VM (GNOME, Wayland): the .deb installs, the window, the
+        welcome and the search work; YouTube songs mostly fail ("The owner's asks of 2026-11-30"). Tray, media keys and
+        Secret Service not looked at there.
 - [ ] `L+` Mobile version, well optimised, the Rust code reused (the owner's ask 2026-11-02): Tauri 2's Android target
       with the same crates and `ui/`, Android first, iPhone after. Spec, seven phases, what stays desktop-only and the
       owner's calls (Android SDK / NDK on this PC, a phone, GitHub or Play Store, YouTube sign-in in a WebView):
