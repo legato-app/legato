@@ -1021,7 +1021,7 @@ fn a_song_folded_into_another_brings_its_edits_and_leaves_its_playlists_once() -
         lib.activate_edit(&format!("t:{id}"), Some(edit))?;
     }
     lib.merge_tracks(keep, &[dupe])?;
-    assert_eq!(lib.playlist_tracks(road)?.iter().map(|t| t.id).collect::<Vec<_>>(), [keep, other], "the song once, at its first place");
+    assert_eq!(lib.playlist_tracks(road)?.iter().map(|t| t.id).collect::<Vec<_>>(), [other, keep], "the song once: its own place stays, the folded row's goes");
     let updated: i64 = lib.db.query_row("SELECT updated FROM playlists WHERE id = ?1", [road], |row| row.get(0))?;
     assert!(updated > 1, "a playlist that changed says so, or a synced PC keeps the old one");
     let edits = lib.edits(Some(&format!("t:{keep}")))?;
@@ -1029,6 +1029,21 @@ fn a_song_folded_into_another_brings_its_edits_and_leaves_its_playlists_once() -
     assert!(edits.iter().any(|edit| edit.active && edit.name == "Sped up"), "the song's own active version stays");
     assert_eq!(edits.iter().filter(|edit| edit.active).count(), 1, "one active version");
     assert!(lib.edits(Some(&format!("t:{dupe}")))?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn a_song_put_twice_in_a_playlist_on_purpose_stays_twice_after_a_fold() -> Result<()> {
+    let lib = Library::in_memory()?;
+    let file = file_named("Some Channel - Daft Punk - Get Lucky", Some(248_500));
+    lib.replace_local(std::slice::from_ref(&file))?;
+    let own = lib.tracks()?[0].id;
+    let other = lib.upsert_track(&heard("Contact", "Daft Punk", Some(200_000), "BBBBBBBBBBB"))?;
+    let road = lib.edit_playlist(PlaylistEdit::Create { name: "Road".into() })?.unwrap();
+    lib.edit_playlist(PlaylistEdit::Add { id: road, track_ids: vec![own, other, own] })?;
+    let song = lib.upsert_track(&heard("Get Lucky", "Daft Punk", Some(248_000), "5NV6Rdv1a3I"))?;
+    lib.replace_local(&[file])?;
+    assert_eq!(lib.playlist_tracks(road)?.iter().map(|t| t.id).collect::<Vec<_>>(), [song, other, song], "both places the user gave it");
     Ok(())
 }
 

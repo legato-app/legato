@@ -1856,6 +1856,17 @@ mod tests {
     }
 
     #[test]
+    fn a_listen_is_counted_once_after_both_pcs_folded_the_file() -> Result<()> {
+        let (one, two) = two_pcs_holding_the_file()?;
+        fold_the_file_into_its_song(&one)?;
+        two.merge(&snap(&one))?;
+        two.replace_local(&[the_file()])?;
+        let listens: i64 = two.db.query_row("SELECT COUNT(*) FROM plays", [], |row| row.get(0))?;
+        assert_eq!(listens, 1, "one listen, counted once on the second PC");
+        Ok(())
+    }
+
+    #[test]
     fn a_file_folded_into_its_song_is_not_brought_back_by_an_older_pc() -> Result<()> {
         let file = || crate::local::LocalSong::from(Track { title: "Daft Punk - Get Lucky".into(), artist: "Some Channel".into(), duration_ms: Some(248_500), ids: BTreeMap::from([(Source::Local, "C:/m/get-lucky.mp3".into())]), ..Default::default() });
         // Both PCs know the file as a row of its own, played and in a playlist.

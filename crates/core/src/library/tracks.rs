@@ -388,9 +388,12 @@ impl Library {
         for playlist in playlists {
             let before: i64 = self.db.query_row("SELECT updated FROM playlists WHERE id = ?1", [playlist], |row| row.get(0))?;
             self.rewrite(playlist, |ids| {
-                ids.iter_mut().filter(|id| **id == dupe).for_each(|id| *id = keep);
-                let mut seen = false;
-                ids.retain(|id| *id != keep || !std::mem::replace(&mut seen, true));
+                // A list that has the song loses only the folded row; else each place of it becomes the song's (one put twice stays twice).
+                if ids.contains(&keep) {
+                    ids.retain(|id| *id != dupe);
+                } else {
+                    ids.iter_mut().filter(|id| **id == dupe).for_each(|id| *id = keep);
+                }
             })?;
             self.db.execute("UPDATE playlists SET updated = ?2 WHERE id = ?1", params![playlist, before + 1])?;
         }
@@ -403,6 +406,8 @@ impl Library {
         )?;
         self.db.execute("UPDATE OR IGNORE playlist_added SET track_id = ?1 WHERE track_id = ?2", [keep, dupe])?;
         self.db.execute("UPDATE OR IGNORE pending_push SET track_id = ?1 WHERE track_id = ?2", [keep, dupe])?;
+        // A listen both rows hold (two synced PCs folded the same file) stays one.
+        self.db.execute("DELETE FROM plays WHERE track_id = ?2 AND started_at IN (SELECT started_at FROM plays WHERE track_id = ?1)", [keep, dupe])?;
         self.db.execute("UPDATE plays SET track_id = ?1 WHERE track_id = ?2", [keep, dupe])?;
         self.db.execute("UPDATE OR IGNORE track_prefs SET track_id = ?1 WHERE track_id = ?2", [keep, dupe])?;
         self.db.execute("UPDATE OR IGNORE track_ratings SET track_id = ?1 WHERE track_id = ?2", [keep, dupe])?;
