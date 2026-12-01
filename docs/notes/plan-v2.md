@@ -94,9 +94,9 @@ batch: the five lines down to "Back in the app"; the others after it.
       links each file to the song already there (title, artist, length). Open: where the phone keeps them
       (`shared/files.ts`, never the dialog plugin), a size cap, a privacy row on the website, and that nothing leaves the
       local network. Never a platform's audio: only files the user's own scan found.
-- [ ] `M` PRIORITY: a file from a video downloader doesn't link to the song already in a YouTube playlist (the owner,
+- [ ] `M` PRIORITY: a local file named "Channel - Artist - Title" doesn't link to the song already in a playlist (the owner,
       2026-11-30, seen on the phone: the library's YouTube song kept playing from YouTube, the file beside it unlinked).
-      Probable cause, tags not read: such files are named "Channel - Artist - Title.mp3". `local::from_name` splits at the
+      Probable cause, tags not read: the name's three parts. `local::from_name` splits at the
       first " - ": artist = the channel, title = "Artist - Title". `matching::same_track` wants the same cleaned title and
       overlapping artists, so neither holds. To do: (1) a file whose title is "Artist - Title" links to the song with that
       artist and title, whatever the file's "artist" (the channel); duration still within 10 s; one test with such a

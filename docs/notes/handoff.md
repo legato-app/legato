@@ -24,7 +24,7 @@ changes; older versions are in git. Updated 2026-12-01.
 - **Theme code**: slices 1 and 2 are in Stable.
 
 ## Next, in order
-0. **The PRIORITY line** of plan-v2 (a downloaded file that doesn't link to the song in a playlist). Then the list below;
+0. **The PRIORITY line** of plan-v2 (a local file named "Channel - Artist - Title" that doesn't link to the song in a playlist). Then the list below;
    the asks of 2026-12-01 (files in Sync Mode, folders found or picked, shuffle) are in plan-v2, not started.
 1. **The rest of the owner's 2026-11-30 list**, in this order: the shared-playlist password; the Spotify Exportify guide
    in pictures; "less text" (one screen first, for the owner to judge); Study (offline playlists, legal sources only);
