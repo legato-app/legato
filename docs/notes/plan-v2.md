@@ -10,6 +10,35 @@ Stable: 1.2.629 (2026-11-29). Next: "The owner's asks of 2026-11-30" below, then
 Every idea here stays: the user wants them all built in the end, just later (user's choice 2026-10-31). The roadmap sets
 the order; a line leaves only when it ships or the user drops it.
 
+## The owner's asks of 2026-12-01
+
+- [ ] `L` Sync Mode carries the local files between the user's devices, from LocalSend
+      (https://github.com/localsend/localsend), "really as fast as possible" (the owner). Same need as the 2026-11-30 line
+      "Send local music files from one device to another" (on master): one piece of work, this line says how, that one
+      what (the pick of songs, each file linked by the receiver's scan, the privacy row, only the user's own files).
+  - Licence, read 2026-12-01: Apache-2.0, in `deny.toml`'s allow list already. The owner allows taking their code, an
+    exception to "everything is written from scratch" (CLAUDE.md) for this feature only: each file taken keeps its
+    copyright and says what changed, `docs/licenses.md` and the app's notices name LocalSend. CLAUDE.md's rule line to
+    amend, on the owner's word. Never their name, logo or assets.
+  - Read in their code: `packages/core` is Rust (`http` feature: hyper, rustls with ring, rcgen: Legato has rustls with
+    ring and rcgen already), receives into a 512 KB write buffer (`http/server/common/save.rs`); protocol 2.2 allows
+    several uploads at once and a SHA-256 per file. No resume in the protocol nor in the files read (grep, not proven).
+  - Today Sync Mode can't carry it: one sealed frame in memory, 64 MB at most (`nearby.rs:21`), and paths never travel
+    (`docs/sync-mode.md`). Reuse what is there: the pairing, the pair keys, discovery (`_legato._tcp`, TCP 47822), never
+    a second pairing nor LocalSend's own discovery port.
+  - [ ] Design first (Opus): their core as a dependency pinned to a commit, or the few files taken, or our own over the
+        pair key. Weigh speed, the APK's and the Lite's size, what gets exposed on the network (trusted devices only,
+        private addresses only, names cleaned so a file never lands outside its folder, free space checked first).
+  - [ ] Speed, measured and not guessed: two devices, one 5 GB file and 500 songs, Wi-Fi and cable, beside LocalSend and
+        `iperf3` on the same link. Leads, none tested: streams in parallel (small files above all), a connection kept
+        open, AES-GCM where the processor has it and ChaCha20 elsewhere, large buffers, BLAKE3 while writing, no
+        compression (audio is already compressed), only what the other device lacks. Done: at least as fast as LocalSend,
+        within 10% of `iperf3`'s TCP figure (to confirm once measured; a phone's storage may be slower than its Wi-Fi).
+  - [ ] Resume by offset after a cut, progress, pause, cancel; a half-received file never enters the library.
+  - [ ] Off until the user turns it on, per device; songs and playlists sync as before, an older Legato ignores it.
+  - Open, for the owner: automatic for the whole library or a pick; what a deletion on one device does on the other
+    (proposed: nothing); a size cap on the phone, Wi-Fi only (proposed: yes).
+
 ## The owner's asks of 2026-11-30
 
 In the order proposed to the owner on 2026-11-30. `file:line` was read in the code that day unless marked "lead". First
