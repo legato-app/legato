@@ -115,6 +115,9 @@ batch: the five lines down to "Back in the app"; the others after it.
       scans the downloads folder (Settings › Accounts › Local files) and says when it found nothing; (3) the two follow-ups of the Local files idea:
       Link to a file by hand, and a "copy on this device" sign on a song. No screenshots in the repo (the owner's library
       is in them). Not tried for real.
+- [ ] `S` After a file links to its song (or any two songs merge), the resume points and the books' speed stay on the old
+      song's id (`t:<id>` in the interface's settings, `books.ts`, `resumePoints.ts`): songs over 20 minutes only, and
+      older than the linking of files. A link has no way back yet: "Unlink" comes with "Link to a file by hand" (above).
 - [ ] `M` Linux: YouTube songs fail (1.2.629 too). Debian VM, 2026-11-29, trial of `a2a160db`: about 6 songs in a row
       failed before one played (position moving, sound stream active). Cause unknown. No YouTube error code was seen:
       `playOnWatchPage` (`store.ts:392`) logs the same words for a real player error (`:1024`), the stuck check

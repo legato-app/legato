@@ -34,7 +34,7 @@ the workflow run by hand (`gh workflow run linux-trial.yml --ref platforms`). Th
 
 **Trying on a phone.** A debug APK (`pnpm tauri android build --debug --target aarch64 --apk`, `.claude/skills/android-build`)
 is "Legato Trial", package `app.legato.mobile.trial`: it installs beside the real app, with its own library and sign-ins,
-and never updates itself (`src-tauri/src/mobile/update.rs`). Only the debug variant carries the suffix, in `app/build.gradle.kts`.
+and never updates itself (`src-tauri/src/mobile/update.rs`). Only the debug variant carries the suffix, in `app/trial.gradle.kts` (applied from `build.gradle.kts`).
 
 Reading a trial: the diagnostics log says a same line once a minute (`shared/diag.ts`), so count the songs that failed on
 screen (Up next), never in the log.
