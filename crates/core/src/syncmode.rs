@@ -1274,7 +1274,9 @@ mod tests {
         let old: Snapshot = serde_json::from_value(file)?;
         assert!(old.play_from.is_empty());
 
-        let sources = |lib: &Library| -> Result<Vec<(Option<String>, Option<i64>, Option<String>)>> { Ok(lib.plays()?.into_iter().map(|p| (p.from_kind, p.from_id, p.from_name)).collect()) };
+        // Where one play came from: kind, playlist id, name.
+        type PlayedFrom = (Option<String>, Option<i64>, Option<String>);
+        let sources = |lib: &Library| -> Result<Vec<PlayedFrom>> { Ok(lib.plays()?.into_iter().map(|p| (p.from_kind, p.from_id, p.from_name)).collect()) };
         b.merge(&old)?;
         assert_eq!(sources(&b)?, [(None, None, None), (None, None, None)]);
         b.merge(&new)?;

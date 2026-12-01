@@ -1438,7 +1438,7 @@ mod tests {
         assert!(m.track_ids.iter().all(|id| *id <= 10), "{m:?}");
         // The same songs as Fridays: no second mix of them.
         assert!(out.iter().all(|m| m.id != "weekday"), "{out:?}");
-        let once: Vec<Play> = plays.iter().cloned().filter(|p| p.track_id > 10 || p.track_id % 2 == 0).collect();
+        let once: Vec<Play> = plays.iter().filter(|p| p.track_id > 10 || p.track_id % 2 == 0).cloned().collect();
         assert!(run(&tracks, &once, &HashMap::new(), 1).iter().all(|m| m.id != "daylist"));
     }
 
@@ -1455,7 +1455,7 @@ mod tests {
         let m = out.iter().find(|m| m.id == "weekday").unwrap_or_else(|| panic!("{out:?}"));
         assert_eq!((m.title.as_str(), m.kind), ("Your Fridays", "moment"));
         assert!(m.track_ids.iter().all(|id| *id <= 10), "{m:?}");
-        let once: Vec<Play> = plays.iter().cloned().filter(|p| p.track_id > 10 || p.track_id % 2 == 0).collect();
+        let once: Vec<Play> = plays.iter().filter(|p| p.track_id > 10 || p.track_id % 2 == 0).cloned().collect();
         assert!(run(&tracks, &once, &HashMap::new(), 1).iter().all(|m| m.id != "weekday"));
     }
 
