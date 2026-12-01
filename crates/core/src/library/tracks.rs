@@ -331,6 +331,15 @@ impl Library {
         Ok(names.iter().map(|name| crate::matching::primary_artist(name)).filter(|key| !key.is_empty() && key != "unknown artist").collect())
     }
 
+    /// A song a synced PC still holds as a file's row of its own: no id, named "Artist - Title" by a channel, and no row here
+    /// of those names. The song it was folded into here, if there is one (`song_named_in`, no file of this PC in question).
+    pub(crate) fn song_folded_from(&self, song: &Track) -> Result<Option<i64>> {
+        if !song.ids.is_empty() || self.find(song)?.is_some() {
+            return Ok(None);
+        }
+        self.song_named_in(song, &Scan { kept: BTreeSet::new(), artists: self.credited_artist_keys()? })
+    }
+
     /// The one song whose title and artist the file's title says ("Artist - Title"), both lengths known and within
     /// `same_track`'s tolerance, and that has no other file in this scan (a path that left is no file). None on any
     /// doubt: no such song, two of them, a length one side doesn't know, a version the song's title doesn't say

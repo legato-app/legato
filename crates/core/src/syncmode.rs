@@ -716,6 +716,9 @@ impl Library {
             // Known with all these ids: nothing written (a merge that changes nothing writes nothing).
             let id = if t.title.trim().is_empty() || self.is_removed(&t)? {
                 None
+            } else if let Some(song) = self.song_folded_from(&t)? {
+                // A file this PC folded into its song, still a row of its own on the PC that sent it.
+                Some(song)
             } else {
                 match self.find(&t)? {
                     Some(id) if self.has_ids(id, &t.ids)? => Some(id),
@@ -1790,6 +1793,33 @@ mod tests {
         let mut old: Snapshot = serde_json::from_value(serde_json::to_value(snap(&a))?)?;
         old.ratings.clear();
         assert!(serde_json::from_str::<Snapshot>(&serde_json::to_string(&old)?.replace(",\"ratings\":[]", "")).is_ok());
+        Ok(())
+    }
+
+    #[test]
+    fn a_file_folded_into_its_song_is_not_brought_back_by_an_older_pc() -> Result<()> {
+        let file = || crate::local::LocalSong::from(Track { title: "Daft Punk - Get Lucky".into(), artist: "Some Channel".into(), duration_ms: Some(248_500), ids: BTreeMap::from([(Source::Local, "C:/m/get-lucky.mp3".into())]), ..Default::default() });
+        // Both PCs know the file as a row of its own, played and in a playlist.
+        let (newer, older) = (Library::in_memory()?, Library::in_memory()?);
+        for lib in [&newer, &older] {
+            lib.replace_local(&[file()])?;
+            let own = lib.tracks()?[0].id;
+            lib.record_play(&Play { track_id: own, started_at: 5, listened_ms: 200_000, completed: true, ..Default::default() })?;
+            let road = lib.edit_playlist(PlaylistEdit::Create { name: "Road".into() })?.unwrap();
+            lib.edit_playlist(PlaylistEdit::Add { id: road, track_ids: vec![own] })?;
+        }
+        // The newer one learns the song, and its next scan folds the file into it.
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        let lucky = newer.upsert_track(&Track { title: "Get Lucky".into(), artist: "Daft Punk".into(), duration_ms: Some(248_000), ids: BTreeMap::from([(Source::Youtube, "5NV6Rdv1a3I".into())]), ..Default::default() })?;
+        newer.replace_local(&[file()])?;
+        assert_eq!(newer.tracks()?.len(), 1);
+        // The older one still has the file as a row: its snapshot names it "Daft Punk - Get Lucky", with no id.
+        newer.merge(&snap(&older))?;
+        let rows: i64 = newer.db.query_row("SELECT COUNT(*) FROM tracks", [], |row| row.get(0))?;
+        let plays_elsewhere: i64 = newer.db.query_row("SELECT COUNT(*) FROM plays WHERE track_id != ?1", [lucky], |row| row.get(0))?;
+        assert_eq!((rows, plays_elsewhere), (1, 0), "no second row of the song, nor a play on one");
+        let road = newer.playlists()?.into_iter().find(|p| p.name == "Road").unwrap().id;
+        assert_eq!(newer.playlist_tracks(road)?.iter().map(|t| t.id).collect::<Vec<_>>(), [lucky]);
         Ok(())
     }
 
