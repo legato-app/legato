@@ -291,7 +291,7 @@ impl Library {
         let mut known = self.lookup(file)?;
         known.remove(&song);
         let own = match self.row_of_file(file)? {
-            Some(own) if own != song && self.has_local_ids_only(own)? => Some(own),
+            Some(own) if own != song && self.has_local_ids_only(own)? && self.named_as(own, file)? => Some(own),
             _ => None,
         };
         known.retain(|row| Some(*row) != own);
@@ -302,7 +302,8 @@ impl Library {
             self.absorb(song, own)?;
         }
         self.link_ids(song, &file.ids)?;
-        self.fill(song, file.album.clone(), file.duration_ms, file.isrc.as_ref().map(|isrc| isrc.to_uppercase()), None, file.musicness)?;
+        // Its ISRC stays out: a link guessed from names must not make a wrong song answer to it.
+        self.fill(song, file.album.clone(), file.duration_ms, None, None, file.musicness)?;
         Ok(song)
     }
 
@@ -310,6 +311,11 @@ impl Library {
     fn row_of_file(&self, file: &Track) -> Result<Option<i64>> {
         let Some(path) = file.ids.get(&Source::Local) else { return Ok(None) };
         Ok(self.db.prepare_cached("SELECT track_id FROM track_ids WHERE source = 'local' AND source_id = ?1")?.query_row([path], |row| row.get(0)).optional()?)
+    }
+
+    /// The row still has the names the file gave it: one the user renamed is theirs.
+    fn named_as(&self, id: i64, file: &Track) -> Result<bool> {
+        Ok(self.db.prepare_cached("SELECT match_key = ?2 FROM tracks WHERE id = ?1")?.query_row(params![id, match_key(&file.title, &file.artist)], |row| row.get(0))?)
     }
 
     /// Every id of the row is a local file's.
@@ -347,9 +353,7 @@ impl Library {
     fn song_named_in(&self, file: &Track, scan: &Scan) -> Result<Option<i64>> {
         let Some((artist, title)) = crate::local::split_credit(&file.title) else { return Ok(None) };
         let channel = crate::matching::primary_artist(&file.artist);
-        if channel != crate::matching::primary_artist(artist) && scan.artists.contains(&channel) {
-            return Ok(None);
-        }
+        let other_artist = channel != crate::matching::primary_artist(artist) && scan.artists.contains(&channel);
         let versions = crate::matching::bracketed_versions(title);
         let named = Track { title: title.into(), artist: artist.into(), duration_ms: file.duration_ms, isrc: file.isrc.clone(), ..Default::default() };
         let rows = self.db.prepare_cached(&format!("SELECT {TRACK_COLS} FROM tracks t WHERE match_key = ?1"))?.query_map([match_key(title, artist)], to_track)?.collect::<rusqlite::Result<Vec<_>>>()?;
@@ -359,13 +363,16 @@ impl Library {
             if !same_track(&row.track, &named) || row.track.duration_ms.is_none() || named.duration_ms.is_none() {
                 continue;
             }
-            let song_title = row.track.title.to_lowercase();
-            if versions.iter().any(|version| !song_title.contains(version.as_str())) {
+            // The same versions on both sides (as sets: "Alive" holds no "live").
+            if versions != crate::matching::bracketed_versions(&row.track.title) {
                 continue;
             }
             let files = self.db.prepare_cached("SELECT source_id FROM track_ids WHERE track_id = ?1 AND source = 'local'")?.query_map([row.id], |path| path.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
             if !files.iter().any(|path| Some(path) != own_path && scan.kept.contains(path.as_str())) {
-                songs.push(row.id);
+                // A channel that is another artist doubts a new file, not one whose song just lost its file (this one, moved).
+                if !other_artist || (own_path.is_some() && !files.is_empty()) {
+                    songs.push(row.id);
+                }
             }
         }
         Ok(match songs[..] {

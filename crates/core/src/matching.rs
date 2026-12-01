@@ -100,10 +100,10 @@ pub fn reversed_credit(left: &str, right: &str, known: impl Fn(&str) -> bool) ->
     (!left.trim().is_empty() && !is_artist(primary_artist(left)) && is_artist(normalize(name))).then(|| (name.to_string(), format!("{left} {edit}").trim_end().to_string()))
 }
 
-/// The versions a title's bracketed tags name ("(Live)", "[Instrumental Audio]", "(slowed + reverb)"), lower case, whatever
-/// else those tags say. `normalize` drops a whole tag that holds "official", "video" or "audio", the version in it with
+/// The versions a title's bracketed tags name ("(Live)", "[Instrumental Audio]", "(slowed + reverb)"), lower case, as a set,
+/// whatever else those tags say. `normalize` drops a whole tag that holds "official", "video" or "audio", the version in it with
 /// it: this tells "Get Lucky (Official Live Video)" from "Get Lucky".
-pub fn bracketed_versions(title: &str) -> Vec<String> {
+pub fn bracketed_versions(title: &str) -> std::collections::BTreeSet<String> {
     static BRACKETED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[(\[{]([^()\[\]{}]*)[)\]}]").unwrap());
     static VERSION: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!(r"(?i)\b(?:{EDIT_WORDS}|{VERSION_WORDS}|cover|karaoke)\b")).unwrap());
     BRACKETED.captures_iter(title).flat_map(|tag| VERSION.find_iter(&tag[1]).map(|word| word.as_str().to_lowercase()).collect::<Vec<_>>()).collect()
@@ -481,8 +481,11 @@ mod tests {
 
     #[test]
     fn a_tag_the_comparison_drops_still_names_its_version() {
-        assert_eq!(bracketed_versions("Get Lucky (Official Live Video)"), ["live"]);
-        assert_eq!(bracketed_versions("Song [Instrumental Audio] (slowed + reverb)"), ["instrumental", "slowed", "reverb"]);
+        let versions = |title: &str| bracketed_versions(title).into_iter().collect::<Vec<_>>();
+        assert_eq!(versions("Get Lucky (Official Live Video)"), ["live"]);
+        assert_eq!(versions("Song [Instrumental Audio] (slowed + reverb)"), ["instrumental", "reverb", "slowed"]);
+        // A word inside another is none of the versions.
+        assert!(versions("Alive (Official Video)").is_empty());
         // A name's own brackets and a tag with no version say none.
         for title in ["(G)I-DLE", "Get Lucky (Official Video)", "Get Lucky (feat. Pharrell Williams)", "Get Lucky"] {
             assert!(bracketed_versions(title).is_empty(), "{title}");

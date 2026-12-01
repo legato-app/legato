@@ -1048,6 +1048,69 @@ fn a_song_put_twice_in_a_playlist_on_purpose_stays_twice_after_a_fold() -> Resul
 }
 
 #[test]
+fn a_version_word_inside_another_word_is_no_version_and_a_song_that_is_the_live_one_is_no_studio_file() -> Result<()> {
+    let linked = |song: &str, file: &str| -> Result<usize> {
+        let lib = Library::in_memory()?;
+        lib.upsert_track(&heard(song, "Daft Punk", Some(248_000), "0000000000A"))?;
+        lib.replace_local(&[file_named(file, Some(248_500))])?;
+        Ok(lib.tracks()?.len())
+    };
+    // "alive" holds "live", and is not it.
+    assert_eq!(linked("Alive", "Some Channel - Daft Punk - Alive (Official Live Video)")?, 2, "the live one is no studio Alive");
+    // The song is the live video: a studio file is not it.
+    assert_eq!(linked("Get Lucky (Official Live Video)", "Some Channel - Daft Punk - Get Lucky")?, 2);
+    // Both say the same version.
+    assert_eq!(linked("Get Lucky (Live)", "Some Channel - Daft Punk - Get Lucky (Live)")?, 1);
+    Ok(())
+}
+
+#[test]
+fn a_row_renamed_by_hand_is_not_folded_by_a_scan() -> Result<()> {
+    let lib = Library::in_memory()?;
+    let file = file_named("Some Channel - Daft Punk - Get Lucky", Some(248_500));
+    lib.replace_local(std::slice::from_ref(&file))?;
+    let own = lib.tracks()?[0].id;
+    lib.set_details(own, "My own remix", "Me", None)?;
+    lib.upsert_track(&heard("Get Lucky", "Daft Punk", Some(248_000), "5NV6Rdv1a3I"))?;
+    lib.replace_local(&[file])?;
+    assert!(lib.tracks()?.iter().any(|song| song.id == own && song.track.title == "My own remix"), "the name the user gave stays");
+    Ok(())
+}
+
+#[test]
+fn a_moved_file_still_finds_its_song_once_its_channel_became_an_artist() -> Result<()> {
+    let lib = Library::in_memory()?;
+    lib.replace_local(&[file_named("Daft Punk - Get Lucky", Some(248_500))])?;
+    let song = lib.tracks()?[0].id;
+    lib.set_rating(song, 8)?;
+    let moved = |folder: &str| {
+        let mut file = file_named("Some Channel - Daft Punk - Get Lucky", Some(248_500));
+        file.track.ids = BTreeMap::from([(Source::Local, format!("{folder}/Some Channel - Daft Punk - Get Lucky.mp3"))]);
+        file
+    };
+    lib.replace_local(&[moved("C:/a")])?;
+    assert!(lib.tracks()?.iter().any(|row| row.id == song));
+    // A video of the channel with no dash in its title comes in, then the folder is renamed.
+    lib.upsert_track(&heard("News", "Some Channel", Some(60_000), "CCCCCCCCCCC"))?;
+    lib.replace_local(&[moved("C:/b")])?;
+    assert!(lib.tracks()?.iter().any(|row| row.id == song), "the song, its rating with it, is still there");
+    assert_eq!(lib.play_stats()?.get(&song).map(|stats| stats.2), Some(8));
+    Ok(())
+}
+
+#[test]
+fn a_guessed_link_does_not_write_the_files_isrc_on_the_song() -> Result<()> {
+    let lib = Library::in_memory()?;
+    lib.upsert_track(&heard("Get Lucky", "Daft Punk", Some(248_000), "5NV6Rdv1a3I"))?;
+    let file = LocalSong { track: Track { isrc: Some("USQX91300108".into()), ..file_named("Some Channel - Daft Punk - Get Lucky", Some(248_500)).track }, ..Default::default() };
+    lib.replace_local(&[file])?;
+    let songs = lib.tracks()?;
+    assert_eq!(songs.len(), 1);
+    assert_eq!(songs[0].track.isrc, None, "a wrong link would otherwise call the wrong song by its ISRC");
+    Ok(())
+}
+
+#[test]
 fn files_named_the_usual_ways_scan_as_they_did() -> Result<()> {
     let lib = Library::in_memory()?;
     lib.upsert_track(&heard("Back in Black", "AC-DC", Some(255_000), "pAgnJDJN4VA"))?;
