@@ -1008,6 +1008,31 @@ fn a_cover_by_a_known_artist_is_no_link_but_a_channel_that_is_nobody_is() -> Res
 }
 
 #[test]
+fn a_song_folded_into_another_brings_its_edits_and_leaves_its_playlists_once() -> Result<()> {
+    let lib = Library::in_memory()?;
+    let song = |title: &str, video: &str| lib.upsert_track(&heard(title, "Daft Punk", Some(200_000), video));
+    let (dupe, other, keep) = (song("Get Lucky - upload", "AAAAAAAAAAA")?, song("Contact", "BBBBBBBBBBB")?, song("Get Lucky", "CCCCCCCCCCC")?);
+    // A playlist that held both rows, and the Live Editor's versions of each, one active in each.
+    let road = lib.edit_playlist(PlaylistEdit::Create { name: "Road".into() })?.unwrap();
+    lib.edit_playlist(PlaylistEdit::Add { id: road, track_ids: vec![dupe, other, keep] })?;
+    lib.db.execute("UPDATE playlists SET updated = 1", [])?;
+    for (id, name) in [(dupe, "Slowed"), (keep, "Sped up")] {
+        let edit = lib.save_edit(None, Some(&format!("t:{id}")), name, "{}", 100)?;
+        lib.activate_edit(&format!("t:{id}"), Some(edit))?;
+    }
+    lib.merge_tracks(keep, &[dupe])?;
+    assert_eq!(lib.playlist_tracks(road)?.iter().map(|t| t.id).collect::<Vec<_>>(), [keep, other], "the song once, at its first place");
+    let updated: i64 = lib.db.query_row("SELECT updated FROM playlists WHERE id = ?1", [road], |row| row.get(0))?;
+    assert!(updated > 1, "a playlist that changed says so, or a synced PC keeps the old one");
+    let edits = lib.edits(Some(&format!("t:{keep}")))?;
+    assert_eq!(edits.iter().map(|edit| edit.name.as_str()).collect::<Vec<_>>(), ["Slowed", "Sped up"]);
+    assert!(edits.iter().any(|edit| edit.active && edit.name == "Sped up"), "the song's own active version stays");
+    assert_eq!(edits.iter().filter(|edit| edit.active).count(), 1, "one active version");
+    assert!(lib.edits(Some(&format!("t:{dupe}")))?.is_empty());
+    Ok(())
+}
+
+#[test]
 fn files_named_the_usual_ways_scan_as_they_did() -> Result<()> {
     let lib = Library::in_memory()?;
     lib.upsert_track(&heard("Back in Black", "AC-DC", Some(255_000), "pAgnJDJN4VA"))?;
@@ -1582,7 +1607,8 @@ fn changes_follow_likes_adds_edits_and_removals() -> Result<()> {
     let (c, _) = patched_equals_whole(&lib, || lib.remove_track(a))?;
     assert_eq!((c.gone, &c.orders[&mine]), (vec![a], &vec![b, new_id]));
     let (c, _) = patched_equals_whole(&lib, || lib.merge_tracks(b, &[new_id]))?;
-    assert_eq!((c.gone, &c.orders[&mine]), (vec![new_id], &vec![b, b]));
+    // The playlist held both: the song once.
+    assert_eq!((c.gone, &c.orders[&mine]), (vec![new_id], &vec![b]));
     Ok(())
 }
 
