@@ -24,8 +24,10 @@ changes; older versions are in git. Updated 2026-12-01.
 - **Theme code**: slices 1 and 2 are in Stable.
 
 ## Next, in order
-0. **The PRIORITY line** of plan-v2 (a local file named "Channel - Artist - Title" that doesn't link to the song in a playlist). Then the list below;
-   the asks of 2026-12-01 (files in Sync Mode, folders found or picked, shuffle) are in plan-v2, not started.
+0. **First, the owner's word of 2026-12-01 evening**: (a) the PRIORITY line of plan-v2 (a local file named
+   "Channel - Artist - Title" that doesn't link to the song in a playlist), Sonnet; (b) Sync Mode carrying every local
+   file, Opus's design first, then Sonnet in slices. Tried on the owner's phone over USB, offline, with a test app of
+   its own identifier, never the installed one. Then the list below.
 1. **The rest of the owner's 2026-11-30 list**, in this order: the shared-playlist password; the Spotify Exportify guide
    in pictures; "less text" (one screen first, for the owner to judge); Study (offline playlists, legal sources only);
    the Linux cause of state -1 without
