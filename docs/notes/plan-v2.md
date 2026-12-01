@@ -51,9 +51,15 @@ the order; a line leaves only when it ships or the user drops it.
         read nothing, a sync turned off, an app reinstalled or a new device (an empty list is not "all deleted").
         Counted: a file this device's folder held, gone while the folder itself still reads. Only the copy synced (same
         hash) goes: a file changed since stays. A file moved or renamed is not a deletion (same hash found elsewhere).
-        Proposed, to the owner: the system's bin where there is one (Windows, Linux, Android's when it applies: lead, not
-        tested) rather than gone for good; a yes asked past 20 files or 10% of the files at once. Deletions kept with
+        A yes asked past 20 files or 10% of the files at once (proposed, to the owner). Deletions kept with
         their time, like `sync_gone`. A test for each case above: this is the part that can lose the user's music.
+  - [ ] A setting for it, in Sync Mode's section (the owner, 2026-12-01; recipe: the `add-setting` skill): "When a file is
+        deleted on another device": move it to the bin here, delete it for good here, or keep it here. Per device
+        (`LOCAL_SETTINGS` in `syncmode.rs`): it decides what this device does with the others' deletions, never theirs.
+        Decided alone (2026-12-01), easiest to undo: the bin is the default, as it deletes everywhere and can be taken
+        back. No bin on a device (Android's to check, not tested): that choice is absent there, "for good" is never picked
+        silently in its place, the first deletion asks. "Keep": the file stays, isn't sent back to the device that
+        deleted it, and isn't asked about again. Switched from "keep" to deleting: only deletions made after that.
   - Open, for the owner: Wi-Fi only on the phone (proposed: yes). The size cap is replaced by the question before the copy.
 - [ ] `M` Local files, two ways in on every device (the owner, 2026-12-01): Legato finds the music by itself, or the user
       picks the folders. Today, read in the code: a PC only picks (`AddFolder`, `AddView.tsx`; the same in
