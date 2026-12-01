@@ -5,6 +5,14 @@ use super::*;
 /// The longest song whose title is turned: a longer video is a mix or a talk, its title in no known order.
 const TURNED_MAX_MS: u32 = 10 * 60_000;
 
+/// What a scan of local files knows once, for all of its files (`replace_local`).
+pub(super) struct Scan<'a> {
+    /// Every path of this scan.
+    pub kept: BTreeSet<&'a str>,
+    /// The artists the library knew when it began (`credited_artist_keys`).
+    pub artists: HashSet<String>,
+}
+
 /// A song nothing but a video named: its YouTube id alone, that video's frame, no album. What a pasted or shared link
 /// and the video search save, title and artist read from the video's own title.
 fn is_video_only(track: &Track) -> bool {
@@ -271,15 +279,15 @@ impl Library {
         Ok(())
     }
 
-    /// `upsert_track` for a scanned file; `kept` is every path this scan holds. One named after a song the library holds
+    /// `upsert_track` for a scanned file. One named after a song the library holds
     /// joins that song's row: a file called "Channel - Artist - Title" reads as the title "Artist - Title" by the
     /// channel, which no comparison of names takes for the song. Only when the file is nothing else yet: found as
     /// `upsert_track` finds it (its path, its ISRC, its names), it is that and nothing more but the song, or the row an
     /// earlier scan made of this file alone (every id of it a local one), which folds into the song with its plays, ratings
     /// and playlist places. Anything else, a service's id on that row, an ISRC another song holds, is the library's or the
     /// user's word: `upsert_track` as ever. The song keeps its own title and artist.
-    pub(super) fn upsert_file(&self, file: &Track, kept: &BTreeSet<&str>) -> Result<i64> {
-        let Some(song) = self.song_named_in(file, kept)? else { return self.upsert_track(file) };
+    pub(super) fn upsert_file(&self, file: &Track, scan: &Scan) -> Result<i64> {
+        let Some(song) = self.song_named_in(file, scan)? else { return self.upsert_track(file) };
         let mut known = self.lookup(file)?;
         known.remove(&song);
         let own = match self.row_of_file(file)? {
@@ -309,11 +317,31 @@ impl Library {
         Ok(self.db.prepare_cached("SELECT NOT EXISTS (SELECT 1 FROM track_ids WHERE track_id = ?1 AND source != 'local')")?.query_row([id], |row| row.get(0))?)
     }
 
+    /// The artists the library knows by songs named as songs, as `matching::primary_artist` keys them: a title that
+    /// reads "Artist - Title" is a file named after its channel, which makes that channel no artist.
+    pub(super) fn credited_artist_keys(&self) -> Result<HashSet<String>> {
+        let mut statement = self.db.prepare_cached("SELECT artist, title FROM tracks")?;
+        let mut rows = statement.query([])?;
+        let mut names: HashSet<String> = HashSet::new();
+        while let Some(row) = rows.next()? {
+            if crate::local::split_credit(row.get_ref(1)?.as_str()?).is_none() {
+                names.insert(row.get_ref(0)?.as_str()?.to_string());
+            }
+        }
+        Ok(names.iter().map(|name| crate::matching::primary_artist(name)).filter(|key| !key.is_empty() && key != "unknown artist").collect())
+    }
+
     /// The one song whose title and artist the file's title says ("Artist - Title"), both lengths known and within
-    /// `same_track`'s tolerance, and that has no other file in this scan (`kept`: a path that left is no file). None on
-    /// any doubt: no such song, two of them, a length one side doesn't know.
-    fn song_named_in(&self, file: &Track, kept: &BTreeSet<&str>) -> Result<Option<i64>> {
+    /// `same_track`'s tolerance, and that has no other file in this scan (a path that left is no file). None on any
+    /// doubt: no such song, two of them, a length one side doesn't know, a version the song's title doesn't say
+    /// ("Get Lucky (Official Live Video)"), a channel that is another artist already (a cover: "Boyce Avenue - Adele - Hello").
+    fn song_named_in(&self, file: &Track, scan: &Scan) -> Result<Option<i64>> {
         let Some((artist, title)) = crate::local::split_credit(&file.title) else { return Ok(None) };
+        let channel = crate::matching::primary_artist(&file.artist);
+        if channel != crate::matching::primary_artist(artist) && scan.artists.contains(&channel) {
+            return Ok(None);
+        }
+        let versions = crate::matching::bracketed_versions(title);
         let named = Track { title: title.into(), artist: artist.into(), duration_ms: file.duration_ms, isrc: file.isrc.clone(), ..Default::default() };
         let rows = self.db.prepare_cached(&format!("SELECT {TRACK_COLS} FROM tracks t WHERE match_key = ?1"))?.query_map([match_key(title, artist)], to_track)?.collect::<rusqlite::Result<Vec<_>>>()?;
         let own_path = file.ids.get(&Source::Local);
@@ -322,8 +350,12 @@ impl Library {
             if !same_track(&row.track, &named) || row.track.duration_ms.is_none() || named.duration_ms.is_none() {
                 continue;
             }
+            let song_title = row.track.title.to_lowercase();
+            if versions.iter().any(|version| !song_title.contains(version.as_str())) {
+                continue;
+            }
             let files = self.db.prepare_cached("SELECT source_id FROM track_ids WHERE track_id = ?1 AND source = 'local'")?.query_map([row.id], |path| path.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
-            if !files.iter().any(|path| Some(path) != own_path && kept.contains(path.as_str())) {
+            if !files.iter().any(|path| Some(path) != own_path && scan.kept.contains(path.as_str())) {
                 songs.push(row.id);
             }
         }

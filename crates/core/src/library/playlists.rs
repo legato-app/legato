@@ -1,5 +1,6 @@
 //! Playlists: listed, each one's songs, local and server ones replaced, edits, removals, likes kept.
 
+use super::tracks::Scan;
 use super::*;
 
 const READ_ONLY: &str = "Imported playlist: edit it in its service, or duplicate it";
@@ -66,8 +67,9 @@ impl Library {
         self.tx(|| {
             let songs: Vec<&LocalSong> = songs.iter().filter(|s| !self.is_removed(&s.track).unwrap_or(false)).collect();
             let keep: BTreeSet<&str> = songs.iter().filter_map(|s| s.track.ids.get(&Source::Local).map(String::as_str)).collect();
+            let scan = Scan { kept: keep.clone(), artists: self.credited_artist_keys()? };
             for s in &songs {
-                let id = self.upsert_file(&s.track, &keep)?;
+                let id = self.upsert_file(&s.track, &scan)?;
                 self.set_genre_year(id, s.genre.as_deref(), s.year)?;
                 self.set_tempo_key(id, s.bpm, s.key.as_deref())?;
                 self.set_chapters(id, s.chapters)?;

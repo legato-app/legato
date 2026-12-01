@@ -973,6 +973,41 @@ fn a_moved_file_keeps_the_plays_of_a_song_that_has_nothing_else() -> Result<()> 
 }
 
 #[test]
+fn a_file_naming_another_version_of_the_song_links_to_nothing() -> Result<()> {
+    let scanned = |stem: &str| -> Result<usize> {
+        let lib = Library::in_memory()?;
+        lib.upsert_track(&heard("Get Lucky", "Daft Punk", Some(248_000), "5NV6Rdv1a3I"))?;
+        lib.replace_local(&[file_named(stem, Some(248_500))])?;
+        Ok(lib.tracks()?.len())
+    };
+    // A tag the comparison leaves out ("official", "video", "audio") can hold the version.
+    for stem in ["Some Channel - Daft Punk - Get Lucky (Official Live Video)", "Some Channel - Daft Punk - Get Lucky [Instrumental Audio]", "Some Channel - Daft Punk - Get Lucky (Official Karaoke Video)"] {
+        assert_eq!(scanned(stem)?, 2, "{stem}");
+    }
+    // One that says no version is the song.
+    assert_eq!(scanned("Some Channel - Daft Punk - Get Lucky (Official Video)")?, 1);
+    Ok(())
+}
+
+#[test]
+fn a_cover_by_a_known_artist_is_no_link_but_a_channel_that_is_nobody_is() -> Result<()> {
+    let lib = Library::in_memory()?;
+    lib.upsert_track(&heard("Hello", "Adele", Some(295_000), "YQHsXMglC9A"))?;
+    lib.upsert_track(&heard("Mad World", "Boyce Avenue", Some(210_000), "0000000000A"))?;
+    lib.upsert_track(&heard("Get Lucky", "Daft Punk", Some(248_000), "5NV6Rdv1a3I"))?;
+    // An earlier scan left a file of this channel as a row of its own: its channel is no artist for that.
+    lib.replace_local(&[file_named("Some Channel - Someone - Unheard Song", Some(180_000))])?;
+    let linked = |stem: &str, ms: u32| -> Result<usize> {
+        lib.replace_local(&[file_named("Some Channel - Someone - Unheard Song", Some(180_000)), file_named(stem, Some(ms))])?;
+        Ok(lib.tracks()?.iter().filter(|song| song.track.ids.contains_key(&Source::Local) && song.track.ids.contains_key(&Source::Youtube)).count())
+    };
+    assert_eq!(linked("Boyce Avenue - Adele - Hello", 295_500)?, 0, "a channel already an artist, naming another");
+    assert_eq!(linked("Some Channel - Adele - Hello", 295_500)?, 1);
+    assert_eq!(linked("Daft Punk - Daft Punk - Get Lucky", 248_500)?, 1, "the artist's own channel");
+    Ok(())
+}
+
+#[test]
 fn files_named_the_usual_ways_scan_as_they_did() -> Result<()> {
     let lib = Library::in_memory()?;
     lib.upsert_track(&heard("Back in Black", "AC-DC", Some(255_000), "pAgnJDJN4VA"))?;
