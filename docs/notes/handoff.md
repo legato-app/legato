@@ -4,7 +4,7 @@
 you need. Private notes are `docs/notes/report*.md`, on the PC that wrote them only; they are not in git.
 
 Where the work stands, for a session with no history here. Rewrite it, short, when a branch, a release or the next step
-changes; older versions are in git. Updated 2026-11-30.
+changes; older versions are in git. Updated 2026-12-01.
 
 ## Where things stand
 - **Stable v1.2.629** (2026-11-29, tag on `436dd094`); its Beta is the same code. The owner waived gate items 4 and 7.
@@ -24,6 +24,8 @@ changes; older versions are in git. Updated 2026-11-30.
 - **Theme code**: slices 1 and 2 are in Stable.
 
 ## Next, in order
+0. **The PRIORITY line** of plan-v2 (a downloaded file that doesn't link to the song in a playlist). Then the list below;
+   the asks of 2026-12-01 (files in Sync Mode, folders found or picked, shuffle) are in plan-v2, not started.
 1. **The rest of the owner's 2026-11-30 list**, in this order: the shared-playlist password; the Spotify Exportify guide
    in pictures; "less text" (one screen first, for the owner to judge); Study (offline playlists, legal sources only);
    the Linux cause of state -1 without
@@ -31,23 +33,24 @@ changes; older versions are in git. Updated 2026-11-30.
 2. **Listening rooms over the internet**, reported broken (hearsay): reproduce first with two instances, log each step
    (plan-v2, `M` line). Then `.ltheme` smaller still (`S`).
 3. **Still open from the first batch**: the restore after "back in the app" (once the measurement is read); the History playlist-id reuse and its performance on a big library.
-4. **A Beta** from it, on the owner's word, once Linux is understood or the owner accepts it as is.
+4. **A Beta** at 30 points (the owner, 2026-12-01): Linux state -1 is accepted as a known problem, but the build is
+   tried in the Linux Mint VM first. The push itself still needs their word.
 5. **macOS** (branch `macos`, brief M1 to M16 in the private notes; untested Beta, no Mac).
-6. **Theme code**, slices 3 and up, and **Profiles**, slices 6 and up (once the join decision is made): plan-v2.
+6. **Theme code**, slices 3 and up, and **Profiles**, slices 6 and up: plan-v2. Joining (the owner, 2026-12-01): the
+   pairing's code or QR carries the profile open on the PC.
 
 ## Waiting on the owner
 - A Windows try of drops from Explorer: a folder, files, a `.lmix`, a theme, a QR image alone (`990e2e9b`,
   `4eed0f7d`; the screen access given to an agent allows a click in Explorer, not a drag).
 - Reading the Android measure: Settings › About › copy diagnostics, then the "back on screen" lines (`e3db8187`,
   `58b9d0ff`).
-- A try of the `.ltheme` file: export a theme, import it back (`360df489`), and an answer to the export question.
+- A try of the `.ltheme` file: export a theme, import it back (`360df489`). Answered 2026-12-01: `.ltheme` first.
 - The go for a Beta, and every Beta push.
 - A screenshot of a phone where the song list is barely visible; the first "less text" screen to judge.
 - Flathub: the owner's own submission, in person, never an agent (manifest to turn into url + sha256 first). AUR:
   skipped, its registration is closed. winget: the pull request for 1.2.629 waits for Microsoft; its three manifests sit
   untracked in `packaging/winget/`.
 - Apple signing for macOS (their Apple Developer account).
-- How a device joins a profile other than Main.
 - The two bench runs (`node scripts/bench.mjs --skip-build`, then `--lite --skip-build`), and the Spotify legal questions.
 
 ## Open LOWs

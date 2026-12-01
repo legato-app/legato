@@ -36,7 +36,7 @@ the order; a line leaves only when it ships or the user drops it.
         songs. The time left shows once the copy runs, from its real speed, never a made-up one. Counted: only
         the files this device lacks, on the drive that receives them, read again just before starting. Not enough room:
         said plainly (what is missing, in GB), nothing starts. Both devices show the same figures. Asked again when a
-        later sync is much bigger than usual (proposed: over 1 GB, or under 10% of the drive left after it), not at each
+        later sync is over 1 GB, or would leave under 10% of the drive free (the owner, 2026-12-01), not at each
         new song; room running out midway pauses it, what was received stays. Sizes in the user's language; `trn` for
         the songs, the 17 locales.
   - [ ] Speed, measured and not guessed: two devices, one 5 GB file and 500 songs, Wi-Fi and cable, beside LocalSend and
@@ -51,16 +51,16 @@ the order; a line leaves only when it ships or the user drops it.
         read nothing, a sync turned off, an app reinstalled or a new device (an empty list is not "all deleted").
         Counted: a file this device's folder held, gone while the folder itself still reads. Only the copy synced (same
         hash) goes: a file changed since stays. A file moved or renamed is not a deletion (same hash found elsewhere).
-        A yes asked past 20 files or 10% of the files at once (proposed, to the owner). Deletions kept with
+        A yes asked past 20 files or 10% of the files at once (the owner, 2026-12-01). Deletions kept with
         their time, like `sync_gone`. A test for each case above: this is the part that can lose the user's music.
   - [ ] A setting for it, in Sync Mode's section (the owner, 2026-12-01; recipe: the `add-setting` skill): "When a file is
         deleted on another device": move it to the bin here, delete it for good here, or keep it here. Per device
         (`LOCAL_SETTINGS` in `syncmode.rs`): it decides what this device does with the others' deletions, never theirs.
-        Decided alone (2026-12-01), easiest to undo: the bin is the default, as it deletes everywhere and can be taken
-        back. No bin on a device (Android's to check, not tested): that choice is absent there, "for good" is never picked
+        The bin is the default (the owner, 2026-12-01): it deletes everywhere and can be taken back. No bin on a device (Android's to check, not tested): that choice is absent there, "for good" is never picked
         silently in its place, the first deletion asks. "Keep": the file stays, isn't sent back to the device that
         deleted it, and isn't asked about again. Switched from "keep" to deleting: only deletions made after that.
-  - Open, for the owner: Wi-Fi only on the phone (proposed: yes). The size cap is replaced by the question before the copy.
+  - [ ] `S` A setting on the phone, Wi-Fi only by default (the owner, 2026-12-01; `add-setting`). No size cap: the
+        question before the copy replaces it.
 - [ ] `M` Local files, two ways in on every device (the owner, 2026-12-01): Legato finds the music by itself, or the user
       picks the folders. Today, read in the code: a PC only picks (`AddFolder`, `AddView.tsx`; the same in
       `SourcesView.tsx`), never finds; the phone only finds, Music and Download (`musicFolders`, `MainActivity.kt:134`),
@@ -72,6 +72,14 @@ the order; a line leaves only when it ships or the user drops it.
         that reads nothing takes its songs out of the library).
   - [ ] Both stay changeable in Settings › Accounts › Local files; the folders already picked stay as they are; the same
         choice in the welcome (`WaysIn`). Where files received from another device go: a folder the user can change.
+- [ ] `M` Shuffle also changes the songs proposed, not only their order, when the queue isn't a playlist's or an artist's
+      (the owner, 2026-12-01). Today, read in the code: turning it on only makes a new order of the same list
+      (`store.ts:754`, `shuffleOrder`). The place is known (`fromKind`, `fromLabel.ts`): playlist and artist keep their own
+      songs, reordered as today. Elsewhere (radio, mix, autoplay, songs, search), the proposed songs still to come are
+      drawn again, others than those shown. Never touched: the song playing, what was played, what the user queued
+      themself (`keepQueued`). Off: the order and the songs from before come back. No refresh in a loop (`searchpace`):
+      when no new song can be had (offline, a refusal), a reorder only. Decided alone, easiest to undo: an album counts
+      as a playlist, and Songs (the whole library) keeps its songs. Tests beside `queue.ts` for each kind of place.
 
 ## The owner's asks of 2026-11-30
 
@@ -145,7 +153,8 @@ batch: the five lines down to "Back in the app"; the others after it.
       a 300 KB picture (`360df489`, slice 1 of 2).
   - [x] Slice 2: re-encode an opaque PNG to JPEG when smaller. Done 2026-11-30 (JPEG 85, in `.ltheme` only; CSS kept as
         written).
-  - [ ] A question for the export screen, for the owner.
+  - [ ] `S` The export screen puts `.ltheme` first and `.theme` second (the owner, 2026-12-01), saying an older Legato
+        reads only `.theme` (`ThemeStudio.tsx:160`, today the other way round).
 - [ ] `S` Study: playlists offline, legally, with no subscription. Never YouTube's, Spotify's or Apple's audio. Leads: the
       user's own files copied to the phone, their own server's files, freely licensed music.
 - [x] `S` Dragging an image from Discord shows a forbidden cursor on Windows: wry 0.57 accepts only real files. The
@@ -610,20 +619,20 @@ copies, downloads for offline), their accounts, limits and paid plan.
       most (`suggest.ts`), at most three requests (`radio_suggest`); the website's row says exactly what goes (a country code, up
       to two genre words). The heart keeps one. Decided alone (2026-11-12): asked when the page opens (not on a button), once per
       visit, since the page is the radio; the region is the interface language's (Windows' own region isn't read). Never seen.
-- [ ] 6. `S` A native window on Windows 11: snap layouts on our maximize button (`WM_NCHITTEST` → `HTMAXBUTTON`,
+- [ ] `S` 6. A native window on Windows 11: snap layouts on our maximize button (`WM_NCHITTEST` → `HTMAXBUTTON`,
       beside `thumbbar.rs`), Windows' minimize and maximize animations.
       The owner's choice 2026-11-11: together, with the owner at the PC (not built blind).
       Left by the autonomous run (2026-11-11): WebView2's own child windows cover the title bar, so the hit test has
       to be answered there and the button's hover and click redone by hand; a mistake breaks the window's buttons for
       everyone, and it can't be tried without a screen. With the owner at the PC.
-- [ ] 15. `M` SoundCloud sets and likes: set aside (the owner's word, 2026-11-07). Its API terms (§01, §03, §10.4)
+- [ ] `M` 15. SoundCloud sets and likes: set aside (the owner's word, 2026-11-07). Its API terms (§01, §03, §10.4)
       forbid rebuilding its sets on YouTube without a registered app of theirs. Today's way, untried: Tune My Music's
       CSV export through Add music › song list.
-- [ ] 16. `M` Reach: left, microsoft/winget-pkgs#474341 merged by Microsoft's moderators (submitted 2026-11-07; then
+- [ ] `M` 16. Reach: left, microsoft/winget-pkgs#474341 merged by Microsoft's moderators (submitted 2026-11-07; then
       a manifest per Stable, `packaging/README.md`). Done: the website in 18 languages, README screens, Discussions; (to
       check: is winget-pkgs#474341 merged? ad435198 says submitted only)
       no Scoop (decided alone).
-- [ ] 17. `L` Listening rooms over the internet, no server of ours: sealed control messages through a public relay (the
+- [ ] `L` 17. Listening rooms over the internet, no server of ours: sealed control messages through a public relay (the
       owner's call), or the LAN. Takes in "Listen together on the local network".
       - [x] The internet half (the owner's choice 2026-11-07): WebRTC data channels, offers sealed with the room code
         and swapped once through public Nostr relays (relay.damus.io, nos.lol), Cloudflare's STUN for each side's public
@@ -648,7 +657,7 @@ copies, downloads for offline), their accounts, limits and paid plan.
         row and Settings › Privacy name the relays and STUN. Desktop only. Decided alone (2026-11-26): an opened invite
         never joins by itself; the guest asks through the first relay that answers. Never seen, never tried across two
         networks.
-- [ ] 19. `L` A macOS build, unsigned first as Liner's (signing: the owner's Apple Developer Program): WKWebView, Now
+- [ ] `L` 19. A macOS build, unsigned first as Liner's (signing: the owner's Apple Developer Program): WKWebView, Now
       Playing, the menu bar. Built by GitHub's Actions on a macOS runner (the owner's word, 2026-11-07). Features › High's
       macOS and Linux line takes it; Linux is the `L` line "Linux for both versions" below (the former item 18, folded in 2026-11-27).
 
@@ -898,7 +907,7 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
       - Not tried for real when designed. 2026-11-29, a Debian 13 VM (GNOME, Wayland): the .deb installs, the window, the
         welcome and the search work; YouTube songs mostly fail ("The owner's asks of 2026-11-30"). Tray, media keys and
         Secret Service not looked at there.
-- [ ] `L+` Mobile version, well optimised, the Rust code reused (the owner's ask 2026-11-02): Tauri 2's Android target
+- [ ] `L` Mobile version, well optimised, the Rust code reused (the owner's ask 2026-11-02): Tauri 2's Android target
       with the same crates and `ui/`, Android first, iPhone after. Spec, seven phases, what stays desktop-only and the
       owner's calls (Android SDK / NDK on this PC, a phone, GitHub or Play Store, YouTube sign-in in a WebView):
       [ideas/mobile.md](ideas/mobile.md). Phase 1, the phone layout in `ui/`, done 2026-11-02; phase 2 needs the owner's
@@ -931,7 +940,7 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
       showcase of themes on the website.
       2026-11-11: Settings > About > Community opens the Discussions. Left: the website's showcase of themes (it
       needs themes to show: the owner's or the first shared ones).
-- [ ] `S-M` Watch-page player: hide YouTube's own playlist panel (its RDMM "My Mix") and stop its autoplay into a Mix
+- [ ] `M` Watch-page player: hide YouTube's own playlist panel (its RDMM "My Mix") and stop its autoplay into a Mix
       (`crates/shield/src/watch.js`).
       Left by the autopilot (2026-11-05): `watch.js` already hides the column the panel sits in (`#secondary`, `#below`)
       and pauses at the end; what's left needs a real watch page, behind YouTube's cookie choice in a new profile.
@@ -1428,7 +1437,7 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
   asked for at the press and let go of when the window closes, no picture is kept or sent. Decoding is tested on a real QR
   matrix; not tried: WebView2's camera permission prompt and a real webcam. Left: the share import's QR (it reads an
   image file today), wormhole words.
-- [ ] `M-L` Practice mode for musicians: A-B loop, slow down without pitch change (Live Editor has it), key and chords shown,
+- [ ] `L` Practice mode for musicians: A-B loop, slow down without pitch change (Live Editor has it), key and chords shown,
       count-in / metronome on the song's tempo.
       2026-11-12, the A-B loop: the player's menu has A–B loop (Loop starts here / Loop ends here / Clear the loop); at the end the
       song goes back to the start, from the position the player reports (`abLoop.ts`, no engine change, so the turn is a
@@ -1445,7 +1454,7 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
       2026-11-12: the loop has a key (L: start, end, clear, in the shortcuts table) and a band on the progress bar. Decided
       alone (2026-11-12): L, one key cycling the three steps, rather than three keys. Never tried by ear or on a screen.
       (to check: A-B loop and practice speed landed (26af2559, abb85f55, 3e492039); key and chords not located)
-- [ ] `M-L` Profiles on one PC (each person's library, likes, history and Last.fm), switched from the top bar.
+- [ ] `L` Profiles on one PC (each person's library, likes, history and Last.fm), switched from the top bar.
       2026-11-13 (wider mandate), still skipped: the first step is not the data model but the launch (which library file, which keychain names, which WebView2 profile are chosen before the window opens), the code the CI just showed a panic in; the owner's choices above come first.
       Skipped 2026-11-13 (night, not for this run): a profile is a second library file plus its own keychain entries and its own
       WebView2 cookies, chosen before the window opens, so a switch restarts the app; it touches `identity`, `rename.rs`'s folders and
@@ -1901,13 +1910,14 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
 ## Not done yet
 
 **Spotify** (no keys; the user chose link import)
-- [ ] Keep or remove the Spotify app-key path (Settings › Accounts). User's call.
-- [ ] Only if the user asks: ad blocking (ToS / account risk first).
-- [ ] Needs paid accounts: MusicKit (Apple Developer).
+- [ ] `S` Remove the Spotify app-key path (Settings › Accounts; the owner, 2026-12-01). Connect Spotify stays. Someone
+      connected with their key keeps every playlist and song already here, and is told once how to go on (Connect
+      Spotify), never a silent stop; the old key leaves the keychain. With it: CLAUDE.md's Spotify rule (the owner's
+      word given with this line; the orchestrator edits), `docs/development.md`, the website's `PRIVACY` and texts.
+- [ ] `L` Waiting (the owner, 2026-12-01): MusicKit, once they have the paid Apple Developer account.
 
 **Housekeeping**
-- [ ] Playlist `trackCount` vs rows mismatch (Workout Mix).
-- [ ] "Music App export test" playlist on YouTube Music: ask before deleting.
+- [ ] `S` Playlist `trackCount` vs rows mismatch (Workout Mix): to fix (the owner, 2026-12-01).
 - Dependabot alert #1 (`glib` 0.18, Linux only, through Tauri's GTK3 stack) dismissed: re-check at each Tauri upgrade.
 
 ## Fixed limits
