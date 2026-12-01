@@ -28,8 +28,17 @@ the order; a line leaves only when it ships or the user drops it.
     (`docs/sync-mode.md`). Reuse what is there: the pairing, the pair keys, discovery (`_legato._tcp`, TCP 47822), never
     a second pairing nor LocalSend's own discovery port.
   - [ ] Design first (Opus): our own transport over the pair key. The ideas kept: a list of files first (name, size,
-        hash), the receiver answers with what it lacks, then several files at once, each checked. Weigh speed, the APK's and the Lite's size, what gets exposed on the network (trusted devices only,
-        private addresses only, names cleaned so a file never lands outside its folder, free space checked first).
+        hash), the receiver answers with what it lacks, then several files at once, each checked. Weigh speed, the APK's
+        and the Lite's size, what gets exposed on the network (trusted devices only, private addresses only, names
+        cleaned so a file never lands outside its folder, free space checked first).
+  - [ ] Before the first copy, the size said and a yes asked (the owner, 2026-12-01), on the device that receives: "50 GB
+        free on this phone. Syncing your local files will take 10 GB, 40 GB will be left. Sync them?", and the number of
+        songs. The time left shows once the copy runs, from its real speed, never a made-up one. Counted: only
+        the files this device lacks, on the drive that receives them, read again just before starting. Not enough room:
+        said plainly (what is missing, in GB), nothing starts. Both devices show the same figures. Asked again when a
+        later sync is much bigger than usual (proposed: over 1 GB, or under 10% of the drive left after it), not at each
+        new song; room running out midway pauses it, what was received stays. Sizes in the user's language; `trn` for
+        the songs, the 17 locales.
   - [ ] Speed, measured and not guessed: two devices, one 5 GB file and 500 songs, Wi-Fi and cable, beside LocalSend and
         `iperf3` on the same link. Leads, none tested: streams in parallel (small files above all), a connection kept
         open, AES-GCM where the processor has it and ChaCha20 elsewhere, large buffers, BLAKE3 while writing, no
@@ -37,8 +46,8 @@ the order; a line leaves only when it ships or the user drops it.
         within 10% of `iperf3`'s TCP figure (to confirm once measured; a phone's storage may be slower than its Wi-Fi).
   - [ ] Resume by offset after a cut, progress, pause, cancel; a half-received file never enters the library.
   - [ ] Off until the user turns it on, per device; songs and playlists sync as before, an older Legato ignores it.
-  - Open, for the owner: what a deletion on one device does on the other (proposed: nothing); a size cap on the phone,
-    Wi-Fi only (proposed: yes; everything else is sent).
+  - Open, for the owner: what a deletion on one device does on the other (proposed: nothing); Wi-Fi only on the
+    phone (proposed: yes). The size cap is replaced by the question before the copy.
 - [ ] `M` Local files, two ways in on every device (the owner, 2026-12-01): Legato finds the music by itself, or the user
       picks the folders. Today, read in the code: a PC only picks (`AddFolder`, `AddView.tsx`; the same in
       `SourcesView.tsx`), never finds; the phone only finds, Music and Download (`musicFolders`, `MainActivity.kt:134`),
