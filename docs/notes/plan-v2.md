@@ -61,13 +61,16 @@ the order; a line leaves only when it ships or the user drops it.
         deleted it, and isn't asked about again. Switched from "keep" to deleting: only deletions made after that.
   - Designed (Opus, 2026-12-01), not built; the design is in the private notes. Slices in order: 0 measures and Android
     probes; 1 names, census, state; 2 the wire; 3 PC to phone, one folder, size question, no deletion (the first useful
-    one); 4 room on PCs; 5 both ways, all folders; 6 speed; 7 edits, conflicts, bin; 8 Wi-Fi only, no later than 3;
-    9 deletions, dry run; 10 deletions applied. The owner's answers (2026-12-01): the `.lrc` files beside the songs travel
+    one); 4 room on PCs; 5 both ways, all folders; 6 speed; 7 edits, conflicts, bin; 9 deletions, dry run;
+    10 deletions applied (8, Wi-Fi only, is gone). The owner's answers (2026-12-01): the `.lrc` files beside the songs travel
     from the start (Android can't be sure to write them beside the songs: slice 0 tells); the yes past 20 files or 10% is
     asked on the device that would delete, counted over a rolling 24 h; a small hidden marker file in each watched
     folder on PCs once deletions are on, no deletion sent from a folder without it.
-  - [ ] `S` A setting on the phone, Wi-Fi only by default (the owner, 2026-12-01; `add-setting`). No size cap: the
-        question before the copy replaces it.
+  - No Wi-Fi setting (the owner, 2026-12-01, instead of the one chosen earlier that day): files only ever go straight
+    between two devices on one local link (Wi-Fi, cable, or a phone's hotspot), checked on both ends (`same_link`, slice
+    2); mobile data, VPN and relays refused, always. One sentence under the switch says so. No size cap: the question
+    before the copy replaces it. Our own sealed frames, the keys of the pairing, unless slice 0 measures TLS 1.3 more
+    than 10% faster.
 - [ ] `M` Local files, two ways in on every device (the owner, 2026-12-01): Legato finds the music by itself, or the user
       picks the folders. Today, read in the code: a PC only picks (`AddFolder`, `AddView.tsx`; the same in
       `SourcesView.tsx`), never finds; the phone only finds, Music and Download (`musicFolders`, `MainActivity.kt:134`),
