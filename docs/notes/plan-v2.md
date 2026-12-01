@@ -46,8 +46,15 @@ the order; a line leaves only when it ships or the user drops it.
         within 10% of `iperf3`'s TCP figure (to confirm once measured; a phone's storage may be slower than its Wi-Fi).
   - [ ] Resume by offset after a cut, progress, pause, cancel; a half-received file never enters the library.
   - [ ] Off until the user turns it on, per device; songs and playlists sync as before, an older Legato ignores it.
-  - Open, for the owner: what a deletion on one device does on the other (proposed: nothing); Wi-Fi only on the
-    phone (proposed: yes). The size cap is replaced by the question before the copy.
+  - [ ] A file deleted on one device is deleted on the others (the owner, 2026-12-01). What must never count as a
+        deletion: a drive unplugged, a permission withdrawn, a folder taken out of Legato's list or moved, a scan that
+        read nothing, a sync turned off, an app reinstalled or a new device (an empty list is not "all deleted").
+        Counted: a file this device's folder held, gone while the folder itself still reads. Only the copy synced (same
+        hash) goes: a file changed since stays. A file moved or renamed is not a deletion (same hash found elsewhere).
+        Proposed, to the owner: the system's bin where there is one (Windows, Linux, Android's when it applies: lead, not
+        tested) rather than gone for good; a yes asked past 20 files or 10% of the files at once. Deletions kept with
+        their time, like `sync_gone`. A test for each case above: this is the part that can lose the user's music.
+  - Open, for the owner: Wi-Fi only on the phone (proposed: yes). The size cap is replaced by the question before the copy.
 - [ ] `M` Local files, two ways in on every device (the owner, 2026-12-01): Legato finds the music by itself, or the user
       picks the folders. Today, read in the code: a PC only picks (`AddFolder`, `AddView.tsx`; the same in
       `SourcesView.tsx`), never finds; the phone only finds, Music and Download (`musicFolders`, `MainActivity.kt:134`),
