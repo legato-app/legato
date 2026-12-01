@@ -67,7 +67,7 @@ impl Library {
             let songs: Vec<&LocalSong> = songs.iter().filter(|s| !self.is_removed(&s.track).unwrap_or(false)).collect();
             let keep: BTreeSet<&str> = songs.iter().filter_map(|s| s.track.ids.get(&Source::Local).map(String::as_str)).collect();
             for s in &songs {
-                let id = self.upsert_file(&s.track)?;
+                let id = self.upsert_file(&s.track, &keep)?;
                 self.set_genre_year(id, s.genre.as_deref(), s.year)?;
                 self.set_tempo_key(id, s.bpm, s.key.as_deref())?;
                 self.set_chapters(id, s.chapters)?;

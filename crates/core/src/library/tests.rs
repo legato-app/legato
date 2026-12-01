@@ -885,6 +885,9 @@ fn a_file_named_after_a_song_on_a_doubt_links_to_nothing() -> Result<()> {
     // The length 11 s off (10 s are let through); known on neither side.
     assert_eq!(own_row_beside(std::slice::from_ref(&song), &[named("Daft Punk - Get Lucky", Some(259_500))])?, 2);
     assert_eq!(own_row_beside(&[heard("Get Lucky", "Daft Punk", None, "5NV6Rdv1a3I")], &[named("Daft Punk - Get Lucky", None)])?, 2);
+    // Known on one side only: the names alone would link a pasted video's hour-long loop.
+    assert_eq!(own_row_beside(&[heard("Get Lucky", "Daft Punk", None, "5NV6Rdv1a3I")], &[named("Daft Punk - Get Lucky", Some(3_600_000))])?, 2);
+    assert_eq!(own_row_beside(std::slice::from_ref(&song), &[named("Daft Punk - Get Lucky", None)])?, 2);
     // Two songs it could be (12 s apart: two rows, and a file between them is near both).
     let longer = heard("Get Lucky", "Daft Punk", Some(260_000), "0000000000A");
     assert_eq!(own_row_beside(&[song.clone(), longer], &[named("Daft Punk - Get Lucky", Some(254_000))])?, 3);
@@ -915,6 +918,57 @@ fn a_file_already_a_row_of_its_own_folds_into_the_song_with_what_it_has() -> Res
     assert_eq!(songs[0].track.ids.keys().copied().collect::<Vec<_>>(), [Source::Youtube, Source::Local]);
     assert_eq!(lib.play_stats()?.get(&song).map(|stats| (stats.0, stats.2)), Some((1, 8)));
     assert_eq!(lib.playlist_tracks(road)?.iter().map(|t| t.id).collect::<Vec<_>>(), [song]);
+    Ok(())
+}
+
+#[test]
+fn a_file_whose_isrc_another_row_holds_still_scans() -> Result<()> {
+    let lib = Library::in_memory()?;
+    lib.upsert_track(&heard("Get Lucky", "Daft Punk", Some(248_000), "5NV6Rdv1a3I"))?;
+    let other = Track { title: "Another Song".into(), artist: "Someone".into(), isrc: Some("USQX91300108".into()), ids: BTreeMap::from([(Source::Spotify, "2Foc5Q5nqNiosCNqttzHof".into())]), ..Default::default() };
+    lib.upsert_track(&other)?;
+    let file = LocalSong { track: Track { isrc: Some("USQX91300108".into()), ..file_named("Some Channel - Daft Punk - Get Lucky", Some(248_500)).track }, ..Default::default() };
+    // The ISRC's row wins, as in `upsert_track`: no failure, both rows stay, every time.
+    for _ in 0..2 {
+        lib.replace_local(std::slice::from_ref(&file))?;
+        assert_eq!(lib.tracks()?.len(), 2);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_row_with_a_service_id_is_never_folded_into_a_song_by_a_scan() -> Result<()> {
+    let lib = Library::in_memory()?;
+    let file = file_named("Some Channel - Daft Punk - Get Lucky", Some(248_500));
+    // The file's own row from an earlier scan, a video picked for it by hand since.
+    lib.replace_local(std::slice::from_ref(&file))?;
+    let own = lib.tracks()?[0].id;
+    lib.set_version(own, &heard(&file.track.title, &file.track.artist, Some(248_000), "pickedVideo1"))?;
+    lib.upsert_track(&heard("Get Lucky", "Daft Punk", Some(248_000), "5NV6Rdv1a3I"))?;
+    for _ in 0..2 {
+        lib.replace_local(std::slice::from_ref(&file))?;
+        let songs = lib.tracks()?;
+        assert_eq!(songs.len(), 2, "the picked version stays its own row");
+        assert!(songs.iter().any(|song| song.id == own && song.track.ids.contains_key(&Source::Youtube) && song.track.ids.contains_key(&Source::Local)));
+    }
+    Ok(())
+}
+
+#[test]
+fn a_moved_file_keeps_the_plays_of_a_song_that_has_nothing_else() -> Result<()> {
+    let lib = Library::in_memory()?;
+    let before = file_named("Daft Punk - Get Lucky", Some(248_500));
+    lib.replace_local(std::slice::from_ref(&before))?;
+    let song = lib.tracks()?[0].id;
+    lib.record_play(&crate::history::Play { track_id: song, started_at: 1, listened_ms: 200_000, completed: true, ..Default::default() })?;
+    lib.set_rating(song, 8)?;
+    // The folder was renamed and the file got a channel in its name: one scan sees the new path only.
+    lib.replace_local(&[file_named("Some Channel - Daft Punk - Get Lucky", Some(248_500))])?;
+    let songs = lib.tracks()?;
+    assert_eq!(songs.len(), 1);
+    assert_eq!(songs[0].id, song);
+    assert_eq!(songs[0].track.ids.get(&Source::Local).map(String::as_str), Some("C:/m/Some Channel - Daft Punk - Get Lucky.mp3"));
+    assert_eq!(lib.play_stats()?.get(&song).map(|stats| (stats.0, stats.2)), Some((1, 8)));
     Ok(())
 }
 

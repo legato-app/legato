@@ -271,35 +271,59 @@ impl Library {
         Ok(())
     }
 
-    /// `upsert_track` for a scanned file. One named after a song the library holds joins that song's row: a file called
-    /// "Channel - Artist - Title" reads as the title "Artist - Title" by the channel, which no comparison of names takes
-    /// for the song. A row the file got from an earlier scan folds into the song, plays, ratings and playlist places
-    /// with it; the song keeps its own title and artist.
-    pub(super) fn upsert_file(&self, file: &Track) -> Result<i64> {
-        let Some(song) = self.song_named_in(file)? else { return self.upsert_track(file) };
-        if let Some(path) = file.ids.get(&Source::Local) {
-            let own: Option<i64> = self.db.query_row("SELECT track_id FROM track_ids WHERE source = 'local' AND source_id = ?1", [path], |row| row.get(0)).optional()?;
-            if let Some(own) = own.filter(|own| *own != song) {
-                self.absorb(song, own)?;
-            }
+    /// `upsert_track` for a scanned file; `kept` is every path this scan holds. One named after a song the library holds
+    /// joins that song's row: a file called "Channel - Artist - Title" reads as the title "Artist - Title" by the
+    /// channel, which no comparison of names takes for the song. Only when the file is nothing else yet: found as
+    /// `upsert_track` finds it (its path, its ISRC, its names), it is that and nothing more but the song, or the row an
+    /// earlier scan made of this file alone (every id of it a local one), which folds into the song with its plays, ratings
+    /// and playlist places. Anything else, a service's id on that row, an ISRC another song holds, is the library's or the
+    /// user's word: `upsert_track` as ever. The song keeps its own title and artist.
+    pub(super) fn upsert_file(&self, file: &Track, kept: &BTreeSet<&str>) -> Result<i64> {
+        let Some(song) = self.song_named_in(file, kept)? else { return self.upsert_track(file) };
+        let mut known = self.lookup(file)?;
+        known.remove(&song);
+        let own = match self.row_of_file(file)? {
+            Some(own) if own != song && self.has_local_ids_only(own)? => Some(own),
+            _ => None,
+        };
+        known.retain(|row| Some(*row) != own);
+        if !known.is_empty() {
+            return self.upsert_track(file);
+        }
+        if let Some(own) = own {
+            self.absorb(song, own)?;
         }
         self.link_ids(song, &file.ids)?;
         self.fill(song, file.album.clone(), file.duration_ms, file.isrc.as_ref().map(|isrc| isrc.to_uppercase()), None, file.musicness)?;
         Ok(song)
     }
 
-    /// The one song whose title and artist the file's title says ("Artist - Title"), its length within `same_track`'s
-    /// tolerance and known on one side at least, and that has no other file yet. None on any doubt: no such song, two of
-    /// them, a length neither side knows.
-    fn song_named_in(&self, file: &Track) -> Result<Option<i64>> {
+    /// The row that holds this file's path.
+    fn row_of_file(&self, file: &Track) -> Result<Option<i64>> {
+        let Some(path) = file.ids.get(&Source::Local) else { return Ok(None) };
+        Ok(self.db.prepare_cached("SELECT track_id FROM track_ids WHERE source = 'local' AND source_id = ?1")?.query_row([path], |row| row.get(0)).optional()?)
+    }
+
+    /// Every id of the row is a local file's.
+    fn has_local_ids_only(&self, id: i64) -> Result<bool> {
+        Ok(self.db.prepare_cached("SELECT NOT EXISTS (SELECT 1 FROM track_ids WHERE track_id = ?1 AND source != 'local')")?.query_row([id], |row| row.get(0))?)
+    }
+
+    /// The one song whose title and artist the file's title says ("Artist - Title"), both lengths known and within
+    /// `same_track`'s tolerance, and that has no other file in this scan (`kept`: a path that left is no file). None on
+    /// any doubt: no such song, two of them, a length one side doesn't know.
+    fn song_named_in(&self, file: &Track, kept: &BTreeSet<&str>) -> Result<Option<i64>> {
         let Some((artist, title)) = crate::local::split_credit(&file.title) else { return Ok(None) };
         let named = Track { title: title.into(), artist: artist.into(), duration_ms: file.duration_ms, isrc: file.isrc.clone(), ..Default::default() };
         let rows = self.db.prepare_cached(&format!("SELECT {TRACK_COLS} FROM tracks t WHERE match_key = ?1"))?.query_map([match_key(title, artist)], to_track)?.collect::<rusqlite::Result<Vec<_>>>()?;
         let own_path = file.ids.get(&Source::Local);
         let mut songs = Vec::new();
         for row in rows {
-            let other_file = self.db.query_row("SELECT 1 FROM track_ids WHERE track_id = ?1 AND source = 'local' AND source_id IS NOT ?2", params![row.id, own_path], |_| Ok(())).optional()?.is_some();
-            if same_track(&row.track, &named) && (row.track.duration_ms.is_some() || named.duration_ms.is_some()) && !other_file {
+            if !same_track(&row.track, &named) || row.track.duration_ms.is_none() || named.duration_ms.is_none() {
+                continue;
+            }
+            let files = self.db.prepare_cached("SELECT source_id FROM track_ids WHERE track_id = ?1 AND source = 'local'")?.query_map([row.id], |path| path.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+            if !files.iter().any(|path| Some(path) != own_path && kept.contains(path.as_str())) {
                 songs.push(row.id);
             }
         }
