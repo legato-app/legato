@@ -199,16 +199,20 @@ pub fn from_name(stem: &str) -> (Option<String>, String) {
     let stem = stem.trim();
     // Never into a number: "1-800-273-8255" stays whole.
     let name = TRACK_NO.iter().filter_map(|re| re.find(stem)).find(|m| stem[m.end()..].starts_with(|c: char| !c.is_ascii_digit())).map_or(stem, |m| &stem[m.end()..]);
-    for dash in [" - ", " – ", " — "] {
-        if let Some((artist, title)) = name.split_once(dash)
-            && !artist.trim().is_empty()
-            && !title.trim().is_empty()
-            && !VERSION.is_match(title.trim())
-        {
-            return (Some(artist.trim().to_string()), title.trim().to_string());
-        }
+    match split_credit(name) {
+        Some((artist, title)) => (Some(artist.to_string()), title.to_string()),
+        None => (None, name.trim().to_string()),
     }
-    (None, name.trim().to_string())
+}
+
+/// "Artist - Title" cut at its first dash (a hyphen with spaces, an en or an em dash), both sides trimmed. None: a side
+/// is empty, or the right one is a version of the title.
+pub fn split_credit(name: &str) -> Option<(&str, &str)> {
+    [" - ", " – ", " — "].iter().find_map(|dash| {
+        let (artist, title) = name.split_once(dash)?;
+        let (artist, title) = (artist.trim(), title.trim());
+        (!artist.is_empty() && !title.is_empty() && !VERSION.is_match(title)).then_some((artist, title))
+    })
 }
 
 /// Tags when present, file name otherwise. Unreadable file still listed (engine reports errors).

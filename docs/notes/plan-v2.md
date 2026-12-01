@@ -98,10 +98,11 @@ batch: the five lines down to "Back in the app"; the others after it.
       2026-11-30, seen on the phone: the library's YouTube song kept playing from YouTube, the file beside it unlinked).
       Probable cause, tags not read: the name's three parts. `local::from_name` splits at the
       first " - ": artist = the channel, title = "Artist - Title". `matching::same_track` wants the same cleaned title and
-      overlapping artists, so neither holds. To do: (1) a file whose title is "Artist - Title" links to the song with that
-      artist and title, whatever the file's "artist" (the channel); duration still within 10 s; one test with such a
-      name, one with a song that merely shares a word (no link); (2) check the phone scans the downloads folder
-      (Settings › Accounts › Local files) and says when it found nothing; (3) the two follow-ups of the Local files idea:
+      overlapping artists, so neither holds. (1) Done, not tried for real (`Library::upsert_file`, a rescan of the scan
+      folder): a file whose title is "Artist - Title" joins the one song with that artist and title (length within 10 s,
+      known on one side at least, no other file yet), whatever the channel; on a doubt nothing links; a row such a file
+      already had folds into the song with its plays, ratings and playlist places. Still to do: (2) check the phone
+      scans the downloads folder (Settings › Accounts › Local files) and says when it found nothing; (3) the two follow-ups of the Local files idea:
       Link to a file by hand, and a "copy on this device" sign on a song. No screenshots in the repo (the owner's library
       is in them). Not tried for real.
 - [ ] `M` Linux: YouTube songs fail (1.2.629 too). Debian VM, 2026-11-29, trial of `a2a160db`: about 6 songs in a row

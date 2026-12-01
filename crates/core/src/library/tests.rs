@@ -834,6 +834,105 @@ fn local_scan_links_known_tracks_and_prunes_vanished_files() -> Result<()> {
     Ok(())
 }
 
+/// A song a service gave the library, from its video.
+fn heard(title: &str, artist: &str, duration_ms: Option<u32>, video: &str) -> Track {
+    Track { title: title.into(), artist: artist.into(), duration_ms, ids: BTreeMap::from([(Source::Youtube, video.into())]), ..Default::default() }
+}
+
+/// A file with no tags: its name says what it is, as `local::read_song` reads it.
+fn file_named(stem: &str, duration_ms: Option<u32>) -> LocalSong {
+    let (artist, title) = crate::local::from_name(stem);
+    Track { title, artist: artist.unwrap_or_else(|| "Unknown artist".into()), duration_ms, ids: BTreeMap::from([(Source::Local, format!("C:/m/{stem}.mp3"))]), ..Default::default() }.into()
+}
+
+/// A file whose title tag says "Artist - Title" and whose artist tag is the channel that uploaded it.
+fn file_tagged(channel: &str, title: &str, duration_ms: Option<u32>) -> LocalSong {
+    Track { title: title.into(), artist: channel.into(), duration_ms, ids: BTreeMap::from([(Source::Local, format!("C:/m/{channel} {title}.mp3"))]), ..Default::default() }.into()
+}
+
+#[test]
+fn a_file_named_channel_artist_title_joins_the_song_it_names() -> Result<()> {
+    for file in [file_named("Some Channel - Daft Punk - Get Lucky", Some(248_500)), file_tagged("Some Channel", "Daft Punk - Get Lucky", Some(248_500))] {
+        let lib = Library::in_memory()?;
+        lib.upsert_track(&heard("Get Lucky", "Daft Punk", Some(248_000), "5NV6Rdv1a3I"))?;
+        assert_eq!(lib.replace_local(std::slice::from_ref(&file))?, 1);
+        let songs = lib.tracks()?;
+        assert_eq!(songs.len(), 1, "one row for the song and its file");
+        // Its YouTube id and its file on one row, the song's own names.
+        assert_eq!(songs[0].track.ids.keys().copied().collect::<Vec<_>>(), [Source::Youtube, Source::Local]);
+        assert_eq!((songs[0].track.title.as_str(), songs[0].track.artist.as_str()), ("Get Lucky", "Daft Punk"));
+        // Scanned again: the same.
+        lib.replace_local(&[file])?;
+        assert_eq!(lib.tracks()?.len(), 1);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_file_named_after_a_song_on_a_doubt_links_to_nothing() -> Result<()> {
+    let own_row_beside = |library: &[Track], files: &[LocalSong]| -> Result<usize> {
+        let lib = Library::in_memory()?;
+        for song in library {
+            lib.upsert_track(song)?;
+        }
+        lib.replace_local(files)?;
+        Ok(lib.tracks()?.len())
+    };
+    let song = heard("Get Lucky", "Daft Punk", Some(248_000), "5NV6Rdv1a3I");
+    let named = |stem: &str, ms: Option<u32>| file_named(&format!("Some Channel - {stem}"), ms);
+    // A song sharing only a word with the title.
+    assert_eq!(own_row_beside(std::slice::from_ref(&song), &[named("Daft Punk - Lucky Strike", Some(248_000))])?, 2);
+    // The length 11 s off (10 s are let through); known on neither side.
+    assert_eq!(own_row_beside(std::slice::from_ref(&song), &[named("Daft Punk - Get Lucky", Some(259_500))])?, 2);
+    assert_eq!(own_row_beside(&[heard("Get Lucky", "Daft Punk", None, "5NV6Rdv1a3I")], &[named("Daft Punk - Get Lucky", None)])?, 2);
+    // Two songs it could be (12 s apart: two rows, and a file between them is near both).
+    let longer = heard("Get Lucky", "Daft Punk", Some(260_000), "0000000000A");
+    assert_eq!(own_row_beside(&[song.clone(), longer], &[named("Daft Punk - Get Lucky", Some(254_000))])?, 3);
+    // A song that has its file already: the plain one stays its file.
+    let plain = file_named("Daft Punk - Get Lucky", Some(248_000));
+    assert_eq!(own_row_beside(&[song], &[plain, named("Daft Punk - Get Lucky", Some(248_500))])?, 2);
+    Ok(())
+}
+
+#[test]
+fn a_file_already_a_row_of_its_own_folds_into_the_song_with_what_it_has() -> Result<()> {
+    let lib = Library::in_memory()?;
+    // Scanned before the song was there: a row of its own, played, rated and in a playlist.
+    let file = file_named("Some Channel - Daft Punk - Get Lucky", Some(248_500));
+    lib.replace_local(std::slice::from_ref(&file))?;
+    let own = lib.tracks()?[0].id;
+    lib.record_play(&crate::history::Play { track_id: own, started_at: 1, listened_ms: 200_000, completed: true, ..Default::default() })?;
+    lib.set_rating(own, 8)?;
+    let road = lib.edit_playlist(PlaylistEdit::Create { name: "Road".into() })?.unwrap();
+    lib.edit_playlist(PlaylistEdit::Add { id: road, track_ids: vec![own] })?;
+    let song = lib.upsert_track(&heard("Get Lucky", "Daft Punk", Some(248_000), "5NV6Rdv1a3I"))?;
+    assert_eq!(lib.tracks()?.len(), 2);
+
+    lib.replace_local(&[file])?;
+    let songs = lib.tracks()?;
+    assert_eq!(songs.len(), 1);
+    assert_eq!((songs[0].id, songs[0].track.title.as_str()), (song, "Get Lucky"));
+    assert_eq!(songs[0].track.ids.keys().copied().collect::<Vec<_>>(), [Source::Youtube, Source::Local]);
+    assert_eq!(lib.play_stats()?.get(&song).map(|stats| (stats.0, stats.2)), Some((1, 8)));
+    assert_eq!(lib.playlist_tracks(road)?.iter().map(|t| t.id).collect::<Vec<_>>(), [song]);
+    Ok(())
+}
+
+#[test]
+fn files_named_the_usual_ways_scan_as_they_did() -> Result<()> {
+    let lib = Library::in_memory()?;
+    lib.upsert_track(&heard("Back in Black", "AC-DC", Some(255_000), "pAgnJDJN4VA"))?;
+    lib.upsert_track(&heard("Get Lucky", "Daft Punk", Some(248_000), "5NV6Rdv1a3I"))?;
+    // "Artist - Title" links by its names; a version after a dash is part of the title, no other artist.
+    lib.replace_local(&[file_named("AC-DC - Back in Black", Some(255_500)), file_named("Daft Punk - Get Lucky - Radio Edit", Some(248_000))])?;
+    let songs = lib.tracks()?;
+    assert_eq!(songs.len(), 3);
+    let by_title = |title: &str| songs.iter().find(|song| song.track.title == title).unwrap();
+    assert_eq!(by_title("Back in Black").track.ids.len(), 2);
+    assert_eq!((by_title("Get Lucky - Radio Edit").track.artist.as_str(), by_title("Get Lucky").track.ids.len()), ("Daft Punk", 1));
+    Ok(())
+}
+
 #[test]
 fn find_does_not_write() -> Result<()> {
     let lib = Library::in_memory()?;
