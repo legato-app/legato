@@ -12,22 +12,23 @@ the order; a line leaves only when it ships or the user drops it.
 
 ## The owner's asks of 2026-12-01
 
-- [ ] `L` Sync Mode carries the local files between the user's devices, from LocalSend
+- [ ] `L` Sync Mode carries every local file between the user's devices, with LocalSend's way of doing it
       (https://github.com/localsend/localsend), "really as fast as possible" (the owner). Same need as the 2026-11-30 line
       "Send local music files from one device to another" (on master): one piece of work, this line says how, that one
-      what (the pick of songs, each file linked by the receiver's scan, the privacy row, only the user's own files).
-  - Licence, read 2026-12-01: Apache-2.0, in `deny.toml`'s allow list already. The owner allows taking their code, an
-    exception to "everything is written from scratch" (CLAUDE.md) for this feature only: each file taken keeps its
-    copyright and says what changed, `docs/licenses.md` and the app's notices name LocalSend. CLAUDE.md's rule line to
-    amend, on the owner's word. Never their name, logo or assets.
+      what (each file linked by the receiver's scan, the privacy row, only the user's own files). The owner's word
+      (2026-12-01): everything is sent, no pick of songs.
+  - Their idea, our code (the owner, 2026-12-01: rewritten, so nothing to credit). Their licence is Apache-2.0: ideas and
+    a protocol's way are free to reuse, their code moved or translated line by line would still ask for the notice. So
+    the builder works from this line and the design only, never from their source, nor with their crate as a
+    dependency; their protocol text isn't copied either (its repository names no licence). CLAUDE.md stays as it is.
   - Read in their code: `packages/core` is Rust (`http` feature: hyper, rustls with ring, rcgen: Legato has rustls with
     ring and rcgen already), receives into a 512 KB write buffer (`http/server/common/save.rs`); protocol 2.2 allows
     several uploads at once and a SHA-256 per file. No resume in the protocol nor in the files read (grep, not proven).
   - Today Sync Mode can't carry it: one sealed frame in memory, 64 MB at most (`nearby.rs:21`), and paths never travel
     (`docs/sync-mode.md`). Reuse what is there: the pairing, the pair keys, discovery (`_legato._tcp`, TCP 47822), never
     a second pairing nor LocalSend's own discovery port.
-  - [ ] Design first (Opus): their core as a dependency pinned to a commit, or the few files taken, or our own over the
-        pair key. Weigh speed, the APK's and the Lite's size, what gets exposed on the network (trusted devices only,
+  - [ ] Design first (Opus): our own transport over the pair key. The ideas kept: a list of files first (name, size,
+        hash), the receiver answers with what it lacks, then several files at once, each checked. Weigh speed, the APK's and the Lite's size, what gets exposed on the network (trusted devices only,
         private addresses only, names cleaned so a file never lands outside its folder, free space checked first).
   - [ ] Speed, measured and not guessed: two devices, one 5 GB file and 500 songs, Wi-Fi and cable, beside LocalSend and
         `iperf3` on the same link. Leads, none tested: streams in parallel (small files above all), a connection kept
@@ -36,8 +37,19 @@ the order; a line leaves only when it ships or the user drops it.
         within 10% of `iperf3`'s TCP figure (to confirm once measured; a phone's storage may be slower than its Wi-Fi).
   - [ ] Resume by offset after a cut, progress, pause, cancel; a half-received file never enters the library.
   - [ ] Off until the user turns it on, per device; songs and playlists sync as before, an older Legato ignores it.
-  - Open, for the owner: automatic for the whole library or a pick; what a deletion on one device does on the other
-    (proposed: nothing); a size cap on the phone, Wi-Fi only (proposed: yes).
+  - Open, for the owner: what a deletion on one device does on the other (proposed: nothing); a size cap on the phone,
+    Wi-Fi only (proposed: yes; everything else is sent).
+- [ ] `M` Local files, two ways in on every device (the owner, 2026-12-01): Legato finds the music by itself, or the user
+      picks the folders. Today, read in the code: a PC only picks (`AddFolder`, `AddView.tsx`; the same in
+      `SourcesView.tsx`), never finds; the phone only finds, Music and Download (`musicFolders`, `MainActivity.kt:134`),
+      and has no picker (`PhoneMusic`, `AddView.tsx`).
+  - [ ] PC, find: the user's Music and Downloads folders, shown with their number of songs before anything is added.
+  - [ ] Phone, pick: Android's own folder picker, several folders, an SD card too. Rust scans real paths
+        (`set_local_folders` takes existing absolute folders only), the picker answers a `content://` address: turning
+        one into the other is a lead, not tested. A refusal says so; a folder Legato can't read is never scanned (a scan
+        that reads nothing takes its songs out of the library).
+  - [ ] Both stay changeable in Settings › Accounts › Local files; the folders already picked stay as they are; the same
+        choice in the welcome (`WaysIn`). Where files received from another device go: a folder the user can change.
 
 ## The owner's asks of 2026-11-30
 
