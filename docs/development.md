@@ -32,6 +32,10 @@ table, `MISSING_ON_LINUX` in `ui/src/shared/platform.ts`, which sits beside `lit
 artifact. Trigger: a push to `platforms` whose head commit message contains `[linux trial]` (the body counts too), or
 the workflow run by hand (`gh workflow run linux-trial.yml --ref platforms`). The job installs the packages above, plus `file`, `patchelf` and GStreamer's tools.
 
+**Trying on a phone.** A debug APK (`pnpm tauri android build --debug --target aarch64 --apk`, `.claude/skills/android-build`)
+is "Legato Trial", package `app.legato.mobile.trial`: it installs beside the real app, with its own library and sign-ins,
+and never updates itself (`src-tauri/src/mobile/update.rs`). Only the debug variant carries the suffix, in `app/build.gradle.kts`.
+
 Reading a trial: the diagnostics log says a same line once a minute (`shared/diag.ts`), so count the songs that failed on
 screen (Up next), never in the log.
 

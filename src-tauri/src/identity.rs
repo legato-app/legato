@@ -21,11 +21,23 @@ pub const PRODUCT: &str = "Legato";
 #[cfg(feature = "lite")]
 pub const PRODUCT: &str = "Legato Lite";
 
+/// The phone app's package (`tauri.android.conf.json`, the release APK). A trial build is the debug variant with its
+/// package suffixed, installed beside it: a guest.
+#[cfg(any(target_os = "android", test))]
+pub const PHONE: &str = "app.legato.mobile";
+
 static RUNNING: OnceLock<String> = OnceLock::new();
 
 /// Exactly the installed app's identifier, no prefix match: `app.legato.desktop.bench` is a guest.
 pub fn is_installed(id: &str) -> bool {
     id == INSTALLED
+}
+
+/// An Android process's `/proc/self/cmdline` (its name is the package, then a NUL): true for any package but the phone
+/// app's. Nothing read, nothing known: not a guest, the real app keeps its updates.
+#[cfg(any(target_os = "android", test))]
+pub fn is_phone_guest(cmdline: &[u8]) -> bool {
+    cmdline.split(|byte| *byte == 0).next().is_some_and(|name| !name.is_empty() && name != PHONE.as_bytes())
 }
 
 /// Once, first thing in `run()`.
@@ -49,6 +61,17 @@ mod tests {
         for guest in [other, "app.legato.lite.devbuild", "app.legato.desktop.devbuild", "app.legato.desktop.bench", "app.legato.lite.bench", "app.legato.desktop.linuxtrial", "app.legato.desktop.e2e", "app.legato.desktop.firstrun", "app.legato.desktop2", "App.Legato.Desktop", "dev.musicapp.desktop", " app.legato.desktop", ""] {
             assert!(!is_installed(guest), "{guest:?} would act as the installed app");
         }
+    }
+
+    #[test]
+    fn a_trial_package_beside_the_phone_app_is_a_guest() {
+        assert!(!is_phone_guest(b"app.legato.mobile\0"));
+        assert!(!is_phone_guest(b""), "nothing read is no guest");
+        for guest in [&b"app.legato.mobile.trial\0"[..], b"app.legato.mobile.trial", b"app.legato.desktop\0", b"app.legato.mobile2\0"] {
+            assert!(is_phone_guest(guest), "{guest:?}");
+        }
+        let id: serde_json::Value = serde_json::from_str(include_str!("../tauri.android.conf.json")).unwrap();
+        assert_eq!(id["identifier"], PHONE, "the Android config is the real phone app");
     }
 
     #[test]

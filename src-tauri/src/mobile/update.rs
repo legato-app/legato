@@ -130,6 +130,9 @@ impl Updater {
     /// Check and announce what's new. Asked (About's button, the toast's Update) with a version announced: its APK now.
     /// Never downloaded unasked: mobile data. Busy or already downloaded: nothing.
     pub async fn check(&self, app: &AppHandle, asked: bool) {
+        if guest() {
+            return self.failed(app, "check", "A trial build doesn't update: the APK found would be the real app's".into());
+        }
         let offered = {
             let mut s = self.status.lock().unwrap();
             if matches!(s.state, State::Checking | State::Downloading { .. } | State::Ready { .. }) {
@@ -269,9 +272,15 @@ fn show(title: &str, text: &str, permille: i32) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// A trial build (the debug variant, `applicationIdSuffix` ".trial") runs beside the real app: the update it would fetch
+/// and hand to Android's installer is that app's.
+fn guest() -> bool {
+    std::fs::read("/proc/self/cmdline").is_ok_and(|cmdline| crate::identity::is_phone_guest(&cmdline))
+}
+
 /// Background checks, announced only: release builds (a debug one checks when asked, from About).
 pub fn spawn(app: AppHandle) {
-    if cfg!(debug_assertions) {
+    if cfg!(debug_assertions) || guest() {
         return;
     }
     tauri::async_runtime::spawn(async move {

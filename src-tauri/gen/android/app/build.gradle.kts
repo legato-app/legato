@@ -95,4 +95,5 @@ dependencies {
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.0")
 }
 
+apply(from = file("trial.gradle.kts"))
 apply(from = file("tauri.build.gradle.kts"))
