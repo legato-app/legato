@@ -382,21 +382,24 @@ impl Library {
             |r| Ok((r.get::<_, Option<String>>(0)?, r.get::<_, Option<u32>>(1)?, r.get::<_, Option<String>>(2)?, r.get::<_, Option<String>>(3)?, r.get::<_, Option<String>>(4)?, r.get::<_, i64>(5)? == 1)),
         )?;
         self.db.execute("UPDATE track_ids SET track_id = ?1 WHERE track_id = ?2", [keep, dupe])?;
-        // Each playlist that held it takes `keep` there, once if it held both, and says it changed (a synced PC keeps the older).
+        // Each playlist that held it takes `keep` there, once if it held both. It says it changed by one tick only: that wins
+        // over the same list on a synced PC, never over a real change made there since (`merge` keeps the newer).
         let playlists = self.db.prepare_cached("SELECT DISTINCT playlist_id FROM playlist_tracks WHERE track_id = ?1")?.query_map([dupe], |row| row.get::<_, i64>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
         for playlist in playlists {
+            let before: i64 = self.db.query_row("SELECT updated FROM playlists WHERE id = ?1", [playlist], |row| row.get(0))?;
             self.rewrite(playlist, |ids| {
                 ids.iter_mut().filter(|id| **id == dupe).for_each(|id| *id = keep);
                 let mut seen = false;
                 ids.retain(|id| *id != keep || !std::mem::replace(&mut seen, true));
             })?;
+            self.db.execute("UPDATE playlists SET updated = ?2 WHERE id = ?1", params![playlist, before + 1])?;
         }
-        // The Live Editor's versions follow the song; a second active one steps back.
+        // The Live Editor's versions follow the song, one tick newer, as above; a second active one steps back.
         self.db.execute(
-            "UPDATE edits SET song = 't:' || ?1, updated = ?3,
+            "UPDATE edits SET song = 't:' || ?1, updated = updated + 1,
                active = CASE WHEN active = 1 AND EXISTS (SELECT 1 FROM edits k WHERE k.song = 't:' || ?1 AND k.active = 1) THEN 0 ELSE active END
              WHERE song = 't:' || ?2",
-            params![keep, dupe, now_ms() / 1000],
+            params![keep, dupe],
         )?;
         self.db.execute("UPDATE OR IGNORE playlist_added SET track_id = ?1 WHERE track_id = ?2", [keep, dupe])?;
         self.db.execute("UPDATE OR IGNORE pending_push SET track_id = ?1 WHERE track_id = ?2", [keep, dupe])?;

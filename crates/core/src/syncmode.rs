@@ -1796,6 +1796,65 @@ mod tests {
         Ok(())
     }
 
+    /// The file as a PC scans it before the song is known: a row of its own.
+    fn the_file() -> crate::local::LocalSong {
+        crate::local::LocalSong::from(Track { title: "Daft Punk - Get Lucky".into(), artist: "Some Channel".into(), duration_ms: Some(248_500), ids: BTreeMap::from([(Source::Local, "C:/m/get-lucky.mp3".into())]), ..Default::default() })
+    }
+
+    fn a_video(title: &str, artist: &str, video: &str) -> Track {
+        Track { title: title.into(), artist: artist.into(), duration_ms: Some(248_000), ids: BTreeMap::from([(Source::Youtube, video.into())]), ..Default::default() }
+    }
+
+    /// Two PCs that both scanned the file as a row of its own, one listen of it and one shared playlist "Road" holding it.
+    fn two_pcs_holding_the_file() -> Result<(Library, Library)> {
+        let (one, two) = (Library::in_memory()?, Library::in_memory()?);
+        one.replace_local(&[the_file()])?;
+        two.replace_local(&[the_file()])?;
+        let own = one.tracks()?[0].id;
+        one.record_play(&Play { track_id: own, started_at: 5, listened_ms: 200_000, completed: true, ..Default::default() })?;
+        let road = one.edit_playlist(PlaylistEdit::Create { name: "Road".into() })?.unwrap();
+        one.edit_playlist(PlaylistEdit::Add { id: road, track_ids: vec![own] })?;
+        two.merge(&snap(&one))?;
+        Ok((one, two))
+    }
+
+    /// The song becomes known to this PC, and its next scan folds the file into it. The song's row.
+    fn fold_the_file_into_its_song(lib: &Library) -> Result<i64> {
+        let lucky = lib.upsert_track(&a_video("Get Lucky", "Daft Punk", "5NV6Rdv1a3I"))?;
+        lib.replace_local(&[the_file()])?;
+        Ok(lucky)
+    }
+
+    #[test]
+    fn a_scan_does_not_overwrite_a_playlist_change_made_on_the_other_pc() -> Result<()> {
+        let (one, two) = two_pcs_holding_the_file()?;
+        let road = two.playlists()?.into_iter().find(|p| p.name == "Road").unwrap().id;
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        let added = two.upsert_track(&a_video("Contact", "Daft Punk", "BBBBBBBBBBB"))?;
+        two.edit_playlist(PlaylistEdit::Add { id: road, track_ids: vec![added] })?;
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        fold_the_file_into_its_song(&one)?;
+        two.merge(&snap(&one))?;
+        assert_eq!(two.playlist_tracks(road)?.len(), 2, "the song added by hand there is still in the playlist");
+        Ok(())
+    }
+
+    #[test]
+    fn a_scan_does_not_overwrite_a_live_editor_change_made_on_the_other_pc() -> Result<()> {
+        let (one, two) = two_pcs_holding_the_file()?;
+        let own = one.tracks()?[0].id;
+        one.save_edit(None, Some(&format!("t:{own}")), "Mine", "{\"speed\":0.8}", 100)?;
+        two.merge(&snap(&one))?;
+        let there = two.tracks()?[0].id;
+        let edit = two.edits(Some(&format!("t:{there}")))?[0].id;
+        two.save_edit(Some(edit), Some(&format!("t:{there}")), "Mine", "{\"speed\":0.5}", 200)?;
+        fold_the_file_into_its_song(&one)?;
+        two.merge(&snap(&one))?;
+        let effects: String = two.db.query_row("SELECT effects FROM edits", [], |row| row.get(0))?;
+        assert_eq!(effects, "{\"speed\":0.5}", "the later change stays");
+        Ok(())
+    }
+
     #[test]
     fn a_file_folded_into_its_song_is_not_brought_back_by_an_older_pc() -> Result<()> {
         let file = || crate::local::LocalSong::from(Track { title: "Daft Punk - Get Lucky".into(), artist: "Some Channel".into(), duration_ms: Some(248_500), ids: BTreeMap::from([(Source::Local, "C:/m/get-lucky.mp3".into())]), ..Default::default() });
