@@ -67,7 +67,8 @@ impl Library {
         self.tx(|| {
             let songs: Vec<&LocalSong> = songs.iter().filter(|s| !self.is_removed(&s.track).unwrap_or(false)).collect();
             let keep: BTreeSet<&str> = songs.iter().filter_map(|s| s.track.ids.get(&Source::Local).map(String::as_str)).collect();
-            let scan = Scan { kept: keep.clone(), artists: self.credited_artist_keys()? };
+            let artists = self.credited_artist_keys()?;
+            let scan = Scan { kept: keep.clone(), artists: &artists };
             for s in &songs {
                 let id = self.upsert_file(&s.track, &scan)?;
                 self.set_genre_year(id, s.genre.as_deref(), s.year)?;

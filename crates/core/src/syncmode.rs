@@ -705,6 +705,8 @@ impl Library {
 
         // 3. Songs: found here or added (row ids of this PC). Removed ones stay out.
         let mut local: HashMap<u32, Option<i64>> = HashMap::new();
+        // The library's artists, read once and only if a song needs them (`song_folded_from`).
+        let mut artists: Option<HashSet<String>> = None;
         // The songs this PC didn't have, whichever step brings them.
         let mut inserted = Vec::new();
         let mut row = |i: u32, m: &mut Merged| -> Result<Option<i64>> {
@@ -716,7 +718,7 @@ impl Library {
             // Known with all these ids: nothing written (a merge that changes nothing writes nothing).
             let id = if t.title.trim().is_empty() || self.is_removed(&t)? {
                 None
-            } else if let Some(song) = self.song_folded_from(&t)? {
+            } else if let Some(song) = self.song_folded_from(&t, &mut artists)? {
                 // A file this PC folded into its song, still a row of its own on the PC that sent it.
                 Some(song)
             } else {
@@ -1868,28 +1870,34 @@ mod tests {
 
     #[test]
     fn a_file_folded_into_its_song_is_not_brought_back_by_an_older_pc() -> Result<()> {
-        let file = || crate::local::LocalSong::from(Track { title: "Daft Punk - Get Lucky".into(), artist: "Some Channel".into(), duration_ms: Some(248_500), ids: BTreeMap::from([(Source::Local, "C:/m/get-lucky.mp3".into())]), ..Default::default() });
-        // Both PCs know the file as a row of its own, played and in a playlist.
-        let (newer, older) = (Library::in_memory()?, Library::in_memory()?);
-        for lib in [&newer, &older] {
-            lib.replace_local(&[file()])?;
-            let own = lib.tracks()?[0].id;
-            lib.record_play(&Play { track_id: own, started_at: 5, listened_ms: 200_000, completed: true, ..Default::default() })?;
-            let road = lib.edit_playlist(PlaylistEdit::Create { name: "Road".into() })?.unwrap();
-            lib.edit_playlist(PlaylistEdit::Add { id: road, track_ids: vec![own] })?;
-        }
-        // The newer one learns the song, and its next scan folds the file into it.
+        let (one, two) = two_pcs_holding_the_file()?;
+        let lucky = fold_the_file_into_its_song(&one)?;
+        // The older PC still has the file as a row of its own, in the shared list, and adds a song to that list.
         std::thread::sleep(std::time::Duration::from_millis(5));
-        let lucky = newer.upsert_track(&Track { title: "Get Lucky".into(), artist: "Daft Punk".into(), duration_ms: Some(248_000), ids: BTreeMap::from([(Source::Youtube, "5NV6Rdv1a3I".into())]), ..Default::default() })?;
-        newer.replace_local(&[file()])?;
-        assert_eq!(newer.tracks()?.len(), 1);
-        // The older one still has the file as a row: its snapshot names it "Daft Punk - Get Lucky", with no id.
-        newer.merge(&snap(&older))?;
-        let rows: i64 = newer.db.query_row("SELECT COUNT(*) FROM tracks", [], |row| row.get(0))?;
-        let plays_elsewhere: i64 = newer.db.query_row("SELECT COUNT(*) FROM plays WHERE track_id != ?1", [lucky], |row| row.get(0))?;
-        assert_eq!((rows, plays_elsewhere), (1, 0), "no second row of the song, nor a play on one");
-        let road = newer.playlists()?.into_iter().find(|p| p.name == "Road").unwrap().id;
-        assert_eq!(newer.playlist_tracks(road)?.iter().map(|t| t.id).collect::<Vec<_>>(), [lucky]);
+        let road_there = two.playlists()?.into_iter().find(|p| p.name == "Road").unwrap().id;
+        let added = two.upsert_track(&a_video("Contact", "Daft Punk", "BBBBBBBBBBB"))?;
+        two.edit_playlist(PlaylistEdit::Add { id: road_there, track_ids: vec![added] })?;
+        one.merge(&snap(&two))?;
+        // Its row of the file is read as the song: no second row, no listen on one, and the shared list holds the song.
+        let rows: i64 = one.db.query_row("SELECT COUNT(*) FROM tracks", [], |row| row.get(0))?;
+        let listens_elsewhere: i64 = one.db.query_row("SELECT COUNT(*) FROM plays WHERE track_id != ?1", [lucky], |row| row.get(0))?;
+        assert_eq!((rows, listens_elsewhere), (2, 0));
+        let road = one.playlists()?.into_iter().find(|p| p.name == "Road").unwrap().id;
+        let on_the_list: Vec<i64> = one.playlist_tracks(road)?.iter().map(|t| t.id).collect();
+        assert_eq!(on_the_list.len(), 2);
+        assert_eq!(on_the_list[0], lucky);
+        Ok(())
+    }
+
+    #[test]
+    fn a_file_row_from_another_pc_does_not_go_to_a_song_this_pc_holds_no_file_for() -> Result<()> {
+        let (_, two) = two_pcs_holding_the_file()?;
+        // A song of the same names and length here, that this PC never held a file for: nothing says the file is it.
+        let one = Library::in_memory()?;
+        let lucky = one.upsert_track(&a_video("Get Lucky", "Daft Punk", "5NV6Rdv1a3I"))?;
+        one.merge(&snap(&two))?;
+        let listens_on_it: i64 = one.db.query_row("SELECT COUNT(*) FROM plays WHERE track_id = ?1", [lucky], |row| row.get(0))?;
+        assert_eq!(listens_on_it, 0, "the song stays as it was");
         Ok(())
     }
 

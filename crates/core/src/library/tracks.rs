@@ -10,7 +10,7 @@ pub(super) struct Scan<'a> {
     /// Every path of this scan.
     pub kept: BTreeSet<&'a str>,
     /// The artists the library knew when it began (`credited_artist_keys`).
-    pub artists: HashSet<String>,
+    pub artists: &'a HashSet<String>,
 }
 
 /// A song nothing but a video named: its YouTube id alone, that video's frame, no album. What a pasted or shared link
@@ -338,12 +338,17 @@ impl Library {
     }
 
     /// A song a synced PC still holds as a file's row of its own: no id, named "Artist - Title" by a channel, and no row here
-    /// of those names. The song it was folded into here, if there is one (`song_named_in`, no file of this PC in question).
-    pub(crate) fn song_folded_from(&self, song: &Track) -> Result<Option<i64>> {
-        if !song.ids.is_empty() || self.find(song)?.is_some() {
+    /// of those names. The song it was folded into here: one that has a file here, which is what a fold leaves. `artists`
+    /// is read at the first need and kept for the rest of the merge: most songs never get that far.
+    pub(crate) fn song_folded_from(&self, song: &Track, artists: &mut Option<HashSet<String>>) -> Result<Option<i64>> {
+        if !song.ids.is_empty() || crate::local::split_credit(&song.title).is_none() || self.find(song)?.is_some() {
             return Ok(None);
         }
-        self.song_named_in(song, &Scan { kept: BTreeSet::new(), artists: self.credited_artist_keys()? })
+        if artists.is_none() {
+            *artists = Some(self.credited_artist_keys()?);
+        }
+        let Some(artists) = artists.as_ref() else { return Ok(None) };
+        self.song_named_in(song, &Scan { kept: BTreeSet::new(), artists })
     }
 
     /// The one song whose title and artist the file's title says ("Artist - Title"), both lengths known and within
@@ -368,6 +373,10 @@ impl Library {
                 continue;
             }
             let files = self.db.prepare_cached("SELECT source_id FROM track_ids WHERE track_id = ?1 AND source = 'local'")?.query_map([row.id], |path| path.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+            // A song named by no file of this PC (a synced one's row) must be one this PC folded a file into: it has one.
+            if own_path.is_none() && files.is_empty() {
+                continue;
+            }
             if !files.iter().any(|path| Some(path) != own_path && scan.kept.contains(path.as_str())) {
                 // A channel that is another artist doubts a new file, not one whose song just lost its file (this one, moved).
                 if !other_artist || (own_path.is_some() && !files.is_empty()) {
