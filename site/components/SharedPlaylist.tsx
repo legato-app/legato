@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Logo } from './Logo'
-import { avatarUrl, codeOf, fromFragment, hueOf, summary, type Item, type Shared } from './sharelink'
+import { avatarUrl, codeOf, fromFragment, hueOf, summary, youtubeLinks, type Item, type Shared } from './sharelink'
 
 const time = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
 
@@ -44,6 +44,7 @@ export function SharedPlaylist() {
   const [list, setList] = useState<Shared | null>(null)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
+  const [copiedLinks, setCopiedLinks] = useState(false)
   useEffect(() => {
     const read = () => fromFragment(location.hash).then((s) => (setList(s), setError('')), (e) => (setList(null), setError(String(e.message ?? e))))
     void read()
@@ -54,6 +55,12 @@ export function SharedPlaylist() {
   const copy = () =>
     navigator.clipboard.writeText(`legato://playlist/${codeOf(location.hash)}`).then(
       () => setCopied(true),
+      () => {},
+    )
+  const copyLinks = () =>
+    list &&
+    navigator.clipboard.writeText(youtubeLinks(list)).then(
+      () => setCopiedLinks(true),
       () => {},
     )
   return (
@@ -91,6 +98,11 @@ export function SharedPlaylist() {
             <button type="button" onClick={copy} className={`${button} border border-line`}>
               {copied ? 'Copied: paste it in Legato (Ctrl+V)' : 'Copy the link for Legato'}
             </button>
+            {facts.youtube > 0 && (
+              <button type="button" onClick={copyLinks} className={`${button} border border-line`}>
+                {copiedLinks ? `Copied: ${facts.youtube.toLocaleString('en')} YouTube links` : 'Get all YouTube links'}
+              </button>
+            )}
             <a href="../" className={`${button} border border-line`}>
               Get Legato
             </a>

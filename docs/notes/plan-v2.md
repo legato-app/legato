@@ -14,7 +14,7 @@ the order; a line leaves only when it ships or the user drops it.
 
 - [ ] `L` Sync Mode carries every local file between the user's devices, with LocalSend's way of doing it
       (https://github.com/localsend/localsend), "really as fast as possible" (the owner). Same need as the 2026-11-30 line
-      "Send local music files from one device to another" (on master): one piece of work, this line says how, that one
+      "Send local music files from one device to another" (the next section): one piece of work, this line says how, that one
       what (each file linked by the receiver's scan, the privacy row, only the user's own files). The owner's word
       (2026-12-01): everything is sent, no pick of songs.
   - Their idea, our code (the owner, 2026-12-01: rewritten, so nothing to credit). Their licence is Apache-2.0: ideas and
@@ -86,6 +86,24 @@ the order; a line leaves only when it ships or the user drops it.
 In the order proposed to the owner on 2026-11-30. `file:line` was read in the code that day unless marked "lead". First
 batch: the five lines down to "Back in the app"; the others after it.
 
+- [ ] `L` Send local music files from one device to another over the network, beside Sync Mode (the owner, 2026-11-30:
+      the library syncs, the MP3s don't, so a phone shows a PC's songs but plays them through YouTube). Sync Mode never
+      carries files or paths (`docs/sync-mode.md`), so this is its own step: your own files, between your own devices,
+      paired the way Sync Mode pairs (6-digit code or QR, `connectors::nearby`, SPAKE2), a pick of what to send (a
+      playlist, an album, the songs with no copy on the other device), progress and resume, then the receiver's own scan
+      links each file to the song already there (title, artist, length). Open: where the phone keeps them
+      (`shared/files.ts`, never the dialog plugin), a size cap, a privacy row on the website, and that nothing leaves the
+      local network. Never a platform's audio: only files the user's own scan found.
+- [ ] `M` PRIORITY: a file from a video downloader doesn't link to the song already in a YouTube playlist (the owner,
+      2026-11-30, seen on the phone: the library's YouTube song kept playing from YouTube, the file beside it unlinked).
+      Probable cause, tags not read: such files are named "Channel - Artist - Title.mp3". `local::from_name` splits at the
+      first " - ": artist = the channel, title = "Artist - Title". `matching::same_track` wants the same cleaned title and
+      overlapping artists, so neither holds. To do: (1) a file whose title is "Artist - Title" links to the song with that
+      artist and title, whatever the file's "artist" (the channel); duration still within 10 s; one test with such a
+      name, one with a song that merely shares a word (no link); (2) check the phone scans the downloads folder
+      (Settings › Accounts › Local files) and says when it found nothing; (3) the two follow-ups of the Local files idea:
+      Link to a file by hand, and a "copy on this device" sign on a song. No screenshots in the repo (the owner's library
+      is in them). Not tried for real.
 - [ ] `M` Linux: YouTube songs fail (1.2.629 too). Debian VM, 2026-11-29, trial of `a2a160db`: about 6 songs in a row
       failed before one played (position moving, sound stream active). Cause unknown. No YouTube error code was seen:
       `playOnWatchPage` (`store.ts:392`) logs the same words for a real player error (`:1024`), the stuck check
