@@ -167,11 +167,14 @@ struct ReadState {
     got_done: bool,
     dead: bool,
     idle: Duration,
+    /// When a byte last came: the silence is counted from here, not from the start of each call, so that a `recv` dropped
+    /// and called again by a faster heartbeat still sees a peer that has gone.
+    last_byte: tokio::time::Instant,
 }
 
 impl ReadState {
     fn new(cipher: Cipher, key: &[u8; 32]) -> ReadState {
-        ReadState { open: Half::new(cipher, key), buf: Vec::with_capacity(4096), have: 0, target: 0, got_done: false, dead: false, idle: IDLE }
+        ReadState { open: Half::new(cipher, key), buf: Vec::with_capacity(4096), have: 0, target: 0, got_done: false, dead: false, idle: IDLE, last_byte: tokio::time::Instant::now() }
     }
 
     /// See `Reader::recv`.
@@ -210,7 +213,7 @@ impl ReadState {
         }
         loop {
             while self.have < self.target {
-                self.have += read_some(io, &mut self.buf[self.have..self.target], self.idle).await?;
+                self.have += read_some(io, &mut self.buf[self.have..self.target], &mut self.last_byte, self.idle).await?;
             }
             if self.target > 4 {
                 break;
@@ -257,6 +260,8 @@ impl WriteState {
     async fn frame<W: AsyncWrite + Unpin>(&mut self, io: &mut W, kind: u8, payload: &[u8]) -> Result<()> {
         ensure!(!self.dead, DEAD);
         ensure!(!self.sent_done, "Already finished");
+        // Dead until the write is over: a call dropped half way leaves half a frame on the wire.
+        self.dead = true;
         let sent = self.seal_and_write(io, kind, payload).await;
         self.dead = sent.is_err();
         sent
@@ -381,11 +386,15 @@ impl<W: AsyncWrite + Unpin> Writer<W> {
     }
 }
 
-/// Reads at least a byte into `buf`, `idle` at most. The end of the stream or silence is `Cut`.
-async fn read_some<R: AsyncRead + Unpin>(io: &mut R, buf: &mut [u8], idle: Duration) -> Result<usize> {
-    match timeout(idle, io.read(buf)).await {
+/// Reads at least a byte into `buf`; `idle` after the last byte that came is the limit, whatever the number of calls. The
+/// end of the stream or silence is `Cut`.
+async fn read_some<R: AsyncRead + Unpin>(io: &mut R, buf: &mut [u8], last_byte: &mut tokio::time::Instant, idle: Duration) -> Result<usize> {
+    match tokio::time::timeout_at(*last_byte + idle, io.read(buf)).await {
         Ok(Ok(0)) | Err(_) => Err(anyhow!(Cut)),
-        Ok(Ok(read)) => Ok(read),
+        Ok(Ok(read)) => {
+            *last_byte = tokio::time::Instant::now();
+            Ok(read)
+        }
         Ok(Err(error)) => Err(cut_or(error)),
     }
 }
@@ -813,6 +822,32 @@ mod tests {
         let (_a, mut b) = linked(Cipher::ChaCha);
         b.read.idle = Duration::from_millis(50);
         assert!(b.recv().await.unwrap_err().is::<Cut>());
+    }
+
+    #[tokio::test]
+    async fn silence_is_a_cut_even_when_every_recv_is_dropped_by_a_faster_tick() {
+        // The heartbeat's shape: recv raced against a tick that comes before the idle limit, again and again.
+        let (_a, mut b) = linked(Cipher::ChaCha);
+        b.read.idle = Duration::from_millis(100);
+        let waiting = async {
+            loop {
+                tokio::select! {
+                    received = b.recv() => return received.map(|message| message.map(<[u8]>::len)),
+                    () = tokio::time::sleep(Duration::from_millis(40)) => {}
+                }
+            }
+        };
+        let error = timeout(Duration::from_secs(1), waiting).await.expect("a silent peer was never seen as cut").unwrap_err();
+        assert!(error.is::<Cut>(), "{error}");
+    }
+
+    #[tokio::test]
+    async fn a_send_dropped_half_way_kills_the_channel_at_once() {
+        // Nobody reads the other end and its buffer is tiny: the write cannot finish.
+        let (x, _y) = duplex(8);
+        let mut a = Channel::keyed(x, Cipher::ChaCha, &UP, &DOWN);
+        assert!(timeout(Duration::from_millis(30), a.send(&vec![7; 100_000])).await.is_err(), "dropped while writing");
+        assert!(a.send(b"next").await.unwrap_err().to_string().contains("dead"), "half a frame is on the wire: nothing more may follow");
     }
 
     #[tokio::test]

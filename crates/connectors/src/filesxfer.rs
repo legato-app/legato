@@ -122,6 +122,8 @@ pub struct Cancelled {
 
 #[derive(Debug, Default)]
 pub struct SendReport {
+    /// Entries left out of the offer: a hash, a path or a size the receiver would refuse the whole page for.
+    pub skipped: usize,
     /// Files the receiver said it has.
     pub got: Vec<String>,
     pub bad: Vec<String>,
@@ -296,6 +298,8 @@ where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     F: Flows<S> + 'static,
 {
+    let listed = entries.len();
+    let entries: Vec<Entry> = entries.into_iter().filter(Entry::listable).collect();
     ensure!(entries.len() <= MAX_FILES as usize, "Too many files");
     let mut control = Control::start(control, settings.ping);
     let offered: Arc<HashMap<String, Entry>> = Arc::new(entries.iter().map(|entry| (entry.hash.clone(), entry.clone())).collect());
@@ -304,7 +308,7 @@ where
     for page in pages {
         control.send(page);
     }
-    let mut report = SendReport::default();
+    let mut report = SendReport { skipped: listed - entries.len(), ..SendReport::default() };
     let mut wanted = HashSet::new();
     loop {
         match next(&mut control, &mut cancel).await? {
@@ -316,7 +320,7 @@ where
             Event::Message(Message::Want { hashes }) => {
                 for hash in hashes {
                     ensure!(offered.contains_key(&hash), "A file that was not offered");
-                    wanted.insert(hash);
+                    ensure!(wanted.insert(hash), "A file asked for twice");
                 }
             }
             Event::Message(Message::WantEnd { files, .. }) => {
@@ -1139,6 +1143,54 @@ mod tests {
         assert_eq!(out.received.unwrap().got.len(), 4);
         assert_eq!(taken.load(Ordering::SeqCst), 2);
         assert_eq!(out.sink.lock().await.done, by_hash);
+    }
+
+    #[tokio::test]
+    async fn a_hash_asked_twice_ends_the_exchange() {
+        let (entries, disk, _) = library(2, |_| 100);
+        let hash = entries[0].hash.clone();
+        let rig = session(1);
+        let (_a, ra) = never();
+        let hostile = tokio::spawn(async move {
+            let (mut reader, mut writer) = rig.receiver_control.split();
+            let _ = reader.recv().await;
+            writer.send(&Message::Want { hashes: vec![hash.clone(), hash] }.encode().unwrap()).await.unwrap();
+            writer.send(&Message::WantEnd { files: 2, bytes: 200 }.encode().unwrap()).await.unwrap();
+            sleep(Duration::from_millis(200)).await;
+        });
+        let result = send(rig.sender_control, rig.sender_flows, entries, disk, ra, fast()).await;
+        assert!(result.unwrap_err().to_string().contains("twice"));
+        hostile.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_get_past_the_size_closes_the_flow_and_a_file_that_cannot_be_listed_is_not_offered() {
+        let (mut entries, disk, _) = library(1, |_| 100);
+        let size = entries[0].size;
+        let hash = entries[0].hash.clone();
+        // A path the other side would refuse for the whole page: left out of the offer, said in the report.
+        entries.push(Entry { path: "d/".repeat(40) + "a.mp3", ..entries[0].clone() });
+        let rig = session(1);
+        let (_a, ra) = never();
+        let (sender_flow, receiver_flow) = (rig.sender_flows, rig.receiver_flows);
+        let hostile = tokio::spawn(async move {
+            let (mut control_reader, mut control_writer) = rig.receiver_control.split();
+            let Some(Message::Offer { files, .. }) = control_reader.recv().await.unwrap().map(|raw| Message::decode(raw).unwrap()) else { panic!("an offer") };
+            assert_eq!(files, 1, "the file that cannot be listed is not in the offer");
+            control_writer.send(&Message::Want { hashes: vec![hash.clone()] }.encode().unwrap()).await.unwrap();
+            control_writer.send(&Message::WantEnd { files: 1, bytes: size }.encode().unwrap()).await.unwrap();
+            let mut receiver_flow = receiver_flow;
+            let (mut flow_reader, mut flow_writer) = receiver_flow.next().await.unwrap().split();
+            flow_writer.send(&Message::Get { hash, offset: size + 1 }.encode().unwrap()).await.unwrap();
+            // The sender closes this flow: nothing comes back.
+            let _ = flow_reader.recv().await;
+            sleep(Duration::from_millis(100)).await;
+        });
+        let report = send(rig.sender_control, sender_flow, entries, disk.clone(), ra, fast());
+        // The exchange itself ends when the hostile side drops the control.
+        let _ = tokio::time::timeout(Duration::from_secs(2), report).await;
+        assert!(disk.asked.lock().unwrap().is_empty(), "the file was never opened for an offset past its end");
+        hostile.await.unwrap();
     }
 
     #[tokio::test]

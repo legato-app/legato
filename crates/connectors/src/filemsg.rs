@@ -30,6 +30,12 @@ pub struct Entry {
 }
 
 impl Entry {
+    /// Could this entry be offered: a hash, a path and a size the other side will accept? One that could not would make it
+    /// refuse the whole page, so a sender leaves it out.
+    pub fn listable(&self) -> bool {
+        check_hash(&self.hash).is_ok() && check_path(&self.path).is_ok() && self.size <= MAX_SIZE
+    }
+
     /// Where this file may be placed under the receiving folder (`names::safe_relative`): its refusal says why not.
     pub fn placed(&self) -> Result<String, Refused> {
         safe_relative(&self.path)
@@ -95,6 +101,8 @@ fn check_path(path: &str) -> Result<()> {
 impl Message {
     /// The message as one frame's payload.
     pub fn encode(&self) -> Result<Vec<u8>> {
+        // What the other side would refuse is not sent: the limits are the same both ways.
+        self.check()?;
         let raw = serde_json::to_vec(self)?;
         ensure!(raw.len() <= crate::files::FRAME_MAX, "Message too big for a frame");
         Ok(raw)
@@ -113,7 +121,7 @@ impl Message {
             Message::Ping {} | Message::Declined { .. } | Message::Cancel { .. } => {}
             Message::Offer { files, bytes, pages } => {
                 ensure!(*files <= MAX_FILES && *bytes <= MAX_TOTAL, "Offer too big");
-                ensure!(*pages <= *files, "More pages than files");
+                ensure!(*pages <= *files && (*files == 0) == (*pages == 0), "The pages do not match the files");
             }
             Message::Page { entries, .. } => {
                 for entry in entries {
@@ -249,6 +257,27 @@ mod tests {
         assert!(decode(r#"{"t":"offer","files":0,"bytes":0,"pages":0}"#).is_ok());
         assert!(decode(r#"{"t":"progress","files":1000001,"bytes":0}"#).is_err());
         assert!(decode(r#"{"t":"wantend","files":1000001,"bytes":0}"#).is_err());
+    }
+
+    #[test]
+    fn what_the_other_side_would_refuse_is_not_encoded_either() {
+        let page = |entry: Entry| Message::Page { index: 0, entries: vec![entry] };
+        assert!(page(Entry { hash: "nope".into(), ..entry("a.mp3") }).encode().is_err());
+        assert!(page(entry(&format!("{}a.mp3", "d/".repeat(MAX_PATH_PARTS)))).encode().is_err());
+        assert!(page(Entry { size: MAX_SIZE + 1, ..entry("a.mp3") }).encode().is_err());
+        assert!(Message::Sending { size: 1, offset: 2 }.encode().is_err());
+        assert!(page(entry("Album/ok.mp3")).encode().is_ok());
+        // What a sender lists is what `listable` says.
+        assert!(entry("Album/ok.mp3").listable());
+        assert!(!Entry { hash: "nope".into(), ..entry("a.mp3") }.listable());
+        assert!(!entry(&"a".repeat(MAX_PATH_BYTES + 1)).listable());
+    }
+
+    #[test]
+    fn an_offer_of_files_has_pages_and_an_offer_of_none_has_none() {
+        assert!(decode(r#"{"t":"offer","files":3,"bytes":0,"pages":0}"#).is_err());
+        assert!(decode(r#"{"t":"offer","files":0,"bytes":0,"pages":1}"#).is_err());
+        assert!(decode(r#"{"t":"offer","files":3,"bytes":0,"pages":1}"#).is_ok());
     }
 
     #[test]
