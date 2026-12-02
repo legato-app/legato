@@ -11,11 +11,12 @@
 use crate::diag::civil;
 use crate::history::{Play, Pref};
 use crate::library::LibraryTrack;
-use crate::matching::{first_artist, normalize, primary_artist};
+use crate::matching::{first_artist, normalize, primary_artist, reversed_credit};
 use crate::model::{Source, Track};
 use crate::musicness::Musicness;
 use regex::Regex;
 use serde::Serialize;
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::LazyLock;
 
@@ -187,12 +188,21 @@ static ARTIST_DASH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*(.+?)\s*
 static VERSION_TAIL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)^(?:\d{4}\s+)?(?:remaster|live\b|radio|mono|stereo|single|album|acoustic|demo|bonus|instrumental|version|edit\b|mix\b|remix|from\b|original|official|extended|slowed|sped|speed|reverb|bass|nightcore|daycore|lyric|8d)").unwrap()
 });
-/// Artist and title as written: "Artist - Title" from the video title when a channel uploaded it.
-fn credit(t: &Track) -> (&str, &str) {
+/// Artist and title as written: "Artist - Title" from the video title when a channel uploaded it, and "Title - Artist" when
+/// the song's own artist is the name on the right (a reupload that writes it the other way: the same rule as the library's,
+/// `matching::reversed_credit`, with the artist the song carries as the one name known).
+fn credit(t: &Track) -> (Cow<'_, str>, Cow<'_, str>) {
     match ARTIST_DASH.captures(&t.title) {
         // Album = released track: its artist is right, " - " starts a version.
-        Some(c) if t.album.is_none() && !VERSION_TAIL.is_match(&c[2]) => (c.get(1).map_or("", |m| m.as_str()), c.get(2).map_or("", |m| m.as_str())),
-        _ => (t.artist.as_str(), t.title.as_str()),
+        Some(c) if t.album.is_none() && !VERSION_TAIL.is_match(&c[2]) => {
+            let (left, right) = (c.get(1).map_or("", |m| m.as_str()), c.get(2).map_or("", |m| m.as_str()));
+            let own = primary_artist(&t.artist);
+            match reversed_credit(left, right, |key| key == own) {
+                Some((artist, title)) => (Cow::Owned(artist), Cow::Owned(title)),
+                None => (Cow::Borrowed(left), Cow::Borrowed(right)),
+            }
+        }
+        _ => (Cow::Borrowed(t.artist.as_str()), Cow::Borrowed(t.title.as_str())),
     }
 }
 
@@ -204,7 +214,7 @@ static VERSION: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b(?:super slowe
 /// slowed-edits channel and "yeat - liv like dis (slowed + bass boosted)" by another → ("yeat", "yeat|liv like dis").
 pub fn song_key(t: &Track) -> (String, String) {
     let (artist, title) = credit(t);
-    let mut song = normalize(&BRACKETS.replace_all(title, " "));
+    let mut song = normalize(&BRACKETS.replace_all(&title, " "));
     if let Some(i) = VERSION.find(&song).map(|m| m.start()).filter(|i| *i > 0) {
         song.truncate(i);
     }
@@ -212,7 +222,7 @@ pub fn song_key(t: &Track) -> (String, String) {
         "" => normalize(&t.title),
         s => s.to_string(),
     };
-    let artist = primary_artist(artist);
+    let artist = primary_artist(&artist);
     let key = format!("{artist}|{song}");
     (artist, key)
 }
@@ -487,7 +497,7 @@ pub fn mixes(input: &Input) -> Vec<Mix> {
         let (key, s) = song_key(&t.track);
         // The artist's own uploads spell the name best.
         if !display.contains_key(&key) || primary_artist(&t.track.artist) == key {
-            display.insert(key.clone(), first_artist(credit(&t.track).0).to_string());
+            display.insert(key.clone(), first_artist(&credit(&t.track).0).to_string());
         }
         artist.insert(t.id, key);
         song.insert(t.id, s);
@@ -1490,6 +1500,22 @@ mod tests {
         assert_eq!(key("Hey Jude - Remastered 2015", "The Beatles").1, "the beatles|hey jude");
         let released = Track { album: Some("Album".into()), ..video("Part One - Part Two", "Band", "x") };
         assert_eq!(song_key(&released).0, "band");
+    }
+
+    #[test]
+    fn a_reupload_titled_title_dash_artist_is_keyed_by_the_artist_it_carries() {
+        let key = |title: &str, artist: &str| song_key(&video(title, artist, "x"));
+        let like_that = ("doja cat".to_string(), "doja cat|like that".to_string());
+        // The song's own artist is the name on the right: the title is on the left, whatever else follows the name.
+        assert_eq!(key("Like That - Doja Cat", "Doja Cat"), like_that);
+        assert_eq!(key("like that - doja cat *slowed*", "Doja Cat"), like_that);
+        assert_eq!(key("Like That", "Doja Cat"), like_that, "the same song, written plainly");
+        // "Artist - Title" as ever, and an artist that matches neither side leaves the left one as the artist.
+        assert_eq!(key("Doja Cat - Like That", "Some Channel"), like_that);
+        assert_eq!(key("Doja Cat - Like That", "Doja Cat"), like_that);
+        assert_eq!(key("Like That - Doja Cat", "Some Channel").0, "like that");
+        // A song whose own name is the artist's (self-titled) is not turned on itself.
+        assert_eq!(key("Yeat - Yeat", "Yeat").1, "yeat|yeat");
     }
 
     #[test]

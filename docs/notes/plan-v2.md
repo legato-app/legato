@@ -557,8 +557,13 @@ batch: the five lines down to "Back in the app"; the others after it.
     split, nothing to turn); a pasted link goes by the library only; an unknown channel posting "Doja Cat *slowed*"
     reads like a swapped title and turns too (the raw title isn't kept); a song of unknown length is turned; a sync
     renames no song a PC has.
-- [ ] `S` Mixes' artist key for a YouTube Music upload titled "Title - Artist" (`mixes::credit` splits it on the dash
+- [x] `S` Mixes' artist key for a YouTube Music upload titled "Title - Artist" (`mixes::credit` splits it on the dash
       and takes the left side): grouping, Like seeds and the artist name a mix may show; no song renamed.
+      Done 2026-12-02 (not tried for real: unit tests on titles only, no real library or mix). `mixes::credit` reads the
+      dash with `matching::reversed_credit` (the library's own rule) when the artist the song carries is the whole
+      name on the right: "like that - doja cat *slowed*" by "Doja Cat" is keyed doja cat | like that, as "Like That"
+      by Doja Cat is. Decided alone (2026-12-02): the song's own artist is the only name taken as known (the mixes
+      have no library artist set to ask), so a reupload whose artist field is the channel keeps the left side.
 - [x] `S` A video-only title saved swapped that a sync from an older PC brings after the one-time turn stays swapped:
       `turn_video_only` on the songs a merge inserts, never on one already there; the one-time turn runs once more
       (`backwardsTitles3`). Built 2026-11-28 (`f0ef47ba`), not tried for real.
