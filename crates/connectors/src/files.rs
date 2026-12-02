@@ -298,19 +298,19 @@ pub enum Accepted<S = TcpStream> {
     Flow { channel: Channel<S> },
 }
 
-/// Are these two addresses (this socket's own, the other end's) on one local link?
-pub type OnLink<'a> = &'a (dyn Fn(IpAddr, IpAddr) -> bool + Send + Sync);
+/// Are these two socket addresses (this one's own, the other end's) on one local link?
+pub type OnLink<'a> = &'a (dyn Fn(SocketAddr, SocketAddr) -> bool + Send + Sync);
 
 /// The rule of `music_core::filesync::link::same_link` over the interfaces `interfaces` lists, listed again each time
 /// (a network comes and goes). The shell gives the system's list; a test gives its own.
-pub fn on_link(interfaces: &(dyn Fn() -> Vec<Interface> + Send + Sync)) -> impl Fn(IpAddr, IpAddr) -> bool + Send + Sync + '_ {
+pub fn on_link(interfaces: &(dyn Fn() -> Vec<Interface> + Send + Sync)) -> impl Fn(SocketAddr, SocketAddr) -> bool + Send + Sync + '_ {
     move |local, peer| same_link(local, peer, &interfaces())
 }
 
 /// What the file sync needs of a connection that is up: both ends on one link, as `on_link` says.
 fn ensure_on_link(stream: &TcpStream, on_link: OnLink) -> Result<()> {
-    let (local, peer) = (stream.local_addr()?.ip(), stream.peer_addr()?.ip());
-    ensure!(on_link(local, peer), "Not on the same local link");
+    // The sockets' own addresses: an IPv6 link-local one carries the interface it is on.
+    ensure!(on_link(stream.local_addr()?, stream.peer_addr()?), "Not on the same local link");
     Ok(())
 }
 
@@ -474,7 +474,7 @@ mod tests {
     const KEY: [u8; 32] = [7u8; 32];
 
     /// No real network in a test: every pair is on one link, unless the test says otherwise.
-    fn anywhere(_: IpAddr, _: IpAddr) -> bool {
+    fn anywhere(_: SocketAddr, _: SocketAddr) -> bool {
         true
     }
     const UP: [u8; 32] = [1u8; 32];
@@ -816,7 +816,7 @@ mod tests {
     }
 
     /// A listener that serves one connection with `on_link` as its rule, and what its `accept` said.
-    async fn listener_with(on_link: fn(IpAddr, IpAddr) -> bool) -> (SocketAddr, tokio::task::JoinHandle<Result<Accepted>>) {
+    async fn listener_with(on_link: fn(SocketAddr, SocketAddr) -> bool) -> (SocketAddr, tokio::task::JoinHandle<Result<Accepted>>) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let served = tokio::spawn(async move {
@@ -830,7 +830,7 @@ mod tests {
     async fn a_dialer_that_finds_itself_off_the_link_closes_before_a_word_is_said() {
         let (addr, served) = listener_with(anywhere).await;
         let local: IpAddr = "127.0.0.1".parse().unwrap();
-        let off = |_: IpAddr, _: IpAddr| false;
+        let off = |_: SocketAddr, _: SocketAddr| false;
         let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1, on_link: &off };
         let error = control(addr, local, &trusted).await.err().unwrap();
         assert!(error.to_string().contains("same local link"), "{error}");
@@ -850,14 +850,14 @@ mod tests {
     #[tokio::test]
     async fn the_real_rule_refuses_loopback_and_asks_the_interfaces_each_time() {
         use music_core::filesync::link::{Interface, Kind};
-        let wifi = Interface { addr: "192.168.1.5".parse().unwrap(), prefix: 24, kind: Kind::Wifi, up: true, point_to_point: false };
+        let wifi = Interface { addr: "192.168.1.5".parse().unwrap(), prefix: 24, kind: Kind::Wifi, up: true, point_to_point: false, index: 1 };
         let asked = std::sync::atomic::AtomicUsize::new(0);
         let interfaces = || {
             asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             vec![wifi.clone()]
         };
         let rule = on_link(&interfaces);
-        let ip = |text: &str| -> IpAddr { text.parse().unwrap() };
+        let ip = |text: &str| SocketAddr::new(text.parse().unwrap(), 0);
         assert!(rule(ip("192.168.1.5"), ip("192.168.1.9")));
         assert!(!rule(ip("192.168.1.5"), ip("8.8.8.8")), "the internet");
         assert!(!rule(ip("127.0.0.1"), ip("127.0.0.1")), "loopback is no link");
