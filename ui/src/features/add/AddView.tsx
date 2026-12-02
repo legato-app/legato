@@ -8,6 +8,7 @@ import { useStore } from '../../app/store'
 import { api, type Track } from '../../shared/api'
 import { pickFile } from '../../shared/files'
 import { tr, trn } from '../../shared/i18n/i18n'
+import { isLocalNetworkRefused } from '../../shared/localNetwork'
 import { phoneApp } from '../../shared/platform'
 import { Button } from '../../shared/ui/Button'
 import { Led, RoundButton } from '../../shared/ui/controls'
@@ -91,7 +92,7 @@ function ImportCode() {
             useStore.setState({ incoming: digits ? await api.nearbyReceive(text) : text.trim() })
             setText('')
           } catch (err) {
-            useStore.setState({ error: String(err) })
+            if (!isLocalNetworkRefused(err)) useStore.setState({ error: String(err) })
           } finally {
             setBusy(false)
           }

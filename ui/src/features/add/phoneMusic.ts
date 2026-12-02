@@ -1,11 +1,14 @@
 import { useStore } from '../../app/store'
 import { api } from '../../shared/api'
 import { reportError } from '../../shared/diag'
+import { oneAtATime } from '../../shared/bridge'
 import { msg } from '../../shared/i18n/i18n'
 import type { PhoneBridge } from './phoneMic'
 
 /** Android's side of the phone's songs (`MainActivity.kt`, the app's own page only). */
 const bridge = () => (globalThis as unknown as { LegatoMusic?: PhoneBridge }).LegatoMusic
+
+const question = oneAtATime()
 
 /** Android's own refusal, with "Open app info" after it. */
 export const MUSIC_REFUSED = msg('Android keeps Legato away from your music. Allow it in Legato’s app info › Permissions.')
@@ -26,14 +29,7 @@ export function folderList(answer: unknown): string[] | null {
  * when refused. 'check' shows no dialog. No bridge (a PC, the demo): null.
  */
 export function phoneFolders(how: 'ask' | 'check' = 'ask', music = bridge()): Promise<string[] | null> {
-  if (!music) return Promise.resolve(null)
-  return new Promise((resolve) => {
-    music.onmessage = (e) => {
-      music.onmessage = null
-      resolve(folderList(e.data))
-    }
-    music.postMessage(how)
-  })
+  return music ? question(music, how, folderList) : Promise.resolve(null)
 }
 
 /** The watched folders with the phone's added, each once. */

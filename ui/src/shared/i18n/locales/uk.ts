@@ -2188,6 +2188,8 @@ const uk: Record<string, string> = {
   'Find my songs': 'Знайти мої пісні',
   'Android keeps Legato away from your music. Allow it in Legato’s app info › Permissions.': 'Android не дає Legato доступу до твоєї музики. Дозволь його в Про додаток Legato › Дозволи.',
   'Android keeps Legato away from your local network. Allow Nearby devices in Legato’s app info › Permissions.': 'Android не дає Legato доступу до локальної мережі. Дозволь «Пристрої поблизу» в Про додаток Legato › Дозволи.',
+  'Android blocks sync with your devices': 'Android блокує синхронізацію з твоїми пристроями',
+  'Allow': 'Дозволити',
   'Visualizer bands': 'Смуги візуалізатора',
   'Visualizer reflection': 'Відображення візуалізатора',
   '1/6 octave (61 bands)': '1/6 октави (61 смуга)',

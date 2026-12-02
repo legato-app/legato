@@ -2128,6 +2128,8 @@ const ar: Record<string, string> = {
   'Find my songs': 'ابحث عن أغانيّ',
   'Android keeps Legato away from your music. Allow it in Legato’s app info › Permissions.': 'يمنع Android وصول Legato إلى موسيقاك. اسمح به من معلومات تطبيق Legato ‹ الأذونات.',
   'Android keeps Legato away from your local network. Allow Nearby devices in Legato’s app info › Permissions.': 'يمنع Android وصول Legato إلى الشبكة المحلية. اسمح بـ «الأجهزة القريبة» من معلومات تطبيق Legato ‹ الأذونات.',
+  'Android blocks sync with your devices': 'يمنع Android المزامنة مع أجهزتك',
+  'Allow': 'السماح',
   'Visualizer bands': 'نطاقات المصوّر المرئي',
   'Visualizer reflection': 'انعكاس المصوّر المرئي',
   '1/6 octave (61 bands)': '1/6 أوكتاف (61 نطاقًا)',

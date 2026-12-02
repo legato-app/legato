@@ -2188,6 +2188,8 @@ const tr: Record<string, string> = {
   'Find my songs': 'Şarkılarımı bul',
   'Android keeps Legato away from your music. Allow it in Legato’s app info › Permissions.': 'Android, Legato’nun müziğini okumasına izin vermiyor. Legato’nun Uygulama bilgileri › İzinler bölümünden izin ver.',
   'Android keeps Legato away from your local network. Allow Nearby devices in Legato’s app info › Permissions.': 'Android, Legato’nun yerel ağı kullanmasına izin vermiyor. Legato’nun Uygulama bilgileri › İzinler bölümünden «Yakındaki cihazlar» iznini ver.',
+  'Android blocks sync with your devices': 'Android cihazlarınla eşitlemeyi engelliyor',
+  'Allow': 'İzin ver',
   'Visualizer bands': 'Görselleştirici bantları',
   'Visualizer reflection': 'Görselleştirici yansıması',
   '1/6 octave (61 bands)': '1/6 oktav (61 bant)',

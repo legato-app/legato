@@ -114,13 +114,17 @@ class MainActivity : TauriActivity() {
             "settings" -> startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
           }
         }
-        // Android 17's local network permission (your devices' sync, pairing, listening rooms), asked as one starts:
+        // Android 17's local network permission (your devices' sync, pairing, listening rooms): "ask" asks as one
+        // starts, "check" only says whether it is allowed (no dialog: the page warns when sync is on and it is not).
         // "yes" at once below Android 17 (API 37), where nothing blocks the network. A refusal opens Legato's app info
         // through LegatoMic's "settings".
         WebViewCompat.addWebMessageListener(webView, "LegatoNetwork", APP) { _, message, _, _, reply ->
-          if (message.data == "ask") {
-            if (Build.VERSION.SDK_INT < 37 || checkSelfPermission(LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) reply.postMessage("yes")
-            else requestPermissions(arrayOf(LOCAL_NETWORK)) { granted -> reply.postMessage(if (granted == true) "yes" else "no") }
+          val allowed = Build.VERSION.SDK_INT < 37 || checkSelfPermission(LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+          when (message.data) {
+            "check" -> reply.postMessage(if (allowed) "yes" else "no")
+            "ask" ->
+              if (allowed) reply.postMessage("yes")
+              else requestPermissions(arrayOf(LOCAL_NETWORK)) { granted -> reply.postMessage(if (granted == true) "yes" else "no") }
           }
         }
         // Music on this phone: Android's permission to read its songs (asked, or only checked at launch), then the

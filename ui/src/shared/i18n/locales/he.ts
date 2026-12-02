@@ -2128,6 +2128,8 @@ const he: Record<string, string> = {
   'Find my songs': 'מצאו את השירים שלי',
   'Android keeps Legato away from your music. Allow it in Legato’s app info › Permissions.': 'Android מונע מ-Legato גישה למוזיקה שלכם. אפשרו זאת במידע על האפליקציה של Legato ‹ הרשאות.',
   'Android keeps Legato away from your local network. Allow Nearby devices in Legato’s app info › Permissions.': 'Android מונע מ-Legato גישה לרשת המקומית. אפשרו «מכשירים בקרבת מקום» במידע על האפליקציה של Legato ‹ הרשאות.',
+  'Android blocks sync with your devices': 'Android חוסם סנכרון עם המכשירים שלכם',
+  'Allow': 'אפשר',
   'Visualizer bands': 'פסי הוויזואליזציה',
   'Visualizer reflection': 'השתקפות הוויזואליזציה',
   '1/6 octave (61 bands)': '1/6 אוקטבה (61 פסים)',

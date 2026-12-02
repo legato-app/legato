@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useSettings } from '../../app/settings'
 import { api, type RoomHeard, type RoomReaction, type RoomStatus } from '../../shared/api'
 import { tr, trn } from '../../shared/i18n/i18n'
+import { isLocalNetworkRefused } from '../../shared/localNetwork'
 import { phoneApp } from '../../shared/platform'
 import { Button } from '../../shared/ui/Button'
 import { Dialog } from '../../shared/ui/Dialog'
@@ -204,7 +205,7 @@ function Off() {
     try {
       await joinRoom(link ? null : pick, link, code)
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      if (!isLocalNetworkRefused(e)) setError(e instanceof Error ? e.message : String(e))
     } finally {
       setBusy(false)
     }

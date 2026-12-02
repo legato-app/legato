@@ -2,6 +2,7 @@ import { useStore } from '../../app/store'
 import { api, type LibraryTrack, type RoomEvent, type RoomFind, type RoomNow, type RoomReaction, type RoomSong, type RoomStatus } from '../../shared/api'
 import { note, reportError } from '../../shared/diag'
 import { tr } from '../../shared/i18n/i18n'
+import { isLocalNetworkRefused } from '../../shared/localNetwork'
 import { holdControls, nowTrack, passOver, remoteTrack, roomMove, usePlayer, type NowPlaying } from '../player/store'
 import { queueRows } from '../player/queue'
 import { useRoom } from './room'
@@ -75,7 +76,7 @@ export async function startRoom(): Promise<void> {
   try {
     status(await api.roomStart())
   } catch (e) {
-    notify(roomError(e), 'error')
+    if (!isLocalNetworkRefused(e)) notify(roomError(e), 'error')
   }
 }
 
@@ -97,7 +98,7 @@ export async function joinRoom(id: string | null, link: string | null, code: str
   try {
     status(await api.roomJoin(id, link, code))
   } catch (e) {
-    throw new Error(roomError(e))
+    throw isLocalNetworkRefused(e) ? e : new Error(roomError(e))
   }
 }
 

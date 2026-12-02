@@ -6,6 +6,7 @@ import { Button } from '../../shared/ui/Button'
 import { Dialog } from '../../shared/ui/Dialog'
 import { qrPath } from './qr'
 import { tr, trn } from '../../shared/i18n/i18n'
+import { isLocalNetworkRefused } from '../../shared/localNetwork'
 import { usePlayer } from '../player/store'
 import { inRoom, openRoom, useRoom } from '../rooms/room'
 import { CopyField } from '../../app/CopyField'
@@ -55,7 +56,9 @@ function Nearby({ id }: { id: number }) {
     api
       .nearbySend(id)
       .then(setCode)
-      .catch((e) => useStore.setState({ error: String(e) }))
+      .catch((e) => {
+        if (!isLocalNetworkRefused(e)) useStore.setState({ error: String(e) })
+      })
   }
 
   return (

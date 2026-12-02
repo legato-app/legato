@@ -117,6 +117,11 @@ the order; a line leaves only when it ships or the user drops it.
       network link and "Sync now", the nearby playlist send and receive, a room led, listed or joined). A refusal says
       so in a toast with "Open app info" and the command never runs. Not gated: what the app starts alone (the mDNS
       browse and the timed sync round on the phone) stays blocked until the user allows it once.
+      Review fixes (Opus): the bridge's `check` (no dialog) lets a phone with "Sync over the network" already on, updated to
+      Android 17, say so at launch and in Your devices ("Android blocks sync with your devices", Allow; a yes stops and
+      starts the network sync again, the discovery started while blocked hears nothing); two questions at once share the
+      one answer slot (`shared/bridge.ts`, also for the phone's songs); the refusal is a `LocalNetworkRefused` that its
+      callers keep quiet. Still not tried on an Android 17 device, Kotlin not compiled.
 
 ## The owner's asks of 2026-11-30
 

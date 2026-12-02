@@ -2188,6 +2188,8 @@ const nl: Record<string, string> = {
   'Find my songs': 'Mijn nummers zoeken',
   'Android keeps Legato away from your music. Allow it in Legato’s app info › Permissions.': 'Android houdt Legato weg van je muziek. Sta het toe in App-info van Legato › Rechten.',
   'Android keeps Legato away from your local network. Allow Nearby devices in Legato’s app info › Permissions.': 'Android houdt Legato weg van het lokale netwerk. Sta «Apparaten in de buurt» toe in App-info van Legato › Rechten.',
+  'Android blocks sync with your devices': 'Android blokkeert het synchroniseren met je apparaten',
+  'Allow': 'Toestaan',
   'Visualizer bands': 'Visualizerbanden',
   'Visualizer reflection': 'Visualizerweerspiegeling',
   '1/6 octave (61 bands)': '1/6 octaaf (61 banden)',

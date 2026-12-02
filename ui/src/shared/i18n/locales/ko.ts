@@ -2188,6 +2188,8 @@ const ko: Record<string, string> = {
   'Find my songs': '내 노래 찾기',
   'Android keeps Legato away from your music. Allow it in Legato’s app info › Permissions.': 'Android가 Legato의 음악 접근을 막고 있습니다. Legato의 앱 정보 › 권한에서 허용하세요.',
   'Android keeps Legato away from your local network. Allow Nearby devices in Legato’s app info › Permissions.': 'Android가 Legato의 로컬 네트워크 접근을 막고 있습니다. Legato의 앱 정보 › 권한에서 «주변 기기»를 허용하세요.',
+  'Android blocks sync with your devices': 'Android가 내 기기와의 동기화를 막고 있습니다',
+  'Allow': '허용',
   'Visualizer bands': '시각화 밴드',
   'Visualizer reflection': '시각화 반사',
   '1/6 octave (61 bands)': '1/6 옥타브(61개 밴드)',

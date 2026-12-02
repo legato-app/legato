@@ -2188,6 +2188,8 @@ const zh: Record<string, string> = {
   'Find my songs': '查找我的歌曲',
   'Android keeps Legato away from your music. Allow it in Legato’s app info › Permissions.': 'Android 阻止 Legato 读取你的音乐。请在 Legato 的应用信息 › 权限 中允许。',
   'Android keeps Legato away from your local network. Allow Nearby devices in Legato’s app info › Permissions.': 'Android 阻止 Legato 使用本地网络。请在 Legato 的应用信息 › 权限 中允许“附近的设备”。',
+  'Android blocks sync with your devices': 'Android 正在阻止与你的设备同步',
+  'Allow': '允许',
   'Visualizer bands': '可视化频段',
   'Visualizer reflection': '可视化倒影',
   '1/6 octave (61 bands)': '1/6 倍频程（61 个频段）',

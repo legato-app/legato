@@ -2188,6 +2188,8 @@ const vi: Record<string, string> = {
   'Find my songs': 'Tìm bài hát của tôi',
   'Android keeps Legato away from your music. Allow it in Legato’s app info › Permissions.': 'Android đang chặn Legato đọc nhạc của bạn. Hãy cho phép trong Thông tin ứng dụng của Legato › Quyền.',
   'Android keeps Legato away from your local network. Allow Nearby devices in Legato’s app info › Permissions.': 'Android đang chặn Legato dùng mạng cục bộ. Hãy cho phép «Thiết bị ở gần» trong Thông tin ứng dụng của Legato › Quyền.',
+  'Android blocks sync with your devices': 'Android đang chặn đồng bộ với các thiết bị của bạn',
+  'Allow': 'Cho phép',
   'Visualizer bands': 'Dải tần của trình hiển thị',
   'Visualizer reflection': 'Phản chiếu của trình hiển thị',
   '1/6 octave (61 bands)': '1/6 quãng tám (61 dải)',

@@ -6,6 +6,7 @@ import { offered } from '../../shared/liteCuts'
 import { onScreen } from '../../shared/screen'
 import { loadSong, useEditor } from '../editor/editor'
 import { mergedText } from './merged'
+import { warnIfSyncBlocked } from './networkBlocked'
 import { startPickup } from './pickup'
 
 /**
@@ -29,6 +30,7 @@ export function startSyncMode(): () => void {
       useStore.getState().notify(tr('OneDrive is on this PC: sync your library and settings with your other PCs?'), { kind: 'info', action: { label: tr('Set up'), run: () => useStore.getState().go({ name: 'settings', section: 'sync' }) } })
     })
     .catch(() => {})
+  void warnIfSyncBlocked().catch(() => {})
   const pickup = startPickup()
   // Back on screen (a phone woken, a window restored): your devices sync now, no visit to the Sync screen needed. Leaving
   // it too: a phone's last changes go out before Android freezes the app (its playback service lingers 30 s for that).

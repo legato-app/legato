@@ -5,6 +5,8 @@ import { useStore } from '../../app/store'
 import { api, type DeviceOffer, type DevicesStatus, type Merged, type SyncDeviceRow } from '../../shared/api'
 import { timeAgo } from '../../shared/format'
 import { tr } from '../../shared/i18n/i18n'
+import { checkLocalNetwork, isLocalNetworkRefused } from '../../shared/localNetwork'
+import { allowNetworkSync, SYNC_BLOCKED } from './networkBlocked'
 import { phoneApp } from '../../shared/platform'
 import { Button } from '../../shared/ui/Button'
 import { onMenu } from '../../shared/ui/ContextMenu'
@@ -91,7 +93,7 @@ function AddDevice({ mode: first, name, onClose }: { mode: 'show' | 'enter'; nam
           setOffer(o)
         } else void api.deviceOfferStop(o.code)
       },
-      (e) => live && setError(String(e)),
+      (e) => live && !isLocalNetworkRefused(e) && setError(String(e)),
     )
     const off = api.onDeviceOffer((r) => {
       if ('Ok' in r) {
@@ -120,7 +122,7 @@ function AddDevice({ mode: first, name, onClose }: { mode: 'show' | 'enter'; nam
       useStore.getState().notify(tr('Paired and synced'), { kind: 'ok' })
       close.current()
     } catch (e) {
-      setError(String(e))
+      if (!isLocalNetworkRefused(e)) setError(String(e))
     } finally {
       setBusy(false)
     }
@@ -218,6 +220,17 @@ export function Devices() {
     setAdding(null)
     refresh()
   }, [refresh])
+  // Android 17 blocks the local network until it is allowed: the switch is on and nothing is found, so it is said here.
+  const network = s?.network
+  const [blocked, setBlocked] = useState(false)
+  useEffect(() => {
+    let live = true
+    if (network) void checkLocalNetwork().then((allowed) => live && setBlocked(!allowed))
+    else setBlocked(false)
+    return () => {
+      live = false
+    }
+  }, [network])
   if (!s) return null
   const sync = async (r: SyncDeviceRow) => {
     setBusy(r.id)
@@ -241,6 +254,14 @@ export function Devices() {
         <span className="text-xs font-normal text-ink-2 max-sm:sr-only">{tr('Sync over the network')}</span>
         <Toggle checked={s.network} onChange={(on) => void api.devicesNetwork(on).then(refresh, notifyError)} label={tr('Sync over the network')} />
       </h2>
+      {blocked && (
+        <p className="text-xs text-ink">
+          {tr(SYNC_BLOCKED)}{' '}
+          <button onClick={() => void allowNetworkSync().then((allowed) => allowed && setBlocked(false), notifyError)} className="font-medium underline-offset-2 hover:underline">
+            {tr('Allow')}
+          </button>
+        </p>
+      )}
       <p className="text-xs text-ink-2">{tr('Phones and PCs with Legato on the same Wi-Fi sync everything with each other: paired once with a code or a QR code, then on their own. Nothing goes through the internet.')}</p>
       <ul className="flex flex-col">
         <li className="flex items-center gap-3 pb-2.5">

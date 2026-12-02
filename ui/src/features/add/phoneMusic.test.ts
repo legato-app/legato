@@ -28,6 +28,20 @@ describe('phone songs', () => {
     expect(check.sent).toEqual(['check'])
   })
 
+  it('two questions at once each come back, one dialog for the same one', async () => {
+    const sent: string[] = []
+    const music: PhoneBridge = {
+      onmessage: null,
+      postMessage(text) {
+        sent.push(text)
+        setTimeout(() => music.onmessage?.({ data: text === 'ask' ? JSON.stringify(FOLDERS) : 'no' }), 1)
+      },
+    }
+    const answers = await Promise.all([phoneFolders('ask', music), phoneFolders('ask', music), phoneFolders('check', music)])
+    expect(answers).toEqual([FOLDERS, FOLDERS, null])
+    expect(sent).toEqual(['ask', 'check'])
+  })
+
   it('a PC has no bridge: no phone folders', async () => {
     expect(await phoneFolders('ask', undefined)).toBeNull()
   })
