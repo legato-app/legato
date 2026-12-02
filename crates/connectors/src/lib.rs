@@ -9,6 +9,7 @@ pub mod filemsg;
 pub mod filesdisk;
 pub mod files;
 pub mod filesxfer;
+pub mod freespace;
 pub mod discord;
 pub mod discord_file;
 pub mod discord_login;

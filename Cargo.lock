@@ -3518,6 +3518,7 @@ dependencies = [
  "hex",
  "image",
  "k256",
+ "libc",
  "md-5",
  "mdns-sd",
  "mockito",
@@ -3544,6 +3545,7 @@ dependencies = [
  "ts-rs",
  "url",
  "webpki-roots",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
