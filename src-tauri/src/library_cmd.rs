@@ -10,6 +10,8 @@ pub struct LibraryData {
     playlists: Vec<LibraryPlaylist>,
     /// Track ids of every playlist in order: covers (first song, grid of 4) are picked from them.
     orders: HashMap<i64, Vec<i64>>,
+    /// The songs folded into another, (old id, kept id): what the interface keeps by song id follows them.
+    merged: Vec<(i64, i64)>,
 }
 
 /// The whole library. After an edit, `library_changes` brings what changed instead.
@@ -18,7 +20,7 @@ pub async fn library(state: State<'_, AppState>) -> CmdResult<Response> {
     // Lock held while computing: no write can slip between the version read, the answer and the change log emptied.
     let lib = state.lib();
     let answer = state.cache.library.get_or((), lib.versions.library(), || {
-        serde_json::to_string(&LibraryData { tracks: lib.tracks().map_err(err)?, playlists: lib.playlists().map_err(err)?, orders: lib.playlist_orders().map_err(err)? }).map_err(err)
+        serde_json::to_string(&LibraryData { tracks: lib.tracks().map_err(err)?, playlists: lib.playlists().map_err(err)?, orders: lib.playlist_orders().map_err(err)?, merged: lib.merged_ids().map_err(err)? }).map_err(err)
     })?;
     lib.forget_changes().map_err(err)?;
     Ok(json(answer))

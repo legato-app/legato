@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// The setting that keeps the folded songs (`Library::merged_ids`), and how many pairs it keeps.
+const MERGED_IDS: &str = "mergedIds";
+const MERGED_MAX: usize = 2_000;
 /// The longest song whose title is turned: a longer video is a mix or a talk, its title in no known order.
 const TURNED_MAX_MS: u32 = 10 * 60_000;
 
@@ -392,6 +395,28 @@ impl Library {
         })
     }
 
+    /// The songs that were folded into another, as (old id, kept id), the oldest first, up to a few thousand: what the
+    /// interface keeps by song id outside the library (the resume points and the books' speeds, `t:<id>`) moves to the kept
+    /// id once. Each pair already points at the song that is kept now.
+    pub fn merged_ids(&self) -> Result<Vec<(i64, i64)>> {
+        Ok(self.setting_as(MERGED_IDS).unwrap_or_default())
+    }
+
+    /// `dupe` became `keep`: noted for `merged_ids`, and the pairs that ended at `dupe` end at `keep` now.
+    fn note_merge(&self, keep: i64, dupe: i64) -> Result<()> {
+        let mut pairs = self.merged_ids()?;
+        for pair in &mut pairs {
+            if pair.1 == dupe {
+                pair.1 = keep;
+            }
+        }
+        pairs.push((dupe, keep));
+        if pairs.len() > MERGED_MAX {
+            pairs.drain(..pairs.len() - MERGED_MAX);
+        }
+        self.set_setting_as(MERGED_IDS, &pairs)
+    }
+
     /// `dupe` folded into `keep`: its ids, playlist spots, plays and preference move over, its details fill gaps.
     pub(super) fn absorb(&self, keep: i64, dupe: i64) -> Result<()> {
         let (album, dur, dupe_isrc, art, music, explicit) = self.db.query_row(
@@ -438,6 +463,7 @@ impl Library {
             [keep, dupe],
         )?;
         self.db.execute("DELETE FROM tracks WHERE id = ?1", [dupe])?;
+        self.note_merge(keep, dupe)?;
         if explicit {
             self.mark_explicit(keep)?;
         }
@@ -731,14 +757,16 @@ impl Library {
         let group = ids_json(group);
         let tracks = self.judged(self.track_rows(Some(&group))?, Some(&group))?;
         let shown: BTreeSet<i64> = tracks.iter().map(|t| t.id).collect();
-        let gone = songs.iter().map(|(_, id, _)| *id).filter(|id| !shown.contains(id)).collect::<BTreeSet<_>>().into_iter().collect();
+        let gone: Vec<i64> = songs.iter().map(|(_, id, _)| *id).filter(|id| !shown.contains(id)).collect::<BTreeSet<_>>().into_iter().collect();
         let lists: BTreeSet<i64> = lists.into_iter().map(|(_, id, _)| id).collect();
         let playlists = self.playlist_rows(Some(&ids_json(lists.iter().copied())))?;
         let orders = playlists.iter().map(|p| Ok((p.id, self.playlist_track_ids(p.id)?))).collect::<Result<_>>()?;
         let playlists_gone = lists.into_iter().filter(|id| !playlists.iter().any(|p| p.id == *id)).collect();
         let history = self.history_read.load(std::sync::atomic::Ordering::Relaxed) != self.versions.history();
         self.forget_changes()?;
-        Ok(Some(Changes { tracks, gone, playlists, playlists_gone, orders, history }))
+        // A song that went may have been folded into another: the journal comes along then, and only then.
+        let merged: Vec<(i64, i64)> = if gone.is_empty() { Vec::new() } else { self.merged_ids()? };
+        Ok(Some(Changes { tracks, gone, playlists, playlists_gone, orders, history, merged }))
     }
 
     /// A local file's tags rewritten by the user (Edit song info): its row follows (rescans only fill gaps).

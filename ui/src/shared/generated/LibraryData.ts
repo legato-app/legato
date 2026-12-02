@@ -6,4 +6,8 @@ export type LibraryData = { tracks: Array<LibraryTrack>, playlists: Array<Librar
 /**
  * Track ids of every playlist in order: covers (first song, grid of 4) are picked from them.
  */
-orders: { [key in number]: Array<number> }, };
+orders: { [key in number]: Array<number> }, 
+/**
+ * The songs folded into another, (old id, kept id): what the interface keeps by song id follows them.
+ */
+merged: Array<[number, number]>, };

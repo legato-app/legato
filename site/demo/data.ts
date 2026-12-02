@@ -214,7 +214,7 @@ const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
     const t = TRACKS.find((x) => x.title === (song as { title: string }).title)
     return t ? { kind: 'library', id: t.id } : { kind: 'missing' }
   },
-  library: () => ({ tracks: TRACKS, playlists: PLAYLISTS, orders: Object.fromEntries(PLAYLISTS.map((p) => [p.id, inList(p.id).map((t) => t.id)])) }),
+  library: () => ({ tracks: TRACKS, playlists: PLAYLISTS, orders: Object.fromEntries(PLAYLISTS.map((p) => [p.id, inList(p.id).map((t) => t.id)])), merged: [] }),
   library_changes: () => null,
   // Picture-in-picture: the page stays as it is, no window to shrink.
   pip: () => null,

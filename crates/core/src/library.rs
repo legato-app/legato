@@ -332,6 +332,9 @@ pub struct Changes {
     pub orders: HashMap<i64, Vec<i64>>,
     /// Plays or mix preferences written since: play counts to read again.
     pub history: bool,
+    /// When songs went: the songs folded into another (`Library::merged_ids`), so that what the interface keeps by song id
+    /// follows them. Empty otherwise.
+    pub merged: Vec<(i64, i64)>,
 }
 
 /// Local unified library. One track = one row, whatever number of sources.

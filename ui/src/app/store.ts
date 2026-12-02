@@ -7,6 +7,7 @@ import { tr, trn } from '../shared/i18n/i18n'
 import { noteList } from '../features/home/recentLists'
 import { advance, BEAT, newRun, summary, type ImportKind, type ImportRun } from '../features/add/importRun'
 import { patchLibrary } from './libraryPatch'
+import { followMergedSongs } from '../features/player/mergedSongs'
 import { pushView } from './navHistory'
 import { rememberScroll, restoreScroll } from './scrollMemory'
 import { fold, oneLiked, ownLiked, shownIds, youtubeLiked, type Lists } from '../features/library/likedMusic'
@@ -221,8 +222,9 @@ export const useStore = create<State>((set, get) => {
   }
 
   async function readWhole() {
-    const [status, { tracks, playlists, orders }, stats, notFound] = await Promise.all([api.sourcesStatus(), api.library(), api.playStats().catch(() => ({})), api.notFound().catch(() => [])])
+    const [status, { tracks, playlists, orders, merged }, stats, notFound] = await Promise.all([api.sourcesStatus(), api.library(), api.playStats().catch(() => ({})), api.notFound().catch(() => [])])
     set({ status, tracks, ...lists({ playlists, orders }), stats, notFound })
+    followMergedSongs(merged)
     // The open playlist follows (sync, Find versions, add to YouTube, removals).
     const v = get().view
     if (v.name === 'playlist') void loadPlaylist(v.id)
@@ -231,6 +233,7 @@ export const useStore = create<State>((set, get) => {
   async function readChanges() {
     const c = await api.libraryChanges()
     if (!c) return readWhole()
+    followMergedSongs(c.merged)
     const before = get()
     const { tracks, playlists, orders } = patchLibrary({ tracks: before.tracks, ...before.raw }, c)
     set({ tracks, ...lists({ playlists, orders }), notFound: await api.notFound().catch(() => before.notFound) })

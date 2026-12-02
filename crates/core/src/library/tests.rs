@@ -1596,6 +1596,52 @@ fn a_song_keeps_its_bookmarks_through_a_merge_not_a_removal() -> Result<()> {
 }
 
 #[test]
+fn a_merge_is_remembered_so_what_the_interface_keeps_by_song_id_can_follow() -> Result<()> {
+    let lib = Library::in_memory()?;
+    let (one, two, three) = (lib.upsert_track(&song(1))?, lib.upsert_track(&song(2))?, lib.upsert_track(&song(3))?);
+    assert!(lib.merged_ids()?.is_empty());
+    lib.merge_tracks(two, &[one])?;
+    assert_eq!(lib.merged_ids()?, vec![(one, two)]);
+    // The song it became is folded in turn: the first pair follows it, so one move reaches the song that is kept.
+    lib.merge_tracks(three, &[two])?;
+    assert_eq!(lib.merged_ids()?, vec![(one, three), (two, three)]);
+    // A song removed is no merge.
+    let four = lib.upsert_track(&song(4))?;
+    lib.remove_track(four)?;
+    assert_eq!(lib.merged_ids()?.len(), 2);
+    Ok(())
+}
+
+#[test]
+fn the_changes_carry_the_merge_journal_when_a_song_went_and_not_otherwise() -> Result<()> {
+    let lib = Library::in_memory()?;
+    let (one, two) = (lib.upsert_track(&song(1))?, lib.upsert_track(&song(2))?);
+    lib.forget_changes()?;
+    lib.merge_tracks(two, &[one])?;
+    let changes = lib.take_changes(5_000)?.expect("a few songs changed");
+    assert_eq!((changes.gone, changes.merged), (vec![one], vec![(one, two)]));
+    // A change that removes nothing sends no journal.
+    lib.upsert_track(&song(5))?;
+    let changes = lib.take_changes(5_000)?.expect("a few songs changed");
+    assert!(changes.gone.is_empty() && changes.merged.is_empty());
+    Ok(())
+}
+
+#[test]
+fn the_merge_journal_stays_small_and_an_unreadable_one_is_empty() -> Result<()> {
+    let lib = Library::in_memory()?;
+    lib.set_setting("mergedIds", &serde_json::json!("not a list"))?;
+    assert!(lib.merged_ids()?.is_empty());
+    lib.set_setting("mergedIds", &serde_json::json!((0..2_000).map(|n| [n + 10_000, 5]).collect::<Vec<_>>()))?;
+    let (keep, dupe) = (lib.upsert_track(&song(1))?, lib.upsert_track(&song(2))?);
+    lib.merge_tracks(keep, &[dupe])?;
+    let journal = lib.merged_ids()?;
+    assert_eq!(journal.len(), 2_000, "the oldest goes past the limit");
+    assert_eq!(journal.last(), Some(&(dupe, keep)));
+    Ok(())
+}
+
+#[test]
 fn silence_cache_is_by_path_and_modified_time() -> Result<()> {
     let lib = Library::in_memory()?;
     assert_eq!(lib.cached_silence("a.mp3", 5)?, None);

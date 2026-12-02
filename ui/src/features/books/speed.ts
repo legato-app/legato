@@ -1,7 +1,8 @@
 /** A speed kept per book (the Audiobooks page): the Live Editor's tempo, pitch kept, applied when the book starts if it has no edit of its own. */
 import { isObject, readStored, writeStored } from '../../shared/stored'
 export const STEPS = [1, 1.25, 1.5, 2] as const
-const KEY = 'legato.bookSpeed'
+export const BOOK_SPEED_STORE = 'legato.bookSpeed'
+const KEY = BOOK_SPEED_STORE
 const MAX = 200
 
 export type Speeds = Record<string, number>

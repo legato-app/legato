@@ -11,7 +11,7 @@ describe('library read with both Liked Music lists', () => {
   it('shows one, with yours folded in; the like button still sees both', async () => {
     const offline = { connected: false } as Awaited<ReturnType<typeof api.sourcesStatus>>['youtube']
     vi.spyOn(api, 'sourcesStatus').mockResolvedValue({ spotify: offline, youtube: offline })
-    vi.spyOn(api, 'library').mockResolvedValue({ tracks: [1, 2, 3].map(song), playlists: [list(1, false, 'LM'), list(2, true, 'custom-a')], orders: { 1: [1, 2], 2: [3] } })
+    vi.spyOn(api, 'library').mockResolvedValue({ tracks: [1, 2, 3].map(song), playlists: [list(1, false, 'LM'), list(2, true, 'custom-a')], orders: { 1: [1, 2], 2: [3] }, merged: [] })
     vi.spyOn(api, 'playStats').mockResolvedValue({})
     vi.spyOn(api, 'notFound').mockResolvedValue([])
     vi.spyOn(api, 'playlistTracks').mockImplementation(async (id) => (id === 1 ? [song(1), song(2)] : [song(3)]))

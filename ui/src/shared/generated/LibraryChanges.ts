@@ -21,4 +21,9 @@ orders: { [key in number]: Array<number> },
 /**
  * Plays or mix preferences written since: play counts to read again.
  */
-history: boolean, };
+history: boolean, 
+/**
+ * When songs went: the songs folded into another (`Library::merged_ids`), so that what the interface keeps by song id
+ * follows them. Empty otherwise.
+ */
+merged: Array<[number, number]>, };

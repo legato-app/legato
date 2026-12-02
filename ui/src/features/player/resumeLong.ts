@@ -3,11 +3,11 @@ import { tr } from '../../shared/i18n/i18n'
 import { formatDuration } from '../../shared/format'
 import { songKey } from './effects'
 import { positionNow } from './Progress'
-import { pointFor, withPoint, type Points } from './resumePoints'
+import { pointFor, RESUME_STORE, withPoint, type Points } from './resumePoints'
 import { usePlayer } from './store'
 import { isObject, readStored, writeStored } from '../../shared/stored'
 
-const STORE = 'legato.resume'
+const STORE = RESUME_STORE
 /** This PC's places (not synced: a file path means nothing on another PC). */
 export const load = () => readStored<Points>(STORE, {}, isObject)
 const save = (points: Points) => writeStored(STORE, points)

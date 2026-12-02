@@ -1,0 +1,33 @@
+import { RESUME_STORE, type Points } from './resumePoints'
+import { BOOK_SPEED_STORE, type Speeds } from '../books/speed'
+import { isObject, readStored, writeStored } from '../../shared/stored'
+
+/** The songs folded into another, (old id, kept id), as the library says them (`Library::merged_ids`): each pair already ends at the song that is kept now. */
+export type Merged = readonly (readonly [number, number])[]
+
+/**
+ * The map with what is kept for `t:<old id>` moved to `t:<kept id>` (a file linked to its song, two songs merged: the
+ * old id is gone from the library). The kept song's own entry stays unless `older` says it is the older of the two.
+ * Null when nothing moved.
+ */
+export function followMerged<Value>(map: Record<string, Value>, merged: Merged, older: (kept: Value, moved: Value) => boolean): Record<string, Value> | null {
+  let out: Record<string, Value> | null = null
+  for (const [from, to] of merged) {
+    const source = `t:${from}`
+    if (!(source in map) || from === to) continue
+    out ??= { ...map }
+    const target = `t:${to}`
+    if (!(target in out) || older(out[target], out[source])) out[target] = out[source]
+    delete out[source]
+  }
+  return out
+}
+
+/** The resume points and the books' speeds follow the songs that were merged, once: a point is the newer of the two, a speed the kept song's own first. */
+export function followMergedSongs(merged: Merged) {
+  if (!merged.length) return
+  const points = followMerged(readStored<Points>(RESUME_STORE, {}, isObject), merged, (kept, moved) => moved.at > kept.at)
+  if (points) writeStored(RESUME_STORE, points)
+  const speeds = followMerged(readStored<Speeds>(BOOK_SPEED_STORE, {}, isObject), merged, () => false)
+  if (speeds) writeStored(BOOK_SPEED_STORE, speeds)
+}

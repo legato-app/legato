@@ -4,6 +4,9 @@ export const LONG_MS = 20 * 60_000
 const MARGIN_MS = 30_000
 const MAX_POINTS = 200
 
+/** Where this PC keeps them (localStorage). */
+export const RESUME_STORE = 'legato.resume'
+
 export type Points = Record<string, { ms: number; at: number }>
 
 const worth = (ms: number, durationMs: number) => durationMs >= LONG_MS && ms >= MARGIN_MS && ms <= durationMs - MARGIN_MS

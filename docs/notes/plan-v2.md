@@ -187,9 +187,17 @@ batch: the five lines down to "Back in the app"; the others after it.
       Link to a file by hand, and a "copy on this device" sign on a song. No screenshots in the repo (the owner's library
       is in them). Not tried for real.
       Done 2026-12-02 (`1e14c923` to `b29542f9`, reviewed GO after two rounds; not tried for real: in-memory libraries only, never on a real library).
-- [ ] `S` After a file links to its song (or any two songs merge), the resume points and the books' speed stay on the old
+- [x] `S` After a file links to its song (or any two songs merge), the resume points and the books' speed stay on the old
       song's id (`t:<id>` in the interface's settings, `books.ts`, `resumePoints.ts`): songs over 20 minutes only, and
       older than the linking of files. A link has no way back yet: "Unlink" comes with "Link to a file by hand" (above).
+      Done 2026-12-02 (not tried for real: unit tests and in-memory libraries only, never a real library or the app).
+      `absorb` notes each fold in a library setting, `mergedIds` (old id, kept id; pairs that ended at a song folded in
+      turn follow it; the newest 2,000), `Library::merged_ids`; the whole library read and a change that lost songs
+      bring it to the interface (`LibraryData.merged`, `LibraryChanges.merged`), which moves `t:<old>` to `t:<kept>` in
+      the resume points and the books' speeds once (`features/player/mergedSongs.ts`).
+      Decided alone (2026-12-02): a point is the newer of the two songs', a speed the kept song's own first; no schema
+      change (the journal is a local setting an older Legato ignores, a settings file written before still opens); an
+      old id with no pair (a merge from before this) keeps its key: nothing can tell where it went.
 - [ ] `M` Linux: YouTube songs fail (1.2.629 too). Debian VM, 2026-11-29, trial of `a2a160db`: about 6 songs in a row
       failed before one played (position moving, sound stream active). Cause unknown. No YouTube error code was seen:
       `playOnWatchPage` (`store.ts:392`) logs the same words for a real player error (`:1024`), the stuck check
