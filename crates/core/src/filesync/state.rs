@@ -8,8 +8,9 @@
 
 use super::census::{Census, Known};
 use anyhow::{Context, Result};
-use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use std::collections::HashMap;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 /// The layout this code writes and reads (`PRAGMA user_version`). The library's `SCHEMA_VERSION` is not involved.
@@ -49,21 +50,40 @@ enum Found {
     Unusable,
 }
 
+/// The first bytes of every SQLite database; `user_version` is the big-endian integer at bytes 60 to 63.
+const MAGIC: &[u8; 16] = b"SQLite format 3\0";
+
+/// The `user_version` in the file's own header, read with plain file reads: SQLite is not opened, so nothing (not even
+/// an empty `-wal` or `-shm`, which a read-only open of a WAL file leaves behind) is created beside a newer state.
+/// None when the file is shorter than that or is not SQLite's.
+fn header_version(path: &Path) -> Option<i64> {
+    let mut header = Vec::with_capacity(64);
+    std::fs::File::open(path).ok()?.take(64).read_to_end(&mut header).ok()?;
+    let version = header.get(60..64)?;
+    header.starts_with(MAGIC).then(|| i64::from(i32::from_be_bytes([version[0], version[1], version[2], version[3]])))
+}
+
 fn inspect(path: &Path) -> Found {
-    // Read only, to tell a newer file before anything could touch it (a hot journal would be rolled back by a writer).
-    let version: Option<i64> = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).ok().and_then(|db| db.query_row("PRAGMA user_version", [], |row| row.get(0)).ok());
-    match version {
+    // A newer file is told by its header, before SQLite could touch it (a hot journal would be rolled back by a writer).
+    match header_version(path) {
         Some(version) if version > VERSION => return Found::Newer(version),
-        Some(version) if version == VERSION => {}
+        Some(VERSION) => {}
+        // Not SQLite's, too short, another version: set aside as it is. Opening it would let SQLite delete a stale
+        // journal file beside it, which the set-aside keeps.
         _ => return Found::Unusable,
     }
-    let ready = || -> Option<Connection> {
+    let ready = || -> Option<Found> {
         let db = Connection::open(path).ok()?;
+        // Only a write-ahead log that was never merged can hold a newer version than the header says.
+        let version: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0)).ok()?;
+        if version > VERSION {
+            return Some(Found::Newer(version));
+        }
         let tables: i64 = db.query_row("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('folder', 'file', 'gone', 'base', 'kept', 'readded', 'part')", [], |row| row.get(0)).ok()?;
         let checked: String = db.query_row("PRAGMA quick_check", [], |row| row.get(0)).ok()?;
-        (tables == TABLES.len() as i64 && checked == "ok").then_some(db)
+        (version == VERSION && tables == TABLES.len() as i64 && checked == "ok").then_some(Found::Ready(db))
     };
-    ready().map_or(Found::Unusable, Found::Ready)
+    ready().unwrap_or(Found::Unusable)
 }
 
 /// The files SQLite keeps beside the database: a hot journal left there would be applied to a new file of the same name.
@@ -226,6 +246,35 @@ mod tests {
         assert!(matches!(State::open(&path).unwrap(), Opened::Newer { version: 2 }));
         assert_eq!(std::fs::read(&path).unwrap(), before, "not rewritten, not renamed: the newer Legato finds its own state");
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1, "nothing set aside, nothing created");
+    }
+
+    #[test]
+    fn a_newer_state_in_wal_mode_is_not_even_opened_so_no_wal_or_shm_appears_beside_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("filesync.db");
+        {
+            let db = Connection::open(&path).unwrap();
+            db.query_row("PRAGMA journal_mode = WAL", [], |row| row.get::<_, String>(0)).unwrap();
+            db.execute_batch(&format!("{} PRAGMA user_version = 7;", FIXTURE.replace("PRAGMA user_version = 1;", ""))).unwrap();
+        }
+        // Closed cleanly, the last connection leaves the database alone in its folder.
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+        let before = std::fs::read(&path).unwrap();
+        assert!(matches!(State::open(&path).unwrap(), Opened::Newer { version: 7 }));
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1, "no -wal, no -shm: SQLite never opened it");
+    }
+
+    #[test]
+    fn a_header_too_short_or_not_sqlites_is_unusable_as_before() {
+        for (label, bytes) in [("empty", Vec::new()), ("short", b"SQLite format 3\0".to_vec()), ("garbage", vec![0xAB; 4096])] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("filesync.db");
+            std::fs::write(&path, &bytes).unwrap();
+            let state = ready(&path);
+            assert_eq!(state.set_aside, Some(dir.path().join("filesync.db.aside-1")), "{label}");
+            assert_eq!(std::fs::read(dir.path().join("filesync.db.aside-1")).unwrap(), bytes, "{label}");
+        }
     }
 
     #[test]

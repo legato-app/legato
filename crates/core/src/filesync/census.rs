@@ -113,23 +113,18 @@ pub fn real() -> Probe<'static> {
     Probe { list: &|dir| fs::read_dir(dir), hash: &hash_file, online_only: &recalled_online, volume: &volume_of }
 }
 
-/// What the system keeps in a folder that is not the user's music: bins, trash, partial files, our own marker, what a
-/// Mac writes beside every file (`._Song.mp3`) and in a disk's root, a disk's `lost+found` and a card's folders no app
-/// may read (they would leave the census incomplete for good). `inside` is the folder's path under the root.
+/// What the system keeps in a folder that is not the user's music: bins, trash, partial files, a disk's `lost+found`, a
+/// card's folders no app may read (they would leave the census incomplete for good) and every name that starts with a
+/// dot (our own marker, what a Mac writes beside every file, `._Song.mp3`, and in a disk's root, a phone's trash). The
+/// dot rule is the receiver's (`names::Refused::Dots`): both sides follow one rule, so the sender never lists a file the
+/// receiver refuses at every exchange. `inside` is the folder's path under the root.
 fn skipped(name: &str, inside: &str) -> bool {
     let name = name.to_lowercase();
     // Android's own folders, at the top of a card only: below another folder they are the user's.
     if inside.eq_ignore_ascii_case("android/") && matches!(name.as_str(), "data" | "obb") {
         return true;
     }
-    matches!(
-        name.as_str(),
-        "$recycle.bin" | "system volume information" | ".trash" | ".legato.id" | "lost+found" | ".trashes" | ".spotlight-v100" | ".fseventsd" | ".temporaryitems" | "lost.dir"
-    ) || name.starts_with("._")
-        || name.starts_with(".trash-")
-        || name.starts_with(".trashed-")
-        || name.starts_with(".pending-")
-        || name.ends_with(".legato-part")
+    name.starts_with('.') || matches!(name.as_str(), "$recycle.bin" | "system volume information" | "lost+found" | "lost.dir") || name.ends_with(".legato-part")
 }
 
 fn is_lyrics(name: &str) -> bool {
@@ -352,6 +347,19 @@ mod tests {
         write(dir.path(), "Album/real.mp3", b"y");
         let found = census(dir.path(), &HashMap::new(), &real());
         assert_eq!((found.complete, rels(&found)), (true, vec!["Album/real.mp3"]));
+    }
+
+    #[test]
+    fn a_name_that_starts_with_a_dot_is_never_listed_because_the_receiver_refuses_it() {
+        let dir = tempfile::tempdir().unwrap();
+        for rel in ["Album/.cache.mp3", ".hidden/a.mp3", "Album/.sub/b.mp3", ".cache.mp3"] {
+            write(dir.path(), rel, b"x");
+        }
+        write(dir.path(), "Album/real.mp3", b"y");
+        let found = census(dir.path(), &HashMap::new(), &real());
+        assert_eq!((found.complete, rels(&found)), (true, vec!["Album/real.mp3"]));
+        // The same rule as names.rs: nothing listed is a name the receiver would refuse for its dot.
+        assert!(found.files.iter().all(|entry| super::super::names::safe_relative(&entry.rel).is_ok()));
     }
 
     #[test]
