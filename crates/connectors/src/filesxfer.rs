@@ -21,13 +21,14 @@ use async_trait::async_trait;
 use music_core::filesync::census::s2_name;
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, ReadHalf, WriteHalf};
 use tokio::sync::{Mutex, mpsc, watch};
 use tokio::task::{JoinHandle, JoinSet};
-use tokio::time::{MissedTickBehavior, interval, sleep, timeout};
+use tokio::time::{Instant, MissedTickBehavior, interval, sleep, sleep_until, timeout, timeout_at};
 
 /// A flow carries this many bytes, then the receiver takes another: a key is not used for hundreds of gigabytes.
 pub const FLOW_BYTES: u64 = 100 << 30;
@@ -45,11 +46,32 @@ pub struct Settings {
     pub flow_bytes: u64,
     /// Cuts one file may suffer before the receiver gives it up.
     pub cuts: u32,
+    /// The offer (its pages) is all there this long after it began: pings keep a control alive, not a peer that says
+    /// nothing, so every phase has a deadline of its own.
+    pub pages_wait: Duration,
+    /// The user's answer: after this the receiver declines as busy (the sender waits a little longer than that).
+    pub decision_wait: Duration,
+    /// Less than `stall_bytes` of progress in this long is a stalled transfer: `Cancel { network }`.
+    pub stall: Duration,
+    pub stall_bytes: u64,
+    /// What the receiver holds of an offer (the paths and hashes of its pages) before it declines as busy.
+    pub offer_bytes: u64,
 }
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { ping: Duration::from_secs(4), progress: Duration::from_secs(1), flows: 4, flow_bytes: FLOW_BYTES, cuts: 5 }
+        Settings {
+            ping: Duration::from_secs(4),
+            progress: Duration::from_secs(1),
+            flows: 4,
+            flow_bytes: FLOW_BYTES,
+            cuts: 5,
+            pages_wait: Duration::from_secs(60),
+            decision_wait: Duration::from_secs(15 * 60),
+            stall: Duration::from_secs(2 * 60),
+            stall_bytes: 4096,
+            offer_bytes: 64 << 20,
+        }
     }
 }
 
@@ -231,10 +253,11 @@ impl Control {
         if cancelled.by_peer {
             return self.abort();
         }
-        let writer = self.writer;
+        let mut writer = self.writer;
         drop(self.out);
-        if timeout(Duration::from_secs(1), writer).await.is_err() {
-            self.reader.abort();
+        if timeout(Duration::from_secs(1), &mut writer).await.is_err() {
+            // Still writing after a second: the peer is not reading. The task would live on for the idle limit.
+            writer.abort();
         }
         self.reader.abort();
     }
@@ -264,6 +287,27 @@ async fn next(control: &mut Control, cancel: &mut watch::Receiver<Option<Stopped
             changed = cancel.changed(), if watching => watching = changed.is_ok(),
         }
     }
+}
+
+/// `next`, or None when `deadline` comes first.
+async fn next_by(control: &mut Control, cancel: &mut watch::Receiver<Option<Stopped>>, deadline: Instant) -> Result<Option<Event>> {
+    match timeout_at(deadline, next(control, cancel)).await {
+        Ok(event) => Ok(Some(event?)),
+        Err(_) => Ok(None),
+    }
+}
+
+/// A phase went past its deadline, or a transfer stalled: said to the other side as `Cancel { network }`.
+async fn give_up(control: Control) -> Cancelled {
+    let cancelled = Cancelled { why: Stopped::Network, by_peer: false };
+    control.send(Message::Cancel { why: cancelled.why });
+    control.stop(cancelled).await;
+    cancelled
+}
+
+/// A disk that is full (or a quota that is used): no file can go on, whatever the next one is.
+fn is_space_error(error: &anyhow::Error) -> bool {
+    error.chain().filter_map(|cause| cause.downcast_ref::<io::Error>()).any(|cause| matches!(cause.kind(), io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded))
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -310,8 +354,14 @@ where
     }
     let mut report = SendReport { skipped: listed - entries.len(), ..SendReport::default() };
     let mut wanted = HashSet::new();
+    // The user may take the whole time the receiver gives them, and the receiver's own pages a little more.
+    let deadline = Instant::now() + settings.decision_wait + settings.pages_wait;
     loop {
-        match next(&mut control, &mut cancel).await? {
+        let Some(event) = next_by(&mut control, &mut cancel, deadline).await? else {
+            report.cancelled = Some(give_up(control).await);
+            return Ok(report);
+        };
+        match event {
             Event::Cancelled(cancelled) => {
                 report.cancelled = Some(cancelled);
                 control.stop(cancelled).await;
@@ -337,12 +387,24 @@ where
         }
     }
     let flows = Arc::new(Mutex::new(flows));
+    let wanted = Arc::new(wanted);
     let mut slots = JoinSet::new();
     for _ in 0..wanted.len().min(settings.flows) {
-        slots.spawn(serving(flows.clone(), offered.clone(), source.clone()));
+        slots.spawn(serving(flows.clone(), offered.clone(), wanted.clone(), source.clone()));
     }
+    // The receiver says its progress while bytes move: less than `stall_bytes` in `stall` is a transfer that has stopped.
+    let (mut window, mut seen, mut window_seen) = (Instant::now(), 0u64, 0u64);
     loop {
-        match next(&mut control, &mut cancel).await? {
+        let Some(event) = next_by(&mut control, &mut cancel, window + settings.stall).await? else {
+            if seen.saturating_sub(window_seen) < settings.stall_bytes {
+                report.cancelled = Some(give_up(control).await);
+                slots.abort_all();
+                return Ok(report);
+            }
+            (window, window_seen) = (Instant::now(), seen);
+            continue;
+        };
+        match event {
             Event::Cancelled(cancelled) => {
                 report.cancelled = Some(cancelled);
                 slots.abort_all();
@@ -351,7 +413,7 @@ where
             }
             Event::Message(Message::Got { hash }) => report.got.push(hash),
             Event::Message(Message::Bad { hash }) => report.bad.push(hash),
-            Event::Message(Message::Progress { .. }) => {}
+            Event::Message(Message::Progress { bytes, .. }) => seen = bytes,
             Event::Message(_) => bail!("Unexpected message"),
             // The receiver is done: its flows are finished, its last Got is in.
             Event::End => break,
@@ -363,19 +425,19 @@ where
 }
 
 /// One slot of the sender: flow after flow, each served until the receiver finishes it or it is cut.
-async fn serving<S, F>(flows: Arc<Mutex<F>>, offered: Arc<HashMap<String, Entry>>, source: Arc<dyn Source>)
+async fn serving<S, F>(flows: Arc<Mutex<F>>, offered: Arc<HashMap<String, Entry>>, wanted: Arc<HashSet<String>>, source: Arc<dyn Source>)
 where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     F: Flows<S>,
 {
     loop {
         let Ok(flow) = flows.lock().await.next().await else { return };
-        let _ = serve(flow, &offered, &*source).await;
+        let _ = serve(flow, &offered, &wanted, &*source).await;
     }
 }
 
 /// Answers the `Get`s of one flow until the receiver finishes it.
-async fn serve<S: AsyncRead + AsyncWrite + Unpin>(flow: Channel<S>, offered: &HashMap<String, Entry>, source: &dyn Source) -> Result<()> {
+async fn serve<S: AsyncRead + AsyncWrite + Unpin>(flow: Channel<S>, offered: &HashMap<String, Entry>, wanted: &HashSet<String>, source: &dyn Source) -> Result<()> {
     let (mut reader, mut writer) = flow.split();
     let mut block = vec![0u8; FRAME_MAX];
     loop {
@@ -383,6 +445,7 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(flow: Channel<S>, offered: &Ha
         let Message::Get { hash, offset } = Message::decode(raw)? else { bail!("Expected a Get") };
         // Only a hash of the last offer, never a path.
         let entry = offered.get(&hash).ok_or_else(|| anyhow!("A file that was not offered"))?;
+        ensure!(wanted.contains(&hash), "A file that was not asked for");
         ensure!(offset <= entry.size, "An offset past the end");
         let Some(Opened { reader: mut file, size }) = source.open(&hash, offset).await?.filter(|opened| opened.size == entry.size) else {
             writer.send(&Message::Gone { hash }.encode()?).await?;
@@ -422,6 +485,8 @@ struct Job {
 /// What a slot found, merged at the end.
 #[derive(Default)]
 struct Part {
+    /// The disk is full: the session stops.
+    space: bool,
     got: Vec<String>,
     bad: Vec<String>,
     gone: Vec<String>,
@@ -457,9 +522,14 @@ where
 {
     let mut control = Control::start(control, settings.ping);
     let mut report = ReceiveReport::default();
-    let Message::Offer { files, bytes, pages } = (match next(&mut control, &mut cancel).await? {
-        Event::Message(offer @ Message::Offer { .. }) => offer,
-        Event::Cancelled(cancelled) => {
+    let offer_deadline = Instant::now() + settings.pages_wait;
+    let Message::Offer { files, bytes, pages } = (match next_by(&mut control, &mut cancel, offer_deadline).await? {
+        None => {
+            report.cancelled = Some(give_up(control).await);
+            return Ok(report);
+        }
+        Some(Event::Message(offer @ Message::Offer { .. })) => offer,
+        Some(Event::Cancelled(cancelled)) => {
             report.cancelled = Some(cancelled);
             control.stop(cancelled).await;
             return Ok(report);
@@ -469,10 +539,29 @@ where
         bail!("Expected an offer")
     };
     let mut entries: Vec<Entry> = Vec::new();
+    // What the offer holds so far, in memory: its entries, their sizes, the paths and hashes. Checked after every page,
+    // so that a peer that lies about its size is stopped by the first page that goes past it.
+    let (mut held, mut total) = (0u64, 0u64);
     for expected in 0..pages {
-        match next(&mut control, &mut cancel).await? {
+        let Some(event) = next_by(&mut control, &mut cancel, offer_deadline).await? else {
+            report.cancelled = Some(give_up(control).await);
+            return Ok(report);
+        };
+        match event {
             Event::Message(Message::Page { index, entries: page }) => {
                 ensure!(index == expected, "A page out of order");
+                ensure!(entries.len() + page.len() <= files as usize, "More entries than the offer said");
+                for entry in &page {
+                    total = total.checked_add(entry.size).filter(|total| *total <= bytes).ok_or_else(|| anyhow!("The offer does not add up"))?;
+                    held += (entry.path.len() + entry.hash.len() + 48) as u64;
+                }
+                if held > settings.offer_bytes {
+                    // Too much to hold: said, and the sender is done with.
+                    control.send(Message::Declined { why: Why::Busy });
+                    report.declined = Some(Why::Busy);
+                    control.finish().await;
+                    return Ok(report);
+                }
                 entries.extend(page);
             }
             Event::Cancelled(cancelled) => {
@@ -483,11 +572,11 @@ where
             _ => bail!("Expected a page"),
         }
     }
-    ensure!(entries.len() == files as usize && entries.iter().map(|entry| entry.size).sum::<u64>() == bytes, "The offer does not add up");
+    ensure!(entries.len() == files as usize && total == bytes, "The offer does not add up");
     let offered = Offered { files, bytes, entries };
     // The user may take minutes: the control's writer pings meanwhile, and a cancel from either side is still heard.
     let decision = tokio::select! {
-        decision = ask.decide(&offered) => decision,
+        decision = timeout(settings.decision_wait, ask.decide(&offered)) => decision.unwrap_or(Decision::Declined(Why::Busy)),
         event = next(&mut control, &mut cancel) => match event? {
             Event::Cancelled(cancelled) => {
                 report.cancelled = Some(cancelled);
@@ -504,7 +593,7 @@ where
             control.finish().await;
             return Ok(report);
         }
-        Decision::Want(hashes) => hashes,
+        Decision::Want(hashes) => hashes.into_iter().collect::<HashSet<String>>(),
     };
     let mut seen = HashSet::new();
     let queue: VecDeque<Job> = offered.entries.iter().filter(|entry| hashes.contains(&entry.hash) && seen.insert(entry.hash.clone())).map(|entry| Job { entry: entry.clone(), retried: false, cuts: 0 }).collect();
@@ -524,18 +613,38 @@ where
     let mut ticker = interval(settings.progress);
     ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
     let mut last = (0, 0);
+    let (mut window, mut window_bytes) = (Instant::now(), 0u64);
     loop {
         tokio::select! {
             joined = slots.join_next() => match joined {
                 Some(Ok(part)) => {
+                    let full = part.space;
                     report.got.extend(part.got);
                     report.bad.extend(part.bad);
                     report.gone.extend(part.gone);
                     report.failed.extend(part.failed);
+                    if full {
+                        // No file can go on: one Cancel, not a failure and a new handshake for every file.
+                        let cancelled = Cancelled { why: Stopped::Space, by_peer: false };
+                        control.send(Message::Cancel { why: cancelled.why });
+                        report.cancelled = Some(cancelled);
+                        slots.abort_all();
+                        control.stop(cancelled).await;
+                        return Ok(report);
+                    }
                 }
                 Some(Err(_)) => {}
                 None => break,
             },
+            () = sleep_until(window + settings.stall) => {
+                let now = progress.now().1;
+                if now.saturating_sub(window_bytes) < settings.stall_bytes {
+                    slots.abort_all();
+                    report.cancelled = Some(give_up(control).await);
+                    return Ok(report);
+                }
+                (window, window_bytes) = (Instant::now(), now);
+            }
             _ = ticker.tick() => {
                 let now = progress.now();
                 if now != last {
@@ -627,9 +736,13 @@ where
                     queue.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).push_front(job);
                 }
             }
-            Err(_) => {
+            Err(error) => {
                 flow = None;
                 part.failed.push(hash);
+                if is_space_error(&error) {
+                    part.space = true;
+                    break;
+                }
             }
         }
     }
@@ -871,6 +984,8 @@ mod tests {
         discarded: Vec<String>,
         written: usize,
         cut_after: Option<(usize, Arc<AtomicBool>)>,
+        /// Once this many bytes are written, one write fails like this.
+        fail: Option<(usize, std::io::ErrorKind)>,
     }
 
     #[async_trait]
@@ -883,6 +998,12 @@ mod tests {
         async fn write(&mut self, hash: &str, bytes: &[u8]) -> Result<()> {
             self.partial.entry(hash.to_string()).or_default().extend_from_slice(bytes);
             self.written += bytes.len();
+            if let Some((after, kind)) = self.fail
+                && self.written >= after
+            {
+                self.fail = None;
+                return Err(std::io::Error::from(kind).into());
+            }
             if let Some((limit, cut)) = &self.cut_after
                 && self.written >= *limit
             {
@@ -1143,6 +1264,168 @@ mod tests {
         assert_eq!(out.received.unwrap().got.len(), 4);
         assert_eq!(taken.load(Ordering::SeqCst), 2);
         assert_eq!(out.sink.lock().await.done, by_hash);
+    }
+
+    fn some_hash() -> String {
+        format!("s2:{}", "a".repeat(64))
+    }
+
+    /// What a hostile sender says on the control, then pings so that the connection never looks silent. What the receiver
+    /// sent comes back in the task's result.
+    fn hostile_sender(control: Channel<Cuttable>, say: Vec<Message>) -> tokio::task::JoinHandle<Vec<Message>> {
+        tokio::spawn(async move {
+            let (mut reader, mut writer) = control.split();
+            for message in say {
+                writer.send(&message.encode().unwrap()).await.unwrap();
+            }
+            let pinging = tokio::spawn(async move {
+                while writer.send(&Message::Ping {}.encode().unwrap()).await.is_ok() {
+                    sleep(Duration::from_millis(20)).await;
+                }
+            });
+            let mut heard = Vec::new();
+            while let Ok(Some(raw)) = reader.recv().await {
+                if let Ok(message) = Message::decode(raw) {
+                    heard.push(message);
+                }
+            }
+            pinging.abort();
+            heard
+        })
+    }
+
+    async fn receive_from_hostile(say: Vec<Message>, settings: Settings) -> (Result<ReceiveReport>, Vec<Message>) {
+        let rig = session(1);
+        let (_a, cancel) = never();
+        let hostile = hostile_sender(rig.sender_control, say);
+        let mut user = User { decision: Decision::Declined(Why::User), wait: Duration::ZERO };
+        let sink: Arc<Mutex<dyn Sink>> = Arc::new(Mutex::new(Memory::default()));
+        let result = receive(rig.receiver_control, rig.receiver_flows, &mut user, sink, cancel, settings).await;
+        (result, hostile.await.unwrap())
+    }
+
+    fn page_of(count: usize, size: u64) -> Message {
+        Message::Page { index: 0, entries: (0..count).map(|n| Entry { hash: some_hash(), size, path: format!("{n}.mp3") }).collect() }
+    }
+
+    #[tokio::test]
+    async fn an_offer_that_lies_about_its_size_is_stopped_by_the_first_page_that_goes_past_it() {
+        // More entries than files: refused at the page, not after the last one.
+        let (result, _) = receive_from_hostile(vec![Message::Offer { files: 2, bytes: 10, pages: 2 }, page_of(3, 1)], fast()).await;
+        assert!(result.unwrap_err().to_string().contains("More entries"));
+        // More bytes than the offer said, with sizes whose sum would overflow a u64: an error, not a panic.
+        let (result, _) = receive_from_hostile(vec![Message::Offer { files: 3, bytes: 100, pages: 1 }, page_of(3, crate::filemsg::MAX_SIZE)], fast()).await;
+        assert!(result.unwrap_err().to_string().contains("does not add up"));
+    }
+
+    #[tokio::test]
+    async fn an_offer_too_big_to_hold_is_declined_as_busy() {
+        let (entries, disk, _) = library(200, |_| 10);
+        let rig = session(1);
+        let (_a, ra) = never();
+        let (_b, rb) = never();
+        let small = Settings { offer_bytes: 2000, ..fast() };
+        let out = run(rig, entries.clone(), disk.clone(), Memory::default(), wants(&entries), small, (ra, rb)).await;
+        assert_eq!(out.received.unwrap().declined, Some(Why::Busy));
+        assert_eq!(out.sent.unwrap().declined, Some(Why::Busy));
+        assert!(disk.asked.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn pages_that_never_come_are_given_up_on_although_the_pings_keep_coming() {
+        let hostile = vec![Message::Offer { files: 1, bytes: 1, pages: 1 }];
+        let started = Instant::now();
+        let (result, heard) = receive_from_hostile(hostile, Settings { pages_wait: Duration::from_millis(150), ..fast() }).await;
+        assert!(started.elapsed() < Duration::from_secs(2), "the deadline is the setting's");
+        assert_eq!(result.unwrap().cancelled, Some(Cancelled { why: Stopped::Network, by_peer: false }));
+        assert!(heard.contains(&Message::Cancel { why: Stopped::Network }), "the other side is told why: {heard:?}");
+    }
+
+    #[tokio::test]
+    async fn a_user_who_never_answers_is_declined_as_busy_and_a_receiver_that_never_answers_is_given_up_on() {
+        let (entries, disk, _) = library(2, |_| 100);
+        let rig = session(1);
+        let (_a, ra) = never();
+        let (_b, rb) = never();
+        let user = User { decision: Decision::Want(vec![]), wait: Duration::from_secs(30) };
+        let settings = Settings { decision_wait: Duration::from_millis(100), pages_wait: Duration::from_millis(100), ..fast() };
+        let started = Instant::now();
+        let out = run(rig, entries.clone(), disk.clone(), Memory::default(), user, settings, (ra, rb)).await;
+        assert!(started.elapsed() < Duration::from_secs(2), "declined at the setting's deadline, not the user's 30 s");
+        assert_eq!(out.received.unwrap().declined, Some(Why::Busy));
+        assert_eq!(out.sent.unwrap().declined, Some(Why::Busy));
+        // A receiver that only pings.
+        let rig = session(1);
+        let (_c, rc) = never();
+        let hostile = hostile_sender(rig.receiver_control, vec![]);
+        let started = Instant::now();
+        let report = send(rig.sender_control, rig.sender_flows, entries, disk, rc, settings).await.unwrap();
+        assert!(started.elapsed() < Duration::from_secs(2));
+        assert_eq!(report.cancelled, Some(Cancelled { why: Stopped::Network, by_peer: false }));
+        assert!(hostile.await.unwrap().contains(&Message::Cancel { why: Stopped::Network }));
+    }
+
+    #[tokio::test]
+    async fn a_transfer_that_crawls_is_cancelled_as_a_network_stall() {
+        let (entries, mut disk, _) = library(1, |_| 400_000);
+        Arc::get_mut(&mut disk).unwrap().pace = Duration::from_millis(50);
+        let rig = session(1);
+        let (_a, ra) = never();
+        let (_b, rb) = never();
+        let settings = Settings { stall: Duration::from_millis(200), stall_bytes: 1_000_000, ..fast() };
+        let out = run(rig, entries.clone(), disk, Memory::default(), wants(&entries), settings, (ra, rb)).await;
+        let (sent, received) = (out.sent.unwrap(), out.received.unwrap());
+        assert_eq!(received.cancelled.map(|cancelled| cancelled.why), Some(Stopped::Network));
+        assert_eq!(sent.cancelled.map(|cancelled| cancelled.why), Some(Stopped::Network));
+        assert!(received.got.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_full_disk_cancels_the_session_once_and_another_error_fails_only_its_file() {
+        let (entries, disk, _) = library(10, |_| 1000);
+        let rig = session(2);
+        let taken = rig.taken.clone();
+        let (_a, ra) = never();
+        let (_b, rb) = never();
+        let memory = Memory { fail: Some((3000, std::io::ErrorKind::StorageFull)), ..Memory::default() };
+        let out = run(rig, entries.clone(), disk, memory, wants(&entries), Settings { flows: 2, ..fast() }, (ra, rb)).await;
+        let (sent, received) = (out.sent.unwrap(), out.received.unwrap());
+        assert_eq!(received.cancelled, Some(Cancelled { why: Stopped::Space, by_peer: false }));
+        assert_eq!(sent.cancelled, Some(Cancelled { why: Stopped::Space, by_peer: true }));
+        assert!(taken.load(Ordering::SeqCst) <= 2, "no new flow for every file: {}", taken.load(Ordering::SeqCst));
+        // Any other error of the disk is that file's.
+        let (entries, disk, _) = library(10, |_| 1000);
+        let rig = session(4);
+        let (_a, ra) = never();
+        let (_b, rb) = never();
+        let memory = Memory { fail: Some((3000, std::io::ErrorKind::PermissionDenied)), ..Memory::default() };
+        let out = run(rig, entries.clone(), disk, memory, wants(&entries), Settings { flows: 2, ..fast() }, (ra, rb)).await;
+        let received = out.received.unwrap();
+        assert!(received.cancelled.is_none());
+        assert_eq!((received.got.len(), received.failed.len()), (9, 1));
+    }
+
+    #[tokio::test]
+    async fn a_file_that_was_offered_but_not_asked_for_is_not_served() {
+        let (entries, disk, _) = library(2, |_| 100);
+        let (wanted, other) = (entries[0].hash.clone(), entries[1].hash.clone());
+        let rig = session(1);
+        let (_a, ra) = never();
+        let (sender_flows, receiver_flows) = (rig.sender_flows, rig.receiver_flows);
+        let hostile = tokio::spawn(async move {
+            let (mut control_reader, mut control_writer) = rig.receiver_control.split();
+            let _ = control_reader.recv().await;
+            control_writer.send(&Message::Want { hashes: vec![wanted] }.encode().unwrap()).await.unwrap();
+            control_writer.send(&Message::WantEnd { files: 1, bytes: 100 }.encode().unwrap()).await.unwrap();
+            let mut receiver_flows = receiver_flows;
+            let (mut flow_reader, mut flow_writer) = receiver_flows.next().await.unwrap().split();
+            flow_writer.send(&Message::Get { hash: other, offset: 0 }.encode().unwrap()).await.unwrap();
+            let _ = flow_reader.recv().await;
+            sleep(Duration::from_millis(100)).await;
+        });
+        let _ = timeout(Duration::from_secs(2), send(rig.sender_control, sender_flows, entries, disk.clone(), ra, fast())).await;
+        assert!(disk.asked.lock().unwrap().is_empty(), "the file was never opened");
+        hostile.await.unwrap();
     }
 
     #[tokio::test]
