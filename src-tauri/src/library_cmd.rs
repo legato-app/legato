@@ -78,8 +78,8 @@ pub async fn local_folders(state: State<'_, AppState>) -> CmdResult<Vec<String>>
 
 #[tauri::command]
 pub async fn set_local_folders(state: State<'_, AppState>, folders: Vec<String>) -> CmdResult<usize> {
-    // Trust boundary: existing absolute folders only.
-    let clean: Vec<String> = folders.into_iter().map(|f| f.trim().to_string()).filter(|f| Path::new(f).is_absolute() && Path::new(f).is_dir()).take(music_core::local::MAX_FOLDERS).collect();
+    // Trust boundary: absolute folders, a new one only if it exists; one already saved stays while its drive is unplugged.
+    let clean = music_core::local::keep_watched(folders, &self::folders(&state.lib()));
     // With its time: the profiles share the folders, the newest choice winning.
     state.lib().save_shared_setting("folders", &serde_json::json!(clean), music_core::library::now_ms()).map_err(err)?;
     crate::profile::give_shared(&state.app, &state.lib());

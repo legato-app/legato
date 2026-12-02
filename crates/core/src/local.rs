@@ -80,6 +80,11 @@ pub fn scan_read(roots: &[PathBuf], progress: &(dyn Fn(usize, usize) + Sync)) ->
             // A file dropped on its own, gone from a folder that is still there: gone. A folder that is not there either
             // (an unplugged drive) falls through to `walk` and counts as unread.
         } else {
+            // A root that reads with nothing in it may be a mount point with nothing mounted: not known to be emptied on
+            // purpose, so its songs stay until the folder is taken off the list.
+            if std::fs::read_dir(r).is_ok_and(|mut entries| entries.next().is_none()) {
+                unread.push(r.clone());
+            }
             walk(r, &mut files, &mut unread);
         }
     }
@@ -110,9 +115,17 @@ fn walk(dir: &Path, out: &mut Vec<(PathBuf, Stamp)>, unread: &mut Vec<PathBuf>) 
         unread.push(dir.to_path_buf());
         return;
     };
-    for e in entries.flatten() {
-        let Ok(kind) = e.file_type() else { continue };
+    for entry in entries {
+        // An entry that fails to read (a share that drops mid-scan) hides files of this folder: it is unread.
+        let Ok(e) = entry else {
+            unread.push(dir.to_path_buf());
+            continue;
+        };
         let path = e.path();
+        let Ok(kind) = e.file_type() else {
+            unread.push(path);
+            continue;
+        };
         if kind.is_dir() {
             walk(&path, out, unread);
         } else if kind.is_file() && is_audio(&path) {
@@ -123,6 +136,13 @@ fn walk(dir: &Path, out: &mut Vec<(PathBuf, Stamp)>, unread: &mut Vec<PathBuf>) 
 
 fn found(path: PathBuf, meta: Option<std::fs::Metadata>, out: &mut Vec<(PathBuf, Stamp)>) {
     out.push((path, (meta.as_ref().map_or(0, |m| m.len()), meta.and_then(|m| m.modified().ok()))));
+}
+
+/// The folders the user's list keeps: absolute ones, a new one only if it exists now. A folder already in the saved list
+/// was checked when it came in and stays even if it does not read now (an unplugged drive: taking it off the list would
+/// drop its songs, plays and ratings), until the user removes it.
+pub fn keep_watched(typed: Vec<String>, saved: &[String]) -> Vec<String> {
+    typed.into_iter().map(|f| f.trim().to_string()).filter(|f| Path::new(f).is_absolute() && (Path::new(f).is_dir() || saved.contains(f))).take(MAX_FOLDERS).collect()
 }
 
 /// A drop from Explorer: a folder joins `folders` (unless one holds it already), an audio file outside them joins `loose`,
@@ -588,6 +608,32 @@ pub(crate) mod tests {
         assert_eq!(scanned.songs.len(), 1);
         // The drive, and a file dropped on its own from it; not the file gone from a folder that is still there.
         assert_eq!(scanned.unread, [unplugged, loose_on_the_drive]);
+    }
+
+    #[test]
+    fn a_saved_folder_that_does_not_read_stays_in_the_list_a_new_one_must_exist() {
+        let dir = tempfile::tempdir().unwrap();
+        let here = dir.path().to_string_lossy().into_owned();
+        let unplugged = dir.path().join("Drive").to_string_lossy().into_owned();
+        let typed_new = dir.path().join("Typed").to_string_lossy().into_owned();
+        let all = vec![format!(" {here} "), unplugged.clone(), typed_new, "relative/Music".into()];
+        // The drive was saved when it was there: it stays; a new one that is not there, and a relative one, do not.
+        assert_eq!(keep_watched(all.clone(), std::slice::from_ref(&unplugged)), [here.clone(), unplugged]);
+        assert_eq!(keep_watched(all, &[]), [here]);
+    }
+
+    #[test]
+    fn a_root_that_reads_with_nothing_in_it_is_unread() {
+        let dir = tempfile::tempdir().unwrap();
+        let (empty, notes_only, music) = (dir.path().join("Empty"), dir.path().join("Notes"), dir.path().join("Music"));
+        for folder in [&empty, &notes_only, &music] {
+            std::fs::create_dir(folder).unwrap();
+        }
+        std::fs::write(notes_only.join("notes.txt"), b"x").unwrap();
+        wav(&music.join("a.wav"));
+        // A fixed mount point with nothing mounted reads and is empty: not known to be emptied on purpose.
+        let scanned = scan_read(&[empty.clone(), notes_only, music], &|_, _| {});
+        assert_eq!((scanned.songs.len(), scanned.unread), (1, vec![empty]));
     }
 
     #[test]

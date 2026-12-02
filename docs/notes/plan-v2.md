@@ -104,8 +104,12 @@ the order; a line leaves only when it ships or the user drops it.
       tried). `local::scan_read` also returns the folders it could not read (a root or any subfolder, any error; a root
       gone, an unplugged drive, counts; a file dropped alone and gone from a folder still there doesn't);
       `replace_local_keeping` leaves the local ids under them (by path components: `C:/Music2` is not under `C:/Music`),
-      so plays, ratings and bookmarks stay. A folder taken off the watched list still loses its songs. Not done: a
-      watched folder that is read but empty (an emptied mount point) still drops its songs.
+      so plays, ratings and bookmarks stay. A folder taken off the watched list still loses its songs. Review fixes
+      (Opus): the list keeps a saved folder that does not read now (`local::keep_watched`: adding or removing another
+      folder while a drive is unplugged no longer drops it); an entry or a file type that fails to read marks its
+      folder unread. Decided alone (2026-12-02), easy to undo: a watched root that reads with nothing in it (a fixed
+      mount point with nothing mounted) counts as unread too, so a folder emptied on purpose keeps its songs until it is
+      taken off the list.
 - [x] `S` Android 17's local network permission (2026-12-02; not tried for real: no Android 17 device, Kotlin not
       compiled). targetSdk 37 blocks the local network until `ACCESS_LOCAL_NETWORK` (Nearby devices) is granted:
       declared in the manifest; `MainActivity`'s `LegatoNetwork` listener answers "yes" at once below API 37, else asks;
