@@ -90,6 +90,12 @@ the order; a line leaves only when it ships or the user drops it.
       themself (`keepQueued`). Off: the order and the songs from before come back. No refresh in a loop (`searchpace`):
       when no new song can be had (offline, a refusal), a reorder only. Decided alone, easiest to undo: an album counts
       as a playlist, and Songs (the whole library) keeps its songs. Tests beside `queue.ts` for each kind of place.
+- [x] `S` A folder the scan can't read no longer drops its songs (2026-12-02, not tried for real: no unplugged drive
+      tried). `local::scan_read` also returns the folders it could not read (a root or any subfolder, any error; a root
+      gone, an unplugged drive, counts; a file dropped alone and gone from a folder still there doesn't);
+      `replace_local_keeping` leaves the local ids under them (by path components: `C:/Music2` is not under `C:/Music`),
+      so plays, ratings and bookmarks stay. A folder taken off the watched list still loses its songs. Not done: a
+      watched folder that is read but empty (an emptied mount point) still drops its songs.
 
 ## The owner's asks of 2026-11-30
 

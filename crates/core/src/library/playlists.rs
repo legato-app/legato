@@ -2,6 +2,7 @@
 
 use super::tracks::Scan;
 use super::*;
+use std::path::{Path, PathBuf};
 
 const READ_ONLY: &str = "Imported playlist: edit it in its service, or duplicate it";
 
@@ -64,6 +65,12 @@ impl Library {
 
     /// Local files mirror a fresh scan: upsert all (links to known tracks), drop vanished paths and orphan rows.
     pub fn replace_local(&self, songs: &[LocalSong]) -> Result<usize> {
+        self.replace_local_keeping(songs, &[])
+    }
+
+    /// `replace_local`, but the files under `unread` folders (`local::Scanned`) stay: a folder the scan could not read
+    /// (an unplugged drive, a refused subfolder) isn't empty, and its songs' plays, ratings and bookmarks would go with them.
+    pub fn replace_local_keeping(&self, songs: &[LocalSong], unread: &[PathBuf]) -> Result<usize> {
         self.tx(|| {
             let songs: Vec<&LocalSong> = songs.iter().filter(|s| !self.is_removed(&s.track).unwrap_or(false)).collect();
             let keep: BTreeSet<&str> = songs.iter().filter_map(|s| s.track.ids.get(&Source::Local).map(String::as_str)).collect();
@@ -79,7 +86,9 @@ impl Library {
                 let mut stmt = self.db.prepare("SELECT source_id FROM track_ids WHERE source = 'local'")?;
                 stmt.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
             };
-            for p in old.iter().filter(|p| !keep.contains(p.as_str())) {
+            // By path components: `C:/Music2` is not under `C:/Music`.
+            let unread_here = |path: &String| unread.iter().any(|folder| Path::new(path).starts_with(folder));
+            for p in old.iter().filter(|p| !keep.contains(p.as_str()) && !unread_here(p)) {
                 self.db.execute("DELETE FROM track_ids WHERE source = 'local' AND source_id = ?1", [p])?;
             }
             // Rows still in a playlist stay (FK), hidden from library until a source returns.

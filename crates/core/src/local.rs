@@ -59,12 +59,28 @@ pub fn scan(roots: &[PathBuf]) -> Vec<LocalSong> {
 /// `scan`, telling `progress(done, total)` as the files new or changed since the last scan are read (total counts only
 /// those: unchanged ones come from memory). Called from the reading threads, `done` rising by one each time.
 pub fn scan_with(roots: &[PathBuf], progress: &(dyn Fn(usize, usize) + Sync)) -> Vec<LocalSong> {
+    scan_read(roots, progress).songs
+}
+
+/// What a scan found, and the folders it could not read (a root or any folder under it, any error): what lay there is not
+/// known to be gone (`Library::replace_local_keeping`).
+pub struct Scanned {
+    pub songs: Vec<LocalSong>,
+    pub unread: Vec<PathBuf>,
+}
+
+/// `scan_with`, also telling the folders it could not read.
+pub fn scan_read(roots: &[PathBuf], progress: &(dyn Fn(usize, usize) + Sync)) -> Scanned {
     let mut files = Vec::new();
+    let mut unread = Vec::new();
     for r in roots {
         if is_audio(r) && r.is_file() {
             found(r.clone(), std::fs::metadata(r).ok(), &mut files);
+        } else if is_audio(r) && r.parent().is_none_or(|folder| folder.as_os_str().is_empty() || folder.is_dir()) {
+            // A file dropped on its own, gone from a folder that is still there: gone. A folder that is not there either
+            // (an unplugged drive) falls through to `walk` and counts as unread.
         } else {
-            walk(r, &mut files);
+            walk(r, &mut files, &mut unread);
         }
     }
     // A dropped file a watched folder holds too.
@@ -76,7 +92,7 @@ pub fn scan_with(roots: &[PathBuf], progress: &(dyn Fn(usize, usize) + Sync)) ->
     let todo: Vec<&Path> = files.iter().filter(|(p, s)| kept(p, s).is_none()).map(|(p, _)| p.as_path()).collect();
     let mut fresh = read_all(&todo, progress).into_iter();
     let mut now = HashMap::with_capacity(files.len());
-    let out = files
+    let songs = files
         .into_iter()
         .map(|(path, stamp)| {
             let song = kept(&path, &stamp).unwrap_or_else(|| fresh.next().expect("one read per new file"));
@@ -86,16 +102,19 @@ pub fn scan_with(roots: &[PathBuf], progress: &(dyn Fn(usize, usize) + Sync)) ->
         .collect();
     // Files gone since are forgotten.
     *KNOWN.lock().unwrap_or_else(PoisonError::into_inner) = now;
-    out
+    Scanned { songs, unread }
 }
 
-fn walk(dir: &Path, out: &mut Vec<(PathBuf, Stamp)>) {
-    let Ok(entries) = std::fs::read_dir(dir) else { return };
+fn walk(dir: &Path, out: &mut Vec<(PathBuf, Stamp)>, unread: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        unread.push(dir.to_path_buf());
+        return;
+    };
     for e in entries.flatten() {
         let Ok(kind) = e.file_type() else { continue };
         let path = e.path();
         if kind.is_dir() {
-            walk(&path, out);
+            walk(&path, out, unread);
         } else if kind.is_file() && is_audio(&path) {
             found(path, e.metadata().ok(), out);
         }
@@ -558,6 +577,31 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_root_that_is_not_there_is_unread_but_a_file_gone_from_its_folder_is_not() {
+        let dir = tempfile::tempdir().unwrap();
+        let (here, unplugged) = (dir.path().join("Here"), dir.path().join("Drive"));
+        std::fs::create_dir(&here).unwrap();
+        wav(&here.join("In.wav"));
+        let loose_gone = here.join("gone.mp3");
+        let loose_on_the_drive = unplugged.join("Alone.wav");
+        let scanned = scan_read(&[here.clone(), unplugged.clone(), loose_gone, loose_on_the_drive.clone()], &|_, _| {});
+        assert_eq!(scanned.songs.len(), 1);
+        // The drive, and a file dropped on its own from it; not the file gone from a folder that is still there.
+        assert_eq!(scanned.unread, [unplugged, loose_on_the_drive]);
+    }
+
+    #[test]
+    fn a_folder_under_a_root_that_cannot_be_listed_is_unread() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut out = Vec::new();
+        let mut unread = Vec::new();
+        walk(&dir.path().join("Album").join("Live"), &mut out, &mut unread);
+        assert_eq!((out.len(), unread.len()), (0, 1));
+        walk(dir.path(), &mut out, &mut unread);
+        assert_eq!(unread.len(), 1, "a folder that reads is not unread");
+    }
+
+    #[test]
     fn a_drop_adds_folders_and_keeps_files_outside_them() {
         let dir = tempfile::tempdir().unwrap();
         let at = |p: &str| dir.path().join(p);
@@ -636,7 +680,7 @@ pub(crate) mod tests {
         }
         let dirs = [dir.path().to_path_buf()];
         let mut files = Vec::new();
-        walk(dir.path(), &mut files);
+        walk(dir.path(), &mut files, &mut Vec::new());
         let one_by_one: Vec<String> = files.iter().map(|(p, _)| read(p).title).collect();
         let titles = |s: &[LocalSong]| s.iter().map(|s| s.track.title.clone()).collect::<Vec<_>>();
         assert_eq!(titles(&scan(&dirs)), one_by_one);

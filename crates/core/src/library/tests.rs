@@ -652,6 +652,60 @@ fn a_vanished_file_held_by_a_playlist_is_sourceless() -> Result<()> {
     Ok(())
 }
 
+use std::path::PathBuf;
+
+fn file_at(path: &str, title: &str) -> LocalSong {
+    Track { title: title.into(), artist: "Band".into(), duration_ms: Some(180_000), ids: [(Source::Local, path.into())].into(), ..Default::default() }.into()
+}
+
+/// A scan that read `C:/Music/Live` badly: its song is heard once and rated; the other folder's song is too.
+fn two_folders_heard() -> Result<(Library, i64, i64)> {
+    let lib = Library::in_memory()?;
+    lib.replace_local(&[file_at("C:/Music/Live/a.mp3", "Live one"), file_at("C:/Music2/b.mp3", "Other one")])?;
+    let song = |title: &str| lib.tracks().map(|all| all.into_iter().find(|t| t.track.title == title).unwrap().id);
+    let (live, other) = (song("Live one")?, song("Other one")?);
+    for id in [live, other] {
+        lib.record_play(&crate::history::Play { track_id: id, started_at: 1, listened_ms: 100_000, completed: true, ..Default::default() })?;
+        lib.set_rating(id, 8)?;
+    }
+    Ok((lib, live, other))
+}
+
+fn plays_of(lib: &Library, id: i64) -> Result<i64> {
+    Ok(lib.db.query_row("SELECT COUNT(*) FROM plays WHERE track_id = ?1", [id], |row| row.get(0))?)
+}
+
+#[test]
+fn a_folder_the_scan_could_not_read_keeps_its_songs_and_their_plays() -> Result<()> {
+    let (lib, live, other) = two_folders_heard()?;
+    // The scan found the other folder only; `C:/Music/Live` (a subfolder, or a drive that is not plugged in) was refused.
+    lib.replace_local_keeping(&[file_at("C:/Music2/b.mp3", "Other one")], &[PathBuf::from("C:/Music/Live")])?;
+    assert_eq!(lib.tracks()?.len(), 2);
+    assert_eq!((plays_of(&lib, live)?, plays_of(&lib, other)?), (1, 1));
+    assert_eq!(lib.local_files()?.len(), 2);
+    Ok(())
+}
+
+#[test]
+fn a_folder_taken_off_the_list_loses_its_songs() -> Result<()> {
+    let (lib, live, other) = two_folders_heard()?;
+    // Nothing unread: `C:/Music/Live` just isn't watched any more.
+    lib.replace_local_keeping(&[file_at("C:/Music2/b.mp3", "Other one")], &[])?;
+    assert_eq!(lib.tracks()?.iter().map(|t| t.id).collect::<Vec<_>>(), [other]);
+    assert_eq!(plays_of(&lib, live)?, 0);
+    Ok(())
+}
+
+#[test]
+fn an_unread_folder_is_not_its_neighbour_with_a_longer_name() -> Result<()> {
+    let (lib, live, other) = two_folders_heard()?;
+    // `C:/Music` could not be read: `C:/Music2` is not under it, and its file that is gone is gone.
+    lib.replace_local_keeping(&[], &[PathBuf::from("C:/Music")])?;
+    assert_eq!(lib.tracks()?.iter().map(|t| t.id).collect::<Vec<_>>(), [live]);
+    assert_eq!(plays_of(&lib, other)?, 0);
+    Ok(())
+}
+
 #[test]
 fn remove_track_takes_every_occurrence() -> Result<()> {
     let lib = Library::in_memory()?;

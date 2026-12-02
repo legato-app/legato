@@ -56,8 +56,8 @@ pub async fn rescan(state: &AppState, dirs: Vec<String>) -> CmdResult<usize> {
     let app = state.app.clone();
     let last = std::sync::atomic::AtomicU64::new(0);
     let started = std::time::Instant::now();
-    let tracks = tauri::async_runtime::spawn_blocking(move || {
-        music_core::local::scan_with(&paths, &|done, total| {
+    let scanned = tauri::async_runtime::spawn_blocking(move || {
+        music_core::local::scan_read(&paths, &|done, total| {
             let now = started.elapsed().as_millis() as u64;
             if done == total || now >= last.load(std::sync::atomic::Ordering::Relaxed) + 200 {
                 last.store(now, std::sync::atomic::Ordering::Relaxed);
@@ -67,7 +67,8 @@ pub async fn rescan(state: &AppState, dirs: Vec<String>) -> CmdResult<usize> {
     })
     .await
     .map_err(err)?;
-    state.lib().replace_local(&tracks).map_err(err)
+    // A folder the scan could not read keeps its songs (an unplugged drive is not an empty one).
+    state.lib().replace_local_keeping(&scanned.songs, &scanned.unread).map_err(err)
 }
 
 #[tauri::command]
