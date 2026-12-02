@@ -81,6 +81,14 @@ the order; a line leaves only when it ships or the user drops it.
     another volume only where Unix says so, Windows junctions are not followed at all); `state::State`, `filesync.db`
     v1 with its seven tables and a frozen fixture (`fixture_v1.sql`), a lost, foreign, corrupt or newer file set aside
     and started again with no base. Not done: the `.legato.id` marker and the token's renewal, the S-table (slice 9).
+  - Slice 2a done (2026-12-02, not tried for real: no interface list from a real system yet): `filesync::link::same_link`
+    in `crates/core`, pure. It takes this end's socket address, the peer's and a list of plain interfaces (address,
+    prefix, kind Ethernet / Wifi / Cellular / Vpn / Other, up, point to point; the caller fills them from `if-addrs` and
+    the platform: Windows `IfType` 6 or 71 and hardware, Linux `/sys/class/net/<if>/type` 1 and not `tun`/`wg`/`docker`,
+    macOS without `utun`, Android never cellular or VPN) and answers yes only when the interface that holds the socket's
+    address is up, not point to point, Ethernet or Wi-Fi, and the peer is in its subnet; IPv4-mapped IPv6 is read as the
+    IPv4 it is; 100.64.0.0/10, itself, loopback and multicast are refused; link-local is on the link. Slice 2b still owes
+    `IP_TTL = 1`, `bind` before `connect`, and the adapter from `if-addrs`.
   - For slice 3a (Opus): the receiver checks names already on the disk without case (NTFS's table is not
     `to_lowercase`: `ſ`), always `create_new` with a rename on `AlreadyExists`; every name comparison between devices goes
     through NFC on both sides (the census keeps a Mac's NFD name as it is); after a reception the mtime is read back from
