@@ -4,12 +4,23 @@
 you need. Private notes are `docs/notes/report*.md`, on the PC that wrote them only; they are not in git.
 
 Where the work stands, for a session with no history here. Rewrite it, short, when a branch, a release or the next step
-changes; older versions are in git. Updated 2026-12-01.
+changes; older versions are in git. Updated 2026-12-02.
 
 ## Where things stand
 - **Stable v1.2.629** (2026-11-29, tag on `436dd094`); its Beta is the same code. The owner waived gate items 4 and 7.
 - **platforms**: the three batches of the owner's 2026-11-30 list are built, reviewed (GO) and committed (`4af578c4` to
-  `aa24c1a6`, with the docs commits). Origin is up to date with the latest `docs(notes)` commit. **No Beta from it.** CI `check` on `56a63f1d`: green except macOS (no GitHub macOS machine; re-run).
+  `aa24c1a6`, with the docs commits). Origin is at `e4be71ad`; 41 local commits sit above it and are **not pushed**. No
+  Beta from it. CI `check` on `56a63f1d`: green except macOS (no GitHub macOS machine; re-run).
+- **File sync** (plan-v2 PRIORITY work): slices 1, 2a, 2b and 3a are built and reviewed (`be290dd6` to `c5400a37`), local
+  on platforms, not pushed. `crates/core/src/filesync/` holds the names, the census, the state `filesync.db`, `same_link`
+  and place. `crates/connectors/src/{files,filemsg,filesxfer,filesdisk,freespace}.rs` hold the sealed frames over the
+  pairing key, one hop, the message set, the send and receive drivers, the disk source and sink, and free space. Nothing
+  calls them yet: no shell, no UI, no phone. Not tried for real (loopback and temp folders only). The Unix and Android
+  free-space path is not compiled yet.
+- **Local files**: a file named "Channel - Artist - Title" joins the song it names (`1e14c923` to `b29542f9`). A local
+  folder that can't be read keeps its songs (`d3f64f6e`, `ef1d05bb`). All reviewed, local, not pushed.
+- **Android**: the local-network permission of Android 17 is asked as the user starts sync (`4582083b`, `a6a7edfb`). The
+  Legato Trial test app builds beside the real app (`98e81e9e`). Local, not pushed.
 - **Linux playback** is still open. Two Debian VM trials of the logging build: trial 2 went through a queue without a
   durable stop, but three songs stuck with state -1 and no YouTube error code. The cause of state -1 is unknown. Error
   150 is supposed to mean embedding turned off by the video's owner.
@@ -24,17 +35,16 @@ changes; older versions are in git. Updated 2026-12-01.
 - **Theme code**: slices 1 and 2 are in Stable.
 
 ## Next, in order
-0. **First, the owner's word of 2026-12-01 evening**: (a) the PRIORITY line of plan-v2 (a local file named
-   "Channel - Artist - Title" that doesn't link to the song in a playlist), Sonnet; (b) Sync Mode carrying every local
-   file, Opus's design first, then Sonnet in slices. Tried on the owner's phone over USB, offline, with a test app of
-   its own identifier, never the installed one. Then the list below.
+0. **File sync**: Opus reviews `1ef3cfdf`, `cc8c89b8`, `05d91d38`; then slice 3b (the phone: MediaStore, service, switch,
+   texts, privacy row) and the interface adapter from if-addrs, which wait for the owner's phone; until then lines from
+   the list below.
 1. **The rest of the owner's 2026-11-30 list**, in this order: the shared-playlist password; the Spotify Exportify guide
    in pictures; "less text" (one screen first, for the owner to judge); Study (offline playlists, legal sources only);
-   the Linux cause of state -1 without
-   a code (no lead tested yet).
+   the Linux cause of state -1 without a code (no lead tested yet).
 2. **Listening rooms over the internet**, reported broken (hearsay): reproduce first with two instances, log each step
    (plan-v2, `M` line). Then `.ltheme` smaller still (`S`).
-3. **Still open from the first batch**: the restore after "back in the app" (once the measurement is read); the History playlist-id reuse and its performance on a big library.
+3. **Still open from the first batch**: the restore after "back in the app" (once the measurement is read); the History
+   playlist-id reuse and its performance on a big library.
 4. **A Beta** at 30 points (the owner, 2026-12-01): Linux state -1 is accepted as a known problem, but the build is
    tried in the Linux Mint VM first. The push itself still needs their word.
 5. **macOS** (branch `macos`, brief M1 to M16 in the private notes; untested Beta, no Mac).
@@ -42,12 +52,13 @@ changes; older versions are in git. Updated 2026-12-01.
    pairing's code or QR carries the profile open on the PC.
 
 ## Waiting on the owner
+- The go for a Beta, and every Beta push. Sorting the local commits before any push.
+- A try of the Legato Trial build on a phone.
 - A Windows try of drops from Explorer: a folder, files, a `.lmix`, a theme, a QR image alone (`990e2e9b`,
   `4eed0f7d`; the screen access given to an agent allows a click in Explorer, not a drag).
 - Reading the Android measure: Settings › About › copy diagnostics, then the "back on screen" lines (`e3db8187`,
   `58b9d0ff`).
 - A try of the `.ltheme` file: export a theme, import it back (`360df489`). Answered 2026-12-01: `.ltheme` first.
-- The go for a Beta, and every Beta push.
 - A screenshot of a phone where the song list is barely visible; the first "less text" screen to judge.
 - Flathub: the owner's own submission, in person, never an agent (manifest to turn into url + sha256 first). AUR:
   skipped, its registration is closed. winget: the pull request for 1.2.629 waits for Microsoft; its three manifests sit
@@ -97,4 +108,5 @@ builder's work is reviewed by the other model before a push.
 Rename to Legato (2026-10-29); Stable 1.2.10 (2026-11-14); organization moved to `legato-app` (2026-11-25); Beta v1.2.416
 (2026-11-27); Beta v1.2.456 (2026-11-27); Beta v1.2.552 from `a7361874` (2026-11-28 14:56Z); Beta v1.2.629 from
 `436dd094` (2026-11-29, release green); Stable v1.2.629 (2026-11-29, promoted); platforms first batch of the 2026-11-30
-list (`4af578c4` to `370ff69c`, no release); second and third batches (`1e3c51ca` to `aa24c1a6`, `360df489`, no release). The rest is in the release notes and `git log`.
+list (`4af578c4` to `370ff69c`, no release); second and third batches (`1e3c51ca` to `aa24c1a6`, `360df489`, no release).
+The rest is in the release notes and `git log`.
