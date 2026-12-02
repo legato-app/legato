@@ -9,7 +9,7 @@
 use super::census::{Census, Known};
 use anyhow::{Context, Result};
 use rusqlite::{Connection, OptionalExtension, params};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -184,6 +184,35 @@ impl State {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// One file received and placed: it is the folder's file now, as the disk says it (never the sender's size or time).
+    pub fn record_file(&self, folder: i64, rel: &str, size: u64, mtime: i64, hash: &str) -> Result<()> {
+        self.db.execute("INSERT OR REPLACE INTO file (folder, rel, size, mtime, hash, other_volume) VALUES (?1, ?2, ?3, ?4, ?5, 0)", params![folder, rel, size as i64, mtime, hash])?;
+        Ok(())
+    }
+
+    /// The hashes of the folder's files, as the last census and the files received say.
+    pub fn hashes(&self, folder: i64) -> Result<HashSet<String>> {
+        let mut statement = self.db.prepare("SELECT hash FROM file WHERE folder = ?1 AND hash IS NOT NULL")?;
+        let rows = statement.query_map([folder], |row| row.get::<_, String>(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Where the part of `hash` received from `peer` waits (under the folder, `/` between names), so that a restart goes
+    /// on from it.
+    pub fn part(&self, hash: &str, peer: &str) -> Result<Option<String>> {
+        Ok(self.db.query_row("SELECT path FROM part WHERE hash = ?1 AND peer = ?2", [hash, peer], |row| row.get(0)).optional()?)
+    }
+
+    pub fn set_part(&self, hash: &str, peer: &str, path: &str) -> Result<()> {
+        self.db.execute("INSERT OR REPLACE INTO part (hash, peer, path) VALUES (?1, ?2, ?3)", [hash, peer, path])?;
+        Ok(())
+    }
+
+    pub fn clear_part(&self, hash: &str, peer: &str) -> Result<()> {
+        self.db.execute("DELETE FROM part WHERE hash = ?1 AND peer = ?2", [hash, peer])?;
+        Ok(())
+    }
+
     /// The census as the folder's files. Complete: they replace what was kept (a file it no longer lists is gone from
     /// the list). Incomplete: they are added to it and nothing is taken away, for nothing may be concluded from it.
     pub fn store(&mut self, folder: i64, census: &Census) -> Result<()> {
@@ -343,6 +372,25 @@ mod tests {
         create(&mut db, SCHEMA).unwrap();
         let tables: i64 = db.query_row("SELECT count(*) FROM sqlite_master WHERE type = 'table'", [], |row| row.get(0)).unwrap();
         assert_eq!(tables, TABLES.len() as i64);
+    }
+
+    #[test]
+    fn a_received_file_and_its_part_are_remembered_for_a_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("filesync.db");
+        let state = ready(&path);
+        let folder = state.folder("music").unwrap();
+        state.record_file(folder.id, "Album/01.mp3", 5, 1_700_000_000_000_000_001, "s2:aa").unwrap();
+        state.set_part("s2:bb", "peer", "Album/02.mp3.legato-part").unwrap();
+        drop(state);
+        // A restart: the same state file, opened again.
+        let state = ready(&path);
+        assert_eq!(state.known(folder.id).unwrap()["Album/01.mp3"], Known { size: 5, mtime: 1_700_000_000_000_000_001, hash: Some("s2:aa".into()) });
+        assert_eq!(state.hashes(folder.id).unwrap(), HashSet::from(["s2:aa".to_string()]));
+        assert_eq!(state.part("s2:bb", "peer").unwrap().as_deref(), Some("Album/02.mp3.legato-part"));
+        assert_eq!(state.part("s2:bb", "other").unwrap(), None, "a part is of the device it comes from");
+        state.clear_part("s2:bb", "peer").unwrap();
+        assert_eq!(state.part("s2:bb", "peer").unwrap(), None);
     }
 
     #[test]

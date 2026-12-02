@@ -812,7 +812,7 @@ async fn fetch<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(entry: &Entry, reade
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::files::Cipher;
     use std::io::Cursor;
@@ -825,7 +825,7 @@ mod tests {
     const DOWN: [u8; 32] = [2u8; 32];
 
     /// A connection that can be cut from outside: once the flag is set, every read and write fails as a reset.
-    struct Cuttable {
+    pub(crate) struct Cuttable {
         inner: DuplexStream,
         cut: Arc<AtomicBool>,
     }
@@ -870,7 +870,7 @@ mod tests {
     }
 
     /// The flows of a session, made in advance, handed out one by one; what is asked of it is counted.
-    struct Pool {
+    pub(crate) struct Pool {
         channels: VecDeque<Channel<Cuttable>>,
         taken: Arc<AtomicU32>,
     }
@@ -888,17 +888,17 @@ mod tests {
         }
     }
 
-    struct Rig {
-        sender_control: Channel<Cuttable>,
-        receiver_control: Channel<Cuttable>,
-        sender_flows: Pool,
-        receiver_flows: Pool,
+    pub(crate) struct Rig {
+        pub(crate) sender_control: Channel<Cuttable>,
+        pub(crate) receiver_control: Channel<Cuttable>,
+        pub(crate) sender_flows: Pool,
+        pub(crate) receiver_flows: Pool,
         /// One switch per flow, in the order they are made.
-        cuts: Vec<Arc<AtomicBool>>,
-        taken: Arc<AtomicU32>,
+        pub(crate) cuts: Vec<Arc<AtomicBool>>,
+        pub(crate) taken: Arc<AtomicU32>,
     }
 
-    fn session(flows: usize) -> Rig {
+    pub(crate) fn session(flows: usize) -> Rig {
         let (sender_control, receiver_control, _) = connection();
         let (mut sender_pool, mut receiver_pool, mut cuts) = (VecDeque::new(), VecDeque::new(), Vec::new());
         let taken = Arc::new(AtomicU32::new(0));
@@ -1039,7 +1039,7 @@ mod tests {
         }
     }
 
-    fn fast() -> Settings {
+    pub(crate) fn fast() -> Settings {
         Settings { ping: Duration::from_millis(20), progress: Duration::from_millis(20), ..Settings::default() }
     }
 
@@ -1061,7 +1061,7 @@ mod tests {
         Outcome { sent, received, sink }
     }
 
-    fn never() -> (watch::Sender<Option<Stopped>>, watch::Receiver<Option<Stopped>>) {
+    pub(crate) fn never() -> (watch::Sender<Option<Stopped>>, watch::Receiver<Option<Stopped>>) {
         watch::channel(None)
     }
 

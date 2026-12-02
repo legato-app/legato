@@ -1,0 +1,537 @@
+//! The file sync's two ends on a disk (a PC's folder): a `Source` that serves what the last census listed, and a `Sink` that
+//! receives into one watched folder. The rules that need no disk are `music_core::filesync::place`, the names
+//! `names`, what is remembered `state`.
+//!
+//! - The source serves a hash of the census, never a path it was sent, and only while the file is the one the census saw:
+//!   its size and time are checked at each `open`, and a file that is not is `Gone`.
+//! - The sink writes `<place>.legato-part`, one name per file for the session; only when the hash is right does the file
+//!   take its final name. That name is made with `create_new`: if the disk says it is taken (by another case, by a file
+//!   that came since) the next free one is tried, never an overwrite. The size and time of the file are then read back from
+//!   the disk and kept in `filesync.db`, which also keeps where a part waits so that a restart goes on from it. The only
+//!   file it ever deletes is its own part.
+//! - The question to the user is `DiskAsk`: nothing already here is asked for, and an offer that does not fit in the free
+//!   space (and a margin) is declined as `space` before the user is bothered.
+
+use crate::filemsg::{Entry, Why};
+use crate::filesxfer::{Ask, Begun, Decision, Offered, Opened, Sink, Source};
+use anyhow::{Result, anyhow, bail};
+use async_trait::async_trait;
+use music_core::filesync::census::{Census, mtime_nanos};
+use music_core::filesync::place::{Names, final_of, is_part, part_of};
+use music_core::filesync::state::State;
+use std::collections::HashMap;
+use std::io::SeekFrom;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use tokio::fs::{File, OpenOptions};
+use tokio::io::{AsyncSeekExt, AsyncWriteExt};
+
+/// What the census saw of a file the source may serve.
+struct Listed {
+    rel: String,
+    size: u64,
+    mtime: i64,
+}
+
+/// A watched folder's files, as the last census listed them.
+pub struct DiskSource {
+    root: PathBuf,
+    files: HashMap<String, Listed>,
+}
+
+impl DiskSource {
+    /// The files of `census` that have a hash (one kept online by a cloud service has none and is never offered).
+    pub fn new(root: PathBuf, census: &Census) -> DiskSource {
+        let mut files = HashMap::new();
+        for entry in &census.files {
+            if let (Some(hash), false) = (&entry.hash, entry.online_only) {
+                files.entry(hash.clone()).or_insert(Listed { rel: entry.rel.clone(), size: entry.size, mtime: entry.mtime });
+            }
+        }
+        DiskSource { root, files }
+    }
+
+    /// The offer: every file the source can serve, by its place under the folder.
+    pub fn entries(&self) -> Vec<Entry> {
+        let mut entries: Vec<Entry> = self.files.iter().map(|(hash, listed)| Entry { hash: hash.clone(), size: listed.size, path: listed.rel.clone() }).collect();
+        entries.sort_by(|a, b| a.path.cmp(&b.path));
+        entries
+    }
+}
+
+#[async_trait]
+impl Source for DiskSource {
+    async fn open(&self, hash: &str, offset: u64) -> Result<Option<Opened>> {
+        let Some(listed) = self.files.get(hash) else { return Ok(None) };
+        let path = self.root.join(&listed.rel);
+        // The file the census saw, or nothing: a size or a time that moved is a file that changed since it was offered.
+        let Ok(meta) = tokio::fs::symlink_metadata(&path).await else { return Ok(None) };
+        if !meta.is_file() || meta.len() != listed.size || mtime_nanos(&meta) != Some(listed.mtime) {
+            return Ok(None);
+        }
+        let Ok(mut file) = File::open(&path).await else { return Ok(None) };
+        file.seek(SeekFrom::Start(offset)).await?;
+        Ok(Some(Opened { reader: Box::new(file), size: listed.size }))
+    }
+}
+
+/// A file being received: the place it asked for, the name it holds for this session, and its open part.
+struct Pending {
+    placed: String,
+    rel: String,
+    file: Option<File>,
+}
+
+/// Receives into one watched folder, from one device.
+pub struct DiskSink {
+    root: PathBuf,
+    state: Arc<Mutex<State>>,
+    folder: i64,
+    peer: String,
+    names: Names,
+    pending: HashMap<String, Pending>,
+}
+
+fn locked(state: &Mutex<State>) -> std::sync::MutexGuard<'_, State> {
+    state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+impl DiskSink {
+    /// A sink for the folder `folder` of the state, at `root`, receiving from `peer`: the names the folder holds are taken.
+    pub fn new(root: PathBuf, state: Arc<Mutex<State>>, folder: i64, peer: &str) -> Result<DiskSink> {
+        let known = locked(&state).known(folder)?;
+        let names = Names::holding(known.keys().map(String::as_str));
+        Ok(DiskSink { root, state, folder, peer: peer.to_string(), names, pending: HashMap::new() })
+    }
+
+    /// Where an earlier run left the part of `hash`, when the file is still there.
+    fn resumed(&self, hash: &str) -> Result<Option<String>> {
+        let Some(part) = locked(&self.state).part(hash, &self.peer)? else { return Ok(None) };
+        Ok(final_of(&part).filter(|_| self.root.join(&part).is_file()).map(str::to_string))
+    }
+
+    /// The open part of `hash`, writing at its end; closed files are flushed first, for a tokio file only writes then.
+    async fn flush(&mut self, hash: &str) -> Result<()> {
+        if let Some(file) = self.pending.get_mut(hash).and_then(|pending| pending.file.take()) {
+            let mut file = file;
+            file.flush().await?;
+        }
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl Sink for DiskSink {
+    async fn begin(&mut self, entry: &Entry) -> Result<Begun> {
+        let placed = entry.placed().map_err(|refused| anyhow!("A name that is refused: {refused:?}"))?;
+        if !self.pending.contains_key(&entry.hash) {
+            let rel = match self.resumed(&entry.hash)? {
+                Some(rel) => rel,
+                None => self.names.next(&placed),
+            };
+            self.pending.insert(entry.hash.clone(), Pending { placed, rel, file: None });
+        }
+        self.flush(&entry.hash).await?;
+        let rel = self.pending[&entry.hash].rel.clone();
+        let part = self.root.join(part_of(&rel));
+        let kept = match tokio::fs::metadata(&part).await {
+            Ok(meta) if meta.is_file() && meta.len() <= entry.size => meta.len(),
+            // Longer than the file, or no file: nothing of it is kept.
+            Ok(_) => {
+                tokio::fs::remove_file(&part).await?;
+                0
+            }
+            Err(_) => 0,
+        };
+        if kept == 0 {
+            if let Some(parent) = part.parent() {
+                tokio::fs::create_dir_all(parent).await?;
+            }
+            File::create(&part).await?;
+        }
+        locked(&self.state).set_part(&entry.hash, &self.peer, &part_of(&rel))?;
+        let prefix = if kept > 0 { Some(Box::new(File::open(&part).await?) as Box<dyn tokio::io::AsyncRead + Send + Unpin>) } else { None };
+        Ok(Begun { kept, prefix })
+    }
+
+    async fn write(&mut self, hash: &str, bytes: &[u8]) -> Result<()> {
+        let pending = self.pending.get_mut(hash).ok_or_else(|| anyhow!("A file that was not begun"))?;
+        if pending.file.is_none() {
+            let part = self.root.join(part_of(&pending.rel));
+            pending.file = Some(OpenOptions::new().append(true).create(true).open(&part).await?);
+        }
+        if let Some(file) = pending.file.as_mut() {
+            file.write_all(bytes).await?;
+        }
+        Ok(())
+    }
+
+    async fn commit(&mut self, hash: &str) -> Result<()> {
+        self.flush(hash).await?;
+        let pending = self.pending.remove(hash).ok_or_else(|| anyhow!("A file that was not begun"))?;
+        let part = self.root.join(part_of(&pending.rel));
+        let mut rel = pending.rel.clone();
+        let target = loop {
+            let target = self.root.join(&rel);
+            // The name is made, not tried: if the disk has it (under any case it folds, or a file that came since) the next
+            // one is asked for. Nothing is overwritten.
+            match OpenOptions::new().write(true).create_new(true).open(&target).await {
+                Ok(_) => break target,
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => rel = self.names.next(&pending.placed),
+                Err(error) => return Err(error.into()),
+            }
+        };
+        if let Err(error) = tokio::fs::rename(&part, &target).await {
+            // Our own empty placeholder, and nothing else.
+            if tokio::fs::metadata(&target).await.is_ok_and(|meta| meta.len() == 0) {
+                let _ = tokio::fs::remove_file(&target).await;
+            }
+            return Err(error.into());
+        }
+        let meta = tokio::fs::metadata(&target).await?;
+        let mtime = mtime_nanos(&meta).ok_or_else(|| anyhow!("A file with no time"))?;
+        let state = locked(&self.state);
+        state.record_file(self.folder, &rel, meta.len(), mtime, hash)?;
+        state.clear_part(hash, &self.peer)?;
+        Ok(())
+    }
+
+    async fn discard(&mut self, hash: &str) -> Result<()> {
+        self.flush(hash).await?;
+        // The name stays held for this session: the file is asked for again under it.
+        if let Some(pending) = self.pending.get(hash) {
+            let part = self.root.join(part_of(&pending.rel));
+            if is_part(&part) {
+                match tokio::fs::remove_file(&part).await {
+                    Ok(()) => {}
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(error) => bail!(error),
+                }
+            }
+        }
+        locked(&self.state).clear_part(hash, &self.peer)?;
+        Ok(())
+    }
+}
+
+/// The free bytes at a place, as the system says them.
+pub type FreeSpace = Box<dyn Fn(&Path) -> std::io::Result<u64> + Send>;
+
+/// The question the shell asks its user, given what is not here yet.
+pub type Question = Box<dyn FnMut(&Offered) -> Decision + Send>;
+
+/// Asks nothing that is already here, declines what cannot fit, and leaves the rest to the user.
+pub struct DiskAsk {
+    root: PathBuf,
+    state: Arc<Mutex<State>>,
+    folder: i64,
+    free: FreeSpace,
+    /// Kept free besides what is received.
+    margin: u64,
+    question: Question,
+}
+
+impl DiskAsk {
+    pub fn new(root: PathBuf, state: Arc<Mutex<State>>, folder: i64, free: FreeSpace, margin: u64, question: Question) -> DiskAsk {
+        DiskAsk { root, state, folder, free, margin, question }
+    }
+}
+
+#[async_trait]
+impl Ask for DiskAsk {
+    async fn decide(&mut self, offered: &Offered) -> Decision {
+        let held = locked(&self.state).hashes(self.folder).unwrap_or_default();
+        let entries: Vec<Entry> = offered.entries.iter().filter(|entry| !held.contains(&entry.hash)).cloned().collect();
+        let bytes: u64 = entries.iter().map(|entry| entry.size).sum();
+        // The place cannot be measured: asked as if there were room, the disk will say if there is not (`StorageFull`).
+        if let Ok(free) = (self.free)(&self.root)
+            && bytes.saturating_add(self.margin) > free
+        {
+            return Decision::Declined(Why::Space);
+        }
+        (self.question)(&Offered { files: entries.len() as u32, bytes, entries })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::filesxfer::tests::{fast, never, session};
+    use crate::filesxfer::{Settings, receive, send};
+    use crate::filemsg::Stopped;
+    use music_core::filesync::census::{census, real};
+    use music_core::filesync::state::Opened as StateOpened;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use tokio::sync::{Mutex as AsyncMutex, watch};
+
+    const PEER: &str = "fedcba9876543210fedcba9876543210";
+
+    fn content(n: usize, len: usize) -> Vec<u8> {
+        (0..len).map(|index| (index * 31 + n * 7 + (index >> 8)) as u8).collect()
+    }
+
+    fn write(root: &Path, rel: &str, bytes: &[u8]) {
+        let path = root.join(rel);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, bytes).unwrap();
+    }
+
+    fn open_state(path: &Path) -> Arc<Mutex<State>> {
+        match State::open(path).unwrap() {
+            StateOpened::Ready(state) => Arc::new(Mutex::new(state)),
+            StateOpened::Newer { .. } => panic!("a newer state"),
+        }
+    }
+
+    /// The census of `root` kept in the state, as a watched folder's is: the folder's id.
+    fn watched(state: &Arc<Mutex<State>>, root: &Path) -> (i64, Census) {
+        let mut state = locked(state);
+        let folder = state.folder(root.to_str().unwrap()).unwrap();
+        let found = census(root, &state.known(folder.id).unwrap(), &real());
+        assert!(found.complete);
+        state.store(folder.id, &found).unwrap();
+        (folder.id, found)
+    }
+
+    fn all(offered: &Offered) -> Decision {
+        Decision::Want(offered.entries.iter().map(|entry| entry.hash.clone()).collect())
+    }
+
+    fn roomy(root: PathBuf, state: Arc<Mutex<State>>, folder: i64) -> DiskAsk {
+        DiskAsk::new(root, state, folder, Box::new(|_| Ok(u64::MAX)), 0, Box::new(all))
+    }
+
+    /// Where a hash landed under `root`, as the state says it.
+    fn landed(state: &Arc<Mutex<State>>, folder: i64, hash: &str) -> Option<String> {
+        locked(state).known(folder).unwrap().into_iter().find(|(_, known)| known.hash.as_deref() == Some(hash)).map(|(rel, _)| rel)
+    }
+
+    /// The whole exchange between two folders, over in-memory flows.
+    async fn transfer(source: Arc<dyn Source>, entries: Vec<Entry>, ask: &mut DiskAsk, sink: Arc<AsyncMutex<dyn Sink>>, settings: Settings) -> (crate::filesxfer::SendReport, crate::filesxfer::ReceiveReport) {
+        let rig = session(4);
+        let (_a, ra) = never();
+        let (_b, rb) = never();
+        let both = async { tokio::join!(send(rig.sender_control, rig.sender_flows, entries, source, ra, settings), receive(rig.receiver_control, rig.receiver_flows, ask, sink, rb, settings)) };
+        let (sent, received) = tokio::time::timeout(std::time::Duration::from_secs(30), both).await.expect("the transfer never ended");
+        (sent.unwrap(), received.unwrap())
+    }
+
+    fn async_sink(sink: DiskSink) -> Arc<AsyncMutex<dyn Sink>> {
+        Arc::new(AsyncMutex::new(sink))
+    }
+
+    #[tokio::test]
+    async fn fifty_files_land_with_their_bytes_and_a_name_that_is_taken_is_never_overwritten() {
+        let (from, to, store) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let mut sent_bytes = HashMap::new();
+        for n in 0..50 {
+            let rel = if n == 7 { "Cafe\u{301}/07 Track.mp3".to_string() } else { format!("Artist {}/Album {}/{n:02} Track.mp3", n % 5, n % 3) };
+            let bytes = content(n, 1 + n * 1700 % 90_000);
+            write(from.path(), &rel, &bytes);
+            sent_bytes.insert(rel, bytes);
+        }
+        let state = open_state(&store.path().join("filesync.db"));
+        let (_, found) = watched(&state, from.path());
+        let source = DiskSource::new(from.path().to_path_buf(), &found);
+        let entries = source.entries();
+        assert_eq!(entries.len(), 50);
+        // The receiving folder already has two files by those names (one is another case), and a third that the last census
+        // did not see.
+        write(to.path(), "Artist 0/Album 0/00 Track.mp3", b"mine");
+        write(to.path(), "ARTIST 1/ALBUM 1/01 TRACK.MP3", b"mine too");
+        let (folder, _) = watched(&state, to.path());
+        write(to.path(), "Artist 2/Album 2/02 Track.mp3", b"came since");
+        let sink = async_sink(DiskSink::new(to.path().to_path_buf(), state.clone(), folder, PEER).unwrap());
+        let mut ask = roomy(to.path().to_path_buf(), state.clone(), folder);
+        let (sent, received) = transfer(Arc::new(source), entries.clone(), &mut ask, sink, fast()).await;
+        assert_eq!((received.got.len(), received.failed.len(), received.gone.len(), received.bad.len()), (50, 0, 0, 0));
+        assert_eq!(sent.got.len(), 50);
+        for entry in &entries {
+            let rel = landed(&state, folder, &entry.hash).unwrap_or_else(|| panic!("{} did not land", entry.path));
+            let sent = &sent_bytes[&entry.path];
+            assert_eq!(&std::fs::read(to.path().join(&rel)).unwrap(), sent, "{rel}");
+            let expected = match entry.path.as_str() {
+                "Artist 0/Album 0/00 Track.mp3" => "Artist 0/Album 0/00 Track (2).mp3".to_string(),
+                "Artist 1/Album 1/01 Track.mp3" => "Artist 1/Album 1/01 Track (2).mp3".to_string(),
+                "Artist 2/Album 2/02 Track.mp3" => "Artist 2/Album 2/02 Track (2).mp3".to_string(),
+                // The Mac's decomposed name arrives as the one character, the way every device compares names.
+                "Cafe\u{301}/07 Track.mp3" => "Caf\u{e9}/07 Track.mp3".to_string(),
+                other => other.to_string(),
+            };
+            assert_eq!(rel, expected);
+            // The size and time in the state are the disk's.
+            let known = locked(&state).known(folder).unwrap()[&rel].clone();
+            let meta = std::fs::metadata(to.path().join(&rel)).unwrap();
+            assert_eq!((known.size, Some(known.mtime)), (meta.len(), mtime_nanos(&meta)));
+        }
+        assert_eq!(std::fs::read(to.path().join("Artist 0/Album 0/00 Track.mp3")).unwrap(), b"mine");
+        assert_eq!(std::fs::read(to.path().join("ARTIST 1/ALBUM 1/01 TRACK.MP3")).unwrap(), b"mine too");
+        assert_eq!(std::fs::read(to.path().join("Artist 2/Album 2/02 Track.mp3")).unwrap(), b"came since");
+        let leftover = walk(to.path()).into_iter().filter(|path| is_part(path)).count();
+        assert_eq!(leftover, 0, "no part is left");
+        assert!(locked(&state).part(&entries[0].hash, PEER).unwrap().is_none());
+    }
+
+    fn walk(root: &Path) -> Vec<PathBuf> {
+        let mut found = Vec::new();
+        for entry in std::fs::read_dir(root).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                found.extend(walk(&path));
+            } else {
+                found.push(path);
+            }
+        }
+        found
+    }
+
+    /// Cuts the flow and stops the session once enough bytes have been written.
+    struct CutAfter {
+        inner: DiskSink,
+        limit: usize,
+        written: usize,
+        flow: Arc<AtomicBool>,
+        cancel: watch::Sender<Option<Stopped>>,
+    }
+
+    #[async_trait]
+    impl Sink for CutAfter {
+        async fn begin(&mut self, entry: &Entry) -> Result<Begun> {
+            self.inner.begin(entry).await
+        }
+
+        async fn write(&mut self, hash: &str, bytes: &[u8]) -> Result<()> {
+            self.inner.write(hash, bytes).await?;
+            self.written += bytes.len();
+            if self.written >= self.limit {
+                self.flow.store(true, Ordering::SeqCst);
+                let _ = self.cancel.send(Some(Stopped::Network));
+            }
+            Ok(())
+        }
+
+        async fn commit(&mut self, hash: &str) -> Result<()> {
+            self.inner.commit(hash).await
+        }
+
+        async fn discard(&mut self, hash: &str) -> Result<()> {
+            self.inner.discard(hash).await
+        }
+    }
+
+    /// What was asked of the disk, by hash and offset.
+    struct Logged {
+        inner: DiskSource,
+        asked: Arc<Mutex<Vec<u64>>>,
+    }
+
+    #[async_trait]
+    impl Source for Logged {
+        async fn open(&self, hash: &str, offset: u64) -> Result<Option<Opened>> {
+            self.asked.lock().unwrap().push(offset);
+            self.inner.open(hash, offset).await
+        }
+    }
+
+    #[tokio::test]
+    async fn a_cut_resumes_from_the_part_on_the_disk_after_a_restart() {
+        let (from, to, store) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let big = content(3, 900_000);
+        write(from.path(), "Album/big.mp3", &big);
+        let state_path = store.path().join("filesync.db");
+        let state = open_state(&state_path);
+        let (_, found) = watched(&state, from.path());
+        let entries = DiskSource::new(from.path().to_path_buf(), &found).entries();
+        let hash = entries[0].hash.clone();
+        let (folder, _) = watched(&state, to.path());
+        // Run one: the flow is cut at 300 KB and the session stops.
+        let rig = session(1);
+        let flow = rig.cuts[0].clone();
+        let (cancel, cancelled) = watch::channel(None);
+        let sink: Arc<AsyncMutex<dyn Sink>> = Arc::new(AsyncMutex::new(CutAfter { inner: DiskSink::new(to.path().to_path_buf(), state.clone(), folder, PEER).unwrap(), limit: 300_000, written: 0, flow, cancel }));
+        let (_a, ra) = never();
+        let mut ask = roomy(to.path().to_path_buf(), state.clone(), folder);
+        let source = Arc::new(DiskSource::new(from.path().to_path_buf(), &found));
+        let first = async { tokio::join!(send(rig.sender_control, rig.sender_flows, entries.clone(), source, ra, fast()), receive(rig.receiver_control, rig.receiver_flows, &mut ask, sink, cancelled, fast())) };
+        let (_, received) = tokio::time::timeout(std::time::Duration::from_secs(30), first).await.expect("never ended");
+        assert!(received.unwrap().cancelled.is_some());
+        let part = to.path().join("Album/big.mp3.legato-part");
+        let kept = std::fs::metadata(&part).unwrap().len();
+        assert!((300_000..900_000).contains(&kept), "a part of {kept} bytes waits");
+        assert!(!to.path().join("Album/big.mp3").exists());
+        assert!(locked(&state).part(&hash, PEER).unwrap().is_some());
+        // The restart: everything is dropped and opened again from the disk and the state file.
+        drop(state);
+        let state = open_state(&state_path);
+        let folder = locked(&state).folder(to.path().to_str().unwrap()).unwrap().id;
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let source = Arc::new(Logged { inner: DiskSource::new(from.path().to_path_buf(), &found), asked: asked.clone() });
+        let sink = async_sink(DiskSink::new(to.path().to_path_buf(), state.clone(), folder, PEER).unwrap());
+        let mut ask = roomy(to.path().to_path_buf(), state.clone(), folder);
+        let (sent, received) = transfer(source, entries, &mut ask, sink, fast()).await;
+        assert_eq!((received.got, sent.got.len()), (vec![hash.clone()], 1));
+        assert_eq!(asked.lock().unwrap().clone(), vec![kept], "asked from the end of the part, not from 0");
+        assert_eq!(std::fs::read(to.path().join("Album/big.mp3")).unwrap(), big);
+        assert!(!part.exists());
+        assert!(locked(&state).part(&hash, PEER).unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn a_file_that_changed_since_the_census_is_gone_and_is_not_sent() {
+        let (from, to, store) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        for n in 0..5 {
+            write(from.path(), &format!("Album/{n}.mp3"), &content(n, 4000));
+        }
+        let state = open_state(&store.path().join("filesync.db"));
+        let (_, found) = watched(&state, from.path());
+        let source = DiskSource::new(from.path().to_path_buf(), &found);
+        let entries = source.entries();
+        // One grew, one only had its time moved.
+        let mut grown = std::fs::OpenOptions::new().append(true).open(from.path().join("Album/2.mp3")).unwrap();
+        std::io::Write::write_all(&mut grown, b"!").unwrap();
+        let touched = std::fs::OpenOptions::new().write(true).open(from.path().join("Album/3.mp3")).unwrap();
+        touched.set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(3600)).unwrap();
+        let (folder, _) = watched(&state, to.path());
+        let sink = async_sink(DiskSink::new(to.path().to_path_buf(), state.clone(), folder, PEER).unwrap());
+        let mut ask = roomy(to.path().to_path_buf(), state.clone(), folder);
+        let (_, received) = transfer(Arc::new(source), entries.clone(), &mut ask, sink, fast()).await;
+        assert_eq!((received.got.len(), received.gone.len()), (3, 2));
+        let names: Vec<String> = walk(to.path()).iter().map(|path| path.file_name().unwrap().to_string_lossy().into_owned()).collect();
+        assert!(!names.contains(&"2.mp3".to_string()) && !names.contains(&"3.mp3".to_string()), "{names:?}");
+        assert!(walk(to.path()).iter().all(|path| !is_part(path)), "what was thrown away left no part");
+    }
+
+    #[tokio::test]
+    async fn the_question_is_not_asked_for_what_is_here_and_an_offer_that_does_not_fit_is_declined_as_space() {
+        let (to, store) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let state = open_state(&store.path().join("filesync.db"));
+        write(to.path(), "Album/here.mp3", b"already here");
+        let (folder, _) = watched(&state, to.path());
+        let here = locked(&state).hashes(folder).unwrap().into_iter().next().unwrap();
+        let new = |n: u8| Entry { hash: format!("s2:{}", format!("{n:02x}").repeat(32)), size: 1000, path: format!("{n}.mp3") };
+        let offered = Offered { files: 3, bytes: 2012, entries: vec![Entry { hash: here, size: 12, path: "Album/here.mp3".into() }, new(1), new(2)] };
+        let asked = Arc::new(AtomicUsize::new(0));
+        let make = |free: u64, asked: Arc<AtomicUsize>| {
+            DiskAsk::new(
+                to.path().to_path_buf(),
+                state.clone(),
+                folder,
+                Box::new(move |_| Ok(free)),
+                500,
+                Box::new(move |offered| {
+                    asked.fetch_add(1, Ordering::SeqCst);
+                    assert_eq!((offered.files, offered.bytes), (2, 2000), "what is here is not asked for");
+                    all(offered)
+                }),
+            )
+        };
+        // 2000 and a margin of 500 do not fit in 2499.
+        assert_eq!(make(2499, asked.clone()).decide(&offered).await, Decision::Declined(Why::Space));
+        assert_eq!(asked.load(Ordering::SeqCst), 0, "the user is not bothered");
+        let Decision::Want(wanted) = make(2500, asked.clone()).decide(&offered).await else { panic!("a question was due") };
+        assert_eq!((wanted.len(), asked.load(Ordering::SeqCst)), (2, 1));
+        // A place that cannot be measured is asked as if there were room.
+        let mut unknown = DiskAsk::new(to.path().to_path_buf(), state.clone(), folder, Box::new(|_| Err(std::io::Error::other("no"))), 500, Box::new(all));
+        assert!(matches!(unknown.decide(&offered).await, Decision::Want(_)));
+    }
+}

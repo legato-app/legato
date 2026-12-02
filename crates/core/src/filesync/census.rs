@@ -140,7 +140,9 @@ fn stem(name: &str) -> String {
     name.rsplit_once('.').map_or(name, |(stem, _)| stem).to_lowercase()
 }
 
-fn nanos(meta: &Metadata) -> Option<i64> {
+/// The modification time as the census keeps it: nanoseconds since 1970. A file received is read back through this, never
+/// by the sender's word (a FAT disk rounds it).
+pub fn mtime_nanos(meta: &Metadata) -> Option<i64> {
     Some(match meta.modified().ok()?.duration_since(UNIX_EPOCH) {
         Ok(after) => i64::try_from(after.as_nanos()).ok()?,
         Err(before) => -i64::try_from(before.duration().as_nanos()).ok()?,
@@ -159,7 +161,7 @@ impl Run<'_> {
     /// One file, or None when it is no entry (a `.lrc` over `max_size`) or (the census incomplete) any of it can't be read.
     /// `meta` is the listing's own: on Windows it comes with the directory entry, no file is opened to tell it online only.
     fn entry(&mut self, path: &Path, rel: String, other_volume: bool, max_size: u64, meta: &Metadata) -> Option<Entry> {
-        let Some(mtime) = nanos(meta) else { return self.doubt() };
+        let Some(mtime) = mtime_nanos(meta) else { return self.doubt() };
         // Listed as a file, no file now (a folder or a link since): nothing may be concluded.
         if !meta.is_file() {
             return self.doubt();

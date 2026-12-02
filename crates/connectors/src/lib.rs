@@ -6,6 +6,7 @@ pub mod audd;
 pub mod deezer;
 pub mod devices;
 pub mod filemsg;
+pub mod filesdisk;
 pub mod files;
 pub mod filesxfer;
 pub mod discord;

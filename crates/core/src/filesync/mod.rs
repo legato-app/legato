@@ -5,9 +5,11 @@
 //! - `link`: `same_link`, the rule that files only go between two devices on one local link.
 //! - `names`: the name another device gives a file, made safe before anything is written under it.
 //! - `census`: the strict census of a watched folder, which says when it did not see all of it.
+//! - `place`: where a received file waits and where it lands.
 //! - `state`: `filesync.db`, what the sync remembers, in a file of its own (the library's schema is not touched).
 
 pub mod census;
 pub mod link;
 pub mod names;
+pub mod place;
 pub mod state;
