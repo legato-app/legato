@@ -15,6 +15,7 @@ import { askChoice } from '../../shared/ui/Ask'
 import { Button } from '../../shared/ui/Button'
 import { Led, RoundButton, Segmented, Toggle } from '../../shared/ui/controls'
 import { notifyError } from '../../app/notifyError'
+import { exportExtension } from './themeExport'
 
 
 /** Mini window drawn in the theme's own colors (and picture). */
@@ -156,10 +157,10 @@ function ThemeEditor({ id, onClose }: { id: string; onClose: () => void }) {
     }
   }
   const exportFile = async () => {
-    // The plain file by default: older versions of the app open that one only.
-    const choice = await askChoice({ title: tr('Save as a .theme file'), ok: tr('Save'), other: tr('Small file (.ltheme, needs an up-to-date Legato)') })
+    // The small file first (the owner, 2026-12-01); the plain one second, said to be the only one an older Legato opens.
+    const choice = await askChoice({ title: tr('Save the theme as a file'), ok: tr('Small file (.ltheme)'), other: tr('Plain file (.theme): the only one an older Legato opens') })
     if (!choice) return
-    const extension = choice === 'ok' ? 'theme' : 'ltheme'
+    const extension = exportExtension(choice)
     await saveFile({ defaultPath: `${t.name}.${extension}`, filters: [{ name: 'Legato theme', extensions: [extension] }] }, (path) => api.exportTheme(path, t)).then((name) => name && useStore.getState().notify(tr('Theme saved'), { kind: 'ok' }), notifyError)
   }
   const report = contrastReport(t)

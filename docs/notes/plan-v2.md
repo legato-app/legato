@@ -265,8 +265,12 @@ batch: the five lines down to "Back in the app"; the others after it.
       a 300 KB picture (`360df489`, slice 1 of 2).
   - [x] Slice 2: re-encode an opaque PNG to JPEG when smaller. Done 2026-11-30 (JPEG 85, in `.ltheme` only; CSS kept as
         written).
-  - [ ] `S` The export screen puts `.ltheme` first and `.theme` second (the owner, 2026-12-01), saying an older Legato
+  - [x] `S` The export screen puts `.ltheme` first and `.theme` second (the owner, 2026-12-01), saying an older Legato
         reads only `.theme` (`ThemeStudio.tsx:160`, today the other way round).
+        Done 2026-12-02 (not tried for real: the question not opened in the app, 17 locales by the model's own words).
+        `ThemeStudio.tsx` asks "Save the theme as a file" with "Small file (.ltheme)" as the first button and "Plain file
+        (.theme): the only one an older Legato opens" as the second (`themeExport.ts`). Decided alone (2026-12-02): the
+        old text "Small file (.ltheme, needs an up-to-date Legato)" is gone from the 19 locale files, the three new ones in.
 - [ ] `S` Study: playlists offline, legally, with no subscription. Never YouTube's, Spotify's or Apple's audio. Leads: the
       user's own files copied to the phone, their own server's files, freely licensed music.
 - [x] `S` Dragging an image from Discord shows a forbidden cursor on Windows: wry 0.57 accepts only real files. The
