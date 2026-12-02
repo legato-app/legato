@@ -87,8 +87,16 @@ the order; a line leaves only when it ships or the user drops it.
     the platform: Windows `IfType` 6 or 71 and hardware, Linux `/sys/class/net/<if>/type` 1 and not `tun`/`wg`/`docker`,
     macOS without `utun`, Android never cellular or VPN) and answers yes only when the interface that holds the socket's
     address is up, not point to point, Ethernet or Wi-Fi, and the peer is in its subnet; IPv4-mapped IPv6 is read as the
-    IPv4 it is; 100.64.0.0/10, itself, loopback and multicast are refused; link-local is on the link. Slice 2b still owes
-    `IP_TTL = 1`, `bind` before `connect`, and the adapter from `if-addrs`.
+    IPv4 it is; 100.64.0.0/10, itself, loopback and multicast are refused; link-local is on the link. The adapter from
+    `if-addrs` (and the platform's interface kinds) is still owed.
+  - Slice 2b done (2026-12-02, not tried for real: loopback and in-memory pipes only, no real interface list or adapter
+    yet, nothing in `src-tauri`): `crates/connectors/src/files.rs` (one SPAKE2 per connection from the pair key, HKDF
+    keys per direction, AES-256-GCM when both have it else ChaCha20-Poly1305 from ring, counter nonces, sealed `Done`,
+    cuts, a control token for the flows, `IP_TTL` and hop limit 1, bind before connect, `same_link` asked again on both
+    ends through the caller's interface list; `Hello::Files`, `Intro.files`), `filemsg.rs` (the control messages, every
+    limit checked on read) and `filesxfer.rs` (sender and receiver over `Source`, `Sink`, `Ask`, `Flows`: pings, phase
+    deadlines, up to 4 flows, resume from the kept offset, Got/Bad, Cancel, a bounded offer). Not done: the real
+    `Source`/`Sink`, the question to the user, `Flows` over TCP, the interface adapter.
   - For slice 3a (Opus): the receiver checks names already on the disk without case (NTFS's table is not
     `to_lowercase`: `ſ`), always `create_new` with a rename on `AlreadyExists`; every name comparison between devices goes
     through NFC on both sides (the census keeps a Mac's NFD name as it is); after a reception the mtime is read back from
