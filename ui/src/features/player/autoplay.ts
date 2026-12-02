@@ -1,4 +1,5 @@
 import { djMore } from './autoDj'
+import './shuffleRedraw'
 import { similarForQueue } from './radio'
 import { onQueueEnd, usePlayer } from './store'
 

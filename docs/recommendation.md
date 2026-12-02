@@ -108,6 +108,14 @@ over the list, at most 10 (an artist with a sixth of the list comes back every 5
 each place takes the first song of the next 60 whose artist is far enough. Songs heard in the last 24 h and rated 1-2 after all
 the others, spread the same way. `Math.random` only through an injected `rand` (tests pass a seeded one). The "Smart shuffle"
 setting keeps its place: off = plain random order; the taste store not loaded yet = artists spread, unweighted.
+
+Turning Shuffle on also draws the songs still to come again, where the queue is no list of its own (a radio, a mix, an
+artist walk, the Auto-DJ, a search, anything with no place: `redrawsOnShuffle`): the app's own songs after the current one,
+up to 30, are replaced by others than those shown (`similarForQueue`, which leaves out what the queue holds). A playlist, an
+album, an artist's songs and Songs (the whole library) keep theirs, only reordered. The song playing, what was played and what
+the user queued are never touched. One ask, no loop: when nothing new can be had (offline, a refusal) the queue is only
+reordered. Shuffle off takes the drawn songs that have not played out again and the ones they replaced come back
+(`shuffleRedraw.ts`).
 Cost: 10 000 songs, the whole shuffle about 11 ms (was 27).
 
 ## In the session

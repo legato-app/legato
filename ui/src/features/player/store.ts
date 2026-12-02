@@ -167,6 +167,9 @@ const remoteIds = new Map<string, number>()
 let queueEnd: (() => Promise<boolean>) | null = null
 /** Called when Up next runs out by itself; true = songs were added, playback goes on. */
 export const onQueueEnd = (fn: () => Promise<boolean>) => void (queueEnd = fn)
+/** Called after the user turned Shuffle on or off, with the play order from before (shuffleRedraw.ts). */
+let shuffleToggled: ((before: { order: number[]; index: number }) => void) | null = null
+export const onShuffleToggle = (fn: (before: { order: number[]; index: number }) => void) => void (shuffleToggled = fn)
 /** A run-out's ask in flight; the step right after its answer (that one never asks again). */
 let asking = false
 let again = false
@@ -755,6 +758,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     // Gapless local run queued in list order: engine keeps current only, store picks what's next.
     if (!shuffle) endRun()
     set({ shuffle: !shuffle, order: keepQueued(shuffleOrder(get(), list, index, !shuffle), order, index, added) })
+    shuffleToggled?.({ order, index })
   },
 
   cycleRepeat() {

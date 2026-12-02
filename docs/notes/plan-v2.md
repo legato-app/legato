@@ -131,7 +131,7 @@ the order; a line leaves only when it ships or the user drops it.
         that reads nothing takes its songs out of the library).
   - [ ] Both stay changeable in Settings › Accounts › Local files; the folders already picked stay as they are; the same
         choice in the welcome (`WaysIn`). Where files received from another device go: a folder the user can change.
-- [ ] `M` Shuffle also changes the songs proposed, not only their order, when the queue isn't a playlist's or an artist's
+- [x] `M` Shuffle also changes the songs proposed, not only their order, when the queue isn't a playlist's or an artist's
       (the owner, 2026-12-01). Today, read in the code: turning it on only makes a new order of the same list
       (`store.ts:754`, `shuffleOrder`). The place is known (`fromKind`, `fromLabel.ts`): playlist and artist keep their own
       songs, reordered as today. Elsewhere (radio, mix, autoplay, songs, search), the proposed songs still to come are
@@ -139,6 +139,12 @@ the order; a line leaves only when it ships or the user drops it.
       themself (`keepQueued`). Off: the order and the songs from before come back. No refresh in a loop (`searchpace`):
       when no new song can be had (offline, a refusal), a reorder only. Decided alone, easiest to undo: an album counts
       as a playlist, and Songs (the whole library) keeps its songs. Tests beside `queue.ts` for each kind of place.
+      Done 2026-12-02 (not tried for real: tests on the store with a mocked source of songs, never in the app or with the
+      real recommendations). `player/shuffleRedraw.ts` (hooked by `onShuffleToggle`), the rules in `redrawPlan.ts`
+      (playlist, album, artist and Songs keep their songs; radio, mix, walk, Auto-DJ and a queue with no place draw again,
+      up to 30 at once, one ask, none in a loop); `docs/recommendation.md` › Shuffle. Decided alone (2026-12-02): a queue
+      with no place (a search, a dropped file) counts as one that draws again; the songs drawn have no weight of their own
+      (they go through the same shuffle order as the rest); off removes the drawn songs that did not play.
 - [x] `S` A folder the scan can't read no longer drops its songs (2026-12-02, not tried for real: no unplugged drive
       tried). `local::scan_read` also returns the folders it could not read (a root or any subfolder, any error; a root
       gone, an unplugged drive, counts; a file dropped alone and gone from a folder still there doesn't);
