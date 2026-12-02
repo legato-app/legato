@@ -179,11 +179,17 @@ impl ReadState {
 
     /// See `Reader::recv`.
     async fn recv<'a, R: AsyncRead + Unpin>(&'a mut self, io: &mut R) -> Result<Option<&'a [u8]>> {
+        let idle = self.idle;
+        self.recv_within(io, idle).await
+    }
+
+    /// See `Reader::recv_within`.
+    async fn recv_within<'a, R: AsyncRead + Unpin>(&'a mut self, io: &mut R, idle: Duration) -> Result<Option<&'a [u8]>> {
         ensure!(!self.dead, DEAD);
         if self.got_done {
             return Ok(None);
         }
-        let plain = match self.read_and_open(io).await {
+        let plain = match self.read_and_open(io, idle).await {
             Ok(plain) => plain,
             Err(error) => {
                 self.dead = true;
@@ -205,15 +211,19 @@ impl ReadState {
 
     /// One frame read whole and opened in `buf`: the plaintext's length. Cancel-safe up to the opening: what was read is
     /// kept in `have`, and a call that comes after a dropped one reads on.
-    async fn read_and_open<R: AsyncRead + Unpin>(&mut self, io: &mut R) -> Result<usize> {
+    async fn read_and_open<R: AsyncRead + Unpin>(&mut self, io: &mut R, idle: Duration) -> Result<usize> {
         if self.target == 0 {
             self.buf.clear();
             self.buf.resize(4, 0);
             (self.have, self.target) = (0, 4);
+            // A new wait begins now: the time spent between two frames (a disk that hashes, a user who thinks) is not
+            // silence. Calls dropped and made again within one wait keep this start, so a faster heartbeat still sees a
+            // peer that went.
+            self.last_byte = tokio::time::Instant::now();
         }
         loop {
             while self.have < self.target {
-                self.have += read_some(io, &mut self.buf[self.have..self.target], &mut self.last_byte, self.idle).await?;
+                self.have += read_some(io, &mut self.buf[self.have..self.target], &mut self.last_byte, idle).await?;
             }
             if self.target > 4 {
                 break;
@@ -365,6 +375,12 @@ impl<R: AsyncRead + Unpin> Reader<R> {
     /// The next message, or None once the other side said `Done`. As `Channel::recv`; cancel-safe.
     pub async fn recv(&mut self) -> Result<Option<&[u8]>> {
         self.state.recv(&mut self.io).await
+    }
+
+    /// `recv`, with `idle` as the silence that is a cut for this wait instead of the usual 10 s: for the one that waits on
+    /// a peer who may be busy with something other than the network.
+    pub async fn recv_within(&mut self, idle: Duration) -> Result<Option<&[u8]>> {
+        self.state.recv_within(&mut self.io, idle).await
     }
 }
 
@@ -839,6 +855,41 @@ mod tests {
         };
         let error = timeout(Duration::from_secs(1), waiting).await.expect("a silent peer was never seen as cut").unwrap_err();
         assert!(error.is::<Cut>(), "{error}");
+    }
+
+    #[tokio::test]
+    async fn time_spent_between_two_frames_is_not_silence() {
+        // The reader is busy for longer than the limit (a disk that hashes), then waits for the next frame: the wait starts
+        // when it begins, and the frame that comes 50 ms later is read, not cut.
+        let (mut a, mut b) = linked(Cipher::ChaCha);
+        b.read.idle = Duration::from_millis(100);
+        a.send(b"one").await.unwrap();
+        assert_eq!(b.recv().await.unwrap(), Some(&b"one"[..]));
+        tokio::time::sleep(Duration::from_millis(250)).await;
+        let late = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            a.send(b"two").await.unwrap();
+            a
+        });
+        assert_eq!(b.recv().await.unwrap(), Some(&b"two"[..]));
+        late.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn recv_within_waits_the_silence_it_is_given() {
+        let (a, b) = linked(Cipher::ChaCha);
+        let (mut reader, _) = b.split();
+        let (_, mut writer) = a.split();
+        let slow = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            writer.send(b"late").await.unwrap();
+            writer
+        });
+        assert_eq!(reader.recv_within(Duration::from_secs(5)).await.unwrap(), Some(&b"late"[..]));
+        slow.await.unwrap();
+        // And the limit it is given is a cut.
+        let error = reader.recv_within(Duration::from_millis(50)).await.unwrap_err();
+        assert!(error.is::<Cut>());
     }
 
     #[tokio::test]

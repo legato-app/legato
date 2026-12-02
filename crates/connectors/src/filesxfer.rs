@@ -54,7 +54,8 @@ pub struct Settings {
     /// Less than `stall_bytes` of progress in this long is a stalled transfer: `Cancel { network }`.
     pub stall: Duration,
     pub stall_bytes: u64,
-    /// What the receiver holds of an offer (the paths and hashes of its pages) before it declines as busy.
+    /// What the receiver holds of an offer (the paths and hashes of its pages, as an estimate: the entries and the lists
+    /// made from them weigh twice what the pages did) before it declines as busy.
     pub offer_bytes: u64,
 }
 
@@ -70,7 +71,7 @@ impl Default for Settings {
             decision_wait: Duration::from_secs(15 * 60),
             stall: Duration::from_secs(2 * 60),
             stall_bytes: 4096,
-            offer_bytes: 64 << 20,
+            offer_bytes: 32 << 20,
         }
     }
 }
@@ -386,22 +387,25 @@ where
             Event::End => bail!(Cut),
         }
     }
+    let sent = Arc::new(AtomicU64::new(0));
     let flows = Arc::new(Mutex::new(flows));
     let wanted = Arc::new(wanted);
     let mut slots = JoinSet::new();
     for _ in 0..wanted.len().min(settings.flows) {
-        slots.spawn(serving(flows.clone(), offered.clone(), wanted.clone(), source.clone()));
+        slots.spawn(serving(flows.clone(), offered.clone(), wanted.clone(), source.clone(), sent.clone(), settings.stall));
     }
-    // The receiver says its progress while bytes move: less than `stall_bytes` in `stall` is a transfer that has stopped.
-    let (mut window, mut seen, mut window_seen) = (Instant::now(), 0u64, 0u64);
+    // Less than `stall_bytes` really sent in `stall` is a transfer that has stopped (what the receiver says of its progress
+    // is its word, not a measure).
+    let (mut window, mut window_seen) = (Instant::now(), 0u64);
     loop {
         let Some(event) = next_by(&mut control, &mut cancel, window + settings.stall).await? else {
-            if seen.saturating_sub(window_seen) < settings.stall_bytes {
+            let now = sent.load(Ordering::Relaxed);
+            if now.saturating_sub(window_seen) < settings.stall_bytes {
                 report.cancelled = Some(give_up(control).await);
                 slots.abort_all();
                 return Ok(report);
             }
-            (window, window_seen) = (Instant::now(), seen);
+            (window, window_seen) = (Instant::now(), now);
             continue;
         };
         match event {
@@ -413,7 +417,7 @@ where
             }
             Event::Message(Message::Got { hash }) => report.got.push(hash),
             Event::Message(Message::Bad { hash }) => report.bad.push(hash),
-            Event::Message(Message::Progress { bytes, .. }) => seen = bytes,
+            Event::Message(Message::Progress { .. }) => {}
             Event::Message(_) => bail!("Unexpected message"),
             // The receiver is done: its flows are finished, its last Got is in.
             Event::End => break,
@@ -425,23 +429,25 @@ where
 }
 
 /// One slot of the sender: flow after flow, each served until the receiver finishes it or it is cut.
-async fn serving<S, F>(flows: Arc<Mutex<F>>, offered: Arc<HashMap<String, Entry>>, wanted: Arc<HashSet<String>>, source: Arc<dyn Source>)
+async fn serving<S, F>(flows: Arc<Mutex<F>>, offered: Arc<HashMap<String, Entry>>, wanted: Arc<HashSet<String>>, source: Arc<dyn Source>, sent: Arc<AtomicU64>, stall: Duration)
 where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     F: Flows<S>,
 {
     loop {
         let Ok(flow) = flows.lock().await.next().await else { return };
-        let _ = serve(flow, &offered, &wanted, &*source).await;
+        let _ = serve(flow, &offered, &wanted, &*source, &sent, stall).await;
     }
 }
 
 /// Answers the `Get`s of one flow until the receiver finishes it.
-async fn serve<S: AsyncRead + AsyncWrite + Unpin>(flow: Channel<S>, offered: &HashMap<String, Entry>, wanted: &HashSet<String>, source: &dyn Source) -> Result<()> {
+async fn serve<S: AsyncRead + AsyncWrite + Unpin>(flow: Channel<S>, offered: &HashMap<String, Entry>, wanted: &HashSet<String>, source: &dyn Source, sent: &AtomicU64, stall: Duration) -> Result<()> {
     let (mut reader, mut writer) = flow.split();
     let mut block = vec![0u8; FRAME_MAX];
     loop {
-        let Some(raw) = reader.recv().await? else { return writer.finish().await };
+        // The receiver may be busy for a long time before it asks (it reads again what it kept of a file, from a slow card):
+        // a wait for the next Get is a stall's worth, not the network's 10 s.
+        let Some(raw) = reader.recv_within(stall).await? else { return writer.finish().await };
         let Message::Get { hash, offset } = Message::decode(raw)? else { bail!("Expected a Get") };
         // Only a hash of the last offer, never a path.
         let entry = offered.get(&hash).ok_or_else(|| anyhow!("A file that was not offered"))?;
@@ -458,6 +464,7 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(flow: Channel<S>, offered: &Ha
             match file.read(&mut block[..wanted]).await {
                 Ok(read) if read > 0 => {
                     writer.send(&block[..read]).await?;
+                    sent.fetch_add(read as u64, Ordering::Relaxed);
                     left -= read as u64;
                 }
                 // The file ended early, or cannot be read: it changed since it was offered. Stop cleanly: the receiver
@@ -497,11 +504,18 @@ struct Part {
 struct Progress {
     files: AtomicU32,
     bytes: AtomicU64,
+    /// Bytes read again to check a kept part: work, not transfer, but not a stall either.
+    rehashed: AtomicU64,
 }
 
 impl Progress {
     fn now(&self) -> (u32, u64) {
         (self.files.load(Ordering::Relaxed), self.bytes.load(Ordering::Relaxed))
+    }
+
+    /// Everything that moved: received and read again.
+    fn moved(&self) -> u64 {
+        self.bytes.load(Ordering::Relaxed).saturating_add(self.rehashed.load(Ordering::Relaxed))
     }
 }
 
@@ -637,7 +651,7 @@ where
                 None => break,
             },
             () = sleep_until(window + settings.stall) => {
-                let now = progress.now().1;
+                let now = progress.moved();
                 if now.saturating_sub(window_bytes) < settings.stall_bytes {
                     slots.abort_all();
                     report.cancelled = Some(give_up(control).await);
@@ -768,6 +782,7 @@ async fn fetch<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(entry: &Entry, reade
                 break;
             }
             hasher.update(&block[..read]);
+            progress.rehashed.fetch_add(read as u64, Ordering::Relaxed);
             left -= read as u64;
         }
         if left == 0 {
@@ -986,13 +1001,37 @@ pub(crate) mod tests {
         cut_after: Option<(usize, Arc<AtomicBool>)>,
         /// Once this many bytes are written, one write fails like this.
         fail: Option<(usize, std::io::ErrorKind)>,
+        /// Starting a file that has a kept part takes this long, and reading it again 20 ms or so a block.
+        begin_delay: Duration,
+        slow_prefix: Duration,
     }
 
     #[async_trait]
     impl Sink for Memory {
         async fn begin(&mut self, entry: &Entry) -> Result<Begun> {
             let kept = self.partial.get(&entry.hash).cloned().unwrap_or_default();
-            Ok(Begun { kept: kept.len() as u64, prefix: (!kept.is_empty()).then(|| Box::new(Cursor::new(kept)) as Box<dyn AsyncRead + Send + Unpin>) })
+            if !kept.is_empty() && !self.begin_delay.is_zero() {
+                sleep(self.begin_delay).await;
+            }
+            let prefix: Option<Box<dyn AsyncRead + Send + Unpin>> = if kept.is_empty() {
+                None
+            } else if self.slow_prefix.is_zero() {
+                Some(Box::new(Cursor::new(kept.clone())))
+            } else {
+                // Read again from a slow card: 8 KiB, then a pause.
+                let (mut writer, reader) = duplex(8192);
+                let (pace, bytes) = (self.slow_prefix, kept.clone());
+                tokio::spawn(async move {
+                    for chunk in bytes.chunks(8192) {
+                        if writer.write_all(chunk).await.is_err() {
+                            return;
+                        }
+                        sleep(pace).await;
+                    }
+                });
+                Some(Box::new(reader))
+            };
+            Ok(Begun { kept: kept.len() as u64, prefix })
         }
 
         async fn write(&mut self, hash: &str, bytes: &[u8]) -> Result<()> {
@@ -1426,6 +1465,80 @@ pub(crate) mod tests {
         let _ = timeout(Duration::from_secs(2), send(rig.sender_control, sender_flows, entries, disk.clone(), ra, fast())).await;
         assert!(disk.asked.lock().unwrap().is_empty(), "the file was never opened");
         hostile.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_resume_whose_kept_part_takes_longer_than_the_silence_limit_to_read_still_resumes() {
+        // The flows are cut for 150 ms of silence. The receiver reads its kept part again for 400 ms before it asks, so the
+        // sender waits for a Get longer than that, and the receiver's own wait for the answer starts when it asked.
+        let (entries, disk, by_hash) = library(1, |_| 700_000);
+        let hash = entries[0].hash.clone();
+        let mut rig = session(2);
+        for channel in rig.sender_flows.channels.iter_mut().chain(rig.receiver_flows.channels.iter_mut()) {
+            channel.set_idle(Duration::from_millis(150));
+        }
+        let flow_cut = rig.cuts[0].clone();
+        let (_a, ra) = never();
+        let (_b, rb) = never();
+        let memory = Memory { cut_after: Some((300_000, flow_cut)), begin_delay: Duration::from_millis(400), ..Memory::default() };
+        let out = run(rig, entries, disk.clone(), memory, wants(&entries_of(&hash)), fast(), (ra, rb)).await;
+        let received = out.received.unwrap();
+        assert_eq!((received.got.clone(), received.failed.len()), (vec![hash.clone()], 0), "a resume that outlasts the silence limit is not five cuts");
+        assert!(disk.asked.lock().unwrap()[1].1 >= 300_000);
+        assert_eq!(out.sink.lock().await.done[&hash], by_hash[&hash]);
+    }
+
+    fn entries_of(hash: &str) -> Vec<Entry> {
+        vec![Entry { hash: hash.to_string(), size: 0, path: String::new() }]
+    }
+
+    #[tokio::test]
+    async fn the_sender_counts_what_it_sends_and_not_what_the_receiver_says_it_received() {
+        let (entries, disk, _) = library(1, |_| 100_000);
+        let hash = entries[0].hash.clone();
+        let rig = session(1);
+        let (_a, ra) = never();
+        // A receiver that asks for the file, never opens a flow, and reports more and more progress.
+        let liar = tokio::spawn(async move {
+            let (mut reader, mut writer) = rig.receiver_control.split();
+            let _ = reader.recv().await;
+            writer.send(&Message::Want { hashes: vec![hash] }.encode().unwrap()).await.unwrap();
+            writer.send(&Message::WantEnd { files: 1, bytes: 100_000 }.encode().unwrap()).await.unwrap();
+            for step in 1..200u64 {
+                if writer.send(&Message::Progress { files: 0, bytes: step * 50_000 }.encode().unwrap()).await.is_err() {
+                    return;
+                }
+                sleep(Duration::from_millis(20)).await;
+            }
+        });
+        let settings = Settings { stall: Duration::from_millis(200), stall_bytes: 1000, ..fast() };
+        let started = Instant::now();
+        let report = send(rig.sender_control, rig.sender_flows, entries, disk, ra, settings).await.unwrap();
+        assert_eq!(report.cancelled, Some(Cancelled { why: Stopped::Network, by_peer: false }), "its word is not a measure");
+        assert!(started.elapsed() < Duration::from_secs(3));
+        liar.abort();
+    }
+
+    #[tokio::test]
+    async fn bytes_read_again_to_check_a_kept_part_are_progress_for_the_stall() {
+        let (entries, disk, by_hash) = library(1, |_| 700_000);
+        let hash = entries[0].hash.clone();
+        let rig = session(2);
+        let flow_cut = rig.cuts[0].clone();
+        let memory = Memory { cut_after: Some((300_000, flow_cut)), slow_prefix: Duration::from_millis(20), ..Memory::default() };
+        let sink = Arc::new(Mutex::new(memory));
+        let dynamic: Arc<Mutex<dyn Sink>> = sink.clone();
+        let (_a, ra) = never();
+        let (_b, rb) = never();
+        let mut user = wants(&entries);
+        // The receiver's window is short, the sender's is not: a rehash is work, and the sender's measure is its own.
+        let short = Settings { stall: Duration::from_millis(100), stall_bytes: 10_000, ..fast() };
+        let both = async { tokio::join!(send(rig.sender_control, rig.sender_flows, entries, disk, ra, fast()), receive(rig.receiver_control, rig.receiver_flows, &mut user, dynamic, rb, short)) };
+        let (sent, received) = tokio::time::timeout(Duration::from_secs(20), both).await.expect("never ended");
+        let received = received.unwrap();
+        assert_eq!(received.got, vec![hash.clone()], "{:?}", received.cancelled);
+        assert!(sent.is_ok());
+        assert_eq!(sink.lock().await.done[&hash], by_hash[&hash]);
     }
 
     #[tokio::test]
