@@ -33,9 +33,11 @@ fn measure(path: &Path) -> io::Result<(u64, u64)> {
     }
     // SAFETY: the call succeeded, so it filled the whole struct in.
     let stat = unsafe { stat.assume_init() };
-    // The field widths differ by system (u32 or u64): everything is widened first.
-    let block = u64::from(stat.f_frsize).max(1);
-    Ok((u64::from(stat.f_bavail).saturating_mul(block), u64::from(stat.f_blocks).saturating_mul(block)))
+    // The fields are u32 on 32-bit targets (Android's armv7, i686) and u64 on 64-bit ones: `as u64` is right on both, where
+    // `u64::from` is a needless conversion on the 64-bit ones (clippy).
+    #[allow(clippy::unnecessary_cast, clippy::useless_conversion)]
+    let (block, available, blocks) = ((stat.f_frsize as u64).max(1), stat.f_bavail as u64, stat.f_blocks as u64);
+    Ok((available.saturating_mul(block), blocks.saturating_mul(block)))
 }
 
 #[cfg(windows)]
