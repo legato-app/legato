@@ -113,10 +113,19 @@ pub fn real() -> Probe<'static> {
     Probe { list: &|dir| fs::read_dir(dir), hash: &hash_file, online_only: &recalled_online, volume: &volume_of }
 }
 
-/// What the system keeps in a folder that is not the user's music: bins, trash, partial files, our own marker.
-fn skipped(name: &str) -> bool {
+/// What the system keeps in a folder that is not the user's music: bins, trash, partial files, our own marker, what a
+/// Mac writes beside every file (`._Song.mp3`) and in a disk's root, a disk's `lost+found` and a card's folders no app
+/// may read (they would leave the census incomplete for good). `inside` is the folder's path under the root.
+fn skipped(name: &str, inside: &str) -> bool {
     let name = name.to_lowercase();
-    matches!(name.as_str(), "$recycle.bin" | "system volume information" | ".trash" | ".legato.id")
+    // Android's own folders, at the top of a card only: below another folder they are the user's.
+    if inside.eq_ignore_ascii_case("android/") && matches!(name.as_str(), "data" | "obb") {
+        return true;
+    }
+    matches!(
+        name.as_str(),
+        "$recycle.bin" | "system volume information" | ".trash" | ".legato.id" | "lost+found" | ".trashes" | ".spotlight-v100" | ".fseventsd" | ".temporaryitems" | "lost.dir"
+    ) || name.starts_with("._")
         || name.starts_with(".trash-")
         || name.starts_with(".trashed-")
         || name.starts_with(".pending-")
@@ -147,14 +156,18 @@ struct Run<'a> {
 }
 
 impl Run<'_> {
-    /// One file, or None (and the census incomplete) when any of it can't be read. `max_size`: a bigger file is no entry.
-    fn entry(&mut self, path: &Path, rel: String, other_volume: bool, max_size: u64) -> Option<Entry> {
-        let Ok(meta) = fs::symlink_metadata(path) else { return self.doubt() };
-        let Some(mtime) = nanos(&meta) else { return self.doubt() };
-        if !meta.is_file() || meta.len() > max_size {
+    /// One file, or None when it is no entry (a `.lrc` over `max_size`) or (the census incomplete) any of it can't be read.
+    /// `meta` is the listing's own: on Windows it comes with the directory entry, no file is opened to tell it online only.
+    fn entry(&mut self, path: &Path, rel: String, other_volume: bool, max_size: u64, meta: &Metadata) -> Option<Entry> {
+        let Some(mtime) = nanos(meta) else { return self.doubt() };
+        // Listed as a file, no file now (a folder or a link since): nothing may be concluded.
+        if !meta.is_file() {
+            return self.doubt();
+        }
+        if meta.len() > max_size {
             return None;
         }
-        let online_only = (self.probe.online_only)(path, &meta);
+        let online_only = (self.probe.online_only)(path, meta);
         let remembered = self.known.get(&rel).filter(|known| known.size == meta.len() && known.mtime == mtime).and_then(|known| known.hash.clone());
         let hash = match remembered {
             Some(hash) => Some(hash),
@@ -191,7 +204,7 @@ impl Run<'_> {
                 self.complete = false;
                 continue;
             };
-            if skipped(&name) {
+            if skipped(&name, prefix) {
                 continue;
             }
             let Ok(kind) = item.file_type() else {
@@ -205,25 +218,32 @@ impl Run<'_> {
             let rel = format!("{prefix}{name}");
             if kind.is_dir() {
                 folders.push((item, rel));
-            } else if kind.is_file() && is_audio(&item.path()) {
-                songs.push((item.path(), name, rel));
-            } else if kind.is_file() && is_lyrics(&name) {
-                lyrics.push((item.path(), name, rel));
+            } else if kind.is_file() && (is_audio(&item.path()) || is_lyrics(&name)) {
+                let Ok(meta) = item.metadata() else {
+                    self.complete = false;
+                    continue;
+                };
+                let found = (item.path(), name, rel, meta);
+                if is_audio(&found.0) {
+                    songs.push(found);
+                } else {
+                    lyrics.push(found);
+                }
             }
         }
         songs.sort_by(|a, b| a.2.cmp(&b.2));
         let mut here: Vec<(String, String)> = Vec::new();
-        for (path, name, rel) in songs {
-            if let Some(entry) = self.entry(&path, rel.clone(), other_volume, u64::MAX) {
+        for (path, name, rel, meta) in songs {
+            if let Some(entry) = self.entry(&path, rel.clone(), other_volume, u64::MAX, &meta) {
                 here.push((stem(&name), rel));
                 self.files.push(entry);
             }
         }
         // A `.lrc` travels with the audio file of the same name beside it, and only then.
-        for (path, name, rel) in lyrics {
+        for (path, name, rel, meta) in lyrics {
             let Some((_, song)) = here.iter().find(|(song_stem, _)| *song_stem == stem(&name)) else { continue };
             let song = song.clone();
-            if let Some(mut entry) = self.entry(&path, rel, other_volume, MAX_LYRICS) {
+            if let Some(mut entry) = self.entry(&path, rel, other_volume, MAX_LYRICS, &meta) {
                 entry.lyrics_of = Some(song);
                 self.files.push(entry);
             }
@@ -332,6 +352,42 @@ mod tests {
         write(dir.path(), "Album/real.mp3", b"y");
         let found = census(dir.path(), &HashMap::new(), &real());
         assert_eq!((found.complete, rels(&found)), (true, vec!["Album/real.mp3"]));
+    }
+
+    #[test]
+    fn what_a_mac_a_disk_or_a_card_keeps_in_its_folders_is_not_the_music() {
+        let dir = tempfile::tempdir().unwrap();
+        for rel in [
+            "Album/._Song.mp3",
+            "lost+found/a.mp3",
+            ".Trashes/501/b.mp3",
+            ".Spotlight-V100/c.mp3",
+            ".fseventsd/d.mp3",
+            ".TemporaryItems/e.mp3",
+            "LOST.DIR/f.mp3",
+            "Android/data/app/g.mp3",
+            "Android/obb/h.mp3",
+        ] {
+            write(dir.path(), rel, b"x");
+        }
+        // Android's own folders only at the top: below another folder they are the user's.
+        write(dir.path(), "Other/Android/data/i.mp3", b"y");
+        write(dir.path(), "Android/Music/j.mp3", b"z");
+        write(dir.path(), "Album/real.mp3", b"w");
+        let found = census(dir.path(), &HashMap::new(), &real());
+        assert_eq!((found.complete, rels(&found)), (true, vec!["Album/real.mp3", "Android/Music/j.mp3", "Other/Android/data/i.mp3"]));
+    }
+
+    #[test]
+    fn a_file_that_turned_into_a_folder_before_it_was_read_is_a_doubt() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir(dir.path().join("was-a-file.mp3")).unwrap();
+        let probe = real();
+        let mut run = Run { probe: &probe, known: &HashMap::new(), root_volume: None, files: Vec::new(), complete: true };
+        let path = dir.path().join("was-a-file.mp3");
+        let meta = fs::symlink_metadata(&path).unwrap();
+        assert!(run.entry(&path, "was-a-file.mp3".into(), false, u64::MAX, &meta).is_none());
+        assert!(!run.complete, "not a file any more: nothing may be concluded");
     }
 
     #[test]

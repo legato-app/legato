@@ -2,12 +2,13 @@
 //! would make files "that were there" look gone, the state is per machine where the library is per profile, and a
 //! migration would stop a return to an older Legato for a feature that is off by default.
 //!
-//! A file that is lost, unreadable, foreign or newer than this version is set aside (renamed, never deleted) and a new
-//! one started with no base: no pair has a base, so no deletion can follow. The doubt never deletes.
+//! A file that is unreadable or foreign is set aside (renamed with its journal files, never deleted) and a new one started
+//! with no base: no pair has a base, so no deletion can follow. A file a newer Legato wrote stays where it is, untouched
+//! (`Opened::Newer`), and the file sync stays off here. The doubt never deletes.
 
 use super::census::{Census, Known};
 use anyhow::{Context, Result};
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -41,34 +42,73 @@ pub struct State {
     pub set_aside: Option<PathBuf>,
 }
 
-/// The connection when the file at `path` is a version-1 state that reads; None when it is anything else.
-fn usable(path: &Path) -> Option<Connection> {
-    let db = Connection::open(path).ok()?;
-    let version: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0)).ok()?;
-    let tables: i64 = db.query_row("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('folder', 'file', 'gone', 'base', 'kept', 'readded', 'part')", [], |row| row.get(0)).ok()?;
-    let checked: String = db.query_row("PRAGMA quick_check", [], |row| row.get(0)).ok()?;
-    (version == VERSION && tables == TABLES.len() as i64 && checked == "ok").then_some(db)
+/// What is at `path`: a state this code can use, one a newer Legato wrote, or anything else.
+enum Found {
+    Ready(Connection),
+    Newer(i64),
+    Unusable,
 }
 
-/// `name.aside-1`, `name.aside-2`...: the first that is free, so an earlier set-aside file is never replaced.
-fn aside_path(path: &Path) -> PathBuf {
+fn inspect(path: &Path) -> Found {
+    // Read only, to tell a newer file before anything could touch it (a hot journal would be rolled back by a writer).
+    let version: Option<i64> = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).ok().and_then(|db| db.query_row("PRAGMA user_version", [], |row| row.get(0)).ok());
+    match version {
+        Some(version) if version > VERSION => return Found::Newer(version),
+        Some(version) if version == VERSION => {}
+        _ => return Found::Unusable,
+    }
+    let ready = || -> Option<Connection> {
+        let db = Connection::open(path).ok()?;
+        let tables: i64 = db.query_row("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('folder', 'file', 'gone', 'base', 'kept', 'readded', 'part')", [], |row| row.get(0)).ok()?;
+        let checked: String = db.query_row("PRAGMA quick_check", [], |row| row.get(0)).ok()?;
+        (tables == TABLES.len() as i64 && checked == "ok").then_some(db)
+    };
+    ready().map_or(Found::Unusable, Found::Ready)
+}
+
+/// The files SQLite keeps beside the database: a hot journal left there would be applied to a new file of the same name.
+const SIDECARS: [&str; 3] = ["-journal", "-wal", "-shm"];
+
+/// `.aside-1`, `.aside-2`...: the first suffix free for the file and its sidecars, so an earlier set-aside file is never
+/// replaced.
+fn aside_suffix(path: &Path) -> String {
     let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-    (1..).map(|n| path.with_file_name(format!("{name}.aside-{n}"))).find(|candidate| !candidate.exists()).unwrap_or_default()
+    let taken = |n: usize| ["", "-journal", "-wal", "-shm"].iter().any(|sidecar| path.with_file_name(format!("{name}{sidecar}.aside-{n}")).exists());
+    format!(".aside-{}", (1..).find(|n| !taken(*n)).unwrap_or_default())
+}
+
+/// What `State::open` found.
+pub enum Opened {
+    Ready(State),
+    /// A newer Legato wrote the file: it stays where it is, untouched, and the file sync stays off in this version.
+    Newer { version: i64 },
 }
 
 impl State {
-    /// The state at `path`: created when there is none, opened when it is a version-1 file that reads, else set aside
+    /// The state at `path`: created when there is none, opened when it is a version-1 file that reads, left alone
+    /// (`Opened::Newer`) when a newer Legato wrote it, else (corrupt, foreign) set aside with its journal files
     /// (`set_aside` says where) and a new one created with no base.
-    pub fn open(path: &Path) -> Result<State> {
+    pub fn open(path: &Path) -> Result<Opened> {
         let mut set_aside = None;
         let existing = if path.exists() {
-            let db = usable(path);
-            if db.is_none() {
-                let aside = aside_path(path);
-                std::fs::rename(path, &aside).with_context(|| format!("setting aside {}", path.display()))?;
-                set_aside = Some(aside);
+            match inspect(path) {
+                Found::Newer(version) => return Ok(Opened::Newer { version }),
+                Found::Ready(db) => Some(db),
+                Found::Unusable => {
+                    let suffix = aside_suffix(path);
+                    let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+                    for sidecar in SIDECARS {
+                        let from = path.with_file_name(format!("{name}{sidecar}"));
+                        if from.exists() {
+                            std::fs::rename(&from, path.with_file_name(format!("{name}{sidecar}{suffix}"))).with_context(|| format!("setting aside {}", from.display()))?;
+                        }
+                    }
+                    let aside = path.with_file_name(format!("{name}{suffix}"));
+                    std::fs::rename(path, &aside).with_context(|| format!("setting aside {}", path.display()))?;
+                    set_aside = Some(aside);
+                    None
+                }
             }
-            db
         } else {
             None
         };
@@ -80,7 +120,7 @@ impl State {
                 db
             }
         };
-        Ok(State { db, set_aside })
+        Ok(Opened::Ready(State { db, set_aside }))
     }
 
     /// The folder at `path`, new (with a token of its own) when the state has not seen it.
@@ -122,20 +162,39 @@ impl State {
 mod tests {
     use super::super::census::{Entry, census, real};
     use super::*;
+    use sha2::{Digest, Sha256};
+
+    const FIXTURE: &str = include_str!("fixture_v1.sql");
 
     fn version_of(path: &Path) -> i64 {
         Connection::open(path).unwrap().query_row("PRAGMA user_version", [], |row| row.get(0)).unwrap()
+    }
+
+    /// The state at `path`, which must be usable.
+    fn ready(path: &Path) -> State {
+        match State::open(path).unwrap() {
+            Opened::Ready(state) => state,
+            Opened::Newer { .. } => panic!("a newer file"),
+        }
+    }
+
+    #[test]
+    fn the_v1_fixture_is_frozen() {
+        // A later version adds its own fixture; this one never changes (line ends aside).
+        let text: String = FIXTURE.chars().filter(|c| *c != '\r').collect();
+        let hash: String = Sha256::digest(text.as_bytes()).iter().map(|byte| format!("{byte:02x}")).collect();
+        assert_eq!(hash, "b389e5db25879c2f9a3e6fcefecbeef0236e5b664deb2c390651a2f9294d6370");
     }
 
     #[test]
     fn a_new_state_is_version_1_with_its_seven_tables_and_no_base() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("filesync.db");
-        let state = State::open(&path).unwrap();
+        let state = ready(&path);
         assert!(state.set_aside.is_none());
         drop(state);
         assert_eq!(version_of(&path), VERSION);
-        let again = State::open(&path).unwrap();
+        let again = ready(&path);
         assert!(again.set_aside.is_none(), "reopened as it was");
         let bases: i64 = again.db.query_row("SELECT count(*) FROM base", [], |row| row.get(0)).unwrap();
         assert_eq!(bases, 0);
@@ -145,8 +204,8 @@ mod tests {
     fn a_state_a_version_1_wrote_still_opens_and_reads() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("filesync.db");
-        Connection::open(&path).unwrap().execute_batch(include_str!("fixture_v1.sql")).unwrap();
-        let state = State::open(&path).unwrap();
+        Connection::open(&path).unwrap().execute_batch(FIXTURE).unwrap();
+        let state = ready(&path);
         assert!(state.set_aside.is_none(), "kept, not set aside");
         let folder = state.folder("C:/Music").unwrap();
         assert_eq!(folder, Folder { id: 1, token: "00112233445566778899aabbccddeeff".into() });
@@ -159,17 +218,14 @@ mod tests {
     }
 
     #[test]
-    fn a_newer_state_is_set_aside_whole_and_a_new_one_starts_with_no_base() {
+    fn a_state_a_newer_legato_wrote_stays_where_it_is_untouched_and_the_sync_stays_off() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("filesync.db");
-        Connection::open(&path).unwrap().execute_batch(&format!("{} PRAGMA user_version = 2;", include_str!("fixture_v1.sql").replace("PRAGMA user_version = 1;", ""))).unwrap();
-        let state = State::open(&path).unwrap();
-        let aside = state.set_aside.clone().unwrap();
-        assert_eq!(aside, dir.path().join("filesync.db.aside-1"));
-        assert_eq!(version_of(&aside), 2, "the newer file is untouched, a newer Legato can have it back");
-        assert!(state.known(1).unwrap().is_empty());
-        let bases: i64 = state.db.query_row("SELECT count(*) FROM base", [], |row| row.get(0)).unwrap();
-        assert_eq!(bases, 0, "no base: no deletion can follow");
+        Connection::open(&path).unwrap().execute_batch(&format!("{} PRAGMA user_version = 2;", FIXTURE.replace("PRAGMA user_version = 1;", ""))).unwrap();
+        let before = std::fs::read(&path).unwrap();
+        assert!(matches!(State::open(&path).unwrap(), Opened::Newer { version: 2 }));
+        assert_eq!(std::fs::read(&path).unwrap(), before, "not rewritten, not renamed: the newer Legato finds its own state");
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1, "nothing set aside, nothing created");
     }
 
     #[test]
@@ -177,16 +233,34 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("filesync.db");
         std::fs::write(&path, b"this is not a database, it is a long enough text to look like a corrupt page".repeat(100)).unwrap();
-        let state = State::open(&path).unwrap();
+        let state = ready(&path);
         assert_eq!(state.set_aside, Some(dir.path().join("filesync.db.aside-1")));
         assert!(std::fs::read(dir.path().join("filesync.db.aside-1")).unwrap().starts_with(b"this is not"));
+        assert!(state.known(1).unwrap().is_empty());
         drop(state);
         // A database of someone else's (user_version 0, other tables) is no state of ours either.
         std::fs::remove_file(&path).unwrap();
         Connection::open(&path).unwrap().execute_batch("CREATE TABLE notes (x TEXT);").unwrap();
-        let again = State::open(&path).unwrap();
+        let again = ready(&path);
         assert_eq!(again.set_aside, Some(dir.path().join("filesync.db.aside-2")), "the first set-aside file stays");
         assert!(std::fs::read(dir.path().join("filesync.db.aside-1")).unwrap().starts_with(b"this is not"));
+    }
+
+    #[test]
+    fn a_file_set_aside_takes_its_journal_with_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("filesync.db");
+        std::fs::write(&path, b"not a database at all, just enough text".repeat(60)).unwrap();
+        // A hot journal left beside it would be applied to the new file of the same name.
+        for sidecar in ["-journal", "-wal", "-shm"] {
+            std::fs::write(dir.path().join(format!("filesync.db{sidecar}")), sidecar).unwrap();
+        }
+        let state = ready(&path);
+        assert!(state.set_aside.is_some());
+        for sidecar in ["-journal", "-wal", "-shm"] {
+            assert!(!dir.path().join(format!("filesync.db{sidecar}")).exists(), "{sidecar} left in place");
+            assert_eq!(std::fs::read(dir.path().join(format!("filesync.db{sidecar}.aside-1"))).unwrap(), sidecar.as_bytes());
+        }
     }
 
     #[test]
@@ -195,7 +269,7 @@ mod tests {
         let music = tempfile::tempdir().unwrap();
         std::fs::write(music.path().join("a.mp3"), b"one").unwrap();
         std::fs::write(music.path().join("b.mp3"), b"two").unwrap();
-        let mut state = State::open(&dir.path().join("filesync.db")).unwrap();
+        let mut state = ready(&dir.path().join("filesync.db"));
         let folder = state.folder("music").unwrap();
         assert_eq!(state.folder("music").unwrap(), folder, "the same folder keeps its token");
         assert_ne!(state.folder("other").unwrap().token, folder.token);

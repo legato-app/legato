@@ -19,26 +19,27 @@ pub enum Refused {
     Empty,
     /// A root: a leading slash, a UNC path's two included (a Windows drive trips `Colon`).
     Absolute,
-    /// `.`, `..`, or a name of dots and spaces only.
+    /// `.`, `..`, a name of dots and spaces only, or a name that starts with a dot (AppleDouble's `._Song.mp3`; a phone's
+    /// media store renames a name like that, and the file would come back as a second one).
     Dots,
     /// A colon: a drive, or an NTFS stream.
     Colon,
     /// NUL or another control character.
     Control,
-    /// A bidirectional control: the name would read as another one.
-    Bidi,
+    /// A bidirectional control or a zero-width character: the name would read as another one.
+    Invisible,
     TooLong,
     TooDeep,
     /// Not an audio file, nor a `.lrc` (that one is judged beside its song, by the census).
     NotMusic,
 }
 
-const BIDI: [char; 12] = ['\u{200E}', '\u{200F}', '\u{061C}', '\u{202A}', '\u{202B}', '\u{202C}', '\u{202D}', '\u{202E}', '\u{2066}', '\u{2067}', '\u{2068}', '\u{2069}'];
+const INVISIBLE: [char; 15] = ['\u{200E}', '\u{200F}', '\u{061C}', '\u{202A}', '\u{202B}', '\u{202C}', '\u{202D}', '\u{202E}', '\u{2066}', '\u{2067}', '\u{2068}', '\u{2069}', '\u{200B}', '\u{2060}', '\u{FEFF}'];
 
 /// What Windows keeps for its devices, with or without an extension: `CON.mp3` is the console.
 fn is_device(stem: &str) -> bool {
     let upper = stem.trim_end_matches(' ').to_uppercase();
-    let numbered = |prefix: &str| upper.strip_prefix(prefix).is_some_and(|rest| matches!(rest.chars().collect::<Vec<_>>()[..], [digit] if matches!(digit, '1'..='9' | '¹' | '²' | '³')));
+    let numbered = |prefix: &str| upper.strip_prefix(prefix).is_some_and(|rest| matches!(rest.chars().collect::<Vec<_>>()[..], [digit] if matches!(digit, '0'..='9' | '¹' | '²' | '³')));
     matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$") || numbered("COM") || numbered("LPT")
 }
 
@@ -46,7 +47,7 @@ fn component(raw: &str) -> Result<String, Refused> {
     if raw.is_empty() {
         return Err(Refused::Empty);
     }
-    if raw == "." || raw == ".." {
+    if raw.starts_with('.') {
         return Err(Refused::Dots);
     }
     if raw.contains(':') {
@@ -55,8 +56,8 @@ fn component(raw: &str) -> Result<String, Refused> {
     if raw.chars().any(char::is_control) {
         return Err(Refused::Control);
     }
-    if raw.chars().any(|c| BIDI.contains(&c)) {
-        return Err(Refused::Bidi);
+    if raw.chars().any(|c| INVISIBLE.contains(&c)) {
+        return Err(Refused::Invisible);
     }
     let replaced: String = raw.chars().map(|c| if "<>\"\\|?*".contains(c) { '_' } else { c }).collect();
     // Windows drops a trailing dot or space: two names would become one.
@@ -142,7 +143,15 @@ mod tests {
         assert_eq!(refused("//server/share/a.mp3"), Refused::Absolute);
         assert_eq!(refused("a\0b.mp3"), Refused::Control);
         assert_eq!(refused("a\nb.mp3"), Refused::Control);
-        assert_eq!(refused("a\u{202E}3pm.mp3"), Refused::Bidi);
+        assert_eq!(refused("a\u{202E}3pm.mp3"), Refused::Invisible);
+        // Zero-width characters make look-alike names.
+        for hidden in ["a\u{200B}b.mp3", "a\u{2060}b.mp3", "a\u{FEFF}b.mp3", "\u{FEFF}a.mp3"] {
+            assert_eq!(refused(hidden), Refused::Invisible, "{hidden:?}");
+        }
+        // A name that starts with a dot: AppleDouble's ._Song.mp3, or a name a phone's media store would rename.
+        assert_eq!(refused("._Song.mp3"), Refused::Dots);
+        assert_eq!(refused("Album/.hidden.mp3"), Refused::Dots);
+        assert_eq!(refused("Album/.hidden/a.mp3"), Refused::Dots);
         assert_eq!(refused("song.txt"), Refused::NotMusic);
         assert_eq!(refused("Album/song"), Refused::NotMusic);
     }
@@ -161,7 +170,8 @@ mod tests {
             assert_eq!(safe_relative(&format!("{device}.mp3")).unwrap(), format!("_{device}.mp3"), "{device}");
         }
         assert_eq!(safe_relative("CON/a.mp3").unwrap(), "_CON/a.mp3", "a folder too");
-        assert_eq!(safe_relative("COM0.mp3").unwrap(), "COM0.mp3");
+        assert_eq!(safe_relative("COM0.mp3").unwrap(), "_COM0.mp3");
+        assert_eq!(safe_relative("lpt0.mp3").unwrap(), "_lpt0.mp3");
         assert_eq!(safe_relative("COM10.mp3").unwrap(), "COM10.mp3");
         assert_eq!(safe_relative("Console.mp3").unwrap(), "Console.mp3");
     }

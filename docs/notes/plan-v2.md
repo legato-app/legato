@@ -81,6 +81,16 @@ the order; a line leaves only when it ships or the user drops it.
     another volume only where Unix says so, Windows junctions are not followed at all); `state::State`, `filesync.db`
     v1 with its seven tables and a frozen fixture (`fixture_v1.sql`), a lost, foreign, corrupt or newer file set aside
     and started again with no base. Not done: the `.legato.id` marker and the token's renewal, the S-table (slice 9).
+  - For slice 3a (Opus): the receiver checks names already on the disk without case (NTFS's table is not
+    `to_lowercase`: `ſ`), always `create_new` with a rename on `AlreadyExists`; every name comparison between devices goes
+    through NFC on both sides (the census keeps a Mac's NFD name as it is); after a reception the mtime is read back from
+    the disk, never the sender's (FAT rounds it); the sender hashes while sending, and a difference means count the file
+    again and announce it again, never "corrupt"; on Android read back the name MediaStore really wrote
+    (`DISPLAY_NAME`, `RELATIVE_PATH`) and keep the match. A file kept online has no hash: the interface says it can't be
+    offered. Google Drive and Dropbox files without those attributes are downloaded by hashing: say it or detect it later.
+  - For slice 9 (Opus): a Unix mount point that is unmounted turns into an empty folder on the root volume, which
+    `other_volume` no longer sees while the census is complete: files that were once `other_volume` and a folder that is
+    empty now are a doubt.
 - [ ] `M` Local files, two ways in on every device (the owner, 2026-12-01): Legato finds the music by itself, or the user
       picks the folders. Today, read in the code: a PC only picks (`AddFolder`, `AddView.tsx`; the same in
       `SourcesView.tsx`), never finds; the phone only finds, Music and Download (`musicFolders`, `MainActivity.kt:134`),
