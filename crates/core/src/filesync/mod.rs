@@ -4,6 +4,8 @@
 //!
 //! - `names`: the name another device gives a file, made safe before anything is written under it.
 //! - `census`: the strict census of a watched folder, which says when it did not see all of it.
+//! - `state`: `filesync.db`, what the sync remembers, in a file of its own (the library's schema is not touched).
 
 pub mod census;
 pub mod names;
+pub mod state;

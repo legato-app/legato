@@ -71,6 +71,16 @@ the order; a line leaves only when it ships or the user drops it.
     2); mobile data, VPN and relays refused, always. One sentence under the switch says so. No size cap: the question
     before the copy replaces it. Our own sealed frames, the keys of the pairing, unless slice 0 measures TLS 1.3 more
     than 10% faster.
+  - Decided alone (2026-12-02), slice 0's measures need the phone and wait: the file hash is SHA-256, written with its
+    prefix `s2:` so a later `b3:` (BLAKE3) stays possible.
+  - Slice 1 done (2026-12-02, not tried for real: tests on temp folders only, none on a real library, a OneDrive
+    folder or a phone): `crates/core/src/filesync/`, pure, off, called by nothing yet. `names::safe_relative` and
+    `Taken` (each refusal, replacement, device names, NFC, limits, case clashes); `census::census` (any error makes the
+    root incomplete; bins, trash, partial files and the marker skipped; links not followed; size + time spare a rehash;
+    OneDrive online-only files listed, never opened; `.lrc` only beside its song, 1 MiB, never counted as a song;
+    another volume only where Unix says so, Windows junctions are not followed at all); `state::State`, `filesync.db`
+    v1 with its seven tables and a frozen fixture (`fixture_v1.sql`), a lost, foreign, corrupt or newer file set aside
+    and started again with no base. Not done: the `.legato.id` marker and the token's renewal, the S-table (slice 9).
 - [ ] `M` Local files, two ways in on every device (the owner, 2026-12-01): Legato finds the music by itself, or the user
       picks the folders. Today, read in the code: a PC only picks (`AddFolder`, `AddView.tsx`; the same in
       `SourcesView.tsx`), never finds; the phone only finds, Music and Download (`musicFolders`, `MainActivity.kt:134`),
