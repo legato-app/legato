@@ -78,7 +78,12 @@ pub fn hash_file(path: &Path) -> io::Result<String> {
         }
         hasher.update(&block[..read]);
     }
-    Ok(format!("s2:{}", hasher.finalize().iter().map(|byte| format!("{byte:02x}")).collect::<String>()))
+    Ok(s2_name(&hasher.finalize()))
+}
+
+/// The name of a SHA-256 digest as the file sync says it: `s2:` and 64 lower case hex digits.
+pub fn s2_name(digest: &[u8]) -> String {
+    format!("s2:{}", digest.iter().map(|byte| format!("{byte:02x}")).collect::<String>())
 }
 
 /// Windows' attributes of a file that is not on the disk: recall on open, recall on data access, offline.

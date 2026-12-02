@@ -7,6 +7,7 @@ pub mod deezer;
 pub mod devices;
 pub mod filemsg;
 pub mod files;
+pub mod filesxfer;
 pub mod discord;
 pub mod discord_file;
 pub mod discord_login;

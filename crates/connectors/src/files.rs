@@ -290,6 +290,18 @@ pub struct Channel<S> {
 }
 
 impl<S: AsyncRead + AsyncWrite + Unpin> Channel<S> {
+    /// A channel over a connection that already has its keys (a test of the exchange builds its own).
+    #[cfg(test)]
+    pub(crate) fn keyed_for_test(io: S, cipher: Cipher, send: &[u8; 32], receive: &[u8; 32]) -> Channel<S> {
+        Channel::keyed(io, cipher, send, receive)
+    }
+
+    /// Both directions' silence limit, for a test that cannot wait 10 s.
+    #[cfg(test)]
+    pub(crate) fn set_idle(&mut self, idle: Duration) {
+        (self.read.idle, self.write.idle) = (idle, idle);
+    }
+
     fn keyed(io: S, cipher: Cipher, send: &[u8; 32], receive: &[u8; 32]) -> Channel<S> {
         Channel { io, cipher, read: ReadState::new(cipher, receive), write: WriteState::new(cipher, send) }
     }
