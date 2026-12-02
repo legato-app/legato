@@ -13,11 +13,16 @@
 //!   ends with a sealed `Done`: the end of the stream without it is a cut. 10 seconds without a byte is a cut.
 //! - The first connection of a session, the control, is given a 16-byte random token; every data flow starts with it,
 //!   or is closed. The device that opened the control opens the flows.
-//! - Sockets: `IP_TTL = 1` (a packet dies at the first router) and the dialer binds on the interface's address before it
-//!   connects (`music_core::filesync::link::link` says which). Which addresses may talk is `same_link`'s, the caller's.
+//! - Sockets, on the dialer and on every accepted one: `IP_TTL = 1` and `IPV6_UNICAST_HOPS = 1` (a packet dies at the first
+//!   router: the one thing that keeps a full VPN's tunnel out of it on Linux, Android and macOS, where binding an address
+//!   does not pin the route), the dialer binds on the interface's address before it connects (`link::link` says which),
+//!   and once connected, on both ends, `same_link(local, peer)` is asked again: refused, the connection is closed. The
+//!   caller gives the answer (`OnLink`), over its list of interfaces (`on_link`): no interface is read here.
+//!   Not here: `SO_BINDTODEVICE`, `IP_BOUND_IF`, Android's `Network.bindSocket`.
 
 use crate::devices::{GO, Hello, Incoming, greet, pair_id, spake};
 use anyhow::{Result, anyhow, bail, ensure};
+use music_core::filesync::link::{Interface, same_link};
 use ring::aead::{AES_256_GCM, Aad, Algorithm, CHACHA20_POLY1305, LessSafeKey, Nonce, UnboundKey};
 use ring::hkdf::{HKDF_SHA256, KeyType, Salt};
 use ring::rand::{SecureRandom, SystemRandom};
@@ -293,6 +298,22 @@ pub enum Accepted<S = TcpStream> {
     Flow { channel: Channel<S> },
 }
 
+/// Are these two addresses (this socket's own, the other end's) on one local link?
+pub type OnLink<'a> = &'a (dyn Fn(IpAddr, IpAddr) -> bool + Send + Sync);
+
+/// The rule of `music_core::filesync::link::same_link` over the interfaces `interfaces` lists, listed again each time
+/// (a network comes and goes). The shell gives the system's list; a test gives its own.
+pub fn on_link(interfaces: &(dyn Fn() -> Vec<Interface> + Send + Sync)) -> impl Fn(IpAddr, IpAddr) -> bool + Send + Sync + '_ {
+    move |local, peer| same_link(local, peer, &interfaces())
+}
+
+/// What the file sync needs of a connection that is up: both ends on one link, as `on_link` says.
+fn ensure_on_link(stream: &TcpStream, on_link: OnLink) -> Result<()> {
+    let (local, peer) = (stream.local_addr()?.ip(), stream.peer_addr()?.ip());
+    ensure!(on_link(local, peer), "Not on the same local link");
+    Ok(())
+}
+
 /// The trusted device on the other end, as the caller knows it.
 pub struct Trusted<'a> {
     pub me: &'a str,
@@ -301,6 +322,7 @@ pub struct Trusted<'a> {
     pub key: &'a [u8; 32],
     /// The `files` its last intro said: 0 and nothing is sent (an older app drops the hello).
     pub files: u32,
+    pub on_link: OnLink<'a>,
 }
 
 /// What the dialer asks for in its first sealed message.
@@ -389,9 +411,12 @@ async fn accept_over<S: AsyncRead + AsyncWrite + Unpin>(mut io: S, me: &str, fro
     .map_err(|_| anyhow!(Cut))?
 }
 
-/// `IP_TTL = 1`, or the hop limit of an IPv6 socket: a packet dies at the first router.
+/// `IP_TTL = 1` and `IPV6_UNICAST_HOPS = 1`: a packet dies at the first router. The limit of the socket's own family must
+/// be set; the other may be refused by the system (an IPv4 socket has no hop limit).
 fn one_hop(socket: SockRef<'_>, v4: bool) -> io::Result<()> {
-    if v4 { socket.set_ttl_v4(1) } else { socket.set_unicast_hops_v6(1) }
+    let (own, other) = if v4 { (socket.set_ttl_v4(1), socket.set_unicast_hops_v6(1)) } else { (socket.set_unicast_hops_v6(1), socket.set_ttl_v4(1)) };
+    let _ = other;
+    own
 }
 
 /// A connection to `addr` from `local` (an interface's address) with one hop to live, both set before it connects.
@@ -406,7 +431,10 @@ async fn connect(addr: SocketAddr, local: IpAddr) -> Result<TcpStream> {
 async fn dial(addr: SocketAddr, local: IpAddr, trusted: &Trusted<'_>, request: Request, aes: bool) -> Result<(Channel<TcpStream>, Option<Token>)> {
     ensure!(trusted.files >= 1, "That device does not say it syncs files");
     let hello = Hello::Files { from: trusted.me.into(), to: trusted.peer.into() };
-    let stream = greet(connect(addr, local).await?, hello).await?;
+    let stream = connect(addr, local).await?;
+    // Up, and on one link on both ends: else closed before a word is said.
+    ensure_on_link(&stream, trusted.on_link)?;
+    let stream = greet(stream, hello).await?;
     dial_over(stream, trusted, request, aes).await
 }
 
@@ -422,10 +450,12 @@ pub async fn flow(addr: SocketAddr, local: IpAddr, trusted: &Trusted<'_>, token:
 }
 
 /// A connection whose hello was `Hello::Files` (`Incoming::hello`), from the device `key` is kept for: said go, one hop to
-/// live, then the handshake. The caller already checked the hello's `to` and that it knows the device.
-pub async fn accept(incoming: Incoming, me: &str, key: &[u8; 32], registry: &Registry) -> Result<Accepted> {
+/// live, the link asked again, then the handshake. The caller already checked the hello's `to` and that it knows the device.
+pub async fn accept(incoming: Incoming, me: &str, key: &[u8; 32], registry: &Registry, on_link: OnLink<'_>) -> Result<Accepted> {
     let (mut stream, from) = incoming.into_files()?;
     one_hop(SockRef::from(&stream), stream.local_addr()?.is_ipv4())?;
+    // Closed without a word (not even a refusal) when the other end is not on this device's link.
+    ensure_on_link(&stream, on_link)?;
     stream.write_u8(GO).await?;
     accept_over(stream, me, &from, key, registry, has_aes()).await
 }
@@ -442,6 +472,11 @@ mod tests {
     const A: &str = "0123456789abcdef0123456789abcdef";
     const B: &str = "fedcba9876543210fedcba9876543210";
     const KEY: [u8; 32] = [7u8; 32];
+
+    /// No real network in a test: every pair is on one link, unless the test says otherwise.
+    fn anywhere(_: IpAddr, _: IpAddr) -> bool {
+        true
+    }
     const UP: [u8; 32] = [1u8; 32];
     const DOWN: [u8; 32] = [2u8; 32];
 
@@ -601,7 +636,7 @@ mod tests {
         let (x, y) = duplex(1 << 20);
         let registry = registry.clone();
         let acceptor = tokio::spawn(async move { accept_over(y, B, A, &KEY, &registry, acceptor_aes).await });
-        let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1 };
+        let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1, on_link: &anywhere };
         let dialed = dial_over(x, &trusted, request, dialer_aes).await;
         (dialed, acceptor.await.unwrap())
     }
@@ -658,7 +693,7 @@ mod tests {
         let (x, y) = duplex(1 << 20);
         let registry = Registry::new();
         let acceptor = tokio::spawn(async move { accept_over(y, B, A, &[8u8; 32], &registry, true).await });
-        let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1 };
+        let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1, on_link: &anywhere };
         assert!(dial_over(x, &trusted, Request::Control, true).await.is_err());
         assert!(acceptor.await.unwrap().is_err());
     }
@@ -688,12 +723,12 @@ mod tests {
             for _ in 0..2 {
                 let inc = incoming(listener.accept().await.unwrap().0).await.unwrap();
                 assert_eq!(inc.hello, Hello::Files { from: A.into(), to: B.into() });
-                got.push(accept(inc, B, &KEY, &registry).await.unwrap());
+                got.push(accept(inc, B, &KEY, &registry, &anywhere).await.unwrap());
             }
             got
         });
         let local: IpAddr = "127.0.0.1".parse().unwrap();
-        let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1 };
+        let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1, on_link: &anywhere };
         let (mut control, token) = control(addr, local, &trusted).await.unwrap();
         let mut flow = flow(addr, local, &trusted, token).await.unwrap();
         assert_eq!(control.get_ref().local_addr().unwrap().ip(), local, "bound on the interface's address");
@@ -714,7 +749,7 @@ mod tests {
     #[tokio::test]
     async fn nothing_is_sent_to_a_device_that_did_not_say_it_syncs_files() {
         // No listener at all: a connection attempt would fail differently.
-        let trusted = Trusted { me: A, peer: B, key: &KEY, files: 0 };
+        let trusted = Trusted { me: A, peer: B, key: &KEY, files: 0, on_link: &anywhere };
         let error = control("127.0.0.1:9".parse().unwrap(), "127.0.0.1".parse().unwrap(), &trusted).await.err().unwrap();
         assert!(error.to_string().contains("does not say"), "{error}");
         // An address of another kind than the interface's.
@@ -772,11 +807,84 @@ mod tests {
             (theirs.card.id, session.swap(b"tower").await.unwrap())
         });
         let local: IpAddr = "127.0.0.1".parse().unwrap();
-        let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1 };
+        let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1, on_link: &anywhere };
         assert!(control(addr, local, &trusted).await.is_err(), "dropped");
         let (session, theirs) = crate::devices::sync(&[addr], A, B, &KEY, &intro(A, 0)).await.unwrap();
         assert_eq!(theirs.card.id, B);
         assert_eq!(session.swap(b"phone").await.unwrap(), b"tower");
         assert_eq!(served.await.unwrap(), (A.to_string(), b"phone".to_vec()));
+    }
+
+    /// A listener that serves one connection with `on_link` as its rule, and what its `accept` said.
+    async fn listener_with(on_link: fn(IpAddr, IpAddr) -> bool) -> (SocketAddr, tokio::task::JoinHandle<Result<Accepted>>) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let served = tokio::spawn(async move {
+            let inc = incoming(listener.accept().await?.0).await?;
+            accept(inc, B, &KEY, &Registry::new(), &on_link).await
+        });
+        (addr, served)
+    }
+
+    #[tokio::test]
+    async fn a_dialer_that_finds_itself_off_the_link_closes_before_a_word_is_said() {
+        let (addr, served) = listener_with(anywhere).await;
+        let local: IpAddr = "127.0.0.1".parse().unwrap();
+        let off = |_: IpAddr, _: IpAddr| false;
+        let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1, on_link: &off };
+        let error = control(addr, local, &trusted).await.err().unwrap();
+        assert!(error.to_string().contains("same local link"), "{error}");
+        assert!(served.await.unwrap().is_err(), "the listener never heard a hello");
+    }
+
+    #[tokio::test]
+    async fn a_listener_that_finds_the_other_end_off_the_link_closes_without_a_word() {
+        let (addr, served) = listener_with(|_, _| false).await;
+        let local: IpAddr = "127.0.0.1".parse().unwrap();
+        let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1, on_link: &anywhere };
+        assert!(control(addr, local, &trusted).await.is_err(), "no go, no handshake");
+        let error = served.await.unwrap().err().unwrap();
+        assert!(error.to_string().contains("same local link"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn the_real_rule_refuses_loopback_and_asks_the_interfaces_each_time() {
+        use music_core::filesync::link::{Interface, Kind};
+        let wifi = Interface { addr: "192.168.1.5".parse().unwrap(), prefix: 24, kind: Kind::Wifi, up: true, point_to_point: false };
+        let asked = std::sync::atomic::AtomicUsize::new(0);
+        let interfaces = || {
+            asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            vec![wifi.clone()]
+        };
+        let rule = on_link(&interfaces);
+        let ip = |text: &str| -> IpAddr { text.parse().unwrap() };
+        assert!(rule(ip("192.168.1.5"), ip("192.168.1.9")));
+        assert!(!rule(ip("192.168.1.5"), ip("8.8.8.8")), "the internet");
+        assert!(!rule(ip("127.0.0.1"), ip("127.0.0.1")), "loopback is no link");
+        assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 3, "the list is read at each question");
+        // So over loopback, with the real rule, a session is refused.
+        let (addr, served) = listener_with(anywhere).await;
+        let none = || Vec::new();
+        let rule = on_link(&none);
+        let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1, on_link: &rule };
+        assert!(control(addr, "127.0.0.1".parse().unwrap(), &trusted).await.is_err());
+        assert!(served.await.unwrap().is_err());
+    }
+
+    #[tokio::test]
+    async fn an_ipv6_socket_gets_its_hop_limit_on_both_ends() {
+        // A machine without IPv6 loopback has nothing to try.
+        let Ok(listener) = TcpListener::bind("[::1]:0").await else { return };
+        let addr = listener.local_addr().unwrap();
+        let registry = Registry::new();
+        let served = tokio::spawn(async move {
+            let inc = incoming(listener.accept().await.unwrap().0).await.unwrap();
+            accept(inc, B, &KEY, &registry, &anywhere).await.unwrap()
+        });
+        let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1, on_link: &anywhere };
+        let (control, _) = control(addr, "::1".parse().unwrap(), &trusted).await.unwrap();
+        assert_eq!(SockRef::from(control.get_ref()).unicast_hops_v6().unwrap(), 1);
+        let Accepted::Control { channel, .. } = served.await.unwrap() else { panic!() };
+        assert_eq!(SockRef::from(channel.get_ref()).unicast_hops_v6().unwrap(), 1);
     }
 }
