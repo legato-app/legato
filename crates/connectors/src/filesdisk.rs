@@ -4,7 +4,8 @@
 //!
 //! - The source serves a hash of the census, never a path it was sent, and only while the file is the one the census saw:
 //!   its size and time are checked at each `open`, and a file that is not is `Gone`.
-//! - The sink writes `<place>.legato-part`, one name per file for the session; only when the hash is right does the file
+//! - The sink writes `<place>.<tag>.legato-part` (the tag from the hash and the device, the part made with `create_new`: a
+//!   file that is there is never opened for writing), only when the hash is right does the file
 //!   take its final name. That name is made with `create_new`: if the disk says it is taken (by another case, by a file
 //!   that came since) the next free one is tried, never an overwrite. The size and time of the file are then read back from
 //!   the disk and kept in `filesync.db`, which also keeps where a part waits so that a restart goes on from it. The only
@@ -17,7 +18,7 @@ use crate::filesxfer::{Ask, Begun, Decision, Offered, Opened, Sink, Source};
 use anyhow::{Result, anyhow, bail};
 use async_trait::async_trait;
 use music_core::filesync::census::{Census, mtime_nanos};
-use music_core::filesync::place::{Names, final_of, is_part, part_of};
+use music_core::filesync::place::{Names, final_of, is_part, part_for, tag_of};
 use music_core::filesync::state::State;
 use std::collections::HashMap;
 use std::io::SeekFrom;
@@ -75,10 +76,12 @@ impl Source for DiskSource {
     }
 }
 
-/// A file being received: the place it asked for, the name it holds for this session, and its open part.
+/// A file being received: the place it asked for, the name it holds for this session, and its part.
 struct Pending {
     placed: String,
     rel: String,
+    /// The part's name under the folder, the one the state names for (hash, peer): the only part this file ever touches.
+    part: String,
     file: Option<File>,
 }
 
@@ -97,23 +100,51 @@ fn locked(state: &Mutex<State>) -> std::sync::MutexGuard<'_, State> {
 }
 
 impl DiskSink {
-    /// A sink for the folder `folder` of the state, at `root`, receiving from `peer`: the names the folder holds are taken.
+    /// A sink for the folder `folder` of the state, at `root`, receiving from `peer`: the names the folder holds are taken,
+    /// and so are the places of the parts an earlier run left (their files will land there).
     pub fn new(root: PathBuf, state: Arc<Mutex<State>>, folder: i64, peer: &str) -> Result<DiskSink> {
-        let known = locked(&state).known(folder)?;
-        let names = Names::holding(known.keys().map(String::as_str));
+        let (known, parts) = {
+            let state = locked(&state);
+            (state.known(folder)?, state.parts_of(peer)?)
+        };
+        let mut names = Names::holding(known.keys().map(String::as_str));
+        for (_, part) in &parts {
+            if let Some(rel) = final_of(part) {
+                names.next(rel);
+            }
+        }
         Ok(DiskSink { root, state, folder, peer: peer.to_string(), names, pending: HashMap::new() })
     }
 
-    /// Where an earlier run left the part of `hash`, when the file is still there.
-    fn resumed(&self, hash: &str) -> Result<Option<String>> {
+    /// The part an earlier run left for `hash`, where the state says it is and when the file is still there: its place and
+    /// its name.
+    fn resumed(&self, hash: &str) -> Result<Option<(String, String)>> {
         let Some(part) = locked(&self.state).part(hash, &self.peer)? else { return Ok(None) };
-        Ok(final_of(&part).filter(|_| self.root.join(&part).is_file()).map(str::to_string))
+        Ok(final_of(&part).filter(|_| self.root.join(&part).is_file()).map(|rel| (rel.to_string(), part.clone())))
     }
 
-    /// The open part of `hash`, writing at its end; closed files are flushed first, for a tokio file only writes then.
+    /// A part made new and exclusively (`create_new`: a file that is there, whoever's it is, is never opened for writing
+    /// here): the name from the hash and the device, and a number after it if that name is taken.
+    async fn fresh_part(&self, rel: &str, hash: &str) -> Result<String> {
+        let tag = tag_of(hash, &self.peer);
+        for n in 0..1000 {
+            let part = part_for(rel, &if n == 0 { tag.clone() } else { format!("{tag}-{n}") });
+            let path = self.root.join(&part);
+            if let Some(parent) = path.parent() {
+                tokio::fs::create_dir_all(parent).await?;
+            }
+            match OpenOptions::new().write(true).create_new(true).open(&path).await {
+                Ok(_) => return Ok(part),
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(error) => return Err(error.into()),
+            }
+        }
+        bail!("No free name for a part")
+    }
+
+    /// The open part of `hash`, flushed and closed: a tokio file only writes then.
     async fn flush(&mut self, hash: &str) -> Result<()> {
-        if let Some(file) = self.pending.get_mut(hash).and_then(|pending| pending.file.take()) {
-            let mut file = file;
+        if let Some(mut file) = self.pending.get_mut(hash).and_then(|pending| pending.file.take()) {
             file.flush().await?;
         }
         Ok(())
@@ -125,40 +156,50 @@ impl Sink for DiskSink {
     async fn begin(&mut self, entry: &Entry) -> Result<Begun> {
         let placed = entry.placed().map_err(|refused| anyhow!("A name that is refused: {refused:?}"))?;
         if !self.pending.contains_key(&entry.hash) {
-            let rel = match self.resumed(&entry.hash)? {
-                Some(rel) => rel,
-                None => self.names.next(&placed),
+            let (rel, part) = match self.resumed(&entry.hash)? {
+                Some(resumed) => resumed,
+                None => {
+                    let rel = self.names.next(&placed);
+                    let part = self.fresh_part(&rel, &entry.hash).await?;
+                    (rel, part)
+                }
             };
-            self.pending.insert(entry.hash.clone(), Pending { placed, rel, file: None });
+            self.pending.insert(entry.hash.clone(), Pending { placed, rel, part, file: None });
         }
         self.flush(&entry.hash).await?;
-        let rel = self.pending[&entry.hash].rel.clone();
-        let part = self.root.join(part_of(&rel));
-        let kept = match tokio::fs::metadata(&part).await {
-            Ok(meta) if meta.is_file() && meta.len() <= entry.size => meta.len(),
-            // Longer than the file, or no file: nothing of it is kept.
+        let part = self.pending[&entry.hash].part.clone();
+        let kept = match tokio::fs::metadata(self.root.join(&part)).await {
+            Ok(meta) if meta.is_file() && meta.len() <= entry.size => Some(meta.len()),
+            // Longer than the file: not a part of it. It is this file's part (the state names it): it goes, and a new one
+            // takes its place.
             Ok(_) => {
-                tokio::fs::remove_file(&part).await?;
-                0
+                tokio::fs::remove_file(self.root.join(&part)).await?;
+                None
             }
-            Err(_) => 0,
+            Err(_) => None,
         };
-        if kept == 0 {
-            if let Some(parent) = part.parent() {
-                tokio::fs::create_dir_all(parent).await?;
+        let part = if kept.is_some() {
+            part
+        } else {
+            // Gone or thrown away: made again, and exclusively: if anything is there now, it is not ours.
+            let rel = self.pending[&entry.hash].rel.clone();
+            let fresh = self.fresh_part(&rel, &entry.hash).await?;
+            if let Some(pending) = self.pending.get_mut(&entry.hash) {
+                pending.part.clone_from(&fresh);
             }
-            File::create(&part).await?;
-        }
-        locked(&self.state).set_part(&entry.hash, &self.peer, &part_of(&rel))?;
-        let prefix = if kept > 0 { Some(Box::new(File::open(&part).await?) as Box<dyn tokio::io::AsyncRead + Send + Unpin>) } else { None };
+            fresh
+        };
+        let kept = kept.unwrap_or(0);
+        locked(&self.state).set_part(&entry.hash, &self.peer, &part)?;
+        let prefix = if kept > 0 { Some(Box::new(File::open(self.root.join(&part)).await?) as Box<dyn tokio::io::AsyncRead + Send + Unpin>) } else { None };
         Ok(Begun { kept, prefix })
     }
 
     async fn write(&mut self, hash: &str, bytes: &[u8]) -> Result<()> {
         let pending = self.pending.get_mut(hash).ok_or_else(|| anyhow!("A file that was not begun"))?;
         if pending.file.is_none() {
-            let part = self.root.join(part_of(&pending.rel));
-            pending.file = Some(OpenOptions::new().append(true).create(true).open(&part).await?);
+            // The part this file made or resumed: appended to, never created here and never cut short.
+            pending.file = Some(OpenOptions::new().append(true).open(self.root.join(&pending.part)).await?);
         }
         if let Some(file) = pending.file.as_mut() {
             file.write_all(bytes).await?;
@@ -169,7 +210,7 @@ impl Sink for DiskSink {
     async fn commit(&mut self, hash: &str) -> Result<()> {
         self.flush(hash).await?;
         let pending = self.pending.remove(hash).ok_or_else(|| anyhow!("A file that was not begun"))?;
-        let part = self.root.join(part_of(&pending.rel));
+        let part = self.root.join(&pending.part);
         let mut rel = pending.rel.clone();
         let target = loop {
             let target = self.root.join(&rel);
@@ -198,9 +239,10 @@ impl Sink for DiskSink {
 
     async fn discard(&mut self, hash: &str) -> Result<()> {
         self.flush(hash).await?;
-        // The name stays held for this session: the file is asked for again under it.
+        // The name stays held for this session: the file is asked for again under it. Only the part this file made or
+        // resumed goes: never another file, never a part the state does not name.
         if let Some(pending) = self.pending.get(hash) {
-            let part = self.root.join(part_of(&pending.rel));
+            let part = self.root.join(&pending.part);
             if is_part(&part) {
                 match tokio::fs::remove_file(&part).await {
                     Ok(()) => {}
@@ -260,6 +302,7 @@ mod tests {
     use crate::filesxfer::{Settings, receive, send};
     use crate::filemsg::Stopped;
     use music_core::filesync::census::{census, real};
+    use music_core::filesync::place::{part_for, tag_of};
     use music_core::filesync::state::Opened as StateOpened;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use tokio::sync::{Mutex as AsyncMutex, watch};
@@ -455,7 +498,7 @@ mod tests {
         let first = async { tokio::join!(send(rig.sender_control, rig.sender_flows, entries.clone(), source, ra, fast()), receive(rig.receiver_control, rig.receiver_flows, &mut ask, sink, cancelled, fast())) };
         let (_, received) = tokio::time::timeout(std::time::Duration::from_secs(30), first).await.expect("never ended");
         assert!(received.unwrap().cancelled.is_some());
-        let part = to.path().join("Album/big.mp3.legato-part");
+        let part = walk(to.path()).into_iter().find(|path| is_part(path)).expect("a part waits");
         let kept = std::fs::metadata(&part).unwrap().len();
         assert!((300_000..900_000).contains(&kept), "a part of {kept} bytes waits");
         assert!(!to.path().join("Album/big.mp3").exists());
@@ -474,6 +517,100 @@ mod tests {
         assert_eq!(std::fs::read(to.path().join("Album/big.mp3")).unwrap(), big);
         assert!(!part.exists());
         assert!(locked(&state).part(&hash, PEER).unwrap().is_none());
+    }
+
+
+    /// An entry for `bytes` at `path`, as an offer lists it.
+    fn entry_for(path: &str, bytes: &[u8]) -> Entry {
+        use sha2::{Digest, Sha256};
+        Entry { hash: music_core::filesync::census::s2_name(&Sha256::digest(bytes)), size: bytes.len() as u64, path: path.into() }
+    }
+
+    /// One file received whole through a sink, in two halves so that other work can come between.
+    async fn receive_by_hand(sink: &mut DiskSink, entry: &Entry, bytes: &[u8]) {
+        let begun = sink.begin(entry).await.unwrap();
+        sink.write(&entry.hash, &bytes[begun.kept as usize..]).await.unwrap();
+        sink.commit(&entry.hash).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_file_of_the_users_that_looks_like_a_part_is_never_truncated_or_deleted() {
+        let (to, store) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let state = open_state(&store.path().join("filesync.db"));
+        let (folder, _) = watched(&state, to.path());
+        let bytes = content(1, 5000);
+        let entry = entry_for("Album/a.mp3", &bytes);
+        // The user's own files: one with the old plain part name, one with the very name a part of this file would take.
+        write(to.path(), "Album/a.mp3.legato-part", b"the user's, longer than nothing");
+        let tag = tag_of(&entry.hash, PEER);
+        write(to.path(), &part_for("Album/a.mp3", &tag), b"the user's, with the exact name");
+        let mut sink = DiskSink::new(to.path().to_path_buf(), state.clone(), folder, PEER).unwrap();
+        receive_by_hand(&mut sink, &entry, &bytes).await;
+        assert_eq!(std::fs::read(to.path().join("Album/a.mp3.legato-part")).unwrap(), b"the user's, longer than nothing");
+        assert_eq!(std::fs::read(to.path().join(part_for("Album/a.mp3", &tag))).unwrap(), b"the user's, with the exact name");
+        assert_eq!(std::fs::read(to.path().join("Album/a.mp3")).unwrap(), bytes);
+        // And when the file is thrown away and asked for again, only its own part goes.
+        let again = entry_for("Album/b.mp3", &content(2, 100));
+        let mut sink = DiskSink::new(to.path().to_path_buf(), state.clone(), folder, PEER).unwrap();
+        write(to.path(), &part_for("Album/b.mp3", &tag_of(&again.hash, PEER)), b"the user's again");
+        sink.begin(&again).await.unwrap();
+        sink.discard(&again.hash).await.unwrap();
+        assert_eq!(std::fs::read(to.path().join(part_for("Album/b.mp3", &tag_of(&again.hash, PEER)))).unwrap(), b"the user's again");
+    }
+
+    #[tokio::test]
+    async fn the_place_of_a_part_that_waits_is_held_so_that_another_file_cannot_take_it() {
+        let (to, store) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let state_path = store.path().join("filesync.db");
+        let state = open_state(&state_path);
+        let (folder, _) = watched(&state, to.path());
+        let (first, second) = (content(1, 4000), content(2, 3000));
+        let (one, two) = (entry_for("Album/a.mp3", &first), entry_for("Album/a.mp3", &second));
+        // A first run kept half of the first file, and stopped.
+        let mut sink = DiskSink::new(to.path().to_path_buf(), state.clone(), folder, PEER).unwrap();
+        sink.begin(&one).await.unwrap();
+        sink.write(&one.hash, &first[..2000]).await.unwrap();
+        sink.flush(&one.hash).await.unwrap();
+        drop(sink);
+        drop(state);
+        // The restart: another file asks for the same place before the first comes back.
+        let state = open_state(&state_path);
+        let folder = locked(&state).folder(to.path().to_str().unwrap()).unwrap().id;
+        let mut sink = DiskSink::new(to.path().to_path_buf(), state.clone(), folder, PEER).unwrap();
+        receive_by_hand(&mut sink, &two, &second).await;
+        assert_eq!(std::fs::read(to.path().join("Album/a (2).mp3")).unwrap(), second, "the waiting place was not taken");
+        let begun = sink.begin(&one).await.unwrap();
+        assert_eq!(begun.kept, 2000, "the kept part was not touched");
+        sink.write(&one.hash, &first[2000..]).await.unwrap();
+        sink.commit(&one.hash).await.unwrap();
+        assert_eq!(std::fs::read(to.path().join("Album/a.mp3")).unwrap(), first);
+    }
+
+    #[tokio::test]
+    async fn two_devices_receiving_into_one_folder_never_share_a_part() {
+        let (to, store) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let state = open_state(&store.path().join("filesync.db"));
+        let (folder, _) = watched(&state, to.path());
+        let other_peer = "0123456789abcdef0123456789abcdef";
+        let (mine, theirs) = (content(1, 6000), content(2, 6000));
+        // The same place, two contents, two devices, the writes interleaved.
+        let (a, b) = (entry_for("Album/same.mp3", &mine), entry_for("Album/same.mp3", &theirs));
+        let mut first = DiskSink::new(to.path().to_path_buf(), state.clone(), folder, PEER).unwrap();
+        let mut second = DiskSink::new(to.path().to_path_buf(), state.clone(), folder, other_peer).unwrap();
+        first.begin(&a).await.unwrap();
+        second.begin(&b).await.unwrap();
+        for step in 0..6 {
+            let range = step * 1000..(step + 1) * 1000;
+            first.write(&a.hash, &mine[range.clone()]).await.unwrap();
+            second.write(&b.hash, &theirs[range]).await.unwrap();
+        }
+        first.commit(&a.hash).await.unwrap();
+        second.commit(&b.hash).await.unwrap();
+        let (at_a, at_b) = (landed(&state, folder, &a.hash).unwrap(), landed(&state, folder, &b.hash).unwrap());
+        assert_ne!(at_a, at_b);
+        assert_eq!(std::fs::read(to.path().join(&at_a)).unwrap(), mine, "the right file under the right hash");
+        assert_eq!(std::fs::read(to.path().join(&at_b)).unwrap(), theirs);
+        assert!(walk(to.path()).iter().all(|path| !is_part(path)));
     }
 
     #[tokio::test]

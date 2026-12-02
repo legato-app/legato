@@ -11,19 +11,28 @@ use std::path::Path;
 /// The end of the name of a file that is still being received.
 pub const PART: &str = ".legato-part";
 
-/// The name a file waits under while it is received: its place, then `.legato-part`.
-pub fn part_of(rel: &str) -> String {
-    format!("{rel}{PART}")
+/// What tells one file's part from another's and one device's from another's: eight digits of the hash and of the
+/// device's id, so that two files of one place, or two devices receiving into one folder, never share a part.
+pub fn tag_of(hash: &str, peer: &str) -> String {
+    let digits = |text: &str| text.chars().filter(char::is_ascii_alphanumeric).take(8).collect::<String>();
+    format!("{}{}", digits(hash.strip_prefix("s2:").unwrap_or(hash)), digits(peer))
 }
 
-/// Is this one of our own half-received files (the only kind of file the receiver ever deletes)?
+/// The name a file waits under while it is received: its place, the tag, then `.legato-part`.
+pub fn part_for(rel: &str, tag: &str) -> String {
+    format!("{rel}.{tag}{PART}")
+}
+
+/// Is this one of our own half-received files? A part is only ever deleted when the state names it: this says what the
+/// name looks like, not whether it is ours.
 pub fn is_part(path: &Path) -> bool {
     path.file_name().and_then(|name| name.to_str()).is_some_and(|name| name.ends_with(PART))
 }
 
-/// The place a part waits at, for the final name it was given: the part's name without its end.
+/// The place a part waits at, for the place it was made for: the part's name without its tag and its end.
 pub fn final_of(part: &str) -> Option<&str> {
-    part.strip_suffix(PART)
+    let (place, tag) = part.strip_suffix(PART)?.rsplit_once('.')?;
+    (!tag.is_empty() && !tag.contains('/')).then_some(place)
 }
 
 /// The names of one receiving folder in use: what it holds (from the last census) and what this session has promised.
@@ -53,13 +62,17 @@ mod tests {
 
     #[test]
     fn a_part_is_its_places_name_with_the_end_and_is_never_music() {
-        assert_eq!(part_of("Album/01 Song.mp3"), "Album/01 Song.mp3.legato-part");
-        assert_eq!(final_of("Album/01 Song.mp3.legato-part"), Some("Album/01 Song.mp3"));
+        let tag = tag_of(&format!("s2:{}", "ab12".repeat(16)), "fedcba9876543210fedcba9876543210");
+        assert_eq!(tag, "ab12ab12fedcba98");
+        assert_eq!(part_for("Album/01 Song.mp3", &tag), "Album/01 Song.mp3.ab12ab12fedcba98.legato-part");
+        assert_eq!(final_of("Album/01 Song.mp3.ab12ab12fedcba98.legato-part"), Some("Album/01 Song.mp3"));
+        assert_eq!(final_of("Album/01 Song.mp3.ab12ab12fedcba98-2.legato-part"), Some("Album/01 Song.mp3"));
         assert_eq!(final_of("Album/01 Song.mp3"), None);
-        assert!(is_part(Path::new("Album/01 Song.mp3.legato-part")));
+        assert_eq!(final_of("Album.d/01 Song.legato-part"), None, "no tag in the name");
+        assert!(is_part(Path::new("Album/01 Song.mp3.ab12.legato-part")));
         assert!(!is_part(Path::new("Album/01 Song.mp3")));
         // The census and the names both leave a part alone.
-        assert!(super::super::names::safe_relative(&part_of("a.mp3")).is_err());
+        assert!(super::super::names::safe_relative(&part_for("a.mp3", &tag)).is_err());
     }
 
     #[test]

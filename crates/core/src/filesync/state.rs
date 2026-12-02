@@ -203,6 +203,13 @@ impl State {
         Ok(self.db.query_row("SELECT path FROM part WHERE hash = ?1 AND peer = ?2", [hash, peer], |row| row.get(0)).optional()?)
     }
 
+    /// Every part waiting for `peer`: its hash and its name.
+    pub fn parts_of(&self, peer: &str) -> Result<Vec<(String, String)>> {
+        let mut statement = self.db.prepare("SELECT hash, path FROM part WHERE peer = ?1")?;
+        let rows = statement.query_map([peer], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     pub fn set_part(&self, hash: &str, peer: &str, path: &str) -> Result<()> {
         self.db.execute("INSERT OR REPLACE INTO part (hash, peer, path) VALUES (?1, ?2, ?3)", [hash, peer, path])?;
         Ok(())

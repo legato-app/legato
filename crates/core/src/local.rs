@@ -129,9 +129,21 @@ fn walk(dir: &Path, out: &mut Vec<(PathBuf, Stamp)>, unread: &mut Vec<PathBuf>) 
         if kind.is_dir() {
             walk(&path, out, unread);
         } else if kind.is_file() && is_audio(&path) {
-            found(path, e.metadata().ok(), out);
+            let meta = e.metadata().ok();
+            // The empty file a received song's name is held with while its part is renamed over it: not a song yet.
+            if meta.as_ref().is_some_and(|meta| meta.len() == 0) && has_part_twin(&path) {
+                continue;
+            }
+            found(path, meta, out);
         }
     }
+}
+
+/// Is a file of this folder a part of this one (`<name>.<tag>.legato-part`)? Asked only of empty files.
+fn has_part_twin(path: &Path) -> bool {
+    let (Some(parent), Some(name)) = (path.parent(), path.file_name().and_then(|name| name.to_str())) else { return false };
+    let Ok(entries) = std::fs::read_dir(parent) else { return false };
+    entries.flatten().any(|entry| entry.file_name().to_str().is_some_and(|other| other.len() > name.len() && other.starts_with(name) && other[name.len()..].starts_with('.') && other.ends_with(crate::filesync::place::PART)))
 }
 
 fn found(path: PathBuf, meta: Option<std::fs::Metadata>, out: &mut Vec<(PathBuf, Stamp)>) {
@@ -634,6 +646,23 @@ pub(crate) mod tests {
         // A fixed mount point with nothing mounted reads and is empty: not known to be emptied on purpose.
         let scanned = scan_read(&[empty.clone(), notes_only, music], &|_, _| {});
         assert_eq!((scanned.songs.len(), scanned.unread), (1, vec![empty]));
+    }
+
+    #[test]
+    fn an_empty_song_with_a_received_part_beside_it_is_not_scanned_yet() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("Music");
+        std::fs::create_dir(&root).unwrap();
+        wav(&root.join("real.wav"));
+        // The name held while a received file's part is renamed over it: empty, with its part beside it.
+        std::fs::write(root.join("coming.mp3"), b"").unwrap();
+        std::fs::write(root.join("coming.mp3.ab12ab12fedcba98.legato-part"), b"half").unwrap();
+        // An empty song with no part beside it is the user's own, and stays; so does a part's name on a full song.
+        std::fs::write(root.join("empty.mp3"), b"").unwrap();
+        std::fs::write(root.join("other.mp3.legato-part"), b"x").unwrap();
+        let names: Vec<String> = scan(&[root]).into_iter().map(|song| Path::new(&song.track.ids[&Source::Local]).file_name().unwrap().to_string_lossy().into_owned()).collect();
+        assert!(names.contains(&"real.wav".to_string()) && names.contains(&"empty.mp3".to_string()), "{names:?}");
+        assert!(!names.contains(&"coming.mp3".to_string()), "{names:?}");
     }
 
     #[test]
