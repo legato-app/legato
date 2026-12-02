@@ -31,7 +31,7 @@ use socket2::SockRef;
 use std::collections::HashSet;
 use std::fmt;
 use std::io;
-use std::net::{IpAddr, SocketAddr};
+use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
@@ -465,16 +465,24 @@ fn one_hop(socket: SockRef<'_>, v4: bool) -> io::Result<()> {
     own
 }
 
-/// A connection to `addr` from `local` (an interface's address) with one hop to live, both set before it connects.
-async fn connect(addr: SocketAddr, local: IpAddr) -> Result<TcpStream> {
+/// `local` as the address to bind on: any port, and everything else kept (an IPv6 link-local address carries its
+/// interface in its scope: without it the bind fails).
+fn bind_address(mut local: SocketAddr) -> SocketAddr {
+    local.set_port(0);
+    local
+}
+
+/// A connection to `addr` from `local` (an interface's address, with its scope: its port is not used) with one hop to
+/// live, both set before it connects.
+async fn connect(addr: SocketAddr, local: SocketAddr) -> Result<TcpStream> {
     ensure!(addr.is_ipv4() == local.is_ipv4(), "Not the same kind of address");
     let socket = if addr.is_ipv4() { TcpSocket::new_v4()? } else { TcpSocket::new_v6()? };
     one_hop(SockRef::from(&socket), addr.is_ipv4())?;
-    socket.bind(SocketAddr::new(local, 0))?;
+    socket.bind(bind_address(local))?;
     Ok(timeout(IDLE, socket.connect(addr)).await.map_err(|_| anyhow!("Unreachable"))??)
 }
 
-async fn dial(addr: SocketAddr, local: IpAddr, trusted: &Trusted<'_>, request: Request, aes: bool, on_link: OnLink<'_>) -> Result<(Channel<TcpStream>, Option<Token>)> {
+async fn dial(addr: SocketAddr, local: SocketAddr, trusted: &Trusted<'_>, request: Request, aes: bool, on_link: OnLink<'_>) -> Result<(Channel<TcpStream>, Option<Token>)> {
     ensure!(trusted.files >= 1, "That device does not say it syncs files");
     let hello = Hello::Files { from: trusted.me.into(), to: trusted.peer.into() };
     let stream = connect(addr, local).await?;
@@ -485,21 +493,21 @@ async fn dial(addr: SocketAddr, local: IpAddr, trusted: &Trusted<'_>, request: R
 }
 
 /// Opens a session with `trusted` at `addr`, from `local`: the control connection and the token its flows start with.
-pub async fn control(addr: SocketAddr, local: IpAddr, trusted: &Trusted<'_>) -> Result<(Channel<TcpStream>, Token)> {
+pub async fn control(addr: SocketAddr, local: SocketAddr, trusted: &Trusted<'_>) -> Result<(Channel<TcpStream>, Token)> {
     control_with(addr, local, trusted, &on_link(trusted.interfaces)).await
 }
 
-async fn control_with(addr: SocketAddr, local: IpAddr, trusted: &Trusted<'_>, on_link: OnLink<'_>) -> Result<(Channel<TcpStream>, Token)> {
+async fn control_with(addr: SocketAddr, local: SocketAddr, trusted: &Trusted<'_>, on_link: OnLink<'_>) -> Result<(Channel<TcpStream>, Token)> {
     let (channel, token) = dial(addr, local, trusted, Request::Control, has_aes(), on_link).await?;
     Ok((channel, token.ok_or_else(|| anyhow!("No token"))?))
 }
 
 /// One more data flow of the session `token` names, opened by the device that opened its control.
-pub async fn flow(addr: SocketAddr, local: IpAddr, trusted: &Trusted<'_>, token: Token) -> Result<Channel<TcpStream>> {
+pub async fn flow(addr: SocketAddr, local: SocketAddr, trusted: &Trusted<'_>, token: Token) -> Result<Channel<TcpStream>> {
     flow_with(addr, local, trusted, token, &on_link(trusted.interfaces)).await
 }
 
-async fn flow_with(addr: SocketAddr, local: IpAddr, trusted: &Trusted<'_>, token: Token, on_link: OnLink<'_>) -> Result<Channel<TcpStream>> {
+async fn flow_with(addr: SocketAddr, local: SocketAddr, trusted: &Trusted<'_>, token: Token, on_link: OnLink<'_>) -> Result<Channel<TcpStream>> {
     Ok(dial(addr, local, trusted, Request::Flow(token), has_aes(), on_link).await?.0)
 }
 
@@ -893,11 +901,11 @@ mod tests {
             }
             got
         });
-        let local: IpAddr = "127.0.0.1".parse().unwrap();
+        let local: SocketAddr = "127.0.0.1:0".parse().unwrap();
         let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1, interfaces: &none };
         let (mut control, token) = control_with(addr, local, &trusted, &anywhere).await.unwrap();
         let mut flow = flow_with(addr, local, &trusted, token, &anywhere).await.unwrap();
-        assert_eq!(control.get_ref().local_addr().unwrap().ip(), local, "bound on the interface's address");
+        assert_eq!(control.get_ref().local_addr().unwrap().ip(), local.ip(), "bound on the interface's address");
         assert_eq!(SockRef::from(control.get_ref()).ttl_v4().unwrap(), 1);
         assert_eq!(SockRef::from(flow.get_ref()).ttl_v4().unwrap(), 1);
         let mut got = served.await.unwrap();
@@ -916,11 +924,11 @@ mod tests {
     async fn nothing_is_sent_to_a_device_that_did_not_say_it_syncs_files() {
         // No listener at all: a connection attempt would fail differently.
         let trusted = Trusted { me: A, peer: B, key: &KEY, files: 0, interfaces: &none };
-        let error = control("127.0.0.1:9".parse().unwrap(), "127.0.0.1".parse().unwrap(), &trusted).await.err().unwrap();
+        let error = control("127.0.0.1:9".parse().unwrap(), "127.0.0.1:0".parse().unwrap(), &trusted).await.err().unwrap();
         assert!(error.to_string().contains("does not say"), "{error}");
         // An address of another kind than the interface's.
         let trusted = Trusted { files: 1, ..trusted };
-        assert!(control("127.0.0.1:9".parse().unwrap(), "::1".parse().unwrap(), &trusted).await.is_err());
+        assert!(control("127.0.0.1:9".parse().unwrap(), "[::1]:0".parse().unwrap(), &trusted).await.is_err());
     }
 
     /// Today's `Intro`, as an app without the file sync reads and writes it.
@@ -972,7 +980,7 @@ mod tests {
             let (session, theirs) = inc.sync(B, &KEY, &intro(B, 0)).await.unwrap();
             (theirs.card.id, session.swap(b"tower").await.unwrap())
         });
-        let local: IpAddr = "127.0.0.1".parse().unwrap();
+        let local: SocketAddr = "127.0.0.1:0".parse().unwrap();
         let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1, interfaces: &none };
         assert!(control_with(addr, local, &trusted, &anywhere).await.is_err(), "dropped");
         let (session, theirs) = crate::devices::sync(&[addr], A, B, &KEY, &intro(A, 0)).await.unwrap();
@@ -995,7 +1003,7 @@ mod tests {
     #[tokio::test]
     async fn a_dialer_that_finds_itself_off_the_link_closes_before_a_word_is_said() {
         let (addr, served) = listener_with(anywhere).await;
-        let local: IpAddr = "127.0.0.1".parse().unwrap();
+        let local: SocketAddr = "127.0.0.1:0".parse().unwrap();
         let off = |_: SocketAddr, _: SocketAddr| false;
         let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1, interfaces: &none };
         let error = control_with(addr, local, &trusted, &off).await.err().unwrap();
@@ -1006,7 +1014,7 @@ mod tests {
     #[tokio::test]
     async fn a_listener_that_finds_the_other_end_off_the_link_closes_without_a_word() {
         let (addr, served) = listener_with(|_, _| false).await;
-        let local: IpAddr = "127.0.0.1".parse().unwrap();
+        let local: SocketAddr = "127.0.0.1:0".parse().unwrap();
         let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1, interfaces: &none };
         assert!(control_with(addr, local, &trusted, &anywhere).await.is_err(), "no go, no handshake");
         let error = served.await.unwrap().err().unwrap();
@@ -1034,10 +1042,20 @@ mod tests {
         let lists: [&(dyn Fn() -> Vec<Interface> + Send + Sync); 2] = [&none, &|| vec![Interface { addr: "127.0.0.1".parse().unwrap(), prefix: 8, kind: Kind::Ethernet, up: true, point_to_point: false, index: 1 }]];
         for interfaces in lists {
             let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1, interfaces };
-            let error = control(addr, "127.0.0.1".parse().unwrap(), &trusted).await.err().unwrap();
+            let error = control(addr, "127.0.0.1:0".parse().unwrap(), &trusted).await.err().unwrap();
             assert!(error.to_string().contains("same local link"), "{error}");
         }
         assert!(served.await.unwrap().is_err());
+    }
+
+    #[test]
+    fn the_dialer_binds_on_the_interface_address_scope_and_all_with_any_port() {
+        let link_local = SocketAddr::V6(std::net::SocketAddrV6::new("fe80::1".parse().unwrap(), 4000, 0, 7));
+        let bound = bind_address(link_local);
+        assert_eq!((bound.port(), bound.ip()), (0, link_local.ip()));
+        let SocketAddr::V6(bound) = bound else { panic!() };
+        assert_eq!(bound.scope_id(), 7, "an fe80 bind without its interface fails");
+        assert_eq!(bind_address("192.168.1.5:99".parse().unwrap()), "192.168.1.5:0".parse().unwrap());
     }
 
     #[tokio::test]
@@ -1051,7 +1069,7 @@ mod tests {
             accept_with(inc, B, &KEY, &registry, &anywhere).await.unwrap()
         });
         let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1, interfaces: &none };
-        let (control, _) = control_with(addr, "::1".parse().unwrap(), &trusted, &anywhere).await.unwrap();
+        let (control, _) = control_with(addr, "[::1]:0".parse().unwrap(), &trusted, &anywhere).await.unwrap();
         assert_eq!(SockRef::from(control.get_ref()).unicast_hops_v6().unwrap(), 1);
         let Accepted::Control { channel, .. } = served.await.unwrap() else { panic!() };
         assert_eq!(SockRef::from(channel.get_ref()).unicast_hops_v6().unwrap(), 1);

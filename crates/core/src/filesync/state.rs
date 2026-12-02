@@ -113,7 +113,7 @@ fn aside_suffix(path: &Path) -> String {
 }
 
 /// The schema made in a new file, in one transaction: a stop half way leaves an empty file, not one with some tables and
-/// no version (which the next start would set aside).
+/// no version. The next start sets either aside (there is nothing in it to lose), and `set_aside` says so.
 fn create(db: &mut Connection, schema: &str) -> rusqlite::Result<()> {
     let transaction = db.transaction()?;
     transaction.execute_batch(schema)?;
