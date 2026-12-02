@@ -7,6 +7,7 @@ pub mod cover_layouts;
 pub mod devices;
 pub mod diag;
 pub mod discover;
+pub mod filesync;
 pub mod local;
 pub mod lyrics;
 pub mod history;
