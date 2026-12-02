@@ -1062,6 +1062,27 @@ fn a_cover_by_a_known_artist_is_no_link_but_a_channel_that_is_nobody_is() -> Res
 }
 
 #[test]
+fn a_cover_arriving_as_the_original_file_leaves_does_not_take_its_place() -> Result<()> {
+    let lib = Library::in_memory()?;
+    lib.upsert_track(&heard("Mad World", "Boyce Avenue", Some(210_000), "0000000000A"))?;
+    let hello = lib.upsert_track(&heard("Hello", "Adele", Some(295_000), "YQHsXMglC9A"))?;
+    // Adele's file is folded into her song; then a scan where it is gone and a cover of it, by an artist we know, comes.
+    lib.replace_local(&[file_named("Some Channel - Adele - Hello", Some(295_500))])?;
+    assert!(lib.tracks()?.iter().any(|song| song.id == hello && song.track.ids.contains_key(&Source::Local)));
+    lib.replace_local(&[file_named("Boyce Avenue - Adele - Hello", Some(295_500))])?;
+    let adele = lib.tracks()?.into_iter().find(|song| song.id == hello).unwrap();
+    assert!(!adele.track.ids.contains_key(&Source::Local), "the cover is no file of Adele's song");
+    assert_eq!(lib.local_files()?.len(), 1);
+    // The same file moved to another folder (its name kept) is still its song's.
+    lib.replace_local(&[file_named("Some Channel - Adele - Hello", Some(295_500))])?;
+    let moved = |dir: &str| LocalSong { track: Track { ids: BTreeMap::from([(Source::Local, format!("{dir}/Some Channel - Adele - Hello.mp3"))]), ..file_named("Some Channel - Adele - Hello", Some(295_500)).track }, ..Default::default() };
+    lib.replace_local(&[moved("C:/a")])?;
+    lib.replace_local(&[moved("C:/b")])?;
+    assert!(lib.tracks()?.iter().any(|song| song.id == hello && song.track.ids.contains_key(&Source::Local)));
+    Ok(())
+}
+
+#[test]
 fn a_song_folded_into_another_brings_its_edits_and_leaves_its_playlists_once() -> Result<()> {
     let lib = Library::in_memory()?;
     let song = |title: &str, video: &str| lib.upsert_track(&heard(title, "Daft Punk", Some(200_000), video));

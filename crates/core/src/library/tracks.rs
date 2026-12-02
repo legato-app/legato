@@ -378,8 +378,10 @@ impl Library {
                 continue;
             }
             if !files.iter().any(|path| Some(path) != own_path && scan.kept.contains(path.as_str())) {
-                // A channel that is another artist doubts a new file, not one whose song just lost its file (this one, moved).
-                if !other_artist || (own_path.is_some() && !files.is_empty()) {
+                // A channel that is another artist doubts a new file, not this one moved: its song holds the path already, or
+                // lost a file of the same name (a move keeps it; a cover arriving as the original leaves does not).
+                let same_name = |path: &String| own_path.is_some_and(|own| std::path::Path::new(path).file_name() == std::path::Path::new(own).file_name());
+                if !other_artist || files.iter().any(|path| Some(path) == own_path || (!scan.kept.contains(path.as_str()) && same_name(path))) {
                     songs.push(row.id);
                 }
             }
