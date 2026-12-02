@@ -97,6 +97,19 @@ the order; a line leaves only when it ships or the user drops it.
     limit checked on read) and `filesxfer.rs` (sender and receiver over `Source`, `Sink`, `Ask`, `Flows`: pings, phase
     deadlines, up to 4 flows, resume from the kept offset, Got/Bad, Cancel, a bounded offer). Not done: the real
     `Source`/`Sink`, the question to the user, `Flows` over TCP, the interface adapter.
+  - Slice 3a done (2026-12-02, not tried for real: temp folders and in-memory flows only, no real library, phone or
+    network; no src-tauri, no interface text): `crates/core/src/filesync/place.rs` (the part's name
+    `<place>.<tag>.legato-part`, `Names` holding what the folder has and what a session promised) and the state's
+    received-file and part calls; `crates/connectors/src/filesdisk.rs`: `DiskSource` (a hash of the last census, `Gone`
+    when size or time moved), `DiskSink` (a part made with `create_new`, hashed while written, the final name made with
+    `create_new` and never an overwrite, size and time read back from the disk into `filesync.db`, a restart resumes
+    from the part; the only file it deletes is a part the state names), `DiskAsk` (nothing already here is asked, an
+    offer that does not fit in the free space plus a margin is declined as `space`); the library scan leaves out an
+    empty song that has a part beside it. `connectors/src/freespace.rs` reads the free space: tested on Windows, the
+    Unix and Android path (`statvfs`) not compiled yet. Not done: `.lrc` pairing, Android (MediaStore), the folder
+    token (`.legato.id`), the S-table, a part's name past `names::MAX_PATH`.
+  - Decided alone (2026-12-02): a resume whose rehash outlasts the 2 min stall fails (the sender counts the bytes it
+    sends, not the receiver's word); songs are far below that.
   - For slice 3a (Opus): the receiver checks names already on the disk without case (NTFS's table is not
     `to_lowercase`: `ſ`), always `create_new` with a rename on `AlreadyExists`; every name comparison between devices goes
     through NFC on both sides (the census keeps a Mac's NFD name as it is); after a reception the mtime is read back from
