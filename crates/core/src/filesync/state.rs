@@ -53,18 +53,33 @@ enum Found {
 /// The first bytes of every SQLite database; `user_version` is the big-endian integer at bytes 60 to 63.
 const MAGIC: &[u8; 16] = b"SQLite format 3\0";
 
-/// The `user_version` in the file's own header, read with plain file reads: SQLite is not opened, so nothing (not even
-/// an empty `-wal` or `-shm`, which a read-only open of a WAL file leaves behind) is created beside a newer state.
-/// None when the file is shorter than that or is not SQLite's.
-fn header_version(path: &Path) -> Option<i64> {
+/// The first 64 bytes of the file, when they are a SQLite header, read with plain file reads: SQLite is not opened, so
+/// nothing (not even an empty `-wal` or `-shm`, which a read-only open of a WAL file leaves behind) is created beside a
+/// newer state. None when the file is shorter than that or is not SQLite's.
+fn header_of(path: &Path) -> Option<Vec<u8>> {
     let mut header = Vec::with_capacity(64);
     std::fs::File::open(path).ok()?.take(64).read_to_end(&mut header).ok()?;
-    let version = header.get(60..64)?;
-    header.starts_with(MAGIC).then(|| i64::from(i32::from_be_bytes([version[0], version[1], version[2], version[3]])))
+    (header.len() == 64 && header.starts_with(MAGIC)).then_some(header)
+}
+
+/// The `user_version` in the file's own header.
+fn header_version(path: &Path) -> Option<i64> {
+    let header = header_of(path)?;
+    Some(i64::from(i32::from_be_bytes([header[60], header[61], header[62], header[63]])))
+}
+
+/// Bytes 18 and 19 of the header, the file format's write and read versions: 1 for a rollback journal, 2 for a WAL. A
+/// higher one is a format this SQLite may not open, so a newer Legato wrote it, whatever its `user_version` says.
+fn future_format(path: &Path) -> bool {
+    header_of(path).is_some_and(|header| header[18] > 2 || header[19] > 2)
 }
 
 fn inspect(path: &Path) -> Found {
     // A newer file is told by its header, before SQLite could touch it (a hot journal would be rolled back by a writer).
+    if future_format(path) {
+        // At least one above ours: the header's own number says nothing about what this one is.
+        return Found::Newer(header_version(path).unwrap_or_default().max(VERSION + 1));
+    }
     match header_version(path) {
         Some(version) if version > VERSION => return Found::Newer(version),
         Some(VERSION) => {}
@@ -95,6 +110,14 @@ fn aside_suffix(path: &Path) -> String {
     let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
     let taken = |n: usize| ["", "-journal", "-wal", "-shm"].iter().any(|sidecar| path.with_file_name(format!("{name}{sidecar}.aside-{n}")).exists());
     format!(".aside-{}", (1..).find(|n| !taken(*n)).unwrap_or_default())
+}
+
+/// The schema made in a new file, in one transaction: a stop half way leaves an empty file, not one with some tables and
+/// no version (which the next start would set aside).
+fn create(db: &mut Connection, schema: &str) -> rusqlite::Result<()> {
+    let transaction = db.transaction()?;
+    transaction.execute_batch(schema)?;
+    transaction.commit()
 }
 
 /// What `State::open` found.
@@ -135,8 +158,8 @@ impl State {
         let db = match existing {
             Some(db) => db,
             None => {
-                let db = Connection::open(path).context("creating the file sync state")?;
-                db.execute_batch(SCHEMA)?;
+                let mut db = Connection::open(path).context("creating the file sync state")?;
+                create(&mut db, SCHEMA)?;
                 db
             }
         };
@@ -263,6 +286,63 @@ mod tests {
         assert!(matches!(State::open(&path).unwrap(), Opened::Newer { version: 7 }));
         assert_eq!(std::fs::read(&path).unwrap(), before);
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1, "no -wal, no -shm: SQLite never opened it");
+    }
+
+    #[test]
+    fn a_newer_version_that_only_an_unmerged_wal_holds_is_still_newer_and_keeps_its_data() {
+        // A newer Legato in WAL mode moved the state to v2 and died before any checkpoint: the header still says 1.
+        let live = tempfile::tempdir().unwrap();
+        let held = Connection::open(live.path().join("filesync.db")).unwrap();
+        held.query_row("PRAGMA journal_mode = WAL", [], |row| row.get::<_, String>(0)).unwrap();
+        held.execute_batch(FIXTURE).unwrap();
+        held.execute_batch("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA wal_autocheckpoint = 0;").unwrap();
+        held.execute_batch("PRAGMA user_version = 2; CREATE TABLE added_in_v2 (x);").unwrap();
+        // The crash: the files copied as they are while the writer still holds them.
+        let crashed = tempfile::tempdir().unwrap();
+        for name in ["filesync.db", "filesync.db-wal"] {
+            std::fs::copy(live.path().join(name), crashed.path().join(name)).unwrap();
+        }
+        drop(held);
+        let copy = crashed.path().join("filesync.db");
+        assert_eq!(header_version(&copy), Some(1), "the header does not know");
+        assert!(std::fs::metadata(crashed.path().join("filesync.db-wal")).unwrap().len() > 0);
+        assert!(matches!(State::open(&copy).unwrap(), Opened::Newer { version: 2 }), "told newer, not set aside");
+        assert!(!crashed.path().join("filesync.db.aside-1").exists());
+        // Nothing of the newer version is lost: it is all there when it comes back.
+        let reopened = Connection::open(&copy).unwrap();
+        let version: i64 = reopened.query_row("PRAGMA user_version", [], |row| row.get(0)).unwrap();
+        let added: i64 = reopened.query_row("SELECT count(*) FROM sqlite_master WHERE name = 'added_in_v2'", [], |row| row.get(0)).unwrap();
+        assert_eq!((version, added), (2, 1));
+    }
+
+    #[test]
+    fn a_file_format_a_future_sqlite_wrote_is_newer_not_set_aside() {
+        // Bytes 18 and 19 of the header: a write and a read version above 2 are a format this SQLite cannot open.
+        for place in [18, 19] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("filesync.db");
+            Connection::open(&path).unwrap().execute_batch(FIXTURE).unwrap();
+            let mut bytes = std::fs::read(&path).unwrap();
+            bytes[place] = 3;
+            std::fs::write(&path, &bytes).unwrap();
+            let Opened::Newer { version } = State::open(&path).unwrap() else { panic!("byte {place}: not told newer") };
+            assert!(version > VERSION, "a version above ours, as the header's own number is not");
+            assert_eq!(std::fs::read(&path).unwrap(), bytes, "left as it is");
+            assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+        }
+    }
+
+    #[test]
+    fn the_schema_is_made_whole_or_not_at_all() {
+        let mut db = Connection::open_in_memory().unwrap();
+        // The last statement fails: nothing before it stays, not even the version.
+        assert!(create(&mut db, "CREATE TABLE a (x); PRAGMA user_version = 1; CREATE TABLE a (x);").is_err());
+        let tables: i64 = db.query_row("SELECT count(*) FROM sqlite_master", [], |row| row.get(0)).unwrap();
+        let version: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0)).unwrap();
+        assert_eq!((tables, version), (0, 0));
+        create(&mut db, SCHEMA).unwrap();
+        let tables: i64 = db.query_row("SELECT count(*) FROM sqlite_master WHERE type = 'table'", [], |row| row.get(0)).unwrap();
+        assert_eq!(tables, TABLES.len() as i64);
     }
 
     #[test]
