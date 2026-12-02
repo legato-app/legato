@@ -175,7 +175,7 @@ batch: the five lines down to "Back in the app"; the others after it.
       links each file to the song already there (title, artist, length). Open: where the phone keeps them
       (`shared/files.ts`, never the dialog plugin), a size cap, a privacy row on the website, and that nothing leaves the
       local network. Never a platform's audio: only files the user's own scan found.
-- [ ] `M` PRIORITY: a local file named "Channel - Artist - Title" doesn't link to the song already in a playlist (the owner,
+- [x] `M` PRIORITY: a local file named "Channel - Artist - Title" doesn't link to the song already in a playlist (the owner,
       2026-11-30, seen on the phone: the library's YouTube song kept playing from YouTube, the file beside it unlinked).
       Probable cause, tags not read: the name's three parts. `local::from_name` splits at the
       first " - ": artist = the channel, title = "Artist - Title". `matching::same_track` wants the same cleaned title and
@@ -186,6 +186,7 @@ batch: the five lines down to "Back in the app"; the others after it.
       scans the downloads folder (Settings › Accounts › Local files) and says when it found nothing; (3) the two follow-ups of the Local files idea:
       Link to a file by hand, and a "copy on this device" sign on a song. No screenshots in the repo (the owner's library
       is in them). Not tried for real.
+      Done 2026-12-02 (`1e14c923` to `b29542f9`, reviewed GO after two rounds; not tried for real: in-memory libraries only, never on a real library).
 - [ ] `S` After a file links to its song (or any two songs merge), the resume points and the books' speed stay on the old
       song's id (`t:<id>` in the interface's settings, `books.ts`, `resumePoints.ts`): songs over 20 minutes only, and
       older than the linking of files. A link has no way back yet: "Unlink" comes with "Link to a file by hand" (above).
