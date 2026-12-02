@@ -34,7 +34,7 @@ use std::io;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadHalf, WriteHalf};
 use tokio::net::{TcpSocket, TcpStream};
 use tokio::time::timeout;
 
@@ -139,98 +139,54 @@ impl Half {
 }
 
 /// An I/O error as the caller will act on it: the connection going away (the end of the stream, a reset, an abort, a
-/// broken pipe: a Wi-Fi that drops) is `Cut`, which a resume answers; anything else is told as it is.
+/// broken pipe, a timeout, an unreachable host or network: a Wi-Fi that drops) is `Cut`, which a resume answers; anything else is told as it is.
 fn cut_or(error: io::Error) -> anyhow::Error {
     match error.kind() {
-        io::ErrorKind::UnexpectedEof | io::ErrorKind::ConnectionReset | io::ErrorKind::ConnectionAborted | io::ErrorKind::BrokenPipe => anyhow!(Cut),
+        io::ErrorKind::UnexpectedEof
+        | io::ErrorKind::ConnectionReset
+        | io::ErrorKind::ConnectionAborted
+        | io::ErrorKind::BrokenPipe
+        | io::ErrorKind::TimedOut
+        | io::ErrorKind::HostUnreachable
+        | io::ErrorKind::NetworkUnreachable
+        | io::ErrorKind::NetworkDown
+        | io::ErrorKind::NotConnected => anyhow!(Cut),
         _ => error.into(),
     }
 }
 
-/// A sealed connection. `S` is a `TcpStream`; a test gives it any pair of pipes.
-///
-/// After any error from `send`, `finish` or `recv` (a cut, a frame out of step or altered, a counter at its end) the
-/// channel is dead and every later call fails at once: a nonce is spent and the stream is out of step, so nothing more
-/// can be read or sealed on it. A message too big for a frame is the caller's mistake and does not kill it.
-pub struct Channel<S> {
-    io: S,
-    cipher: Cipher,
-    seal: Half,
+/// The receiving direction of a connection: its key and counter, and the frame being read (so a read that is dropped
+/// half way, the losing branch of a `select!`, goes on where it was).
+struct ReadState {
     open: Half,
-    /// Length, sealed message: one buffer for every frame, in both directions.
+    /// Length, sealed message: one buffer for every frame.
     buf: Vec<u8>,
-    sent_done: bool,
+    /// Bytes of `buf[..target]` already read; `target` is 0 between two frames, 4 for a length, then the whole frame.
+    have: usize,
+    target: usize,
     got_done: bool,
     dead: bool,
     idle: Duration,
 }
 
-impl<S: AsyncRead + AsyncWrite + Unpin> Channel<S> {
-    fn keyed(io: S, cipher: Cipher, send: &[u8; 32], receive: &[u8; 32]) -> Channel<S> {
-        Channel { io, cipher, seal: Half::new(cipher, send), open: Half::new(cipher, receive), buf: Vec::with_capacity(4096), sent_done: false, got_done: false, dead: false, idle: IDLE }
+impl ReadState {
+    fn new(cipher: Cipher, key: &[u8; 32]) -> ReadState {
+        ReadState { open: Half::new(cipher, key), buf: Vec::with_capacity(4096), have: 0, target: 0, got_done: false, dead: false, idle: IDLE }
     }
 
-    /// The same connection under other keys and nonces from zero (the first exchange said which cipher).
-    fn rekeyed(mut self, cipher: Cipher, send: &[u8; 32], receive: &[u8; 32]) -> Channel<S> {
-        self.cipher = cipher;
-        self.seal = Half::new(cipher, send);
-        self.open = Half::new(cipher, receive);
-        self
-    }
-
-    pub fn cipher(&self) -> Cipher {
-        self.cipher
-    }
-
-    /// The connection under the channel (its addresses, its socket options).
-    pub fn get_ref(&self) -> &S {
-        &self.io
-    }
-
-    /// One message of at most `FRAME_MAX` bytes.
-    pub async fn send(&mut self, payload: &[u8]) -> Result<()> {
-        ensure!(payload.len() <= FRAME_MAX, "Too big for a frame");
-        self.frame(DATA, payload).await
-    }
-
-    /// Says nothing more will come from here: the other side's `recv` gives None. Required, or it reads a cut.
-    pub async fn finish(&mut self) -> Result<()> {
-        self.frame(DONE, &[]).await?;
-        self.sent_done = true;
-        Ok(())
-    }
-
-    async fn frame(&mut self, kind: u8, payload: &[u8]) -> Result<()> {
-        ensure!(!self.dead, DEAD);
-        ensure!(!self.sent_done, "Already finished");
-        let sent = self.seal_and_write(kind, payload).await;
-        self.dead = sent.is_err();
-        sent
-    }
-
-    async fn seal_and_write(&mut self, kind: u8, payload: &[u8]) -> Result<()> {
-        let length = ((1 + payload.len() + TAG) as u32).to_be_bytes();
-        self.buf.clear();
-        self.buf.extend_from_slice(&length);
-        self.buf.push(kind);
-        self.buf.extend_from_slice(payload);
-        let nonce = self.seal.nonce()?;
-        let tag = self.seal.key.seal_in_place_separate_tag(nonce, Aad::from(length), &mut self.buf[4..]).map_err(|_| anyhow!("Encrypt failed"))?;
-        self.buf.extend_from_slice(tag.as_ref());
-        timeout(self.idle, self.io.write_all(&self.buf)).await.map_err(|_| anyhow!(Cut))?.map_err(cut_or)
-    }
-
-    /// The next message, or None once the other side said `Done` (and then every time). A connection that ends before that,
-    /// or stays silent, is `Cut`; a frame that is not the next one of this direction, altered or too big is an error.
-    pub async fn recv(&mut self) -> Result<Option<&[u8]>> {
+    /// See `Reader::recv`.
+    async fn recv<'a, R: AsyncRead + Unpin>(&'a mut self, io: &mut R) -> Result<Option<&'a [u8]>> {
         ensure!(!self.dead, DEAD);
         if self.got_done {
             return Ok(None);
         }
-        // Dead on any error, whatever it is: the `?` of the read below must not leave it usable.
-        self.dead = true;
-        let plain = self.read_and_open().await?;
-        self.dead = false;
+        let plain = match self.read_and_open(io).await {
+            Ok(plain) => plain,
+            Err(error) => {
+                self.dead = true;
+                return Err(error);
+            }
+        };
         match self.buf[4] {
             DATA => Ok(Some(&self.buf[5..4 + plain])),
             DONE if plain == 1 => {
@@ -244,32 +200,182 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Channel<S> {
         }
     }
 
-    /// One frame read whole and opened in `buf`: the plaintext's length.
-    async fn read_and_open(&mut self) -> Result<usize> {
-        self.buf.clear();
-        self.buf.resize(4, 0);
-        fill(&mut self.io, &mut self.buf, self.idle).await?;
-        let length: [u8; 4] = [self.buf[0], self.buf[1], self.buf[2], self.buf[3]];
-        let sealed = u32::from_be_bytes(length) as usize;
-        ensure!((1 + TAG..=FRAME_MAX + 1 + TAG).contains(&sealed), "Frame too big or too small");
-        self.buf.resize(4 + sealed, 0);
-        fill(&mut self.io, &mut self.buf[4..], self.idle).await?;
+    /// One frame read whole and opened in `buf`: the plaintext's length. Cancel-safe up to the opening: what was read is
+    /// kept in `have`, and a call that comes after a dropped one reads on.
+    async fn read_and_open<R: AsyncRead + Unpin>(&mut self, io: &mut R) -> Result<usize> {
+        if self.target == 0 {
+            self.buf.clear();
+            self.buf.resize(4, 0);
+            (self.have, self.target) = (0, 4);
+        }
+        loop {
+            while self.have < self.target {
+                self.have += read_some(io, &mut self.buf[self.have..self.target], self.idle).await?;
+            }
+            if self.target > 4 {
+                break;
+            }
+            let sealed = u32::from_be_bytes([self.buf[0], self.buf[1], self.buf[2], self.buf[3]]) as usize;
+            ensure!((1 + TAG..=FRAME_MAX + 1 + TAG).contains(&sealed), "Frame too big or too small");
+            self.target = 4 + sealed;
+            self.buf.resize(self.target, 0);
+        }
+        self.target = 0;
+        let length = [self.buf[0], self.buf[1], self.buf[2], self.buf[3]];
         let nonce = self.open.nonce()?;
         Ok(self.open.key.open_in_place(nonce, Aad::from(length), &mut self.buf[4..]).map_err(|_| anyhow!("Bad frame"))?.len())
     }
 }
 
-/// Fills `buf`, `idle` at most between two reads. The end of the stream or silence is `Cut`.
-async fn fill<S: AsyncRead + Unpin>(io: &mut S, buf: &mut [u8], idle: Duration) -> Result<()> {
-    let mut filled = 0;
-    while filled < buf.len() {
-        match timeout(idle, io.read(&mut buf[filled..])).await {
-            Ok(Ok(0)) | Err(_) => return Err(anyhow!(Cut)),
-            Ok(Ok(read)) => filled += read,
-            Ok(Err(error)) => return Err(cut_or(error)),
-        }
+/// The sending direction of a connection.
+struct WriteState {
+    seal: Half,
+    buf: Vec<u8>,
+    sent_done: bool,
+    dead: bool,
+    idle: Duration,
+}
+
+impl WriteState {
+    fn new(cipher: Cipher, key: &[u8; 32]) -> WriteState {
+        WriteState { seal: Half::new(cipher, key), buf: Vec::with_capacity(4096), sent_done: false, dead: false, idle: IDLE }
     }
-    Ok(())
+
+    /// See `Writer::send`.
+    async fn send<W: AsyncWrite + Unpin>(&mut self, io: &mut W, payload: &[u8]) -> Result<()> {
+        ensure!(payload.len() <= FRAME_MAX, "Too big for a frame");
+        self.frame(io, DATA, payload).await
+    }
+
+    /// See `Writer::finish`.
+    async fn finish<W: AsyncWrite + Unpin>(&mut self, io: &mut W) -> Result<()> {
+        self.frame(io, DONE, &[]).await?;
+        self.sent_done = true;
+        Ok(())
+    }
+
+    async fn frame<W: AsyncWrite + Unpin>(&mut self, io: &mut W, kind: u8, payload: &[u8]) -> Result<()> {
+        ensure!(!self.dead, DEAD);
+        ensure!(!self.sent_done, "Already finished");
+        let sent = self.seal_and_write(io, kind, payload).await;
+        self.dead = sent.is_err();
+        sent
+    }
+
+    async fn seal_and_write<W: AsyncWrite + Unpin>(&mut self, io: &mut W, kind: u8, payload: &[u8]) -> Result<()> {
+        let length = ((1 + payload.len() + TAG) as u32).to_be_bytes();
+        self.buf.clear();
+        self.buf.extend_from_slice(&length);
+        self.buf.push(kind);
+        self.buf.extend_from_slice(payload);
+        let nonce = self.seal.nonce()?;
+        let tag = self.seal.key.seal_in_place_separate_tag(nonce, Aad::from(length), &mut self.buf[4..]).map_err(|_| anyhow!("Encrypt failed"))?;
+        self.buf.extend_from_slice(tag.as_ref());
+        timeout(self.idle, io.write_all(&self.buf)).await.map_err(|_| anyhow!(Cut))?.map_err(cut_or)
+    }
+}
+
+/// A sealed connection. `S` is a `TcpStream`; a test gives it any pair of pipes.
+///
+/// After any error from `send`, `finish` or `recv` (a cut, a frame out of step or altered, a counter at its end) the
+/// channel is dead and every later call fails at once: a nonce is spent and the stream is out of step, so nothing more
+/// can be read or sealed on it. A message too big for a frame is the caller's mistake and does not kill it.
+/// `send` and `finish` are not cancel-safe (a write dropped half way leaves half a frame: the other side reads a bad
+/// frame); `recv` is. To read and write at once, `split` it.
+pub struct Channel<S> {
+    io: S,
+    cipher: Cipher,
+    read: ReadState,
+    write: WriteState,
+}
+
+impl<S: AsyncRead + AsyncWrite + Unpin> Channel<S> {
+    fn keyed(io: S, cipher: Cipher, send: &[u8; 32], receive: &[u8; 32]) -> Channel<S> {
+        Channel { io, cipher, read: ReadState::new(cipher, receive), write: WriteState::new(cipher, send) }
+    }
+
+    /// The same connection under other keys and nonces from zero (the first exchange said which cipher).
+    fn rekeyed(self, cipher: Cipher, send: &[u8; 32], receive: &[u8; 32]) -> Channel<S> {
+        Channel { cipher, read: ReadState::new(cipher, receive), write: WriteState::new(cipher, send), ..self }
+    }
+
+    pub fn cipher(&self) -> Cipher {
+        self.cipher
+    }
+
+    /// The connection under the channel (its addresses, its socket options).
+    pub fn get_ref(&self) -> &S {
+        &self.io
+    }
+
+    /// One message of at most `FRAME_MAX` bytes. Not cancel-safe.
+    pub async fn send(&mut self, payload: &[u8]) -> Result<()> {
+        ensure!(!self.read.dead, DEAD);
+        self.write.send(&mut self.io, payload).await
+    }
+
+    /// Says nothing more will come from here: the other side's `recv` gives None. Required, or it reads a cut. Not
+    /// cancel-safe.
+    pub async fn finish(&mut self) -> Result<()> {
+        ensure!(!self.read.dead, DEAD);
+        self.write.finish(&mut self.io).await
+    }
+
+    /// The next message, or None once the other side said `Done` (and then every time). A connection that ends before that,
+    /// or stays silent, is `Cut`; a frame that is not the next one of this direction, altered or too big is an error.
+    /// Cancel-safe: a call dropped half way (a `select!` that went another way) leaves the frame partly read, and the
+    /// next call reads on.
+    pub async fn recv(&mut self) -> Result<Option<&[u8]>> {
+        ensure!(!self.write.dead, DEAD);
+        self.read.recv(&mut self.io).await
+    }
+
+    /// The two directions apart, to read in one task and write in another. Each half is dead after its own errors: the
+    /// reader's `recv` is cancel-safe, the writer's `send` and `finish` are not.
+    pub fn split(self) -> (Reader<ReadHalf<S>>, Writer<WriteHalf<S>>) {
+        let (read, write) = tokio::io::split(self.io);
+        (Reader { io: read, state: self.read }, Writer { io: write, state: self.write })
+    }
+}
+
+/// The receiving half of a split channel.
+pub struct Reader<R> {
+    io: R,
+    state: ReadState,
+}
+
+impl<R: AsyncRead + Unpin> Reader<R> {
+    /// The next message, or None once the other side said `Done`. As `Channel::recv`; cancel-safe.
+    pub async fn recv(&mut self) -> Result<Option<&[u8]>> {
+        self.state.recv(&mut self.io).await
+    }
+}
+
+/// The sending half of a split channel.
+pub struct Writer<W> {
+    io: W,
+    state: WriteState,
+}
+
+impl<W: AsyncWrite + Unpin> Writer<W> {
+    /// One message of at most `FRAME_MAX` bytes. Not cancel-safe: finish the call, or drop the connection.
+    pub async fn send(&mut self, payload: &[u8]) -> Result<()> {
+        self.state.send(&mut self.io, payload).await
+    }
+
+    /// Says nothing more will come from here. Not cancel-safe.
+    pub async fn finish(&mut self) -> Result<()> {
+        self.state.finish(&mut self.io).await
+    }
+}
+
+/// Reads at least a byte into `buf`, `idle` at most. The end of the stream or silence is `Cut`.
+async fn read_some<R: AsyncRead + Unpin>(io: &mut R, buf: &mut [u8], idle: Duration) -> Result<usize> {
+    match timeout(idle, io.read(buf)).await {
+        Ok(Ok(0)) | Err(_) => Err(anyhow!(Cut)),
+        Ok(Ok(read)) => Ok(read),
+        Ok(Err(error)) => Err(cut_or(error)),
+    }
 }
 
 /// What a control connection gives: 16 random bytes that every data flow of the session starts with.
@@ -533,6 +639,7 @@ mod tests {
     use crate::nearby::read_frame_max;
     use serde::{Deserialize, Serialize};
     use tokio::io::{DuplexStream, duplex};
+    use tokio::time::timeout;
     use tokio::net::TcpListener;
 
     const A: &str = "0123456789abcdef0123456789abcdef";
@@ -692,7 +799,7 @@ mod tests {
     #[tokio::test]
     async fn ten_seconds_without_a_byte_is_a_cut() {
         let (_a, mut b) = linked(Cipher::ChaCha);
-        b.idle = Duration::from_millis(50);
+        b.read.idle = Duration::from_millis(50);
         assert!(b.recv().await.unwrap_err().is::<Cut>());
     }
 
@@ -700,8 +807,8 @@ mod tests {
     async fn a_counter_at_its_end_is_refused_in_both_directions() {
         let (mut a, mut tap) = sender();
         let (mut b, mut feed) = receiver();
-        a.seal.next = u64::MAX - 1;
-        b.open.next = u64::MAX - 1;
+        a.write.seal.next = u64::MAX - 1;
+        b.read.open.next = u64::MAX - 1;
         a.send(b"last").await.unwrap();
         let last = raw_frame(&mut tap).await;
         feed.write_all(&last).await.unwrap();
@@ -738,7 +845,16 @@ mod tests {
 
     #[tokio::test]
     async fn a_reset_an_abort_or_a_broken_pipe_is_a_cut_like_the_end_of_the_stream() {
-        for kind in [io::ErrorKind::ConnectionReset, io::ErrorKind::ConnectionAborted, io::ErrorKind::BrokenPipe] {
+        for kind in [
+            io::ErrorKind::ConnectionReset,
+            io::ErrorKind::ConnectionAborted,
+            io::ErrorKind::BrokenPipe,
+            io::ErrorKind::TimedOut,
+            io::ErrorKind::HostUnreachable,
+            io::ErrorKind::NetworkUnreachable,
+            io::ErrorKind::NetworkDown,
+            io::ErrorKind::NotConnected,
+        ] {
             let mut read = Channel::keyed(Broken(kind), Cipher::ChaCha, &UP, &DOWN);
             assert!(read.recv().await.unwrap_err().is::<Cut>(), "read {kind:?}");
             let mut write = Channel::keyed(Broken(kind), Cipher::ChaCha, &UP, &DOWN);
@@ -747,6 +863,49 @@ mod tests {
         // Another failure of the system is told as it is, not as a cut a resume would answer.
         let mut other = Channel::keyed(Broken(io::ErrorKind::PermissionDenied), Cipher::ChaCha, &UP, &DOWN);
         assert!(!other.recv().await.unwrap_err().is::<Cut>());
+    }
+
+    #[tokio::test]
+    async fn a_recv_that_is_dropped_half_way_reads_on_where_it_was() {
+        let frames = wire(&[b"one hundred bytes of music, more or less", b"two"]).await;
+        let (mut to, mut raw) = receiver();
+        // Inside the length, then inside the body: each time the call is dropped by its timeout, as a select! drops it.
+        for part in [&frames[0][..2], &frames[0][2..9]] {
+            raw.write_all(part).await.unwrap();
+            assert!(timeout(Duration::from_millis(30), to.recv()).await.is_err(), "nothing whole yet");
+        }
+        raw.write_all(&frames[0][9..]).await.unwrap();
+        raw.write_all(&frames[1]).await.unwrap();
+        assert_eq!(to.recv().await.unwrap(), Some(&b"one hundred bytes of music, more or less"[..]), "the channel is not dead");
+        assert_eq!(to.recv().await.unwrap(), Some(&b"two"[..]));
+    }
+
+    #[tokio::test]
+    async fn the_two_halves_of_a_split_channel_work_at_once_and_each_dies_alone() {
+        let (a, b) = linked(Cipher::Aes);
+        let ((mut a_read, mut a_write), (mut b_read, mut b_write)) = (a.split(), b.split());
+        let pinger = tokio::spawn(async move {
+            for n in 0..20u8 {
+                a_write.send(&[n]).await.unwrap();
+            }
+            a_write.finish().await.unwrap();
+            a_write
+        });
+        let echo = tokio::spawn(async move {
+            while let Some(message) = b_read.recv().await.unwrap() {
+                let back = message.to_vec();
+                b_write.send(&back).await.unwrap();
+            }
+            b_write.finish().await.unwrap();
+        });
+        for n in 0..20u8 {
+            assert_eq!(a_read.recv().await.unwrap(), Some(&[n][..]));
+        }
+        assert_eq!(a_read.recv().await.unwrap(), None);
+        echo.await.unwrap();
+        let mut a_write = pinger.await.unwrap();
+        // A half that failed is dead; the other half is not touched.
+        assert!(a_write.send(b"after done").await.is_err());
     }
 
     #[tokio::test]
@@ -762,7 +921,7 @@ mod tests {
         assert!(to.finish().await.unwrap_err().to_string().contains("dead"));
         // A cut is an error too.
         let (_a, mut b) = linked(Cipher::ChaCha);
-        b.idle = Duration::from_millis(30);
+        b.read.idle = Duration::from_millis(30);
         assert!(b.recv().await.unwrap_err().is::<Cut>());
         assert!(b.recv().await.unwrap_err().to_string().contains("dead"));
         // A message too big for a frame is the caller's mistake, not the connection's: it stays usable.
