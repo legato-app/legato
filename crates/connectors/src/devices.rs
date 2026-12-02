@@ -15,7 +15,7 @@ use spake2::{Ed25519Group, Identity, Password, Spake2};
 use std::fmt;
 use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::time::timeout;
 
@@ -34,7 +34,7 @@ const TAG: u32 = 16;
 const STEP: Duration = Duration::from_secs(10);
 const SWAP: Duration = Duration::from_secs(60);
 /// The listener's word after a hello: go on; not you (unknown device, or no code shown); not the device asked for.
-const GO: u8 = 1;
+pub(crate) const GO: u8 = 1;
 const NO: u8 = 0;
 const ELSE: u8 = 2;
 
@@ -46,6 +46,10 @@ pub struct Intro {
     pub port: u16,
     /// Trusts the other (pairing): a pair key is kept only when both do.
     pub trust: bool,
+    /// The file sync wire it speaks (`files.rs`, `Hello::Files`): 0 = off here, or an app that never says it. An older app
+    /// ignores the word; `Hello::Files` only ever goes to a device that said 1 or more.
+    #[serde(default)]
+    pub files: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,6 +60,9 @@ pub enum Hello {
     /// A trusted device's change, just made: the same handshake as `Sync`, then one push and an ack. Older apps can't read
     /// the hello and drop it (the round still syncs them).
     Live { from: String, to: String },
+    /// A trusted device's file sync, one connection each (`files.rs`): the same handshake as `Sync`, an id of its own. Older
+    /// apps can't read the hello and drop it (their syncs go on).
+    Files { from: String, to: String },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -172,7 +179,7 @@ impl Session {
 }
 
 /// SPAKE2 both ways: the session's shared key.
-async fn spake(s: &mut TcpStream, password: &[u8], id: &[u8]) -> Result<Vec<u8>> {
+pub(crate) async fn spake<S: AsyncRead + AsyncWrite + Unpin>(s: &mut S, password: &[u8], id: &[u8]) -> Result<Vec<u8>> {
     let (spake, msg) = Spake2::<Ed25519Group>::start_symmetric(&Password::new(password), &Identity::new(id));
     write_frame(s, &msg).await?;
     spake.finish(&read_frame_max(s, SPAKE_MAX).await?).map_err(|e| anyhow!("Handshake failed: {e:?}"))
@@ -185,10 +192,14 @@ fn pair_key(session_key: &[u8]) -> [u8; 32] {
     k
 }
 
-/// A trusted session's SPAKE2 identity: both ids, in order.
-fn sync_id(a: &str, b: &str) -> Vec<u8> {
+/// A trusted session's SPAKE2 identity: both ids, in order, under the label of what the session is for.
+pub(crate) fn pair_id(label: &str, a: &str, b: &str) -> Vec<u8> {
     let (lo, hi) = if a < b { (a, b) } else { (b, a) };
-    format!("legato-sync-v2:{lo}:{hi}").into_bytes()
+    format!("{label}:{lo}:{hi}").into_bytes()
+}
+
+fn sync_id(a: &str, b: &str) -> Vec<u8> {
+    pair_id("legato-sync-v2", a, b)
 }
 
 fn checked(raw: &[u8]) -> Result<Intro> {
@@ -219,6 +230,14 @@ pub async fn incoming(mut s: TcpStream) -> Result<Incoming> {
 }
 
 impl Incoming {
+    /// A files hello: its connection and the device it comes from, nothing said yet (`files::accept` says go).
+    pub(crate) fn into_files(self) -> Result<(TcpStream, String)> {
+        match self.hello {
+            Hello::Files { from, .. } => Ok((self.s, from)),
+            _ => bail!("Not a files hello"),
+        }
+    }
+
     /// Unknown device, or no code shown here: said, then closed.
     pub async fn refuse(mut self) {
         let _ = self.s.write_u8(NO).await;
@@ -263,7 +282,11 @@ impl Incoming {
 }
 
 async fn open(addr: SocketAddr, hello: Hello) -> Result<TcpStream> {
-    let mut s = timeout(STEP, TcpStream::connect(addr)).await.map_err(|_| anyhow!("Unreachable"))??;
+    greet(timeout(STEP, TcpStream::connect(addr)).await.map_err(|_| anyhow!("Unreachable"))??, hello).await
+}
+
+/// Says `hello` on a connection made by the caller (the file sync binds and limits its own socket) and reads the answer.
+pub(crate) async fn greet(mut s: TcpStream, hello: Hello) -> Result<TcpStream> {
     write_frame(&mut s, &serde_json::to_vec(&Envelope { v: VERSION, hello })?).await?;
     match timeout(STEP, s.read_u8()).await.map_err(|_| anyhow!("No answer"))?? {
         GO => Ok(s),
@@ -408,7 +431,7 @@ mod tests {
     const B: &str = "fedcba9876543210fedcba9876543210";
 
     fn intro(id: &str, name: &str, trust: bool) -> Intro {
-        Intro { card: Card { id: id.into(), name: name.into(), os: Os::Windows, form: Form::Tower }, port: PORT, trust }
+        Intro { card: Card { id: id.into(), name: name.into(), os: Os::Windows, form: Form::Tower }, port: PORT, trust, files: 0 }
     }
 
     /// A listener answering one connection with `serve`.

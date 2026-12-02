@@ -1,0 +1,782 @@
+//! The file sync's wire, its sealed frames (design: plan-v2 "Sync Mode carries every local file", `docs/sync-mode.md`).
+//! Nothing here knows what a message means (a list, a `Get`, a file's bytes): that is the next layer's. This one makes a
+//! connection between two trusted devices that is sealed, ordered, bounded and that says when it was cut.
+//!
+//! - One connection = one SPAKE2 from the pair key (an identity of its own, not `Sync`'s), so one fresh key: a cut flow is
+//!   never resumed, a new connection has another key, and no (key, nonce) pair can come back.
+//! - Two subkeys by HKDF-SHA256, one per direction (a frame sent back to its sender never opens), and a counter nonce per
+//!   direction that refuses to overflow (a frame replayed, dropped or swapped never opens).
+//! - Each side says in a first sealed message whether it has AES in hardware: AES-256-GCM when both do, else
+//!   ChaCha20-Poly1305, both from ring. The message is sealed, so nobody lowers the choice; the data keys are derived
+//!   again for the chosen cipher.
+//! - A frame is 4 bytes of length, the sealed message (at most 256 KiB), the length in the authenticated data. A direction
+//!   ends with a sealed `Done`: the end of the stream without it is a cut. 10 seconds without a byte is a cut.
+//! - The first connection of a session, the control, is given a 16-byte random token; every data flow starts with it,
+//!   or is closed. The device that opened the control opens the flows.
+//! - Sockets: `IP_TTL = 1` (a packet dies at the first router) and the dialer binds on the interface's address before it
+//!   connects (`music_core::filesync::link::link` says which). Which addresses may talk is `same_link`'s, the caller's.
+
+use crate::devices::{GO, Hello, Incoming, greet, pair_id, spake};
+use anyhow::{Result, anyhow, bail, ensure};
+use ring::aead::{AES_256_GCM, Aad, Algorithm, CHACHA20_POLY1305, LessSafeKey, Nonce, UnboundKey};
+use ring::hkdf::{HKDF_SHA256, KeyType, Salt};
+use ring::rand::{SecureRandom, SystemRandom};
+use socket2::SockRef;
+use std::collections::HashSet;
+use std::fmt;
+use std::io;
+use std::net::{IpAddr, SocketAddr};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::net::{TcpSocket, TcpStream};
+use tokio::time::timeout;
+
+/// Bytes of payload in one frame, at most.
+pub const FRAME_MAX: usize = 256 << 10;
+const TAG: usize = 16;
+/// No byte for this long: the connection is cut. Also the handshake's whole time.
+const IDLE: Duration = Duration::from_secs(10);
+const LABEL: &str = "legato-files-v1";
+const DATA: u8 = 0;
+const DONE: u8 = 1;
+const CONTROL: u8 = 0;
+const FLOW: u8 = 1;
+
+/// The connection ended, or went silent, before the other side said `Done`.
+#[derive(Debug)]
+pub struct Cut;
+
+impl fmt::Display for Cut {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str("The connection was cut")
+    }
+}
+
+impl std::error::Error for Cut {}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cipher {
+    Aes,
+    ChaCha,
+}
+
+impl Cipher {
+    fn algorithm(self) -> &'static Algorithm {
+        match self {
+            Cipher::Aes => &AES_256_GCM,
+            Cipher::ChaCha => &CHACHA20_POLY1305,
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Cipher::Aes => "aes-256-gcm",
+            Cipher::ChaCha => "chacha20-poly1305",
+        }
+    }
+}
+
+/// Does this device have AES in hardware (a software AES is slower than ChaCha20 and leaks by its timing)?
+pub fn has_aes() -> bool {
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    {
+        is_x86_feature_detected!("aes") && is_x86_feature_detected!("pclmulqdq")
+    }
+    #[cfg(target_arch = "aarch64")]
+    {
+        std::arch::is_aarch64_feature_detected!("aes") && std::arch::is_aarch64_feature_detected!("pmull")
+    }
+    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64", target_arch = "aarch64")))]
+    {
+        false
+    }
+}
+
+struct Len32;
+
+impl KeyType for Len32 {
+    fn len(&self) -> usize {
+        32
+    }
+}
+
+/// One of the two keys of a connection: the stage (`hello` for the first exchange, `data` after), the cipher chosen for
+/// it and the direction (`up` = from the device that dialed), so no two keys of a connection are alike.
+fn derive(secret: &[u8], stage: &str, cipher: Cipher, up: bool) -> [u8; 32] {
+    let direction = if up { "up" } else { "down" };
+    let mut key = [0u8; 32];
+    Salt::new(HKDF_SHA256, &[]).extract(secret).expand(&[LABEL.as_bytes(), stage.as_bytes(), cipher.name().as_bytes(), direction.as_bytes()], Len32).expect("32 bytes of SHA-256 output").fill(&mut key).expect("32 bytes");
+    key
+}
+
+/// One direction: its key and the counter of the next frame, never used twice and never past the end.
+struct Half {
+    key: LessSafeKey,
+    next: u64,
+}
+
+impl Half {
+    fn new(cipher: Cipher, key: &[u8; 32]) -> Half {
+        Half { key: LessSafeKey::new(UnboundKey::new(cipher.algorithm(), key).expect("a 32-byte key")), next: 0 }
+    }
+
+    /// The nonce of the next frame. The last counter is never used: a connection that long is closed instead.
+    fn nonce(&mut self) -> Result<Nonce> {
+        let now = self.next;
+        self.next = now.checked_add(1).ok_or_else(|| anyhow!("Too many frames on one connection"))?;
+        let mut bytes = [0u8; 12];
+        bytes[4..].copy_from_slice(&now.to_be_bytes());
+        Ok(Nonce::assume_unique_for_key(bytes))
+    }
+}
+
+/// A sealed connection. `S` is a `TcpStream`; a test gives it any pair of pipes.
+pub struct Channel<S> {
+    io: S,
+    cipher: Cipher,
+    seal: Half,
+    open: Half,
+    /// Length, sealed message: one buffer for every frame, in both directions.
+    buf: Vec<u8>,
+    sent_done: bool,
+    got_done: bool,
+    idle: Duration,
+}
+
+impl<S: AsyncRead + AsyncWrite + Unpin> Channel<S> {
+    fn keyed(io: S, cipher: Cipher, send: &[u8; 32], receive: &[u8; 32]) -> Channel<S> {
+        Channel { io, cipher, seal: Half::new(cipher, send), open: Half::new(cipher, receive), buf: Vec::with_capacity(4096), sent_done: false, got_done: false, idle: IDLE }
+    }
+
+    /// The same connection under other keys and nonces from zero (the first exchange said which cipher).
+    fn rekeyed(mut self, cipher: Cipher, send: &[u8; 32], receive: &[u8; 32]) -> Channel<S> {
+        self.cipher = cipher;
+        self.seal = Half::new(cipher, send);
+        self.open = Half::new(cipher, receive);
+        self
+    }
+
+    pub fn cipher(&self) -> Cipher {
+        self.cipher
+    }
+
+    /// The connection under the channel (its addresses, its socket options).
+    pub fn get_ref(&self) -> &S {
+        &self.io
+    }
+
+    /// One message of at most `FRAME_MAX` bytes.
+    pub async fn send(&mut self, payload: &[u8]) -> Result<()> {
+        ensure!(payload.len() <= FRAME_MAX, "Too big for a frame");
+        self.frame(DATA, payload).await
+    }
+
+    /// Says nothing more will come from here: the other side's `recv` gives None. Required, or it reads a cut.
+    pub async fn finish(&mut self) -> Result<()> {
+        self.frame(DONE, &[]).await?;
+        self.sent_done = true;
+        Ok(())
+    }
+
+    async fn frame(&mut self, kind: u8, payload: &[u8]) -> Result<()> {
+        ensure!(!self.sent_done, "Already finished");
+        let length = ((1 + payload.len() + TAG) as u32).to_be_bytes();
+        self.buf.clear();
+        self.buf.extend_from_slice(&length);
+        self.buf.push(kind);
+        self.buf.extend_from_slice(payload);
+        let nonce = self.seal.nonce()?;
+        let tag = self.seal.key.seal_in_place_separate_tag(nonce, Aad::from(length), &mut self.buf[4..]).map_err(|_| anyhow!("Encrypt failed"))?;
+        self.buf.extend_from_slice(tag.as_ref());
+        timeout(self.idle, self.io.write_all(&self.buf)).await.map_err(|_| anyhow!(Cut))??;
+        Ok(())
+    }
+
+    /// The next message, or None once the other side said `Done` (and then every time). A connection that ends before that,
+    /// or stays silent, is `Cut`; a frame that is not the next one of this direction, altered or too big is an error.
+    pub async fn recv(&mut self) -> Result<Option<&[u8]>> {
+        if self.got_done {
+            return Ok(None);
+        }
+        self.buf.clear();
+        self.buf.resize(4, 0);
+        fill(&mut self.io, &mut self.buf, self.idle).await?;
+        let length: [u8; 4] = [self.buf[0], self.buf[1], self.buf[2], self.buf[3]];
+        let sealed = u32::from_be_bytes(length) as usize;
+        ensure!((1 + TAG..=FRAME_MAX + 1 + TAG).contains(&sealed), "Frame too big or too small");
+        self.buf.resize(4 + sealed, 0);
+        fill(&mut self.io, &mut self.buf[4..], self.idle).await?;
+        let nonce = self.open.nonce()?;
+        let plain = self.open.key.open_in_place(nonce, Aad::from(length), &mut self.buf[4..]).map_err(|_| anyhow!("Bad frame"))?.len();
+        match self.buf[4] {
+            DATA => Ok(Some(&self.buf[5..4 + plain])),
+            DONE if plain == 1 => {
+                self.got_done = true;
+                Ok(None)
+            }
+            _ => bail!("Bad frame"),
+        }
+    }
+}
+
+/// Fills `buf`, `idle` at most between two reads. The end of the stream or silence is `Cut`.
+async fn fill<S: AsyncRead + Unpin>(io: &mut S, buf: &mut [u8], idle: Duration) -> Result<()> {
+    let mut filled = 0;
+    while filled < buf.len() {
+        match timeout(idle, io.read(&mut buf[filled..])).await {
+            Ok(Ok(0)) | Err(_) => return Err(anyhow!(Cut)),
+            Ok(Ok(read)) => filled += read,
+            Ok(Err(error)) if error.kind() == io::ErrorKind::UnexpectedEof => return Err(anyhow!(Cut)),
+            Ok(Err(error)) => return Err(error.into()),
+        }
+    }
+    Ok(())
+}
+
+/// What a control connection gives: 16 random bytes that every data flow of the session starts with.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Token([u8; 16]);
+
+impl Token {
+    fn random() -> Result<Token> {
+        let mut bytes = [0u8; 16];
+        SystemRandom::new().fill(&mut bytes).map_err(|_| anyhow!("No randomness"))?;
+        Ok(Token(bytes))
+    }
+}
+
+// Never in a log.
+impl fmt::Debug for Token {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str("Token(..)")
+    }
+}
+
+/// The tokens of the sessions this device serves: a flow whose token is not here is closed.
+#[derive(Clone, Default)]
+pub struct Registry(Arc<Mutex<HashSet<Token>>>);
+
+impl Registry {
+    pub fn new() -> Registry {
+        Registry::default()
+    }
+
+    fn tokens(&self) -> std::sync::MutexGuard<'_, HashSet<Token>> {
+        self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+}
+
+/// A session being served: its token is valid until this is dropped (the control connection is over).
+pub struct Live {
+    registry: Registry,
+    token: Token,
+}
+
+impl Live {
+    pub fn token(&self) -> Token {
+        self.token
+    }
+}
+
+impl Drop for Live {
+    fn drop(&mut self) {
+        self.registry.tokens().remove(&self.token);
+    }
+}
+
+/// What a connection that was accepted turned out to be.
+pub enum Accepted<S = TcpStream> {
+    /// The start of a session: its token was given to the other side, and holds as long as `live` does.
+    Control { channel: Channel<S>, live: Live },
+    /// One of a session's data flows.
+    Flow { channel: Channel<S> },
+}
+
+/// The trusted device on the other end, as the caller knows it.
+pub struct Trusted<'a> {
+    pub me: &'a str,
+    pub peer: &'a str,
+    /// The pair key kept for it.
+    pub key: &'a [u8; 32],
+    /// The `files` its last intro said: 0 and nothing is sent (an older app drops the hello).
+    pub files: u32,
+}
+
+/// What the dialer asks for in its first sealed message.
+#[derive(Clone, Copy)]
+enum Request {
+    Control,
+    Flow(Token),
+}
+
+fn say(aes: bool, request: Option<Request>) -> Vec<u8> {
+    let mut message = vec![u8::from(aes)];
+    match request {
+        Some(Request::Control) => message.push(CONTROL),
+        Some(Request::Flow(token)) => {
+            message.push(FLOW);
+            message.extend_from_slice(&token.0);
+        }
+        None => {}
+    }
+    message
+}
+
+fn aes_said(message: &[u8]) -> Result<bool> {
+    match message.first() {
+        Some(0) => Ok(false),
+        Some(1) => Ok(true),
+        _ => bail!("Bad first message"),
+    }
+}
+
+fn token_of(bytes: &[u8]) -> Result<Token> {
+    Ok(Token(bytes.try_into().map_err(|_| anyhow!("Bad token"))?))
+}
+
+/// The dialer's side, from SPAKE2 on: the first exchange, then the data keys. `Some` token for a control.
+async fn dial_over<S: AsyncRead + AsyncWrite + Unpin>(mut io: S, trusted: &Trusted<'_>, request: Request, aes: bool) -> Result<(Channel<S>, Option<Token>)> {
+    timeout(IDLE, async {
+        let secret = spake(&mut io, trusted.key, &pair_id(LABEL, trusted.me, trusted.peer)).await?;
+        let mut first = Channel::keyed(io, Cipher::ChaCha, &derive(&secret, "hello", Cipher::ChaCha, true), &derive(&secret, "hello", Cipher::ChaCha, false));
+        first.send(&say(aes, Some(request))).await?;
+        let reply = first.recv().await?.ok_or_else(|| anyhow!(Cut))?;
+        let both = aes && aes_said(reply)?;
+        let token = match request {
+            Request::Control => Some(token_of(reply.get(1..).unwrap_or_default())?),
+            Request::Flow(_) => {
+                ensure!(reply.len() == 1, "Bad reply");
+                None
+            }
+        };
+        let cipher = if both { Cipher::Aes } else { Cipher::ChaCha };
+        Ok((first.rekeyed(cipher, &derive(&secret, "data", cipher, true), &derive(&secret, "data", cipher, false)), token))
+    })
+    .await
+    .map_err(|_| anyhow!(Cut))?
+}
+
+/// The acceptor's side, from SPAKE2 on. A flow whose token `registry` does not hold is an error: the connection is dropped.
+async fn accept_over<S: AsyncRead + AsyncWrite + Unpin>(mut io: S, me: &str, from: &str, key: &[u8; 32], registry: &Registry, aes: bool) -> Result<Accepted<S>> {
+    timeout(IDLE, async {
+        let secret = spake(&mut io, key, &pair_id(LABEL, me, from)).await?;
+        let mut first = Channel::keyed(io, Cipher::ChaCha, &derive(&secret, "hello", Cipher::ChaCha, false), &derive(&secret, "hello", Cipher::ChaCha, true));
+        let asked = first.recv().await?.ok_or_else(|| anyhow!(Cut))?;
+        let both = aes && aes_said(asked)?;
+        let (live, flow) = match asked.get(1..) {
+            Some([CONTROL]) => {
+                let token = Token::random()?;
+                registry.tokens().insert(token);
+                (Some(Live { registry: registry.clone(), token }), None)
+            }
+            Some([FLOW, token @ ..]) => {
+                let token = token_of(token)?;
+                ensure!(registry.tokens().contains(&token), "No such session");
+                (None, Some(token))
+            }
+            _ => bail!("Bad first message"),
+        };
+        first.send(&say(aes, None).into_iter().chain(live.iter().flat_map(|live| live.token.0)).collect::<Vec<u8>>()).await?;
+        let cipher = if both { Cipher::Aes } else { Cipher::ChaCha };
+        let channel = first.rekeyed(cipher, &derive(&secret, "data", cipher, false), &derive(&secret, "data", cipher, true));
+        Ok(match (live, flow) {
+            (Some(live), _) => Accepted::Control { channel, live },
+            _ => Accepted::Flow { channel },
+        })
+    })
+    .await
+    .map_err(|_| anyhow!(Cut))?
+}
+
+/// `IP_TTL = 1`, or the hop limit of an IPv6 socket: a packet dies at the first router.
+fn one_hop(socket: SockRef<'_>, v4: bool) -> io::Result<()> {
+    if v4 { socket.set_ttl_v4(1) } else { socket.set_unicast_hops_v6(1) }
+}
+
+/// A connection to `addr` from `local` (an interface's address) with one hop to live, both set before it connects.
+async fn connect(addr: SocketAddr, local: IpAddr) -> Result<TcpStream> {
+    ensure!(addr.is_ipv4() == local.is_ipv4(), "Not the same kind of address");
+    let socket = if addr.is_ipv4() { TcpSocket::new_v4()? } else { TcpSocket::new_v6()? };
+    one_hop(SockRef::from(&socket), addr.is_ipv4())?;
+    socket.bind(SocketAddr::new(local, 0))?;
+    Ok(timeout(IDLE, socket.connect(addr)).await.map_err(|_| anyhow!("Unreachable"))??)
+}
+
+async fn dial(addr: SocketAddr, local: IpAddr, trusted: &Trusted<'_>, request: Request, aes: bool) -> Result<(Channel<TcpStream>, Option<Token>)> {
+    ensure!(trusted.files >= 1, "That device does not say it syncs files");
+    let hello = Hello::Files { from: trusted.me.into(), to: trusted.peer.into() };
+    let stream = greet(connect(addr, local).await?, hello).await?;
+    dial_over(stream, trusted, request, aes).await
+}
+
+/// Opens a session with `trusted` at `addr`, from `local`: the control connection and the token its flows start with.
+pub async fn control(addr: SocketAddr, local: IpAddr, trusted: &Trusted<'_>) -> Result<(Channel<TcpStream>, Token)> {
+    let (channel, token) = dial(addr, local, trusted, Request::Control, has_aes()).await?;
+    Ok((channel, token.ok_or_else(|| anyhow!("No token"))?))
+}
+
+/// One more data flow of the session `token` names, opened by the device that opened its control.
+pub async fn flow(addr: SocketAddr, local: IpAddr, trusted: &Trusted<'_>, token: Token) -> Result<Channel<TcpStream>> {
+    Ok(dial(addr, local, trusted, Request::Flow(token), has_aes()).await?.0)
+}
+
+/// A connection whose hello was `Hello::Files` (`Incoming::hello`), from the device `key` is kept for: said go, one hop to
+/// live, then the handshake. The caller already checked the hello's `to` and that it knows the device.
+pub async fn accept(incoming: Incoming, me: &str, key: &[u8; 32], registry: &Registry) -> Result<Accepted> {
+    let (mut stream, from) = incoming.into_files()?;
+    one_hop(SockRef::from(&stream), stream.local_addr()?.is_ipv4())?;
+    stream.write_u8(GO).await?;
+    accept_over(stream, me, &from, key, registry, has_aes()).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::devices::incoming;
+    use crate::nearby::read_frame_max;
+    use serde::{Deserialize, Serialize};
+    use tokio::io::{DuplexStream, duplex};
+    use tokio::net::TcpListener;
+
+    const A: &str = "0123456789abcdef0123456789abcdef";
+    const B: &str = "fedcba9876543210fedcba9876543210";
+    const KEY: [u8; 32] = [7u8; 32];
+    const UP: [u8; 32] = [1u8; 32];
+    const DOWN: [u8; 32] = [2u8; 32];
+
+    /// Two ends of one connection, keyed as the two sides of a session.
+    fn linked(cipher: Cipher) -> (Channel<DuplexStream>, Channel<DuplexStream>) {
+        let (x, y) = duplex(1 << 20);
+        (Channel::keyed(x, cipher, &UP, &DOWN), Channel::keyed(y, cipher, &DOWN, &UP))
+    }
+
+    /// A sender, and the raw other end of its connection: what it wrote comes out of it as bytes.
+    fn sender() -> (Channel<DuplexStream>, DuplexStream) {
+        let (x, raw) = duplex(1 << 20);
+        (Channel::keyed(x, Cipher::ChaCha, &UP, &DOWN), raw)
+    }
+
+    /// A receiver for that sender's frames, and the raw end that feeds it.
+    fn receiver() -> (Channel<DuplexStream>, DuplexStream) {
+        let (x, raw) = duplex(1 << 20);
+        (Channel::keyed(x, Cipher::ChaCha, &DOWN, &UP), raw)
+    }
+
+    /// The raw frames `payloads` make on the wire, each with its length.
+    async fn wire(payloads: &[&[u8]]) -> Vec<Vec<u8>> {
+        let (mut from, mut raw) = sender();
+        let mut frames = Vec::new();
+        for payload in payloads {
+            from.send(payload).await.unwrap();
+            let mut length = [0u8; 4];
+            raw.read_exact(&mut length).await.unwrap();
+            let mut frame = length.to_vec();
+            frame.resize(4 + u32::from_be_bytes(length) as usize, 0);
+            raw.read_exact(&mut frame[4..]).await.unwrap();
+            frames.push(frame);
+        }
+        frames
+    }
+
+    #[tokio::test]
+    async fn messages_arrive_in_order_with_either_cipher_and_a_done_ends_them() {
+        for cipher in [Cipher::Aes, Cipher::ChaCha] {
+            let (mut a, mut b) = linked(cipher);
+            let big = vec![9u8; FRAME_MAX];
+            a.send(b"").await.unwrap();
+            a.send(b"one").await.unwrap();
+            a.send(&big).await.unwrap();
+            a.finish().await.unwrap();
+            assert_eq!(b.recv().await.unwrap(), Some(&b""[..]));
+            assert_eq!(b.recv().await.unwrap(), Some(&b"one"[..]));
+            assert_eq!(b.recv().await.unwrap(), Some(big.as_slice()));
+            assert_eq!(b.recv().await.unwrap(), None, "{cipher:?}");
+            assert_eq!(b.recv().await.unwrap(), None, "and again");
+            // And the other way, on its own key.
+            b.send(b"back").await.unwrap();
+            assert_eq!(a.recv().await.unwrap(), Some(&b"back"[..]));
+            assert!(a.send(&vec![0; FRAME_MAX + 1]).await.is_err(), "too big for a frame");
+            assert!(a.send(b"after done").await.is_err(), "nothing after Done");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_replayed_frame_is_rejected() {
+        let frames = wire(&[b"one", b"two"]).await;
+        let (mut to, mut raw) = receiver();
+        raw.write_all(&frames[0]).await.unwrap();
+        raw.write_all(&frames[0]).await.unwrap();
+        assert_eq!(to.recv().await.unwrap(), Some(&b"one"[..]));
+        assert!(to.recv().await.is_err(), "the same frame twice");
+    }
+
+    #[tokio::test]
+    async fn a_dropped_frame_is_rejected() {
+        let frames = wire(&[b"one", b"two"]).await;
+        let (mut to, mut raw) = receiver();
+        raw.write_all(&frames[1]).await.unwrap();
+        assert!(to.recv().await.is_err(), "the second without the first");
+    }
+
+    #[tokio::test]
+    async fn two_frames_swapped_are_rejected() {
+        let frames = wire(&[b"one", b"two"]).await;
+        let (mut to, mut raw) = receiver();
+        raw.write_all(&frames[1]).await.unwrap();
+        raw.write_all(&frames[0]).await.unwrap();
+        assert!(to.recv().await.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_truncated_frame_is_a_cut() {
+        let frames = wire(&[b"one hundred bytes of music, more or less"]).await;
+        for kept in [2, 4, 9, frames[0].len() - 1] {
+            let (mut to, mut raw) = receiver();
+            raw.write_all(&frames[0][..kept]).await.unwrap();
+            drop(raw);
+            let error = to.recv().await.unwrap_err();
+            assert!(error.is::<Cut>(), "{kept} bytes: {error}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_frame_sent_back_to_its_sender_is_rejected() {
+        let (mut from, mut raw) = sender();
+        from.send(b"one").await.unwrap();
+        let mut frame = vec![0u8; 4 + 1 + 3 + TAG];
+        raw.read_exact(&mut frame).await.unwrap();
+        raw.write_all(&frame).await.unwrap();
+        assert!(from.recv().await.is_err(), "each direction has its own key");
+    }
+
+    #[tokio::test]
+    async fn an_altered_frame_or_a_length_past_the_limit_is_rejected() {
+        let frames = wire(&[b"one"]).await;
+        for place in [4, 5, frames[0].len() - 1] {
+            let (mut to, mut raw) = receiver();
+            let mut altered = frames[0].clone();
+            altered[place] ^= 1;
+            raw.write_all(&altered).await.unwrap();
+            assert!(to.recv().await.is_err(), "byte {place}");
+        }
+        // A length no frame may have: refused before any of it is read.
+        let (mut to, mut raw) = receiver();
+        raw.write_all(&((FRAME_MAX + 1 + TAG + 1) as u32).to_be_bytes()).await.unwrap();
+        assert!(to.recv().await.unwrap_err().to_string().contains("too big"));
+        let (mut to, mut raw) = receiver();
+        raw.write_all(&(TAG as u32).to_be_bytes()).await.unwrap();
+        assert!(to.recv().await.is_err(), "no room for a kind");
+    }
+
+    #[tokio::test]
+    async fn the_end_of_the_stream_without_done_is_a_cut() {
+        let (mut a, mut b) = linked(Cipher::ChaCha);
+        a.send(b"one").await.unwrap();
+        drop(a);
+        assert_eq!(b.recv().await.unwrap(), Some(&b"one"[..]));
+        assert!(b.recv().await.unwrap_err().is::<Cut>(), "a TCP end is not a Done");
+    }
+
+    #[tokio::test]
+    async fn ten_seconds_without_a_byte_is_a_cut() {
+        let (_a, mut b) = linked(Cipher::ChaCha);
+        b.idle = Duration::from_millis(50);
+        assert!(b.recv().await.unwrap_err().is::<Cut>());
+    }
+
+    #[tokio::test]
+    async fn a_counter_at_its_end_is_refused_in_both_directions() {
+        let (mut a, mut b) = linked(Cipher::ChaCha);
+        a.seal.next = u64::MAX - 1;
+        b.open.next = u64::MAX - 1;
+        a.send(b"last").await.unwrap();
+        assert_eq!(b.recv().await.unwrap(), Some(&b"last"[..]));
+        assert!(a.send(b"one too many").await.is_err(), "never wraps to a nonce already used");
+        assert!(b.recv().await.is_err());
+    }
+
+    /// An accepting end and a dialing end of one session, over pipes.
+    async fn session(request: Request, dialer_aes: bool, acceptor_aes: bool, registry: &Registry) -> (Result<(Channel<DuplexStream>, Option<Token>)>, Result<Accepted<DuplexStream>>) {
+        let (x, y) = duplex(1 << 20);
+        let registry = registry.clone();
+        let acceptor = tokio::spawn(async move { accept_over(y, B, A, &KEY, &registry, acceptor_aes).await });
+        let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1 };
+        let dialed = dial_over(x, &trusted, request, dialer_aes).await;
+        (dialed, acceptor.await.unwrap())
+    }
+
+    #[tokio::test]
+    async fn a_control_gives_a_token_and_a_flow_that_brings_it_is_let_in() {
+        let registry = Registry::new();
+        let (dialed, accepted) = session(Request::Control, true, true, &registry).await;
+        let ((mut control, token), Accepted::Control { channel: mut served, live }) = (dialed.unwrap(), accepted.unwrap()) else { panic!("not a control") };
+        let token = token.unwrap();
+        assert_eq!(token, live.token());
+        control.send(b"list").await.unwrap();
+        assert_eq!(served.recv().await.unwrap(), Some(&b"list"[..]));
+        let (dialed, accepted) = session(Request::Flow(token), true, true, &registry).await;
+        let (mut flow, None) = dialed.unwrap() else { panic!("a flow is given no token") };
+        let Accepted::Flow { channel: mut served } = accepted.unwrap() else { panic!("not a flow") };
+        flow.send(b"get").await.unwrap();
+        assert_eq!(served.recv().await.unwrap(), Some(&b"get"[..]));
+        // The session over (the control's end): its token no longer opens a flow.
+        drop(live);
+        let (dialed, accepted) = session(Request::Flow(token), true, true, &registry).await;
+        assert!(accepted.is_err());
+        assert!(dialed.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_flow_with_another_token_is_closed() {
+        let registry = Registry::new();
+        let (_dialed, accepted) = session(Request::Control, true, true, &registry).await;
+        let Accepted::Control { live, .. } = accepted.unwrap() else { panic!() };
+        let mut other = live.token();
+        other.0[0] ^= 1;
+        let (dialed, accepted) = session(Request::Flow(other), true, true, &registry).await;
+        assert!(accepted.is_err(), "No such session");
+        assert!(dialed.err().unwrap().is::<Cut>(), "the dialer sees a closed connection");
+        // A new control has a token of its own.
+        let (_, second) = session(Request::Control, true, true, &registry).await;
+        let Accepted::Control { live: second, .. } = second.unwrap() else { panic!() };
+        assert_ne!(second.token(), live.token());
+    }
+
+    #[tokio::test]
+    async fn aes_is_used_only_when_both_say_they_have_it() {
+        for (dialer, acceptor, expected) in [(true, true, Cipher::Aes), (true, false, Cipher::ChaCha), (false, true, Cipher::ChaCha), (false, false, Cipher::ChaCha)] {
+            let (dialed, accepted) = session(Request::Control, dialer, acceptor, &Registry::new()).await;
+            let (control, _) = dialed.unwrap();
+            let Accepted::Control { channel, .. } = accepted.unwrap() else { panic!() };
+            assert_eq!((control.cipher(), channel.cipher()), (expected, expected), "{dialer} {acceptor}");
+        }
+    }
+
+    #[tokio::test]
+    async fn another_pair_key_opens_nothing() {
+        let (x, y) = duplex(1 << 20);
+        let registry = Registry::new();
+        let acceptor = tokio::spawn(async move { accept_over(y, B, A, &[8u8; 32], &registry, true).await });
+        let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1 };
+        assert!(dial_over(x, &trusted, Request::Control, true).await.is_err());
+        assert!(acceptor.await.unwrap().is_err());
+    }
+
+    #[test]
+    fn the_wire_names_are_not_the_syncs() {
+        // A SPAKE2 identity of its own: the pair key never opens a Sync's exchange by mistake.
+        assert_ne!(pair_id(LABEL, A, B), pair_id("legato-sync-v2", A, B));
+        assert_eq!(pair_id(LABEL, A, B), pair_id(LABEL, B, A));
+        assert_ne!(derive(&[1], "hello", Cipher::ChaCha, true), derive(&[1], "hello", Cipher::ChaCha, false), "one key per direction");
+        assert_ne!(derive(&[1], "hello", Cipher::ChaCha, true), derive(&[1], "data", Cipher::ChaCha, true), "one per stage");
+        assert_ne!(derive(&[1], "data", Cipher::Aes, true), derive(&[1], "data", Cipher::ChaCha, true), "one per cipher");
+    }
+
+    fn intro(id: &str, files: u32) -> crate::devices::Intro {
+        use music_core::devices::{Card, Form, Os};
+        crate::devices::Intro { card: Card { id: id.into(), name: "Tower".into(), os: Os::Windows, form: Form::Tower }, port: crate::devices::PORT, trust: true, files }
+    }
+
+    #[tokio::test]
+    async fn over_tcp_a_session_binds_limits_its_hops_and_serves_its_flows() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let registry = Registry::new();
+        let served = tokio::spawn(async move {
+            let mut got = Vec::new();
+            for _ in 0..2 {
+                let inc = incoming(listener.accept().await.unwrap().0).await.unwrap();
+                assert_eq!(inc.hello, Hello::Files { from: A.into(), to: B.into() });
+                got.push(accept(inc, B, &KEY, &registry).await.unwrap());
+            }
+            got
+        });
+        let local: IpAddr = "127.0.0.1".parse().unwrap();
+        let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1 };
+        let (mut control, token) = control(addr, local, &trusted).await.unwrap();
+        let mut flow = flow(addr, local, &trusted, token).await.unwrap();
+        assert_eq!(control.get_ref().local_addr().unwrap().ip(), local, "bound on the interface's address");
+        assert_eq!(SockRef::from(control.get_ref()).ttl_v4().unwrap(), 1);
+        assert_eq!(SockRef::from(flow.get_ref()).ttl_v4().unwrap(), 1);
+        let mut got = served.await.unwrap();
+        let (Accepted::Flow { channel: mut at_flow }, Accepted::Control { channel: mut at_control, live }) = (got.pop().unwrap(), got.pop().unwrap()) else { panic!("control then flow") };
+        assert_eq!(live.token(), token);
+        assert_eq!(SockRef::from(at_flow.get_ref()).ttl_v4().unwrap(), 1, "the accepted side too");
+        control.send(b"hello").await.unwrap();
+        flow.send(b"bytes").await.unwrap();
+        control.finish().await.unwrap();
+        assert_eq!(at_control.recv().await.unwrap(), Some(&b"hello"[..]));
+        assert_eq!(at_control.recv().await.unwrap(), None);
+        assert_eq!(at_flow.recv().await.unwrap(), Some(&b"bytes"[..]));
+    }
+
+    #[tokio::test]
+    async fn nothing_is_sent_to_a_device_that_did_not_say_it_syncs_files() {
+        // No listener at all: a connection attempt would fail differently.
+        let trusted = Trusted { me: A, peer: B, key: &KEY, files: 0 };
+        let error = control("127.0.0.1:9".parse().unwrap(), "127.0.0.1".parse().unwrap(), &trusted).await.err().unwrap();
+        assert!(error.to_string().contains("does not say"), "{error}");
+        // An address of another kind than the interface's.
+        let trusted = Trusted { files: 1, ..trusted };
+        assert!(control("127.0.0.1:9".parse().unwrap(), "::1".parse().unwrap(), &trusted).await.is_err());
+    }
+
+    /// Today's `Intro`, as an app without the file sync reads and writes it.
+    #[derive(Serialize, Deserialize)]
+    struct OldIntro {
+        card: music_core::devices::Card,
+        port: u16,
+        trust: bool,
+    }
+
+    #[test]
+    fn an_old_intro_is_read_by_the_new_and_the_new_by_the_old() {
+        let new = intro(A, 1);
+        let old: OldIntro = serde_json::from_slice(&serde_json::to_vec(&new).unwrap()).unwrap();
+        assert_eq!((old.card.id.as_str(), old.port, old.trust), (A, crate::devices::PORT, true), "an old app ignores `files`");
+        let written = serde_json::to_vec(&OldIntro { card: new.card.clone(), port: new.port, trust: true }).unwrap();
+        let read: crate::devices::Intro = serde_json::from_slice(&written).unwrap();
+        assert_eq!(read, intro(A, 0), "no `files` in it: off");
+    }
+
+    #[tokio::test]
+    async fn an_old_listener_drops_a_files_hello_and_still_serves_a_sync_after() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let served = tokio::spawn(async move {
+            // The first connection: an app that does not know `files` cannot read the hello and drops it.
+            #[derive(Deserialize)]
+            #[serde(tag = "op", rename_all = "lowercase")]
+            #[allow(dead_code)]
+            enum Old {
+                Pair,
+                Sync { from: String, to: String },
+                Live { from: String, to: String },
+            }
+            #[derive(Deserialize)]
+            #[allow(dead_code)]
+            struct OldEnvelope {
+                v: u32,
+                #[serde(flatten)]
+                hello: Old,
+            }
+            let mut first = listener.accept().await.unwrap().0;
+            let raw = read_frame_max(&mut first, 1024).await.unwrap();
+            assert!(serde_json::from_slice::<OldEnvelope>(&raw).is_err());
+            assert!(serde_json::from_slice::<OldEnvelope>(br#"{"v":2,"op":"sync","from":"a","to":"b"}"#).is_ok());
+            drop(first);
+            // The next one is a sync, served as ever.
+            let inc = incoming(listener.accept().await.unwrap().0).await.unwrap();
+            let (session, theirs) = inc.sync(B, &KEY, &intro(B, 0)).await.unwrap();
+            (theirs.card.id, session.swap(b"tower").await.unwrap())
+        });
+        let local: IpAddr = "127.0.0.1".parse().unwrap();
+        let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1 };
+        assert!(control(addr, local, &trusted).await.is_err(), "dropped");
+        let (session, theirs) = crate::devices::sync(&[addr], A, B, &KEY, &intro(A, 0)).await.unwrap();
+        assert_eq!(theirs.card.id, B);
+        assert_eq!(session.swap(b"phone").await.unwrap(), b"tower");
+        assert_eq!(served.await.unwrap(), (A.to_string(), b"phone".to_vec()));
+    }
+}

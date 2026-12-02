@@ -396,7 +396,7 @@ async fn answer(app: &AppHandle, s: TcpStream) {
                 return inc.refuse().await;
             }
             let Some((code, trust)) = offered(app) else { return inc.refuse().await };
-            match inc.pair(&code, &Intro { card, port, trust }).await {
+            match inc.pair(&code, &Intro { card, port, trust, files: 0 }).await {
                 Ok(p) => {
                     close_offer(app);
                     let out = paired(app, p, trust).await;
@@ -412,7 +412,7 @@ async fn answer(app: &AppHandle, s: TcpStream) {
             }
             let Some(key) = key_of(&state, &from) else { return inc.refuse().await };
             let id = card.id.clone();
-            if let Ok((session, theirs)) = inc.sync(&id, &key, &Intro { card, port, trust: true }).await {
+            if let Ok((session, theirs)) = inc.sync(&id, &key, &Intro { card, port, trust: true, files: 0 }).await {
                 let _ = syncmode::logged("device", swap(app, session, &theirs).await);
             }
         }
@@ -422,10 +422,12 @@ async fn answer(app: &AppHandle, s: TcpStream) {
             }
             let Some(key) = key_of(&state, &from).filter(|_| !syncmode::config(&state).manual) else { return inc.refuse().await };
             let id = card.id.clone();
-            if let Ok((session, theirs)) = inc.sync(&id, &key, &Intro { card, port, trust: true }).await {
+            if let Ok((session, theirs)) = inc.sync(&id, &key, &Intro { card, port, trust: true, files: 0 }).await {
                 let _ = syncmode::logged("live", taken(app, session, &theirs).await);
             }
         }
+        // The file sync's connections (`files.rs`) are not served by the shell yet: dropped, as an older app does.
+        Hello::Files { .. } => {}
     }
 }
 
@@ -496,7 +498,7 @@ async fn push_live(app: &AppHandle) {
             continue;
         }
         let pushed = async {
-            let (session, _) = wire::live(&addrs, &card.id, &peer.card.id, &key, &Intro { card: card.clone(), port, trust: true }).await?;
+            let (session, _) = wire::live(&addrs, &card.id, &peer.card.id, &key, &Intro { card: card.clone(), port, trust: true, files: 0 }).await?;
             session.push(&bytes).await
         };
         if pushed.await.is_ok() {
@@ -597,7 +599,7 @@ async fn sync_with(app: &AppHandle, peer: &Peer) -> CmdResult<Merged> {
     let card = me(&state);
     let port = devices.inner.lock().unwrap().port;
     let id = card.id.clone();
-    match wire::sync(&addrs, &id, &peer.card.id, &key, &Intro { card, port, trust: true }).await {
+    match wire::sync(&addrs, &id, &peer.card.id, &key, &Intro { card, port, trust: true, files: 0 }).await {
         Ok((session, theirs)) => swap(app, session, &theirs).await,
         Err(e) if e.is::<Refused>() => {
             let mut c = syncmode::config(&state);
@@ -699,7 +701,7 @@ async fn pair(app: AppHandle, state: &AppState, code: String, link: Option<Strin
     }
     let card = me(state);
     let port = dev(&app).inner.lock().unwrap().port;
-    let p = wire::pair(&addrs, &code, &Intro { card, port, trust }).await.map_err(err)?;
+    let p = wire::pair(&addrs, &code, &Intro { card, port, trust, files: 0 }).await.map_err(err)?;
     paired(&app, p, trust).await
 }
 

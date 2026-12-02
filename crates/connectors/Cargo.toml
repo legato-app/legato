@@ -19,6 +19,10 @@ md-5 = "0.11.0"
 mdns-sd = "0.21.5"
 music-core = { version = "1.2.0", path = "../core" }
 rand = "0.10.3"
+# The file sync wire's AEAD and key derivation (`files.rs`): the ring rustls already links, AES hardware and NEON included.
+ring = "0.17.14"
+# `IP_TTL = 1` on the file sync's sockets, so a packet dies at the first router.
+socket2 = "0.6.5"
 regex = "1.13.1"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
