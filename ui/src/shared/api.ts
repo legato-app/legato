@@ -1,5 +1,6 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
+import { withLocalNetwork } from './localNetwork'
 import type { Box } from './artbox'
 import type { ProfilesView, PlexPin, PlexServer, ServerExposure, ServerKind, ServerStatus, ServerSync, AddReport, AlbumInfo, ArtistPath, Bookmark, CastDevice, SongEnds, Chapter, DeviceOffer, DeviceOfferEvent, DesktopSupport, DevicesStatus, CacheStats, Contact, Credentials, DetectInput, DetectLayers, Detection, Direction, DiscordCard, Dropped, Edit, EditDraft, Effects, ExportReport, FileList, FileTags, FindReport, Heard, ImportDoubt, JumpPlaylist, LastfmStatus, LibraryChanges, LibraryData, LibraryHealth, LibraryPlaylist, LibraryTrack, ListImport, LinkImport, Listen, ListenbrainzStatus, ListRef, LiveReport, LiveSettings, LyricHit, Lyrics, LyricsAsk, LyricsChoice, MediaNow, Merged, Mix, NearbyState, Lmix, ArtistLink, Bio, SongCredit, NewRelease, OutputDevices, Pickup, PodcastFeed, RadioStation, Play, PlayerCommand, PlayerLevels, PlayerStatus, PlaylistEdit, PluginCall, PluginInfo, PluginInspect, Pref, PushFailed, RemoteLink, RemoteSong, RoomEvent, RoomFind, RoomHeard, RoomNow, RoomReaction, RoomSong, RoomStatus, Scrobble, SearchResults, ShareCode, SharePreview, SharedSong, ShieldStatus, ShortcutEntry, SongRelease, SongTags, Source, SourceStatus, SpotifyExport, SpotifyImport, SpotifyLibraryImport, SpotifyList, SpotifyPick, SpotifyProgress, SponsorSegment, Storage, SyncProbe, SyncReport, SyncStatus, SystemAccent, TagsSaved, Taken, TasteSignal, Track, UpdateStatus, WatchCmd, WatchRect, WatchReport, YtmAccount, YtmAccounts, YtmArtist, YtmHome } from './generated'
 
@@ -111,11 +112,11 @@ export const api = {
   shareReadImage: (path: string) => invoke<string>('share_read_image', { path }),
   shareImport: (code: string, country: string) => invoke<SpotifyLibraryImport>('share_import', { code, country }),
   /** Offers the playlist on the local network; returns the 6-digit code. */
-  nearbySend: (id: number) => invoke<string>('nearby_send', { id }),
+  nearbySend: (id: number) => withLocalNetwork(() => invoke<string>('nearby_send', { id })),
   nearbyStatus: () => invoke<NearbyState>('nearby_status'),
   nearbyStop: () => invoke<void>('nearby_stop'),
   /** Finds the sender on the network; returns a share link for the import dialog. */
-  nearbyReceive: (code: string) => invoke<string>('nearby_receive', { code }),
+  nearbyReceive: (code: string) => withLocalNetwork(() => invoke<string>('nearby_receive', { code })),
   recordPlay: (play: Play) => invoke<void>('record_play', { play }),
   /** Today's mixes, from local history and custom playlists. */
   /** A walk between two library artists through the ones you listen to together; null = no chain. */
@@ -293,10 +294,10 @@ export const api = {
   syncDismiss: () => invoke<void>('sync_dismiss'),
   /** Your devices (devices.rs): this one, trusted and nearby ones, the code shown. */
   devicesStatus: () => invoke<DevicesStatus>('devices_status'),
-  devicesNetwork: (on: boolean) => invoke<void>('devices_network', { on }),
+  devicesNetwork: (on: boolean) => (on ? withLocalNetwork(() => invoke<void>('devices_network', { on })) : invoke<void>('devices_network', { on })),
   devicesAuto: (on: boolean) => invoke<void>('devices_auto', { on }),
   /** A code and its QR code for another device; the pairing's end comes as a "device-offer" event. */
-  deviceOffer: (trust: boolean) => invoke<DeviceOffer>('device_offer', { trust }),
+  deviceOffer: (trust: boolean) => withLocalNetwork(() => invoke<DeviceOffer>('device_offer', { trust })),
   deviceOfferStop: (code: string) => invoke<void>('device_offer_stop', { code }),
   /** The code another device shows, or the link of its QR code. */
   /** The phone's camera reads one QR code (null when cancelled or refused). Lazy: desktop never loads the plugin. */
@@ -306,8 +307,8 @@ export const api = {
     const r = await scanner.scan({ formats: [scanner.Format.QRCode], windowed: false })
     return r.content || null
   },
-  devicePair: (code: string, link: string | null, trust: boolean) => invoke<Merged>('device_pair', { code, link, trust }),
-  deviceSync: (id: string) => invoke<Merged>('device_sync', { id }),
+  devicePair: (code: string, link: string | null, trust: boolean) => withLocalNetwork(() => invoke<Merged>('device_pair', { code, link, trust })),
+  deviceSync: (id: string) => withLocalNetwork(() => invoke<Merged>('device_sync', { id })),
   deviceForget: (id: string) => invoke<void>('device_forget', { id }),
   devicesWake: () => invoke<void>('devices_wake'),
   /** Another PC's last song, if one came in since launch (pick up on another PC). */
@@ -319,7 +320,7 @@ export const api = {
   onSyncPickup: (cb: (p: Pickup) => void) => listen<Pickup>('sync-pickup', (e) => cb(e.payload)),
   /** Listening rooms on the local network (rooms.rs): lead one, or join one and follow it. */
   roomStatus: () => invoke<RoomStatus>('room_status'),
-  roomStart: () => invoke<RoomStatus>('room_start'),
+  roomStart: () => withLocalNetwork(() => invoke<RoomStatus>('room_start')),
   roomEnd: () => invoke<void>('room_end'),
   /** The room led here opened to the internet (desktop): its invite link comes in the status. */
   roomOpenInternet: () => invoke<RoomStatus>('room_open_internet'),
@@ -328,9 +329,9 @@ export const api = {
   roomHostNext: (songs: RoomSong[]) => invoke<void>('room_host_next', { songs }),
   roomReact: (reaction: RoomReaction) => invoke<void>('room_react', { reaction }),
   /** Rooms on this network (3 s of listening). */
-  roomsNearby: () => invoke<RoomHeard[]>('rooms_nearby'),
+  roomsNearby: () => withLocalNetwork(() => invoke<RoomHeard[]>('rooms_nearby')),
   /** A room heard (`id`) or scanned (`link`) with its code. */
-  roomJoin: (id: string | null, link: string | null, code: string) => invoke<RoomStatus>('room_join', { id, link, code }),
+  roomJoin: (id: string | null, link: string | null, code: string) => withLocalNetwork(() => invoke<RoomStatus>('room_join', { id, link, code })),
   roomLeave: () => invoke<void>('room_leave'),
   /** A room's song on this side; `now`: it plays now (a search may wait out the pace), else ahead of time. */
   roomResolve: (song: RoomSong, now: boolean) => invoke<RoomFind>('room_resolve', { song, now }),

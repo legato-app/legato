@@ -2127,6 +2127,7 @@ const he: Record<string, string> = {
   'MP3, FLAC, WAV, OGG, M4A in your Music and Download folders. Linked to your YouTube and Spotify tracks and played first, gapless.': 'MP3, FLAC, WAV, OGG, M4A בתיקיות Music ו-Download שלכם. מקושרים לרצועות שלכם ב-YouTube וב-Spotify ומתנגנים קודם, בלי הפסקות.',
   'Find my songs': 'מצאו את השירים שלי',
   'Android keeps Legato away from your music. Allow it in Legato’s app info › Permissions.': 'Android מונע מ-Legato גישה למוזיקה שלכם. אפשרו זאת במידע על האפליקציה של Legato ‹ הרשאות.',
+  'Android keeps Legato away from your local network. Allow Nearby devices in Legato’s app info › Permissions.': 'Android מונע מ-Legato גישה לרשת המקומית. אפשרו «מכשירים בקרבת מקום» במידע על האפליקציה של Legato ‹ הרשאות.',
   'Visualizer bands': 'פסי הוויזואליזציה',
   'Visualizer reflection': 'השתקפות הוויזואליזציה',
   '1/6 octave (61 bands)': '1/6 אוקטבה (61 פסים)',

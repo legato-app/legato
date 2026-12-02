@@ -96,6 +96,13 @@ the order; a line leaves only when it ships or the user drops it.
       `replace_local_keeping` leaves the local ids under them (by path components: `C:/Music2` is not under `C:/Music`),
       so plays, ratings and bookmarks stay. A folder taken off the watched list still loses its songs. Not done: a
       watched folder that is read but empty (an emptied mount point) still drops its songs.
+- [x] `S` Android 17's local network permission (2026-12-02; not tried for real: no Android 17 device, Kotlin not
+      compiled). targetSdk 37 blocks the local network until `ACCESS_LOCAL_NETWORK` (Nearby devices) is granted:
+      declared in the manifest; `MainActivity`'s `LegatoNetwork` listener answers "yes" at once below API 37, else asks;
+      `shared/localNetwork.ts` (`withLocalNetwork`) wraps, in `api.ts`, what the user starts (pairing, Sync Mode's
+      network link and "Sync now", the nearby playlist send and receive, a room led, listed or joined). A refusal says
+      so in a toast with "Open app info" and the command never runs. Not gated: what the app starts alone (the mDNS
+      browse and the timed sync round on the phone) stays blocked until the user allows it once.
 
 ## The owner's asks of 2026-11-30
 

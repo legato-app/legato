@@ -114,6 +114,15 @@ class MainActivity : TauriActivity() {
             "settings" -> startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
           }
         }
+        // Android 17's local network permission (your devices' sync, pairing, listening rooms), asked as one starts:
+        // "yes" at once below Android 17 (API 37), where nothing blocks the network. A refusal opens Legato's app info
+        // through LegatoMic's "settings".
+        WebViewCompat.addWebMessageListener(webView, "LegatoNetwork", APP) { _, message, _, _, reply ->
+          if (message.data == "ask") {
+            if (Build.VERSION.SDK_INT < 37 || checkSelfPermission(LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) reply.postMessage("yes")
+            else requestPermissions(arrayOf(LOCAL_NETWORK)) { granted -> reply.postMessage(if (granted == true) "yes" else "no") }
+          }
+        }
         // Music on this phone: Android's permission to read its songs (asked, or only checked at launch), then the
         // folders they're kept in; "no" when refused.
         WebViewCompat.addWebMessageListener(webView, "LegatoMusic", APP) { _, message, _, _, reply ->
@@ -206,6 +215,8 @@ class MainActivity : TauriActivity() {
     @Volatile var onScreen = false
     // When it left the screen (elapsedRealtime ms): the service lingers a while after (your devices' sync).
     @Volatile var leftAt = 0L
+    // A literal: the compile SDK's Manifest.permission may not have it yet.
+    private const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
     private val APP = setOf("http://tauri.localhost", "https://tauri.localhost")
     private val YOUTUBE = setOf("https://www.youtube.com", "https://www.youtube-nocookie.com", "https://m.youtube.com", "https://music.youtube.com")
     private const val VISIBLE = """(() => {

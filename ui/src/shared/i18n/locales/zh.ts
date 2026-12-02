@@ -2187,6 +2187,7 @@ const zh: Record<string, string> = {
   'MP3, FLAC, WAV, OGG, M4A in your Music and Download folders. Linked to your YouTube and Spotify tracks and played first, gapless.': '你的 Music 和 Download 文件夹中的 MP3、FLAC、WAV、OGG、M4A。与你的 YouTube 和 Spotify 歌曲关联并优先播放，无缝衔接。',
   'Find my songs': '查找我的歌曲',
   'Android keeps Legato away from your music. Allow it in Legato’s app info › Permissions.': 'Android 阻止 Legato 读取你的音乐。请在 Legato 的应用信息 › 权限 中允许。',
+  'Android keeps Legato away from your local network. Allow Nearby devices in Legato’s app info › Permissions.': 'Android 阻止 Legato 使用本地网络。请在 Legato 的应用信息 › 权限 中允许“附近的设备”。',
   'Visualizer bands': '可视化频段',
   'Visualizer reflection': '可视化倒影',
   '1/6 octave (61 bands)': '1/6 倍频程（61 个频段）',

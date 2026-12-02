@@ -2187,6 +2187,7 @@ const fr: Record<string, string> = {
   'MP3, FLAC, WAV, OGG, M4A in your Music and Download folders. Linked to your YouTube and Spotify tracks and played first, gapless.': 'MP3, FLAC, WAV, OGG, M4A dans vos dossiers Music et Download. Reliés à vos titres YouTube et Spotify et lus en priorité, sans blanc.',
   'Find my songs': 'Trouver mes titres',
   'Android keeps Legato away from your music. Allow it in Legato’s app info › Permissions.': 'Android empêche Legato de lire votre musique. Autorisez-le dans Infos sur l’appli Legato › Autorisations.',
+  'Android keeps Legato away from your local network. Allow Nearby devices in Legato’s app info › Permissions.': 'Android empêche Legato d’utiliser le réseau local. Autorisez « Appareils à proximité » dans Infos sur l’appli Legato › Autorisations.',
   'Visualizer bands': 'Bandes du visualiseur',
   'Visualizer reflection': 'Reflet du visualiseur',
   '1/6 octave (61 bands)': '1/6 d’octave (61 bandes)',

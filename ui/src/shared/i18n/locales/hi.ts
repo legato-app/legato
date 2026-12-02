@@ -2187,6 +2187,7 @@ const hi: Record<string, string> = {
   'MP3, FLAC, WAV, OGG, M4A in your Music and Download folders. Linked to your YouTube and Spotify tracks and played first, gapless.': 'आपके Music और Download फ़ोल्डर में MP3, FLAC, WAV, OGG, M4A। आपके YouTube और Spotify ट्रैक से लिंक होकर पहले चलती हैं, बिना गैप के।',
   'Find my songs': 'मेरे गाने ढूंढें',
   'Android keeps Legato away from your music. Allow it in Legato’s app info › Permissions.': 'Android, Legato को आपके संगीत से दूर रखता है। इसे Legato की ऐप्लिकेशन की जानकारी › अनुमतियां में अनुमति दें।',
+  'Android keeps Legato away from your local network. Allow Nearby devices in Legato’s app info › Permissions.': 'Android, Legato को लोकल नेटवर्क से दूर रखता है। Legato की ऐप्लिकेशन की जानकारी › अनुमतियाँ में «आस-पास के डिवाइस» को अनुमति दें।',
   'Visualizer bands': 'विज़ुअलाइज़र बैंड',
   'Visualizer reflection': 'विज़ुअलाइज़र प्रतिबिंब',
   '1/6 octave (61 bands)': '1/6 ऑक्टेव (61 बैंड)',

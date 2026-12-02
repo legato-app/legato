@@ -2187,6 +2187,7 @@ const vi: Record<string, string> = {
   'MP3, FLAC, WAV, OGG, M4A in your Music and Download folders. Linked to your YouTube and Spotify tracks and played first, gapless.': 'MP3, FLAC, WAV, OGG, M4A trong thư mục Music và Download của bạn. Liên kết với các bài trên YouTube và Spotify và được phát trước, không ngắt quãng.',
   'Find my songs': 'Tìm bài hát của tôi',
   'Android keeps Legato away from your music. Allow it in Legato’s app info › Permissions.': 'Android đang chặn Legato đọc nhạc của bạn. Hãy cho phép trong Thông tin ứng dụng của Legato › Quyền.',
+  'Android keeps Legato away from your local network. Allow Nearby devices in Legato’s app info › Permissions.': 'Android đang chặn Legato dùng mạng cục bộ. Hãy cho phép «Thiết bị ở gần» trong Thông tin ứng dụng của Legato › Quyền.',
   'Visualizer bands': 'Dải tần của trình hiển thị',
   'Visualizer reflection': 'Phản chiếu của trình hiển thị',
   '1/6 octave (61 bands)': '1/6 quãng tám (61 dải)',

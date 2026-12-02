@@ -16,6 +16,7 @@ import { resumeSession, startSessionSaving } from '../features/player/session'
 import { startCallPause, startUnplugPause } from '../features/player/unplug'
 import { startScreenAwake } from '../features/player/screenAwake'
 import { installBack } from './androidBack'
+import { installLocalNetworkNotice } from './localNetworkNotice'
 import { MiniPlayer } from '../features/player/MiniPlayer'
 import { VolumeHud } from '../features/player/VolumeHud'
 import { useKaraoke } from '../features/player/karaokeMode'
@@ -320,6 +321,7 @@ export function App() {
   useEffect(() => startCallPause(), [])
   useEffect(() => startScreenAwake(), [])
   useEffect(() => installBack(), [])
+  useEffect(() => installLocalNetworkNotice(), [])
   useEffect(() => watchMinimize(), [])
   useEffect(() => startShortcuts(), [])
   useEffect(() => startUpdates(), [])

@@ -2187,6 +2187,7 @@ const ko: Record<string, string> = {
   'MP3, FLAC, WAV, OGG, M4A in your Music and Download folders. Linked to your YouTube and Spotify tracks and played first, gapless.': 'Music 및 Download 폴더의 MP3, FLAC, WAV, OGG, M4A. YouTube 및 Spotify 곡과 연결되어 먼저 재생되며, 끊김 없이 이어집니다.',
   'Find my songs': '내 노래 찾기',
   'Android keeps Legato away from your music. Allow it in Legato’s app info › Permissions.': 'Android가 Legato의 음악 접근을 막고 있습니다. Legato의 앱 정보 › 권한에서 허용하세요.',
+  'Android keeps Legato away from your local network. Allow Nearby devices in Legato’s app info › Permissions.': 'Android가 Legato의 로컬 네트워크 접근을 막고 있습니다. Legato의 앱 정보 › 권한에서 «주변 기기»를 허용하세요.',
   'Visualizer bands': '시각화 밴드',
   'Visualizer reflection': '시각화 반사',
   '1/6 octave (61 bands)': '1/6 옥타브(61개 밴드)',

@@ -2187,6 +2187,7 @@ const tr: Record<string, string> = {
   'MP3, FLAC, WAV, OGG, M4A in your Music and Download folders. Linked to your YouTube and Spotify tracks and played first, gapless.': 'Music ve Download klasörlerindeki MP3, FLAC, WAV, OGG, M4A. YouTube ve Spotify şarkılarına bağlanır ve önce, kesintisiz çalınır.',
   'Find my songs': 'Şarkılarımı bul',
   'Android keeps Legato away from your music. Allow it in Legato’s app info › Permissions.': 'Android, Legato’nun müziğini okumasına izin vermiyor. Legato’nun Uygulama bilgileri › İzinler bölümünden izin ver.',
+  'Android keeps Legato away from your local network. Allow Nearby devices in Legato’s app info › Permissions.': 'Android, Legato’nun yerel ağı kullanmasına izin vermiyor. Legato’nun Uygulama bilgileri › İzinler bölümünden «Yakındaki cihazlar» iznini ver.',
   'Visualizer bands': 'Görselleştirici bantları',
   'Visualizer reflection': 'Görselleştirici yansıması',
   '1/6 octave (61 bands)': '1/6 oktav (61 bant)',
