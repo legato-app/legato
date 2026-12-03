@@ -1293,16 +1293,16 @@ mod tests {
         assert!(!rule(ip("192.168.1.5"), ip("8.8.8.8")), "the internet");
         assert!(!rule(ip("127.0.0.1"), ip("127.0.0.1")), "loopback is no link");
         assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 3, "the list is read at each question");
-        // So over loopback, with the real rule, a session is refused.
-        let (addr, served) = listener_with(anywhere).await;
-        // And through the public call, with any list of interfaces: loopback is no link.
+        // So over loopback, with the real rule, a session is refused, through the public call, with any list of
+        // interfaces. A listener each: Linux resets a second dial to a listener that already gave up.
         let lists: [&(dyn Fn() -> Vec<Interface> + Send + Sync); 2] = [&none, &|| vec![Interface { addr: "127.0.0.1".parse().unwrap(), prefix: 8, kind: Kind::Ethernet, up: true, point_to_point: false, index: 1 }]];
         for interfaces in lists {
+            let (addr, served) = listener_with(anywhere).await;
             let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1, interfaces };
             let error = control(addr, "127.0.0.1:0".parse().unwrap(), &trusted).await.err().unwrap();
             assert!(error.to_string().contains("same local link"), "{error}");
+            assert!(served.await.unwrap().is_err());
         }
-        assert!(served.await.unwrap().is_err());
     }
 
     #[test]
