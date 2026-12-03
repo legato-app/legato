@@ -58,7 +58,7 @@ jobs:
         if: (runner.os == 'Linux') && steps.scope.outputs.rust != 'false'
         run: echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
       - if: (runner.os == 'Linux') && steps.scope.outputs.rust != 'false'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/apt-archives
           key: apt-webkit41-${{ steps.week.outputs.week }}
