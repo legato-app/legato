@@ -21,7 +21,7 @@ export async function redrawComing(more: (list: LibraryTrack[], index: number, m
   const picks = await more(before.list, before.index, coming.length).catch(() => [] as LibraryTrack[])
   const now = usePlayer.getState()
   // The queue changed while the answer came (another song, another list, Shuffle off): what was asked is of no use.
-  if (!picks.length || now.list !== before.list || !now.shuffle) return
+  if (!picks.length || now.index !== before.index || now.list !== before.list || !now.shuffle) return
   const fresh = picks.map((_, k) => before.list.length + k)
   const gone = new Set(coming)
   const kept = now.order.filter((i) => !gone.has(i))
