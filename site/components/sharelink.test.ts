@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { avatarUrl, fromFragment, hueOf, readShare, summary, youtubeLinks } from './sharelink'
+import { avatarUrl, fromFragment, hueOf, Locked, readShare, summary, youtubeLinks } from './sharelink'
 
 // Written by Rust (`share::tests::a_web_link_reads_like_the_app_link` prints it): both sides read the same bytes.
 const LINK = '#eNpj4g3KT0xRKCnKLFB4NKOBhaWUx-Lw1QWxR7iDMpOzFRyLS3JSK8X9UstSixTc8_PyEhXcM8tSFSLzSxVCC64yMu3rW7KMiZk9uKQoPzcxlc8xJ7-oWCE_TyElMa84lbHnijiDvkeoDABd0yPS'
@@ -27,6 +27,16 @@ describe('a share link read in a browser', () => {
   })
 })
 
+describe('a link protected by a password', () => {
+  // Written by Rust (`share::tests::a_protected_share_opens_with_its_password_only` prints it).
+  const RUST = '#eAEBnwBg_wUBCAGtr3ROgVoeG5eWoCgnrocwKdpNzGRb8JCooJ6WhAIoKlZhy7gYM4ubeKBnbUlxdbfiTu169-giMgS2fgjNJr_ttkzbU27DIZRHIpEDigZlpKiF40B1pfFBRbV9FRj5udmCVcTxQHUJGF_of37i6q1tIwOPzsKQb6Tvhr4t9om0m9TphXpd9oybSu3I1KDUUo5qGzrLxGV4wbMVEgB7TtQ'
+
+  it('is not read here: Legato asks for the password', async () => {
+    await expect(fromFragment(RUST)).rejects.toThrow('protected by a password')
+    await expect(fromFragment(RUST)).rejects.toBeInstanceOf(Locked)
+  })
+})
+
 describe('a link that says who shared', () => {
   const enc = new TextEncoder()
   const str = (s: string) => [enc.encode(s).length, ...enc.encode(s)]
@@ -40,7 +50,7 @@ describe('a link that says who shared', () => {
     expect(() => readShare(v3('abc', 'Nelly'))).toThrow('damaged')
     expect(() => readShare(v3('1', ''))).toThrow('damaged')
     expect(() => readShare(v3('1', 'a\u0007b'))).toThrow('damaged')
-    expect(() => readShare(Uint8Array.from([5, 0, 0]))).toThrow('newer')
+    expect(() => readShare(Uint8Array.from([6, 0, 0]))).toThrow('newer')
   })
 })
 

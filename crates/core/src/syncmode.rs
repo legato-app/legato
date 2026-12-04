@@ -1006,11 +1006,21 @@ pub fn unpack(bytes: &[u8]) -> Result<Snapshot> {
 /// 32-byte file key, derived from the user's password.
 pub type Key = [u8; 32];
 
-/// Argon2id over the password with the folder's salt: 64 MiB, 3 passes (above OWASP's 19 MiB / 2 minimum: a copied
-/// OneDrive file can be attacked offline for as long as anyone likes). About 0.2 s once per unlock.
-pub fn derive_key(password: &str, salt: &[u8]) -> Result<Key> {
+/// What Argon2id spends on one key.
+#[derive(Debug, Clone, Copy)]
+pub struct KeyCost {
+    pub memory_kib: u32,
+    pub passes: u32,
+}
+
+/// 64 MiB, 3 passes (above OWASP's 19 MiB / 2 minimum: a copied OneDrive file, or a shared link, can be attacked
+/// offline for as long as anyone likes). About 0.2 s once per unlock.
+pub const KEY_COST: KeyCost = KeyCost { memory_kib: 64 * 1024, passes: 3 };
+
+/// Argon2id over the password with a salt: the sync folder's, or a protected share's own.
+pub fn derive_key(password: &str, salt: &[u8], cost: KeyCost) -> Result<Key> {
     let mut key = [0u8; 32];
-    let params = argon2::Params::new(64 * 1024, 3, 1, Some(32)).map_err(|e| anyhow!("Key derivation failed: {e}"))?;
+    let params = argon2::Params::new(cost.memory_kib, cost.passes, 1, Some(32)).map_err(|e| anyhow!("Key derivation failed: {e}"))?;
     argon2::Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params)
         .hash_password_into(password.as_bytes(), salt, &mut key)
         .map_err(|e| anyhow!("Key derivation failed: {e}"))?;
@@ -1058,7 +1068,7 @@ impl Manifest {
     pub fn protected(password: &str) -> Result<(Self, Key)> {
         use base64::Engine;
         let salt: [u8; 16] = rand::random();
-        let key = derive_key(password, &salt)?;
+        let key = derive_key(password, &salt, KEY_COST)?;
         let b64 = base64::engine::general_purpose::STANDARD;
         Ok((Self { format: FORMAT, protected: true, salt: Some(b64.encode(salt)), check: Some(b64.encode(seal(&key, CHECK)?)) }, key))
     }
@@ -1068,7 +1078,7 @@ impl Manifest {
         use base64::Engine;
         let b64 = base64::engine::general_purpose::STANDARD;
         let (Some(salt), Some(check)) = (&self.salt, &self.check) else { bail!("This sync folder has no password") };
-        let key = derive_key(password, &b64.decode(salt)?)?;
+        let key = derive_key(password, &b64.decode(salt)?, KEY_COST)?;
         ensure!(open(&key, &b64.decode(check)?).ok().as_deref() == Some(CHECK), "Wrong password");
         Ok(key)
     }

@@ -17,6 +17,13 @@ const MAX_RAW = 4 << 20
 const AVATAR = /^(a_)?[0-9a-f]{32}$/
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
 
+/** A share sealed with a password (version 5): only Legato opens it, this page derives no key. */
+export class Locked extends Error {
+  constructor() {
+    super('This playlist is protected by a password. Open it in Legato to type it.')
+  }
+}
+
 /** The playlist from its uncompressed bytes. Throws on anything Rust's `decode` refuses. */
 export function readShare(raw: Uint8Array): Shared {
   let at = 0
@@ -48,6 +55,7 @@ export function readShare(raw: Uint8Array): Shared {
     return id + B64[Number(n & 15n) << 2]
   }
   const version = byte()
+  if (version === 5) throw new Locked()
   if (version < 1 || version > 4) throw new Error('This link was made by a newer version of Legato')
   const name = text()
   const count = varint()
@@ -113,7 +121,7 @@ export async function fromFragment(hash: string): Promise<Shared> {
     return readShare(await inflate(Uint8Array.from(bin, (c) => c.charCodeAt(0))))
   } catch (e) {
     // The stream's own errors (bad zlib, bad checksum) say nothing a visitor can use.
-    throw e instanceof Error && e.message.startsWith('This link') ? e : new Error('This link is damaged')
+    throw e instanceof Locked || (e instanceof Error && e.message.startsWith('This link')) ? e : new Error('This link is damaged')
   }
 }
 

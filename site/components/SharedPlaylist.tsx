@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Logo } from './Logo'
-import { avatarUrl, codeOf, fromFragment, hueOf, summary, youtubeLinks, type Item, type Shared } from './sharelink'
+import { avatarUrl, codeOf, fromFragment, hueOf, Locked, summary, youtubeLinks, type Item, type Shared } from './sharelink'
 
 const time = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
 
@@ -33,6 +33,26 @@ function Sharer({ by }: { by: NonNullable<Shared['by']> }) {
   )
 }
 
+/** "Open in Legato" and, beside it, the link to paste there. */
+function InLegato() {
+  const [copied, setCopied] = useState(false)
+  const copy = () =>
+    navigator.clipboard.writeText(`legato://playlist/${codeOf(location.hash)}`).then(
+      () => setCopied(true),
+      () => {},
+    )
+  return (
+    <>
+      <a href={`legato://playlist/${codeOf(location.hash)}`} className={`${button} bg-ink text-on-ink`}>
+        Open in Legato
+      </a>
+      <button type="button" onClick={copy} className={`${button} border border-line`}>
+        {copied ? 'Copied: paste it in Legato (Ctrl+V)' : 'Copy the link for Legato'}
+      </button>
+    </>
+  )
+}
+
 /**
  * A playlist shared from Legato (Share › Copy link), read from the address's fragment by this page's own script:
  * a browser never sends a fragment, so no server sees the playlist. English only (a recipient's page, one screen).
@@ -43,20 +63,19 @@ function Sharer({ by }: { by: NonNullable<Shared['by']> }) {
 export function SharedPlaylist() {
   const [list, setList] = useState<Shared | null>(null)
   const [error, setError] = useState('')
-  const [copied, setCopied] = useState(false)
+  const [locked, setLocked] = useState('')
   const [copiedLinks, setCopiedLinks] = useState(false)
   useEffect(() => {
-    const read = () => fromFragment(location.hash).then((s) => (setList(s), setError('')), (e) => (setList(null), setError(String(e.message ?? e))))
+    const read = () =>
+      fromFragment(location.hash).then(
+        (s) => (setList(s), setError(''), setLocked('')),
+        (e) => (setList(null), setLocked(e instanceof Locked ? e.message : ''), setError(e instanceof Locked ? '' : String(e.message ?? e))),
+      )
     void read()
     window.addEventListener('hashchange', read)
     return () => window.removeEventListener('hashchange', read)
   }, [])
   const facts = list ? summary(list) : { songs: 0, minutes: 0, youtube: 0, apple: 0 }
-  const copy = () =>
-    navigator.clipboard.writeText(`legato://playlist/${codeOf(location.hash)}`).then(
-      () => setCopied(true),
-      () => {},
-    )
   const copyLinks = () =>
     list &&
     navigator.clipboard.writeText(youtubeLinks(list)).then(
@@ -72,6 +91,19 @@ export function SharedPlaylist() {
         <div className="flex flex-col gap-2">
           <h1 className="text-3xl font-black tracking-tight">No playlist here</h1>
           <p className="text-ink-2">{error}. Ask for the link again: it must be copied whole.</p>
+        </div>
+      )}
+      {locked && (
+        // A new link is a new key: its buttons start over.
+        <div key={codeOf(location.hash)} className="flex flex-col gap-4">
+          <h1 className="text-3xl font-black tracking-tight">A protected playlist</h1>
+          <p className="text-ink-2">{locked}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <InLegato />
+            <a href="../" className={`${button} border border-line`}>
+              Get Legato
+            </a>
+          </div>
         </div>
       )}
       {list && (
@@ -92,12 +124,7 @@ export function SharedPlaylist() {
             </p>
           </header>
           <div className="flex flex-wrap items-center gap-3">
-            <a href={`legato://playlist/${codeOf(location.hash)}`} className={`${button} bg-ink text-on-ink`}>
-              Open in Legato
-            </a>
-            <button type="button" onClick={copy} className={`${button} border border-line`}>
-              {copied ? 'Copied: paste it in Legato (Ctrl+V)' : 'Copy the link for Legato'}
-            </button>
+            <InLegato key={codeOf(location.hash)} />
             {facts.youtube > 0 && (
               <button type="button" onClick={copyLinks} className={`${button} border border-line`}>
                 {copiedLinks ? `Copied: ${facts.youtube.toLocaleString('en')} YouTube links` : 'Get all YouTube links'}

@@ -81,12 +81,14 @@ fn share_codes_and_links_never_panic_and_stay_bounded() {
     };
     let bytes = share::encode(&shared);
     let (link, web, qr) = (share::to_link(&shared), share::to_web_link(&shared), share::to_qr_text(&shared));
+    // A protected one, read without a password only: a damaged header could ask Argon2 for its cap at each round.
+    let locked = share::web_link(&share::encode_locked(&shared, "river").unwrap());
     hammer(&[&bytes], 3_000, |b| {
         if let Ok(s) = share::decode(b) {
             assert!(s.items.len() <= 10_000);
         }
     });
-    hammer(&[link.as_bytes(), web.as_bytes(), qr.as_bytes(), b"LG1:", b"legato://playlist/", b"https://legato-app.github.io/legato/l/#"], 2_000, |b| {
+    hammer(&[link.as_bytes(), web.as_bytes(), locked.as_bytes(), qr.as_bytes(), b"LG1:", b"legato://playlist/", b"https://legato-app.github.io/legato/l/#"], 2_000, |b| {
         if let Ok(s) = share::parse(&text(b)) {
             assert!(s.items.len() <= 10_000);
         }

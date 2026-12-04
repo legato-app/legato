@@ -4,11 +4,15 @@
 //! Version 2: a YouTube entry carries the sender's artist, title and length, so the receiver adds the song as is, no
 //! request to YouTube. Version 3 adds the sender's Discord profile, 4 its picture's hash (only written when there is one).
 //! Version 1 codes still read. QR codes stay version 1 (ids only): names don't fit a QR code.
+//! Version 5 is any of them sealed with a password (links only, see `LOCKED`).
 
 use crate::model::{Source, Track};
-use anyhow::{Context, Result, bail, ensure};
+use crate::syncmode::{KEY_COST, KeyCost, derive_key};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use chacha20poly1305::aead::{Aead, KeyInit, Payload};
+use chacha20poly1305::{ChaCha20Poly1305, Nonce};
 use flate2::Compression;
 use flate2::read::ZlibDecoder;
 use flate2::write::ZlibEncoder;
@@ -102,6 +106,20 @@ const WITH_PROFILE: u8 = 3;
 const WITH_AVATAR: u8 = 4;
 /// Ids only: written when no entry has names (QR codes), read by every version of the app.
 const COMPACT: u8 = 1;
+/// A code sealed with a password. Readable, and covered by the cipher as associated data: this byte, `ARGON2ID`, its
+/// memory in KiB (varint), its passes, the salt, the nonce. Then the ChaCha20-Poly1305 of what `encode` writes. An
+/// older Legato stops at the first byte and says to update.
+const LOCKED: u8 = 5;
+const ARGON2ID: u8 = 1;
+const SALT: usize = 16;
+const NONCE: usize = 12;
+// The most a link may ask of Argon2, checked before it runs: a hand-made one can't make the app take gigabytes.
+const MAX_MEMORY_KIB: u64 = 256 * 1024;
+const MAX_PASSES: u8 = 10;
+const NEWER: &str = "Share code made by a newer version of Legato: update the app";
+const DAMAGED: &str = "Share code is damaged";
+/// One message for both: nothing tells which it was.
+pub const WRONG_PASSWORD: &str = "Wrong password, or a damaged link";
 const MAX_ITEMS: u64 = 10_000;
 const MAX_TEXT: u64 = 300;
 /// Decompressed cap: zip bomb guard.
@@ -189,7 +207,12 @@ fn put_str(out: &mut Vec<u8>, s: &str) {
 
 struct Reader<'a>(&'a [u8]);
 
-impl Reader<'_> {
+impl<'a> Reader<'a> {
+    fn take(&mut self, len: usize) -> Result<&'a [u8]> {
+        let (taken, rest) = self.0.split_at_checked(len).context("Share code is cut short")?;
+        self.0 = rest;
+        Ok(taken)
+    }
     fn byte(&mut self) -> Result<u8> {
         let (&b, rest) = self.0.split_first().context("Share code is cut short")?;
         self.0 = rest;
@@ -251,18 +274,84 @@ pub fn encode(s: &Shared) -> Vec<u8> {
             put_str(&mut raw, h);
         }
     }
-    let mut z = ZlibEncoder::new(Vec::new(), Compression::best());
-    z.write_all(&raw).unwrap();
+    deflate(&raw, Compression::best())
+}
+
+fn deflate(raw: &[u8], level: Compression) -> Vec<u8> {
+    let mut z = ZlibEncoder::new(Vec::new(), level);
+    z.write_all(raw).unwrap();
     z.finish().unwrap()
 }
 
-/// Trust boundary: bytes from anyone. Checksum, sizes and tags all checked.
-pub fn decode(bytes: &[u8]) -> Result<Shared> {
+fn inflate(bytes: &[u8]) -> Result<Vec<u8>> {
     let mut raw = Vec::new();
-    ZlibDecoder::new(bytes).take(MAX_RAW).read_to_end(&mut raw).context("Share code is damaged")?;
-    let mut r = Reader(&raw);
+    ZlibDecoder::new(bytes).take(MAX_RAW).read_to_end(&mut raw).context(DAMAGED)?;
+    Ok(raw)
+}
+
+/// A protected share read without its password: open it with `parse_with`.
+#[derive(Debug)]
+pub struct Locked;
+
+impl std::fmt::Display for Locked {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("This playlist is protected by a password")
+    }
+}
+
+impl std::error::Error for Locked {}
+
+/// `encode`'s bytes sealed with a password. Takes about 0.2 s on a PC, more on a phone: not on a window's thread.
+pub fn encode_locked(s: &Shared, password: &str) -> Result<Vec<u8>> {
+    lock(s, password, KEY_COST)
+}
+
+fn lock(s: &Shared, password: &str, cost: KeyCost) -> Result<Vec<u8>> {
+    ensure!(!password.is_empty(), "A password is needed");
+    let (salt, nonce): ([u8; SALT], [u8; NONCE]) = (rand::random(), rand::random());
+    let mut raw = vec![LOCKED, ARGON2ID];
+    put_varint(&mut raw, u64::from(cost.memory_kib));
+    raw.push(u8::try_from(cost.passes)?);
+    raw.extend_from_slice(&salt);
+    raw.extend_from_slice(&nonce);
+    let cipher = ChaCha20Poly1305::new_from_slice(&derive_key(password, &salt, cost)?).map_err(|_| anyhow!("Bad key"))?;
+    let sealed = cipher.encrypt(&Nonce::from(nonce), Payload { msg: &encode(s), aad: &raw }).map_err(|_| anyhow!("Encrypt failed"))?;
+    raw.extend(sealed);
+    // Sealed bytes don't compress: the same wrapping as every code, nothing more.
+    Ok(deflate(&raw, Compression::none()))
+}
+
+/// Trust boundary: a version 5 code from anyone, its password typed.
+fn unlock(raw: &[u8], password: &str) -> Result<Shared> {
+    let mut r = Reader(raw);
+    r.byte()?;
+    ensure!(r.byte()? == ARGON2ID, NEWER);
+    let (memory, passes) = (r.varint()?, r.byte()?);
+    ensure!(memory <= MAX_MEMORY_KIB && passes <= MAX_PASSES, DAMAGED);
+    let salt = r.take(SALT)?;
+    let nonce: [u8; NONCE] = r.take(NONCE)?.try_into()?;
+    let header = &raw[..raw.len() - r.0.len()];
+    let key = derive_key(password, salt, KeyCost { memory_kib: u32::try_from(memory)?, passes: passes.into() })?;
+    let cipher = ChaCha20Poly1305::new_from_slice(&key).map_err(|_| anyhow!("Bad key"))?;
+    let plain = cipher.decrypt(&Nonce::from(nonce), Payload { msg: r.0, aad: header }).map_err(|_| anyhow!(WRONG_PASSWORD))?;
+    let inner = inflate(&plain)?;
+    // No code sealed twice.
+    ensure!(inner.first() != Some(&LOCKED), DAMAGED);
+    read(&inner)
+}
+
+/// Trust boundary: bytes from anyone. Checksum, sizes and tags all checked. A protected one: `Locked`.
+pub fn decode(bytes: &[u8]) -> Result<Shared> {
+    read(&inflate(bytes)?)
+}
+
+fn read(raw: &[u8]) -> Result<Shared> {
+    let mut r = Reader(raw);
     let version = r.byte()?;
-    ensure!(version == VERSION || version == COMPACT || version == WITH_PROFILE || version == WITH_AVATAR, "Share code made by a newer version of Legato: update the app");
+    if version == LOCKED {
+        bail!(Locked);
+    }
+    ensure!(version == VERSION || version == COMPACT || version == WITH_PROFILE || version == WITH_AVATAR, NEWER);
     let name = r.str()?;
     let count = r.varint()?;
     ensure!(count <= MAX_ITEMS, "Too many tracks in share code");
@@ -336,7 +425,12 @@ pub fn to_link(s: &Shared) -> String {
 
 /// For messages to anyone: the website's page with the same code, readable without the app.
 pub fn to_web_link(s: &Shared) -> String {
-    format!("{WEB_LINK}{}", URL_SAFE_NO_PAD.encode(encode(s)))
+    web_link(&encode(s))
+}
+
+/// The website's link for a code's bytes (`encode`, `encode_locked`).
+pub fn web_link(code: &[u8]) -> String {
+    format!("{WEB_LINK}{}", URL_SAFE_NO_PAD.encode(code))
 }
 
 /// For QR codes: `LG1:` + base45, all in QR alphanumeric mode. Ids only.
@@ -372,7 +466,7 @@ pub fn song(title: &str, artist: &str, youtube: Option<&str>) -> Shared {
 /// Only text that reads as a share comes back from the hidden chunk.
 pub fn read_picture(path: &Path) -> Result<String> {
     ensure!(std::fs::metadata(path).context("Can't open this image")?.len() <= QR_FILE, "This image is too big");
-    if let Some(text) = std::fs::read(path).ok().and_then(|b| crate::pngmeta::read_text(&b, crate::pngmeta::KEY)).filter(|t| parse(t).is_ok()) {
+    if let Some(text) = std::fs::read(path).ok().and_then(|b| crate::pngmeta::read_text(&b, crate::pngmeta::KEY)).filter(|t| is_share(t)) {
         return Ok(text);
     }
     read_qr(path)
@@ -391,16 +485,35 @@ pub fn read_qr(path: &Path) -> Result<String> {
 }
 
 /// Link or QR text. Whitespace inside links tolerated (chat apps wrap lines).
-pub fn parse(text: &str) -> Result<Shared> {
+fn code_bytes(text: &str) -> Result<Vec<u8>> {
     let text = text.trim();
     if let Some(rest) = text.strip_prefix(LINK).or_else(|| text.strip_prefix(WEB_LINK)) {
         let clean: String = rest.chars().filter(|c| !c.is_whitespace()).collect();
-        return decode(&URL_SAFE_NO_PAD.decode(clean).context("Share link is damaged")?);
+        return URL_SAFE_NO_PAD.decode(clean).context("Share link is damaged");
     }
     if let Some(rest) = text.strip_prefix(QR) {
-        return decode(&unbase45(rest)?);
+        return unbase45(rest);
     }
     bail!("Not a Legato share code")
+}
+
+/// The share a link or QR text holds. A protected one: `Locked`.
+pub fn parse(text: &str) -> Result<Shared> {
+    parse_with(text, None)
+}
+
+/// `parse`, with the password a protected share asks for (none needed otherwise). A wrong one: `WRONG_PASSWORD`.
+pub fn parse_with(text: &str, password: Option<&str>) -> Result<Shared> {
+    let raw = inflate(&code_bytes(text)?)?;
+    match password {
+        Some(password) if raw.first() == Some(&LOCKED) => unlock(&raw, password),
+        _ => read(&raw),
+    }
+}
+
+/// A share, protected or not: what a picture may keep hidden in it.
+pub fn is_share(text: &str) -> bool {
+    parse(text).map_or_else(|error| error.is::<Locked>(), |_| true)
 }
 
 #[cfg(test)]
@@ -615,6 +728,82 @@ mod tests {
         assert_eq!(to_qr_text(&named), to_qr_text(&s));
     }
 
+    /// Cheap on purpose: the cost rides in the link, so `parse_with` reads it from there.
+    const CHEAP: KeyCost = KeyCost { memory_kib: 8, passes: 1 };
+
+    fn protected_link(password: &str) -> String {
+        web_link(&lock(&sample(), password, CHEAP).unwrap())
+    }
+
+    /// A version 5 code whose decompressed bytes `change` altered.
+    fn altered(change: impl FnOnce(&mut Vec<u8>)) -> String {
+        let mut raw = inflate(&lock(&sample(), "river", CHEAP).unwrap()).unwrap();
+        change(&mut raw);
+        web_link(&deflate(&raw, Compression::none()))
+    }
+
+    fn refusal(link: &str) -> String {
+        parse_with(link, Some("river")).unwrap_err().to_string()
+    }
+
+    #[test]
+    fn a_protected_share_opens_with_its_password_only() {
+        let link = protected_link("river");
+        assert_eq!(parse_with(&link, Some("river")).unwrap(), sample());
+        assert_eq!(parse_with(&link, Some("rivers")).unwrap_err().to_string(), WRONG_PASSWORD);
+        assert!(parse(&link).unwrap_err().is::<Locked>());
+        assert!(is_share(&link) && is_share(&to_link(&sample())) && !is_share("hello"));
+        // A password typed for a share that has none: ignored.
+        assert_eq!(parse_with(&to_link(&sample()), Some("river")).unwrap(), sample());
+        // The website's test reads this very link (site/components/sharelink.test.ts).
+        println!("WEB5 {link}");
+        // An older Legato reads the same wrapping, then stops at a version byte it doesn't know: "update the app".
+        let raw = inflate(&code_bytes(&link).unwrap()).unwrap();
+        assert_eq!(raw[0], LOCKED);
+        assert!(![COMPACT, VERSION, WITH_PROFILE, WITH_AVATAR].contains(&raw[0]));
+        // Nothing of the playlist is readable.
+        assert!(!raw.windows(7).any(|window| window == b"Stromae"));
+    }
+
+    #[test]
+    fn a_real_link_carries_the_app_cost() {
+        let raw = inflate(&encode_locked(&sample(), "river").unwrap()).unwrap();
+        // 64 MiB (a 3-byte varint), 3 passes.
+        assert_eq!(raw[..6], [LOCKED, ARGON2ID, 0x80, 0x80, 0x04, 3]);
+        assert!(encode_locked(&sample(), "").is_err());
+    }
+
+    #[test]
+    fn a_protected_share_altered_or_hostile_is_refused() {
+        // The header is covered: the passes, the salt, the nonce, then the sealed bytes.
+        assert_eq!(refusal(&altered(|raw| raw[3] = 2)), WRONG_PASSWORD);
+        assert_eq!(refusal(&altered(|raw| raw[4] ^= 1)), WRONG_PASSWORD);
+        assert_eq!(refusal(&altered(|raw| raw[4 + SALT] ^= 1)), WRONG_PASSWORD);
+        assert_eq!(refusal(&altered(|raw| *raw.last_mut().unwrap() ^= 1)), WRONG_PASSWORD);
+        assert!(refusal(&altered(|raw| raw.truncate(10))).contains("cut short"));
+        // Past the caps: refused as damaged, not computed (computing would end in `WRONG_PASSWORD`).
+        assert_eq!(refusal(&altered(|raw| raw[3] = MAX_PASSES + 1)), DAMAGED);
+        let mut greedy = vec![LOCKED, ARGON2ID];
+        put_varint(&mut greedy, MAX_MEMORY_KIB + 1);
+        greedy.push(1);
+        greedy.extend([0; SALT + NONCE + 16]);
+        assert_eq!(refusal(&web_link(&deflate(&greedy, Compression::none()))), DAMAGED);
+        assert_eq!(refusal(&altered(|raw| raw[1] = ARGON2ID + 1)), NEWER);
+    }
+
+    #[test]
+    fn a_share_sealed_twice_is_refused() {
+        let inner = lock(&sample(), "river", CHEAP).unwrap();
+        let (salt, nonce) = ([1; SALT], [2; NONCE]);
+        let mut raw = vec![LOCKED, ARGON2ID, 8, 1];
+        raw.extend_from_slice(&salt);
+        raw.extend_from_slice(&nonce);
+        let cipher = ChaCha20Poly1305::new_from_slice(&derive_key("river", &salt, CHEAP).unwrap()).unwrap();
+        let sealed = cipher.encrypt(&Nonce::from(nonce), Payload { msg: &inner, aad: &raw }).unwrap();
+        raw.extend(sealed);
+        assert_eq!(refusal(&web_link(&deflate(&raw, Compression::none()))), DAMAGED);
+    }
+
     #[test]
     fn rejects_damaged_codes() {
         let mut bytes = encode(&sample());
@@ -626,7 +815,7 @@ mod tests {
         assert!(parse("LG1:abc").is_err());
         assert!(parse(&format!("{LINK}%%%")).is_err());
         let mut z = ZlibEncoder::new(Vec::new(), Compression::fast());
-        z.write_all(&[WITH_AVATAR + 1, 0, 0]).unwrap();
+        z.write_all(&[LOCKED + 1, 0, 0]).unwrap();
         assert!(decode(&z.finish().unwrap()).unwrap_err().to_string().contains("newer"));
     }
 
