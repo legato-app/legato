@@ -128,7 +128,7 @@ the order; a line leaves only when it ships or the user drops it.
         PC half done 2026-12-04, not tried for real (`count_songs`, `FoundFolders.tsx`: Add music, the welcome, Settings).
         Decided alone (2026-12-04): the command takes no path (it asks the system for both folders, the page can't have
         others counted); rows start unticked; each is named as its folder is; 5 s per folder, a count cut short shows what
-        it reached with a "+"; a folder already watched is not offered.
+        it reached with a "+"; a folder already watched, or inside a watched one, is not offered; counted once a session.
   - [ ] Phone, pick: Android's own folder picker, several folders, an SD card too. Rust scans real paths
         (`set_local_folders` takes existing absolute folders only), the picker answers a `content://` address: turning
         one into the other is a lead, not tested. A refusal says so; a folder Legato can't read is never scanned (a scan
@@ -2070,6 +2070,8 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
 - [ ] `S` For the owner to choose: songs Shuffle draws go first, as one block, ahead of what is left past the 30 replaced, not mixed with it (`shuffleRedraw.ts:37`).
 - [ ] `S` Exportify guide: two columns may leave its pictures too small on a phone, look at 375 px (`ExportifyGuide.tsx:11`).
 - [ ] `S` Share with a password, on a real phone: one key derivation per pause in typing (`SharePanel.tsx:94`); the keyboard may learn the password typed in clear (`SharePanel.tsx:148`).
+- [ ] `S` Radial ring on a computer: it now comes on a smaller panel too (stage plus strip 320, not 330 with the strip shown), look at it there (`vizDraw.ts:152`).
+- [ ] `S` Music and Downloads counts: a folder sent to a network share that hangs holds `read_dir` past the 5 s, the rows come late, the window stays free (`local.rs:137`).
 - [x] `S` A sign that the sleep timer runs, where the player shows without the bar's moon (the owner, 2026-12-04).
       Done 2026-12-04: the moon and the time left in Now Playing (phone and PC) and the phone's mini player
       (`SleepButton.tsx`); not tried for real. Decided alone (2026-12-04): in the mini player the time sits under the
