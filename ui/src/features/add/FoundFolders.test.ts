@@ -1,7 +1,8 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
-import { FoundRows } from './FoundFolders'
+import { describe, expect, it, vi } from 'vitest'
+import { api } from '../../shared/api'
+import { countedFolders, FoundRows, heldBy } from './FoundFolders'
 
 const rows = (ticked: string[]) =>
   renderToStaticMarkup(
@@ -29,5 +30,21 @@ describe('the folders offered with their song counts', () => {
     expect(music).not.toContain('checked=""')
     expect(music).not.toContain('disabled=""')
     expect(downloads).toContain('disabled=""')
+  })
+  it('does not offer a folder already watched, spelled otherwise or held by a watched parent', () => {
+    const music = 'C:\\Users\\someone\\Music'
+    expect(heldBy(music, ['c:/users/someone/music/'])).toBe(true)
+    expect(heldBy(music, ['C:\\Users\\someone'])).toBe(true)
+    expect(heldBy(music, ['C:\\'])).toBe(true)
+    expect(heldBy(music, ['C:\\Users\\someone\\Mus', `${music}\\Albums`])).toBe(false)
+    expect(heldBy('/home/someone/Music', ['/'])).toBe(true)
+    expect(heldBy('/home/someone/Music', ['/home/someone/music'])).toBe(false)
+  })
+  it('counts the folders once a session, and again after a failure', async () => {
+    const count = vi.spyOn(api, 'countSongs').mockRejectedValueOnce('no').mockResolvedValue([])
+    await countedFolders()
+    await countedFolders()
+    await countedFolders()
+    expect(count).toHaveBeenCalledTimes(2)
   })
 })
