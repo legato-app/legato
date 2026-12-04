@@ -25,6 +25,7 @@ import { Backdrop } from './Backdrop'
 import { useBackdrop } from './immersive'
 import { FromTag } from './FromTag'
 import { VolumeControl } from './PlayerBar'
+import { SleepButton } from './SleepButton'
 import { SeekBar, TimeText, usePosition } from './Progress'
 import { viaLabel, type Via } from './sources'
 import { useStill } from './still'
@@ -475,6 +476,8 @@ export function NowPlaying() {
             <Transport size="lg" />
           </span>
           <div className="flex min-w-0 items-center justify-end gap-1 phone:justify-around">
+            {/* While a timer runs: the bar's moon is under this screen. */}
+            <SleepButton />
             {controlParts.map((part) => (
               <ArrangePart key={part} owner="nowPlayingControls" part={part}>
                 {controls[part]}

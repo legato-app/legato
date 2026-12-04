@@ -2061,6 +2061,10 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
 - No circumventing Premium or DRM. Quotas respected, no server of ours.
 
 ## Left open (what the ticked lines still leave)
+- [x] `S` A sign that the sleep timer runs, where the player shows without the bar's moon (the owner, 2026-12-04).
+      Done 2026-12-04: the moon and the time left in Now Playing (phone and PC) and the phone's mini player
+      (`SleepButton.tsx`); not tried for real. Decided alone (2026-12-04): in the mini player the time sits under the
+      moon, so the song's title keeps its width.
 - [ ] `S` Visualizer style previews: they use the visualizer's own painter (`VizThumb.tsx`), not the real sound.
 - [x] `S` Remove from a playlist: check it on YouTube Music and server playlists too (only local ones were checked).
   - 2026-11-27: checked in the code and with mocks, not tried for real. YouTube Music sends `browse/edit_playlist` with

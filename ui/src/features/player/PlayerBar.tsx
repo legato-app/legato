@@ -1,4 +1,4 @@
-import { ArrowsOutSimple, DotsThree, Heart, Moon, Queue, Quotes, SpeakerHigh, SpeakerLow, SpeakerSlash } from '@phosphor-icons/react'
+import { ArrowsOutSimple, DotsThree, Heart, Queue, Quotes, SpeakerHigh, SpeakerLow, SpeakerSlash } from '@phosphor-icons/react'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrangePart } from '../../app/ArrangePart'
@@ -14,7 +14,7 @@ import { arrangeParts, PART_GROUPS } from '../../shared/theme/layout'
 import { Transport } from './Transport'
 import { RoomFloats, RoomPill } from '../rooms/RoomPill'
 import { onMenu, openMenu, type MenuEntry } from '../../shared/ui/ContextMenu'
-import { sleepLabel, sleepMenu, useSleep } from './sleep'
+import { SleepButton } from './SleepButton'
 import { playerMenu } from '../menus'
 import { trackArt } from '../../shared/art'
 import { Cover } from '../../shared/ui/Cover'
@@ -277,25 +277,6 @@ function YouTubeFrame({ relay, frameKey, videoId, tail = false, idle = false, cu
   )
 }
 
-/** Sleep timer: a moon; on, it shows the time left (minute steps). Setting off: only while a timer runs (set from More). */
-function SleepButton({ always }: { always: boolean }) {
-  const ends = useSleep((s) => s.ends)
-  const [, tick] = useState(0)
-  useEffect(() => {
-    if (typeof ends !== 'number') return
-    const id = setInterval(() => tick((n) => n + 1), 15_000)
-    return () => clearInterval(id)
-  }, [ends])
-  const left = sleepLabel(ends)
-  if (!always && !left) return null
-  return (
-    <button type="button" title={tr('Sleep timer')} aria-label={left ? `${tr('Sleep timer')}: ${left}` : tr('Sleep timer')} onClick={(e) => openMenu(e, sleepMenu(), { place: 'above' })} className={`flex h-8 items-center gap-1.5 rounded-full px-2 text-xs font-semibold transition hover:bg-raised ${left ? 'text-accent-ink' : 'text-ink-3 hover:text-ink'}`}>
-      <Moon size={16} weight={left ? 'fill' : 'regular'} />
-      {left && <span className="tabular-nums">{left}</span>}
-    </button>
-  )
-}
-
 /** Knob, or YouTube-like speaker (click = mute) and bar. */
 export function VolumeControl({ big }: { big?: boolean }) {
   const volume = usePlayer((s) => s.volume)
@@ -534,6 +515,7 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
       {phone ? (
         <>
           {blocks.song}
+          <SleepButton stacked />
           <Transport size="sm" mini />
         </>
       ) : (
