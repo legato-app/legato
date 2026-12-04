@@ -413,7 +413,8 @@ impl Library {
             .collect::<rusqlite::Result<BTreeSet<i64>>>()?;
         if !live.is_empty() {
             pairs.retain(|pair| !live.contains(&pair.0));
-            self.set_setting_as(MERGED_IDS, &pairs)?;
+            // A write that fails (a full disk) must not fail the library's read: the next read drops the pair again.
+            let _ = self.set_setting_as(MERGED_IDS, &pairs);
         }
         Ok(pairs)
     }

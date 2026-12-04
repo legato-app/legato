@@ -1661,6 +1661,11 @@ fn a_merged_pair_goes_when_its_old_id_is_a_song_again() -> Result<()> {
     assert_eq!(lib.merged_ids()?, vec![(500, one)]);
     lib.remove_track(live)?;
     assert_eq!(lib.merged_ids()?, vec![(500, one)]);
+
+    // A journal that can't be written back (a full disk) still reads, without the pair.
+    lib.set_setting("mergedIds", &serde_json::json!([[one, 500], [501, one]]))?;
+    lib.db.execute_batch("CREATE TEMP TRIGGER full_disk BEFORE UPDATE ON settings BEGIN SELECT RAISE(FAIL, 'disk full'); END")?;
+    assert_eq!(lib.merged_ids()?, vec![(501, one)]);
     Ok(())
 }
 

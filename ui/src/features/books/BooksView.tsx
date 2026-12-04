@@ -22,7 +22,8 @@ export function BooksView() {
   const points = useMemo(load, [])
   const [speeds, setSpeeds] = useState(loadSpeeds)
   const pick = (key: string, v: number) => {
-    const next = withSpeed(speeds, key, v)
+    // Read again: a merge of two songs may have moved a speed since the page opened (`followMergedSongs`).
+    const next = withSpeed(loadSpeeds(), key, v)
     setSpeeds(next)
     saveSpeeds(next)
     // The book on now moves to it at once.
