@@ -257,7 +257,10 @@ batch: the five lines down to "Back in the app"; the others after it.
   - [ ] A deleted playlist's id can be reused, History then shows the new name.
   - [ ] LOW, performance: at each merge, up to 50,000 UPDATEs. Measure on a big library. The playlist query per entry
         went (2026-11-30: the keys read once, the UPDATE prepared once).
-- [ ] `S` Connect Spotify: a guide for Exportify per system and device, in pictures (`SpotifyConnect.tsx`, `guides.ts`).
+- [x] `S` Connect Spotify: a guide for Exportify per system and device, in pictures (`SpotifyConnect.tsx`, `guides.ts`).
+      Done 2026-12-04: four schematics (`ExportifyGuide`), in the waiting box on a computer, under the note on a phone;
+      not tried for real, not seen on screen. Decided alone (2026-12-04): step 4 says what happens (a computer's window
+      imports every list, nothing to tick; a phone chooses the saved file); one window frame for the three computer systems.
 - [ ] `L` Less text everywhere, the phone first (two asks in one): delete explanations, an icon where a screen loses its
       meaning, reuse labels already translated. Rewriting means 17 translations each: last resort. One screen first, for
       the owner to judge. Stay: legal warnings (Spotify, Apple), privacy, confirmations of a deletion, accessible names.

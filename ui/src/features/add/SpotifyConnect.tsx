@@ -11,6 +11,7 @@ import { phoneApp } from '../../shared/platform'
 import { Button } from '../../shared/ui/Button'
 import { Dialog } from '../../shared/ui/Dialog'
 import { Card } from './Card'
+import { ExportifyGuide } from './ExportifyGuide'
 import { ListPick } from './ListPick'
 import { firstPageStep, PageReadDialogs, usePageRead, type PageStep } from './pageRead'
 import { offered } from '../../shared/liteCuts'
@@ -105,6 +106,7 @@ function SpotifyPageImport({ label, className }: { label: string; className?: st
       {step === 'export' && (
         <Dialog title={tr('Connect Spotify')} onClose={close}>
           <p className="text-sm text-ink-2">{tr('Exportify, a free open-source tool, reads your lists in a window. If Spotify’s page asks, sign in and accept: everything else happens by itself.')}</p>
+          <ExportifyGuide />
           <p role="status" className="text-sm text-ink-3">
             {tr('Waiting for your lists…')}
           </p>
@@ -195,6 +197,7 @@ function PhoneExportify({ className = '' }: { className?: string }) {
         <SpotifyFile />
       </span>
       <p className="text-xs text-ink-3">{tr('Exportify is a free open-source tool, not ours. It opens in your browser: sign in with Spotify there, export your lists to a file, then come back here and choose that file.')}</p>
+      <ExportifyGuide />
     </>
   )
 }

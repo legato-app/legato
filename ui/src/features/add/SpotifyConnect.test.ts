@@ -2,6 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { EXPORTIFY } from '../../shared/links'
+import { ExportifyGuide } from './ExportifyGuide'
 import { PhoneSpotifyWays, SpotifyConnect } from './SpotifyConnect'
 
 const device = vi.hoisted(() => ({ phone: false }))
@@ -40,4 +41,16 @@ it('puts Exportify first where a phone lists its Spotify account, your own key a
   const places = ['>Open Exportify</button>', '>Choose the Exportify file…</button>', 'It opens in your browser', 'Your own key', '>Connect</button>'].map((part) => row.indexOf(part))
   expect(places).not.toContain(-1)
   expect(places).toEqual([...places].sort((a, b) => a - b))
+})
+
+it('draws Exportify’s way in four pictures with no word, framed for the device, nothing to click', () => {
+  for (const [phone, frame] of [[false, 'desktop'], [true, 'phone']] as const) {
+    device.phone = phone
+    const guide = renderToStaticMarkup(createElement(ExportifyGuide))
+    expect(guide.split(`data-frame="${frame}"`)).toHaveLength(5)
+    expect(guide.split('aria-hidden="true"')).toHaveLength(5)
+    expect(guide).not.toMatch(/<(button|a|input|text)\b|accent|#[0-9a-f]{3}/i)
+    expect(guide.includes('Open Exportify')).toBe(phone)
+    expect(guide.includes('by themselves')).toBe(!phone)
+  }
 })
