@@ -111,7 +111,7 @@ export function SharePanel({ id, name, onClose }: { id: number; name: string; on
   // Never the open link while the box is ticked, nor one sealed with other letters.
   const link = protect ? sealed?.link : code?.link
   // The size said is the link's shown: a sealed one is longer.
-  const shown = (protect && sealed) || code
+  const shown = protect ? sealed : code
   useEffect(() => {
     api
       .sharePlaylist(id)

@@ -115,6 +115,7 @@ const SALT: usize = 16;
 const NONCE: usize = 12;
 // The most a link may ask of Argon2, checked before it runs: a hand-made one can't make the app take gigabytes, nor
 // have a small phone killed or stuck. The app writes `KEY_COST`, half of each. The least is Argon2's own.
+// A cost past these caps goes under a new KDF byte (refused here as `NEWER`), never under `ARGON2ID` (read as damaged).
 const MIN_MEMORY_KIB: u64 = 8;
 const MAX_MEMORY_KIB: u64 = 128 * 1024;
 const MAX_PASSES: u8 = 6;
