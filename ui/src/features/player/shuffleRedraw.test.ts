@@ -76,6 +76,25 @@ describe('Shuffle turned on draws the songs still to come again, where the queue
     expect(usePlayer.getState().list.length).toBe(6)
   })
 
+  it('Shuffle toggled again and again: one ask, and the queue does not grow', async () => {
+    const similar = await queue('mix')
+    // Faster than the answer, then slower than it.
+    for (let toggle = 0; toggle < 5; toggle++) usePlayer.getState().toggleShuffle()
+    await settle()
+    for (let toggle = 0; toggle < 5; toggle++) {
+      usePlayer.getState().toggleShuffle()
+      await settle()
+    }
+    expect(similar).toHaveBeenCalledTimes(1)
+    expect(usePlayer.getState().shuffle).toBe(false)
+    expect(usePlayer.getState().list.length).toBe(6)
+    usePlayer.getState().toggleShuffle()
+    await settle()
+    expect(ids().slice(1).sort()).toEqual([901, 902, 903])
+    expect(usePlayer.getState().list.length).toBe(9)
+    expect(similar).toHaveBeenCalledTimes(1)
+  })
+
   it('Shuffle off again: the songs from before come back, the drawn ones that did not play go', async () => {
     await queue('mix')
     usePlayer.getState().toggleShuffle()
