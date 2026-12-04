@@ -9,10 +9,10 @@ changes; older versions are in git. Updated 2026-12-04.
 ## Where things stand
 - **Beta v1.2.760** (2026-12-03, from `a821f7bb`, tag `v1.2.760`) is on `origin/master`. `check`, `release`, `pages`
   and CodeQL are green on `a821f7bb`.
-- **Not pushed**: 21 local commits sit above `a821f7bb` on `platforms` (head `7a9d4f94`). None of them is in a
-  release, and none is tried in the running app or on a phone. Opus reviewed up to `d6677f18` (GO); not yet
-  reviewed: `837bba73`, `5c81c78c`, `631b99c3`, `7a9d4f94`.
-- **Local, in those 21 commits**: the Local files PC half (`8af89394`: Music and Downloads offered with their song
+- **Not pushed**: the local commits above `a821f7bb` on `platforms` (`git log a821f7bb..platforms`). None of them is
+  in a release, and none is tried in the running app or on a phone. Opus reviewed the code ones up to `7a9d4f94`
+  (all GO, read not run); the two docs commits after it are not reviewed.
+- **Local, in those commits**: the Local files PC half (`8af89394`: Music and Downloads offered with their song
   counts); the shared-playlist password (`ed506a05`, `5525c1c0`); the Exportify guide in pictures (`76bb10cd`); the
   Radial ring on phones (`e5bece8e`); the sleep timer's sign (`978aa710`); the review fixes (`22addd72` merge
   journal, `5da4b53d` Shuffle redraw); the security fixes (`c19f4b81` minimatch, `01b15f8a` cookie 0.18.3, which
@@ -51,8 +51,7 @@ changes; older versions are in git. Updated 2026-12-04.
   `01b15f8a`).
 
 ## Next, in order
-0. **Opus reviews the four last commits**: `837bba73`, `5c81c78c`, `631b99c3`, `7a9d4f94` (small). Then the owner's
-   word on the push of the 21 local commits.
+0. **The owner's word on the push** of the local commits: they are reviewed (GO), not tried in the app.
 1. **File sync, the phone**: slice 3b (MediaStore, service, switch, texts, privacy row) and the interface adapter
    from if-addrs; both wait for the owner's phone.
 2. **Local files, the phone half** (`M`, plan-v2:123): Android's own folder picker, several folders, an SD card too.
@@ -77,7 +76,7 @@ changes; older versions are in git. Updated 2026-12-04.
     pairing's code or QR carries the profile open on the PC.
 
 ## Waiting on the owner
-- The go for the push of the 21 local commits (`git log a821f7bb..platforms`); nothing is pushed yet.
+- The go for the push of the local commits (`git log a821f7bb..platforms`); nothing is pushed yet.
 - The go for the next Beta, and every Beta push.
 - The go to build the recap story, and their answers on its 13 departures from `docs/design.md` and three open
   choices: auto-advance, sound, a Home card.
