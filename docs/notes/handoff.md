@@ -11,7 +11,7 @@ changes; older versions are in git. Updated 2026-12-04.
   `origin/master`. Nothing local is unpushed. `check`, `release`, `pages` and CodeQL are green on `a821f7bb`.
 - **Stable v1.2.629** (2026-11-29, tag on `436dd094`); its Beta is the same code. The owner waived gate items 4 and 7.
 - **In Beta v1.2.760**: the three batches of the owner's 2026-11-30 list (`4af578c4` to `aa24c1a6`, reviewed GO and
-  committed before the push). The Local files joins: a file named "Channel - Artist - Title" joins the song it names
+  committed before the push). Local files: a file named "Channel - Artist - Title" joins the song it names
   (`1e14c923` to `b29542f9`); a local folder that can't be read keeps its songs (`d3f64f6e`, `ef1d05bb`).
 - **Android**: the local-network permission of Android 17 is asked as the user starts sync (`4582083b`, `a6a7edfb`).
   The Legato Trial test app builds beside the real app (`98e81e9e`). Not tried for real on a phone.
@@ -42,9 +42,9 @@ changes; older versions are in git. Updated 2026-12-04.
   checks fail, cause not looked at) and `legato-app/legato#39` (cookie 0.18.2 to 0.18.3).
 
 ## Next, in order
-0. **File sync**: Opus reviews `1ef3cfdf`, `cc8c89b8`, `05d91d38`; then slice 3b (the phone: MediaStore, service,
-   switch, texts, privacy row) and the interface adapter from if-addrs, which wait for the owner's phone; until then
-   lines from the list below.
+0. **File sync**: Opus reviews `23474269`, `8dcccba9`, `0115ba60`, `58c5f8f4`, `4cc99367`, released in Beta
+   v1.2.760 unreviewed; then slice 3b (the phone: MediaStore, service, switch, texts, privacy row) and the
+   interface adapter from if-addrs, which wait for the owner's phone; until then lines from the list below.
 1. **The rest of the owner's 2026-11-30 list**, in this order: the shared-playlist password (`M`, plan-v2:264); the
    Spotify Exportify guide in pictures (`S`, plan-v2:260); "less text" (`L`, plan-v2:261; one screen first, for the
    owner to judge); Study (`S`, plan-v2:280; offline playlists, legal sources only); the Linux cause of state -1
