@@ -2065,6 +2065,11 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
 - No circumventing Premium or DRM. Quotas respected, no server of ours.
 
 ## Left open (what the ticked lines still leave)
+- [ ] `S` The merged songs' journal is read and rewritten whole, per fold and per new song (`crates/core/src/library/tracks.rs:423`, `:251`): measure on a big library before changing it.
+- [ ] `S` A removed song's id goes to the next one added, which then shows its resume point or book speed (`crates/core/src/library/playlists.rs:299`; `tracks.id` has no AUTOINCREMENT).
+- [ ] `S` For the owner to choose: songs Shuffle draws go first, as one block, ahead of what is left past the 30 replaced, not mixed with it (`shuffleRedraw.ts:37`).
+- [ ] `S` Exportify guide: two columns may leave its pictures too small on a phone, look at 375 px (`ExportifyGuide.tsx:11`).
+- [ ] `S` Share with a password, on a real phone: one key derivation per pause in typing (`SharePanel.tsx:94`); the keyboard may learn the password typed in clear (`SharePanel.tsx:148`).
 - [x] `S` A sign that the sleep timer runs, where the player shows without the bar's moon (the owner, 2026-12-04).
       Done 2026-12-04: the moon and the time left in Now Playing (phone and PC) and the phone's mini player
       (`SleepButton.tsx`); not tried for real. Decided alone (2026-12-04): in the mini player the time sits under the
