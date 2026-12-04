@@ -1181,6 +1181,13 @@ mod tests {
     use crate::history::{Play, Pref};
     use crate::library::PlaylistEdit;
 
+    /// Sync folders made by earlier versions stay openable: the same password and salt give the same key for ever.
+    #[test]
+    fn the_app_cost_derives_the_key_it_always_has() {
+        let key = derive_key("river", b"0123456789abcdef", KEY_COST).unwrap();
+        assert_eq!(key.iter().map(|byte| format!("{byte:02x}")).collect::<String>(), "dd4538d2454acc5af997dcbbb1e78b189e8e142bcefcc9d6e13291f4c1724444");
+    }
+
     #[test]
     fn a_merge_sums_up_what_changed_only() {
         assert_eq!(Merged { playlists: 3, songs: 12, ..Default::default() }.summary(), "3 playlists, 12 songs");

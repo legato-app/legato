@@ -110,6 +110,8 @@ export function SharePanel({ id, name, onClose }: { id: number; name: string; on
   const sealed = useSealedCode(id, protect ? password : undefined)
   // Never the open link while the box is ticked, nor one sealed with other letters.
   const link = protect ? sealed?.link : code?.link
+  // The size said is the link's shown: a sealed one is longer.
+  const shown = (protect && sealed) || code
   useEffect(() => {
     api
       .sharePlaylist(id)
@@ -121,7 +123,7 @@ export function SharePanel({ id, name, onClose }: { id: number; name: string; on
   }, [id, onClose])
 
   return (
-    <Dialog title={tr('Share “{name}”', { name })} kicker={code ? `${trn(code.tracks, '{n} track', '{n} tracks')} · ${trn(code.bytes, '{n} byte', '{n} bytes')}` : tr('Share')} onClose={onClose}>
+    <Dialog title={tr('Share “{name}”', { name })} kicker={shown ? `${trn(shown.tracks, '{n} track', '{n} tracks')} · ${trn(shown.bytes, '{n} byte', '{n} bytes')}` : tr('Share')} onClose={onClose}>
       {code && (
         <>
           {protect ? null : code.qr ? (

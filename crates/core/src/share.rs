@@ -113,9 +113,11 @@ const LOCKED: u8 = 5;
 const ARGON2ID: u8 = 1;
 const SALT: usize = 16;
 const NONCE: usize = 12;
-// The most a link may ask of Argon2, checked before it runs: a hand-made one can't make the app take gigabytes.
-const MAX_MEMORY_KIB: u64 = 256 * 1024;
-const MAX_PASSES: u8 = 10;
+// The most a link may ask of Argon2, checked before it runs: a hand-made one can't make the app take gigabytes, nor
+// have a small phone killed or stuck. The app writes `KEY_COST`, half of each. The least is Argon2's own.
+const MIN_MEMORY_KIB: u64 = 8;
+const MAX_MEMORY_KIB: u64 = 128 * 1024;
+const MAX_PASSES: u8 = 6;
 const NEWER: &str = "Share code made by a newer version of Legato: update the app";
 const DAMAGED: &str = "Share code is damaged";
 /// One message for both: nothing tells which it was.
@@ -301,6 +303,18 @@ impl std::fmt::Display for Locked {
 
 impl std::error::Error for Locked {}
 
+/// The password typed does not open the share, or the sealed bytes were altered. Says `WRONG_PASSWORD`.
+#[derive(Debug)]
+pub struct WrongPassword;
+
+impl std::fmt::Display for WrongPassword {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(WRONG_PASSWORD)
+    }
+}
+
+impl std::error::Error for WrongPassword {}
+
 /// `encode`'s bytes sealed with a password. Takes about 0.2 s on a PC, more on a phone: not on a window's thread.
 pub fn encode_locked(s: &Shared, password: &str) -> Result<Vec<u8>> {
     lock(s, password, KEY_COST)
@@ -327,13 +341,13 @@ fn unlock(raw: &[u8], password: &str) -> Result<Shared> {
     r.byte()?;
     ensure!(r.byte()? == ARGON2ID, NEWER);
     let (memory, passes) = (r.varint()?, r.byte()?);
-    ensure!(memory <= MAX_MEMORY_KIB && passes <= MAX_PASSES, DAMAGED);
+    ensure!((MIN_MEMORY_KIB..=MAX_MEMORY_KIB).contains(&memory) && (1..=MAX_PASSES).contains(&passes), DAMAGED);
     let salt = r.take(SALT)?;
     let nonce: [u8; NONCE] = r.take(NONCE)?.try_into()?;
     let header = &raw[..raw.len() - r.0.len()];
     let key = derive_key(password, salt, KeyCost { memory_kib: u32::try_from(memory)?, passes: passes.into() })?;
     let cipher = ChaCha20Poly1305::new_from_slice(&key).map_err(|_| anyhow!("Bad key"))?;
-    let plain = cipher.decrypt(&Nonce::from(nonce), Payload { msg: r.0, aad: header }).map_err(|_| anyhow!(WRONG_PASSWORD))?;
+    let plain = cipher.decrypt(&Nonce::from(nonce), Payload { msg: r.0, aad: header }).map_err(|_| WrongPassword)?;
     let inner = inflate(&plain)?;
     // No code sealed twice.
     ensure!(inner.first() != Some(&LOCKED), DAMAGED);
@@ -502,7 +516,7 @@ pub fn parse(text: &str) -> Result<Shared> {
     parse_with(text, None)
 }
 
-/// `parse`, with the password a protected share asks for (none needed otherwise). A wrong one: `WRONG_PASSWORD`.
+/// `parse`, with the password a protected share asks for (none needed otherwise). A wrong one: `WrongPassword`.
 pub fn parse_with(text: &str, password: Option<&str>) -> Result<Shared> {
     let raw = inflate(&code_bytes(text)?)?;
     match password {
@@ -750,7 +764,8 @@ mod tests {
     fn a_protected_share_opens_with_its_password_only() {
         let link = protected_link("river");
         assert_eq!(parse_with(&link, Some("river")).unwrap(), sample());
-        assert_eq!(parse_with(&link, Some("rivers")).unwrap_err().to_string(), WRONG_PASSWORD);
+        let refused = parse_with(&link, Some("rivers")).unwrap_err();
+        assert!(refused.is::<WrongPassword>() && refused.to_string() == WRONG_PASSWORD);
         assert!(parse(&link).unwrap_err().is::<Locked>());
         assert!(is_share(&link) && is_share(&to_link(&sample())) && !is_share("hello"));
         // A password typed for a share that has none: ignored.
@@ -783,6 +798,9 @@ mod tests {
         assert!(refusal(&altered(|raw| raw.truncate(10))).contains("cut short"));
         // Past the caps: refused as damaged, not computed (computing would end in `WRONG_PASSWORD`).
         assert_eq!(refusal(&altered(|raw| raw[3] = MAX_PASSES + 1)), DAMAGED);
+        // Under Argon2's own least, too: not its error text.
+        assert_eq!(refusal(&altered(|raw| raw[3] = 0)), DAMAGED);
+        assert_eq!(refusal(&altered(|raw| raw[2] = 7)), DAMAGED);
         let mut greedy = vec![LOCKED, ARGON2ID];
         put_varint(&mut greedy, MAX_MEMORY_KIB + 1);
         greedy.push(1);

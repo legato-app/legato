@@ -127,7 +127,7 @@ pub struct SharePreview {
 async fn read_share(code: String, password: Option<String>) -> CmdResult<Option<Shared>> {
     tauri::async_runtime::spawn_blocking(move || match share::parse_with(&code, password.as_deref()) {
         Ok(shared) => Ok(Some(shared)),
-        Err(e) if e.is::<share::Locked>() || e.to_string() == share::WRONG_PASSWORD => Ok(None),
+        Err(e) if e.is::<share::Locked>() || e.is::<share::WrongPassword>() => Ok(None),
         Err(e) => Err(err(e)),
     })
     .await
