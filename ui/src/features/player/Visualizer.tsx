@@ -28,7 +28,7 @@ export function Visualizer() {
   const next = useNextLookClick()
   const why = !youtube ? undefined : !liveYoutube ? tr('YouTube’s sound isn’t listened to: turn on “Process YouTube’s sound” in Settings › Playback') : error && tr('Not on this video: {error}. It plays as usual.', { error })
   return (
-    <div className="flex w-full max-w-md flex-col items-center gap-1.5">
+    <div data-viz-strip="" className="flex w-full max-w-md flex-col items-center gap-1.5">
       <div onClick={next} onDoubleClick={openVizFull} onContextMenu={onMenu(vizMenu)} className="h-12 w-full cursor-pointer">
         <VizCanvas look={look} listen={!full && !covered} />
       </div>

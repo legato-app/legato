@@ -45,7 +45,7 @@ import { EditorPanel } from '../../app/pages'
 import { useVideoBox } from './videoBox'
 import { VideoSlot } from './VideoSlot'
 import { usePulse } from './pulse'
-import { RING_COVER, RING_MIN } from './vizDraw'
+import { RING_COVER, ringFits } from './vizDraw'
 import { openVizFull } from './vizFull'
 import { RadialRing, VizBackdrop, Visualizer } from './Visualizer'
 import { tr } from '../../shared/i18n/i18n'
@@ -105,15 +105,21 @@ function Stage({ video, cover, track, title, youtubeId, pulse, wantRing, onRing 
   // square (the owner's ask 2026-11-06: a video's 16:9 frame stayed a rectangle over the strip); vinyl covers the same.
   const vinyl = useSettings((s) => s.settings.covers === 'vinyl')
   const area = useRef<HTMLDivElement>(null)
-  const [side, setSide] = useState(0)
+  const [fits, setFits] = useState(false)
   useEffect(() => {
     const el = area.current
     if (!el) return
-    const ro = new ResizeObserver(() => setSide(Math.min(el.clientWidth, el.clientHeight)))
+    const ro = new ResizeObserver(() => {
+      // The bars under the stage, read at the same moment as its size: they go when the ring comes.
+      const column = el.parentElement!
+      const strip = column.querySelector<HTMLElement>(':scope > [data-viz-strip]')
+      const stripRoom = strip ? strip.offsetHeight + (parseFloat(getComputedStyle(column).rowGap) || 0) : 0
+      setFits(ringFits(el.clientWidth, el.clientHeight, stripRoom))
+    })
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  const ring = wantRing && !big && side >= RING_MIN
+  const ring = wantRing && !big && fits
   const round = ring || vinyl
   useEffect(() => {
     onRing(ring)

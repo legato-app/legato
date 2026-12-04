@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { columnsFor, columnSpans, dialGeometry, ledRows, monoDb, RING_INNER, ringBars, toColumns, wavePath } from './vizDraw'
+import { columnsFor, columnSpans, dialGeometry, ledRows, monoDb, RING_INNER, ringBars, ringFits, toColumns, wavePath } from './vizDraw'
 
 describe('visualizer shapes', () => {
   it('more room, more columns, up to one a band', () => {
@@ -71,6 +71,26 @@ describe('radial ring', () => {
     const r = ringBars(400, 10)
     expect(r.r0).toBeCloseTo(200 * RING_INNER, 6)
     expect(r.r0 + r.len).toBeCloseTo(200, 6)
+  })
+})
+
+describe('whether the radial ring fits the stage', () => {
+  it('counts the room the bars under the cover give back (a phone: 310 px high with them)', () => {
+    expect(ringFits(344, 310, 64)).toBe(true)
+    expect(ringFits(344, 310, 0)).toBe(false)
+  })
+
+  it('fits a phone 360 px wide', () => {
+    expect(ringFits(320, 400, 0)).toBe(true)
+  })
+
+  it('still refuses a small panel on a computer, narrow or low', () => {
+    expect(ringFits(300, 600, 0)).toBe(false)
+    expect(ringFits(600, 200, 64)).toBe(false)
+  })
+
+  it('answers the same with the bars showing and once they are gone', () => {
+    for (let height = 150; height <= 450; height++) expect(ringFits(344, height, 64)).toBe(ringFits(344, height + 64, 0))
   })
 })
 

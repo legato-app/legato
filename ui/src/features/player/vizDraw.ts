@@ -139,6 +139,14 @@ export function dialGeometry(w: number, h: number): Dial {
   return { px: w / 2, py: top + r, r, swing }
 }
 
-/** The circular cover's share of the ring's square, and the smallest square (CSS px) where the ring is worth drawing. */
+/** The circular cover's share of the ring's square, and the smallest square (CSS px) where the ring is worth drawing:
+ *  what a phone 360 px wide has between its margins. */
 export const RING_COVER = RING_INNER * 0.94
-export const RING_MIN = 330
+export const RING_MIN = 320
+
+/**
+ * Whether the ring goes around the cover of a `width` × `height` stage. `stripRoom`: what the bars under the stage take
+ * now (0 once away). The ring removes them, so the room is judged without them: the same answer before and after,
+ * never one that waits for itself or flickers.
+ */
+export const ringFits = (width: number, height: number, stripRoom: number) => Math.min(width, height + stripRoom) >= RING_MIN
