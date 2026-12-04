@@ -2066,7 +2066,7 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
 
 ## Left open (what the ticked lines still leave)
 - [ ] `S` The merged songs' journal is read and rewritten whole, per fold and per new song (`crates/core/src/library/tracks.rs:423`, `:251`): measure on a big library before changing it.
-- [ ] `S` A removed song's id goes to the next one added, which then shows its resume point or book speed (`crates/core/src/library/playlists.rs:299`; `tracks.id` has no AUTOINCREMENT).
+- [ ] `S` A removed song's id can go to the next one added, which then shows its resume point or book speed (`crates/core/src/library/playlists.rs:299`). Waits because it is narrow: without AUTOINCREMENT SQLite gives max(id) + 1, so only the most recently added song's id comes back, when a song is added after that one is removed.
 - [ ] `S` For the owner to choose: songs Shuffle draws go first, as one block, ahead of what is left past the 30 replaced, not mixed with it (`shuffleRedraw.ts:37`).
 - [ ] `S` Exportify guide: two columns may leave its pictures too small on a phone, look at 375 px (`ExportifyGuide.tsx:11`).
 - [ ] `S` Share with a password, on a real phone: one key derivation per pause in typing (`SharePanel.tsx:94`); the keyboard may learn the password typed in clear (`SharePanel.tsx:148`).
