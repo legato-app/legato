@@ -1299,7 +1299,6 @@ const vi: Record<string, string> = {
   'Backdrop dim': 'Làm tối nền',
   'Backdrop motion': 'Chuyển động nền',
   'Theme saved': 'Đã lưu chủ đề',
-  'Save as a .theme file': 'Lưu thành tệp .theme',
   'Save the theme as a file': 'Lưu chủ đề thành tệp',
   'Small file (.ltheme)': 'Tệp nhỏ (.ltheme)',
   'Plain file (.theme): the only one an older Legato opens': 'Tệp thường (.theme): tệp duy nhất mà Legato cũ mở được',

@@ -172,7 +172,7 @@ function ThemeEditor({ id, onClose }: { id: string; onClose: () => void }) {
         <Button onClick={() => update(pickTheme(t, settings))} disabled={settings.theme === t.id}>
           {settings.theme === t.id ? tr('Applied') : tr('Apply')}
         </Button>
-        <RoundButton label={tr('Save as a .theme file')} onClick={() => void exportFile()}>
+        <RoundButton label={tr('Save the theme as a file')} onClick={() => void exportFile()}>
           <DownloadSimple size={15} />
         </RoundButton>
         <RoundButton

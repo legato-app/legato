@@ -1299,7 +1299,6 @@ const ko: Record<string, string> = {
   'Backdrop dim': '배경 어둡게',
   'Backdrop motion': '배경 움직임',
   'Theme saved': '테마가 저장되었습니다',
-  'Save as a .theme file': '.theme 파일로 저장',
   'Save the theme as a file': '테마를 파일로 저장',
   'Small file (.ltheme)': '작은 파일 (.ltheme)',
   'Plain file (.theme): the only one an older Legato opens': '일반 파일 (.theme): 이전 버전 Legato가 여는 것은 이것뿐',

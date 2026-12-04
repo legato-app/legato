@@ -1299,7 +1299,6 @@ const id: Record<string, string> = {
   'Backdrop dim': 'Peredupan latar',
   'Backdrop motion': 'Gerakan latar',
   'Theme saved': 'Tema disimpan',
-  'Save as a .theme file': 'Simpan sebagai file .theme',
   'Save the theme as a file': 'Simpan tema sebagai file',
   'Small file (.ltheme)': 'File kecil (.ltheme)',
   'Plain file (.theme): the only one an older Legato opens': 'File biasa (.theme): satu-satunya yang dibuka Legato versi lama',

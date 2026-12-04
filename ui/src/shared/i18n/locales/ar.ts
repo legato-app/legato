@@ -1263,7 +1263,6 @@ const ar: Record<string, string> = {
   'Backdrop dim': 'تعتيم الخلفية',
   'Backdrop motion': 'حركة الخلفية',
   'Theme saved': 'تم حفظ السمة',
-  'Save as a .theme file': 'حفظ كملف .theme',
   'Save the theme as a file': 'حفظ السمة كملف',
   'Small file (.ltheme)': 'ملف صغير (‎.ltheme)',
   'Plain file (.theme): the only one an older Legato opens': 'ملف عادي (‎.theme): الوحيد الذي يفتحه Legato أقدم',

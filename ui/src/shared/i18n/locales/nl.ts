@@ -1299,7 +1299,6 @@ const nl: Record<string, string> = {
   'Backdrop dim': 'Achtergrond dimmen',
   'Backdrop motion': 'Achtergrondbeweging',
   'Theme saved': 'Thema opgeslagen',
-  'Save as a .theme file': 'Opslaan als .theme-bestand',
   'Save the theme as a file': 'Thema als bestand opslaan',
   'Small file (.ltheme)': 'Klein bestand (.ltheme)',
   'Plain file (.theme): the only one an older Legato opens': 'Gewoon bestand (.theme): het enige dat een oudere Legato opent',

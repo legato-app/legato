@@ -1299,7 +1299,6 @@ const pl: Record<string, string> = {
   'Backdrop dim': 'Przyciemnienie tła',
   'Backdrop motion': 'Ruch tła',
   'Theme saved': 'Zapisano motyw',
-  'Save as a .theme file': 'Zapisz jako plik .theme',
   'Save the theme as a file': 'Zapisz motyw jako plik',
   'Small file (.ltheme)': 'Mały plik (.ltheme)',
   'Plain file (.theme): the only one an older Legato opens': 'Zwykły plik (.theme): jedyny, który otworzy starsza wersja Legato',

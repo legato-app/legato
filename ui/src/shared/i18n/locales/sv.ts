@@ -1299,7 +1299,6 @@ const sv: Record<string, string> = {
   'Backdrop dim': 'Bakgrundsdämpning',
   'Backdrop motion': 'Bakgrundsrörelse',
   'Theme saved': 'Temat sparat',
-  'Save as a .theme file': 'Spara som en .theme-fil',
   'Save the theme as a file': 'Spara temat som fil',
   'Small file (.ltheme)': 'Liten fil (.ltheme)',
   'Plain file (.theme): the only one an older Legato opens': 'Vanlig fil (.theme): den enda som en äldre Legato öppnar',

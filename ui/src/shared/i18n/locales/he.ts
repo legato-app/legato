@@ -1263,7 +1263,6 @@ const he: Record<string, string> = {
   'Backdrop dim': 'עמעום רקע',
   'Backdrop motion': 'תנועת רקע',
   'Theme saved': 'ערכת הנושא נשמרה',
-  'Save as a .theme file': 'שמירה כקובץ ‎.theme',
   'Save the theme as a file': 'שמירת ערכת הנושא כקובץ',
   'Small file (.ltheme)': 'קובץ קטן (‎.ltheme)',
   'Plain file (.theme): the only one an older Legato opens': 'קובץ רגיל (‎.theme): היחיד ש-Legato ישן יותר פותח',

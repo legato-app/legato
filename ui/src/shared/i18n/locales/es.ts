@@ -1299,7 +1299,6 @@ const es: Record<string, string> = {
   'Backdrop dim': 'Oscurecimiento del fondo',
   'Backdrop motion': 'Movimiento del fondo',
   'Theme saved': 'Tema guardado',
-  'Save as a .theme file': 'Guardar como archivo .theme',
   'Save the theme as a file': 'Guardar el tema como archivo',
   'Small file (.ltheme)': 'Archivo pequeño (.ltheme)',
   'Plain file (.theme): the only one an older Legato opens': 'Archivo simple (.theme): el único que abre un Legato más antiguo',

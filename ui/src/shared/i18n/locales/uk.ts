@@ -1299,7 +1299,6 @@ const uk: Record<string, string> = {
   'Backdrop dim': 'Затемнення тла',
   'Backdrop motion': 'Рух тла',
   'Theme saved': 'Тему збережено',
-  'Save as a .theme file': 'Зберегти як файл .theme',
   'Save the theme as a file': 'Зберегти тему у файл',
   'Small file (.ltheme)': 'Малий файл (.ltheme)',
   'Plain file (.theme): the only one an older Legato opens': 'Звичайний файл (.theme): єдиний, який відкриє стара версія Legato',

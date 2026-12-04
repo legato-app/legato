@@ -1299,7 +1299,6 @@ const ja: Record<string, string> = {
   'Backdrop dim': '背景の暗さ',
   'Backdrop motion': '背景の動き',
   'Theme saved': 'テーマを保存しました',
-  'Save as a .theme file': '.themeファイルとして保存',
   'Save the theme as a file': 'テーマをファイルとして保存',
   'Small file (.ltheme)': '小さいファイル（.ltheme）',
   'Plain file (.theme): the only one an older Legato opens': '通常のファイル（.theme）：古い Legato が開けるのはこれだけ',

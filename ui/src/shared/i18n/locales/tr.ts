@@ -1299,7 +1299,6 @@ const tr: Record<string, string> = {
   'Backdrop dim': 'Arka plan karartma',
   'Backdrop motion': 'Arka plan hareketi',
   'Theme saved': 'Tema kaydedildi',
-  'Save as a .theme file': '.theme dosyası olarak kaydet',
   'Save the theme as a file': 'Temayı dosya olarak kaydet',
   'Small file (.ltheme)': 'Küçük dosya (.ltheme)',
   'Plain file (.theme): the only one an older Legato opens': 'Düz dosya (.theme): eski bir Legato’nun açtığı tek dosya',

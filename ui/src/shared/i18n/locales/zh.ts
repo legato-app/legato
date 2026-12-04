@@ -1299,7 +1299,6 @@ const zh: Record<string, string> = {
   'Backdrop dim': '背景变暗',
   'Backdrop motion': '背景动效',
   'Theme saved': '主题已保存',
-  'Save as a .theme file': '另存为 .theme 文件',
   'Save the theme as a file': '将主题保存为文件',
   'Small file (.ltheme)': '小文件（.ltheme）',
   'Plain file (.theme): the only one an older Legato opens': '普通文件（.theme）：旧版 Legato 只能打开这种',

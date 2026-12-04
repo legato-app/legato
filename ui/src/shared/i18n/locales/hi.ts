@@ -1299,7 +1299,6 @@ const hi: Record<string, string> = {
   'Backdrop dim': 'बैकड्रॉप गहराई',
   'Backdrop motion': 'बैकड्रॉप मोशन',
   'Theme saved': 'थीम सेव हुई',
-  'Save as a .theme file': '.theme फ़ाइल के रूप में सेव करें',
   'Save the theme as a file': 'थीम को फ़ाइल के रूप में सेव करें',
   'Small file (.ltheme)': 'छोटी फ़ाइल (.ltheme)',
   'Plain file (.theme): the only one an older Legato opens': 'सामान्य फ़ाइल (.theme): पुराना Legato सिर्फ़ यही खोलता है',
