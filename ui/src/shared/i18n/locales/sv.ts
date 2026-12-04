@@ -2836,6 +2836,8 @@ const sv: Record<string, string> = {
   'There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.': 'Det finns ingen server: alla som har länken kan prova lösenord, så ett kort kan gissas. En skickad länk kan inte dras tillbaka.',
   'This playlist is protected by a password': 'Den här spellistan är skyddad med lösenord',
   'Wrong password, or a damaged link': 'Fel lösenord eller skadad länk',
+  '{n}+ song': '{n}+ låt',
+  '{n}+ songs': '{n}+ låtar',
 }
 
 export default sv

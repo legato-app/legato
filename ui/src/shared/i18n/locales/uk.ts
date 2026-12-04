@@ -2836,6 +2836,8 @@ const uk: Record<string, string> = {
   'There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.': 'Сервера немає: будь-хто з посиланням може перебирати паролі, тож короткий можна вгадати. Надіслане посилання не можна відкликати.',
   'This playlist is protected by a password': 'Цей плейлист захищено паролем',
   'Wrong password, or a damaged link': 'Неправильний пароль або пошкоджене посилання',
+  '{n}+ song': '{n}+ пісня',
+  '{n}+ songs': 'Пісень: {n}+',
 }
 
 export default uk

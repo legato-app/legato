@@ -2836,6 +2836,8 @@ const tr: Record<string, string> = {
   'There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.': 'Sunucu yok: bağlantıya sahip herkes parola deneyebilir, bu yüzden kısa bir parola tahmin edilebilir. Gönderilen bağlantı geri alınamaz.',
   'This playlist is protected by a password': 'Bu çalma listesi parolayla korunuyor',
   'Wrong password, or a damaged link': 'Yanlış parola veya bozuk bağlantı',
+  '{n}+ song': '{n}+ şarkı',
+  '{n}+ songs': '{n}+ şarkı',
 }
 
 export default tr

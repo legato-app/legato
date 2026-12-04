@@ -8,7 +8,7 @@ import { phoneApp } from './platform'
  */
 
 const isAddress = (s: string) => s.startsWith('content://')
-const baseName = (path: string) => path.split(/[\\/]/).pop() ?? path
+export const baseName = (path: string) => path.split(/[\\/]/).pop() ?? path
 
 // Android's picker goes by the type a file's provider gives it: picture and video types match, a .theme or .legato
 // file has none it knows (greyed out), a CSV's varies by provider.

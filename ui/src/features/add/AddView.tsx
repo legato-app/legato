@@ -16,6 +16,7 @@ import { Dialog } from '../../shared/ui/Dialog'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Card } from './Card'
 import { Detector } from './Detector'
+import { FoundFolders } from './FoundFolders'
 import { hasSpotifyTracks } from './pasted'
 import { openAppInfo } from './phoneMic'
 import { MUSIC_REFUSED, phoneFolders } from './phoneMusic'
@@ -193,12 +194,10 @@ export function AddFolder() {
   useEffect(() => {
     api.localFolders().then(setFolders, () => {})
   }, [])
-  const add = async () => {
-    const dir = await open({ directory: true, title: tr('Music folder') })
-    if (typeof dir !== 'string' || folders.includes(dir)) return
+  const watch = async (added: string[]) => {
     setBusy(true)
     try {
-      await api.setLocalFolders([...folders, dir])
+      await api.setLocalFolders([...folders, ...added])
       setFolders(await api.localFolders())
       await refresh()
     } catch (e) {
@@ -207,6 +206,10 @@ export function AddFolder() {
       setBusy(false)
     }
   }
+  const add = async () => {
+    const dir = await open({ directory: true, title: tr('Music folder') })
+    if (typeof dir === 'string' && !folders.includes(dir)) await watch([dir])
+  }
   return (
     <Card icon={FolderPlus} title={tr('Add a music folder')} sub={tr('MP3, FLAC, WAV, OGG, M4A. Linked to your YouTube and Spotify tracks and played first, gapless.')}>
       {folders.length > 0 && (
@@ -214,6 +217,7 @@ export function AddFolder() {
           {folders.map((f) => f.split(/[\\/]/).filter(Boolean).at(-1)).join(' · ')}
         </p>
       )}
+      <FoundFolders watched={folders} busy={busy} onAdd={(added) => void watch(added)} />
       <Button disabled={busy} onClick={() => void add()} className="mt-auto self-start">
         {busy ? tr('Scanning…') : tr('Add folder')}
       </Button>

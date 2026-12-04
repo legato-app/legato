@@ -2836,6 +2836,8 @@ const pl: Record<string, string> = {
   'There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.': 'Nie ma serwera: każdy, kto ma link, może próbować haseł, więc krótkie da się odgadnąć. Wysłanego linku nie można wycofać.',
   'This playlist is protected by a password': 'Ta playlista jest chroniona hasłem',
   'Wrong password, or a damaged link': 'Błędne hasło lub uszkodzony link',
+  '{n}+ song': '{n}+ utwór',
+  '{n}+ songs': 'Utwory: {n}+',
 }
 
 export default pl

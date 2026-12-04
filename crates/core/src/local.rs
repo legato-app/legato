@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{LazyLock, Mutex, PoisonError};
-use std::time::SystemTime;
+use std::time::{Duration, Instant, SystemTime};
 
 /// File size and date: same = same tags.
 type Stamp = (u64, Option<SystemTime>);
@@ -85,7 +85,7 @@ pub fn scan_read(roots: &[PathBuf], progress: &(dyn Fn(usize, usize) + Sync)) ->
             if std::fs::read_dir(r).is_ok_and(|mut entries| entries.next().is_none()) {
                 unread.push(r.clone());
             }
-            walk(r, &mut files, &mut unread);
+            walk(r, &mut files, &mut unread, &|_| false);
         }
     }
     // A dropped file a watched folder holds too.
@@ -110,12 +110,38 @@ pub fn scan_read(roots: &[PathBuf], progress: &(dyn Fn(usize, usize) + Sync)) ->
     Scanned { songs, unread }
 }
 
-fn walk(dir: &Path, out: &mut Vec<(PathBuf, Stamp)>, unread: &mut Vec<PathBuf>) {
+/// A folder offered before it is watched, with the audio files counted in it. `more`: the count stopped before the end.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[ts(export)]
+pub struct CountedFolder {
+    pub path: String,
+    pub songs: u32,
+    pub more: bool,
+}
+
+/// Where a count stops: a huge folder is not walked to its end just to be offered.
+pub const COUNT_MOST: usize = 20_000;
+pub const COUNT_TIME: Duration = Duration::from_secs(5);
+
+/// The audio files under `folder`, by their names alone (no tags read), up to `most` of them or for `time`. A folder
+/// that is not there holds none.
+pub fn count_songs(folder: &Path, most: usize, time: Duration) -> CountedFolder {
+    let until = Instant::now() + time;
+    let mut files = Vec::new();
+    let more = walk(folder, &mut files, &mut Vec::new(), &|counted| counted >= most || Instant::now() >= until);
+    CountedFolder { path: folder.to_string_lossy().into_owned(), songs: files.len() as u32, more }
+}
+
+/// `stop(files found so far)` is asked before each entry; true from here: it stopped the walk.
+fn walk(dir: &Path, out: &mut Vec<(PathBuf, Stamp)>, unread: &mut Vec<PathBuf>, stop: &dyn Fn(usize) -> bool) -> bool {
     let Ok(entries) = std::fs::read_dir(dir) else {
         unread.push(dir.to_path_buf());
-        return;
+        return false;
     };
     for entry in entries {
+        if stop(out.len()) {
+            return true;
+        }
         // An entry that fails to read (a share that drops mid-scan) hides files of this folder: it is unread.
         let Ok(e) = entry else {
             unread.push(dir.to_path_buf());
@@ -127,7 +153,9 @@ fn walk(dir: &Path, out: &mut Vec<(PathBuf, Stamp)>, unread: &mut Vec<PathBuf>) 
             continue;
         };
         if kind.is_dir() {
-            walk(&path, out, unread);
+            if walk(&path, out, unread, stop) {
+                return true;
+            }
         } else if kind.is_file() && is_audio(&path) {
             let meta = e.metadata().ok();
             // The empty file a received song's name is held with while its part is renamed over it: not a song yet.
@@ -137,6 +165,7 @@ fn walk(dir: &Path, out: &mut Vec<(PathBuf, Stamp)>, unread: &mut Vec<PathBuf>) 
             found(path, meta, out);
         }
     }
+    false
 }
 
 /// Is a file of this folder a part of this one (`<name>.<tag>.legato-part`)? Asked only of empty files.
@@ -670,10 +699,29 @@ pub(crate) mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut out = Vec::new();
         let mut unread = Vec::new();
-        walk(&dir.path().join("Album").join("Live"), &mut out, &mut unread);
+        walk(&dir.path().join("Album").join("Live"), &mut out, &mut unread, &|_| false);
         assert_eq!((out.len(), unread.len()), (0, 1));
-        walk(dir.path(), &mut out, &mut unread);
+        walk(dir.path(), &mut out, &mut unread, &|_| false);
         assert_eq!(unread.len(), 1, "a folder that reads is not unread");
+    }
+
+    #[test]
+    fn counting_a_folder_stops_at_its_cap_and_a_missing_one_is_empty() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("Album")).unwrap();
+        // Names alone are counted: nothing here is a real song.
+        for file in ["one.mp3", "two.flac", "Album/three.m4a", "Album/four.ogg", "cover.jpg"] {
+            std::fs::write(dir.path().join(file), b"x").unwrap();
+        }
+        let counted = |folder: &Path, most, time| {
+            let found = count_songs(folder, most, time);
+            (found.songs, found.more)
+        };
+        let long = Duration::from_secs(60);
+        assert_eq!(counted(dir.path(), 100, long), (4, false));
+        assert_eq!(counted(dir.path(), 2, long), (2, true));
+        assert_eq!(counted(dir.path(), 100, Duration::ZERO), (0, true));
+        assert_eq!(counted(&dir.path().join("Nowhere"), 100, long), (0, false));
     }
 
     #[test]
@@ -755,7 +803,7 @@ pub(crate) mod tests {
         }
         let dirs = [dir.path().to_path_buf()];
         let mut files = Vec::new();
-        walk(dir.path(), &mut files, &mut Vec::new());
+        walk(dir.path(), &mut files, &mut Vec::new(), &|_| false);
         let one_by_one: Vec<String> = files.iter().map(|(p, _)| read(p).title).collect();
         let titles = |s: &[LocalSong]| s.iter().map(|s| s.track.title.clone()).collect::<Vec<_>>();
         assert_eq!(titles(&scan(&dirs)), one_by_one);

@@ -2836,6 +2836,8 @@ const id: Record<string, string> = {
   'There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.': 'Tidak ada server: siapa pun yang punya tautan bisa mencoba kata sandi, jadi kata sandi pendek bisa ditebak. Tautan yang sudah dikirim tidak bisa ditarik kembali.',
   'This playlist is protected by a password': 'Playlist ini dilindungi kata sandi',
   'Wrong password, or a damaged link': 'Kata sandi salah, atau tautan rusak',
+  '{n}+ song': '{n}+ lagu',
+  '{n}+ songs': '{n}+ lagu',
 }
 
 export default id

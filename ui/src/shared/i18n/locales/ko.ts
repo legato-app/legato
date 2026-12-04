@@ -2836,6 +2836,8 @@ const ko: Record<string, string> = {
   'There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.': '서버가 없습니다. 링크를 가진 누구나 비밀번호를 시도해 볼 수 있으므로 짧은 비밀번호는 추측될 수 있습니다. 보낸 링크는 취소할 수 없습니다.',
   'This playlist is protected by a password': '이 재생목록은 비밀번호로 보호되어 있습니다',
   'Wrong password, or a damaged link': '비밀번호가 틀렸거나 링크가 손상되었습니다',
+  '{n}+ song': '{n}+곡',
+  '{n}+ songs': '{n}+곡',
 }
 
 export default ko

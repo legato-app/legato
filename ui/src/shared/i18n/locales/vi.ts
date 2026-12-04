@@ -2836,6 +2836,8 @@ const vi: Record<string, string> = {
   'There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.': 'Không có máy chủ: ai có liên kết đều có thể thử mật khẩu, nên mật khẩu ngắn có thể bị đoán ra. Liên kết đã gửi không thể thu hồi.',
   'This playlist is protected by a password': 'Danh sách phát này được bảo vệ bằng mật khẩu',
   'Wrong password, or a damaged link': 'Sai mật khẩu hoặc liên kết bị hỏng',
+  '{n}+ song': '{n}+ bài hát',
+  '{n}+ songs': '{n}+ bài hát',
 }
 
 export default vi

@@ -125,6 +125,10 @@ the order; a line leaves only when it ships or the user drops it.
       `SourcesView.tsx`), never finds; the phone only finds, Music and Download (`musicFolders`, `MainActivity.kt:134`),
       and has no picker (`PhoneMusic`, `AddView.tsx`).
   - [ ] PC, find: the user's Music and Downloads folders, shown with their number of songs before anything is added.
+        PC half done 2026-12-04, not tried for real (`count_songs`, `FoundFolders.tsx`: Add music, the welcome, Settings).
+        Decided alone (2026-12-04): the command takes no path (it asks the system for both folders, the page can't have
+        others counted); rows start unticked; each is named as its folder is; 5 s per folder, a count cut short shows what
+        it reached with a "+"; a folder already watched is not offered.
   - [ ] Phone, pick: Android's own folder picker, several folders, an SD card too. Rust scans real paths
         (`set_local_folders` takes existing absolute folders only), the picker answers a `content://` address: turning
         one into the other is a lead, not tested. A refusal says so; a folder Legato can't read is never scanned (a scan

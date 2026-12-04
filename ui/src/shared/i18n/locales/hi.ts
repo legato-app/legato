@@ -2836,6 +2836,8 @@ const hi: Record<string, string> = {
   'There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.': 'कोई सर्वर नहीं है: जिसके पास भी लिंक है वह पासवर्ड आज़मा सकता है, इसलिए छोटे पासवर्ड का अनुमान लगाया जा सकता है। भेजा हुआ लिंक वापस नहीं लिया जा सकता।',
   'This playlist is protected by a password': 'यह प्लेलिस्ट पासवर्ड से सुरक्षित है',
   'Wrong password, or a damaged link': 'गलत पासवर्ड, या खराब लिंक',
+  '{n}+ song': '{n}+ गाना',
+  '{n}+ songs': '{n}+ गाने',
 }
 
 export default hi

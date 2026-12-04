@@ -1,5 +1,6 @@
 //! The library for the interface: songs and playlists, changes since a version, local folders and their rescans, a pasted link added.
 
+use music_core::local::{self, CountedFolder};
 use std::collections::BTreeMap;
 use super::*;
 
@@ -87,6 +88,15 @@ pub async fn set_local_folders(state: State<'_, AppState>, folders: Vec<String>)
     crate::profile::give_shared(&state.app, &state.lib());
     folders::watch(&state.app, &clean);
     rescan(&state, clean).await
+}
+
+/// The user's Music and Downloads folders with their songs counted, offered before either is watched. The paths are
+/// the system's own: none comes from the page.
+#[tauri::command]
+pub async fn count_songs(app: tauri::AppHandle) -> CmdResult<Vec<CountedFolder>> {
+    use tauri::Manager;
+    let offered: Vec<PathBuf> = [app.path().audio_dir(), app.path().download_dir()].into_iter().flatten().collect();
+    tauri::async_runtime::spawn_blocking(move || offered.iter().map(|folder| local::count_songs(folder, local::COUNT_MOST, local::COUNT_TIME)).collect()).await.map_err(err)
 }
 
 #[tauri::command]

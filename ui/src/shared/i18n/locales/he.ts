@@ -2776,6 +2776,8 @@ const he: Record<string, string> = {
   'There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.': 'אין שרת: כל מי שיש לו את הקישור יכול לנסות סיסמאות, ולכן אפשר לנחש סיסמה קצרה. קישור שנשלח אי אפשר לבטל.',
   'This playlist is protected by a password': 'הפלייליסט הזה מוגן בסיסמה',
   'Wrong password, or a damaged link': 'סיסמה שגויה, או קישור פגום',
+  '{n}+ song': '{n}+ שיר',
+  '{n}+ songs': '{n}+ שירים',
 }
 
 export default he

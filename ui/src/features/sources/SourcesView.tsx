@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
 import { DiscordAccount } from './DiscordAccount'
+import { FoundFolders } from '../add/FoundFolders'
 import { AppleImport } from '../add/AppleConnect'
 import { openAppInfo } from '../add/phoneMic'
 import { MUSIC_REFUSED, phoneFolders, withPhone } from '../add/phoneMusic'
@@ -805,6 +806,7 @@ function LocalFolders() {
           </button>
         </p>
       )}
+      {!phoneApp && <FoundFolders watched={folders} busy={busy} onAdd={(added) => void run(() => api.setLocalFolders([...folders, ...added]))} className="ms-13 @max-lg:ms-0" />}
       <div className="ms-13 @max-lg:ms-0 flex gap-2">
         <Button disabled={busy} onClick={() => void add()}>
           {phoneApp ? <DeviceMobile size={14} /> : <FolderPlus size={14} />} {phoneApp ? tr('Find my songs') : tr('Add folder')}

@@ -2836,6 +2836,8 @@ const ja: Record<string, string> = {
   'There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.': 'サーバーはありません。リンクを持つ人は誰でもパスワードを試せるため、短いものは推測される可能性があります。送ったリンクは取り消せません。',
   'This playlist is protected by a password': 'このプレイリストはパスワードで保護されています',
   'Wrong password, or a damaged link': 'パスワードが違うか、リンクが壊れています',
+  '{n}+ song': '{n}+曲',
+  '{n}+ songs': '{n}+曲',
 }
 
 export default ja
