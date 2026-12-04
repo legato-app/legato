@@ -38,6 +38,22 @@ describe('recap', () => {
     expect([march.stats.listens, march.months, march.topHour]).toEqual([2, [], 23])
   })
 
+  it('keeps the biggest day, buckets a month by day and a year by month', () => {
+    const history = [play(1, 2, 1, 9), play(1, 2, 2, 9), play(2, 2, 2, 23), play(2, 2, 2, 23)]
+    const year = recapOf(history, tracks, { year: 2026, month: null })
+    expect(year.stats.timeline.starts).toHaveLength(12)
+    const day = year.biggestDay!
+    expect(new Date(day.date)).toEqual(new Date(2026, 2, 2))
+    expect([day.ms, day.listens, day.byHour[9], day.byHour[23]]).toEqual([3 * 30 * 60_000, 3, 30 * 60_000, 60 * 60_000])
+    expect(day.songs.map((s) => [s.item.id, s.listens])).toEqual([
+      [2, 2],
+      [1, 1],
+    ])
+    expect([1, 2, 3].map((month) => recapOf(history, tracks, { year: 2026, month }).stats.timeline.starts.length)).toEqual([28, 31, 30])
+    const empty = recapOf([], tracks, { year: 2026, month: 1 })
+    expect([empty.biggestDay, empty.stats.timeline.ms]).toEqual([null, Array(28).fill(0)])
+  })
+
   it('names a listening personality, the first rule that fits', () => {
     const none = statsOf([], tracks, 'all')
     const at = (hour: number) => Object.assign(Array(24).fill(0), { [hour]: 40 }) as number[]

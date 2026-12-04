@@ -35,6 +35,15 @@ export function recapSpans(history: Play[]): RecapSpan[] {
 
 export type Personality = 'onRepeat' | 'loyal' | 'explorer' | 'nightOwl' | 'earlyBird' | 'eclectic'
 
+/** The day of a span with the most music: its start (ms) and its own numbers. */
+export interface BiggestDay {
+  date: number
+  ms: number
+  listens: number
+  byHour: number[]
+  songs: Ranked<LibraryTrack>[]
+}
+
 export interface Recap {
   span: RecapSpan
   stats: Stats
@@ -46,6 +55,8 @@ export interface Recap {
   /** The share behind it (0–1): the top song's listens, the top artist's time, new artists, night or morning time.
    *  Eclectic: the top artist's time. */
   share: number
+  /** Null when nothing was heard. */
+  biggestDay: BiggestDay | null
 }
 
 const NIGHT = [22, 23, 0, 1, 2, 3]
@@ -65,10 +76,20 @@ export function personalityOf(s: Stats): { personality: Personality; share: numb
   return { personality: 'eclectic', share: artist }
 }
 
+/** Stats' own numbers over the one day starting at `date`. */
+function biggestDayOf(history: Play[], tracks: LibraryTrack[], date: number | null): BiggestDay | null {
+  if (date === null) return null
+  const next = new Date(date)
+  next.setDate(next.getDate() + 1)
+  const { ms, listens, byHour, topSongs } = statsOf(history, tracks, 'all', new Date(next.getTime() - 1), [date, next.getTime()])
+  return { date, ms, listens, byHour, songs: topSongs.slice(0, 3) }
+}
+
 /** A span's recap from the whole play history (oldest first): Stats' own numbers over its dates. */
 export function recapOf(history: Play[], tracks: LibraryTrack[], span: RecapSpan): Recap {
   const [from, to] = spanRange(span)
-  const stats = statsOf(history, tracks, 'all', new Date(to - 1), [from, to])
+  // The period only shapes the timeline here: a year's is its 12 months, a month's its days.
+  const stats = statsOf(history, tracks, span.month === null ? 'year' : '4w', new Date(to - 1), [from, to])
   const year = span.month === null ? history.filter((p) => p.startedAt * 1000 >= from && p.startedAt * 1000 < to) : []
   const months =
     span.month === null
@@ -78,5 +99,6 @@ export function recapOf(history: Play[], tracks: LibraryTrack[], span: RecapSpan
           return top?.listens ? top : null
         })
       : []
-  return { span, stats, months, topHour: stats.byHour.indexOf(Math.max(...stats.byHour)), ...personalityOf(stats) }
+  const biggestDay = biggestDayOf(history, tracks, stats.biggestDayStart)
+  return { span, stats, months, biggestDay, topHour: stats.byHour.indexOf(Math.max(...stats.byHour)), ...personalityOf(stats) }
 }

@@ -34,6 +34,11 @@ export interface Ranked<T> {
   ms: number
 }
 
+/** An artist first heard in the period; `firstPlay`: when, ms. */
+export interface NewArtist extends Ranked<{ name: string; cover: LibraryTrack }> {
+  firstPlay: number
+}
+
 export interface Stats {
   ms: number
   listens: number
@@ -52,6 +57,11 @@ export interface Stats {
   streak: number
   /** Artists first heard in this period (none before it in the history). */
   newArtists: number
+  /** The same artists, the longest listened first. */
+  newArtistsRanked: NewArtist[]
+  /** Days with music, and the start of the one with the most (ms, null without any). */
+  daysWithMusic: number
+  biggestDayStart: number | null
 }
 
 const dayKey = (t: number) => {
@@ -88,7 +98,8 @@ export function statsOf(history: Play[], tracks: LibraryTrack[], period: Period,
   const seenBefore = new Set<string>()
   const byHour = Array(24).fill(0) as number[]
   const byWeekday = Array(7).fill(0) as number[]
-  const days = new Set<number>()
+  const days = new Map<number, number>()
+  const firstPlays = new Map<string, number>()
   let ms = 0
   let listens = 0
   const kept: Play[] = []
@@ -109,7 +120,7 @@ export function statsOf(history: Play[], tracks: LibraryTrack[], period: Period,
     const d = new Date(at)
     byHour[d.getHours()] += p.listenedMs
     byWeekday[(d.getDay() + 6) % 7] += p.listenedMs
-    if (p.listenedMs > 0) days.add(dayKey(at))
+    if (p.listenedMs > 0) days.set(dayKey(at), (days.get(dayKey(at)) ?? 0) + p.listenedMs)
     if (!t) continue
     const add = <T,>(m: Map<string | number, Ranked<T>>, key: string | number, item: T) => {
       const r = m.get(key) ?? { item, listens: 0, ms: 0 }
@@ -120,6 +131,8 @@ export function statsOf(history: Play[], tracks: LibraryTrack[], period: Period,
     }
     add(songs as Map<string | number, Ranked<LibraryTrack>>, t.id, t)
     const name = primaryArtist(t.artist)
+    // The history is oldest first: the first seen is the first play.
+    if (!firstPlays.has(name)) firstPlays.set(name, at)
     const a = add(artists as Map<string | number, Ranked<{ name: string; cover: LibraryTrack }>>, name, { name, cover: t })
     if (!a.item.cover.art && t.art) a.item.cover = t
     if (t.album) {
@@ -129,7 +142,7 @@ export function statsOf(history: Play[], tracks: LibraryTrack[], period: Period,
   }
   const rank = <T,>(m: Map<unknown, Ranked<T>>, n: number) => [...m.values()].sort((a, b) => b.listens - a.listens || b.ms - a.ms).slice(0, n)
   // Streaks: consecutive local days.
-  const sorted = [...days].sort((a, b) => a - b)
+  const sorted = [...days.keys()].sort((a, b) => a - b)
   let best = 0
   let run = 0
   let prev = 0
@@ -154,6 +167,12 @@ export function statsOf(history: Play[], tracks: LibraryTrack[], period: Period,
     const i = starts.findLastIndex((s) => p.startedAt * 1000 >= s)
     if (i >= 0) timeline[i] += p.listenedMs
   }
+  const newArtistsRanked = [...artists]
+    .filter(([name]) => !seenBefore.has(name))
+    .map(([name, artist]) => ({ ...artist, firstPlay: firstPlays.get(name) ?? 0 }))
+    .sort((a, b) => b.ms - a.ms || b.listens - a.listens)
+  // A tie: the earliest day.
+  const biggestDayStart = sorted.reduce<number | null>((biggest, day) => (biggest === null || (days.get(day) ?? 0) > (days.get(biggest) ?? 0) ? day : biggest), null)
   return {
     ms,
     listens,
@@ -167,6 +186,9 @@ export function statsOf(history: Play[], tracks: LibraryTrack[], period: Period,
     timeline: { starts, ms: timeline },
     bestStreak: best,
     streak,
-    newArtists: [...artists.keys()].filter((a) => !seenBefore.has(a)).length,
+    newArtists: newArtistsRanked.length,
+    newArtistsRanked,
+    daysWithMusic: days.size,
+    biggestDayStart,
   }
 }

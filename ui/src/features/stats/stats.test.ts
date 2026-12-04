@@ -49,4 +49,19 @@ describe('stats', () => {
     expect(s.streak).toBe(3)
     expect(statsOf([play(1, 2), play(1, 1)], tracks, 'all', now).streak).toBe(2)
   })
+
+  it('counts the days with music, finds the biggest, and ranks the artists first heard', () => {
+    // Old Band was heard before the period; day 1 holds only a skip.
+    const history = [play(4, 60), play(1, 3), play(3, 2), play(3, 2, 200_000, 13), play(3, 2, 200_000, 14), play(4, 1, 10_000), play(1, 0)]
+    const s = statsOf(history, tracks, '4w', now)
+    expect(s.daysWithMusic).toBe(4)
+    expect(new Date(s.biggestDayStart!)).toEqual(new Date(2026, 9, 21))
+    expect(s.newArtistsRanked.map((a) => [a.item.name, a.item.cover.id, a.ms, a.firstPlay])).toEqual([
+      ['Kavinsky', 3, 600_000, at(2) * 1000],
+      ['Daft Punk', 1, 400_000, at(3) * 1000],
+    ])
+    expect(s.newArtists).toBe(2)
+    const none = statsOf([], tracks, 'all', now)
+    expect([none.daysWithMusic, none.biggestDayStart, none.newArtistsRanked]).toEqual([0, null, []])
+  })
 })

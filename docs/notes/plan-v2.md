@@ -2107,7 +2107,8 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
 - [ ] `L` Recap as a story: a full-screen story of the year or the month, in `ui/` only (no Rust, no IPC, no schema,
       no new host). Design chosen by the owner 2026-12-04: take 1, flat vivid colours, light and dark. Waits for the
       owner's go and their word on the departures from `docs/design.md`; details in the private notes.
-  - 1 `S` Recap data: `statsOf` (`stats.ts:82`), `Recap` (`recap.ts:38-49`), `recapOf` (`recap.ts:69-82`).
+  - 1 `S` [x] Recap data: `statsOf` (days with music, the biggest one, the new artists ranked), `Recap.biggestDay`,
+    a month's timeline by day and a year's 12 months (`stats.ts`, `recap.ts`). Done 2026-12-05, not seen in the app.
   - 2 `S` Slide list: `recapSlides` beside `recapCards.ts:36`; `RecapCard` (`recapCards.ts:9-19`).
   - 3 `S` Palette and assets: `features/stats/recapPalette.ts`; the grain and the renders in `ui/`.
   - 4 `M` Story shell: `RecapStory.tsx`, dev only at first (`StatsView.tsx:98-101`).
