@@ -2777,6 +2777,23 @@ const he: Record<string, string> = {
   'Wrong password, or a damaged link': 'סיסמה שגויה, או קישור פגום',
   '{n}+ song': '{n}+ שיר',
   '{n}+ songs': '{n}+ שירים',
+  'A year of your music, counted on this device. Nothing leaves it.': 'שנה של המוזיקה שלכם, נספרה במכשיר הזה. שום דבר לא יוצא ממנו.',
+  'A month of your music, counted on this device. Nothing leaves it.': 'חודש של המוזיקה שלכם, נספר במכשיר הזה. שום דבר לא יוצא ממנו.',
+  'You listened for': 'האזנתם במשך',
+  'Your biggest month': 'החודש הגדול שלכם',
+  'of music that month': 'של מוזיקה באותו חודש',
+  'Days with music': 'ימים עם מוזיקה',
+  'A day, on average': 'ביום, בממוצע',
+  'Your biggest day': 'היום הגדול שלכם',
+  'Month by month': 'חודש אחר חודש',
+  'The song you played most, each month.': 'השיר שהשמעתם הכי הרבה, בכל חודש.',
+  'Your music, hour by hour.': 'המוזיקה שלכם, שעה אחר שעה.',
+  'Your day of the week': 'היום שלכם בשבוע',
+  'New to you': 'חדש עבורכם',
+  '{n} new artist': 'אמן חדש: {n}',
+  '{n} new artists': '{n} אמנים חדשים',
+  'You stayed longest with {artist}.': 'הכי הרבה זמן נשארתם עם {artist}.',
+  'First heard in {month}': 'האזנה ראשונה: {month}',
 }
 
 export default he

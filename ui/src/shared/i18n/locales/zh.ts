@@ -2837,6 +2837,23 @@ const zh: Record<string, string> = {
   'Wrong password, or a damaged link': '密码错误，或链接已损坏',
   '{n}+ song': '{n}+ 首歌',
   '{n}+ songs': '{n}+ 首歌',
+  'A year of your music, counted on this device. Nothing leaves it.': '你一年的音乐，在本设备上统计。任何数据都不会离开它。',
+  'A month of your music, counted on this device. Nothing leaves it.': '你一个月的音乐，在本设备上统计。任何数据都不会离开它。',
+  'You listened for': '你听了',
+  'Your biggest month': '听得最多的月份',
+  'of music that month': '该月的听歌时长',
+  'Days with music': '听歌天数',
+  'A day, on average': '日均时长',
+  'Your biggest day': '听得最多的一天',
+  'Month by month': '逐月回顾',
+  'The song you played most, each month.': '每个月你播放最多的歌曲。',
+  'Your music, hour by hour.': '逐小时看你的音乐。',
+  'Your day of the week': '你的星期几',
+  'New to you': '新的发现',
+  '{n} new artist': '{n} 位新艺人',
+  '{n} new artists': '{n} 位新艺人',
+  'You stayed longest with {artist}.': '陪伴你最久的是 {artist}。',
+  'First heard in {month}': '{month}首次听到',
 }
 
 export default zh

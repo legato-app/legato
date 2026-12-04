@@ -2837,6 +2837,23 @@ const tr: Record<string, string> = {
   'Wrong password, or a damaged link': 'Yanlış parola veya bozuk bağlantı',
   '{n}+ song': '{n}+ şarkı',
   '{n}+ songs': '{n}+ şarkı',
+  'A year of your music, counted on this device. Nothing leaves it.': 'Bu cihazda sayılan bir yıllık müziğin. Hiçbir şey dışarı çıkmaz.',
+  'A month of your music, counted on this device. Nothing leaves it.': 'Bu cihazda sayılan bir aylık müziğin. Hiçbir şey dışarı çıkmaz.',
+  'You listened for': 'Dinleme süren',
+  'Your biggest month': 'En yoğun ayın',
+  'of music that month': 'o ayki müzik',
+  'Days with music': 'Müzikli günler',
+  'A day, on average': 'Günlük ortalama',
+  'Your biggest day': 'En yoğun günün',
+  'Month by month': 'Ay ay',
+  'The song you played most, each month.': 'Her ay en çok çaldığın şarkı.',
+  'Your music, hour by hour.': 'Saat saat müziğin.',
+  'Your day of the week': 'Haftadaki günün',
+  'New to you': 'Senin için yeni',
+  '{n} new artist': '{n} yeni sanatçı',
+  '{n} new artists': '{n} yeni sanatçı',
+  'You stayed longest with {artist}.': 'En uzun {artist} ile kaldın.',
+  'First heard in {month}': 'İlk dinleme: {month}',
 }
 
 export default tr

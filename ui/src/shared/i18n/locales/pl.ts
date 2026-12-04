@@ -2837,6 +2837,23 @@ const pl: Record<string, string> = {
   'Wrong password, or a damaged link': 'Błędne hasło lub uszkodzony link',
   '{n}+ song': '{n}+ utwór',
   '{n}+ songs': 'Utwory: {n}+',
+  'A year of your music, counted on this device. Nothing leaves it.': 'Rok twojej muzyki, policzony na tym urządzeniu. Nic go nie opuszcza.',
+  'A month of your music, counted on this device. Nothing leaves it.': 'Miesiąc twojej muzyki, policzony na tym urządzeniu. Nic go nie opuszcza.',
+  'You listened for': 'Czas słuchania',
+  'Your biggest month': 'Twój najmocniejszy miesiąc',
+  'of music that month': 'muzyki w tym miesiącu',
+  'Days with music': 'Dni z muzyką',
+  'A day, on average': 'Średnio dziennie',
+  'Your biggest day': 'Twój najmocniejszy dzień',
+  'Month by month': 'Miesiąc po miesiącu',
+  'The song you played most, each month.': 'Utwór odtwarzany najczęściej w każdym miesiącu.',
+  'Your music, hour by hour.': 'Twoja muzyka, godzina po godzinie.',
+  'Your day of the week': 'Twój dzień tygodnia',
+  'New to you': 'Nowość dla ciebie',
+  '{n} new artist': 'Nowi wykonawcy: {n}',
+  '{n} new artists': 'Nowi wykonawcy: {n}',
+  'You stayed longest with {artist}.': 'Najdłużej towarzyszył ci {artist}.',
+  'First heard in {month}': 'Pierwszy odsłuch: {month}',
 }
 
 export default pl

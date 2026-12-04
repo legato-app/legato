@@ -2109,7 +2109,8 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
       owner's go and their word on the departures from `docs/design.md`; details in the private notes.
   - 1 `S` [x] Recap data: `statsOf` (days with music, the biggest one, the new artists ranked), `Recap.biggestDay`,
     a month's timeline by day and a year's 12 months (`stats.ts`, `recap.ts`). Done 2026-12-05, not seen in the app.
-  - 2 `S` Slide list: `recapSlides` beside `recapCards.ts:36`; `RecapCard` (`recapCards.ts:9-19`).
+  - 2 `S` [x] Slide list: `recapSlides` (the 11 slides and what each picture needs), `recapCards` derives today's cards
+    from it, unchanged on screen (`recapCards.ts`). Done 2026-12-05, not seen in the app.
   - 3 `S` Palette and assets: `features/stats/recapPalette.ts`; the grain and the renders in `ui/`.
   - 4 `M` Story shell: `RecapStory.tsx`, dev only at first (`StatsView.tsx:98-101`).
   - 5 `M` Pictures, the flat parts: `features/stats/story/` (`Meter`, `Rows`, `Figures`, `MonthTiles`, `Emblem`).

@@ -61,6 +61,7 @@ describe('stats', () => {
       ['Daft Punk', 1, 400_000, at(3) * 1000],
     ])
     expect(s.newArtists).toBe(2)
+    expect([s.heardBefore, statsOf(history.slice(1), tracks, '4w', now).heardBefore]).toEqual([true, false])
     const none = statsOf([], tracks, 'all', now)
     expect([none.daysWithMusic, none.biggestDayStart, none.newArtistsRanked]).toEqual([0, null, []])
   })

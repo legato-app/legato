@@ -2837,6 +2837,23 @@ const it: Record<string, string> = {
   'Wrong password, or a damaged link': 'Password errata, o link danneggiato',
   '{n}+ song': '{n}+ brano',
   '{n}+ songs': '{n}+ brani',
+  'A year of your music, counted on this device. Nothing leaves it.': 'Un anno della tua musica, contato su questo dispositivo. Niente ne esce.',
+  'A month of your music, counted on this device. Nothing leaves it.': 'Un mese della tua musica, contato su questo dispositivo. Niente ne esce.',
+  'You listened for': 'Hai ascoltato',
+  'Your biggest month': 'Il tuo mese più intenso',
+  'of music that month': 'di musica quel mese',
+  'Days with music': 'Giorni con musica',
+  'A day, on average': 'Al giorno, in media',
+  'Your biggest day': 'La tua giornata più intensa',
+  'Month by month': 'Mese per mese',
+  'The song you played most, each month.': 'Il brano che hai ascoltato di più, ogni mese.',
+  'Your music, hour by hour.': 'La tua musica, ora per ora.',
+  'Your day of the week': 'Il tuo giorno della settimana',
+  'New to you': 'Nuovo per te',
+  '{n} new artist': '{n} nuovo artista',
+  '{n} new artists': '{n} nuovi artisti',
+  'You stayed longest with {artist}.': 'Con {artist} hai passato più tempo.',
+  'First heard in {month}': 'Primo ascolto: {month}',
 }
 
 export default it

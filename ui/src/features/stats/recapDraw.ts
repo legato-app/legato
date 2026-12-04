@@ -2,7 +2,7 @@ import type { LibraryTrack } from '../../shared/api'
 import { trackArt } from '../../shared/art'
 import { hue, type Rgb } from '../player/ambient'
 import { wrapText } from '../share/shareCard'
-import type { RecapCard } from './recapCards'
+import { rowTitle, type RecapCard } from './recapCards'
 
 /** A recap picture: a phone's story, 9:16. */
 export const PICTURE = { width: 1080, height: 1920 }
@@ -108,11 +108,12 @@ export async function drawCard(card: RecapCard, colors: [string, string], font: 
     const x = row.track ? P + thumb + 28 : P
     if (row.track) square(g, await cover(row.track), P, y, thumb, 12)
     g.font = `600 40px ${font}`
-    g.fillText(fit(row.title, W - P - x), x, y + (row.sub ? 4 : (thumb - 40) / 2))
-    if (row.sub) {
+    const sub = row.sub ?? row.value
+    g.fillText(fit(rowTitle(row), W - P - x), x, y + (sub ? 4 : (thumb - 40) / 2))
+    if (sub) {
       g.font = `400 32px ${font}`
       g.globalAlpha = 0.75
-      g.fillText(fit(row.sub, W - P - x), x, y + 54)
+      g.fillText(fit(sub, W - P - x), x, y + 54)
       g.globalAlpha = 1
     }
     y += rowH

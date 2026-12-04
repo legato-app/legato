@@ -59,6 +59,8 @@ export interface Stats {
   newArtists: number
   /** The same artists, the longest listened first. */
   newArtistsRanked: NewArtist[]
+  /** Some music was heard before the period: without any, every artist counts as new. */
+  heardBefore: boolean
   /** Days with music, and the start of the one with the most (ms, null without any). */
   daysWithMusic: number
   biggestDayStart: number | null
@@ -188,6 +190,7 @@ export function statsOf(history: Play[], tracks: LibraryTrack[], period: Period,
     streak,
     newArtists: newArtistsRanked.length,
     newArtistsRanked,
+    heardBefore: seenBefore.size > 0,
     daysWithMusic: days.size,
     biggestDayStart,
   }

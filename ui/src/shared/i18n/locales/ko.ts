@@ -2837,6 +2837,23 @@ const ko: Record<string, string> = {
   'Wrong password, or a damaged link': '비밀번호가 틀렸거나 링크가 손상되었습니다',
   '{n}+ song': '{n}+곡',
   '{n}+ songs': '{n}+곡',
+  'A year of your music, counted on this device. Nothing leaves it.': '이 기기에서 집계한 1년의 음악. 아무것도 밖으로 나가지 않습니다.',
+  'A month of your music, counted on this device. Nothing leaves it.': '이 기기에서 집계한 한 달의 음악. 아무것도 밖으로 나가지 않습니다.',
+  'You listened for': '감상한 시간',
+  'Your biggest month': '가장 많이 들은 달',
+  'of music that month': '그달에 들은 음악',
+  'Days with music': '음악을 들은 날',
+  'A day, on average': '하루 평균',
+  'Your biggest day': '가장 많이 들은 날',
+  'Month by month': '달마다',
+  'The song you played most, each month.': '달마다 가장 많이 재생한 곡.',
+  'Your music, hour by hour.': '시간대별 나의 음악.',
+  'Your day of the week': '나의 요일',
+  'New to you': '새로 만난 음악',
+  '{n} new artist': '새 아티스트 {n}명',
+  '{n} new artists': '새 아티스트 {n}명',
+  'You stayed longest with {artist}.': '가장 오래 함께한 아티스트는 {artist}입니다.',
+  'First heard in {month}': '{month}에 처음 들음',
 }
 
 export default ko

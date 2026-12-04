@@ -2837,6 +2837,23 @@ const hi: Record<string, string> = {
   'Wrong password, or a damaged link': 'गलत पासवर्ड, या खराब लिंक',
   '{n}+ song': '{n}+ गाना',
   '{n}+ songs': '{n}+ गाने',
+  'A year of your music, counted on this device. Nothing leaves it.': 'आपके संगीत का एक साल, इसी डिवाइस पर गिना गया। कुछ भी बाहर नहीं जाता।',
+  'A month of your music, counted on this device. Nothing leaves it.': 'आपके संगीत का एक महीना, इसी डिवाइस पर गिना गया। कुछ भी बाहर नहीं जाता।',
+  'You listened for': 'आपने सुना',
+  'Your biggest month': 'आपका सबसे बड़ा महीना',
+  'of music that month': 'संगीत उस महीने में',
+  'Days with music': 'संगीत वाले दिन',
+  'A day, on average': 'औसतन हर दिन',
+  'Your biggest day': 'आपका सबसे बड़ा दिन',
+  'Month by month': 'महीने दर महीने',
+  'The song you played most, each month.': 'हर महीने आपका सबसे ज़्यादा चलाया गया गाना।',
+  'Your music, hour by hour.': 'आपका संगीत, घंटे दर घंटे।',
+  'Your day of the week': 'हफ़्ते का आपका दिन',
+  'New to you': 'आपके लिए नया',
+  '{n} new artist': '{n} नया कलाकार',
+  '{n} new artists': '{n} नए कलाकार',
+  'You stayed longest with {artist}.': 'सबसे ज़्यादा समय आपने {artist} के साथ बिताया।',
+  'First heard in {month}': 'पहली बार {month} में सुना',
 }
 
 export default hi

@@ -2837,6 +2837,23 @@ const uk: Record<string, string> = {
   'Wrong password, or a damaged link': 'Неправильний пароль або пошкоджене посилання',
   '{n}+ song': '{n}+ пісня',
   '{n}+ songs': 'Пісень: {n}+',
+  'A year of your music, counted on this device. Nothing leaves it.': 'Рік твоєї музики, порахований на цьому пристрої. Ніщо його не залишає.',
+  'A month of your music, counted on this device. Nothing leaves it.': 'Місяць твоєї музики, порахований на цьому пристрої. Ніщо його не залишає.',
+  'You listened for': 'Час прослуховування',
+  'Your biggest month': 'Твій наймузичніший місяць',
+  'of music that month': 'музики того місяця',
+  'Days with music': 'Днів з музикою',
+  'A day, on average': 'У середньому за день',
+  'Your biggest day': 'Твій наймузичніший день',
+  'Month by month': 'Місяць за місяцем',
+  'The song you played most, each month.': 'Пісня, яку ти вмикав найчастіше, щомісяця.',
+  'Your music, hour by hour.': 'Твоя музика, година за годиною.',
+  'Your day of the week': 'Твій день тижня',
+  'New to you': 'Нове для тебе',
+  '{n} new artist': 'Нових виконавців: {n}',
+  '{n} new artists': 'Нових виконавців: {n}',
+  'You stayed longest with {artist}.': 'Найдовше з тобою був {artist}.',
+  'First heard in {month}': 'Перше прослуховування: {month}',
 }
 
 export default uk

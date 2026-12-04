@@ -13,7 +13,7 @@ import { PageHeader } from '../../shared/ui/PageHeader'
 import { averageColor } from '../player/ambient'
 import { cardBlob } from '../share/drawCard'
 import { recapOf, recapSpans, type RecapSpan } from './recap'
-import { recapCards, spanLabel, type RecapCard } from './recapCards'
+import { recapCards, rowTitle, spanLabel, type RecapCard } from './recapCards'
 import { cardColors, drawCard } from './recapDraw'
 
 const keyOf = (s: RecapSpan) => `${s.year}-${s.month ?? 'all'}`
@@ -130,7 +130,7 @@ export default function RecapView({ history, tracks, sub, onClose }: { history: 
           <CaretLeft size={18} />
         </RoundButton>
         <div className="aspect-[9/16] h-full max-h-[min(72vh,720px)] min-h-0 overflow-hidden rounded-2xl bg-raised shadow-lg">
-          {shown && <img src={shown.url} alt={[card.kicker, card.title, card.sub, ...(card.rows ?? []).map((r) => r.title), ...(card.figures ?? []).map((f) => `${f.value} ${f.label}`)].filter(Boolean).join(' · ')} className="size-full" />}
+          {shown && <img src={shown.url} alt={[card.kicker, card.title, card.sub, ...(card.rows ?? []).map(rowTitle), ...(card.figures ?? []).map((f) => `${f.value} ${f.label}`)].filter(Boolean).join(' · ')} className="size-full" />}
         </div>
         <RoundButton label={tr('Next')} disabled={at >= cards.length - 1} onClick={() => setAt(at + 1)}>
           <CaretRight size={18} />

@@ -2837,6 +2837,23 @@ const vi: Record<string, string> = {
   'Wrong password, or a damaged link': 'Sai mật khẩu hoặc liên kết bị hỏng',
   '{n}+ song': '{n}+ bài hát',
   '{n}+ songs': '{n}+ bài hát',
+  'A year of your music, counted on this device. Nothing leaves it.': 'Một năm âm nhạc của bạn, được đếm trên thiết bị này. Không gì rời khỏi nó.',
+  'A month of your music, counted on this device. Nothing leaves it.': 'Một tháng âm nhạc của bạn, được đếm trên thiết bị này. Không gì rời khỏi nó.',
+  'You listened for': 'Bạn đã nghe',
+  'Your biggest month': 'Tháng nghe nhiều nhất',
+  'of music that month': 'âm nhạc trong tháng đó',
+  'Days with music': 'Số ngày có nhạc',
+  'A day, on average': 'Trung bình mỗi ngày',
+  'Your biggest day': 'Ngày nghe nhiều nhất',
+  'Month by month': 'Từng tháng một',
+  'The song you played most, each month.': 'Bài bạn phát nhiều nhất, mỗi tháng.',
+  'Your music, hour by hour.': 'Âm nhạc của bạn, theo từng giờ.',
+  'Your day of the week': 'Ngày trong tuần của bạn',
+  'New to you': 'Mới với bạn',
+  '{n} new artist': '{n} nghệ sĩ mới',
+  '{n} new artists': '{n} nghệ sĩ mới',
+  'You stayed longest with {artist}.': 'Bạn gắn bó lâu nhất với {artist}.',
+  'First heard in {month}': 'Nghe lần đầu vào {month}',
 }
 
 export default vi

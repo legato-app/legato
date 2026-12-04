@@ -2,24 +2,65 @@ import type { LibraryTrack } from '../../shared/api'
 import { artistName } from '../../shared/artistName'
 import { formatCount } from '../../shared/format'
 import { locale, msg, tr, trn } from '../../shared/i18n/i18n'
-import type { Personality, Recap, RecapSpan } from './recap'
-import { hours } from './stats'
+import type { BiggestDay, Personality, Recap, RecapSpan } from './recap'
+import { hours, type Stats } from './stats'
+
+/** The story's slides, as far as their pictures go: which objects a card is drawn with. */
+export type RecapScene = 'opening' | 'time' | 'day' | 'artist' | 'songs' | 'album' | 'months' | 'clock' | 'discoveries' | 'personality' | 'share'
+
+export interface RecapRow {
+  track?: LibraryTrack
+  title: string
+  sub?: string
+  rank?: number
+  /** Said at the row's end: a time, a count of listens. */
+  value?: string
+  /** An artist: its picture is a disc. */
+  round?: boolean
+}
 
 /** One card of a recap: drawn on screen and as a picture alike (`recapDraw.ts`). */
 export interface RecapCard {
   /** Key and the picture's file name. */
   id: string
+  scene: RecapScene
   kicker: string
   title: string
   sub?: string
   cover?: LibraryTrack
-  rows?: { track?: LibraryTrack; title: string; sub?: string }[]
+  rows?: RecapRow[]
   /** Numbers drawn big, each over its label. */
   figures?: { value: string; label: string }[]
+  /** The display's columns: a value each, the tallest one, a label under some of them ('' under the others). */
+  meter?: { values: number[]; top: number; labels: string[] }
+  /** Covers set out as objects: the twelve months of the wall, the sleeves of the opening. */
+  tiles?: { track?: LibraryTrack; label?: string; title?: string }[]
+  /** The personality drawn on the display. */
+  emblem?: Personality
 }
+
+type Playlists = { name: string; songs: number }[]
+
+export const rowTitle = (row: RecapRow) => (row.rank ? `${row.rank}. ${row.title}` : row.title)
 
 /** "2026", "October 2026". */
 export const spanLabel = (s: RecapSpan) => (s.month === null ? String(s.year) : new Date(s.year, s.month, 1).toLocaleDateString(locale(), { month: 'long', year: 'numeric' }))
+
+const monthName = (year: number, month: number, style: 'long' | 'short' | 'narrow') => new Date(year, month, 1).toLocaleDateString(locale(), { month: style })
+
+// 0 = Monday: 1 January 2024 was one.
+const weekdayName = (weekday: number) => new Date(2024, 0, 1 + weekday).toLocaleDateString(locale(), { weekday: 'long' })
+
+// "12 AM" on one line.
+const hourName = (hour: number) => new Date(2026, 0, 1, hour).toLocaleTimeString(locale(), { hour: 'numeric' }).replace(/ /g, ' ')
+
+const meterOf = (values: number[], label: (column: number) => string) => ({ values, top: values.indexOf(Math.max(...values)), labels: values.map((_, column) => label(column)) })
+
+const hoursMeter = (byHour: number[]) => meterOf(byHour, (hour) => (hour % 6 ? '' : hourName(hour)))
+
+const listensText = (listens: number) => trn(listens, '{n} listen', '{n} listens')
+
+const totalsText = (s: Stats) => [listensText(s.listens), trn(s.songs, '{n} song', '{n} songs'), trn(s.artists, '{n} artist', '{n} artists')].join(' · ')
 
 /** Each personality: its name, and why (the share behind it). */
 const PERSONALITY: Record<Personality, [string, string]> = {
@@ -31,50 +72,111 @@ const PERSONALITY: Record<Personality, [string, string]> = {
   eclectic: [msg('Eclectic'), msg('{n} artists, none above {share} of your time')],
 }
 
-/** A recap's cards, in their order: time, top artist, top songs, top album, a song a month (a year), habits, personality,
- *  then the profile: all of it as one picture to share, no account (Against Liner 7: top artists, the time, `playlists`). */
-export function recapCards(r: Recap, playlists: { name: string; songs: number }[] = []): RecapCard[] {
+/** A year's time by month, or a month's by day (every seventh day named). */
+function timeSlide({ stats: s, span }: Recap): RecapCard {
+  const wholeYear = span.month === null
+  const meter = meterOf(s.timeline.ms, (column) => (wholeYear ? monthName(span.year, column, 'narrow') : column % 7 ? '' : formatCount(column + 1)))
+  const figures = wholeYear
+    ? [
+        { value: monthName(span.year, meter.top, 'long'), label: tr('Your biggest month') },
+        { value: hours(meter.values[meter.top]), label: tr('of music that month') },
+      ]
+    : [
+        { value: formatCount(s.daysWithMusic), label: tr('Days with music') },
+        // The days without any don't count.
+        { value: hours(s.ms / (s.daysWithMusic || 1)), label: tr('A day, on average') },
+      ]
+  return { id: 'time', scene: 'time', kicker: tr('You listened for'), title: hours(s.ms), sub: totalsText(s), meter, figures }
+}
+
+function daySlide(day: BiggestDay): RecapCard {
+  return {
+    id: 'day',
+    scene: 'day',
+    kicker: tr('Your biggest day'),
+    title: new Date(day.date).toLocaleDateString(locale(), { weekday: 'long', month: 'long', day: 'numeric' }),
+    sub: `${tr('{time} of music', { time: hours(day.ms) })} · ${listensText(day.listens)}`,
+    cover: day.songs[0]?.item,
+    rows: day.songs.map((song) => ({ track: song.item, title: song.item.title, sub: artistName(song.item.artist), value: listensText(song.listens) })),
+    meter: hoursMeter(day.byHour),
+  }
+}
+
+/** The story's slides, in order; a slide without enough to say is left out. The last one shares: the profile card, all
+ *  of it as one picture, no account (Against Liner 7: top artists, the time, `playlists`). */
+export function recapSlides(r: Recap, playlists: Playlists = []): RecapCard[] {
   const s = r.stats
-  const pct = (x: number) => new Intl.NumberFormat(locale(), { style: 'percent', maximumFractionDigits: 0 }).format(x)
+  const percent = (x: number) => new Intl.NumberFormat(locale(), { style: 'percent', maximumFractionDigits: 0 }).format(x)
   const [artist, ...artists] = s.topArtists
   const [song, ...songs] = s.topSongs
-  const album = s.topAlbums[0]
-  const cards: RecapCard[] = [
-    {
-      id: 'time',
-      kicker: tr('Your {span} in music', { span: spanLabel(r.span) }),
-      title: tr('{time} of music', { time: hours(s.ms) }),
-      sub: [trn(s.listens, '{n} listen', '{n} listens'), trn(s.songs, '{n} song', '{n} songs'), trn(s.artists, '{n} artist', '{n} artists')].join(' · '),
-    },
-  ]
+  const [album, ...albums] = s.topAlbums
+  const sleeves = s.topAlbums.slice(0, 3).map((a) => ({ track: a.item.cover }))
+  const opening = r.span.month === null ? tr('A year of your music, counted on this device. Nothing leaves it.') : tr('A month of your music, counted on this device. Nothing leaves it.')
+  const time = timeSlide(r)
+  const slides: RecapCard[] = [{ id: 'opening', scene: 'opening', kicker: tr('Your recap'), title: spanLabel(r.span), sub: opening, tiles: sleeves }, time]
+  if (r.biggestDay) slides.push(daySlide(r.biggestDay))
   if (artist) {
-    const rows = artists.slice(0, 4).map((a, i) => ({ track: a.item.cover, title: `${i + 2}. ${artistName(a.item.name)}`, sub: hours(a.ms) }))
-    cards.push({ id: 'artist', kicker: tr('Your top artist'), title: artistName(artist.item.name), sub: tr('{time} together', { time: hours(artist.ms) }), cover: artist.item.cover, rows })
+    const rows = artists.slice(0, 4).map((a, i) => ({ track: a.item.cover, rank: i + 2, title: artistName(a.item.name), value: hours(a.ms), round: true }))
+    slides.push({ id: 'artist', scene: 'artist', kicker: tr('Your top artist'), title: artistName(artist.item.name), sub: tr('{time} together', { time: hours(artist.ms) }), cover: artist.item.cover, rows })
   }
   if (song) {
-    const rows = songs.slice(0, 4).map((x, i) => ({ track: x.item, title: `${i + 2}. ${x.item.title}`, sub: artistName(x.item.artist) }))
-    cards.push({ id: 'songs', kicker: tr('Your top songs'), title: song.item.title, sub: `${artistName(song.item.artist)} · ${trn(song.listens, '{n} listen', '{n} listens')}`, cover: song.item, rows })
+    const rows = songs.slice(0, 4).map((x, i) => ({ track: x.item, rank: i + 2, title: x.item.title, sub: artistName(x.item.artist) }))
+    slides.push({ id: 'songs', scene: 'songs', kicker: tr('Your top songs'), title: song.item.title, sub: `${artistName(song.item.artist)} · ${listensText(song.listens)}`, cover: song.item, rows })
   }
-  if (album) cards.push({ id: 'album', kicker: tr('Your top album'), title: album.item.album, sub: `${artistName(album.item.artist)} · ${hours(album.ms)}`, cover: album.item.cover })
-  const months = r.months.flatMap((m, month) => (m ? [{ track: m.item, title: m.item.title, sub: new Date(r.span.year, month, 1).toLocaleDateString(locale(), { month: 'long' }) }] : []))
-  if (months.length >= 2) cards.push({ id: 'months', kicker: tr('A song for each month'), title: spanLabel(r.span), rows: months })
-  cards.push({
+  if (album) {
+    const rows = albums.slice(0, 2).map((a, i) => ({ track: a.item.cover, rank: i + 2, title: a.item.album, sub: artistName(a.item.artist) }))
+    slides.push({ id: 'album', scene: 'album', kicker: tr('Your top album'), title: album.item.album, sub: `${artistName(album.item.artist)} · ${hours(album.ms)}`, cover: album.item.cover, rows })
+  }
+  if (r.months.filter(Boolean).length >= 2) {
+    const tiles = r.months.map((top, month) => ({ label: monthName(r.span.year, month, 'short'), track: top?.item, title: top?.item.title }))
+    slides.push({ id: 'months', scene: 'months', kicker: tr('A song for each month'), title: tr('Month by month'), sub: tr('The song you played most, each month.'), tiles })
+  }
+  slides.push({
     id: 'habits',
+    scene: 'clock',
     kicker: tr('How you listened'),
-    // "12 AM" on one line.
-    title: tr('Mostly around {hour}', { hour: new Date(2026, 0, 1, r.topHour).toLocaleTimeString(locale(), { hour: 'numeric' }).replace(/ /g, ' ') }),
+    title: tr('Mostly around {hour}', { hour: hourName(r.topHour) }),
+    sub: tr('Your music, hour by hour.'),
+    meter: hoursMeter(s.byHour),
     figures: [
+      { value: weekdayName(s.byWeekday.indexOf(Math.max(...s.byWeekday))), label: tr('Your day of the week') },
       { value: formatCount(s.bestStreak), label: tr('Days in a row') },
-      { value: formatCount(s.newArtists), label: tr('New artists') },
     ],
   })
-  const [name, why] = PERSONALITY[r.personality]
-  const vars = { share: pct(r.share), title: song ? tr('“{title}”', { title: song.item.title }) : '', artist: artist ? artistName(artist.item.name) : '', n: formatCount(s.artists) }
-  cards.push({ id: 'personality', kicker: tr('Your listening personality'), title: tr(name), sub: tr(why, vars) })
-  if (artist) {
-    const tops = s.topArtists.slice(0, 3).map((a, i) => ({ track: a.item.cover, title: `${i + 1}. ${artistName(a.item.name)}`, sub: hours(a.ms) }))
-    const lists = playlists.slice(0, 3).map((p) => ({ title: p.name, sub: trn(p.songs, '{n} song', '{n} songs') }))
-    cards.push({ id: 'profile', kicker: tr('My music profile'), title: cards[0].title, sub: cards[0].sub, rows: [...tops, ...lists] })
+  const [newcomer, ...newcomers] = s.newArtistsRanked
+  // With nothing heard before, every artist is new: nothing to tell.
+  if (s.heardBefore && s.newArtists >= 3) {
+    const rows = newcomers.slice(0, 3).map((a) => ({ track: a.item.cover, title: artistName(a.item.name), sub: tr('First heard in {month}', { month: new Date(a.firstPlay).toLocaleDateString(locale(), { month: 'long' }) }), value: hours(a.ms), round: true }))
+    slides.push({ id: 'discoveries', scene: 'discoveries', kicker: tr('New to you'), title: trn(s.newArtists, '{n} new artist', '{n} new artists'), sub: tr('You stayed longest with {artist}.', { artist: artistName(newcomer.item.name) }), cover: newcomer.item.cover, rows })
   }
-  return cards
+  const [name, why] = PERSONALITY[r.personality]
+  const vars = { share: percent(r.share), title: song ? tr('“{title}”', { title: song.item.title }) : '', artist: artist ? artistName(artist.item.name) : '', n: formatCount(s.artists) }
+  slides.push({ id: 'personality', scene: 'personality', kicker: tr('Your listening personality'), title: tr(name), sub: tr(why, vars), emblem: r.personality })
+  if (artist) {
+    const tops = s.topArtists.slice(0, 3).map((a, i) => ({ track: a.item.cover, rank: i + 1, title: artistName(a.item.name), value: hours(a.ms), round: true }))
+    const lists = playlists.slice(0, 3).map((p) => ({ title: p.name, sub: trn(p.songs, '{n} song', '{n} songs') }))
+    slides.push({ id: 'profile', scene: 'share', kicker: tr('My music profile'), title: tr('{time} of music', { time: hours(s.ms) }), sub: time.sub, rows: [...tops, ...lists], tiles: sleeves })
+  }
+  return slides
+}
+
+/** Today's cards (`RecapView`, until the story replaces it): the slides it already had, in the words it had. */
+export function recapCards(r: Recap, playlists: Playlists = []): RecapCard[] {
+  const s = r.stats
+  const months = r.months.flatMap((top, month) => (top ? [{ track: top.item, title: top.item.title, sub: monthName(r.span.year, month, 'long') }] : []))
+  const asBefore: Record<string, Partial<RecapCard>> = {
+    time: { kicker: tr('Your {span} in music', { span: spanLabel(r.span) }), title: tr('{time} of music', { time: hours(s.ms) }), figures: undefined },
+    album: { rows: undefined },
+    months: { title: spanLabel(r.span), sub: undefined, rows: months },
+    habits: {
+      sub: undefined,
+      figures: [
+        { value: formatCount(s.bestStreak), label: tr('Days in a row') },
+        { value: formatCount(s.newArtists), label: tr('New artists') },
+      ],
+    },
+  }
+  return recapSlides(r, playlists)
+    .filter((slide) => !['opening', 'day', 'discoveries'].includes(slide.id))
+    .map((slide) => ({ ...slide, ...asBefore[slide.id] }))
 }

@@ -2777,6 +2777,23 @@ const ar: Record<string, string> = {
   'Wrong password, or a damaged link': 'كلمة المرور خاطئة، أو الرابط تالف',
   '{n}+ song': '{n}+ أغنية',
   '{n}+ songs': '{n}+ أغانٍ',
+  'A year of your music, counted on this device. Nothing leaves it.': 'عام من موسيقاك، محسوب على هذا الجهاز. لا يغادره شيء.',
+  'A month of your music, counted on this device. Nothing leaves it.': 'شهر من موسيقاك، محسوب على هذا الجهاز. لا يغادره شيء.',
+  'You listened for': 'استمعت لمدة',
+  'Your biggest month': 'أكثر شهر استماعًا',
+  'of music that month': 'من الموسيقى في ذلك الشهر',
+  'Days with music': 'أيام فيها موسيقى',
+  'A day, on average': 'في اليوم، بالمتوسط',
+  'Your biggest day': 'أكثر يوم استماعًا',
+  'Month by month': 'شهرًا بشهر',
+  'The song you played most, each month.': 'الأغنية التي شغّلتها أكثر من غيرها، في كل شهر.',
+  'Your music, hour by hour.': 'موسيقاك، ساعة بساعة.',
+  'Your day of the week': 'يومك من الأسبوع',
+  'New to you': 'جديد عليك',
+  '{n} new artist': '{n} فنان جديد',
+  '{n} new artists': '{n} فنانين جدد',
+  'You stayed longest with {artist}.': 'أطول وقت قضيته كان مع {artist}.',
+  'First heard in {month}': 'أول استماع: {month}',
 }
 
 export default ar

@@ -2837,6 +2837,23 @@ const sv: Record<string, string> = {
   'Wrong password, or a damaged link': 'Fel lösenord eller skadad länk',
   '{n}+ song': '{n}+ låt',
   '{n}+ songs': '{n}+ låtar',
+  'A year of your music, counted on this device. Nothing leaves it.': 'Ett år av din musik, räknat på den här enheten. Ingenting lämnar den.',
+  'A month of your music, counted on this device. Nothing leaves it.': 'En månad av din musik, räknad på den här enheten. Ingenting lämnar den.',
+  'You listened for': 'Du lyssnade i',
+  'Your biggest month': 'Din största månad',
+  'of music that month': 'musik den månaden',
+  'Days with music': 'Dagar med musik',
+  'A day, on average': 'Per dag, i snitt',
+  'Your biggest day': 'Din största dag',
+  'Month by month': 'Månad för månad',
+  'The song you played most, each month.': 'Låten du spelade mest, varje månad.',
+  'Your music, hour by hour.': 'Din musik, timme för timme.',
+  'Your day of the week': 'Din veckodag',
+  'New to you': 'Nytt för dig',
+  '{n} new artist': '{n} ny artist',
+  '{n} new artists': '{n} nya artister',
+  'You stayed longest with {artist}.': 'Längst stannade du hos {artist}.',
+  'First heard in {month}': 'Hörd första gången i {month}',
 }
 
 export default sv

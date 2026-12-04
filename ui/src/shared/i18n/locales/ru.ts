@@ -2837,6 +2837,23 @@ const ru: Record<string, string> = {
   'Wrong password, or a damaged link': 'Неверный пароль или повреждённая ссылка',
   '{n}+ song': '{n}+ песня',
   '{n}+ songs': 'Песен: {n}+',
+  'A year of your music, counted on this device. Nothing leaves it.': 'Год твоей музыки, подсчитанный на этом устройстве. Ничто его не покидает.',
+  'A month of your music, counted on this device. Nothing leaves it.': 'Месяц твоей музыки, подсчитанный на этом устройстве. Ничто его не покидает.',
+  'You listened for': 'Время прослушивания',
+  'Your biggest month': 'Твой самый музыкальный месяц',
+  'of music that month': 'музыки в тот месяц',
+  'Days with music': 'Дней с музыкой',
+  'A day, on average': 'В среднем за день',
+  'Your biggest day': 'Твой самый музыкальный день',
+  'Month by month': 'Месяц за месяцем',
+  'The song you played most, each month.': 'Песня, которую ты включал чаще всего, в каждом месяце.',
+  'Your music, hour by hour.': 'Твоя музыка, час за часом.',
+  'Your day of the week': 'Твой день недели',
+  'New to you': 'Новое для тебя',
+  '{n} new artist': 'Новых исполнителей: {n}',
+  '{n} new artists': 'Новых исполнителей: {n}',
+  'You stayed longest with {artist}.': 'Дольше всего с тобой был {artist}.',
+  'First heard in {month}': 'Первое прослушивание: {month}',
 }
 
 export default ru

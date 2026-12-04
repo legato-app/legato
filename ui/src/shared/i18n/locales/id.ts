@@ -2837,6 +2837,23 @@ const id: Record<string, string> = {
   'Wrong password, or a damaged link': 'Kata sandi salah, atau tautan rusak',
   '{n}+ song': '{n}+ lagu',
   '{n}+ songs': '{n}+ lagu',
+  'A year of your music, counted on this device. Nothing leaves it.': 'Setahun musikmu, dihitung di perangkat ini. Tidak ada yang keluar darinya.',
+  'A month of your music, counted on this device. Nothing leaves it.': 'Sebulan musikmu, dihitung di perangkat ini. Tidak ada yang keluar darinya.',
+  'You listened for': 'Kamu mendengarkan selama',
+  'Your biggest month': 'Bulan teramaimu',
+  'of music that month': 'musik di bulan itu',
+  'Days with music': 'Hari dengan musik',
+  'A day, on average': 'Rata-rata per hari',
+  'Your biggest day': 'Hari teramaimu',
+  'Month by month': 'Bulan demi bulan',
+  'The song you played most, each month.': 'Lagu yang paling sering kamu putar, tiap bulan.',
+  'Your music, hour by hour.': 'Musikmu, jam demi jam.',
+  'Your day of the week': 'Harimu dalam seminggu',
+  'New to you': 'Baru bagimu',
+  '{n} new artist': '{n} artis baru',
+  '{n} new artists': '{n} artis baru',
+  'You stayed longest with {artist}.': 'Paling lama kamu bersama {artist}.',
+  'First heard in {month}': 'Pertama didengar pada {month}',
 }
 
 export default id

@@ -2837,6 +2837,23 @@ const nl: Record<string, string> = {
   'Wrong password, or a damaged link': 'Verkeerd wachtwoord, of een beschadigde link',
   '{n}+ song': '{n}+ nummer',
   '{n}+ songs': '{n}+ nummers',
+  'A year of your music, counted on this device. Nothing leaves it.': 'Een jaar van je muziek, geteld op dit apparaat. Niets gaat eraf.',
+  'A month of your music, counted on this device. Nothing leaves it.': 'Een maand van je muziek, geteld op dit apparaat. Niets gaat eraf.',
+  'You listened for': 'Je luisterde',
+  'Your biggest month': 'Je grootste maand',
+  'of music that month': 'muziek die maand',
+  'Days with music': 'Dagen met muziek',
+  'A day, on average': 'Per dag, gemiddeld',
+  'Your biggest day': 'Je grootste dag',
+  'Month by month': 'Maand na maand',
+  'The song you played most, each month.': 'Het nummer dat je elke maand het meest draaide.',
+  'Your music, hour by hour.': 'Je muziek, uur na uur.',
+  'Your day of the week': 'Jouw dag van de week',
+  'New to you': 'Nieuw voor jou',
+  '{n} new artist': '{n} nieuwe artiest',
+  '{n} new artists': '{n} nieuwe artiesten',
+  'You stayed longest with {artist}.': 'Het langst bleef je bij {artist}.',
+  'First heard in {month}': 'Voor het eerst gehoord in {month}',
 }
 
 export default nl

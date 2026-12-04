@@ -2837,6 +2837,23 @@ const ja: Record<string, string> = {
   'Wrong password, or a damaged link': 'パスワードが違うか、リンクが壊れています',
   '{n}+ song': '{n}+曲',
   '{n}+ songs': '{n}+曲',
+  'A year of your music, counted on this device. Nothing leaves it.': 'あなたの1年分の音楽を、この端末で集計しました。外には何も出ません。',
+  'A month of your music, counted on this device. Nothing leaves it.': 'あなたの1か月分の音楽を、この端末で集計しました。外には何も出ません。',
+  'You listened for': '聴いた時間',
+  'Your biggest month': 'いちばん聴いた月',
+  'of music that month': 'その月に聴いた時間',
+  'Days with music': '音楽を聴いた日数',
+  'A day, on average': '1日の平均',
+  'Your biggest day': 'いちばん聴いた日',
+  'Month by month': '月ごとに',
+  'The song you played most, each month.': '月ごとにいちばん再生した曲。',
+  'Your music, hour by hour.': '時間帯ごとのあなたの音楽。',
+  'Your day of the week': 'あなたの曜日',
+  'New to you': '初めての出会い',
+  '{n} new artist': '新しいアーティスト{n}人',
+  '{n} new artists': '新しいアーティスト{n}人',
+  'You stayed longest with {artist}.': 'いちばん長く聴いたのは{artist}です。',
+  'First heard in {month}': '{month}に初めて聴いた',
 }
 
 export default ja
