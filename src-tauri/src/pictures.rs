@@ -12,7 +12,7 @@ pub async fn save_picture(png: Vec<u8>, path: String, link: Option<String>) -> C
     let path = std::path::PathBuf::from(path);
     music_core::cover::wanted(&path).map_err(err)?;
     // A share card keeps its link hidden in the PNG (a JPEG is encoded again: the QR in the picture stays).
-    let png = link.filter(|l| share::parse(l).is_ok()).and_then(|l| music_core::pngmeta::add_text(&png, music_core::pngmeta::KEY, &l)).unwrap_or(png);
+    let png = link.filter(|l| share::is_share(l)).and_then(|l| music_core::pngmeta::add_text(&png, music_core::pngmeta::KEY, &l)).unwrap_or(png);
     let out = tauri::async_runtime::spawn_blocking(move || music_core::cover::export(&png, None, &path)).await.map_err(err)?.map_err(err)?;
     Ok(out.to_string_lossy().into_owned())
 }

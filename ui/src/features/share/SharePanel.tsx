@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useStore } from '../../app/store'
 import { api, type NearbyState, type ShareCode } from '../../shared/api'
 import { Button } from '../../shared/ui/Button'
+import { Toggle } from '../../shared/ui/controls'
 import { Dialog } from '../../shared/ui/Dialog'
 import { qrPath } from './qr'
 import { tr, trn } from '../../shared/i18n/i18n'
@@ -85,9 +86,30 @@ function Nearby({ id }: { id: number }) {
   )
 }
 
-/** Share a playlist: QR code (scan or screenshot) and link (messages). */
+/** The link sealed with the password typed, made once the typing pauses. Undefined until it is the one for these letters. */
+function useSealedCode(id: number, password: string | undefined): ShareCode | undefined {
+  const [sealed, setSealed] = useState<{ password: string; code: ShareCode }>()
+  useEffect(() => {
+    if (!password) return
+    const timer = setTimeout(() => {
+      api.sharePlaylist(id, password).then(
+        (code) => setSealed({ password, code }),
+        (e) => useStore.setState({ error: String(e) }),
+      )
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [id, password])
+  return password && sealed?.password === password ? sealed.code : undefined
+}
+
+/** Share a playlist: QR code (scan or screenshot) and link (messages). With a password: the sealed link alone. */
 export function SharePanel({ id, name, onClose }: { id: number; name: string; onClose: () => void }) {
   const [code, setCode] = useState<ShareCode>()
+  const [protect, setProtect] = useState(false)
+  const [password, setPassword] = useState('')
+  const sealed = useSealedCode(id, protect ? password : undefined)
+  // Never the open link while the box is ticked, nor one sealed with other letters.
+  const link = protect ? sealed?.link : code?.link
   useEffect(() => {
     api
       .sharePlaylist(id)
@@ -102,7 +124,7 @@ export function SharePanel({ id, name, onClose }: { id: number; name: string; on
     <Dialog title={tr('Share “{name}”', { name })} kicker={code ? `${trn(code.tracks, '{n} track', '{n} tracks')} · ${trn(code.bytes, '{n} byte', '{n} bytes')}` : tr('Share')} onClose={onClose}>
       {code && (
         <>
-          {code.qr ? (
+          {protect ? null : code.qr ? (
             <figure className="flex flex-col items-center gap-3">
               {/* Black on white whatever the theme: scanners need it. */}
               <svg viewBox={`0 0 ${code.qr[0] + 8} ${code.qr[0] + 8}`} shapeRendering="crispEdges" role="img" aria-label={tr('QR code of the playlist')} className="w-full max-w-72 rounded-lg">
@@ -114,10 +136,23 @@ export function SharePanel({ id, name, onClose }: { id: number; name: string; on
           ) : (
             <p className="rounded-lg border border-line bg-recess px-3.5 py-3 text-xs">{tr('Too many tracks for a QR code: send the link instead.')}</p>
           )}
-          <div className="flex flex-col gap-1.5">
-            <span className="kicker">{tr('Link · opens in any browser, or paste it anywhere in Legato (Ctrl+V)')}</span>
-            <CopyField value={code.link} />
+          <div className="flex items-center gap-3 text-sm">
+            <Toggle label={tr('Protect with a password')} checked={protect} onChange={setProtect} />
+            <span className="min-w-0 flex-1 text-ink-2">{tr('Protect with a password')}</span>
           </div>
+          {protect && (
+            <div className="flex flex-col gap-2">
+              {/* In clear: it is to be told to someone, and a typo unseen would make a link nobody opens. */}
+              <input type="text" autoFocus autoComplete="off" autoCapitalize="off" spellCheck={false} aria-label={tr('Password')} placeholder={tr('Password')} value={password} onChange={(e) => setPassword(e.target.value)} className="h-9 w-full rounded-md border border-line bg-bg px-3 text-sm" />
+              <p className="text-xs text-ink-2">{tr('There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.')}</p>
+            </div>
+          )}
+          {link && (
+            <div className="flex flex-col gap-1.5">
+              <span className="kicker">{tr('Link · opens in any browser, or paste it anywhere in Legato (Ctrl+V)')}</span>
+              <CopyField value={link} />
+            </div>
+          )}
           <Nearby id={id} />
           {offered('listeningRooms') && <Together id={id} onClose={onClose} />}
           <p className="text-xs text-ink-2">{tr('The code holds the track list only: YouTube and Apple Music ids, or artist and title. No account, no server.')}</p>

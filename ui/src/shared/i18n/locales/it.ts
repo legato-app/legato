@@ -2832,6 +2832,10 @@ const it: Record<string, string> = {
   'Added from the backup: {changes}': 'Aggiunto dal backup: {changes}',
   'Nothing new in this backup.': 'Niente di nuovo in questo backup.',
   'add merge backup recover songs playlists settings': 'aggiungi unisci backup recupera brani playlist impostazioni',
+  'Protect with a password': 'Proteggi con una password',
+  'There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.': 'Non c’è un server: chiunque abbia il link può provare delle password, quindi una corta si può indovinare. Un link inviato non si può ritirare.',
+  'This playlist is protected by a password': 'Questa playlist è protetta da una password',
+  'Wrong password, or a damaged link': 'Password errata, o link danneggiato',
 }
 
 export default it

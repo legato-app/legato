@@ -33,9 +33,15 @@ pub async fn song_code(title: String, artist: String, youtube: Option<String>) -
     Ok(ShareCode { link: share::to_web_link(&shared), qr, tracks: 1, bytes: share::encode(&shared).len() })
 }
 
+/// With a password: a link sealed with it, and no QR code.
 #[tauri::command]
-pub async fn share_playlist(state: State<'_, AppState>, id: i64) -> CmdResult<ShareCode> {
+pub async fn share_playlist(state: State<'_, AppState>, id: i64, password: Option<String>) -> CmdResult<ShareCode> {
     let shared = shared_playlist(&state, id)?;
+    if let Some(password) = password {
+        let tracks = shared.items.len();
+        let code = tauri::async_runtime::spawn_blocking(move || share::encode_locked(&shared, &password)).await.map_err(err)?.map_err(err)?;
+        return Ok(ShareCode { link: share::web_link(&code), qr: None, tracks, bytes: code.len() });
+    }
     let qr = share::qr_modules(&share::to_qr_text(&shared)).map(|(size, dark)| (size, dark.iter().map(|&d| if d { '1' } else { '0' }).collect()));
     Ok(ShareCode { link: share::to_web_link(&shared), qr, tracks: shared.items.len(), bytes: share::encode(&shared).len() })
 }
@@ -116,13 +122,26 @@ pub struct SharePreview {
     avatar_url: Option<String>,
 }
 
+/// The share a code holds. None: it is protected, and no password or not its own was given. Off the async threads: a
+/// protected one costs a key derivation.
+async fn read_share(code: String, password: Option<String>) -> CmdResult<Option<Shared>> {
+    tauri::async_runtime::spawn_blocking(move || match share::parse_with(&code, password.as_deref()) {
+        Ok(shared) => Ok(Some(shared)),
+        Err(e) if e.is::<share::Locked>() || e.to_string() == share::WRONG_PASSWORD => Ok(None),
+        Err(e) => Err(err(e)),
+    })
+    .await
+    .map_err(err)?
+}
+
+/// None: a protected share, ask for its password (or ask again).
 #[tauri::command]
-pub async fn share_preview(state: State<'_, AppState>, code: String) -> CmdResult<SharePreview> {
-    let shared = share::parse(&code).map_err(err)?;
+pub async fn share_preview(state: State<'_, AppState>, code: String, password: Option<String>) -> CmdResult<Option<SharePreview>> {
+    let Some(shared) = read_share(code, password).await? else { return Ok(None) };
     let lib = state.lib();
     let rows = shared.items.iter().map(|i| lib.find(&probe(i))).collect::<anyhow::Result<Vec<_>>>().map_err(err)?;
     let ready = shared.items.iter().zip(&rows).filter(|(i, row)| row.is_none() && i.ready().is_some()).count();
-    Ok(SharePreview { name: shared.name, tracks: shared.items.len(), known: rows.iter().flatten().count(), ready, avatar_url: shared.by.as_ref().and_then(share::Profile::avatar_url), by: shared.by })
+    Ok(Some(SharePreview { name: shared.name, tracks: shared.items.len(), known: rows.iter().flatten().count(), ready, avatar_url: shared.by.as_ref().and_then(share::Profile::avatar_url), by: shared.by }))
 }
 
 /// QR code from a dropped screenshot or photo → share text.
@@ -147,9 +166,9 @@ pub fn landing(songs: usize) -> std::time::Duration {
 /// older Legato) by oEmbed, artist + title searched on YouTube at its pace like any import. `import_link_stop` ends it
 /// with "canceled", nothing made.
 #[tauri::command]
-pub async fn share_import(app: tauri::AppHandle, state: State<'_, AppState>, code: String, country: String) -> CmdResult<SpotifyLibraryImport> {
+pub async fn share_import(app: tauri::AppHandle, state: State<'_, AppState>, code: String, country: String, password: Option<String>) -> CmdResult<SpotifyLibraryImport> {
     use music_connectors::{itunes, youtube};
-    let shared = share::parse(&code).map_err(err)?;
+    let shared = read_share(code, password).await?.ok_or(share::WRONG_PASSWORD)?;
     let _running = links::begin()?;
     let country = store(&country);
     let name: String = if shared.name.trim().is_empty() { "Shared playlist".into() } else { shared.name.trim().chars().take(100).collect() };
@@ -266,9 +285,9 @@ fn arrived(item: &Item, artists: &HashSet<String>) -> Option<Track> {
 }
 
 #[tauri::command]
-pub async fn share_song(state: State<'_, AppState>, code: String, country: String) -> CmdResult<SharedSong> {
+pub async fn share_song(state: State<'_, AppState>, code: String, country: String, password: Option<String>) -> CmdResult<SharedSong> {
     use music_connectors::itunes;
-    let shared = share::parse(&code).map_err(err)?;
+    let shared = read_share(code, password).await?.ok_or(share::WRONG_PASSWORD)?;
     let [item] = shared.items.as_slice() else { return Err("A shared song has exactly one song".into()) };
     let known = {
         let lib = state.lib();

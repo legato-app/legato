@@ -2832,6 +2832,10 @@ const ru: Record<string, string> = {
   'Added from the backup: {changes}': 'Добавлено из копии: {changes}',
   'Nothing new in this backup.': 'В этой копии нет ничего нового.',
   'add merge backup recover songs playlists settings': 'добавить объединить резервная копия восстановить песни плейлисты настройки',
+  'Protect with a password': 'Защитить паролем',
+  'There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.': 'Сервера нет: любой, у кого есть ссылка, может перебирать пароли, поэтому короткий можно угадать. Отправленную ссылку нельзя отозвать.',
+  'This playlist is protected by a password': 'Этот плейлист защищён паролем',
+  'Wrong password, or a damaged link': 'Неверный пароль или повреждённая ссылка',
 }
 
 export default ru

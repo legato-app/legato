@@ -2772,6 +2772,10 @@ const ar: Record<string, string> = {
   'Added from the backup: {changes}': 'أُضيف من النسخة الاحتياطية: {changes}',
   'Nothing new in this backup.': 'لا جديد في هذه النسخة الاحتياطية.',
   'add merge backup recover songs playlists settings': 'إضافة دمج نسخة احتياطية استرجاع أغاني قوائم تشغيل إعدادات',
+  'Protect with a password': 'الحماية بكلمة مرور',
+  'There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.': 'لا يوجد خادم: يمكن لأي شخص لديه الرابط تجربة كلمات المرور، لذا يمكن تخمين كلمة قصيرة. ولا يمكن سحب رابط بعد إرساله.',
+  'This playlist is protected by a password': 'قائمة التشغيل هذه محمية بكلمة مرور',
+  'Wrong password, or a damaged link': 'كلمة المرور خاطئة، أو الرابط تالف',
 }
 
 export default ar

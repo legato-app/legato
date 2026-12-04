@@ -2832,6 +2832,10 @@ const vi: Record<string, string> = {
   'Added from the backup: {changes}': 'Đã thêm từ bản sao lưu: {changes}',
   'Nothing new in this backup.': 'Bản sao lưu này không có gì mới.',
   'add merge backup recover songs playlists settings': 'thêm gộp sao lưu khôi phục bài hát danh sách phát cài đặt',
+  'Protect with a password': 'Bảo vệ bằng mật khẩu',
+  'There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.': 'Không có máy chủ: ai có liên kết đều có thể thử mật khẩu, nên mật khẩu ngắn có thể bị đoán ra. Liên kết đã gửi không thể thu hồi.',
+  'This playlist is protected by a password': 'Danh sách phát này được bảo vệ bằng mật khẩu',
+  'Wrong password, or a damaged link': 'Sai mật khẩu hoặc liên kết bị hỏng',
 }
 
 export default vi

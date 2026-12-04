@@ -101,16 +101,18 @@ export const api = {
   backfillArt: (country: string) => invoke<number>('backfill_art', { country }),
   /** Apple 30 s preview into the local engine. Returns the Apple Music page. */
   playPreview: (id: string, country: string) => invoke<string>('play_preview', { id, country }),
-  sharePlaylist: (id: number) => invoke<ShareCode>('share_playlist', { id }),
+  /** With a password: a link sealed with it, and no QR code. */
+  sharePlaylist: (id: number, password?: string) => invoke<ShareCode>('share_playlist', { id, password: password ?? null }),
   /** A one-song share for the share card: its link and the QR modules drawn in the card's corner. */
   songCode: (title: string, artist: string, youtube: string | null) => invoke<ShareCode>('song_code', { title, artist, youtube }),
   /** Parses a link or QR text; counts tracks already in the library. */
   /** A shared code with one song, ready to play (nothing written to the library). */
-  shareSong: (code: string, country: string) => invoke<SharedSong>('share_song', { code, country }),
-  sharePreview: (code: string) => invoke<SharePreview>('share_preview', { code }),
+  shareSong: (code: string, country: string, password?: string) => invoke<SharedSong>('share_song', { code, country, password: password ?? null }),
+  /** Null: a protected share, ask for its password (or ask again). */
+  sharePreview: (code: string, password?: string) => invoke<SharePreview | null>('share_preview', { code, password: password ?? null }),
   /** QR text from a PNG / JPEG file. */
   shareReadImage: (path: string) => invoke<string>('share_read_image', { path }),
-  shareImport: (code: string, country: string) => invoke<SpotifyLibraryImport>('share_import', { code, country }),
+  shareImport: (code: string, country: string, password?: string) => invoke<SpotifyLibraryImport>('share_import', { code, country, password: password ?? null }),
   /** Offers the playlist on the local network; returns the 6-digit code. */
   nearbySend: (id: number) => withLocalNetwork(() => invoke<string>('nearby_send', { id })),
   nearbyStatus: () => invoke<NearbyState>('nearby_status'),

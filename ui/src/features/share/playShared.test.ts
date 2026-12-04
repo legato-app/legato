@@ -24,6 +24,12 @@ describe('playSharedSong', () => {
     expect([d.played[0][0].title, d.played[0][0].ids.youtube]).toEqual(['New', 'abcdefghijk'])
   })
 
+  it('hands a protected share’s password on', async () => {
+    const song = vi.fn(() => Promise.reject(new Error('none')))
+    await playSharedSong('code', deps(song), 'river')
+    expect(song).toHaveBeenCalledWith('code', 'river')
+  })
+
   it('says why a song could not be found and plays nothing', async () => {
     const d = deps(() => Promise.reject(new Error('“Gone” wasn’t found on YouTube or Apple Music')))
     expect(await playSharedSong('code', d)).toBe(false)

@@ -6,14 +6,14 @@ import { notifyError } from '../../app/notifyError'
 
 /** What `playSharedSong` leans on, replaceable in tests. */
 export interface PlayDeps {
-  song: (code: string) => Promise<SharedSong>
+  song: (code: string, password?: string) => Promise<SharedSong>
   library: () => LibraryTrack[]
   play: (list: LibraryTrack[]) => void
   fail: (e: unknown) => void
 }
 
 const live: PlayDeps = {
-  song: (code) => api.shareSong(code, region()),
+  song: (code, password) => api.shareSong(code, region(), password),
   library: () => useStore.getState().tracks,
   play: (list) => usePlayer.getState().playTracks(list, 0),
   fail: notifyError,
@@ -24,9 +24,9 @@ const live: PlayDeps = {
  * playlist. The library's own row when it has the song, else the song with the sources it came with (YouTube, Apple), found on
  * YouTube when the sender gave only a title. It is played, not added: Add to library stays the user's call. True = played.
  */
-export async function playSharedSong(code: string, d: PlayDeps = live): Promise<boolean> {
+export async function playSharedSong(code: string, d: PlayDeps = live, password?: string): Promise<boolean> {
   try {
-    const { track, libraryId } = await d.song(code)
+    const { track, libraryId } = await d.song(code, password)
     d.play([d.library().find((t) => t.id === libraryId) ?? remoteTrack(track)])
     return true
   } catch (e) {

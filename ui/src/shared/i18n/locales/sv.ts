@@ -2832,6 +2832,10 @@ const sv: Record<string, string> = {
   'Added from the backup: {changes}': 'Tillagt från säkerhetskopian: {changes}',
   'Nothing new in this backup.': 'Inget nytt i den här säkerhetskopian.',
   'add merge backup recover songs playlists settings': 'lägg till slå ihop säkerhetskopia återställ låtar spellistor inställningar',
+  'Protect with a password': 'Skydda med lösenord',
+  'There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.': 'Det finns ingen server: alla som har länken kan prova lösenord, så ett kort kan gissas. En skickad länk kan inte dras tillbaka.',
+  'This playlist is protected by a password': 'Den här spellistan är skyddad med lösenord',
+  'Wrong password, or a damaged link': 'Fel lösenord eller skadad länk',
 }
 
 export default sv

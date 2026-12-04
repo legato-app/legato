@@ -2832,6 +2832,10 @@ const id: Record<string, string> = {
   'Added from the backup: {changes}': 'Ditambahkan dari cadangan: {changes}',
   'Nothing new in this backup.': 'Tidak ada yang baru di cadangan ini.',
   'add merge backup recover songs playlists settings': 'tambah gabung cadangan pulihkan lagu daftar putar pengaturan',
+  'Protect with a password': 'Lindungi dengan kata sandi',
+  'There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.': 'Tidak ada server: siapa pun yang punya tautan bisa mencoba kata sandi, jadi kata sandi pendek bisa ditebak. Tautan yang sudah dikirim tidak bisa ditarik kembali.',
+  'This playlist is protected by a password': 'Playlist ini dilindungi kata sandi',
+  'Wrong password, or a damaged link': 'Kata sandi salah, atau tautan rusak',
 }
 
 export default id

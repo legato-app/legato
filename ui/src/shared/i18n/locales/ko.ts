@@ -2832,6 +2832,10 @@ const ko: Record<string, string> = {
   'Added from the backup: {changes}': '백업에서 추가함: {changes}',
   'Nothing new in this backup.': '이 백업에는 새로운 항목이 없습니다.',
   'add merge backup recover songs playlists settings': '추가 병합 백업 복구 곡 재생목록 설정',
+  'Protect with a password': '비밀번호로 보호',
+  'There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.': '서버가 없습니다. 링크를 가진 누구나 비밀번호를 시도해 볼 수 있으므로 짧은 비밀번호는 추측될 수 있습니다. 보낸 링크는 취소할 수 없습니다.',
+  'This playlist is protected by a password': '이 재생목록은 비밀번호로 보호되어 있습니다',
+  'Wrong password, or a damaged link': '비밀번호가 틀렸거나 링크가 손상되었습니다',
 }
 
 export default ko

@@ -2832,6 +2832,10 @@ const ja: Record<string, string> = {
   'Added from the backup: {changes}': 'バックアップから追加しました：{changes}',
   'Nothing new in this backup.': 'このバックアップに新しいものはありません。',
   'add merge backup recover songs playlists settings': '追加 統合 バックアップ 復元 曲 プレイリスト 設定',
+  'Protect with a password': 'パスワードで保護する',
+  'There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.': 'サーバーはありません。リンクを持つ人は誰でもパスワードを試せるため、短いものは推測される可能性があります。送ったリンクは取り消せません。',
+  'This playlist is protected by a password': 'このプレイリストはパスワードで保護されています',
+  'Wrong password, or a damaged link': 'パスワードが違うか、リンクが壊れています',
 }
 
 export default ja

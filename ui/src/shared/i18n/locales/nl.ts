@@ -2832,6 +2832,10 @@ const nl: Record<string, string> = {
   'Added from the backup: {changes}': 'Toegevoegd uit de back-up: {changes}',
   'Nothing new in this backup.': 'Niets nieuws in deze back-up.',
   'add merge backup recover songs playlists settings': 'toevoegen samenvoegen back-up herstellen nummers afspeellijsten instellingen',
+  'Protect with a password': 'Beveiligen met een wachtwoord',
+  'There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.': 'Er is geen server: iedereen met de link kan wachtwoorden proberen, dus een kort wachtwoord is te raden. Een verstuurde link kun je niet intrekken.',
+  'This playlist is protected by a password': 'Deze afspeellijst is beveiligd met een wachtwoord',
+  'Wrong password, or a damaged link': 'Verkeerd wachtwoord, of een beschadigde link',
 }
 
 export default nl

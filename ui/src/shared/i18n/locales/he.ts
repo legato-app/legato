@@ -2772,6 +2772,10 @@ const he: Record<string, string> = {
   'Added from the backup: {changes}': 'נוסף מהגיבוי: {changes}',
   'Nothing new in this backup.': 'אין שום דבר חדש בגיבוי הזה.',
   'add merge backup recover songs playlists settings': 'הוספה מיזוג גיבוי שחזור שירים פלייליסטים הגדרות',
+  'Protect with a password': 'הגנה בסיסמה',
+  'There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.': 'אין שרת: כל מי שיש לו את הקישור יכול לנסות סיסמאות, ולכן אפשר לנחש סיסמה קצרה. קישור שנשלח אי אפשר לבטל.',
+  'This playlist is protected by a password': 'הפלייליסט הזה מוגן בסיסמה',
+  'Wrong password, or a damaged link': 'סיסמה שגויה, או קישור פגום',
 }
 
 export default he

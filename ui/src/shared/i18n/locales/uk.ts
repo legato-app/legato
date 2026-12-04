@@ -2832,6 +2832,10 @@ const uk: Record<string, string> = {
   'Added from the backup: {changes}': 'Додано з копії: {changes}',
   'Nothing new in this backup.': 'У цій копії немає нічого нового.',
   'add merge backup recover songs playlists settings': 'додати об’єднати резервна копія відновити пісні плейлисти налаштування',
+  'Protect with a password': 'Захистити паролем',
+  'There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.': 'Сервера немає: будь-хто з посиланням може перебирати паролі, тож короткий можна вгадати. Надіслане посилання не можна відкликати.',
+  'This playlist is protected by a password': 'Цей плейлист захищено паролем',
+  'Wrong password, or a damaged link': 'Неправильний пароль або пошкоджене посилання',
 }
 
 export default uk

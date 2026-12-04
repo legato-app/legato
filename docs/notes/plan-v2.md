@@ -264,9 +264,12 @@ batch: the five lines down to "Back in the app"; the others after it.
 - [ ] `L` Less text everywhere, the phone first (two asks in one): delete explanations, an icon where a screen loses its
       meaning, reuse labels already translated. Rewriting means 17 translations each: last resort. One screen first, for
       the owner to judge. Stay: legal warnings (Spotify, Apple), privacy, confirmations of a deletion, accessible names.
-- [ ] `M` A password on a shared playlist. `core` has Argon2id and ChaCha20-Poly1305 (`syncmode.rs`). A new version of
+- [x] `M` A password on a shared playlist. `core` has Argon2id and ChaCha20-Poly1305 (`syncmode.rs`). A new version of
       the `LG1` format (`share.rs`); an older app says to update. Say plainly: no server, so a weak password can be
       guessed and a link can't be withdrawn. The website's link page to check.
+      Done 2026-12-04: version 5 links (`share.rs`), the box in Share, the password asked on opening, the website says
+      so; not tried for real (no app run, no phone). Decided alone (2026-12-04): the password is typed in clear when
+      sharing; "Send to a nearby Legato" stays beside it, under its own 6-digit code; no minimum length.
 - [x] `M` Themes exported as small as possible, as an option: CSS trimmed, zlib (`flate2` is there), the picture as bytes
       instead of base64 (`themefile.rs`) and re-encoded, most of the weight. Older apps can't read it: JSON stays the
       default. Slices 1 and 2, 2026-11-30: an optional `.ltheme` (zlib, the picture as bytes), `.theme` JSON

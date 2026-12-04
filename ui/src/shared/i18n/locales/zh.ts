@@ -2832,6 +2832,10 @@ const zh: Record<string, string> = {
   'Added from the backup: {changes}': '已从备份添加：{changes}',
   'Nothing new in this backup.': '此备份中没有新内容。',
   'add merge backup recover songs playlists settings': '添加 合并 备份 恢复 歌曲 播放列表 设置',
+  'Protect with a password': '用密码保护',
+  'There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.': '没有服务器：任何拿到链接的人都可以尝试密码，因此短密码可能被猜中。已发送的链接无法撤回。',
+  'This playlist is protected by a password': '此播放列表受密码保护',
+  'Wrong password, or a damaged link': '密码错误，或链接已损坏',
 }
 
 export default zh
