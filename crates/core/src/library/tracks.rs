@@ -246,7 +246,11 @@ impl Library {
                          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, (SELECT coalesce(max(added), 0) + 1 FROM tracks), CAST(strftime('%s', 'now') AS INTEGER))",
                     )?
                     .execute(params![t.title, t.artist, t.album, t.duration_ms, isrc, match_key(&t.title, &t.artist), art, t.musicness.map(Musicness::as_str), t.explicit])?;
-                    self.db.last_insert_rowid()
+                    let new_id = self.db.last_insert_rowid();
+                    // Now, not at the next read: this row may be gone by then, and the pair would look right again.
+                    // shortcut: reads the whole journal per new song; check the new id alone if a big import drags.
+                    self.merged_ids()?;
+                    new_id
                 }
                 // Only an id in common, and another song by its names: a wrong link somewhere. The row stays as it is and
                 // takes no id from elsewhere.
@@ -398,8 +402,20 @@ impl Library {
     /// The songs that were folded into another, as (old id, kept id), the oldest first, up to a few thousand: what the
     /// interface keeps by song id outside the library (the resume points and the books' speeds, `t:<id>`) moves to the kept
     /// id once. Each pair already points at the song that is kept now.
+    /// A new row can take a folded song's id (no AUTOINCREMENT): a pair whose old id is a song is dropped for good,
+    /// or it would move what that other song keeps.
     pub fn merged_ids(&self) -> Result<Vec<(i64, i64)>> {
-        Ok(self.setting_as(MERGED_IDS).unwrap_or_default())
+        let mut pairs: Vec<(i64, i64)> = self.setting_as(MERGED_IDS).unwrap_or_default();
+        let live = self
+            .db
+            .prepare_cached("SELECT id FROM tracks WHERE id IN (SELECT value FROM json_each(?1))")?
+            .query_map([ids_json(pairs.iter().map(|pair| pair.0))], |row| row.get(0))?
+            .collect::<rusqlite::Result<BTreeSet<i64>>>()?;
+        if !live.is_empty() {
+            pairs.retain(|pair| !live.contains(&pair.0));
+            self.set_setting_as(MERGED_IDS, &pairs)?;
+        }
+        Ok(pairs)
     }
 
     /// `dupe` became `keep`: noted for `merged_ids`, and the pairs that ended at `dupe` end at `keep` now.

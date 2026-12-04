@@ -1642,6 +1642,29 @@ fn the_merge_journal_stays_small_and_an_unreadable_one_is_empty() -> Result<()> 
 }
 
 #[test]
+fn a_merged_pair_goes_when_its_old_id_is_a_song_again() -> Result<()> {
+    let lib = Library::in_memory()?;
+    // `two` has the highest id, so the next song takes it once it is folded.
+    let (one, two) = (lib.upsert_track(&song(1))?, lib.upsert_track(&song(2))?);
+    lib.merge_tracks(one, &[two])?;
+    let reused = lib.upsert_track(&song(3))?;
+    assert_eq!(reused, two);
+    // Gone again before anything read the journal: the pair is not back.
+    lib.forget_changes()?;
+    lib.remove_track(reused)?;
+    let changes = lib.take_changes(5_000)?.expect("a few songs changed");
+    assert_eq!((changes.gone, changes.merged), (vec![reused], vec![]));
+
+    // A journal written before this: the pair whose old id is a song already goes at the next read, for good.
+    let live = lib.upsert_track(&song(4))?;
+    lib.set_setting("mergedIds", &serde_json::json!([[live, one], [500, one]]))?;
+    assert_eq!(lib.merged_ids()?, vec![(500, one)]);
+    lib.remove_track(live)?;
+    assert_eq!(lib.merged_ids()?, vec![(500, one)]);
+    Ok(())
+}
+
+#[test]
 fn silence_cache_is_by_path_and_modified_time() -> Result<()> {
     let lib = Library::in_memory()?;
     assert_eq!(lib.cached_silence("a.mp3", 5)?, None);
