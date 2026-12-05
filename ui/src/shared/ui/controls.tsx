@@ -37,7 +37,7 @@ export function LedChip({ on, label, count, title, onClick }: { on: boolean; lab
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} className={`flex h-5 w-[34px] shrink-0 items-center rounded-full p-0.5 transition ${checked ? 'glow-on bg-ink' : 'bg-line'}`}>
-      <span className={`size-4 rounded-full bg-raised shadow-[0_1px_2px_var(--shadow)] transition-transform duration-200 ${checked ? 'translate-x-3.5' : ''}`} />
+      <span className={`size-4 rounded-full bg-raised shadow-[0_1px_2px_var(--shadow)] transition-transform duration-200 ${checked ? 'translate-x-3.5 rtl:-translate-x-3.5' : ''}`} />
     </button>
   )
 }
@@ -105,10 +105,12 @@ export function Knob({ value, onChange, size = 32, ticks = false, label = tr('Vo
   )
 }
 
+/** A range's filled part, from where its thumb starts: the right, written right to left (`--bar-end`, styles.css). */
+export const barFill = (percent: number) => ({ backgroundImage: `linear-gradient(to var(--bar-end, right), var(--ink) ${percent}%, var(--line) 0)` })
+
 /** Thin range bar; fill painted with a hard stop (no gradient look). seek = YouTube-like: accent fill, grows on hover. */
 export function Bar({ label, value, max, onChange, className = '', seek = false }: { label: string; value: number; max: number; onChange: (v: number) => void; className?: string; seek?: boolean }) {
   const pct = max ? Math.min(100, (value / max) * 100) : 0
-  const fill = 'var(--ink)'
   return (
     <input
       type="range"
@@ -121,7 +123,7 @@ export function Bar({ label, value, max, onChange, className = '', seek = false 
       onChange={(e) => onChange(+e.target.value)}
       className={`bar ${seek ? 'seek' : ''} ${className}`}
       // backgroundImage, not background: the shorthand would reset the seek bar's size and position.
-      style={{ backgroundImage: `linear-gradient(to right, ${fill} ${pct}%, var(--line) ${pct}%)`, ['--played' as string]: `${pct}%` }}
+      style={{ ...barFill(pct), ['--played' as string]: `${pct}%` }}
     />
   )
 }

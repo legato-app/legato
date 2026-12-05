@@ -1,7 +1,7 @@
 import { useSettings } from '../../app/settings'
 import { DJ_FRESH, DJ_GAPS } from '../../shared/theme/theme'
 import { Button } from '../../shared/ui/Button'
-import { Segmented, Toggle } from '../../shared/ui/controls'
+import { Segmented, Toggle, barFill } from '../../shared/ui/controls'
 import { curveLabels } from '../player/fade'
 import { OverlayPanel, RemotePanel } from '../remote/RemotePanel'
 import { FadeEditor } from './FadeEditor'
@@ -24,7 +24,7 @@ export function PlaybackSection() {
         <div className="rounded-xl border border-line bg-raised">
           <Row label={msg('Fade between songs')} preview={!s.fade.advanced && <FadeScene crossfade={s.crossfade} />} sub={s.fade.advanced ? tr('Advanced: {out} s out ({outCurve}), {in} s in ({inCurve})', { out: s.fade.out, outCurve: tr(curveLabels[s.fade.outCurve]), in: s.fade.in, inCurve: tr(curveLabels[s.fade.inCurve]) }) : s.crossfade ? tr('{n} s fade out, then in, when a song ends on its own', { n: s.crossfade }) : tr('No fade')}>
             {!s.fade.advanced && (
-              <input type="range" aria-label={tr('Fade between songs')} min={0} max={12} step={1} value={s.crossfade} onChange={(e) => update({ crossfade: +e.target.value })} className="bar w-40" style={{ backgroundImage: `linear-gradient(to right, var(--ink) ${(s.crossfade / 12) * 100}%, var(--line) 0)` }} />
+              <input type="range" aria-label={tr('Fade between songs')} min={0} max={12} step={1} value={s.crossfade} onChange={(e) => update({ crossfade: +e.target.value })} className="bar w-40" style={barFill((s.crossfade / 12) * 100)} />
             )}
           </Row>
           <Row label={msg('Advanced fade')} sub={s.fade.advanced ? tr('Your own lengths and shapes, below') : tr('Off: {fade}', { fade: s.crossfade ? tr('{n} s each way, S-curve', { n: s.crossfade }) : tr('no fade') })}>
@@ -52,7 +52,7 @@ export function PlaybackSection() {
             <Segmented label={tr('Variety')} value={s.similarVariety} onChange={(similarVariety) => update({ similarVariety })} options={[{ value: 'alike', label: tr('Alike') }, { value: 'balanced', label: tr('Balanced') }, { value: 'adventurous', label: tr('Adventurous') }]} />
           </Row>
           <Row setting="skipLong" label={msg('Skip long songs')} sub={s.skipLong ? tr('Songs over {n} min are skipped as the queue moves on', { n: s.skipLong }) : tr('Off')}>
-            <input type="range" aria-label={tr('Skip long songs')} min={0} max={60} step={1} value={s.skipLong} onChange={(e) => update({ skipLong: +e.target.value })} className="bar w-40" style={{ backgroundImage: `linear-gradient(to right, var(--ink) ${(s.skipLong / 60) * 100}%, var(--line) 0)` }} />
+            <input type="range" aria-label={tr('Skip long songs')} min={0} max={60} step={1} value={s.skipLong} onChange={(e) => update({ skipLong: +e.target.value })} className="bar w-40" style={barFill((s.skipLong / 60) * 100)} />
           </Row>
         </div>
       </Group>

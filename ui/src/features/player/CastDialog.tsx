@@ -9,6 +9,7 @@ import { controlCast, setCastVolume, startCast, useCasting } from './castStore'
 import { positionNow } from './Progress'
 import { castable, isNative } from './sources'
 import { useNowTrack, usePlayer } from './store'
+import { barFill } from '../../shared/ui/controls'
 
 /** Settings › Devices › Cast to speakers: the speakers and TVs on this network, one click to play the song on one. */
 export function CastDialog({ onClose }: { onClose: () => void }) {
@@ -64,7 +65,7 @@ export function CastDialog({ onClose }: { onClose: () => void }) {
           {status && status.volume !== null && (
             <label className="flex items-center gap-2 text-ink-3">
               <SpeakerHigh size={15} />
-              <input type="range" aria-label={tr('Volume')} min={0} max={100} step={1} value={status.volume} onChange={(e) => void setCastVolume(+e.target.value).catch(said)} className="bar w-40" style={{ backgroundImage: `linear-gradient(to right, var(--ink) ${status.volume}%, var(--line) 0)` }} />
+              <input type="range" aria-label={tr('Volume')} min={0} max={100} step={1} value={status.volume} onChange={(e) => void setCastVolume(+e.target.value).catch(said)} className="bar w-40" style={barFill(status.volume)} />
             </label>
           )}
         </div>

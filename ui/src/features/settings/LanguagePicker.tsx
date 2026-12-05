@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CATALOG, LANGUAGES, locale, resolveLang, tr } from '../../shared/i18n/i18n'
 import { linuxApp, phoneApp } from '../../shared/platform'
+import { popupLeft } from '../../shared/ui/popup'
 
 // Noto Emoji's waving flags (Google, Apache-2.0; flag art public domain), 72 px: Windows draws flag emoji as two
 // letters and Apple's set can't ship. One file per catalogue country in shared/flags.
@@ -53,7 +54,7 @@ export function LanguagePicker({ value, onChange }: { value: string; onChange: (
   useLayoutEffect(() => {
     if (!open || !button.current) return
     const r = button.current.getBoundingClientRect()
-    setAt({ x: r.left, y: r.bottom + 6 })
+    setAt({ x: popupLeft(r, 320, document.documentElement.dir === 'rtl', innerWidth), y: r.bottom + 6 })
     setQuery('')
     setActive(Math.max(0, rows.findIndex((x) => x.value === value)))
     // Rows and value read once per opening.

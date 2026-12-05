@@ -196,7 +196,7 @@ export function Karaoke() {
             </div>
             <span className="shrink-0 text-xs text-ink-3 tabular-nums">{(flash || fix.offset !== 0 || fix.rate !== 1) && fixLabel(fix)}</span>
           </div>
-          <div className="flex items-center gap-3 text-xs text-ink-2">
+          <div dir="ltr" className="flex items-center gap-3 text-xs text-ink-2">
             <TimeText part="elapsed" className="w-10" />
             <div className="min-w-0 flex-1">
               <SeekBar />

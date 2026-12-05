@@ -161,7 +161,7 @@ export function BlindTest() {
             )}
           </div>
           <h2 className="text-2xl font-black">{answer === null ? (artists ? tr('Which artist is playing?') : tr('Which song is playing?')) : answer === right ? tr('Correct!') : tr('It was “{title}” by {artist}', { title: current.song.title, artist: current.song.artist })}</h2>
-          {answer === null && <span aria-hidden key={`${gameNumber}-${round}`} className="h-0.5 w-full max-w-xl origin-left rounded-full bg-accent" style={{ animation: `blind-clock ${answerSeconds}s linear forwards` }} />}
+          {answer === null && <span aria-hidden key={`${gameNumber}-${round}`} className="h-0.5 w-full max-w-xl origin-left rtl:origin-right rounded-full bg-accent" style={{ animation: `blind-clock ${answerSeconds}s linear forwards` }} />}
           <ul className="flex w-full max-w-xl flex-col gap-2">
             {current.choices.map((c, i) => (
               <li key={c.id}>

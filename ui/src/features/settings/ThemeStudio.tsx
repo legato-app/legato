@@ -13,7 +13,7 @@ import { joinThemes } from './themeJoin'
 import { askAboutLayout } from './themeLayoutImport'
 import { askChoice } from '../../shared/ui/Ask'
 import { Button } from '../../shared/ui/Button'
-import { Led, RoundButton, Segmented, Toggle } from '../../shared/ui/controls'
+import { Led, RoundButton, Segmented, Toggle, barFill } from '../../shared/ui/controls'
 import { notifyError } from '../../app/notifyError'
 import { exportExtension } from './themeExport'
 
@@ -35,7 +35,7 @@ function ThemeThumb({ t, tall = false }: { t: Palette & Partial<Pick<Theme, 'bac
       <span className="absolute inset-y-0 start-0 w-[24%]" style={{ background: see(t.panel) }} />
       <span className="absolute top-3 start-[5%] size-1.5 rounded-full" style={{ background: t.accent }} />
       {[0, 1, 2].map((i) => (
-        <span key={i} className="absolute start-[5%] h-[3px] w-[13%] rounded-full" style={{ top: 12 + i * 8, marginLeft: i ? 0 : 9, background: i ? t.ink4 : t.ink }} />
+        <span key={i} className="absolute start-[5%] h-[3px] w-[13%] rounded-full" style={{ top: 12 + i * 8, marginInlineStart: i ? 0 : 9, background: i ? t.ink4 : t.ink }} />
       ))}
       <span className="absolute top-3 start-[30%] h-1.5 w-[32%] rounded-full" style={{ background: t.ink }} />
       {[0, 1, 2].map((i) => (
@@ -58,7 +58,7 @@ function ThemeCard({ t, on, onClick, badge, peek }: { t: Theme; on: boolean; onC
       </span>
       <span className="flex items-center gap-1.5 text-xs font-medium">
         {on && <Led on />} <span className="flex-1 truncate">{t.name}</span>
-        <span className="font-mono text-[0.625rem] text-ink-3">{badge ?? t.accent}</span>
+        <span dir="auto" className="font-mono text-[0.625rem] text-ink-3">{badge ?? t.accent}</span>
       </span>
       {t.layout && t.layout.v > LAYOUT_API && <span className="text-xs text-ink-3">{tr('Its layout needs a newer Legato')}</span>}
     </button>
@@ -82,7 +82,7 @@ function ColorSlot({ k, value, onChange }: { k: PaletteKey; value: string; onCha
           setDraft(e.target.value)
           if (/^#[0-9a-f]{6}$/i.test(e.target.value)) onChange(e.target.value.toUpperCase())
         }}
-        className="w-20 rounded border border-line-soft bg-transparent px-1.5 py-0.5 font-mono text-[0.625rem] uppercase"
+        dir="ltr" className="w-20 rounded border border-line-soft bg-transparent px-1.5 py-0.5 font-mono text-[0.625rem] uppercase"
       />
     </label>
   )
@@ -92,7 +92,7 @@ function Range({ label, value, min, max, unit, onChange }: { label: string; valu
   return (
     <label className="flex items-center gap-3 text-xs">
       <span className="w-28 shrink-0 text-ink-2">{label}</span>
-      <input type="range" aria-label={label} min={min} max={max} value={value} onChange={(e) => onChange(+e.target.value)} className="bar flex-1" style={{ backgroundImage: `linear-gradient(to right, var(--ink) ${((value - min) / (max - min)) * 100}%, var(--line) 0)` }} />
+      <input type="range" aria-label={label} min={min} max={max} value={value} onChange={(e) => onChange(+e.target.value)} className="bar flex-1" style={barFill(((value - min) / (max - min)) * 100)} />
       <span className="w-12 text-end font-mono tabular-nums">
         {value}
         {unit}

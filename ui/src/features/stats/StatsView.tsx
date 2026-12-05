@@ -40,7 +40,8 @@ function Block({ title, children, className = '' }: { title: string; children: R
 function Bars({ values, labels, tips }: { values: number[]; labels: (string | null)[]; tips: string[] }) {
   const max = Math.max(1, ...values)
   return (
-    <div className="flex flex-col gap-1.5">
+    // A time axis: left to right in every language.
+    <div dir="ltr" className="flex flex-col gap-1.5">
       <div className="flex h-28 items-end gap-[3px]">
         {values.map((v, i) => (
           <span key={i} title={tips[i]} className="min-w-0 flex-1 rounded-t-sm bg-accent/75 transition-[height] hover:bg-accent" style={{ height: `${Math.max(v ? 4 : 1, (v / max) * 100)}%`, opacity: v ? 1 : 0.25 }} />

@@ -145,6 +145,8 @@ export function SeekBar({ className = '' }: { className?: string }) {
 
   return (
     <span
+      // A time axis: left to right in every language.
+      dir="ltr"
       className={`relative flex ${shape ? 'has-shape' : ''} ${className}`}
       onPointerDown={(e) => {
         if (e.button !== 0) return

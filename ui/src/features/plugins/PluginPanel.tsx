@@ -4,7 +4,7 @@ import { useStore } from '../../app/store'
 import { api } from '../../shared/api'
 import { tr } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
-import { Toggle } from '../../shared/ui/controls'
+import { Toggle, barFill } from '../../shared/ui/controls'
 import { usePlayer } from '../player/store'
 import { usePlugins } from './host'
 import type { PanelNode } from './panel'
@@ -60,7 +60,7 @@ function Node({ plugin, node }: { plugin: string; node: PanelNode }) {
       return (
         <label className="flex items-center gap-3 text-[0.8125rem]">
           <span className="w-32 shrink-0 truncate text-ink-2">{node.label}</span>
-          <input type="range" aria-label={node.label} min={node.min} max={node.max} step={node.step || 'any'} defaultValue={node.value} key={node.value} onChange={(e) => send(plugin, node.id, +e.target.value)} className="bar flex-1" style={{ backgroundImage: `linear-gradient(to right, var(--ink) ${((node.value - node.min) / (node.max - node.min || 1)) * 100}%, var(--line) 0)` }} />
+          <input type="range" aria-label={node.label} min={node.min} max={node.max} step={node.step || 'any'} defaultValue={node.value} key={node.value} onChange={(e) => send(plugin, node.id, +e.target.value)} className="bar flex-1" style={barFill(((node.value - node.min) / (node.max - node.min || 1)) * 100)} />
           <span className="w-12 text-end font-mono text-xs tabular-nums">{node.value}</span>
         </label>
       )

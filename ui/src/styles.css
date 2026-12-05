@@ -556,6 +556,14 @@ body:has([data-recap-story]) :is([data-toasts], [data-menu]) {
 /* Range bars: track painted inline (see shared/ui/Bar). */
 /* Sliders: a 16 px box to grab (review 2026-10-22: 3 px was too thin), only a 3 px track painted in its middle.
    Fill = inline background-image; never the `background` shorthand (it would reset size and position). */
+/* A slider's fill starts where its thumb does (`--bar-end`, shared/ui/controls.tsx barFill): the right when written
+   right to left. The nearest `dir` wins: the player bar and the seek bar stay left to right. */
+[dir='rtl'] {
+  --bar-end: left;
+}
+[dir='ltr'] {
+  --bar-end: right;
+}
 .bar {
   @apply h-4 cursor-pointer appearance-none bg-transparent;
   background-size: 100% 3px;

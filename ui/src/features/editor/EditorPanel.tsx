@@ -16,8 +16,9 @@ import { usePlayer } from '../player/store'
 import { applyPreset, bypass, playVersion, presetEffects, renameVersion, reset, savePreset, saveVersion, setEffects, updateVersion, useEditor } from './editor'
 import { notifyError } from '../../app/notifyError'
 
-/** Range with a resting value (double-click goes back to it). Filled from the start, or from the rest when `center` (bipolar). */
-function Slider({ label, value, min, max, step, rest, center = false, show, onChange }: { label: string; value: number; min: number; max: number; step: number; rest: number; center?: boolean; show: (v: number) => string; onChange: (v: number) => void }) {
+/** Range with a resting value (double-click goes back to it). Filled from the start, or from the rest when `center` (bipolar).
+ *  `physical`: its ends are the listener's left and right, which no language mirrors. */
+function Slider({ label, value, min, max, step, rest, center = false, physical = false, show, onChange }: { label: string; value: number; min: number; max: number; step: number; rest: number; center?: boolean; physical?: boolean; show: (v: number) => string; onChange: (v: number) => void }) {
   const at = (v: number) => ((v - min) / (max - min)) * 100
   const [a, b] = [at(value), center ? at(rest) : 0].sort((x, y) => x - y)
   return (
@@ -27,6 +28,7 @@ function Slider({ label, value, min, max, step, rest, center = false, show, onCh
       </span>
       <input
         type="range"
+        dir={physical ? 'ltr' : undefined}
         aria-label={label}
         aria-valuetext={show(value)}
         title={tr('Double-click to reset')}
@@ -37,7 +39,7 @@ function Slider({ label, value, min, max, step, rest, center = false, show, onCh
         onChange={(e) => onChange(+e.target.value)}
         onDoubleClick={() => onChange(rest)}
         className="bar handle"
-        style={{ backgroundImage: `linear-gradient(to right, var(--line) ${a}%, var(--ink) ${a}%, var(--ink) ${b}%, var(--line) ${b}%)` }}
+        style={{ backgroundImage: `linear-gradient(to var(--bar-end, right), var(--line) ${a}%, var(--ink) ${a}%, var(--ink) ${b}%, var(--line) ${b}%)` }}
       />
       <span className={`text-end font-mono tabular-nums ${value === rest ? 'text-ink-3' : 'text-ink'}`}>{show(value)}</span>
     </div>
@@ -366,7 +368,7 @@ export function EditorPanel({ onHide }: { onHide: () => void }) {
                   <p className="text-[0.6875rem] text-ink-3">{tr('Drag the dot to move the sound.')}</p>
                 </div>
               </div>
-              <Slider center label={tr('Direction')} value={e.space.azimuth} min={-180} max={180} step={1} rest={0} show={(v) => `${v}°`} onChange={(azimuth) => sub('space', { azimuth })} />
+              <Slider center physical label={tr('Direction')} value={e.space.azimuth} min={-180} max={180} step={1} rest={0} show={(v) => `${v}°`} onChange={(azimuth) => sub('space', { azimuth })} />
               <Slider center label={tr('Height')} value={e.space.elevation} min={-90} max={90} step={1} rest={0} show={(v) => `${v}°`} onChange={(elevation) => sub('space', { elevation })} />
               <Slider label={tr('Distance')} value={e.space.distance} min={0.25} max={10} step={0.05} rest={1} show={(v) => `${v.toFixed(v < 1 ? 2 : 1)} m`} onChange={(distance) => sub('space', { distance })} />
               {e.space.rotate && <Slider label={tr('One turn')} value={e.space.periodS} min={1} max={60} step={1} rest={NEUTRAL.space.periodS} show={(v) => `${v} s`} onChange={(periodS) => sub('space', { periodS })} />}
@@ -382,7 +384,7 @@ export function EditorPanel({ onHide }: { onHide: () => void }) {
 
         <Section title={tr('Stereo')}>
           <Slider center label={tr('Width')} value={e.width} min={0} max={3} step={0.01} rest={1} show={(v) => (v === 0 ? tr('Mono') : pct(v))} onChange={(width) => setEffects({ width })} />
-          <Slider center label={tr('Balance')} value={e.balance} min={-1} max={1} step={0.01} rest={0} show={(v) => (v === 0 ? tr('Center') : v < 0 ? tr('{n}% left', { n: Math.round(-v * 100) }) : tr('{n}% right', { n: Math.round(v * 100) }))} onChange={(balance) => setEffects({ balance })} />
+          <Slider center physical label={tr('Balance')} value={e.balance} min={-1} max={1} step={0.01} rest={0} show={(v) => (v === 0 ? tr('Center') : v < 0 ? tr('{n}% left', { n: Math.round(-v * 100) }) : tr('{n}% right', { n: Math.round(v * 100) }))} onChange={(balance) => setEffects({ balance })} />
         </Section>
         {local && <ExportCopy path={local} effects={e} />}
         <p className="px-1 text-[0.6875rem] text-ink-3">{tr('Only these settings are saved, never the sound itself.')}</p>

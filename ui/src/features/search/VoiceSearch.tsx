@@ -10,6 +10,7 @@ import { msg, tr } from '../../shared/i18n/i18n'
 import { PHRASES, PLAY_WORDS, voiceCommand } from './voiceCommand'
 import { runVoice, useVoiceAsk } from './voiceRun'
 import { offered } from '../../shared/liteCuts'
+import { popupLeft } from '../../shared/ui/popup'
 
 type Step = { name: 'ask' } | { name: 'listening'; heard: string } | { name: 'miss'; miss: VoiceMiss }
 
@@ -98,7 +99,7 @@ export function VoiceSearch() {
         createPortal(
           <>
             <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} />
-            <div role="menu" onKeyDown={(e) => e.key === 'Escape' && setMenu(null)} className="fixed z-50 flex w-64 flex-col gap-1 rounded-xl border border-line bg-raised p-1.5 shadow-[0_12px_32px_var(--shadow)]" style={{ top: menu.bottom + 6, left: Math.max(8, menu.right - 256) }}>
+            <div role="menu" onKeyDown={(e) => e.key === 'Escape' && setMenu(null)} className="fixed z-50 flex w-64 flex-col gap-1 rounded-xl border border-line bg-raised p-1.5 shadow-[0_12px_32px_var(--shadow)]" style={{ top: menu.bottom + 6, left: popupLeft(menu, 256, document.documentElement.dir === 'rtl', innerWidth, 'end') }}>
               {[
                 ...(offered('voiceSearch') ? [{ icon: <Microphone size={18} />, label: tr('Search by voice'), note: tr('Say a song, an artist…'), run: () => (agreed ? void listen() : setStep({ name: 'ask' })) }] : []),
                 ...(offered('musicDetector') ? [{ icon: <Waveform size={18} />, label: tr('Identify a song'), note: tr('Name the music playing around you'), run: () => useStore.getState().identifySong() }] : []),

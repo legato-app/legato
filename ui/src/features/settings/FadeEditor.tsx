@@ -2,7 +2,7 @@ import { Play } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useSettings } from '../../app/settings'
 import { FADE_CURVES, type FadeCurve, type FadeSettings } from '../../shared/theme/theme'
-import { Segmented, Toggle } from '../../shared/ui/controls'
+import { Segmented, Toggle, barFill } from '../../shared/ui/controls'
 import { curveHints, curveLabels, curvePath, DEMO_GAP, demoLength, effectiveFade, shape, type Fade } from '../player/fade'
 import { usePlayer } from '../player/store'
 import { msg, tr } from '../../shared/i18n/i18n'
@@ -180,7 +180,7 @@ function Side({ side, fade, set }: { side: 'out' | 'in'; fade: FadeSettings; set
         value={secs}
         onChange={(e) => set(side === 'out' ? { out: +e.target.value } : { in: +e.target.value })}
         className="bar w-full"
-        style={{ backgroundImage: `linear-gradient(to right, var(--ink) ${(secs / MAX) * 100}%, var(--line) 0)` }}
+        style={barFill((secs / MAX) * 100)}
       />
       <div role="radiogroup" aria-label={side === 'out' ? tr('Fade out shape') : tr('Fade in shape')} className="grid grid-cols-5 gap-1">
         {FADE_CURVES.map((c) => (

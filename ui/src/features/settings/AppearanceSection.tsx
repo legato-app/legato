@@ -4,7 +4,7 @@ import { useSettings } from '../../app/settings'
 import { NAV_LABEL, withHidden } from '../sidebar/navHidden'
 import { ACCENTS, COLUMNS, NAV_ITEMS, DEFAULTS, type Column, type Settings } from '../../shared/theme/theme'
 import { Button } from '../../shared/ui/Button'
-import { Segmented } from '../../shared/ui/controls'
+import { Segmented, barFill } from '../../shared/ui/controls'
 import { usePlayer } from '../player/store'
 import { ThemeStudio } from './ThemeStudio'
 import { BrowserScene, CountsScene, CoverShapes, DensityScene, ListCoversScene, MiniPlayerScene, MixCoverScene, MotionScene, NowPlayingScene, ProgressScene, SleepButtonScene, SourceIconScene, TunerScene, VolumeScene } from './previews'
@@ -28,7 +28,7 @@ function InterfaceSize() {
   return (
     <Group title={msg('Interface size')} hint={`${v}%`}>
       <div className="flex h-8 items-center gap-3">
-        <input type="range" aria-label={tr('Interface size')} min={90} max={125} step={5} value={v} onChange={(e) => setDraft(+e.target.value)} onKeyDown={(e) => e.key === 'Enter' && apply()} className="bar w-60" style={{ backgroundImage: `linear-gradient(to right, var(--ink) ${((v - 90) / 35) * 100}%, var(--line) 0)` }} />
+        <input type="range" aria-label={tr('Interface size')} min={90} max={125} step={5} value={v} onChange={(e) => setDraft(+e.target.value)} onKeyDown={(e) => e.key === 'Enter' && apply()} className="bar w-60" style={barFill(((v - 90) / 35) * 100)} />
         {draft !== null && draft !== s.zoom && (
           <>
             <Button onClick={apply}>{tr('Apply {n}%', { n: v })}</Button>
@@ -290,5 +290,5 @@ export function Appearance() {
 
 /** Plain 0..max slider in the settings style. */
 function Slider({ label, value, max, onChange }: { label: string; value: number; max: number; onChange: (v: number) => void }) {
-  return <input type="range" aria-label={label} min={0} max={max} step={1} value={value} onChange={(e) => onChange(+e.target.value)} className="bar w-40" style={{ backgroundImage: `linear-gradient(to right, var(--ink) ${(value / max) * 100}%, var(--line) 0)` }} />
+  return <input type="range" aria-label={label} min={0} max={max} step={1} value={value} onChange={(e) => onChange(+e.target.value)} className="bar w-40" style={barFill((value / max) * 100)} />
 }

@@ -34,6 +34,7 @@ function PartHandle({ owner, part, box, underDrag }: PartProps) {
     : undefined
   const through = underDrag ? 'pointer-events-none' : ''
   const holds = holdsParts(owner, part)
+  const rightToLeft = useLang((state) => isRtl(state.lang))
   const props = handleProps({
     id,
     name,
@@ -49,7 +50,8 @@ function PartHandle({ owner, part, box, underDrag }: PartProps) {
           <div aria-hidden style={box} className="pointer-events-none fixed z-35 rounded-md border border-dashed border-ink-3" />
           <button
             {...props}
-            style={holds ? { left: box.left, top: Math.max(box.top, PILL_HEIGHT) } : { left: box.left + 4, top: box.top + 4 }}
+            // The box's starting corner.
+            style={{ ...(rightToLeft ? { right: window.innerWidth - box.left - box.width + (holds ? 0 : 4) } : { left: box.left + (holds ? 0 : 4) }), top: holds ? Math.max(box.top, PILL_HEIGHT) : box.top + 4 }}
             className={`fixed z-37 ${PILL} ${holds ? '-translate-y-full' : ''} ${through} ${underDrag ? 'opacity-50' : ''}`}
           >
             <DotsSixVertical size={14} weight="bold" /> {name}

@@ -454,7 +454,7 @@ export function NowPlaying() {
             <ArtistLink now={now} className="block w-fit max-w-full truncate text-base font-medium" />
           </div>
         )}
-        <div className="flex items-center gap-3 text-xs text-ink-2">
+        <div dir="ltr" className="flex items-center gap-3 text-xs text-ink-2">
           <TimeText part="elapsed" className="w-10" />
           <div className="min-w-0 flex-1">{tuner ? <Tuner /> : <SeekBar />}</div>
           <TimeText part="total" className="w-10 text-right" />

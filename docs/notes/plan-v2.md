@@ -1208,9 +1208,11 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
       (media controls, visualizers, the time axis do not mirror). Arabic and Hebrew are in the picker (`locales/ar.ts`,
       `he.ts`, all 2 516 texts, plural forms limited to the one / other pair the code asks for): MACHINE TRANSLATIONS, written
       by the model that built the app, to be reviewed by native speakers, which Weblate would make possible (not set up).
-      Not seen on a screen: the mirrored layout (a physical offset in a style attribute, a canvas, or an absolute position
-      in the player's pages may still sit on the wrong side), nor the Arabic and Hebrew text in the interface. The website
-      stays in its 18 languages.
+      2026-12-05: physical sides set from a style are logical, or kept with their reason (`rtl.test.ts` checks both);
+      slider fills, popups and menus follow the direction; time axes (seek bar, stats charts) and the balance and
+      direction sliders do not. Arabic seen in the website demo at desktop width: Settings (General, Playback,
+      Appearance), Songs, a playlist, a menu, Up next, Stats. Not seen: Hebrew, a phone width, arrange mode, dialogs,
+      the player's pages, the installed app. The website stays in its 18 languages.
 - [ ] `L` Cast: DLNA / UPnP speakers and Chromecast for local files and personal servers.
       2026-11-13, DLNA / UPnP for local files: Settings › Playback › Cast to speakers (off by default) adds "Cast to speakers…" to
       the player's menu: a box lists the renderers that answer an SSDP search (`connectors/dlna.rs`), one click plays the song

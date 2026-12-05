@@ -52,7 +52,7 @@ function LinkCard({ onLeave }: { onLeave?: () => void }) {
         className="mt-auto flex gap-2"
       >
         <div className="relative min-w-0 flex-1">
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={phoneApp ? tr('Paste a link') : tr('Spotify, Deezer, Apple Music, YouTube or SoundCloud link')} aria-label={tr('Paste a link')} spellCheck={false} className={`${FIELD} w-full`} style={kind ? { paddingRight: '2.25rem' } : undefined} />
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={phoneApp ? tr('Paste a link') : tr('Spotify, Deezer, Apple Music, YouTube or SoundCloud link')} aria-label={tr('Paste a link')} spellCheck={false} className={`${FIELD} w-full`} style={kind ? { paddingInlineEnd: '2.25rem' } : undefined} />
           {/* The service the pasted link comes from. */}
           {kind && (
             <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-ink-2">

@@ -6,6 +6,7 @@ import { tr } from '../../shared/i18n/i18n'
 import { VISUALIZER_LABELS } from '../player/vizLooks'
 import { VizThumb } from '../player/VizThumb'
 import { lookOptions, lookSettings, lookValue, usePluginViz } from '../plugins/pluginViz'
+import { popupLeft } from '../../shared/ui/popup'
 
 const WIDTH = 288
 
@@ -39,7 +40,7 @@ export function LookPicker() {
     const below = innerHeight - r.bottom - 14
     const above = r.top - 14
     const up = above > below && below < 320
-    setAt({ x: Math.max(8, Math.min(r.left, innerWidth - WIDTH - 8)), top: r.bottom + 6, bottom: innerHeight - r.top + 6, up, max: up ? above : below })
+    setAt({ x: popupLeft(r, WIDTH, document.documentElement.dir === 'rtl', innerWidth), top: r.bottom + 6, bottom: innerHeight - r.top + 6, up, max: up ? above : below })
     setActive(Math.max(0, options.findIndex((o) => o.value === value)))
     panel.current?.focus()
     // Options and value read once per opening.

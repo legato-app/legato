@@ -3,7 +3,7 @@ import { CaretLeft, CaretRight } from './directional'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { create } from 'zustand'
-import { tr } from '../i18n/i18n'
+import { arrowStep, tr, useLang } from '../i18n/i18n'
 import { usePhone } from '../phone'
 
 export interface MenuItem {
@@ -44,7 +44,8 @@ export function openMenu(e: MouseEvent | React.MouseEvent, items: MenuEntry[], {
 /** Pinned to a control, e.g. once items asked on its click have come. */
 export function openMenuAt(el: Element, items: MenuEntry[], place: 'above' | 'below') {
   const r = el.getBoundingClientRect()
-  useMenu.setState({ at: place === 'above' ? { x: r.left, y: r.top - 6, up: true } : { x: r.left, y: r.bottom + 6 }, items, anchor: el })
+  const x = document.documentElement.dir === 'rtl' ? r.right : r.left
+  useMenu.setState({ at: place === 'above' ? { x, y: r.top - 6, up: true } : { x, y: r.bottom + 6 }, items, anchor: el })
 }
 
 /** onContextMenu handler; items built when the menu opens (fresh state). */
@@ -68,14 +69,16 @@ function Panel({ items, x, y, up, anchor, focusFirst, onBack }: { items: MenuEnt
   const [sub, setSub] = useState<{ i: number; rect: DOMRect; keyboard: boolean } | null>(null)
   const list = tidy(items)
 
-  // Fit in the window; submenus open on the right, or on the left when there's no room.
+  // Fit in the window; menus and submenus open towards where the text goes, or the other way when there's no room.
   useLayoutEffect(() => {
     const el = ref.current!
     // Layout size: pop-in starts scaled to 96 %, a measured box came out short and the menu ran past the window's foot.
     const [w, h] = [el.offsetWidth, el.offsetHeight]
-    let left = anchor ? anchor.right - 4 : x
-    if (left + w > innerWidth - 4) left = anchor ? anchor.left - w + 4 : innerWidth - w - 4
-    el.style.left = `${Math.max(4, left)}px`
+    const rightToLeft = document.documentElement.dir === 'rtl'
+    const [after, before] = anchor ? [anchor.right - 4, anchor.left - w + 4] : [x, x - w]
+    let left = rightToLeft ? before : after
+    if (left < 4 || left + w > innerWidth - 4) left = anchor ? (rightToLeft ? after : before) : rightToLeft ? 4 : innerWidth - w - 4
+    el.style.left = `${Math.max(4, Math.min(left, innerWidth - w - 4))}px`
     el.style.top = `${Math.max(4, Math.min(anchor ? anchor.top - 6 : up ? y - h : y, innerHeight - h - 4))}px`
     el.style.visibility = 'visible'
     if (focusFirst) el.querySelector<HTMLElement>(ITEM)?.focus()
@@ -96,7 +99,7 @@ function Panel({ items, x, y, up, anchor, focusFirst, onBack }: { items: MenuEnt
       onKeyDown={(e) => {
         const key = e.key
         if (key === 'ArrowDown' || key === 'ArrowUp') move(key === 'ArrowDown' ? 1 : -1)
-        else if (key === 'ArrowLeft' && onBack) onBack()
+        else if (arrowStep(key, useLang.getState().lang) === 'back' && onBack) onBack()
         else if (key === 'Escape') closeMenu()
         else return
         e.preventDefault()
@@ -120,7 +123,7 @@ function Panel({ items, x, y, up, anchor, focusFirst, onBack }: { items: MenuEnt
               setSub(it.items ? { i, rect: e.currentTarget.getBoundingClientRect(), keyboard: false } : null)
             }}
             onKeyDown={(e) => {
-              if (it.items && (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ')) {
+              if (it.items && (arrowStep(e.key, useLang.getState().lang) === 'next' || e.key === 'Enter' || e.key === ' ')) {
                 e.preventDefault()
                 e.stopPropagation()
                 setSub({ i, rect: e.currentTarget.getBoundingClientRect(), keyboard: true })
