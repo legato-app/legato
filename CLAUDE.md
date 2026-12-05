@@ -40,7 +40,8 @@ account. Old share links are not read any more (the owner's word).
 - YouTube without keys: Google sign-in in an app window (Google's own page), the session in WebView2's cookies, YouTube
   Music's and YouTube's own web APIs (InnerTube: unofficial, may break). Signed out: YouTube Music's public catalog.
   Clear non-music hidden until asked (`music_core::musicness`).
-- Spotify: the user's own client ID (dev mode: Premium owner, 5 users), playlist scopes only. Without it, Connect Spotify: Exportify's page in
+- Spotify: no app key, ours or the user's (the owner, 2026-12-01; a key left by an older version is cleared once, the
+  playlists stay). Playlists only, by link or Connect Spotify: Exportify's page in
   a window (`crates/shield/src/exportify.js`; its key never taken out of its page), then, on the user's demand and with a
   warning (against Spotify's guidelines), the rows Spotify's own page shows; never its token, never the TOTP in its
   player. Apple Music the same way (against Apple's terms, said first): the playlists music.apple.com shows
