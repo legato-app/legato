@@ -2,6 +2,11 @@
 
 use super::*;
 
+/// The lyrics rows that are a cache. Picked by hand: the user's choice; a song's own words: the user's files.
+fn fetched_lyrics() -> String {
+    format!("key NOT LIKE '{}%' AND key NOT LIKE '{}%'", lyrics::PICK, lyrics::OWN)
+}
+
 impl Library {
     /// Lyrics looked up before: Some((body, when)), body None = nothing found then.
     pub fn cached_lyrics(&self, key: &str) -> Result<Option<(Option<String>, i64)>> {
@@ -187,18 +192,22 @@ impl Library {
         Ok(())
     }
 
-    /// Bytes the caches hold in the file, their indexes too (SQLite's `dbstat`): Settings › General › Storage.
+    /// Bytes Clear caches would free, indexes too (SQLite's `dbstat`): Settings › General › Storage. The lyrics table is
+    /// counted row by row (a key twice: its row and its index), the rows Clear keeps left out.
     pub fn caches_bytes(&self) -> Result<u64> {
-        let tables = CACHES.map(|t| format!("'{t}'")).join(", ");
-        let sql = format!("SELECT COALESCE(SUM(payload), 0) FROM dbstat WHERE name IN (SELECT name FROM sqlite_master WHERE tbl_name IN ({tables}))");
+        let tables = CACHES.iter().filter(|t| **t != "lyrics").map(|t| format!("'{t}'")).collect::<Vec<_>>().join(", ");
+        let sql = format!(
+            "SELECT (SELECT COALESCE(SUM(payload), 0) FROM dbstat WHERE name IN (SELECT name FROM sqlite_master WHERE tbl_name IN ({tables})))
+                  + (SELECT COALESCE(SUM(2 * LENGTH(CAST(key AS BLOB)) + COALESCE(LENGTH(CAST(body AS BLOB)), 0)), 0) FROM lyrics WHERE {})",
+            fetched_lyrics()
+        );
         Ok(self.db.query_row(&sql, [], |r| r.get::<_, i64>(0))?.max(0) as u64)
     }
 
     /// Empties the caches, the file given back their room (VACUUM). The bytes they held.
     pub fn clear_caches(&self) -> Result<u64> {
         let held = self.caches_bytes()?;
-        // Lyrics picked by hand are the user's choice, and a song's own are the user's files: not a cache.
-        let deletes: String = CACHES.iter().map(|t| if *t == "lyrics" { format!("DELETE FROM lyrics WHERE key NOT LIKE '{}%' AND key NOT LIKE '{}%'; ", lyrics::PICK, lyrics::OWN) } else { format!("DELETE FROM {t}; ") }).collect();
+        let deletes: String = CACHES.iter().map(|t| if *t == "lyrics" { format!("DELETE FROM lyrics WHERE {}; ", fetched_lyrics()) } else { format!("DELETE FROM {t}; ") }).collect();
         self.db.execute_batch(&format!("BEGIN; {deletes}COMMIT; VACUUM;"))?;
         Ok(held)
     }

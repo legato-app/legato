@@ -2080,6 +2080,12 @@ fn the_caches_clear_alone_and_say_what_they_held() -> Result<()> {
     lib.save_lyrics("pick|lexycat|jinx|197", Some("{}"), 1)?;
     lib.clear_caches()?;
     assert!(lib.cached_lyrics("pick|lexycat|jinx|197")?.is_some(), "a pick stays");
+    // The rows that stay are not in the size: only what Clear would free.
+    lib.save_lyrics("own|lexycat|jinx|197", Some(&"la la ".repeat(2000)), 1)?;
+    assert_eq!(lib.caches_bytes()?, 0);
+    lib.save_lyrics("lexycat|jinx|197", Some("0123456789"), 1)?;
+    assert_eq!(lib.caches_bytes()?, 2 * "lexycat|jinx|197".len() as u64 + 10);
+    assert_eq!(lib.clear_caches()?, 2 * "lexycat|jinx|197".len() as u64 + 10);
     assert_eq!(lib.tracks()?.len(), 1, "the library stays");
     Ok(())
 }
