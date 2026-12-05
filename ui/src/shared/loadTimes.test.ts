@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { expectedWait, LOOP_S, markLoop, rememberWait, SHORTEST_LOOP_S, waitFailed, withWait } from './loadTimes'
+import { DRAGGING_DELAY_S, expectedWait, LOOP_S, MARK_DELAY_S, markPace, rememberWait, SHORTEST_LOOP_S, waitFailed, withWait } from './loadTimes'
 
 beforeEach(() => {
   const kept = new Map<string, string>()
@@ -40,17 +40,19 @@ describe('the usual length of a wait', () => {
   })
 })
 
-describe('the mark’s loop', () => {
-  it('is the usual one without a measure, and nothing for a quick wait', () => {
-    expect(markLoop(undefined)).toBe(LOOP_S)
-    expect(markLoop(0.1)).toBeNull()
-    expect(markLoop(0.59)).toBeNull()
-    expect(markLoop(0.6)).not.toBeNull()
+describe('the mark’s pace', () => {
+  it('is the usual one without a measure', () => {
+    expect(markPace(undefined)).toEqual({ delay: MARK_DELAY_S, loop: LOOP_S })
+  })
+
+  it('shows nothing for a quick wait, and the usual loop if it drags this once', () => {
+    for (const quick of [0.1, 0.59]) expect(markPace(quick)).toEqual({ delay: DRAGGING_DELAY_S, loop: LOOP_S })
+    expect(markPace(0.6).delay).toBe(MARK_DELAY_S)
   })
 
   it('is full as the content arrives, between its shortest and its usual', () => {
-    expect(markLoop(1.19)).toBeCloseTo(1.5)
-    expect(markLoop(0.6)).toBe(SHORTEST_LOOP_S)
-    expect(markLoop(9)).toBe(LOOP_S)
+    expect(markPace(1.19).loop).toBeCloseTo(1.5)
+    expect(markPace(0.6).loop).toBe(SHORTEST_LOOP_S)
+    expect(markPace(9).loop).toBe(LOOP_S)
   })
 })

@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { tr } from '../i18n/i18n'
-import { expectedWait, LOOP_S, MARK_DELAY_S, markLoop, rememberWait, WAVE_S } from '../loadTimes'
+import { expectedWait, LOOP_S, markPace, rememberWait, WAVE_S } from '../loadTimes'
 import { still } from '../motion'
 import { LOGO_MARK } from './logoMark'
 
@@ -30,7 +30,7 @@ function frozenCopy(mark: Element, place: DOMRect): HTMLElement {
  * Measures this wait and, when its content comes while the mark shows, lets the mark fade over it instead of vanishing:
  * the content never waits. A wait left for another page (its host goes too) counts for nothing.
  */
-function useWait(kind: string, drawn: boolean) {
+function useWait(kind: string, delay: number) {
   const mark = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const element = mark.current
@@ -45,7 +45,7 @@ function useWait(kind: string, drawn: boolean) {
       resized.disconnect()
       const until = performance.now()
       // Taken before React removes the mark: afterwards it has no looks.
-      const leaving = drawn && until - since > MARK_DELAY_S * 1000 && !still() ? frozenCopy(element, place) : null
+      const leaving = until - since > delay * 1000 && !still() ? frozenCopy(element, place) : null
       queueMicrotask(() => {
         // Still there: React's development double run, not an end. Its host gone: another page was opened.
         if (element.isConnected || !host.isConnected) return
@@ -57,21 +57,21 @@ function useWait(kind: string, drawn: boolean) {
         setTimeout(() => leaving.remove(), FADE_MS)
       })
     }
-  }, [kind, drawn])
+  }, [kind, delay])
   return mark
 }
 
 /**
  * The mark drawing itself while a page loads: each sleeve's outline grows from the middle of its bottom edge, a liquid
- * rises inside it, over and over, paced to be full when this `kind` of wait usually ends (loadTimes.ts); a wait usually
- * over in a blink draws nothing. Shown after a moment only; with animations off, the whole mark, still.
+ * rises inside it, over and over, paced to be full when this `kind` of wait usually ends (loadTimes.ts). Shown after a
+ * moment only, a wait usually over in a blink only once it drags; with animations off, the whole mark, still.
  * `data-brand-drawing`: the guard leaves its moving parts free (css.ts).
  */
 export function LoadingMark({ kind }: { kind: string }) {
   const id = useId().replace(/[^\w-]/g, '')
   // Read once: the wait now running must not change its own pace.
-  const [loop] = useState(() => markLoop(expectedWait(kind)))
-  const wait = useWait(kind, loop !== null)
+  const [{ delay, loop }] = useState(() => markPace(expectedWait(kind)))
+  const wait = useWait(kind, delay)
   const { viewBox, standing, lying } = LOGO_MARK.loading
   const sleeves = [
     { name: 'lying', outline: lying, shape: LOGO_MARK.master.lying, color: LOGO_MARK.sky },
@@ -79,33 +79,31 @@ export function LoadingMark({ kind }: { kind: string }) {
   ]
   return (
     <div ref={wait} className="flex flex-1 items-center justify-center">
-      {loop !== null && (
-        <span role="status" aria-label={tr('Loading')} data-brand="" data-brand-mark="" style={{ '--loading-loop': `${loop}s`, '--loading-wave': `${(WAVE_S * loop) / LOOP_S}s` } as CSSProperties}>
-          <svg viewBox={viewBox} className="block h-19.5 w-auto" aria-hidden data-brand-drawing="">
-            <defs>
+      <span role="status" aria-label={tr('Loading')} data-brand="" data-brand-mark="" style={{ '--loading-loop': `${loop}s`, '--loading-wave': `${(WAVE_S * loop) / LOOP_S}s`, '--loading-delay': `${delay}s` } as CSSProperties}>
+        <svg viewBox={viewBox} className="block h-19.5 w-auto" aria-hidden data-brand-drawing="">
+          <defs>
+            {sleeves.map((sleeve) => (
+              <clipPath key={sleeve.name} id={`${id}${sleeve.name}`}>
+                <path d={sleeve.shape} />
+              </clipPath>
+            ))}
+          </defs>
+          <g className="loading-appear">
+            <g className="loading-loop">
               {sleeves.map((sleeve) => (
-                <clipPath key={sleeve.name} id={`${id}${sleeve.name}`}>
-                  <path d={sleeve.shape} />
-                </clipPath>
-              ))}
-            </defs>
-            <g className="loading-appear">
-              <g className="loading-loop">
-                {sleeves.map((sleeve) => (
-                  <g key={sleeve.name}>
-                    <g clipPath={`url(#${id}${sleeve.name})`}>
-                      <g className="loading-level">
-                        <path className="loading-wave" d={SURFACE} fill={sleeve.color} />
-                      </g>
+                <g key={sleeve.name}>
+                  <g clipPath={`url(#${id}${sleeve.name})`}>
+                    <g className="loading-level">
+                      <path className="loading-wave" d={SURFACE} fill={sleeve.color} />
                     </g>
-                    <path className={`loading-${sleeve.name}`} d={sleeve.outline} pathLength="1" fill="none" stroke={sleeve.color} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
                   </g>
-                ))}
-              </g>
+                  <path className={`loading-${sleeve.name}`} d={sleeve.outline} pathLength="1" fill="none" stroke={sleeve.color} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+                </g>
+              ))}
             </g>
-          </svg>
-        </span>
-      )}
+          </g>
+        </svg>
+      </span>
     </div>
   )
 }

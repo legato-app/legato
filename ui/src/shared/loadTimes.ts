@@ -7,10 +7,11 @@ export const LOOP_S = 2.2
 export const WAVE_S = 0.9
 /** The shortest loop a quick page gets. */
 export const SHORTEST_LOOP_S = 1
-/** A wait expected under this draws no mark: it would show its bottom edge and vanish. */
+/** A wait expected under this shows no mark (it would show its bottom edge and vanish), unless it drags this once. */
 export const TOO_QUICK_S = 0.6
-/** The mark waits this long before showing (styles.css holds the same delay). */
+/** The mark waits this long before showing; the second one when the wait is expected to be too quick for it. */
 export const MARK_DELAY_S = 0.2
+export const DRAGGING_DELAY_S = 1
 /** Where in the loop the fill is complete (`loading-level` in styles.css). */
 const FULL_AT = 0.66
 
@@ -33,11 +34,12 @@ export function expectedWait(kind: string): number | undefined {
   return typeof seconds === 'number' ? seconds : undefined
 }
 
-/** The mark's loop for a wait expected to last `expected` seconds, full as the content arrives. Null: no mark. */
-export function markLoop(expected: number | undefined): number | null {
-  if (expected === undefined) return LOOP_S
-  if (expected < TOO_QUICK_S) return null
-  return Math.min(LOOP_S, Math.max(SHORTEST_LOOP_S, (expected - MARK_DELAY_S) / FULL_AT))
+/** The mark's pace for a wait expected to last `expected` seconds: when it shows, and its loop, full as the content
+ * arrives. Expected quick: only after a second, at the usual loop. */
+export function markPace(expected: number | undefined): { delay: number; loop: number } {
+  if (expected === undefined) return { delay: MARK_DELAY_S, loop: LOOP_S }
+  if (expected < TOO_QUICK_S) return { delay: DRAGGING_DELAY_S, loop: LOOP_S }
+  return { delay: MARK_DELAY_S, loop: Math.min(LOOP_S, Math.max(SHORTEST_LOOP_S, (expected - MARK_DELAY_S) / FULL_AT)) }
 }
 
 /** When each kind last failed (`performance.now()`); `ANY`: a failure that names none. */

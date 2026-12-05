@@ -184,8 +184,8 @@ tilted. Drawn in Figma, file "Legato", page "Brand v6 · Tilted, in place"; neve
 - **Loading:** where a page or the lyrics panel has nothing to show yet, its code or its data on the way, after 0.2 s
   (`shared/ui/LoadingMark.tsx`, 72 px tall): the master's outlines draw themselves and a liquid fills them; still and
   full without animations. A shape already drawn (Home's shelves) and a wait under content keep their own.
-- **Loading's pace** (`shared/loadTimes.ts`, this device): each kind of wait is timed; one usually under 0.6 s draws no
-  mark, else a loop (1 to 2.2 s, the wave with it) fills as the content usually arrives; no time yet: 2.2 s, a wave
+- **Loading's pace** (`shared/loadTimes.ts`, this device): each kind of wait is timed; one usually under 0.6 s shows the
+  mark only after 1 s, at the usual loop, else a loop (1 to 2.2 s, the wave with it) fills as the content usually arrives; no time yet: 2.2 s, a wave
   0.9 s (`LOOP_S`, `WAVE_S`). A mark on screen when the content comes fades over it in 0.12 s, never holding it back.
 - **In the code:** `ui/src/shared/ui/logoMark.ts` (both bare drawings) and `Logo.tsx`; the site's `Logo.tsx`;
   `src-tauri/icons/`; Android's `res/` (`ic_launcher_*`, `ic_stat_legato`).
