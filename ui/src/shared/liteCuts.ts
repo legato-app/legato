@@ -56,7 +56,11 @@ export type Feature = keyof typeof LITE_CUTS | keyof typeof MISSING_ON_LINUX
 /** False for a feature Lite cuts or Linux lacks: for the buttons and rules no table reaches. */
 export const offered = (feature: Feature) => !(LITE && feature in LITE_CUTS) && !(linuxApp && feature in MISSING_ON_LINUX)
 
-const cuts: Cut[] = [...(LITE ? Object.values(LITE_CUTS) : []), ...(linuxApp ? Object.values(MISSING_ON_LINUX) : [])]
+// And the one thing the other way round: the A–B loop is in the Live Editor's panel, so only a build without it (Lite)
+// keeps it in the player's menu.
+const inEditorPanel: Cut[] = offered('liveEditor') ? [{ menuItems: ['abLoop'] }] : []
+
+const cuts: Cut[] = [...(LITE ? Object.values(LITE_CUTS) : []), ...(linuxApp ? Object.values(MISSING_ON_LINUX) : []), ...inEditorPanel]
 const cutBy = (list: (cut: Cut) => readonly string[] | undefined) => {
   const names = new Set(cuts.flatMap((cut) => list(cut) ?? []))
   return (name: string) => names.has(name)

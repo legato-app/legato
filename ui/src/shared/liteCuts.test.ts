@@ -134,6 +134,16 @@ describe('Legato on Linux', () => {
   })
 })
 
+describe('the A–B loop', () => {
+  it('is in the Live Editor’s panel, not the menu; in Lite, which has no panel, in the menu', async () => {
+    const full = await load(false)
+    expect([full.cuts.offered('liveEditor'), full.cuts.isCutMenuItem('abLoop')]).toEqual([true, true])
+    const lite = await load(true)
+    expect([lite.cuts.offered('liveEditor'), lite.cuts.isCutMenuItem('abLoop')]).toEqual([false, false])
+    expect(lite.menus.MENU_ITEMS.player.map((item) => item.id)).toContain('abLoop')
+  })
+})
+
 describe('Legato, the full app', () => {
   it('cuts nothing', async () => {
     const full = await load(false)
