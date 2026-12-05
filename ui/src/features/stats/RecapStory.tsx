@@ -18,6 +18,7 @@ import { recapOf, recapSpans } from './recap'
 import { RECAP_ASSETS } from './recapAssets'
 import { recapSlides, spanLabel, type RecapCard } from './recapCards'
 import { recapClock, recapKey, SLIDE_MS, startClock } from './recapClock'
+import { useFitHeight } from './recapFit'
 import { recapHue, recapLight, recapPalette, type Pool } from './recapPalette'
 import { keepPairs, posterSize } from './recapPoster'
 import { enterAfter } from './story/lights'
@@ -82,6 +83,9 @@ export default function RecapStory({ history, tracks, onClose }: { history: List
   const [moving] = useState(() => !still())
   const root = useRef<HTMLDivElement>(null)
   const pressedAt = useRef<number | null>(null)
+  const room = useRef<HTMLDivElement>(null)
+  const column = useRef<HTMLDivElement>(null)
+  useFitHeight(room, column, slide.id)
 
   useEffect(() => holdLayer(onClose), [onClose])
   // Focus inside the dialog: the app's shortcuts leave Space to it.
@@ -175,15 +179,15 @@ export default function RecapStory({ history, tracks, onClose }: { history: List
         </div>
       </header>
 
-      <main {...touch} className="flex min-h-0 flex-1 items-center gap-6 px-6 phone:touch-none phone:items-start phone:px-5 phone:pt-6">
+      <main {...touch} className="flex min-h-0 flex-1 items-center gap-6 px-6 py-2 phone:touch-none phone:items-start phone:px-5 phone:pt-6">
         {!phone && (
           <RoundButton label={tr('Previous')} size="lg" kind="plain" style={arrow} disabled={clock.at === 0} onClick={() => act({ type: 'back' })}>
             <CaretLeft size={22} />
           </RoundButton>
         )}
-        {/* Its own scroll: a long title in a small window is never cut off. */}
-        <div className="flex max-h-full min-w-0 flex-1 overflow-y-auto ps-14 phone:h-full phone:ps-0" aria-live="polite">
-          <div key={slide.id} className="my-auto flex w-full max-w-[640px] flex-col items-start gap-6 phone:my-0 phone:min-h-full phone:gap-4">
+        {/* The slide's room: what is taller shrinks into it (recapFit.ts). */}
+        <div ref={room} className="flex h-full min-w-0 flex-1 overflow-hidden ps-14 short:ps-2 phone:ps-0" aria-live="polite">
+          <div ref={column} key={slide.id} className="my-auto flex h-max w-full max-w-[640px] origin-top-left flex-col items-start gap-6 short:gap-3 rtl:origin-top-right phone:my-0 phone:min-h-full phone:gap-4">
             <SlideCopy slide={slide} secondText={secondText} phone={phone} />
             {slide.scene === 'opening' && <Button onClick={() => act({ type: 'next' })}>{tr('Start')}</Button>}
             <SlidePictures slide={slide} lit={recapLight(coverColor)} secondText={secondText} phone={phone} />
@@ -196,7 +200,7 @@ export default function RecapStory({ history, tracks, onClose }: { history: List
         )}
       </main>
 
-      <footer className="px-6 pt-3 pb-6 text-center text-xs phone:px-4 phone:pb-[max(1rem,env(safe-area-inset-bottom))]" style={{ color: secondText }}>
+      <footer className="px-6 pt-3 pb-6 text-center text-xs short:py-1 phone:px-4 phone:pb-[max(1rem,env(safe-area-inset-bottom))]" style={{ color: secondText }}>
         {phone ? (
           <>
             {/* Said once, on the opening. */}
@@ -207,7 +211,8 @@ export default function RecapStory({ history, tracks, onClose }: { history: List
             </div>
           </>
         ) : (
-          <p>{tr('← → to move · Space to pause · Esc to close')}</p>
+          // A phone on its side has no keys, and no room to say them.
+          <p className="short:hidden">{tr('← → to move · Space to pause · Esc to close')}</p>
         )}
       </footer>
     </div>,
