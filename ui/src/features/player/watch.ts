@@ -85,7 +85,8 @@ export function sendWatch(func: string, args: unknown[]) {
 }
 
 /** What opens over the video: dialogs, menus, the search bar's list. Nothing of the page can be drawn above the watch
- *  page's webview, whatever its z-index, so the webview goes while one is there (the sound goes on). */
+ *  page's webview, whatever its z-index, so the webview goes while one is there (the sound goes on). Closed means
+ *  unmounted: one of these kept in the page while hidden would hide the video for good. */
 const OVERLAYS = '[data-modal], [aria-modal="true"], [role="menu"], #search-list'
 
 /** One of them is open (looked for only while `active`: the watch page plays). */
