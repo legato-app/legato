@@ -1,6 +1,6 @@
 //! DLNA / UPnP speakers and TVs on the local network (MediaRenderers): found by SSDP (a multicast M-SEARCH, answers read
-//! for their `LOCATION`), described by their device XML (name, the AVTransport control URL), and driven by SOAP calls
-//! (`SetAVTransportURI`, `Play`, `Pause`, `Stop`, `Seek`). Local network only: a description or control URL that is not
+//! for their `LOCATION`), described by their device XML (name, the AVTransport and RenderingControl control URLs), and
+//! driven by SOAP calls (`SetAVTransportURI`, `Play`, `Pause`, `Stop`, `Seek`, position and volume). Local network only: a description or control URL that is not
 //! a private address is never fetched, whatever an answer claims. Nothing here serves a file: the renderer is handed the
 //! address of this PC's own file server (the caller's, private address only) and pulls the song from it.
 
@@ -14,6 +14,7 @@ use url::Url;
 pub const SSDP: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(239, 255, 255, 250)), 1900);
 const RENDERER: &str = "urn:schemas-upnp-org:device:MediaRenderer:1";
 const AV: &str = "urn:schemas-upnp-org:service:AVTransport:1";
+const RENDERING: &str = "urn:schemas-upnp-org:service:RenderingControl:1";
 const TIMEOUT: Duration = Duration::from_secs(5);
 
 /// The search every renderer answers (MX 2: they spread their answers over two seconds).
@@ -89,31 +90,37 @@ fn escape(s: &str) -> String {
 pub struct Renderer {
     pub name: String,
     pub control: Url,
+    /// RenderingControl's control URL. None: its volume can't be reached.
+    pub volume: Option<Url>,
 }
 
-/// A device description → its name and AVTransport control URL (resolved against `base`, and it must stay on this
-/// network). None when it has no AVTransport service.
+/// A device description → its name and control URLs (resolved against `base`, and they must stay on that device, on
+/// this network). None when it has no AVTransport service.
 pub fn parse_description(base: &Url, xml: &str) -> Option<Renderer> {
     let name = inner(xml, "friendlyName").filter(|n| !n.is_empty())?;
+    let control = control_url(base, xml, "AVTransport")?;
+    Some(Renderer { name: name.chars().take(80).collect(), control, volume: control_url(base, xml, "RenderingControl") })
+}
+
+/// The control URL of the first service of that kind. A renderer is driven on itself: one on another host is refused.
+fn control_url(base: &Url, xml: &str, kind: &str) -> Option<Url> {
     let mut rest = xml;
     while let Some(i) = rest.find("<service>") {
         let block = &rest[i..];
         let end = block.find("</service>")?;
         let service = &block[..end];
-        if inner(service, "serviceType").is_some_and(|t| t.contains("AVTransport")) {
-            // A renderer is driven on itself: a control URL on another host is refused.
-            let control = base.join(&inner(service, "controlURL")?).ok().filter(|c| local(c) && c.host() == base.host())?;
-            return Some(Renderer { name: name.chars().take(80).collect(), control });
+        if inner(service, "serviceType").is_some_and(|t| t.contains(kind)) {
+            return base.join(&inner(service, "controlURL")?).ok().filter(|c| local(c) && c.host() == base.host());
         }
         rest = &block[end..];
     }
     None
 }
 
-/// A SOAP envelope for an AVTransport action with its arguments in order (InstanceID is always 0).
-fn envelope(action: &str, args: &[(&str, &str)]) -> String {
+/// A SOAP envelope for a service's action with its arguments in order (InstanceID is always 0).
+fn envelope(service: &str, action: &str, args: &[(&str, &str)]) -> String {
     let body: String = args.iter().map(|(k, v)| format!("<{k}>{}</{k}>", escape(v))).collect();
-    format!("<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body><u:{action} xmlns:u=\"{AV}\"><InstanceID>0</InstanceID>{body}</u:{action}></s:Body></s:Envelope>")
+    format!("<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body><u:{action} xmlns:u=\"{service}\"><InstanceID>0</InstanceID>{body}</u:{action}></s:Body></s:Envelope>")
 }
 
 /// The minimal DIDL-Lite a renderer wants beside a song's address.
@@ -130,6 +137,19 @@ pub fn didl(title: &str, uri: &str, mime: &str) -> String {
 pub fn clock(ms: u64) -> String {
     let s = ms / 1000;
     format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
+}
+
+/// A renderer's relative time (H:MM:SS, maybe .fff) in ms. None for `NOT_IMPLEMENTED`, empty or anything else.
+pub fn parse_clock(text: &str) -> Option<u64> {
+    let (whole, fraction) = text.trim().split_once('.').unwrap_or((text.trim(), ""));
+    let mut parts = whole.split(':').map(|part| part.parse::<u32>().ok().map(u64::from));
+    let (hours, minutes, seconds) = (parts.next()??, parts.next()??, parts.next()??);
+    if parts.next().is_some() || minutes > 59 || seconds > 59 {
+        return None;
+    }
+    // `.fff` in thousandths; UPnP's other form (`.1/2`) is left out.
+    let thousandths = if fraction.bytes().all(|b| b.is_ascii_digit()) { format!("{fraction:0<3}")[..3].parse::<u64>().ok()? } else { 0 };
+    Some((hours * 3600 + minutes * 60 + seconds) * 1000 + thousandths)
 }
 
 /// No redirect is followed: one could lead off this network.
@@ -150,16 +170,16 @@ impl Renderer {
     }
 
     async fn call(&self, action: &str, args: &[(&str, &str)]) -> Result<()> {
-        self.ask(action, args).await.map(drop)
+        self.ask(&self.control, AV, action, args).await.map(drop)
     }
 
     /// A SOAP action's answer body (capped).
-    async fn ask(&self, action: &str, args: &[(&str, &str)]) -> Result<String> {
+    async fn ask(&self, control: &Url, service: &str, action: &str, args: &[(&str, &str)]) -> Result<String> {
         let r = client()
-            .post(self.control.clone())
+            .post(control.clone())
             .header("content-type", "text/xml; charset=\"utf-8\"")
-            .header("soapaction", format!("\"{AV}#{action}\""))
-            .body(envelope(action, args))
+            .header("soapaction", format!("\"{service}#{action}\""))
+            .body(envelope(service, action, args))
             .timeout(TIMEOUT)
             .send()
             .await?;
@@ -171,8 +191,30 @@ impl Renderer {
 
     /// What it is doing: `PLAYING`, `PAUSED_PLAYBACK`, `STOPPED`, `TRANSITIONING`, `NO_MEDIA_PRESENT`.
     pub async fn transport_state(&self) -> Result<String> {
-        let body = self.ask("GetTransportInfo", &[]).await?;
+        let body = self.ask(&self.control, AV, "GetTransportInfo", &[]).await?;
         inner(&body, "CurrentTransportState").filter(|s| !s.is_empty()).ok_or_else(|| anyhow::anyhow!("No transport state"))
+    }
+
+    /// Where it is in the song and how long the song is, in ms. Each None when it doesn't say (a length of 0 too).
+    pub async fn position(&self) -> Result<(Option<u64>, Option<u64>)> {
+        let body = self.ask(&self.control, AV, "GetPositionInfo", &[]).await?;
+        let time = |name: &str| inner(&body, name).and_then(|text| parse_clock(&text));
+        Ok((time("RelTime"), time("TrackDuration").filter(|ms| *ms > 0)))
+    }
+
+    fn rendering(&self) -> Result<&Url> {
+        self.volume.as_ref().ok_or_else(|| anyhow::anyhow!("This device has no volume control"))
+    }
+
+    /// Its volume, 0 to 100.
+    pub async fn volume(&self) -> Result<u8> {
+        let body = self.ask(self.rendering()?, RENDERING, "GetVolume", &[("Channel", "Master")]).await?;
+        inner(&body, "CurrentVolume").and_then(|text| text.parse::<u8>().ok()).map(|level| level.min(100)).ok_or_else(|| anyhow::anyhow!("No volume"))
+    }
+
+    pub async fn set_volume(&self, level: u8) -> Result<()> {
+        let level = level.min(100).to_string();
+        self.ask(self.rendering()?, RENDERING, "SetVolume", &[("Channel", "Master"), ("DesiredVolume", &level)]).await.map(drop)
     }
 
     /// Hands it a song's address (this PC's own file server) and starts it.
@@ -230,6 +272,11 @@ mod tests {
         let r = parse_description(&base, DESC).unwrap();
         assert_eq!(r.name, "Living room & kitchen");
         assert_eq!(r.control.as_str(), "http://192.168.1.20:49152/av/ctl");
+        assert_eq!(r.volume.unwrap().as_str(), "http://192.168.1.20:49152/rc/ctl");
+        // A volume control elsewhere is left alone, the rest still works.
+        for elsewhere in ["http://192.168.1.99/rc", "http://203.0.113.5/rc"] {
+            assert_eq!(parse_description(&base, &DESC.replace("/rc/ctl", elsewhere)).unwrap().volume, None);
+        }
         assert!(parse_description(&base, &DESC.replace("AVTransport", "Other")).is_none());
         // A control URL pointing off this network is refused.
         assert!(parse_description(&base, &DESC.replace("/av/ctl", "http://203.0.113.5/ctl")).is_none());
@@ -268,6 +315,50 @@ mod tests {
         let r = Renderer::open(&Url::parse(&format!("{}/desc.xml", s.url())).unwrap()).await.unwrap();
         assert_eq!(r.transport_state().await.unwrap(), "PAUSED_PLAYBACK");
         info.assert_async().await;
+    }
+
+    #[test]
+    fn a_renderers_clock_is_read_back() {
+        assert_eq!(parse_clock("1:02:05"), Some(3_725_000));
+        assert_eq!(parse_clock(" 00:00:01.5 "), Some(1_500));
+        assert_eq!(parse_clock("0:00:01.1/2"), Some(1_000));
+        assert_eq!(parse_clock(&clock(3_725_000)), Some(3_725_000));
+        for junk in ["", "NOT_IMPLEMENTED", "1:05", "0:61:00", "0:00:00:00", "-1:00:00", "99999999999:00:00"] {
+            assert_eq!(parse_clock(junk), None, "{junk}");
+        }
+    }
+
+    #[tokio::test]
+    async fn the_position_is_read_and_an_empty_one_says_nothing() {
+        let mut s = Server::new_async().await;
+        s.mock("GET", "/desc.xml").with_body(DESC).create_async().await;
+        let act = "\"urn:schemas-upnp-org:service:AVTransport:1#GetPositionInfo\"";
+        let answer = |duration: &str, at: &str| format!("<s:Envelope><s:Body><u:GetPositionInfoResponse><Track>1</Track><TrackDuration>{duration}</TrackDuration><RelTime>{at}</RelTime></u:GetPositionInfoResponse></s:Body></s:Envelope>");
+        s.mock("POST", "/av/ctl").match_header("soapaction", act).with_body(answer("0:03:00", "0:01:05")).expect(1).create_async().await;
+        let r = Renderer::open(&Url::parse(&format!("{}/desc.xml", s.url())).unwrap()).await.unwrap();
+        assert_eq!(r.position().await.unwrap(), (Some(65_000), Some(180_000)));
+        s.reset();
+        s.mock("POST", "/av/ctl").match_header("soapaction", act).with_body(answer("0:00:00", "NOT_IMPLEMENTED")).create_async().await;
+        assert_eq!(r.position().await.unwrap(), (None, None));
+    }
+
+    #[tokio::test]
+    async fn the_volume_is_read_and_set_within_bounds() {
+        let mut s = Server::new_async().await;
+        s.mock("GET", "/desc.xml").with_body(DESC).create_async().await;
+        let act = |name: &str| format!("\"urn:schemas-upnp-org:service:RenderingControl:1#{name}\"");
+        let get = s.mock("POST", "/rc/ctl").match_header("soapaction", act("GetVolume").as_str()).match_body(Matcher::Regex("<Channel>Master</Channel>".into())).with_body("<u:GetVolumeResponse><CurrentVolume>23</CurrentVolume></u:GetVolumeResponse>").expect(1).create_async().await;
+        let set = s.mock("POST", "/rc/ctl").match_header("soapaction", act("SetVolume").as_str()).match_body(Matcher::Regex("<Channel>Master</Channel><DesiredVolume>100</DesiredVolume>".into())).with_body("<ok/>").expect(1).create_async().await;
+        let mut r = Renderer::open(&Url::parse(&format!("{}/desc.xml", s.url())).unwrap()).await.unwrap();
+        assert_eq!(r.volume().await.unwrap(), 23);
+        r.set_volume(250).await.unwrap();
+        get.assert_async().await;
+        set.assert_async().await;
+        // No RenderingControl: refused here, nothing sent.
+        r.volume = None;
+        let nothing = s.mock("POST", Matcher::Any).expect(0).create_async().await;
+        assert!(r.volume().await.is_err() && r.set_volume(10).await.is_err());
+        nothing.assert_async().await;
     }
 
     #[tokio::test]
