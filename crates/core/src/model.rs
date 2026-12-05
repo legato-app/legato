@@ -106,8 +106,6 @@ impl PlaylistRead {
 pub trait Connector: Send + Sync {
     fn source(&self) -> Source;
     fn is_connected(&self) -> bool;
-    async fn connect(&self) -> Result<()>;
-    fn disconnect(&self) -> Result<()>;
     async fn list_playlists(&self) -> Result<Vec<PlaylistRef>>;
     async fn playlist_tracks(&self, playlist_id: &str) -> Result<Vec<Track>>;
     /// The same, saying whether the list came whole. A service that can't tell: taken as whole.

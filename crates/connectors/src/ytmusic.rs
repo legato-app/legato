@@ -604,14 +604,6 @@ impl Connector for YouTubeMusic {
         true
     }
 
-    async fn connect(&self) -> Result<()> {
-        bail!("Sign in from Settings › Accounts")
-    }
-
-    fn disconnect(&self) -> Result<()> {
-        Ok(())
-    }
-
     /// Library playlists + Liked music.
     async fn list_playlists(&self) -> Result<Vec<PlaylistRef>> {
         let page = self.call("browse", json!({ "browseId": "FEmusic_liked_playlists" })).await?;

@@ -141,12 +141,6 @@ mod tests {
         fn is_connected(&self) -> bool {
             self.connected
         }
-        async fn connect(&self) -> Result<()> {
-            Ok(())
-        }
-        fn disconnect(&self) -> Result<()> {
-            Ok(())
-        }
         async fn list_playlists(&self) -> Result<Vec<PlaylistRef>> {
             Ok(self.playlists.iter().map(|(id, _)| PlaylistRef { id: id.to_string(), name: format!("{} {id}", self.source.as_str()) }).collect())
         }
