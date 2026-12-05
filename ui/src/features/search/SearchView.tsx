@@ -568,7 +568,7 @@ export function SearchView() {
       {q && <HiddenExplicit tracks={filterTracks(clean.hidden, q, 'all')} />}
       {!everywhere && shown === 'songs' ? (
         <TrackTable tracks={lib.songs} empty={tr('No results.')} />
-      ) : busy && !results && blank ? (
+      ) : everywhere && busy && !results && blank ? (
         <LoadingMark />
       ) : (
         <div className="-mx-3 min-h-0 flex-1 overflow-y-auto px-3 pb-8">
