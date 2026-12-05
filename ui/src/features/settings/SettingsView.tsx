@@ -12,7 +12,7 @@ import { byVia, countText, VIA_LABELS, WHY_LABELS } from './privacy'
 import { NAV_LABEL, withHidden } from '../sidebar/navHidden'
 import { ACCENTS, ADAPTIVE_LEVELS, COLUMNS, NAV_ITEMS, COVER_CACHE_MB, DEFAULTS, DJ_FRESH, DJ_GAPS, VIZ_BANDINGS, VIZ_COLORMAPS, VIZ_COLORS, VIZ_FACES, VIZ_GRADIENTS, VIZ_PRESET_COLORS, VIZ_WEIGHTINGS, type AdaptiveLevel, type Alarm, type Column, type Settings } from '../../shared/theme/theme'
 import { Button } from '../../shared/ui/Button'
-import { Led, Segmented, Toggle } from '../../shared/ui/controls'
+import { Segmented, Toggle } from '../../shared/ui/controls'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { curveLabels } from '../player/fade'
 import { usePlayer } from '../player/store'
@@ -48,6 +48,7 @@ import { notifyError } from '../../app/notifyError'
 import { isCutSection, offered } from '../../shared/liteCuts'
 import { mergedChanges } from '../syncmode/merged'
 import { PageOf, Group, Row } from './SettingsRows'
+import { ShieldSection } from './ShieldSection'
 
 const ICONS: Record<Category, ReactNode> = {
   general: <GearSix size={15} />,
@@ -336,53 +337,6 @@ function Appearance() {
           })}
         </div>
       </Group>
-    </div>
-  )
-}
-
-function ShieldSection() {
-  const { settings, update } = useSettings()
-  const [blocked, setBlocked] = useState(0)
-  const [changed, setChanged] = useState(false)
-  useEffect(() => {
-    const tick = () => api.shieldStatus().then((s) => setBlocked(s.blocked))
-    void tick()
-    const id = setInterval(tick, 2000)
-    return () => clearInterval(id)
-  }, [])
-  return (
-    <div className="flex max-w-190 flex-col gap-6">
-      <p className="text-[0.8125rem] text-ink-2">{tr('Blocks ads and trackers with Brave’s engine (adblock-rust) and the EasyList and EasyPrivacy lists, updated every 4 days. In the YouTube player, ad slots are removed before playback.')}</p>
-      <div className="rounded-xl border border-line bg-raised">
-        <Row label={msg('Block ads and trackers')} sub={tr('Network: right away. YouTube player: on next launch.')}>
-          <Toggle
-            label={tr(labelOf('Block ads and trackers'))}
-            checked={settings.shield}
-            onChange={(shield) => {
-              update({ shield })
-              void api.setShield(shield)
-              setChanged(true)
-            }}
-          />
-        </Row>
-        {offered('blockedCount') && (
-          <Row label={msg('Blocked requests')} sub={tr('Since app launch')}>
-            <span className="font-mono text-2xl tabular-nums">{formatCount(blocked)}</span>
-          </Row>
-        )}
-        <Row label={msg('Lists')} sub={tr('EasyList · EasyPrivacy · built-in rules (offline)')}>
-          <span className="flex items-center gap-2 kicker">
-            <Led on={settings.shield} /> {settings.shield ? tr('Active') : tr('Inactive')}
-          </span>
-        </Row>
-      </div>
-      {changed && (
-        <div className="flex items-center gap-4 rounded-lg border border-line bg-recess px-4 py-3">
-          <p className="flex-1 text-xs">{tr('Restart the app to apply the change to the YouTube player.')}</p>
-          <Button onClick={() => void api.restartApp()}>{tr('Restart')}</Button>
-        </div>
-      )}
-      <p className="text-xs text-ink-2">{tr('Note: YouTube’s terms forbid blocking ads in its player. Risks: YouTube may restrict your account, and playback breaks when YouTube changes its player. YouTube Premium removes ads without this risk.')}</p>
     </div>
   )
 }
