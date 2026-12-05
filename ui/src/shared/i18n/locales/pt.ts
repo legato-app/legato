@@ -2856,7 +2856,7 @@ const pt: Record<string, string> = {
   'Tap to move, hold to pause': 'Toque para navegar, segure para pausar',
   'Most listening: {when}, {time}': 'Mais escuta: {when}, {time}',
   'Take it with you': 'Leve com você',
-  'Checked by Legato: no impossible plays': 'Verificado pelo Legato: nenhuma reprodução impossível',
+  'Checked by Legato: no impossible plays': 'Conferido pelo Legato: nenhuma reprodução impossível',
   'About this check': 'Sobre esta verificação',
   'Legato looked for what a real history can’t hold: plays in the future, more listening than there was time, a song heard longer than it lasts. It can’t tell a careful edit from real listening: no app without a server can.': 'O Legato procurou o que um histórico real não pode conter: reproduções no futuro, mais escuta do que houve de tempo, uma música ouvida por mais tempo do que ela dura. Ele não distingue uma edição cuidadosa de uma escuta real: nenhum app sem servidor consegue.',
   'Some plays don’t add up (for example, a clock changed), so this recap carries no check.': 'Algumas reproduções não batem (por exemplo, por um relógio alterado), então esta retrospectiva não leva verificação.',

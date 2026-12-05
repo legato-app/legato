@@ -2856,7 +2856,7 @@ const fr: Record<string, string> = {
   'Tap to move, hold to pause': 'Touchez pour naviguer, maintenez pour mettre en pause',
   'Most listening: {when}, {time}': 'Le plus d’écoute : {when}, {time}',
   'Take it with you': 'Emportez-le avec vous',
-  'Checked by Legato: no impossible plays': 'Vérifié par Legato : aucune écoute impossible',
+  'Checked by Legato: no impossible plays': 'Contrôlé par Legato : aucune écoute impossible',
   'About this check': 'À propos de ce contrôle',
   'Legato looked for what a real history can’t hold: plays in the future, more listening than there was time, a song heard longer than it lasts. It can’t tell a careful edit from real listening: no app without a server can.': 'Legato a cherché ce qu’un vrai historique ne peut pas contenir : des écoutes dans le futur, plus d’écoute qu’il n’y a eu de temps, un titre écouté plus longtemps qu’il ne dure. Il ne peut pas distinguer une modification soignée d’une vraie écoute : aucune application sans serveur ne le peut.',
   'Some plays don’t add up (for example, a clock changed), so this recap carries no check.': 'Certaines écoutes ne collent pas (par exemple après un changement d’horloge) : ce bilan ne porte donc aucun contrôle.',
