@@ -2,14 +2,14 @@ import { Channel, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { withLocalNetwork } from './localNetwork'
 import type { Box } from './artbox'
-import type { ProfilesView, PlexPin, PlexServer, ServerExposure, ServerKind, ServerStatus, ServerSync, AddReport, AlbumInfo, ArtistPath, Bookmark, CastDevice, SongEnds, Chapter, DeviceOffer, DeviceOfferEvent, DesktopSupport, DevicesStatus, CacheStats, Contact, CountedFolder, Credentials, DetectInput, DetectLayers, Detection, Direction, DiscordCard, Dropped, Edit, EditDraft, Effects, ExportReport, FileList, FileTags, FindReport, Heard, ImportDoubt, JumpPlaylist, LastfmStatus, LibraryChanges, LibraryData, LibraryHealth, LibraryPlaylist, LibraryTrack, ListImport, LinkImport, Listen, ListenbrainzStatus, ListRef, LiveReport, LiveSettings, LyricHit, Lyrics, LyricsAsk, LyricsChoice, MediaNow, Merged, Mix, NearbyState, Lmix, ArtistLink, Bio, SongCredit, NewRelease, OutputDevices, Pickup, PodcastFeed, RadioStation, Play, PlayerCommand, PlayerLevels, PlayerStatus, PlaylistEdit, PluginCall, PluginInfo, PluginInspect, Pref, PushFailed, RemoteLink, RemoteSong, RoomEvent, RoomFind, RoomHeard, RoomNow, RoomReaction, RoomSong, RoomStatus, Scrobble, SearchResults, ShareCode, SharePreview, SharedSong, ShieldStatus, ShortcutEntry, SongRelease, SongTags, Source, SourceStatus, SpotifyExport, SpotifyImport, SpotifyLibraryImport, SpotifyList, SpotifyPick, SpotifyProgress, SponsorSegment, Storage, SyncProbe, SyncReport, SyncStatus, SystemAccent, TagsSaved, Taken, TasteSignal, Track, UpdateStatus, WatchCmd, WatchRect, WatchReport, YtmAccount, YtmAccounts, YtmArtist, YtmHome } from './generated'
+import type { ProfilesView, PlexPin, PlexServer, ServerExposure, ServerKind, ServerStatus, ServerSync, AddReport, AlbumInfo, ArtistPath, Bookmark, CastDevice, SongEnds, Chapter, DeviceOffer, DeviceOfferEvent, DesktopSupport, DevicesStatus, CacheStats, Contact, CountedFolder, DetectInput, DetectLayers, Detection, Direction, DiscordCard, Dropped, Edit, EditDraft, Effects, ExportReport, FileList, FileTags, FindReport, Heard, ImportDoubt, JumpPlaylist, LastfmStatus, LibraryChanges, LibraryData, LibraryHealth, LibraryPlaylist, LibraryTrack, ListImport, LinkImport, Listen, ListenbrainzStatus, ListRef, LiveReport, LiveSettings, LyricHit, Lyrics, LyricsAsk, LyricsChoice, MediaNow, Merged, Mix, NearbyState, Lmix, ArtistLink, Bio, SongCredit, NewRelease, OutputDevices, Pickup, PodcastFeed, RadioStation, Play, PlayerCommand, PlayerLevels, PlayerStatus, PlaylistEdit, PluginCall, PluginInfo, PluginInspect, Pref, PushFailed, RemoteLink, RemoteSong, RoomEvent, RoomFind, RoomHeard, RoomNow, RoomReaction, RoomSong, RoomStatus, Scrobble, SearchResults, ShareCode, SharePreview, SharedSong, ShieldStatus, ShortcutEntry, SongRelease, SongTags, Source, SourceStatus, SpotifyExport, SpotifyImport, SpotifyLibraryImport, SpotifyList, SpotifyPick, SpotifyProgress, SponsorSegment, Storage, SyncProbe, SyncReport, SyncStatus, SystemAccent, TagsSaved, Taken, TasteSignal, Track, UpdateStatus, WatchCmd, WatchRect, WatchReport, YtmAccount, YtmAccounts, YtmArtist, YtmHome } from './generated'
 
 // Every type the commands and events carry is a Rust type: `pnpm types` (ts-rs) writes it into ./generated, never by hand.
 // Re-exported here, so features import them from the api.
 export * from './generated'
 
 /** Services with an account to connect. */
-export type Service = Extract<Source, 'spotify' | 'youtube'>
+export type Service = Extract<Source, 'youtube'>
 
 /** Stable identity of a playlist: service + its id there (survives re-imports); own playlists by row id. */
 export const playlistKey = (p: Pick<LibraryPlaylist, 'id' | 'source' | 'sourceId' | 'custom'>) => (p.custom ? `custom:${p.id}` : `${p.source}:${p.sourceId}`)
@@ -23,8 +23,8 @@ const vizPageId = Math.random().toString(36).slice(2) + Date.now().toString(36)
 export const api = {
   sourcesStatus: async () =>
     Object.fromEntries(await invoke<[Service, SourceStatus][]>('sources_status')) as Record<Service, SourceStatus>,
-  connect: (source: Service, credentials: Credentials) => invoke<void>('connect', { source, credentials }),
-  disconnect: (source: Service) => invoke<void>('disconnect', { source }),
+  /** Once at start: the removed app-key path's leftovers leave the keychain. True when there was a key or sign-in. */
+  spotifyKeyRetire: () => invoke<boolean>('spotify_key_retire'),
   removeSpotifyImports: () => invoke<void>('remove_spotify_imports'),
   sync: () => invoke<SyncReport>('sync_all'),
   library: () => invoke<LibraryData>('library'),
@@ -193,6 +193,7 @@ export const api = {
   spotifyWebOpen: () => invoke<void>('spotify_web_open'),
   /** Signed in on Spotify's page. */
   spotifyWebStatus: () => invoke<boolean>('spotify_web_status'),
+  spotifyWebSignOut: () => invoke<void>('spotify_web_sign_out'),
   /** Closes Spotify's window; the session stays. */
   spotifyWebClose: () => invoke<void>('spotify_web_close'),
   /** The signed-in user's playlists, read from Spotify's window. */

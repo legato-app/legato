@@ -25,7 +25,7 @@ export function validScreen(raw: unknown, playlistIds: number[]): Screen | null 
   if (v.name === 'mix' && typeof v.id !== 'string') return null
   if ((v.name === 'album' || v.name === 'artist') && typeof v.artist !== 'string') return null
   if (v.name === 'settings' && typeof v.section !== 'string') return null
-  // Search highlight and Spotify wizard: not worth reopening.
+  // Search highlight (and an older version's Spotify wizard): not worth reopening.
   // Themes merged into Appearance (2026-10-21); Advanced split into General and Playback (2026-10-22).
   const moved: Record<string, string> = { themes: 'appearance', advanced: 'playback' }
   const view = (v.name === 'settings' ? { name: 'settings', section: moved[v.section as string] ?? v.section } : v) as View

@@ -9,7 +9,7 @@ import { FoundFolders } from '../add/FoundFolders'
 import { AppleImport } from '../add/AppleConnect'
 import { openAppInfo } from '../add/phoneMic'
 import { MUSIC_REFUSED, phoneFolders, withPhone } from '../add/phoneMusic'
-import { ANY_ACCOUNT, PhoneSpotifyWays, SpotifyImport } from '../add/SpotifyConnect'
+import { SpotifyImport } from '../add/SpotifyConnect'
 import { useScan } from '../library/scanProgress'
 import { accountKey, api, type Direction, type PlexPin, type PlexServer, type ServerExposure, type ServerKind, type ServerStatus, type YtmAccount } from '../../shared/api'
 import { useGoogleAccounts } from './google'
@@ -19,8 +19,7 @@ import { Button } from '../../shared/ui/Button'
 import { Led, LedChip, RoundButton, Segmented, Toggle } from '../../shared/ui/controls'
 import { remoteArt } from '../../shared/art'
 import { Cover } from '../../shared/ui/Cover'
-import { SourceIcon, sourceLabel } from '../../shared/ui/SourceIcon'
-import { guides } from './guides'
+import { SourceIcon } from '../../shared/ui/SourceIcon'
 import { msg, tr, trn } from '../../shared/i18n/i18n'
 import { phoneApp } from '../../shared/platform'
 import { ask } from '../../shared/ui/Ask'
@@ -100,62 +99,28 @@ function AccountLine({ on, icon, title, pitch, state, children }: { on: boolean;
   )
 }
 
-function ServiceRow({ service }: { service: 'spotify' }) {
-  const { status, disconnect, busy, go, view } = useStore(useShallow(({ status, disconnect, busy, go, view }) => ({ status, disconnect, busy, go, view })))
-  const { connected } = status[service]
-  const selected = view.name === 'settings' && view.wizard === service
-  const [dirs, setDir] = useDirections()
-  const leave = async () => {
-    await disconnect(service)
-    const { status, raw, tracks, refresh } = useStore.getState()
-    if (status[service].connected) return
-    // The PC's only: a phone has no Spotify page signed in.
-    const signedOut = phoneApp ? '' : tr('This PC is also signed out of Spotify’s page.')
-    const brought = raw.playlists.some((playlist) => playlist.source === service) || tracks.some((track) => Object.keys(track.ids).join() === service)
-    if (!brought) return void (signedOut && useStore.getState().notify(signedOut, { kind: 'info' }))
-    const body = [tr('The playlists imported from Spotify go, except Liked Songs, with the songs only Spotify knows that you never liked, played, rated or put in another playlist. A copy of your library is made first.'), tr('They’re removed from this PC and the PCs synced with it. A PC still connected to Spotify brings them back; an older Legato on another PC keeps the songs until it updates.'), signedOut]
-    if (!(await ask({ title: tr('Also remove what Spotify brought?'), body: body.join('\n'), ok: tr('Remove'), cancel: tr('Keep') }))) return
-    await api.removeSpotifyImports().then(refresh, (e: unknown) => useStore.setState({ error: String(e) }))
-  }
-  const connect = () => go({ name: 'settings', section: 'sources', wizard: service })
-  // A phone not connected: Exportify's way under the line, the key after it.
-  const phoneWays = phoneApp && !connected
-  return (
-    <div data-setting={sourceLabel[service]} className={`flex flex-col gap-3 border-b border-line-soft px-4 py-3.5 ${selected ? 'bg-bg' : ''}`}>
-      <AccountLine on={connected} icon={<SourceIcon source={service} size={16} />} title={sourceLabel[service]} pitch={tr(phoneWays ? ANY_ACCOUNT : guides[service].pitch)} state={connected ? tr('Connected') : tr('Not connected')}>
-        {connected ? (
-          <Button variant="ghost" disabled={busy} onClick={() => void leave()}>
-            {tr('Disconnect')}
-          </Button>
-        ) : (
-          !phoneWays && <Button onClick={connect}>{tr('Connect')}</Button>
-        )}
-      </AccountLine>
-      {phoneWays && (
-        <div className="ms-13 @max-lg:ms-0">
-          <PhoneSpotifyWays ownKey={tr(guides[service].pitch)} onOwnKey={connect} />
-        </div>
-      )}
-      {connected && (
-        <div className="ms-13 @max-lg:ms-0">
-          <DirectionPicker service={sourceLabel[service]} value={dirs.spotify ?? 'both'} onChange={(d) => setDir('spotify', d)} receives={false} />
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** Spotify without a key: Connect Spotify's import (signed in on Spotify's page), which follows the direction here. */
-function SpotifyWithoutKey() {
+/** Spotify: Connect Spotify's import (signed in on Spotify's page), which follows the direction here. */
+function SpotifyAccount() {
   const [on, setOn] = useState<boolean>()
   const [dirs, setDir] = useDirections()
-  const keyed = useStore((s) => s.status.spotify.connected)
   useEffect(() => {
     const check = () => void api.spotifyWebStatus().then(setOn, () => setOn(false))
     check()
     window.addEventListener('focus', check)
     return () => window.removeEventListener('focus', check)
   }, [])
+  // Signed out of Spotify's page, then asked whether what it brought goes too.
+  const signOut = async () => {
+    await api.spotifyWebSignOut()
+    setOn(false)
+    const { raw, tracks, refresh } = useStore.getState()
+    const brought = raw.playlists.some((playlist) => playlist.source === 'spotify') || tracks.some((track) => Object.keys(track.ids).join() === 'spotify')
+    if (!brought) return
+    const body = [tr('The playlists imported from Spotify go, except Liked Songs, with the songs only Spotify knows that you never liked, played, rated or put in another playlist. A copy of your library is made first.'), tr('They’re removed from this PC and the PCs synced with it. A PC still connected to Spotify brings them back; an older Legato on another PC keeps the songs until it updates.')]
+    if (!(await ask({ title: tr('Also remove what Spotify brought?'), body: body.join('\n'), ok: tr('Remove'), cancel: tr('Keep') }))) return
+    await api.removeSpotifyImports()
+    await refresh()
+  }
   return (
     <div data-setting="Connect Spotify" className="flex flex-col gap-3 border-b border-line-soft px-4 py-3.5">
       <AccountLine
@@ -165,14 +130,16 @@ function SpotifyWithoutKey() {
         pitch={tr('Your Spotify playlists and Liked Songs, without a key. Their songs play through YouTube.')}
         state={on ? tr('Signed in') : tr('Not signed in')}
       >
+        {on && (
+          <Button variant="ghost" onClick={() => void signOut().catch((e: unknown) => useStore.setState({ error: String(e) }))}>
+            {tr('Sign out')}
+          </Button>
+        )}
         <SpotifyImport label={tr('Import my lists')} />
       </AccountLine>
-      {/* With a key the row above shows it. */}
-      {!keyed && (
-        <div className="ms-13 @max-lg:ms-0">
-          <DirectionPicker service="Spotify" value={dirs.spotify ?? 'both'} onChange={(d) => setDir('spotify', d)} receives={false} />
-        </div>
-      )}
+      <div className="ms-13 @max-lg:ms-0">
+        <DirectionPicker service="Spotify" value={dirs.spotify ?? 'both'} onChange={(d) => setDir('spotify', d)} receives={false} />
+      </div>
     </div>
   )
 }
@@ -834,8 +801,7 @@ export function SourcesView() {
       <div className="rounded-xl border border-line bg-raised">
         <GoogleAccounts />
         {/* An import in a window: none on the phone (FromPc). */}
-        {!phoneApp && offered('playerPageImports') && <SpotifyWithoutKey />}
-        <ServiceRow service="spotify" />
+        {!phoneApp && offered('playerPageImports') && <SpotifyAccount />}
         {offered('playerPageImports') && <AppleWeb />}
         <LastfmRow />
         <ListenbrainzRow />

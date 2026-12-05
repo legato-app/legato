@@ -5,7 +5,7 @@ import type { View } from './store'
 /** Pages kept to go back to. */
 export const MAX_BACK = 50
 
-/** Same page: the same view, ignoring a settings search's highlight (`focus`) and the Spotify wizard. */
+/** Same page: the same view, ignoring a settings search's highlight (`focus`). */
 export function sameView(a: View, b: View): boolean {
   return scrollKey(a) === scrollKey(b)
 }

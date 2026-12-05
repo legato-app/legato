@@ -389,15 +389,6 @@ mod tests {
     }
 
     #[test]
-    fn the_android_app_and_the_connect_steps_name_the_phones_redirect() {
-        let redirect = music_connectors::spotify::PHONE_REDIRECT;
-        let address = tauri::Url::parse(redirect).unwrap();
-        let filter = format!("<data android:scheme=\"{}\" android:host=\"{}\" />", address.scheme(), address.host_str().unwrap());
-        assert!(include_str!("../gen/android/app/src/main/AndroidManifest.xml").contains(&filter), "{filter}");
-        assert!(include_str!("../../ui/src/features/sources/guides.ts").contains(&format!("'{redirect}'")));
-    }
-
-    #[test]
     fn the_deb_entry_takes_the_link_and_passes_it_on() {
         let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.linux.conf.json")).unwrap();
         assert_eq!(config["bundle"]["linux"]["deb"]["desktopTemplate"], "./linux/legato.desktop");

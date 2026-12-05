@@ -23,6 +23,7 @@ export function startDeferred(): () => void {
     ['Plugins', () => import('../features/plugins/host').then((m) => m.startPlugins())],
     // After Plugins: the moved plugin's first calls find the interface listening.
     ['Discord plugin', () => import('../features/addons/discordMove').then((m) => m.startDiscordMove())],
+    ['Spotify key notice', () => import('../features/sources/spotifyKeyNotice').then((m) => m.startSpotifyKeyNotice())],
     ['Auto sync', () => import('../features/sources/autosync').then((m) => m.startAutoSync())],
     ['Phone remote', () => import('../features/remote/remote').then((m) => m.startRemote())],
     ['Streaming overlay', () => import('../features/remote/remote').then((m) => m.startOverlay())],

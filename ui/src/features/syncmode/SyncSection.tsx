@@ -269,7 +269,7 @@ export function SyncSection() {
       {s.devices.length > 0 && (
         <Card setting="Your other PCs" title={tr('Your other PCs')} icon={<Desktop size={16} />}>
           {s.devices.map((d) => {
-            const missing = [d.accounts.spotify && !status.spotify.connected && 'Spotify', d.accounts.youtube && !status.youtube.connected && 'YouTube Music'].filter(Boolean)
+            const missing = [d.accounts.youtube && !status.youtube.connected && 'YouTube Music'].filter(Boolean)
             return (
               <div key={d.name + d.at} className="flex items-center gap-3 border-t border-line-soft pt-3 text-[0.8125rem] first-of-type:border-0 first-of-type:pt-0">
                 <span className="flex-1">

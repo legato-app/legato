@@ -164,7 +164,6 @@ export const SETTINGS: SettingDef[] = [
   { id: 'YouTube Music', in: 'sources', keywords: msg('google sign in account import playlists sync liked') },
   { id: msg('Update every 15 minutes'), label: msg('Automatic sync'), in: 'sources', keywords: msg('automatic auto sync refresh background youtube music playlists liked minutes') },
   { id: msg('Sync direction'), in: 'sources', keywords: msg('two way one way both import only send only push pull upload download off account') },
-  { id: 'Spotify', in: 'sources', keywords: msg('client id key premium connect') },
   { id: 'OneDrive', in: 'sync', keywords: msg('sync other pc computer cloud password encrypted backup') },
   { id: msg('Your devices'), in: 'sync', keywords: msg('phone mobile android iphone pair qr code wifi network trusted automatic other pc computer laptop') },
   { id: msg('Connect Spotify'), in: 'sources', keywords: msg('sign in') },

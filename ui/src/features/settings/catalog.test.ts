@@ -6,7 +6,8 @@ import { pageSource } from './pageSource'
 import { PHONE_FOLDED } from './phoneFold'
 import { searchSettings, type SettingEntry } from './search'
 
-/** Every setting the search knew before the reorganisation (2026-11-13), by its English label: none may be lost. */
+/** Every setting the search knew before the reorganisation (2026-11-13), by its English label: none may be lost. 'Spotify',
+ *  the app key's row, went with that path (the owner, 2026-12-01). */
 const BEFORE = [
   'Language', 'Theme', 'Accent color', 'Font', 'Covers', 'List density', 'Text size', 'Interface size', 'Hi-Fi extras', 'Source icon', 'Volume control', 'Sleep timer button',
   'Skip long songs', 'Scan QR codes with the webcam', 'Equalizer per output device', 'Cast to speakers', 'Translate lyrics', 'Chapters of long YouTube videos', 'Estimate tempo',
@@ -14,7 +15,7 @@ const BEFORE = [
   'Skip silence', 'Skip non-music parts', 'Tuner scale', 'Glow', 'Immersive player', 'Cover tint', 'Mini player', 'Mini player place', 'Progress bar', 'Covers in lists',
   'Clock on the cover display', 'Column browser', 'Covers for new releases', 'Hide explicit songs', 'Whole app in the cover’s color', 'Play with', 'Sidebar entries',
   'Counts in the sidebar', 'Open on', 'Update channel', 'Cover cache size', 'Back up your library', 'Restore a backup', 'Clear covers', 'Library', 'Lyrics and song analyses',
-  'Diagnostics log', 'Animations', 'List columns', 'YouTube Music', 'Update every 15 minutes', 'Sync direction', 'Spotify', 'OneDrive', 'Your devices', 'Connect Spotify',
+  'Diagnostics log', 'Animations', 'List columns', 'YouTube Music', 'Update every 15 minutes', 'Sync direction', 'OneDrive', 'Your devices', 'Connect Spotify',
   'Apple Music', 'Local files', 'Your music server', 'Block ads and trackers', 'The app', 'App windows', 'Automatic updates', 'App status', 'About', 'Third-party licenses',
   'Copy diagnostics', 'Smart shuffle', 'Variety', 'Songs heard lately', 'Your ratings count', 'Alarm', 'Same artist again', 'Pause during calls', 'Keep the screen on', 'Phone remote',
   'Streaming overlay', 'Visualizer on the overlay', 'Pause when headphones disconnect', 'No fade within an album', 'Advanced fade', 'Fade in after a skip', 'Fade on pause and play',

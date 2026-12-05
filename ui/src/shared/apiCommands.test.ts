@@ -112,7 +112,7 @@ describe('the typed invoke wrappers match the Rust commands', () => {
     expect(cmds.get('ytm_artist')!.map((p) => p.name)).toEqual(['name', 'titles', 'video'])
     expect(cmds.get('ytm_artist')!.map((p) => p.optional)).toEqual([false, true, true])
     expect(cmds.get('server_scrobble')!.map((p) => p.name)).toContain('startedAtMs')
-    expect(found.find((c) => c.cmd === 'connect')!.keys).toEqual(['source', 'credentials'])
+    expect(found.find((c) => c.cmd === 'set_sync_direction')!.keys).toEqual(['key', 'direction'])
     expect(found.find((c) => c.cmd === 'sources_status')!.keys).toBeNull()
   })
 

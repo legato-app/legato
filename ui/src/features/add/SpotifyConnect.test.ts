@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { EXPORTIFY } from '../../shared/links'
 import { ExportifyGuide } from './ExportifyGuide'
-import { PhoneSpotifyWays, SpotifyConnect } from './SpotifyConnect'
+import { SpotifyConnect } from './SpotifyConnect'
 
 const device = vi.hoisted(() => ({ phone: false }))
 vi.mock('../../shared/platform', async (original) => ({
@@ -33,14 +33,6 @@ it('keeps Connect and the data export on a PC', () => {
   expect(desktop).toContain('>Connect</button>')
   expect(desktop).toContain('>Open Spotify’s data export…</button>')
   expect(desktop).not.toContain('Open Exportify')
-})
-
-it('puts Exportify first where a phone lists its Spotify account, your own key after it', () => {
-  device.phone = true
-  const row = renderToStaticMarkup(createElement(PhoneSpotifyWays, { ownKey: 'Your own key, 2 minutes.', onOwnKey: () => {} }))
-  const places = ['>Open Exportify</button>', '>Choose the Exportify file…</button>', 'It opens in your browser', 'Your own key', '>Connect</button>'].map((part) => row.indexOf(part))
-  expect(places).not.toContain(-1)
-  expect(places).toEqual([...places].sort((a, b) => a - b))
 })
 
 it('draws Exportify’s way in four pictures with no word, framed for the device, nothing to click', () => {

@@ -94,7 +94,7 @@ export function SettingsView({ section }: { section: SettingsSection }) {
   return (
     <>
       <PageHeader kicker={tr('Settings')} title={tr(sections.find((s) => s.id === (isCutSection(section) ? page : section))!.label)} />
-      {/* Narrow (small window, or the connect wizard beside it): sections in rows above the page, not a squeezed column.
+      {/* Narrow (small window): sections in rows above the page, not a squeezed column.
           The container is a wrapper: an element can't query its own width. */}
       <div className="@container flex min-h-0 flex-1 flex-col">
       {/* The phone scrolls the sections' row with the page: fixed, it took half the screen. The page's bleed (room for

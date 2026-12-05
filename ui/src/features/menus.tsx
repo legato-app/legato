@@ -1087,7 +1087,7 @@ export function appMenu(): MenuEntry[] {
     { id: 'back', label: tr('Back'), icon: <ArrowLeft size={16} />, disabled: !back.length, onSelect: goBack },
     { id: 'forward', label: tr('Forward'), icon: <ArrowRight size={16} />, disabled: !fwd.length, onSelect: goForward },
     '-',
-    { id: 'sync', label: tr('Sync library'), icon: <ArrowsClockwise size={16} />, disabled: !status.youtube.connected && !status.spotify.connected, onSelect: () => void sync() },
+    { id: 'sync', label: tr('Sync library'), icon: <ArrowsClockwise size={16} />, disabled: !status.youtube.connected, onSelect: () => void sync() },
     useSettings.getState().settings.livingRoom && useSettings.getState().settings.tvHome && { id: 'tvHome', label: tr('TV home'), icon: <Television size={16} />, onSelect: () => go({ name: 'tv' }) },
     useSettings.getState().settings.podcasts && { id: 'podcasts', label: tr('Podcasts'), icon: <Microphone size={16} />, onSelect: () => go({ name: 'podcasts' }) },
     useSettings.getState().settings.booksPage && { id: 'audiobooks', label: tr('Audiobooks'), icon: <Books size={16} />, onSelect: () => go({ name: 'books' }) },

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { api, type Credentials, type LibraryPlaylist, type LibraryTrack, type PlaylistEdit, type Service, type SourceStatus, type SpotifyProgress, type SpotifyLibraryImport, type SyncReport, type Track } from '../shared/api'
+import { api, type LibraryPlaylist, type LibraryTrack, type PlaylistEdit, type Service, type SourceStatus, type SpotifyProgress, type SpotifyLibraryImport, type SyncReport, type Track } from '../shared/api'
 import type { Filter, GroupSize, GroupSort, PlayStats, Sort } from '../features/library/filter'
 import { explain } from '../shared/errors'
 import { soundcloudLink, starsText } from '../shared/format'
@@ -37,7 +37,7 @@ export type View =
   | { name: 'artist'; artist: string }
   | { name: 'playlist'; id: number }
   /** focus = setting label to scroll to and highlight (settings search). */
-  | { name: 'settings'; section: SettingsSection; wizard?: 'spotify'; focus?: string }
+  | { name: 'settings'; section: SettingsSection; focus?: string }
 
 /** Short message in the corner. kind picks the icon; action = one button (Undo, Open…). */
 export interface Toast {
@@ -134,8 +134,6 @@ interface State {
   refreshChanged: () => Promise<void>
   /** `auto`: the timer's, quiet (no toast). */
   sync: (o?: { auto?: boolean }) => Promise<void>
-  connect: (source: Service, credentials: Credentials) => Promise<boolean>
-  disconnect: (source: Service) => Promise<void>
   /** Returns new playlist id for create / duplicate. */
   editPlaylist: (edit: PlaylistEdit) => Promise<number | null>
   /** The song's library id once added. */
@@ -345,8 +343,6 @@ export const useStore = create<State>((set, get) => {
       })
       if (report && !report.errors.length && !auto) get().notify(tr('Playlists imported: {n}', { n: report.playlists }))
     },
-    connect: (source, credentials) => run(() => api.connect(source, credentials)),
-    disconnect: (source) => run(() => api.disconnect(source)).then(() => {}),
     async addLink(url) {
       let added: [number, string] | undefined
       // A SoundCloud song is found on YouTube first: a few seconds.
@@ -376,8 +372,8 @@ export const useStore = create<State>((set, get) => {
       const done = trn(r.tracks, 'Imported “{name}”: {n} song', 'Imported “{name}”: {n} songs', { name: r.name })
       const lost = missing ? ` · ${trn(missing, '{n} without a YouTube version', '{n} without a YouTube version')}` : ''
       get().notify(done + lost)
-      // Spotify's embed shows 100 songs at most; its API (your own key) reads the rest.
-      if (r.truncated) get().notify(tr('Only the first 100 songs came in: connect Spotify in Accounts to import the whole playlist.'), { kind: 'info', action: { label: tr('Connect'), run: () => get().go({ name: 'settings', section: 'sources', wizard: 'spotify' }) } })
+      // Spotify's embed shows 100 songs at most.
+      if (r.truncated) get().notify(tr('Only the first 100 songs came in: Connect Spotify, in Add music, imports the whole playlist.'), { kind: 'info', action: { label: tr('Connect Spotify'), run: () => get().go({ name: 'add' }) } })
       get().go({ name: 'playlist', id: r.playlistId })
     },
     async importLink(url, from) {

@@ -34,7 +34,7 @@ const TROUBLES: Record<Exclude<ExportTrouble, 'closed'>, string> = {
  * Spotify's playlists and Liked Songs, private ones too, any account. First way: Exportify's page in a window, driven by
  * the app (official API, src-tauri/src/spotify_export.rs): every list comes straight in. Second way, for when it's gone:
  * Spotify's own page read (against its rules, the dialog says so; src-tauri/src/spotify_web.rs), lists ticked here.
- * Its button goes wherever Spotify is offered: Add music, Settings › Accounts.
+ * Its button goes wherever Spotify is offered: Add music, Settings › Accounts (a PC's).
  */
 export function SpotifyImport(props: { label: string; className?: string }) {
   return offered('playerPageImports') ? <SpotifyPageImport {...props} /> : null
@@ -199,19 +199,6 @@ function PhoneExportify({ className = '' }: { className?: string }) {
       <p className="text-xs text-ink-3">{tr('Exportify is a free open-source tool, not ours. It opens in your browser: sign in with Spotify there, export your lists to a file, then come back here and choose that file.')}</p>
       <ExportifyGuide />
     </>
-  )
-}
-
-/** A phone's Spotify row in Settings › Accounts, not connected: Exportify first (any account), then your own key. */
-export function PhoneSpotifyWays({ ownKey, onOwnKey }: { ownKey: string; onOwnKey: () => void }) {
-  return (
-    <div className="flex flex-col items-start gap-2">
-      <PhoneExportify />
-      <p className="text-xs text-ink-2">{ownKey}</p>
-      <Button variant="ghost" onClick={onOwnKey}>
-        {tr('Connect')}
-      </Button>
-    </div>
   )
 }
 

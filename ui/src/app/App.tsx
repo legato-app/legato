@@ -2,7 +2,7 @@ import { CaretDown, DotsThree, Gear, PuzzlePiece, Warning, WifiSlash, X } from '
 import { CaretLeft, CaretRight } from '../shared/ui/directional'
 import { lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { AddonsView, AddView, AlbumsView, AlbumView, ArtistsView, ArtistView, BlindTest, ConnectWizard, CoverScreen, HealthView, PipScreen, HistoryView, HomeView, ImportDialog, ImportScreen, Karaoke, MixesView, MixView, BooksView, NotFoundView, OnScreenKeyboard, PodcastsView, TvHome, RadioView, NowPlaying, PlaylistView, PluginColumn, preloadHome, RoomDialog, SearchView, SettingsView, ShareDialog, SmartView, SongsView, StatsView, VizScreen, Welcome } from './pages'
+import { AddonsView, AddView, AlbumsView, AlbumView, ArtistsView, ArtistView, BlindTest, CoverScreen, HealthView, PipScreen, HistoryView, HomeView, ImportDialog, ImportScreen, Karaoke, MixesView, MixView, BooksView, NotFoundView, OnScreenKeyboard, PodcastsView, TvHome, RadioView, NowPlaying, PlaylistView, PluginColumn, preloadHome, RoomDialog, SearchView, SettingsView, ShareDialog, SmartView, SongsView, StatsView, VizScreen, Welcome } from './pages'
 // Up next running out: similar songs (registers itself with the player).
 import '../features/player/autoplay'
 import { appMenu, navMenu } from '../features/menus'
@@ -214,14 +214,12 @@ function TopBar({ brand, bare, order, choice }: { brand: boolean; bare: boolean;
 }
 
 function Alerts() {
-  const { lastSync, error, dismissError, view } = useStore(useShallow((s) => ({ lastSync: s.lastSync, error: s.error, dismissError: s.dismissError, view: s.view })))
+  const { lastSync, error, dismissError } = useStore(useShallow((s) => ({ lastSync: s.lastSync, error: s.error, dismissError: s.dismissError })))
   // The 15-minute sync refused by Google says nothing: it waits and tries later on its own.
   const errors = lastSync && !(lastSync.auto && lastSync.report.refused) ? lastSync.report.errors : []
-  // Wizard shows its own error.
-  const shown = view.name === 'settings' && view.wizard ? undefined : error
-  if (!shown && !errors.length) return null
+  if (!error && !errors.length) return null
   // Raw network failures in plain words, Rust's message one click away.
-  const said = shown ? explain(shown) : undefined
+  const said = error ? explain(error) : undefined
   return (
     <div role="alert" className="mx-6 mt-5 flex items-start gap-2.5 rounded-lg border border-line bg-recess px-3.5 py-3 text-xs">
       <Warning size={15} className="mt-px shrink-0 text-danger" />
@@ -246,7 +244,7 @@ function Alerts() {
           </details>
         )}
       </div>
-      {shown && (
+      {error && (
         <button aria-label={tr('Dismiss')} onClick={dismissError} className="text-ink-3 hover:text-ink">
           <X size={14} />
         </button>
@@ -259,7 +257,7 @@ function Alerts() {
 const pageKey = (v: View) => ('id' in v ? `${v.name}:${v.id}` : 'album' in v ? `album:${v.album}` : 'artist' in v ? `artist:${v.artist}` : v.name === 'settings' ? 'settings' : v.name)
 
 export function App() {
-  const { view, go, refresh, incoming } = useStore(useShallow((s) => ({ view: s.view, go: s.go, refresh: s.refresh, incoming: s.incoming })))
+  const { view, refresh, incoming } = useStore(useShallow((s) => ({ view: s.view, refresh: s.refresh, incoming: s.incoming })))
   const full = usePlayer((s) => s.full)
   const blind = useBlind((s) => s.open)
   const osk = useOsk((s) => !!s.target)
@@ -448,11 +446,6 @@ export function App() {
           </div>
         </main>
         {shell.regions.right.map((surface) => column(surface, 'right'))}
-        {view.name === 'settings' && view.wizard && (
-          <PageBoundary fallback={null}>
-            <ConnectWizard key={view.wizard} service={view.wizard} onClose={() => go({ name: 'settings', section: 'sources' })} />
-          </PageBoundary>
-        )}
       </div>
       {shell.regions.bottom.map(bar)}
       {/* Here whatever the layout (a moved video frame reloads): shown above by its flex order. */}

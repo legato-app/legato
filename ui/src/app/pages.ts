@@ -48,7 +48,6 @@ const load = {
   blindTest: unlessCut('blindTest', () => import('../features/blind/BlindTest').then((m) => ({ default: m.BlindTest }))),
   importDialog: () => import('../features/share/ImportDialog').then((m) => ({ default: m.ImportDialog })),
   importScreen: () => import('../features/add/ImportScreen').then((m) => ({ default: m.ImportScreen })),
-  connectWizard: () => import('../features/sources/ConnectWizard').then((m) => ({ default: m.ConnectWizard })),
   duplicates: () => import('../features/library/DuplicatesDialog').then((m) => ({ default: m.DuplicatesDialog })),
   columnBrowser: () => import('../features/library/ColumnBrowser').then((m) => ({ default: m.ColumnBrowser })),
   sharePanel: () => import('../features/share/SharePanel').then((m) => ({ default: m.SharePanel })),
@@ -118,7 +117,6 @@ export const LyricsPanel = page(load.lyrics)
 export const ImportDialog = page(load.importDialog)
 export const BlindTest = page(load.blindTest)
 export const ImportScreen = page(load.importScreen)
-export const ConnectWizard = page(load.connectWizard)
 export const DuplicatesDialog = page(load.duplicates)
 export const EditInfo = page(load.editInfo)
 export const CreditsDialog = page(load.credits)
