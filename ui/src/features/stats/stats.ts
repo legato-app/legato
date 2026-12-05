@@ -111,7 +111,7 @@ export function statsOf(history: Play[], tracks: LibraryTrack[], period: Period,
   const byHour = Array(24).fill(0) as number[]
   const byWeekday = Array(7).fill(0) as number[]
   const days = new Map<number, number>()
-  // A streak is of days something was listened to, not only skipped through.
+  // A day with music, a streak and the biggest day need something listened to, not only skipped through.
   const listenedDays = new Set<number>()
   const firstPlays = new Map<string, number>()
   let ms = 0
@@ -191,7 +191,7 @@ export function statsOf(history: Play[], tracks: LibraryTrack[], period: Period,
     .map(([name, artist]) => ({ ...artist, firstPlay: firstPlays.get(name) ?? 0 }))
     .sort((a, b) => b.ms - a.ms || b.listens - a.listens)
   // A tie: the earliest day.
-  const biggestDayStart = [...days.keys()].sort((a, b) => a - b).reduce<number | null>((biggest, day) => (biggest === null || (days.get(day) ?? 0) > (days.get(biggest) ?? 0) ? day : biggest), null)
+  const biggestDayStart = streakDays.reduce<number | null>((biggest, day) => (biggest === null || (days.get(day) ?? 0) > (days.get(biggest) ?? 0) ? day : biggest), null)
   return {
     ms,
     listens,
@@ -208,7 +208,7 @@ export function statsOf(history: Play[], tracks: LibraryTrack[], period: Period,
     newArtists: newArtistsRanked.length,
     newArtistsRanked,
     heardBefore: seenBefore.size > 0,
-    daysWithMusic: days.size,
+    daysWithMusic: listenedDays.size,
     biggestDayStart,
   }
 }

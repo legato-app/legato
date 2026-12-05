@@ -53,6 +53,8 @@ describe('stats', () => {
     const none = statsOf(skips, tracks, '4w', now)
     expect([none.ms, none.listens, none.songs, none.artists, none.streak, none.bestStreak]).toEqual([24_000, 0, 0, 0, 0, 0])
     expect([none.topSongs, none.topArtists, none.topAlbums]).toEqual([[], [], []])
+    // Skips alone: heard time, but no day with music.
+    expect([none.daysWithMusic, none.biggestDayStart]).toEqual([0, null])
     const one = statsOf([...skips, play(2, 0, 31_000)], tracks, '4w', now)
     expect([one.ms, one.listens, one.songs, one.artists, one.streak, one.bestStreak]).toEqual([55_000, 1, 1, 1, 1, 1])
     // Its artist keeps the time of the song skipped too.
@@ -70,7 +72,7 @@ describe('stats', () => {
     // Old Band was heard before the period; day 1 holds only a skip.
     const history = [play(4, 60), play(1, 3), play(3, 2), play(3, 2, 200_000, 13), play(3, 2, 200_000, 14), play(4, 1, 10_000), play(1, 0)]
     const s = statsOf(history, tracks, '4w', now)
-    expect(s.daysWithMusic).toBe(4)
+    expect(s.daysWithMusic).toBe(3)
     expect(new Date(s.biggestDayStart!)).toEqual(new Date(2026, 9, 21))
     expect(s.newArtistsRanked.map((a) => [a.item.name, a.item.cover.id, a.ms, a.firstPlay])).toEqual([
       ['Kavinsky', 3, 600_000, at(2) * 1000],
