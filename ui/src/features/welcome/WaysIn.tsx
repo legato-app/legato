@@ -32,7 +32,7 @@ function GoogleCard() {
   )
 }
 
-/** A public Spotify, Deezer or Apple Music playlist or album (imported whole, played from YouTube), or a YouTube or SoundCloud song. */
+/** A public Spotify, Deezer or Apple Music playlist or album (imported whole, played from YouTube), or one song's link. */
 function LinkCard({ onLeave }: { onLeave?: () => void }) {
   const [text, setText] = useState('')
   const link = text.trim()
@@ -44,8 +44,9 @@ function LinkCard({ onLeave }: { onLeave?: () => void }) {
           e.preventDefault()
           if (!kind) return
           onLeave?.()
-          const { importSpotify, importLink, addLink } = useStore.getState()
-          if (kind === 'spotify') void importSpotify(link)
+          const { importSpotify, importLink, addLink, searchFor } = useStore.getState()
+          if (kind === 'spotifySong') searchFor(link)
+          else if (kind === 'spotify') void importSpotify(link)
           else if (kind === 'deezer' || kind === 'apple') void importLink(link, kind)
           else void addLink(link)
         }}
@@ -56,7 +57,7 @@ function LinkCard({ onLeave }: { onLeave?: () => void }) {
           {/* The service the pasted link comes from. */}
           {kind && (
             <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-ink-2">
-              <LinkBrand kind={kind} />
+              <LinkBrand kind={kind === 'spotifySong' ? 'spotify' : kind} />
             </span>
           )}
         </div>

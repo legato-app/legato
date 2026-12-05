@@ -246,8 +246,26 @@ export function SearchView() {
     }
   }
 
-  // Music Detector's song: the matching catalog hit once the search for it is back (same ISRC or Apple id), else itself.
+  // One song shown apart: Music Detector's (the matching catalog hit once the search for it is back, same ISRC or Apple id,
+  // else itself), or the one a pasted Spotify link led to.
   const [found, setFound] = useState<SearchHit | null>(null)
+  // Added only on a click, unlike the other song links.
+  const lookUp = async (link: string) => {
+    const mine = ++latest.current
+    setScope('everywhere')
+    setBusy(true)
+    try {
+      const song = await api.spotifySong(link)
+      if (mine !== latest.current) return
+      const own = useStore.getState().tracks.find((t) => t.ids.youtube === song.ids.youtube || t.ids.spotify === song.ids.spotify)
+      setFound({ ...song, libraryId: own?.id ?? null, from: [] })
+    } catch (err) {
+      waitFailed('search')
+      if (mine === latest.current) useStore.setState({ error: String(err) })
+    } finally {
+      if (mine === latest.current) setBusy(false)
+    }
+  }
   useEffect(() => {
     if (!request) return
     setKind('all')
@@ -255,10 +273,14 @@ export function SearchView() {
     const t = request.found
     const inLibrary = t && tracks.find((x) => (t.isrc && x.isrc === t.isrc) || (t.ids.apple && x.ids.apple === t.ids.apple))
     setFound(t ? { ...t, libraryId: inLibrary?.id ?? null, musicness: 'music', from: [] } : null)
+    // A slower answer to the previous ask must not land on this one.
+    latest.current++
+    setBusy(false)
     const link = linkKind(request.q)
     if (link === 'spotify') return void useStore.getState().importSpotify(request.q.trim())
     if (link === 'deezer' || link === 'apple') return void useStore.getState().importLink(request.q.trim(), link)
-    // A song's link is added, like pasted anywhere (the phone has no Ctrl+V outside a field).
+    if (link === 'spotifySong') return void lookUp(request.q.trim())
+    // A YouTube or SoundCloud song's link is added, like pasted anywhere (the phone has no Ctrl+V outside a field).
     if (songLink(request.q)) return void addSong(request.q, request.into)
     // A song named by the Music Detector isn't something you typed.
     if (rememberSearches && !t) addRecent(request.q)
@@ -448,7 +470,7 @@ export function SearchView() {
   const all = (
     <div className="flex flex-col gap-8">
       {identified && (
-        <Section title={tr('Identified by AudD')}>
+        <Section title={request?.found ? tr('Identified by AudD') : tr('Songs')}>
           <ul>
             <HitRow hit={identified} onAdded={(id) => setFound((f) => f && { ...f, libraryId: id })} onPlay={() => void playOne(identified)} extra={<AddToPlaylist trackIds={identifiedIds} label={tr('Add {title} to a playlist', { title: identified.title })} />} />
           </ul>

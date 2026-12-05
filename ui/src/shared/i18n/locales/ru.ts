@@ -1859,6 +1859,7 @@ const ru: Record<string, string> = {
   "This playlist is private or doesn't exist": 'Этот плейлист закрыт или не существует',
   "This Spotify playlist is private or doesn't exist: private playlists and Liked Songs come in with Add music › Connect Spotify": 'Этот плейлист Spotify закрыт или не существует: закрытые плейлисты и «Любимые треки» можно перенести через «Добавить музыку › Подключить Spotify»',
   "This Spotify album was removed, or isn't available in your country": 'Этот альбом Spotify удалён или недоступен в вашей стране',
+  "This Spotify song was removed, or isn't available in your country": 'Эта песня Spotify удалена или недоступна в вашей стране',
   "This album was removed, or isn't available in its store": 'Этот альбом удалён или недоступен в своём магазине',
   'That link is a single song: paste a playlist or album link': 'Эта ссылка ведёт на одну песню: вставьте ссылку на плейлист или альбом',
   'This playlist has no songs': 'В этом плейлисте нет песен',

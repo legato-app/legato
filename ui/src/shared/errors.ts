@@ -78,6 +78,8 @@ const KINDS: [RegExp, string][] = [
   // Spotify's copied song links (src-tauri spotify_paste.rs).
   [/^No Spotify song links in that text/, msg('No Spotify song links in that text')],
   [/^Spotify's pages didn't answer/, msg("Spotify's pages didn't answer: try again later")],
+  // A pasted Spotify song link (crates/connectors spotify_embed.rs `track`): removed, or its page names nothing here.
+  [/^This Spotify track doesn't exist|^Spotify page without track data|^Not a Spotify track|^Spotify track without/, msg("This Spotify song was removed, or isn't available in your country")],
   // Pasted SoundCloud song links (crates/connectors soundcloud.rs, src-tauri links.rs song_link).
   [/^SoundCloud shares a playlist's songs only with registered apps/, msg("SoundCloud shares a playlist's songs only with registered apps: paste one song's link at a time")],
   [/^This SoundCloud link doesn't lead to a song/, msg("This SoundCloud link doesn't lead to a song")],

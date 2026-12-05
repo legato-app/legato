@@ -1,12 +1,13 @@
 //! Pasted Deezer and Apple Music playlist / album links: the connectors read a name, a cover and the songs (metadata
 //! only), then each song gets its YouTube version like a Spotify import, and the ones found go in a new playlist.
-//! A SoundCloud song link: one song, named the same way (`song_link`).
+//! A SoundCloud song link: one song, named the same way (`song_link`). A Spotify song's too, shown and not added
+//! (`spotify_song`).
 
 use crate::spotify_web::{SpotifyLibraryImport, SpotifyProgress, SpotifySong};
 use crate::{AppState, CmdResult, err, hosts, youtube_version};
-use music_connectors::{deezer, itunes, linklist::LinkList, soundcloud};
+use music_connectors::{deezer, itunes, linklist::LinkList, soundcloud, spotify_embed};
 use music_core::library::PlaylistEdit;
-use music_core::matching::same_track;
+use music_core::matching::{merge_tracks, same_track};
 use music_core::model::{Source, Track};
 use music_core::searchpace::{Line, Pace};
 use serde::Serialize;
@@ -43,6 +44,25 @@ async fn read(url: &str) -> anyhow::Result<LinkList> {
     } else {
         itunes::link_list(h.apple_page, h.itunes_lookup, url).await
     }
+}
+
+/// A pasted Spotify song link: named by its public embed page, then one search at YouTube's pace. Nothing is added.
+#[tauri::command]
+pub async fn spotify_song(app: tauri::AppHandle, link: String) -> CmdResult<Track> {
+    // Trust boundary: pasted text, bounded. Only the track's id is taken from it; the host asked is ours.
+    if link.len() > 2048 {
+        return Err("Link too long".into());
+    }
+    let id = spotify_embed::track_ids(&link, 1).pop().ok_or("No Spotify song links in that text")?;
+    let named = spotify_embed::track(spotify_embed::EMBED, &id).await.map_err(err)?;
+    // None: Google refused the search, or its wait is under way.
+    let answer = search_now(&app, &named).await.ok_or("YouTube: Too Many Requests")?;
+    // The answer may be the running import's copy of the song: the link's names stay.
+    let song = merge_tracks(&named, &answer);
+    if !has_version(&song) {
+        return Err("This song wasn't found on YouTube: nothing to play it from".into());
+    }
+    Ok(song)
 }
 
 /// A SoundCloud song link, named by its oEmbed, then its YouTube version (one search, two at most). None: not one (a
@@ -297,20 +317,24 @@ pub async fn find_now(app: tauri::AppHandle, state: State<'_, AppState>, track_i
     if state.lib().not_found_lately(&song).unwrap_or(false) {
         return Ok(false);
     }
-    let (tx, rx) = oneshot::channel();
-    let sent = WANTED.lock().unwrap().as_ref().is_some_and(|door| door.send((song.clone(), tx)).is_ok());
-    let answer = match if sent { rx.await.ok() } else { None } {
-        Some(answer) => answer,
-        // No import searching, or it ended meanwhile (done, or canceled): a search of its own.
-        None => alone(&app, &song).await,
-    };
-    let answer = answer.ok_or("YouTube: Too Many Requests")?;
+    let answer = search_now(&app, &song).await.ok_or("YouTube: Too Many Requests")?;
     // On this song's own row: the import's copy may carry other ids.
     if let Some(video) = answer.ids.get(&Source::Youtube) {
         song.ids.insert(Source::Youtube, video.clone());
     }
     note_search(&state, &song);
     Ok(has_version(&song))
+}
+
+/// One song wanted now: the running import searches it next, else a search of its own. None: refused.
+async fn search_now(app: &tauri::AppHandle, song: &Track) -> Option<Track> {
+    let (tx, rx) = oneshot::channel();
+    let sent = WANTED.lock().unwrap().as_ref().is_some_and(|door| door.send((song.clone(), tx)).is_ok());
+    match if sent { rx.await.ok() } else { None } {
+        Some(answer) => answer,
+        // No import searching, or it ended meanwhile (done, or canceled).
+        None => alone(app, song).await,
+    }
 }
 
 /// One search outside an import, paced with the rooms' (one at a time, spaced). None: refused, or YouTube's wait under

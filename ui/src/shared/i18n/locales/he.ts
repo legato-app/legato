@@ -1801,6 +1801,7 @@ const he: Record<string, string> = {
   'This playlist is private or doesn\'t exist': 'רשימת ההשמעה הזו פרטית או לא קיימת',
   'This Spotify playlist is private or doesn\'t exist: private playlists and Liked Songs come in with Add music › Connect Spotify': 'רשימת Spotify הזו פרטית או לא קיימת: רשימות פרטיות ו-Liked Songs נכנסות דרך הוספת מוזיקה ‹ התחברות ל-Spotify',
   'This Spotify album was removed, or isn\'t available in your country': 'אלבום Spotify הזה הוסר, או שאינו זמין במדינה שלכם',
+  'This Spotify song was removed, or isn\'t available in your country': 'שיר ה-Spotify הזה הוסר, או שאינו זמין במדינה שלכם',
   'This album was removed, or isn\'t available in its store': 'האלבום הזה הוסר, או שאינו זמין בחנות שלו',
   'That link is a single song: paste a playlist or album link': 'הקישור הזה הוא של שיר בודד: הדביקו קישור לרשימת השמעה או לאלבום',
   'This playlist has no songs': 'אין שירים ברשימת ההשמעה הזו',

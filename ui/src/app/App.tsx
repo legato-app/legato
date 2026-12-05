@@ -353,7 +353,7 @@ export function App() {
   useEffect(() => (up ? startDeferred() : undefined), [up])
 
   // Ctrl+V outside text fields: share code → import, Spotify / Deezer / Apple Music playlist or album → import, YouTube or SoundCloud
-  // song → library.
+  // song → library, Spotify song → the search finds it.
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
       // Target may be document itself (nothing focused): not an Element.
@@ -365,6 +365,7 @@ export function App() {
       else if (kind === 'spotify') void useStore.getState().importSpotify(text)
       else if (kind === 'deezer' || kind === 'apple') void useStore.getState().importLink(text, kind)
       else if (kind === 'youtube' || kind === 'soundcloud') void useStore.getState().addLink(text)
+      else if (kind === 'spotifySong') useStore.getState().searchFor(text)
     }
     document.addEventListener('paste', onPaste)
     return () => document.removeEventListener('paste', onPaste)

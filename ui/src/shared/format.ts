@@ -35,6 +35,12 @@ export const starsText = (half: number) => (half ? trn(half / 2, '{n} star', '{n
 /** Spotify playlist or album link / URI (same rule as Rust spotify_embed::parse_link). */
 export const spotifyList = (text: string) => /(open\.spotify\.com\/(intl-[a-z-]+\/)?(embed\/)?|spotify:)(playlist|album)[/:][A-Za-z0-9]{22}/.test(text)
 
+/** The text holds one Spotify song's link or URI, words around it allowed (a copied message); several songs are a list's. */
+export function spotifySongLink(text: string) {
+  const links = text.matchAll(/(?<![^\s<("'])((https?:\/\/)?open\.spotify\.com\/(intl-[a-z-]+\/)?(embed\/)?track\/|spotify:track:)([A-Za-z0-9]{22})(?![A-Za-z0-9])/g)
+  return new Set(Array.from(links, (link) => link[5])).size === 1
+}
+
 /** Deezer playlist / album link (a song's too, said plain by Rust) or short link: same rule as Rust deezer::target, the link alone. */
 export const deezerLink = (text: string) => /^\s*(https?:\/\/)?((www\.)?deezer\.com\/([a-z]{2}(-[a-z]{2})?\/)?(playlist|album|track)\/\d+|link\.deezer\.com\/s\/[A-Za-z0-9]+)\S*\s*$/i.test(text)
 

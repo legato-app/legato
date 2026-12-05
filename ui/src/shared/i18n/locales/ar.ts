@@ -1801,6 +1801,7 @@ const ar: Record<string, string> = {
   'This playlist is private or doesn\'t exist': 'قائمة التشغيل هذه خاصة أو غير موجودة',
   'This Spotify playlist is private or doesn\'t exist: private playlists and Liked Songs come in with Add music › Connect Spotify': 'قائمة Spotify هذه خاصة أو غير موجودة: تُستورد القوائم الخاصة وLiked Songs عبر إضافة موسيقى ‹ اتصال بـ Spotify',
   'This Spotify album was removed, or isn\'t available in your country': 'أُزيل ألبوم Spotify هذا، أو غير متاح في بلدك',
+  'This Spotify song was removed, or isn\'t available in your country': 'أُزيلت أغنية Spotify هذه، أو غير متاحة في بلدك',
   'This album was removed, or isn\'t available in its store': 'أُزيل هذا الألبوم، أو غير متاح في متجره',
   'That link is a single song: paste a playlist or album link': 'هذا الرابط لأغنية واحدة: الصق رابط قائمة تشغيل أو ألبوم',
   'This playlist has no songs': 'لا توجد أغانٍ في قائمة التشغيل هذه',

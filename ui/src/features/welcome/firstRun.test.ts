@@ -17,7 +17,7 @@ describe('welcome', () => {
     expect(linkKind('https://youtu.be/5NV6Rdv1a3I')).toBe('youtube')
     expect(linkKind('https://music.youtube.com/watch?v=5NV6Rdv1a3I')).toBe('youtube')
     // A Spotify song isn't a list; plain words aren't links.
-    expect(linkKind('https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC')).toBeNull()
+    expect(linkKind('https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC')).toBe('spotifySong')
     expect(linkKind('daft punk')).toBeNull()
   })
 
@@ -37,6 +37,13 @@ describe('welcome', () => {
     for (const text of ['https://evil.example/deezer.com/playlist/12', 'https://deezer.com.evil.example/playlist/12', 'https://www.deezer.com/fr/artist/27', 'listen https://www.deezer.com/playlist/12 now', 'https://music.apple.com/us/artist/drake/271256', 'https://itunes.apple.com/us/album/x/12']) expect(linkKind(text), text).toBeNull()
   })
 
+  it('knows one Spotify song’s link, alone or in a copied message, and refuses a look-alike or several', () => {
+    const song = 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC?si=1a2b3c4d5e6f4a7b'
+    for (const text of [song, `écoute ça ${song} !`, `<${song}>`, 'open.spotify.com/intl-fr/track/4uLU6hMCjMI75M1A2tKUQC', 'spotify:track:4uLU6hMCjMI75M1A2tKUQC', `${song}
+${song}`]) expect(linkKind(text), text).toBe('spotifySong')
+    for (const text of ['https://notopen.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC', 'https://evil.example/open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC', 'https://open.spotify.com.evil.example/track/4uLU6hMCjMI75M1A2tKUQC', `https://evil.example/?next=${song}`, 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQCx', `${song} https://open.spotify.com/track/3XmwAZpIMNpTJy8faw3ajD`]) expect(linkKind(text), text).toBeNull()
+  })
+
   it('takes any SoundCloud link as one song, Rust saying what isn’t one', () => {
     for (const text of ['https://soundcloud.com/forss/flickermood', ' soundcloud.com/forss/flickermood?si=abc ', 'https://m.soundcloud.com/forss/flickermood', 'https://on.soundcloud.com/7uSHpQx2', 'https://soundcloud.com/forss/sets/soulhack']) expect(linkKind(text), text).toBe('soundcloud')
     expect(isListLink('https://soundcloud.com/forss/flickermood')).toBe(false)
@@ -50,6 +57,7 @@ it('never takes a pasted link for a text query', () => {
   for (const link of ['https://youtu.be/dQw4w9WgXcQ', 'https://music.youtube.com/watch?v=dQw4w9WgXcQ&si=x', ' youtube.com/watch?v=dQw4w9WgXcQ ', 'https://soundcloud.com/artist/song']) {
     expect([songLink(link), isTextQuery(link)], link).toEqual([true, false])
   }
+  expect([songLink('https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC?si=a'), isTextQuery('https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC?si=a')]).toEqual([true, false])
   expect([songLink('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'), isTextQuery('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M')]).toEqual([false, false])
   for (const words of ['youtube rewind', 'dQw4w9WgXcQ', '']) expect([songLink(words), isTextQuery(words)], words).toEqual([false, true])
 })

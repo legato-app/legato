@@ -24,6 +24,9 @@ the order; a line leaves only when it ships or the user drops it.
       le logo ne load que le bas et disparaît d'un coup. Note les temps de load et fais une moyenne à chaque fois, comme
       ça l'animation se fait vite, ou alors si tu sais que ça load trop vite tu mets pas l'anim »). Checked by its
       numbers in the web demo, not watched in the app.
+- [x] A pasted Spotify song link is found (the owner, 2026-12-05: « fais en sorte aussi que ça trouve les liens Spotify
+  comme ça »): named by Spotify's embed page, found on YouTube, shown in the search, added only on a click. No
+  `spotify.link` short link (a host the app doesn't talk to). Never tried against a real Spotify page.
 - [x] The new logo, Tilted, adopted (the owner, 2026-12-05: yes, with the tile): app, Windows, macOS file, Android,
       website, `docs/design.md` › Logo. Not seen on a real taskbar or phone. Left: the website's rendered pictures
       (landing videos, the Blender scene `scripts/landing/scene.py`) still show the old L.
