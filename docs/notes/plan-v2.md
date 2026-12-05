@@ -362,8 +362,8 @@ batch: the five lines down to "Back in the app"; the others after it.
       about 0.4 MB, AVIF's 7.9 MB (decoder included in both; what it would add to Legato is not measured).
   - [x] `S` Lossy WebP (libwebp through `webp` 0.3, MIT + BSD-3-Clause): an opaque picture travels as the smaller of
         JPEG 85 and WebP 85, kept only if it decodes back (measured 2026-12-05: 3 to 4.6 times smaller than JPEG,
-        +405 KB to the app). Done 2026-12-05; never built for Android or Linux, notices not generated here, not tried in
-        the app.
+        +405 KB to the app). Done 2026-12-05; CI built it for Android (`cargo check`) and Ubuntu, notices not generated
+        here, not tried in the app.
 - Plugin manifest in TOML (the owner asked, left the choice to us): no. It is JSON already (`legato.manifest`, the older
   `plugin.json`), natural next to a JavaScript plugin, and both formats would have to be read for good.
 
