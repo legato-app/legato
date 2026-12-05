@@ -2230,3 +2230,36 @@ fn songs_saved_backwards_are_turned_once_by_the_artists_the_library_names() -> R
     assert!(!turn_video_only(&mut item("", "Doja Cat").ready().unwrap(), &lib.artist_keys()?));
     Ok(())
 }
+
+/// What the merged songs' journal costs a new song and a fold (plan-v2 "Left open"): 20,000 songs, the journal empty,
+/// then full. `cargo test -p music-core --release merged_journal_cost -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn merged_journal_cost() -> Result<()> {
+    let song = |title: String, source: Source, id: String| Track { title, artist: "Artist".into(), ids: BTreeMap::from([(source, id)]), ..Default::default() };
+    let known = |i: usize| song(format!("Song {i}"), Source::Youtube, format!("v{i:010}"));
+    for pairs_kept in [0, 2_000] {
+        let lib = Library::in_memory()?;
+        lib.tx(|| (0..20_000).try_for_each(|i| lib.upsert_track(&known(i)).map(drop)))?;
+        // Old ids no song takes, so that no pair is dropped.
+        let pairs: Vec<(i64, i64)> = (0..pairs_kept).map(|i| (1_000_000 + i, 1)).collect();
+        lib.set_setting_as("mergedIds", &pairs)?;
+        assert_eq!(lib.merged_ids()?.len(), pairs.len());
+        let start = std::time::Instant::now();
+        lib.tx(|| (0..1_000).try_for_each(|i| lib.upsert_track(&song(format!("New {i}"), Source::Spotify, format!("n{i:010}"))).map(drop)))?;
+        let new_songs = start.elapsed();
+        // A fold: a song known by the ids of two rows.
+        let start = std::time::Instant::now();
+        lib.tx(|| {
+            (0..500).try_for_each(|i| {
+                let mut both = known(i);
+                both.ids.insert(Source::Spotify, format!("n{i:010}"));
+                lib.upsert_track(&both).map(drop)
+            })
+        })?;
+        let folds = start.elapsed();
+        assert_eq!(lib.merged_ids()?.len(), (pairs.len() + 500).min(2_000));
+        eprintln!("journal of {pairs_kept}: {:?} a new song, {:?} a fold", new_songs / 1_000, folds / 500);
+    }
+    Ok(())
+}
