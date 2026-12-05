@@ -1,4 +1,5 @@
 import { FolderSimple, Play, Plus, Shuffle, SlidersHorizontal } from '@phosphor-icons/react'
+import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { ArrowLeft } from '../../shared/ui/directional'
 import { artistName } from '../../shared/artistName'
 import { useShallow } from 'zustand/react/shallow'
@@ -439,7 +440,8 @@ export function SearchView() {
     </ul>
   )
   const anySongs = mine.songs.length > 0 || (everywhere && songs.length > 0)
-  const nothing = !busy && adding !== q && !anySongs && !sungMine.length && !videos.length && !others.length && !mine.artists.length && !mine.albums.length && !mine.playlists.length && !identified
+  const blank = adding !== q && !anySongs && !sungMine.length && !videos.length && !others.length && !mine.artists.length && !mine.albums.length && !mine.playlists.length && !identified
+  const nothing = !busy && blank
 
   const all = (
     <div className="flex flex-col gap-8">
@@ -566,6 +568,8 @@ export function SearchView() {
       {q && <HiddenExplicit tracks={filterTracks(clean.hidden, q, 'all')} />}
       {!everywhere && shown === 'songs' ? (
         <TrackTable tracks={lib.songs} empty={tr('No results.')} />
+      ) : busy && !results && blank ? (
+        <LoadingMark />
       ) : (
         <div className="-mx-3 min-h-0 flex-1 overflow-y-auto px-3 pb-8">
           {shown === 'all' && all}

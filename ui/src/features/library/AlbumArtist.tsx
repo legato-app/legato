@@ -1,5 +1,6 @@
-import { Clock, DotsThree, Heart, MicrophoneStage, Play, Plus, Radio, SpinnerGap } from '@phosphor-icons/react'
+import { Clock, DotsThree, Heart, MicrophoneStage, Play, Plus, Radio } from '@phosphor-icons/react'
 import { ArrangePart } from '../../app/ArrangePart'
+import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { CaretLeft } from '../../shared/ui/directional'
 import { PlayingBars, PlayingMark } from '../player/PlayingMark'
 import { artistName } from '../../shared/artistName'
@@ -468,7 +469,7 @@ export function ArtistView({ artist }: { artist: string }) {
         <button onClick={() => setAll(null)} className="mb-2 flex w-fit items-center gap-1 text-xs font-semibold text-ink-2 hover:text-ink">
           <CaretLeft size={11} weight="bold" /> {tr('Back to {artist}', { artist: artistName(artist) })}
         </button>
-        {all === 'mine' ? <TrackTable tracks={shown} empty={tr('No songs.')} /> : <TrackTable tracks={everySong ?? []} empty={everySong ? tr('No songs.') : <SpinnerGap size={20} className="animate-spin" />} />}
+        {all === 'mine' ? <TrackTable tracks={shown} empty={tr('No songs.')} /> : <TrackTable tracks={everySong ?? []} empty={everySong ? tr('No songs.') : <LoadingMark />} />}
       </>
     )
   return (
@@ -480,6 +481,8 @@ export function ArtistView({ artist }: { artist: string }) {
           {blocks[part]}
         </ArrangePart>
       ))}
+      {/* None of their songs here: nothing under the name until YouTube Music's page is in. */}
+      {!shown.length && yt === undefined && <LoadingMark />}
     </div>
   )
 }

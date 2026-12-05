@@ -7,14 +7,18 @@ import { api, type Mix } from '../../shared/api'
 /** Today's mixes; reload after a pref change or reset. */
 export function useMixes() {
   const [mixes, setMixes] = useState<Mix[]>()
+  const [failed, setFailed] = useState(false)
   const reload = useCallback(
     () =>
       api
         .mixes()
         .then(setMixes)
-        .catch((e) => useStore.setState({ error: String(e) })),
+        .catch((e) => {
+          setFailed(true)
+          useStore.setState({ error: String(e) })
+        }),
     [],
   )
   useEffect(() => void reload(), [reload])
-  return { mixes, reload }
+  return { mixes, waiting: !mixes && !failed, reload }
 }

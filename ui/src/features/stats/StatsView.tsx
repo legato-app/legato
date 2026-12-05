@@ -8,6 +8,7 @@ import { trackArt } from '../../shared/art'
 import { formatCount } from '../../shared/format'
 import { tr, trn, dateLocale } from '../../shared/i18n/i18n'
 import { onMenu } from '../../shared/ui/ContextMenu'
+import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { Segmented } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
 import { PageHeader } from '../../shared/ui/PageHeader'
@@ -109,7 +110,13 @@ export function StatsView() {
       {history && <RecapBanner history={history} tracks={tracks} onPlay={playRecap} />}
     </>
   )
-  if (!s) return header
+  if (!s)
+    return (
+      <>
+        {header}
+        <LoadingMark />
+      </>
+    )
   if (!s.ms)
     return (
       <>

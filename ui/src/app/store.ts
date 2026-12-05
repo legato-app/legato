@@ -85,6 +85,8 @@ interface State {
   raw: Lists
   playlists: LibraryPlaylist[]
   playlistTracks: LibraryTrack[]
+  /** The page's playlist just changed and its rows aren't in yet. */
+  playlistReading: boolean
   /** Top bar text. Library pages filter by it while scoped (see pageQuery). */
   query: string
   /** Top bar's "In Songs" token: on, a library page filters as you type; off (Backspace), the bar searches everywhere. */
@@ -212,7 +214,8 @@ export const useStore = create<State>((set, get) => {
   let shown = 0
   function loadPlaylist(id: number) {
     const mine = ++shown
-    return playlistSongs(id).then((playlistTracks) => void (mine === shown && get().view.name === 'playlist' && set({ playlistTracks })), () => {})
+    const read = () => mine === shown && set({ playlistReading: false })
+    return playlistSongs(id).then((playlistTracks) => void (mine === shown && get().view.name === 'playlist' && set({ playlistTracks }), read()), () => void read())
   }
 
   // One library read at a time: each empties Rust's change log, so an answer landing after a newer one would undo it.
@@ -259,7 +262,7 @@ export const useStore = create<State>((set, get) => {
     const raw = get().raw.playlists
     if (view.name === 'playlist' && view.id === ownLiked(raw)?.id) view = { name: 'playlist', id: youtubeLiked(raw)?.id ?? view.id }
     // Another playlist: its rows, not the last one's, while they load.
-    if (view.name === 'playlist' && (get().view.name !== 'playlist' || (get().view as { id: number }).id !== view.id)) set({ playlistTracks: [] })
+    if (view.name === 'playlist' && (get().view.name !== 'playlist' || (get().view as { id: number }).id !== view.id)) set({ playlistTracks: [], playlistReading: true })
     // Leaving the Search page: its text must not filter the next list. Each page gets its token back.
     if (get().view.name === 'search' && view.name !== 'search') set({ query: '' })
     // Back to it: its text again.
@@ -281,6 +284,7 @@ export const useStore = create<State>((set, get) => {
     raw: { playlists: [], orders: {} },
     playlists: [],
     playlistTracks: [],
+    playlistReading: false,
     orders: {},
     query: '',
     scoped: true,

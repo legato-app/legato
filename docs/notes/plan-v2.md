@@ -17,7 +17,9 @@ the order; a line leaves only when it ships or the user drops it.
 - [ ] `S` "Remove from playlist" is always offered when the song is in a playlist: today it is not always there.
 - [x] A loading mark instead of an empty page (the owner, 2026-12-05: « le logo au milieu qui se construit de manière
       fluide comme un liquide, à l'infini jusqu'à ce que ça ait chargé »; on the prototypes: « NICKEL mais un peu plus
-      vif »): the main page area while a page's code loads, after 0.2 s. Seen in the site's demo, not in the real app.
+      vif »): the main page area while a page's code or data loads (library's first read, a playlist, mixes, history,
+      stats, health, search, an artist not in the library, the lyrics panel), after 0.2 s. Seen moving in the site's demo,
+      not in the real app. Home keeps its own skeletons (the owner may choose the mark there).
 - [x] The new logo, Tilted, adopted (the owner, 2026-12-05: yes, with the tile): app, Windows, macOS file, Android,
       website, `docs/design.md` › Logo. Not seen on a real taskbar or phone. Left: the website's rendered pictures
       (landing videos, the Blender scene `scripts/landing/scene.py`) still show the old L.

@@ -5,6 +5,7 @@ import { pageQuery, useStore } from '../../app/store'
 import { api, type LibraryHealth, type LibraryTrack } from '../../shared/api'
 import { tr, trn } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
+import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { LedChip, RoundButton } from '../../shared/ui/controls'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { brokenVideos, forgetBroken } from './broken'
@@ -90,7 +91,7 @@ export function HealthView() {
             </>
           )
         }
-        empty={<p className="text-base text-ink">{busy || tr('Nothing to fix')}</p>}
+        empty={scan ? <p className="text-base text-ink">{tr('Nothing to fix')}</p> : <LoadingMark />}
       />
     </>
   )

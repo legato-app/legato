@@ -1,4 +1,5 @@
 import { Play, Prohibit, ThumbsDown } from '@phosphor-icons/react'
+import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { ArrowRight } from '../../shared/ui/directional'
 import { useMemo, useState } from 'react'
 import { useSettings } from '../../app/settings'
@@ -144,13 +145,23 @@ function DiscoveriesButton() {
 }
 
 export function MixesView() {
-  const { mixes, reload } = useMixes()
+  const { mixes, waiting, reload } = useMixes()
   // The phone: Reset history at the page's foot, by the words on history (a rare action, not under the title).
   const phone = usePhone()
   const discoveries = useSettings((s) => s.settings.lastfmDiscoveries)
+  const header = (
+    <PageHeader kicker={phoneApp ? tr('For you · made on this phone from what you play') : tr('For you · made on this PC from what you play')} title={tr('Mixes')} actions={<>{discoveries && <DiscoveriesButton />}{!phone && <ResetHistory onDone={reload} />}</>} />
+  )
+  if (waiting)
+    return (
+      <>
+        {header}
+        <LoadingMark />
+      </>
+    )
   return (
     <>
-      <PageHeader kicker={phoneApp ? tr('For you · made on this phone from what you play') : tr('For you · made on this PC from what you play')} title={tr('Mixes')} actions={<>{discoveries && <DiscoveriesButton />}{!phone && <ResetHistory onDone={reload} />}</>} />
+      {header}
       <div className="-mx-3 min-h-0 flex-1 overflow-y-auto px-3 pb-6">
         {mixes && mixes.length === 0 && (
           <div className="flex flex-col items-center gap-2 py-16 text-center text-ink-2">
@@ -187,7 +198,7 @@ export function MixesView() {
 }
 
 export function MixView({ id }: { id: string }) {
-  const { mixes, reload } = useMixes()
+  const { mixes, waiting, reload } = useMixes()
   const mix = mixes?.find((m) => m.id === id)
   // Mixes are built from music (crates/core mixes); one marked "not music" since waits in the fold.
   const all = useMixTracks(mix)
@@ -199,7 +210,7 @@ export function MixView({ id }: { id: string }) {
       .setTrackPref(t.id, pref)
       .then(reload)
       .catch((e) => useStore.setState({ error: String(e) }))
-  if (!mixes) return null
+  if (!mixes) return waiting ? <LoadingMark /> : null
   if (!mix) return <p className="py-10 text-center text-ink-2">{tr('This mix isn’t available today.')}</p>
   return (
     <>

@@ -3,6 +3,7 @@ import { ArrangePart } from '../../app/ArrangePart'
 import { artistName } from '../../shared/artistName'
 import { useShallow } from 'zustand/react/shallow'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { usePageParts } from '../../shared/ui/usePageParts'
 import { useSettings } from '../../app/settings'
 import { pageQuery, useStore } from '../../app/store'
@@ -375,7 +376,7 @@ function EditableTitle({ id, name }: { id: number; name: string }) {
 }
 
 export function PlaylistView({ id }: { id: number }) {
-  const { playlists, playlistTracks, playlistSort, setPlaylistSort, stats, seed } = useStore(useShallow(({ playlists, playlistTracks, playlistSort, setPlaylistSort, stats, seed }) => ({ playlists, playlistTracks, playlistSort, setPlaylistSort, stats, seed })))
+  const { playlists, playlistTracks, playlistReading, playlistSort, setPlaylistSort, stats, seed } = useStore(useShallow(({ playlists, playlistTracks, playlistReading, playlistSort, setPlaylistSort, stats, seed }) => ({ playlists, playlistTracks, playlistReading, playlistSort, setPlaylistSort, stats, seed })))
   const query = useStore(pageQuery)
   const playlist = playlists.find((p) => p.id === id)
   const newestFirst = playlist?.newestFirst ?? false
@@ -447,7 +448,7 @@ export function PlaylistView({ id }: { id: number }) {
       <HiddenVideos tracks={hidden} />
       <HiddenExplicit tracks={filterTracks(clean.hidden, query, 'all')} />
       {sharing && <SharePanel id={id} name={playlist.name} onClose={closeShare} />}
-      <TrackTable tracks={shown} sort={playlistSort} onSort={setPlaylistSort} empty={playlist.custom ? tr('Empty playlist: add songs below, or from Songs with the “Add to playlist” button.') : tr('No songs.')} editId={playlist.custom && !query && playlistSort === 'manual' && !clean.hidden.length ? id : undefined} footer={playlist.custom && <SongsThatFit id={id} songs={playlistTracks} />} />
+      <TrackTable tracks={shown} sort={playlistSort} onSort={setPlaylistSort} empty={playlistReading ? <LoadingMark /> : playlist.custom ? tr('Empty playlist: add songs below, or from Songs with the “Add to playlist” button.') : tr('No songs.')} editId={playlist.custom && !query && playlistSort === 'manual' && !clean.hidden.length ? id : undefined} footer={playlist.custom && <SongsThatFit id={id} songs={playlistTracks} />} />
     </>
   )
 }

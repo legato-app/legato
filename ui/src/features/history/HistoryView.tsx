@@ -9,6 +9,7 @@ import { tr, trn, dateLocale } from '../../shared/i18n/i18n'
 import { usePhone } from '../../shared/phone'
 import { onMenu } from '../../shared/ui/ContextMenu'
 import { Cover } from '../../shared/ui/Cover'
+import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { navMenu, trackMenu } from '../menus'
 import { playContext } from '../player/fromLabel'
@@ -105,14 +106,25 @@ export function HistoryView() {
     return date.toLocaleDateString(language, { weekday: 'long', day: 'numeric', month: 'long', year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })
   }
 
+  const header = (
+    <PageHeader
+      title={tr('History')}
+      sub={tr('From what you played in Legato')}
+      actions={!!plays?.length && <ResetHistory onDone={() => load(null)} />}
+      onContextMenu={onMenu(() => navMenu({ name: 'history' }))}
+    />
+  )
+  // No page yet, and one still to come: a failed read leaves `more` false.
+  if (!plays && more)
+    return (
+      <>
+        {header}
+        <LoadingMark />
+      </>
+    )
   return (
     <>
-      <PageHeader
-        title={tr('History')}
-        sub={tr('From what you played in Legato')}
-        actions={!!plays?.length && <ResetHistory onDone={() => load(null)} />}
-        onContextMenu={onMenu(() => navMenu({ name: 'history' }))}
-      />
+      {header}
       {plays && !rows.length && !more && <p className="py-16 text-center text-ink-3">{tr('Nothing played yet. What you listen to shows up here.')}</p>}
       <div ref={scroller} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 pb-8">
         <div role="list" className="relative" style={{ height: virtual.getTotalSize() }}>
