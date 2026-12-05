@@ -2111,7 +2111,9 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
     a month's timeline by day and a year's 12 months (`stats.ts`, `recap.ts`). Done 2026-12-05, not seen in the app.
   - 2 `S` [x] Slide list: `recapSlides` (the 11 slides and what each picture needs), `recapCards` derives today's cards
     from it, unchanged on screen (`recapCards.ts`). Done 2026-12-05, not seen in the app.
-  - 3 `S` Palette and assets: `features/stats/recapPalette.ts`; the grain and the renders in `ui/`.
+  - 3 `S` [x] Palette and assets: `recapPalette.ts` (field, texts, pools, held at 4.5:1), the grain
+    (`scripts/recap-grain.mjs`) and the landing's small note and headphones (`recapAssets.ts`; 512 px renders wait for
+    Blender). Done 2026-12-05, not seen in the app.
   - 4 `M` Story shell: `RecapStory.tsx`, dev only at first (`StatsView.tsx:98-101`).
   - 5 `M` Pictures, the flat parts: `features/stats/story/` (`Meter`, `Rows`, `Figures`, `MonthTiles`, `Emblem`).
   - 6 `M` Objects: `Sleeve`, `Record`, `Coin`, `DisplaySlab`, `MonthWall`, `CardPlane`; the 11 scenes as a table.
