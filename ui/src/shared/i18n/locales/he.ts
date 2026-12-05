@@ -1838,7 +1838,7 @@ const he: Record<string, string> = {
   'Karaoke on / off': 'קריוקי פועל / כבוי',
   'LED': 'LED',
   'Visualizer full screen on / off': 'ויזואליזציה במסך מלא פועלת / כבויה',
-  '← → move the lyrics · Esc leaves': '← → להזזת המילים · Esc ליציאה',
+  '← → move the lyrics · Esc leaves': '\u2066← →\u2069 להזזת המילים · Esc ליציאה',
   'About {n} h left': 'נותרו כ-{n} שע׳',
   'YouTube is limiting searches: next try in {n} s': 'YouTube מגביל חיפושים: הניסיון הבא בעוד {n} שנ׳',
   'YouTube is limiting searches: trying again': 'YouTube מגביל חיפושים: מנסה שוב',

@@ -1838,7 +1838,7 @@ const ar: Record<string, string> = {
   'Karaoke on / off': 'تشغيل / إيقاف الكاريوكي',
   'LED': 'LED',
   'Visualizer full screen on / off': 'تشغيل / إيقاف المصوّر المرئي بملء الشاشة',
-  '← → move the lyrics · Esc leaves': '← → لتحريك الكلمات · Esc للمغادرة',
+  '← → move the lyrics · Esc leaves': '\u2066← →\u2069 لتحريك الكلمات · Esc للمغادرة',
   'About {n} h left': 'يتبقى نحو {n} س',
   'YouTube is limiting searches: next try in {n} s': 'يحدّ YouTube من عمليات البحث: المحاولة التالية بعد {n} ث',
   'YouTube is limiting searches: trying again': 'يحدّ YouTube من عمليات البحث: إعادة المحاولة',
