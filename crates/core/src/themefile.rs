@@ -79,14 +79,16 @@ pub fn pack_small(theme: &Value, picture: Option<&[u8]>) -> Result<Vec<u8>> {
 
 /// JPEG quality of a re-encoded picture: no loss one sees behind a window's panels.
 const JPEG_QUALITY: u8 = 85;
+/// The same for WebP, which packs a few times smaller at it.
+const WEBP_QUALITY: f32 = 85.0;
 /// A picture wider or taller than this is carried as it is, never unfolded in memory.
 const MAX_SIDE: u32 = 8192;
 /// A background longer than this on a side is scaled down to it: as wide as a 1440p window.
 const SHOWN_SIDE: u32 = 2560;
 
-/// The picture at its smallest without losing what a window shows, kept only when smaller: an opaque PNG as a JPEG, it
-/// or a JPEG no longer than `SHOWN_SIDE` (a `tiled` one keeps its size: it repeats at it), a see-through PNG as a
-/// lossless WebP. Anything else, past `MAX_SIDE` or that doesn't decode stays as it is.
+/// The picture at its smallest without losing what a window shows, kept only when smaller: an opaque PNG or a JPEG
+/// longer than `SHOWN_SIDE` re-encoded by `lossy_of` and scaled down to it (a `tiled` one keeps its size: it repeats at
+/// it), a see-through PNG as a lossless WebP. Anything else, past `MAX_SIDE` or that doesn't decode stays as it is.
 fn slimmed(picture: &[u8], tiled: bool) -> Cow<'_, [u8]> {
     let smaller = match image_ext(picture) {
         Some("png") => repacked_png(picture, tiled),
@@ -99,7 +101,7 @@ fn slimmed(picture: &[u8], tiled: bool) -> Cow<'_, [u8]> {
     }
 }
 
-/// An opaque PNG as a JPEG, a see-through one as a lossless WebP. None for an animated or color-profiled one.
+/// An opaque PNG re-encoded with loss, a see-through one as a lossless WebP. None for an animated or color-profiled one.
 fn repacked_png(picture: &[u8], tiled: bool) -> Option<Vec<u8>> {
     // `acTL`: an animated PNG, of which only the first frame would be kept. `iCCP`: a color profile that would be lost.
     if picture.windows(4).any(|chunk| chunk == b"acTL" || chunk == b"iCCP") {
@@ -110,7 +112,7 @@ fn repacked_png(picture: &[u8], tiled: bool) -> Option<Vec<u8>> {
         return lossless_webp(&decoded);
     }
     let too_long = !tiled && decoded.width().max(decoded.height()) > SHOWN_SIDE;
-    jpeg_of(if too_long { scaled_to_shown(decoded) } else { decoded })
+    lossy_of(if too_long { scaled_to_shown(decoded) } else { decoded })
 }
 
 /// None for 16 bits a channel, which WebP can't hold.
@@ -139,7 +141,7 @@ fn long_jpeg_scaled(picture: &[u8]) -> Option<Vec<u8>> {
     let orientation = decoder.orientation().ok()?;
     let mut decoded = DynamicImage::from_decoder(decoder).ok()?;
     decoded.apply_orientation(orientation);
-    jpeg_of(scaled_to_shown(decoded))
+    lossy_of(scaled_to_shown(decoded))
 }
 
 /// Bounds on what a picture can unfold to: the sides here, the memory by the reader's defaults.
@@ -155,10 +157,18 @@ fn scaled_to_shown(picture: DynamicImage) -> DynamicImage {
     picture.resize(SHOWN_SIDE, SHOWN_SIDE, FilterType::Lanczos3)
 }
 
-fn jpeg_of(picture: DynamicImage) -> Option<Vec<u8>> {
+/// The smaller of a JPEG and a lossy WebP. The WebP only if our own decoder reads it back at the same size.
+fn lossy_of(picture: DynamicImage) -> Option<Vec<u8>> {
+    let pixels = picture.into_rgb8();
+    let (width, height) = pixels.dimensions();
     let mut jpeg = Vec::new();
-    JpegEncoder::new_with_quality(&mut jpeg, JPEG_QUALITY).encode_image(&picture.into_rgb8()).ok()?;
-    Some(jpeg)
+    JpegEncoder::new_with_quality(&mut jpeg, JPEG_QUALITY).encode_image(&pixels).ok()?;
+    let webp = webp::Encoder::from_rgb(&pixels, width, height).encode_simple(false, WEBP_QUALITY).ok();
+    let webp = webp.filter(|webp| {
+        let decoded = bounded_reader(webp, ImageFormat::WebP).decode();
+        webp.len() < jpeg.len() && decoded.is_ok_and(|back| back.dimensions() == (width, height))
+    });
+    Some(webp.map_or(jpeg, |webp| webp.to_vec()))
 }
 
 /// Either kind of theme file → theme JSON (still to be checked by the interface) and its picture, if any.
@@ -259,7 +269,7 @@ mod tests {
     }
 
     #[test]
-    fn an_opaque_png_travels_as_a_smaller_jpeg() {
+    fn an_opaque_png_travels_as_the_smaller_of_jpeg_and_webp() {
         // Noise in a gradient: what a PNG packs badly.
         let mut noise = 7u32;
         let pixels = image::RgbaImage::from_fn(128, 128, |x, y| {
@@ -274,8 +284,9 @@ mod tests {
         let carried = |picture: &[u8]| unpack_bytes(&pack_small(&json!({ "name": "Night" }), Some(picture)).unwrap()).unwrap().1.unwrap();
         let opaque = png(&pixels);
         let kept = carried(&opaque);
-        assert_eq!(image_ext(&kept), Some("jpg"));
-        assert!(kept.len() < opaque.len(), "{} against {}", kept.len(), opaque.len());
+        let mut jpeg = Vec::new();
+        JpegEncoder::new_with_quality(&mut jpeg, JPEG_QUALITY).encode_image(&DynamicImage::from(pixels.clone()).into_rgb8()).unwrap();
+        assert!(kept.len() < opaque.len() && kept.len() <= jpeg.len(), "{} against {} and {}", kept.len(), opaque.len(), jpeg.len());
         // The same with a color profile, a real chunk after the header: not a byte changed.
         let mut encoder = ZlibEncoder::new(Vec::new(), Compression::best());
         encoder.write_all(b"a profile").unwrap();
@@ -288,6 +299,24 @@ mod tests {
         assert_eq!(carried(&profiled), profiled);
         // The plain file never re-encodes.
         assert_eq!(unpack(&pack(&json!({}), Some(&opaque)).unwrap()).unwrap().1, Some(opaque));
+    }
+
+    #[test]
+    fn a_photo_like_png_travels_as_a_webp_of_the_same_size() {
+        // Soft shapes with a little grain, as a photo has.
+        let mut noise = 7u32;
+        let photo = image::RgbImage::from_fn(320, 200, |x, y| {
+            noise = noise.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            let grain = (noise >> 16) as u8 % 12;
+            let wave = |value: u32| ((value as f32 / 23.0).sin() * 90.0 + 120.0) as u8 + grain;
+            image::Rgb([wave(x), wave(y), wave(x + y)])
+        });
+        let mut png = Vec::new();
+        photo.write_to(&mut Cursor::new(&mut png), ImageFormat::Png).unwrap();
+        let kept = unpack_bytes(&pack_small(&json!({ "name": "Night" }), Some(&png)).unwrap()).unwrap().1.unwrap();
+        let back = image::load_from_memory(&kept).unwrap();
+        assert_eq!((image_ext(&kept), back.width(), back.height()), (Some("webp"), 320, 200));
+        assert!(kept.len() < png.len(), "{} against {}", kept.len(), png.len());
     }
 
     #[test]
@@ -349,7 +378,7 @@ mod tests {
         let opaque = wide_png(3000, 255);
         let scaled = carried(json!({ "background": { "fit": "cover" } }), &opaque);
         let decoded = image::load_from_memory(&scaled).unwrap();
-        assert_eq!((image_ext(&scaled), decoded.width(), decoded.height()), (Some("jpg"), SHOWN_SIDE, 55));
+        assert_eq!((image_ext(&scaled), decoded.width(), decoded.height()), (Some("webp"), SHOWN_SIDE, 55));
         // A tile repeats at its own size.
         let tiled = carried(json!({ "background": { "fit": "tile" } }), &opaque);
         assert_eq!(image::load_from_memory(&tiled).unwrap().width(), 3000);
@@ -378,7 +407,7 @@ mod tests {
         };
         let long = wide_jpeg(3000, None);
         let scaled = carried(json!({}), &long);
-        assert_eq!((image_ext(&scaled), sides(&scaled)), (Some("jpg"), (SHOWN_SIDE, 55)));
+        assert_eq!((image_ext(&scaled), sides(&scaled)), (Some("webp"), (SHOWN_SIDE, 55)));
         assert!(scaled.len() < long.len(), "{} against {}", scaled.len(), long.len());
         // EXIF orientation 6 (a quarter turn): "Exif", a TIFF header, one tag.
         let exif = b"Exif\0\0MM\0\x2a\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0";

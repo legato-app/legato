@@ -24,3 +24,17 @@ ignore-dev-dependencies = true
 
 # Own crates (publish = false): covered by LICENSE.
 private = { ignore = true }
+
+# The crate says MIT (its Rust wrapper); the C it compiles in is libwebp: BSD-3-Clause, with Google's patent grant.
+[libwebp-sys.clarify]
+license = "MIT AND BSD-3-Clause"
+
+[[libwebp-sys.clarify.files]]
+path = "vendor/COPYING"
+license = "BSD-3-Clause"
+checksum = "5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf"
+
+[[libwebp-sys.clarify.files]]
+path = "vendor/PATENTS"
+license = "BSD-3-Clause"
+checksum = "cc3273e0694ea5896145e0677699b53471b03ea43021ddc50e7923fbb9f5023c"
