@@ -2,7 +2,7 @@ import { Camera, ClipboardText, Desktop, DeviceMobile, FolderPlus, ListPlus, Mag
 import { useSettings } from '../../app/settings'
 import { ArrowRight } from '../../shared/ui/directional'
 import { open } from '@tauri-apps/plugin-dialog'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useStore } from '../../app/store'
 import { api, type Track } from '../../shared/api'
@@ -23,6 +23,7 @@ import { MUSIC_REFUSED, phoneFolders } from './phoneMusic'
 import { AppleConnect } from './AppleConnect'
 import { AppFileImport } from './AppFileImport'
 import { SpotifyConnect } from './SpotifyConnect'
+import { useWatchedFolders } from './useWatchedFolders'
 import { offered } from '../../shared/liteCuts'
 
 export const FIELD = 'h-9 min-w-0 rounded-md border border-line bg-raised px-3 text-[0.8125rem] placeholder:text-ink-3'
@@ -188,24 +189,8 @@ export function FromPc({ onLeave }: { onLeave?: () => void }) {
 
 /** Watched folder added right here (Settings › Sources lists and removes them). Also in the welcome (WaysIn). */
 export function AddFolder() {
-  const refresh = useStore((s) => s.refresh)
-  const [folders, setFolders] = useState<string[]>([])
-  const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    api.localFolders().then(setFolders, () => {})
-  }, [])
-  const watch = async (added: string[]) => {
-    setBusy(true)
-    try {
-      await api.setLocalFolders([...folders, ...added])
-      setFolders(await api.localFolders())
-      await refresh()
-    } catch (e) {
-      useStore.setState({ error: String(e) })
-    } finally {
-      setBusy(false)
-    }
-  }
+  const { folders, busy, run } = useWatchedFolders()
+  const watch = (added: string[]) => run(() => api.setLocalFolders([...folders, ...added]))
   const add = async () => {
     const dir = await open({ directory: true, title: tr('Music folder') })
     if (typeof dir === 'string' && !folders.includes(dir)) await watch([dir])
@@ -230,29 +215,15 @@ export function AddFolder() {
  * its Music and Download folders watched (Settings › Accounts › Local files lists and removes them). Also in the welcome.
  */
 export function PhoneMusic() {
-  const { refresh, tracks } = useStore(useShallow(({ refresh, tracks }) => ({ refresh, tracks })))
-  const [folders, setFolders] = useState<string[]>([])
-  const [busy, setBusy] = useState(false)
+  const tracks = useStore((s) => s.tracks)
+  const { folders, busy, run } = useWatchedFolders()
   const [refused, setRefused] = useState(false)
   const files = tracks.filter((t) => t.ids.local).length
-  useEffect(() => {
-    api.localFolders().then(setFolders, () => {})
-  }, [])
   const find = async () => {
     const phone = await phoneFolders()
     setRefused(!phone)
-    if (!phone) return
-    setBusy(true)
-    try {
-      // Watched already: scanned again as they are (a folder removed in Settings stays out).
-      await (folders.length ? api.rescanLocal() : api.setLocalFolders(phone))
-      setFolders(await api.localFolders())
-      await refresh()
-    } catch (e) {
-      useStore.setState({ error: String(e) })
-    } finally {
-      setBusy(false)
-    }
+    // Watched already: scanned again as they are (a folder removed in Settings stays out).
+    if (phone) await run(() => (folders.length ? api.rescanLocal() : api.setLocalFolders(phone)))
   }
   return (
     <Card icon={DeviceMobile} title={tr('Music on this phone')} sub={tr('MP3, FLAC, WAV, OGG, M4A in your Music and Download folders. Linked to your YouTube and Spotify tracks and played first, gapless.')}>

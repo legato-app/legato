@@ -8,6 +8,7 @@ import { DiscordAccount } from './DiscordAccount'
 import { FoundFolders } from '../add/FoundFolders'
 import { AppleImport } from '../add/AppleConnect'
 import { openAppInfo } from '../add/phoneMic'
+import { useWatchedFolders } from '../add/useWatchedFolders'
 import { MUSIC_REFUSED, phoneFolders, withPhone } from '../add/phoneMusic'
 import { SpotifyImport } from '../add/SpotifyConnect'
 import { useScan } from '../library/scanProgress'
@@ -705,29 +706,15 @@ function ServerRow() {
 
 /** Music folders: scanned with tags, linked to tracks already known from other services. A phone's: its Music and Download. */
 function LocalFolders() {
-  const { refresh, tracks } = useStore(useShallow(({ refresh, tracks }) => ({ refresh, tracks })))
-  const [folders, setFolders] = useState<string[]>([])
-  const [busy, setBusy] = useState(false)
+  const tracks = useStore((s) => s.tracks)
+  const { folders, busy, run } = useWatchedFolders()
   const [refused, setRefused] = useState(false)
   const reading = useScan((s) => s.progress)
   const files = tracks.filter((t) => t.ids.local).length
-  useEffect(() => void api.localFolders().then(setFolders), [])
   const { booksPage, bookFolders } = useSettings(useShallow(({ settings }) => ({ booksPage: settings.booksPage, bookFolders: settings.bookFolders })))
   const updateSettings = useSettings((s) => s.update)
   const markBooks = (folder: string) => updateSettings({ bookFolders: bookFolders.includes(folder) ? bookFolders.filter((x) => x !== folder) : [...bookFolders, folder] })
 
-  const run = async (fn: () => Promise<unknown>) => {
-    setBusy(true)
-    try {
-      await fn()
-      setFolders(await api.localFolders())
-      await refresh()
-    } catch (e) {
-      useStore.setState({ error: String(e) })
-    } finally {
-      setBusy(false)
-    }
-  }
   // Phone: Android's permission first (its dialog the first time); a scan it can't read would empty the folders' songs.
   const allowed = async (fn: (phone: string[]) => Promise<unknown>) => {
     const phone = await phoneFolders()
