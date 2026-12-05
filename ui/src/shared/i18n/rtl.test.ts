@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest'
 import { arrowStep, isRtl } from './i18n'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
-// The player bar, the seek bar and the visualizers keep their physical sides, as media controls do in every language.
-const KEPT = [join(ROOT, 'features', 'player', 'PlayerBar.tsx'), join(ROOT, 'features', 'player', 'Progress.tsx'), join(ROOT, 'features', 'viz')]
+// The player bar and the seek bar keep their physical sides, as media controls do in every language.
+const KEPT = [join(ROOT, 'features', 'player', 'PlayerBar.tsx'), join(ROOT, 'features', 'player', 'Progress.tsx')]
 
 function tsx(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -94,6 +94,9 @@ function physicalSides(kept: Record<string, string[]>, sidesOf: (line: string) =
   return { found, unused: [...unused] }
 }
 
+// Tailwind's `rtl:` / `ltr:` variants. Not the `[&:dir(rtl)]:` form: its parenthesis closes before the colon.
+const PAGE_VARIANT = /(?<![\w-])(?:rtl|ltr):(?=[\w[!*-])/
+
 describe('right-to-left layout', () => {
   it('only Arabic and Hebrew are written right to left', () => {
     expect(['ar', 'he'].every(isRtl)).toBe(true)
@@ -110,6 +113,13 @@ describe('right-to-left layout', () => {
     const lines = joinStyles('<div\n  style={{\n    top: 0,\n    left: at.x,\n  }}\n/>\n').split('\n')
     expect(lines.flatMap(styledSides)).toHaveLength(1)
     expect(lines).toHaveLength(7)
+  })
+
+  it('files whose sides are kept use no variant that follows the page’s direction', () => {
+    // `rtl:` is also true under the page's `dir="rtl"`, so it fires inside a `dir="ltr"` island.
+    expect(['hover:rtl:origin-right', 'ltr:-ml-1', '[&:dir(rtl)]:origin-right', '{ rtl: true }'].map((text) => PAGE_VARIANT.test(text))).toEqual([true, true, false, false])
+    const found = KEPT.filter((file) => PAGE_VARIANT.test(readFileSync(file, 'utf8')))
+    expect(found, 'rtl: / ltr: match the page, not a dir island: write [&:dir(rtl)]: instead').toEqual([])
   })
 
   it('nothing sets a physical side from a style, but the lines kept with their reason', () => {
