@@ -2852,7 +2852,7 @@ const pl: Record<string, string> = {
   'New to you': 'Nowość dla ciebie',
   '{n} new artist': 'Nowi wykonawcy: {n}',
   '{n} new artists': 'Nowi wykonawcy: {n}',
-  'You stayed longest with {artist}.': 'Najdłużej towarzyszył ci {artist}.',
+  'You stayed longest with {artist}.': 'Najdłużej w twoich słuchawkach: {artist}.',
   'First heard in {month}': 'Pierwszy odsłuch: {month}',
 }
 

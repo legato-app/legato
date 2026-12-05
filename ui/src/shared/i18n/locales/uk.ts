@@ -2846,13 +2846,13 @@ const uk: Record<string, string> = {
   'A day, on average': 'У середньому за день',
   'Your biggest day': 'Твій наймузичніший день',
   'Month by month': 'Місяць за місяцем',
-  'The song you played most, each month.': 'Пісня, яку ти вмикав найчастіше, щомісяця.',
+  'The song you played most, each month.': 'Найчастіша пісня кожного місяця.',
   'Your music, hour by hour.': 'Твоя музика, година за годиною.',
   'Your day of the week': 'Твій день тижня',
   'New to you': 'Нове для тебе',
   '{n} new artist': 'Нових виконавців: {n}',
   '{n} new artists': 'Нових виконавців: {n}',
-  'You stayed longest with {artist}.': 'Найдовше з тобою був {artist}.',
+  'You stayed longest with {artist}.': 'Найдовше у твоїх навушниках: {artist}.',
   'First heard in {month}': 'Перше прослуховування: {month}',
 }
 

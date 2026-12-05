@@ -2846,13 +2846,13 @@ const ru: Record<string, string> = {
   'A day, on average': 'В среднем за день',
   'Your biggest day': 'Твой самый музыкальный день',
   'Month by month': 'Месяц за месяцем',
-  'The song you played most, each month.': 'Песня, которую ты включал чаще всего, в каждом месяце.',
+  'The song you played most, each month.': 'Самая частая песня каждого месяца.',
   'Your music, hour by hour.': 'Твоя музыка, час за часом.',
   'Your day of the week': 'Твой день недели',
   'New to you': 'Новое для тебя',
   '{n} new artist': 'Новых исполнителей: {n}',
   '{n} new artists': 'Новых исполнителей: {n}',
-  'You stayed longest with {artist}.': 'Дольше всего с тобой был {artist}.',
+  'You stayed longest with {artist}.': 'Дольше всего в твоих наушниках: {artist}.',
   'First heard in {month}': 'Первое прослушивание: {month}',
 }
 
