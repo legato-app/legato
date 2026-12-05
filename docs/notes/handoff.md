@@ -10,8 +10,7 @@ changes; older versions are in git. Updated 2026-12-05.
 - **Beta v1.2.760** (2026-12-03, from `a821f7bb`, tag `v1.2.760`) is on `origin/master`. `check`, `release`, `pages`
   and CodeQL are green on `a821f7bb`.
 - **Not pushed**: the local commits above `a821f7bb` on `platforms` (`git log a821f7bb..platforms`). None is in a
-  release, and none is tried in the running app or on a phone. Opus reviewed up to `98fdddb4` (all GO, read not run).
-  Not reviewed yet: `8b1369e5` to `5c98a871`.
+  release, and none is tried in the running app or on a phone. Opus reviewed up to `5c98a871` (all GO, read not run).
 - **Recap as a story** (plan-v2, `L`, ticked): eleven slices, `882986a0` to `4ee671f8`, all in `ui/`. Seen in the web
   demo only. Its departures from `docs/design.md` and three open choices wait for the owner's word.
 - **Local, in those commits**: the Local files PC half (`8af89394`); the shared-playlist password (`ed506a05`,
@@ -53,7 +52,8 @@ changes; older versions are in git. Updated 2026-12-05.
   and `:48`). Dependabot's merges are in Beta: `abe2a71b` (actions/cache 4 to 6), `6fd11cc2` (the site group),
   `9fc48b5e` (the app group), and the merges `54e1d7e6`, `443d4cf0`, `09608b7a`. The rust group's local half is
   `84a5ed94` to `13f632b2` (patch updates, rquickjs 0.15, qrcode 0.15, mdns-sd 0.22, windows-sys 0.101); notify,
-  zbus and windows stay for the owner. The new licences are not checked here (cargo-deny is not installed).
+  zbus and windows stay for the owner. Their licences were read from the registry, all on `deny.toml`'s list
+  (cargo-deny itself not run). mdns-sd 0.22 fails at start when no network socket binds: the devices page shows it.
 - **Open pull requests, not merged**: `legato-app/legato#38` (Dependabot, the rust group; 4 of its 8 checks failed
   when last read, cause not looked at) and `legato-app/legato#39` (cookie 0.18.2 to 0.18.3; the fix is local,
   `01b15f8a`).
@@ -70,8 +70,8 @@ changes; older versions are in git. Updated 2026-12-05.
    step (plan-v2, `M` line). Then `.ltheme` smaller still (`S`).
 5. **Still open from the first batch**: the restore after "back in the app" (once the measurement is read); the
    History playlist-id reuse and its performance on a big library.
-6. **The rust group, after a push**: CI's `licenses` check tells whether the new dependencies' licences pass
-   (cargo-deny is not installed here).
+6. **The rust group, after a push**: CI's `licenses` check confirms the new dependencies' licences (read by hand
+   here, cargo-deny not installed).
 7. **The next Beta**: count the lines ticked since v1.2.760 (`workflow.md`, Push: 30 points). Linux state -1 is
    accepted as a known problem (the owner, 2026-12-01), but the build is tried in the Linux Mint VM first. The push
    itself still needs the owner's word.
