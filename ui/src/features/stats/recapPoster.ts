@@ -12,6 +12,16 @@ const letters = (word: string) => [...word].length
 const linesTaken = (words: string[], width: number) =>
   words.reduce(([lines, used], word) => (used + 1 + letters(word) > width ? [lines + 1, letters(word)] : [lines, used + 1 + letters(word)]), [1, -1])[0]
 
+/** How many letters a line must hold for the words to stand in `lines` lines: at least the longest word's. */
+function lineLetters(words: string[], lines: number): number {
+  let width = Math.max(1, ...words.map(letters))
+  while (linesTaken(words, width) > lines) width++
+  return width
+}
+
+/** The same rule for a box measured in pixels (a card's canvas). */
+export const titlePixels = (title: string, cap: number, boxWidth: number, lines = 2) => Math.min(cap, boxWidth / (LETTER_WIDTH * lineLetters(title.split(' '), lines)))
+
 /**
  * The format's `cap`, or less so the title fits its box in `lines` lines (the longest word's width when that is
  * enough) and a low window. In `cqw`: the box is a size container. Words are cut at normal spaces only, so a pair held by a no-break space counts
@@ -19,8 +29,7 @@ const linesTaken = (words: string[], width: number) =>
  */
 export function posterSize(title: string, cap: number, lines = 2): string {
   const words = title.split(' ')
-  let width = Math.max(1, ...words.map(letters))
-  while (linesTaken(words, width) > lines) width++
+  const width = lineLetters(words, lines)
   return `min(${cap}px, ${(100 / (LETTER_WIDTH * width)).toFixed(2)}cqw, ${(HEIGHT_SHARE / linesTaken(words, width)).toFixed(2)}vh)`
 }
 
