@@ -146,7 +146,9 @@ export function recapSlides(r: Recap, playlists: Playlists = []): RecapCard[] {
   const [newcomer, ...newcomers] = s.newArtistsRanked
   // With nothing heard before, every artist is new: nothing to tell.
   if (s.heardBefore && s.newArtists >= 3) {
-    const rows = newcomers.slice(0, 3).map((a) => ({ track: a.item.cover, title: artistName(a.item.name), sub: tr('First heard in {month}', { month: new Date(a.firstPlay).toLocaleDateString(locale(), { month: 'long' }) }), value: hours(a.ms), round: true }))
+    // Three coins: the cover's and two rows. In a month's recap every first play is in that month: not said.
+    const firstHeard = (at: number) => (r.span.month === null ? tr('First heard in {month}', { month: monthName(r.span.year, new Date(at).getMonth(), 'long') }) : undefined)
+    const rows = newcomers.slice(0, 2).map((a) => ({ track: a.item.cover, title: artistName(a.item.name), sub: firstHeard(a.firstPlay), value: hours(a.ms), round: true }))
     slides.push({ id: 'discoveries', scene: 'discoveries', kicker: tr('New to you'), title: trn(s.newArtists, '{n} new artist', '{n} new artists'), sub: tr('You stayed longest with {artist}.', { artist: artistName(newcomer.item.name) }), cover: newcomer.item.cover, rows })
   }
   const [name, why] = PERSONALITY[r.personality]

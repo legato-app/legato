@@ -61,6 +61,9 @@ describe('stats', () => {
       ['Daft Punk', 1, 400_000, at(3) * 1000],
     ])
     expect(s.newArtists).toBe(2)
+    // An artist only skipped isn't new; one skipped, then heard, is first heard when listened.
+    const skipped = statsOf([play(3, 3, 0), play(1, 2, 0), play(1, 1)], tracks, '4w', now)
+    expect([skipped.newArtists, skipped.newArtistsRanked.map((a) => [a.item.name, a.firstPlay])]).toEqual([1, [['Daft Punk', at(1) * 1000]]])
     expect([s.heardBefore, statsOf(history.slice(1), tracks, '4w', now).heardBefore]).toEqual([true, false])
     const none = statsOf([], tracks, 'all', now)
     expect([none.daysWithMusic, none.biggestDayStart, none.newArtistsRanked]).toEqual([0, null, []])

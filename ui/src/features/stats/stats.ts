@@ -55,7 +55,7 @@ export interface Stats {
   /** Days in a row with listening: the longest in the period, and the one running today. */
   bestStreak: number
   streak: number
-  /** Artists first heard in this period (none before it in the history). */
+  /** Artists first heard in this period (none before it in the history); one only skipped (0 ms) isn't heard. */
   newArtists: number
   /** The same artists, the longest listened first. */
   newArtistsRanked: NewArtist[]
@@ -134,7 +134,7 @@ export function statsOf(history: Play[], tracks: LibraryTrack[], period: Period,
     add(songs as Map<string | number, Ranked<LibraryTrack>>, t.id, t)
     const name = primaryArtist(t.artist)
     // The history is oldest first: the first seen is the first play.
-    if (!firstPlays.has(name)) firstPlays.set(name, at)
+    if (p.listenedMs > 0 && !firstPlays.has(name)) firstPlays.set(name, at)
     const a = add(artists as Map<string | number, Ranked<{ name: string; cover: LibraryTrack }>>, name, { name, cover: t })
     if (!a.item.cover.art && t.art) a.item.cover = t
     if (t.album) {
@@ -170,7 +170,7 @@ export function statsOf(history: Play[], tracks: LibraryTrack[], period: Period,
     if (i >= 0) timeline[i] += p.listenedMs
   }
   const newArtistsRanked = [...artists]
-    .filter(([name]) => !seenBefore.has(name))
+    .filter(([name, artist]) => !seenBefore.has(name) && artist.ms > 0)
     .map(([name, artist]) => ({ ...artist, firstPlay: firstPlays.get(name) ?? 0 }))
     .sort((a, b) => b.ms - a.ms || b.listens - a.listens)
   // A tie: the earliest day.

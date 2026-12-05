@@ -115,6 +115,16 @@ describe('recap', () => {
       ['Kavinsky', 'First heard in February', '30 min', undefined],
       ['Massive Attack', 'First heard in March', '30 min', undefined],
     ])
+    // Four new artists in one month: three coins all the same, no month said.
+    const five = [...more, t(5, 'Veridis Quo', 'Justice')]
+    const april = recapSlides(recapOf([play(3, 0, 1), play(1, 3, 1), play(2, 3, 2), play(4, 3, 3), play(5, 3, 4)], five, { year: 2026, month: 3 })).find((s) => s.id === 'discoveries')!
+    expect([april.title, april.rows?.map((r) => [r.title, r.sub])]).toEqual([
+      '4 new artists',
+      [
+        ['Kavinsky', undefined],
+        ['Massive Attack', undefined],
+      ],
+    ])
     expect(slide('habits').figures?.map((f) => f.label)).toEqual(['Your day of the week', 'Days in a row'])
   })
 
