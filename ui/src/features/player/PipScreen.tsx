@@ -139,7 +139,8 @@ function SungLine() {
   if (!synced) return null
   // A line shows a moment early, as in the lyrics panel; before the first one, its row waits empty.
   const i = lineAt(synced, pos + 200)
-  return <p className="h-6 shrink-0 truncate px-3 text-center text-xs/6 font-medium text-ink-2">{i >= 0 ? synced[i].text : ''}</p>
+  // The song's own direction, as in the lyrics panel.
+  return <p dir="auto" className="h-6 shrink-0 truncate px-3 text-center text-xs/6 font-medium text-ink-2">{i >= 0 ? synced[i].text : ''}</p>
 }
 
 /** The song's progress, a line between the picture and the strip: ~400 steps a song, not 60 fps. */
