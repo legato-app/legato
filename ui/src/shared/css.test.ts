@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanCss } from './css'
+import { BRAND_GUARD, cleanCss } from './css'
 
 describe('cleanCss', () => {
   it('holds when a removal joins banned pieces back', () => {
@@ -41,5 +41,14 @@ describe('cleanCss', () => {
   it('gives nothing for text that never settles', () => {
     const nested = '@im'.repeat(50) + '@import;' + 'port;'.repeat(50)
     expect(cleanCss(nested)).toBe('')
+  })
+})
+
+
+describe('BRAND_GUARD', () => {
+  // The mark alone: other icons inside a guarded box (a toast, the arrange bar, the recap story) keep their colour.
+  it('holds the colour of Legato’s name and mark, and of nothing else', () => {
+    const coloured = BRAND_GUARD.split('\n').filter((rule) => /[{;] color:/.test(rule))
+    expect(coloured.map((rule) => rule.match(/data-brand-\w+/)?.[0])).toEqual(['data-brand-name', 'data-brand-mark'])
   })
 })
