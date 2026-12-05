@@ -2104,9 +2104,10 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
 - [x] `M` Playlist covers: Split, Stack, Strips and Colour aura beside the grid (the owner, 2026-11-29). Seen in the browser demo, not in the app.
 - [ ] `S` Share page: no covers and no player yet (covers would load from YouTube's host for the visitor).
 - [x] `S` Stats recap cards. Ticked 2026-11-18 (lot 63, audit of the line): the recap shipped (`812a8d96` a year or a month as cards to share, `d725d9fe` the profile card; `features/stats/RecapView.tsx`, `recapCards.ts`, `recapDraw.ts`, tested in `recap.test.ts`). What the line still asked is a try by hand (the card from the web page, the QR's look and size): Check live.
-- [ ] `L` Recap as a story: a full-screen story of the year or the month, in `ui/` only (no Rust, no IPC, no schema,
-      no new host). Design chosen by the owner 2026-12-04: take 1, flat vivid colours, light and dark. Waits for the
-      owner's go and their word on the departures from `docs/design.md`; details in the private notes.
+- [x] `L` Recap as a story: a full-screen story of the year or the month, in `ui/` only (no Rust, no IPC, no schema,
+      no new host). Design chosen by the owner 2026-12-04: take 1, flat vivid colours, light and dark. Built 2026-12-05:
+      seen in the web demo only, not in the app nor on a phone. The owner's word on the departures from
+      `docs/design.md` (listed there, "Recap story") is pending.
   - 1 `S` [x] Recap data: `statsOf` (days with music, the biggest one, the new artists ranked), `Recap.biggestDay`,
     a month's timeline by day and a year's 12 months (`stats.ts`, `recap.ts`). Done 2026-12-05, not seen in the app.
   - 2 `S` [x] Slide list: `recapSlides` (the 11 slides and what each picture needs), `recapCards` derives today's cards
@@ -2138,8 +2139,9 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
     right-click one; the story is in every build; the old recap (`RecapView.tsx`, its picture and cards) is gone. Done
     2026-12-05, seen in the web demo (ready, under an hour, none, a recap with an empty period; the story opened for the
     year and a month; dark and light, 1280 × 800 and 375 × 812), not in the app.
-  - 11 `S` Finish: right-click menu (`features/menus.tsx`), Android Back, the website demo's history
-    (`site/demo/data.ts`), a "Recap story" paragraph in `docs/design.md`.
+  - 11 `S` [x] Finish: the story's right-click menu (`recapStoryMenu`), Android Back (`holdLayer`), the website demo's
+    history long enough for every slide (`site/demo/data.ts`), "Recap story" in `docs/design.md`. Done 2026-12-05, seen
+    in the web demo, not in the app nor on a phone.
 - [x] `M` Whole-app security pass (for Opus): read-only pass done 2026-11-28, fixes landed; details in the owner's private notes. Not tried for real.
 - [ ] `S` Signed-out YouTube search: check it on the owner's PC; if it still fails, read the error under the search.
 - [ ] `S` Settings labels: review the descriptions' length and read the labels in the app in every language; the JSX per group is optional.

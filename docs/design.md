@@ -261,6 +261,41 @@ of the first covers' colours, the playlist's name on it from 120 px: the one gra
 Small sizes show the first cover where a layout can't be told apart (Split under 24 px, Stack and Strips under 32 px).
 A layout is saved over the grid, in its own synced row (`cover_layouts`), so an older version shows the grid.
 
+## Recap story
+
+Stats › the banner's Play recap (`ui/src/features/stats/RecapStory.tsx`): a year or a month as full-window slides over
+the app, ending on a slide that saves or copies one of them as a picture. Counted and drawn on the device; nothing is
+sent.
+
+- **Field:** one flat colour from the hue of the slide's cover (blue-grey without one), two pools of light, grain
+  (`recapPalette.ts`; both texts stay at 4.5:1 or more wherever light and grain fall, tested).
+- **Objects:** sleeves, records, coins, an LED display (a meter or an emblem), a wall of months, two rendered pictures
+  (a gold note, headphones), standing on a shared lean (`story/scenes.ts`: one table for the screen and the cards).
+- **Title:** a poster in Roboto Black, as large as its words and the window allow (`recapPoster.ts`).
+- **Motion:** a slide moves on after 6 s, its copy and lights come in, its objects float. Animations off, or Windows'
+  animation effects off: nothing moves on by itself and nothing floats.
+- **Controls:** arrows, Space and Esc; on a touch screen a tap goes on (back in the first third) and a held finger
+  pauses. Share and Close are always in sight, Pause while it can move; right-click has them too; Android Back closes.
+- **Cards:** the same field, title and objects on a canvas (`recapDraw.ts`), story (9:16) or square, light or dark.
+
+Where it departs from the rest of this document, **waiting for the owner's word** (neither accepted nor refused). Each
+is inside the story and its cards only:
+
+1. Two pools of light on a surface (here: no gradients on surfaces).
+2. A texture, the grain.
+3. A cover's colour on a whole screen, more saturated than `tintPalette`, with the second text in that hue.
+4. Type above Display XL: titles up to 280 px on a PC, 132 on a phone, 256 on a card.
+5. Depth: sheens, edges and ground shadows on objects.
+6. A loop: the 6 s float.
+7. Rendered pictures in the app (from the website's 3D scene).
+8. A cover's vivid colour on data marks: lit LEDs, record labels, emblem dots.
+9. Text on a leaning plane: the wall of months.
+10. More motion than the app's: slides that move on by themselves, lighting sequences.
+11. Controls not drawn on a touch screen: tap to go on or back, hold to pause (a line says so once).
+12. The Stats header's recap button became a banner in the page.
+
+Also open: moving on by itself or by hand, silent or with sound, the banner only or a Home card too.
+
 ## Shape, icons, motion
 
 - Radius: 4 covers, 6 rows and tiles, 8 panels and cards, pill for buttons, chips and search, round for the play
