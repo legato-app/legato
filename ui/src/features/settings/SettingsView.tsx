@@ -1,14 +1,11 @@
 import { ShortcutsSection } from './ShortcutsSection'
-import { ArrowCounterClockwise, ArrowSquareOut, ArrowsClockwise, CaretDown, Check, Database, Devices, Fingerprint, GearSix, SquaresFour, Info, Keyboard, MagnifyingGlass, PaintBrush, Plugs, Plus, ShieldCheck, SpeakerHigh } from '@phosphor-icons/react'
-import { openUrl } from '@tauri-apps/plugin-opener'
+import { ArrowCounterClockwise, ArrowsClockwise, CaretDown, Check, Database, Devices, Fingerprint, GearSix, SquaresFour, Info, Keyboard, MagnifyingGlass, PaintBrush, Plugs, Plus, ShieldCheck, SpeakerHigh } from '@phosphor-icons/react'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSettings } from '../../app/settings'
 import { useStore, type SettingsSection } from '../../app/store'
-import { api, type Contact, type Storage } from '../../shared/api'
+import { api, type Storage } from '../../shared/api'
 import { pickFile, saveFile } from '../../shared/files'
-import { formatBytes, formatCount, timeAgo } from '../../shared/format'
-import { PRIVACY_PAGE } from '../../shared/links'
-import { byVia, countText, VIA_LABELS, WHY_LABELS } from './privacy'
+import { formatBytes } from '../../shared/format'
 import { NAV_LABEL, withHidden } from '../sidebar/navHidden'
 import { ACCENTS, ADAPTIVE_LEVELS, COLUMNS, NAV_ITEMS, COVER_CACHE_MB, DEFAULTS, DJ_FRESH, DJ_GAPS, VIZ_BANDINGS, VIZ_COLORMAPS, VIZ_COLORS, VIZ_FACES, VIZ_GRADIENTS, VIZ_PRESET_COLORS, VIZ_WEIGHTINGS, type AdaptiveLevel, type Alarm, type Column, type Settings } from '../../shared/theme/theme'
 import { Button } from '../../shared/ui/Button'
@@ -49,6 +46,7 @@ import { isCutSection, offered } from '../../shared/liteCuts'
 import { mergedChanges } from '../syncmode/merged'
 import { PageOf, Group, Row } from './SettingsRows'
 import { ShieldSection } from './ShieldSection'
+import { PrivacySection } from './PrivacySection'
 
 const ICONS: Record<Category, ReactNode> = {
   general: <GearSix size={15} />,
@@ -337,48 +335,6 @@ function Appearance() {
           })}
         </div>
       </Group>
-    </div>
-  )
-}
-
-/** Every host talked to today (music_core::netlog), refreshed while open. */
-function PrivacySection() {
-  const [contacts, setContacts] = useState<Contact[] | null>(null)
-  useEffect(() => {
-    const tick = () => api.netToday(-new Date().getTimezoneOffset() * 60).then(setContacts, () => setContacts([]))
-    void tick()
-    const id = setInterval(tick, 3000)
-    return () => clearInterval(id)
-  }, [])
-  const groups = byVia(contacts ?? [])
-  return (
-    <div className="flex max-w-190 flex-col gap-6">
-      <div className="flex flex-col items-start gap-3">
-        <p className="text-[0.8125rem] text-ink-2">{tr('Every host Legato talked to today, and why: the app itself, its windows (YouTube’s player, sign-in pages) and plugins. Kept in memory on this PC only.')}</p>
-        <Button variant="ghost" onClick={() => void openUrl(PRIVACY_PAGE).catch(() => {})}>
-          <ArrowSquareOut size={14} /> {phoneApp ? tr('What leaves your phone') : tr('What leaves your PC')}
-        </Button>
-      </div>
-      {contacts && !groups.length && <p className="text-[0.8125rem] text-ink-2">{tr('Nothing yet today.')}</p>}
-      {groups.map((g) => (
-        <Group key={g.via} title={VIA_LABELS[g.via]} count={g.rows.length}>
-          <div className="divide-y divide-line rounded-xl border border-line bg-raised">
-            {g.rows.map((c) => (
-              <div key={c.host + c.why} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 px-4 py-2.5 text-[0.8125rem]">
-                <span title={c.host} className="truncate font-mono">
-                  {c.host}
-                </span>
-                <span className="text-end text-ink-2 tabular-nums">{countText(c)}</span>
-                <span className="truncate text-ink-2">
-                  {tr(WHY_LABELS[c.why])}
-                  {c.blocked > 0 && ` · ${tr('Blocked: {n}', { n: formatCount(c.blocked) })}`}
-                </span>
-                <span className="text-end text-xs text-ink-3">{timeAgo(c.last)}</span>
-              </div>
-            ))}
-          </div>
-        </Group>
-      ))}
     </div>
   )
 }
