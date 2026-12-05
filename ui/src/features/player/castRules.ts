@@ -37,7 +37,7 @@ export function hear(before: Heard, status: CastStatus, now: number): [Heard, 'o
 }
 
 /** The song after the one cast, as the queue plays it (repeat one: itself), and whether it can be cast. Null: the end. */
-export function afterCast(order: number[], index: number, repeat: Repeat, local: (index: number) => boolean, skip?: (index: number) => boolean): { index: number; local: boolean } | null {
+export function afterCast(order: number[], index: number, repeat: Repeat, castable: (index: number) => boolean, skip?: (index: number) => boolean): { index: number; castable: boolean } | null {
   const next = nextIndex(order, index, 1, repeat, true, skip)
-  return next === null ? null : { index: next, local: local(next) }
+  return next === null ? null : { index: next, castable: castable(next) }
 }

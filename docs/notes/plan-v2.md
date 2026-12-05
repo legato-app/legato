@@ -1221,8 +1221,9 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
       over loopback; never with a real speaker or TV (their quirks are the unknown: protocolInfo, DIDL, seek support).
       2026-12-05: the interface follows the speaker (time, volume, the queue going on for local files,
       `docs/playback.md` › Cast to speakers).
-      Left: Chromecast (its own protocol), songs of personal servers, the PC's firewall prompt on first use (Windows asks),
-      a try on a real speaker or TV.
+      2026-12-05: songs of personal servers too, relayed by this PC (the server's address and sign-in stay on it).
+      Left: Chromecast (its own protocol), the PC's firewall prompt on first use (Windows asks), a try on a real speaker or
+      TV, and with a server's song.
 - [ ] `L` Sonic analysis, ours and local: features (tempo, key, energy, brightness, mood) computed from local files, and
       from what plays live for streams (the meter already listens; measured, not extracted), stored per song. Feeds
       "similar songs", song radio, sweet fades, the path between artists (Plexamp's Sonic Analysis needs a server).

@@ -12,7 +12,7 @@ export interface Explained {
 // casing: the explanation below says it in lowercase, so explaining twice changes nothing.
 const KINDS: [RegExp, string][] = [
   // Cast to speakers and lyrics translation (connectors dlna.rs, translate.rs, src-tauri cast.rs).
-  [/^Only your own music files can be cast/, msg('Only a song from your own files can be cast.')],
+  [/^Only songs from your files or your music server can be cast/, msg('Only songs from your files or your music server can be cast.')],
   [/^This kind of file cannot be cast/, msg('This kind of file cannot be cast to a speaker')],
   [/^This PC has no address on a local network/, msg('This PC has no address on a local network')],
   [/^Not an address on this network|^A song is only handed out/, msg('The speaker’s address is not on your local network, so nothing was sent')],

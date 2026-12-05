@@ -8,7 +8,7 @@ vi.mock('../../app/store', () => ({ useStore: { getState: () => ({ tracks: [], n
 vi.mock('../../shared/errors', () => ({ explain: () => ({ text: '' }) }))
 vi.mock('../../shared/i18n/i18n', () => ({ tr: (text: string) => text }))
 vi.mock('./sleep', () => ({ useSleep: { getState: () => ({ ends: null }) }, stopSleep: vi.fn(), albumEndsHere: () => false }))
-vi.mock('./sources', () => ({ vias: () => ['local'] }))
+vi.mock('./sources', () => ({ castable: () => true }))
 vi.mock('./store', () => ({ usePlayer: { getState: () => ({ playing: false, pauseNow: vi.fn() }) }, passOver: () => false }))
 
 const speaker = (id: string): CastDevice => ({ id, name: id })

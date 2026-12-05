@@ -79,7 +79,7 @@ pub fn start(app: &AppHandle) {
         allow_art(a);
     }
     *ACCOUNTS.write().unwrap() = list;
-    state.player.send(music_player::Command::Remote { fetch: Remote(Arc::new(Fetch)) });
+    state.player.send(music_player::Command::Remote { fetch: Remote(fetcher()) });
 }
 
 /// Sync Mode (sealed snapshots only): the accounts to carry.
@@ -640,6 +640,11 @@ pub async fn gains(state: &AppState, paths: Vec<PathBuf>) {
 /// The engine's way to server songs: the request built here with fresh auth, run on the app's async runtime, the
 /// body read chunk by chunk (each wait bounded).
 struct Fetch;
+
+/// The same way, for what else hands a server song on (the cast's file server).
+pub fn fetcher() -> Arc<dyn PlayerFetch> {
+    Arc::new(Fetch)
+}
 
 impl PlayerFetch for Fetch {
     fn get(&self, key: &str, from: u64, transcode: bool) -> io::Result<Reply> {

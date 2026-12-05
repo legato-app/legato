@@ -5,7 +5,7 @@ import { explain } from '../../shared/errors'
 import { tr } from '../../shared/i18n/i18n'
 import { afterCast, hear, NOTHING_HEARD } from './castRules'
 import { albumEndsHere, stopSleep, useSleep } from './sleep'
-import { vias } from './sources'
+import { castable } from './sources'
 import { passOver, usePlayer } from './store'
 
 /** The cast under way, kept past its box: where it plays and what the device last said. */
@@ -32,7 +32,7 @@ function finish(notice?: string) {
   if (notice) useStore.getState().notify(notice, { kind: 'info' })
 }
 
-/** Plays a local song of the library on `device`, stops it here, and follows it there. */
+/** Plays a song of the library (your file or your server's) on `device`, stops it here, and follows it there. */
 export async function startCast(device: CastDevice, track: LibraryTrack, positionMs: number) {
   const mine = ++session
   asked = device.id
@@ -98,11 +98,11 @@ async function goOn(device: CastDevice, trackId: number, mine: number) {
   }
   const { tracks } = useStore.getState()
   const fresh = (index: number) => tracks.find((track) => track.id === player.list[index]?.id) ?? player.list[index]
-  const next = afterCast(player.order, player.index, player.repeat, (index) => vias(fresh(index))[0] === 'local', skip)
+  const next = afterCast(player.order, player.index, player.repeat, (index) => castable(fresh(index)), skip)
   if (!next) return finish(tr('Casting stopped: the queue is over'))
   await player.playAt(next.index, undefined, { hold: true })
   if (mine !== session) return
-  if (!next.local) return finish(tr('Casting stopped: the next song isn’t one of your files'))
+  if (!next.castable) return finish(tr('Casting stopped: the next song isn’t from your files or your music server'))
   await startCast(device, fresh(next.index), 0)
 }
 

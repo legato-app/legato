@@ -71,7 +71,7 @@ export function PlaybackSection() {
       </Group>
       <Group title={msg('Casting and pairing')}>
         <div className="rounded-xl border border-line bg-raised">
-          <Row setting="castSpeakers" label={msg('Cast to speakers')} sub={tr('Adds Cast to speakers… to the player\'s menu: speakers and TVs on your local network (DLNA / UPnP) play your own files, which this PC hands them over the network; nothing leaves your network')} toggle />
+          <Row setting="castSpeakers" label={msg('Cast to speakers')} sub={tr('Adds Cast to speakers… to the player\'s menu: speakers and TVs on your local network (DLNA / UPnP) play songs from your files or your music server, which this PC hands them over your network')} toggle />
           <Row setting="webcamScan" label={msg('Scan QR codes with the webcam')} sub={tr('Adds a Scan with the webcam button to Add a device and Listening rooms. The camera is asked for only when you press it; nothing is recorded and no picture leaves this PC.')} toggle />
         </div>
       </Group>

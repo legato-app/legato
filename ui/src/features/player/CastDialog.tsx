@@ -7,6 +7,7 @@ import { tr } from '../../shared/i18n/i18n'
 import { Dialog } from '../../shared/ui/Dialog'
 import { controlCast, setCastVolume, startCast, useCasting } from './castStore'
 import { positionNow } from './Progress'
+import { castable, isNative } from './sources'
 import { useNowTrack, usePlayer } from './store'
 
 /** Settings › Devices › Cast to speakers: the speakers and TVs on this network, one click to play the song on one. */
@@ -27,7 +28,8 @@ export function CastDialog({ onClose }: { onClose: () => void }) {
       live = false
     }
   }, [])
-  const castable = now?.via === 'local' && !!track
+  // Playing from your file or your server now, and a song a speaker can be given.
+  const ready = !!track && isNative(now?.via) && castable(track)
   const said = (e: unknown) => setError(explain(e).text)
   const start = (d: CastDevice) => {
     if (!track) return
@@ -67,12 +69,12 @@ export function CastDialog({ onClose }: { onClose: () => void }) {
           )}
         </div>
       )}
-      {!castable && !on && <p className="text-sm text-ink-2">{tr('Only a song from your own files can be cast.')}</p>}
+      {!ready && !on && <p className="text-sm text-ink-2">{tr('Only songs from your files or your music server can be cast.')}</p>}
       {devices === null && <p className="text-sm text-ink-2">{tr('Looking for speakers on this network…')}</p>}
       {devices?.length === 0 && !error && <p className="text-sm text-ink-2">{tr('No speaker found on this network')}</p>}
       <div className="flex flex-col gap-1">
         {devices?.map((d) => (
-          <button key={d.id} disabled={!castable} onClick={() => start(d)} className="rounded-lg px-3 py-2 text-left text-sm hover:bg-raised disabled:opacity-50">
+          <button key={d.id} disabled={!ready} onClick={() => start(d)} className="rounded-lg px-3 py-2 text-left text-sm hover:bg-raised disabled:opacity-50">
             {d.name}
           </button>
         ))}

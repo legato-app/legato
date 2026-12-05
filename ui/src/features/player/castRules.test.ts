@@ -44,17 +44,17 @@ describe('has the song cast ended', () => {
 })
 
 describe('what comes after the song cast', () => {
-  const local = (index: number) => index !== 2
+  const yours = (index: number) => index !== 2
 
   it('is the next in play order, and says whether it can be cast', () => {
-    expect(afterCast([0, 1, 2], 0, 'off', local)).toEqual({ index: 1, local: true })
-    expect(afterCast([0, 1, 2], 1, 'off', local)).toEqual({ index: 2, local: false })
-    expect(afterCast([1, 0], 1, 'off', local)).toEqual({ index: 0, local: true })
+    expect(afterCast([0, 1, 2], 0, 'off', yours)).toEqual({ index: 1, castable: true })
+    expect(afterCast([0, 1, 2], 1, 'off', yours)).toEqual({ index: 2, castable: false })
+    expect(afterCast([1, 0], 1, 'off', yours)).toEqual({ index: 0, castable: true })
   })
 
   it('follows the repeat setting and stops at the end', () => {
-    expect(afterCast([0, 1, 2], 2, 'off', local)).toBeNull()
-    expect(afterCast([0, 1, 2], 2, 'all', local)).toEqual({ index: 0, local: true })
-    expect(afterCast([0, 1, 2], 1, 'one', local)).toEqual({ index: 1, local: true })
+    expect(afterCast([0, 1, 2], 2, 'off', yours)).toBeNull()
+    expect(afterCast([0, 1, 2], 2, 'all', yours)).toEqual({ index: 0, castable: true })
+    expect(afterCast([0, 1, 2], 1, 'one', yours)).toEqual({ index: 1, castable: true })
   })
 })

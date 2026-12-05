@@ -73,7 +73,7 @@ pub struct Info {
 }
 
 /// Server answer in words (English, mapped in `shared/errors.ts`).
-fn refused(status: u16) -> io::Error {
+pub fn refused(status: u16) -> io::Error {
     match status {
         401 | 403 => io::Error::new(io::ErrorKind::PermissionDenied, format!("Your music server refused the sign-in (HTTP {status})")),
         404 | 410 => io::Error::new(io::ErrorKind::NotFound, format!("Your music server no longer has this song (HTTP {status})")),

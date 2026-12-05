@@ -677,6 +677,11 @@ impl Library {
         Ok(self.db.query_row("SELECT source_id FROM track_ids WHERE source = 'local' AND track_id = ?1", [track_id], |r| r.get(0)).optional()?)
     }
 
+    /// A track's song on your music server, "<server key>:<item id>" (`server::item_id`): cast to a speaker.
+    pub fn server_item(&self, track_id: i64) -> Result<Option<String>> {
+        Ok(self.db.query_row("SELECT source_id FROM track_ids WHERE source = 'server' AND track_id = ?1", [track_id], |r| r.get(0)).optional()?)
+    }
+
     /// Songs a playlist still holds whose every source is gone (a local file moved or deleted): they can't play.
     pub fn sourceless(&self) -> Result<Vec<LibraryTrack>> {
         let mut stmt = self.db.prepare(&format!(

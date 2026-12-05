@@ -291,8 +291,12 @@ We still pin the policy on the iframe: a meta tag or header added later can't br
 
 ## Cast to speakers: DLNA (2026-11-13, follows the speaker 2026-12-05)
 
-Off until Settings › Devices › Cast to speakers. Local files only.
+Off until Settings › Devices › Cast to speakers. Local files and songs of your music server (never YouTube, Spotify or
+Apple previews, radio or podcasts).
 
+- A server song is relayed (`cast.rs`, `relay`): the device asks this PC, which fetches the range with the engine's
+  fetcher and passes on the bytes and numbers only, never the server's address, sign-in or headers. Its type is asked
+  once before playing; one a device doesn't take is the server's MP3.
 - `connectors/dlna.rs` finds the renderers (SSDP) and talks to one (SOAP: play, pause, stop, seek, state, position,
   volume). `src-tauri/src/cast.rs` hands it that one file from a private address behind a random token, and keeps the
   device from its play to its stop (`cast_status`, `cast_volume`).
@@ -301,11 +305,11 @@ Off until Settings › Devices › Cast to speakers. Local files only.
   casting, never otherwise. The box shows the time, and a volume slider if the device has one.
 - A song ended by itself (`castRules.ts`: it played, then stopped within 2 s of its length, the time since the last
   answer counted): the queue's next song is
-  moved to here, paused, and cast if it is a local file; else casting stops with a notice. Stopped on the speaker before
+  moved to here, paused, and cast if it can be; else casting stops with a notice. Stopped on the speaker before
   the end, or five questions unanswered: the cast only ends. Playing something here ends it at the song's end too.
 - Sleep timer: a timed one stops the speaker; end of song or chapter, and end of album on its last song, end the cast
   with the file.
-- Left: Chromecast, songs of personal servers, Windows' firewall prompt on first use. Never tried with a real speaker.
+- Left: Chromecast, Windows' firewall prompt on first use. Never tried with a real speaker or music server.
 
 ## Your music server: songs over HTTP (2026-11-06)
 

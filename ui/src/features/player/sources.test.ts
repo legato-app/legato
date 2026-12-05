@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { isFull, nativePath, serverDown, toFind, vias, viaOfPath } from './sources'
+import { castable, isFull, nativePath, serverDown, toFind, vias, viaOfPath } from './sources'
 
 it('orders sources: local, YouTube, then preview', () => {
   expect(vias({ ids: { apple: '1', youtube: 'y', local: 'C:/a.flac' } })).toEqual(['local', 'youtube', 'preview'])
@@ -39,4 +39,10 @@ it('looks up a library song with no way to play yet, unless it was not found bef
   expect(toFind({ id: 3, artist: 'A', ids: { apple: '1' } }, notFound)).toBe(true)
   expect(toFind({ id: 4, artist: 'A', ids: { apple: '1', server: 's1:x' } }, notFound)).toBe(false)
   expect(toFind({ id: 5, artist: ' ', ids: {} }, notFound)).toBe(false)
+})
+
+it('casts your files and your server’s songs, nothing else', () => {
+  expect(castable({ ids: { local: 'C:/a.mp3', youtube: 'v' } })).toBe(true)
+  expect(castable({ ids: { server: 'home:1', youtube: 'v' } })).toBe(true)
+  for (const ids of [{ youtube: 'v' }, { apple: 'p' }, { spotify: 's' }, { server: 'radio:http://x/live' }, { server: 'podcast:http://x/a.mp3' }, {}]) expect(castable({ ids })).toBe(false)
 })

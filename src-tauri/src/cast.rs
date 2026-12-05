@@ -1,4 +1,4 @@
-//! Cast a local song to a DLNA / UPnP speaker or TV (Settings › Playback › Cast to speakers, off by default). The renderers
+//! Cast a song to a DLNA / UPnP speaker or TV (Settings › Devices › Cast to speakers, off by default). The renderers
 //! on this network are found by SSDP (`music_connectors::dlna`); to play one, this PC serves that single file on a private
 //! address and port, behind a random token in the path, and hands the renderer the address. Private peers only, GET and
 //! HEAD with byte ranges, one song at a time (a new cast stops the one before), nothing is ever served that is not the song
@@ -8,7 +8,7 @@
 use crate::{AppState, CmdResult, err};
 use music_connectors::dlna::{self, Renderer};
 use music_core::remote;
-use music_player::http::{Fetch, parse_range};
+use music_player::http::{Fetch, PODCAST, RADIO, parse_range, refused};
 use serde::Serialize;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
@@ -81,8 +81,42 @@ enum Served {
     /// A file of this PC.
     File(PathBuf),
     /// A song of your music server: `key` is the engine's name for it (`<server>:<item>`), `fetch` builds each request.
-    #[cfg_attr(not(test), allow(dead_code))]
     Server { key: String, transcode: bool, fetch: Arc<dyn Fetch> },
+}
+
+const ONLY_SONGS: &str = "Only songs from your files or your music server can be cast";
+
+/// Where a library song to cast comes from.
+#[derive(Debug, PartialEq)]
+enum Origin {
+    File(PathBuf),
+    /// Its name for the engine's fetcher.
+    Server(String),
+}
+
+/// Your file first, else your music server's song. A radio station or a podcast episode is not a song of yours.
+fn origin(local: Option<String>, server: Option<String>) -> Option<Origin> {
+    local.map(|path| Origin::File(path.into())).or_else(|| server.filter(|key| !key.starts_with(RADIO) && !key.starts_with(PODCAST)).map(Origin::Server))
+}
+
+/// The type a device is told for a server song, and whether the server must convert it: its own file when a device
+/// takes it, else its MP3 (the engine's own fallback).
+fn server_type(sent: Option<&str>) -> (&'static str, bool) {
+    let sent = sent.and_then(|kind| kind.split(';').next()).map(|kind| kind.trim().to_ascii_lowercase());
+    let taken = ["audio/mpeg", "audio/flac", "audio/mp4", "audio/ogg", "audio/wav"].into_iter().find(|known| sent.as_deref() == Some(*known));
+    taken.map_or(("audio/mpeg", true), |kind| (kind, false))
+}
+
+/// A server song ready to be served: one request for its type first, off the async thread (`Fetch` blocks on the
+/// runtime). Its body is not read.
+async fn server_song(key: String, fetch: Arc<dyn Fetch>) -> Result<(Served, &'static str), String> {
+    let (probe, asked) = (fetch.clone(), key.clone());
+    let (status, sent) = tauri::async_runtime::spawn_blocking(move || probe.get(&asked, 0, false).map(|reply| (reply.status, reply.content_type))).await.map_err(err)?.map_err(err)?;
+    if !matches!(status, 200 | 206) {
+        return Err(refused(status).to_string());
+    }
+    let (mime, transcode) = server_type(sent.as_deref());
+    Ok((Served::Server { key, transcode, fetch }, mime))
 }
 
 /// A request head → (is HEAD, its Range header) when it asks for exactly `/<token>/file` by GET or HEAD.
@@ -327,18 +361,29 @@ async fn device(id: &str) -> Result<Renderer, String> {
     }
 }
 
-/// Plays a song of this PC's library on a device found by `cast_scan`, from `position_ms`.
+/// Plays a song of this PC's library (your file, or your music server's) on a device found by `cast_scan`, from
+/// `position_ms`.
 #[tauri::command]
 pub async fn cast_play(state: State<'_, AppState>, device_id: String, track_id: i64, title: String, position_ms: u64) -> CmdResult<()> {
-    let path = state.lib().local_path(track_id).map_err(err)?.map(PathBuf::from).ok_or("Only your own music files can be cast")?;
-    let mime = mime_of(&path).ok_or("This kind of file cannot be cast")?;
+    let (local, server) = {
+        let lib = state.lib();
+        (lib.local_path(track_id).map_err(err)?, lib.server_item(track_id).map_err(err)?)
+    };
+    let origin = origin(local, server).ok_or(ONLY_SONGS)?;
     let ip = match crate::remote::lan_ip() {
         Some(std::net::IpAddr::V4(ip)) => ip,
         _ => return Err("This PC has no address on a local network".into()),
     };
+    let (served, mime) = match origin {
+        Origin::File(path) => {
+            let mime = mime_of(&path).ok_or("This kind of file cannot be cast")?;
+            (Served::File(path), mime)
+        }
+        Origin::Server(key) => server_song(key, crate::servers::fetcher()).await?,
+    };
     // Read anew: a device restarted since the last cast answers elsewhere.
     let renderer = open(&device_id).await?;
-    let url = serve_song(ip, Served::File(path), mime, IDLE, Some(renderer.clone()))?;
+    let url = serve_song(ip, served, mime, IDLE, Some(renderer.clone()))?;
     renderer.play_uri(url.as_str(), &title.chars().take(200).collect::<String>(), mime).await.map_err(err)?;
     *CASTING.lock().unwrap() = Some((device_id, renderer.clone()));
     if position_ms > 0 {
@@ -588,6 +633,30 @@ mod tests {
         assert!(ask("GET /other/file", "").starts_with("HTTP/1.1 404"));
         assert_eq!(server.fetched.lock().unwrap().len(), 4, "a wrong token fetches nothing");
         stop_serving();
+    }
+
+    #[test]
+    fn a_song_to_cast_is_your_file_first_else_your_servers_never_a_station() {
+        let some = |text: &str| Some(text.to_string());
+        assert_eq!(origin(some("a.mp3"), some("home:1")), Some(Origin::File("a.mp3".into())));
+        assert_eq!(origin(None, some("home:1")), Some(Origin::Server("home:1".into())));
+        for none in [some("radio:http://x/stream"), some("podcast:http://x/a.mp3"), None] {
+            assert_eq!(origin(None, none), None);
+        }
+        assert_eq!(server_type(Some("audio/FLAC; charset=binary")), ("audio/flac", false));
+        assert_eq!(server_type(Some("audio/x-ms-wma")), ("audio/mpeg", true));
+        assert_eq!(server_type(None), ("audio/mpeg", true));
+    }
+
+    #[test]
+    fn a_server_song_is_asked_for_its_type_once_off_the_async_thread() {
+        let server = Arc::new(Server { fetched: Mutex::new(Vec::new()), status: 206 });
+        let (served, mime) = tauri::async_runtime::block_on(server_song("home:1".into(), server.clone())).unwrap();
+        assert!(matches!(served, Served::Server { transcode: false, .. }) && mime == "audio/mpeg");
+        assert_eq!(*server.fetched.lock().unwrap(), [0]);
+        let refusing = Arc::new(Server { fetched: Mutex::new(Vec::new()), status: 401 });
+        let said = tauri::async_runtime::block_on(server_song("home:1".into(), refusing)).err().unwrap();
+        assert!(said.contains("refused the sign-in"), "{said}");
     }
 
     #[test]

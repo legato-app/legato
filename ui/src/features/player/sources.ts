@@ -23,6 +23,12 @@ export const SERVER_PATH = 'server:'
 /** Played by the native engine: a local file or a server song. */
 export const isNative = (via: Via | undefined) => via === 'local' || via === 'server'
 
+/** Can be sent to a speaker: your file, or a song of your music server (not a radio station or a podcast). */
+export const castable = (t: Pick<Track, 'ids'>): boolean => {
+  const via = vias(t)[0]
+  return via === 'local' || (via === 'server' && !/^(radio|podcast):/.test(t.ids.server!))
+}
+
 /** What the native engine plays for `via`: the file, or the server song's engine path. */
 export const nativePath = (t: Pick<Track, 'ids'>, via: Via): string | undefined => (via === 'local' ? t.ids.local : via === 'server' && t.ids.server ? SERVER_PATH + t.ids.server : undefined)
 
