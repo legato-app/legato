@@ -2134,7 +2134,10 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
     in Arabic; the canvas still reads back), not in the app, not saved or copied, no phone.
   - 9 `S` [x] Done 2026-12-05, seen in the web demo (dark and light, 1440 × 900 and 375 × 812, three picks, both
     shapes; Save and Copy not for real there), not in the app. End slide: the strip of cards, Shape, Look, Save, Copy, Replay (`RecapView.tsx:71-97`).
-  - 10 `S` Entry: the Stats banner replaces the header button (`StatsView.tsx:87-90`); `RecapView.tsx` goes.
+  - 10 `S` [x] Entry: Stats' banner (`RecapBanner.tsx`, `recapOffer.ts`) in three states with the period menu and its
+    right-click one; the story is in every build; the old recap (`RecapView.tsx`, its picture and cards) is gone. Done
+    2026-12-05, seen in the web demo (ready, under an hour, none, a recap with an empty period; the story opened for the
+    year and a month; dark and light, 1280 × 800 and 375 × 812), not in the app.
   - 11 `S` Finish: right-click menu (`features/menus.tsx`), Android Back, the website demo's history
     (`site/demo/data.ts`), a "Recap story" paragraph in `docs/design.md`.
 - [x] `M` Whole-app security pass (for Opus): read-only pass done 2026-11-28, fixes landed; details in the owner's private notes. Not tried for real.

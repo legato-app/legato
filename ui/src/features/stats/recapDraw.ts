@@ -1,29 +1,20 @@
+// The recap story's cards: their words here, their objects in recapCardObjects.ts.
 import { isRtl, lang } from '../../shared/i18n/i18n'
 import { LOGO_MARK } from '../../shared/ui/logoMark'
-import { hue, type Rgb } from '../player/ambient'
 import { wrapText } from '../share/shareCard'
 import { RECAP_ASSETS } from './recapAssets'
 import { balancedLines, CARD_SIZES, markBox, mirrored, PICTURE, rowLists, rowsThatFit, sceneRoom, titleFit, type CardShape, type Foot, type Mirror } from './recapCardLayout'
 import { paintCardScene, type CardLook } from './recapCardObjects'
-import { rowTitle, type RecapCard, type RecapRow } from './recapCards'
+import type { RecapCard, RecapRow } from './recapCards'
 import { cover, paintCover, picture } from './recapImages'
 import type { Pool, RecapPalette } from './recapPalette'
 import { keepPairs } from './recapPoster'
-
-/** A card's background, top and bottom: the cover's hue, deep enough for white text (4.5:1 at the top); blue-grey
- *  without a cover or for a grey one. */
-export function cardColors(rgb: Rgb | null): [string, string] {
-  if (!rgb || Math.max(...rgb) - Math.min(...rgb) < 20) return ['hsl(220 22% 24%)', 'hsl(220 28% 9%)']
-  const [h, s] = hue(rgb)
-  const sat = Math.round(Math.min(70, Math.max(40, s * 100)))
-  return [`hsl(${Math.round(h)} ${sat}% 26%)`, `hsl(${Math.round(h)} ${sat}% 9%)`]
-}
 
 /** One line of the current font, cut with an ellipsis. */
 const fitLine = (g: CanvasRenderingContext2D, text: string, width: number) => wrapText(text, width, 1, (s) => g.measureText(s).width)[0] ?? ''
 
 /** A square cover with round corners, its middle cut out of a video frame. A faint square (`empty`) without one. */
-function square(g: CanvasRenderingContext2D, img: HTMLImageElement | null, x: number, y: number, size: number, radius: number, empty = 'rgba(255, 255, 255, 0.12)') {
+function square(g: CanvasRenderingContext2D, img: HTMLImageElement | null, x: number, y: number, size: number, radius: number, empty: string) {
   g.save()
   g.beginPath()
   g.roundRect(x, y, size, size, radius)
@@ -31,92 +22,6 @@ function square(g: CanvasRenderingContext2D, img: HTMLImageElement | null, x: nu
   paintCover(g, img, x, y, size, size, empty)
   g.restore()
 }
-
-/** The card as a 1080 × 1920 picture: shown as it is on screen, saved as PNG. `font`: the theme's family. */
-export async function drawCard(card: RecapCard, colors: [string, string], font: string): Promise<HTMLCanvasElement> {
-  const { width: W, height: H } = PICTURE.story
-  const P = 96
-  const c = document.createElement('canvas')
-  c.width = W
-  c.height = H
-  const g = c.getContext('2d')
-  if (!g) throw new Error('No canvas')
-  const bg = g.createLinearGradient(0, 0, 0, H)
-  bg.addColorStop(0, colors[0])
-  bg.addColorStop(1, colors[1])
-  g.fillStyle = bg
-  g.fillRect(0, 0, W, H)
-  g.fillStyle = '#fff'
-  g.textBaseline = 'top'
-  const measure = (s: string) => g.measureText(s).width
-  const fit = (s: string, width: number) => fitLine(g, s, width)
-  type Block = { text: string; size: number; weight: number; alpha: number; max: number; gap: number }
-  const linesOf = (b: Block) => {
-    g.font = `${b.weight} ${b.size}px ${font}`
-    return wrapText(b.text, W - 2 * P, b.max, measure)
-  }
-  let y = P
-  const text = (b: Block) => {
-    const lines = linesOf(b)
-    g.globalAlpha = b.alpha
-    for (const line of lines) {
-      g.fillText(line, P, y)
-      y += b.size * 1.2
-    }
-    g.globalAlpha = 1
-    y += b.gap
-  }
-  const rows = card.rows ?? []
-  const figures = card.figures ?? []
-  const FIGURE = 180
-  const kicker: Block = { text: card.kicker.toLocaleUpperCase(), size: 34, weight: 600, alpha: 0.8, max: 2, gap: 40 }
-  const below: Block[] = [
-    ...(card.title ? [{ text: card.title, size: card.cover ? 72 : 96, weight: 700, alpha: 1, max: card.cover ? 2 : 3, gap: card.figures?.length && !card.sub ? 56 : 12 }] : []),
-    ...(card.sub ? [{ text: card.sub, size: 40, weight: 400, alpha: 0.85, max: 3, gap: 32 }] : []),
-  ]
-  // Text and numbers alone (time, habits, personality): in the middle of the card.
-  if (!card.cover && !rows.length) y = Math.max(P, (H - [kicker, ...below].reduce((h, b) => h + linesOf(b).length * b.size * 1.2 + b.gap, 0) - figures.length * FIGURE) / 2)
-  text(kicker)
-  if (card.cover) {
-    const size = rows.length ? 560 : W - 2 * P
-    square(g, await cover(card.cover), P, y, size, 28)
-    y += size + 56
-  }
-  below.forEach(text)
-  const rowH = rows.length > 6 ? 104 : 128
-  const thumb = rowH - 24
-  for (const row of rows) {
-    if (y + rowH > H - P - 80) break
-    const x = row.track ? P + thumb + 28 : P
-    if (row.track) square(g, await cover(row.track), P, y, thumb, 12)
-    g.font = `600 40px ${font}`
-    const sub = row.sub ?? row.value
-    g.fillText(fit(rowTitle(row), W - P - x), x, y + (sub ? 4 : (thumb - 40) / 2))
-    if (sub) {
-      g.font = `400 32px ${font}`
-      g.globalAlpha = 0.75
-      g.fillText(fit(sub, W - P - x), x, y + 54)
-      g.globalAlpha = 1
-    }
-    y += rowH
-  }
-  for (const f of figures) {
-    g.font = `700 88px ${font}`
-    g.fillText(fit(f.value, W - 2 * P), P, y)
-    g.font = `400 36px ${font}`
-    g.globalAlpha = 0.75
-    g.fillText(fit(f.label, W - 2 * P), P, y + 108)
-    g.globalAlpha = 1
-    y += FIGURE
-  }
-  g.font = `700 40px ${font}`
-  g.globalAlpha = 0.75
-  g.fillText('Legato', P, H - P - 40)
-  g.globalAlpha = 1
-  return c
-}
-
-// The recap story's cards: their words here, their objects in recapCardObjects.ts.
 
 const POSTER_FONT = "'Roboto Variable', Roboto, sans-serif"
 const MONO_FONT = "'Geist Mono Variable', ui-monospace, monospace"

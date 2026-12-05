@@ -68,6 +68,9 @@ import { isCutSection } from '../shared/liteCuts'
 const app = () => useStore.getState()
 const player = () => usePlayer.getState()
 
+/** Stats' recap banner: play it, or pick its period (`periods`: stats/recapOffer.ts). */
+export const recapMenu = (play: () => void, periods: MenuEntry[]): MenuEntry[] => [{ label: tr('Play recap'), icon: <Play size={16} />, onSelect: play }, '-', ...periods]
+
 /** A text the page shows (an artist's About): copy it. */
 export const textMenu = (text: string): MenuEntry[] => [{ label: tr('Copy'), icon: <Copy size={16} />, onSelect: () => copyText(text, tr('Copied')) }]
 

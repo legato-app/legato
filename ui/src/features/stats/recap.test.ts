@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { LibraryTrack, Play } from '../../shared/api'
 import { useLang } from '../../shared/i18n/i18n'
 import { personalityOf, recapOf, recapSpans, spanRange } from './recap'
-import { hourName, recapCards, recapSlides, rowTitle } from './recapCards'
+import { hourName, recapSlides, rowTitle } from './recapCards'
 import { statsOf } from './stats'
 
 const t = (id: number, title: string, artist: string, album: string | null = null): LibraryTrack => ({ id, added: id, addedAt: null, title, artist, album, durationMs: 200_000, isrc: null, ids: { youtube: `y${id}` } })
@@ -70,14 +70,13 @@ describe('recap', () => {
 
   it('ends on the profile card: the time, the top artists, the biggest playlists', () => {
     const recap = recapOf([play(1, 8, 1), play(1, 8, 2), play(2, 8, 3)], tracks, { year: 2026, month: null })
-    const cards = recapCards(recap, [{ name: 'Road trip', songs: 42 }])
-    const profile = cards.at(-1)!
+    const profile = recapSlides(recap, [{ name: 'Road trip', songs: 42 }]).at(-1)!
     expect(profile.id).toBe('profile')
-    expect(profile.title).toBe(cards[0].title)
+    expect(profile.title).toBe('1 h 30 min of music')
     expect(profile.rows?.map(rowTitle)).toEqual(['1. Daft Punk', '2. Kavinsky', 'Road trip'])
     expect(profile.rows?.at(-1)?.sub).toBe('42 songs')
     // Nothing heard: no profile.
-    expect(recapCards(recapOf([], tracks, { year: 2026, month: null })).some((c) => c.id === 'profile')).toBe(false)
+    expect(recapSlides(recapOf([], tracks, { year: 2026, month: null })).some((c) => c.id === 'profile')).toBe(false)
   })
 
   // Old Band last year, then three artists new in 2026, a month each.
@@ -141,18 +140,5 @@ describe('recap', () => {
     })
     expect(in17).toEqual(['17:00', '17:00', '17 Uhr', '17時'])
     useLang.setState({ lang: 'en' })
-  })
-
-  it('keeps today’s cards as they were', () => {
-    const cards = recapCards(recapOf(history, more, year))
-    expect(cards.map((c) => c.id)).toEqual(['time', 'artist', 'songs', 'album', 'months', 'habits', 'personality', 'profile'])
-    const card = (id: string) => cards.find((c) => c.id === id)!
-    expect([card('time').kicker, card('time').title, card('time').figures]).toEqual(['Your 2026 in music', '2 h of music', undefined])
-    expect([card('months').title, card('months').sub, card('months').rows?.map((r) => r.sub)]).toEqual(['2026', undefined, ['January', 'February', 'March']])
-    expect([card('album').rows, card('habits').sub, card('habits').figures?.map((f) => f.label)]).toEqual([undefined, undefined, ['Days in a row', 'New artists']])
-    expect(card('artist').rows?.map((r) => [rowTitle(r), r.sub ?? r.value])).toEqual([
-      ['2. Kavinsky', '30 min'],
-      ['3. Massive Attack', '30 min'],
-    ])
   })
 })

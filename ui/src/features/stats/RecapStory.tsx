@@ -14,7 +14,7 @@ import { CaretLeft, CaretRight } from '../../shared/ui/directional'
 import { holdLayer } from '../../shared/ui/layers'
 import { Logo } from '../../shared/ui/Logo'
 import { averageColor, type Rgb } from '../player/ambient'
-import { recapOf, recapSpans } from './recap'
+import { recapOf, type RecapSpan } from './recap'
 import { RECAP_ASSETS } from './recapAssets'
 import { cardWords, recapSlides, spanLabel, type RecapCard } from './recapCards'
 import { recapClock, recapKey, SLIDE_MS, startClock } from './recapClock'
@@ -70,9 +70,8 @@ function SlideCopy({ slide, secondText, cap }: { slide: Pick<RecapCard, 'scene' 
   )
 }
 
-/** Your year or month in music as a full-window story, one slide after the other. Dev builds only until it is whole. */
-export default function RecapStory({ history, tracks, onClose }: { history: Listen[]; tracks: LibraryTrack[]; onClose: () => void }) {
-  const span = useMemo(() => recapSpans(history)[0], [history])
+/** Your year or month in music as a full-window story, one slide after the other. */
+export default function RecapStory({ history, tracks, span, onClose }: { history: Listen[]; tracks: LibraryTrack[]; span: RecapSpan; onClose: () => void }) {
   const recap = useMemo(() => recapOf(history, tracks, span), [history, tracks, span])
   const playlists = useStore((s) => s.playlists)
   const slides = useMemo(() => recapSlides(recap, [...playlists].sort((a, b) => b.trackCount - a.trackCount).map((p) => ({ name: p.name, songs: p.trackCount }))), [recap, playlists])

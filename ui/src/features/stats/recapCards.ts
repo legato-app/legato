@@ -180,24 +180,3 @@ export function recapSlides(r: Recap, playlists: Playlists = []): RecapCard[] {
   }
   return slides
 }
-
-/** Today's cards (`RecapView`, until the story replaces it): the slides it already had, in the words it had. */
-export function recapCards(r: Recap, playlists: Playlists = []): RecapCard[] {
-  const s = r.stats
-  const months = r.months.flatMap((top, month) => (top ? [{ track: top.item, title: top.item.title, sub: monthName(r.span.year, month, 'long') }] : []))
-  const asBefore: Record<string, Partial<RecapCard>> = {
-    time: { kicker: tr('Your {span} in music', { span: spanLabel(r.span) }), title: tr('{time} of music', { time: hours(s.ms) }), figures: undefined },
-    album: { rows: undefined },
-    months: { title: spanLabel(r.span), sub: undefined, rows: months },
-    habits: {
-      sub: undefined,
-      figures: [
-        { value: formatCount(s.bestStreak), label: tr('Days in a row') },
-        { value: formatCount(s.newArtists), label: tr('New artists') },
-      ],
-    },
-  }
-  return recapSlides(r, playlists)
-    .filter((slide) => !['opening', 'day', 'discoveries'].includes(slide.id))
-    .map((slide) => ({ ...slide, ...asBefore[slide.id] }))
-}

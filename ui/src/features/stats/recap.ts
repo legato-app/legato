@@ -15,6 +15,12 @@ export function spanRange({ year, month }: RecapSpan): [number, number] {
   return month === null ? [new Date(year, 0, 1).getTime(), new Date(year + 1, 0, 1).getTime()] : [new Date(year, month, 1).getTime(), new Date(year, month + 1, 1).getTime()]
 }
 
+/** A span's own plays. */
+export function playsIn(history: Play[], span: RecapSpan): Play[] {
+  const [from, to] = spanRange(span)
+  return history.filter((p) => p.startedAt * 1000 >= from && p.startedAt * 1000 < to)
+}
+
 /** Spans with enough listening for a recap, newest first: each year, then its months. */
 export function recapSpans(history: Play[]): RecapSpan[] {
   const heard = new Map<string, number>()
@@ -90,7 +96,7 @@ export function recapOf(history: Play[], tracks: LibraryTrack[], span: RecapSpan
   const [from, to] = spanRange(span)
   // The period only shapes the timeline here: a year's is its 12 months, a month's its days.
   const stats = statsOf(history, tracks, span.month === null ? 'year' : '4w', new Date(to - 1), [from, to])
-  const year = span.month === null ? history.filter((p) => p.startedAt * 1000 >= from && p.startedAt * 1000 < to) : []
+  const year = span.month === null ? playsIn(history, span) : []
   const months =
     span.month === null
       ? Array.from({ length: 12 }, (_, month) => {
