@@ -13,8 +13,10 @@ updates:
     commit-message:
       prefix: "chore(deps)"
     ignore:
-      # windows-core and windows-registry follow the windows crate (0.62); their 0.100 line alone puts two windows-core
-      # versions in one build (src-tauri unplug.rs stops compiling). Moved by hand with windows.
+      # windows, windows-core and windows-registry move together, by hand, with webview2-com: one of them alone puts two
+      # windows-core versions in one build (src-tauri unplug.rs stops compiling).
+      - dependency-name: windows
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
       - dependency-name: windows-core
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
       - dependency-name: windows-registry
