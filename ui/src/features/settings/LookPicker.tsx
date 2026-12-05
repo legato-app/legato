@@ -6,7 +6,7 @@ import { tr } from '../../shared/i18n/i18n'
 import { VISUALIZER_LABELS } from '../player/vizLooks'
 import { VizThumb } from '../player/VizThumb'
 import { lookOptions, lookSettings, lookValue, usePluginViz } from '../plugins/pluginViz'
-import { popupLeft } from '../../shared/ui/popup'
+import { popupLeft, popupTop, type PopupPlace } from '../../shared/ui/popup'
 
 const WIDTH = 288
 
@@ -21,7 +21,7 @@ export function LookPicker() {
   const current = options.find((o) => o.value === value)
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
-  const [at, setAt] = useState({ x: 0, top: 0, bottom: 0, up: false, max: 0 })
+  const [at, setAt] = useState<{ x: number; place: PopupPlace }>({ x: 0, place: { top: 0, maxHeight: 0 } })
   const button = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
 
@@ -36,11 +36,7 @@ export function LookPicker() {
   useLayoutEffect(() => {
     if (!open || !button.current) return
     const r = button.current.getBoundingClientRect()
-    // Below the button, above it when there is more room there; inside the window on a phone.
-    const below = innerHeight - r.bottom - 14
-    const above = r.top - 14
-    const up = above > below && below < 320
-    setAt({ x: popupLeft(r, WIDTH, document.documentElement.dir === 'rtl', innerWidth), top: r.bottom + 6, bottom: innerHeight - r.top + 6, up, max: up ? above : below })
+    setAt({ x: popupLeft(r, WIDTH, document.documentElement.dir === 'rtl', innerWidth), place: popupTop(r, 448, innerHeight) })
     setActive(Math.max(0, options.findIndex((o) => o.value === value)))
     panel.current?.focus()
     // Options and value read once per opening.
@@ -83,7 +79,7 @@ export function LookPicker() {
             aria-label={tr('Visualizer style')}
             aria-activedescendant={options[active] ? `look-${active}` : undefined}
             onKeyDown={keys}
-            style={{ left: at.x, width: WIDTH, maxHeight: Math.min(at.max, 448), ...(at.up ? { bottom: at.bottom } : { top: at.top }) }}
+            style={{ left: at.x, width: WIDTH, ...at.place }}
             className="pop-in fixed z-50 flex flex-col overflow-y-auto rounded-xl border border-line bg-raised p-1.5 text-ink shadow-[0_12px_32px_var(--shadow)] outline-none"
           >
             {options.map((o, i) => (

@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CATALOG, LANGUAGES, locale, resolveLang, tr } from '../../shared/i18n/i18n'
 import { linuxApp, phoneApp } from '../../shared/platform'
-import { popupLeft } from '../../shared/ui/popup'
+import { popupLeft, popupTop, type PopupPlace } from '../../shared/ui/popup'
 
 // Noto Emoji's waving flags (Google, Apache-2.0; flag art public domain), 72 px: Windows draws flag emoji as two
 // letters and Apple's set can't ship. One file per catalogue country in shared/flags.
@@ -26,7 +26,7 @@ export function LanguagePicker({ value, onChange }: { value: string; onChange: (
   const [active, setActive] = useState(0)
   const button = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
-  const [at, setAt] = useState({ x: 0, y: 0 })
+  const [at, setAt] = useState<{ x: number; place: PopupPlace }>({ x: 0, place: { top: 0, maxHeight: 0 } })
 
   const system = LANGUAGES.find((l) => l.code === resolveLang('system', navigator.languages))!
   const here = new Intl.DisplayNames([locale()], { type: 'language' })
@@ -54,7 +54,7 @@ export function LanguagePicker({ value, onChange }: { value: string; onChange: (
   useLayoutEffect(() => {
     if (!open || !button.current) return
     const r = button.current.getBoundingClientRect()
-    setAt({ x: popupLeft(r, 320, document.documentElement.dir === 'rtl', innerWidth), y: r.bottom + 6 })
+    setAt({ x: popupLeft(r, 320, document.documentElement.dir === 'rtl', innerWidth), place: popupTop(r, 416, innerHeight) })
     setQuery('')
     setActive(Math.max(0, rows.findIndex((x) => x.value === value)))
     // Rows and value read once per opening.
@@ -94,7 +94,8 @@ export function LanguagePicker({ value, onChange }: { value: string; onChange: (
       </button>
       {open &&
         createPortal(
-          <div ref={panel} style={{ left: at.x, top: at.y }} onKeyDown={keys} className="pop-in fixed z-50 flex max-h-[min(26rem,70vh)] w-80 flex-col overflow-hidden rounded-xl border border-line bg-raised text-ink shadow-[0_12px_32px_var(--shadow)]">
+          // Opened upwards it keeps its full height, else the search field would move as the list shrinks.
+          <div ref={panel} style={{ left: at.x, ...at.place, height: 'bottom' in at.place ? at.place.maxHeight : undefined }} onKeyDown={keys} className="pop-in fixed z-50 flex w-80 flex-col overflow-hidden rounded-xl border border-line bg-raised text-ink shadow-[0_12px_32px_var(--shadow)]">
             <label className="flex items-center gap-2 border-b border-line-soft px-3 py-2.5">
               <MagnifyingGlass size={15} className="shrink-0 text-ink-3" />
               <input
