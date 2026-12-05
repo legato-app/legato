@@ -2881,6 +2881,7 @@ const ru: Record<string, string> = {
   'Move {point} half a second later': 'Сдвинуть {point} на полсекунды позже',
   'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'В точке B песня возвращается к A, пока вы не уберёте петлю или не заиграет другая песня. Петля не сохраняется.',
   'Play a song that has a length to loop part of it.': 'Включите песню с известной длительностью, чтобы зациклить её часть.',
+  'Loading': 'Загрузка',
 }
 
 export default ru

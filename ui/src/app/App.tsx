@@ -9,6 +9,7 @@ import { appMenu, navMenu } from '../features/menus'
 import { startUpdates } from '../features/update/updates'
 import { startDeferred } from './deferred'
 import { PageBoundary } from './PageBoundary'
+import { LoadingMark } from '../shared/ui/LoadingMark'
 import { PageLayout } from '../shared/ui/pageLayout'
 import { startBookmarks } from '../features/player/bookmarks'
 import { startMedia } from '../features/player/media'
@@ -419,7 +420,7 @@ export function App() {
             {/* Settings and Add-ons keep the app's own pages, whatever the theme: the way back, the permission review. */}
             {settingsIn && (
               <PageLayout.Provider value={view.name === 'settings' || view.name === 'addons' ? DEFAULT_LAYOUT.pages : placement.pages}>
-              <PageBoundary>
+              <PageBoundary loading={<LoadingMark />}>
                 {view.name === 'home' && <HomeView />}
                 {view.name === 'add' && <AddView />}
                 {view.name === 'search' && <SearchView />}

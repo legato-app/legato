@@ -15,6 +15,9 @@ the order; a line leaves only when it ships or the user drops it.
 - [ ] `M` Switching between the video and the cover: make it easier, and automatic on the phone ("parce qu'il y est que
       de temps en temps"; read as: on a phone the switch only shows now and then, to be checked).
 - [ ] `S` "Remove from playlist" is always offered when the song is in a playlist: today it is not always there.
+- [x] A loading mark instead of an empty page (the owner, 2026-12-05: « le logo au milieu qui se construit de manière
+      fluide comme un liquide, à l'infini jusqu'à ce que ça ait chargé »; on the prototypes: « NICKEL mais un peu plus
+      vif »): the main page area while a page's code loads, after 0.2 s. Seen in the site's demo, not in the real app.
 - [x] The new logo, Tilted, adopted (the owner, 2026-12-05: yes, with the tile): app, Windows, macOS file, Android,
       website, `docs/design.md` › Logo. Not seen on a real taskbar or phone. Left: the website's rendered pictures
       (landing videos, the Blender scene `scripts/landing/scene.py`) still show the old L.

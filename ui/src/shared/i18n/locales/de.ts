@@ -2881,6 +2881,7 @@ const de: Record<string, string> = {
   'Move {point} half a second later': '{point} eine halbe Sekunde später setzen',
   'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'Bei B springt der Titel zurück zu A, bis du die Schleife löschst oder ein anderer Titel läuft. Sie wird nicht gespeichert.',
   'Play a song that has a length to loop part of it.': 'Spiele einen Titel mit bekannter Länge, um einen Teil davon zu wiederholen.',
+  'Loading': 'Wird geladen',
 }
 
 export default de

@@ -2822,6 +2822,7 @@ const ar: Record<string, string> = {
   'Move {point} half a second later': 'تأخير {point} نصف ثانية',
   'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'عند B تعود الأغنية إلى A، إلى أن تمسح الحلقة أو تُشغَّل أغنية أخرى. لا تُحفظ.',
   'Play a song that has a length to loop part of it.': 'شغّل أغنية لها مدة معروفة لتكرار جزء منها.',
+  'Loading': 'جارٍ التحميل',
 }
 
 export default ar

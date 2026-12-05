@@ -2881,6 +2881,7 @@ const pl: Record<string, string> = {
   'Move {point} half a second later': 'Przesuń {point} o pół sekundy później',
   'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'W punkcie B utwór wraca do A, dopóki nie usuniesz pętli lub nie zagra inny utwór. Pętla nie jest zapisywana.',
   'Play a song that has a length to loop part of it.': 'Odtwórz utwór o znanej długości, aby zapętlić jego fragment.',
+  'Loading': 'Wczytywanie',
 }
 
 export default pl

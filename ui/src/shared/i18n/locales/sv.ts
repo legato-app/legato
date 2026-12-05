@@ -2881,6 +2881,7 @@ const sv: Record<string, string> = {
   'Move {point} half a second later': 'Flytta {point} en halv sekund senare',
   'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'Vid B går låten tillbaka till A, tills du rensar slingan eller en annan låt spelas. Den sparas inte.',
   'Play a song that has a length to loop part of it.': 'Spela en låt med känd längd för att loopa en del av den.',
+  'Loading': 'Läser in',
 }
 
 export default sv

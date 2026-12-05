@@ -2881,6 +2881,7 @@ const nl: Record<string, string> = {
   'Move {point} half a second later': '{point} een halve seconde later',
   'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'Bij B gaat het nummer terug naar A, tot je de lus wist of een ander nummer speelt. Ze wordt niet bewaard.',
   'Play a song that has a length to loop part of it.': 'Speel een nummer met een bekende lengte af om een stuk te herhalen.',
+  'Loading': 'Laden',
 }
 
 export default nl

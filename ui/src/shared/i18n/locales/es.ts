@@ -2881,6 +2881,7 @@ const es: Record<string, string> = {
   'Move {point} half a second later': 'Retrasar {point} medio segundo',
   'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'En B la canción vuelve a A, hasta que borres el bucle o suene otra canción. No se guarda.',
   'Play a song that has a length to loop part of it.': 'Reproduce una canción con duración conocida para repetir una parte.',
+  'Loading': 'Cargando',
 }
 
 export default es

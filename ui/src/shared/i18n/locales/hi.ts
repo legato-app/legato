@@ -2881,6 +2881,7 @@ const hi: Record<string, string> = {
   'Move {point} half a second later': '{point} को आधा सेकंड बाद करें',
   'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'B पर गाना A पर लौट आता है, जब तक आप लूप न हटाएं या कोई और गाना न चले। यह सेव नहीं होता।',
   'Play a song that has a length to loop part of it.': 'किसी हिस्से को दोहराने के लिए तय लंबाई वाला गाना चलाएं।',
+  'Loading': 'लोड हो रहा है',
 }
 
 export default hi

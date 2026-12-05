@@ -2881,6 +2881,7 @@ const ko: Record<string, string> = {
   'Move {point} half a second later': '{point}를 0.5초 뒤로',
   'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'B에 닿으면 A로 돌아갑니다. 반복을 지우거나 다른 곡이 재생될 때까지입니다. 저장되지 않습니다.',
   'Play a song that has a length to loop part of it.': '일부를 반복하려면 길이가 있는 곡을 재생하세요.',
+  'Loading': '불러오는 중',
 }
 
 export default ko

@@ -2881,6 +2881,7 @@ const ja: Record<string, string> = {
   'Move {point} half a second later': '{point}を0.5秒後へ',
   'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'Bに来るとAに戻ります。ループを消すか別の曲が再生されるまで続きます。保存はされません。',
   'Play a song that has a length to loop part of it.': '一部をループするには、長さのある曲を再生してください。',
+  'Loading': '読み込み中',
 }
 
 export default ja

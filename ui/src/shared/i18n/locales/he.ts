@@ -2822,6 +2822,7 @@ const he: Record<string, string> = {
   'Move {point} half a second later': 'איחור {point} בחצי שנייה',
   'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'ב-B השיר חוזר אל A, עד שתנקו את הלולאה או שינוגן שיר אחר. היא לא נשמרת.',
   'Play a song that has a length to loop part of it.': 'נגנו שיר שאורכו ידוע כדי לחזור על חלק ממנו.',
+  'Loading': 'טוען',
 }
 
 export default he

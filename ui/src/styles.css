@@ -215,6 +215,89 @@ code {
 .preview-glide {
   animation: glide 1.6s ease-in-out infinite alternate;
 }
+/*
+ * The loading mark (shared/ui/LoadingMark.tsx, which sets the two lengths): outlines drawn from their bottom middles, a
+ * liquid rising only where an outline already is, held, faded, again. Shown after 0.2 s. Without animations: the whole
+ * mark, full.
+ */
+@keyframes loading-lying {
+  0% {
+    stroke-dasharray: 0 1;
+    stroke-dashoffset: 0;
+  }
+  35%,
+  100% {
+    stroke-dasharray: 1 0;
+    stroke-dashoffset: 0.5;
+  }
+}
+@keyframes loading-standing {
+  0%,
+  28% {
+    stroke-dasharray: 0 1;
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+  28.1% {
+    opacity: 1;
+  }
+  62%,
+  100% {
+    stroke-dasharray: 1 0;
+    stroke-dashoffset: 0.5;
+  }
+}
+/* The surface's height in the drawing: under the mark, the lying sleeve's top at 32 %, the standing one's at 66 %. */
+@keyframes loading-level {
+  0%,
+  12% {
+    transform: translateY(214px);
+  }
+  32% {
+    transform: translateY(106px);
+  }
+  38% {
+    transform: translateY(100px);
+  }
+  66%,
+  100% {
+    transform: translateY(-8px);
+  }
+}
+@keyframes loading-wave {
+  to {
+    transform: translateX(-80px);
+  }
+}
+@keyframes loading-loop {
+  86% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.loading-appear,
+.still .loading-appear {
+  animation: fade-in 0.01s 0.2s backwards !important;
+}
+.loading-loop {
+  animation: loading-loop var(--loading-loop) linear 0.2s infinite both;
+}
+.loading-lying {
+  animation: loading-lying var(--loading-loop) linear 0.2s infinite both;
+}
+.loading-standing {
+  animation: loading-standing var(--loading-loop) linear 0.2s infinite both;
+}
+.loading-level {
+  transform: translateY(-8px);
+  animation: loading-level var(--loading-loop) linear 0.2s infinite both;
+}
+.loading-wave {
+  animation: loading-wave var(--loading-wave) linear infinite;
+}
+
 /* Same path in steps: what the app does with animations off. Not caught by `.still` (it must move). */
 .preview-jump,
 .still .preview-jump {

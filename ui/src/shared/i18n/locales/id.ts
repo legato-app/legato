@@ -2881,6 +2881,7 @@ const id: Record<string, string> = {
   'Move {point} half a second later': 'Mundurkan {point} setengah detik',
   'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'Di B lagu kembali ke A, sampai Anda menghapus pengulangan atau lagu lain diputar. Tidak disimpan.',
   'Play a song that has a length to loop part of it.': 'Putar lagu yang durasinya diketahui untuk mengulang sebagiannya.',
+  'Loading': 'Memuat',
 }
 
 export default id

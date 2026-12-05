@@ -181,6 +181,9 @@ tilted. Drawn in Figma, file "Legato", page "Brand v6 · Tilted, in place"; neve
   master above. Bare: the small drawing (24 px grid, 1 px between the sleeves) from 16 to 32 px, the master from 48
   (the app's welcome screen shows the small one at 44). Never scale the master down where a size has its own drawing.
 - **Next to the name:** mark 22 with name 15, 24 with 18, 28 with 24, 32 with 28; 8 to 10 px between.
+- **Loading:** in the main page area while a page loads, after 0.2 s (`shared/ui/LoadingMark.tsx`, 72 px tall): the
+  master's outlines draw themselves and a liquid fills them, 2.2 s a loop, 0.9 s a wave (`LOOP_S`, `WAVE_S`); still and
+  full without animations.
 - **In the code:** `ui/src/shared/ui/logoMark.ts` (both bare drawings) and `Logo.tsx`; the site's `Logo.tsx`;
   `src-tauri/icons/`; Android's `res/` (`ic_launcher_*`, `ic_stat_legato`).
 

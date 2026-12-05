@@ -2881,6 +2881,7 @@ const zh: Record<string, string> = {
   'Move {point} half a second later': '将 {point} 延后半秒',
   'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': '播到 B 时回到 A，直到清除循环或播放其他歌曲。循环不会保存。',
   'Play a song that has a length to loop part of it.': '播放一首有时长的歌曲，才能循环其中一段。',
+  'Loading': '正在加载',
 }
 
 export default zh

@@ -2881,6 +2881,7 @@ const uk: Record<string, string> = {
   'Move {point} half a second later': 'Зсунути {point} на пів секунди пізніше',
   'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'У точці B пісня повертається до A, доки ви не приберете петлю або не заграє інша пісня. Петля не зберігається.',
   'Play a song that has a length to loop part of it.': 'Увімкніть пісню з відомою тривалістю, щоб зациклити її частину.',
+  'Loading': 'Завантаження',
 }
 
 export default uk

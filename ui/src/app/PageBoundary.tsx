@@ -6,9 +6,9 @@ import { tr } from '../shared/i18n/i18n'
 /**
  * Around a lazy page: waiting (Suspense) and a page chunk that failed to load. Only this spot shows the failure, the
  * sidebar and the player carry on. Try again asks for the chunk anew. `fallback` replaces the card where a card would
- * not fit (null = nothing is drawn). A page that fails while drawing is still the root ErrorBoundary's.
+ * not fit (null = nothing is drawn); `loading` shows while waiting (nothing without it). A page that fails while drawing is still the root ErrorBoundary's.
  */
-export class PageBoundary extends Component<{ children: ReactNode; fallback?: ReactNode }, { failed: boolean }> {
+export class PageBoundary extends Component<{ children: ReactNode; fallback?: ReactNode; loading?: ReactNode }, { failed: boolean }> {
   state = { failed: false }
 
   static getDerivedStateFromError() {
@@ -24,7 +24,7 @@ export class PageBoundary extends Component<{ children: ReactNode; fallback?: Re
   retry = () => this.setState({ failed: false })
 
   render() {
-    if (!this.state.failed) return <Suspense>{this.props.children}</Suspense>
+    if (!this.state.failed) return <Suspense fallback={this.props.loading}>{this.props.children}</Suspense>
     if (this.props.fallback !== undefined) return this.props.fallback
     return (
       <div role="alert" className="flex flex-col items-start gap-3 p-6">

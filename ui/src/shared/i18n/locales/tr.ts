@@ -2881,6 +2881,7 @@ const tr: Record<string, string> = {
   'Move {point} half a second later': '{point} noktasını yarım saniye geriye al',
   'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'B noktasında şarkı A’ya döner; döngüyü silene veya başka bir şarkı çalana kadar. Kaydedilmez.',
   'Play a song that has a length to loop part of it.': 'Bir bölümünü döngüye almak için süresi belli bir şarkı çalın.',
+  'Loading': 'Yükleniyor',
 }
 
 export default tr
