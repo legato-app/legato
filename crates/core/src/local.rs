@@ -31,6 +31,8 @@ pub struct LocalSong {
     pub key: Option<String>,
     /// Chapters an `.m4a` holds (0: none, or another kind of file): enough of them make it an audiobook.
     pub chapters: u32,
+    /// The song's own lyrics as written (`lyrics`). A scan gives them only for files it read, new or changed.
+    pub lyrics: Option<String>,
 }
 
 impl From<Track> for LocalSong {
@@ -101,7 +103,9 @@ pub fn scan_read(roots: &[PathBuf], progress: &(dyn Fn(usize, usize) + Sync)) ->
         .into_iter()
         .map(|(path, stamp)| {
             let song = kept(&path, &stamp).unwrap_or_else(|| fresh.next().expect("one read per new file"));
-            now.insert(path, (stamp, song.clone()));
+            // Lyrics are not remembered: handed out once, to be saved for the search.
+            // shortcut: an LRC added or edited beside an unchanged file waits for the next launch (or its showing).
+            now.insert(path, (stamp, LocalSong { lyrics: None, ..song.clone() }));
             song
         })
         .collect();
@@ -324,7 +328,8 @@ pub fn read_song(path: &Path) -> LocalSong {
     // Read as the song editor reads them (`file_tags`).
     let bpm = tag.and_then(|t| t.get_string(ItemKey::IntegerBpm).or_else(|| t.get_string(ItemKey::Bpm))).and_then(bpm_of);
     let key = text(tag.and_then(|t| t.get_string(ItemKey::InitialKey).map(Into::into))).filter(|k| k.chars().count() <= 12);
-    LocalSong { track, genre: text(tag.and_then(|t| t.genre())), year: tag.and_then(|t| t.get_string(ItemKey::RecordingDate)).and_then(year_of), bpm, key, chapters: chapter_count(path) }
+    let lyrics = lrc_beside(path).or_else(|| tag_lyrics(file.as_ref()?));
+    LocalSong { track, genre: text(tag.and_then(|t| t.genre())), year: tag.and_then(|t| t.get_string(ItemKey::RecordingDate)).and_then(year_of), bpm, key, chapters: chapter_count(path), lyrics }
 }
 
 /// An `.m4b` is a book by its name: only an `.m4a` is opened for its chapters.
@@ -355,15 +360,23 @@ pub const LYRICS_MAX: usize = 256 * 1024;
 /// The song's own lyrics, as written: the LRC file beside it (same name), else its lyrics tag (ID3's USLT, Vorbis'
 /// LYRICS, MP4's ©lyr). None = neither, empty, or over `LYRICS_MAX`.
 pub fn lyrics(path: &Path) -> Option<String> {
-    let usable = |s: &str| Some(s.trim_start_matches('\u{feff}')).filter(|s| !s.trim().is_empty() && s.len() <= LYRICS_MAX).map(str::to_string);
+    lrc_beside(path).or_else(|| tag_lyrics(&tagged(path)?))
+}
+
+fn usable_lyrics(text: &str) -> Option<String> {
+    Some(text.trim_start_matches('\u{feff}')).filter(|s| !s.trim().is_empty() && s.len() <= LYRICS_MAX).map(str::to_string)
+}
+
+fn lrc_beside(path: &Path) -> Option<String> {
     let lrc = path.with_extension("lrc");
-    if std::fs::metadata(&lrc).is_ok_and(|m| m.is_file() && m.len() <= LYRICS_MAX as u64)
-        && let Some(text) = std::fs::read(&lrc).ok().and_then(|b| usable(&String::from_utf8_lossy(&b)))
-    {
-        return Some(text);
+    if !std::fs::metadata(&lrc).is_ok_and(|m| m.is_file() && m.len() <= LYRICS_MAX as u64) {
+        return None;
     }
-    let file = tagged(path)?;
-    file.primary_tag().into_iter().chain(file.tags()).find_map(|t| t.get_string(ItemKey::Lyrics).or_else(|| t.get_string(ItemKey::UnsyncLyrics)).and_then(usable))
+    std::fs::read(&lrc).ok().and_then(|b| usable_lyrics(&String::from_utf8_lossy(&b)))
+}
+
+fn tag_lyrics(file: &TaggedFile) -> Option<String> {
+    file.primary_tag().into_iter().chain(file.tags()).find_map(|t| t.get_string(ItemKey::Lyrics).or_else(|| t.get_string(ItemKey::UnsyncLyrics)).and_then(usable_lyrics))
 }
 
 /// A local file's tags as Edit song info shows them; None = not there.
@@ -852,6 +865,35 @@ pub(crate) mod tests {
             std::fs::write(&lrc, skipped).unwrap();
             assert_eq!(lyrics(&p).as_deref(), Some("[00:01.00]From the tag"));
         }
+    }
+
+    #[test]
+    fn a_scan_hands_a_files_own_lyrics_to_the_search_and_reads_a_changed_file_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let (beside, tagged) = (dir.path().join("Artist - Beside.wav"), dir.path().join("Artist - Tagged.wav"));
+        wav(&beside);
+        wav(&tagged);
+        std::fs::write(beside.with_extension("lrc"), "[00:01.00]ÉTÉ indien").unwrap();
+        let words = |words: &str| {
+            let mut tag = lofty::tag::Tag::new(lofty::tag::TagType::Id3v2);
+            tag.insert_text(ItemKey::UnsyncLyrics, words.into());
+            tag.save_to_path(&tagged, lofty::config::WriteOptions::default()).unwrap();
+        };
+        words("Under the bridge");
+        let lib = crate::library::Library::in_memory().unwrap();
+        let scanned = || {
+            let songs = scan(&[dir.path().to_path_buf()]);
+            lib.replace_local(&songs).unwrap();
+            lib.save_scanned_lyrics(&songs, 1).unwrap();
+        };
+        let found = |phrase: &str| lib.lyrics_search(&crate::lyrics::fold(phrase), 10).unwrap().into_iter().map(|hit| hit.line).collect::<Vec<_>>();
+        scanned();
+        // Both sides folded: accents and case don't matter, the line shows as written.
+        assert_eq!(found("ete INDIEN"), ["ÉTÉ indien"]);
+        assert_eq!(found("under the bridge"), ["Under the bridge"]);
+        words("Over the rainbow, much longer than before");
+        scanned();
+        assert_eq!(found("over the rainbow"), ["Over the rainbow, much longer than before"]);
     }
 
     #[test]

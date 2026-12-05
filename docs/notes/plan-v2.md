@@ -19,7 +19,7 @@ the order; a line leaves only when it ships or the user drops it.
       2026-12-05). Design done (Opus); slices 1 to 3 being built; the background fetch from LRCLIB set aside by the
       owner (2026-12-05).
   - [x] 1 A song's own lyrics (file, server) are searchable once shown, and survive Clear caches.
-  - [ ] 2 Local files' own lyrics read at the scan, and once for the files already known.
+  - [x] 2 Local files' own lyrics read at the scan, and once for the files already known.
   - [ ] 3 A hint under the empty search field.
 
 ## The owner's asks of 2026-12-01

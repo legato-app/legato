@@ -420,6 +420,8 @@ export const api = {
   lyricsPick: (ask: LyricsAsk, picked: Lyrics | null) => invoke<void>('lyrics_pick', { ask, picked }),
   /** Library songs whose lyrics, cached when they were shown, hold the text (none under 5 letters), with their line. */
   searchLyrics: (q: string) => invoke<LyricHit[]>('search_lyrics', { q }),
+  /** Reads the own lyrics of every local file already known, for the search (once, after the first screen). */
+  lyricsBackfill: () => invoke<void>('lyrics_backfill'),
   /** A moment of a library song kept, with an optional note: its bookmarks after, null when it can't keep more. */
   addBookmark: (trackId: number, ms: number, note: string) => invoke<Bookmark[] | null>('add_bookmark', { trackId, ms, note }),
   bookmarks: (trackId: number) => invoke<Bookmark[]>('bookmarks', { trackId }),

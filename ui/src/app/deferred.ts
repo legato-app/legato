@@ -7,7 +7,7 @@ import { isCutStarter } from '../shared/liteCuts'
 
 /**
  * What waits for the first screen (Rust side: src-tauri/src/deferred.rs): Last.fm, ListenBrainz, your music server's plays, Sync Mode's
- * messages, plugins, YouTube Music's 15-minute sync, the phone remote, a phone's songs scanned again, the taskbar's Jump List, the alarm, listening rooms, then the other pages preloaded when idle. Loaded now, not at launch. Their listeners are in before the ready signal, so a plugin that starts
+ * messages, plugins, YouTube Music's 15-minute sync, the phone remote, a phone's songs scanned again, the local files' lyrics read once, the taskbar's Jump List, the alarm, listening rooms, then the other pages preloaded when idle. Loaded now, not at launch. Their listeners are in before the ready signal, so a plugin that starts
  * right after it misses no call. The signal goes whatever happens here: a broken module must not hold the update rounds
  * (Rust also starts them after a few seconds). Returns cleanup.
  */
@@ -30,6 +30,7 @@ export function startDeferred(): () => void {
     ['Phone songs', () => import('../features/add/phoneMusic').then((m) => m.startPhoneMusic())],
     ['Jump List', () => import('../features/home/jumpList').then((m) => m.startJumpList())],
     ['Opened links', () => import('../features/share/openedLink').then((m) => m.startOpenedLinks())],
+    ['Lyrics backfill', () => import('../features/library/lyricsBackfill').then((m) => m.startLyricsBackfill(api.lyricsBackfill))],
     ['Scan progress', () => import('../features/library/scanProgress').then((m) => m.startScanProgress())],
     ['Taste signals', () => import('../features/player/taste').then((m) => m.startTaste())],
     ['Metronome', () => import('../features/player/metronome').then((m) => m.followSong())],

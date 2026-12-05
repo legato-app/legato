@@ -71,7 +71,11 @@ pub async fn rescan(state: &AppState, dirs: Vec<String>) -> CmdResult<usize> {
     .await
     .map_err(err)?;
     // A folder the scan could not read keeps its songs (an unplugged drive is not an empty one).
-    state.lib().replace_local_keeping(&scanned.songs, &scanned.unread).map_err(err)
+    let lib = state.lib();
+    let count = lib.replace_local_keeping(&scanned.songs, &scanned.unread).map_err(err)?;
+    // For the lyrics search; a failed write never fails the scan.
+    let _ = lib.save_scanned_lyrics(&scanned.songs, crate::listening::unix_now());
+    Ok(count)
 }
 
 #[tauri::command]

@@ -251,6 +251,7 @@ const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   player_status: status,
   search_catalogs: search,
   search_lyrics: sung,
+  lyrics_backfill: () => null,
   // Not started from the taskbar.
   jump_pending: () => null,
   radio_kept: () => [],

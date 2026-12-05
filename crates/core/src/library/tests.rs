@@ -621,7 +621,7 @@ fn removed_songs_stay_out_of_syncs_until_added_again() -> Result<()> {
 #[test]
 fn local_files_keep_their_genre_and_year() -> Result<()> {
     let lib = Library::in_memory()?;
-    let file = |genre: Option<&str>, year| LocalSong { track: Track { ids: [(Source::Local, "C:/Music/1.flac".into())].into(), ..song(1) }, genre: genre.map(Into::into), year, bpm: year.map(|_| 128), key: year.map(|_| "8A".to_string()), chapters: 0 };
+    let file = |genre: Option<&str>, year| LocalSong { track: Track { ids: [(Source::Local, "C:/Music/1.flac".into())].into(), ..song(1) }, genre: genre.map(Into::into), year, bpm: year.map(|_| 128), key: year.map(|_| "8A".to_string()), chapters: 0, lyrics: None };
     lib.replace_local(&[file(Some("Jazz"), Some(1959))])?;
     let t = &lib.tracks()?[0];
     assert_eq!((t.genre.as_deref(), t.year, t.bpm, t.key.as_deref()), (Some("Jazz"), Some(1959), Some(128), Some("8A")));
@@ -2087,7 +2087,7 @@ fn the_caches_clear_alone_and_say_what_they_held() -> Result<()> {
 #[test]
 fn a_guessed_tempo_fills_a_gap_and_never_replaces_a_tag() -> Result<()> {
     let lib = Library::in_memory()?;
-    let file = |n: u32, bpm: Option<u32>| LocalSong { track: Track { ids: [(Source::Local, format!("C:/Music/{n}.flac"))].into(), ..song(n) }, genre: None, year: None, bpm, key: bpm.map(|_| "Am".to_string()), chapters: 0 };
+    let file = |n: u32, bpm: Option<u32>| LocalSong { track: Track { ids: [(Source::Local, format!("C:/Music/{n}.flac"))].into(), ..song(n) }, genre: None, year: None, bpm, key: bpm.map(|_| "Am".to_string()), chapters: 0, lyrics: None };
     lib.replace_local(&[file(1, None), file(2, Some(128))])?;
     let todo = lib.untimed_local()?;
     assert_eq!(todo.len(), 1);

@@ -55,6 +55,32 @@ impl Library {
         self.save_lyrics(&lyrics::own_key(key), serde_json::to_string(&words).ok().as_deref(), now)
     }
 
+    /// A local file's own lyrics (`local::lyrics`, as written) remembered under its library row. A file the library
+    /// doesn't hold, or one with no words: nothing.
+    pub fn save_file_lyrics(&self, path: &str, written: &str, now: i64) -> Result<()> {
+        let row = self
+            .db
+            .prepare_cached("SELECT t.artist, t.title, t.duration_ms FROM track_ids i JOIN tracks t ON t.id = i.track_id WHERE i.source = 'local' AND i.source_id = ?1")?
+            .query_row([path], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<u32>>(2)?)))
+            .optional()?;
+        match (row, lyrics::from_file(written)) {
+            (Some((artist, title, duration_ms)), Some(own)) => self.save_own_lyrics(&lyrics::key(&artist, &title, duration_ms), &own, now),
+            _ => Ok(()),
+        }
+    }
+
+    /// The lyrics a scan read (`LocalSong::lyrics`), once its songs are in the library.
+    pub fn save_scanned_lyrics(&self, songs: &[LocalSong], now: i64) -> Result<()> {
+        self.tx(|| {
+            for song in songs {
+                if let (Some(path), Some(written)) = (song.track.ids.get(&Source::Local), &song.lyrics) {
+                    self.save_file_lyrics(path, written, now)?;
+                }
+            }
+            Ok(())
+        })
+    }
+
     /// Library songs whose lyrics, cached or remembered when they were shown, hold `phrase` (`lyrics::fold`ed), with the line it
     /// starts on; `limit` at most, in the library's order.
     pub fn lyrics_search(&self, phrase: &str, limit: usize) -> Result<Vec<LyricHit>> {
