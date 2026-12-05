@@ -1,5 +1,5 @@
 import type { Contact, Via, Why } from '../../shared/api'
-import { msg, trn } from '../../shared/i18n/i18n'
+import { compareText, msg, trn } from '../../shared/i18n/i18n'
 
 /** Why a host was asked, said on screen through tr (brands as they are). */
 export const WHY_LABELS: Record<Why, string> = {
@@ -29,7 +29,7 @@ export const VIA_LABELS: Record<Via, string> = { app: msg('The app'), window: ms
 /** Today's contacts by who asked, each most asked first; empty groups left out. */
 export function byVia(contacts: Contact[]): { via: Via; rows: Contact[] }[] {
   return (Object.keys(VIA_LABELS) as Via[])
-    .map((via) => ({ via, rows: contacts.filter((c) => c.via === via).sort((a, b) => b.count - a.count || a.host.localeCompare(b.host)) }))
+    .map((via) => ({ via, rows: contacts.filter((c) => c.via === via).sort((a, b) => b.count - a.count || compareText(a.host, b.host)) }))
     .filter((g) => g.rows.length)
 }
 

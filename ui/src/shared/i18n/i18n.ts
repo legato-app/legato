@@ -100,5 +100,15 @@ export const msg = <T extends string>(text: T): T => text
 /** Locale for Intl formats. */
 export const locale = () => (lang() === 'en' ? 'en-US' : lang())
 
+let collator: { locale: string; compare: (a: string, b: string) => number } | undefined
+
+/** Two texts in the order the app's language sorts them: case and accents aside, "2" before "10". */
+export function compareText(a: string, b: string): number {
+  const now = locale()
+  // Kept: a library's sort asks thousands of times, and a collator is slow to build.
+  if (collator?.locale !== now) collator = { locale: now, compare: new Intl.Collator(now, { sensitivity: 'base', numeric: true }).compare }
+  return collator.compare(a, b)
+}
+
 /** Locale for dates and clock times: an English interface keeps the system's English region (en-GB writes "17:00"). */
 export const dateLocale = (system = globalThis.navigator?.language ?? '') => (lang() === 'en' && /^en\b/i.test(system) ? system : locale())

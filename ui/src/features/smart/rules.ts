@@ -1,5 +1,6 @@
 import type { LibraryTrack, Source } from '../../shared/api'
 import { fold } from '../../shared/format'
+import { compareText } from '../../shared/i18n/i18n'
 import type { SmartList, SmartRule } from '../../shared/theme/theme'
 
 /** Library play stats: track id → [listens, last start (unix s), your rating in half stars]. */
@@ -80,8 +81,8 @@ export function smartTracks(list: SmartList, tracks: LibraryTrack[], stats: Stat
     recent: (a, b) => last(b) - last(a),
     rating: (a, b) => stars(b) - stars(a) || plays(b) - plays(a),
     added: (a, b) => b.added - a.added,
-    title: (a, b) => a.title.localeCompare(b.title),
-    artist: (a, b) => a.artist.localeCompare(b.artist) || a.title.localeCompare(b.title),
+    title: (a, b) => compareText(a.title, b.title),
+    artist: (a, b) => compareText(a.artist, b.artist) || compareText(a.title, b.title),
     random: (a, b) => mix(a.id, salt) - mix(b.id, salt),
   }
   out.sort(by[list.sort])

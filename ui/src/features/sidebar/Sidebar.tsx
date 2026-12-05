@@ -25,7 +25,7 @@ import { newFolder, toggleFolder } from './folderActions'
 import { useDrag, useDropTarget } from '../../shared/ui/drag'
 import { usePlayer } from '../player/store'
 import { groupAlbums, groupArtists } from '../library/filter'
-import { msg, tr, trn } from '../../shared/i18n/i18n'
+import { compareText, msg, tr, trn } from '../../shared/i18n/i18n'
 import { newSmartList, smartTracks } from '../smart/rules'
 import { saveSmart, smartMenu } from '../smart/actions'
 import { withoutBooks } from '../books/books'
@@ -122,7 +122,6 @@ const KINDS = [
   { id: 'artists', label: msg('Artists') },
 ] as const
 type Kind = (typeof KINDS)[number]['id']
-const coll = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
 const dot = (a: string, b: string) => (b ? `${a} · ${b}` : a)
 
 /**
@@ -142,13 +141,13 @@ export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; 
   const hiddenKeys = useMemo(() => new Set(hidden), [hidden])
   const shown = useMemo(() => {
     const list = playlists.filter((p) => !hiddenKeys.has(playlistKey(p)))
-    if (order === 'name') return [...list].sort((a, b) => coll.compare(a.name, b.name))
+    if (order === 'name') return [...list].sort((a, b) => compareText(a.name, b.name))
     if (order === 'songs') return [...list].sort((a, b) => b.trackCount - a.trackCount)
     return order === 'opened' ? byOpened(list, opened) : list
   }, [playlists, hiddenKeys, order, opened])
   const pinned = useSettings((s) => s.settings.pinnedPlaylists)
   const folders = useSettings((s) => s.settings.playlistFolders)
-  const rows = useMemo(() => arrange(shown, playlistKey, pinned, order === 'name' ? [...folders].sort((a, b) => coll.compare(a.name, b.name)) : folders), [shown, pinned, folders, order])
+  const rows = useMemo(() => arrange(shown, playlistKey, pinned, order === 'name' ? [...folders].sort((a, b) => compareText(a.name, b.name)) : folders), [shown, pinned, folders, order])
   const create = async () => {
     const id = await editPlaylist({ type: 'create', name: tr('New playlist') })
     if (id !== null) go({ name: 'playlist', id })
@@ -162,8 +161,8 @@ export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; 
   const notFound = useStore((s) => s.notFound.length)
   const stats = useStore((s) => s.stats)
   const smartSongs = useMemo(() => new Map(smart.map((l) => [l.id, smartTracks(l, tracks, stats).map((t) => t.id)])), [smart, tracks, stats])
-  const albums = useMemo(() => (kind === 'albums' ? groupAlbums(withoutBooks(tracks)).sort((a, b) => coll.compare(a.album, b.album)) : []), [kind, tracks])
-  const artists = useMemo(() => (kind === 'artists' ? groupArtists(withoutBooks(tracks)).sort((a, b) => coll.compare(a.artist, b.artist)) : []), [kind, tracks])
+  const albums = useMemo(() => (kind === 'albums' ? groupAlbums(withoutBooks(tracks)).sort((a, b) => compareText(a.album, b.album)) : []), [kind, tracks])
+  const artists = useMemo(() => (kind === 'artists' ? groupArtists(withoutBooks(tracks)).sort((a, b) => compareText(a.artist, b.artist)) : []), [kind, tracks])
   const songs = (n: number) => (counts ? trn(n, '{n} song', '{n} songs') : '')
   const tile = (icon: ReactNode, look: string) => <span className={`grid size-full place-items-center ${look}`}>{icon}</span>
   const update = useSettings((s) => s.update)

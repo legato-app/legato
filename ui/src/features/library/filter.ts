@@ -1,5 +1,6 @@
 import type { LibraryTrack, Source, Track } from '../../shared/api'
 import { escapeRegExp, fold } from '../../shared/format'
+import { compareText } from '../../shared/i18n/i18n'
 import { formOf, hasWords, wordsOf } from '../search/match'
 
 export type Filter = 'all' | Source | 'unlinked'
@@ -19,8 +20,6 @@ export function filterTracks(tracks: LibraryTrack[], query: string, filter: Filt
     return !words.length || hasWords(formOf(t), words)
   })
 }
-
-const coll = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
 
 // Stable pseudo-random rank per track for one Random pick (new seed = new order).
 const rank = (id: number, seed: number) => {
@@ -48,7 +47,7 @@ export function sortTracks(
   const last = (t: LibraryTrack) => stats[t.id]?.[1] ?? 0
   const stars = (t: LibraryTrack) => stats[t.id]?.[2] ?? 0
   type By = (a: LibraryTrack, b: LibraryTrack) => number
-  const title: By = (a, b) => coll.compare(a.title, b.title)
+  const title: By = (a, b) => compareText(a.title, b.title)
   const by: Record<Exclude<Sort, 'manual'>, By> = {
     'added-new': (a, b) => b.added - a.added,
     recent: (a, b) => b.added - a.added,
@@ -58,15 +57,15 @@ export function sortTracks(
     rating: (a, b) => stars(b) - stars(a) || plays(b) - plays(a) || title(a, b),
     title,
     'title-desc': (a, b) => title(b, a),
-    artist: (a, b) => coll.compare(a.artist, b.artist) || title(a, b),
-    album: (a, b) => coll.compare(a.album ?? '￿', b.album ?? '￿') || title(a, b),
+    artist: (a, b) => compareText(a.artist, b.artist) || title(a, b),
+    album: (a, b) => compareText(a.album ?? '￿', b.album ?? '￿') || title(a, b),
     // Local files' tags: songs without one last, a year's songs by album.
-    year: (a, b) => (a.year ?? 1e9) - (b.year ?? 1e9) || coll.compare(a.album ?? '￿', b.album ?? '￿') || title(a, b),
-    'year-new': (a, b) => (b.year ?? -1) - (a.year ?? -1) || coll.compare(a.album ?? '￿', b.album ?? '￿') || title(a, b),
+    year: (a, b) => (a.year ?? 1e9) - (b.year ?? 1e9) || compareText(a.album ?? '￿', b.album ?? '￿') || title(a, b),
+    'year-new': (a, b) => (b.year ?? -1) - (a.year ?? -1) || compareText(a.album ?? '￿', b.album ?? '￿') || title(a, b),
     // Local files' tempo tag: songs without one last either way.
     bpm: (a, b) => (a.bpm ?? 1e9) - (b.bpm ?? 1e9) || title(a, b),
     'bpm-fast': (a, b) => (b.bpm ?? -1) - (a.bpm ?? -1) || title(a, b),
-    genre: (a, b) => coll.compare(a.genre ?? '￿', b.genre ?? '￿') || coll.compare(a.artist, b.artist) || title(a, b),
+    genre: (a, b) => compareText(a.genre ?? '￿', b.genre ?? '￿') || compareText(a.artist, b.artist) || title(a, b),
     duration: (a, b) => (b.durationMs ?? 0) - (a.durationMs ?? 0),
     'duration-short': (a, b) => (a.durationMs ?? Infinity) - (b.durationMs ?? Infinity),
     random: (a, b) => rank(a.id, seed) - rank(b.id, seed),
@@ -127,7 +126,7 @@ export function groupAlbums(tracks: LibraryTrack[]): AlbumGroup[] {
     const g = map.get(key) ?? map.set(key, { album: t.album, artist, tracks: [] }).get(key)!
     g.tracks.push(t)
   }
-  return [...map.values()].sort((a, b) => coll.compare(a.album, b.album) || coll.compare(a.artist, b.artist))
+  return [...map.values()].sort((a, b) => compareText(a.album, b.album) || compareText(a.artist, b.artist))
 }
 
 export interface ArtistGroup {
@@ -148,7 +147,7 @@ export function groupArtists(tracks: LibraryTrack[]): ArtistGroup[] {
     if (t.album) g.albums.add(fold(t.album))
     if (!g.cover.art && t.art) g.cover = t
   }
-  return [...map.values()].map((g) => ({ artist: g.artist, count: g.tracks.length, albums: g.albums.size, cover: g.cover, tracks: g.tracks })).sort((a, b) => coll.compare(a.artist, b.artist))
+  return [...map.values()].map((g) => ({ artist: g.artist, count: g.tracks.length, albums: g.albums.size, cover: g.cover, tracks: g.tracks })).sort((a, b) => compareText(a.artist, b.artist))
 }
 
 /** Albums and Artists pages: sorts over a group's songs. */
@@ -191,12 +190,12 @@ export function sortGroups<G extends Grouped>(groups: G[], sort: GroupSort, { si
   const kept = size === 'all' ? groups : groups.filter((g) => (size === 'one' ? g.tracks.length === 1 : g.tracks.length > 1))
   const m = new Map(kept.map((g) => [g, groupStats(g, stats)]))
   const st = (g: G) => m.get(g)!
-  const name = (a: G, b: G) => coll.compare(a.name, b.name)
+  const name = (a: G, b: G) => compareText(a.name, b.name)
   const hash = (s: string) => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261)
   const by: Record<GroupSort, (a: G, b: G) => number> = {
     name,
     'name-desc': (a, b) => name(b, a),
-    artist: (a, b) => coll.compare(a.artist ?? a.name, b.artist ?? b.name) || name(a, b),
+    artist: (a, b) => compareText(a.artist ?? a.name, b.artist ?? b.name) || name(a, b),
     songs: (a, b) => b.tracks.length - a.tracks.length || name(a, b),
     albums: (a, b) => (b.albums ?? 0) - (a.albums ?? 0) || b.tracks.length - a.tracks.length || name(a, b),
     'added-new': (a, b) => st(b).newest - st(a).newest || name(a, b),

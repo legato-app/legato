@@ -1,5 +1,6 @@
 import type { LibraryTrack } from '../../shared/api'
 import { fold } from '../../shared/format'
+import { compareText } from '../../shared/i18n/i18n'
 import { groupAlbums, groupArtists, primaryArtist, type AlbumGroup, type ArtistGroup } from './filter'
 
 /**
@@ -59,7 +60,7 @@ function groupGenres(tracks: LibraryTrack[]): Keyed<GenreGroup>[] {
     if (g) g.tracks.push(t)
     else by.set(key, { key, genre: t.genre, tracks: [t] })
   }
-  return [...by.values()].sort((a, b) => a.genre.localeCompare(b.genre, undefined, { sensitivity: 'base', numeric: true }))
+  return [...by.values()].sort((a, b) => compareText(a.genre, b.genre))
 }
 
 export function browse(tracks: LibraryTrack[], picks: Picks): Browsed {

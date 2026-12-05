@@ -1,6 +1,6 @@
 import { useStore } from '../../app/store'
 import { api, type Dropped } from '../../shared/api'
-import { tr, trn } from '../../shared/i18n/i18n'
+import { compareText, tr, trn } from '../../shared/i18n/i18n'
 import { offered } from '../../shared/liteCuts'
 import { ownFile, type DropKind } from '../library/dropKinds'
 import { usePlayer } from './store'
@@ -41,7 +41,7 @@ export async function takeDrop(paths: string[]): Promise<boolean> {
   if (!r.paths.length && !r.folders) return false
   const { refresh, notify } = useStore.getState()
   await refresh()
-  const order = [...r.paths].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+  const order = [...r.paths].sort(compareText)
   const play = () => {
     const byPath = new Map(useStore.getState().tracks.map((t) => [t.ids.local, t]))
     const list = order.flatMap((p) => byPath.get(p) ?? [])

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { dateLocale, useLang } from './i18n'
+import { compareText, dateLocale, useLang } from './i18n'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 
@@ -18,6 +18,29 @@ function sources(dir: string): string[] {
 const SYSTEM = /(?:toLocale\w*String|(?:new\s+)?Intl\.(?:DateTimeFormat|NumberFormat|RelativeTimeFormat|PluralRules))\(\s*(?:\)|undefined)|navigator\??\.language\b/
 // Not words on screen: the country whose store catalogs are asked.
 const KEPT = ['shared/format.ts: export const region']
+
+describe('text sorts', () => {
+  const sorted = (code: 'en' | 'sv') => {
+    useLang.setState({ lang: code })
+    const names = ['Zebra', 'öl', 'Track 10', 'track 2', 'Oak']
+    return names.sort(compareText)
+  }
+
+  it('follow the app’s language, and change with it', () => {
+    expect(sorted('en')).toEqual(['Oak', 'öl', 'track 2', 'Track 10', 'Zebra'])
+    // Swedish: ö is its own letter, after z.
+    expect(sorted('sv')).toEqual(['Oak', 'track 2', 'Track 10', 'Zebra', 'öl'])
+    useLang.setState({ lang: 'en' })
+  })
+
+  it('keep the sentinel of a missing album or genre last in every language', () => {
+    for (const code of ['en', 'sv', 'ru', 'zh', 'ja', 'ko', 'ar', 'he', 'hi'] as const) {
+      useLang.setState({ lang: code })
+      expect(['\uffff', 'zz', 'яя', '中', '한', 'ي', 'ת'].sort(compareText).at(-1), code).toBe('\uffff')
+    }
+    useLang.setState({ lang: 'en' })
+  })
+})
 
 describe('dates and numbers', () => {
   it('sees a formatter built without a language', () => {
