@@ -35,6 +35,7 @@ pub mod storage;
 pub mod sync;
 pub mod syncmode;
 pub mod netlog;
+pub mod offline;
 pub mod pngmeta;
 pub mod remote;
 pub mod rooms;

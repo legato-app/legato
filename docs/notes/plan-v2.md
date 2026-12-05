@@ -305,6 +305,13 @@ batch: the five lines down to "Back in the app"; the others after it.
       user's own files copied to the phone, their own server's files, freely licensed music.
       Written 2026-12-05, the three leads studied. Proposed first: "Keep offline" from the user's own Subsonic or
       Jellyfin server (`M`). The choice is the owner's.
+- [ ] `L` Keep offline from the user's own Subsonic or Jellyfin server: a kept thing is a playlist or an album (the
+      owner, 2026-12-05: yes, and the device's own files too). The device's files are the phone's folder picker and the
+      file sync's slice 3b. Plex stays out until its terms are read.
+  - [x] 1 `S` Core (`crates/core/src/offline.rs`): copy names, what to fetch and remove, from lists of songs.
+  - [ ] 2 `S` Connectors: `download` for Subsonic and Jellyfin, a refusal in words, sizes.
+  - [ ] 3 `M` Shell: the worker, `Fetch::get` serves the copy first, sign-out and Storage remove them.
+  - [ ] 4 `M` Interface: "Keep offline" on a playlist and an album, size asked first, marks, Settings › Storage.
 - [x] `S` Dragging an image from Discord shows a forbidden cursor on Windows: wry 0.57 accepts only real files. The
       page now takes the drop (`990e2e9b`), paths come through `postMessageWithAdditionalObjects`, the origin is checked
       (`4eed0f7d`). Done 2026-11-30; an image from Discord seen working for real (dev build). Drops from Explorer (a
