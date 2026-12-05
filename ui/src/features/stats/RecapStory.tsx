@@ -1,5 +1,5 @@
 import { Pause, Play, ShareNetwork, SpeakerHigh, SpeakerSlash, X } from '@phosphor-icons/react'
-import { useEffect, useMemo, useReducer, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
+import { useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
@@ -210,9 +210,10 @@ export default function RecapStory({ history, tracks, span, onClose }: { history
         ))}
       </div>
       <header data-tauri-drag-region className="flex items-center gap-3 px-6 py-3 phone:px-4">
-        <span data-brand="" className="flex items-center gap-2 text-[1.0625rem] font-bold">
+        {/* The story's ground has its own colour: it is the ink the guard holds the name and mark to. */}
+        <span data-brand="" className="flex items-center gap-2 text-[1.0625rem] font-bold" style={{ '--ink': text } as CSSProperties}>
           <Logo oneColor />
-          Legato
+          <span data-brand-name="story">Legato</span>
         </span>
         <span className="min-w-0 truncate text-sm" style={{ color: secondText }}>
           {label}

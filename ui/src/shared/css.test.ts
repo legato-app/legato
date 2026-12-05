@@ -51,4 +51,10 @@ describe('BRAND_GUARD', () => {
     const coloured = BRAND_GUARD.split('\n').filter((rule) => /[{;] color:/.test(rule))
     expect(coloured.map((rule) => rule.match(/data-brand-\w+/)?.[0])).toEqual(['data-brand-name', 'data-brand-mark'])
   })
+
+  // Same specificity as the top bar's rule: the recap story's wins by coming after it.
+  it('holds the name’s size, the recap story’s own after the top bar’s', () => {
+    const sizes = BRAND_GUARD.split('\n').flatMap((rule) => rule.match(/^:root (\[data-brand-name[^ ]*) .*font-size: (\d+px) !important/)?.slice(1, 3).join(' ') ?? [])
+    expect(sizes).toEqual(['[data-brand-name][data-brand-name][data-brand-name] 15px', '[data-brand-name=story][data-brand-name][data-brand-name] 17px'])
+  })
 })

@@ -46,5 +46,6 @@ export const BRAND_GUARD = `:root [data-brand][data-brand][data-brand], :root [d
 :root [data-brand][data-brand][data-brand] { display: revert-layer !important; }
 :root [data-brand][data-brand][data-brand]::before, :root [data-brand][data-brand][data-brand]::after, :root [data-brand][data-brand][data-brand] *::before, :root [data-brand][data-brand][data-brand] *::after { content: none !important; }
 :root [data-brand-name][data-brand-name][data-brand-name] { font-size: 15px !important; letter-spacing: normal !important; color: var(--ink) !important; }
+:root [data-brand-name=story][data-brand-name][data-brand-name] { font-size: 17px !important; }
 :root [data-brand-mark][data-brand-mark][data-brand-mark] { color: var(--ink) !important; }
 :root [data-brand-drawing][data-brand-drawing][data-brand-drawing] * { visibility: visible !important; }`
