@@ -1452,6 +1452,7 @@ const zh: Record<string, string> = {
   'Failed': '失败',
   'Search results': '搜索结果',
   'Type in the search bar above, then press Enter.': '在上方的搜索栏中输入，然后按 Enter。',
+  'Type a line of a song to find it in your lyrics.': '输入一句歌词，即可在你的歌词中找到这首歌。',
   'Search in': '搜索范围',
   'In Songs': '在歌曲中',
   'In Albums': '在专辑中',

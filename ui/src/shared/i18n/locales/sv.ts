@@ -1452,6 +1452,7 @@ const sv: Record<string, string> = {
   'Failed': 'Misslyckades',
   'Search results': 'Sökresultat',
   'Type in the search bar above, then press Enter.': 'Skriv i sökfältet ovan och tryck sedan på Enter.',
+  'Type a line of a song to find it in your lyrics.': 'Skriv en rad ur en låt för att hitta den i dina låttexter.',
   'Search in': 'Sök i',
   'In Songs': 'I Låtar',
   'In Albums': 'I Album',

@@ -1452,6 +1452,7 @@ const id: Record<string, string> = {
   'Failed': 'Gagal',
   'Search results': 'Hasil pencarian',
   'Type in the search bar above, then press Enter.': 'Ketik di bilah pencarian di atas, lalu tekan Enter.',
+  'Type a line of a song to find it in your lyrics.': 'Ketik sebaris lagu untuk menemukannya di lirik Anda.',
   'Search in': 'Cari di',
   'In Songs': 'Di Lagu',
   'In Albums': 'Di Album',

@@ -1452,6 +1452,7 @@ const tr: Record<string, string> = {
   'Failed': 'Başarısız',
   'Search results': 'Arama sonuçları',
   'Type in the search bar above, then press Enter.': 'Yukarıdaki arama çubuğuna yaz, sonra Enter’a bas.',
+  'Type a line of a song to find it in your lyrics.': 'Bir şarkıdan bir dize yaz, şarkı sözlerinde bulunsun.',
   'Search in': 'Aranacak yer',
   'In Songs': 'Şarkılar’da',
   'In Albums': 'Albümler’de',

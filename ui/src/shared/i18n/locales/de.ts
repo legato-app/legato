@@ -1452,6 +1452,7 @@ const de: Record<string, string> = {
   'Failed': 'Fehlgeschlagen',
   'Search results': 'Suchergebnisse',
   'Type in the search bar above, then press Enter.': 'Tippe oben in die Suchleiste und drück dann Enter.',
+  'Type a line of a song to find it in your lyrics.': 'Tippe eine Zeile aus einem Lied, um es in deinen Songtexten zu finden.',
   'Search in': 'Suchen in',
   'In Songs': 'In Songs',
   'In Albums': 'In Alben',

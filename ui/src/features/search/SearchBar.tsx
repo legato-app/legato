@@ -246,7 +246,9 @@ export function SearchBar({ children }: { children?: ReactNode }) {
       ],
     })
   const items = sections.flatMap((s) => s.items)
-  const shown = open && items.length > 0
+  // An empty field searching everywhere says lyrics can be searched, recent searches or none.
+  const hint = !text && !scope
+  const shown = open && (items.length > 0 || hint)
 
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -297,6 +299,7 @@ export function SearchBar({ children }: { children?: ReactNode }) {
           role="combobox"
           aria-expanded={shown}
           aria-controls="search-list"
+          aria-describedby={shown && hint ? 'search-hint' : undefined}
           aria-autocomplete="list"
           aria-activedescendant={shown && active >= 0 ? `search-item-${active}` : undefined}
           value={query}
@@ -345,19 +348,26 @@ export function SearchBar({ children }: { children?: ReactNode }) {
               })}
             </div>
           ))}
-          <p className="mt-1 flex flex-wrap items-center gap-x-4 border-t border-line-soft px-4 pt-2 text-[0.6875rem] text-ink-3">
-            {!text && rememberSearches && recent.length > 0 ? (
-              <span className="flex items-center gap-1.5">
-                <LockSimple size={12} /> {(phoneApp ? tr('Kept on this phone only. Turn off in Settings › General.') : tr('Kept on this PC only. Turn off in Settings › General.'))}
-              </span>
-            ) : (
-              <>
-                <span>{tr('↑ ↓ to move')}</span>
-                <span>{tr('Enter to open')}</span>
-                <span>{tr('Esc to close')}</span>
-              </>
-            )}
-          </p>
+          {hint && (
+            <p id="search-hint" className={`px-4 py-1.5 text-[0.8125rem] text-ink-2 ${items.length ? 'mt-1 border-t border-line-soft pt-2' : ''}`}>
+              {tr('Type a line of a song to find it in your lyrics.')}
+            </p>
+          )}
+          {items.length > 0 && (
+            <p className="mt-1 flex flex-wrap items-center gap-x-4 border-t border-line-soft px-4 pt-2 text-[0.6875rem] text-ink-3">
+              {!text && rememberSearches && recent.length > 0 ? (
+                <span className="flex items-center gap-1.5">
+                  <LockSimple size={12} /> {(phoneApp ? tr('Kept on this phone only. Turn off in Settings › General.') : tr('Kept on this PC only. Turn off in Settings › General.'))}
+                </span>
+              ) : (
+                <>
+                  <span>{tr('↑ ↓ to move')}</span>
+                  <span>{tr('Enter to open')}</span>
+                  <span>{tr('Esc to close')}</span>
+                </>
+              )}
+            </p>
+          )}
         </div>
       )}
     </form>

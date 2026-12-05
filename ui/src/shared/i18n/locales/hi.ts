@@ -1452,6 +1452,7 @@ const hi: Record<string, string> = {
   'Failed': 'विफल',
   'Search results': 'खोज के नतीजे',
   'Type in the search bar above, then press Enter.': 'ऊपर सर्च बार में टाइप करें, फिर Enter दबाएं।',
+  'Type a line of a song to find it in your lyrics.': 'अपने बोलों में गाना ढूँढने के लिए उसकी कोई पंक्ति टाइप करें।',
   'Search in': 'इसमें खोजें',
   'In Songs': 'गानों में',
   'In Albums': 'एल्बम में',

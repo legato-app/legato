@@ -1452,6 +1452,7 @@ const uk: Record<string, string> = {
   'Failed': 'Помилка',
   'Search results': 'Результати пошуку',
   'Type in the search bar above, then press Enter.': 'Введи запит у рядку пошуку вище й натисни Enter.',
+  'Type a line of a song to find it in your lyrics.': 'Введи рядок із пісні, щоб знайти її у своїх текстах.',
   'Search in': 'Шукати в',
   'In Songs': 'У піснях',
   'In Albums': 'В альбомах',

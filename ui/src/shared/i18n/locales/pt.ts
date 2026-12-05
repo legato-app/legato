@@ -1452,6 +1452,7 @@ const pt: Record<string, string> = {
   'Failed': 'Falhou',
   'Search results': 'Resultados da busca',
   'Type in the search bar above, then press Enter.': 'Digite na barra de busca acima e pressione Enter.',
+  'Type a line of a song to find it in your lyrics.': 'Digite um verso de uma música para encontrá-la nas suas letras.',
   'Search in': 'Buscar em',
   'In Songs': 'Em Músicas',
   'In Albums': 'Em Álbuns',

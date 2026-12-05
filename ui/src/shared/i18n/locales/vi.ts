@@ -1452,6 +1452,7 @@ const vi: Record<string, string> = {
   'Failed': 'Thất bại',
   'Search results': 'Kết quả tìm kiếm',
   'Type in the search bar above, then press Enter.': 'Nhập vào thanh tìm kiếm ở trên, rồi nhấn Enter.',
+  'Type a line of a song to find it in your lyrics.': 'Nhập một câu trong bài hát để tìm nó trong lời bài hát của bạn.',
   'Search in': 'Tìm trong',
   'In Songs': 'Trong Bài hát',
   'In Albums': 'Trong Album',

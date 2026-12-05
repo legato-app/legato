@@ -1452,6 +1452,7 @@ const ja: Record<string, string> = {
   'Failed': '失敗',
   'Search results': '検索結果',
   'Type in the search bar above, then press Enter.': '上の検索バーに入力して、Enterを押してください。',
+  'Type a line of a song to find it in your lyrics.': '歌詞の一節を入力すると、手持ちの歌詞から曲が見つかります。',
   'Search in': '検索対象',
   'In Songs': '曲の中',
   'In Albums': 'アルバムの中',

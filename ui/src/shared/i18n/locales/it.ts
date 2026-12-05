@@ -1452,6 +1452,7 @@ const it: Record<string, string> = {
   'Failed': 'Non riuscito',
   'Search results': 'Risultati della ricerca',
   'Type in the search bar above, then press Enter.': 'Scrivi nella barra di ricerca qui sopra, poi premi Invio.',
+  'Type a line of a song to find it in your lyrics.': 'Scrivi un verso di una canzone per trovarla nei tuoi testi.',
   'Search in': 'Cerca in',
   'In Songs': 'In Brani',
   'In Albums': 'In Album',

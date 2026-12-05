@@ -1452,6 +1452,7 @@ const ko: Record<string, string> = {
   'Failed': '실패',
   'Search results': '검색 결과',
   'Type in the search bar above, then press Enter.': '위 검색창에 입력한 다음 Enter를 누르세요.',
+  'Type a line of a song to find it in your lyrics.': '노래 가사 한 줄을 입력하면 내 가사에서 찾아줍니다.',
   'Search in': '검색 범위',
   'In Songs': '노래에서',
   'In Albums': '앨범에서',

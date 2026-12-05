@@ -1452,6 +1452,7 @@ const ru: Record<string, string> = {
   'Failed': 'Ошибка',
   'Search results': 'Результаты поиска',
   'Type in the search bar above, then press Enter.': 'Введи запрос в строке поиска выше и нажми Enter.',
+  'Type a line of a song to find it in your lyrics.': 'Введи строчку из песни, чтобы найти её в своих текстах.',
   'Search in': 'Искать в',
   'In Songs': 'В песнях',
   'In Albums': 'В альбомах',

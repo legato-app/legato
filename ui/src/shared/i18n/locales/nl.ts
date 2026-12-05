@@ -1452,6 +1452,7 @@ const nl: Record<string, string> = {
   'Failed': 'Mislukt',
   'Search results': 'Zoekresultaten',
   'Type in the search bar above, then press Enter.': 'Typ in de zoekbalk hierboven en druk op Enter.',
+  'Type a line of a song to find it in your lyrics.': 'Typ een regel uit een nummer om het in je songteksten te vinden.',
   'Search in': 'Zoeken in',
   'In Songs': 'In Nummers',
   'In Albums': 'In Albums',

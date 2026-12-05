@@ -1409,6 +1409,7 @@ const ar: Record<string, string> = {
   'Failed': 'فشل',
   'Search results': 'نتائج البحث',
   'Type in the search bar above, then press Enter.': 'اكتب في شريط البحث أعلاه، ثم اضغط Enter.',
+  'Type a line of a song to find it in your lyrics.': 'اكتب سطرًا من أغنية لتجدها في كلماتك.',
   'Search in': 'البحث في',
   'In Songs': 'في الأغاني',
   'In Albums': 'في الألبومات',

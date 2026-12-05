@@ -1461,6 +1461,7 @@ const fr: Record<string, string> = {
   'Failed': 'Échec',
   'Search results': 'Résultats de recherche',
   'Type in the search bar above, then press Enter.': 'Tapez dans la barre de recherche en haut, puis Entrée.',
+  'Type a line of a song to find it in your lyrics.': 'Tapez une ligne d’une chanson pour la retrouver dans vos paroles.',
   'Search in': 'Chercher dans',
   'In Songs': 'Dans Titres',
   'In Albums': 'Dans Albums',

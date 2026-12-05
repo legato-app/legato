@@ -1409,6 +1409,7 @@ const he: Record<string, string> = {
   'Failed': 'נכשל',
   'Search results': 'תוצאות חיפוש',
   'Type in the search bar above, then press Enter.': 'הקלידו בסרגל החיפוש למעלה ואז הקישו Enter.',
+  'Type a line of a song to find it in your lyrics.': 'הקלידו שורה משיר כדי למצוא אותו במילים שלכם.',
   'Search in': 'חיפוש ב',
   'In Songs': 'בשירים',
   'In Albums': 'באלבומים',
