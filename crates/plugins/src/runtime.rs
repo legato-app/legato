@@ -272,11 +272,8 @@ fn run(kind: Kind, m: Manifest, granted: Vec<Permission>, code: String, app_vers
     let mut overruns = 0u32;
     let jobs = || {
         arm();
-        while rt.is_job_pending() {
-            if rt.execute_pending_job().is_err() {
-                break;
-            }
-        }
+        // A job that throws ends the round: the ones left run in the next.
+        let _ = ctx.with(|ctx| ctx.drain_jobs());
         disarm();
     };
     jobs();
