@@ -247,17 +247,16 @@ code {
     stroke-dashoffset: 0.5;
   }
 }
-/* The surface's height in the drawing: under the mark, the lying sleeve's top at 32 %, the standing one's at 66 %. */
+/* The surface's height in the drawing: under the mark, the lying sleeve's top at 32 %, waiting there while the standing
+ * one's outline closes its bottom corners (to 35 %), that one's top at 66 %. */
 @keyframes loading-level {
   0%,
   12% {
     transform: translateY(214px);
   }
-  32% {
-    transform: translateY(106px);
-  }
-  38% {
-    transform: translateY(100px);
+  32%,
+  35% {
+    transform: translateY(113px);
   }
   66%,
   100% {

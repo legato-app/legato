@@ -57,4 +57,10 @@ describe('BRAND_GUARD', () => {
     const sizes = BRAND_GUARD.split('\n').flatMap((rule) => rule.match(/^:root (\[data-brand-name[^ ]*) .*font-size: (\d+px) !important/)?.slice(1, 3).join(' ') ?? [])
     expect(sizes).toEqual(['[data-brand-name][data-brand-name][data-brand-name] 15px', '[data-brand-name=story][data-brand-name][data-brand-name] 17px'])
   })
+
+  // The loading mark moves its pieces by opacity, transform and clip-path: nothing else of them is a theme's.
+  it('holds a drawing’s pieces to visibility, filter and mask', () => {
+    const drawing = BRAND_GUARD.split('\n').find((rule) => rule.startsWith(':root [data-brand-drawing]'))
+    expect(drawing?.match(/[a-z-]+(?=: [a-z]+ !important)/g)).toEqual(['visibility', 'filter', 'mask'])
+  })
 })
