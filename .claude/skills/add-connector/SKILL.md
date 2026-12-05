@@ -33,7 +33,7 @@ record or export a platform's audio), no keys of ours, a refusal (429, "Sorry…
 5. **Pictures**: covers from a new host need it in `crates/connectors/src/art.rs`'s allowlist (exact names) with a good
    and a bad test URL; the interface shows them through `shared/art.ts` (`remoteArt`), never an `https:` URL (the CSP
    has none).
-6. **Interface**: texts through `tr` / `msg` in all 17 locales (`i18n.test.ts`); a service icon in
+6. **Interface**: texts through `tr` / `msg` in all 19 locales (`i18n.test.ts`); a service icon in
    `shared/ui/SourceIcon.tsx` if songs carry it; the welcome's ways in (`features/welcome`) if it brings music in.
 7. **Privacy and docs**:
    - The website's rows (`site/components/content.tsx` › `PRIVACY`, `SERVICES`): which host, when, what is sent, what

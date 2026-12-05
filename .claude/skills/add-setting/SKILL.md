@@ -30,7 +30,7 @@ A setting is one key of the interface's settings object (saved in the library as
    `{ section, label: msg('English label'), keywords: msg('words people would type') }`. The label must be the row's
    label exactly: a hit scrolls to `[data-setting="<label>"]`, and labels are unique per section (`search.test.ts`).
    Keep keywords from matching words other rows' tests look for ("resume", "shuffle"…).
-5. **Translations**: every new English text in the 17 locale files (`ui/src/shared/i18n/locales/<lang>.ts`, keyed by the
+5. **Translations**: every new English text in the 19 locale files (`ui/src/shared/i18n/locales/<lang>.ts`, keyed by the
    English text), including the keywords string. `i18n.test.ts` fails on a text missing from one or no longer used: drop
    renamed keys everywhere. French says `vous`, a regular space before `:`.
 6. **Per PC or synced**: Sync Mode carries every key except `LOCAL_SETTINGS` in `crates/core/src/syncmode.rs` (zoom,

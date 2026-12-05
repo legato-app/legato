@@ -4,8 +4,8 @@ Desktop music player (Tauri 2 + Rust + React/TS, an Android build too) that unif
 personal servers and local files.
 
 Read first: `docs/notes/handoff.md` (where the work stands), `docs/notes/workflow.md` (how the work is run), then only the sections of `docs/notes/plan-v2.md` you need
-(open work; history in git). Overview `docs/architecture.md`, design `docs/design.md` (Figma file "Untitled", to be
-renamed "Legato · Design", every page light and dark), playback `docs/playback.md`, dev traps `docs/development.md`.
+(open work; history in git). Overview `docs/architecture.md`, design `docs/design.md` (Figma file "Legato",
+every page light and dark), playback `docs/playback.md`, dev traps `docs/development.md`.
 What users read is the website, `site/` (Next.js static export on GitHub Pages, copy in `site/components/content.tsx`);
 its home page runs the real `ui/` over a fake Tauri (`site/demo`: invented data, no sound, no network).
 
@@ -50,7 +50,7 @@ account. Old share links are not read any more (the owner's word).
   `shield::watch` (hosts talked to: Settings › Privacy). The website's privacy rows (`PRIVACY` in
   `content.tsx`) stay true when the app reaches or sends something new.
 - English for code, comments, docs and commits. Every interface text goes through `shared/i18n` (`tr`, `trn` for
-  counts, `msg` in tables): English source and fallback, 17 locales in `shared/i18n/locales` keyed by the English text;
+  counts, `msg` in tables): English source and fallback, 19 locales in `shared/i18n/locales` keyed by the English text;
   `i18n.test.ts` fails on a text missing from one or no longer used. Setting ids (`data-setting`, search labels) stay
   English.
 - Nothing confidential in tracked files: the repo is public. No secrets, keys, passwords, personal data (emails,
