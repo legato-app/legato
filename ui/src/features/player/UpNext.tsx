@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
 import { trackArt } from '../../shared/art'
-import { formatDuration } from '../../shared/format'
+import { formatDuration, formatCount } from '../../shared/format'
 import { Button } from '../../shared/ui/Button'
 import { onMenu, openMenu, type MenuEntry } from '../../shared/ui/ContextMenu'
 import { RoundButton, Segmented } from '../../shared/ui/controls'
@@ -18,7 +18,7 @@ import { usePickWhy } from './pickWhyStore'
 import { fileFormat } from './PlayerBar'
 import { queueItems, queueRows, repeatsAhead, type QueueRow } from './queue'
 import { canPlay, fileTitle, isRemote, useNowTrack, usePlayer } from './store'
-import { tr, trn } from '../../shared/i18n/i18n'
+import { tr, trn, dateLocale } from '../../shared/i18n/i18n'
 import { api } from '../../shared/api'
 import { askText } from '../../shared/ui/Ask'
 import { notifyError } from '../../app/notifyError'
@@ -48,7 +48,7 @@ function useRows(): QueueRow[] {
 async function saveQueue() {
   const { list, order } = usePlayer.getState()
   const { refreshChanged, notify, go } = useStore.getState()
-  const name = await askText({ title: tr('Save the queue as a playlist'), ok: tr('Save'), value: tr('Queue of {date}', { date: new Date().toLocaleDateString() }) })
+  const name = await askText({ title: tr('Save the queue as a playlist'), ok: tr('Save'), value: tr('Queue of {date}', { date: new Date().toLocaleDateString(dateLocale()) }) })
   if (!name) return
   try {
     const ids: number[] = []
@@ -170,9 +170,9 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
         <div className="flex flex-col gap-1.5 px-1 pb-1">
           <div className="flex items-baseline justify-between gap-2 text-xs text-ink-2 tabular-nums">
             <span>
-              <span className="font-semibold text-ink">{played.toLocaleString()}</span> / {rows.length.toLocaleString()} {tr('played')}
+              <span className="font-semibold text-ink">{formatCount(played)}</span> / {formatCount(rows.length)} {tr('played')}
             </span>
-            <span>{tr('{n} next', { n: next.toLocaleString() })}</span>
+            <span>{tr('{n} next', { n: formatCount(next) })}</span>
           </div>
           <div className="h-1 overflow-hidden rounded-full bg-line-soft">
             <div className="h-full rounded-full bg-ink transition-[width] duration-300" style={{ width: `${(played / rows.length) * 100}%` }} />

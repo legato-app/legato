@@ -28,7 +28,7 @@ import { AddToPlaylist } from './AddToPlaylist'
 import { removeFromPlaylist, removePositions } from './edits'
 import { dragSource, landing, useDrag, useDropTarget } from '../../shared/ui/drag'
 import { all, NONE, pick, picked, pickedRows, step, type Selection } from './selection'
-import { tr, trn } from '../../shared/i18n/i18n'
+import { tr, trn, dateLocale } from '../../shared/i18n/i18n'
 import { pop } from '../../shared/motion'
 import { usePhone, useShort } from '../../shared/phone'
 import { useTextZoom } from '../../shared/textZoom'
@@ -45,7 +45,7 @@ const width: Record<Column, string> = { album: 'minmax(0,1fr)', year: '44px', ge
 const addedDate = (at?: number | null) => {
   if (!at) return ''
   const d = new Date(at * 1000)
-  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })
+  return d.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })
 }
 /** Columns button and right-click on a list's header: columns, row size, covers; `extra`: the page's own. */
 export function columnsMenu(extra: MenuEntry[] = []): MenuEntry[] {

@@ -99,3 +99,6 @@ export const msg = <T extends string>(text: T): T => text
 
 /** Locale for Intl formats. */
 export const locale = () => (lang() === 'en' ? 'en-US' : lang())
+
+/** Locale for dates and clock times: an English interface keeps the system's English region (en-GB writes "17:00"). */
+export const dateLocale = (system = globalThis.navigator?.language ?? '') => (lang() === 'en' && /^en\b/i.test(system) ? system : locale())

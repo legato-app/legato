@@ -1,7 +1,7 @@
 import type { LibraryTrack } from '../../shared/api'
 import { artistName } from '../../shared/artistName'
 import { formatCount } from '../../shared/format'
-import { lang, locale, msg, tr, trn } from '../../shared/i18n/i18n'
+import { dateLocale, locale, msg, tr, trn } from '../../shared/i18n/i18n'
 import type { BiggestDay, Personality, Recap, RecapSpan } from './recap'
 import { hours, weekdayName, type Stats } from './stats'
 
@@ -52,13 +52,10 @@ export const spanLabel = (s: RecapSpan) => (s.month === null ? String(s.year) : 
 
 const monthName = (year: number, month: number, style: 'long' | 'short' | 'narrow') => new Date(year, month, 1).toLocaleDateString(locale(), { month: style })
 
-// An English interface writes hours as the system's English region does: "17:00" in en-GB, "5 PM" in en-US.
-const hourLocale = (system: string) => (lang() === 'en' && /^en\b/i.test(system) ? system : locale())
-
 // "12 AM" on one line. Where the hour alone is a bare "17" (en-GB, es, ru…), it reads as a number: said "17:00".
-export function hourName(hour: number, system = globalThis.navigator?.language ?? '') {
+export function hourName(hour: number, system?: string) {
   const at = new Date(2026, 0, 1, hour)
-  const language = hourLocale(system)
+  const language = dateLocale(system)
   const alone = at.toLocaleTimeString(language, { hour: 'numeric' })
   const named = /^\p{Nd}+$/u.test(alone) ? at.toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit' }) : alone
   return named.replace(/ /g, '\u00a0')

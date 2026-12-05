@@ -14,7 +14,7 @@ import { useScan } from '../library/scanProgress'
 import { accountKey, api, type Direction, type PlexPin, type PlexServer, type ServerExposure, type ServerKind, type ServerStatus, type YtmAccount } from '../../shared/api'
 import { useGoogleAccounts } from './google'
 import { useDesktopSupport } from '../../shared/desktopSupport'
-import { timeAgo } from '../../shared/format'
+import { timeAgo, formatCount } from '../../shared/format'
 import { Button } from '../../shared/ui/Button'
 import { Led, LedChip, RoundButton, Segmented, Toggle } from '../../shared/ui/controls'
 import { remoteArt } from '../../shared/art'
@@ -759,7 +759,7 @@ function LocalFolders() {
       )}
       {reading && (
         <p role="status" className="ms-13 @max-lg:ms-0 flex flex-col gap-1.5 text-xs text-ink-2">
-          {tr('Reading your files… {done} of {total}', { done: reading[0].toLocaleString(), total: reading[1].toLocaleString() })}
+          {tr('Reading your files… {done} of {total}', { done: formatCount(reading[0]), total: formatCount(reading[1]) })}
           <span aria-hidden className="block h-0.5 overflow-hidden rounded-full bg-line">
             <span className="block h-full rounded-full bg-accent transition-[width] duration-200" style={{ width: `${Math.min(100, (reading[0] / Math.max(1, reading[1])) * 100)}%` }} />
           </span>

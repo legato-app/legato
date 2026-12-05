@@ -16,6 +16,7 @@ import { Button } from '../../shared/ui/Button'
 import { Led, RoundButton, Segmented, Toggle, barFill } from '../../shared/ui/controls'
 import { notifyError } from '../../app/notifyError'
 import { exportExtension } from './themeExport'
+import { formatCount } from '../../shared/format'
 
 
 /** Mini window drawn in the theme's own colors (and picture). */
@@ -317,7 +318,7 @@ function ThemeEditor({ id, onClose }: { id: string; onClose: () => void }) {
             aria-label={tr('Theme CSS')}
             className="rounded-lg border border-line bg-bg p-3 font-mono text-[0.6875rem]"
           />
-          <p className="text-[0.6875rem] text-ink-3">{tr('Applied when you leave the field. {n} characters at most.', { n: MAX_THEME_CSS.toLocaleString() })}</p>
+          <p className="text-[0.6875rem] text-ink-3">{tr('Applied when you leave the field. {n} characters at most.', { n: formatCount(MAX_THEME_CSS) })}</p>
         </div>
       )}
     </section>

@@ -6,7 +6,7 @@ import { useStore } from '../../app/store'
 import { api, type Play as Listen } from '../../shared/api'
 import { trackArt } from '../../shared/art'
 import { formatCount } from '../../shared/format'
-import { tr, trn } from '../../shared/i18n/i18n'
+import { tr, trn, dateLocale } from '../../shared/i18n/i18n'
 import { onMenu } from '../../shared/ui/ContextMenu'
 import { Segmented } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
@@ -74,7 +74,7 @@ export function StatsView() {
     api.playHistory(0).then(setHistory, () => setHistory([]))
   }, [])
   const s = useMemo(() => history && statsOf(history, tracks, period), [history, tracks, period])
-  const lang = navigator.language
+  const lang = dateLocale()
   const weekdays = useMemo(() => Array.from({ length: 7 }, (_, i) => weekdayName(i, lang, 'short')), [lang])
   const bucket = (t: number) => new Date(t).toLocaleDateString(lang, period === 'year' || period === 'all' ? { month: 'short', year: period === 'all' ? '2-digit' : undefined } : { day: 'numeric', month: 'short' })
 

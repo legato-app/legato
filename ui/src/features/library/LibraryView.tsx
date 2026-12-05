@@ -346,7 +346,7 @@ export function SongsView() {
 
   return (
     <>
-      <PageHeader title={tr('Songs')} sub={reading ? tr('Reading your files… {done} of {total}', { done: reading[0].toLocaleString(), total: reading[1].toLocaleString() }) : `${trn(shown.length, '{n} song', '{n} songs')} · ${totalTime(shown)}${stats.sources > 1 ? ` · ${tr('{pct}% linked', { pct: stats.linkedPct })}` : ''}`} />
+      <PageHeader title={tr('Songs')} sub={reading ? tr('Reading your files… {done} of {total}', { done: formatCount(reading[0]), total: formatCount(reading[1]) }) : `${trn(shown.length, '{n} song', '{n} songs')} · ${totalTime(shown)}${stats.sources > 1 ? ` · ${tr('{pct}% linked', { pct: stats.linkedPct })}` : ''}`} />
       {parts.map((part) => (
         <ArrangePart key={part} owner="songs" part={part}>
           {blocks[part]}

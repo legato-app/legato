@@ -5,7 +5,7 @@ import { useStore } from '../../app/store'
 import { api, type LibraryTrack, type Play } from '../../shared/api'
 import { trackArt } from '../../shared/art'
 import { artistName } from '../../shared/artistName'
-import { tr, trn } from '../../shared/i18n/i18n'
+import { tr, trn, dateLocale } from '../../shared/i18n/i18n'
 import { usePhone } from '../../shared/phone'
 import { onMenu } from '../../shared/ui/ContextMenu'
 import { Cover } from '../../shared/ui/Cover'
@@ -98,7 +98,7 @@ export function HistoryView() {
     if (atEnd) load(oldest)
   }, [atEnd, oldest, answers, load])
 
-  const language = navigator.language
+  const language = dateLocale()
   const dayName = (row: Extract<HistoryRow, { kind: 'day' }>) => {
     if (row.name) return row.name === 'today' ? tr('Today') : tr('Yesterday')
     const date = new Date(row.day)
