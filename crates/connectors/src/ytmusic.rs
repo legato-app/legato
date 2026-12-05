@@ -6,7 +6,7 @@ use anyhow::{Context, Result, bail};
 use async_trait::async_trait;
 use music_core::lyrics::Line;
 use music_core::library::is_made_up_mix;
-use music_core::matching::{best_match, is_count, primary_artist, same_song_upload};
+use music_core::matching::{is_count, primary_artist, same_song_upload};
 use music_core::model::{Connector, PlaylistRead, PlaylistRef, Source, Track};
 use music_core::musicness::{Clues, VideoType, classify};
 use regex::Regex;
@@ -639,19 +639,6 @@ impl Connector for YouTubeMusic {
     async fn read_playlist(&self, playlist_id: &str) -> Result<PlaylistRead> {
         let (pages, complete) = self.browse_pages(&format!("VL{}", playlist_id.split('~').next().unwrap_or(playlist_id))).await?;
         Ok(PlaylistRead { tracks: pages.iter().flat_map(rows).collect(), complete })
-    }
-
-    async fn search(&self, query: &str) -> Result<Vec<Track>> {
-        self.search_songs(query).await
-    }
-
-    async fn resolve(&self, track: &Track) -> Result<Option<Track>> {
-        let found = self.search_songs(&format!("{} {}", track.artist, track.title)).await?;
-        Ok(best_match(track, &found).cloned())
-    }
-
-    async fn write_playlist(&self, name: &str, tracks: &[Track]) -> Result<String> {
-        self.create_playlist(name, &tracks.iter().filter_map(|t| t.ids.get(&Source::Youtube).cloned()).collect::<Vec<_>>()).await
     }
 }
 

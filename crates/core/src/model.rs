@@ -112,11 +112,6 @@ pub trait Connector: Send + Sync {
     async fn read_playlist(&self, playlist_id: &str) -> Result<PlaylistRead> {
         Ok(PlaylistRead { tracks: self.playlist_tracks(playlist_id).await?, complete: true })
     }
-    async fn search(&self, query: &str) -> Result<Vec<Track>>;
-    /// Find `track` on this service, or None.
-    async fn resolve(&self, track: &Track) -> Result<Option<Track>>;
-    /// Create playlist, return id. Tracks without id here skipped.
-    async fn write_playlist(&self, name: &str, tracks: &[Track]) -> Result<String>;
 }
 
 /// Secret JSON store. OS keychain in app, memory in tests.

@@ -94,7 +94,7 @@ pub async fn sync_once(state: &AppState) -> SyncReport {
     // Accounts set to send only (or off) bring nothing in.
     let youtube: Vec<_> = state.ytm_all().into_iter().filter(|y| state.direction(&ytm_key(y)).pulls()).collect();
     let all: Vec<&dyn Connector> = youtube.iter().map(|c| c as &dyn Connector).collect();
-    sync(&state.lib, &all, None).await
+    sync(&state.lib, &all).await
 }
 
 /// Likes made here while YouTube Music was out of reach wait in your own "Liked Music" (like.ts): liked on the account,
