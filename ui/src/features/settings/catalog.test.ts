@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { CATEGORIES, categoryOf, groupDef, GROUPS, labelOf, missingLabels, SETTINGS } from './catalog'
 import { DESKTOP_ONLY } from './desktopOnly'
+import { pageSource } from './pageSource'
 import { PHONE_FOLDED } from './phoneFold'
 import { searchSettings, type SettingEntry } from './search'
 
@@ -26,7 +27,7 @@ const BEFORE = [
   'Ask this PC’s media players first', 'Name songs with AcoustID (free)', 'Subtitles on videos', 'YouTube controls on the video', 'Right-click menus',
 ]
 
-const view = readFileSync(new URL('./SettingsView.tsx', import.meta.url), 'utf8')
+const view = pageSource()
 const titles = [...view.matchAll(/<Group (?:key=\{[^}]*\} )?title=\{msg\((['"])(.*?)\1\)/g)].map((m) => m[2])
 const rows = [...view.matchAll(/<Row (?:setting="\w+" )?label=\{msg\((['"])(.*?)\1\)/g)].map((m) => m[2])
 

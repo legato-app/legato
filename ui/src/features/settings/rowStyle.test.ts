@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
+import { pageSource } from './pageSource'
 import { ROW, ROW_TEXT } from './rowStyle'
 
 const read = (f: string) => readFileSync(new URL(`./${f}`, import.meta.url), 'utf8')
@@ -13,8 +14,8 @@ it('a settings row wraps on a narrow pane and keeps its words at least half the 
 })
 
 it('every settings page draws its rows with the shared style, so none is squeezed (the About page was)', () => {
-  for (const f of ['SettingsView.tsx', 'AboutSection.tsx', 'FadeEditor.tsx']) {
+  for (const f of ['SettingsRows.tsx', 'AboutSection.tsx', 'FadeEditor.tsx']) {
     expect(read(f), f).toContain('ROW')
-    expect(read(f), f).not.toMatch(/className="flex items-center gap-4 border-b border-line-soft px-4 py-3/)
   }
+  expect(pageSource()).not.toMatch(/className="flex items-center gap-4 border-b border-line-soft px-4 py-3/)
 })

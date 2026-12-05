@@ -1,7 +1,7 @@
 import { ShortcutsSection } from './ShortcutsSection'
-import { ArrowCounterClockwise, ArrowSquareOut, ArrowsClockwise, CaretDown, Check, Copy, Database, Devices, Fingerprint, GearSix, SquaresFour, Info, Keyboard, MagnifyingGlass, PaintBrush, Plugs, Plus, ShieldCheck, SpeakerHigh } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowSquareOut, ArrowsClockwise, CaretDown, Check, Database, Devices, Fingerprint, GearSix, SquaresFour, Info, Keyboard, MagnifyingGlass, PaintBrush, Plugs, Plus, ShieldCheck, SpeakerHigh } from '@phosphor-icons/react'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSettings } from '../../app/settings'
 import { useStore, type SettingsSection } from '../../app/store'
 import { api, type Contact, type Storage } from '../../shared/api'
@@ -14,7 +14,6 @@ import { ACCENTS, ADAPTIVE_LEVELS, COLUMNS, NAV_ITEMS, COVER_CACHE_MB, DEFAULTS,
 import { Button } from '../../shared/ui/Button'
 import { Led, Segmented, Toggle } from '../../shared/ui/controls'
 import { PageHeader } from '../../shared/ui/PageHeader'
-import { onMenu } from '../../shared/ui/ContextMenu'
 import { curveLabels } from '../player/fade'
 import { usePlayer } from '../player/store'
 import { useLive } from '../player/live'
@@ -29,28 +28,26 @@ import { OverlayPanel, RemotePanel } from '../remote/RemotePanel'
 import { clearRecent } from '../search/recent'
 import { AboutSection } from './AboutSection'
 import { ThemeStudio } from './ThemeStudio'
-import { SettingToggle, type SwitchSetting } from './SettingToggle'
-import { copyText } from '../../app/copyText'
+import { SettingToggle } from './SettingToggle'
 import { FadeEditor } from './FadeEditor'
 import { BrowserScene, CountsScene, CoverShapes, DensityScene, FadeScene, ListCoversScene, MiniPlayerScene, MixCoverScene, MotionScene, NowPlayingScene, ProgressScene, SleepButtonScene, SourceIconScene, TunerScene, VolumeScene } from './previews'
 import { searchSettings, shownHere, type SettingEntry } from './search'
 import { useProfileDialog } from '../profiles/ProfileViews'
-import { CATEGORIES, categoryOf, groupDef, labelOf, type Category } from './catalog'
+import { CATEGORIES, categoryOf, labelOf, type Category } from './catalog'
 import { locale, msg, tr } from '../../shared/i18n/i18n'
 import { nextAlarm } from '../player/alarmTime'
 import { useDesktopSupport } from '../../shared/desktopSupport'
 import { linuxApp, phoneApp } from '../../shared/platform'
 import { canKeepAwake } from '../../shared/awake'
-import { DESKTOP_ONLY, DESKTOP_ONLY_SECTIONS } from './desktopOnly'
-import { PHONE_FOLDED } from './phoneFold'
+import { DESKTOP_ONLY_SECTIONS } from './desktopOnly'
 import { usePhone } from '../../shared/phone'
 import { startArranging } from '../../app/arrangeDraft'
 import { LanguagePicker } from './LanguagePicker'
 import { ask } from '../../shared/ui/Ask'
-import { ROW, ROW_TEXT } from './rowStyle'
 import { notifyError } from '../../app/notifyError'
-import { isCutSection, isCutSetting, offered } from '../../shared/liteCuts'
+import { isCutSection, offered } from '../../shared/liteCuts'
 import { mergedChanges } from '../syncmode/merged'
+import { PageOf, Group, Row } from './SettingsRows'
 
 const ICONS: Record<Category, ReactNode> = {
   general: <GearSix size={15} />,
@@ -68,95 +65,8 @@ const ICONS: Record<Category, ReactNode> = {
 }
 const sections = CATEGORIES.map((c) => ({ ...c, icon: ICONS[c.id] }))
 
-/** The page the three grouped sections draw into (catalog.ts): a group shows only on its own page. */
-const PageOf = createContext<Category | null>(null)
-
 /** Pages drawn from groups (the catalog places them); the others are their own component. */
 const GROUPED: ReadonlySet<Category> = new Set(['general', 'playback', 'appearance', 'features', 'devices', 'library'])
-
-/**
- * title: English, the group's id (catalog.ts, search, data-setting); shown translated. Its page and its rank come from
- * the catalog, whatever section function holds its JSX. Advanced (or, on the phone, a rare one: phoneFold.ts): folded at
- * the page's foot under one heading. bare: no heading or box (the theme studio).
- */
-function Group({ title, count, hint, bare, children }: { title: string; count?: number; hint?: string; bare?: boolean; children: ReactNode }) {
-  const phone = usePhone()
-  const page = useContext(PageOf)
-  const def = groupDef(title)
-  if ((phoneApp && DESKTOP_ONLY.has(title)) || isCutSetting(title)) return null
-  // Not in the catalog (the tests forbid it): General, rather than nowhere.
-  if (page && (def?.category ?? 'general') !== page) return null
-  const rank = def?.index ?? 0
-  if (bare)
-    return (
-      <div data-setting={title} style={{ order: rank }} className="flex flex-col gap-7">
-        {children}
-      </div>
-    )
-  if (def?.advanced || (phone && PHONE_FOLDED.has(title)))
-    return (
-      <details data-setting={title} data-fold style={{ order: 1000 + rank }} className="group/fold border-b border-line-soft">
-        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 text-[0.9375rem] font-medium [&::-webkit-details-marker]:hidden">
-          <span className="min-w-0 flex-1 truncate">
-            {tr(labelOf(title))}
-            {count !== undefined && ` · ${count}`}
-          </span>
-          {hint && <span className="kicker shrink-0">{hint}</span>}
-          <CaretDown size={16} className="shrink-0 text-ink-3 transition-transform group-open/fold:rotate-180" />
-        </summary>
-        <div className="pb-4">{children}</div>
-      </details>
-    )
-  return (
-    <section data-setting={title} style={{ order: rank }} className="flex flex-col gap-2.5 rounded-lg">
-      <div className="flex items-center justify-between">
-        <h2 className="kicker">
-          {tr(labelOf(title))}
-          {count !== undefined && ` · ${count}`}
-        </h2>
-        {hint && <span className="kicker">{hint}</span>}
-      </div>
-      {children}
-    </section>
-  )
-}
-
-/** `toggle`: the row's control is its setting's switch; else the control is given. */
-type RowProps = { label: string; sub?: string; preview?: ReactNode } & ({ toggle: true; setting: SwitchSetting; children?: never } | { toggle?: false; setting?: keyof Settings; children: ReactNode })
-
-/**
- * label: English, the setting's id (search, data-setting); shown translated. preview = live picture of what the setting
- * changes. setting = the key it edits: "Reset" shows once it's off its default.
- */
-function Row({ label, sub, children, preview, setting, toggle }: RowProps) {
-  const changed = useSettings((st) => !!setting && JSON.stringify(st.settings[setting]) !== JSON.stringify(DEFAULTS[setting]))
-  if ((phoneApp && DESKTOP_ONLY.has(label)) || isCutSetting(label)) return null
-  return (
-    <div
-      data-setting={label}
-      onContextMenu={onMenu(() => [
-        setting && { label: tr('Back to the default'), icon: <ArrowCounterClockwise size={16} />, disabled: !changed, onSelect: () => useSettings.getState().update({ [setting]: DEFAULTS[setting] }) },
-        { label: tr('Copy name'), icon: <Copy size={16} />, onSelect: () => void copyText(tr(labelOf(label)), tr('Name copied')) },
-      ])}
-      // A narrow pane (the phone, a small window) keeps the words at least half the row: a wide control goes under them.
-      className={ROW}
-    >
-      <div className={ROW_TEXT}>
-        <p className="flex items-center gap-2 text-[0.8125rem] font-medium">
-          {tr(labelOf(label))}
-          {changed && (
-            <button type="button" onClick={() => useSettings.getState().update({ [setting!]: DEFAULTS[setting!] })} title={tr('Back to the default')} className="flex items-center gap-1 rounded-full bg-raised px-2 py-px text-[0.6875rem] font-normal text-ink-2 hover:text-ink">
-              <ArrowCounterClockwise size={11} /> {tr('Reset')}
-            </button>
-          )}
-        </p>
-        {sub && <p className="text-xs text-ink-2">{sub}</p>}
-      </div>
-      {preview}
-      {toggle ? <SettingToggle setting={setting} label={label} /> : children}
-    </div>
-  )
-}
 
 /** Applied on "Apply" only: zooming while dragging moves the slider under the pointer. */
 function InterfaceSize() {
