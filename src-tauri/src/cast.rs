@@ -1,12 +1,14 @@
 //! Cast a local song to a DLNA / UPnP speaker or TV (Settings › Playback › Cast to speakers, off by default). The renderers
 //! on this network are found by SSDP (`music_connectors::dlna`); to play one, this PC serves that single file on a private
 //! address and port, behind a random token in the path, and hands the renderer the address. Private peers only, GET and
-//! HEAD with byte ranges, one file at a time (a new cast stops the one before), nothing is ever served that is not the file
-//! asked for, and nothing leaves the local network.
+//! HEAD with byte ranges, one song at a time (a new cast stops the one before), nothing is ever served that is not the song
+//! asked for, and nothing leaves the local network. A song of your music server is fetched by this PC as the device asks
+//! for it (the engine's own fetcher): the server's address and sign-in never reach the device.
 
 use crate::{AppState, CmdResult, err};
 use music_connectors::dlna::{self, Renderer};
 use music_core::remote;
+use music_player::http::{Fetch, parse_range};
 use serde::Serialize;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
@@ -19,7 +21,6 @@ use url::Url;
 
 /// How long the search listens for answers.
 const SEARCH: Duration = Duration::from_millis(2500);
-const CHUNK: usize = 64 * 1024;
 /// The file server closes when nothing has been connected to it for this long (a renderer holds its connection while it
 /// plays; a paused one that buffered the whole song needs none), so no listener lingers after a song or a forgotten cast.
 const IDLE: Duration = Duration::from_secs(300);
@@ -74,6 +75,16 @@ fn mime_of(path: &Path) -> Option<&'static str> {
     })
 }
 
+/// What the file server hands out.
+#[derive(Clone)]
+enum Served {
+    /// A file of this PC.
+    File(PathBuf),
+    /// A song of your music server: `key` is the engine's name for it (`<server>:<item>`), `fetch` builds each request.
+    #[cfg_attr(not(test), allow(dead_code))]
+    Server { key: String, transcode: bool, fetch: Arc<dyn Fetch> },
+}
+
 /// A request head → (is HEAD, its Range header) when it asks for exactly `/<token>/file` by GET or HEAD.
 fn asked(head: &str, token: &str) -> Option<(bool, Option<String>)> {
     let mut lines = head.lines();
@@ -86,7 +97,7 @@ fn asked(head: &str, token: &str) -> Option<(bool, Option<String>)> {
     Some((method == "HEAD", range))
 }
 
-fn answer(mut stream: TcpStream, path: &Path, mime: &str, token: &str) -> std::io::Result<()> {
+fn answer(mut stream: TcpStream, served: &Served, mime: &str, token: &str) -> std::io::Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(10)))?;
     stream.set_write_timeout(Some(Duration::from_secs(30)))?;
     let mut head = Vec::new();
@@ -100,32 +111,69 @@ fn answer(mut stream: TcpStream, path: &Path, mime: &str, token: &str) -> std::i
     }
     let text = String::from_utf8_lossy(&head);
     let Some((is_head, range)) = asked(&text, token) else { return stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n") };
+    match served {
+        Served::File(path) => send_file(stream, path, mime, is_head, range.as_deref()),
+        Served::Server { key, transcode, fetch } => relay(stream, fetch.as_ref(), key, *transcode, mime, is_head, range.as_deref()),
+    }
+}
+
+/// The head of an answer with a song in it. `length` None: the connection's close ends it.
+fn song_head(status: &str, mime: &str, length: Option<u64>, content_range: Option<String>) -> String {
+    let mut out = format!("HTTP/1.1 {status}\r\nContent-Type: {mime}\r\nAccept-Ranges: bytes\r\ntransferMode.dlna.org: Streaming\r\ncontentFeatures.dlna.org: DLNA.ORG_OP=01;DLNA.ORG_CI=0\r\nConnection: close\r\n");
+    if let Some(length) = length {
+        out.push_str(&format!("Content-Length: {length}\r\n"));
+    }
+    if let Some(range) = content_range {
+        out.push_str(&format!("Content-Range: {range}\r\n"));
+    }
+    out.push_str("\r\n");
+    out
+}
+
+fn send_file(mut stream: TcpStream, path: &Path, mime: &str, is_head: bool, range: Option<&str>) -> std::io::Result<()> {
     let mut file = std::fs::File::open(path)?;
     let len = file.metadata()?.len();
-    let Some((first, last)) = crate::art::byte_range(range.as_deref(), len) else {
+    let Some((first, last)) = crate::art::byte_range(range, len) else {
         return stream.write_all(format!("HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */{len}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").as_bytes());
     };
     let partial = range.is_some();
     let status = if partial { "206 Partial Content" } else { "200 OK" };
-    let mut out = format!("HTTP/1.1 {status}\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nAccept-Ranges: bytes\r\ntransferMode.dlna.org: Streaming\r\ncontentFeatures.dlna.org: DLNA.ORG_OP=01;DLNA.ORG_CI=0\r\nConnection: close\r\n", last - first + 1);
-    if partial {
-        out.push_str(&format!("Content-Range: bytes {first}-{last}/{len}\r\n"));
-    }
-    out.push_str("\r\n");
-    stream.write_all(out.as_bytes())?;
+    let head = song_head(status, mime, Some(last - first + 1), partial.then(|| format!("bytes {first}-{last}/{len}")));
+    stream.write_all(head.as_bytes())?;
     if is_head {
         return Ok(());
     }
     file.seek(SeekFrom::Start(first))?;
-    let mut left = last - first + 1;
-    let mut chunk = vec![0u8; CHUNK];
-    while left > 0 {
-        let n = file.read(&mut chunk[..CHUNK.min(left as usize)])?;
-        if n == 0 {
-            break;
+    std::io::copy(&mut file.take(last - first + 1), &mut stream)?;
+    Ok(())
+}
+
+/// A server song passed on as it comes. Nothing of the server's answer is copied to the device but numbers: its length
+/// and range. A server that ignores the range sends the whole song, and so does this.
+fn relay(mut stream: TcpStream, fetch: &dyn Fetch, key: &str, transcode: bool, mime: &str, is_head: bool, range: Option<&str>) -> std::io::Result<()> {
+    const REFUSED: &[u8] = b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    // A range of a HEAD, or one counted from an end not known yet ("bytes=-500"): the whole song.
+    let range = range.filter(|r| !is_head && !r.starts_with("bytes=-"));
+    let (from, to) = crate::art::byte_range(range, u64::MAX).unwrap_or((0, u64::MAX - 1));
+    let Ok(reply) = fetch.get(key, from, transcode) else { return stream.write_all(REFUSED) };
+    let (status, length, content_range) = match reply.status {
+        206 if range.is_some() => {
+            let Some((start, total)) = reply.content_range.as_deref().and_then(parse_range) else { return stream.write_all(REFUSED) };
+            let Some(length) = reply.content_length.or(total.map(|t| t.saturating_sub(start))) else { return stream.write_all(REFUSED) };
+            // A range with an end stops there.
+            let length = length.min(to.saturating_sub(start).saturating_add(1));
+            if length == 0 {
+                return stream.write_all(REFUSED);
+            }
+            let total = total.map_or("*".to_string(), |t| t.to_string());
+            ("206 Partial Content", Some(length), Some(format!("bytes {start}-{}/{total}", start + length - 1)))
         }
-        stream.write_all(&chunk[..n])?;
-        left -= n as u64;
+        200 | 206 => ("200 OK", reply.content_length, None),
+        _ => return stream.write_all(REFUSED),
+    };
+    stream.write_all(song_head(status, mime, length, content_range).as_bytes())?;
+    if !is_head {
+        std::io::copy(&mut reply.body.take(length.unwrap_or(u64::MAX)), &mut stream)?;
     }
     Ok(())
 }
@@ -147,8 +195,8 @@ impl Busy {
     }
 }
 
-/// Serves `path` on `listener` until `stop`: private peers only, the token in the path.
-fn serve(listener: TcpListener, path: PathBuf, mime: &'static str, token: String, stop: Arc<AtomicBool>, busy: Arc<Busy>) {
+/// Serves `served` on `listener` until `stop`: private peers only, the token in the path.
+fn serve(listener: TcpListener, served: Served, mime: &'static str, token: String, stop: Arc<AtomicBool>, busy: Arc<Busy>) {
     for conn in listener.incoming() {
         if stop.load(Ordering::Relaxed) {
             break;
@@ -157,12 +205,12 @@ fn serve(listener: TcpListener, path: PathBuf, mime: &'static str, token: String
         if !stream.peer_addr().is_ok_and(|a| remote::private(a.ip())) {
             continue;
         }
-        let (path, token, busy) = (path.clone(), token.clone(), busy.clone());
+        let (served, token, busy) = (served.clone(), token.clone(), busy.clone());
         busy.open.fetch_add(1, Ordering::Relaxed);
         let spawned = std::thread::Builder::new().name("cast-file".into()).spawn({
             let busy = busy.clone();
             move || {
-                let _ = answer(stream, &path, mime, &token);
+                let _ = answer(stream, &served, mime, &token);
                 busy.done();
             }
         });
@@ -196,9 +244,9 @@ fn still_wanted(state: Option<&str>) -> bool {
     matches!(state, Some("PLAYING" | "PAUSED_PLAYBACK" | "TRANSITIONING"))
 }
 
-/// Starts serving `path` on `ip`; its address for the renderer. Once nothing has been connected for `idle`, the server
+/// Starts serving `served` on `ip`; its address for the renderer. Once nothing has been connected for `idle`, the server
 /// closes unless `renderer` (the one it was handed to) still plays or holds it paused.
-fn serve_file(ip: Ipv4Addr, path: PathBuf, mime: &'static str, idle: Duration, renderer: Option<Renderer>) -> Result<Url, String> {
+fn serve_song(ip: Ipv4Addr, served: Served, mime: &'static str, idle: Duration, renderer: Option<Renderer>) -> Result<Url, String> {
     stop_serving();
     let listener = TcpListener::bind((ip, 0)).map_err(err)?;
     let at = listener.local_addr().map_err(err)?;
@@ -208,7 +256,7 @@ fn serve_file(ip: Ipv4Addr, path: PathBuf, mime: &'static str, idle: Duration, r
     let (stop_in, token_in) = (stop.clone(), token.clone());
     let busy = Arc::new(Busy { open: AtomicUsize::new(0), last: Mutex::new(Instant::now()) });
     let busy_in = busy.clone();
-    std::thread::Builder::new().name("cast".into()).spawn(move || serve(listener, path, mime, token_in, stop_in, busy_in)).map_err(err)?;
+    std::thread::Builder::new().name("cast".into()).spawn(move || serve(listener, served, mime, token_in, stop_in, busy_in)).map_err(err)?;
     *SERVING.lock().unwrap() = Some(Serving { at, stop: stop.clone(), to: renderer.as_ref().map(|r| r.control.clone()) });
     // The idle watch: closes this server (and only this one) once nothing has been connected to it for `idle`.
     let tick = (idle / 4).clamp(Duration::from_millis(50), Duration::from_secs(15));
@@ -290,7 +338,7 @@ pub async fn cast_play(state: State<'_, AppState>, device_id: String, track_id: 
     };
     // Read anew: a device restarted since the last cast answers elsewhere.
     let renderer = open(&device_id).await?;
-    let url = serve_file(ip, path, mime, IDLE, Some(renderer.clone()))?;
+    let url = serve_song(ip, Served::File(path), mime, IDLE, Some(renderer.clone()))?;
     renderer.play_uri(url.as_str(), &title.chars().take(200).collect::<String>(), mime).await.map_err(err)?;
     *CASTING.lock().unwrap() = Some((device_id, renderer.clone()));
     if position_ms > 0 {
@@ -370,7 +418,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("a.mp3");
         std::fs::write(&path, b"0123456789").unwrap();
-        let url = serve_file(AT, path, "audio/mpeg", Duration::from_secs(300), None).unwrap();
+        let url = serve_song(AT, Served::File(path), "audio/mpeg", Duration::from_secs(300), None).unwrap();
         let (port, token) = (url.port().unwrap(), url.path().split('/').nth(1).unwrap().to_string());
         let whole = String::from_utf8(get(port, &format!("GET /{token}/file HTTP/1.1\r\n\r\n"))).unwrap();
         assert!(whole.starts_with("HTTP/1.1 200 OK") && whole.contains("Content-Length: 10") && whole.ends_with("0123456789"), "{whole}");
@@ -392,7 +440,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("a.mp3");
         std::fs::write(&path, b"0123456789").unwrap();
-        let url = serve_file(AT, path, "audio/mpeg", Duration::from_millis(1500), None).unwrap();
+        let url = serve_song(AT, Served::File(path), "audio/mpeg", Duration::from_millis(1500), None).unwrap();
         let (port, token) = (url.port().unwrap(), url.path().split('/').nth(1).unwrap().to_string());
         std::thread::sleep(Duration::from_millis(900));
         assert!(get(port, &format!("GET /{token}/file HTTP/1.1\r\n\r\n")).starts_with(b"HTTP/1.1 200"), "a request keeps it open");
@@ -413,7 +461,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("a.mp3");
         std::fs::write(&path, b"0123456789").unwrap();
-        let url = serve_file(AT, path, "audio/mpeg", Duration::from_millis(200), Some(renderer)).unwrap();
+        let url = serve_song(AT, Served::File(path), "audio/mpeg", Duration::from_millis(200), Some(renderer)).unwrap();
         let port = url.port().unwrap();
         std::thread::sleep(Duration::from_millis(900));
         assert!(TcpStream::connect_timeout(&SocketAddr::from((AT, port)), Duration::from_millis(500)).is_ok(), "a long pause keeps it open");
@@ -435,7 +483,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("a.mp3");
         std::fs::write(&path, b"0123456789").unwrap();
-        let port = serve_file(other, path, "audio/mpeg", Duration::from_secs(300), None).unwrap().port().unwrap();
+        let port = serve_song(other, Served::File(path), "audio/mpeg", Duration::from_secs(300), None).unwrap().port().unwrap();
         stop_serving();
         std::thread::sleep(Duration::from_millis(1000));
         assert!(TcpStream::connect_timeout(&SocketAddr::from((other, port)), Duration::from_millis(500)).is_err(), "stopped");
@@ -468,7 +516,7 @@ mod tests {
         let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
         let at = |control: &str| Url::parse(control).unwrap();
         let second = Renderer { name: "Second".into(), control: at("http://127.0.0.1:2/ctl"), volume: None };
-        serve_file(AT, PathBuf::from("a.mp3"), "audio/mpeg", Duration::from_secs(300), Some(second)).unwrap();
+        serve_song(AT, Served::File(PathBuf::from("a.mp3")), "audio/mpeg", Duration::from_secs(300), Some(second)).unwrap();
         stop_serving_to(&at("http://127.0.0.1:1/ctl"));
         assert!(SERVING.lock().unwrap().is_some(), "the first's stop, come late");
         stop_serving_to(&at("http://127.0.0.1:2/ctl"));
@@ -483,5 +531,74 @@ mod tests {
         for s in [Some("STOPPED"), Some("NO_MEDIA_PRESENT"), None] {
             assert!(!still_wanted(s), "{s:?}");
         }
+    }
+
+    /// A music server of ten bytes: where each fetch started, and what it answers.
+    struct Server {
+        fetched: Mutex<Vec<u64>>,
+        status: u16,
+    }
+
+    impl Fetch for Server {
+        fn get(&self, _: &str, from: u64, _: bool) -> std::io::Result<music_player::http::Reply> {
+            self.fetched.lock().unwrap().push(from);
+            if self.status == 0 {
+                return Err(std::io::Error::other("Your music server doesn't answer"));
+            }
+            let from = if self.status == 206 { from } else { 0 };
+            Ok(music_player::http::Reply {
+                status: self.status,
+                content_length: Some(10 - from),
+                content_range: (self.status == 206).then(|| format!("bytes {from}-9/10")),
+                content_type: Some("audio/mpeg".into()),
+                body: Box::new(std::io::Cursor::new(b"0123456789"[from as usize..].to_vec())),
+            })
+        }
+    }
+
+    /// Serves a song of `server` and gives the way to ask for it: the request's first line and headers → the answer.
+    fn relayed(server: &Arc<Server>) -> impl Fn(&str, &str) -> String {
+        let served = Served::Server { key: "home:item-7".into(), transcode: false, fetch: server.clone() };
+        let url = serve_song(AT, served, "audio/mpeg", Duration::from_secs(300), None).unwrap();
+        let (port, token) = (url.port().unwrap(), url.path().split('/').nth(1).unwrap().to_string());
+        assert!(!url.as_str().contains("item-7"), "{url}");
+        move |request, headers| {
+            let request = request.replace("TOKEN", &token);
+            let answer = String::from_utf8(get(port, &format!("{request} HTTP/1.1\r\n{headers}\r\n"))).unwrap();
+            assert!(!answer.contains("item-7") && !answer.contains("home"), "{answer}");
+            answer
+        }
+    }
+
+    #[test]
+    fn a_server_song_is_fetched_when_asked_and_passed_on_by_range() {
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let server = Arc::new(Server { fetched: Mutex::new(Vec::new()), status: 206 });
+        let ask = relayed(&server);
+        assert!(server.fetched.lock().unwrap().is_empty(), "nothing fetched before the device asks");
+        let whole = ask("GET /TOKEN/file", "");
+        assert!(whole.starts_with("HTTP/1.1 200 OK") && whole.contains("Content-Length: 10") && !whole.contains("Content-Range") && whole.ends_with("\r\n\r\n0123456789"), "{whole}");
+        let from = ask("GET /TOKEN/file", "Range: bytes=4-\r\n");
+        assert!(from.starts_with("HTTP/1.1 206") && from.contains("Content-Range: bytes 4-9/10") && from.contains("Content-Length: 6") && from.ends_with("\r\n\r\n456789"), "{from}");
+        let closed = ask("GET /TOKEN/file", "Range: bytes=2-5\r\n");
+        assert!(closed.starts_with("HTTP/1.1 206") && closed.contains("Content-Range: bytes 2-5/10") && closed.contains("Content-Length: 4") && closed.ends_with("\r\n\r\n2345"), "{closed}");
+        let head = ask("HEAD /TOKEN/file", "");
+        assert!(head.starts_with("HTTP/1.1 200 OK") && head.contains("Content-Length: 10") && head.ends_with("\r\n\r\n"), "{head}");
+        assert_eq!(*server.fetched.lock().unwrap(), [0, 4, 2, 0]);
+        assert!(ask("GET /other/file", "").starts_with("HTTP/1.1 404"));
+        assert_eq!(server.fetched.lock().unwrap().len(), 4, "a wrong token fetches nothing");
+        stop_serving();
+    }
+
+    #[test]
+    fn a_server_that_ignores_the_range_or_refuses_is_said_so() {
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let whole = relayed(&Arc::new(Server { fetched: Mutex::new(Vec::new()), status: 200 }))("GET /TOKEN/file", "Range: bytes=4-\r\n");
+        assert!(whole.starts_with("HTTP/1.1 200 OK") && whole.ends_with("\r\n\r\n0123456789"), "{whole}");
+        for status in [0, 401] {
+            let said = relayed(&Arc::new(Server { fetched: Mutex::new(Vec::new()), status }))("GET /TOKEN/file", "");
+            assert!(said.starts_with("HTTP/1.1 502") && said.ends_with("\r\n\r\n"), "{status}: {said}");
+        }
+        stop_serving();
     }
 }

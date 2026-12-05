@@ -92,7 +92,7 @@ fn live_judge(r: &Reply) -> io::Result<(u64, Option<u64>, bool)> {
 }
 
 /// "bytes 100-999/1000" → (100, Some(1000)); "*" total = unknown.
-fn parse_range(v: &str) -> Option<(u64, Option<u64>)> {
+pub fn parse_range(v: &str) -> Option<(u64, Option<u64>)> {
     let rest = v.trim().strip_prefix("bytes")?.trim();
     let (span, total) = rest.split_once('/')?;
     let start = span.split_once('-')?.0.trim().parse().ok()?;
