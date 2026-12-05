@@ -1595,6 +1595,10 @@ fn a_songs_own_lyrics_are_found_once_and_survive_clear_caches() -> Result<()> {
     lib.save_own_lyrics(&key, &lyrics::from_file("[00:01.00]Hello there\n[00:03.00]General Kenobi").unwrap(), 1)?;
     let found = [LyricHit { track_id: one, line: "General Kenobi".into() }];
     assert_eq!(lib.lyrics_search("general ken", 10)?, found);
+    // The same words again (the next launch's scan): the row is not written.
+    lib.save_own_lyrics(&key, &lyrics::from_file("[00:01.00]Hello there
+[00:03.00]General Kenobi").unwrap(), 9)?;
+    assert_eq!(lib.cached_lyrics(&lyrics::own_key(&key))?.map(|(_, fetched)| fetched), Some(1));
     // A pick and a fetched answer for the same song: still one hit.
     let body = serde_json::json!({ "lines": [], "plain": "General Kenobi", "instrumental": false, "source": "LRCLIB" }).to_string();
     lib.save_lyrics(&key, Some(&body), 2)?;

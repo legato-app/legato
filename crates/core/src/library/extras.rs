@@ -57,7 +57,11 @@ impl Library {
     pub fn save_own_lyrics(&self, key: &str, own: &Lyrics, now: i64) -> Result<()> {
         let Some(plain) = own.plain.clone() else { return Ok(()) };
         let words = Lyrics { lines: Vec::new(), plain: Some(plain), instrumental: false, source: String::new(), own: true };
-        self.save_lyrics(&lyrics::own_key(key), serde_json::to_string(&words).ok().as_deref(), now)
+        // The first scan of each launch hands every file's words again: the same ones are not written again.
+        self.db
+            .prepare_cached("INSERT INTO lyrics (key, body, fetched) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET body = excluded.body, fetched = excluded.fetched WHERE lyrics.body IS NOT excluded.body")?
+            .execute(params![lyrics::own_key(key), serde_json::to_string(&words).ok(), now])?;
+        Ok(())
     }
 
     /// The remembered words of a song whose own lyrics went away: no longer found by them.
