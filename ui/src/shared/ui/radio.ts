@@ -10,6 +10,11 @@ export function radioTarget(key: string, at: number, count: number): number | nu
   return (at + (step === 'next' ? 1 : count - 1)) % count
 }
 
+/** The one radio Tab stops at in a group the arrows walk: the picked one (`picked`, -1 for none), else the first. */
+export function isTabStop(at: number, picked: number): boolean {
+  return at === Math.max(picked, 0)
+}
+
 /** A radio group's onKeyDown: an arrow picks the radio it leads to and takes the focus there. */
 export function radioArrows(event: KeyboardEvent<HTMLElement>) {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return

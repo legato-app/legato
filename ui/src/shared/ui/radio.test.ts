@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useLang } from '../i18n/i18n'
-import { radioArrows, radioTarget } from './radio'
+import { isTabStop, radioArrows, radioTarget } from './radio'
 
 // A group of three radios, an arrow pressed on the first, the document with or without the living-room mode's class.
 function press(livingRoom: boolean) {
@@ -23,6 +23,12 @@ describe('radio arrows', () => {
     expect(['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].map((key) => radioTarget(key, 1, 3))).toEqual([2, 2, 0, 0])
     expect([radioTarget('ArrowRight', 2, 3), radioTarget('ArrowLeft', 0, 3)]).toEqual([0, 2])
     expect([radioTarget('a', 1, 3), radioTarget('ArrowRight', -1, 3)]).toEqual([null, null])
+  })
+
+  it('keeps one Tab stop: the picked radio, or the first when none is', () => {
+    const stops = (picked: number) => [0, 1, 2].map((at) => isTabStop(at, picked))
+    expect(stops(1)).toEqual([false, true, false])
+    expect(stops(-1)).toEqual([true, false, false])
   })
 
   it('turns left and right round right to left', () => {
