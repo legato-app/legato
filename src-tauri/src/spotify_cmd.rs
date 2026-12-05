@@ -69,6 +69,12 @@ pub async fn spotify_web_open(app: tauri::AppHandle) -> CmdResult<()> {
     spotify_web::open(&app).map_err(err)
 }
 
+/// The sign-in on Spotify's page forgotten (Connect Spotify's "Sign out"). Async: WebView2's cookies.
+#[tauri::command]
+pub async fn spotify_web_sign_out(app: tauri::AppHandle) -> CmdResult<()> {
+    spotify_web::sign_out(&app).map_err(err)
+}
+
 #[tauri::command]
 pub async fn spotify_web_status(app: tauri::AppHandle) -> bool {
     spotify_web::signed_in(&app)

@@ -52,6 +52,32 @@ pub async fn disconnect(app: tauri::AppHandle, state: State<'_, AppState>, sourc
     Ok(())
 }
 
+/// What the removed app-key path left in the open profile's keychain (the owner, 2026-12-01): `credentials` (the app
+/// keys; an older version's Google ones too) and `spotify` (that sign-in's tokens). Clears both. True when there was a
+/// Spotify key or sign-in, for the interface to say so once.
+fn retire_spotify_key(store: &dyn SecretStore) -> anyhow::Result<bool> {
+    let signed_in = store.get("spotify").is_some();
+    let keys = store.get("credentials");
+    let had_key = keys.as_ref().is_some_and(|kept| kept["spotifyClientId"].is_string());
+    if signed_in {
+        store.set("spotify", None)?;
+    }
+    if keys.is_some() {
+        store.set("credentials", None)?;
+    }
+    Ok(signed_in || had_key)
+}
+
+#[tauri::command]
+pub async fn spotify_key_retire(state: State<'_, AppState>) -> CmdResult<bool> {
+    let retired = retire_spotify_key(state.store.as_ref()).map_err(err)?;
+    if retired {
+        state.cache.status.clear();
+        diag::info("spotify", "the app key and its sign-in left the keychain", "");
+    }
+    Ok(retired)
+}
+
 /// Asked after Spotify's disconnect: its imported playlists and the songs only it brought leave, after a copy of the
 /// library (no copy, nothing removed).
 #[tauri::command]
@@ -135,4 +161,42 @@ pub async fn push_own_likes(state: &AppState) -> anyhow::Result<()> {
         lib.edit_playlist(PlaylistEdit::RemoveTrack { id: own, track_id: *id })?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use music_core::model::MemoryStore;
+    use serde_json::{Value, json};
+
+    /// A keychain that reads and refuses every write.
+    struct ReadOnly;
+    impl SecretStore for ReadOnly {
+        fn get(&self, _: &str) -> Option<Value> {
+            Some(json!({ "spotifyClientId": "abc" }))
+        }
+        fn set(&self, _: &str, _: Option<Value>) -> anyhow::Result<()> {
+            anyhow::bail!("refused")
+        }
+    }
+
+    #[test]
+    fn the_old_spotify_key_leaves_the_keychain_once() {
+        let memory = MemoryStore::default();
+        let store: &dyn SecretStore = &memory;
+        assert!(!retire_spotify_key(store).unwrap(), "nothing kept");
+        for (key, value) in [("credentials", json!({ "spotifyClientId": "abc" })), ("spotify", json!({ "access_token": "t" })), ("audd", json!("kept"))] {
+            store.set(key, Some(value)).unwrap();
+        }
+        assert!(retire_spotify_key(store).unwrap());
+        assert_eq!((store.get("credentials"), store.get("spotify"), store.get("audd")), (None, None, Some(json!("kept"))));
+        assert!(!retire_spotify_key(store).unwrap(), "said once");
+        // A key typed and never signed in with counts; an older version's Google keys alone are cleared without a word.
+        store.set("credentials", Some(json!({ "spotifyClientId": "abc" }))).unwrap();
+        assert!(retire_spotify_key(store).unwrap());
+        store.set("credentials", Some(json!({ "youtubeClientId": "x" }))).unwrap();
+        assert!(!retire_spotify_key(store).unwrap());
+        assert_eq!(store.get("credentials"), None);
+        assert!(retire_spotify_key(&ReadOnly).is_err());
+    }
 }
