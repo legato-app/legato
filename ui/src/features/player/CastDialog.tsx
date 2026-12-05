@@ -1,17 +1,21 @@
+import { SpeakerHigh } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { api, type CastDevice } from '../../shared/api'
 import { explain } from '../../shared/errors'
+import { formatDuration } from '../../shared/format'
 import { tr } from '../../shared/i18n/i18n'
 import { Dialog } from '../../shared/ui/Dialog'
+import { controlCast, setCastVolume, startCast, useCasting } from './castStore'
 import { positionNow } from './Progress'
 import { useNowTrack, usePlayer } from './store'
 
-/** Settings › Playback › Cast to speakers: the speakers and TVs on this network, one click to play the song on one. */
+/** Settings › Devices › Cast to speakers: the speakers and TVs on this network, one click to play the song on one. */
 export function CastDialog({ onClose }: { onClose: () => void }) {
   const track = useNowTrack()
   const now = usePlayer((s) => s.now)
+  const on = useCasting((s) => s.device)
+  const status = useCasting((s) => s.status)
   const [devices, setDevices] = useState<CastDevice[] | null>(null)
-  const [on, setOn] = useState<CastDevice | null>(null)
   const [error, setError] = useState('')
   useEffect(() => {
     let live = true
@@ -24,40 +28,43 @@ export function CastDialog({ onClose }: { onClose: () => void }) {
     }
   }, [])
   const castable = now?.via === 'local' && !!track
+  const said = (e: unknown) => setError(explain(e).text)
   const start = (d: CastDevice) => {
     if (!track) return
     setError('')
-    api.castPlay(d.id, track.id, `${track.title} - ${track.artist}`, Math.round(positionNow())).then(
-      () => {
-        setOn(d)
-        // The song plays over there now: not here too.
-        if (usePlayer.getState().playing) usePlayer.getState().pauseNow()
-      },
-      (e) => setError(explain(e).text),
-    )
+    startCast(d, track, Math.round(positionNow())).catch(said)
   }
-  const control = (action: 'pause' | 'play' | 'stop') => {
-    if (!on) return
-    api.castControl(on.id, action, 0).then(
-      () => action === 'stop' && setOn(null),
-      (e) => setError(explain(e).text),
-    )
-  }
+  const control = (action: 'pause' | 'play' | 'stop') => void controlCast(action).catch(said)
   const button = 'rounded-full border border-line px-3 py-1 text-sm hover:text-ink'
+  // A place of 0 is written too.
+  const time = (ms: number) => formatDuration(ms) || '0:00'
   return (
     <Dialog title={tr('Cast to speakers')} onClose={onClose}>
       {on && (
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <span className="text-sm font-semibold">{tr('Playing on {name}', { name: on.name })}</span>
-          <button onClick={() => control('pause')} className={button}>
-            {tr('Pause')}
-          </button>
-          <button onClick={() => control('play')} className={button}>
-            {tr('Play')}
-          </button>
-          <button onClick={() => control('stop')} className={button}>
-            {tr('Stop casting')}
-          </button>
+        <div className="mb-3 flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold">{tr('Playing on {name}', { name: on.name })}</span>
+            <button onClick={() => control('pause')} className={button}>
+              {tr('Pause')}
+            </button>
+            <button onClick={() => control('play')} className={button}>
+              {tr('Play')}
+            </button>
+            <button onClick={() => control('stop')} className={button}>
+              {tr('Stop casting')}
+            </button>
+          </div>
+          {status && status.positionMs !== null && status.durationMs !== null && (
+            <span className="text-xs text-ink-2 tabular-nums">
+              {time(status.positionMs)} / {time(status.durationMs)}
+            </span>
+          )}
+          {status && status.volume !== null && (
+            <label className="flex items-center gap-2 text-ink-3">
+              <SpeakerHigh size={15} />
+              <input type="range" aria-label={tr('Volume')} min={0} max={100} step={1} value={status.volume} onChange={(e) => void setCastVolume(+e.target.value).catch(said)} className="bar w-40" style={{ backgroundImage: `linear-gradient(to right, var(--ink) ${status.volume}%, var(--line) 0)` }} />
+            </label>
+          )}
         </div>
       )}
       {!castable && !on && <p className="text-sm text-ink-2">{tr('Only a song from your own files can be cast.')}</p>}

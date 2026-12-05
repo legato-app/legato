@@ -2566,6 +2566,8 @@ const pt: Record<string, string> = {
   'Cast to speakers…': 'Transmitir para alto-falantes…',
   'Playing on {name}': 'Tocando em {name}',
   'Stop casting': 'Parar a transmissão',
+  'Casting stopped: the queue is over': 'Transmissão parada: a fila acabou',
+  'Casting stopped: the next song isn’t one of your files': 'Transmissão parada: a próxima música não é um dos seus arquivos',
   'Only a song from your own files can be cast.': 'Só uma música dos seus próprios arquivos pode ser transmitida.',
   'Looking for speakers on this network…': 'Procurando alto-falantes nesta rede…',
   'No speaker found on this network': 'Nenhum alto-falante encontrado nesta rede',

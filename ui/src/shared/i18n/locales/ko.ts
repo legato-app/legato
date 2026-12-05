@@ -2566,6 +2566,8 @@ const ko: Record<string, string> = {
   'Cast to speakers…': '스피커로 캐스트…',
   'Playing on {name}': '{name}에서 재생 중',
   'Stop casting': '캐스트 중지',
+  'Casting stopped: the queue is over': '캐스트 중지됨: 대기열이 끝났습니다',
+  'Casting stopped: the next song isn’t one of your files': '캐스트 중지됨: 다음 곡은 내 파일이 아닙니다',
   'Only a song from your own files can be cast.': '내 파일의 곡만 캐스트할 수 있습니다.',
   'Looking for speakers on this network…': '이 네트워크에서 스피커를 찾는 중…',
   'No speaker found on this network': '이 네트워크에서 스피커를 찾지 못했습니다',

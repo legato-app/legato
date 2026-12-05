@@ -2566,6 +2566,8 @@ const zh: Record<string, string> = {
   'Cast to speakers…': '投放到音箱…',
   'Playing on {name}': '正在 {name} 上播放',
   'Stop casting': '停止投放',
+  'Casting stopped: the queue is over': '已停止投放：播放队列已结束',
+  'Casting stopped: the next song isn’t one of your files': '已停止投放：下一首歌曲不是你的文件',
   'Only a song from your own files can be cast.': '只能投放来自你自己文件的歌曲。',
   'Looking for speakers on this network…': '正在这个网络中查找音箱…',
   'No speaker found on this network': '在这个网络中没有找到音箱',

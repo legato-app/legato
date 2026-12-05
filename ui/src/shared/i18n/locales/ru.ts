@@ -2566,6 +2566,8 @@ const ru: Record<string, string> = {
   'Cast to speakers…': 'Транслировать на колонки…',
   'Playing on {name}': 'Играет на: {name}',
   'Stop casting': 'Остановить трансляцию',
+  'Casting stopped: the queue is over': 'Трансляция остановлена: очередь закончилась',
+  'Casting stopped: the next song isn’t one of your files': 'Трансляция остановлена: следующая песня не из ваших файлов',
   'Only a song from your own files can be cast.': 'Транслировать можно только песню из ваших собственных файлов.',
   'Looking for speakers on this network…': 'Поиск колонок в этой сети…',
   'No speaker found on this network': 'В этой сети колонок не найдено',

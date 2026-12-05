@@ -1219,8 +1219,10 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
       GET and HEAD with ranges, private peers only, one cast at a time, stopped by Stop casting). Every description or control
       address that is not a private one is refused. Tested on made-up answers, a fake renderer (mockito) and the file server
       over loopback; never with a real speaker or TV (their quirks are the unknown: protocolInfo, DIDL, seek support).
-      Left: Chromecast (its own protocol), songs of personal servers and the queue (one song at a time), a volume control,
-      the renderer's position (the box does not follow it), the PC's firewall prompt on first use (Windows asks).
+      2026-12-05: the interface follows the speaker (time, volume, the queue going on for local files,
+      `docs/playback.md` › Cast to speakers).
+      Left: Chromecast (its own protocol), songs of personal servers, the PC's firewall prompt on first use (Windows asks),
+      a try on a real speaker or TV.
 - [ ] `L` Sonic analysis, ours and local: features (tempo, key, energy, brightness, mood) computed from local files, and
       from what plays live for streams (the meter already listens; measured, not extracted), stored per song. Feeds
       "similar songs", song radio, sweet fades, the path between artists (Plexamp's Sonic Analysis needs a server).

@@ -289,6 +289,22 @@ We still pin the policy on the iframe: a meta tag or header added later can't br
   not measured yet show the wave (Wavy). Local files only: a stream's audio is never taken for it. Seen over the demo
   (its fake engine sends a made-up shape); not measured on real files in the app, nor timed on a long one.
 
+## Cast to speakers: DLNA (2026-11-13, follows the speaker 2026-12-05)
+
+Off until Settings › Devices › Cast to speakers. Local files only.
+
+- `connectors/dlna.rs` finds the renderers (SSDP) and talks to one (SOAP: play, pause, stop, seek, state, position,
+  volume). `src-tauri/src/cast.rs` hands it that one file from a private address behind a random token, and keeps the
+  device from its play to its stop (`cast_status`, `cast_volume`).
+- The interface follows it (`ui/src/features/player/castStore.ts`, kept when the box closes): asked every second while
+  casting, never otherwise. The box shows the time, and a volume slider if the device has one.
+- A song ended by itself (`castRules.ts`: it played, then stopped within 2 s of its length): the queue's next song is
+  moved to here, paused, and cast if it is a local file; else casting stops with a notice. Stopped on the speaker before
+  the end, or five questions unanswered: the cast only ends. Playing something here ends it at the song's end too.
+- Sleep timer: a timed one stops the speaker; end of song or chapter, and end of album on its last song, end the cast
+  with the file.
+- Left: Chromecast, songs of personal servers, Windows' firewall prompt on first use. Never tried with a real speaker.
+
 ## Your music server: songs over HTTP (2026-11-06)
 
 Personal servers (Settings › Accounts › Your music server): Subsonic-compatible ones (Navidrome, Airsonic, Gonic,

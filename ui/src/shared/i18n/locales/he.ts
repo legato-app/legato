@@ -2503,6 +2503,8 @@ const he: Record<string, string> = {
   'Cast to speakers…': 'שליחה לרמקולים…',
   'Playing on {name}': 'מתנגן על {name}',
   'Stop casting': 'הפסקת השליחה',
+  'Casting stopped: the queue is over': 'השליחה הופסקה: התור הסתיים',
+  'Casting stopped: the next song isn’t one of your files': 'השליחה הופסקה: השיר הבא אינו מהקבצים שלכם',
   'Only a song from your own files can be cast.': 'אפשר לשלוח רק שיר מהקבצים שלכם.',
   'Looking for speakers on this network…': 'מחפש רמקולים ברשת הזו…',
   'No speaker found on this network': 'לא נמצא רמקול ברשת הזו',

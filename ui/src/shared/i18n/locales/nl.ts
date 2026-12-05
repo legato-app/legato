@@ -2566,6 +2566,8 @@ const nl: Record<string, string> = {
   'Cast to speakers…': 'Naar luidsprekers casten…',
   'Playing on {name}': 'Speelt op {name}',
   'Stop casting': 'Stoppen met casten',
+  'Casting stopped: the queue is over': 'Casten gestopt: de wachtrij is afgelopen',
+  'Casting stopped: the next song isn’t one of your files': 'Casten gestopt: het volgende nummer is niet een van je bestanden',
   'Only a song from your own files can be cast.': 'Alleen een nummer uit je eigen bestanden kan worden gecast.',
   'Looking for speakers on this network…': 'Luidsprekers op dit netwerk zoeken…',
   'No speaker found on this network': 'Geen luidspreker gevonden op dit netwerk',

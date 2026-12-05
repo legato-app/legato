@@ -2566,6 +2566,8 @@ const id: Record<string, string> = {
   'Cast to speakers…': 'Cast ke speaker…',
   'Playing on {name}': 'Diputar di {name}',
   'Stop casting': 'Hentikan cast',
+  'Casting stopped: the queue is over': 'Cast dihentikan: antrean sudah habis',
+  'Casting stopped: the next song isn’t one of your files': 'Cast dihentikan: lagu berikutnya bukan file milikmu',
   'Only a song from your own files can be cast.': 'Hanya lagu dari file milikmu sendiri yang bisa di-cast.',
   'Looking for speakers on this network…': 'Mencari speaker di jaringan ini…',
   'No speaker found on this network': 'Tidak ada speaker di jaringan ini',

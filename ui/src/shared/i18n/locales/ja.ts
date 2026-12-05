@@ -2566,6 +2566,8 @@ const ja: Record<string, string> = {
   'Cast to speakers…': 'スピーカーにキャスト…',
   'Playing on {name}': '{name} で再生中',
   'Stop casting': 'キャストを停止',
+  'Casting stopped: the queue is over': 'キャストを停止しました: キューが終わりました',
+  'Casting stopped: the next song isn’t one of your files': 'キャストを停止しました: 次の曲は自分のファイルではありません',
   'Only a song from your own files can be cast.': 'キャストできるのは自分のファイルの曲だけです。',
   'Looking for speakers on this network…': 'このネットワークのスピーカーを探しています…',
   'No speaker found on this network': 'このネットワークにスピーカーが見つかりません',

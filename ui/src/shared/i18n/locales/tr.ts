@@ -2566,6 +2566,8 @@ const tr: Record<string, string> = {
   'Cast to speakers…': 'Hoparlörlere yayınla…',
   'Playing on {name}': '{name} üzerinde çalıyor',
   'Stop casting': 'Yayını durdur',
+  'Casting stopped: the queue is over': 'Yayın durduruldu: sıra bitti',
+  'Casting stopped: the next song isn’t one of your files': 'Yayın durduruldu: sıradaki şarkı dosyalarınızdan biri değil',
   'Only a song from your own files can be cast.': 'Yalnızca kendi dosyalarındaki bir şarkı yayınlanabilir.',
   'Looking for speakers on this network…': 'Bu ağdaki hoparlörler aranıyor…',
   'No speaker found on this network': 'Bu ağda hoparlör bulunamadı',

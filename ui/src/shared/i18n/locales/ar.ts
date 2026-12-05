@@ -2503,6 +2503,8 @@ const ar: Record<string, string> = {
   'Cast to speakers…': 'البث إلى مكبّرات الصوت…',
   'Playing on {name}': 'يُشغَّل على {name}',
   'Stop casting': 'إيقاف البث',
+  'Casting stopped: the queue is over': 'توقف البث: انتهت قائمة الانتظار',
+  'Casting stopped: the next song isn’t one of your files': 'توقف البث: الأغنية التالية ليست من ملفاتك',
   'Only a song from your own files can be cast.': 'يمكن بث أغنية من ملفاتك الخاصة فقط.',
   'Looking for speakers on this network…': 'جارٍ البحث عن مكبّرات صوت على هذه الشبكة…',
   'No speaker found on this network': 'لم يتم العثور على مكبّر صوت على هذه الشبكة',

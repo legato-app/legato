@@ -2566,6 +2566,8 @@ const sv: Record<string, string> = {
   'Cast to speakers…': 'Casta till högtalare…',
   'Playing on {name}': 'Spelar på {name}',
   'Stop casting': 'Sluta casta',
+  'Casting stopped: the queue is over': 'Castningen stoppades: kön är slut',
+  'Casting stopped: the next song isn’t one of your files': 'Castningen stoppades: nästa låt är inte en av dina filer',
   'Only a song from your own files can be cast.': 'Bara en låt från dina egna filer kan castas.',
   'Looking for speakers on this network…': 'Söker efter högtalare i det här nätverket…',
   'No speaker found on this network': 'Ingen högtalare hittades i det här nätverket',

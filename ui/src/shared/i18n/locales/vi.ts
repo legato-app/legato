@@ -2566,6 +2566,8 @@ const vi: Record<string, string> = {
   'Cast to speakers…': 'Truyền đến loa…',
   'Playing on {name}': 'Đang phát trên {name}',
   'Stop casting': 'Dừng truyền',
+  'Casting stopped: the queue is over': 'Đã dừng truyền: hết danh sách chờ',
+  'Casting stopped: the next song isn’t one of your files': 'Đã dừng truyền: bài tiếp theo không phải tệp của bạn',
   'Only a song from your own files can be cast.': 'Chỉ có thể truyền bài hát từ tệp của riêng bạn.',
   'Looking for speakers on this network…': 'Đang tìm loa trong mạng này…',
   'No speaker found on this network': 'Không tìm thấy loa nào trong mạng này',

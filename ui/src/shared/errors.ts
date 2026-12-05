@@ -17,7 +17,7 @@ const KINDS: [RegExp, string][] = [
   [/^This PC has no address on a local network/, msg('This PC has no address on a local network')],
   [/^Not an address on this network|^A song is only handed out/, msg('The speaker’s address is not on your local network, so nothing was sent')],
   [/^This device cannot play from the network/, msg('This device cannot play from the network')],
-  [/ refused (SetAVTransportURI|Play|Pause|Stop|Seek) \(/, msg('The speaker refused the command')],
+  [/ refused (SetAVTransportURI|Play|Pause|Stop|Seek|SetVolume) \(/, msg('The speaker refused the command')],
   [/^Not a language code|^Too many lines to translate/, msg('This song cannot be translated into this language')],
   [/^The translation service has had enough/, msg('The translation service has had enough for today: try again later')],
   [/^The translation service refused/, msg('The translation service refused this text')],

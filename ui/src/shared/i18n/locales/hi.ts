@@ -2566,6 +2566,8 @@ const hi: Record<string, string> = {
   'Cast to speakers…': 'स्पीकर पर कास्ट करें…',
   'Playing on {name}': '{name} पर चल रहा है',
   'Stop casting': 'कास्ट बंद करें',
+  'Casting stopped: the queue is over': 'कास्ट बंद हुआ: कतार खत्म हो गई',
+  'Casting stopped: the next song isn’t one of your files': 'कास्ट बंद हुआ: अगला गाना आपकी फ़ाइलों में से नहीं है',
   'Only a song from your own files can be cast.': 'केवल आपकी अपनी फ़ाइलों का गाना कास्ट हो सकता है।',
   'Looking for speakers on this network…': 'इस नेटवर्क पर स्पीकर खोज रहे हैं…',
   'No speaker found on this network': 'इस नेटवर्क पर कोई स्पीकर नहीं मिला',
