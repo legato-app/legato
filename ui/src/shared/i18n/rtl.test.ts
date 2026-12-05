@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { isRtl } from './i18n'
+import { arrowStep, isRtl } from './i18n'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 // The player's own controls (and the visualizers) keep their physical sides, as media controls do in every language.
@@ -23,6 +23,12 @@ describe('right-to-left layout', () => {
   it('only Arabic and Hebrew are written right to left', () => {
     expect(['ar', 'he'].every(isRtl)).toBe(true)
     expect(['en', 'fr', 'zh', 'ja'].some(isRtl)).toBe(false)
+  })
+
+  it('turns the arrow keys round with the text', () => {
+    const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp']
+    expect(keys.map((key) => arrowStep(key, 'en'))).toEqual(['back', 'next', null])
+    expect(keys.map((key) => arrowStep(key, 'ar'))).toEqual(['next', 'back', null])
   })
 
   it('the shell and the shared components use logical sides, so `dir` mirrors them', () => {

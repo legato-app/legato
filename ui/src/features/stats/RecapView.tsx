@@ -6,7 +6,7 @@ import { api, type LibraryTrack, type Play } from '../../shared/api'
 import { trackArt } from '../../shared/art'
 import { saveFile } from '../../shared/files'
 import { fileName } from '../../shared/format'
-import { tr } from '../../shared/i18n/i18n'
+import { arrowStep, tr } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
 import { RoundButton } from '../../shared/ui/controls'
 import { PageHeader } from '../../shared/ui/PageHeader'
@@ -53,12 +53,13 @@ export default function RecapView({ history, tracks, sub, onClose }: { history: 
     }
   }, [card, tint])
 
-  // ← → between cards, Esc back to Stats.
+  // ← → between cards (turned round right to left), Esc back to Stats.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || (e.target instanceof HTMLElement && e.target.closest('input, select, textarea'))) return
-      if (e.key === 'ArrowLeft') setAt((i) => Math.max(0, i - 1))
-      else if (e.key === 'ArrowRight') setAt((i) => Math.min(cards.length - 1, i + 1))
+      const step = arrowStep(e.key)
+      if (step === 'back') setAt((i) => Math.max(0, i - 1))
+      else if (step === 'next') setAt((i) => Math.min(cards.length - 1, i + 1))
       else if (e.key === 'Escape') onClose()
       else return
       e.preventDefault()

@@ -2117,6 +2117,8 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
   - 4 `M` [x] Story shell: `RecapStory.tsx` with its clock (`recapClock.ts`) and title size (`recapPoster.ts`), dev
     builds only: Shift-click "Your recap"; Share waits for slice 9. Done 2026-12-05, seen in the web demo (dark and
     light, desktop and phone width), not in the app.
+  - [ ] LOW (the owner's call): an English recap writes hours after Windows' display language, not its region
+    format; reading the region needs a small Rust command (`hourName`, `recapCards.ts`).
   - 5 `M` Pictures, the flat parts: `features/stats/story/` (`Meter`, `Rows`, `Figures`, `MonthTiles`, `Emblem`).
   - 6 `M` Objects: `Sleeve`, `Record`, `Coin`, `DisplaySlab`, `MonthWall`, `CardPlane`; the 11 scenes as a table.
   - 7 `M` Cards, text and layout: `drawStoryCard` in `recapDraw.ts`, beside `drawCard` (`recapDraw.ts:53`).

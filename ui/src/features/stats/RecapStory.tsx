@@ -47,7 +47,7 @@ function SlideCopy({ slide, secondText, phone }: { slide: RecapCard; secondText:
   // Durations are the titles of these two.
   const title = slide.scene === 'time' || slide.scene === 'share' ? keepPairs(slide.title) : slide.title
   return (
-    <div className="@container flex w-full max-w-[640px] min-w-0 flex-col items-start gap-5 phone:gap-3" aria-live="polite">
+    <div className="@container flex w-full max-w-[640px] min-w-0 flex-col items-start gap-5 phone:gap-3">
       <p className="text-[0.9375rem] font-bold uppercase" style={{ color: secondText }}>
         {slide.kicker}
       </p>
@@ -86,7 +86,8 @@ export default function RecapStory({ history, tracks, onClose }: { history: List
 
   useEffect(() => {
     if (!moving) return
-    const timer = setInterval(() => act({ type: 'tick', ms: 100 }), 100)
+    // Minimised or behind another tab, the slide waits.
+    const timer = setInterval(() => document.hidden || act({ type: 'tick', ms: 100 }), 100)
     return () => clearInterval(timer)
   }, [moving])
 
@@ -178,7 +179,7 @@ export default function RecapStory({ history, tracks, onClose }: { history: List
           </RoundButton>
         )}
         {/* Its own scroll: a long title in a small window is never cut off. */}
-        <div className="flex max-h-full min-w-0 flex-1 overflow-y-auto ps-14 phone:ps-0">
+        <div className="flex max-h-full min-w-0 flex-1 overflow-y-auto ps-14 phone:ps-0" aria-live="polite">
           <div key={slide.id} className={`my-auto flex w-full max-w-[640px] flex-col items-start gap-6 ${moving ? 'fade-in' : ''}`}>
             <SlideCopy slide={slide} secondText={secondText} phone={phone} />
             {slide.scene === 'opening' && <Button onClick={() => act({ type: 'next' })}>{tr('Start')}</Button>}

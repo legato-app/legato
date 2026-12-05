@@ -1,4 +1,5 @@
 // The story's clock: which slide shows, how long it has, whether it waits. Pure.
+import { arrowStep } from '../../shared/i18n/i18n'
 
 /** How long a slide shows before the next one comes. */
 export const SLIDE_MS = 6000
@@ -48,8 +49,8 @@ export function recapKey(event: Key): 'next' | 'back' | 'pause' | 'close' | null
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return null
   const target = event.target as Partial<Element> | null
   if (target?.closest?.('input, select, textarea')) return null
-  if (event.key === 'ArrowLeft') return 'back'
-  if (event.key === 'ArrowRight') return 'next'
+  const step = arrowStep(event.key)
+  if (step) return step
   if (event.key === 'Escape') return 'close'
   // Space presses a button reached by keyboard; one left focused by a click doesn't count (as the app's shortcuts).
   if (event.key !== ' ' || event.repeat || target?.closest?.('button')?.matches(':focus-visible')) return null

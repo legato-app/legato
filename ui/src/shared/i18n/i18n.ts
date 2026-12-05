@@ -59,6 +59,12 @@ export const isRtl = (code: string) => RTL.includes(code)
 export const useLang = create<{ lang: Lang }>(() => ({ lang: 'en' }))
 export const lang = () => useLang.getState().lang
 
+/** What ← and → mean where one moves through a row of pages: forward is where the text goes. Null: another key. */
+export function arrowStep(key: string, code: string = lang()): 'back' | 'next' | null {
+  if (key !== 'ArrowLeft' && key !== 'ArrowRight') return null
+  return (key === 'ArrowRight') !== isRtl(code) ? 'next' : 'back'
+}
+
 /** Setting ('system' or a code) → language: Windows' (the webview's) when supported, else English. */
 export function resolveLang(setting: string, system: readonly string[]): Lang {
   const known = (code: string) => LANGUAGES.find((l) => l.code === code.toLowerCase().split('-')[0])?.code
