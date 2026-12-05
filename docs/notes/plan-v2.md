@@ -2127,6 +2127,9 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
       590 at 1280, 572 at 960. The stage keeps its 200 px floor: the strip crosses below 460, the cover below 396; a
       video below 418 (drawn on top of the bar), its strip below 482. Interface size 125 gives 480, Living room 400.
       What gives way there is a layout choice. Not seen: the app, a real video.
+      Where: the words column `NowPlaying.tsx:405` (nothing in it shrinks or scrolls), the desktop grid `:444`, the
+      stage's floor `:139`, the video's `:147`; Interface size `AppearanceSection.tsx:31`, `settings.ts:135`; the
+      600 px minimum `src-tauri/tauri.conf.json:21`.
 - [x] `S` Radial ring on a computer: it now comes on a smaller panel too (stage plus strip 320, not 330 with the strip shown), look at it there (`vizDraw.ts:152`).
       2026-12-05, website demo, 960 wide with Up next open: at 622 high (stage 320) the ring is there, inside the stage,
       round its smaller cover; at 621 (stage 255 plus strip 64) the bars are. One switch each way, no flicker. Also seen
