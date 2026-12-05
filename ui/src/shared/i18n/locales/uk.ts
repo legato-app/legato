@@ -782,7 +782,7 @@ const uk: Record<string, string> = {
   'Active': 'Активні',
   'Inactive': 'Неактивні',
   'Restart the app to apply the change to the YouTube player.': 'Перезапусти застосунок, щоб зміна застосувалася до плеєра YouTube.',
-  'Your settings couldn’t be read: changes won’t be kept until you restart Legato.': 'Не вдалося прочитати налаштування: зміни не зберігатимуться, доки не перезапустиш Legato.',
+  'Your settings couldn’t be read: changes aren’t kept for now.': 'Не вдалося прочитати налаштування: поки що зміни не зберігаються.',
   'Restart': 'Перезапустити',
   'Note: YouTube’s terms forbid blocking ads in its player. Risks: YouTube may restrict your account, and playback breaks when YouTube changes its player. YouTube Premium removes ads without this risk.': 'Увага: умови YouTube забороняють блокувати рекламу в його плеєрі. Ризики: YouTube може обмежити твій обліковий запис, а відтворення ламається, коли YouTube змінює свій плеєр. YouTube Premium прибирає рекламу без цього ризику.',
   'Open at startup': 'Відкривати під час запуску Windows',

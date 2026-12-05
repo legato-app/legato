@@ -790,7 +790,7 @@ const fr: Record<string, string> = {
   'Active': 'Actives',
   'Inactive': 'Inactives',
   'Restart the app to apply the change to the YouTube player.': 'Redémarrez l’application pour appliquer le changement au lecteur YouTube.',
-  'Your settings couldn’t be read: changes won’t be kept until you restart Legato.': 'Vos réglages n’ont pas pu être lus : les changements ne seront pas gardés avant le redémarrage de Legato.',
+  'Your settings couldn’t be read: changes aren’t kept for now.': 'Vos réglages n’ont pas pu être lus : les changements ne sont pas gardés pour l’instant.',
   'Restart': 'Redémarrer',
   'Note: YouTube’s terms forbid blocking ads in its player. Risks: YouTube may restrict your account, and playback breaks when YouTube changes its player. YouTube Premium removes ads without this risk.': 'Note : les conditions de YouTube interdisent de bloquer les publicités dans son lecteur. Risques : YouTube peut restreindre votre compte, et la lecture casse quand YouTube change son lecteur. YouTube Premium retire les pubs sans ce risque.',
   'Open at startup': 'Ouvrir au démarrage',

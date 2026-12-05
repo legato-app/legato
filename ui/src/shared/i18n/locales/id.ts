@@ -782,7 +782,7 @@ const id: Record<string, string> = {
   'Active': 'Aktif',
   'Inactive': 'Tidak aktif',
   'Restart the app to apply the change to the YouTube player.': 'Mulai ulang aplikasi untuk menerapkan perubahan ke pemutar YouTube.',
-  'Your settings couldn’t be read: changes won’t be kept until you restart Legato.': 'Pengaturanmu tidak bisa dibaca: perubahan tidak akan disimpan sampai kamu memulai ulang Legato.',
+  'Your settings couldn’t be read: changes aren’t kept for now.': 'Pengaturanmu tidak bisa dibaca: untuk sementara perubahan tidak disimpan.',
   'Restart': 'Mulai ulang',
   'Note: YouTube’s terms forbid blocking ads in its player. Risks: YouTube may restrict your account, and playback breaks when YouTube changes its player. YouTube Premium removes ads without this risk.': 'Catatan: ketentuan YouTube melarang pemblokiran iklan di pemutarnya. Risiko: YouTube bisa membatasi akunmu, dan pemutaran rusak saat YouTube mengubah pemutarnya. YouTube Premium menghapus iklan tanpa risiko ini.',
   'Open at startup': 'Buka saat startup',

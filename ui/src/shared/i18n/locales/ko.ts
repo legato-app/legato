@@ -782,7 +782,7 @@ const ko: Record<string, string> = {
   'Active': '활성',
   'Inactive': '비활성',
   'Restart the app to apply the change to the YouTube player.': 'YouTube 플레이어에 변경 사항을 적용하려면 앱을 다시 시작하세요.',
-  'Your settings couldn’t be read: changes won’t be kept until you restart Legato.': '설정을 읽지 못했습니다. Legato를 다시 시작할 때까지 변경 사항이 저장되지 않습니다.',
+  'Your settings couldn’t be read: changes aren’t kept for now.': '설정을 읽지 못했습니다. 지금은 변경 사항이 저장되지 않습니다.',
   'Restart': '다시 시작',
   'Note: YouTube’s terms forbid blocking ads in its player. Risks: YouTube may restrict your account, and playback breaks when YouTube changes its player. YouTube Premium removes ads without this risk.': '참고: YouTube 약관은 플레이어에서 광고 차단을 금지합니다. 위험: YouTube가 계정을 제한할 수 있으며, YouTube가 플레이어를 바꾸면 재생이 안 될 수 있습니다. YouTube Premium을 쓰면 이런 위험 없이 광고가 사라집니다.',
   'Open at startup': '시작 시 열기',

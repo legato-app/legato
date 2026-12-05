@@ -168,7 +168,7 @@ const save = (settings: Settings) =>
     })
     .catch((e) => useStore.setState({ error: String(e) }))
 
-const saveOverRead = savingOverRead(() => useStore.getState().notify(tr('Your settings couldn’t be read: changes won’t be kept until you restart Legato.'), { kind: 'error' }))
+const saveOverRead = savingOverRead(() => useStore.getState().notify(tr('Your settings couldn’t be read: changes aren’t kept for now.'), { kind: 'error' }))
 
 export const useSettings = create<SettingsState>((set, get) => ({
   settings: DEFAULTS,

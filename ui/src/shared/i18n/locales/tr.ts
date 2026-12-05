@@ -782,7 +782,7 @@ const tr: Record<string, string> = {
   'Active': 'Etkin',
   'Inactive': 'Etkin değil',
   'Restart the app to apply the change to the YouTube player.': 'Değişikliği YouTube oynatıcısına uygulamak için uygulamayı yeniden başlat.',
-  'Your settings couldn’t be read: changes won’t be kept until you restart Legato.': 'Ayarların okunamadı: Legato’yu yeniden başlatana kadar değişiklikler saklanmayacak.',
+  'Your settings couldn’t be read: changes aren’t kept for now.': 'Ayarların okunamadı: değişiklikler şimdilik saklanmıyor.',
   'Restart': 'Yeniden başlat',
   'Note: YouTube’s terms forbid blocking ads in its player. Risks: YouTube may restrict your account, and playback breaks when YouTube changes its player. YouTube Premium removes ads without this risk.': 'Not: YouTube’un koşulları, oynatıcısında reklam engellemeyi yasaklar. Riskler: YouTube hesabını kısıtlayabilir ve YouTube oynatıcısını değiştirdiğinde oynatma bozulur. YouTube Premium reklamları bu risk olmadan kaldırır.',
   'Open at startup': 'Başlangıçta aç',
