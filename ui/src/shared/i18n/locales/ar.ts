@@ -2794,6 +2794,9 @@ const ar: Record<string, string> = {
   '{n} new artists': '{n} فنانين جدد',
   'You stayed longest with {artist}.': 'أطول وقت قضيته كان مع {artist}.',
   'First heard in {month}': 'أول استماع: {month}',
+  'Slide {n} of {total}': 'الشريحة {n} من {total}',
+  '← → to move · Space to pause · Esc to close': '← → للتنقل · مفتاح المسافة للإيقاف المؤقت · Esc للإغلاق',
+  'Tap to move, hold to pause': 'انقر للتنقل، واضغط مطولًا للإيقاف المؤقت',
 }
 
 export default ar

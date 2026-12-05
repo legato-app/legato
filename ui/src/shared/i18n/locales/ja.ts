@@ -2854,6 +2854,9 @@ const ja: Record<string, string> = {
   '{n} new artists': '新しいアーティスト{n}人',
   'You stayed longest with {artist}.': 'いちばん長く聴いたのは{artist}です。',
   'First heard in {month}': '{month}に初めて聴いた',
+  'Slide {n} of {total}': 'スライド {n}/{total}',
+  '← → to move · Space to pause · Esc to close': '← → で移動 · スペースで一時停止 · Esc で閉じる',
+  'Tap to move, hold to pause': 'タップで移動、長押しで一時停止',
 }
 
 export default ja

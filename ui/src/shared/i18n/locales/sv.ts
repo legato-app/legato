@@ -2854,6 +2854,9 @@ const sv: Record<string, string> = {
   '{n} new artists': '{n} nya artister',
   'You stayed longest with {artist}.': 'Längst stannade du hos {artist}.',
   'First heard in {month}': 'Hörd första gången i {month}',
+  'Slide {n} of {total}': 'Bild {n} av {total}',
+  '← → to move · Space to pause · Esc to close': '← → för att bläddra · Blanksteg pausar · Esc stänger',
+  'Tap to move, hold to pause': 'Tryck för att bläddra, håll för att pausa',
 }
 
 export default sv

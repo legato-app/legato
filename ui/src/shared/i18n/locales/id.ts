@@ -2854,6 +2854,9 @@ const id: Record<string, string> = {
   '{n} new artists': '{n} artis baru',
   'You stayed longest with {artist}.': 'Paling lama kamu bersama {artist}.',
   'First heard in {month}': 'Pertama didengar pada {month}',
+  'Slide {n} of {total}': 'Slide {n} dari {total}',
+  '← → to move · Space to pause · Esc to close': '← → untuk berpindah · Spasi untuk jeda · Esc untuk menutup',
+  'Tap to move, hold to pause': 'Ketuk untuk berpindah, tahan untuk jeda',
 }
 
 export default id

@@ -2114,7 +2114,9 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
   - 3 `S` [x] Palette and assets: `recapPalette.ts` (field, texts, pools, held at 4.5:1), the grain
     (`scripts/recap-grain.mjs`) and the landing's small note and headphones (`recapAssets.ts`; 512 px renders wait for
     Blender). Done 2026-12-05, not seen in the app.
-  - 4 `M` Story shell: `RecapStory.tsx`, dev only at first (`StatsView.tsx:98-101`).
+  - 4 `M` [x] Story shell: `RecapStory.tsx` with its clock (`recapClock.ts`) and title size (`recapPoster.ts`), dev
+    builds only: Shift-click "Your recap"; Share waits for slice 9. Done 2026-12-05, seen in the web demo (dark and
+    light, desktop and phone width), not in the app.
   - 5 `M` Pictures, the flat parts: `features/stats/story/` (`Meter`, `Rows`, `Figures`, `MonthTiles`, `Emblem`).
   - 6 `M` Objects: `Sleeve`, `Record`, `Coin`, `DisplaySlab`, `MonthWall`, `CardPlane`; the 11 scenes as a table.
   - 7 `M` Cards, text and layout: `drawStoryCard` in `recapDraw.ts`, beside `drawCard` (`recapDraw.ts:53`).

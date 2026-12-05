@@ -1,7 +1,7 @@
 import { Play, Sparkle } from '@phosphor-icons/react'
 import { artistName } from '../../shared/artistName'
 import { useShallow } from 'zustand/react/shallow'
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useStore } from '../../app/store'
 import { api, type Play as Listen } from '../../shared/api'
 import { trackArt } from '../../shared/art'
@@ -59,6 +59,8 @@ function Bars({ values, labels, tips }: { values: number[]; labels: (string | nu
 
 // Its own chunk: opened from the header.
 const RecapView = lazy(() => import('./RecapView'))
+// The story that will take its place, being built: a release build has neither its code nor a way to it.
+const RecapStory = import.meta.env.DEV ? lazy(() => import('./RecapStory')) : null
 
 /** Your listening in numbers: time, top songs / artists / albums, when you listen, streaks. All from this PC's history. */
 export function StatsView() {
@@ -67,6 +69,8 @@ export function StatsView() {
   const [period, setPeriod] = useState<Period>('4w')
   const [history, setHistory] = useState<Listen[] | null>(null)
   const [recap, setRecap] = useState(false)
+  const [story, setStory] = useState(false)
+  const closeStory = useCallback(() => setStory(false), [])
   // A year or month with an hour of music.
   const recaps = useMemo(() => !!history && recapSpans(history).length > 0, [history])
   useEffect(() => {
@@ -78,22 +82,31 @@ export function StatsView() {
   const bucket = (t: number) => new Date(t).toLocaleDateString(lang, period === 'year' || period === 'all' ? { month: 'short', year: period === 'all' ? '2-digit' : undefined } : { day: 'numeric', month: 'short' })
 
   const sub = tr('From what you played in Legato')
+  // Over the whole window; Stats stays under it.
+  const storyShown = story && history && RecapStory && (
+    <Suspense fallback={null}>
+      <RecapStory history={history} tracks={tracks} onClose={closeStory} />
+    </Suspense>
+  )
   const header = (
-    <PageHeader
-      title={tr('Your stats')}
-      sub={sub}
-      actions={
-        <>
-          {recaps && (
-            <Button variant="ghost" onClick={() => setRecap(true)}>
-              <Sparkle size={14} />
-              {tr('Your recap')}
-            </Button>
-          )}
-          <Segmented label={tr('Period')} value={period} onChange={setPeriod} options={[{ value: '4w', label: tr('4 weeks') }, { value: '6m', label: tr('6 months') }, { value: 'year', label: tr('This year') }, { value: 'all', label: tr('All time') }]} />
-        </>
-      }
-    />
+    <>
+      {storyShown}
+      <PageHeader
+        title={tr('Your stats')}
+        sub={sub}
+        actions={
+          <>
+            {recaps && (
+              <Button variant="ghost" onClick={(e) => (RecapStory && e.shiftKey ? setStory(true) : setRecap(true))}>
+                <Sparkle size={14} />
+                {tr('Your recap')}
+              </Button>
+            )}
+            <Segmented label={tr('Period')} value={period} onChange={setPeriod} options={[{ value: '4w', label: tr('4 weeks') }, { value: '6m', label: tr('6 months') }, { value: 'year', label: tr('This year') }, { value: 'all', label: tr('All time') }]} />
+          </>
+        }
+      />
+    </>
   )
   if (recap && history)
     return (

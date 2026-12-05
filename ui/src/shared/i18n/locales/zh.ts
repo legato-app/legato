@@ -2854,6 +2854,9 @@ const zh: Record<string, string> = {
   '{n} new artists': '{n} 位新艺人',
   'You stayed longest with {artist}.': '陪伴你最久的是 {artist}。',
   'First heard in {month}': '{month}首次听到',
+  'Slide {n} of {total}': '第 {n} 张，共 {total} 张',
+  '← → to move · Space to pause · Esc to close': '← → 切换 · 空格键暂停 · Esc 关闭',
+  'Tap to move, hold to pause': '轻点切换，按住暂停',
 }
 
 export default zh

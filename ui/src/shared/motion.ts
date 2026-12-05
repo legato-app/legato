@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 /** Settings › Animations off (`.still` on the root, settings.ts) or Windows' animation effects off. */
-const still = () => document.documentElement.classList.contains('still') || matchMedia('(prefers-reduced-motion: reduce)').matches
+export const still = () => document.documentElement.classList.contains('still') || matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
  * A quick pop on the icon just clicked (like, toggles). Web Animations: played on demand, never at mount or while a list

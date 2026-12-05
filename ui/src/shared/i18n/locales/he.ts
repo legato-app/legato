@@ -2794,6 +2794,9 @@ const he: Record<string, string> = {
   '{n} new artists': '{n} אמנים חדשים',
   'You stayed longest with {artist}.': 'הכי הרבה זמן נשארתם עם {artist}.',
   'First heard in {month}': 'האזנה ראשונה: {month}',
+  'Slide {n} of {total}': 'שקופית {n} מתוך {total}',
+  '← → to move · Space to pause · Esc to close': '← → למעבר · רווח להשהיה · Esc לסגירה',
+  'Tap to move, hold to pause': 'הקשה למעבר, לחיצה ארוכה להשהיה',
 }
 
 export default he

@@ -2854,6 +2854,9 @@ const vi: Record<string, string> = {
   '{n} new artists': '{n} nghệ sĩ mới',
   'You stayed longest with {artist}.': 'Bạn gắn bó lâu nhất với {artist}.',
   'First heard in {month}': 'Nghe lần đầu vào {month}',
+  'Slide {n} of {total}': 'Trang {n}/{total}',
+  '← → to move · Space to pause · Esc to close': '← → để chuyển · Phím cách để tạm dừng · Esc để đóng',
+  'Tap to move, hold to pause': 'Chạm để chuyển, giữ để tạm dừng',
 }
 
 export default vi

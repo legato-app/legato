@@ -2854,6 +2854,9 @@ const ru: Record<string, string> = {
   '{n} new artists': 'Новых исполнителей: {n}',
   'You stayed longest with {artist}.': 'Дольше всего в твоих наушниках: {artist}.',
   'First heard in {month}': 'Первое прослушивание: {month}',
+  'Slide {n} of {total}': 'Слайд {n} из {total}',
+  '← → to move · Space to pause · Esc to close': '← → — листать · Пробел — пауза · Esc — закрыть',
+  'Tap to move, hold to pause': 'Коснитесь, чтобы листать, удерживайте для паузы',
 }
 
 export default ru

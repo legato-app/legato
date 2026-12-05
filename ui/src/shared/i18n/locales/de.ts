@@ -2854,6 +2854,9 @@ const de: Record<string, string> = {
   '{n} new artists': '{n} neue Künstler',
   'You stayed longest with {artist}.': 'Am längsten bist du bei {artist} geblieben.',
   'First heard in {month}': 'Erstmals gehört im {month}',
+  'Slide {n} of {total}': 'Folie {n} von {total}',
+  '← → to move · Space to pause · Esc to close': '← → zum Blättern · Leertaste zum Anhalten · Esc zum Schließen',
+  'Tap to move, hold to pause': 'Tippen zum Blättern, halten zum Anhalten',
 }
 
 export default de

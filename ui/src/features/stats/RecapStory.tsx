@@ -1,0 +1,211 @@
+import { Pause, Play, X } from '@phosphor-icons/react'
+import { useEffect, useMemo, useReducer, useRef, useState, type PointerEvent } from 'react'
+import { createPortal } from 'react-dom'
+import { useSettings } from '../../app/settings'
+import { useStore } from '../../app/store'
+import type { LibraryTrack, Play as Listen } from '../../shared/api'
+import { trackArt } from '../../shared/art'
+import { isRtl, lang, tr } from '../../shared/i18n/i18n'
+import { still } from '../../shared/motion'
+import { usePhone } from '../../shared/phone'
+import { Button } from '../../shared/ui/Button'
+import { RoundButton } from '../../shared/ui/controls'
+import { CaretLeft, CaretRight } from '../../shared/ui/directional'
+import { holdLayer } from '../../shared/ui/layers'
+import { Logo } from '../../shared/ui/Logo'
+import { averageColor, type Rgb } from '../player/ambient'
+import { recapOf, recapSpans } from './recap'
+import { RECAP_ASSETS } from './recapAssets'
+import { recapSlides, spanLabel, type RecapCard } from './recapCards'
+import { recapClock, recapKey, SLIDE_MS, startClock } from './recapClock'
+import { recapHue, recapPalette, type Pool } from './recapPalette'
+import { keepPairs, posterSize } from './recapPoster'
+
+/** A touch shorter than this is a tap (move); longer, a hold (pause). */
+const TAP_MS = 300
+
+/** The colour of the slide's cover, once its picture is read. */
+function useCoverColor(track: LibraryTrack | undefined): Rgb | null {
+  const src = track && trackArt(track)[0]
+  const [read, setRead] = useState<{ src: string; color: Rgb | null } | null>(null)
+  useEffect(() => {
+    if (!src) return
+    let live = true
+    void averageColor(src).then((color) => live && setRead({ src, color }))
+    return () => {
+      live = false
+    }
+  }, [src])
+  return src && read?.src === src ? read.color : null
+}
+
+/** One pool of light: a disc of `radius` px fading out, round the point `at`. */
+const pool = ({ color, alpha }: Pool, radius: number, at: string) => `radial-gradient(circle ${radius}px at ${at}, color-mix(in srgb, ${color} ${Math.round(alpha * 100)}%, transparent), transparent)`
+
+/** The slide's words: kicker, poster title, line under it. */
+function SlideCopy({ slide, secondText, phone }: { slide: RecapCard; secondText: string; phone: boolean }) {
+  // Durations are the titles of these two.
+  const title = slide.scene === 'time' || slide.scene === 'share' ? keepPairs(slide.title) : slide.title
+  return (
+    <div className="@container flex w-full max-w-[640px] min-w-0 flex-col items-start gap-5 phone:gap-3" aria-live="polite">
+      <p className="text-[0.9375rem] font-bold uppercase" style={{ color: secondText }}>
+        {slide.kicker}
+      </p>
+      <h1 className="w-full font-black text-balance break-words" style={{ fontFamily: "'Roboto Variable', Roboto, sans-serif", fontSize: posterSize(title, phone ? 132 : 280, slide.scene === 'clock' ? 3 : 2), lineHeight: 0.9, letterSpacing: '-0.04em' }}>
+        {title}
+      </h1>
+      {slide.sub && (
+        <p className="text-2xl font-medium phone:text-[1.0625rem]" style={{ color: secondText }}>
+          {slide.sub}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** Your year or month in music as a full-window story, one slide after the other. Dev builds only until it is whole. */
+export default function RecapStory({ history, tracks, onClose }: { history: Listen[]; tracks: LibraryTrack[]; onClose: () => void }) {
+  const span = useMemo(() => recapSpans(history)[0], [history])
+  const recap = useMemo(() => recapOf(history, tracks, span), [history, tracks, span])
+  const playlists = useStore((s) => s.playlists)
+  const slides = useMemo(() => recapSlides(recap, [...playlists].sort((a, b) => b.trackCount - a.trackCount).map((p) => ({ name: p.name, songs: p.trackCount }))), [recap, playlists])
+  const [clock, act] = useReducer(recapClock, slides.length, startClock)
+  const slide = slides[Math.min(clock.at, slides.length - 1)]
+  const dark = useSettings((s) => s.current().dark)
+  // Slides without a cover take the top song's colours.
+  const { field, text, secondText, pools } = recapPalette(recapHue(useCoverColor(slide.cover ?? recap.stats.topSongs[0]?.item)), dark)
+  const phone = usePhone()
+  // Animations off: no moving on by itself, no enter motion.
+  const [moving] = useState(() => !still())
+  const root = useRef<HTMLDivElement>(null)
+  const pressedAt = useRef<number | null>(null)
+
+  useEffect(() => holdLayer(onClose), [onClose])
+  // Focus inside the dialog: the app's shortcuts leave Space to it.
+  useEffect(() => root.current?.focus(), [])
+
+  useEffect(() => {
+    if (!moving) return
+    const timer = setInterval(() => act({ type: 'tick', ms: 100 }), 100)
+    return () => clearInterval(timer)
+  }, [moving])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const todo = recapKey(e)
+      if (!todo) return
+      // Heard first (capture) and kept: Space must not play or pause the music too.
+      e.preventDefault()
+      e.stopPropagation()
+      if (todo === 'close') onClose()
+      else act({ type: todo })
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [onClose])
+
+  // The phone: a tap moves (the first third goes back), a finger held pauses.
+  const press = (e: PointerEvent) => {
+    if ((e.target as Element).closest('button')) return
+    pressedAt.current = e.timeStamp
+    act({ type: 'hold', held: true })
+  }
+  const release = (e: PointerEvent<HTMLElement>, cancelled = false) => {
+    if (pressedAt.current === null) return
+    const tapped = !cancelled && e.timeStamp - pressedAt.current < TAP_MS
+    pressedAt.current = null
+    act({ type: 'hold', held: false })
+    if (!tapped) return
+    const fromStart = isRtl(lang()) ? window.innerWidth - e.clientX : e.clientX
+    act({ type: fromStart < window.innerWidth / 3 ? 'back' : 'next' })
+  }
+  const touch = phone ? { onPointerDown: press, onPointerUp: (e: PointerEvent<HTMLElement>) => release(e), onPointerCancel: (e: PointerEvent<HTMLElement>) => release(e, true), onContextMenu: (e: { preventDefault: () => void }) => e.preventDefault() } : {}
+
+  const last = clock.at === slides.length - 1
+  const shownPart = moving ? clock.elapsed / SLIDE_MS : 1
+  const soft = `color-mix(in srgb, ${text} 30%, transparent)`
+  const arrow = { color: text, background: `color-mix(in srgb, ${text} 10%, transparent)` }
+  const counter = (
+    <span className="font-mono text-xs tabular-nums" style={{ color: secondText }} aria-label={tr('Slide {n} of {total}', { n: clock.at + 1, total: slides.length })} role="img">
+      {String(clock.at + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
+    </span>
+  )
+  const pause = moving && (
+    <RoundButton label={clock.paused ? tr('Play') : tr('Pause')} kind="plain" style={phone ? { color: field, background: text } : { color: text }} onClick={() => act({ type: 'pause' })}>
+      {clock.paused ? <Play size={18} weight="fill" /> : <Pause size={18} weight="fill" />}
+    </RoundButton>
+  )
+
+  // On the body: a page's own box would hold `fixed` inside itself.
+  return createPortal(
+    <div
+      ref={root}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label={tr('Your recap')}
+      className="fixed inset-0 z-[100] flex flex-col overflow-hidden outline-none select-none"
+      style={{ color: text, backgroundColor: field, backgroundImage: `url(${RECAP_ASSETS.grain}), ${pool(pools[0], phone ? 210 : 350, '85% 12%')}, ${pool(pools[1], phone ? 170 : 300, '8% 90%')}`, backgroundRepeat: 'repeat, no-repeat, no-repeat' }}
+    >
+      <div className="flex gap-1 px-6 pt-5 phone:px-4 phone:pt-[max(0.75rem,env(safe-area-inset-top))]" aria-hidden>
+        {slides.map((s, i) => (
+          <div key={s.id} className="h-1 flex-1 overflow-hidden rounded-xs" style={{ background: soft }}>
+            <div className="h-full" style={{ background: text, width: `${i < clock.at ? 100 : i > clock.at ? 0 : Math.min(1, shownPart) * 100}%` }} />
+          </div>
+        ))}
+      </div>
+      <header data-tauri-drag-region className="flex items-center gap-3 px-6 py-3 phone:px-4">
+        <span data-brand="" className="flex items-center gap-2 text-[1.0625rem] font-bold">
+          <Logo />
+          Legato
+        </span>
+        <span className="min-w-0 truncate text-sm" style={{ color: secondText }}>
+          {tr('Your {span} in music', { span: spanLabel(span) })}
+        </span>
+        <div className="ms-auto flex items-center gap-3">
+          {!phone && counter}
+          {!phone && pause}
+          <RoundButton label={tr('Close')} kind="plain" style={{ color: text }} onClick={onClose}>
+            <X size={18} />
+          </RoundButton>
+        </div>
+      </header>
+
+      <main {...touch} className="flex min-h-0 flex-1 items-center gap-6 px-6 phone:touch-none phone:items-start phone:px-5 phone:pt-6">
+        {!phone && (
+          <RoundButton label={tr('Previous')} size="lg" kind="plain" style={arrow} disabled={clock.at === 0} onClick={() => act({ type: 'back' })}>
+            <CaretLeft size={22} />
+          </RoundButton>
+        )}
+        {/* Its own scroll: a long title in a small window is never cut off. */}
+        <div className="flex max-h-full min-w-0 flex-1 overflow-y-auto ps-14 phone:ps-0">
+          <div key={slide.id} className={`my-auto flex w-full max-w-[640px] flex-col items-start gap-6 ${moving ? 'fade-in' : ''}`}>
+            <SlideCopy slide={slide} secondText={secondText} phone={phone} />
+            {slide.scene === 'opening' && <Button onClick={() => act({ type: 'next' })}>{tr('Start')}</Button>}
+          </div>
+        </div>
+        {!phone && (
+          <RoundButton label={tr('Next')} size="lg" kind="plain" style={arrow} disabled={last} onClick={() => act({ type: 'next' })}>
+            <CaretRight size={22} />
+          </RoundButton>
+        )}
+      </main>
+
+      <footer className="px-6 pt-3 pb-6 text-center text-xs phone:px-4 phone:pb-[max(1rem,env(safe-area-inset-bottom))]" style={{ color: secondText }}>
+        {phone ? (
+          <>
+            {/* Said once, on the opening. */}
+            {clock.at === 0 && <p className="mb-3">{tr('Tap to move, hold to pause')}</p>}
+            <div className="grid grid-cols-3 items-center">
+              <span className="justify-self-start">{pause}</span>
+              {counter}
+            </div>
+          </>
+        ) : (
+          <p>{tr('← → to move · Space to pause · Esc to close')}</p>
+        )}
+      </footer>
+    </div>,
+    document.body,
+  )
+}

@@ -2854,6 +2854,9 @@ const uk: Record<string, string> = {
   '{n} new artists': 'Нових виконавців: {n}',
   'You stayed longest with {artist}.': 'Найдовше у твоїх навушниках: {artist}.',
   'First heard in {month}': 'Перше прослуховування: {month}',
+  'Slide {n} of {total}': 'Слайд {n} із {total}',
+  '← → to move · Space to pause · Esc to close': '← → — гортати · Пробіл — пауза · Esc — закрити',
+  'Tap to move, hold to pause': 'Торкніться, щоб гортати, утримуйте для паузи',
 }
 
 export default uk

@@ -2854,6 +2854,9 @@ const pt: Record<string, string> = {
   '{n} new artists': '{n} artistas novos',
   'You stayed longest with {artist}.': 'Foi com {artist} que você passou mais tempo.',
   'First heard in {month}': 'Ouvido pela primeira vez em {month}',
+  'Slide {n} of {total}': 'Slide {n} de {total}',
+  '← → to move · Space to pause · Esc to close': '← → para navegar · Espaço para pausar · Esc para fechar',
+  'Tap to move, hold to pause': 'Toque para navegar, segure para pausar',
 }
 
 export default pt

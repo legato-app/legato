@@ -2854,6 +2854,9 @@ const tr: Record<string, string> = {
   '{n} new artists': '{n} yeni sanatçı',
   'You stayed longest with {artist}.': 'En uzun {artist} ile kaldın.',
   'First heard in {month}': 'İlk dinleme: {month}',
+  'Slide {n} of {total}': 'Slayt {n}/{total}',
+  '← → to move · Space to pause · Esc to close': '← → ile gezinin · Duraklatmak için Boşluk · Kapatmak için Esc',
+  'Tap to move, hold to pause': 'Gezinmek için dokunun, duraklatmak için basılı tutun',
 }
 
 export default tr
