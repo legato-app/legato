@@ -30,7 +30,7 @@ export function weekOf(plays: Play[], tracks: LibraryTrack[], now = new Date()):
   const byId = new Map(tracks.map((t) => [t.id, t]))
   const days = Array(7).fill(0) as number[]
   let before = 0
-  const artistMs = new Map<string, { ms: number; cover: LibraryTrack }>()
+  const artistMs = new Map<string, { ms: number; listened?: boolean; cover: LibraryTrack }>()
   const songPlays = new Map<number, { n: number; ms: number }>()
   for (const p of plays) {
     // Audiobooks aren't listening to music.
@@ -48,6 +48,7 @@ export function weekOf(plays: Play[], tracks: LibraryTrack[], now = new Date()):
     const name = primaryArtist(t.artist)
     const a = artistMs.get(name) ?? { ms: 0, cover: t }
     a.ms += p.listenedMs
+    if (counts(p)) a.listened = true
     if (!a.cover.art && t.art) a.cover = t
     artistMs.set(name, a)
     if (counts(p)) {
@@ -55,7 +56,8 @@ export function weekOf(plays: Play[], tracks: LibraryTrack[], now = new Date()):
       songPlays.set(t.id, { n: s.n + 1, ms: s.ms + p.listenedMs })
     }
   }
-  const artist = [...artistMs].sort((a, b) => b[1].ms - a[1].ms)[0]
+  // As Stats: an artist only skipped is nobody's top.
+  const artist = [...artistMs].filter(([, a]) => a.listened).sort((a, b) => b[1].ms - a[1].ms)[0]
   const song = [...songPlays].sort((a, b) => b[1].n - a[1].n || b[1].ms - a[1].ms)[0]
   return {
     starts,

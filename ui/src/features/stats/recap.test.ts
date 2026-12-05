@@ -70,7 +70,7 @@ describe('recap', () => {
     expect(personalityOf({ ...none, ms: 100, listens: 40, topSongs: [{ item: tracks[0], listens: 8, ms: 10 }] })).toEqual({ personality: 'onRepeat', share: 0.2 })
     expect(personalityOf({ ...none, ms: 100, listens: 10, topSongs: [{ item: tracks[0], listens: 8, ms: 10 }] }).personality).toBe('eclectic')
     expect(personalityOf({ ...none, ms: 100, topArtists: [{ item: { name: 'Daft Punk', cover: tracks[0] }, listens: 1, ms: 30 }] })).toEqual({ personality: 'loyal', share: 0.3 })
-    expect(personalityOf({ ...none, ms: 100, heardArtists: 10, newArtists: 6 }).personality).toBe('explorer')
+    expect(personalityOf({ ...none, ms: 100, artists: 10, newArtists: 6 }).personality).toBe('explorer')
     expect(personalityOf({ ...none, ms: 100, byHour: at(23) }).personality).toBe('nightOwl')
     expect(personalityOf({ ...none, ms: 100, byHour: at(7) }).personality).toBe('earlyBird')
     expect(personalityOf({ ...none, ms: 100, byHour: at(15) }).personality).toBe('eclectic')

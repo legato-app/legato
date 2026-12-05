@@ -131,7 +131,8 @@ export function StatsView() {
         <Tile label={tr('Days in a row')} value={formatCount(s.streak)} sub={tr('Best: {n}', { n: formatCount(s.bestStreak) })} />
       </div>
 
-      <div className="grid gap-9 lg:grid-cols-2">
+      {/* Skips only: time, but nothing to rank. */}
+      <div className={`grid gap-9 lg:grid-cols-2 ${s.topSongs.length ? '' : 'hidden'}`}>
         <Block title={tr('Top songs')}>
           <ol className="flex flex-col">
             {s.topSongs.map((r, i) => (

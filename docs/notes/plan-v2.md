@@ -2130,8 +2130,10 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
 - [ ] `S` Android, 16 KB pages: a build with NDK 27.1 is refused alignment for `liblegato_lib.so` (expected, the docs ask
       for NDK 30), but the dialog also names `libsurface_util_jni.so` and `libimage_processing_util_jni.so` ("Unknown
       error"): check those two on a build with the documented NDK (seen 2026-12-05, Android 37.1 emulator).
-- [ ] `S` Phone, Stats after two plays of 12 s: Songs 2, Artists 1, Days in a row 1, but Listens 0 and "0 plays". A
+- [x] `S` Phone, Stats after two plays of 12 s: Songs 2, Artists 1, Days in a row 1, but Listens 0 and "0 plays". A
       listen needs a finished song or 30 s: is it right to count the songs and the day? (seen 2026-12-05)
+      2026-12-05, the owner: a streak needs a listen. Songs, artists, the ranked rows, new artists, the streak and
+      Home's top artist count listens only; time keeps every second heard. Not seen in the app.
 - [x] `S` The merged songs' journal is read and rewritten whole, per fold and per new song (`crates/core/src/library/tracks.rs:423`, `:251`): measure on a big library before changing it.
       Measured 2026-12-05 (20,000 songs, release, one PC): a new song takes 19 µs with an empty journal and 0.74 ms with
       2,000 pairs, a fold 0.31 ms and 1.2 ms (debug build: 80 µs and 2.6 ms, 1 ms and 4.8 ms). Under 1 ms a new song:

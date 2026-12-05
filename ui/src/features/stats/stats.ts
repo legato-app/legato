@@ -42,6 +42,7 @@ export interface NewArtist extends Ranked<{ name: string; cover: LibraryTrack }>
 export interface Stats {
   ms: number
   listens: number
+  /** Songs and artists listened to (`counts`): one only skipped is in neither, nor in the rows or the new ones. */
   songs: number
   artists: number
   topSongs: Ranked<LibraryTrack>[]
@@ -52,16 +53,14 @@ export interface Stats {
   byWeekday: number[]
   /** Time heard per bucket: days (4 weeks), weeks (6 months), else months; `starts` = each bucket's start, ms. */
   timeline: { starts: number[]; ms: number[] }
-  /** Days in a row with listening: the longest in the period, and the one running today. */
+  /** Days in a row with a listen: the longest in the period, and the one running today. */
   bestStreak: number
   streak: number
-  /** Artists heard in this period: one only skipped (0 ms) isn't heard, here or in the three below. */
-  heardArtists: number
-  /** Those first heard in this period (none heard before it in the history). */
+  /** Artists first listened to in this period (none before it in the history). */
   newArtists: number
   /** The same artists, the longest listened first. */
   newArtistsRanked: NewArtist[]
-  /** Some music was heard before the period: without any, every artist counts as new. */
+  /** Something was listened to before the period: without any, every artist counts as new. */
   heardBefore: boolean
   /** Days with music, and the start of the one with the most (ms, null without any). */
   daysWithMusic: number
@@ -112,6 +111,8 @@ export function statsOf(history: Play[], tracks: LibraryTrack[], period: Period,
   const byHour = Array(24).fill(0) as number[]
   const byWeekday = Array(7).fill(0) as number[]
   const days = new Map<number, number>()
+  // A streak is of days something was listened to, not only skipped through.
+  const listenedDays = new Set<number>()
   const firstPlays = new Map<string, number>()
   let ms = 0
   let listens = 0
@@ -122,13 +123,16 @@ export function statsOf(history: Play[], tracks: LibraryTrack[], period: Period,
     if (at >= to) continue
     const t = byId.get(p.trackId)
     if (at < from) {
-      if (t && p.listenedMs > 0) seenBefore.add(primaryArtist(t.artist))
+      if (t && counts(p)) seenBefore.add(primaryArtist(t.artist))
       continue
     }
     kept.push(p)
     ms += p.listenedMs
     const listen = counts(p)
-    if (listen) listens++
+    if (listen) {
+      listens++
+      listenedDays.add(dayKey(at))
+    }
     const d = new Date(at)
     byHour[d.getHours()] += p.listenedMs
     byWeekday[(d.getDay() + 6) % 7] += p.listenedMs
@@ -143,8 +147,8 @@ export function statsOf(history: Play[], tracks: LibraryTrack[], period: Period,
     }
     add(songs as Map<string | number, Ranked<LibraryTrack>>, t.id, t)
     const name = primaryArtist(t.artist)
-    // The history is oldest first: the first seen is the first play.
-    if (p.listenedMs > 0 && !firstPlays.has(name)) firstPlays.set(name, at)
+    // The history is oldest first: the first seen is the first listen.
+    if (listen && !firstPlays.has(name)) firstPlays.set(name, at)
     const a = add(artists as Map<string | number, Ranked<{ name: string; cover: LibraryTrack }>>, name, { name, cover: t })
     if (!a.item.cover.art && t.art) a.item.cover = t
     if (t.album) {
@@ -152,13 +156,15 @@ export function statsOf(history: Play[], tracks: LibraryTrack[], period: Period,
       if (!b.item.cover.art && t.art) b.item.cover = t
     }
   }
-  const rank = <T,>(m: Map<unknown, Ranked<T>>, n: number) => [...m.values()].sort((a, b) => b.listens - a.listens || b.ms - a.ms).slice(0, n)
+  // A song, artist or album counts once listened to; its time keeps every second heard.
+  const listened = <T,>(m: Map<unknown, Ranked<T>>) => [...m.values()].filter((r) => r.listens > 0)
+  const rank = <T,>(m: Map<unknown, Ranked<T>>, n: number) => listened(m).sort((a, b) => b.listens - a.listens || b.ms - a.ms).slice(0, n)
   // Streaks: consecutive local days.
-  const sorted = [...days.keys()].sort((a, b) => a - b)
+  const streakDays = [...listenedDays].sort((a, b) => a - b)
   let best = 0
   let run = 0
   let prev = 0
-  for (const day of sorted) {
+  for (const day of streakDays) {
     const next = new Date(prev)
     next.setDate(next.getDate() + 1)
     run = prev && next.getTime() === day ? run + 1 : 1
@@ -168,8 +174,8 @@ export function statsOf(history: Play[], tracks: LibraryTrack[], period: Period,
   let streak = 0
   const cursor = new Date(dayKey(now.getTime()))
   // Nothing yet today: yesterday's run still counts.
-  if (!days.has(cursor.getTime())) cursor.setDate(cursor.getDate() - 1)
-  while (days.has(cursor.getTime())) {
+  if (!listenedDays.has(cursor.getTime())) cursor.setDate(cursor.getDate() - 1)
+  while (listenedDays.has(cursor.getTime())) {
     streak++
     cursor.setDate(cursor.getDate() - 1)
   }
@@ -179,19 +185,18 @@ export function statsOf(history: Play[], tracks: LibraryTrack[], period: Period,
     const i = starts.findLastIndex((s) => p.startedAt * 1000 >= s)
     if (i >= 0) timeline[i] += p.listenedMs
   }
-  const heard = [...artists].filter(([, artist]) => artist.ms > 0)
+  const heard = [...artists].filter(([, artist]) => artist.listens > 0)
   const newArtistsRanked = heard
     .filter(([name]) => !seenBefore.has(name))
     .map(([name, artist]) => ({ ...artist, firstPlay: firstPlays.get(name) ?? 0 }))
     .sort((a, b) => b.ms - a.ms || b.listens - a.listens)
   // A tie: the earliest day.
-  const biggestDayStart = sorted.reduce<number | null>((biggest, day) => (biggest === null || (days.get(day) ?? 0) > (days.get(biggest) ?? 0) ? day : biggest), null)
+  const biggestDayStart = [...days.keys()].sort((a, b) => a - b).reduce<number | null>((biggest, day) => (biggest === null || (days.get(day) ?? 0) > (days.get(biggest) ?? 0) ? day : biggest), null)
   return {
     ms,
     listens,
-    songs: songs.size,
-    artists: artists.size,
-    heardArtists: heard.length,
+    songs: listened(songs).length,
+    artists: heard.length,
     topSongs: rank(songs, 10),
     topArtists: rank(artists, 10).sort((a, b) => b.ms - a.ms),
     topAlbums: rank(albums, 6),

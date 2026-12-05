@@ -81,6 +81,10 @@ describe('weekOf', () => {
     expect(w.topSong).toEqual({ track: tracks[2], plays: 2 })
   })
 
+  it('names no top artist for skips alone', () => {
+    expect(weekOf([play(2, at(1), 12_000, false)], tracks, now).topArtist).toBeUndefined()
+  })
+
   it('leaves audiobooks out', () => {
     const book = { ...tracks[0], id: 99, audiobook: true, musicness: 'notMusic' as const }
     const long = { ...tracks[0], id: 98, audiobook: true }

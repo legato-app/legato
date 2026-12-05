@@ -76,7 +76,7 @@ export function personalityOf(s: Stats): { personality: Personality; share: numb
   const artist = s.topArtists[0] ? s.topArtists[0].ms / s.ms : 0
   if (song && s.listens >= 20 && song.listens / s.listens >= 0.1) return { personality: 'onRepeat', share: song.listens / s.listens }
   if (artist >= 0.25) return { personality: 'loyal', share: artist }
-  if (s.heardArtists >= 10 && s.newArtists / s.heardArtists >= 0.5) return { personality: 'explorer', share: s.newArtists / s.heardArtists }
+  if (s.artists >= 10 && s.newArtists / s.artists >= 0.5) return { personality: 'explorer', share: s.newArtists / s.artists }
   if (part(NIGHT) >= 0.35) return { personality: 'nightOwl', share: part(NIGHT) }
   if (part(MORNING) >= 0.35) return { personality: 'earlyBird', share: part(MORNING) }
   return { personality: 'eclectic', share: artist }
@@ -102,7 +102,7 @@ export function recapOf(history: Play[], tracks: LibraryTrack[], span: RecapSpan
       ? Array.from({ length: 12 }, (_, month) => {
           const [a, b] = spanRange({ year: span.year, month })
           const top = statsOf(year, tracks, 'all', new Date(b - 1), [a, b]).topSongs[0]
-          return top?.listens ? top : null
+          return top ?? null
         })
       : []
   const biggestDay = biggestDayOf(history, tracks, stats.biggestDayStart)
