@@ -2858,7 +2858,7 @@ const hi: Record<string, string> = {
   'Take it with you': 'इसे साथ ले जाएँ',
   'Checked by Legato: no impossible plays': 'Legato ने जाँचा: कोई असंभव प्ले नहीं',
   'About this check': 'इस जाँच के बारे में',
-  'Legato looked for what a real history can’t hold: plays in the future, more listening than there was time, a song heard longer than it lasts. It can’t tell a careful edit from real listening: no app without a server can.': 'Legato ने वह खोजा जो किसी असली इतिहास में नहीं हो सकता: भविष्य के प्ले, उपलब्ध समय से ज़्यादा सुनना, अपनी लंबाई से ज़्यादा देर सुना गया गाना। वह सावधानी से किए गए बदलाव और असली सुनने में फ़र्क नहीं कर सकता: बिना सर्वर वाला कोई भी ऐप ऐसा नहीं कर सकता।',
+  'Legato looked for what a real history can’t hold: plays in the future, more listening than there was time, one play many times longer than its song. It can’t tell a careful edit from real listening: no app without a server can.': 'Legato ने वह खोजा जो किसी असली इतिहास में नहीं हो सकता: भविष्य के प्ले, उपलब्ध समय से ज़्यादा सुनना, अपने गाने से कई गुना लंबा एक प्ले। वह सावधानी से किए गए बदलाव और असली सुनने में फ़र्क नहीं कर सकता: बिना सर्वर वाला कोई भी ऐप ऐसा नहीं कर सकता।',
   'Some plays don’t add up (for example, a clock changed), so this recap carries no check.': 'कुछ प्ले मेल नहीं खाते (जैसे घड़ी बदलने से), इसलिए इस रीकैप पर कोई जाँच नहीं है।',
   'Also on Last.fm · {address}': 'Last.fm पर भी · {address}',
   'Pick a card, then save it as a picture or copy it. It goes nowhere unless you send it.': 'कोई कार्ड चुनें, फिर उसे चित्र के रूप में सहेजें या कॉपी करें। जब तक आप न भेजें, यह कहीं नहीं जाता।',

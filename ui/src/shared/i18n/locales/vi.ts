@@ -2858,7 +2858,7 @@ const vi: Record<string, string> = {
   'Take it with you': 'Mang theo bên mình',
   'Checked by Legato: no impossible plays': 'Legato đã kiểm tra: không có lượt phát bất khả thi',
   'About this check': 'Về lần kiểm tra này',
-  'Legato looked for what a real history can’t hold: plays in the future, more listening than there was time, a song heard longer than it lasts. It can’t tell a careful edit from real listening: no app without a server can.': 'Legato đã tìm những điều một lịch sử thật không thể có: lượt phát trong tương lai, thời gian nghe nhiều hơn thời gian đã có, bài hát được nghe lâu hơn độ dài của nó. Nó không thể phân biệt một chỉnh sửa cẩn thận với việc nghe thật: không ứng dụng nào không có máy chủ làm được.',
+  'Legato looked for what a real history can’t hold: plays in the future, more listening than there was time, one play many times longer than its song. It can’t tell a careful edit from real listening: no app without a server can.': 'Legato đã tìm những điều một lịch sử thật không thể có: lượt phát trong tương lai, thời gian nghe nhiều hơn thời gian đã có, một lượt phát dài gấp nhiều lần bài hát của nó. Nó không thể phân biệt một chỉnh sửa cẩn thận với việc nghe thật: không ứng dụng nào không có máy chủ làm được.',
   'Some plays don’t add up (for example, a clock changed), so this recap carries no check.': 'Một số lượt phát không khớp (ví dụ do đổi đồng hồ), nên bản tổng kết này không mang dấu kiểm tra.',
   'Also on Last.fm · {address}': 'Cũng có trên Last.fm · {address}',
   'Pick a card, then save it as a picture or copy it. It goes nowhere unless you send it.': 'Chọn một thẻ, rồi lưu thành ảnh hoặc sao chép. Thẻ không đi đâu cả trừ khi bạn gửi đi.',

@@ -2799,7 +2799,7 @@ const he: Record<string, string> = {
   'Take it with you': 'לקחת את זה איתך',
   'Checked by Legato: no impossible plays': 'נבדק על ידי Legato: אין השמעות בלתי אפשריות',
   'About this check': 'על הבדיקה הזו',
-  'Legato looked for what a real history can’t hold: plays in the future, more listening than there was time, a song heard longer than it lasts. It can’t tell a careful edit from real listening: no app without a server can.': 'Legato חיפש את מה שהיסטוריה אמיתית לא יכולה להכיל: השמעות בעתיד, יותר זמן האזנה מהזמן שהיה, שיר שנשמע יותר זמן מאורכו. הוא לא יכול להבדיל בין עריכה זהירה להאזנה אמיתית: אף אפליקציה בלי שרת לא יכולה.',
+  'Legato looked for what a real history can’t hold: plays in the future, more listening than there was time, one play many times longer than its song. It can’t tell a careful edit from real listening: no app without a server can.': 'Legato חיפש את מה שהיסטוריה אמיתית לא יכולה להכיל: השמעות בעתיד, יותר זמן האזנה מהזמן שהיה, השמעה אחת ארוכה פי כמה וכמה מהשיר שלה. הוא לא יכול להבדיל בין עריכה זהירה להאזנה אמיתית: אף אפליקציה בלי שרת לא יכולה.',
   'Some plays don’t add up (for example, a clock changed), so this recap carries no check.': 'חלק מההשמעות לא מסתדרות (למשל בגלל שינוי בשעון), ולכן הסיכום הזה לא נושא בדיקה.',
   'Also on Last.fm · {address}': 'גם ב-Last.fm · {address}',
   'Pick a card, then save it as a picture or copy it. It goes nowhere unless you send it.': 'בוחרים כרטיס, ואז שומרים אותו כתמונה או מעתיקים. הוא לא נשלח לשום מקום אלא אם שולחים אותו.',

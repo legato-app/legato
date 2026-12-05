@@ -2858,7 +2858,7 @@ const pl: Record<string, string> = {
   'Take it with you': 'Zabierz to ze sobą',
   'Checked by Legato: no impossible plays': 'Sprawdzone przez Legato: brak niemożliwych odtworzeń',
   'About this check': 'O tym sprawdzeniu',
-  'Legato looked for what a real history can’t hold: plays in the future, more listening than there was time, a song heard longer than it lasts. It can’t tell a careful edit from real listening: no app without a server can.': 'Legato szukał tego, czego prawdziwa historia nie może zawierać: odtworzeń z przyszłości, więcej słuchania, niż było czasu, utworu słuchanego dłużej, niż trwa. Nie odróżni starannej przeróbki od prawdziwego słuchania: nie potrafi tego żadna aplikacja bez serwera.',
+  'Legato looked for what a real history can’t hold: plays in the future, more listening than there was time, one play many times longer than its song. It can’t tell a careful edit from real listening: no app without a server can.': 'Legato szukał tego, czego prawdziwa historia nie może zawierać: odtworzeń z przyszłości, więcej słuchania, niż było czasu, jednego odtworzenia wielokrotnie dłuższego niż utwór. Nie odróżni starannej przeróbki od prawdziwego słuchania: nie potrafi tego żadna aplikacja bez serwera.',
   'Some plays don’t add up (for example, a clock changed), so this recap carries no check.': 'Niektóre odtworzenia się nie zgadzają (na przykład po zmianie zegara), więc to podsumowanie nie ma sprawdzenia.',
   'Also on Last.fm · {address}': 'Także na Last.fm · {address}',
   'Pick a card, then save it as a picture or copy it. It goes nowhere unless you send it.': 'Wybierz kartę, a potem zapisz ją jako obraz lub skopiuj. Nigdzie nie trafi, dopóki jej nie wyślesz.',

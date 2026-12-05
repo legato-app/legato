@@ -30,7 +30,7 @@ export function Checked({ passed, secondText }: { passed: boolean; secondText: s
           <Info size={14} />
         </button>
       </p>
-      {open && <p>{tr('Legato looked for what a real history can’t hold: plays in the future, more listening than there was time, a song heard longer than it lasts. It can’t tell a careful edit from real listening: no app without a server can.')}</p>}
+      {open && <p>{tr('Legato looked for what a real history can’t hold: plays in the future, more listening than there was time, one play many times longer than its song. It can’t tell a careful edit from real listening: no app without a server can.')}</p>}
     </div>
   )
 }

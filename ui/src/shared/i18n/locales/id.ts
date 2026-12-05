@@ -2858,7 +2858,7 @@ const id: Record<string, string> = {
   'Take it with you': 'Bawa bersamamu',
   'Checked by Legato: no impossible plays': 'Diperiksa Legato: tidak ada pemutaran yang mustahil',
   'About this check': 'Tentang pemeriksaan ini',
-  'Legato looked for what a real history can’t hold: plays in the future, more listening than there was time, a song heard longer than it lasts. It can’t tell a careful edit from real listening: no app without a server can.': 'Legato mencari hal yang tidak mungkin ada di riwayat asli: pemutaran di masa depan, waktu mendengarkan melebihi waktu yang ada, lagu yang didengar lebih lama dari durasinya. Ia tidak bisa membedakan suntingan yang teliti dari mendengarkan sungguhan: tidak ada aplikasi tanpa server yang bisa.',
+  'Legato looked for what a real history can’t hold: plays in the future, more listening than there was time, one play many times longer than its song. It can’t tell a careful edit from real listening: no app without a server can.': 'Legato mencari hal yang tidak mungkin ada di riwayat asli: pemutaran di masa depan, waktu mendengarkan melebihi waktu yang ada, satu pemutaran yang berkali-kali lipat lebih lama dari lagunya. Ia tidak bisa membedakan suntingan yang teliti dari mendengarkan sungguhan: tidak ada aplikasi tanpa server yang bisa.',
   'Some plays don’t add up (for example, a clock changed), so this recap carries no check.': 'Beberapa pemutaran tidak masuk akal (misalnya karena jam diubah), jadi rekap ini tidak membawa pemeriksaan.',
   'Also on Last.fm · {address}': 'Juga di Last.fm · {address}',
   'Pick a card, then save it as a picture or copy it. It goes nowhere unless you send it.': 'Pilih kartu, lalu simpan sebagai gambar atau salin. Kartu tidak ke mana-mana kecuali kamu mengirimnya.',

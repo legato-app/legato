@@ -2858,7 +2858,7 @@ const nl: Record<string, string> = {
   'Take it with you': 'Neem het mee',
   'Checked by Legato: no impossible plays': 'Gecontroleerd door Legato: geen onmogelijke afspeelbeurten',
   'About this check': 'Over deze controle',
-  'Legato looked for what a real history can’t hold: plays in the future, more listening than there was time, a song heard longer than it lasts. It can’t tell a careful edit from real listening: no app without a server can.': 'Legato heeft gezocht naar wat een echte geschiedenis niet kan bevatten: afspeelbeurten in de toekomst, meer luistertijd dan er tijd was, een nummer dat langer is beluisterd dan het duurt. Een zorgvuldige aanpassing kan het niet van echt luisteren onderscheiden: geen app zonder server kan dat.',
+  'Legato looked for what a real history can’t hold: plays in the future, more listening than there was time, one play many times longer than its song. It can’t tell a careful edit from real listening: no app without a server can.': 'Legato heeft gezocht naar wat een echte geschiedenis niet kan bevatten: afspeelbeurten in de toekomst, meer luistertijd dan er tijd was, één afspeelbeurt die vele malen langer is dan het nummer. Een zorgvuldige aanpassing kan het niet van echt luisteren onderscheiden: geen app zonder server kan dat.',
   'Some plays don’t add up (for example, a clock changed), so this recap carries no check.': 'Sommige afspeelbeurten kloppen niet (bijvoorbeeld door een aangepaste klok), dus draagt dit overzicht geen controle.',
   'Also on Last.fm · {address}': 'Ook op Last.fm · {address}',
   'Pick a card, then save it as a picture or copy it. It goes nowhere unless you send it.': 'Kies een kaart en bewaar die als afbeelding of kopieer haar. Ze gaat nergens heen tenzij je haar verstuurt.',

@@ -2799,7 +2799,7 @@ const ar: Record<string, string> = {
   'Take it with you': 'خذها معك',
   'Checked by Legato: no impossible plays': 'فحصه Legato: لا توجد استماعات مستحيلة',
   'About this check': 'حول هذا الفحص',
-  'Legato looked for what a real history can’t hold: plays in the future, more listening than there was time, a song heard longer than it lasts. It can’t tell a careful edit from real listening: no app without a server can.': 'بحث Legato عمّا لا يمكن أن يحتويه سجل حقيقي: استماعات في المستقبل، ووقت استماع يفوق الوقت المتاح، وأغنية سُمعت مدة أطول من طولها. لا يستطيع التمييز بين تعديل متقن واستماع حقيقي: لا يستطيع ذلك أي تطبيق من دون خادم.',
+  'Legato looked for what a real history can’t hold: plays in the future, more listening than there was time, one play many times longer than its song. It can’t tell a careful edit from real listening: no app without a server can.': 'بحث Legato عمّا لا يمكن أن يحتويه سجل حقيقي: استماعات في المستقبل، ووقت استماع يفوق الوقت المتاح، واستماع واحد أطول من أغنيته بمرات كثيرة. لا يستطيع التمييز بين تعديل متقن واستماع حقيقي: لا يستطيع ذلك أي تطبيق من دون خادم.',
   'Some plays don’t add up (for example, a clock changed), so this recap carries no check.': 'بعض الاستماعات لا تتوافق (مثلًا بسبب تغيير الساعة)، لذلك لا يحمل هذا الملخص أي فحص.',
   'Also on Last.fm · {address}': 'أيضًا على Last.fm · {address}',
   'Pick a card, then save it as a picture or copy it. It goes nowhere unless you send it.': 'اختر بطاقة، ثم احفظها صورةً أو انسخها. لا تذهب إلى أي مكان ما لم ترسلها.',
