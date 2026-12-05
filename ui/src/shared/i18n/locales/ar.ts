@@ -2047,6 +2047,7 @@ const ar: Record<string, string> = {
   'Copy picture': 'نسخ الصورة',
   'Picture copied': 'تم نسخ الصورة',
   'The picture could not be copied': 'تعذّر نسخ الصورة',
+  'The picture could not be drawn': 'تعذّر رسم الصورة',
   'Picture saved: {file}': 'تم حفظ الصورة: {file}',
   'Back to {month}': 'العودة إلى {month}',
   'Played a lot in {month}, hardly since': 'شُغّلت كثيرًا في {month}، وبالكاد منذ ذلك',

@@ -144,7 +144,7 @@ export default function RecapStory({ history, tracks, span, onClose }: { history
   const arrow = { color: text, background: `color-mix(in srgb, ${text} 10%, transparent)` }
   const sceneLook = { slide, lit: recapLight(coverColor), dark, secondText }
   const label = tr('Your {span} in music', { span: spanLabel(span) })
-  const share = useShareCard(slides, dark, label, recap.stats.topSongs[0]?.item)
+  const share = useShareCard(slides, dark, label, recap.stats.topSongs[0]?.item, end)
   const picture = share.ready && { url: share.ready.url, words: cardWords(share.ready.card) }
   // The end slide's scene: the picked card standing, whatever its own data.
   const endScene = end && { ...sceneLook, picture, parts: shareParts(share.shape === 'square') }
@@ -160,6 +160,12 @@ export default function RecapStory({ history, tracks, span, onClose }: { history
       {String(clock.at + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
     </span>
   )
+  // The end slide on a phone: its taps don't move, so the way back is a button.
+  const previous = (
+    <RoundButton label={tr('Previous')} size={phone ? 'md' : 'lg'} kind="plain" style={arrow} disabled={clock.at === 0} onClick={() => act({ type: 'back' })}>
+      <CaretLeft size={phone ? 18 : 22} />
+    </RoundButton>
+  )
   const pause = moving && !end && (
     <RoundButton label={clock.paused ? tr('Play') : tr('Pause')} kind="plain" style={phone ? { color: field, background: text } : { color: text }} onClick={() => act({ type: 'pause' })}>
       {clock.paused ? <Play size={18} weight="fill" /> : <Pause size={18} weight="fill" />}
@@ -172,6 +178,8 @@ export default function RecapStory({ history, tracks, span, onClose }: { history
       ref={root}
       tabIndex={-1}
       role="dialog"
+      // The app's menus and toasts stand over the story while it is open (styles.css).
+      data-recap-story=""
       aria-modal="true"
       aria-label={tr('Your recap')}
       className="fixed inset-0 z-[100] flex flex-col overflow-hidden outline-none select-none"
@@ -207,11 +215,7 @@ export default function RecapStory({ history, tracks, span, onClose }: { history
       </header>
 
       <main {...touch} className={`flex min-h-0 flex-1 items-center gap-6 px-6 py-2 phone:items-start phone:px-5 phone:pt-6 ${tapping ? 'short:touch-none phone:touch-none' : ''}`}>
-        {!phone && (
-          <RoundButton label={tr('Previous')} size="lg" kind="plain" style={arrow} disabled={clock.at === 0} onClick={() => act({ type: 'back' })}>
-            <CaretLeft size={22} />
-          </RoundButton>
-        )}
+        {!phone && previous}
         {/* The slide's room: what is taller shrinks into it (recapFit.ts). */}
         <div ref={room} className="flex h-full min-w-0 flex-1 basis-0 overflow-hidden ps-14 short:ps-2 max-[75rem]:ps-2 phone:ps-0" aria-live="polite">
           <div ref={column} key={slide.id} className="my-auto flex h-max w-full max-w-[640px] origin-top-left flex-col items-start gap-6 short:gap-3 rtl:origin-top-right phone:my-0 phone:min-h-full phone:gap-4">
@@ -240,7 +244,14 @@ export default function RecapStory({ history, tracks, span, onClose }: { history
       </main>
 
       <footer className="px-6 pt-3 pb-6 text-center text-xs short:py-1 phone:px-4 phone:pb-[max(1rem,env(safe-area-inset-bottom))]" style={{ color: secondText }}>
-        {end ? null : phone ? (
+        {end ? (
+          phone && (
+            <div className="grid grid-cols-3 items-center">
+              <span className="justify-self-start">{previous}</span>
+              {counter}
+            </div>
+          )
+        ) : phone ? (
           <>
             {/* Said once, on the opening. */}
             {clock.at === 0 && <p className="mb-3">{tr('Tap to move, hold to pause')}</p>}

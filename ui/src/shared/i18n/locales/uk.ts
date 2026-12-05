@@ -2107,6 +2107,7 @@ const uk: Record<string, string> = {
   'Copy picture': 'Копіювати картинку',
   'Picture copied': 'Картинку скопійовано',
   'The picture could not be copied': 'Не вдалося скопіювати картинку',
+  'The picture could not be drawn': 'Не вдалося намалювати зображення',
   'Picture saved: {file}': 'Картинку збережено: {file}',
   'Back to {month}': 'Знову {month}',
   'Played a lot in {month}, hardly since': 'Часто звучали в період «{month}», відтоді майже ні',

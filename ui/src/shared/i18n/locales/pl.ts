@@ -2107,6 +2107,7 @@ const pl: Record<string, string> = {
   'Copy picture': 'Kopiuj obraz',
   'Picture copied': 'Obraz skopiowany',
   'The picture could not be copied': 'Nie udało się skopiować obrazu',
+  'The picture could not be drawn': 'Nie udało się narysować obrazu',
   'Picture saved: {file}': 'Obraz zapisany: {file}',
   'Back to {month}': 'Znów {month}',
   'Played a lot in {month}, hardly since': '{month}: często słuchane, od tamtej pory prawie wcale',

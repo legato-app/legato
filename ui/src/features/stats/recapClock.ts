@@ -47,13 +47,14 @@ export function recapClock(clock: RecapClock, action: RecapClockAction): RecapCl
 
 type Key = Pick<KeyboardEvent, 'key' | 'repeat' | 'defaultPrevented' | 'altKey' | 'ctrlKey' | 'metaKey' | 'target'>
 
-/** What a key press does in the story. None: the key is left alone (a text field's, a shortcut's, a focused button's). */
+/** What a key press does in the story. None: the key is left alone (a shortcut's, a focused button's, a control's own:
+ *  a text field and a menu keep every key, a radio group its arrows). */
 export function recapKey(event: Key): 'next' | 'back' | 'pause' | 'close' | null {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return null
   const target = event.target as Partial<Element> | null
-  if (target?.closest?.('input, select, textarea')) return null
+  if (target?.closest?.('input, select, textarea, [role=menu]')) return null
   const step = arrowStep(event.key)
-  if (step) return step
+  if (step) return target?.closest?.('[role=radiogroup]') ? null : step
   if (event.key === 'Escape') return 'close'
   // Space presses a button reached by keyboard; one left focused by a click doesn't count (as the app's shortcuts).
   if (event.key !== ' ' || event.repeat || target?.closest?.('button')?.matches(':focus-visible')) return null

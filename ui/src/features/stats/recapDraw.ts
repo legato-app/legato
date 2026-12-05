@@ -44,18 +44,18 @@ function setType({ g, side }: CardPen, weight: number, size: number, family: str
 }
 
 /** One pool of light: a disc fading out round its middle. */
-function paintPool({ g }: CardPen, { color, alpha }: Pool, x: number, y: number, radius: number) {
+function paintPool({ g, shape }: CardPen, { color, alpha }: Pool, x: number, y: number, radius: number) {
   const light = g.createRadialGradient(x, y, 0, x, y, radius)
   light.addColorStop(0, `${color}${Math.round(alpha * 255).toString(16).padStart(2, '0')}`)
   light.addColorStop(1, `${color}00`)
   g.fillStyle = light
-  g.fillRect(0, 0, g.canvas.width, g.canvas.height)
+  g.fillRect(0, 0, PICTURE[shape].width, PICTURE[shape].height)
 }
 
 /** The flat field, its two pools where the story has them, and the grain over all. */
 async function paintField(pen: CardPen) {
-  const { g, palette, sizes } = pen
-  const { width, height } = g.canvas
+  const { g, palette, sizes, shape } = pen
+  const { width, height } = PICTURE[shape]
   g.fillStyle = palette.field
   g.fillRect(0, 0, width, height)
   paintPool(pen, palette.pools[0], width * 0.85, height * 0.12, sizes.pools[0])
@@ -192,7 +192,7 @@ async function paintRow(pen: CardPen, row: RecapRow, x: number, top: number, wid
 /** The numbers side by side, each over what it counts. */
 function paintFigures(pen: CardPen, figures: NonNullable<RecapCard['figures']>, top: number) {
   const { g, palette, sizes, font, side } = pen
-  const room = (g.canvas.width - 2 * sizes.pad - (figures.length - 1) * sizes.figureGap) / figures.length
+  const room = (PICTURE[pen.shape].width - 2 * sizes.pad - (figures.length - 1) * sizes.figureGap) / figures.length
   let x = sizes.pad
   for (const figure of figures) {
     g.fillStyle = palette.text
@@ -214,7 +214,7 @@ function paintFigures(pen: CardPen, figures: NonNullable<RecapCard['figures']>, 
  * how far right they reach.
  */
 async function paintFoot(pen: CardPen, card: RecapCard, top: number, bottom: number): Promise<Foot> {
-  const { g, sizes } = pen
+  const { sizes } = pen
   const taken: Foot = { top: bottom, right: sizes.pad }
   let foot = bottom
   if (card.figures) {
@@ -229,7 +229,7 @@ async function paintFoot(pen: CardPen, card: RecapCard, top: number, bottom: num
   const stacked = lists.length / columns
   const rowHeight = stacked > 1 ? sizes.stackedRow : sizes.row
   const each = rowsThatFit(top + sizes.gap, foot, rowHeight * stacked, sizes.rows)
-  const full = g.canvas.width - 2 * sizes.pad
+  const full = PICTURE[pen.shape].width - 2 * sizes.pad
   // Side by side, the ranked list is the wider: its rows hold a rank and a value too.
   const widths = columns === 2 ? [(full - sizes.rowGap) * 0.58, (full - sizes.rowGap) * 0.42] : [sizes.listWidth]
   for (const [at, list] of lists.entries()) {
@@ -251,14 +251,17 @@ async function paintFoot(pen: CardPen, card: RecapCard, top: number, bottom: num
 /**
  * A slide of the story as a card to share, in one of the two shapes: the field, its words at the top, rows and figures
  * at the foot, the mark, and its objects where the words leave room. `label`: "Your 2026 in music"; `font`: the
- * theme's family.
+ * theme's family. `width`: a smaller picture of the same card (the end slide's strip), drawn at that size.
  */
-export async function drawStoryCard(card: RecapCard, look: CardLook, shape: CardShape, font: string, label: string): Promise<HTMLCanvasElement> {
+export async function drawStoryCard(card: RecapCard, look: CardLook, shape: CardShape, font: string, label: string, width: number = PICTURE[shape].width): Promise<HTMLCanvasElement> {
+  const full = PICTURE[shape]
   const canvas = document.createElement('canvas')
-  Object.assign(canvas, PICTURE[shape])
+  canvas.width = width
+  canvas.height = Math.round((width * full.height) / full.width)
   const g = canvas.getContext('2d')
   if (!g) throw new Error('No canvas')
-  const side = mirrored(isRtl(lang()), canvas.width)
+  g.scale(width / full.width, width / full.width)
+  const side = mirrored(isRtl(lang()), full.width)
   g.direction = side.rtl ? 'rtl' : 'ltr'
   const pen: CardPen = { g, palette: look.palette, shape, sizes: CARD_SIZES[shape], font, side }
   const { sizes } = pen
@@ -266,7 +269,7 @@ export async function drawStoryCard(card: RecapCard, look: CardLook, shape: Card
   await paintField(pen)
   g.textAlign = 'start'
   g.textBaseline = 'top'
-  const footBottom = canvas.height - sizes.pad - sizes.logo - sizes.footGap
+  const footBottom = full.height - sizes.pad - sizes.logo - sizes.footGap
   // What the title must leave under it: the figures, or two rows.
   const kept = card.figures ? sizes.figure * 1.2 + sizes.figureLabel * 1.3 + sizes.gap : card.rows?.length ? 2 * sizes.row + sizes.gap : 0
   const copyBottom = paintCopy(pen, card, label, footBottom - kept)

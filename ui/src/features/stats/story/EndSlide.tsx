@@ -1,10 +1,11 @@
-import { ArrowCounterClockwise, Copy, DownloadSimple } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, Copy, DownloadSimple, Warning } from '@phosphor-icons/react'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { LibraryTrack } from '../../../shared/api'
 import { trackArt } from '../../../shared/art'
 import { tr } from '../../../shared/i18n/i18n'
 import { Button } from '../../../shared/ui/Button'
 import { Segmented } from '../../../shared/ui/controls'
+import { radioArrows } from '../../../shared/ui/radio'
 import { averageColor } from '../../player/ambient'
 import { copyPicture, savePictureAs } from '../../share/pictureOut'
 import { PICTURE, type CardShape } from '../recapCardLayout'
@@ -23,15 +24,15 @@ interface Drawing {
   tint: LibraryTrack | undefined
 }
 
-/** A card at full size, coloured by its own cover. */
-async function drawShareCard(card: RecapCard, { shape, dark, label, tint }: Drawing) {
+/** A card, coloured by its own cover; `width`: smaller than full size. */
+async function drawShareCard(card: RecapCard, { shape, dark, label, tint }: Drawing, width?: number) {
   const track = card.cover ?? tint
   const src = track && trackArt(track)[0]
   const color = src ? await averageColor(src) : null
-  return drawStoryCard(card, { palette: recapPalette(recapHue(color), dark), lit: recapLight(color), dark }, shape, getComputedStyle(document.body).fontFamily, label)
+  return drawStoryCard(card, { palette: recapPalette(recapHue(color), dark), lit: recapLight(color), dark }, shape, getComputedStyle(document.body).fontFamily, label, width)
 }
 
-/** The strip's small pictures, each drawn once and kept as long as its card is. */
+/** The strip's small pictures, each drawn once and kept as long as its card is; a failed one is not kept. */
 const thumbnails = new WeakMap<RecapCard, Map<string, Promise<string>>>()
 const THUMBNAIL_WIDTH = 120
 
@@ -39,34 +40,41 @@ function thumbnail(card: RecapCard, drawing: Drawing): Promise<string> {
   const kept = thumbnails.get(card) ?? new Map<string, Promise<string>>()
   thumbnails.set(card, kept)
   const key = `${drawing.shape} ${drawing.dark} ${drawing.label}`
-  const url =
-    kept.get(key) ??
-    drawShareCard(card, drawing).then((full) => {
-      const small = document.createElement('canvas')
-      small.width = THUMBNAIL_WIDTH
-      small.height = (THUMBNAIL_WIDTH * full.height) / full.width
-      small.getContext('2d')?.drawImage(full, 0, 0, small.width, small.height)
-      return small.toDataURL('image/jpeg', 0.85)
-    })
+  const before = kept.get(key)
+  if (before) return before
+  const url = drawShareCard(card, drawing, THUMBNAIL_WIDTH).then((small) => small.toDataURL('image/jpeg', 0.85))
   kept.set(key, url)
+  url.catch(() => kept.delete(key))
   return url
 }
 
-function Thumbnail({ card, shape, dark, label, tint }: Drawing & { card: RecapCard }) {
-  const [url, setUrl] = useState<string>()
+/** `picked` and `attempt` draw a failed one again. */
+function Thumbnail({ card, shape, dark, label, tint, picked, attempt }: Drawing & { card: RecapCard; picked: boolean; attempt: number }) {
+  /** Null: it could not be drawn. */
+  const [url, setUrl] = useState<string | null>()
   useEffect(() => {
     let live = true
-    void thumbnail(card, { shape, dark, label, tint }).then((drawn) => live && setUrl(drawn))
+    thumbnail(card, { shape, dark, label, tint }).then(
+      (drawn) => live && setUrl(drawn),
+      () => live && setUrl(null),
+    )
     return () => {
       live = false
     }
-  }, [card, shape, dark, label, tint])
+  }, [card, shape, dark, label, tint, picked, attempt])
   const box = { aspectRatio: `${PICTURE[shape].width} / ${PICTURE[shape].height}` }
-  return url ? <img src={url} alt="" draggable={false} className="w-full rounded-md" style={box} /> : <span className="block w-full rounded-md bg-current opacity-15" style={box} />
+  if (url) return <img src={url} alt="" draggable={false} className="w-full rounded-md" style={box} />
+  if (url === undefined) return <span className="block w-full rounded-md bg-current opacity-15" style={box} />
+  return (
+    <span className="grid w-full place-items-center rounded-md border border-current/35" style={box}>
+      <Warning size={16} aria-hidden />
+    </span>
+  )
 }
 
-/** The end slide's choices and the picked card drawn: what its controls and its standing plane both show. */
-export function useShareCard(slides: RecapCard[], themeDark: boolean, label: string, tint: LibraryTrack | undefined) {
+/** The end slide's choices and the picked card drawn: what its controls and its standing plane both show. Nothing is
+ *  drawn until the end slide is on screen (`shown`). */
+export function useShareCard(slides: RecapCard[], themeDark: boolean, label: string, tint: LibraryTrack | undefined, shown: boolean) {
   const cards = shareCards(slides)
   const [pickedId, setPicked] = useState<string>()
   const [shape, setShape] = useState<CardShape>('story')
@@ -74,18 +82,26 @@ export function useShareCard(slides: RecapCard[], themeDark: boolean, label: str
   const look = shareLook(chosen, themeDark)
   const dark = look === 'dark'
   const card = cards.find((one) => one.id === pickedId) ?? cards[0]
-  const [drawn, setDrawn] = useState<{ card: RecapCard; shape: CardShape; dark: boolean; canvas: HTMLCanvasElement; url: string }>()
+  const [attempt, setAttempt] = useState(0)
+  /** The last drawing asked for; no picture: it failed. */
+  const [drawn, setDrawn] = useState<{ card: RecapCard; shape: CardShape; dark: boolean; attempt: number; picture: { canvas: HTMLCanvasElement; url: string } | null }>()
   useEffect(() => {
-    if (!card) return
+    if (!card || !shown) return
     let live = true
-    void drawShareCard(card, { shape, dark, label, tint }).then((canvas) => live && setDrawn({ card, shape, dark, canvas, url: canvas.toDataURL('image/jpeg', 0.92) }))
+    drawShareCard(card, { shape, dark, label, tint })
+      .then((canvas) => ({ canvas, url: canvas.toDataURL('image/jpeg', 0.92) }))
+      .catch(() => null)
+      .then((picture) => live && setDrawn({ card, shape, dark, attempt, picture }))
     return () => {
       live = false
     }
-  }, [card, shape, dark, label, tint])
-  // The picture of the choice on screen, once it is drawn: never the one before it.
-  const ready = drawn && drawn.card === card && drawn.shape === shape && drawn.dark === dark ? drawn : undefined
-  return { cards, card, shape, setShape, look, setLook, setPicked, ready, drawing: { shape, dark, label, tint } }
+  }, [card, shape, dark, label, tint, shown, attempt])
+  // The choice on screen, once it is drawn: never the one before it.
+  const current = drawn && drawn.card === card && drawn.shape === shape && drawn.dark === dark && drawn.attempt === attempt ? drawn : undefined
+  const ready = current?.picture ? { ...current.picture, card: current.card, shape: current.shape } : undefined
+  const failed = current?.picture === null
+  const retry = () => setAttempt((count) => count + 1)
+  return { cards, card, shape, setShape, look, setLook, setPicked, ready, failed, retry, attempt, drawing: { shape, dark, label, tint } }
 }
 
 /** The theme's hairline is lost on the story's colours: outlines take the text's. */
@@ -101,13 +117,13 @@ const Choice = ({ name, children }: { name: string; children: ReactNode }) => (
 /** The end slide's controls: the strip of cards, Shape, Look, Save, Copy, Replay. `plane`: on a phone the picked card
  *  stands beside the two choices. */
 export function EndControls({ share, period, plane, onReplay }: { share: ReturnType<typeof useShareCard>; period: string; plane?: ReactNode; onReplay: () => void }) {
-  const { cards, card, shape, setShape, look, setLook, setPicked, ready, drawing } = share
+  const { cards, card, shape, setShape, look, setLook, setPicked, ready, failed, retry, attempt, drawing } = share
   return (
     <div className="recap-in flex w-full min-w-0 flex-col gap-4">
-      <div role="radiogroup" aria-label={tr('Your recap')} className="no-scrollbar order-1 flex w-full flex-wrap gap-2 p-1 phone:order-2 phone:flex-nowrap phone:overflow-x-auto">
+      <div role="radiogroup" aria-label={tr('Pictures')} onKeyDown={radioArrows} className="no-scrollbar order-1 flex w-full flex-wrap gap-2 p-1 phone:order-2 phone:flex-nowrap phone:overflow-x-auto">
         {cards.map((one) => (
-          <button key={one.id} type="button" role="radio" aria-checked={one === card} aria-label={`${one.kicker}: ${one.title}`} onClick={() => setPicked(one.id)} className={`shrink-0 rounded-md outline-offset-2 ${shape === 'story' ? 'w-10 phone:w-14' : 'w-12 phone:w-16'} ${one === card ? 'outline-2 outline-current outline-solid' : ''}`}>
-            <Thumbnail card={one} {...drawing} />
+          <button key={one.id} type="button" role="radio" aria-checked={one === card} tabIndex={one === card ? 0 : -1} aria-label={`${one.kicker}: ${one.title}`} onClick={() => setPicked(one.id)} className={`shrink-0 rounded-md outline-offset-2 ${shape === 'story' ? 'w-10 phone:w-14' : 'w-12 phone:w-16'} ${one === card ? 'outline-2 outline-current outline-solid' : ''}`}>
+            <Thumbnail card={one} picked={one === card} attempt={attempt} {...drawing} />
           </button>
         ))}
       </div>
@@ -122,6 +138,15 @@ export function EndControls({ share, period, plane, onReplay }: { share: ReturnT
         </div>
         {plane}
       </div>
+      {failed && (
+        <div role="alert" className="order-3 flex flex-wrap items-center gap-3 text-sm">
+          <Warning size={16} aria-hidden />
+          {tr('The picture could not be drawn')}
+          <Button variant="ghost" className={OUTLINE} onClick={retry}>
+            {tr('Try again')}
+          </Button>
+        </div>
+      )}
       {/* A phone: Save across, the two others under it; their words never wrap. */}
       <div className="order-3 flex flex-wrap gap-2 whitespace-nowrap">
         <Button className="phone:w-full" disabled={!ready} onClick={() => ready && void savePictureAs(ready.canvas, recapPictureName(period, ready.card.id, ready.shape))}>

@@ -288,6 +288,10 @@ code {
 .recap-light {
   animation: fade-in 0.12s ease-out backwards;
 }
+/* The recap story covers the window (z 100): while it is open, and only then, the app's menus and toasts stand over it. */
+body:has([data-recap-story]) :is([data-toasts], [data-menu]) {
+  z-index: 110;
+}
 /* The one loop of the story: its objects float (the owner, 2026-12-05). */
 @keyframes recap-float {
   50% {

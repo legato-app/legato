@@ -2107,6 +2107,7 @@ const ko: Record<string, string> = {
   'Copy picture': '이미지 복사',
   'Picture copied': '이미지를 복사했습니다',
   'The picture could not be copied': '이미지를 복사할 수 없습니다',
+  'The picture could not be drawn': '사진을 그릴 수 없습니다',
   'Picture saved: {file}': '이미지 저장됨: {file}',
   'Back to {month}': '{month}로 돌아가기',
   'Played a lot in {month}, hardly since': '{month}에 자주 들었지만 그 후로 거의 듣지 않은 곡',

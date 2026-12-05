@@ -130,7 +130,8 @@ function light(g: Canvas, color: string, glow: number, traceCells: () => void) {
   g.beginPath()
   traceCells()
   g.shadowColor = color
-  g.shadowBlur = glow
+  // A blur is counted in the picture's own pixels, whatever the context's scale (a small card).
+  g.shadowBlur = glow * g.getTransform().a
   g.fillStyle = color
   g.fill()
   g.shadowBlur = 0

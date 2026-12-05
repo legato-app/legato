@@ -48,6 +48,11 @@ describe('recap keys', () => {
     expect([press('ArrowRight', { ctrlKey: true }), press('ArrowRight', { altKey: true }), press(' ', { defaultPrevented: true }), press(' ', { repeat: true })]).toEqual([null, null, null, null])
   })
 
+  it('leaves a radio group its arrows and a menu every key', () => {
+    expect(['ArrowLeft', 'ArrowRight', 'Escape'].map((key) => press(key, { target: inside('[role=radiogroup]') }))).toEqual([null, null, 'close'])
+    expect(['ArrowLeft', 'ArrowRight', ' ', 'Escape'].map((key) => press(key, { target: inside('[role=menu]') }))).toEqual([null, null, null, null])
+  })
+
   it('leaves Space to a button reached by keyboard only', () => {
     expect([press(' ', { target: inside('button', true) }), press(' ', { target: inside('button') })]).toEqual([null, 'pause'])
   })

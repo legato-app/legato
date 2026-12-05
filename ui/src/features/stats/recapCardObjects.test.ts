@@ -89,7 +89,7 @@ describe('recap card objects', () => {
   const noting = () => {
     const arcs: number[] = []
     const glows: string[] = []
-    const g = { shadowBlur: 0, fillStyle: '', arc: (x: number) => arcs.push(x), roundRect: () => {}, beginPath: () => {}, moveTo: () => {}, fillRect: () => {}, fillText: () => {}, fill: () => g.shadowBlur && glows.push(g.fillStyle) }
+    const g = { shadowBlur: 0, fillStyle: '', getTransform: () => ({ a: 1 }), arc: (x: number) => arcs.push(x), roundRect: () => {}, beginPath: () => {}, moveTo: () => {}, fillRect: () => {}, fillText: () => {}, fill: () => g.shadowBlur && glows.push(g.fillStyle) }
     return { g: g as unknown as CanvasRenderingContext2D, arcs, glows }
   }
   const card = (more: Partial<RecapCard>): RecapCard => ({ id: 'one', scene: 'clock', kicker: '', title: '', ...more })

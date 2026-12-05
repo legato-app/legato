@@ -2107,6 +2107,7 @@ const ru: Record<string, string> = {
   'Copy picture': 'Копировать картинку',
   'Picture copied': 'Картинка скопирована',
   'The picture could not be copied': 'Не удалось скопировать картинку',
+  'The picture could not be drawn': 'Не удалось нарисовать картинку',
   'Picture saved: {file}': 'Картинка сохранена: {file}',
   'Back to {month}': 'Снова {month}',
   'Played a lot in {month}, hardly since': 'Часто звучали в период «{month}», с тех пор почти нет',

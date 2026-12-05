@@ -2107,6 +2107,7 @@ const ja: Record<string, string> = {
   'Copy picture': '画像をコピー',
   'Picture copied': '画像をコピーしました',
   'The picture could not be copied': '画像をコピーできませんでした',
+  'The picture could not be drawn': '画像を描画できませんでした',
   'Picture saved: {file}': '画像を保存しました：{file}',
   'Back to {month}': '{month}をもう一度',
   'Played a lot in {month}, hardly since': '{month}によく聴いて、それ以来ほとんど聴いていない曲',

@@ -2107,6 +2107,7 @@ const hi: Record<string, string> = {
   'Copy picture': 'तस्वीर कॉपी करें',
   'Picture copied': 'तस्वीर कॉपी हो गई',
   'The picture could not be copied': 'तस्वीर कॉपी नहीं हो सकी',
+  'The picture could not be drawn': 'चित्र बनाया नहीं जा सका',
   'Picture saved: {file}': 'तस्वीर सहेजी गई: {file}',
   'Back to {month}': 'फिर से {month}',
   'Played a lot in {month}, hardly since': 'वे गाने जो आपने {month} में खूब सुने, तब से बहुत कम',

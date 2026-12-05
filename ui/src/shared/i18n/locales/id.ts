@@ -2107,6 +2107,7 @@ const id: Record<string, string> = {
   'Copy picture': 'Salin gambar',
   'Picture copied': 'Gambar disalin',
   'The picture could not be copied': 'Gambar tidak bisa disalin',
+  'The picture could not be drawn': 'Gambar tidak dapat dibuat',
   'Picture saved: {file}': 'Gambar disimpan: {file}',
   'Back to {month}': 'Kembali ke {month}',
   'Played a lot in {month}, hardly since': 'Sering kamu putar pada {month}, jarang sejak itu',

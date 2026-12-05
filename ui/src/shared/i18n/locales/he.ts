@@ -2047,6 +2047,7 @@ const he: Record<string, string> = {
   'Copy picture': 'העתקת התמונה',
   'Picture copied': 'התמונה הועתקה',
   'The picture could not be copied': 'לא ניתן היה להעתיק את התמונה',
+  'The picture could not be drawn': 'לא ניתן היה לצייר את התמונה',
   'Picture saved: {file}': 'התמונה נשמרה: {file}',
   'Back to {month}': 'חזרה ל{month}',
   'Played a lot in {month}, hardly since': 'הושמע הרבה ב{month}, כמעט לא מאז',

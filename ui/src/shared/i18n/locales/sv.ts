@@ -2107,6 +2107,7 @@ const sv: Record<string, string> = {
   'Copy picture': 'Kopiera bild',
   'Picture copied': 'Bilden kopierades',
   'The picture could not be copied': 'Bilden kunde inte kopieras',
+  'The picture could not be drawn': 'Bilden kunde inte ritas',
   'Picture saved: {file}': 'Bilden sparades: {file}',
   'Back to {month}': 'Tillbaka till {month}',
   'Played a lot in {month}, hardly since': 'Mycket spelade i {month}, knappt sedan dess',
