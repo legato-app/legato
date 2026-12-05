@@ -1278,6 +1278,30 @@ mod tests {
         Ok(())
     }
 
+    /// The most a merge can have to fill (made-up data, on disk). `cargo test -p music-core --release -- --ignored --nocapture filling_origins`.
+    #[test]
+    #[ignore]
+    fn filling_origins_of_fifty_thousand_plays() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let (a, b) = (Library::open(&dir.path().join("a.db"))?, Library::open(&dir.path().join("b.db"))?);
+        // The same 500 songs and 50,000 plays on both; only the first knows where they were started.
+        for library in [&a, &b] {
+            library.tx(|| (0..500).try_for_each(|n| library.upsert_track(&song(&format!("Song {n}"), &format!("id{n}"))).map(drop)))?;
+            library.db.execute_batch("INSERT INTO plays (track_id, started_at, listened_ms, completed) WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 49999) SELECT (SELECT min(id) FROM tracks) + i % 500, 1000 + i * 200, 180000, 1 FROM n")?;
+        }
+        let list = a.edit_playlist(PlaylistEdit::Create { name: "Gym".into() })?.expect("a new playlist has an id");
+        a.db.execute("UPDATE plays SET from_kind = iif(id % 2, 'album', 'playlist'), from_name = iif(id % 2, 'Harbour', NULL), from_id = iif(id % 2, NULL, ?1)", [list])?;
+        let file = snap(&a);
+        assert_eq!((file.plays.len(), file.play_from.len()), (50_000, 50_000));
+        for pass in ["filling them", "nothing left to fill"] {
+            let start = std::time::Instant::now();
+            b.merge(&file)?;
+            eprintln!("merge of 50,000 plays with origins, {pass}: {:?}", start.elapsed());
+        }
+        assert_eq!(b.db.query_row("SELECT count(*) FROM plays WHERE from_kind IS NOT NULL", [], |r| r.get::<_, i64>(0))?, 50_000);
+        Ok(())
+    }
+
     #[test]
     fn where_a_play_came_from_travels_beside_it_and_is_never_undone() -> Result<()> {
         let (a, b) = (Library::in_memory()?, Library::in_memory()?);
