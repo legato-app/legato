@@ -117,12 +117,31 @@ function dropMark({ id, trackId }: Record<string, unknown>) {
   return marksOf(trackId)
 }
 
-// Two months of listening, for Home, Stats and Mixes.
+// Listening, newest first, for Home, Stats, Mixes and the recap story. Two dense months, and a thin trail back to last
+// October: a recap with every slide needs two months of this year (so none for them in January) and songs first heard in it.
 const NOW = Math.floor(Date.now() / 1000)
-const PLAYS: Play[] = Array.from({ length: 480 }, (_, i) => {
-  const t = TRACKS[(i * 13 + (i >> 3)) % 27]
-  return { trackId: t.id, startedAt: NOW - i * 10_800 - ((i * 977) % 3000), listenedMs: t.durationMs ?? 0, completed: true }
+const YEAR_START = new Date(new Date().getFullYear(), 0, 1).getTime() / 1000
+// Songs known: two artists before this year, one more from its start, its first quarter and its half.
+function heardAt(at: number) {
+  if (at < YEAR_START) return 11
+  const done = (at - YEAR_START) / Math.max(1, NOW - YEAR_START)
+  return done < 0.25 ? 16 : done < 0.5 ? 21 : 27
+}
+function listen(startedAt: number, pick: number): Play {
+  const track = TRACKS[pick % heardAt(startedAt)]
+  return { trackId: track.id, startedAt, listenedMs: track.durationMs ?? 0, completed: true }
+}
+const DENSE = Array.from({ length: 480 }, (_, i) => listen(NOW - i * 10_800 - ((i * 977) % 3000), i * 13 + (i >> 3)))
+// Three songs every other evening before them, not at the hour of the visit: the recap's clock says when they were.
+const TRAIL_START = new Date((NOW - 63 * 86_400) * 1000).setHours(19, 0, 0, 0) / 1000
+const TRAIL_DAYS = Math.ceil((TRAIL_START - new Date(new Date().getFullYear() - 1, 9, 1).getTime() / 1000) / 172_800)
+const TRAIL = Array.from({ length: Math.max(0, TRAIL_DAYS) * 3 }, (_, i) => {
+  const evening = Math.floor(i / 3)
+  return listen(TRAIL_START - evening * 172_800 + (evening % 4) * 3600 - (i % 3) * 240, i * 7 + (i >> 2))
 })
+const PLAYS = [...DENSE, ...TRAIL]
+// The app hands its history out oldest first.
+const OLDEST_FIRST = [...PLAYS].reverse()
 
 const MIXES = ['Daily Mix 1', 'Daily Mix 2', 'Daily Mix 3'].map((title, i) => ({ id: `demo-${i}`, title, reason: 'From what you played this week', trackIds: TRACKS.filter((t) => t.id % 3 === i).slice(0, 14).map((t) => t.id), kind: 'daily', words: {} }))
 
@@ -257,10 +276,10 @@ const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   viz_stop: stopFrames,
   // A made-up song's shape for the seek bar: a quiet start, verses and louder choruses, a fade out.
   local_waveform: () => Array.from({ length: 400 }, (_, i) => Math.round(Math.min(255, 40 + 150 * Math.min(1, i / 30, (400 - i) / 40) * (i % 120 > 60 ? 1.2 : 0.9) + 25 * Math.abs(Math.sin(i * 0.9))))),
-  play_stats: () => Object.fromEntries(PLAYS.map((p) => [p.trackId, [PLAYS.filter((x) => x.trackId === p.trackId).length, p.startedAt]])),
+  play_stats: () => Object.fromEntries(OLDEST_FIRST.map((p) => [p.trackId, [PLAYS.filter((x) => x.trackId === p.trackId).length, p.startedAt]])),
   recent_plays: ({ since }) => PLAYS.filter((p) => p.startedAt >= (since as number)),
   history_page: ({ before, limit }) => PLAYS.filter((p) => before === null || p.startedAt < (before as number)).sort((a, b) => b.startedAt - a.startedAt).slice(0, limit as number),
-  play_history: () => PLAYS,
+  play_history: () => OLDEST_FIRST,
   mixes: () => MIXES,
   system_accent: () => null,
   autostart: () => false,
