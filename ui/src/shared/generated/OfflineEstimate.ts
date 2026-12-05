@@ -10,6 +10,10 @@ songs: number,
  */
 bytes: number, 
 /**
+ * Songs still to copy whose size the server doesn't say: not in `bytes`.
+ */
+unknown: number, 
+/**
  * Bytes free on this device.
  */
 free: number, };

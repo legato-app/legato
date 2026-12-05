@@ -72,6 +72,8 @@ pub struct OfflineEstimate {
     songs: u32,
     /// Bytes still to copy, as far as the servers say.
     bytes: u64,
+    /// Songs still to copy whose size the server doesn't say: not in `bytes`.
+    unknown: u32,
     /// Bytes free on this device.
     free: u64,
 }
@@ -83,20 +85,22 @@ pub async fn offline_estimate(items: Vec<String>) -> CmdResult<OfflineEstimate> 
     let keys = keys();
     let wanted = offline::of_servers(&items, &keys);
     let songs = wanted.len() as u32;
+    let copies = offline::copies(dir);
     let mut missing: BTreeMap<&str, Vec<String>> = BTreeMap::new();
     for (key, item) in wanted {
-        if offline::find(dir, key, item).is_none() {
+        if !copies.contains_key(&(key.to_string(), offline::copy_name(key, item))) {
             missing.entry(key).or_default().push(item.to_string());
         }
     }
-    let mut bytes = 0;
+    let (mut bytes, mut unknown) = (0, 0);
     for (key, items) in missing {
         let Some(account) = servers::account(key) else { continue };
-        let sizes = Conn::from_account(&account).sizes(&items).await.map_err(|e| format!("{e:#}"))?;
-        bytes += sizes.into_iter().flatten().sum::<u64>();
+        let sizes: Vec<u64> = Conn::from_account(&account).sizes(&items).await.map_err(|e| format!("{e:#}"))?.into_iter().flatten().collect();
+        unknown += items.len().saturating_sub(sizes.len()) as u32;
+        bytes += sizes.into_iter().sum::<u64>();
     }
     let free = freespace::free_bytes(dir).map_err(|e| e.to_string())?;
-    Ok(OfflineEstimate { songs, bytes, free })
+    Ok(OfflineEstimate { songs, bytes, unknown, free })
 }
 
 /// The whole list of kept songs, sent again when it changes: what it lacks is removed, what is missing copied. Songs of
@@ -145,13 +149,31 @@ pub async fn offline_status() -> CmdResult<OfflineStatus> {
     };
     let keys = keys();
     let wanted = offline::of_servers(&items, &keys);
-    let kept = wanted.iter().filter_map(|(key, item)| Some(KeptSong { item: server::item_id(key, item), bytes: fs::metadata(offline::find(dir, key, item)?).ok()?.len() })).collect();
+    let copies = offline::copies(dir);
+    let kept = wanted
+        .iter()
+        .filter_map(|(key, item)| Some(KeptSong { item: server::item_id(key, item), bytes: fs::metadata(copies.get(&(key.to_string(), offline::copy_name(key, item)))?).ok()?.len() }))
+        .collect();
     Ok(OfflineStatus { songs: wanted.len() as u32, kept, running, copying, stopped })
 }
 
+/// Held by the worker: after a panic in a pass, the next list starts one again. A normal end rests under the list's
+/// own lock (`run`), so a list sent meanwhile is never missed.
+struct Resting;
+
+impl Drop for Resting {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            let mut worker = worker();
+            worker.running = false;
+            worker.copying = None;
+        }
+    }
+}
+
 /// Passes until one ends on the list it started with.
-// shortcut: a panic in a pass leaves `running` set and nothing copies until the app restarts.
 async fn run() {
+    let _resting = Resting;
     let Some(dir) = DIR.get() else { return };
     loop {
         let (list, wanted) = {
@@ -316,5 +338,15 @@ mod tests {
         assert_eq!(tauri::async_runtime::block_on(pass(dir.path(), &wanted, 0, || false)).as_deref(), Some(NO_ROOM));
         assert_eq!(offline::files(dir.path()).len(), 1);
         servers::set_accounts(Vec::new());
+    }
+
+    #[test]
+    fn a_panic_in_a_pass_leaves_the_worker_free_to_start_again() {
+        worker().running = true;
+        let ended = std::panic::catch_unwind(|| {
+            let _resting = Resting;
+            panic!("a pass");
+        });
+        assert!(ended.is_err() && !worker().running);
     }
 }

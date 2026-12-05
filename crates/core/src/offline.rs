@@ -5,7 +5,7 @@
 
 use crate::server;
 use sha2::{Digest, Sha256};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{self, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -46,6 +46,11 @@ pub fn of_servers<'a>(items: &'a [String], keys: &[String]) -> Vec<(&'a str, &'a
 pub fn files(dir: &Path) -> Vec<(String, String)> {
     let names = |path: &Path| fs::read_dir(path).into_iter().flatten().flatten().filter_map(|entry| entry.file_name().into_string().ok()).collect::<Vec<_>>();
     names(dir).into_iter().filter(|folder| is_folder(folder)).flat_map(|folder| names(&dir.join(&folder)).into_iter().map(move |file| (folder.clone(), file))).collect()
+}
+
+/// Every whole copy by (server folder, copy name): the folder listed once, however many songs are asked about.
+pub fn copies(dir: &Path) -> HashMap<(String, String), PathBuf> {
+    files(dir).into_iter().filter_map(|(folder, file)| Some(((folder.clone(), copy_of(&file)?.to_string()), dir.join(folder).join(file)))).collect()
 }
 
 /// A song's whole copy, if there is one. `key`: a server folder (`is_folder`).
@@ -219,6 +224,10 @@ mod tests {
         finish(&odd, None).unwrap();
         assert_eq!(open(dir.path(), HOME, "2", 0).unwrap().content_type, "application/octet-stream");
         assert_eq!(files(dir.path()).len(), 2);
+        fs::write(part_path(dir.path(), HOME, "3"), b"x").unwrap();
+        let all = copies(dir.path());
+        assert!(all.len() == 2 && all.contains_key(&(HOME.to_string(), copy_name(HOME, "1"))), "a part is no copy");
+        fs::remove_file(part_path(dir.path(), HOME, "3")).unwrap();
         remove(dir.path(), &[files(dir.path())[0].clone()]);
         assert_eq!(files(dir.path()).len(), 1);
         remove_server(dir.path(), HOME);
