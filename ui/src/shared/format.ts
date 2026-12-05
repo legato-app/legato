@@ -17,11 +17,13 @@ export function timeAgo(at: number, now = Date.now()): string {
   return rtf.format(Math.round(min / 60 / 24), 'day')
 }
 
-/** 1.2 MB, 340 KB. */
+/** 1.2 GB, 1.2 MB, 340 KB. */
 export function formatBytes(n: number): string {
   if (n < 1024) return tr('{n} B', { n })
   if (n < 1024 * 1024) return tr('{n} KB', { n: Math.round(n / 1024) })
-  return tr('{n} MB', { n: (n / 1024 / 1024).toLocaleString(locale(), { maximumFractionDigits: 1, minimumFractionDigits: 1 }) })
+  const oneDecimal = (value: number) => value.toLocaleString(locale(), { maximumFractionDigits: 1, minimumFractionDigits: 1 })
+  if (n < 1024 ** 3) return tr('{n} MB', { n: oneDecimal(n / 1024 / 1024) })
+  return tr('{n} GB', { n: oneDecimal(n / 1024 ** 3) })
 }
 
 /** Thousands separator, the language's: 1,674 / 1 674. */
