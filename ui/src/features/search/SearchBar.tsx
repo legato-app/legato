@@ -249,6 +249,8 @@ export function SearchBar({ children }: { children?: ReactNode }) {
   // An empty field searching everywhere says lyrics can be searched, recent searches or none.
   const hint = !text && !scope
   const shown = open && (items.length > 0 || hint)
+  // The hint alone is no list: nothing to pick, to close first or to announce as one.
+  const listed = shown && items.length > 0
 
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -260,7 +262,7 @@ export function SearchBar({ children }: { children?: ReactNode }) {
       setActive((a) => (a + d < -1 ? items.length - 1 : a + d >= items.length ? -1 : a + d))
     } else if (e.key === 'Escape') {
       // List open: close it. Else, as before: empty the field and leave it.
-      if (shown) return close()
+      if (listed) return close()
       useStore.getState().setQuery('')
       e.currentTarget.blur()
     } else if (e.key === 'Backspace' && scope && !query && e.currentTarget.selectionStart === 0) {
@@ -297,7 +299,7 @@ export function SearchBar({ children }: { children?: ReactNode }) {
           ref={input}
           data-search
           role="combobox"
-          aria-expanded={shown}
+          aria-expanded={listed}
           aria-controls="search-list"
           aria-describedby={shown && hint ? 'search-hint' : undefined}
           aria-autocomplete="list"
@@ -333,7 +335,7 @@ export function SearchBar({ children }: { children?: ReactNode }) {
 
       {/* Every button in the list is type="button": a submit one would be what Enter "clicks". */}
       {shown && (
-        <div id="search-list" role="listbox" aria-label={tr('Search')} onMouseDown={(e) => e.preventDefault()} className="absolute inset-x-0 top-[calc(100%+6px)] z-50 flex max-h-[min(70vh,560px)] flex-col overflow-y-auto rounded-xl border border-line bg-panel py-2 shadow-[0_12px_32px_var(--shadow)]">
+        <div id="search-list" role={items.length ? 'listbox' : undefined} aria-label={items.length ? tr('Search') : undefined} onMouseDown={(e) => e.preventDefault()} className="absolute inset-x-0 top-[calc(100%+6px)] z-50 flex max-h-[min(70vh,560px)] flex-col overflow-y-auto rounded-xl border border-line bg-panel py-2 shadow-[0_12px_32px_var(--shadow)]">
           {sections.map((sec, si) => (
             <div key={si} className={si ? 'mt-1 border-t border-line-soft pt-1' : ''}>
               {sec.label && <p className="kicker flex items-center justify-between px-4 pt-2 pb-1">{sec.label}</p>}
