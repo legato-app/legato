@@ -314,7 +314,16 @@ batch: the five lines down to "Back in the app"; the others after it.
       First step done 2026-12-05: in `.ltheme`, an opaque PNG longer than 2560 px on a side is scaled down to it before
       the JPEG (a tiled background keeps its size); same format, an older Legato opens it. A JPEG longer than that is
       scaled down too, turned as its EXIF says; a color-profiled or tiled one, or a shorter one, stays byte for byte.
-      Not tried in the app. Left: WebP or AVIF, zstd.
+      Not tried in the app. Left: WebP or AVIF.
+      Measured 2026-12-05, no format change. zstd 22 against zlib 9 on the text part: dropped (16 presets 231 → 235
+      bytes; real CSS of 3 to 21 KB gains 0 to 3 %), not worth a file an older Legato can't open. Lossless WebP with the
+      `image` crate's encoder (the only mode it has) against PNG on two see-through pictures: a faded photo 1 763 →
+      1 774 KB, a rounded interface card 268 → 191 KB (-29 %). Every version that reads `.ltheme` takes a WebP picture
+      (`image_ext` sniffs it, read in the code, not tried). Next: a see-through PNG as lossless WebP, kept only when
+      smaller, never an animated or color-profiled one.
+      For the owner (a C encoder; Pillow's, quality not compared by eye): lossy WebP 85 on an opaque photo 90 KB against
+      171 KB in JPEG 85 (AVIF 75: 72 KB), on the two see-through ones 91 and 39 KB. libwebp's Windows module weighs
+      about 0.4 MB, AVIF's 7.9 MB (decoder included in both; what it would add to Legato is not measured).
 - Plugin manifest in TOML (the owner asked, left the choice to us): no. It is JSON already (`legato.manifest`, the older
   `plugin.json`), natural next to a JavaScript plugin, and both formats would have to be read for good.
 
