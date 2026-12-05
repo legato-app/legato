@@ -1,9 +1,12 @@
 # Weekly updates, grouped so a week is one pull request per ecosystem, not thirty.
 # Nothing here reaches master by itself: a merge is the owner's call, and every green push to master is a Beta release.
+# Pull requests land on `platforms`, the working branch, and go out with the next Beta; a security update still targets
+# master, and this file's groups and ignore rules no longer apply to it (GitHub's rule once `target-branch` is set).
 version: 2
 updates:
   - package-ecosystem: cargo
     directory: /
+    target-branch: platforms
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -28,6 +31,7 @@ updates:
 
   - package-ecosystem: npm
     directory: /
+    target-branch: platforms
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -43,6 +47,7 @@ updates:
 
   - package-ecosystem: npm
     directory: /site
+    target-branch: platforms
     schedule:
       interval: weekly
     open-pull-requests-limit: 2
@@ -58,6 +63,7 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
+    target-branch: platforms
     schedule:
       interval: weekly
     open-pull-requests-limit: 2
