@@ -309,7 +309,8 @@ batch: the five lines down to "Back in the app"; the others after it.
       owner, 2026-12-05: yes, and the device's own files too). The device's files are the phone's folder picker and the
       file sync's slice 3b. Plex stays out until its terms are read.
   - [x] 1 `S` Core (`crates/core/src/offline.rs`): copy names, what to fetch and remove, from lists of songs.
-  - [ ] 2 `S` Connectors: `download` for Subsonic and Jellyfin, a refusal in words, sizes.
+  - [x] 2 `S` Connectors: `download` for Subsonic and Jellyfin, a refusal in words, sizes. Jellyfin's
+        `Items/{id}/Download` and its policy checked on api.jellyfin.org (12.4.0). Never tried on a real server.
   - [ ] 3 `M` Shell: the worker, `Fetch::get` serves the copy first, sign-out and Storage remove them.
   - [ ] 4 `M` Interface: "Keep offline" on a playlist and an album, size asked first, marks, Settings › Storage.
 - [x] `S` Dragging an image from Discord shows a forbidden cursor on Windows: wry 0.57 accepts only real files. The

@@ -5,7 +5,7 @@
 //! plays back. Audio: `stream.view` as the server keeps it (raw), or its transcoding to MP3 at a max bit rate.
 
 pub use crate::servers::{Body, Streamed};
-use crate::servers::{COVER_SIZE, LIST_TIMEOUT, base_of, http, note, reach};
+use crate::servers::{COVER_SIZE, LIST_TIMEOUT, NO_DOWNLOADS, base_of, content_type, file_to_keep, http, note, reach};
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use md5::{Digest, Md5};
 use music_core::local::ReplayGain;
@@ -411,13 +411,52 @@ impl Subsonic {
         let params: Vec<(&str, &str)> = if transcode { vec![("id", item), ("format", "mp3"), ("maxBitRate", &rate)] } else { vec![("id", item), ("format", "raw")] };
         let res = self.http.get(self.url("stream", &params)?).header(reqwest::header::RANGE, format!("bytes={from}-")).send().await.map_err(reach)?;
         // A refusal comes as a Subsonic answer in JSON or XML, not audio.
-        let kind = res.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").to_ascii_lowercase();
+        let kind = content_type(&res);
         if res.status().is_success() && (kind.contains("json") || kind.contains("xml")) {
             let body = res.text().await.map_err(reach)?;
             answer(&body)?;
             bail!("Your music server sent no audio for this song");
         }
         Ok(Streamed::of(res))
+    }
+
+    /// A song's file as the server keeps it (`download`: the original, never transcoded), when the user's download
+    /// role allows it.
+    pub async fn download(&self, item: &str) -> Result<Streamed> {
+        let res = self.http.get(self.url("download", &[("id", item)])?).send().await.map_err(reach)?;
+        let kind = content_type(&res);
+        if kind.contains("json") || kind.contains("xml") {
+            let body = res.text().await.map_err(reach)?;
+            // Code 50 = not allowed; some say it in XML whatever was asked.
+            ensure!(!body.contains(r#"code="50""#), NO_DOWNLOADS);
+            if let Err(e) = answer(&body) {
+                ensure!(!e.to_string().starts_with("Your music server doesn't let this user"), NO_DOWNLOADS);
+                return Err(e);
+            }
+            bail!("Your music server sent no audio for this song");
+        }
+        file_to_keep(res)
+    }
+
+    /// The bytes of each song's file (`getSong`, a few at once), None for a song the server says nothing about.
+    pub async fn sizes(&self, items: &[String]) -> Result<Vec<Option<u64>>> {
+        let mut sizes = vec![None; items.len()];
+        for (chunk_at, chunk) in items.chunks(AT_ONCE).enumerate() {
+            let mut set = tokio::task::JoinSet::new();
+            for (i, item) in chunk.iter().enumerate() {
+                let (me, item, at) = (self.clone(), item.clone(), chunk_at * AT_ONCE + i);
+                set.spawn(async move { (at, me.call("getSong", &[("id", &item)], crate::linklist::REQUEST_TIMEOUT).await) });
+            }
+            for (at, answered) in set.join_all().await {
+                match answered {
+                    Ok(r) => sizes[at] = r.get("song").and_then(|s| s.get("size")).and_then(Value::as_u64),
+                    // A song gone is that song's; the server off or refusing is everyone's.
+                    Err(e) if e.to_string().starts_with("Your music server doesn't have this item") => {}
+                    Err(e) => return Err(e),
+                }
+            }
+        }
+        Ok(sizes)
     }
 }
 
@@ -674,6 +713,49 @@ mod tests {
         raw.assert_async().await;
         mp3.assert_async().await;
         refused.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn a_download_is_the_servers_file_or_a_refusal_in_words() {
+        let mut s = Server::new_async().await;
+        let file = s.mock("GET", "/rest/download.view").match_query(Matcher::AllOf(vec![signed("me"), Matcher::UrlEncoded("id".into(), "tr-1".into())])).with_header("content-type", "audio/flac").with_body(vec![1u8; 100]).create_async().await;
+        let said = |kind: &'static str, status: usize, body: String| (kind, status, body);
+        let json = |code: u32| format!(r#"{{"subsonic-response":{{"status":"failed","error":{{"code":{code},"message":"no"}}}}}}"#);
+        for (id, (kind, status, body)) in [
+            ("role", said("application/json", 200, json(50))),
+            ("xml", said("text/xml", 200, r#"<subsonic-response status="failed"><error code="50" message="no"/></subsonic-response>"#.into())),
+            ("forbidden", said("text/html", 403, "Forbidden".into())),
+            ("gone", said("application/json", 200, json(70))),
+            ("page", said("text/html", 200, "<html>Sign in to the Wi-Fi</html>".into())),
+        ] {
+            s.mock("GET", "/rest/download.view").match_query(Matcher::UrlEncoded("id".into(), id.into())).with_status(status).with_header("content-type", kind).with_body(body).create_async().await;
+        }
+        let sub = Subsonic::new(&s.url(), "me", "pw");
+        let mut got = sub.download("tr-1").await.unwrap();
+        let mut bytes = 0;
+        while let Some(chunk) = got.body.chunk().await.unwrap() {
+            bytes += chunk.len();
+        }
+        assert_eq!((bytes, got.content_type.as_deref()), (100, Some("audio/flac")));
+        file.assert_async().await;
+        for (id, words) in [("role", NO_DOWNLOADS), ("xml", NO_DOWNLOADS), ("forbidden", NO_DOWNLOADS), ("gone", "Your music server doesn't have this item"), ("page", "Your music server sent no audio")] {
+            let said = sub.download(id).await.err().unwrap().to_string();
+            assert!(said.starts_with(words), "{id}: {said}");
+        }
+    }
+
+    #[tokio::test]
+    async fn sizes_come_song_by_song_in_the_order_asked() {
+        let mut s = Server::new_async().await;
+        s.mock("GET", "/rest/getSong.view").match_query(Matcher::UrlEncoded("id".into(), "tr-1".into())).with_body(ok(&format!(r#","song":{SONG}"#))).create_async().await;
+        s.mock("GET", "/rest/getSong.view").match_query(Matcher::UrlEncoded("id".into(), "gone".into())).with_body(r#"{"subsonic-response":{"status":"failed","error":{"code":70,"message":"Song not found"}}}"#).create_async().await;
+        let sub = Subsonic::new(&s.url(), "me", "pw");
+        // More than are asked at once, so that the order holds across the groups.
+        let items: Vec<String> = (0..AT_ONCE + 2).map(|i| if i == 1 { "gone".into() } else { "tr-1".into() }).collect();
+        let sizes = sub.sizes(&items).await.unwrap();
+        assert_eq!(sizes.len(), items.len());
+        assert!(sizes.iter().enumerate().all(|(i, size)| *size == (i != 1).then_some(5_000_000)), "{sizes:?}");
+        assert!(Subsonic::new("http://127.0.0.1:9", "me", "pw").sizes(&items).await.is_err());
     }
 
     #[tokio::test]

@@ -6,7 +6,7 @@ use crate::art::Signed;
 use crate::jellyfin::Jellyfin;
 use crate::plex::Plex;
 use crate::subsonic::Subsonic;
-use anyhow::{Result, anyhow};
+use anyhow::{Result, anyhow, ensure};
 use music_core::model::{PlaylistRead, PlaylistRef, Track};
 use music_core::server::{self, Account, Kind};
 use std::time::Duration;
@@ -64,6 +64,25 @@ impl Body {
     pub async fn chunk(&mut self) -> Result<Option<Vec<u8>>> {
         Ok(self.0.chunk().await.map_err(|e| anyhow!("{}", e.without_url()))?.map(|b| b.to_vec()))
     }
+}
+
+/// The server's own setting forbids downloads (Subsonic's download role, Jellyfin's media downloading).
+pub const NO_DOWNLOADS: &str = "Your music server doesn't allow keeping songs on this device";
+
+/// A header's content type, lowercase ("" without one).
+pub(crate) fn content_type(res: &reqwest::Response) -> String {
+    res.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").to_ascii_lowercase()
+}
+
+/// A download's answer as a file to keep: a refusal in words, and a page or a message is never saved as a song.
+pub(crate) fn file_to_keep(res: reqwest::Response) -> Result<Streamed> {
+    ensure!(res.status() != reqwest::StatusCode::FORBIDDEN, NO_DOWNLOADS);
+    if let Some(e) = refusal(res.status()) {
+        return Err(e);
+    }
+    let kind = content_type(&res);
+    ensure!(!kind.starts_with("text/") && !kind.contains("json") && !kind.contains("xml"), "Your music server sent no audio for this song");
+    Ok(Streamed::of(res))
 }
 
 /// Network failures in words (English, `shared/errors.ts` maps them).
@@ -313,6 +332,24 @@ impl Conn {
             Self::Subsonic(s) => s.stream(item, from, transcode).await,
             Self::Jellyfin(j) => j.stream(item, from, transcode).await,
             Self::Plex(p) => p.stream(item, from, transcode).await,
+        }
+    }
+
+    /// A song's file as the server keeps it, whole, to keep on this device. Plex: not offered, its terms unread.
+    pub async fn download(&self, item: &str) -> Result<Streamed> {
+        match self {
+            Self::Subsonic(s) => s.download(item).await,
+            Self::Jellyfin(j) => j.download(item).await,
+            Self::Plex(_) => Err(anyhow!(NO_DOWNLOADS)),
+        }
+    }
+
+    /// The bytes of each song's file, in the order asked; None where the server doesn't say.
+    pub async fn sizes(&self, items: &[String]) -> Result<Vec<Option<u64>>> {
+        match self {
+            Self::Subsonic(s) => s.sizes(items).await,
+            Self::Jellyfin(j) => j.sizes(items).await,
+            Self::Plex(_) => Err(anyhow!(NO_DOWNLOADS)),
         }
     }
 

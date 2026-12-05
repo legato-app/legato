@@ -681,7 +681,7 @@ impl PlayerFetch for Fetch {
 fn kind_of(said: &str) -> io::ErrorKind {
     if said.starts_with("Your music server doesn't have this item") || said.starts_with("Your music server sent no audio") {
         io::ErrorKind::NotFound
-    } else if said.starts_with("Your music server refused the sign-in") || said.starts_with("Your music server no longer accepts") || said.starts_with("Your music server doesn't take") {
+    } else if said.starts_with("Your music server refused the sign-in") || said.starts_with("Your music server no longer accepts") || said.starts_with("Your music server doesn't take") || said.starts_with("Your music server doesn't allow") {
         io::ErrorKind::PermissionDenied
     } else if said.starts_with("Your music server doesn't answer") || said.starts_with("Your music server's certificate") || said.starts_with("That address isn't a") {
         io::ErrorKind::NotConnected
@@ -727,6 +727,7 @@ mod tests {
         assert!(down("Your music server's certificate isn't trusted (a self-signed one?): …"));
         assert!(down("Your music server no longer accepts this sign-in: sign in again in Settings › Accounts"));
         assert!(down("That address isn't a Jellyfin server: check it"));
+        assert!(down("Your music server doesn't allow keeping songs on this device"));
         assert!(!down("Your music server sent a format Legato can't play"));
         assert!(!down("Your music server doesn't have this item (Song not found)"));
         assert!(!down("Your music server sent no audio for this song"));

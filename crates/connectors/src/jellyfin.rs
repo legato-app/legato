@@ -7,7 +7,7 @@
 
 use crate::art::Signed;
 use crate::linklist::REQUEST_TIMEOUT;
-use crate::servers::{COVER_SIZE, LIST_TIMEOUT, Read, Streamed, base_of, http, note, random_id, reach, refusal, safe_id};
+use crate::servers::{COVER_SIZE, LIST_TIMEOUT, Read, Streamed, base_of, file_to_keep, http, note, random_id, reach, refusal, safe_id};
 use anyhow::{Result, anyhow, bail};
 use music_core::local::ReplayGain;
 use music_core::lyrics::{self, Record};
@@ -361,6 +361,30 @@ impl Jellyfin {
         Ok(Streamed::of(res))
     }
 
+    /// A song's file as the server keeps it (`Items/{id}/Download`, api.jellyfin.org read 2026-12-05), when the user's
+    /// policy allows media downloading (`EnableContentDownloading`, else 403). Never `/File`, which skips that policy.
+    pub async fn download(&self, item: &str) -> Result<Streamed> {
+        let path = format!("/Items/{}/Download", Self::item(item)?);
+        file_to_keep(self.http.get(self.url(&path, &[])?).header(AUTHORIZATION, self.header()).send().await.map_err(reach)?)
+    }
+
+    /// The bytes of each song's file (its first media source), None where the server doesn't say.
+    pub async fn sizes(&self, items: &[String]) -> Result<Vec<Option<u64>>> {
+        let ids: Vec<&str> = items.iter().map(String::as_str).filter(|id| safe_id(id)).collect();
+        let mut sizes = std::collections::HashMap::new();
+        // A hundred at a time: they travel in the address.
+        for chunk in ids.chunks(100) {
+            let v = self.get("/Items", &[("userId", &self.user_id), ("ids", &chunk.join(",")), ("fields", "MediaSources")], LIST_TIMEOUT).await?;
+            for song in self::items(&v) {
+                let size = song.get("MediaSources").and_then(|sources| sources.get(0)).and_then(|source| source.get("Size")).and_then(Value::as_u64);
+                if let (Some(id), Some(size)) = (text(&song, "Id"), size) {
+                    sizes.insert(id, size);
+                }
+            }
+        }
+        Ok(items.iter().map(|id| sizes.get(id).copied()).collect())
+    }
+
     /// Sign out: the token ends on the server too.
     pub async fn sign_out(&self) -> Result<()> {
         self.send(Method::POST, "/Sessions/Logout", &[], None, REQUEST_TIMEOUT).await.map(|_| ())
@@ -510,6 +534,33 @@ mod tests {
         for m in [fav, unfav, start, stop, played, out] {
             m.assert_async().await;
         }
+    }
+
+    #[tokio::test]
+    async fn a_download_is_the_servers_file_or_a_refusal_in_words() {
+        let mut s = Server::new_async().await;
+        let file = s.mock("GET", "/Items/a1b2/Download").match_header("authorization", signed()).with_header("content-type", "audio/flac").with_body(vec![1u8; 100]).create_async().await;
+        s.mock("GET", "/Items/no/Download").with_status(403).create_async().await;
+        let j = Jellyfin::from_account(&account(&s.url()));
+        let mut got = j.download("a1b2").await.unwrap();
+        let mut bytes = 0;
+        while let Some(chunk) = got.body.chunk().await.unwrap() {
+            bytes += chunk.len();
+        }
+        assert_eq!(bytes, 100);
+        file.assert_async().await;
+        assert_eq!(j.download("no").await.err().unwrap().to_string(), crate::servers::NO_DOWNLOADS);
+        assert!(j.download("../../x").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn sizes_come_in_one_call_in_the_order_asked() {
+        let mut s = Server::new_async().await;
+        let m = s.mock("GET", "/Items").match_query(Matcher::AllOf(vec![Matcher::UrlEncoded("ids".into(), "a1b2,c3d4".into()), Matcher::UrlEncoded("fields".into(), "MediaSources".into()), Matcher::UrlEncoded("userId".into(), "u1".into())])).with_body(r#"{"Items":[{"Id":"c3d4","MediaSources":[{"Size":7}]},{"Id":"a1b2","MediaSources":[{"Size":5000000}]}]}"#).create_async().await;
+        let j = Jellyfin::from_account(&account(&s.url()));
+        let asked = ["a1b2".to_string(), "../x".to_string(), "c3d4".to_string()];
+        assert_eq!(j.sizes(&asked).await.unwrap(), [Some(5_000_000), None, Some(7)]);
+        m.assert_async().await;
     }
 
     #[tokio::test]
