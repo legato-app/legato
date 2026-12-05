@@ -12,6 +12,7 @@ import { note } from '../../shared/diag'
 import { phoneApp } from '../../shared/platform'
 import { notifyError } from '../../app/notifyError'
 import { releasePage } from '../../shared/links'
+import { sampling } from '../player/sample'
 
 /** What the background updater is doing (Settings › About). */
 export const useUpdate = create<{ status: UpdateStatus | null }>(() => ({ status: null }))
@@ -151,7 +152,8 @@ export function startUpdates(): () => void {
  * meanwhile (the installer asks first, and may be cancelled). Returns cleanup. */
 function startPhone(): () => void {
   onSongEnd(() => {
-    if (!atEnd) return false
+    // A sample's end is no song's: the session saved would be the sample.
+    if (!atEnd || sampling()) return false
     atEnd = false
     note('update', 'between two songs: Android’s installer opens')
     // After the step: the session saved is the next song's.
@@ -186,7 +188,8 @@ function startInstalling(): () => void {
   })
   const look = setInterval(() => {
     const ready = useUpdate.getState().status?.state === 'ready'
-    if (!ready || !useSettings.getState().settings.autoUpdate) return
+    // Nor while a sample plays: the session saved would be the sample.
+    if (!ready || !useSettings.getState().settings.autoUpdate || sampling()) return
     if (quietNow(Date.now(), { playing: usePlayer.getState().playing, lastSound, lastInput })) void installUpdate()
   }, LOOK_EVERY)
   return () => {

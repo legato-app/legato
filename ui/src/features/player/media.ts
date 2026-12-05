@@ -1,8 +1,8 @@
 import { listen } from '@tauri-apps/api/event'
 import { api, type LibraryTrack, type MediaNow } from '../../shared/api'
 import { sizedArt, trackArt } from '../../shared/art'
-import { useBlind } from '../blind/blindOpen'
 import { nowTrack, type NowPlaying, usePlayer } from './store'
+import { sampling, useSample } from './sample'
 
 /** Windows media panel / tray payload. Library row gives album and cover. */
 export function mediaNow(now: NowPlaying | undefined, playing: boolean, track?: LibraryTrack, positionMs = 0, durationMs: number | null = null): MediaNow | null {
@@ -122,12 +122,12 @@ export function startMedia(): () => void {
   const phone = (window as unknown as { LegatoMedia?: PhoneBridge }).LegatoMedia
   let last: Pushed | null = null
   let lastTrack: number | undefined
-  // The widget's queue follows the list, its order and the song, not the position (a blind test shows nothing).
+  // The widget's queue follows the list, its order and the song, not the position (a sample shows nothing).
   const askedThumbs = new Set<number>()
   const sendQueue = () => {
     if (!phone) return
     const s = usePlayer.getState()
-    if (useBlind.getState().open) return void phone.postMessage('{"queue":[]}')
+    if (sampling()) return void phone.postMessage('{"queue":[]}')
     phone.postMessage(phoneQueue(s.list, s.order, s.index))
     // The first rows' covers, once per song (kept natively by id), small: the widget draws them 40 dp wide.
     if (askedThumbs.size > 200) askedThumbs.clear()
@@ -138,8 +138,8 @@ export function startMedia(): () => void {
   }
   const push = () => {
     const { playing, positionMs, durationMs } = usePlayer.getState()
-    // A blind test: Windows' media panel and the phone's notification would give the song away.
-    const now = useBlind.getState().open ? undefined : usePlayer.getState().now
+    // A sample: Windows' media panel and the phone's notification would give a blind test's song away.
+    const now = sampling() ? undefined : usePlayer.getState().now
     const track = now && nowTrack()
     const info = mediaNow(now, playing, track, positionMs, durationMs)
     const at = Date.now()
@@ -170,13 +170,13 @@ export function startMedia(): () => void {
     if (s.list !== prev.list || s.order !== prev.order || s.index !== prev.index) sendQueue()
     if (s.now !== prev.now || s.playing !== prev.playing || s.positionMs !== prev.positionMs || s.durationMs !== prev.durationMs) push()
   })
-  const offBlind = useBlind.subscribe(push)
+  const offBlind = useSample.subscribe(push)
   const run = (action: ReturnType<typeof keyAction>) => {
     const p = usePlayer.getState()
     if (action === 'like') {
-      // The heart of what plays (the Stream Deck's key); never during a blind test, its song is hidden.
+      // The heart of what plays (the Stream Deck's key); never a sample's song (a blind test's is hidden).
       const t = nowTrack()
-      if (t && !useBlind.getState().open) void import('./like').then((m) => m.toggleLike(t))
+      if (t && !sampling()) void import('./like').then((m) => m.toggleLike(t))
     } else if (action === 'toggle') p.toggle()
     else if (action) p.step(action === 'next' ? 1 : -1)
   }
@@ -196,7 +196,7 @@ export function startMedia(): () => void {
         if (p.now) p.seek(b.seek)
       } else if ('play' in b) {
         // A row of the queue widget: only a song still at that place.
-        if (p.list[b.play] && !useBlind.getState().open) void p.playAt(b.play)
+        if (p.list[b.play] && !sampling()) void p.playAt(b.play)
       } else {
         run(keyAction(b.key, p.playing))
       }

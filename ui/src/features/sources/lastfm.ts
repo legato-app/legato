@@ -2,10 +2,10 @@ import { create } from 'zustand'
 import { useStore } from '../../app/store'
 import { api, type LastfmStatus } from '../../shared/api'
 import { scrobbles, toScrobble } from './lastfmRules'
-import { useBlind } from '../blind/blindOpen'
 import { onListenEnd } from '../player/listens'
 import { usePlayer } from '../player/store'
 import { notifyError } from '../../app/notifyError'
+import { sampling } from '../player/sample'
 
 /** Last.fm account state (Settings › Accounts). */
 export const useLastfm = create<LastfmStatus & { refresh: () => Promise<void> }>((set) => ({
@@ -34,8 +34,8 @@ export function startLastfm() {
     if (!s.playing || id === undefined || id === last) return
     last = id
     const t = trackOf(id)
-    // Not a blind test’s song: the profile would name it.
-    if (on() && t && !useBlind.getState().open) void api.lastfmNowPlaying(toScrobble(t, Math.floor(Date.now() / 1000))).catch(() => {})
+    // Not a sample (blind test, recap): the profile would name it.
+    if (on() && t && !sampling()) void api.lastfmNowPlaying(toScrobble(t, Math.floor(Date.now() / 1000))).catch(() => {})
   })
   return () => {
     off()

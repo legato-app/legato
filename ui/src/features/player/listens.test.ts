@@ -3,6 +3,7 @@ import { api } from '../../shared/api'
 import { closeBlind, openBlind } from '../blind/blindOpen'
 import { playSource } from './fromLabel'
 import { endListen, onListenEnd, progress, session, startListen, toPlay } from './listens'
+import { useSample } from './sample'
 
 vi.mock('@tauri-apps/api/core', () => ({ convertFileSrc: (p: string) => p, invoke: vi.fn(async () => undefined) }))
 
@@ -38,6 +39,17 @@ it('keeps a playlist by its id, a list by its name, the rest by kind alone', () 
   expect(playSource('album', 'Harbour', undefined)).toEqual({ fromKind: 'album', fromName: 'Harbour' })
   expect(playSource('dj', 'Auto-DJ', undefined)).toEqual({ fromKind: 'dj' })
   expect(playSource(undefined, undefined, undefined)).toEqual({})
+})
+
+it('the recap’s song is never a play', () => {
+  const record = vi.spyOn(api, 'recordPlay')
+  record.mockClear()
+  useSample.setState({ by: 'recap' })
+  startListen(23, 200_000)
+  progress(4000)
+  useSample.setState({ by: null })
+  endListen(false)
+  expect(record).not.toHaveBeenCalled()
 })
 
 it('a blind test’s snippets are never plays, the song heard before it still is', () => {

@@ -2230,6 +2230,8 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
     in the web demo, not in the app nor on a phone.
   - 12 `S` [x] Auto-advance, the owner's way (2026-12-05): a click pauses on a PC, the story waits while the window
     has lost focus (`slideClick`, `recapClock.ts`).
+  - 13 `S` [x] One sample gate for the blind test and the recap's sound (`player/sample.ts`): no listen, no scrobble,
+    nothing of the song outside the player, no update at a quiet moment while it plays.
 - [x] `M` Whole-app security pass (for Opus): read-only pass done 2026-11-28, fixes landed; details in the owner's private notes. Not tried for real.
 - [ ] `S` Signed-out YouTube search: check it on the owner's PC; if it still fails, read the error under the search.
 - [ ] `S` Settings labels: review the descriptions' length and read the labels in the app in every language; the JSX per group is optional.

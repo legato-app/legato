@@ -1,7 +1,6 @@
 import { create } from 'zustand'
 import { useStore } from '../../app/store'
 import { api, type PluginCall, type PluginInfo } from '../../shared/api'
-import { useBlind } from '../blind/blindOpen'
 import { tr } from '../../shared/i18n/i18n'
 import { setEffects, useEditor } from '../editor/editor'
 import { cleanEffects } from '../player/effects'
@@ -11,6 +10,7 @@ import { cleanLookName, cleanOps } from './drawList'
 import { cleanCommand, cleanCss, cleanTree, type PanelNode, type PluginCommand } from './panel'
 import { usePluginViz } from './pluginViz'
 import { pluginQueue, pluginTrack } from './shapes'
+import { sampling, useSample } from '../player/sample'
 
 /**
  * Plugins in the interface: installed list, what each running one added (menu items, panel, style), and the calls
@@ -180,14 +180,15 @@ export function startPlugins(): () => void {
   const offEnded = onListenEnd((play) => tell('ended', { trackId: play.trackId, listenedMs: play.listenedMs, completed: play.completed }))
   const seeked = (ms: number) => tell('seek', { positionMs: Math.max(0, Math.round(ms)) })
   seekListeners.add(seeked)
-  // A blind test: Rust holds back what plays; once it closes, plugins are told how the player stands.
-  void api.pluginQuiz(useBlind.getState().open).catch(() => {})
-  const offQuiz = useBlind.subscribe((quiz, before) => {
-    if (quiz.open === before.open) return
+  // A sample (blind test, recap's song): Rust holds back what plays; once it ends, plugins are told how the player stands.
+  void api.pluginQuiz(sampling()).catch(() => {})
+  const offQuiz = useSample.subscribe((sample, before) => {
+    const quiz = sample.by !== null
+    if (quiz === (before.by !== null)) return
     // Said before the gate closes: what showed the song playing (a Discord presence) stops.
-    if (quiz.open) tell('playing', false)
-    void api.pluginQuiz(quiz.open).catch(() => {})
-    if (quiz.open) return
+    if (quiz) tell('playing', false)
+    void api.pluginQuiz(quiz).catch(() => {})
+    if (quiz) return
     const { playing, list, order, index } = usePlayer.getState()
     tell('track', nowTrack())
     tell('playing', playing)

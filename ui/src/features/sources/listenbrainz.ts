@@ -2,10 +2,10 @@ import { create } from 'zustand'
 import { useStore } from '../../app/store'
 import { api, type ListenbrainzStatus } from '../../shared/api'
 import { counts, toListen, type PlayedFrom } from './listenbrainzRules'
-import { useBlind } from '../blind/blindOpen'
 import { onListenEnd } from '../player/listens'
 import { usePlayer } from '../player/store'
 import { notifyError } from '../../app/notifyError'
+import { sampling } from '../player/sample'
 
 /** ListenBrainz account state (Settings › Accounts). */
 export const useListenbrainz = create<ListenbrainzStatus & { refresh: () => Promise<void> }>((set) => ({
@@ -39,8 +39,8 @@ export function startListenbrainz() {
     from.set(id, { via: s.now.via, youtubeId: s.now.youtubeId })
     if (from.size > 8) from.delete(from.keys().next().value!)
     const t = trackOf(id)
-    // Not a blind test’s song: the profile would name it.
-    if (on() && t && !useBlind.getState().open) void api.listenbrainzNowPlaying(toListen(t, Math.floor(Date.now() / 1000), from.get(id))).catch(() => {})
+    // Not a sample (blind test, recap): the profile would name it.
+    if (on() && t && !sampling()) void api.listenbrainzNowPlaying(toListen(t, Math.floor(Date.now() / 1000), from.get(id))).catch(() => {})
   })
   return () => {
     off()

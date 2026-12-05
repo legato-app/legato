@@ -1,7 +1,7 @@
 import { api, type Play } from '../../shared/api'
-import { useBlind } from '../blind/blindOpen'
 import type { PlaySource } from './fromLabel'
 import { usePickWhy } from './pickWhyStore'
+import { sampling } from './sample'
 
 /** Current listen, reported once when it ends (feeds mixes). */
 interface Listen {
@@ -14,7 +14,7 @@ interface Listen {
   durationMs: number | null
   /** A catalog song (a radio's, a search's): its verdict counts for this session only, it has no stored play. */
   remote?: boolean
-  /** A blind test's snippet: no play, no verdict, wherever it ends. */
+  /** A sample (`sample.ts`): no play, no verdict, wherever it ends. */
   quiz?: boolean
   /** Asks where the queue was started, once the song is first heard: a radio or a mix names itself just after it starts. */
   source?: () => PlaySource
@@ -82,7 +82,7 @@ export function endListen(ended: boolean) {
 /** Ends the previous listen (not completed), starts one for `trackId` (none = dropped file, untracked; `remote`: a catalog song). */
 export function startListen(trackId: number | undefined, durationMs: number | null, remote = false, source?: () => PlaySource) {
   endListen(false)
-  if (trackId !== undefined) cur = { trackId, startedAt: Math.floor(Date.now() / 1000), heardMs: 0, lastMs: 0, durationMs, remote, quiz: useBlind.getState().open, source }
+  if (trackId !== undefined) cur = { trackId, startedAt: Math.floor(Date.now() / 1000), heardMs: 0, lastMs: 0, durationMs, remote, quiz: sampling(), source }
 }
 
 export function progress(positionMs: number, durationMs?: number | null) {
