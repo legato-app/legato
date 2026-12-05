@@ -10,13 +10,13 @@ changes; older versions are in git. Updated 2026-12-05.
 - **Beta v1.2.760** (2026-12-03, from `a821f7bb`, tag `v1.2.760`) is on `origin/master`. `check`, `release`, `pages`
   and CodeQL are green on `a821f7bb`.
 - **Not pushed**: the local commits above `a821f7bb` on `platforms` (`git log a821f7bb..platforms`). None is in a
-  release. Opus reviewed up to `75035fbc` (all GO, read and targeted tests, not run in the app). Batch 6
-  (`ed940f0f` to `fde0b469`) is being reviewed.
+  release. Opus reviewed up to `04e9723a` (batches 6 and 7, all GO, read and targeted tests, not run in the app).
+  Batch 8 (`ba6e6e3e` to `c9a0742d`) is being reviewed.
 - **Not tried**: nothing of these commits in the running app or on a phone. No real speaker, TV or music server; no
-  real audio device plugged in; no native reader for Arabic or Hebrew, and Hebrew not seen on every surface. No older
-  Legato has opened a WebP theme (read in the code only). The Spotify retirement never against a real keychain: the
-  next `pnpm dev` clears the dev profile's Spotify key, for the owner to watch. Android, Linux and Lite builds are not
-  made.
+  real audio device plugged in; no native reader for Arabic or Hebrew, Hebrew not seen on every surface;
+  picture-in-picture not looked at. No older Legato has opened a WebP theme (read in the code only). The Spotify
+  retirement never against a real keychain: the next `pnpm dev` clears the dev profile's Spotify key, for the owner
+  to watch. Android, Linux and Lite builds are not made.
 - **Recap as a story** (plan-v2, `L`, ticked): eleven slices, `882986a0` to `4ee671f8`, all in `ui/`. Seen in the web
   demo only. Its departures from `docs/design.md` and three open choices wait for the owner's word.
 - **Local, in those commits**: the Local files PC half (`8af89394`); the shared-playlist password (`ed506a05`,
@@ -37,11 +37,17 @@ changes; older versions are in git. Updated 2026-12-05.
   session, and follows the speaker, the queue going on for local files. `90537ecc`: an end said late is seen, and
   another speaker picked stops the first. `cde3cbac`, `a8d265de`: a music server's song can be cast, relayed by this
   PC (the server's address and sign-in never reach the speaker). Not tried with a real speaker or TV.
-- **Batches 5 and 6** (local): a removed song's resume point and book speed are forgotten (`6b4bc144`); right-to-left
-  (`5f1b3e2f`, `dea013dd`, `08be2ad0`, `aeacb08d`: styles mirrored, the player's pages follow the direction, file
-  extensions keep their dot in Arabic and Hebrew sentences); dates and numbers in the app's language (`07763627`); a
-  see-through PNG in a small theme file travels as lossless WebP (`ed940f0f`), zstd dropped after measuring
-  (`75035fbc`); the output list follows devices plugged in or out (`fde0b469`). Not tried in the app.
+- **Batches 5 to 8** (local): a removed song's resume point and book speed are forgotten (`6b4bc144`); dates and
+  numbers in the app's language (`07763627`); a see-through PNG in a small theme file travels as lossless WebP
+  (`ed940f0f`), zstd dropped after measuring (`75035fbc`); the output list follows devices plugged in or out
+  (`fde0b469`), and a failed listen is tried again (`58afda27`); the Radial ring on a computer ticked on the website
+  demo (`04e9723a`). Not tried in the app.
+- **Right-to-left** (local, `5f1b3e2f`, `dea013dd`, `08be2ad0`, `aeacb08d`, `98f43c00`, `ba6e6e3e`, `a7404153`,
+  `a85d94cb`, `4ec2daae`): styles mirrored; the player's pages follow the direction; lyrics and picture-in-picture's
+  sung line lay out in the song's own direction; karaoke's timing offset stays left to right; file extensions keep
+  their dot; the language list opens upwards when there is no room under it. Seen in the website demo at 1280×800 and
+  400 px, in Arabic and Hebrew. Known: the two arrows of Karaoke's key hint swap places. Tailwind's `rtl:` follows the
+  page, not a `dir` island (`3888b67b`). Not seen: picture-in-picture, the installed app, a native reader.
 - **Brand**: a new logo is explored in Figma only; nothing in the repo changes until the owner gives an opinion.
 - **Stable v1.2.629** (2026-11-29, tag on `436dd094`); its Beta is the same code. The owner waived gate items 4 and 7.
 - **In Beta v1.2.760**: the three batches of the owner's 2026-11-30 list (`4af578c4` to `aa24c1a6`, reviewed GO and
@@ -80,7 +86,10 @@ changes; older versions are in git. Updated 2026-12-05.
   `01b15f8a`).
 
 ## Next, in order
-0. **Opus reviews batch 6** (`ed940f0f` to `fde0b469`), then the owner's word on the push of the local commits.
+Open defect, first: **Now Playing overlap on a short window** (plan-v2, `S`). The visualizer strip and the words
+column run over the seek bar below a window height of about 600 px, at the app's minimum too. No code yet: a layout
+choice comes first; the figures are in the plan line.
+0. **Opus reviews batch 8** (`ba6e6e3e` to `c9a0742d`), then the owner's word on the push of the local commits.
 1. **File sync, the phone**: slice 3b (MediaStore, service, switch, texts, privacy row) and the interface adapter
    from if-addrs; both wait for the owner's phone.
 2. **Local files, the phone half** (`M`, plan-v2:123): Android's own folder picker, several folders, an SD card too.
