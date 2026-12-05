@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useStore } from '../../app/store'
 import { api, type Mix } from '../../shared/api'
+import { waitFailed } from '../../shared/loadTimes'
 
 // Apart from the page: library pages need it at launch, the page loads on its first visit.
 
@@ -14,6 +15,7 @@ export function useMixes() {
         .mixes()
         .then(setMixes)
         .catch((e) => {
+          waitFailed('mixes')
           setFailed(true)
           useStore.setState({ error: String(e) })
         }),

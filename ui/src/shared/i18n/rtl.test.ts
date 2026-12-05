@@ -43,6 +43,8 @@ const KEPT_STYLES: Record<string, string[]> = {
   'features/settings/LanguagePicker.tsx': ['left: at.x'],
   'features/settings/LookPicker.tsx': ['left: at.x'],
   'shared/ui/ContextMenu.tsx': ['el.style.left ='],
+  // A copy laid exactly over a box measured on screen.
+  'shared/ui/LoadingMark.tsx': ['left: `${left}px`'],
   // Reactions floating at scattered places: no side to speak of.
   'features/rooms/RoomPill.tsx': ['room-float'],
   // A progress bar drawn small: a time axis.

@@ -6,6 +6,7 @@ import { api, type LibraryHealth, type LibraryTrack } from '../../shared/api'
 import { tr, trn } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
+import { waitFailed } from '../../shared/loadTimes'
 import { LedChip, RoundButton } from '../../shared/ui/controls'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { brokenVideos, forgetBroken } from './broken'
@@ -32,7 +33,7 @@ export function HealthView() {
     api
       .libraryHealth()
       .then((h) => live && setScan(h))
-      .catch(() => live && setScan({ gone: [], noCover: [] }))
+      .catch(() => (waitFailed('health'), live && setScan({ gone: [], noCover: [] })))
     return () => {
       live = false
     }
@@ -91,7 +92,7 @@ export function HealthView() {
             </>
           )
         }
-        empty={scan ? <p className="text-base text-ink">{tr('Nothing to fix')}</p> : <LoadingMark />}
+        empty={scan ? <p className="text-base text-ink">{tr('Nothing to fix')}</p> : <LoadingMark kind="health" />}
       />
     </>
   )

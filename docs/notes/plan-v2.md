@@ -20,6 +20,10 @@ the order; a line leaves only when it ships or the user drops it.
       vif »): the main page area while a page's code or data loads (library's first read, a playlist, mixes, history,
       stats, health, search, an artist not in the library, the lyrics panel), after 0.2 s. Seen moving in the site's demo,
       not in the real app. Home keeps its own skeletons (the owner may choose the mark there).
+- [x] The loading mark paces itself on measured load times (the owner, 2026-12-05: « des fois ça load trop vite, du coup
+      le logo ne load que le bas et disparaît d'un coup. Note les temps de load et fais une moyenne à chaque fois, comme
+      ça l'animation se fait vite, ou alors si tu sais que ça load trop vite tu mets pas l'anim »). Checked by its
+      numbers in the web demo, not watched in the app.
 - [x] The new logo, Tilted, adopted (the owner, 2026-12-05: yes, with the tile): app, Windows, macOS file, Android,
       website, `docs/design.md` › Logo. Not seen on a real taskbar or phone. Left: the website's rendered pictures
       (landing videos, the Blender scene `scripts/landing/scene.py`) still show the old L.

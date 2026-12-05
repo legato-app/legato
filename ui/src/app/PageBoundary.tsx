@@ -2,6 +2,7 @@ import { Component, type ErrorInfo, type ReactNode, Suspense } from 'react'
 import { Button } from '../shared/ui/Button'
 import { describe, frames, report } from '../shared/diag'
 import { tr } from '../shared/i18n/i18n'
+import { waitFailed } from '../shared/loadTimes'
 
 /**
  * Around a lazy page: waiting (Suspense) and a page chunk that failed to load. Only this spot shows the failure, the
@@ -16,6 +17,7 @@ export class PageBoundary extends Component<{ children: ReactNode; fallback?: Re
   }
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
+    waitFailed()
     const said = describe(error, 'A page failed to load')
     report('warn', 'ui', said.message + frames(info.componentStack), said.detail)
   }

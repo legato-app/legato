@@ -10,6 +10,7 @@ import { usePhone } from '../../shared/phone'
 import { onMenu } from '../../shared/ui/ContextMenu'
 import { Cover } from '../../shared/ui/Cover'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
+import { waitFailed } from '../../shared/loadTimes'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { navMenu, trackMenu } from '../menus'
 import { playContext } from '../player/fromLabel'
@@ -62,6 +63,7 @@ export function HistoryView() {
           },
           (e: unknown) => {
             if (!wanted()) return
+            waitFailed('history')
             setMore(false)
             useStore.setState({ error: String(e) })
           },
@@ -119,7 +121,7 @@ export function HistoryView() {
     return (
       <>
         {header}
-        <LoadingMark />
+        <LoadingMark kind="history" />
       </>
     )
   return (

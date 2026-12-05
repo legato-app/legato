@@ -448,7 +448,7 @@ export function PlaylistView({ id }: { id: number }) {
       <HiddenVideos tracks={hidden} />
       <HiddenExplicit tracks={filterTracks(clean.hidden, query, 'all')} />
       {sharing && <SharePanel id={id} name={playlist.name} onClose={closeShare} />}
-      <TrackTable tracks={shown} sort={playlistSort} onSort={setPlaylistSort} empty={playlistReading ? <LoadingMark /> : playlist.custom ? tr('Empty playlist: add songs below, or from Songs with the “Add to playlist” button.') : tr('No songs.')} editId={playlist.custom && !query && playlistSort === 'manual' && !clean.hidden.length ? id : undefined} footer={playlist.custom && <SongsThatFit id={id} songs={playlistTracks} />} />
+      <TrackTable tracks={shown} sort={playlistSort} onSort={setPlaylistSort} empty={playlistReading ? <LoadingMark kind="playlist" /> : playlist.custom ? tr('Empty playlist: add songs below, or from Songs with the “Add to playlist” button.') : tr('No songs.')} editId={playlist.custom && !query && playlistSort === 'manual' && !clean.hidden.length ? id : undefined} footer={playlist.custom && <SongsThatFit id={id} songs={playlistTracks} />} />
     </>
   )
 }

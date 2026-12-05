@@ -3,6 +3,7 @@ import { api, type LibraryPlaylist, type LibraryTrack, type PlaylistEdit, type S
 import type { Filter, GroupSize, GroupSort, PlayStats, Sort } from '../features/library/filter'
 import { explain } from '../shared/errors'
 import { soundcloudLink, starsText } from '../shared/format'
+import { waitFailed } from '../shared/loadTimes'
 import { tr, trn } from '../shared/i18n/i18n'
 import { noteList } from '../features/home/recentLists'
 import { advance, BEAT, newRun, summary, type ImportKind, type ImportRun } from '../features/add/importRun'
@@ -215,7 +216,7 @@ export const useStore = create<State>((set, get) => {
   function loadPlaylist(id: number) {
     const mine = ++shown
     const read = () => mine === shown && set({ playlistReading: false })
-    return playlistSongs(id).then((playlistTracks) => void (mine === shown && get().view.name === 'playlist' && set({ playlistTracks }), read()), () => void read())
+    return playlistSongs(id).then((playlistTracks) => void (mine === shown && get().view.name === 'playlist' && set({ playlistTracks }), read()), () => void (waitFailed('playlist'), read()))
   }
 
   // One library read at a time: each empties Rust's change log, so an answer landing after a newer one would undo it.

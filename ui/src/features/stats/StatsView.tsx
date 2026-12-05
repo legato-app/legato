@@ -9,6 +9,7 @@ import { formatCount } from '../../shared/format'
 import { tr, trn, dateLocale } from '../../shared/i18n/i18n'
 import { onMenu } from '../../shared/ui/ContextMenu'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
+import { waitFailed } from '../../shared/loadTimes'
 import { Segmented } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
 import { PageHeader } from '../../shared/ui/PageHeader'
@@ -86,7 +87,7 @@ export function StatsView() {
     setStory(span)
   }
   useEffect(() => {
-    api.playHistory(0).then(setHistory, () => setHistory([]))
+    api.playHistory(0).then(setHistory, () => (waitFailed('stats'), setHistory([])))
   }, [])
   const s = useMemo(() => history && statsOf(history, tracks, period), [history, tracks, period])
   const lang = dateLocale()
@@ -114,7 +115,7 @@ export function StatsView() {
     return (
       <>
         {header}
-        <LoadingMark />
+        <LoadingMark kind="stats" />
       </>
     )
   if (!s.ms)

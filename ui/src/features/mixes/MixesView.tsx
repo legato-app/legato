@@ -156,7 +156,7 @@ export function MixesView() {
     return (
       <>
         {header}
-        <LoadingMark />
+        <LoadingMark kind="mixes" />
       </>
     )
   return (
@@ -210,7 +210,7 @@ export function MixView({ id }: { id: string }) {
       .setTrackPref(t.id, pref)
       .then(reload)
       .catch((e) => useStore.setState({ error: String(e) }))
-  if (!mixes) return waiting ? <LoadingMark /> : null
+  if (!mixes) return waiting ? <LoadingMark kind="mixes" /> : null
   if (!mix) return <p className="py-10 text-center text-ink-2">{tr('This mix isn’t available today.')}</p>
   return (
     <>

@@ -1,5 +1,6 @@
 import { ArrowCounterClockwise, CaretLeft, CaretRight, MicrophoneStage, MusicNotesSimple, PencilSimple, Queue, Timer } from '@phosphor-icons/react'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
+import { waitFailed } from '../../shared/loadTimes'
 import { CaretRight as HideCaret } from '../../shared/ui/directional'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -162,7 +163,7 @@ export function useNowLyrics() {
     api
       .lyrics(ask)
       .then((lyrics) => live && setGot({ for: key, lyrics }))
-      .catch((e) => live && setGot({ for: key, error: String(e) }))
+      .catch((e) => (waitFailed('lyrics'), live && setGot({ for: key, error: String(e) })))
     return () => {
       live = false
     }
@@ -324,7 +325,7 @@ export function LyricsPanel({ onHide, onUpNext, className = CARD, heading }: { o
 
   const l = mine?.lyrics
   return (
-    <aside aria-label={tr('Lyrics')} className={`flex min-h-0 flex-col gap-2 ${className}`}>
+    <aside data-waits="" aria-label={tr('Lyrics')} className={`flex min-h-0 flex-col gap-2 ${className}`}>
       <div className="flex items-center gap-2 px-1">
         <span className="flex min-w-0 flex-1 items-center text-[0.8125rem] font-semibold">{heading ?? tr('Lyrics')}</span>
         {fileId !== null && l && (
@@ -375,7 +376,7 @@ export function LyricsPanel({ onHide, onUpNext, className = CARD, heading }: { o
       </div>
       {!mine || (!('lyrics' in mine) && !mine.error) ? (
         // Nothing playing is never asked: no mark turning for good.
-        now?.title ? <LoadingMark /> : <p className="m-auto text-sm text-ink-2">{tr('Looking for lyrics…')}</p>
+        now?.title ? <LoadingMark kind="lyrics" /> : <p className="m-auto text-sm text-ink-2">{tr('Looking for lyrics…')}</p>
       ) : mine.error ? (
         <div className="m-auto flex flex-col items-center gap-3 text-sm text-ink-2">
           {tr('Lyrics can’t be loaded right now.')}

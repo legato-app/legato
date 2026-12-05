@@ -421,10 +421,10 @@ export function App() {
           <div key={pageKey(view)} data-page-scroll className="page-in flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-6 pt-5 phone:px-4 phone:pt-3">
             {/* No page before the start screen is known: another one would show, and load, for nothing. */}
             {/* Settings and Add-ons keep the app's own pages, whatever the theme: the way back, the permission review. */}
-            {pageWaits && <LoadingMark />}
+            {pageWaits && <LoadingMark kind="library" />}
             {!pageWaits && (
               <PageLayout.Provider value={view.name === 'settings' || view.name === 'addons' ? DEFAULT_LAYOUT.pages : placement.pages}>
-              <PageBoundary loading={<LoadingMark />}>
+              <PageBoundary loading={<LoadingMark kind={`code:${view.name}`} />}>
                 {view.name === 'home' && <HomeView />}
                 {view.name === 'add' && <AddView />}
                 {view.name === 'search' && <SearchView />}

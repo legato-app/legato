@@ -1,6 +1,7 @@
 import { Clock, DotsThree, Heart, MicrophoneStage, Play, Plus, Radio } from '@phosphor-icons/react'
 import { ArrangePart } from '../../app/ArrangePart'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
+import { waitFailed } from '../../shared/loadTimes'
 import { CaretLeft } from '../../shared/ui/directional'
 import { PlayingBars, PlayingMark } from '../player/PlayingMark'
 import { artistName } from '../../shared/artistName'
@@ -337,7 +338,7 @@ function useYtmArtist(artist: string, titles: string[], video?: string) {
     setPage(undefined)
     api.ytmArtist(artist, titles, video).then(
       (p) => live && setPage(p),
-      () => live && setPage(null),
+      () => (waitFailed('artist'), live && setPage(null)),
     )
     return () => void (live = false)
   }, [artist])
@@ -375,7 +376,7 @@ export function ArtistView({ artist }: { artist: string }) {
     setEverySong(null)
     api.ytmList(list).then(
       (t) => setEverySong(t.map(remoteTrack)),
-      (e) => (notifyError(e), setAll(null)),
+      (e) => (waitFailed('artistSongs'), notifyError(e), setAll(null)),
     )
   }
   // The same picture as the round one beside the name on the big title; else the first song's cover, or YouTube Music's own.
@@ -469,7 +470,7 @@ export function ArtistView({ artist }: { artist: string }) {
         <button onClick={() => setAll(null)} className="mb-2 flex w-fit items-center gap-1 text-xs font-semibold text-ink-2 hover:text-ink">
           <CaretLeft size={11} weight="bold" /> {tr('Back to {artist}', { artist: artistName(artist) })}
         </button>
-        {all === 'mine' ? <TrackTable tracks={shown} empty={tr('No songs.')} /> : <TrackTable tracks={everySong ?? []} empty={everySong ? tr('No songs.') : <LoadingMark />} />}
+        {all === 'mine' ? <TrackTable tracks={shown} empty={tr('No songs.')} /> : <TrackTable tracks={everySong ?? []} empty={everySong ? tr('No songs.') : <LoadingMark kind="artistSongs" />} />}
       </>
     )
   return (
@@ -482,7 +483,7 @@ export function ArtistView({ artist }: { artist: string }) {
         </ArrangePart>
       ))}
       {/* None of their songs here: nothing under the name until YouTube Music's page is in. */}
-      {!shown.length && yt === undefined && <LoadingMark />}
+      {!shown.length && yt === undefined && <LoadingMark kind="artist" />}
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import { FolderSimple, Play, Plus, Shuffle, SlidersHorizontal } from '@phosphor-icons/react'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
+import { waitFailed } from '../../shared/loadTimes'
 import { ArrowLeft } from '../../shared/ui/directional'
 import { artistName } from '../../shared/artistName'
 import { useShallow } from 'zustand/react/shallow'
@@ -238,6 +239,7 @@ export function SearchView() {
       setRes({ q: text, r })
       setRound((n) => n + 1)
     } catch (err) {
+      waitFailed('search')
       if (mine === latest.current) useStore.setState({ error: String(err) })
     } finally {
       if (mine === latest.current) setBusy(false)
@@ -569,7 +571,7 @@ export function SearchView() {
       {!everywhere && shown === 'songs' ? (
         <TrackTable tracks={lib.songs} empty={tr('No results.')} />
       ) : everywhere && busy && !results && blank ? (
-        <LoadingMark />
+        <LoadingMark kind="search" />
       ) : (
         <div className="-mx-3 min-h-0 flex-1 overflow-y-auto px-3 pb-8">
           {shown === 'all' && all}
