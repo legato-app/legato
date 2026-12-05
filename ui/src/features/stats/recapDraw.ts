@@ -1,5 +1,6 @@
 // The recap story's cards: their words here, their objects in recapCardObjects.ts.
 import { isRtl, lang } from '../../shared/i18n/i18n'
+import { initialsOf } from '../../shared/format'
 import { LOGO_MARK } from '../../shared/ui/logoMark'
 import { wrapText } from '../share/shareCard'
 import { RECAP_ASSETS } from './recapAssets'
@@ -161,7 +162,18 @@ async function paintRow(pen: CardPen, row: RecapRow, x: number, top: number, wid
     g.fillText(String(row.rank), side.point(left), middle)
     left += sizes.rowValue + sizes.rowGap
   }
-  square(g, await cover(row.track), side.left(left, sizes.rowCover), middle - sizes.rowCover / 2, sizes.rowCover, row.round ? sizes.rowCover / 2 : 9, `${palette.text}1f`)
+  const image = await cover(row.track)
+  const coverLeft = side.left(left, sizes.rowCover)
+  square(g, image, coverLeft, middle - sizes.rowCover / 2, sizes.rowCover, row.round ? sizes.rowCover / 2 : 9, `${palette.text}1f`)
+  // Without a picture, the letters the story shows in its place (Cover).
+  if (!image) {
+    g.fillStyle = palette.secondText
+    setType(pen, 500, sizes.rowCover * 0.3, MONO_FONT)
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.fillText(initialsOf(row.title), coverLeft + sizes.rowCover / 2, middle)
+    g.textAlign = 'start'
+  }
   left += sizes.rowCover + sizes.rowGap
 
   let right = x + width

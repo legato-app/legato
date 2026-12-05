@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { isLetterboxed, sizedArt } from '../art'
 import { cropStyle, cropTo, mayHaveBars } from '../artbox'
 import { fits, measure } from '../artfit'
+import { initialsOf } from '../format'
 import { hueOf } from '../hue'
 
 /**
@@ -25,17 +26,9 @@ export function Cover({ title, art = [], size = 38, className = '', eager = fals
   useEffect(() => {
     if (known) fit?.(known.ratio)
   }, [known, fit])
-  const initials = title
-    .replace(/[([].*?[)\]]/g, '')
-    .split(/\s+/)
-    .filter((w) => /\p{L}|\d/u.test(w))
-    .slice(0, 2)
-    .map((w) => w.match(/[\p{L}\d]/u)![0])
-    .join('')
-    .toUpperCase()
   return (
     <span aria-hidden className={`relative grid shrink-0 place-items-center overflow-hidden rounded-cover border border-line-soft font-mono font-semibold ${artist ? 'text-white/85' : 'bg-recess text-ink-3'} ${className}`} style={{ width: size, height: size, fontSize: Math.max(9, size * 0.3), ...(artist && { background: `linear-gradient(135deg, hsl(${hueOf(title)} 42% 36%), hsl(${hueOf(title)} 48% 26%))` }) }}>
-      {initials || '♪'}
+      {initialsOf(title)}
       {src && (
         <img
           src={src}

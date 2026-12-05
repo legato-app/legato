@@ -32,6 +32,17 @@ export const formatCount = (n: number) => n.toLocaleString(locale())
 /** A rating in half stars (0..10) in words: "4.5 stars", "No rating". */
 export const starsText = (half: number) => (half ? trn(half / 2, '{n} star', '{n} stars') : tr('No rating'))
 
+/** What stands for a missing cover: the first letters of the title's first two words, bracketed words aside. */
+export const initialsOf = (title: string) =>
+  title
+    .replace(/[([].*?[)\]]/g, '')
+    .split(/\s+/)
+    .filter((w) => /\p{L}|\d/u.test(w))
+    .slice(0, 2)
+    .map((w) => w.match(/[\p{L}\d]/u)![0])
+    .join('')
+    .toUpperCase() || '♪'
+
 /** Spotify playlist or album link / URI (same rule as Rust spotify_embed::parse_link). */
 export const spotifyList = (text: string) => /(open\.spotify\.com\/(intl-[a-z-]+\/)?(embed\/)?|spotify:)(playlist|album)[/:][A-Za-z0-9]{22}/.test(text)
 

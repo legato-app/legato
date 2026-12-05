@@ -79,11 +79,13 @@ describe('recap', () => {
 
   it('ends on the profile card: the time, the top artists, the biggest playlists', () => {
     const recap = recapOf([play(1, 8, 1), play(1, 8, 2), play(2, 8, 3)], tracks, { year: 2026, month: null })
-    const profile = recapSlides(recap, [{ name: 'Road trip', songs: 42 }]).at(-1)!
+    const profile = recapSlides(recap, [{ name: 'Road trip', songs: 42, track: tracks[1] }]).at(-1)!
     expect(profile.id).toBe('profile')
     expect(profile.title).toBe('1 h 30 min of music')
     expect(profile.rows?.map(rowTitle)).toEqual(['1. Daft Punk', '2. Kavinsky', 'Road trip'])
     expect(profile.rows?.at(-1)?.sub).toBe('42 songs')
+    // The playlist's row carries the song whose cover it shows, in the story and on the picture.
+    expect(profile.rows?.at(-1)?.track).toBe(tracks[1])
     // Nothing heard: no profile.
     expect(recapSlides(recapOf([], tracks, { year: 2026, month: null })).some((c) => c.id === 'profile')).toBe(false)
   })
