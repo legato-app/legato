@@ -1218,8 +1218,7 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
       2026-11-13 (lot 27): the layout mirrors with `dir`: the shell and every shared component outside the player use logical
       sides (ms- me- ps- pe- start- end- text-start rounded-s border-s; `i18n/rtl.test.ts` fails on a physical one), the
       page's `dir` follows the language (`isRtl`: ar, he), arrows and carets turn (`shared/ui/directional.tsx`, Phosphor's
-      `mirrored`); media controls, visualizers and the time axis do not mirror. Arabic and Hebrew are in the picker (`locales/ar.ts`,
-      `he.ts`, all 2 516 texts, plural forms limited to the one / other pair the code asks for): MACHINE TRANSLATIONS, written
+      `mirrored`). Arabic and Hebrew are in the picker (`locales/ar.ts`, `he.ts`, all 2 516 texts, plural forms limited to the one / other pair the code asks for): MACHINE TRANSLATIONS, written
       by the model that built the app, to be reviewed by native speakers, which Weblate would make possible (not set up).
       2026-12-05: physical sides set from a style are logical, or kept with their reason (`rtl.test.ts` checks both);
       slider fills, popups and menus follow the direction; time axes (seek bar, stats charts) and the balance and
@@ -1231,11 +1230,9 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
       box, Add to playlist and its dialog, the Language and Look popups, arrange mode, Settings, Songs (Arabic: the
       floating mini player too). At 400 px, both: Now Playing with lyrics; Hebrew: Songs, the cast box, the dialog, the
       two popups; Arabic: Settings, Up next, Karaoke, the More sheet. Lyrics take their own direction, the whole song's
-      from its first strong letter. Known: the two arrows of Karaoke's key hint swap places; whether arrange mode's
-      undo / redo arrows should mirror is for a native speaker. Left: that reading, Weblate; not seen:
-      picture-in-picture, the installed app. The website stays in its 18 languages.
-      Language list typed into while opened upwards: the search field stays and the list stays in the window (1280×600;
-      400 wide it only opens upwards from about 540 high down, seen there).
+      from its first strong letter. Whether arrange mode's undo / redo arrows should mirror is for a native speaker.
+      Left: that reading, Weblate; not seen: picture-in-picture, the installed app. The website stays in its 18
+      languages. Language list opened upwards and typed into: fine (1280×600, 400×540).
 - [ ] `L` Cast: DLNA / UPnP speakers and Chromecast for local files and personal servers.
       2026-11-13, DLNA / UPnP for local files: Settings › Playback › Cast to speakers (off by default) adds "Cast to speakers…" to
       the player's menu: a box lists the renderers that answer an SSDP search (`connectors/dlna.rs`), one click plays the song
