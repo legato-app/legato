@@ -1,5 +1,5 @@
 import { Pause, Play, ShareNetwork, X } from '@phosphor-icons/react'
-import { useEffect, useMemo, useReducer, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useMemo, useReducer, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
@@ -12,7 +12,9 @@ import { Button } from '../../shared/ui/Button'
 import { RoundButton } from '../../shared/ui/controls'
 import { CaretLeft, CaretRight } from '../../shared/ui/directional'
 import { holdLayer } from '../../shared/ui/layers'
+import { openMenu } from '../../shared/ui/ContextMenu'
 import { Logo } from '../../shared/ui/Logo'
+import { recapStoryMenu } from '../menus'
 import { averageColor, type Rgb } from '../player/ambient'
 import { recapOf, type RecapSpan } from './recap'
 import { RECAP_ASSETS } from './recapAssets'
@@ -93,6 +95,7 @@ export default function RecapStory({ history, tracks, span, onClose }: { history
   const column = useRef<HTMLDivElement>(null)
   useFitHeight(room, column, slide.id)
 
+  // Android's Back closes the story, from any slide, as Esc does; an open menu goes first (app/androidBack.ts).
   useEffect(() => holdLayer(onClose), [onClose])
   // Focus inside the dialog: the app's shortcuts leave Space to it.
   useEffect(() => root.current?.focus(), [])
@@ -136,7 +139,7 @@ export default function RecapStory({ history, tracks, span, onClose }: { history
   // The end slide has controls to use: no tap moves there, and its strip scrolls under a finger.
   const end = slide.scene === 'share'
   const tapping = touched && !end
-  const touch = tapping ? { onPointerDown: press, onPointerUp: (e: PointerEvent<HTMLElement>) => release(e), onPointerCancel: (e: PointerEvent<HTMLElement>) => release(e, true), onContextMenu: (e: { preventDefault: () => void }) => e.preventDefault() } : {}
+  const touch = tapping ? { onPointerDown: press, onPointerUp: (e: PointerEvent<HTMLElement>) => release(e), onPointerCancel: (e: PointerEvent<HTMLElement>) => release(e, true) } : {}
 
   const last = clock.at === slides.length - 1
   const shownPart = moving ? clock.elapsed / SLIDE_MS : 1
@@ -166,8 +169,15 @@ export default function RecapStory({ history, tracks, span, onClose }: { history
       <CaretLeft size={phone ? 18 : 22} />
     </RoundButton>
   )
-  const pause = moving && !end && (
-    <RoundButton label={clock.paused ? tr('Play') : tr('Pause')} kind="plain" style={phone ? { color: field, background: text } : { color: text }} onClick={() => act({ type: 'pause' })}>
+  const canPause = moving && !end
+  const togglePause = () => act({ type: 'pause' })
+  // A finger held down pauses: no menu there, its three actions are buttons on screen.
+  const menu = (event: MouseEvent) => {
+    if (touched) return event.preventDefault()
+    openMenu(event, recapStoryMenu({ paused: clock.paused, togglePause: canPause ? togglePause : undefined, share: sharing ? toShare : undefined, close: onClose }))
+  }
+  const pause = canPause && (
+    <RoundButton label={clock.paused ? tr('Play') : tr('Pause')} kind="plain" style={phone ? { color: field, background: text } : { color: text }} onClick={togglePause}>
       {clock.paused ? <Play size={18} weight="fill" /> : <Pause size={18} weight="fill" />}
     </RoundButton>
   )
@@ -182,6 +192,7 @@ export default function RecapStory({ history, tracks, span, onClose }: { history
       data-recap-story=""
       aria-modal="true"
       aria-label={tr('Your recap')}
+      onContextMenu={menu}
       className="fixed inset-0 z-[100] flex flex-col overflow-hidden outline-none select-none"
       style={{ color: text, backgroundColor: field, backgroundImage: `url(${RECAP_ASSETS.grain}), ${pool(pools[0], phone ? 210 : 350, '85% 12%')}, ${pool(pools[1], phone ? 170 : 300, '8% 90%')}`, backgroundRepeat: 'repeat, no-repeat, no-repeat' }}
     >
