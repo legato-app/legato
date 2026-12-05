@@ -5,7 +5,7 @@ import type { RecapScene } from '../recapCards'
 import { EMBLEMS } from './emblems'
 import { cellDelay, litCells } from './lights'
 import { Meter } from './Meter'
-import { drawnBounds, SCENES } from './scenes'
+import { drawnBounds, partBox, PLANE_RATIO, SCENES, shareParts } from './scenes'
 
 describe('recap story pictures', () => {
   it('lights no cell for nothing, one for the least bit, all for the most', () => {
@@ -33,7 +33,10 @@ describe('recap story pictures', () => {
     expect(Object.keys(SCENES).sort()).toEqual([...slides].sort())
     // The box stands beside or under the words (flex): an object inside it never meets them. A plane's lean and edge count.
     const outside: string[] = []
-    for (const [scene, parts] of Object.entries(SCENES)) {
+    // The end slide's card stands square when the square shape is picked.
+    const card = partBox(shareParts(true)[0])
+    expect(card.width / card.height).toBeCloseTo(PLANE_RATIO)
+    for (const [scene, parts] of [...Object.entries(SCENES), ['share square', shareParts(true)] as const]) {
       expect(parts.length).toBeGreaterThan(0)
       for (const part of parts) {
         const { left, top, right, bottom } = drawnBounds(part)

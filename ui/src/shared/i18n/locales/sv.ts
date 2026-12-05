@@ -2858,6 +2858,12 @@ const sv: Record<string, string> = {
   '← → to move · Space to pause · Esc to close': '← → för att bläddra · Blanksteg pausar · Esc stänger',
   'Tap to move, hold to pause': 'Tryck för att bläddra, håll för att pausa',
   'Most listening: {when}, {time}': 'Mest lyssnande: {when}, {time}',
+  'Take it with you': 'Ta det med dig',
+  'Pick a card, then save it as a picture or copy it. It goes nowhere unless you send it.': 'Välj ett kort och spara det som bild eller kopiera det. Det skickas ingenstans om du inte själv skickar det.',
+  'Shape': 'Form',
+  'Story': 'Story',
+  'Square': 'Kvadrat',
+  'Replay': 'Spela igen',
 }
 
 export default sv

@@ -2858,6 +2858,12 @@ const hi: Record<string, string> = {
   '← → to move · Space to pause · Esc to close': '← → से आगे-पीछे · रोकने के लिए Space · बंद करने के लिए Esc',
   'Tap to move, hold to pause': 'आगे-पीछे जाने के लिए टैप करें, रोकने के लिए दबाकर रखें',
   'Most listening: {when}, {time}': 'सबसे ज़्यादा सुना: {when}, {time}',
+  'Take it with you': 'इसे साथ ले जाएँ',
+  'Pick a card, then save it as a picture or copy it. It goes nowhere unless you send it.': 'कोई कार्ड चुनें, फिर उसे चित्र के रूप में सहेजें या कॉपी करें। जब तक आप न भेजें, यह कहीं नहीं जाता।',
+  'Shape': 'आकार',
+  'Story': 'स्टोरी',
+  'Square': 'वर्ग',
+  'Replay': 'फिर से देखें',
 }
 
 export default hi

@@ -2798,6 +2798,12 @@ const he: Record<string, string> = {
   '← → to move · Space to pause · Esc to close': '← → למעבר · רווח להשהיה · Esc לסגירה',
   'Tap to move, hold to pause': 'הקשה למעבר, לחיצה ארוכה להשהיה',
   'Most listening: {when}, {time}': 'שיא ההאזנה: {when}, {time}',
+  'Take it with you': 'לקחת את זה איתך',
+  'Pick a card, then save it as a picture or copy it. It goes nowhere unless you send it.': 'בוחרים כרטיס, ואז שומרים אותו כתמונה או מעתיקים. הוא לא נשלח לשום מקום אלא אם שולחים אותו.',
+  'Shape': 'צורה',
+  'Story': 'סטורי',
+  'Square': 'ריבוע',
+  'Replay': 'הפעלה חוזרת',
 }
 
 export default he

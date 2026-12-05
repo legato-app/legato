@@ -32,7 +32,7 @@ export function Toasts() {
   // The box too: a theme hiding it would take the guarded toast with it.
   const guardedBox = toasts.some((t) => t.guarded) || undefined
   return (
-    <div data-brand={guardedBox} aria-live="polite" className={`pointer-events-none fixed z-[60] flex flex-col gap-2 px-4 ${places[place]}`}>
+    <div data-brand={guardedBox} aria-live="polite" className={`pointer-events-none fixed z-[110] flex flex-col gap-2 px-4 ${places[place]}`}>
       {toasts.map((t) => {
         const { Icon, color } = icons[t.kind]
         return (

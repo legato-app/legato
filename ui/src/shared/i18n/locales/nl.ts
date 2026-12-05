@@ -2858,6 +2858,12 @@ const nl: Record<string, string> = {
   '← → to move · Space to pause · Esc to close': '← → om te bladeren · Spatie om te pauzeren · Esc om te sluiten',
   'Tap to move, hold to pause': 'Tik om te bladeren, houd vast om te pauzeren',
   'Most listening: {when}, {time}': 'Meest geluisterd: {when}, {time}',
+  'Take it with you': 'Neem het mee',
+  'Pick a card, then save it as a picture or copy it. It goes nowhere unless you send it.': 'Kies een kaart en bewaar die als afbeelding of kopieer haar. Ze gaat nergens heen tenzij je haar verstuurt.',
+  'Shape': 'Vorm',
+  'Story': 'Story',
+  'Square': 'Vierkant',
+  'Replay': 'Opnieuw',
 }
 
 export default nl

@@ -2858,6 +2858,12 @@ const id: Record<string, string> = {
   '← → to move · Space to pause · Esc to close': '← → untuk berpindah · Spasi untuk jeda · Esc untuk menutup',
   'Tap to move, hold to pause': 'Ketuk untuk berpindah, tahan untuk jeda',
   'Most listening: {when}, {time}': 'Paling banyak didengarkan: {when}, {time}',
+  'Take it with you': 'Bawa bersamamu',
+  'Pick a card, then save it as a picture or copy it. It goes nowhere unless you send it.': 'Pilih kartu, lalu simpan sebagai gambar atau salin. Kartu tidak ke mana-mana kecuali kamu mengirimnya.',
+  'Shape': 'Bentuk',
+  'Story': 'Cerita',
+  'Square': 'Persegi',
+  'Replay': 'Putar ulang',
 }
 
 export default id

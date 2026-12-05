@@ -19,6 +19,9 @@ export interface RecapRow {
   round?: boolean
 }
 
+/** A card's words in one line: what its picture says to a screen reader. */
+export const cardWords = ({ kicker, title, sub, rows, figures }: RecapCard) => [kicker, title, sub, ...(rows ?? []).map(rowTitle), ...(figures ?? []).map((figure) => `${figure.value} ${figure.label}`)].filter(Boolean).join(' · ')
+
 /** One card of a recap: drawn on screen and as a picture alike (`recapDraw.ts`). */
 export interface RecapCard {
   /** Key and the picture's file name. */

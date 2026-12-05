@@ -13,10 +13,12 @@ interface Look {
   lit: string
   dark: boolean
   secondText: string
+  /** The card standing on the end slide. */
+  picture?: { url: string; words: string }
 }
 
 /** One object, or nothing when the slide has nothing for it. */
-function SceneObject({ part, slide, lit, dark, secondText }: Look & { part: Part }) {
+function SceneObject({ part, slide, lit, dark, secondText, picture }: Look & { part: Part }) {
   const covers = sceneCovers(slide)
   const track = covers[part.cover ?? 0]
   switch (part.kind) {
@@ -28,7 +30,7 @@ function SceneObject({ part, slide, lit, dark, secondText }: Look & { part: Part
     case 'coin':
       return track ? <Coin track={track} /> : null
     case 'card':
-      return <CardPlane track={covers[0]} />
+      return <CardPlane picture={picture} />
     case 'display':
       return <DisplaySlab>{slide.meter && <Meter meter={slide.meter} rows={meterRows(slide)} color={lit} />}</DisplaySlab>
     case 'emblem':
@@ -46,14 +48,14 @@ function SceneObject({ part, slide, lit, dark, secondText }: Look & { part: Part
  * A slide's objects, in the biggest square its room holds (the right half of a window, the middle of a phone). They
  * float together. Text never lies on them.
  */
-export function StoryScene({ className, gives, ...look }: Look & { className: string; gives?: number }) {
+export function StoryScene({ className, gives, parts, ...look }: Look & { className: string; gives?: number; parts?: Part[] }) {
   return (
     <div className={`grid place-items-center [container-type:size] ${className}`} data-gives={gives}>
       {/* 16 px kept for the float. */}
       <div className="@container relative aspect-square" style={{ width: 'min(100cqw, calc(100cqh - 16px))' }}>
         <GroundShadow />
         <div className="recap-float absolute inset-0">
-          {SCENES[look.slide.scene].map((part, at) => {
+          {(parts ?? SCENES[look.slide.scene]).map((part, at) => {
             const box = partBox(part)
             // The display and the wall are as tall as what they hold (partBox says how tall that is).
             const sized = part.kind !== 'display' && part.kind !== 'emblem' && part.kind !== 'wall'

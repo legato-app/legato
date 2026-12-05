@@ -2,19 +2,18 @@ import { Copy, DownloadSimple } from '@phosphor-icons/react'
 import { ArrowLeft, CaretLeft, CaretRight } from '../../shared/ui/directional'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../../app/store'
-import { api, type LibraryTrack, type Play } from '../../shared/api'
+import type { LibraryTrack, Play } from '../../shared/api'
 import { trackArt } from '../../shared/art'
-import { saveFile } from '../../shared/files'
-import { fileName } from '../../shared/format'
 import { arrowStep, tr } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
 import { RoundButton } from '../../shared/ui/controls'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { averageColor } from '../player/ambient'
-import { cardBlob } from '../share/drawCard'
+import { copyPicture, savePictureAs } from '../share/pictureOut'
 import { recapOf, recapSpans, type RecapSpan } from './recap'
-import { recapCards, rowTitle, spanLabel, type RecapCard } from './recapCards'
+import { cardWords, recapCards, spanLabel, type RecapCard } from './recapCards'
 import { cardColors, drawCard } from './recapDraw'
+import { recapPictureName } from './recapShare'
 
 const keyOf = (s: RecapSpan) => `${s.year}-${s.month ?? 'all'}`
 
@@ -68,33 +67,15 @@ export default function RecapView({ history, tracks, sub, onClose }: { history: 
     return () => window.removeEventListener('keydown', onKey)
   }, [cards.length, onClose])
 
-  // The share card's own ways out: a PNG (or JPEG) file, the clipboard.
-  const save = async () => {
-    const c = canvas.current
-    if (!c || shown?.card !== card) return
-    const { notify } = useStore.getState()
-    try {
-      const bytes = new Uint8Array(await (await cardBlob(c)).arrayBuffer())
-      const filters = [
-        { name: tr('PNG image'), extensions: ['png'] },
-        { name: tr('JPEG image'), extensions: ['jpg'] },
-      ]
-      const name = await saveFile({ title: tr('Save picture'), defaultPath: `${fileName(`Legato ${spanLabel(span)} ${card.id}`)}.png`, filters }, (path) => api.savePicture(bytes, path))
-      if (name) notify(tr('Picture saved: {file}', { file: name }))
-    } catch (e) {
-      notify(String(e))
-    }
+  // The canvas of the card on screen, once it is drawn.
+  const drawn = () => (shown?.card === card ? canvas.current : null)
+  const save = () => {
+    const picture = drawn()
+    if (picture) void savePictureAs(picture, recapPictureName(spanLabel(span), card.id))
   }
-  const copy = async () => {
-    const c = canvas.current
-    if (!c || shown?.card !== card) return
-    const { notify } = useStore.getState()
-    try {
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': await cardBlob(c) })])
-      notify(tr('Picture copied'))
-    } catch {
-      notify(tr('The picture could not be copied'))
-    }
+  const copy = () => {
+    const picture = drawn()
+    if (picture) void copyPicture(picture)
   }
 
   return (
@@ -131,7 +112,7 @@ export default function RecapView({ history, tracks, sub, onClose }: { history: 
           <CaretLeft size={18} />
         </RoundButton>
         <div className="aspect-[9/16] h-full max-h-[min(72vh,720px)] min-h-0 overflow-hidden rounded-2xl bg-raised shadow-lg">
-          {shown && <img src={shown.url} alt={[card.kicker, card.title, card.sub, ...(card.rows ?? []).map(rowTitle), ...(card.figures ?? []).map((f) => `${f.value} ${f.label}`)].filter(Boolean).join(' · ')} className="size-full" />}
+          {shown && <img src={shown.url} alt={cardWords(card)} className="size-full" />}
         </div>
         <RoundButton label={tr('Next')} disabled={at >= cards.length - 1} onClick={() => setAt(at + 1)}>
           <CaretRight size={18} />
@@ -142,11 +123,11 @@ export default function RecapView({ history, tracks, sub, onClose }: { history: 
         <span className="text-xs text-ink-3 tabular-nums">
           {at + 1} / {cards.length}
         </span>
-        <Button variant="ghost" onClick={() => void copy()} disabled={shown?.card !== card}>
+        <Button variant="ghost" onClick={copy} disabled={shown?.card !== card}>
           <Copy size={14} />
           {tr('Copy picture')}
         </Button>
-        <Button onClick={() => void save()} disabled={shown?.card !== card}>
+        <Button onClick={save} disabled={shown?.card !== card}>
           <DownloadSimple size={14} />
           {tr('Save picture…')}
         </Button>

@@ -2858,6 +2858,12 @@ const fr: Record<string, string> = {
   '← → to move · Space to pause · Esc to close': '← → pour naviguer · Espace pour mettre en pause · Échap pour fermer',
   'Tap to move, hold to pause': 'Touchez pour naviguer, maintenez pour mettre en pause',
   'Most listening: {when}, {time}': 'Le plus d’écoute : {when}, {time}',
+  'Take it with you': 'Emportez-le avec vous',
+  'Pick a card, then save it as a picture or copy it. It goes nowhere unless you send it.': 'Choisissez une carte, puis enregistrez-la en image ou copiez-la. Elle ne va nulle part tant que vous ne l’envoyez pas.',
+  'Shape': 'Forme',
+  'Story': 'Story',
+  'Square': 'Carré',
+  'Replay': 'Revoir',
 }
 
 export default fr

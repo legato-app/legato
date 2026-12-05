@@ -15,7 +15,7 @@ export interface RecapClock {
   held: boolean
 }
 
-export type RecapClockAction = { type: 'next' } | { type: 'back' } | { type: 'pause' } | { type: 'hold'; held: boolean } | { type: 'tick'; ms: number }
+export type RecapClockAction = { type: 'next' } | { type: 'back' } | { type: 'go'; at: number } | { type: 'pause' } | { type: 'hold'; held: boolean } | { type: 'tick'; ms: number }
 
 export const startClock = (count: number): RecapClock => ({ count, at: 0, elapsed: 0, paused: false, held: false })
 
@@ -27,6 +27,9 @@ export function recapClock(clock: RecapClock, action: RecapClockAction): RecapCl
       return goTo(clock, clock.at + 1)
     case 'back':
       return goTo(clock, clock.at - 1)
+    // A jump (Share, Replay): the story plays again from there.
+    case 'go':
+      return goTo({ ...clock, paused: false }, action.at)
     case 'pause':
       return { ...clock, paused: !clock.paused }
     case 'hold':

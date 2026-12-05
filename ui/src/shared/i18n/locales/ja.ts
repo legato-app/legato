@@ -2858,6 +2858,12 @@ const ja: Record<string, string> = {
   '← → to move · Space to pause · Esc to close': '← → で移動 · スペースで一時停止 · Esc で閉じる',
   'Tap to move, hold to pause': 'タップで移動、長押しで一時停止',
   'Most listening: {when}, {time}': '最も聴いたのは {when}、{time}',
+  'Take it with you': '持ち帰ろう',
+  'Pick a card, then save it as a picture or copy it. It goes nowhere unless you send it.': 'カードを選んで、画像として保存するかコピーします。自分で送らない限り、どこにも送られません。',
+  'Shape': '形',
+  'Story': 'ストーリー',
+  'Square': '正方形',
+  'Replay': 'もう一度見る',
 }
 
 export default ja

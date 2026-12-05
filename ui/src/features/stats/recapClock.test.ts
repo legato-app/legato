@@ -21,6 +21,11 @@ describe('recap clock', () => {
     expect(where(after({ type: 'next' }, { type: 'next' }, { type: 'next' }))).toEqual([2, 0])
   })
 
+  it('jumps to a slide and plays again from there', () => {
+    expect(after({ type: 'pause' }, { type: 'go', at: 2 })).toMatchObject({ at: 2, elapsed: 0, paused: false })
+    expect(where(after({ type: 'go', at: 5 }))).toEqual([0, 0])
+  })
+
   it('waits while paused or held; letting go keeps a pause', () => {
     expect(where(after({ type: 'pause' }, tick(100)))).toEqual([0, 0])
     expect(where(after({ type: 'pause' }, { type: 'pause' }, tick(100)))).toEqual([0, 100])

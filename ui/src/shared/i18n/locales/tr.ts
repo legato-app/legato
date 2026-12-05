@@ -2858,6 +2858,12 @@ const tr: Record<string, string> = {
   '← → to move · Space to pause · Esc to close': '← → ile gezinin · Duraklatmak için Boşluk · Kapatmak için Esc',
   'Tap to move, hold to pause': 'Gezinmek için dokunun, duraklatmak için basılı tutun',
   'Most listening: {when}, {time}': 'En çok dinleme: {when}, {time}',
+  'Take it with you': 'Yanında götür',
+  'Pick a card, then save it as a picture or copy it. It goes nowhere unless you send it.': 'Bir kart seç, sonra resim olarak kaydet ya da kopyala. Sen göndermedikçe hiçbir yere gitmez.',
+  'Shape': 'Biçim',
+  'Story': 'Hikâye',
+  'Square': 'Kare',
+  'Replay': 'Baştan izle',
 }
 
 export default tr

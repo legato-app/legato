@@ -2858,6 +2858,12 @@ const vi: Record<string, string> = {
   '← → to move · Space to pause · Esc to close': '← → để chuyển · Phím cách để tạm dừng · Esc để đóng',
   'Tap to move, hold to pause': 'Chạm để chuyển, giữ để tạm dừng',
   'Most listening: {when}, {time}': 'Nghe nhiều nhất: {when}, {time}',
+  'Take it with you': 'Mang theo bên mình',
+  'Pick a card, then save it as a picture or copy it. It goes nowhere unless you send it.': 'Chọn một thẻ, rồi lưu thành ảnh hoặc sao chép. Thẻ không đi đâu cả trừ khi bạn gửi đi.',
+  'Shape': 'Hình dạng',
+  'Story': 'Tin',
+  'Square': 'Vuông',
+  'Replay': 'Xem lại',
 }
 
 export default vi

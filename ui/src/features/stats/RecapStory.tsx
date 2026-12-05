@@ -1,4 +1,4 @@
-import { Pause, Play, X } from '@phosphor-icons/react'
+import { Pause, Play, ShareNetwork, X } from '@phosphor-icons/react'
 import { useEffect, useMemo, useReducer, useRef, useState, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useSettings } from '../../app/settings'
@@ -16,12 +16,15 @@ import { Logo } from '../../shared/ui/Logo'
 import { averageColor, type Rgb } from '../player/ambient'
 import { recapOf, recapSpans } from './recap'
 import { RECAP_ASSETS } from './recapAssets'
-import { recapSlides, spanLabel, type RecapCard } from './recapCards'
+import { cardWords, recapSlides, spanLabel, type RecapCard } from './recapCards'
 import { recapClock, recapKey, SLIDE_MS, startClock } from './recapClock'
 import { useFitHeight } from './recapFit'
 import { recapHue, recapLight, recapPalette, type Pool } from './recapPalette'
 import { keepPairs, posterSize } from './recapPoster'
+import { pickedFrom } from './recapShare'
+import { EndControls, useShareCard } from './story/EndSlide'
 import { enterAfter } from './story/lights'
+import { shareParts } from './story/scenes'
 import { SlideFacts } from './story/SlideFacts'
 import { StoryScene } from './story/StoryScene'
 
@@ -46,8 +49,8 @@ function useCoverColor(track: LibraryTrack | undefined): Rgb | null {
 /** One pool of light: a disc of `radius` px fading out, round the point `at`. */
 const pool = ({ color, alpha }: Pool, radius: number, at: string) => `radial-gradient(circle ${radius}px at ${at}, color-mix(in srgb, ${color} ${Math.round(alpha * 100)}%, transparent), transparent)`
 
-/** The slide's words: kicker, poster title, line under it. */
-function SlideCopy({ slide, secondText, phone }: { slide: RecapCard; secondText: string; phone: boolean }) {
+/** The slide's words: kicker, poster title (`cap`: its biggest size in px), line under it. */
+function SlideCopy({ slide, secondText, cap }: { slide: Pick<RecapCard, 'scene' | 'kicker' | 'title' | 'sub'>; secondText: string; cap: number }) {
   // Durations are the titles of these two.
   const title = slide.scene === 'time' || slide.scene === 'share' ? keepPairs(slide.title) : slide.title
   return (
@@ -55,7 +58,7 @@ function SlideCopy({ slide, secondText, phone }: { slide: RecapCard; secondText:
       <p className="recap-in text-[0.9375rem] font-bold uppercase" style={{ color: secondText }}>
         {slide.kicker}
       </p>
-      <h1 className="recap-in w-full font-black text-balance break-words" style={{ ...enterAfter(30), fontFamily: "'Roboto Variable', Roboto, sans-serif", fontSize: posterSize(title, phone ? 132 : 280, slide.scene === 'clock' ? 3 : 2), lineHeight: 0.9, letterSpacing: '-0.04em' }}>
+      <h1 className="recap-in w-full font-black text-balance break-words" style={{ ...enterAfter(30), fontFamily: "'Roboto Variable', Roboto, sans-serif", fontSize: posterSize(title, cap, slide.scene === 'clock' ? 3 : 2), lineHeight: 0.9, letterSpacing: '-0.04em' }}>
         {title}
       </h1>
       {slide.sub && (
@@ -131,19 +134,34 @@ export default function RecapStory({ history, tracks, onClose }: { history: List
     const fromStart = isRtl(lang()) ? window.innerWidth - e.clientX : e.clientX
     act({ type: fromStart < window.innerWidth / 3 ? 'back' : 'next' })
   }
-  const touch = touched ? { onPointerDown: press, onPointerUp: (e: PointerEvent<HTMLElement>) => release(e), onPointerCancel: (e: PointerEvent<HTMLElement>) => release(e, true), onContextMenu: (e: { preventDefault: () => void }) => e.preventDefault() } : {}
+  // The end slide has controls to use: no tap moves there, and its strip scrolls under a finger.
+  const end = slide.scene === 'share'
+  const tapping = touched && !end
+  const touch = tapping ? { onPointerDown: press, onPointerUp: (e: PointerEvent<HTMLElement>) => release(e), onPointerCancel: (e: PointerEvent<HTMLElement>) => release(e, true), onContextMenu: (e: { preventDefault: () => void }) => e.preventDefault() } : {}
 
   const last = clock.at === slides.length - 1
   const shownPart = moving ? clock.elapsed / SLIDE_MS : 1
   const soft = `color-mix(in srgb, ${text} 30%, transparent)`
   const arrow = { color: text, background: `color-mix(in srgb, ${text} 10%, transparent)` }
   const sceneLook = { slide, lit: recapLight(coverColor), dark, secondText }
+  const label = tr('Your {span} in music', { span: spanLabel(span) })
+  const share = useShareCard(slides, dark, label, recap.stats.topSongs[0]?.item)
+  const picture = share.ready && { url: share.ready.url, words: cardWords(share.ready.card) }
+  // The end slide's scene: the picked card standing, whatever its own data.
+  const endScene = end && { ...sceneLook, picture, parts: shareParts(share.shape === 'square') }
+  // No end slide (nothing played enough to share): no way there.
+  const endAt = slides.findIndex((one) => one.scene === 'share')
+  const toShare = () => {
+    share.setPicked(pickedFrom(slides, slide))
+    act({ type: 'go', at: endAt })
+  }
+  const sharing = endAt >= 0 && !end
   const counter = (
     <span className="font-mono text-xs tabular-nums" style={{ color: secondText }} aria-label={tr('Slide {n} of {total}', { n: clock.at + 1, total: slides.length })} role="img">
       {String(clock.at + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
     </span>
   )
-  const pause = moving && (
+  const pause = moving && !end && (
     <RoundButton label={clock.paused ? tr('Play') : tr('Pause')} kind="plain" style={phone ? { color: field, background: text } : { color: text }} onClick={() => act({ type: 'pause' })}>
       {clock.paused ? <Play size={18} weight="fill" /> : <Pause size={18} weight="fill" />}
     </RoundButton>
@@ -173,18 +191,23 @@ export default function RecapStory({ history, tracks, onClose }: { history: List
           Legato
         </span>
         <span className="min-w-0 truncate text-sm" style={{ color: secondText }}>
-          {tr('Your {span} in music', { span: spanLabel(span) })}
+          {label}
         </span>
         <div className="ms-auto flex items-center gap-3">
           {!phone && counter}
           {!phone && pause}
+          {!phone && sharing && (
+            <RoundButton label={tr('Share')} kind="plain" style={{ color: text }} onClick={toShare}>
+              <ShareNetwork size={18} />
+            </RoundButton>
+          )}
           <RoundButton label={tr('Close')} kind="plain" style={{ color: text }} onClick={onClose}>
             <X size={18} />
           </RoundButton>
         </div>
       </header>
 
-      <main {...touch} className="flex min-h-0 flex-1 items-center gap-6 px-6 py-2 short:touch-none phone:touch-none phone:items-start phone:px-5 phone:pt-6">
+      <main {...touch} className={`flex min-h-0 flex-1 items-center gap-6 px-6 py-2 phone:items-start phone:px-5 phone:pt-6 ${tapping ? 'short:touch-none phone:touch-none' : ''}`}>
         {!phone && (
           <RoundButton label={tr('Previous')} size="lg" kind="plain" style={arrow} disabled={clock.at === 0} onClick={() => act({ type: 'back' })}>
             <CaretLeft size={22} />
@@ -193,14 +216,23 @@ export default function RecapStory({ history, tracks, onClose }: { history: List
         {/* The slide's room: what is taller shrinks into it (recapFit.ts). */}
         <div ref={room} className="flex h-full min-w-0 flex-1 basis-0 overflow-hidden ps-14 short:ps-2 max-[75rem]:ps-2 phone:ps-0" aria-live="polite">
           <div ref={column} key={slide.id} className="my-auto flex h-max w-full max-w-[640px] origin-top-left flex-col items-start gap-6 short:gap-3 rtl:origin-top-right phone:my-0 phone:min-h-full phone:gap-4">
-            <SlideCopy slide={slide} secondText={secondText} phone={phone} />
-            {slide.scene === 'opening' && <Button onClick={() => act({ type: 'next' })}>{tr('Start')}</Button>}
-            {phone && <StoryScene {...sceneLook} className="min-h-48 w-full flex-1 basis-0 data-gone:min-h-24" gives={2} />}
-            <SlideFacts slide={slide} secondText={secondText} />
+            {endScene ? (
+              <>
+                <SlideCopy slide={{ scene: 'share', kicker: label, title: tr('Take it with you'), sub: tr('Pick a card, then save it as a picture or copy it. It goes nowhere unless you send it.') }} secondText={secondText} cap={phone ? 72 : 128} />
+                <EndControls share={share} period={spanLabel(span)} plane={phone && <StoryScene {...endScene} className="h-52 min-w-0 flex-1" />} onReplay={() => act({ type: 'go', at: 0 })} />
+              </>
+            ) : (
+              <>
+                <SlideCopy slide={slide} secondText={secondText} cap={phone ? 132 : 280} />
+                {slide.scene === 'opening' && <Button onClick={() => act({ type: 'next' })}>{tr('Start')}</Button>}
+                {phone && <StoryScene {...sceneLook} className="min-h-48 w-full flex-1 basis-0 data-gone:min-h-24" gives={2} />}
+                <SlideFacts slide={slide} secondText={secondText} />
+              </>
+            )}
           </div>
         </div>
         {/* The right half: the objects. Keyed: each slide's come in afresh. */}
-        {!phone && <StoryScene key={slide.id} {...sceneLook} className="h-full min-w-0 flex-1 basis-0" />}
+        {!phone && <StoryScene key={slide.id} {...(endScene || sceneLook)} className="h-full min-w-0 flex-1 basis-0" />}
         {!phone && (
           <RoundButton label={tr('Next')} size="lg" kind="plain" style={arrow} disabled={last} onClick={() => act({ type: 'next' })}>
             <CaretRight size={22} />
@@ -209,13 +241,19 @@ export default function RecapStory({ history, tracks, onClose }: { history: List
       </main>
 
       <footer className="px-6 pt-3 pb-6 text-center text-xs short:py-1 phone:px-4 phone:pb-[max(1rem,env(safe-area-inset-bottom))]" style={{ color: secondText }}>
-        {phone ? (
+        {end ? null : phone ? (
           <>
             {/* Said once, on the opening. */}
             {clock.at === 0 && <p className="mb-3">{tr('Tap to move, hold to pause')}</p>}
             <div className="grid grid-cols-3 items-center">
               <span className="justify-self-start">{pause}</span>
               {counter}
+              {sharing && (
+                <Button variant="ghost" className="justify-self-end" onClick={toShare}>
+                  <ShareNetwork size={14} />
+                  {tr('Share')}
+                </Button>
+              )}
             </div>
           </>
         ) : short ? (

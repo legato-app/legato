@@ -2858,6 +2858,12 @@ const de: Record<string, string> = {
   '← → to move · Space to pause · Esc to close': '← → zum Blättern · Leertaste zum Anhalten · Esc zum Schließen',
   'Tap to move, hold to pause': 'Tippen zum Blättern, halten zum Anhalten',
   'Most listening: {when}, {time}': 'Am meisten gehört: {when}, {time}',
+  'Take it with you': 'Nimm es mit',
+  'Pick a card, then save it as a picture or copy it. It goes nowhere unless you send it.': 'Wähle eine Karte, dann speichere sie als Bild oder kopiere sie. Sie geht nirgendwohin, solange du sie nicht verschickst.',
+  'Shape': 'Format',
+  'Story': 'Story',
+  'Square': 'Quadrat',
+  'Replay': 'Noch einmal',
 }
 
 export default de

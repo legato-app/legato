@@ -2858,6 +2858,12 @@ const uk: Record<string, string> = {
   '← → to move · Space to pause · Esc to close': '← → — гортати · Пробіл — пауза · Esc — закрити',
   'Tap to move, hold to pause': 'Торкніться, щоб гортати, утримуйте для паузи',
   'Most listening: {when}, {time}': 'Найбільше музики: {when}, {time}',
+  'Take it with you': 'Заберіть із собою',
+  'Pick a card, then save it as a picture or copy it. It goes nowhere unless you send it.': 'Виберіть картку, а потім збережіть її як зображення або скопіюйте. Вона нікуди не потрапить, доки ви її не надішлете.',
+  'Shape': 'Форма',
+  'Story': 'Історія',
+  'Square': 'Квадрат',
+  'Replay': 'Спочатку',
 }
 
 export default uk

@@ -62,6 +62,8 @@ export interface Part {
   cover?: number
   /** A wall with its months only, no song's title under them (a card's). */
   bare?: boolean
+  /** A standing card in the square shape, not the story's. */
+  square?: boolean
 }
 
 /** Width against height, of what its content doesn't size. */
@@ -80,13 +82,13 @@ function wallHeight(width: number, bare?: boolean): number {
 }
 
 /** A part's place and size, in parts of the box's side. */
-export function partBox({ kind, x, y, size, bare }: Part): { x: number; y: number; width: number; height: number } {
+export function partBox({ kind, x, y, size, bare, square }: Part): { x: number; y: number; width: number; height: number } {
   switch (kind) {
     case 'sleeve':
     case 'record':
     case 'coin':
     case 'card':
-      return { x, y, width: size * SHAPE[kind], height: size }
+      return { x, y, width: size * (square ? PLANE_RATIO : SHAPE[kind]), height: size }
     case 'display':
       return { x, y, width: size, height: METER_HEIGHT }
     // A square of dots with the same padding all round.
@@ -151,9 +153,13 @@ export const SCENES: Record<RecapScene, Part[]> = {
   ],
   share: [
     { kind: 'card', x: 0.25, y: 0.06, size: 0.86 },
-    { kind: 'note', x: 0.68, y: 0.02, size: 0.2 },
+    // By the card's top corner.
+    { kind: 'note', x: 0.56, y: 0.01, size: 0.2 },
   ],
 }
+
+/** The end slide's scene: the picked card standing in its shape, the note by its corner. */
+export const shareParts = (square: boolean): Part[] => (square ? SCENES.share.map((part) => (part.kind === 'card' ? { ...part, x: 0.2, y: 0.2, size: 0.66, square } : { ...part, y: 0.1 })) : SCENES.share)
 
 /** The profile card's sleeves, record and note (the share slide shows that card itself): a low, wide group, for the
  *  band its two lists leave. */

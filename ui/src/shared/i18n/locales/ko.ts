@@ -2858,6 +2858,12 @@ const ko: Record<string, string> = {
   '← → to move · Space to pause · Esc to close': '← → 이동 · 스페이스바 일시중지 · Esc 닫기',
   'Tap to move, hold to pause': '탭하여 이동, 길게 눌러 일시중지',
   'Most listening: {when}, {time}': '가장 많이 들은 때: {when}, {time}',
+  'Take it with you': '간직하세요',
+  'Pick a card, then save it as a picture or copy it. It goes nowhere unless you send it.': '카드를 골라 사진으로 저장하거나 복사하세요. 직접 보내지 않으면 어디에도 전송되지 않습니다.',
+  'Shape': '모양',
+  'Story': '스토리',
+  'Square': '정사각형',
+  'Replay': '다시 보기',
 }
 
 export default ko

@@ -3,7 +3,6 @@ import { useCallback, useState, type ReactNode } from 'react'
 import { trackArt } from '../../../shared/art'
 import type { LibraryTrack } from '../../../shared/api'
 import { Cover } from '../../../shared/ui/Cover'
-import { Logo } from '../../../shared/ui/Logo'
 import { COIN_EDGE, EDGE_DEPTH, EDGE_DROP, GROUND, METER, PLANE_EDGE, PLANE_MATRIX, RECORD, SHEEN, SLAB } from './scenes'
 
 const SHINE = `linear-gradient(${SHEEN.angle}deg, ${SHEEN.stops.map(([at, color]) => `${color} ${at * 100}%`).join(', ')})`
@@ -79,19 +78,9 @@ export function DisplaySlab({ children }: { children: ReactNode }) {
 /** The twelve months' covers hung as one wall. */
 export const MonthWall = ({ children }: { children: ReactNode }) => <div style={{ transform: PLANE_MATRIX }}>{children}</div>
 
-/** The card to share, standing. shortcut: its cover and the mark only, until the cards are drawn (plan slices 7 to 9). */
-export const CardPlane = ({ track }: { track?: LibraryTrack }) => (
-  <Plane>
-    <div className="flex size-full flex-col bg-[#0F0F0F]">
-      <div className="aspect-square w-full">
-        <Art track={track} />
-      </div>
-      <span data-brand="" className="m-auto flex items-center gap-[0.4em] text-[4.5cqw] font-bold text-white [&>svg]:size-[1.4em]">
-        <Logo />
-        Legato
-      </span>
-    </div>
-  </Plane>
+/** The picked card standing: its own picture, which says its words; empty until drawn. */
+export const CardPlane = ({ picture }: { picture?: { url: string; words: string } }) => (
+  <Plane>{picture ? <img src={picture.url} alt={picture.words} draggable={false} className="size-full" /> : <span className="block size-full" style={{ background: SLAB.face }} />}</Plane>
 )
 
 /** The soft ellipse the objects stand over. */

@@ -1,11 +1,8 @@
 import { CaretLeft, CaretRight } from '../../shared/ui/directional'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useStore } from '../../app/store'
 import { api, type ShareCode } from '../../shared/api'
-import { saveFile } from '../../shared/files'
 import { artistName } from '../../shared/artistName'
 import { bigTrackArt } from '../../shared/art'
-import { fileName } from '../../shared/format'
 import { tr } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
 import { RoundButton, Segmented, Toggle } from '../../shared/ui/controls'
@@ -15,7 +12,8 @@ import { lineAt } from '../player/lyricsAt'
 import { useNowLyrics } from '../player/LyricsPanel'
 import { positionNow } from '../player/Progress'
 import { useNowTrack, usePlayer } from '../player/store'
-import { cardBlob, drawCard, type CardLook } from './drawCard'
+import { drawCard, type CardLook } from './drawCard'
+import { copyPicture, savePictureAs } from './pictureOut'
 import { closeShare } from './share'
 import { pickableLines } from './shareCard'
 
@@ -28,7 +26,6 @@ export function ShareDialog() {
   const now = usePlayer((s) => s.now)
   const track = useNowTrack()
   const { mine } = useNowLyrics()
-  const notify = useStore((s) => s.notify)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [look, setLook] = useState<CardLook>('cover')
   const [withLine, setWithLine] = useState(true)
@@ -79,34 +76,8 @@ export function ShareDialog() {
     if (!now) closeShare()
   }, [now])
 
-  const copy = async () => {
-    try {
-      const blob = await cardBlob(canvas.current!)
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
-      notify(tr('Picture copied'))
-    } catch {
-      notify(tr('The picture could not be copied'))
-    }
-  }
-  const keep = async () => {
-    try {
-      const bytes = new Uint8Array(await (await cardBlob(canvas.current!)).arrayBuffer())
-      const name = await saveFile(
-        {
-          title: tr('Save picture'),
-          defaultPath: `${fileName(`${artist} - ${title}`)}.png`,
-          filters: [
-            { name: tr('PNG image'), extensions: ['png'] },
-            { name: tr('JPEG image'), extensions: ['jpg'] },
-          ],
-        },
-        (path) => api.savePicture(bytes, path, withCode ? code?.link : undefined),
-      )
-      if (name) notify(tr('Picture saved: {file}', { file: name }))
-    } catch (e) {
-      notify(String(e))
-    }
-  }
+  const copy = () => copyPicture(canvas.current!)
+  const keep = () => savePictureAs(canvas.current!, `${artist} - ${title}`, withCode ? code?.link : undefined)
   const step = (d: number) => setPick((p) => ((p ?? 0) + d + lines.length) % lines.length)
 
   return (

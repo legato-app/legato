@@ -2798,6 +2798,12 @@ const ar: Record<string, string> = {
   '← → to move · Space to pause · Esc to close': '← → للتنقل · مفتاح المسافة للإيقاف المؤقت · Esc للإغلاق',
   'Tap to move, hold to pause': 'انقر للتنقل، واضغط مطولًا للإيقاف المؤقت',
   'Most listening: {when}, {time}': 'أكثر استماع: {when}، {time}',
+  'Take it with you': 'خذها معك',
+  'Pick a card, then save it as a picture or copy it. It goes nowhere unless you send it.': 'اختر بطاقة، ثم احفظها صورةً أو انسخها. لا تذهب إلى أي مكان ما لم ترسلها.',
+  'Shape': 'الشكل',
+  'Story': 'قصة',
+  'Square': 'مربع',
+  'Replay': 'إعادة',
 }
 
 export default ar

@@ -2858,6 +2858,12 @@ const zh: Record<string, string> = {
   '← → to move · Space to pause · Esc to close': '← → 切换 · 空格键暂停 · Esc 关闭',
   'Tap to move, hold to pause': '轻点切换，按住暂停',
   'Most listening: {when}, {time}': '听得最多：{when}，{time}',
+  'Take it with you': '带走它',
+  'Pick a card, then save it as a picture or copy it. It goes nowhere unless you send it.': '选一张卡片，存为图片或复制。除非你发送，否则它哪儿也不去。',
+  'Shape': '形状',
+  'Story': '快拍',
+  'Square': '方形',
+  'Replay': '重播',
 }
 
 export default zh
