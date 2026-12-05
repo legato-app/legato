@@ -10,7 +10,8 @@ let watching = false
 export function refreshOutputs() {
   if (!watching) {
     watching = true
-    api.onOutputsChanged(refreshOutputs).catch(() => {})
+    // A listen that failed is tried again at the next ask.
+    api.onOutputsChanged(refreshOutputs).catch(() => (watching = false))
   }
   api.outputDevices().then((o) => useOutputs.setState({ names: o.names, current: o.current }), () => {})
 }

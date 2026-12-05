@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const calls: (string | null)[] = []
-const devices = { names: ['Speakers', 'Headphones'], changed: [] as (() => void)[] }
+const devices = { names: ['Speakers', 'Headphones'], changed: [] as (() => void)[], refuse: false }
 vi.mock('../../shared/api', () => ({
   api: {
     outputDevices: () => Promise.resolve({ names: devices.names, current: 'Speakers' }),
-    onOutputsChanged: (cb: () => void) => (devices.changed.push(cb), Promise.resolve(() => {})),
+    onOutputsChanged: (cb: () => void) => {
+      devices.changed.push(cb)
+      const refused = devices.refuse
+      devices.refuse = false
+      return refused ? Promise.reject(new Error('refused')) : Promise.resolve(() => {})
+    },
     setOutputDevice: (n: string | null) => (calls.push(n), n === 'Gone' ? Promise.reject(new Error('gone')) : Promise.resolve()),
   },
 }))
@@ -27,6 +32,16 @@ describe('output device', () => {
     devices.changed[0]()
     await tick()
     expect(useOutputs.getState().names).toEqual(['Speakers'])
+  })
+  it('listens again at the next ask after a listen that failed', async () => {
+    vi.resetModules()
+    const fresh = await import('./outputs')
+    devices.changed.length = 0
+    devices.refuse = true
+    fresh.refreshOutputs()
+    await tick()
+    fresh.refreshOutputs()
+    expect(devices.changed).toHaveLength(2)
   })
   it('keeps a pick that worked, and asks again after one that failed', async () => {
     chooseOutput('Headphones')
