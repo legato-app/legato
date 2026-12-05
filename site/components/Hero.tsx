@@ -21,7 +21,7 @@ export function Hero() {
   return (
     <motion.div id="top" initial="hidden" animate="show" variants={{ show: { transition: { staggerChildren: 0.08 } } }} className="flex flex-col items-center gap-[clamp(12px,2.4vh,22px)] px-(--pad) pt-[clamp(32px,6vw,64px)] pb-10 text-center story:h-full story:pt-[calc(78px+min(4vh,48px))] story:pb-[clamp(16px,4vh,40px)]">
       <motion.div variants={rise}>
-        <Logo className="size-[clamp(52px,9vh,96px)] drop-shadow-[0_10px_32px_rgb(124_184_255/0.45)]" />
+        <Logo tile className="size-[clamp(52px,9vh,96px)] drop-shadow-[0_10px_32px_rgb(124_184_255/0.45)]" />
       </motion.div>
       <h1 className="text-[clamp(40px,min(6.4vw,8.4vh),76px)] leading-[1.08] font-bold tracking-[-0.025em] text-balance">
         {c.hero.lines.map((line) => (
