@@ -31,6 +31,7 @@ import { remoteTrack, usePlayer } from '../player/store'
 import { isTextQuery, linkKind, songLink } from '../welcome/firstRun'
 import { addRecent } from './recent'
 import { countBy, errorOf, isSong, isVideo, libraryMatches, topOf, type Kind, type LibraryMatches, type Scope } from './results'
+import { lookUpSong } from './spotifySong'
 import { withoutBooks } from '../books/books'
 
 const order = ['youtube', 'apple', 'spotify', 'local'] as const
@@ -255,7 +256,7 @@ export function SearchView() {
     setScope('everywhere')
     setBusy(true)
     try {
-      const song = await api.spotifySong(link)
+      const song = await lookUpSong(link)
       if (mine !== latest.current) return
       const own = useStore.getState().tracks.find((t) => t.ids.youtube === song.ids.youtube || t.ids.spotify === song.ids.spotify)
       setFound({ ...song, libraryId: own?.id ?? null, from: [] })
