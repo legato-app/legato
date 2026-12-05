@@ -62,6 +62,9 @@ mod remote;
 mod rooms;
 mod hosts;
 #[cfg(target_os = "android")]
+#[path = "mobile/java.rs"]
+mod java;
+#[cfg(target_os = "android")]
 #[path = "mobile/keystore.rs"]
 mod keystore;
 #[cfg(target_os = "android")]

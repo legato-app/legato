@@ -13,7 +13,7 @@ fn call(method: &str, a: &str, b: &str) -> Result<Option<String>> {
     let vm = unsafe { JavaVM::from_raw(ctx.vm().cast()) }?;
     let mut env = vm.attach_current_thread()?;
     let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
-    // A native thread sees the system's classes only: the app's own come from its loader (as in keystore.rs).
+    // A native thread sees the system's classes only: the app's own come from its loader (as in java.rs).
     let loader = env.call_method(&activity, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?.l()?;
     let name = env.new_string(CLASS)?;
     let class = env.call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::Object(&name)])?.l()?;
