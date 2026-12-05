@@ -31,7 +31,8 @@ pub struct LocalSong {
     pub key: Option<String>,
     /// Chapters an `.m4a` holds (0: none, or another kind of file): enough of them make it an audiobook.
     pub chapters: u32,
-    /// The song's own lyrics as written (`lyrics`). A scan gives them only for files it read, new or changed.
+    /// The song's own lyrics as written (`lyrics`), empty when a file read has none. A scan gives them only for files it
+    /// read, new or changed: None says nothing about the others.
     pub lyrics: Option<String>,
 }
 
@@ -329,7 +330,7 @@ pub fn read_song(path: &Path) -> LocalSong {
     let bpm = tag.and_then(|t| t.get_string(ItemKey::IntegerBpm).or_else(|| t.get_string(ItemKey::Bpm))).and_then(bpm_of);
     let key = text(tag.and_then(|t| t.get_string(ItemKey::InitialKey).map(Into::into))).filter(|k| k.chars().count() <= 12);
     let lyrics = lrc_beside(path).or_else(|| tag_lyrics(file.as_ref()?));
-    LocalSong { track, genre: text(tag.and_then(|t| t.genre())), year: tag.and_then(|t| t.get_string(ItemKey::RecordingDate)).and_then(year_of), bpm, key, chapters: chapter_count(path), lyrics }
+    LocalSong { track, genre: text(tag.and_then(|t| t.genre())), year: tag.and_then(|t| t.get_string(ItemKey::RecordingDate)).and_then(year_of), bpm, key, chapters: chapter_count(path), lyrics: Some(lyrics.unwrap_or_default()) }
 }
 
 /// An `.m4b` is a book by its name: only an `.m4a` is opened for its chapters.
@@ -894,6 +895,11 @@ pub(crate) mod tests {
         words("Over the rainbow, much longer than before");
         scanned();
         assert_eq!(found("over the rainbow"), ["Over the rainbow, much longer than before"]);
+        // Its words gone from the file: no longer found. The other file, not read again, keeps its own.
+        words("   ");
+        scanned();
+        assert!(found("over the rainbow").is_empty());
+        assert_eq!(found("ete indien"), ["ÉTÉ indien"]);
     }
 
     #[test]

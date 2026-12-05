@@ -46,15 +46,34 @@ pub fn from_ytm(l: YtLyrics, speed: bool) -> Lyrics {
 pub async fn own_lyrics(state: &AppState, ask: &LyricsAsk) -> CmdResult<Option<Lyrics>> {
     let Some(id) = ask.track_id else { return Ok(None) };
     let file = state.lib().local_path(id).map_err(err)?;
+    // Some(true): every place that could hold them was read, so remembered words are known to be gone. A file on an
+    // unplugged drive or a server out of reach says nothing.
+    let mut all_read = None;
     if let Some(path) = file {
-        let own = tauri::async_runtime::spawn_blocking(move || music_core::local::lyrics(std::path::Path::new(&path))).await.map_err(err)?;
+        let (there, own) = tauri::async_runtime::spawn_blocking(move || {
+            let path = std::path::Path::new(&path);
+            (path.is_file(), music_core::local::lyrics(path))
+        })
+        .await
+        .map_err(err)?;
         if let Some(l) = own.as_deref().and_then(lyrics::from_file) {
             return Ok(Some(l));
         }
+        all_read = Some(there);
     }
     let server = state.lib().track(id).map_err(err)?.and_then(|t| t.track.ids.get(&Source::Server).cloned());
-    let Some(sid) = server else { return Ok(None) };
-    Ok(servers::lyrics(&sid, &ask.artist, &ask.title).await.map(|(r, name)| lyrics::build(r, Some(1.0), &name)))
+    if let Some(sid) = server {
+        match servers::lyrics(&sid, &ask.artist, &ask.title).await {
+            Ok(Some((r, name))) => return Ok(Some(lyrics::build(r, Some(1.0), &name))),
+            Ok(None) => all_read = Some(all_read.unwrap_or(true)),
+            Err(_) => all_read = Some(false),
+        }
+    }
+    if all_read == Some(true) {
+        // For the search; a failed write never keeps other lyrics from showing.
+        let _ = state.lib().forget_own_lyrics(&lyrics::key(&ask.artist, &ask.title, ask.duration_ms));
+    }
+    Ok(None)
 }
 
 /// Nothing found: asked again after a week (LRCLIB fills gaps over time).

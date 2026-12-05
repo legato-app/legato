@@ -55,17 +55,27 @@ impl Library {
         self.save_lyrics(&lyrics::own_key(key), serde_json::to_string(&words).ok().as_deref(), now)
     }
 
-    /// A local file's own lyrics (`local::lyrics`, as written) remembered under its library row. A file the library
-    /// doesn't hold, or one with no words: nothing.
+    /// The remembered words of a song whose own lyrics went away: no longer found by them.
+    pub fn forget_own_lyrics(&self, key: &str) -> Result<()> {
+        self.db.execute("DELETE FROM lyrics WHERE key = ?1", [lyrics::own_key(key)])?;
+        Ok(())
+    }
+
+    /// A local file's own lyrics (`local::lyrics`, as written; empty: it has none) remembered under its library row, or
+    /// forgotten unless a music server holds the song too (its words may be the server's). A file the library doesn't
+    /// hold: nothing.
     pub fn save_file_lyrics(&self, path: &str, written: &str, now: i64) -> Result<()> {
         let row = self
             .db
-            .prepare_cached("SELECT t.artist, t.title, t.duration_ms FROM track_ids i JOIN tracks t ON t.id = i.track_id WHERE i.source = 'local' AND i.source_id = ?1")?
-            .query_row([path], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<u32>>(2)?)))
+            .prepare_cached("SELECT t.artist, t.title, t.duration_ms, EXISTS (SELECT 1 FROM track_ids s WHERE s.track_id = t.id AND s.source = 'server') FROM track_ids i JOIN tracks t ON t.id = i.track_id WHERE i.source = 'local' AND i.source_id = ?1")?
+            .query_row([path], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<u32>>(2)?, r.get::<_, bool>(3)?)))
             .optional()?;
-        match (row, lyrics::from_file(written)) {
-            (Some((artist, title, duration_ms)), Some(own)) => self.save_own_lyrics(&lyrics::key(&artist, &title, duration_ms), &own, now),
-            _ => Ok(()),
+        let Some((artist, title, duration_ms, on_server)) = row else { return Ok(()) };
+        let key = lyrics::key(&artist, &title, duration_ms);
+        match lyrics::from_file(written) {
+            Some(own) => self.save_own_lyrics(&key, &own, now),
+            None if !on_server => self.forget_own_lyrics(&key),
+            None => Ok(()),
         }
     }
 
