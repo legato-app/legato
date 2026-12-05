@@ -4,9 +4,9 @@
 //! (`just_updated`). Same status as the PC's: Settings › About and `updates.ts` read both. The phone follows Beta: only
 //! Betas carry an APK (`music_connectors::apk`).
 
+use crate::java::with_class;
 use crate::{AppState, CmdResult};
-use jni::JavaVM;
-use jni::objects::{JObject, JString, JValue};
+use jni::objects::{JString, JValue};
 use music_connectors::apk::{Apk, Found};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -220,23 +220,15 @@ impl Updater {
 
 /// `ApkInstall.install(activity, path)`: "ok", "allow", "later" (Legato off screen) or "refused".
 fn installer(path: &str) -> anyhow::Result<String> {
-    let ctx = ndk_context::android_context();
-    // SAFETY: the pointers come from the Android runtime and live as long as the process.
-    let vm = unsafe { JavaVM::from_raw(ctx.vm().cast()) }?;
-    let mut env = vm.attach_current_thread()?;
-    let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
-    // A native thread sees the system's classes only: the app's own come from its loader.
-    let loader = env.call_method(&activity, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?.l()?;
-    let name = env.new_string(CLASS)?;
-    let class = env.call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::Object(&name)])?.l()?;
-    let path = env.new_string(path)?;
-    let out = env.call_static_method(jni::objects::JClass::from(class), "install", "(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;", &[JValue::Object(&activity), JValue::Object(&path)]);
-    if env.exception_check()? {
-        env.exception_clear()?;
-        anyhow::bail!("Android's installer couldn't open");
-    }
-    let out = JString::from(out?.l()?);
-    Ok(env.get_string(&out)?.into())
+    with_class(CLASS, |env, class, activity| {
+        let path = env.new_string(path)?;
+        let out = env.call_static_method(class, "install", "(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;", &[JValue::Object(activity), JValue::Object(&path)]);
+        if env.exception_check()? {
+            anyhow::bail!("Android's installer couldn't open");
+        }
+        let out = JString::from(out?.l()?);
+        Ok(env.get_string(&out)?.into())
+    })
 }
 
 /// `UpdateService.show(activity, title, text, permille)`: the download's notification (1000 = done, below 0 = gone).
@@ -248,28 +240,21 @@ fn notice(title: &str, text: &str, permille: i32) {
 }
 
 fn show(title: &str, text: &str, permille: i32) -> anyhow::Result<()> {
-    let ctx = ndk_context::android_context();
-    // SAFETY: as in `installer`.
-    let vm = unsafe { JavaVM::from_raw(ctx.vm().cast()) }?;
-    let mut env = vm.attach_current_thread()?;
-    let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
-    let loader = env.call_method(&activity, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?.l()?;
-    let name = env.new_string(NOTICE)?;
-    let class = env.call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::Object(&name)])?.l()?;
-    let title = env.new_string(title)?;
-    let text = env.new_string(text)?;
-    let out = env.call_static_method(
-        jni::objects::JClass::from(class),
-        "show",
-        "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;I)V",
-        &[JValue::Object(&activity), JValue::Object(&title), JValue::Object(&text), JValue::Int(permille)],
-    );
-    if env.exception_check()? {
-        env.exception_clear()?;
-        anyhow::bail!("Android's notification couldn't show");
-    }
-    out?;
-    Ok(())
+    with_class(NOTICE, |env, class, activity| {
+        let title = env.new_string(title)?;
+        let text = env.new_string(text)?;
+        let out = env.call_static_method(
+            class,
+            "show",
+            "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;I)V",
+            &[JValue::Object(activity), JValue::Object(&title), JValue::Object(&text), JValue::Int(permille)],
+        );
+        if env.exception_check()? {
+            anyhow::bail!("Android's notification couldn't show");
+        }
+        out?;
+        Ok(())
+    })
 }
 
 /// A trial build (the debug variant, `applicationIdSuffix` ".trial") runs beside the real app: the update it would fetch
