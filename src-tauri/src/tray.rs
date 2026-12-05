@@ -63,8 +63,17 @@ impl Tray {
                     show_main(tray.app_handle());
                 }
             });
-        if let Some(icon) = app.default_window_icon() {
-            builder = builder.icon(icon.clone());
+        // Windows draws the notification area at its small icon size (16 px at 100 %): the app icon's own drawing for
+        // that size, not the window's 32 px one shrunk. Elsewhere, the window's.
+        #[cfg(windows)]
+        let drawn = {
+            use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSMICON};
+            tauri::image::Image::from_app_icon_resource(unsafe { GetSystemMetrics(SM_CXSMICON) }.max(16) as u32).ok()
+        };
+        #[cfg(not(windows))]
+        let drawn: Option<tauri::image::Image> = None;
+        if let Some(icon) = drawn.or_else(|| app.default_window_icon().cloned()) {
+            builder = builder.icon(icon);
         }
         // Flatpak's sandbox: the panel outside reads the icon's file, so it goes where both see it.
         #[cfg(target_os = "linux")]

@@ -1,5 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <!-- Source of every app icon: pnpm tauri icon src-tauri/icons/icon.svg. Legato's L on the playback blue (Figma › 01 Brand). In-app mark: shared/ui/Logo.tsx. -->
-  <rect width="128" height="128" rx="32" fill="#7CB8FF"/>
-  <path d="M87.7969 84.3438V97H53.2969V84.3438H87.7969ZM59.1562 28.75V97H42.7031V28.75H59.1562Z" fill="#0F0F0F"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Legato's app icon, Tilted (Figma "Legato" › Brand v6): the master. Sizes of 64 px and under have their own drawings. -->
+  <path fill="#131313" d="M200 0H56C25.072 0 0 25.072 0 56v144c0 30.928 25.072 56 56 56h144c30.928 0 56-25.072 56-56V56c0-30.928-25.072-56-56-56Z"/>
+  <path fill="#FFFFFF" d="M64.16 53.52c0-2.419.826-4.623 2.297-6.128 1.471-1.505 3.466-2.188 5.546-1.898l36.602 5.108c2.08.29 4.075 1.529 5.546 3.445 1.471 1.915 2.297 4.35 2.297 6.769v76l-52.288-7.296Z"/>
+  <path fill="#7CB8FF" d="m184.422 152.381-112.419-15.687c-4.332-.604-7.843 2.989-7.843 8.026v39.52c0 5.037 3.511 9.61 7.843 10.214l112.419 15.687c4.332.604 7.844-2.989 7.844-8.026v-39.52c0-5.037-3.512-9.61-7.844-10.214Z"/>
 </svg>
