@@ -5,7 +5,7 @@
 use anyhow::{Result, bail, ensure};
 use base64::Engine;
 use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
-use image::{DynamicImage, GenericImageView, ImageDecoder, ImageFormat, ImageReader, Limits, codecs::jpeg::JpegEncoder, imageops::FilterType};
+use image::{DynamicImage, GenericImageView, ImageDecoder, ImageFormat, ImageReader, Limits, codecs::jpeg::JpegEncoder, codecs::webp::WebPEncoder, imageops::FilterType};
 use serde_json::Value;
 use std::borrow::Cow;
 use std::hash::{Hash, Hasher};
@@ -63,8 +63,7 @@ pub fn pack(theme: &Value, picture: Option<&[u8]>) -> Result<String> {
 }
 
 /// Theme (+ its picture) → the small file: `SMALL`, the length of what follows (u32, little-endian), the theme's compact
-/// JSON under zlib, then the picture's bytes (an opaque PNG as a JPEG when that is smaller; either scaled down past
-/// `SHOWN_SIDE`, see `slimmed`).
+/// JSON under zlib, then the picture's bytes (re-encoded or scaled down when that is smaller, see `slimmed`).
 pub fn pack_small(theme: &Value, picture: Option<&[u8]>) -> Result<Vec<u8>> {
     let mut bare = theme.clone();
     bare.as_object_mut().ok_or_else(|| anyhow::anyhow!("Not a theme"))?.remove("backgroundData");
@@ -85,33 +84,44 @@ const MAX_SIDE: u32 = 8192;
 /// A background longer than this on a side is scaled down to it: as wide as a 1440p window.
 const SHOWN_SIDE: u32 = 2560;
 
-/// The picture at its smallest without losing what a window shows, kept only when smaller: an opaque PNG as a JPEG, and
-/// either one no longer than `SHOWN_SIDE`. A `tiled` one keeps its size: it repeats at it. Anything else, past
-/// `MAX_SIDE` or that doesn't decode stays as it is.
+/// The picture at its smallest without losing what a window shows, kept only when smaller: an opaque PNG as a JPEG, it
+/// or a JPEG no longer than `SHOWN_SIDE` (a `tiled` one keeps its size: it repeats at it), a see-through PNG as a
+/// lossless WebP. Anything else, past `MAX_SIDE` or that doesn't decode stays as it is.
 fn slimmed(picture: &[u8], tiled: bool) -> Cow<'_, [u8]> {
     let smaller = match image_ext(picture) {
-        Some("png") => png_as_jpeg(picture, tiled),
+        Some("png") => repacked_png(picture, tiled),
         Some("jpg") if !tiled => long_jpeg_scaled(picture),
         _ => None,
     };
     match smaller {
-        Some(jpeg) if jpeg.len() < picture.len() => jpeg.into(),
+        Some(other) if other.len() < picture.len() => other.into(),
         _ => picture.into(),
     }
 }
 
-/// None for an animated, see-through or color-profiled PNG.
-fn png_as_jpeg(picture: &[u8], tiled: bool) -> Option<Vec<u8>> {
-    // `acTL`: an animated PNG, of which a JPEG would keep the first frame only. `iCCP`: a color profile the JPEG would lose.
+/// An opaque PNG as a JPEG, a see-through one as a lossless WebP. None for an animated or color-profiled one.
+fn repacked_png(picture: &[u8], tiled: bool) -> Option<Vec<u8>> {
+    // `acTL`: an animated PNG, of which only the first frame would be kept. `iCCP`: a color profile that would be lost.
     if picture.windows(4).any(|chunk| chunk == b"acTL" || chunk == b"iCCP") {
         return None;
     }
     let decoded = bounded_reader(picture, ImageFormat::Png).decode().ok()?;
     if decoded.color().has_alpha() && decoded.pixels().any(|(_, _, pixel)| pixel[3] != u8::MAX) {
-        return None;
+        return lossless_webp(&decoded);
     }
     let too_long = !tiled && decoded.width().max(decoded.height()) > SHOWN_SIDE;
     jpeg_of(if too_long { scaled_to_shown(decoded) } else { decoded })
+}
+
+/// None for 16 bits a channel, which WebP can't hold.
+fn lossless_webp(picture: &DynamicImage) -> Option<Vec<u8>> {
+    let color = picture.color();
+    if color.bytes_per_pixel() != color.channel_count() {
+        return None;
+    }
+    let mut webp = Vec::new();
+    picture.write_with_encoder(WebPEncoder::new_lossless(&mut webp)).ok()?;
+    Some(webp)
 }
 
 /// A JPEG longer than `SHOWN_SIDE`, scaled down and turned as its EXIF says (the new one carries none). None for a
@@ -249,10 +259,10 @@ mod tests {
     }
 
     #[test]
-    fn an_opaque_png_travels_as_a_smaller_jpeg_and_a_see_through_one_as_it_is() {
+    fn an_opaque_png_travels_as_a_smaller_jpeg() {
         // Noise in a gradient: what a PNG packs badly.
         let mut noise = 7u32;
-        let mut pixels = image::RgbaImage::from_fn(128, 128, |x, y| {
+        let pixels = image::RgbaImage::from_fn(128, 128, |x, y| {
             noise = noise.wrapping_mul(1_103_515_245).wrapping_add(12_345);
             image::Rgba([x as u8, y as u8, (noise >> 16) as u8, 255])
         });
@@ -276,12 +286,43 @@ mod tests {
         let profiled = [&opaque[..33], &(chunk.len() as u32 - 4).to_be_bytes(), &chunk, &crc.sum().to_be_bytes(), &opaque[33..]].concat();
         assert!(image::load_from_memory(&profiled).is_ok());
         assert_eq!(carried(&profiled), profiled);
-        // One pixel seen through: not a byte changed.
-        pixels.put_pixel(3, 3, image::Rgba([0, 0, 0, 254]));
-        let see_through = png(&pixels);
-        assert_eq!(carried(&see_through), see_through);
         // The plain file never re-encodes.
         assert_eq!(unpack(&pack(&json!({}), Some(&opaque)).unwrap()).unwrap().1, Some(opaque));
+    }
+
+    #[test]
+    fn a_see_through_png_travels_as_a_lossless_webp_when_that_is_smaller() {
+        let png = |picture: DynamicImage| {
+            let mut bytes = Vec::new();
+            picture.write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png).unwrap();
+            bytes
+        };
+        let carried = |picture: &[u8]| unpack_bytes(&pack_small(&json!({ "name": "Night" }), Some(picture)).unwrap()).unwrap().1.unwrap();
+        // Flat colors fading across.
+        let flat = png(image::RgbaImage::from_fn(256, 256, |x, y| image::Rgba([(y / 32 * 30) as u8, 90, 200, x as u8])).into());
+        let kept = carried(&flat);
+        assert_eq!(image_ext(&kept), Some("webp"));
+        assert!(kept.len() < flat.len(), "{} against {}", kept.len(), flat.len());
+        assert_eq!(image::load_from_memory(&kept).unwrap().into_rgba8(), image::load_from_memory(&flat).unwrap().into_rgba8());
+        // Noise in every channel: nothing to gain, not a byte changed.
+        let mut noise = 7u32;
+        let mut next = move || {
+            noise = noise.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            (noise >> 16) as u8
+        };
+        let noisy = png(image::RgbaImage::from_fn(64, 64, |_, _| image::Rgba([next(), next(), next(), next()])).into());
+        assert_eq!(carried(&noisy), noisy);
+        // 16 bits a channel, which WebP can't hold.
+        let deep = png(image::ImageBuffer::<image::Rgba<u16>, _>::from_fn(64, 64, |x, _| image::Rgba([0, 0, 0, x as u16])).into());
+        assert_eq!(carried(&deep), deep);
+        // A color profile or an animation would be lost: the same flat picture, one chunk more after its header.
+        for chunk in [&b"iCCPicc  x"[..], b"acTL       "] {
+            let mut crc = flate2::Crc::new();
+            crc.update(chunk);
+            // 8 bytes of signature, 25 of header chunk.
+            let marked = [&flat[..33], &(chunk.len() as u32 - 4).to_be_bytes(), chunk, &crc.sum().to_be_bytes(), &flat[33..]].concat();
+            assert_eq!(carried(&marked), marked);
+        }
     }
 
     /// A picture of `width` x 64 that packs badly.
@@ -312,8 +353,9 @@ mod tests {
         // A tile repeats at its own size.
         let tiled = carried(json!({ "background": { "fit": "tile" } }), &opaque);
         assert_eq!(image::load_from_memory(&tiled).unwrap().width(), 3000);
-        let see_through = wide_png(3000, 254);
-        assert_eq!(carried(json!({}), &see_through), see_through);
+        // A see-through one keeps its size.
+        let see_through = carried(json!({}), &wide_png(3000, 254));
+        assert_eq!(image::load_from_memory(&see_through).unwrap().width(), 3000);
     }
 
     /// The same as a JPEG, with one marker segment put right after its start when given.

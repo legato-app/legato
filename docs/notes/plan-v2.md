@@ -319,8 +319,9 @@ batch: the five lines down to "Back in the app"; the others after it.
       bytes; real CSS of 3 to 21 KB gains 0 to 3 %), not worth a file an older Legato can't open. Lossless WebP with the
       `image` crate's encoder (the only mode it has) against PNG on two see-through pictures: a faded photo 1 763 →
       1 774 KB, a rounded interface card 268 → 191 KB (-29 %). Every version that reads `.ltheme` takes a WebP picture
-      (`image_ext` sniffs it, read in the code, not tried). Next: a see-through PNG as lossless WebP, kept only when
-      smaller, never an animated or color-profiled one.
+      (`image_ext` sniffs it, read in the code, not tried).
+      Done 2026-12-05: in `.ltheme`, a see-through PNG travels as a lossless WebP when that is smaller, never an
+      animated, color-profiled or 16-bit one; not scaled down. Not tried in the app, nor opened by an older one.
       For the owner (a C encoder; Pillow's, quality not compared by eye): lossy WebP 85 on an opaque photo 90 KB against
       171 KB in JPEG 85 (AVIF 75: 72 KB), on the two see-through ones 91 and 39 KB. libwebp's Windows module weighs
       about 0.4 MB, AVIF's 7.9 MB (decoder included in both; what it would add to Legato is not measured).
