@@ -15,6 +15,8 @@ the order; a line leaves only when it ships or the user drops it.
 - [ ] `M` Switching between the video and the cover: make it easier, and automatic on the phone ("parce qu'il y est que
       de temps en temps"; read as: on a phone the switch only shows now and then, to be checked).
 - [ ] `S` "Remove from playlist" is always offered when the song is in a playlist: today it is not always there.
+- [ ] Search by lyrics: typing words of a song finds it, on top of the title and artist search (owner's idea,
+      2026-12-05). Design pending (Opus).
 
 ## The owner's asks of 2026-12-01
 
