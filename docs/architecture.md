@@ -63,8 +63,12 @@ src-tauri/              thin shell: commands, keychain, webview hooks, media pan
   app's id, the tray icon's file in the shared runtime folder, no open at startup.
 - Profiles: `src-tauri/src/profile.rs` picks one at start (`music_core::profiles`) and is the only place that names the
   app's folders and builds web windows; without a `profiles.json`, the one profile is the data where it always was.
-  With several, the look, the sound, the local folders and the servers' accounts are shared (`shared.json`,
-  `music_core::profile_share`).
+  Another profile has its own library, web view folder and keychain entries; opening it restarts the app
+  (`profile_switch`, `--profile <id>`). One with a code answers only its lock screen's commands until the code is given
+  (commands only: its background rounds still run). With several, the look, the sound, the local folders and the
+  servers' accounts are shared (`shared.json`, `music_core::profile_share`, the newest value wins): the theme is one, so
+  rearranging in any profile changes the others' look too. Each profile syncs apart (`docs/sync-mode.md` "Profiles").
+  Desktop only (a phone has the one profile); no command removes a profile yet.
 - `crates/plugins`: one QuickJS runtime each.
 - `ui/`: React 19 + Zustand + Tailwind v4.
 - Android: `src-tauri/gen/android` (`MainActivity.kt`, `PlaybackService.kt`).

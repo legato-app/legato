@@ -173,3 +173,8 @@ A computer with several profiles (plan-v2 "Profiles") syncs each apart. The firs
 so an older Legato sees its files alone; another profile uses `Legato Sync/<its uid>/`, with a password of its own, and
 neither sends nor takes the settings the profiles share (`profile_share`). A snapshot of another profile is never
 merged. Over the network only the first profile syncs for now.
+
+A snapshot names its profile unless it is the first's, so older files are the first's. Each computer draws its own
+profiles' uids: only first profiles match between computers, and a phone (one profile) syncs with the first only.
+Settings merged into the first profile are written to `shared.json`, so the others take them as they open; a first
+profile that joins a sync clears that file's setting times, so what arrives wins over what was there.
