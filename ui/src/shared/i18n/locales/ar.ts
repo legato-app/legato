@@ -1423,7 +1423,7 @@ const ar: Record<string, string> = {
   'Search everywhere for “{q}”': 'ابحث في كل مكان عن «{q}»',
   'Search everywhere instead (Backspace)': 'ابحث في كل مكان بدلًا من ذلك (Backspace)',
   'Kept on this PC only. Turn off in Settings › General.': 'يُحفظ على هذا الحاسوب فقط. أوقفه من الإعدادات ‹ عام.',
-  '↑ ↓ to move': '↑ ↓ للتنقل',
+  '↑ ↓ to move': '\u2066↑ ↓\u2069 للتنقل',
   'Enter to open': 'Enter للفتح',
   'Esc to close': 'Esc للإغلاق',
   'Search bar': 'شريط البحث',
