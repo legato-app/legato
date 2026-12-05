@@ -71,7 +71,7 @@ export const it: Copy = {
       { title: 'I tuoi file', text: 'Riproduzione senza pause, allo stesso volume dei brani in streaming (i loro tag ReplayGain, o misurato), e i loro tag da modificare, un album intero alla volta: artista, album, genere, anno, numeri di traccia, copertina. I loro testi vengono prima: modificali, o sincronizza quelli semplici battendo il tempo. Il tuo server musicale (Jellyfin, Plex, Navidrome o un altro Subsonic) suona nello stesso lettore.' },
       { title: 'Sincronizzazione e stanze d’ascolto', text: 'La tua libreria su tutti i tuoi PC, attraverso una cartella OneDrive o la tua rete. Apri una stanza e gli amici sulla stessa Wi-Fi seguono ciò che suona, ognuno dalla propria fonte, con reazioni.' },
       { title: 'Componenti aggiuntivi e plugin', text: 'I plugin di altri chiedono ciò di cui hanno bisogno prima di poter fare qualsiasi cosa.' },
-      { title: '18 lingue', text: 'Segue Windows, con i suoi tasti multimediali, un’icona nell’area di notifica, una Jump List, una sveglia, il picture-in-picture e lo schermo intero. La musica va in pausa quando le cuffie si scollegano, o quando inizia una chiamata se vuoi, e il telefono può fare da telecomando.' },
+      { title: '20 lingue', text: 'Segue Windows, con i suoi tasti multimediali, un’icona nell’area di notifica, una Jump List, una sveglia, il picture-in-picture e lo schermo intero. La musica va in pausa quando le cuffie si scollegano, o quando inizia una chiamata se vuoi, e il telefono può fare da telecomando.' },
     ],
   },
   playback: {

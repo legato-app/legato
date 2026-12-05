@@ -71,7 +71,7 @@ export const es: Copy = {
       { title: 'Tus propios archivos', text: 'Reproducción sin pausas, al mismo volumen que tus canciones en streaming (sus etiquetas ReplayGain, o medido), y sus etiquetas para editar, un álbum entero de una vez: artista, álbum, género, año, números de pista, portada. Su propia letra va primero: edítala, o sincroniza una letra simple marcando el ritmo. Tu propio servidor de música (Jellyfin, Plex, Navidrome u otro Subsonic) suena en el mismo reproductor.' },
       { title: 'Sincronización y salas de escucha', text: 'Tu biblioteca en todos tus PC, a través de una carpeta de OneDrive o de tu red. Abre una sala y tus amigos en la misma Wi-Fi siguen lo que suena, cada uno desde su propia fuente, con reacciones.' },
       { title: 'Complementos y plugins', text: 'Los plugins de otros piden lo que necesitan antes de poder hacer nada.' },
-      { title: '18 idiomas', text: 'Siguiendo a Windows, con sus teclas multimedia, un icono en la bandeja, una Jump List, una alarma, imagen en imagen y pantalla completa. La música se pausa cuando se desconectan tus auriculares, o cuando empieza una llamada si quieres, y tu teléfono puede ser el mando.' },
+      { title: '20 idiomas', text: 'Siguiendo a Windows, con sus teclas multimedia, un icono en la bandeja, una Jump List, una alarma, imagen en imagen y pantalla completa. La música se pausa cuando se desconectan tus auriculares, o cuando empieza una llamada si quieres, y tu teléfono puede ser el mando.' },
     ],
   },
   playback: {

@@ -13,7 +13,7 @@ need. The repository is public: nothing about a person, a machine, an account or
 - **Reviewer and designer** (Opus): reviews each window's commits, takes the delicate lines (playback core, security,
   releases, big refactors), and designs the `L` lines before anyone builds them. Visual work (design files, renders) goes
   to Opus, not to the orchestrator.
-- **Docs and checks** (Haiku): docs, the handoff, reports, targeted checks. Never code, never the 17 locales.
+- **Docs and checks** (Haiku): docs, the handoff, reports, targeted checks. Never code, never the 19 locales.
 - **One conversation per model**, reused by message. Before starting one, list the existing conversations and reuse the
   matching one. Check the model after creating it: a session can silently run on a cheaper or a dearer one than asked.
 - No subagents and no workflows unless the owner asks for them.
@@ -101,7 +101,7 @@ need. The repository is public: nothing about a person, a machine, an account or
 - Rust tests live in the module (`#[cfg(test)]`); front-end tests sit next to the code (`*.test.ts`).
 - Tests never touch the real network: use mocks (`mockito` for HTTP).
 - New logic (a branch, a loop, a parser, money, security) leaves a small test. A trivial change needs none.
-- Interface text goes through `shared/i18n`, in English and the 17 locales, or the i18n test fails.
+- Interface text goes through `shared/i18n`, in English and the 19 locales, or the i18n test fails.
 
 ## Facts before claims
 - Check a fact in the code or in git before writing it into a brief, a plan line or a handoff. Cite `file:line`.

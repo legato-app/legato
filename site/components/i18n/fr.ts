@@ -71,7 +71,7 @@ export const fr: Copy = {
       { title: 'Vos propres fichiers', text: 'Une lecture sans blanc, aussi forte que vos titres en streaming (leurs tags ReplayGain, ou mesurée), et leurs tags à modifier, un album entier d’un coup : artiste, album, genre, année, numéros de piste, pochette. Leurs propres paroles passent en premier : modifiez-les, ou synchronisez des paroles simples en tapant en rythme. Votre propre serveur de musique (Jellyfin, Plex, Navidrome ou un autre serveur Subsonic) diffuse dans le même lecteur.' },
       { title: 'Synchronisation et salles d’écoute', text: 'Votre bibliothèque sur tous vos PC, par un dossier OneDrive ou votre réseau. Ouvrez une salle et vos amis sur le même Wi-Fi suivent ce qui joue, chacun depuis sa propre source, avec des réactions.' },
       { title: 'Modules et plugins', text: 'Les plugins écrits par d’autres demandent ce dont ils ont besoin avant de pouvoir faire quoi que ce soit.' },
-      { title: '18 langues', text: 'Selon Windows, avec ses touches multimédia, une icône dans la zone de notification, une liste de raccourcis, une alarme, l’image dans l’image et le plein écran. La musique se met en pause quand votre casque se déconnecte, ou quand un appel commence si vous le voulez, et votre téléphone peut servir de télécommande.' },
+      { title: '20 langues', text: 'Selon Windows, avec ses touches multimédia, une icône dans la zone de notification, une liste de raccourcis, une alarme, l’image dans l’image et le plein écran. La musique se met en pause quand votre casque se déconnecte, ou quand un appel commence si vous le voulez, et votre téléphone peut servir de télécommande.' },
     ],
   },
   playback: {

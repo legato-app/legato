@@ -122,7 +122,7 @@ differs from the commit.
 - Long lists are virtualized (`@tanstack/react-virtual`).
 - Languages: `ui/src/shared/i18n/` (no library). English text is the key: `tr('Play')`, `trn(n, '{n} song', '{n} songs')`
   (the language's plural rules), `msg()` marks text kept in tables and translated where shown. Each file of `locales/`
-  maps English to one of 17 languages; a test scans the code and fails on a missing or stale translation. Language = Windows' (the webview's)
+  maps English to one of 19 languages; a test scans the code and fails on a missing or stale translation. Language = Windows' (the webview's)
   or the user's pick; changing it re-renders in place. Each language's table loads on demand (`loadLang`), the one in
   use before the first render (`main.tsx` awaits it): the startup script went from 2.4 MB to 0.54 MB (2026-10-28).
   The shell's own words (tray, taskbar buttons) follow through

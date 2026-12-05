@@ -71,7 +71,7 @@ export const de: Copy = {
       { title: 'Deine eigenen Dateien', text: 'Lückenlose Wiedergabe, so laut wie deine gestreamten Songs (ihre ReplayGain-Tags oder gemessen), und ihre Tags zum Bearbeiten, ein ganzes Album auf einmal: Künstler, Album, Genre, Jahr, Titelnummern, Cover. Ihre eigenen Songtexte kommen zuerst: Bearbeite sie oder synchronisiere einfache Texte durch Mittippen. Dein eigener Musikserver (Jellyfin, Plex, Navidrome oder ein anderer Subsonic-Server) streamt in denselben Player.' },
       { title: 'Synchronisierung und Hörräume', text: 'Deine Bibliothek auf all deinen PCs, über einen OneDrive-Ordner oder dein Netzwerk. Starte einen Raum, und Freunde im selben WLAN hören mit, was läuft, jeder aus seiner eigenen Quelle, mit Reaktionen.' },
       { title: 'Add-ons und Plugins', text: 'Plugins von anderen fragen nach dem, was sie brauchen, bevor sie irgendetwas tun können.' },
-      { title: '18 Sprachen', text: 'Folgt Windows, mit seinen Medientasten, einem Symbol im Infobereich, einer Sprungliste, einem Wecker, Bild-im-Bild und Vollbild. Die Musik pausiert, wenn sich deine Kopfhörer trennen, oder auf Wunsch, wenn ein Anruf beginnt, und dein Handy kann die Fernbedienung sein.' },
+      { title: '20 Sprachen', text: 'Folgt Windows, mit seinen Medientasten, einem Symbol im Infobereich, einer Sprungliste, einem Wecker, Bild-im-Bild und Vollbild. Die Musik pausiert, wenn sich deine Kopfhörer trennen, oder auf Wunsch, wenn ein Anruf beginnt, und dein Handy kann die Fernbedienung sein.' },
     ],
   },
   playback: {

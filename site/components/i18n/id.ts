@@ -71,7 +71,7 @@ export const id: Copy = {
       { title: 'File-mu sendiri', text: 'Pemutaran tanpa jeda, sekeras lagu streaming-mu (tag ReplayGain-nya, atau diukur), dan tag-nya bisa diedit, satu album sekaligus: artis, album, genre, tahun, nomor trek, sampul. Liriknya sendiri didahulukan: edit, atau beri timer pada lirik biasa dengan mengetuk mengikuti irama. Server musikmu sendiri (Jellyfin, Plex, Navidrome, atau Subsonic lain) mengalir ke pemutar yang sama.' },
       { title: 'Mode Sinkron dan ruang dengar', text: 'Koleksimu di semua PC-mu, lewat folder OneDrive atau jaringanmu. Buka ruang dan teman di Wi-Fi yang sama mengikuti yang diputar, masing-masing dari sumbernya sendiri, dengan reaksi.' },
       { title: 'Add-on dan plugin', text: 'Plugin buatan orang lain meminta yang mereka butuhkan sebelum bisa melakukan apa pun.' },
-      { title: '18 bahasa', text: 'Mengikuti Windows, dengan tombol medianya, ikon di baki sistem, Jump List, alarm, gambar dalam gambar, dan layar penuh. Musik berhenti saat headphone terputus, atau saat panggilan dimulai kalau kamu mau, dan ponselmu bisa jadi remote.' },
+      { title: '20 bahasa', text: 'Mengikuti Windows, dengan tombol medianya, ikon di baki sistem, Jump List, alarm, gambar dalam gambar, dan layar penuh. Musik berhenti saat headphone terputus, atau saat panggilan dimulai kalau kamu mau, dan ponselmu bisa jadi remote.' },
     ],
   },
   playback: {

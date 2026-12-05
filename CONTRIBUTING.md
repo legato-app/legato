@@ -66,7 +66,7 @@ searched in the browser. The developers' architecture, plugin and contribution p
 `docs/plugins.md` and this file (`site/components/repoDocs.ts` turns their links into GitHub's): change those, not a
 copy. Their style sheet (`app/(docs)/docs.css`) stays off every other page.
 
-The site speaks the app's 18 languages: English at the root, every other one at `/<code>/` from its own
+The site speaks 18 of the app's 20 languages (no Arabic or Hebrew page yet): English at the root, every other one at `/<code>/` from its own
 `site/components/i18n/<code>.ts` (a `Copy`, listed in `copies.ts`). The root sends a visitor to their browser's
 language before the first paint, unless they picked one in the header (`site/components/pick.ts`, kept in that browser);
 a page under `/<code>/` never moves. A line changed or added in English changes in each

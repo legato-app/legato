@@ -71,7 +71,7 @@ export const sv: Copy = {
       { title: 'Dina egna filer', text: 'Uppspelning utan glapp, lika högt som dina streamade låtar (deras ReplayGain-taggar, eller uppmätt), och deras taggar att redigera, ett helt album i taget: artist, album, genre, år, spårnummer, omslag. Deras egna låttexter går först: redigera dem, eller synka vanliga texter genom att knacka i takt. Din egen musikserver (Jellyfin, Plex, Navidrome eller en annan Subsonic) strömmar till samma spelare.' },
       { title: 'Synkläge och lyssningsrum', text: 'Ditt bibliotek på alla dina datorer, via en OneDrive-mapp eller ditt nätverk. Starta ett rum så följer vänner på samma wifi det som spelas, var och en från sin egen källa, med reaktioner.' },
       { title: 'Tillägg och plugin', text: 'Plugin från andra ber om det de behöver innan de kan göra något.' },
-      { title: '18 språk', text: 'Följer Windows, med dess medieknappar, en ikon i meddelandefältet, en hopplista, ett alarm, bild-i-bild och helskärm. Musiken pausas när hörlurarna kopplas från, eller när ett samtal börjar om du vill, och din telefon kan vara fjärrkontrollen.' },
+      { title: '20 språk', text: 'Följer Windows, med dess medieknappar, en ikon i meddelandefältet, en hopplista, ett alarm, bild-i-bild och helskärm. Musiken pausas när hörlurarna kopplas från, eller när ett samtal börjar om du vill, och din telefon kan vara fjärrkontrollen.' },
     ],
   },
   playback: {

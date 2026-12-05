@@ -255,7 +255,7 @@ Mono only for what reads as data: codes, links, paths, keys, hex colours, some c
 
 ## Mockups
 
-Figma file "Untitled" (to be renamed "Legato · Design"), through the FigmaBridge MCP: the file must be open in Figma
+Figma file "Legato", through the FigmaBridge MCP: the file must be open in Figma
 desktop with Plugins › Development › Figma Bridge running. `screenshot {nodeId, returnImage: true}` shows a screen.
 
 | Screen | Light | Dark |

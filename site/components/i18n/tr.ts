@@ -71,7 +71,7 @@ export const tr: Copy = {
       { title: 'Kendi dosyaların', text: 'Boşluksuz çalma, akıştaki şarkılarınla aynı ses düzeyinde (ReplayGain etiketleri ya da ölçülerek), ve düzenlenecek etiketleri, bütün bir albüm tek seferde: sanatçı, albüm, tür, yıl, parça numaraları, kapak. Kendi sözleri önce gelir: düzenle ya da düz sözleri ritme dokunarak zamanla. Kendi müzik sunucun (Jellyfin, Plex, Navidrome ya da başka bir Subsonic) aynı oynatıcıya akar.' },
       { title: 'Eşitleme ve dinleme odaları', text: 'Kitaplığın tüm bilgisayarlarında, bir OneDrive klasörü ya da ağın üzerinden. Bir oda aç; aynı Wi-Fi’daki arkadaşların çalanı takip etsin, her biri kendi kaynağından, tepkilerle.' },
       { title: 'Eklentiler', text: 'Başkalarının eklentileri bir şey yapabilmeden önce neye ihtiyaç duyduklarını sorar.' },
-      { title: '18 dil', text: 'Windows’u izler; medya tuşları, tepside bir simge, bir Atlama Listesi, bir alarm, pencere içinde pencere ve tam ekranla. Kulaklığın ayrılınca, istersen bir arama başlayınca da müzik duraklar; telefonun da kumanda olabilir.' },
+      { title: '20 dil', text: 'Windows’u izler; medya tuşları, tepside bir simge, bir Atlama Listesi, bir alarm, pencere içinde pencere ve tam ekranla. Kulaklığın ayrılınca, istersen bir arama başlayınca da müzik duraklar; telefonun da kumanda olabilir.' },
     ],
   },
   playback: {

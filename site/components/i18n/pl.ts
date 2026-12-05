@@ -71,7 +71,7 @@ export const pl: Copy = {
       { title: 'Twoje własne pliki', text: 'Odtwarzanie bez przerw, tak głośno jak utwory ze streamingu (ich tagi ReplayGain albo pomiar), i ich tagi do edycji, cały album naraz: wykonawca, album, gatunek, rok, numery utworów, okładka. Ich własne teksty mają pierwszeństwo: edytuj je albo zsynchronizuj zwykły tekst, wystukując rytm. Twój własny serwer muzyki (Jellyfin, Plex, Navidrome lub inny Subsonic) gra w tym samym odtwarzaczu.' },
       { title: 'Synchronizacja i pokoje słuchania', text: 'Twoja biblioteka na wszystkich twoich komputerach, przez folder OneDrive albo twoją sieć. Załóż pokój, a znajomi w tej samej sieci Wi-Fi słuchają tego, co gra, każdy ze swojego źródła, z reakcjami.' },
       { title: 'Dodatki i wtyczki', text: 'Wtyczki innych autorów proszą o to, czego potrzebują, zanim cokolwiek zrobią.' },
-      { title: '18 języków', text: 'Zgodnie z Windowsem, z klawiszami multimedialnymi, ikoną w zasobniku, listą szybkiego dostępu, budzikiem, obrazem w obrazie i pełnym ekranem. Muzyka się zatrzymuje, gdy odłączysz słuchawki, albo gdy zaczyna się rozmowa, jeśli chcesz, a twój telefon może być pilotem.' },
+      { title: '20 języków', text: 'Zgodnie z Windowsem, z klawiszami multimedialnymi, ikoną w zasobniku, listą szybkiego dostępu, budzikiem, obrazem w obrazie i pełnym ekranem. Muzyka się zatrzymuje, gdy odłączysz słuchawki, albo gdy zaczyna się rozmowa, jeśli chcesz, a twój telefon może być pilotem.' },
     ],
   },
   playback: {

@@ -1,4 +1,4 @@
-/** The app's 18 languages (ui/src/shared/i18n CATALOG), each a page: English at the root, the others under their code. */
+/** The site's languages, 18 of the app's 20 (ui/src/shared/i18n CATALOG; no Arabic or Hebrew page yet), each a page: English at the root, the others under their code. */
 export const LANGS: { code: string; name: string }[] = [
   { code: 'en', name: 'English' },
   { code: 'fr', name: 'Français' },

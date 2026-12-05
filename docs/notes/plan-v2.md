@@ -53,7 +53,7 @@ the order; a line leaves only when it ships or the user drops it.
         said plainly (what is missing, in GB), nothing starts. Both devices show the same figures. Asked again when a
         later sync is over 1 GB, or would leave under 10% of the drive free (the owner, 2026-12-01), not at each
         new song; room running out midway pauses it, what was received stays. Sizes in the user's language; `trn` for
-        the songs, the 17 locales.
+        the songs, the 19 locales.
   - [ ] Speed, measured and not guessed: two devices, one 5 GB file and 500 songs, Wi-Fi and cable, beside LocalSend and
         `iperf3` on the same link. Leads, none tested: streams in parallel (small files above all), a connection kept
         open, AES-GCM where the processor has it and ChaCha20 elsewhere, large buffers, BLAKE3 while writing, no

@@ -194,7 +194,7 @@ export const en: Copy = {
       { title: 'Your own files', text: 'Gapless playback, as loud as your streamed songs (their ReplayGain tags, or measured), and their tags to edit, a whole album at once: artist, album, genre, year, track numbers, cover. Their own lyrics come first: edit them, or time plain ones by tapping along. Your own music server (Jellyfin, Plex, Navidrome or another Subsonic one) streams into the same player.' },
       { title: 'Sync Mode and listening rooms', text: 'Your library on all your PCs, through a OneDrive folder or your network. Start a room and friends on the same Wi-Fi follow what plays, each from their own source, with reactions.' },
       { title: 'Add-ons and plugins', text: 'Plugins by others ask for what they need before they can do anything.' },
-      { title: '18 languages', text: 'Following Windows, with its media keys, a tray icon, a Jump List, an alarm, picture-in-picture and full screen. The music pauses when your headphones disconnect, or when a call starts if you want, and your phone can be the remote.' },
+      { title: '20 languages', text: 'Following Windows, with its media keys, a tray icon, a Jump List, an alarm, picture-in-picture and full screen. The music pauses when your headphones disconnect, or when a call starts if you want, and your phone can be the remote.' },
     ],
   },
   playback: {

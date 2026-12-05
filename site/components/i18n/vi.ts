@@ -71,7 +71,7 @@ export const vi: Copy = {
       { title: 'Tệp của riêng bạn', text: 'Phát liền mạch, to ngang các bài phát trực tuyến (thẻ ReplayGain của chúng, hoặc đo), và thẻ để sửa, cả album một lần: nghệ sĩ, album, thể loại, năm, số bài, bìa. Lời của chính chúng được ưu tiên: sửa lời, hoặc căn thời gian cho lời thường bằng cách gõ theo nhịp. Máy chủ nhạc riêng của bạn (Jellyfin, Plex, Navidrome hoặc một Subsonic khác) phát vào cùng trình phát.' },
       { title: 'Sync Mode và phòng nghe chung', text: 'Thư viện của bạn trên mọi PC, qua một thư mục OneDrive hoặc mạng của bạn. Mở một phòng và bạn bè cùng Wi-Fi nghe theo bài đang phát, mỗi người từ nguồn của mình, kèm cảm xúc.' },
       { title: 'Tiện ích và plugin', text: 'Plugin của người khác xin những gì chúng cần trước khi làm được bất cứ điều gì.' },
-      { title: '18 ngôn ngữ', text: 'Theo Windows, với phím đa phương tiện, biểu tượng ở khay, Jump List, báo thức, hình trong hình và toàn màn hình. Nhạc tạm dừng khi tai nghe ngắt kết nối, hoặc khi có cuộc gọi nếu bạn muốn, và điện thoại có thể làm điều khiển từ xa.' },
+      { title: '20 ngôn ngữ', text: 'Theo Windows, với phím đa phương tiện, biểu tượng ở khay, Jump List, báo thức, hình trong hình và toàn màn hình. Nhạc tạm dừng khi tai nghe ngắt kết nối, hoặc khi có cuộc gọi nếu bạn muốn, và điện thoại có thể làm điều khiển từ xa.' },
     ],
   },
   playback: {

@@ -71,7 +71,7 @@ export const nl: Copy = {
       { title: 'Je eigen bestanden', text: 'Afspelen zonder pauzes, even luid als je gestreamde nummers (hun ReplayGain-tags, of gemeten), en hun tags om te bewerken, een heel album tegelijk: artiest, album, genre, jaar, tracknummers, hoes. Hun eigen songteksten gaan voor: bewerk ze, of time gewone teksten door mee te tikken. Je eigen muziekserver (Jellyfin, Plex, Navidrome of een andere Subsonic) streamt in dezelfde speler.' },
       { title: 'Synchronisatie en luisterkamers', text: 'Je bibliotheek op al je pc’s, via een OneDrive-map of je netwerk. Start een kamer en vrienden op dezelfde wifi volgen wat er speelt, elk vanuit hun eigen bron, met reacties.' },
       { title: 'Add-ons en plug-ins', text: 'Plug-ins van anderen vragen om wat ze nodig hebben voordat ze iets kunnen doen.' },
-      { title: '18 talen', text: 'Volgt Windows, met de mediatoetsen, een pictogram in het systeemvak, een jumplist, een wekker, beeld-in-beeld en volledig scherm. De muziek pauzeert als je koptelefoon wegvalt, of als er een gesprek begint als je wilt, en je telefoon kan de afstandsbediening zijn.' },
+      { title: '20 talen', text: 'Volgt Windows, met de mediatoetsen, een pictogram in het systeemvak, een jumplist, een wekker, beeld-in-beeld en volledig scherm. De muziek pauzeert als je koptelefoon wegvalt, of als er een gesprek begint als je wilt, en je telefoon kan de afstandsbediening zijn.' },
     ],
   },
   playback: {
