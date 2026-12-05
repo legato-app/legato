@@ -43,6 +43,23 @@ struct Serving {
 
 static SERVING: Mutex<Option<Serving>> = Mutex::new(None);
 
+/// The device this PC casts to (its id, then itself), kept from its play to its stop: its description is not read again
+/// at every question.
+static CASTING: Mutex<Option<(String, Renderer)>> = Mutex::new(None);
+
+/// What the device says it is doing. The rest is None when it doesn't say.
+#[derive(Debug, PartialEq, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CastStatus {
+    /// `PLAYING`, `PAUSED_PLAYBACK`, `STOPPED`, `TRANSITIONING`, `NO_MEDIA_PRESENT`.
+    pub state: String,
+    pub position_ms: Option<u64>,
+    pub duration_ms: Option<u64>,
+    /// 0 to 100.
+    pub volume: Option<u8>,
+}
+
 /// The audio type a renderer is told for a file, by its extension; None for anything else (not served).
 fn mime_of(path: &Path) -> Option<&'static str> {
     Some(match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
@@ -240,9 +257,18 @@ pub async fn cast_scan() -> CmdResult<Vec<CastDevice>> {
     Ok(out)
 }
 
-async fn device(id: &str) -> Result<Renderer, String> {
+async fn open(id: &str) -> Result<Renderer, String> {
     let url = Url::parse(id).map_err(err)?;
     Renderer::open(&url).await.map_err(err)
+}
+
+/// The device cast to when `id` names it, else read from its description.
+async fn device(id: &str) -> Result<Renderer, String> {
+    let kept = CASTING.lock().unwrap().as_ref().filter(|(at, _)| at == id).map(|(_, renderer)| renderer.clone());
+    match kept {
+        Some(renderer) => Ok(renderer),
+        None => open(id).await,
+    }
 }
 
 /// Plays a song of this PC's library on a device found by `cast_scan`, from `position_ms`.
@@ -254,9 +280,11 @@ pub async fn cast_play(state: State<'_, AppState>, device_id: String, track_id: 
         Some(std::net::IpAddr::V4(ip)) => ip,
         _ => return Err("This PC has no address on a local network".into()),
     };
-    let renderer = device(&device_id).await?;
+    // Read anew: a device restarted since the last cast answers elsewhere.
+    let renderer = open(&device_id).await?;
     let url = serve_file(ip, path, mime, IDLE, Some(renderer.clone()))?;
     renderer.play_uri(url.as_str(), &title.chars().take(200).collect::<String>(), mime).await.map_err(err)?;
+    *CASTING.lock().unwrap() = Some((device_id, renderer.clone()));
     if position_ms > 0 {
         // Some devices need a moment before they take a seek.
         tokio::time::sleep(Duration::from_millis(800)).await;
@@ -276,11 +304,27 @@ pub async fn cast_control(device_id: String, action: String, ms: u64) -> CmdResu
         "stop" => {
             let r = renderer.stop().await;
             stop_serving();
+            CASTING.lock().unwrap().take_if(|(at, _)| *at == device_id);
             r
         }
         _ => return Err("Not an action".into()),
     }
     .map_err(err)
+}
+
+/// Asked by the interface while it casts, never on its own. An error: the device doesn't answer.
+#[tauri::command]
+pub async fn cast_status(device_id: String) -> CmdResult<CastStatus> {
+    let renderer = device(&device_id).await?;
+    let state = renderer.transport_state().await.map_err(err)?;
+    let (position_ms, duration_ms) = renderer.position().await.unwrap_or_default();
+    Ok(CastStatus { state, position_ms, duration_ms, volume: renderer.volume().await.ok() })
+}
+
+/// The device's own volume, 0 to 100.
+#[tauri::command]
+pub async fn cast_volume(device_id: String, level: u8) -> CmdResult<()> {
+    device(&device_id).await?.set_volume(level).await.map_err(err)
 }
 
 #[cfg(test)]
@@ -357,7 +401,7 @@ mod tests {
         let mut s = mockito::Server::new();
         let answer = |state: &str| format!("<s:Envelope><s:Body><CurrentTransportState>{state}</CurrentTransportState></s:Body></s:Envelope>");
         let paused = s.mock("POST", "/ctl").with_body(answer("PAUSED_PLAYBACK")).create();
-        let renderer = Renderer { name: "TV".into(), control: Url::parse(&format!("{}/ctl", s.url())).unwrap() };
+        let renderer = Renderer { name: "TV".into(), control: Url::parse(&format!("{}/ctl", s.url())).unwrap(), volume: None };
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("a.mp3");
         std::fs::write(&path, b"0123456789").unwrap();
@@ -387,6 +431,28 @@ mod tests {
         stop_serving();
         std::thread::sleep(Duration::from_millis(1000));
         assert!(TcpStream::connect_timeout(&SocketAddr::from((other, port)), Duration::from_millis(500)).is_err(), "stopped");
+    }
+
+    #[test]
+    fn the_cast_device_is_asked_without_its_description_until_the_stop() {
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let mut s = mockito::Server::new();
+        let control = Url::parse(&format!("{}/ctl", s.url())).unwrap();
+        // No description is served at the id: only the kept session can answer.
+        let id = format!("{}/desc.xml", s.url());
+        let soap = |s: &mut mockito::Server, action: &str, body: &str| s.mock("POST", "/ctl").match_header("soapaction", mockito::Matcher::Regex(format!("#{action}\""))).with_body(body).create();
+        soap(&mut s, "GetTransportInfo", "<CurrentTransportState>PLAYING</CurrentTransportState>");
+        soap(&mut s, "GetPositionInfo", "<TrackDuration>0:03:00</TrackDuration><RelTime>0:00:09</RelTime>");
+        let stop = soap(&mut s, "Stop", "<ok/>");
+        // What a play leaves behind.
+        *CASTING.lock().unwrap() = Some((id.clone(), Renderer { name: "TV".into(), control, volume: None }));
+        let status = tauri::async_runtime::block_on(cast_status(id.clone())).unwrap();
+        assert_eq!(status, CastStatus { state: "PLAYING".into(), position_ms: Some(9_000), duration_ms: Some(180_000), volume: None });
+        assert!(tauri::async_runtime::block_on(cast_volume(id.clone(), 10)).is_err(), "no volume control there");
+        tauri::async_runtime::block_on(cast_control(id.clone(), "stop".into(), 0)).unwrap();
+        stop.assert();
+        assert!(CASTING.lock().unwrap().is_none());
+        assert!(tauri::async_runtime::block_on(cast_status(id)).is_err(), "forgotten: its description is asked, and there is none");
     }
 
     #[test]
