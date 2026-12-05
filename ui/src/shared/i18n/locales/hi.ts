@@ -782,6 +782,7 @@ const hi: Record<string, string> = {
   'Active': 'सक्रिय',
   'Inactive': 'निष्क्रिय',
   'Restart the app to apply the change to the YouTube player.': 'YouTube प्लेयर पर बदलाव लागू करने के लिए ऐप फिर से शुरू करें।',
+  'Your settings couldn’t be read: changes won’t be kept until you restart Legato.': 'आपकी सेटिंग पढ़ी नहीं जा सकीं: Legato को फिर से शुरू करने तक बदलाव सहेजे नहीं जाएँगे।',
   'Restart': 'फिर से शुरू करें',
   'Note: YouTube’s terms forbid blocking ads in its player. Risks: YouTube may restrict your account, and playback breaks when YouTube changes its player. YouTube Premium removes ads without this risk.': 'ध्यान दें: YouTube की शर्तें उसके प्लेयर में विज्ञापन ब्लॉक करने से मना करती हैं। जोखिम: YouTube आपके अकाउंट पर पाबंदी लगा सकता है, और YouTube के प्लेयर बदलने पर प्लेबैक टूट जाता है। YouTube Premium इस जोखिम के बिना विज्ञापन हटाता है।',
   'Open at startup': 'स्टार्टअप पर खोलें',

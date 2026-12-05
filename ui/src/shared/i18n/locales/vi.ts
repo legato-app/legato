@@ -782,6 +782,7 @@ const vi: Record<string, string> = {
   'Active': 'Đang hoạt động',
   'Inactive': 'Không hoạt động',
   'Restart the app to apply the change to the YouTube player.': 'Khởi động lại ứng dụng để áp dụng thay đổi cho trình phát YouTube.',
+  'Your settings couldn’t be read: changes won’t be kept until you restart Legato.': 'Không đọc được cài đặt của bạn: các thay đổi sẽ không được lưu cho đến khi bạn khởi động lại Legato.',
   'Restart': 'Khởi động lại',
   'Note: YouTube’s terms forbid blocking ads in its player. Risks: YouTube may restrict your account, and playback breaks when YouTube changes its player. YouTube Premium removes ads without this risk.': 'Lưu ý: điều khoản của YouTube cấm chặn quảng cáo trong trình phát của họ. Rủi ro: YouTube có thể hạn chế tài khoản của bạn, và việc phát sẽ hỏng khi YouTube thay đổi trình phát. YouTube Premium bỏ quảng cáo mà không có rủi ro này.',
   'Open at startup': 'Mở khi khởi động',

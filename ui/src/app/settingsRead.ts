@@ -7,9 +7,19 @@ export async function firstRead(load: () => Promise<unknown>) {
   return { settings, read }
 }
 
-/** Runs `write` only over a file that was read: the defaults of a failed read would replace all the user saved. */
-export function writeIfRead(read: boolean, write: () => void) {
-  if (read) write()
+/**
+ * The gate every save goes through: only over a file that was read, as the defaults of a failed read would replace all the
+ * user saved. A change held back that way is told by `say`, once a launch. `read` null: the first read is not over yet.
+ */
+export function savingOverRead(say: () => void) {
+  let said = false
+  return (read: boolean | null, write: () => void) => {
+    if (read) return write()
+    if (read === false && !said) {
+      said = true
+      say()
+    }
+  }
 }
 
 /**

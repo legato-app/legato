@@ -29,7 +29,7 @@ export async function readOffline() {
   if (status.running) poll = setTimeout(() => void readOffline().catch(() => {}), status.waiting ? 10_000 : 2000)
 }
 
-const loaded = () => useSettings.getState().read && useStore.getState().libraryRead
+const loaded = () => useSettings.getState().read === true && useStore.getState().libraryRead
 
 function tidyKeptPlaylists() {
   const { settings, update } = useSettings.getState()

@@ -782,6 +782,7 @@ const ru: Record<string, string> = {
   'Active': 'Активны',
   'Inactive': 'Неактивны',
   'Restart the app to apply the change to the YouTube player.': 'Перезапусти приложение, чтобы изменение применилось к плееру YouTube.',
+  'Your settings couldn’t be read: changes won’t be kept until you restart Legato.': 'Не удалось прочитать настройки: изменения не сохранятся, пока ты не перезапустишь Legato.',
   'Restart': 'Перезапустить',
   'Note: YouTube’s terms forbid blocking ads in its player. Risks: YouTube may restrict your account, and playback breaks when YouTube changes its player. YouTube Premium removes ads without this risk.': 'Внимание: условия YouTube запрещают блокировать рекламу в его плеере. Риски: YouTube может ограничить твой аккаунт, а воспроизведение ломается, когда YouTube меняет свой плеер. YouTube Premium убирает рекламу без этого риска.',
   'Open at startup': 'Открывать при запуске Windows',

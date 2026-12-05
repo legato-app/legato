@@ -782,6 +782,7 @@ const it: Record<string, string> = {
   'Active': 'Attivi',
   'Inactive': 'Inattivi',
   'Restart the app to apply the change to the YouTube player.': 'Riavvia l\'app per applicare la modifica al player di YouTube.',
+  'Your settings couldn’t be read: changes won’t be kept until you restart Legato.': 'Impossibile leggere le tue impostazioni: le modifiche non verranno conservate finché non riavvii Legato.',
   'Restart': 'Riavvia',
   'Note: YouTube’s terms forbid blocking ads in its player. Risks: YouTube may restrict your account, and playback breaks when YouTube changes its player. YouTube Premium removes ads without this risk.': 'Nota: i termini di YouTube vietano di bloccare gli annunci nel suo player. Rischi: YouTube può limitare il tuo account, e la riproduzione si interrompe quando YouTube cambia il suo player. YouTube Premium rimuove gli annunci senza questo rischio.',
   'Open at startup': 'Apri all\'avvio',

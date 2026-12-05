@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { firstRead, whenSettingsRead, writeIfRead } from './settingsRead'
+import { firstRead, savingOverRead, whenSettingsRead } from './settingsRead'
 
 describe('reading the settings again', () => {
   it('hands nothing when the read fails, so nothing changes and no list is sent', async () => {
@@ -16,17 +16,33 @@ describe('reading the settings again', () => {
 })
 
 describe('a change made after the first read', () => {
+  const failed = () => firstRead(() => Promise.reject(new Error('the library is busy')))
+
   it('is not written when that read failed: the defaults would replace the user’s file', async () => {
-    const write = vi.fn()
-    const { read } = await firstRead(() => Promise.reject(new Error('the library is busy')))
-    writeIfRead(read, write)
+    const [say, write] = [vi.fn(), vi.fn()]
+    const save = savingOverRead(say)
+    const { read } = await failed()
+    save(read, write)
+    save(read, write)
     expect(write).not.toHaveBeenCalled()
+    expect(say).toHaveBeenCalledOnce()
   })
 
-  it('is written when it succeeded, a first launch with nothing saved included', async () => {
-    const write = vi.fn()
+  it('is written when it succeeded, a first launch with nothing saved included, with nothing to say', async () => {
+    const [say, write] = [vi.fn(), vi.fn()]
     const { read } = await firstRead(() => Promise.resolve(null))
-    writeIfRead(read, write)
+    savingOverRead(say)(read, write)
     expect(write).toHaveBeenCalledOnce()
+    expect(say).not.toHaveBeenCalled()
+  })
+
+  it('says nothing before the first read is over, nor once a later read succeeded', () => {
+    const [say, write] = [vi.fn(), vi.fn()]
+    const save = savingOverRead(say)
+    save(null, write)
+    expect(write).not.toHaveBeenCalled()
+    save(true, write)
+    expect(write).toHaveBeenCalledOnce()
+    expect(say).not.toHaveBeenCalled()
   })
 })

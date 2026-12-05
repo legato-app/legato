@@ -782,6 +782,7 @@ const ja: Record<string, string> = {
   'Active': '有効',
   'Inactive': '無効',
   'Restart the app to apply the change to the YouTube player.': 'YouTubeプレーヤーに変更を反映するには、アプリを再起動してください。',
+  'Your settings couldn’t be read: changes won’t be kept until you restart Legato.': '設定を読み込めませんでした。Legato を再起動するまで、変更は保存されません。',
   'Restart': '再起動',
   'Note: YouTube’s terms forbid blocking ads in its player. Risks: YouTube may restrict your account, and playback breaks when YouTube changes its player. YouTube Premium removes ads without this risk.': '注意：YouTubeの利用規約では、プレーヤー内の広告のブロックが禁止されています。リスク：YouTubeがアカウントを制限する可能性があり、YouTubeがプレーヤーを変更すると再生できなくなります。YouTube Premiumなら、このリスクなしで広告を削除できます。',
   'Open at startup': 'スタートアップ時に開く',

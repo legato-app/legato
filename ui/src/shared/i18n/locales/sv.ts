@@ -782,6 +782,7 @@ const sv: Record<string, string> = {
   'Active': 'Aktiva',
   'Inactive': 'Inaktiva',
   'Restart the app to apply the change to the YouTube player.': 'Starta om appen för att tillämpa ändringen på YouTube-spelaren.',
+  'Your settings couldn’t be read: changes won’t be kept until you restart Legato.': 'Dina inställningar kunde inte läsas: ändringar sparas inte förrän du startar om Legato.',
   'Restart': 'Starta om',
   'Note: YouTube’s terms forbid blocking ads in its player. Risks: YouTube may restrict your account, and playback breaks when YouTube changes its player. YouTube Premium removes ads without this risk.': 'Obs: YouTubes villkor förbjuder blockering av annonser i dess spelare. Risker: YouTube kan begränsa ditt konto, och uppspelningen slutar fungera när YouTube ändrar sin spelare. YouTube Premium tar bort annonser utan den risken.',
   'Open at startup': 'Öppna vid start',

@@ -9,8 +9,8 @@ import { useCoverLayouts } from '../features/library/coverLayouts'
 import { effectiveFade } from '../features/player/fade'
 import { usePlayer } from '../features/player/store'
 import { useStore } from './store'
-import { firstRead, whenSettingsRead, writeIfRead } from './settingsRead'
-import { isRtl, loadLang, resolveLang, useLang, type Lang } from '../shared/i18n/i18n'
+import { firstRead, savingOverRead, whenSettingsRead } from './settingsRead'
+import { isRtl, loadLang, resolveLang, tr, useLang, type Lang } from '../shared/i18n/i18n'
 
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)')
 // Windows' Animation effects off: every CSS animation and transition stops too, whatever Settings › Animations says.
@@ -139,8 +139,8 @@ function apply(s: Settings) {
 
 interface SettingsState {
   settings: Settings
-  /** The saved settings were read. False after a failed read: `settings` is then only the defaults, never saved. */
-  read: boolean
+  /** The saved settings were read, null until the launch's read ends. False: `settings` is only the defaults, never saved. */
+  read: boolean | null
   load: () => Promise<void>
   /** Saved settings changed underneath (Sync Mode): read again, a pending save dropped (it held the old ones). */
   reload: () => Promise<void>
@@ -168,9 +168,11 @@ const save = (settings: Settings) =>
     })
     .catch((e) => useStore.setState({ error: String(e) }))
 
+const saveOverRead = savingOverRead(() => useStore.getState().notify(tr('Your settings couldn’t be read: changes won’t be kept until you restart Legato.'), { kind: 'error' }))
+
 export const useSettings = create<SettingsState>((set, get) => ({
   settings: DEFAULTS,
-  read: false,
+  read: null,
   systemDark: systemDark.matches,
   coverAccent: null,
 
@@ -210,7 +212,7 @@ export const useSettings = create<SettingsState>((set, get) => ({
     apply(s)
     clearTimeout(saveTimer)
     // Asked now, not when the timer fires: `s` is built on what was read by now.
-    writeIfRead(get().read, () => (saveTimer = setTimeout(() => save(s), 400)))
+    saveOverRead(get().read, () => (saveTimer = setTimeout(() => save(s), 400)))
   },
 
   current: (theme = get().settings.theme) => resolveTheme({ ...get().settings, theme }, systemDark.matches, systemAccent, get().coverAccent),
