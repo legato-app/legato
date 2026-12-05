@@ -1220,7 +1220,7 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
       2026-12-05: physical sides set from a style are logical, or kept with their reason (`rtl.test.ts` checks both);
       slider fills, popups and menus follow the direction; time axes (seek bar, stats charts) and the balance and
       direction sliders do not. The player's pages follow the direction too; the player bar, the seek bar, the
-      visualizers and the media controls keep their sides. A cut line is cut at the end of its own words. Seen in the
+      visualizers and the media controls keep their sides. A cut line is cut at the end of its own words. Dotted file extensions are isolated (`i18n.test.ts`). Seen in the
       website demo at 1280×800 and 400 px. Both languages: Now Playing with lyrics at both widths, Settings and Songs.
       Hebrew: a song menu. Arabic: Karaoke and Up next at both widths, the More sheet at 400, and at 1280 only the cast
       box, Add to playlist and its dialog, the Language and Look popups, arrange mode, the floating mini player.

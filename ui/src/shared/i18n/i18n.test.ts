@@ -77,6 +77,12 @@ describe('i18n', () => {
     expect(LANGUAGES.map((l) => l.code)).toContain('fr')
   })
 
+  // Right to left, a Latin run starting with a dot shows it on the wrong side unless isolated (LRI … PDI).
+  it.each(['ar', 'he'])('%s isolates every dotted file extension', (code) => {
+    const bare = (text: string) => /(?<![\w.])\.[A-Za-z]/.test(text.replace(/⁦\.\w+⁩/g, ''))
+    expect(Object.values(LOCALES[`./locales/${code}.ts`]).filter(bare)).toEqual([])
+  })
+
   it('fills slots and counts by the language rules', async () => {
     expect(tr('Hello {name}', { name: 'A' })).toBe('Hello A')
     expect(trn(1, '{n} song', '{n} songs')).toBe('1 song')
