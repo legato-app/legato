@@ -160,7 +160,8 @@ export default function RecapStory({ history, tracks, span, onClose }: { history
   }
   const sharing = endAt >= 0 && !end
   const counter = (
-    <span className="font-mono text-xs tabular-nums" style={{ color: secondText }} aria-label={tr('Slide {n} of {total}', { n: clock.at + 1, total: slides.length })} role="img">
+    // "01 / 11" reads left to right in every language.
+    <span dir="ltr" className="font-mono text-xs tabular-nums" style={{ color: secondText }} aria-label={tr('Slide {n} of {total}', { n: clock.at + 1, total: slides.length })} role="img">
       {String(clock.at + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
     </span>
   )
