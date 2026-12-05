@@ -9,7 +9,7 @@ import { useCoverLayouts } from '../features/library/coverLayouts'
 import { effectiveFade } from '../features/player/fade'
 import { usePlayer } from '../features/player/store'
 import { useStore } from './store'
-import { whenSettingsRead } from './settingsRead'
+import { firstRead, whenSettingsRead, writeIfRead } from './settingsRead'
 import { isRtl, loadLang, resolveLang, useLang, type Lang } from '../shared/i18n/i18n'
 
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)')
@@ -139,7 +139,7 @@ function apply(s: Settings) {
 
 interface SettingsState {
   settings: Settings
-  /** The saved settings were read. False after a failed read: `settings` is then only the defaults. */
+  /** The saved settings were read. False after a failed read: `settings` is then only the defaults, never saved. */
   read: boolean
   load: () => Promise<void>
   /** Saved settings changed underneath (Sync Mode): read again, a pending save dropped (it held the old ones). */
@@ -176,8 +176,7 @@ export const useSettings = create<SettingsState>((set, get) => ({
 
   async load() {
     systemAccent = await api.systemAccent().catch(() => null)
-    let read = true
-    const s = sanitize(await api.loadSettings().catch(() => ((read = false), null)))
+    const { settings: s, read } = await firstRead(api.loadSettings)
     set({ settings: s, read })
     apply(s)
     sorts(s)
@@ -192,7 +191,7 @@ export const useSettings = create<SettingsState>((set, get) => ({
       const customThemes = withKeptScripts(arrived.customThemes, held)
       const restored = customThemes !== arrived.customThemes
       const s = restored ? { ...arrived, customThemes } : arrived
-      set({ settings: s })
+      set({ settings: s, read: true })
       apply(s)
       sorts(s)
       // The rows beside the interface settings that a sync brings with them.
@@ -210,7 +209,8 @@ export const useSettings = create<SettingsState>((set, get) => ({
     set({ settings: s })
     apply(s)
     clearTimeout(saveTimer)
-    saveTimer = setTimeout(() => save(s), 400)
+    // Asked now, not when the timer fires: `s` is built on what was read by now.
+    writeIfRead(get().read, () => (saveTimer = setTimeout(() => save(s), 400)))
   },
 
   current: (theme = get().settings.theme) => resolveTheme({ ...get().settings, theme }, systemDark.matches, systemAccent, get().coverAccent),
