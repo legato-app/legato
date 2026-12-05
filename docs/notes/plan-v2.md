@@ -2142,16 +2142,13 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
 - [ ] `S` For the owner to choose: songs Shuffle draws go first, as one block, ahead of what is left past the 30 replaced, not mixed with it (`shuffleRedraw.ts:37`).
 - [ ] `S` Exportify guide: two columns may leave its pictures too small on a phone, look at 375 px (`ExportifyGuide.tsx:11`).
 - [ ] `S` Share with a password, on a real phone: one key derivation per pause in typing (`SharePanel.tsx:94`); the keyboard may learn the password typed in clear (`SharePanel.tsx:148`).
-- [ ] `S` Now Playing on a short window: the words still run down over the seek bar. Fixed 2026-12-05: the cover, a
-      video and the visualizer strip took the words' height; they now end where the seek row starts at 100 % (600 px
-      minimum), 960 to 1920 wide, with the strip on or off. Left, seen in the website demo with its song, in CSS px of
-      window height: the words column runs over the seek bar below 616 at 1920 wide (so at the minimum, its "Then" row),
-      590 at 1280, 572 at 960. The stage keeps its 200 px floor: the strip crosses below 460, the cover below 396; a
-      video below 418 (drawn on top of the bar), its strip below 482. Interface size 125 gives 480, Living room 400.
-      What gives way there is a layout choice. Not seen: the app, a real video.
-      Where: the words column `NowPlaying.tsx:405` (nothing in it shrinks or scrolls), the desktop grid `:444`, the
-      stage's floor `:139`, the video's `:147`; Interface size `AppearanceSection.tsx:31`, `settings.ts:135`; the
-      600 px minimum `src-tauri/tauri.conf.json:21`.
+- [x] `S` Now Playing on a short window: the words ran down over the seek bar. The owner chose (2026-12-05) that the
+      title shrinks: it now follows the window's height too (`titleRoom`, `NowPlaying.tsx`; `FitTitle.tsx`), down to
+      22 px. Website demo: at 600 px of window height a one-line and a two-line title stay above the seek bar at 960,
+      1360 and 1920 wide. The cover and strip fix of that day is kept. Not seen: the app, a real video.
+  - [ ] `S` Still over the bar: a very long title at 600 px (about 140 letters: 20 px over at 1360 wide, 43 at 960), and
+        any title below about 550 px, which is Interface size 125 (480) and Living room (400): 94 px over at 1536×480.
+        The title cannot make that room; what else gives way there is a layout choice.
 - [x] `S` Radial ring on a computer: it now comes on a smaller panel too (stage plus strip 320, not 330 with the strip shown), look at it there (`vizDraw.ts:152`).
       2026-12-05, website demo, 960 wide with Up next open: at 622 high (stage 320) the ring is there, inside the stage,
       round its smaller cover; at 621 (stage 255 plus strip 64) the bars are. One switch each way, no flicker. Also seen

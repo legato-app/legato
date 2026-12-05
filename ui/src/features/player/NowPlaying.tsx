@@ -201,6 +201,12 @@ function LyricsPeek() {
   )
 }
 
+/**
+ * The height the big title may take: the window's, less what the rest of the words column, the top bar and the seek row
+ * and controls need (about 32 rem with every part shown, measured in the demo).
+ */
+const titleRoom = () => window.innerHeight - 32 * parseFloat(getComputedStyle(document.documentElement).fontSize)
+
 /** What plays after this one; a click opens Up next. */
 function NextLine() {
   const next = usePlayer((s) => {
@@ -319,7 +325,7 @@ export function NowPlaying() {
   // The theme's order of the title block (PC).
   const titleBlocks: Record<string, ReactNode> = {
     from: from && <FromTag />,
-    title: <FitTitle title={now.title} floor={28} className="pb-1 text-[clamp(2.5rem,5.5vw,5.5rem)] leading-[1.05] font-black tracking-[-0.02em]" />,
+    title: <FitTitle title={now.title} floor={28} room={titleRoom} className="pb-1 text-[clamp(2.5rem,5.5vw,5.5rem)] leading-[1.05] font-black tracking-[-0.02em]" />,
     artists: <ArtistLine now={now} className="text-[1.375rem] leading-7 font-bold" />,
     album: track?.album && <AlbumLine track={track} album={track.album} />,
     readout: readout && source,

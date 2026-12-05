@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { fitSize } from './fitSize'
+import { fitSize, floorFor } from './fitSize'
 
 it('keeps the full size when it fits, shrinks only as much as needed, stops at the floor', () => {
   expect(fitSize(88, 28, () => true)).toBe(88)
@@ -8,4 +8,11 @@ it('keeps the full size when it fits, shrinks only as much as needed, stops at t
   expect(fitSize(88, 28, () => false)).toBe(28)
   // Already under the floor (a tiny window): left as it is.
   expect(fitSize(20, 28, () => false)).toBe(20)
+})
+
+it('lowers the floor only when the room cannot hold two lines at it', () => {
+  expect(floorFor(28, Infinity)).toBe(28)
+  expect(floorFor(28, 60)).toBe(28)
+  expect(floorFor(28, 47)).toBe(22)
+  expect(floorFor(18, -20)).toBe(18)
 })
