@@ -83,7 +83,7 @@ export const fr: Copy = {
       ['Spotify', 'Les playlists seulement : les liens de playlists publiques ou Connecter Spotify font entrer vos listes, et leurs titres jouent depuis YouTube.'],
       ['Apple Music', 'Recherche dans le catalogue et extraits de 30 secondes, sans compte. Le titre complet joue depuis YouTube quand l’appli l’y trouve. Connecter Apple Music fait entrer vos propres playlists.'],
       ['Vos fichiers', 'Le lecteur de l’appli : sans blanc, sur votre PC.'],
-      ['Votre serveur de musique', 'Le même lecteur, en streaming depuis votre serveur Jellyfin, Plex, Navidrome, Airsonic, Gonic ou Ampache : sans blanc, avec avance rapide, avec les effets du Live Editor. Un format que l’appli ne sait pas lire arrive en MP3 fait par votre serveur (serveurs Jellyfin et Subsonic).'],
+      ['Votre serveur de musique', 'Le même lecteur, en streaming depuis votre serveur Jellyfin, Plex, Navidrome, Airsonic, Gonic ou Ampache : sans blanc, avec avance rapide, avec les effets du Live Editor. Un format que l’appli ne sait pas lire arrive en MP3 fait par votre serveur (serveurs Jellyfin et Subsonic). Vos playlists et albums peuvent être gardés hors ligne, copiés de votre serveur sur l’appareil (serveurs Jellyfin et Subsonic).'],
     ],
   },
   privacy: {

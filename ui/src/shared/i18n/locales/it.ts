@@ -2859,6 +2859,20 @@ const it: Record<string, string> = {
   'Story': 'Storia',
   'Square': 'Quadrato',
   'Replay': 'Rivedi',
+  'Kept offline': 'Disponibile offline',
+  'Keep offline': 'Tieni offline',
+  'Remove offline copies': 'Rimuovi le copie offline',
+  '{kept} of {n} kept offline': '{kept} di {n} disponibili offline',
+  'Songs from your music server copied to this device, to play without it': 'I brani del tuo server musicale copiati su questo dispositivo, per ascoltarli senza',
+  'Remove all': 'Rimuovi tutto',
+  'at least {size}': 'almeno {size}',
+  'size unknown': 'dimensione sconosciuta',
+  '{size} free on this device': '{size} liberi su questo dispositivo',
+  'Keep “{name}” offline?': 'Tenere “{name}” offline?',
+  'The songs kept offline from it are removed.': 'I brani tenuti offline da questo server vengono rimossi.',
+  'Your music server doesn’t allow keeping songs on this device': 'Il tuo server musicale non permette di tenere i brani su questo dispositivo',
+  'Not enough free space to keep more songs on this device': 'Spazio libero insufficiente per tenere altri brani su questo dispositivo',
+  'The copy couldn’t be written': 'Non è stato possibile scrivere la copia',
 }
 
 export default it

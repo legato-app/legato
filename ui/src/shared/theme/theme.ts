@@ -1,4 +1,5 @@
 /** Hi-Fi themes: palettes, user settings schema, contrast check. Applied as CSS variables (styles.css @theme). */
+import { fold } from '../format'
 import { LANGUAGES, msg, tr } from '../i18n/i18n'
 import { ACTIONS, validCombo, type Custom } from '../../app/keys'
 import { cleanCss } from '../css'
@@ -336,6 +337,18 @@ export interface FadeSettings {
 export const HIDEABLE_PARTS = ['from', 'readout', 'lyrics', 'next'] as const
 export type HideablePart = (typeof HIDEABLE_PARTS)[number]
 
+/** An album kept on this device. */
+export type KeptAlbum = { album: string; artist: string }
+/** Most playlists, and most albums, kept offline. */
+const KEPT_MOST = 500
+
+function sanitizeKeptAlbums(saved: unknown): KeptAlbum[] {
+  const name = (value: unknown): value is string => typeof value === 'string' && value.length <= 512
+  const albums = (Array.isArray(saved) ? saved : []).filter((entry): entry is KeptAlbum => !!entry && name(entry.album) && !!entry.album && name(entry.artist))
+  // One entry per album, however its names are written.
+  return [...new Map(albums.map(({ album, artist }) => [fold(`${album}\u0000${artist}`), { album, artist }])).values()].slice(0, KEPT_MOST)
+}
+
 export interface Settings {
   /** Interface language: 'system' (Windows', English if not offered) or a code from shared/i18n. */
   language: string
@@ -513,6 +526,10 @@ export interface Settings {
   /** Playlists on top of Your library (playlistKey), in the order pinned. */
   pinnedPlaylists: string[]
   playlistFolders: PlaylistFolder[]
+  /** Playlists whose music-server songs are copied to this device (library ids). Per device. */
+  keptPlaylists: number[]
+  /** Albums copied to this device, by the album page's own names (the library keeps no album id). Per device. */
+  keptAlbums: KeptAlbum[]
   /** Lyrics timing fixed by hand, per song (effects.ts songKey): song time = lyric time × rate + offset (ms). */
   lyricsSync: Record<string, { offset: number; rate: number }>
   /** Sidebar's playlist order: as imported / made, A–Z, most songs, opened lately (remembered). */
@@ -723,6 +740,8 @@ export const DEFAULTS: Settings = {
   hiddenPlaylists: [],
   pinnedPlaylists: [],
   playlistFolders: [],
+  keptPlaylists: [],
+  keptAlbums: [],
   lyricsSync: {},
   playlistOrder: 'custom',
   homeSections: HOME_SECTIONS.map((id) => ({ id, on: !HOME_OFF.includes(id) })),
@@ -1084,6 +1103,8 @@ export function sanitize(raw: unknown): Settings {
     hiddenPlaylists: Array.isArray(r.hiddenPlaylists) ? [...new Set(r.hiddenPlaylists.filter((k): k is string => typeof k === 'string' && k.length <= 200))].slice(0, 500) : [],
     pinnedPlaylists: Array.isArray(r.pinnedPlaylists) ? [...new Set(r.pinnedPlaylists.filter((k): k is string => typeof k === 'string' && k.length <= 200))].slice(0, 200) : [],
     playlistFolders: sanitizeFolders(r.playlistFolders),
+    keptPlaylists: Array.isArray(r.keptPlaylists) ? [...new Set(r.keptPlaylists.filter((id): id is number => Number.isInteger(id) && (id as number) > 0))].slice(0, KEPT_MOST) : [],
+    keptAlbums: sanitizeKeptAlbums(r.keptAlbums),
     lyricsSync: sanitizeLyricsSync(r.lyricsSync),
     playlistCovers: sanitizeCovers(r.playlistCovers),
     mixCovers: pick(r.mixCovers, ['varied', 'grid', 'single', 'template'] as const, DEFAULTS.mixCovers),

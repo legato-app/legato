@@ -410,7 +410,9 @@ function ServerAccount({ s }: { s: ServerStatus }) {
     }
   }
   const signOut = async () => {
-    if (!(await ask({ title: tr('Sign out of your music server?'), body: phoneApp ? tr('Its songs and playlists leave your library on this phone. Your server keeps everything.') : tr('Its songs and playlists leave your library on this PC. Your server keeps everything.'), ok: tr('Sign out') }))) return
+    const { keptPlaylists, keptAlbums } = useSettings.getState().settings
+    const copies = keptPlaylists.length || keptAlbums.length ? ` ${tr('The songs kept offline from it are removed.')}` : ''
+    if (!(await ask({ title: tr('Sign out of your music server?'), body: (phoneApp ? tr('Its songs and playlists leave your library on this phone. Your server keeps everything.') : tr('Its songs and playlists leave your library on this PC. Your server keeps everything.')) + copies, ok: tr('Sign out') }))) return
     await api.serverSignOut(s.key).catch((e) => useStore.setState({ error: String(e) }))
     await useStore.getState().refresh()
     void useServers.getState().refresh()

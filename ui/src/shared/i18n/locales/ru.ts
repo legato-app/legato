@@ -2859,6 +2859,20 @@ const ru: Record<string, string> = {
   'Story': 'История',
   'Square': 'Квадрат',
   'Replay': 'Сначала',
+  'Kept offline': 'Доступно офлайн',
+  'Keep offline': 'Сохранить офлайн',
+  'Remove offline copies': 'Удалить офлайн-копии',
+  '{kept} of {n} kept offline': '{kept} из {n} доступно офлайн',
+  'Songs from your music server copied to this device, to play without it': 'Песни с твоего музыкального сервера, скопированные на это устройство, чтобы играть без него',
+  'Remove all': 'Удалить всё',
+  'at least {size}': 'не меньше {size}',
+  'size unknown': 'размер неизвестен',
+  '{size} free on this device': '{size} свободно на этом устройстве',
+  'Keep “{name}” offline?': 'Сохранить «{name}» офлайн?',
+  'The songs kept offline from it are removed.': 'Сохранённые с него офлайн песни будут удалены.',
+  'Your music server doesn’t allow keeping songs on this device': 'Музыкальный сервер не разрешает сохранять песни на этом устройстве',
+  'Not enough free space to keep more songs on this device': 'Недостаточно свободного места, чтобы сохранить ещё песни на этом устройстве',
+  'The copy couldn’t be written': 'Не удалось записать копию',
 }
 
 export default ru

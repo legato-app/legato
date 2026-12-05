@@ -2859,6 +2859,20 @@ const tr: Record<string, string> = {
   'Story': 'Hikâye',
   'Square': 'Kare',
   'Replay': 'Baştan izle',
+  'Kept offline': 'Çevrimdışı kullanılabilir',
+  'Keep offline': 'Çevrimdışı sakla',
+  'Remove offline copies': 'Çevrimdışı kopyaları kaldır',
+  '{kept} of {n} kept offline': '{n} şarkıdan {kept} tanesi çevrimdışı',
+  'Songs from your music server copied to this device, to play without it': 'Müzik sunucundaki şarkıların bu cihaza kopyaları; sunucu olmadan da çalar',
+  'Remove all': 'Tümünü kaldır',
+  'at least {size}': 'en az {size}',
+  'size unknown': 'boyut bilinmiyor',
+  '{size} free on this device': 'Bu cihazda {size} boş',
+  'Keep “{name}” offline?': '“{name}” çevrimdışı saklansın mı?',
+  'The songs kept offline from it are removed.': 'Ondan çevrimdışı saklanan şarkılar kaldırılır.',
+  'Your music server doesn’t allow keeping songs on this device': 'Müzik sunucun şarkıların bu cihazda saklanmasına izin vermiyor',
+  'Not enough free space to keep more songs on this device': 'Bu cihazda daha fazla şarkı saklayacak boş alan yok',
+  'The copy couldn’t be written': 'Kopya yazılamadı',
 }
 
 export default tr

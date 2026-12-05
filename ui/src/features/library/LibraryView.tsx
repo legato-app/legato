@@ -19,6 +19,7 @@ import { holdLayer } from '../../shared/ui/layers'
 import { Cover } from '../../shared/ui/Cover'
 import { playlistMenu, shufflePlay, tracksMenu } from '../menus'
 import { PageHeader } from '../../shared/ui/PageHeader'
+import { KeepButton, keepItem, KeptProgress } from '../offline/KeepOffline'
 import { SpotifyAttribution } from './SpotifyAttribution'
 import { sourceLabel } from '../../shared/ui/SourceIcon'
 import { startAutoDj } from '../player/autoDj'
@@ -408,7 +409,12 @@ export function PlaylistView({ id }: { id: number }) {
         }
         kicker={playlist.custom ? tr('Your playlist') : tr('Playlist · {source} · imported', { source: tr(sourceLabel[playlist.source]) })}
         title={playlist.custom ? <EditableTitle key={playlist.name} id={id} name={playlist.name} /> : playlist.name}
-        sub={`${trn(playlist.trackCount, '{n} song', '{n} songs')} · ${totalTime(playlistTracks)}`}
+        sub={
+          <span className="flex flex-col gap-1">
+            <span>{`${trn(playlist.trackCount, '{n} song', '{n} songs')} · ${totalTime(playlistTracks)}`}</span>
+            <KeptProgress target={{ playlist: id }} />
+          </span>
+        }
         // Spotify's policy: a theme can't leave it out.
         notice={playlist.source === 'spotify' && !playlist.custom && <SpotifyAttribution sourceId={playlist.sourceId} />}
         actions={
@@ -420,6 +426,7 @@ export function PlaylistView({ id }: { id: number }) {
                 <Plus size={15} /> {tr('Add songs')}
               </Button>
             )}
+            <KeepButton target={{ playlist: id }} name={playlist.name} />
             <RoundButton label={tr('Share playlist')} kind="plain" onClick={() => useStore.setState({ sharing: id })} disabled={!playlistTracks.length}>
               <ShareNetwork size={17} />
             </RoundButton>
@@ -466,7 +473,7 @@ export function AlbumsView() {
           gapY={0}
           className="-mx-3 pb-6"
           render={(a) => (
-            <div onContextMenu={onMenu(() => tracksMenu(a.tracks, ['-', { id: 'goToArtist', label: tr('Go to artist'), icon: <MicrophoneStage size={16} />, onSelect: () => go({ name: 'artist', artist: a.artist }) }]))} className="group relative rounded-lg p-3 transition-colors hover:bg-raised">
+            <div onContextMenu={onMenu(() => tracksMenu(a.tracks, [keepItem(a, a.album), '-', { id: 'goToArtist', label: tr('Go to artist'), icon: <MicrophoneStage size={16} />, onSelect: () => go({ name: 'artist', artist: a.artist }) }]))} className="group relative rounded-lg p-3 transition-colors hover:bg-raised">
               <button onClick={() => go({ name: 'album', album: a.album, artist: a.artist })} className="flex w-full flex-col gap-2.5 text-start">
                 <span className="relative aspect-square w-full">
                   <Cover title={a.album} art={firstArt(a.tracks)} size={176} className="size-full! text-[1.75rem]!" />

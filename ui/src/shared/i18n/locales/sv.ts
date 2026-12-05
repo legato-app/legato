@@ -2859,6 +2859,20 @@ const sv: Record<string, string> = {
   'Story': 'Story',
   'Square': 'Kvadrat',
   'Replay': 'Spela igen',
+  'Kept offline': 'Tillgänglig offline',
+  'Keep offline': 'Spara offline',
+  'Remove offline copies': 'Ta bort offlinekopior',
+  '{kept} of {n} kept offline': '{kept} av {n} tillgängliga offline',
+  'Songs from your music server copied to this device, to play without it': 'Låtar från din musikserver kopierade till den här enheten, så att de spelas utan den',
+  'Remove all': 'Ta bort allt',
+  'at least {size}': 'minst {size}',
+  'size unknown': 'okänd storlek',
+  '{size} free on this device': '{size} ledigt på den här enheten',
+  'Keep “{name}” offline?': 'Spara ”{name}” offline?',
+  'The songs kept offline from it are removed.': 'Låtarna som sparats offline därifrån tas bort.',
+  'Your music server doesn’t allow keeping songs on this device': 'Din musikserver tillåter inte att låtar sparas på den här enheten',
+  'Not enough free space to keep more songs on this device': 'Det finns inte nog med ledigt utrymme för fler låtar på den här enheten',
+  'The copy couldn’t be written': 'Kopian kunde inte skrivas',
 }
 
 export default sv

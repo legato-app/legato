@@ -83,7 +83,7 @@ export const de: Copy = {
       ['Spotify', 'Nur Playlists: Links zu öffentlichen Playlists oder Spotify verbinden holen deine Listen herein, und ihre Songs laufen über YouTube.'],
       ['Apple Music', 'Katalogsuche und 30-Sekunden-Hörproben, ohne Konto. Der ganze Song läuft über YouTube, wenn die App ihn dort findet. Apple Music verbinden holt deine eigenen Playlists herein.'],
       ['Deine Dateien', 'Der eigene Player der App: lückenlos, auf deinem PC.'],
-      ['Dein Musikserver', 'Derselbe Player, gestreamt von deinem Jellyfin-, Plex-, Navidrome-, Airsonic-, Gonic- oder Ampache-Server: lückenlos, mit Spulen, mit den Effekten des Live Editors. Ein Format, das die App nicht lesen kann, kommt als MP3 deines Servers (Jellyfin- und Subsonic-Server).'],
+      ['Dein Musikserver', 'Derselbe Player, gestreamt von deinem Jellyfin-, Plex-, Navidrome-, Airsonic-, Gonic- oder Ampache-Server: lückenlos, mit Spulen, mit den Effekten des Live Editors. Ein Format, das die App nicht lesen kann, kommt als MP3 deines Servers (Jellyfin- und Subsonic-Server). Playlists und Alben lassen sich offline behalten, vom Server auf das Gerät kopiert (Jellyfin- und Subsonic-Server).'],
     ],
   },
   privacy: {

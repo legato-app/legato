@@ -2859,6 +2859,20 @@ const nl: Record<string, string> = {
   'Story': 'Story',
   'Square': 'Vierkant',
   'Replay': 'Opnieuw',
+  'Kept offline': 'Offline beschikbaar',
+  'Keep offline': 'Offline bewaren',
+  'Remove offline copies': 'Offline kopieën verwijderen',
+  '{kept} of {n} kept offline': '{kept} van {n} offline beschikbaar',
+  'Songs from your music server copied to this device, to play without it': 'Nummers van je muziekserver, naar dit apparaat gekopieerd om ze zonder de server af te spelen',
+  'Remove all': 'Alles verwijderen',
+  'at least {size}': 'minstens {size}',
+  'size unknown': 'grootte onbekend',
+  '{size} free on this device': '{size} vrij op dit apparaat',
+  'Keep “{name}” offline?': '“{name}” offline bewaren?',
+  'The songs kept offline from it are removed.': 'De nummers die je ervan offline bewaarde, worden verwijderd.',
+  'Your music server doesn’t allow keeping songs on this device': 'Je muziekserver staat niet toe nummers op dit apparaat te bewaren',
+  'Not enough free space to keep more songs on this device': 'Niet genoeg vrije ruimte om meer nummers op dit apparaat te bewaren',
+  'The copy couldn’t be written': 'De kopie kon niet worden geschreven',
 }
 
 export default nl

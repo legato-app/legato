@@ -83,7 +83,7 @@ export const vi: Copy = {
       ['Spotify', 'Chỉ playlist: liên kết playlist công khai hoặc Kết nối Spotify đưa danh sách của bạn vào, và bài hát phát từ YouTube.'],
       ['Apple Music', 'Tìm trong danh mục và đoạn nghe thử 30 giây, không cần tài khoản. Cả bài phát từ YouTube khi ứng dụng tìm thấy ở đó. Kết nối Apple Music đưa playlist của riêng bạn vào.'],
       ['Tệp của bạn', 'Trình phát riêng của ứng dụng: liền mạch, trên PC của bạn.'],
-      ['Máy chủ nhạc của bạn', 'Cùng trình phát, phát trực tuyến từ máy chủ Jellyfin, Plex, Navidrome, Airsonic, Gonic hoặc Ampache của bạn: liền mạch, tua được, với hiệu ứng của Live Editor. Định dạng ứng dụng không đọc được sẽ đến dưới dạng MP3 do máy chủ của bạn tạo (máy chủ Jellyfin và Subsonic).'],
+      ['Máy chủ nhạc của bạn', 'Cùng trình phát, phát trực tuyến từ máy chủ Jellyfin, Plex, Navidrome, Airsonic, Gonic hoặc Ampache của bạn: liền mạch, tua được, với hiệu ứng của Live Editor. Định dạng ứng dụng không đọc được sẽ đến dưới dạng MP3 do máy chủ của bạn tạo (máy chủ Jellyfin và Subsonic). Có thể lưu danh sách phát và album để nghe ngoại tuyến, chép từ máy chủ vào thiết bị (máy chủ Jellyfin và Subsonic).'],
     ],
   },
   privacy: {

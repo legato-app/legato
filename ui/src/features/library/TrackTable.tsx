@@ -33,6 +33,7 @@ import { pop } from '../../shared/motion'
 import { usePhone, useShort } from '../../shared/phone'
 import { useTextZoom } from '../../shared/textZoom'
 import { fitColumns } from './fitColumns'
+import { KeptMark } from '../offline/KeepOffline'
 
 const ROW = { compact: 40, comfort: 52, airy: 64 }
 const PHONE_ROW = 60
@@ -322,6 +323,7 @@ export function TrackTable({ tracks, empty, editId, rowActions, sort, onSort, fo
                     <span className="min-w-0">
                       <span className="flex items-center gap-2 text-sm font-medium">
                         <span className="truncate">{t.title}</span>
+                        <KeptMark item={t.ids.server} />
                         {playable && !isFull(t) && (
                           <span title={tr('30-second preview')} className="shrink-0 rounded-[3px] border border-line px-1 text-[0.625rem] font-normal text-ink-3 @max-[11rem]:hidden">
                             {tr('Sample')}

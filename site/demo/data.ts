@@ -252,6 +252,9 @@ const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   search_catalogs: search,
   search_lyrics: sung,
   lyrics_backfill: () => null,
+  // Keep offline: no server song here, so nothing is ever kept.
+  offline_sync: () => null,
+  offline_status: () => ({ songs: 0, kept: [], running: false, copying: null, stopped: null }),
   // Not started from the taskbar.
   jump_pending: () => null,
   radio_kept: () => [],

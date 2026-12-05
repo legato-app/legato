@@ -345,7 +345,12 @@ visualizer and the media panel apply.
 - A song kept offline (Subsonic and Jellyfin, in Lite too): `Fetch` serves its copy first, as a ranged answer, and the
   server only when there is none or its own transcoding is asked. `src-tauri/src/offline.rs` copies one song at a time
   into `.part` from the list the interface sends, stops under a tenth of free disk, and removes what the list lacks;
-  names and rules in `music_core::offline`. Sign out removes that server's copies. No screen asks for it yet.
+  names and rules in `music_core::offline`. Sign out removes that server's copies.
+- Keep offline in the interface (`ui/src/features/offline`): a switch on a playlist and an album page (and in their
+  menus), the size asked first, a mark on the songs that have their copy, Settings › Storage with Remove all. What is
+  kept is two settings of this device (`keptPlaylists`, `keptAlbums`, albums by name: the library keeps no album id).
+  One place sends the list (`offlineSender`), only once the settings and the library are read, since an empty list
+  removes every copy; it follows the library, so a song added to a kept playlist on the server is fetched after the sync.
 - `crates/player/src/http.rs` `Stream`: a `Read + Seek` for symphonia. A worker thread reads 64 KB chunks ahead into a
   buffer of 4 MB ahead and 1 MB behind; a seek inside it is free, a seek within 256 KB ahead waits for the worker,
   elsewhere a new `Range` request. A cut connection: a new request from where it stopped (backoff 250 ms doubling, 4

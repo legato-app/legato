@@ -2859,6 +2859,20 @@ const zh: Record<string, string> = {
   'Story': '快拍',
   'Square': '方形',
   'Replay': '重播',
+  'Kept offline': '可离线播放',
+  'Keep offline': '离线保存',
+  'Remove offline copies': '移除离线副本',
+  '{kept} of {n} kept offline': '已离线保存 {kept}/{n}',
+  'Songs from your music server copied to this device, to play without it': '从你的音乐服务器复制到此设备的歌曲，没有服务器也能播放',
+  'Remove all': '全部移除',
+  'at least {size}': '至少 {size}',
+  'size unknown': '大小未知',
+  '{size} free on this device': '此设备可用空间 {size}',
+  'Keep “{name}” offline?': '要离线保存“{name}”吗？',
+  'The songs kept offline from it are removed.': '从该服务器离线保存的歌曲会被移除。',
+  'Your music server doesn’t allow keeping songs on this device': '你的音乐服务器不允许在此设备上保存歌曲',
+  'Not enough free space to keep more songs on this device': '此设备的可用空间不足，无法保存更多歌曲',
+  'The copy couldn’t be written': '无法写入副本',
 }
 
 export default zh

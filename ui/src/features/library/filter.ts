@@ -117,12 +117,16 @@ export interface AlbumGroup {
   tracks: LibraryTrack[]
 }
 
+/** An album's identity by name: its title and main artist, folded (the library keeps no album id). */
+export const albumKey = (album: string, artist: string) => fold(`${album}\u0000${artist}`)
+export const albumKeyOf = (t: LibraryTrack) => (t.album ? albumKey(t.album, primaryArtist(t.artist)) : null)
+
 export function groupAlbums(tracks: LibraryTrack[]): AlbumGroup[] {
   const map = new Map<string, AlbumGroup>()
   for (const t of tracks) {
     if (!t.album) continue
     const artist = primaryArtist(t.artist)
-    const key = fold(`${t.album}\u0000${artist}`)
+    const key = albumKey(t.album, artist)
     const g = map.get(key) ?? map.set(key, { album: t.album, artist, tracks: [] }).get(key)!
     g.tracks.push(t)
   }

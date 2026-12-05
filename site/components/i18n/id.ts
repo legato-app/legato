@@ -83,7 +83,7 @@ export const id: Copy = {
       ['Spotify', 'Hanya playlist: tautan playlist publik, atau Hubungkan Spotify membawa daftarmu masuk, dan lagunya diputar dari YouTube.'],
       ['Apple Music', 'Pencarian katalog dan cuplikan 30 detik, tanpa akun. Lagu lengkapnya diputar dari YouTube kalau aplikasi menemukannya di sana. Hubungkan Apple Music membawa playlist-mu sendiri masuk.'],
       ['File-mu', 'Pemutar aplikasi sendiri: tanpa jeda, di PC-mu.'],
-      ['Server musikmu', 'Pemutar yang sama, di-stream dari server Jellyfin, Plex, Navidrome, Airsonic, Gonic, atau Ampache-mu: tanpa jeda, bisa digeser, dengan efek Live Editor. Format yang tidak bisa dibaca aplikasi datang sebagai MP3 buatan servermu (server Jellyfin dan Subsonic).'],
+      ['Server musikmu', 'Pemutar yang sama, di-stream dari server Jellyfin, Plex, Navidrome, Airsonic, Gonic, atau Ampache-mu: tanpa jeda, bisa digeser, dengan efek Live Editor. Format yang tidak bisa dibaca aplikasi datang sebagai MP3 buatan servermu (server Jellyfin dan Subsonic). Playlist dan album bisa disimpan untuk offline, disalin dari servermu ke perangkat (server Jellyfin dan Subsonic).'],
     ],
   },
   privacy: {

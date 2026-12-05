@@ -83,7 +83,7 @@ export const sv: Copy = {
       ['Spotify', 'Bara spellistor: länkar till offentliga spellistor eller Anslut Spotify hämtar in dina listor, och låtarna spelas från YouTube.'],
       ['Apple Music', 'Katalogsökning och 30 sekunders förhandslyssning, utan konto. Hela låten spelas från YouTube när appen hittar den där. Anslut Apple Music tar in dina egna spellistor.'],
       ['Dina filer', 'Appens egen spelare: utan glapp, på din dator.'],
-      ['Din musikserver', 'Samma spelare, strömmad från din Jellyfin-, Plex-, Navidrome-, Airsonic-, Gonic- eller Ampache-server: utan glapp, med spolning, med Live Editors effekter. Ett format appen inte kan läsa kommer som MP3 från din server (Jellyfin- och Subsonic-servrar).'],
+      ['Din musikserver', 'Samma spelare, strömmad från din Jellyfin-, Plex-, Navidrome-, Airsonic-, Gonic- eller Ampache-server: utan glapp, med spolning, med Live Editors effekter. Ett format appen inte kan läsa kommer som MP3 från din server (Jellyfin- och Subsonic-servrar). Spellistor och album kan sparas offline, kopierade från din server till enheten (Jellyfin- och Subsonic-servrar).'],
     ],
   },
   privacy: {

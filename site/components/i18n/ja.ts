@@ -83,7 +83,7 @@ export const ja: Copy = {
       ['Spotify', 'プレイリストのみ：公開プレイリストのリンク、または Spotify に接続でリストを取り込み、曲は YouTube から再生します。'],
       ['Apple Music', 'カタログ検索と 30 秒の試聴、アカウント不要。アプリが YouTube で見つけた曲はフルで再生。Apple Music を接続で自分のプレイリストを取り込めます。'],
       ['手元のファイル', 'アプリ自身のプレーヤー：ギャップレス、PC 上で。'],
-      ['自分の音楽サーバー', '同じプレーヤーで、Jellyfin、Plex、Navidrome、Airsonic、Gonic、Ampache のサーバーからストリーミング：ギャップレス、シーク可、Live Editor のエフェクト付き。アプリが読めない形式は、サーバーが作る MP3 で届きます（Jellyfin と Subsonic のサーバー）。'],
+      ['自分の音楽サーバー', '同じプレーヤーで、Jellyfin、Plex、Navidrome、Airsonic、Gonic、Ampache のサーバーからストリーミング：ギャップレス、シーク可、Live Editor のエフェクト付き。アプリが読めない形式は、サーバーが作る MP3 で届きます（Jellyfin と Subsonic のサーバー）。プレイリストやアルバムはサーバーから端末にコピーして、オフラインで保存できます（Jellyfin と Subsonic のサーバー）。'],
     ],
   },
   privacy: {

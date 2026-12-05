@@ -2859,6 +2859,20 @@ const hi: Record<string, string> = {
   'Story': 'स्टोरी',
   'Square': 'वर्ग',
   'Replay': 'फिर से देखें',
+  'Kept offline': 'ऑफ़लाइन उपलब्ध',
+  'Keep offline': 'ऑफ़लाइन रखें',
+  'Remove offline copies': 'ऑफ़लाइन कॉपियाँ हटाएं',
+  '{kept} of {n} kept offline': '{n} में से {kept} ऑफ़लाइन उपलब्ध',
+  'Songs from your music server copied to this device, to play without it': 'आपके म्यूज़िक सर्वर के गाने इस डिवाइस पर कॉपी किए गए, ताकि उसके बिना भी चलें',
+  'Remove all': 'सब हटाएं',
+  'at least {size}': 'कम से कम {size}',
+  'size unknown': 'आकार पता नहीं',
+  '{size} free on this device': 'इस डिवाइस पर {size} खाली',
+  'Keep “{name}” offline?': '“{name}” को ऑफ़लाइन रखें?',
+  'The songs kept offline from it are removed.': 'इससे ऑफ़लाइन रखे गए गाने हटा दिए जाते हैं।',
+  'Your music server doesn’t allow keeping songs on this device': 'आपका म्यूज़िक सर्वर इस डिवाइस पर गाने रखने नहीं देता',
+  'Not enough free space to keep more songs on this device': 'इस डिवाइस पर और गाने रखने के लिए पर्याप्त खाली जगह नहीं है',
+  'The copy couldn’t be written': 'कॉपी लिखी नहीं जा सकी',
 }
 
 export default hi

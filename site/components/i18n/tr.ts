@@ -83,7 +83,7 @@ export const tr: Copy = {
       ['Spotify', 'Yalnızca çalma listeleri: herkese açık liste bağlantıları ya da Spotify’ı bağla listelerini getirir; şarkılar YouTube’dan çalar.'],
       ['Apple Music', 'Katalog araması ve 30 saniyelik önizlemeler, hesapsız. Uygulama şarkının tamamını YouTube’da bulursa oradan çalar. Apple Music’i bağla kendi çalma listelerini getirir.'],
       ['Dosyaların', 'Uygulamanın kendi oynatıcısı: boşluksuz, bilgisayarında.'],
-      ['Müzik sunucun', 'Aynı oynatıcı, Jellyfin, Plex, Navidrome, Airsonic, Gonic ya da Ampache sunucundan akışla: boşluksuz, ileri sarılabilir, Live Editor efektleriyle. Uygulamanın okuyamadığı bir biçim, sunucunun yaptığı MP3 olarak gelir (Jellyfin ve Subsonic sunucuları).'],
+      ['Müzik sunucun', 'Aynı oynatıcı, Jellyfin, Plex, Navidrome, Airsonic, Gonic ya da Ampache sunucundan akışla: boşluksuz, ileri sarılabilir, Live Editor efektleriyle. Uygulamanın okuyamadığı bir biçim, sunucunun yaptığı MP3 olarak gelir (Jellyfin ve Subsonic sunucuları). Çalma listeleri ve albümler çevrimdışı saklanabilir; sunucundan cihaza kopyalanır (Jellyfin ve Subsonic sunucuları).'],
     ],
   },
   privacy: {

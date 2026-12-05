@@ -2800,6 +2800,20 @@ const he: Record<string, string> = {
   'Story': 'סטורי',
   'Square': 'ריבוע',
   'Replay': 'הפעלה חוזרת',
+  'Kept offline': 'זמין לא מקוון',
+  'Keep offline': 'שמירה להאזנה לא מקוונת',
+  'Remove offline copies': 'הסרת העותקים הלא מקוונים',
+  '{kept} of {n} kept offline': '{kept} מתוך {n} זמינים לא מקוון',
+  'Songs from your music server copied to this device, to play without it': 'שירים משרת המוזיקה שלכם שהועתקו למכשיר הזה, להאזנה בלעדיו',
+  'Remove all': 'הסרת הכול',
+  'at least {size}': 'לפחות {size}',
+  'size unknown': 'גודל לא ידוע',
+  '{size} free on this device': '{size} פנויים במכשיר הזה',
+  'Keep “{name}” offline?': 'לשמור את „{name}” להאזנה לא מקוונת?',
+  'The songs kept offline from it are removed.': 'השירים שנשמרו ממנו להאזנה לא מקוונת יוסרו.',
+  'Your music server doesn’t allow keeping songs on this device': 'שרת המוזיקה שלכם לא מאפשר לשמור שירים במכשיר הזה',
+  'Not enough free space to keep more songs on this device': 'אין מספיק מקום פנוי כדי לשמור עוד שירים במכשיר הזה',
+  'The copy couldn’t be written': 'לא ניתן היה לכתוב את העותק',
 }
 
 export default he

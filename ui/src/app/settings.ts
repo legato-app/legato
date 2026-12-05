@@ -138,6 +138,8 @@ function apply(s: Settings) {
 
 interface SettingsState {
   settings: Settings
+  /** The saved settings were read. False after a failed read: `settings` is then only the defaults. */
+  read: boolean
   load: () => Promise<void>
   /** Saved settings changed underneath (Sync Mode): read again, a pending save dropped (it held the old ones). */
   reload: () => Promise<void>
@@ -167,13 +169,15 @@ const save = (settings: Settings) =>
 
 export const useSettings = create<SettingsState>((set, get) => ({
   settings: DEFAULTS,
+  read: false,
   systemDark: systemDark.matches,
   coverAccent: null,
 
   async load() {
     systemAccent = await api.systemAccent().catch(() => null)
-    const s = sanitize(await api.loadSettings().catch(() => null))
-    set({ settings: s })
+    let read = true
+    const s = sanitize(await api.loadSettings().catch(() => ((read = false), null)))
+    set({ settings: s, read })
     apply(s)
     sorts(s)
     // Start screen: replaces the one the app starts on, unless a page was opened meanwhile. No history entry.

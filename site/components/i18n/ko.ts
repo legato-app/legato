@@ -83,7 +83,7 @@ export const ko: Copy = {
       ['Spotify', '재생목록만: 공개 재생목록 링크, 또는 Spotify 연결로 목록을 가져오고, 노래는 YouTube에서 재생됩니다.'],
       ['Apple Music', '카탈로그 검색과 30초 미리 듣기, 계정 없이. 앱이 YouTube에서 찾은 곡은 전체가 재생됩니다. Apple Music 연결로 내 재생목록을 가져옵니다.'],
       ['내 파일', '앱 자체 플레이어: 갭리스, PC에서.'],
-      ['내 음악 서버', '같은 플레이어로 Jellyfin, Plex, Navidrome, Airsonic, Gonic, Ampache 서버에서 스트리밍: 갭리스, 탐색 가능, Live Editor 효과까지. 앱이 읽을 수 없는 형식은 서버가 만든 MP3로 옵니다(Jellyfin과 Subsonic 서버).'],
+      ['내 음악 서버', '같은 플레이어로 Jellyfin, Plex, Navidrome, Airsonic, Gonic, Ampache 서버에서 스트리밍: 갭리스, 탐색 가능, Live Editor 효과까지. 앱이 읽을 수 없는 형식은 서버가 만든 MP3로 옵니다(Jellyfin과 Subsonic 서버). 재생목록과 앨범은 서버에서 기기로 복사해 오프라인에 저장할 수 있습니다(Jellyfin과 Subsonic 서버).'],
     ],
   },
   privacy: {

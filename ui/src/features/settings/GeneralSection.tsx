@@ -4,6 +4,7 @@ import { useStore } from '../../app/store'
 import { api, type Storage } from '../../shared/api'
 import { pickFile, saveFile } from '../../shared/files'
 import { formatBytes } from '../../shared/format'
+import { KeptRows } from '../offline/KeptRows'
 import { COVER_CACHE_MB, type Settings } from '../../shared/theme/theme'
 import { Button } from '../../shared/ui/Button'
 import { Segmented, Toggle } from '../../shared/ui/controls'
@@ -100,6 +101,7 @@ function StorageRows() {
       <Row label={msg('Lyrics and song analyses')} sub={tr('Lyrics found, SponsorBlock’s parts, your files’ silences, loudness and waveforms: found or measured again as songs play')}>
         {size(s?.caches, 'caches')}
       </Row>
+      <KeptRows bytes={s?.offline} onChanged={read} />
       <Row label={msg('Diagnostics log')} sub={tr('What Copy diagnostics reads, in Settings › About: 5 MB at most, the oldest lines go first')}>
         {size(s?.log, 'log')}
       </Row>

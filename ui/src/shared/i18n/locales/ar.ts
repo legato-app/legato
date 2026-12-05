@@ -2800,6 +2800,20 @@ const ar: Record<string, string> = {
   'Story': 'قصة',
   'Square': 'مربع',
   'Replay': 'إعادة',
+  'Kept offline': 'محفوظ دون اتصال',
+  'Keep offline': 'الحفظ دون اتصال',
+  'Remove offline copies': 'إزالة النسخ المحفوظة دون اتصال',
+  '{kept} of {n} kept offline': '{kept} من {n} محفوظة دون اتصال',
+  'Songs from your music server copied to this device, to play without it': 'أغانٍ من خادم الموسيقى لديك منسوخة إلى هذا الجهاز، لتشغيلها دونه',
+  'Remove all': 'إزالة الكل',
+  'at least {size}': '{size} على الأقل',
+  'size unknown': 'الحجم غير معروف',
+  '{size} free on this device': '{size} متاحة على هذا الجهاز',
+  'Keep “{name}” offline?': 'هل تريد حفظ «{name}» دون اتصال؟',
+  'The songs kept offline from it are removed.': 'تُزال الأغاني المحفوظة منه دون اتصال.',
+  'Your music server doesn’t allow keeping songs on this device': 'لا يسمح خادم الموسيقى لديك بحفظ الأغاني على هذا الجهاز',
+  'Not enough free space to keep more songs on this device': 'لا توجد مساحة كافية لحفظ المزيد من الأغاني على هذا الجهاز',
+  'The copy couldn’t be written': 'تعذّرت كتابة النسخة',
 }
 
 export default ar

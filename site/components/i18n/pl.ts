@@ -83,7 +83,7 @@ export const pl: Copy = {
       ['Spotify', 'Tylko playlisty: linki do publicznych playlist albo Połącz Spotify sprowadzają twoje listy, a utwory grają z YouTube.'],
       ['Apple Music', 'Wyszukiwanie w katalogu i 30-sekundowe fragmenty, bez konta. Cały utwór gra z YouTube, gdy aplikacja go tam znajdzie. Połącz Apple Music przenosi twoje własne playlisty.'],
       ['Twoje pliki', 'Własny odtwarzacz aplikacji: bez przerw, na twoim komputerze.'],
-      ['Twój serwer muzyki', 'Ten sam odtwarzacz, strumieniowany z twojego serwera Jellyfin, Plex, Navidrome, Airsonic, Gonic lub Ampache: bez przerw, z przewijaniem, z efektami Live Editora. Format, którego aplikacja nie odczyta, przychodzi jako MP3 zrobione przez twój serwer (serwery Jellyfin i Subsonic).'],
+      ['Twój serwer muzyki', 'Ten sam odtwarzacz, strumieniowany z twojego serwera Jellyfin, Plex, Navidrome, Airsonic, Gonic lub Ampache: bez przerw, z przewijaniem, z efektami Live Editora. Format, którego aplikacja nie odczyta, przychodzi jako MP3 zrobione przez twój serwer (serwery Jellyfin i Subsonic). Playlisty i albumy można zachować offline, skopiowane z serwera na urządzenie (serwery Jellyfin i Subsonic).'],
     ],
   },
   privacy: {

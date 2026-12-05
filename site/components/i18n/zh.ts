@@ -83,7 +83,7 @@ export const zh: Copy = {
       ['Spotify', '仅限歌单：公开歌单链接或“连接 Spotify”导入你的歌单，歌曲从 YouTube 播放。'],
       ['Apple Music', '曲库搜索和 30 秒试听，不需要账号。应用在 YouTube 上找到的歌会完整播放。连接 Apple Music 可以导入你自己的歌单。'],
       ['你的文件', '应用自己的播放器：无缝播放，在你的电脑上。'],
-      ['你的音乐服务器', '同一个播放器，从你的 Jellyfin、Plex、Navidrome、Airsonic、Gonic 或 Ampache 服务器串流：无缝、可拖动进度、支持 Live Editor 的效果。应用读不了的格式，会以服务器转出的 MP3 送来（Jellyfin 和 Subsonic 服务器）。'],
+      ['你的音乐服务器', '同一个播放器，从你的 Jellyfin、Plex、Navidrome、Airsonic、Gonic 或 Ampache 服务器串流：无缝、可拖动进度、支持 Live Editor 的效果。应用读不了的格式，会以服务器转出的 MP3 送来（Jellyfin 和 Subsonic 服务器）。播放列表和专辑可以离线保存，从你的服务器复制到设备上（Jellyfin 和 Subsonic 服务器）。'],
     ],
   },
   privacy: {

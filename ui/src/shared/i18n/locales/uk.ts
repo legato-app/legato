@@ -2859,6 +2859,20 @@ const uk: Record<string, string> = {
   'Story': 'Історія',
   'Square': 'Квадрат',
   'Replay': 'Спочатку',
+  'Kept offline': 'Доступно офлайн',
+  'Keep offline': 'Зберегти офлайн',
+  'Remove offline copies': 'Видалити офлайн-копії',
+  '{kept} of {n} kept offline': '{kept} з {n} доступно офлайн',
+  'Songs from your music server copied to this device, to play without it': 'Пісні з твого музичного сервера, скопійовані на цей пристрій, щоб грати без нього',
+  'Remove all': 'Видалити все',
+  'at least {size}': 'щонайменше {size}',
+  'size unknown': 'розмір невідомий',
+  '{size} free on this device': '{size} вільно на цьому пристрої',
+  'Keep “{name}” offline?': 'Зберегти «{name}» офлайн?',
+  'The songs kept offline from it are removed.': 'Збережені з нього офлайн пісні буде видалено.',
+  'Your music server doesn’t allow keeping songs on this device': 'Музичний сервер не дозволяє зберігати пісні на цьому пристрої',
+  'Not enough free space to keep more songs on this device': 'Бракує вільного місця, щоб зберегти ще пісні на цьому пристрої',
+  'The copy couldn’t be written': 'Не вдалося записати копію',
 }
 
 export default uk

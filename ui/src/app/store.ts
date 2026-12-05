@@ -79,6 +79,8 @@ interface State {
   fwd: View[]
   status: Record<Service, SourceStatus>
   tracks: LibraryTrack[]
+  /** The whole library was read at least once: before that, `tracks` is empty because nothing is known. */
+  libraryRead: boolean
   /** Playlists and orders as Rust sent them; `playlists` and `orders` are what pages show (one Liked Music). */
   raw: Lists
   playlists: LibraryPlaylist[]
@@ -223,7 +225,7 @@ export const useStore = create<State>((set, get) => {
 
   async function readWhole() {
     const [status, { tracks, playlists, orders, merged }, stats, notFound] = await Promise.all([api.sourcesStatus(), api.library(), api.playStats().catch(() => ({})), api.notFound().catch(() => [])])
-    set({ status, tracks, ...lists({ playlists, orders }), stats, notFound })
+    set({ status, tracks, ...lists({ playlists, orders }), stats, notFound, libraryRead: true })
     followMergedSongs(merged)
     // The open playlist follows (sync, Find versions, add to YouTube, removals).
     const v = get().view
@@ -275,6 +277,7 @@ export const useStore = create<State>((set, get) => {
     fwd: [],
     status: { spotify: offline, youtube: offline },
     tracks: [],
+    libraryRead: false,
     raw: { playlists: [], orders: {} },
     playlists: [],
     playlistTracks: [],

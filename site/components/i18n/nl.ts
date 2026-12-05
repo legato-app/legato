@@ -83,7 +83,7 @@ export const nl: Copy = {
       ['Spotify', 'Alleen afspeellijsten: links naar openbare afspeellijsten of Spotify verbinden halen je lijsten binnen, en de nummers spelen via YouTube.'],
       ['Apple Music', 'Zoeken in de catalogus en fragmenten van 30 seconden, zonder account. Het hele nummer speelt via YouTube als de app het daar vindt. Apple Music koppelen haalt je eigen playlists binnen.'],
       ['Je bestanden', 'De eigen speler van de app: zonder pauzes, op je pc.'],
-      ['Je muziekserver', 'Dezelfde speler, gestreamd van je Jellyfin-, Plex-, Navidrome-, Airsonic-, Gonic- of Ampache-server: zonder pauzes, met spoelen, met de effecten van de Live Editor. Een formaat dat de app niet kan lezen, komt als mp3 van je server (Jellyfin- en Subsonic-servers).'],
+      ['Je muziekserver', 'Dezelfde speler, gestreamd van je Jellyfin-, Plex-, Navidrome-, Airsonic-, Gonic- of Ampache-server: zonder pauzes, met spoelen, met de effecten van de Live Editor. Een formaat dat de app niet kan lezen, komt als mp3 van je server (Jellyfin- en Subsonic-servers). Playlists en albums kun je offline bewaren, van je server naar het apparaat gekopieerd (Jellyfin- en Subsonic-servers).'],
     ],
   },
   privacy: {

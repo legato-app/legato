@@ -2859,6 +2859,20 @@ const id: Record<string, string> = {
   'Story': 'Cerita',
   'Square': 'Persegi',
   'Replay': 'Putar ulang',
+  'Kept offline': 'Tersedia offline',
+  'Keep offline': 'Simpan untuk offline',
+  'Remove offline copies': 'Hapus salinan offline',
+  '{kept} of {n} kept offline': '{kept} dari {n} tersedia offline',
+  'Songs from your music server copied to this device, to play without it': 'Lagu dari server musikmu yang disalin ke perangkat ini, agar bisa diputar tanpanya',
+  'Remove all': 'Hapus semua',
+  'at least {size}': 'minimal {size}',
+  'size unknown': 'ukuran tidak diketahui',
+  '{size} free on this device': '{size} kosong di perangkat ini',
+  'Keep “{name}” offline?': 'Simpan “{name}” untuk offline?',
+  'The songs kept offline from it are removed.': 'Lagu darinya yang disimpan offline akan dihapus.',
+  'Your music server doesn’t allow keeping songs on this device': 'Server musikmu tidak mengizinkan lagu disimpan di perangkat ini',
+  'Not enough free space to keep more songs on this device': 'Ruang kosong tidak cukup untuk menyimpan lagu lagi di perangkat ini',
+  'The copy couldn’t be written': 'Salinan tidak bisa ditulis',
 }
 
 export default id

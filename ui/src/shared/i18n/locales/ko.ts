@@ -2859,6 +2859,20 @@ const ko: Record<string, string> = {
   'Story': '스토리',
   'Square': '정사각형',
   'Replay': '다시 보기',
+  'Kept offline': '오프라인 저장됨',
+  'Keep offline': '오프라인에 저장',
+  'Remove offline copies': '오프라인 복사본 삭제',
+  '{kept} of {n} kept offline': '{n}곡 중 {kept}곡 오프라인 저장됨',
+  'Songs from your music server copied to this device, to play without it': '음악 서버의 노래를 이 기기에 복사해 서버 없이 재생합니다',
+  'Remove all': '모두 삭제',
+  'at least {size}': '최소 {size}',
+  'size unknown': '크기 알 수 없음',
+  '{size} free on this device': '이 기기에 {size} 남음',
+  'Keep “{name}” offline?': '“{name}”을(를) 오프라인에 저장할까요?',
+  'The songs kept offline from it are removed.': '이 서버에서 오프라인에 저장한 노래는 삭제됩니다.',
+  'Your music server doesn’t allow keeping songs on this device': '음악 서버가 이 기기에 노래를 저장하는 것을 허용하지 않습니다',
+  'Not enough free space to keep more songs on this device': '이 기기에 노래를 더 저장할 공간이 부족합니다',
+  'The copy couldn’t be written': '복사본을 쓸 수 없습니다',
 }
 
 export default ko

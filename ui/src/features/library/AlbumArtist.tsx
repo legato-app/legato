@@ -23,6 +23,7 @@ import { SourceIcon, sourceLabel } from '../../shared/ui/SourceIcon'
 import { PageBoundary } from '../../app/PageBoundary'
 import { YouTubeShelf } from '../../app/pages'
 import { neverArtistItem, trackMenu, tracksMenu } from '../menus'
+import { KeepButton, keepItem, KeptMark, KeptProgress } from '../offline/KeepOffline'
 import { toggleLike, useLikedIds } from '../player/like'
 import { startRadioFrom } from '../player/radio'
 import { canPlay, remoteTrack, usePlayer } from '../player/store'
@@ -30,7 +31,7 @@ import { AddToPlaylist } from './AddToPlaylist'
 import { ArtistAbout } from './ArtistAbout'
 import { albumRows } from './albumPage'
 import { discography } from './discography'
-import { groupAlbums, primaryArtist, type AlbumGroup } from './filter'
+import { albumKey, albumKeyOf, groupAlbums, primaryArtist, type AlbumGroup } from './filter'
 import { photoOf, useArtistPicture } from './artistPicture'
 import { ArtistLinks } from './ArtistLinks'
 import { HiddenExplicit } from './HiddenVideos'
@@ -64,7 +65,7 @@ function SideLink({ label, onClick }: { label: string; onClick: () => void }) {
 /** Album card (Media/Card): a click opens the album, its play button plays it. */
 function AlbumCard({ a, sub }: { a: AlbumGroup; sub: string }) {
   const go = useStore((s) => s.go)
-  return <MediaCard title={a.album} sub={sub} art={<Cover title={a.album} art={firstArt(a.tracks)} size={176} />} onOpen={() => go({ name: 'album', album: a.album, artist: a.artist })} onPlay={() => usePlayer.getState().playTracks(a.tracks, 0)} menu={() => tracksMenu(a.tracks)} />
+  return <MediaCard title={a.album} sub={sub} art={<Cover title={a.album} art={firstArt(a.tracks)} size={176} />} onOpen={() => go({ name: 'album', album: a.album, artist: a.artist })} onPlay={() => usePlayer.getState().playTracks(a.tracks, 0)} menu={() => tracksMenu(a.tracks, [keepItem(a, a.album)])} />
 }
 
 // Album page columns, TrackTable's look (docs/design.md): #, title, artist, sources, plays, heart, time. The phone keeps
@@ -114,7 +115,10 @@ function AlbumRow({ list, i, number }: { list: LibraryTrack[]; i: number; number
           </RoundButton>
         )}
       </span>
-      <span className="truncate text-sm font-medium">{t.title}</span>
+      <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
+        <span className="truncate">{t.title}</span>
+        <KeptMark item={t.ids.server} />
+      </span>
       <span className="truncate text-sm text-ink-2 phone:hidden">{artistName(t.artist)}</span>
       <span className="flex items-center gap-2 text-ink-3 phone:hidden">
         {SOURCES.filter((s) => t.ids[s]).map((s) => (
@@ -211,10 +215,11 @@ export function AlbumView({ album, artist }: { album: string; artist: string }) 
   const { tracks: every, go } = useStore(useShallow(({ tracks, go }) => ({ tracks, go })))
   const clean = useExplicit(every)
   const tracks = clean.kept
-  const shown = useMemo(() => tracks.filter((t) => t.album && fold(t.album) === fold(album) && fold(primaryArtist(t.artist)) === fold(artist)), [tracks, album, artist])
-  const hiddenHere = useMemo(() => clean.hidden.filter((t) => t.album && fold(t.album) === fold(album) && fold(primaryArtist(t.artist)) === fold(artist)), [clean, album, artist])
+  const shown = useMemo(() => tracks.filter((t) => albumKeyOf(t) === albumKey(album, artist)), [tracks, album, artist])
+  const hiddenHere = useMemo(() => clean.hidden.filter((t) => albumKeyOf(t) === albumKey(album, artist)), [clean, album, artist])
   const more = useMemo(() => groupAlbums(tracks.filter((t) => fold(primaryArtist(t.artist)) === fold(artist) && !(t.album && fold(t.album) === fold(album)))).slice(0, 6), [tracks, album, artist])
   const toArtist = () => go({ name: 'artist', artist })
+  const albumMenu = () => tracksMenu(shown, [keepItem({ album, artist }, album), '-', { id: 'goToArtist', label: tr('Go to artist'), icon: <MicrophoneStage size={16} />, onSelect: toArtist }])
   const info = useAlbumInfo(album, artist, shown.map((t) => t.id))
   const page = useMemo(() => (info && info.slots.length ? albumRows(info, shown) : null), [info, shown])
   const missing = page ? page.rows.filter((r) => 'missing' in r).length : 0
@@ -275,7 +280,7 @@ export function AlbumView({ album, artist }: { album: string; artist: string }) 
     // From the pane's edges (-mx-6 -mt-5): room for the band (PageHeader).
     <div className="-mx-6 -mt-5 flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-5 pb-8 phone:-mx-4 phone:-mt-3 phone:px-4 phone:pt-3">
       <PageHeader
-        onContextMenu={onMenu(() => tracksMenu(shown, ['-', { id: 'goToArtist', label: tr('Go to artist'), icon: <MicrophoneStage size={16} />, onSelect: toArtist }]))}
+        onContextMenu={onMenu(albumMenu)}
         art={<Cover title={album} art={firstArt(shown)} size={200} eager className="border-0" />}
         tint={tint}
         kicker={tr('Album')}
@@ -288,6 +293,7 @@ export function AlbumView({ album, artist }: { album: string; artist: string }) 
               </button>
               {info?.year && <>· {info.year}</>} · {missing ? tr('{n} of {total} songs', { n: shown.length, total: shown.length + missing }) : trn(shown.length, '{n} song', '{n} songs')} · {totalTime(shown)}
             </span>
+            <KeptProgress target={{ album, artist }} />
             {/* The phone: one line of detail; the sources are on each row's menu. */}
             {from.length > 0 && (
               <span className="flex flex-wrap items-center gap-x-3 gap-y-1 phone:hidden">
@@ -305,7 +311,8 @@ export function AlbumView({ album, artist }: { album: string; artist: string }) 
             <PlayAll tracks={ordered} />
             <ShuffleRound tracks={ordered} />
             <AddToPlaylist trackIds={ordered.map((t) => t.id)} label={tr('Add {n} songs to a playlist', { n: shown.length })} />
-            <RoundButton label={tr('More')} kind="plain" onClick={(e) => openMenu(e, tracksMenu(shown, ['-', { id: 'goToArtist', label: tr('Go to artist'), icon: <MicrophoneStage size={16} />, onSelect: toArtist }]))}>
+            <KeepButton target={{ album, artist }} name={album} />
+            <RoundButton label={tr('More')} kind="plain" onClick={(e) => openMenu(e, albumMenu())}>
               <DotsThree size={20} weight="bold" />
             </RoundButton>
           </>

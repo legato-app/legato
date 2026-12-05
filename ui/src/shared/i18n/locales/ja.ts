@@ -2859,6 +2859,20 @@ const ja: Record<string, string> = {
   'Story': 'ストーリー',
   'Square': '正方形',
   'Replay': 'もう一度見る',
+  'Kept offline': 'オフラインで利用可能',
+  'Keep offline': 'オフラインに保存',
+  'Remove offline copies': 'オフラインのコピーを削除',
+  '{kept} of {n} kept offline': '{n} 曲中 {kept} 曲をオフラインで利用可能',
+  'Songs from your music server copied to this device, to play without it': '音楽サーバーの曲をこの端末にコピーし、サーバーなしで再生できます',
+  'Remove all': 'すべて削除',
+  'at least {size}': '少なくとも {size}',
+  'size unknown': 'サイズ不明',
+  '{size} free on this device': 'この端末の空き容量 {size}',
+  'Keep “{name}” offline?': '「{name}」をオフラインに保存しますか？',
+  'The songs kept offline from it are removed.': 'このサーバーからオフラインに保存した曲は削除されます。',
+  'Your music server doesn’t allow keeping songs on this device': '音楽サーバーはこの端末への曲の保存を許可していません',
+  'Not enough free space to keep more songs on this device': 'この端末には曲をさらに保存する空き容量がありません',
+  'The copy couldn’t be written': 'コピーを書き込めませんでした',
 }
 
 export default ja

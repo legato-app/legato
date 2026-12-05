@@ -2859,6 +2859,20 @@ const vi: Record<string, string> = {
   'Story': 'Tin',
   'Square': 'Vuông',
   'Replay': 'Xem lại',
+  'Kept offline': 'Có sẵn ngoại tuyến',
+  'Keep offline': 'Lưu để nghe ngoại tuyến',
+  'Remove offline copies': 'Xóa bản sao ngoại tuyến',
+  '{kept} of {n} kept offline': '{kept}/{n} có sẵn ngoại tuyến',
+  'Songs from your music server copied to this device, to play without it': 'Bài hát từ máy chủ nhạc của bạn được chép vào thiết bị này để nghe không cần máy chủ',
+  'Remove all': 'Xóa tất cả',
+  'at least {size}': 'ít nhất {size}',
+  'size unknown': 'không rõ dung lượng',
+  '{size} free on this device': 'Còn trống {size} trên thiết bị này',
+  'Keep “{name}” offline?': 'Lưu “{name}” để nghe ngoại tuyến?',
+  'The songs kept offline from it are removed.': 'Các bài đã lưu ngoại tuyến từ máy chủ đó sẽ bị xóa.',
+  'Your music server doesn’t allow keeping songs on this device': 'Máy chủ nhạc không cho lưu bài hát trên thiết bị này',
+  'Not enough free space to keep more songs on this device': 'Không đủ chỗ trống để lưu thêm bài hát trên thiết bị này',
+  'The copy couldn’t be written': 'Không ghi được bản sao',
 }
 
 export default vi
