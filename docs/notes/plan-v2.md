@@ -1158,6 +1158,7 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
       double time counted; the set seconds within 12%; at most 3 s beyond; unknown tempo or no fade: unchanged), `songFade`
       and the fade in of a song that starts on its own use it. Tested as a pure function only. Left: silence and loudness at
       the ends (the player knows them only after a song has played; they need the local analysis to store them per song).
+      Done by lot 27, below.
       Decided alone (2026-11-13): tempo first, because it is the one signal the library already holds per song.
       2026-11-13 (lot 27), the ends: for local songs the earlier measures (`song_ends`, cached silences and loudness only, nothing
       decoded) join the tempo: a loudness gap over 6 dB stretches the fade up to half again, a song ending in 3 s of silence
