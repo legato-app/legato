@@ -15,11 +15,16 @@ function sources(dir: string): string[] {
 }
 
 // The system's way to write a date or a number, whatever language the app speaks.
-const SYSTEM = /toLocale\w*String\(\s*(\)|undefined)|navigator\??\.language\b/
+const SYSTEM = /(?:toLocale\w*String|new Intl\.(?:DateTimeFormat|NumberFormat|RelativeTimeFormat|PluralRules))\(\s*(?:\)|undefined)|navigator\??\.language\b/
 // Not words on screen: the country whose store catalogs are asked.
 const KEPT = ['shared/format.ts: export const region']
 
 describe('dates and numbers', () => {
+  it('sees a formatter built without a language', () => {
+    const lines = ['new Intl.NumberFormat()', 'new Intl.DateTimeFormat(undefined, { month })', 'date.toLocaleString()', 'new Intl.PluralRules(locale())']
+    expect(lines.map((line) => SYSTEM.test(line))).toEqual([true, true, true, false])
+  })
+
   it('are written in the app’s language, never the system’s', () => {
     const found = sources(ROOT).flatMap((file) => {
       // ROOT ends with its separator.
