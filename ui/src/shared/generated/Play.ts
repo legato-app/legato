@@ -10,10 +10,10 @@ export type Play = { trackId: number, startedAt: number, listenedMs: number, com
  */
 fromKind?: string, 
 /**
- * A playlist's id: its name is read when shown.
+ * A playlist's id: its name is read when shown. A deleted playlist's plays have its name in `from_name` instead.
  */
 fromId?: number, 
 /**
- * An album's, artist's, mix's or radio's name, as it was.
+ * An album's, artist's, mix's or radio's name, as it was; a deleted playlist's.
  */
 fromName?: string, };

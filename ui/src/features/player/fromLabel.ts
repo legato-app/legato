@@ -31,13 +31,14 @@ export function playSource(kind: FromKind | undefined, name: string | undefined,
 }
 
 /**
- * A kept play's "From …": a playlist's name as it is now, an album's, artist's, mix's or radio's as it was. Undefined when
- * unknown, when its playlist is gone, or for a kind with nothing to name (an artist walk).
+ * A kept play's "From …": a playlist's name as it is now (a deleted one's as it was), an album's, artist's, mix's or
+ * radio's as it was. Undefined when unknown, or for a kind with nothing to name (an artist walk).
  */
 export function playContext(play: PlaySource, playlists: { id: number; name: string }[], words: { songs: string; dj: string }): { from: string; kind: FromKind; id?: number } | undefined {
   const kind = FROM_KINDS.find((known) => known === play.fromKind)
   if (!kind) return undefined
-  if (kind === 'playlist') return play.fromId === undefined ? undefined : contextOf({ name: 'playlist', id: play.fromId }, playlists, words)
+  // Without an id: a deleted playlist, named like the others below.
+  if (kind === 'playlist' && play.fromId !== undefined) return contextOf({ name: 'playlist', id: play.fromId }, playlists, words)
   if (kind === 'songs') return contextOf({ name: 'songs' }, playlists, words)
   const from = kind === 'dj' ? words.dj : play.fromName
   return from ? { from, kind } : undefined

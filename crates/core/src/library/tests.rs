@@ -1417,7 +1417,7 @@ fn a_library_from_before_chapters_gains_their_column_and_keeps_its_songs() -> Re
 }
 
 /// Takes today's library back before v27: a play without where it came from.
-const BEFORE_V27: &str = "ALTER TABLE plays DROP COLUMN from_kind; ALTER TABLE plays DROP COLUMN from_id; ALTER TABLE plays DROP COLUMN from_name;";
+const BEFORE_V27: &str = "DROP TRIGGER playlist_name_kept; ALTER TABLE plays DROP COLUMN from_kind; ALTER TABLE plays DROP COLUMN from_id; ALTER TABLE plays DROP COLUMN from_name;";
 
 /// What an older library holds, read the same way before and after: each query's rows as one text.
 fn held(db: &Connection, queries: &[&str]) -> Result<Vec<String>> {
@@ -1467,6 +1467,24 @@ fn a_version_26_library_gains_where_a_play_came_from_and_keeps_its_plays() -> Re
     let library = keeps_everything_from(26, "", &KEPT)?;
     let play = library.plays()?.remove(0);
     assert_eq!((play.listened_ms, play.from_kind, play.from_id, play.from_name), (200_000, None, None, None));
+    Ok(())
+}
+
+#[test]
+fn a_version_27_library_keeps_its_plays_and_now_a_deleted_playlists_name() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("library.db");
+    let old = Library::open(&path)?;
+    let list = old.save_playlist(Source::Youtube, "p1", "Road trip", &[song(1)])?;
+    let play = crate::history::Play { track_id: old.upsert_track(&song(1))?, started_at: 100, listened_ms: 200_000, from_kind: Some("playlist".into()), from_id: Some(list), ..Default::default() };
+    old.record_play(&play)?;
+    drop(old);
+    Connection::open(&path)?.execute_batch("DROP TRIGGER playlist_name_kept; PRAGMA user_version = 27;")?;
+    let library = Library::open(&path)?;
+    assert_eq!(library.db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))?, SCHEMA_VERSION);
+    assert_eq!(library.plays()?, std::slice::from_ref(&play));
+    library.db.execute("DELETE FROM playlists WHERE id = ?1", [list])?;
+    assert_eq!(library.plays()?, [crate::history::Play { from_id: None, from_name: Some("Road trip".into()), ..play }]);
     Ok(())
 }
 

@@ -2098,7 +2098,7 @@ mod tests {
             old.save_playlist(Source::Youtube, "RDmix", "A made-up mix", &[song("Mixed", "m1")])?;
             old.save_ui_settings(&serde_json::json!({ "theme": "custom-night", "customThemes": [{ "id": "custom-night" }], "zoom": 150 }), 10)?;
             // An older app's schema (v25): brought up to date in a copy only.
-            old.db.execute_batch("DROP TRIGGER temp.song_set; ALTER TABLE plays DROP COLUMN from_kind; ALTER TABLE plays DROP COLUMN from_id; ALTER TABLE plays DROP COLUMN from_name; ALTER TABLE tracks DROP COLUMN chapters; PRAGMA user_version = 25;")?;
+            old.db.execute_batch("DROP TRIGGER temp.song_set; DROP TRIGGER playlist_name_kept; ALTER TABLE plays DROP COLUMN from_kind; ALTER TABLE plays DROP COLUMN from_id; ALTER TABLE plays DROP COLUMN from_name; ALTER TABLE tracks DROP COLUMN chapters; PRAGMA user_version = 25;")?;
         }
         let before = std::fs::read(&file)?;
 

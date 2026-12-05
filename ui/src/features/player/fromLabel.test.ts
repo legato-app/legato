@@ -42,6 +42,10 @@ describe('where a kept play came from', () => {
     expect(said({ fromKind: 'dj' })).toBe('Auto-DJ')
   })
 
+  it('names a deleted playlist as it was, without an id to draw a cover from', () => {
+    expect(playContext({ fromKind: 'playlist', fromName: 'Gym' }, playlists, words)).toEqual({ from: 'Gym', kind: 'playlist' })
+  })
+
   it('says nothing for an older play, a gone playlist, a kind with no name or one of a newer app', () => {
     for (const play of [{}, { fromKind: 'playlist', fromId: 8 }, { fromKind: 'walk' }, { fromKind: 'hologram', fromName: 'x' }]) expect(said(play)).toBeUndefined()
   })

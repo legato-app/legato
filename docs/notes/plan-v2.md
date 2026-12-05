@@ -258,7 +258,9 @@ batch: the five lines down to "Back in the app"; the others after it.
       such column: a migration with its old fixture, the sync with an older app kept, nothing invented for older plays.
       `fromLabel.ts` `contextOf` already names some places. Done 2026-11-30: kept (schema 27), shown on the History page,
       carried by Sync Mode beside the plays; not seen on a real library.
-  - [ ] A deleted playlist's id can be reused, History then shows the new name.
+  - [x] A deleted playlist's id can be reused, History then shows the new name. Done 2026-12-05 (schema 28): a trigger
+        leaves the name on the playlist's plays and clears their id, History shows it with the playlist icon, and a play
+        of a queue that outlived its playlist keeps no id. Rows reused before stay as they are. Not seen in the app.
   - [ ] LOW, performance: at each merge, up to 50,000 UPDATEs. Measure on a big library. The playlist query per entry
         went (2026-11-30: the keys read once, the UPDATE prepared once).
 - [x] `S` Connect Spotify: a guide for Exportify per system and device, in pictures (`SpotifyConnect.tsx`, `guides.ts`).

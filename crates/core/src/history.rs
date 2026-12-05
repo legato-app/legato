@@ -39,11 +39,11 @@ pub struct Play {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub from_kind: Option<String>,
-    /// A playlist's id: its name is read when shown.
+    /// A playlist's id: its name is read when shown. A deleted playlist's plays have its name in `from_name` instead.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub from_id: Option<i64>,
-    /// An album's, artist's, mix's or radio's name, as it was.
+    /// An album's, artist's, mix's or radio's name, as it was; a deleted playlist's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub from_name: Option<String>,
@@ -116,7 +116,8 @@ impl Pref {
 impl Library {
     pub fn record_play(&self, p: &Play) -> Result<()> {
         self.db.execute(
-            &format!("INSERT INTO plays ({PLAY_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)"),
+            // A queue may outlive its playlist: a gone id is not kept, the next playlist could be given it.
+            &format!("INSERT INTO plays ({PLAY_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, (SELECT id FROM playlists WHERE id = ?6), ?7)"),
             params![p.track_id, p.started_at, p.listened_ms, p.completed, p.from_kind, p.from_id, p.from_name],
         )?;
         self.db.execute("DELETE FROM plays WHERE id <= (SELECT max(id) FROM plays) - ?1", [MAX_PLAYS])?;
@@ -334,13 +335,31 @@ mod tests {
         let song = lib.upsert_track(&crate::model::Track { title: "Song".into(), artist: "Artist".into(), ..Default::default() })?;
         let bare = Play { track_id: song, started_at: 10, listened_ms: 1000, ..Default::default() };
         let sourced = Play { started_at: 20, from_kind: Some("album".into()), from_name: Some("Harbour".into()), ..bare.clone() };
-        let listed = Play { started_at: 30, from_kind: Some("playlist".into()), from_id: Some(7), ..bare.clone() };
+        let list = lib.edit_playlist(PlaylistEdit::Create { name: "Road trip".into() })?;
+        let listed = Play { started_at: 30, from_kind: Some("playlist".into()), from_id: list, ..bare.clone() };
         for play in [&bare, &sourced, &listed] {
             lib.record_play(play)?;
         }
         assert_eq!(lib.plays()?, [bare.clone(), sourced.clone(), listed.clone()]);
         assert_eq!(lib.plays_since(20)?, [sourced.clone(), listed.clone()]);
         assert_eq!(lib.plays_before(None, 10)?, [listed, sourced, bare]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_deleted_playlist_leaves_its_name_on_its_plays() -> Result<()> {
+        let lib = Library::in_memory()?;
+        let song = track(&lib, "A", Source::Youtube, "a");
+        let create = |name: &str| -> Result<i64> { Ok(lib.edit_playlist(PlaylistEdit::Create { name: name.into() })?.expect("a new playlist has an id")) };
+        let from = |started_at, id| Play { track_id: song, started_at, listened_ms: 1000, from_kind: Some("playlist".into()), from_id: Some(id), ..Default::default() };
+        let gym = create("Gym")?;
+        lib.record_play(&from(10, gym))?;
+        lib.edit_playlist(PlaylistEdit::Delete { id: gym })?;
+        // The queue still playing when it was deleted: nothing to name it by.
+        lib.record_play(&from(20, gym))?;
+        assert_eq!(create("Sleep")?, gym, "the id is given again");
+        let sources: Vec<_> = lib.plays()?.into_iter().map(|play| (play.from_id, play.from_name)).collect();
+        assert_eq!(sources, [(None, Some("Gym".to_string())), (None, None)]);
         Ok(())
     }
 
