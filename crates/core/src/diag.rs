@@ -366,7 +366,7 @@ pub fn tail(dir: &Path, budget: usize, render: impl Fn(&Entry) -> String) -> (Ve
 /// Settings worth knowing in a bug report: how the app plays, updates and shows itself. Plain values only.
 const SETTINGS: &[&str] = &[
     "language", "shield", "autoUpdate", "updateChannel", "closeToTray", "resume", "reopen", "similarVariety", "crossfade", "skipLong", "detectorAcoustid", "detectorSession", "webcamScan", "eqPerDevice", "castSpeakers", "translateLyrics", "sweetFades", "youtubeChapters", "volumePerDevice", "tempoScan", "tvHome", "discordSignIn", "podcastCheck", "booksPage", "livingRoom", "podcasts", "blindTest", "lastfmDiscoveries", "focusSessions", "volumePerSource", "stage", "youtubeControls", "adaptiveSound", "levelling", "liveYoutube", "earlyEnds",
-    "immersive", "motion", "miniPlace", "sidePanel", "visualizer", "coverPulse", "glow", "progressStyle", "voiceSearch", "detector", "zoom", "textSize", "pipOnMinimize", "pipClassic", "hideExplicit", "releaseCovers", "homeFlow", "themeLayouts", "defaultsVersion",
+    "immersive", "motion", "miniPlace", "sidePanel", "visualizer", "coverPulse", "glow", "progressStyle", "voiceSearch", "detector", "zoom", "textSize", "pipOnMinimize", "pipClassic", "hideExplicit", "releaseCovers", "homeFlow", "themeLayouts", "defaultsVersion", "keepOverMobileData",
 ];
 
 /// `key=value` for those settings of the interface's settings object (on / off, numbers, short words), then the add-ons that are on.

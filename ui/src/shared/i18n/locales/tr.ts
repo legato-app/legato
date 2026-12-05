@@ -2873,6 +2873,10 @@ const tr: Record<string, string> = {
   'Your music server doesn’t allow keeping songs on this device': 'Müzik sunucun şarkıların bu cihazda saklanmasına izin vermiyor',
   'Not enough free space to keep more songs on this device': 'Bu cihazda daha fazla şarkı saklayacak boş alan yok',
   'The copy couldn’t be written': 'Kopya yazılamadı',
+  'Waiting for Wi-Fi': 'Wi-Fi bekleniyor',
+  'Copy over mobile data': 'Mobil veriyle kopyala',
+  'Songs kept offline are copied on Wi-Fi only, unless this is on': 'Çevrimdışı tutulan şarkılar, bu açık değilse yalnızca Wi-Fi ile kopyalanır',
+  'offline keep download wifi wi-fi cellular metered': 'çevrimdışı tut indir wifi mobil veri',
 }
 
 export default tr

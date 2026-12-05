@@ -351,6 +351,8 @@ visualizer and the media panel apply.
   kept is two settings of this device (`keptPlaylists`, `keptAlbums`, albums by name: the library keeps no album id).
   One place sends the list (`offlineSender`), only once the settings and the library are read, since an empty list
   removes every copy; it follows the library, so a song added to a kept playlist on the server is fetched after the sync.
+- On a phone the worker rests on a metered connection (`NetworkState.kt`, looked at every 10 s, mid-song too: the song
+  starts again later) unless `keepOverMobileData` is on; the pages say "Waiting for Wi-Fi". A PC never waits.
 - `crates/player/src/http.rs` `Stream`: a `Read + Seek` for symphonia. A worker thread reads 64 KB chunks ahead into a
   buffer of 4 MB ahead and 1 MB behind; a seek inside it is free, a seek within 256 KB ahead waits for the worker,
   elsewhere a new `Range` request. A cut connection: a new request from where it stopped (backoff 250 ms doubling, 4

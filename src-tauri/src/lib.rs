@@ -64,6 +64,9 @@ mod hosts;
 #[cfg(target_os = "android")]
 #[path = "mobile/keystore.rs"]
 mod keystore;
+#[cfg(target_os = "android")]
+#[path = "mobile/network.rs"]
+mod network;
 #[cfg_attr(mobile, path = "mobile/hotkeys.rs")]
 mod hotkeys;
 mod identity;

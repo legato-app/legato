@@ -2873,6 +2873,10 @@ const id: Record<string, string> = {
   'Your music server doesn’t allow keeping songs on this device': 'Server musikmu tidak mengizinkan lagu disimpan di perangkat ini',
   'Not enough free space to keep more songs on this device': 'Ruang kosong tidak cukup untuk menyimpan lagu lagi di perangkat ini',
   'The copy couldn’t be written': 'Salinan tidak bisa ditulis',
+  'Waiting for Wi-Fi': 'Menunggu Wi-Fi',
+  'Copy over mobile data': 'Salin lewat data seluler',
+  'Songs kept offline are copied on Wi-Fi only, unless this is on': 'Lagu yang disimpan offline hanya disalin lewat Wi-Fi, kecuali ini aktif',
+  'offline keep download wifi wi-fi cellular metered': 'offline simpan unduh wifi data seluler kuota',
 }
 
 export default id

@@ -530,6 +530,8 @@ export interface Settings {
   keptPlaylists: number[]
   /** Albums copied to this device, by the album page's own names (the library keeps no album id). Per device. */
   keptAlbums: KeptAlbum[]
+  /** A phone's Keep offline copies over mobile data too; off, so no data plan is spent unasked. Per device. */
+  keepOverMobileData: boolean
   /** Lyrics timing fixed by hand, per song (effects.ts songKey): song time = lyric time × rate + offset (ms). */
   lyricsSync: Record<string, { offset: number; rate: number }>
   /** Sidebar's playlist order: as imported / made, A–Z, most songs, opened lately (remembered). */
@@ -742,6 +744,7 @@ export const DEFAULTS: Settings = {
   playlistFolders: [],
   keptPlaylists: [],
   keptAlbums: [],
+  keepOverMobileData: false,
   lyricsSync: {},
   playlistOrder: 'custom',
   homeSections: HOME_SECTIONS.map((id) => ({ id, on: !HOME_OFF.includes(id) })),
@@ -1105,6 +1108,7 @@ export function sanitize(raw: unknown): Settings {
     playlistFolders: sanitizeFolders(r.playlistFolders),
     keptPlaylists: Array.isArray(r.keptPlaylists) ? [...new Set(r.keptPlaylists.filter((id): id is number => Number.isInteger(id) && (id as number) > 0))].slice(0, KEPT_MOST) : [],
     keptAlbums: sanitizeKeptAlbums(r.keptAlbums),
+    keepOverMobileData: typeof r.keepOverMobileData === 'boolean' ? r.keepOverMobileData : DEFAULTS.keepOverMobileData,
     lyricsSync: sanitizeLyricsSync(r.lyricsSync),
     playlistCovers: sanitizeCovers(r.playlistCovers),
     mixCovers: pick(r.mixCovers, ['varied', 'grid', 'single', 'template'] as const, DEFAULTS.mixCovers),

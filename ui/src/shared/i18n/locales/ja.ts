@@ -2873,6 +2873,10 @@ const ja: Record<string, string> = {
   'Your music server doesn’t allow keeping songs on this device': '音楽サーバーはこの端末への曲の保存を許可していません',
   'Not enough free space to keep more songs on this device': 'この端末には曲をさらに保存する空き容量がありません',
   'The copy couldn’t be written': 'コピーを書き込めませんでした',
+  'Waiting for Wi-Fi': 'Wi-Fiを待っています',
+  'Copy over mobile data': 'モバイルデータでもコピー',
+  'Songs kept offline are copied on Wi-Fi only, unless this is on': 'これをオンにしない限り、オフライン保存の曲はWi-Fiでのみコピーされます',
+  'offline keep download wifi wi-fi cellular metered': 'オフライン 保存 ダウンロード wifi モバイルデータ 通信量',
 }
 
 export default ja

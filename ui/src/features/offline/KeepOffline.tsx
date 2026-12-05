@@ -33,13 +33,14 @@ export function KeptProgress({ target }: { target: KeptTarget }) {
   const songs = useSongsToKeep(target)
   const copies = useOffline((state) => state.copies)
   const stopped = useOffline((state) => state.status?.stopped)
+  const waiting = useOffline((state) => state.status?.waiting)
   if (!kept || !songs.length) return null
   const items = new Set(songs.map((track: LibraryTrack) => track.ids.server!))
   const done = [...items].filter((item) => copies.has(item)).length
   return (
     <span role="status" className="text-xs text-ink-3">
       {tr('{kept} of {n} kept offline', { kept: formatCount(done), n: formatCount(items.size) })}
-      {stopped && done < items.size && <> · {explain(stopped).text}</>}
+      {done < items.size && (waiting ? <> · {tr('Waiting for Wi-Fi')}</> : stopped && <> · {explain(stopped).text}</>)}
     </span>
   )
 }

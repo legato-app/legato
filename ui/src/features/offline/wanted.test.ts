@@ -23,7 +23,8 @@ describe('the sender of the kept list', () => {
     let loaded = false
     let items: string[] = []
     const send = vi.fn().mockResolvedValue(undefined)
-    const sync = offlineSender({ loaded: () => loaded, wanted: () => items, send })
+    let mobileData = false
+    const sync = offlineSender({ loaded: () => loaded, wanted: () => items, mobileData: () => mobileData, send })
     await sync()
     expect(send).not.toHaveBeenCalled()
     loaded = true
@@ -36,5 +37,9 @@ describe('the sender of the kept list', () => {
     await expect(sync()).rejects.toThrow('not now')
     await sync()
     expect(send.mock.calls.map(([list]) => list)).toEqual([['s1:a'], [], []])
+    // The same list goes again when mobile data is allowed.
+    mobileData = true
+    await sync()
+    expect(send).toHaveBeenLastCalledWith([], true)
   })
 })

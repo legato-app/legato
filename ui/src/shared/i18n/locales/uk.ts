@@ -2873,6 +2873,10 @@ const uk: Record<string, string> = {
   'Your music server doesn’t allow keeping songs on this device': 'Музичний сервер не дозволяє зберігати пісні на цьому пристрої',
   'Not enough free space to keep more songs on this device': 'Бракує вільного місця, щоб зберегти ще пісні на цьому пристрої',
   'The copy couldn’t be written': 'Не вдалося записати копію',
+  'Waiting for Wi-Fi': 'Очікування Wi-Fi',
+  'Copy over mobile data': 'Копіювати через мобільну мережу',
+  'Songs kept offline are copied on Wi-Fi only, unless this is on': 'Пісні для офлайну копіюються лише через Wi-Fi, якщо це не ввімкнено',
+  'offline keep download wifi wi-fi cellular metered': 'офлайн зберегти завантажити wifi мобільні дані трафік',
 }
 
 export default uk

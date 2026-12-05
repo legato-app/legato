@@ -2814,6 +2814,10 @@ const ar: Record<string, string> = {
   'Your music server doesn’t allow keeping songs on this device': 'لا يسمح خادم الموسيقى لديك بحفظ الأغاني على هذا الجهاز',
   'Not enough free space to keep more songs on this device': 'لا توجد مساحة كافية لحفظ المزيد من الأغاني على هذا الجهاز',
   'The copy couldn’t be written': 'تعذّرت كتابة النسخة',
+  'Waiting for Wi-Fi': 'في انتظار Wi-Fi',
+  'Copy over mobile data': 'النسخ عبر بيانات الجوّال',
+  'Songs kept offline are copied on Wi-Fi only, unless this is on': 'لا تُنسخ الأغاني المحفوظة دون اتصال إلا عبر Wi-Fi، ما لم يكن هذا الخيار مفعّلًا',
+  'offline keep download wifi wi-fi cellular metered': 'دون اتصال حفظ تنزيل واي فاي wifi بيانات الجوال',
 }
 
 export default ar

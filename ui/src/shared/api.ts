@@ -485,7 +485,7 @@ export const api = {
   /** Keep offline: what copying these server songs would take, the whole kept list (sent again when it changes), and
    *  how the copying stands. */
   offlineEstimate: (items: string[]) => invoke<OfflineEstimate>('offline_estimate', { items }),
-  offlineSync: (items: string[]) => invoke<void>('offline_sync', { items }),
+  offlineSync: (items: string[], mobileData: boolean) => invoke<void>('offline_sync', { items, mobileData }),
   offlineStatus: () => invoke<OfflineStatus>('offline_status'),
   /** Third-party notices shipped with the app, in the default browser. */
   openLicenses: () => invoke<void>('open_licenses'),

@@ -25,6 +25,9 @@
 # Called by name from Rust over JNI (src-tauri/src/mobile/picked.rs).
 -keep class app.legato.mobile.PickedFile { *; }
 
+# Called by name from Rust over JNI (src-tauri/src/mobile/network.rs).
+-keep class app.legato.mobile.NetworkState { *; }
+
 # Called by name from Rust over JNI (src-tauri/src/mobile/update.rs).
 -keep class app.legato.mobile.ApkInstall { *; }
 

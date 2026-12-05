@@ -45,6 +45,7 @@ export function KeptRows({ bytes, onChanged }: { bytes: number | undefined; onCh
           </Button>
         </span>
       </Row>
+      <Row setting="keepOverMobileData" label={msg('Copy over mobile data')} sub={tr('Songs kept offline are copied on Wi-Fi only, unless this is on')} toggle />
       {entries.length > 0 && (
         <div className="flex flex-col px-4 pb-2" style={{ height: Math.min(entries.length, 6) * ENTRY_HEIGHT + 8 }}>
           <VirtualList items={entries} rowHeight={ENTRY_HEIGHT}>

@@ -24,18 +24,20 @@ export function wantedItems(tracks: LibraryTrack[], orders: Record<number, numbe
 
 /**
  * The one sender of the kept list. Nothing before the settings and the library are read: an empty list then would
- * delete every copy. Only a list that changed goes; one that failed to go is sent again at the next change.
+ * delete every copy. Only a list or a mobile data choice that changed goes; one that failed to go is sent again at the
+ * next change.
  */
-export function offlineSender(deps: { loaded: () => boolean; wanted: () => string[]; send: (items: string[]) => Promise<unknown> }) {
+export function offlineSender(deps: { loaded: () => boolean; wanted: () => string[]; mobileData: () => boolean; send: (items: string[], mobileData: boolean) => Promise<unknown> }) {
   let sent: string | null = null
   let lane: Promise<unknown> = Promise.resolve()
   return () => {
     const next = lane.then(async () => {
       if (!deps.loaded()) return
       const items = deps.wanted()
-      const list = items.join('\n')
+      const mobileData = deps.mobileData()
+      const list = [mobileData, ...items].join('\n')
       if (list === sent) return
-      await deps.send(items)
+      await deps.send(items, mobileData)
       sent = list
     })
     lane = next.catch(() => {})

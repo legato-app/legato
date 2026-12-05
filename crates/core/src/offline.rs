@@ -115,6 +115,11 @@ pub fn has_room(free: u64, total: u64) -> bool {
     free > total / 10
 }
 
+/// A phone on a metered connection (mobile data, a shared hotspot) copies only if its user allowed it.
+pub fn waits_for_wifi(mobile_data_allowed: bool, metered: bool) -> bool {
+    metered && !mobile_data_allowed
+}
+
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Plan {
     /// Songs without a copy, as given ("<server key>:<item>"), each once, in the order wanted.
@@ -155,6 +160,14 @@ mod tests {
 
     fn id(key: &str, item: &str) -> String {
         server::item_id(key, item)
+    }
+
+    #[test]
+    fn only_a_metered_connection_not_allowed_waits_for_wifi() {
+        assert!(waits_for_wifi(false, true));
+        for (allowed, metered) in [(false, false), (true, true), (true, false)] {
+            assert!(!waits_for_wifi(allowed, metered), "{allowed} {metered}");
+        }
     }
 
     fn file(key: &str, item: &str, end: &str) -> (String, String) {

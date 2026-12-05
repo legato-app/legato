@@ -34,3 +34,6 @@ export const DESKTOP_ONLY_PAGES: ReadonlySet<string> = new Set(['addons'])
 
 /** Whole sections with no phone use. */
 export const DESKTOP_ONLY_SECTIONS: ReadonlySet<string> = new Set(['shortcuts'])
+
+/** The other way round: rows a PC doesn't have. */
+export const PHONE_ONLY: ReadonlySet<string> = new Set(['Copy over mobile data'])

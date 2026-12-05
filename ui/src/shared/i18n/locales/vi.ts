@@ -2873,6 +2873,10 @@ const vi: Record<string, string> = {
   'Your music server doesn’t allow keeping songs on this device': 'Máy chủ nhạc không cho lưu bài hát trên thiết bị này',
   'Not enough free space to keep more songs on this device': 'Không đủ chỗ trống để lưu thêm bài hát trên thiết bị này',
   'The copy couldn’t be written': 'Không ghi được bản sao',
+  'Waiting for Wi-Fi': 'Đang chờ Wi-Fi',
+  'Copy over mobile data': 'Sao chép qua dữ liệu di động',
+  'Songs kept offline are copied on Wi-Fi only, unless this is on': 'Bài hát giữ ngoại tuyến chỉ được sao chép qua Wi-Fi, trừ khi bật mục này',
+  'offline keep download wifi wi-fi cellular metered': 'ngoại tuyến giữ tải xuống wifi dữ liệu di động',
 }
 
 export default vi

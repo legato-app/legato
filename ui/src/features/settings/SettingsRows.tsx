@@ -8,7 +8,7 @@ import { copyText } from '../../app/copyText'
 import { groupDef, labelOf, type Category } from './catalog'
 import { tr } from '../../shared/i18n/i18n'
 import { phoneApp } from '../../shared/platform'
-import { DESKTOP_ONLY } from './desktopOnly'
+import { DESKTOP_ONLY, PHONE_ONLY } from './desktopOnly'
 import { PHONE_FOLDED } from './phoneFold'
 import { usePhone } from '../../shared/phone'
 import { ROW, ROW_TEXT } from './rowStyle'
@@ -73,7 +73,7 @@ type RowProps = { label: string; sub?: string; preview?: ReactNode } & ({ toggle
  */
 export function Row({ label, sub, children, preview, setting, toggle }: RowProps) {
   const changed = useSettings((st) => !!setting && JSON.stringify(st.settings[setting]) !== JSON.stringify(DEFAULTS[setting]))
-  if ((phoneApp && DESKTOP_ONLY.has(label)) || isCutSetting(label)) return null
+  if ((phoneApp ? DESKTOP_ONLY : PHONE_ONLY).has(label) || isCutSetting(label)) return null
   return (
     <div
       data-setting={label}

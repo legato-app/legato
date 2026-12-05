@@ -2873,6 +2873,10 @@ const nl: Record<string, string> = {
   'Your music server doesn’t allow keeping songs on this device': 'Je muziekserver staat niet toe nummers op dit apparaat te bewaren',
   'Not enough free space to keep more songs on this device': 'Niet genoeg vrije ruimte om meer nummers op dit apparaat te bewaren',
   'The copy couldn’t be written': 'De kopie kon niet worden geschreven',
+  'Waiting for Wi-Fi': 'Wachten op wifi',
+  'Copy over mobile data': 'Kopiëren via mobiele data',
+  'Songs kept offline are copied on Wi-Fi only, unless this is on': 'Offline bewaarde nummers worden alleen via wifi gekopieerd, tenzij dit aanstaat',
+  'offline keep download wifi wi-fi cellular metered': 'offline bewaren downloaden wifi mobiele data databundel',
 }
 
 export default nl

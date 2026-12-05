@@ -2873,6 +2873,10 @@ const zh: Record<string, string> = {
   'Your music server doesn’t allow keeping songs on this device': '你的音乐服务器不允许在此设备上保存歌曲',
   'Not enough free space to keep more songs on this device': '此设备的可用空间不足，无法保存更多歌曲',
   'The copy couldn’t be written': '无法写入副本',
+  'Waiting for Wi-Fi': '正在等待 Wi-Fi',
+  'Copy over mobile data': '使用移动数据复制',
+  'Songs kept offline are copied on Wi-Fi only, unless this is on': '除非开启此项，否则离线保存的歌曲仅通过 Wi-Fi 复制',
+  'offline keep download wifi wi-fi cellular metered': '离线 保存 下载 无线 wifi 移动数据 流量',
 }
 
 export default zh

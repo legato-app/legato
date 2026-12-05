@@ -2873,6 +2873,10 @@ const hi: Record<string, string> = {
   'Your music server doesn’t allow keeping songs on this device': 'आपका म्यूज़िक सर्वर इस डिवाइस पर गाने रखने नहीं देता',
   'Not enough free space to keep more songs on this device': 'इस डिवाइस पर और गाने रखने के लिए पर्याप्त खाली जगह नहीं है',
   'The copy couldn’t be written': 'कॉपी लिखी नहीं जा सकी',
+  'Waiting for Wi-Fi': 'Wi-Fi का इंतज़ार',
+  'Copy over mobile data': 'मोबाइल डेटा पर कॉपी करें',
+  'Songs kept offline are copied on Wi-Fi only, unless this is on': 'ऑफ़लाइन रखे गए गाने सिर्फ़ Wi-Fi पर कॉपी होते हैं, जब तक यह चालू न हो',
+  'offline keep download wifi wi-fi cellular metered': 'ऑफ़लाइन रखें डाउनलोड वाईफ़ाई wifi मोबाइल डेटा',
 }
 
 export default hi

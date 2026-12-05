@@ -20,12 +20,12 @@ export const useOffline = create<{ status: OfflineStatus | null; copies: Set<str
 
 let poll: ReturnType<typeof setTimeout> | undefined
 
-/** Read again every 2 s while songs are being copied. */
+/** Read again every 2 s while songs are being copied, every 10 s while waiting for Wi-Fi. */
 export async function readOffline() {
   clearTimeout(poll)
   const status = await api.offlineStatus()
   useOffline.setState({ status, copies: new Set(status.kept.map((song) => song.item)) })
-  if (status.running) poll = setTimeout(() => void readOffline().catch(() => {}), 2000)
+  if (status.running) poll = setTimeout(() => void readOffline().catch(() => {}), status.waiting ? 10_000 : 2000)
 }
 
 const loaded = () => useSettings.getState().read && useStore.getState().libraryRead
@@ -46,7 +46,8 @@ const send = offlineSender({
     const { keptPlaylists, keptAlbums } = useSettings.getState().settings
     return wantedItems(tracks, orders, keptPlaylists, keptAlbums)
   },
-  send: (items) => api.offlineSync(items).then(readOffline),
+  mobileData: () => useSettings.getState().settings.keepOverMobileData,
+  send: (items, mobileData) => api.offlineSync(items, mobileData).then(readOffline),
 })
 
 const sync = () => {
@@ -63,7 +64,7 @@ export async function startOffline(): Promise<() => void> {
   }
   const offs = [
     useStore.subscribe((state, before) => void ((state.tracks !== before.tracks || state.orders !== before.orders) && soon())),
-    useSettings.subscribe((state, before) => void ((state.settings.keptPlaylists !== before.settings.keptPlaylists || state.settings.keptAlbums !== before.settings.keptAlbums) && soon())),
+    useSettings.subscribe((state, before) => void ((state.settings.keptPlaylists !== before.settings.keptPlaylists || state.settings.keptAlbums !== before.settings.keptAlbums || state.settings.keepOverMobileData !== before.settings.keepOverMobileData) && soon())),
   ]
   sync()
   return () => {

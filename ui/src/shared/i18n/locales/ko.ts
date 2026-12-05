@@ -2873,6 +2873,10 @@ const ko: Record<string, string> = {
   'Your music server doesn’t allow keeping songs on this device': '음악 서버가 이 기기에 노래를 저장하는 것을 허용하지 않습니다',
   'Not enough free space to keep more songs on this device': '이 기기에 노래를 더 저장할 공간이 부족합니다',
   'The copy couldn’t be written': '복사본을 쓸 수 없습니다',
+  'Waiting for Wi-Fi': 'Wi-Fi를 기다리는 중',
+  'Copy over mobile data': '모바일 데이터로도 복사',
+  'Songs kept offline are copied on Wi-Fi only, unless this is on': '이 설정을 켜지 않으면 오프라인 저장 곡은 Wi-Fi에서만 복사됩니다',
+  'offline keep download wifi wi-fi cellular metered': '오프라인 저장 다운로드 와이파이 wifi 모바일 데이터',
 }
 
 export default ko

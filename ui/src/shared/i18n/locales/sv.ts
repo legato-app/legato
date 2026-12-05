@@ -2873,6 +2873,10 @@ const sv: Record<string, string> = {
   'Your music server doesn’t allow keeping songs on this device': 'Din musikserver tillåter inte att låtar sparas på den här enheten',
   'Not enough free space to keep more songs on this device': 'Det finns inte nog med ledigt utrymme för fler låtar på den här enheten',
   'The copy couldn’t be written': 'Kopian kunde inte skrivas',
+  'Waiting for Wi-Fi': 'Väntar på wifi',
+  'Copy over mobile data': 'Kopiera över mobildata',
+  'Songs kept offline are copied on Wi-Fi only, unless this is on': 'Låtar som behålls offline kopieras bara över wifi, om inte detta är på',
+  'offline keep download wifi wi-fi cellular metered': 'offline behåll ladda ner wifi mobildata',
 }
 
 export default sv

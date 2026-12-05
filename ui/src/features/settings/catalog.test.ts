@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { CATEGORIES, categoryOf, groupDef, GROUPS, labelOf, missingLabels, SETTINGS } from './catalog'
-import { DESKTOP_ONLY } from './desktopOnly'
+import { DESKTOP_ONLY, PHONE_ONLY } from './desktopOnly'
 import { pageSource } from './pageSource'
 import { PHONE_FOLDED } from './phoneFold'
 import { searchSettings, type SettingEntry } from './search'
@@ -40,6 +40,10 @@ describe('settings catalog', () => {
     }
   })
 
+  it('a PC’s search doesn’t offer a phone’s own settings', () => {
+    expect(searchSettings('mobile data').map((e) => e.label)).not.toContain('Copy over mobile data')
+  })
+
   it('every group drawn has its place in the table, and every place is a page', () => {
     expect(titles.length).toBeGreaterThan(30)
     for (const t of titles) expect(groupDef(t), t).toBeDefined()
@@ -60,7 +64,7 @@ describe('settings catalog', () => {
   })
 
   it('the phone’s lists name settings or groups the table knows', () => {
-    for (const id of [...DESKTOP_ONLY, ...PHONE_FOLDED]) expect(categoryOf(id) ?? groupDef(id)?.category, id).toBeDefined()
+    for (const id of [...DESKTOP_ONLY, ...PHONE_ONLY, ...PHONE_FOLDED]) expect(categoryOf(id) ?? groupDef(id)?.category, id).toBeDefined()
   })
 
   it('every setting and group shows a label (its id by default), and a relabelled one is still found by its old name', () => {

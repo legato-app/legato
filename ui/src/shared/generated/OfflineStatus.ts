@@ -17,4 +17,8 @@ copying: string | null,
 /**
  * Why the last pass left songs out.
  */
-stopped: string | null, };
+stopped: string | null, 
+/**
+ * Nothing is copied until the phone is back on Wi-Fi.
+ */
+waiting: boolean, };

@@ -2873,6 +2873,10 @@ const ru: Record<string, string> = {
   'Your music server doesn’t allow keeping songs on this device': 'Музыкальный сервер не разрешает сохранять песни на этом устройстве',
   'Not enough free space to keep more songs on this device': 'Недостаточно свободного места, чтобы сохранить ещё песни на этом устройстве',
   'The copy couldn’t be written': 'Не удалось записать копию',
+  'Waiting for Wi-Fi': 'Ожидание Wi-Fi',
+  'Copy over mobile data': 'Копировать по мобильной сети',
+  'Songs kept offline are copied on Wi-Fi only, unless this is on': 'Песни для офлайна копируются только по Wi-Fi, пока эта настройка выключена',
+  'offline keep download wifi wi-fi cellular metered': 'офлайн сохранить скачать wifi мобильные данные трафик',
 }
 
 export default ru

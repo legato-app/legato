@@ -2814,6 +2814,10 @@ const he: Record<string, string> = {
   'Your music server doesn’t allow keeping songs on this device': 'שרת המוזיקה שלכם לא מאפשר לשמור שירים במכשיר הזה',
   'Not enough free space to keep more songs on this device': 'אין מספיק מקום פנוי כדי לשמור עוד שירים במכשיר הזה',
   'The copy couldn’t be written': 'לא ניתן היה לכתוב את העותק',
+  'Waiting for Wi-Fi': 'ממתין ל-Wi-Fi',
+  'Copy over mobile data': 'העתקה ברשת סלולרית',
+  'Songs kept offline are copied on Wi-Fi only, unless this is on': 'שירים שנשמרים לא מקוון מועתקים ב-Wi-Fi בלבד, אלא אם האפשרות הזו פעילה',
+  'offline keep download wifi wi-fi cellular metered': 'לא מקוון שמירה הורדה wifi נתונים סלולריים',
 }
 
 export default he

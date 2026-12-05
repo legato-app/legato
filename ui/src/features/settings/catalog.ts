@@ -158,6 +158,7 @@ export const SETTINGS: SettingDef[] = [
   { id: msg('Clear covers'), in: 'Cover cache', keywords: msg('covers pictures images artwork cache disk space storage size limit clear delete empty free') },
   { id: msg('Library'), in: 'Storage', keywords: msg('library database disk space storage size') },
   { id: msg('Lyrics and song analyses'), label: msg('Lyrics and analyses'), in: 'Storage', keywords: msg('lyrics sponsorblock waveform loudness silence cache clear storage disk space') },
+  { id: msg('Copy over mobile data'), in: 'Storage', keywords: msg('offline keep download wifi wi-fi cellular metered') },
   { id: msg('Diagnostics log'), in: 'Storage', keywords: msg('log logs diagnostics report clear storage') },
   { id: msg('Animations'), in: 'Lists and navigation', keywords: msg('motion transitions reduce') },
   { id: msg('Right-click menus'), in: 'Lists and navigation', keywords: msg('context menu right click items essentials full detail more customize hide reorder') },

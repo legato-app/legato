@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Keep offline waits for Wi-Fi (NetworkState). The APK already asked it, through a library: named here so it stays. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- Android 17 on (targetSdk 37) blocks the local network until this is granted (the Nearby devices group): your
          devices' sync, pairing and listening rooms. Asked as one starts (MainActivity's LegatoNetwork); older Androids

@@ -2873,6 +2873,10 @@ const pt: Record<string, string> = {
   'Your music server doesn’t allow keeping songs on this device': 'Seu servidor de música não permite manter músicas neste dispositivo',
   'Not enough free space to keep more songs on this device': 'Não há espaço livre suficiente para manter mais músicas neste dispositivo',
   'The copy couldn’t be written': 'Não foi possível gravar a cópia',
+  'Waiting for Wi-Fi': 'Aguardando Wi-Fi',
+  'Copy over mobile data': 'Copiar usando dados móveis',
+  'Songs kept offline are copied on Wi-Fi only, unless this is on': 'As músicas mantidas offline são copiadas só por Wi-Fi, a menos que isto esteja ativado',
+  'offline keep download wifi wi-fi cellular metered': 'offline manter baixar wifi dados móveis',
 }
 
 export default pt
