@@ -165,6 +165,25 @@ handle: Settings, Add-ons, dialogs, and under Now Playing all but it and the top
   Such a layout, or one imported while the setting was off, applies later (an update, the setting turned on) without
   asking again.
 
+## Logo
+
+**Tilted** (the owner's choice, adopted 2026-12-05): two record sleeves making an L, one standing, one lying and
+tilted. Drawn in Figma, file "Legato", page "Brand v6 · Tilted, in place"; never redrawn by hand.
+
+- **Colours:** ink #0F0F0F on light or white on dark for the standing sleeve, sky #7CB8FF for the lying one, night
+  #131313 for the tile. The sky blue is the mark's own colour here; everywhere else it stays playback's (below).
+- **Versions:** bare (next to the name, from 24 px; in the app it is 22), the tile (wherever a system shows an app:
+  taskbar, notification area, launcher, favicon), one colour (a light taskbar, a ground the sky would fade into: the
+  recap's story and cards), reversed (one colour on dark; Android's themed icon).
+- **Clear space:** the lying sleeve's thickness on every side. With its tile, the tile is the clear space.
+- **Smallest size:** 16 px, tile or bare.
+- **Which drawing:** the tile icon has one drawn for each of 16, 20, 24, 32, 48 and 64 px (`icon.ico` holds them), its
+  master above. Bare: the small drawing (24 px grid, 1 px between the sleeves) from 16 to 32 px, the master from 48
+  (the app's welcome screen shows the small one at 44). Never scale the master down where a size has its own drawing.
+- **Next to the name:** mark 22 with name 15, 24 with 18, 28 with 24, 32 with 28; 8 to 10 px between.
+- **In the code:** `ui/src/shared/ui/logoMark.ts` (both bare drawings) and `Logo.tsx`; the site's `Logo.tsx`;
+  `src-tauri/icons/`; Android's `res/` (`ic_launcher_*`, `ic_stat_legato`).
+
 ## Palette
 
 Names match `PALETTE_KEYS` (`ui/src/shared/theme/theme.ts`).

@@ -15,6 +15,9 @@ the order; a line leaves only when it ships or the user drops it.
 - [ ] `M` Switching between the video and the cover: make it easier, and automatic on the phone ("parce qu'il y est que
       de temps en temps"; read as: on a phone the switch only shows now and then, to be checked).
 - [ ] `S` "Remove from playlist" is always offered when the song is in a playlist: today it is not always there.
+- [x] The new logo, Tilted, adopted (the owner, 2026-12-05: yes, with the tile): app, Windows, macOS file, Android,
+      website, `docs/design.md` › Logo. Not seen on a real taskbar or phone. Left: the website's rendered pictures
+      (landing videos, the Blender scene `scripts/landing/scene.py`) still show the old L.
 - [x] Search by lyrics: typing words of a song finds it, on top of the title and artist search (owner's idea,
       2026-12-05). Design done (Opus); slices 1 to 3 built, not tried in the app; the background fetch from LRCLIB set aside by the
       owner (2026-12-05).
