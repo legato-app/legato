@@ -1,4 +1,4 @@
-//! Sources: each one's status, connect and disconnect, the sync of all of them, our own likes pushed back.
+//! Sources: each one's status, the sync of all of them, our own likes pushed back, the old Spotify key's retirement.
 
 use super::*;
 
@@ -15,41 +15,9 @@ pub async fn sources_status(state: State<'_, AppState>) -> CmdResult<Vec<(Source
     if let Some(known) = state.cache.status.get("") {
         return Ok((*known).clone());
     }
-    let spotify = state.spotify();
     let youtube = ytm::session(&state.app).is_some();
-    let status = vec![
-        (Source::Spotify, SourceStatus { configured: spotify.is_some(), connected: spotify.is_some_and(|c| c.is_connected()) }),
-        (Source::Youtube, SourceStatus { configured: youtube, connected: youtube }),
-    ];
+    let status = vec![(Source::Youtube, SourceStatus { configured: youtube, connected: youtube })];
     Ok((*state.cache.status.put("", status)).clone())
-}
-
-#[tauri::command]
-pub async fn connect(state: State<'_, AppState>, source: Source, credentials: Credentials) -> CmdResult<()> {
-    let merged = state.credentials().merged_with(credentials);
-    state.store.save("credentials", &merged).map_err(err)?;
-    state.cache.status.clear();
-    // A phone's Spotify sign-in answers by a link that opens the app, not on its loopback.
-    #[cfg(mobile)]
-    if source == Source::Spotify {
-        let spotify = state.spotify().ok_or("Missing credentials")?;
-        return spotify.connect_by_link(crate::protocol::sign_in_answers()).await.map_err(err);
-    }
-    let c = state.connector(source).ok_or("Missing credentials")?;
-    c.connect().await.map_err(err)
-}
-
-#[tauri::command]
-pub async fn disconnect(app: tauri::AppHandle, state: State<'_, AppState>, source: Source) -> CmdResult<()> {
-    state.cache.status.clear();
-    state.connector(source).map_or(Ok(()), |c| c.disconnect()).map_err(err)?;
-    if source == Source::Spotify {
-        // The account is disconnected whatever happens to the page's cookies.
-        if let Err(e) = crate::spotify_web::sign_out(&app) {
-            diag::warn("spotify", "the sign-out of Spotify's page failed", &e.to_string());
-        }
-    }
-    Ok(())
 }
 
 /// What the removed app-key path left in the open profile's keychain (the owner, 2026-12-01): `credentials` (the app
@@ -78,7 +46,7 @@ pub async fn spotify_key_retire(state: State<'_, AppState>) -> CmdResult<bool> {
     Ok(retired)
 }
 
-/// Asked after Spotify's disconnect: its imported playlists and the songs only it brought leave, after a copy of the
+/// Asked after the sign-out of Spotify's page: its imported playlists and the songs only it brought leave, after a copy of the
 /// library (no copy, nothing removed).
 #[tauri::command]
 pub async fn remove_spotify_imports(app: tauri::AppHandle, state: State<'_, AppState>) -> CmdResult<()> {
@@ -123,13 +91,10 @@ pub fn log_sync_errors(report: &SyncReport) {
 }
 
 pub async fn sync_once(state: &AppState) -> SyncReport {
-    // Accounts set to send only (or off) bring nothing in; Spotify off = no linking either.
-    let spotify = state.spotify().filter(|_| state.direction("spotify").pulls());
+    // Accounts set to send only (or off) bring nothing in.
     let youtube: Vec<_> = state.ytm_all().into_iter().filter(|y| state.direction(&ytm_key(y)).pulls()).collect();
-    let mut all: Vec<&dyn Connector> = Vec::new();
-    all.extend(spotify.as_ref().map(|c| c as &dyn Connector));
-    all.extend(youtube.iter().map(|c| c as &dyn Connector));
-    sync(&state.lib, &all, spotify.as_ref().map(|c| c as &dyn Connector)).await
+    let all: Vec<&dyn Connector> = youtube.iter().map(|c| c as &dyn Connector).collect();
+    sync(&state.lib, &all, None).await
 }
 
 /// Likes made here while YouTube Music was out of reach wait in your own "Liked Music" (like.ts): liked on the account,

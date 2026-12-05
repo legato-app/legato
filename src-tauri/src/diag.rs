@@ -5,7 +5,6 @@
 
 use crate::AppState;
 use music_core::diag::{self as log, Level, Log, Who};
-use music_core::model::Connector;
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -196,9 +195,6 @@ fn facts(state: &AppState, details: bool) -> (Vec<(String, String)>, PathBuf) {
     let app = state.app.clone();
     let ui = state.lib().setting("ui").ok().flatten().unwrap_or_default();
     let mut signed_in = Vec::new();
-    if state.spotify().is_some_and(|c| c.is_connected()) {
-        signed_in.push("Spotify");
-    }
     if crate::ytm::session(&app).is_some() {
         signed_in.push("YouTube Music");
     }

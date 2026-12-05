@@ -3,9 +3,8 @@
 //! `music_core::syncmode`.
 
 use crate::secrets::AUDD_TOKEN;
-use crate::{AppState, CmdResult, Credentials, err, ytm};
+use crate::{AppState, CmdResult, err, ytm};
 use music_connectors::nearby;
-use music_core::model::Connector;
 use music_core::library::now_ms;
 use music_core::syncmode::{self as sm, Accounts, Key, Manifest, Merged, Secrets, Snapshot};
 use serde::{Deserialize, Serialize};
@@ -213,8 +212,9 @@ fn others(dir: &Path, me: &str) -> Vec<PathBuf> {
 /// This PC's snapshot. Secrets only when `sealed` (protected file, or the network's code-keyed channel).
 /// Never from a sync command: `ytm::session` needs the main thread free.
 pub(crate) fn snapshot(state: &AppState, device: &str, sealed: bool) -> anyhow::Result<Snapshot> {
-    let accounts = Accounts { spotify: state.spotify().is_some_and(|s| s.is_connected()), youtube: ytm::session(&state.app).is_some() };
-    let secrets = sealed.then(|| Secrets { spotify_client_id: state.credentials().spotify_client_id, audd_token: state.store.load(AUDD_TOKEN), servers: crate::servers::sealed() });
+    // `spotify` and `spotify_client_id` stay in the format for older versions: there is no app key any more.
+    let accounts = Accounts { spotify: false, youtube: ytm::session(&state.app).is_some() };
+    let secrets = sealed.then(|| Secrets { spotify_client_id: None, audd_token: state.store.load(AUDD_TOKEN), servers: crate::servers::sealed() });
     let mut mine = state.lib().snapshot(device, &device_name(), accounts, secrets)?;
     let uid = crate::profile::uid(&state.app);
     if uid != music_core::profiles::MAIN_UID {
@@ -242,14 +242,6 @@ pub(crate) fn take(app: &AppHandle, s: &Snapshot) -> anyhow::Result<Merged> {
         state.lib().merge(&own)?
     };
     if let Some(secrets) = &s.secrets {
-        let mut creds = state.credentials();
-        if creds.spotify_client_id.is_none()
-            && let Some(id) = secrets.spotify_client_id.as_ref().filter(|id| id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric()))
-        {
-            creds = creds.merged_with(Credentials { spotify_client_id: Some(id.clone()) });
-            state.store.save("credentials", &creds)?;
-            state.cache.status.clear();
-        }
         if state.store.load::<String>(AUDD_TOKEN).is_none()
             && let Some(t) = secrets.audd_token.as_ref().filter(|t| t.len() <= 200)
         {

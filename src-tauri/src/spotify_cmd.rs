@@ -17,7 +17,7 @@ pub struct SpotifyImport {
     tracks: usize,
     /// Tracks with a YouTube version (they play in full).
     playable: usize,
-    /// Only the embed's first 100 came in (a longer playlist, no Spotify key to read the rest).
+    /// Only the embed's first 100 came in (a longer playlist).
     truncated: bool,
 }
 
@@ -29,17 +29,9 @@ pub async fn import_spotify_link(app: tauri::AppHandle, state: State<'_, AppStat
     if url.len() > 2048 {
         return Err("Link too long".into());
     }
-    let mut list = spotify_embed::fetch(spotify_embed::EMBED, url.trim()).await.map_err(err)?;
-    // The embed stops at 100: with the user's own Spotify key, the whole playlist from the API (paged).
-    let mut truncated = list.kind == "playlist" && list.tracks.len() >= spotify_embed::EMBED_MAX;
-    if truncated
-        && let Some(sp) = state.spotify().filter(|s| s.is_connected())
-        && let Ok(all) = sp.playlist_tracks(&list.id).await
-        && all.len() > list.tracks.len()
-    {
-        list.tracks = all;
-        truncated = false;
-    }
+    let list = spotify_embed::fetch(spotify_embed::EMBED, url.trim()).await.map_err(err)?;
+    // The embed stops at 100.
+    let truncated = list.kind == "playlist" && list.tracks.len() >= spotify_embed::EMBED_MAX;
     // Each song's YouTube version, signed in or not: YouTube Music's songs, then a music video (with_youtube). Signed
     // out, imports used to come in with nothing playable (2026-10-30). 6 at a time: quick, still polite.
     let mut tracks = Vec::with_capacity(list.tracks.len());
@@ -57,7 +49,7 @@ pub async fn import_spotify_link(app: tauri::AppHandle, state: State<'_, AppStat
         }
     }
     let playable = tracks.iter().filter(|t| t.ids.contains_key(&Source::Youtube)).count();
-    // Same id as a keyed Spotify sync, so both update one playlist. Albums get their own prefix.
+    // The id Connect Spotify and an older version's keyed sync use, so they update one playlist. Albums get their own prefix.
     let source_id = if list.kind == "album" { format!("album:{}", list.id) } else { list.id.clone() };
     let playlist_id = state.lib().save_playlist_read(Source::Spotify, &source_id, &list.name, &tracks, !truncated).map_err(err)?;
     Ok(SpotifyImport { playlist_id, name: list.name, tracks: tracks.len(), playable, truncated })

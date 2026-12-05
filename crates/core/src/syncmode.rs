@@ -1198,6 +1198,19 @@ mod tests {
         Track { title: title.into(), artist: "Artist".into(), album: None, duration_ms: Some(200_000), isrc: None, ids: BTreeMap::from([(Source::Youtube, yt.into())]), art: None, musicness: None, explicit: false }
     }
 
+    /// The app-key path went (2026-12-01): an older version's snapshot still reads, ours carries no key.
+    #[test]
+    fn an_older_versions_spotify_key_is_read_and_never_written() {
+        let old: Secrets = serde_json::from_str(r#"{"spotifyClientId":"abc","auddToken":"t"}"#).unwrap();
+        assert_eq!(old.spotify_client_id.as_deref(), Some("abc"));
+        let accounts: Accounts = serde_json::from_str(r#"{"spotify":true,"youtube":false}"#).unwrap();
+        assert!(accounts.spotify);
+        let ours = serde_json::to_string(&Secrets { audd_token: old.audd_token, ..Default::default() }).unwrap();
+        assert_eq!(ours, r#"{"auddToken":"t"}"#);
+        // The two fields older versions require stay.
+        assert_eq!(serde_json::to_string(&Accounts::default()).unwrap(), r#"{"spotify":false,"youtube":false}"#);
+    }
+
     #[test]
     fn a_snapshot_is_one_profiles_and_older_files_the_firsts() {
         let library = Library::in_memory().unwrap();

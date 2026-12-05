@@ -6,6 +6,6 @@ export type SpotifyImport = { playlistId: number, name: string, tracks: number,
  */
 playable: number, 
 /**
- * Only the embed's first 100 came in (a longer playlist, no Spotify key to read the rest).
+ * Only the embed's first 100 came in (a longer playlist).
  */
 truncated: boolean, };
