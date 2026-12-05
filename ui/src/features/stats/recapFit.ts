@@ -18,7 +18,8 @@ export function giveWay(room: number, height: () => number, cuts: (() => void)[]
 
 /**
  * The pieces that may give way carry `data-gives`: 1 first (the rows), then 2 (the picture), then 3 (the figures);
- * among equals the last first. Each says in its own classes what `data-gone` does to it.
+ * among equals the last first. Each says in its own classes what `data-gone` does to it: words leave the eye only
+ * (`sr-only`), a screen reader keeps them.
  */
 const givingPieces = (column: HTMLElement) =>
   [...column.querySelectorAll<HTMLElement>('[data-gives]')].reverse().sort((one, other) => Number(one.dataset.gives) - Number(other.dataset.gives))
