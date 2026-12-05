@@ -1283,7 +1283,7 @@ mod tests {
     #[ignore]
     fn filling_origins_of_fifty_thousand_plays() -> Result<()> {
         let dir = tempfile::tempdir()?;
-        let (a, b) = (Library::open(&dir.path().join("a.db"))?, Library::open(&dir.path().join("b.db"))?);
+        let (a, b) = (Library::open(dir.path().join("a.db"))?, Library::open(dir.path().join("b.db"))?);
         // The same 500 songs and 50,000 plays on both; only the first knows where they were started.
         for library in [&a, &b] {
             library.tx(|| (0..500).try_for_each(|n| library.upsert_track(&song(&format!("Song {n}"), &format!("id{n}"))).map(drop)))?;
