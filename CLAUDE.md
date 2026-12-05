@@ -33,7 +33,8 @@ account. Old share links are not read any more (the owner's word).
   PCs: a shared folder (OneDrive or any), one file per PC, or the local network with a 6-digit code; secrets travel only
   sealed, otherwise sign in again (`docs/sync-mode.md`).
 - Legal playback only: the embedded YouTube player, local files, personal servers, Apple Music previews as a last
-  resort. External music plays through YouTube only; Spotify only reads playlists (the owner, 2026-11-25). Never
+  resort. External music plays through YouTube only; Spotify only reads playlists (the owner, 2026-11-25) and one
+  song's pasted link, found on YouTube (the owner, 2026-12-05). Never
   download, record or export a platform's audio, never touch DRM. Live processing of what plays is allowed: native chain
   `crates/dsp`, YouTube in its player (`crates/shield` `live.js`, the formulas kept alike).
 - Never copy code from a project under a non-commercial licence. Everything is written from scratch.
@@ -41,7 +42,7 @@ account. Old share links are not read any more (the owner's word).
   Music's and YouTube's own web APIs (InnerTube: unofficial, may break). Signed out: YouTube Music's public catalog.
   Clear non-music hidden until asked (`music_core::musicness`).
 - Spotify: no app key, ours or the user's (the owner, 2026-12-01; a key left by an older version is cleared once, the
-  playlists stay). Playlists only, by link or Connect Spotify: Exportify's page in
+  playlists stay). Playlists (and a single song's pasted link, title and artists only), by link or Connect Spotify: Exportify's page in
   a window (`crates/shield/src/exportify.js`; its key never taken out of its page), then, on the user's demand and with a
   warning (against Spotify's guidelines), the rows Spotify's own page shows; never its token, never the TOTP in its
   player. Apple Music the same way (against Apple's terms, said first): the playlists music.apple.com shows
