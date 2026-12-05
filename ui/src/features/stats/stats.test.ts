@@ -69,6 +69,11 @@ describe('stats', () => {
     // An artist only skipped isn't new; one skipped, then heard, is first heard when listened.
     const skipped = statsOf([play(3, 3, 0), play(1, 2, 0), play(1, 1)], tracks, '4w', now)
     expect([skipped.newArtists, skipped.newArtistsRanked.map((a) => [a.item.name, a.firstPlay])]).toEqual([1, [['Daft Punk', at(1) * 1000]]])
+    // Nor is one only skipped among the artists heard.
+    expect([skipped.artists, skipped.heardArtists]).toEqual([2, 1])
+    // The same before the period: a skip back then leaves the artist new now, and nothing was heard before.
+    const skippedBefore = statsOf([play(4, 60, 0), play(4, 1)], tracks, '4w', now)
+    expect([skippedBefore.newArtists, skippedBefore.heardBefore]).toEqual([1, false])
     expect([s.heardBefore, statsOf(history.slice(1), tracks, '4w', now).heardBefore]).toEqual([true, false])
     const none = statsOf([], tracks, 'all', now)
     expect([none.daysWithMusic, none.biggestDayStart, none.newArtistsRanked]).toEqual([0, null, []])
