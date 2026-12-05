@@ -4,19 +4,25 @@
 sections you need. Private notes are `docs/notes/report*.md`, on the PC that wrote them only; they are not in git.
 
 Where the work stands, for a session with no history here. Rewrite it, short, when a branch, a release or the next step
-changes; older versions are in git. Updated 2026-12-04.
+changes; older versions are in git. Updated 2026-12-05.
 
 ## Where things stand
 - **Beta v1.2.760** (2026-12-03, from `a821f7bb`, tag `v1.2.760`) is on `origin/master`. `check`, `release`, `pages`
   and CodeQL are green on `a821f7bb`.
-- **Not pushed**: the local commits above `a821f7bb` on `platforms` (`git log a821f7bb..platforms`). None of them is
-  in a release, and none is tried in the running app or on a phone. Opus reviewed the code ones up to `7a9d4f94`
-  (all GO, read not run); the two docs commits after it are not reviewed.
-- **Local, in those commits**: the Local files PC half (`8af89394`: Music and Downloads offered with their song
-  counts); the shared-playlist password (`ed506a05`, `5525c1c0`); the Exportify guide in pictures (`76bb10cd`); the
-  Radial ring on phones (`e5bece8e`); the sleep timer's sign (`978aa710`); the review fixes (`22addd72` merge
-  journal, `5da4b53d` Shuffle redraw); the security fixes (`c19f4b81` minimatch, `01b15f8a` cookie 0.18.3, which
-  close Dependabot's alerts once on master); the LOW sweeps (`c5a1f85c` to `7a9d4f94`) and this handoff.
+- **Not pushed**: the local commits above `a821f7bb` on `platforms` (`git log a821f7bb..platforms`). None is in a
+  release, and none is tried in the running app or on a phone. Opus reviewed up to `98fdddb4` (all GO, read not run).
+  Not reviewed yet: `8b1369e5` to `5c98a871`.
+- **Recap as a story** (plan-v2, `L`, ticked): eleven slices, `882986a0` to `4ee671f8`, all in `ui/`. Seen in the web
+  demo only. Its departures from `docs/design.md` and three open choices wait for the owner's word.
+- **Local, in those commits**: the Local files PC half (`8af89394`); the shared-playlist password (`ed506a05`,
+  `5525c1c0`); the Exportify guide in pictures (`76bb10cd`); the Radial ring on phones (`e5bece8e`); the sleep timer's
+  sign (`978aa710`); the offline playlists study, written (`e471b0bc`; the choice of lead is the owner's); the review
+  fixes (`22addd72` merge journal, `5da4b53d` Shuffle redraw, `8b1369e5` radio arrows in the recap); the security
+  fixes (`c19f4b81` minimatch, `01b15f8a` cookie 0.18.3, which close Dependabot's alerts once on master); the
+  night fixes (`f4bef19d` audiobooks give no recap, `04e8e46a` a small theme's picture scaled down, `675b9401` a
+  deleted playlist's plays keep its name, library schema 28); the Settings groups in their own files (`e10a855c` to
+  `a3c38eeb`; `5c98a871` says where the split stands); the LOW sweeps (`c5a1f85c` to `7a9d4f94`).
+- **Brand**: a new logo is explored in Figma only; nothing in the repo changes until the owner gives an opinion.
 - **Stable v1.2.629** (2026-11-29, tag on `436dd094`); its Beta is the same code. The owner waived gate items 4 and 7.
 - **In Beta v1.2.760**: the three batches of the owner's 2026-11-30 list (`4af578c4` to `aa24c1a6`, reviewed GO and
   committed before the push). Local files: a file named "Channel - Artist - Title" joins the song it names
@@ -45,41 +51,44 @@ changes; older versions are in git. Updated 2026-12-04.
 - **Theme code**: slices 1 and 2 are in Stable.
 - **Dependencies**: the Tauri npm packages stay on 2.12, the minor of the Rust crate (`6c0b1790`, `package.json:36`
   and `:48`). Dependabot's merges are in Beta: `abe2a71b` (actions/cache 4 to 6), `6fd11cc2` (the site group),
-  `9fc48b5e` (the app group), and the merges `54e1d7e6`, `443d4cf0`, `09608b7a`.
-- **Open pull requests, not merged**: `legato-app/legato#38` (Dependabot, the rust group, 14 updates; 4 of its 8
-  checks fail, cause not looked at) and `legato-app/legato#39` (cookie 0.18.2 to 0.18.3; the fix is local,
+  `9fc48b5e` (the app group), and the merges `54e1d7e6`, `443d4cf0`, `09608b7a`. The rust group's local half is
+  `84a5ed94` to `13f632b2` (patch updates, rquickjs 0.15, qrcode 0.15, mdns-sd 0.22, windows-sys 0.101); notify,
+  zbus and windows stay for the owner. The new licences are not checked here (cargo-deny is not installed).
+- **Open pull requests, not merged**: `legato-app/legato#38` (Dependabot, the rust group; 4 of its 8 checks failed
+  when last read, cause not looked at) and `legato-app/legato#39` (cookie 0.18.2 to 0.18.3; the fix is local,
   `01b15f8a`).
 
 ## Next, in order
-0. **The owner's word on the push** of the local commits: they are reviewed (GO), not tried in the app.
+0. **Opus reviews `8b1369e5` to `5c98a871`**, then the owner's word on the push of the local commits.
 1. **File sync, the phone**: slice 3b (MediaStore, service, switch, texts, privacy row) and the interface adapter
    from if-addrs; both wait for the owner's phone.
 2. **Local files, the phone half** (`M`, plan-v2:123): Android's own folder picker, several folders, an SD card too.
    The PC half is local (`8af89394`).
-3. **Recap story** (`L`, plan-v2, after the Stats recap line): the design is chosen (take 1, flat vivid colours,
-   light and dark; the owner, 2026-12-04). Eleven slices, five `M` and six `S`, all in `ui/`. Waits for the owner's
-   go and their answers on the departures from `docs/design.md`. Details in the private notes.
-4. **The rest of the owner's 2026-11-30 list**, in this order: "less text" (`L`, plan-v2:261; one screen first, for
-   the owner to judge); Study (`S`, plan-v2:280; offline playlists, legal sources only); the Linux cause of state -1
-   without a code (no lead tested yet).
-5. **Dependabot's rust group** (`legato-app/legato#38`): its failing checks are read before any merge.
-6. **Listening rooms over the internet**, reported broken (hearsay): reproduce first with two instances, log each
+3. **"Less text"** (`L`, plan-v2:261): one screen first, for the owner to judge. The Linux cause of state -1 without
+   a code (no lead tested yet).
+4. **Listening rooms over the internet**, reported broken (hearsay): reproduce first with two instances, log each
    step (plan-v2, `M` line). Then `.ltheme` smaller still (`S`).
-7. **Still open from the first batch**: the restore after "back in the app" (once the measurement is read); the
+5. **Still open from the first batch**: the restore after "back in the app" (once the measurement is read); the
    History playlist-id reuse and its performance on a big library.
-8. **The next Beta**: count the lines ticked since v1.2.760 (`workflow.md`, Push: 30 points). Four points so far:
-   the Exportify guide (`S`), the shared-playlist password (`M`), the sleep timer's sign (`S`). Linux state -1 is
+6. **The rust group, after a push**: CI's `licenses` check tells whether the new dependencies' licences pass
+   (cargo-deny is not installed here).
+7. **The next Beta**: count the lines ticked since v1.2.760 (`workflow.md`, Push: 30 points). Linux state -1 is
    accepted as a known problem (the owner, 2026-12-01), but the build is tried in the Linux Mint VM first. The push
    itself still needs the owner's word.
-9. **macOS** (branch `macos`, brief M1 to M16 in the private notes; untested Beta, no Mac).
-10. **Theme code**, slices 3 and up, and **Profiles**, slices 6 and up: plan-v2. Joining (the owner, 2026-12-01): the
-    pairing's code or QR carries the profile open on the PC.
+8. **macOS** (branch `macos`, brief M1 to M16 in the private notes; untested Beta, no Mac).
+9. **Theme code**, slices 3 and up, and **Profiles**, slices 6 and up: plan-v2. The launch picker waits for the owner.
+   Joining (the owner, 2026-12-01): the pairing's code or QR carries the profile open on the PC.
 
 ## Waiting on the owner
 - The go for the push of the local commits (`git log a821f7bb..platforms`); nothing is pushed yet.
 - The go for the next Beta, and every Beta push.
-- The recap story is built (local commits, seen in the web demo only): their answers on its 12 departures from the
-  design (`docs/design.md` "Recap story") and three open choices: auto-advance, sound, a Home card.
+- A try of the recap in the app and on a phone; their answers on its departures from `docs/design.md` ("Recap story")
+  and three open choices: auto-advance, sound, a Home card.
+- Which offline lead to build (Study, written in `e471b0bc`).
+- Dependabot's rust group: allow notify 9's licence, or keep notify 8; zbus 6 and windows 0.101 are for a hand move.
+- Whether schema 28 (`675b9401`) also clears the ids of plays whose playlist was deleted before the upgrade. Today
+  only the plays after it are covered; older ones are left as they are.
+- The logo: their opinion on the Figma boards (two rounds, 2026-12-05).
 - A look at the Radial ring and the sleep timer's sign on a phone.
 - A try of the Legato Trial build on a phone.
 - A Windows try of drops from Explorer: a folder, files, a `.lmix`, a theme, a QR image alone (`990e2e9b`,
@@ -106,7 +115,7 @@ changes; older versions are in git. Updated 2026-12-04.
 - rpm: check that the CLI 2.12.4 that `gst_plugin::download` calls at build downloads nothing surprising.
 - Docs: two lines of `CONTRIBUTING.md` run past 120 columns.
 - History: a deleted playlist's id can be reused (the new name shows); at each merge, up to 50,000 UPDATEs (the
-  playlist keys are now read once; LOW, to measure on a big library).
+  playlist keys are now read once; LOW, to measure on a big library). The 50,000-play merge takes 0.44 s (`98fdddb4`).
 
 ## Traps
 - Light local checks: vitest per file with `--maxWorkers=1`; one cargo command at a time with `CARGO_BUILD_JOBS=2`.
