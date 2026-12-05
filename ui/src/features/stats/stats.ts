@@ -72,6 +72,9 @@ const dayKey = (t: number) => {
   return d.getTime()
 }
 
+/** A weekday's name, 0 = Monday (1 January 2024 was one). */
+export const weekdayName = (weekday: number, language: string, style: 'long' | 'short') => new Date(2024, 0, 1 + weekday).toLocaleDateString(language, { weekday: style })
+
 function buckets(period: Period, from: number, first: number, now: Date): number[] {
   const starts: number[] = []
   const d = new Date(period === 'all' ? first : from)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LibraryTrack, Play } from '../../shared/api'
-import { periodStart, statsOf } from './stats'
+import { periodStart, statsOf, weekdayName } from './stats'
 
 const t = (id: number, title: string, artist: string, album: string | null = null): LibraryTrack => ({ id, added: id, addedAt: null, title, artist, album, durationMs: 200_000, isrc: null, ids: { youtube: `y${id}` } })
 const tracks = [t(1, 'One More Time', 'Daft Punk', 'Discovery'), t(2, 'Aerodynamic', 'Daft Punk', 'Discovery'), t(3, 'Nightcall', 'Kavinsky', 'OutRun'), t(4, 'Old', 'Old Band')]
@@ -10,6 +10,11 @@ const at = (daysAgo: number, hour = 12) => Math.floor(new Date(2026, 9, 23 - day
 const play = (trackId: number, daysAgo: number, listenedMs = 200_000, hour = 12): Play => ({ trackId, startedAt: at(daysAgo, hour), listenedMs, completed: listenedMs >= 200_000 })
 
 describe('stats', () => {
+  it('names weekdays from Monday, in the language asked', () => {
+    expect([0, 5, 6].map((day) => weekdayName(day, 'en-US', 'long'))).toEqual(['Monday', 'Saturday', 'Sunday'])
+    expect(weekdayName(0, 'fr', 'short')).toBe('lun.')
+  })
+
   it('starts periods at local midnight', () => {
     expect(new Date(periodStart('4w', now))).toEqual(new Date(2026, 8, 26))
     expect(new Date(periodStart('year', now))).toEqual(new Date(2026, 0, 1))

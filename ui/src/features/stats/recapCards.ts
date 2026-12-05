@@ -3,7 +3,7 @@ import { artistName } from '../../shared/artistName'
 import { formatCount } from '../../shared/format'
 import { locale, msg, tr, trn } from '../../shared/i18n/i18n'
 import type { BiggestDay, Personality, Recap, RecapSpan } from './recap'
-import { hours, type Stats } from './stats'
+import { hours, weekdayName, type Stats } from './stats'
 
 /** The story's slides, as far as their pictures go: which objects a card is drawn with. */
 export type RecapScene = 'opening' | 'time' | 'day' | 'artist' | 'songs' | 'album' | 'months' | 'clock' | 'discoveries' | 'personality' | 'share'
@@ -47,9 +47,6 @@ export const rowTitle = (row: RecapRow) => (row.rank ? `${row.rank}. ${row.title
 export const spanLabel = (s: RecapSpan) => (s.month === null ? String(s.year) : new Date(s.year, s.month, 1).toLocaleDateString(locale(), { month: 'long', year: 'numeric' }))
 
 const monthName = (year: number, month: number, style: 'long' | 'short' | 'narrow') => new Date(year, month, 1).toLocaleDateString(locale(), { month: style })
-
-// 0 = Monday: 1 January 2024 was one.
-const weekdayName = (weekday: number) => new Date(2024, 0, 1 + weekday).toLocaleDateString(locale(), { weekday: 'long' })
 
 // "12 AM" on one line.
 const hourName = (hour: number) => new Date(2026, 0, 1, hour).toLocaleTimeString(locale(), { hour: 'numeric' }).replace(/ /g, ' ')
@@ -139,7 +136,7 @@ export function recapSlides(r: Recap, playlists: Playlists = []): RecapCard[] {
     sub: tr('Your music, hour by hour.'),
     meter: hoursMeter(s.byHour),
     figures: [
-      { value: weekdayName(s.byWeekday.indexOf(Math.max(...s.byWeekday))), label: tr('Your day of the week') },
+      { value: weekdayName(s.byWeekday.indexOf(Math.max(...s.byWeekday)), locale(), 'long'), label: tr('Your day of the week') },
       { value: formatCount(s.bestStreak), label: tr('Days in a row') },
     ],
   })
