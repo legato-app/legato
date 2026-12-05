@@ -177,7 +177,9 @@ function TopBar({ brand, bare, order, choice }: { brand: boolean; bare: boolean;
   }
   return (
     // Over Now Playing: a veil from the top keeps logo, Close player and window buttons readable on any cover.
-    <header data-tauri-drag-region data-surface="topbar" style={{ order }} className={`relative z-30 flex h-13 shrink-0 items-center gap-3 pe-2 ps-5 phone:gap-1 phone:pe-2 phone:ps-1 ${full ? 'bg-[linear-gradient(to_bottom,color-mix(in_srgb,var(--bg)_80%,transparent),transparent)] phone:hidden' : ''}`}>
+    // Search suggestions open: above the video (z-30 and 31, PlayerBar), which this bar's own z-index would trap them
+    // under. Only then: nothing else of the bar goes over the video.
+    <header data-tauri-drag-region data-surface="topbar" style={{ order }} className={`relative z-30 has-[#search-list]:z-32 flex h-13 shrink-0 items-center gap-3 pe-2 ps-5 phone:gap-1 phone:pe-2 phone:ps-1 ${full ? 'bg-[linear-gradient(to_bottom,color-mix(in_srgb,var(--bg)_80%,transparent),transparent)] phone:hidden' : ''}`}>
       {/* The phone: the logo or Back, never both (Home is a tab there). */}
       {brand && <Brand className={canBack && !full ? 'phone:hidden' : ''} />}
       {full && (
