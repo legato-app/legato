@@ -1,9 +1,11 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import type { RecapScene } from '../recapCards'
 import { EMBLEMS } from './emblems'
 import { cellDelay, litCells } from './lights'
 import { Meter } from './Meter'
+import { EDGE_DEPTH, partBox, PLANE_LEAN, SCENES } from './scenes'
 
 describe('recap story pictures', () => {
   it('lights no cell for nothing, one for the least bit, all for the most', () => {
@@ -24,6 +26,24 @@ describe('recap story pictures', () => {
       for (const row of emblem) expect(row).toMatch(/^[.#]{12}$/)
     }
     expect(new Set(emblems.map((emblem) => emblem.join(''))).size).toBe(6)
+  })
+
+  it('has a scene for every slide, its objects inside the scene box', () => {
+    const slides: RecapScene[] = ['opening', 'time', 'day', 'artist', 'songs', 'album', 'months', 'clock', 'discoveries', 'personality', 'share']
+    expect(Object.keys(SCENES).sort()).toEqual([...slides].sort())
+    // The box stands beside or under the words (flex): an object inside it never meets them. A plane's lean and edge count.
+    const outside: string[] = []
+    for (const [scene, parts] of Object.entries(SCENES)) {
+      expect(parts.length).toBeGreaterThan(0)
+      for (const part of parts) {
+        const { x, y, width, height } = partBox(part)
+        const flat = part.kind === 'note' || part.kind === 'headphones'
+        const lean = flat ? 0 : width * PLANE_LEAN
+        const edge = flat ? 0 : width * EDGE_DEPTH
+        if (x - edge < 0 || x + width > 1 || y - lean < 0 || y + height + lean > 1) outside.push(`${scene} ${part.kind} ${x},${y} ${width.toFixed(2)}×${height.toFixed(2)}`)
+      }
+    }
+    expect(outside).toEqual([])
   })
 
   it('reads a meter as one sentence', () => {

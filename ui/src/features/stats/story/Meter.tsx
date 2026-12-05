@@ -22,7 +22,7 @@ export function Meter({ meter, rows, color }: { meter: NonNullable<RecapCard['me
           <div key={column} className="flex min-w-0 flex-1 flex-col gap-0.5">
             <div className="flex flex-col-reverse gap-0.5">
               {Array.from({ length: rows }, (_, row) => (
-                <span key={row} className="h-2.5 rounded-[2px]" style={{ background: CELL_OFF }}>
+                <span key={row} className="h-[var(--cell,0.625rem)] rounded-[2px]" style={{ background: CELL_OFF }}>
                   {row < lit && <span className="recap-light block h-full rounded-[2px]" style={{ ...glow(own), ...enterAfter(cellDelay(column, row, top, values.length)) }} />}
                 </span>
               ))}

@@ -22,7 +22,8 @@ import { useFitHeight } from './recapFit'
 import { recapHue, recapLight, recapPalette, type Pool } from './recapPalette'
 import { keepPairs, posterSize } from './recapPoster'
 import { enterAfter } from './story/lights'
-import { SlidePictures } from './story/SlidePictures'
+import { SlideFacts } from './story/SlideFacts'
+import { StoryScene } from './story/StoryScene'
 
 /** A touch shorter than this is a tap (move); longer, a hold (pause). */
 const TAP_MS = 300
@@ -133,6 +134,7 @@ export default function RecapStory({ history, tracks, onClose }: { history: List
   const shownPart = moving ? clock.elapsed / SLIDE_MS : 1
   const soft = `color-mix(in srgb, ${text} 30%, transparent)`
   const arrow = { color: text, background: `color-mix(in srgb, ${text} 10%, transparent)` }
+  const sceneLook = { slide, lit: recapLight(coverColor), dark, secondText }
   const counter = (
     <span className="font-mono text-xs tabular-nums" style={{ color: secondText }} aria-label={tr('Slide {n} of {total}', { n: clock.at + 1, total: slides.length })} role="img">
       {String(clock.at + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
@@ -186,13 +188,16 @@ export default function RecapStory({ history, tracks, onClose }: { history: List
           </RoundButton>
         )}
         {/* The slide's room: what is taller shrinks into it (recapFit.ts). */}
-        <div ref={room} className="flex h-full min-w-0 flex-1 overflow-hidden ps-14 short:ps-2 phone:ps-0" aria-live="polite">
+        <div ref={room} className="flex h-full min-w-0 flex-1 basis-0 overflow-hidden ps-14 short:ps-2 max-[75rem]:ps-2 phone:ps-0" aria-live="polite">
           <div ref={column} key={slide.id} className="my-auto flex h-max w-full max-w-[640px] origin-top-left flex-col items-start gap-6 short:gap-3 rtl:origin-top-right phone:my-0 phone:min-h-full phone:gap-4">
             <SlideCopy slide={slide} secondText={secondText} phone={phone} />
             {slide.scene === 'opening' && <Button onClick={() => act({ type: 'next' })}>{tr('Start')}</Button>}
-            <SlidePictures slide={slide} lit={recapLight(coverColor)} secondText={secondText} phone={phone} />
+            {phone && <StoryScene {...sceneLook} className="min-h-48 w-full flex-1 basis-0" />}
+            <SlideFacts slide={slide} secondText={secondText} />
           </div>
         </div>
+        {/* The right half: the objects. Keyed: each slide's come in afresh. */}
+        {!phone && <StoryScene key={slide.id} {...sceneLook} className="h-full min-w-0 flex-1 basis-0" />}
         {!phone && (
           <RoundButton label={tr('Next')} size="lg" kind="plain" style={arrow} disabled={last} onClick={() => act({ type: 'next' })}>
             <CaretRight size={22} />

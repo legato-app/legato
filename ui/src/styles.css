@@ -275,7 +275,7 @@ code {
 .dialog-in {
   animation: pop-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
-/* Recap story: a slide's pieces come in, each after the delay set where it is drawn. Nothing loops. */
+/* Recap story: a slide's pieces come in, each after the delay set where it is drawn. */
 @keyframes recap-in {
   from {
     opacity: 0;
@@ -288,7 +288,17 @@ code {
 .recap-light {
   animation: fade-in 0.12s ease-out backwards;
 }
+/* The one loop of the story: its objects float (the owner, 2026-12-05). */
+@keyframes recap-float {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+.recap-float {
+  animation: recap-float 6s ease-in-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
+  .recap-float,
   .recap-in,
   .recap-light {
     animation: none;
