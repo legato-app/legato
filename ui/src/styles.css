@@ -564,6 +564,11 @@ body:has([data-recap-story]) :is([data-toasts], [data-menu]) {
 [dir='ltr'] {
   --bar-end: right;
 }
+/* Right to left, a cut line ends where its own words end ("Pier Lights …", never "…r Lights Out"), still on the right. */
+.truncate:not(.text-center, .text-end):dir(rtl) {
+  unicode-bidi: plaintext;
+  text-align: right;
+}
 .bar {
   @apply h-4 cursor-pointer appearance-none bg-transparent;
   background-size: 100% 3px;

@@ -1214,15 +1214,19 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
       2026-11-13 (lot 27): the layout mirrors with `dir`: the shell and every shared component outside the player use logical
       sides (ms- me- ps- pe- start- end- text-start rounded-s border-s; `i18n/rtl.test.ts` fails on a physical one), the
       page's `dir` follows the language (`isRtl`: ar, he), arrows and carets turn (`shared/ui/directional.tsx`, Phosphor's
-      `mirrored`), and the player bar and the player's pages (`features/player`, `features/viz`) keep their sides on purpose
-      (media controls, visualizers, the time axis do not mirror). Arabic and Hebrew are in the picker (`locales/ar.ts`,
+      `mirrored`); media controls, visualizers and the time axis do not mirror. Arabic and Hebrew are in the picker (`locales/ar.ts`,
       `he.ts`, all 2 516 texts, plural forms limited to the one / other pair the code asks for): MACHINE TRANSLATIONS, written
       by the model that built the app, to be reviewed by native speakers, which Weblate would make possible (not set up).
       2026-12-05: physical sides set from a style are logical, or kept with their reason (`rtl.test.ts` checks both);
       slider fills, popups and menus follow the direction; time axes (seek bar, stats charts) and the balance and
-      direction sliders do not. Arabic seen in the website demo at desktop width: Settings (General, Playback,
-      Appearance), Songs, a playlist, a menu, Up next, Stats. Not seen: Hebrew, a phone width, arrange mode, dialogs,
-      the player's pages, the installed app. The website stays in its 18 languages.
+      direction sliders do not. The player's pages follow the direction too; the player bar, the seek bar, the
+      visualizers and the media controls keep their sides. A cut line is cut at the end of its own words. Seen in the
+      website demo at 1280×800 and 400 px. Both languages: Now Playing with lyrics at both widths, Settings and Songs.
+      Hebrew: a song menu. Arabic: Karaoke and Up next at both widths, the More sheet at 400, and at 1280 only the cast
+      box, Add to playlist and its dialog, the Language and Look popups, arrange mode, the floating mini player.
+      Known: English lyrics start on the
+      right with their punctuation on the wrong end; the Language popup runs past the window's bottom. Left: a native
+      speaker's reading, Weblate; not seen: picture-in-picture, the installed app. The website stays in its 18 languages.
 - [ ] `L` Cast: DLNA / UPnP speakers and Chromecast for local files and personal servers.
       2026-11-13, DLNA / UPnP for local files: Settings › Playback › Cast to speakers (off by default) adds "Cast to speakers…" to
       the player's menu: a box lists the renderers that answer an SSDP search (`connectors/dlna.rs`), one click plays the song

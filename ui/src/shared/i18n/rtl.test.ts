@@ -51,6 +51,29 @@ const KEPT_STYLES: Record<string, string[]> = {
   'features/stats/story/StoryScene.tsx': ['recap-in absolute'],
 }
 
+/** Each `style={…}` on its opening line, its line breaks put after it: the lines below keep their numbers. */
+function joinStyles(source: string) {
+  let joined = source
+  for (let start = joined.indexOf('style={'); start >= 0; start = joined.indexOf('style={', start + 1)) {
+    let end = start + 'style='.length
+    let depth = 0
+    do {
+      depth += joined[end] === '{' ? 1 : joined[end] === '}' ? -1 : 0
+      end++
+    } while (depth && end < joined.length)
+    const block = joined.slice(start, end)
+    joined = joined.slice(0, start) + block.replaceAll('\n', ' ') + '\n'.repeat(block.split('\n').length - 1) + joined.slice(end)
+  }
+  return joined
+}
+
+/** The physical side a line sets from a style, as a list of none or one. */
+function styledSides(line: string) {
+  // Comments set nothing.
+  if (/^\s*(\/\/|\/?\*)/.test(line)) return []
+  return /style|linear-gradient\(/.test(line) && PHYSICAL_STYLE.test(line) ? [line.trim().slice(0, 80)] : []
+}
+
 /** The physical sides `sidesOf` reads on lines no reason keeps, and the kept parts that match no line any more. */
 function physicalSides(kept: Record<string, string[]>, sidesOf: (line: string) => string[]) {
   const found: string[] = []
@@ -58,7 +81,7 @@ function physicalSides(kept: Record<string, string[]>, sidesOf: (line: string) =
   for (const file of tsx(ROOT)) {
     // ROOT ends with its separator.
     const name = file.slice(ROOT.length).replaceAll('\\', '/')
-    readFileSync(file, 'utf8')
+    joinStyles(readFileSync(file, 'utf8'))
       .split('\n')
       .forEach((line, i) => {
         const sides = sidesOf(line)
@@ -83,13 +106,14 @@ describe('right-to-left layout', () => {
     expect(keys.map((key) => arrowStep(key, 'ar'))).toEqual(['next', 'back', null])
   })
 
+  it('reads a style written over several lines as one', () => {
+    const lines = joinStyles('<div\n  style={{\n    top: 0,\n    left: at.x,\n  }}\n/>\n').split('\n')
+    expect(lines.flatMap(styledSides)).toHaveLength(1)
+    expect(lines).toHaveLength(7)
+  })
+
   it('nothing sets a physical side from a style, but the lines kept with their reason', () => {
-    const styled = (line: string) => {
-      // Comments set nothing.
-      if (/^\s*(\/\/|\/?\*)/.test(line)) return []
-      return /style|linear-gradient\(/.test(line) && PHYSICAL_STYLE.test(line) ? [line.trim().slice(0, 80)] : []
-    }
-    expect(physicalSides(KEPT_STYLES, styled)).toEqual({ found: [], unused: [] })
+    expect(physicalSides(KEPT_STYLES, styledSides)).toEqual({ found: [], unused: [] })
   })
 
   it('class names use logical sides, so `dir` mirrors them, but the lines kept with their reason', () => {
