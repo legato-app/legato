@@ -2846,7 +2846,7 @@ const zh: Record<string, string> = {
   'You stayed longest with {artist}.': '陪伴你最久的是 {artist}。',
   'First heard in {month}': '{month}首次听到',
   'Slide {n} of {total}': '第 {n} 张，共 {total} 张',
-  '← → to move · Space to pause · Esc to close': '← → 切换 · 空格键暂停 · Esc 关闭',
+  '← → to move · Click or Space to pause · Esc to close': '← → 切换 · 点击或按空格键暂停 · Esc 关闭',
   'Tap to move, hold to pause': '轻点切换，按住暂停',
   'Most listening: {when}, {time}': '听得最多：{when}，{time}',
   'Take it with you': '带走它',

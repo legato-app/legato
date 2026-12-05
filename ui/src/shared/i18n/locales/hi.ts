@@ -2846,7 +2846,7 @@ const hi: Record<string, string> = {
   'You stayed longest with {artist}.': 'सबसे ज़्यादा समय आपने {artist} के साथ बिताया।',
   'First heard in {month}': 'पहली बार {month} में सुना',
   'Slide {n} of {total}': 'स्लाइड {n} / {total}',
-  '← → to move · Space to pause · Esc to close': '← → से आगे-पीछे · रोकने के लिए Space · बंद करने के लिए Esc',
+  '← → to move · Click or Space to pause · Esc to close': '← → से आगे-पीछे · रोकने के लिए क्लिक या Space · बंद करने के लिए Esc',
   'Tap to move, hold to pause': 'आगे-पीछे जाने के लिए टैप करें, रोकने के लिए दबाकर रखें',
   'Most listening: {when}, {time}': 'सबसे ज़्यादा सुना: {when}, {time}',
   'Take it with you': 'इसे साथ ले जाएँ',

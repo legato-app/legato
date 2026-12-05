@@ -2846,7 +2846,7 @@ const ko: Record<string, string> = {
   'You stayed longest with {artist}.': '가장 오래 함께한 아티스트는 {artist}입니다.',
   'First heard in {month}': '{month}에 처음 들음',
   'Slide {n} of {total}': '슬라이드 {n}/{total}',
-  '← → to move · Space to pause · Esc to close': '← → 이동 · 스페이스바 일시중지 · Esc 닫기',
+  '← → to move · Click or Space to pause · Esc to close': '← → 이동 · 클릭 또는 스페이스바 일시중지 · Esc 닫기',
   'Tap to move, hold to pause': '탭하여 이동, 길게 눌러 일시중지',
   'Most listening: {when}, {time}': '가장 많이 들은 때: {when}, {time}',
   'Take it with you': '간직하세요',

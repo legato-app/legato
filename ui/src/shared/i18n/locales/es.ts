@@ -2846,7 +2846,7 @@ const es: Record<string, string> = {
   'You stayed longest with {artist}.': '{artist} fue quien más tiempo te acompañó.',
   'First heard in {month}': 'Primera escucha en {month}',
   'Slide {n} of {total}': 'Diapositiva {n} de {total}',
-  '← → to move · Space to pause · Esc to close': '← → para moverte · Espacio para pausar · Esc para cerrar',
+  '← → to move · Click or Space to pause · Esc to close': '← → para moverte · Clic o Espacio para pausar · Esc para cerrar',
   'Tap to move, hold to pause': 'Toca para moverte, mantén pulsado para pausar',
   'Most listening: {when}, {time}': 'Máxima escucha: {when}, {time}',
   'Take it with you': 'Llévatelo',

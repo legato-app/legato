@@ -2846,7 +2846,7 @@ const tr: Record<string, string> = {
   'You stayed longest with {artist}.': 'En uzun {artist} ile kaldın.',
   'First heard in {month}': 'İlk dinleme: {month}',
   'Slide {n} of {total}': 'Slayt {n}/{total}',
-  '← → to move · Space to pause · Esc to close': '← → ile gezinin · Duraklatmak için Boşluk · Kapatmak için Esc',
+  '← → to move · Click or Space to pause · Esc to close': '← → ile gezinin · Duraklatmak için tıklayın veya Boşluk · Kapatmak için Esc',
   'Tap to move, hold to pause': 'Gezinmek için dokunun, duraklatmak için basılı tutun',
   'Most listening: {when}, {time}': 'En çok dinleme: {when}, {time}',
   'Take it with you': 'Yanında götür',

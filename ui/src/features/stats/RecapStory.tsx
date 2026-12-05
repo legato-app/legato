@@ -19,7 +19,7 @@ import { averageColor, type Rgb } from '../player/ambient'
 import { recapOf, type RecapSpan } from './recap'
 import { RECAP_ASSETS } from './recapAssets'
 import { cardWords, recapSlides, spanLabel, type RecapCard } from './recapCards'
-import { recapClock, recapKey, SLIDE_MS, startClock } from './recapClock'
+import { recapClock, recapKey, slideClick, SLIDE_MS, startClock } from './recapClock'
 import { useFitHeight } from './recapFit'
 import { recapHue, recapLight, recapPalette, type Pool } from './recapPalette'
 import { keepPairs, posterSize } from './recapPoster'
@@ -102,8 +102,8 @@ export default function RecapStory({ history, tracks, span, onClose }: { history
 
   useEffect(() => {
     if (!moving) return
-    // Minimised or behind another tab, the slide waits.
-    const timer = setInterval(() => document.hidden || act({ type: 'tick', ms: 100 }), 100)
+    // Minimised, behind another tab or another window, the slide waits.
+    const timer = setInterval(() => document.hidden || !document.hasFocus() || act({ type: 'tick', ms: 100 }), 100)
     return () => clearInterval(timer)
   }, [moving])
 
@@ -228,7 +228,8 @@ export default function RecapStory({ history, tracks, span, onClose }: { history
         </div>
       </header>
 
-      <main {...touch} className={`flex min-h-0 flex-1 items-center gap-6 px-6 py-2 phone:items-start phone:px-5 phone:pt-6 ${tapping ? 'short:touch-none phone:touch-none' : ''}`}>
+      {/* A mouse: a click pauses (a finger taps to move, `touch`). */}
+      <main {...touch} onClick={!touched && canPause ? (e) => slideClick(e.nativeEvent, end) && togglePause() : undefined} className={`flex min-h-0 flex-1 items-center gap-6 px-6 py-2 phone:items-start phone:px-5 phone:pt-6 ${tapping ? 'short:touch-none phone:touch-none' : ''}`}>
         {!phone && previous}
         {/* The slide's room: what is taller shrinks into it (recapFit.ts). */}
         <div ref={room} className="flex h-full min-w-0 flex-1 basis-0 overflow-hidden ps-14 short:ps-2 max-[75rem]:ps-2 phone:ps-0" aria-live="polite">
@@ -284,7 +285,7 @@ export default function RecapStory({ history, tracks, span, onClose }: { history
           // A phone on its side has no keys: what a finger does, said once.
           clock.at === 0 && <p>{tr('Tap to move, hold to pause')}</p>
         ) : (
-          <p>{tr('← → to move · Space to pause · Esc to close')}</p>
+          <p>{tr('← → to move · Click or Space to pause · Esc to close')}</p>
         )}
       </footer>
     </div>,

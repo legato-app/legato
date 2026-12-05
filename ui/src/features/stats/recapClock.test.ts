@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { recapClock, recapKey, SLIDE_MS, startClock, type RecapClock, type RecapClockAction } from './recapClock'
+import { recapClock, recapKey, slideClick, SLIDE_MS, startClock, type RecapClock, type RecapClockAction } from './recapClock'
 
 const after = (...actions: RecapClockAction[]) => actions.reduce(recapClock, startClock(3))
 const where = ({ at, elapsed }: RecapClock) => [at, elapsed]
@@ -31,6 +31,16 @@ describe('recap clock', () => {
     expect(where(after({ type: 'pause' }, { type: 'pause' }, tick(100)))).toEqual([0, 100])
     expect(where(after({ type: 'hold', held: true }, tick(100)))).toEqual([0, 0])
     expect(where(after({ type: 'pause' }, { type: 'hold', held: true }, { type: 'hold', held: false }, tick(100)))).toEqual([0, 0])
+  })
+})
+
+describe('a click on a slide', () => {
+  const click = (more: object = {}, end = false) => slideClick({ button: 0, defaultPrevented: false, target: { closest: () => null } as unknown as Element, ...more }, end)
+
+  it('pauses with the left button, not on a button or the end slide', () => {
+    expect(click()).toBe('pause')
+    const button = { closest: (selector: string) => (selector === 'button' ? {} : null) } as unknown as Element
+    expect([click({ button: 2 }), click({ target: button }), click({ defaultPrevented: true }), click({}, true)]).toEqual([null, null, null, null])
   })
 })
 

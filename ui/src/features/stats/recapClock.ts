@@ -45,6 +45,14 @@ export function recapClock(clock: RecapClock, action: RecapClockAction): RecapCl
   }
 }
 
+type Click = Pick<MouseEvent, 'button' | 'defaultPrevented' | 'target'>
+
+/** A mouse click on a slide: Pause, as Space. Not another button's, a control's, nor on the end slide. */
+export function slideClick(event: Click, end: boolean): 'pause' | null {
+  if (end || event.button !== 0 || event.defaultPrevented) return null
+  return (event.target as Partial<Element> | null)?.closest?.('button') ? null : 'pause'
+}
+
 type Key = Pick<KeyboardEvent, 'key' | 'repeat' | 'defaultPrevented' | 'altKey' | 'ctrlKey' | 'metaKey' | 'target'>
 
 /** What a key press does in the story. None: the key is left alone (a shortcut's, a focused button's, a control's own:

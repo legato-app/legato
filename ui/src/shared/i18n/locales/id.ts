@@ -2846,7 +2846,7 @@ const id: Record<string, string> = {
   'You stayed longest with {artist}.': 'Paling lama kamu bersama {artist}.',
   'First heard in {month}': 'Pertama didengar pada {month}',
   'Slide {n} of {total}': 'Slide {n} dari {total}',
-  '← → to move · Space to pause · Esc to close': '← → untuk berpindah · Spasi untuk jeda · Esc untuk menutup',
+  '← → to move · Click or Space to pause · Esc to close': '← → untuk berpindah · Klik atau Spasi untuk jeda · Esc untuk menutup',
   'Tap to move, hold to pause': 'Ketuk untuk berpindah, tahan untuk jeda',
   'Most listening: {when}, {time}': 'Paling banyak didengarkan: {when}, {time}',
   'Take it with you': 'Bawa bersamamu',

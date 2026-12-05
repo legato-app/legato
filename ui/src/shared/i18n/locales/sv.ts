@@ -2846,7 +2846,7 @@ const sv: Record<string, string> = {
   'You stayed longest with {artist}.': 'Längst stannade du hos {artist}.',
   'First heard in {month}': 'Hörd första gången i {month}',
   'Slide {n} of {total}': 'Bild {n} av {total}',
-  '← → to move · Space to pause · Esc to close': '← → för att bläddra · Blanksteg pausar · Esc stänger',
+  '← → to move · Click or Space to pause · Esc to close': '← → för att bläddra · Klick eller blanksteg pausar · Esc stänger',
   'Tap to move, hold to pause': 'Tryck för att bläddra, håll för att pausa',
   'Most listening: {when}, {time}': 'Mest lyssnande: {when}, {time}',
   'Take it with you': 'Ta det med dig',

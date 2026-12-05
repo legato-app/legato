@@ -2846,7 +2846,7 @@ const uk: Record<string, string> = {
   'You stayed longest with {artist}.': 'Найдовше у твоїх навушниках: {artist}.',
   'First heard in {month}': 'Перше прослуховування: {month}',
   'Slide {n} of {total}': 'Слайд {n} із {total}',
-  '← → to move · Space to pause · Esc to close': '← → — гортати · Пробіл — пауза · Esc — закрити',
+  '← → to move · Click or Space to pause · Esc to close': '← → — гортати · Клацання або Пробіл — пауза · Esc — закрити',
   'Tap to move, hold to pause': 'Торкніться, щоб гортати, утримуйте для паузи',
   'Most listening: {when}, {time}': 'Найбільше музики: {when}, {time}',
   'Take it with you': 'Заберіть із собою',

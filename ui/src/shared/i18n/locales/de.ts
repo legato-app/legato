@@ -2846,7 +2846,7 @@ const de: Record<string, string> = {
   'You stayed longest with {artist}.': 'Am längsten bist du bei {artist} geblieben.',
   'First heard in {month}': 'Erstmals gehört im {month}',
   'Slide {n} of {total}': 'Folie {n} von {total}',
-  '← → to move · Space to pause · Esc to close': '← → zum Blättern · Leertaste zum Anhalten · Esc zum Schließen',
+  '← → to move · Click or Space to pause · Esc to close': '← → zum Blättern · Klick oder Leertaste zum Anhalten · Esc zum Schließen',
   'Tap to move, hold to pause': 'Tippen zum Blättern, halten zum Anhalten',
   'Most listening: {when}, {time}': 'Am meisten gehört: {when}, {time}',
   'Take it with you': 'Nimm es mit',

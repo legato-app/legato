@@ -274,8 +274,8 @@ sent.
 - **Title:** a poster in Roboto Black, as large as its words and the window allow (`recapPoster.ts`).
 - **Motion:** a slide moves on after 6 s, its copy and lights come in, its objects float. Animations off, or Windows'
   animation effects off: nothing moves on by itself and nothing floats.
-- **Controls:** arrows, Space and Esc; on a touch screen a tap goes on (back in the first third) and a held finger
-  pauses. Share and Close are always in sight, Pause while it can move; right-click has them too; Android Back closes.
+- **Controls:** arrows, Space and Esc; with a mouse a click on the slide pauses, as Space; on a touch screen a tap
+  goes on (back in the first third) and a held finger pauses. The story also waits while the window has lost focus. Share and Close are always in sight, Pause while it can move; right-click has them too; Android Back closes.
 - **Cards:** the same field, title and objects on a canvas (`recapDraw.ts`), story (9:16) or square, light or dark.
 
 Where it departs from the rest of this document, **waiting for the owner's word** (neither accepted nor refused). Each
@@ -290,11 +290,12 @@ is inside the story and its cards only:
 7. Rendered pictures in the app (from the website's 3D scene).
 8. A cover's vivid colour on data marks: lit LEDs, record labels, emblem dots.
 9. Text on a leaning plane: the wall of months.
-10. More motion than the app's: slides that move on by themselves, lighting sequences.
+10. More motion than the app's: slides that move on by themselves (the owner's choice, 2026-12-05), lighting
+    sequences.
 11. Controls not drawn on a touch screen: tap to go on or back, hold to pause (a line says so once).
 12. The Stats header's recap button became a banner in the page.
 
-Also open: moving on by itself or by hand, silent or with sound, the banner only or a Home card too.
+Also open: silent or with sound, the banner only or a Home card too.
 
 ## Shape, icons, motion
 

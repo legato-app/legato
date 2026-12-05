@@ -2846,7 +2846,7 @@ const vi: Record<string, string> = {
   'You stayed longest with {artist}.': 'Bạn gắn bó lâu nhất với {artist}.',
   'First heard in {month}': 'Nghe lần đầu vào {month}',
   'Slide {n} of {total}': 'Trang {n}/{total}',
-  '← → to move · Space to pause · Esc to close': '← → để chuyển · Phím cách để tạm dừng · Esc để đóng',
+  '← → to move · Click or Space to pause · Esc to close': '← → để chuyển · Nhấp hoặc phím cách để tạm dừng · Esc để đóng',
   'Tap to move, hold to pause': 'Chạm để chuyển, giữ để tạm dừng',
   'Most listening: {when}, {time}': 'Nghe nhiều nhất: {when}, {time}',
   'Take it with you': 'Mang theo bên mình',

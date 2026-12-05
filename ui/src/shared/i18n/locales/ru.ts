@@ -2846,7 +2846,7 @@ const ru: Record<string, string> = {
   'You stayed longest with {artist}.': 'Дольше всего в твоих наушниках: {artist}.',
   'First heard in {month}': 'Первое прослушивание: {month}',
   'Slide {n} of {total}': 'Слайд {n} из {total}',
-  '← → to move · Space to pause · Esc to close': '← → — листать · Пробел — пауза · Esc — закрыть',
+  '← → to move · Click or Space to pause · Esc to close': '← → — листать · Щелчок или Пробел — пауза · Esc — закрыть',
   'Tap to move, hold to pause': 'Коснитесь, чтобы листать, удерживайте для паузы',
   'Most listening: {when}, {time}': 'Больше всего музыки: {when}, {time}',
   'Take it with you': 'Заберите с собой',
