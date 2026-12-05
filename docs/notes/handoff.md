@@ -10,7 +10,11 @@ changes; older versions are in git. Updated 2026-12-05.
 - **Beta v1.2.760** (2026-12-03, from `a821f7bb`, tag `v1.2.760`) is on `origin/master`. `check`, `release`, `pages`
   and CodeQL are green on `a821f7bb`.
 - **Not pushed**: the local commits above `a821f7bb` on `platforms` (`git log a821f7bb..platforms`). None is in a
-  release, and none is tried in the running app or on a phone. Opus reviewed up to `5c98a871` (all GO, read not run).
+  release. Opus reviewed up to `0d1fd19f` (all GO, read and targeted tests, not run in the app); `212dfed5` and
+  `711b8d4f` are being reviewed. Another batch is under way.
+- **Not tried**: nothing of these commits in the running app or on a phone. Cast never with a real speaker or TV. The
+  Spotify retirement never against a real keychain: the next `pnpm dev` clears the dev profile's Spotify key, for the
+  owner to watch. Android, Linux and Lite builds are not made.
 - **Recap as a story** (plan-v2, `L`, ticked): eleven slices, `882986a0` to `4ee671f8`, all in `ui/`. Seen in the web
   demo only. Its departures from `docs/design.md` and three open choices wait for the owner's word.
 - **Local, in those commits**: the Local files PC half (`8af89394`); the shared-playlist password (`ed506a05`,
@@ -19,8 +23,16 @@ changes; older versions are in git. Updated 2026-12-05.
   fixes (`22addd72` merge journal, `5da4b53d` Shuffle redraw, `8b1369e5` radio arrows in the recap); the security
   fixes (`c19f4b81` minimatch, `01b15f8a` cookie 0.18.3, which close Dependabot's alerts once on master); the
   night fixes (`f4bef19d` audiobooks give no recap, `04e8e46a` a small theme's picture scaled down, `675b9401` a
-  deleted playlist's plays keep its name, library schema 28); the Settings groups in their own files (`e10a855c` to
-  `a3c38eeb`; `5c98a871` says where the split stands); the LOW sweeps (`c5a1f85c` to `7a9d4f94`).
+  deleted playlist's plays keep its name, library schema 28); the Settings split, done (`e10a855c` to `e1e6f63d`);
+  the LOW sweeps (`c5a1f85c` to `7a9d4f94`).
+- **Batches 2 to 4 of the night** (local): a long JPEG in a `.ltheme` scaled down (`76bc9149`); the merge journal
+  measured (`3aa76280`); a radio group keeps one Tab stop (`aec8aa4d`); a plugin job interrupted for running too long
+  counts as an overrun (`c6fa174e`); unused connector parts removed (`95331528`, `212dfed5`). Not tried for real.
+- **Spotify app key, retired** (local, `9f34a729`, `a5f6fce1`, `82e75800`, `f60f80a2`): playlists, songs, Connect
+  Spotify, Exportify and link imports stay. An old key leaves the keychain once, and is told once. A Spotify link
+  import keeps only the first 100 songs of a playlist (`spotify_embed.rs:13`).
+- **Cast** (local, `d75a62e8`, `c8fabd40`, `0d1fd19f`): reads a renderer's position and volume, keeps one cast
+  session, and follows the speaker, the queue going on for local files. Not tried with a real speaker or TV.
 - **Brand**: a new logo is explored in Figma only; nothing in the repo changes until the owner gives an opinion.
 - **Stable v1.2.629** (2026-11-29, tag on `436dd094`); its Beta is the same code. The owner waived gate items 4 and 7.
 - **In Beta v1.2.760**: the three batches of the owner's 2026-11-30 list (`4af578c4` to `aa24c1a6`, reviewed GO and
@@ -59,7 +71,7 @@ changes; older versions are in git. Updated 2026-12-05.
   `01b15f8a`).
 
 ## Next, in order
-0. **Opus reviews `8b1369e5` to `5c98a871`**, then the owner's word on the push of the local commits.
+0. **Opus reviews `212dfed5` and `711b8d4f`**, then the owner's word on the push of the local commits.
 1. **File sync, the phone**: slice 3b (MediaStore, service, switch, texts, privacy row) and the interface adapter
    from if-addrs; both wait for the owner's phone.
 2. **Local files, the phone half** (`M`, plan-v2:123): Android's own folder picker, several folders, an SD card too.
@@ -84,6 +96,10 @@ changes; older versions are in git. Updated 2026-12-05.
 - The go for the next Beta, and every Beta push.
 - A try of the recap in the app and on a phone; their answers on its departures from `docs/design.md` ("Recap story")
   and three open choices: auto-advance, sound, a Home card.
+- A first real Cast try, with a speaker or a TV: a song played to its end, and the volume slider.
+- The Spotify retirement: the next `pnpm dev` clears the dev profile's Spotify key; to watch it once.
+- What the Spotify batches leave: a link import keeps only 100 songs for everyone; Linux has no Connect Spotify
+  (links and the Exportify file only); a phone's "remove what Spotify brought" is done from a PC.
 - Which offline lead to build (Study, written in `e471b0bc`).
 - Dependabot's rust group: allow notify 9's licence, or keep notify 8; zbus 6 and windows 0.101 are for a hand move.
 - Whether schema 28 (`675b9401`) also clears the ids of plays whose playlist was deleted before the upgrade. Today
