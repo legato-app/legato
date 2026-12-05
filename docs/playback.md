@@ -132,7 +132,9 @@ Songs started in the last 24 h (play stats) come after all the others, spread th
   `ytwatch` to the UI; commands go back as scripts built from fixed names and numbers. The page gets no app command
   (Tauri's IPC refuses it: no capability). Same store path as the embed (`watch.ts`): pause, seek, volume, fades,
   next, cover mode (webview hidden, still playing) and click-to-pause all work. Checked live by forcing error 150:
-  switch at the same position, volume and crop applied, pause from the app and from a click.
+  switch at the same position, volume and crop applied, pause from the app and from a click. Nothing of the page can be
+  drawn above that webview, so it is also hidden while a dialog, a menu or the search bar's list is open
+  (`useUnderOverlay` in `watch.ts`, 2026-12-05; toasts still go under it). Not tried for real.
 - Watch page hardened (2026-10-23): it asks to play again while the app wants playing and YouTube leaves the video
   cued (autoplay off on the account), finds the player by class if `#movie_player` moves, gets the app's pause state when
   ready, and a page that hasn't started 15 s after opening counts as refused (cookie wall, sign-in page).

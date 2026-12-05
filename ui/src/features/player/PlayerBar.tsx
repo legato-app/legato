@@ -28,7 +28,7 @@ import { DOWN_MS, retryWait } from './ytDown'
 import { useCoverFull } from './coverFull'
 import { useKaraoke } from './karaokeMode'
 import { useVizFull } from './vizFull'
-import { closeWatch, cropWatch, embedReport, embedStarts, placeWatch, sendWatch, useWatch, watchUpdate } from './watch'
+import { closeWatch, cropWatch, embedReport, embedStarts, placeWatch, sendWatch, useUnderOverlay, useWatch, watchUpdate } from './watch'
 import { frameAround } from '../../shared/artbox'
 import { bindLiveFrame, sendLive } from './live'
 import { useLiveSync } from './liveSync'
@@ -88,6 +88,7 @@ function YouTubeFrame({ relay, frameKey, videoId, tail = false, idle = false, cu
   const pip = usePip((s) => s.on)
   // Embed refused this video: YouTube's watch page plays it in a webview over the same place (watch.ts).
   const watch = useWatch((s) => s.video)
+  const underOverlay = useUnderOverlay(watch !== null && !tail)
   // Bars baked into the video: frame enlarged, only the picture shows.
   // Now Playing's picture box (open behind picture-in-picture) is its own.
   const cut = pip ? null : box
@@ -174,14 +175,15 @@ function YouTubeFrame({ relay, frameKey, videoId, tail = false, idle = false, cu
       void off.then((f) => f())
     }
   }, [onYoutube, frameKey])
-  // Watch page follows the slot (or this frame's own spot), hidden in cover mode. Gone with the last YouTube track.
+  // Watch page follows the slot (or this frame's own spot), hidden in cover mode and under what opens over it. Gone with
+  // the last YouTube track.
   useEffect(() => {
     if (!watch || tail) return
-    const follow = () => placeWatch(hidden || karaoke ? null : (rect ?? frame.current?.getBoundingClientRect() ?? null))
+    const follow = () => placeWatch(hidden || karaoke || underOverlay ? null : (rect ?? frame.current?.getBoundingClientRect() ?? null))
     follow()
     window.addEventListener('resize', follow)
     return () => window.removeEventListener('resize', follow)
-  }, [watch, rect, hidden, karaoke, tail])
+  }, [watch, rect, hidden, karaoke, underOverlay, tail])
   useEffect(() => {
     if (watch && box && !tail) cropWatch(box)
   }, [watch, box, tail])

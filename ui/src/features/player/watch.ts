@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { api, type WatchCmd, type WatchRect, type WatchReport } from '../../shared/api'
 import type { YtUpdate } from './youtube'
@@ -83,7 +84,25 @@ export function sendWatch(func: string, args: unknown[]) {
   if (cmd) void api.ytwatchCmd(cmd).catch(() => {})
 }
 
-/** Follows the slot (null = hidden: cover mode). Skips repeats: slots report often. */
+/** What opens over the video: dialogs, menus, the search bar's list. Nothing of the page can be drawn above the watch
+ *  page's webview, whatever its z-index, so the webview goes while one is there (the sound goes on). */
+const OVERLAYS = '[data-modal], [aria-modal="true"], [role="menu"], #search-list'
+
+/** One of them is open (looked for only while `active`: the watch page plays). */
+export function useUnderOverlay(active: boolean): boolean {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!active) return
+    const look = () => setOpen(!!document.querySelector(OVERLAYS))
+    look()
+    const observer = new MutationObserver(look)
+    observer.observe(document.body, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [active])
+  return active && open
+}
+
+/** Follows the slot (null = hidden: cover mode, an overlay). Skips repeats: slots report often. */
 let placed = ''
 export function placeWatch(rect: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'> | null) {
   if (!watching()) return
