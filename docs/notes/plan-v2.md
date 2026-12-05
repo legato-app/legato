@@ -304,6 +304,9 @@ batch: the five lines down to "Back in the app"; the others after it.
       when smaller (2 902 → 374 bytes without a picture, -25 % with a 300 KB one: the picture is the weight). Next, in
       order: scale a picture larger than 2560 px down, WebP (or AVIF) instead of JPEG (check the encoder's licence and the
       app's size), zstd at its highest level for the text part. Videos stay untouched.
+      First step done 2026-12-05: in `.ltheme`, an opaque PNG longer than 2560 px on a side is scaled down to it before
+      the JPEG (a tiled background keeps its size); same format, an older Legato opens it. Not tried in the app. Left:
+      a JPEG's own size (EXIF orientation and colour profile first), WebP or AVIF, zstd.
 - Plugin manifest in TOML (the owner asked, left the choice to us): no. It is JSON already (`legato.manifest`, the older
   `plugin.json`), natural next to a JavaScript plugin, and both formats would have to be read for good.
 

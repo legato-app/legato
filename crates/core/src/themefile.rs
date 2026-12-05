@@ -5,7 +5,7 @@
 use anyhow::{Result, bail, ensure};
 use base64::Engine;
 use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
-use image::{GenericImageView, ImageFormat, ImageReader, Limits, codecs::jpeg::JpegEncoder};
+use image::{GenericImageView, ImageFormat, ImageReader, Limits, codecs::jpeg::JpegEncoder, imageops::FilterType};
 use serde_json::Value;
 use std::borrow::Cow;
 use std::hash::{Hash, Hasher};
@@ -63,7 +63,7 @@ pub fn pack(theme: &Value, picture: Option<&[u8]>) -> Result<String> {
 }
 
 /// Theme (+ its picture) → the small file: `SMALL`, the length of what follows (u32, little-endian), the theme's compact
-/// JSON under zlib, then the picture's bytes (an opaque PNG as a JPEG when that is smaller).
+/// JSON under zlib, then the picture's bytes (an opaque PNG as a JPEG when that is smaller, scaled down past `SHOWN_SIDE`).
 pub fn pack_small(theme: &Value, picture: Option<&[u8]>) -> Result<Vec<u8>> {
     let mut bare = theme.clone();
     bare.as_object_mut().ok_or_else(|| anyhow::anyhow!("Not a theme"))?.remove("backgroundData");
@@ -72,7 +72,8 @@ pub fn pack_small(theme: &Value, picture: Option<&[u8]>) -> Result<Vec<u8>> {
     let mut encoder = ZlibEncoder::new(Vec::new(), Compression::best());
     encoder.write_all(&json)?;
     let packed = encoder.finish()?;
-    let picture = picture.map(slimmed).unwrap_or_default();
+    let tiled = theme["background"]["fit"] == "tile";
+    let picture = picture.map(|picture| slimmed(picture, tiled)).unwrap_or_default();
     Ok([SMALL, &u32::try_from(packed.len())?.to_le_bytes(), &packed, &picture].concat())
 }
 
@@ -80,10 +81,13 @@ pub fn pack_small(theme: &Value, picture: Option<&[u8]>) -> Result<Vec<u8>> {
 const JPEG_QUALITY: u8 = 85;
 /// A picture wider or taller than this is carried as it is, never unfolded in memory.
 const MAX_SIDE: u32 = 8192;
+/// A background longer than this on a side is scaled down to it: as wide as a 1440p window.
+const SHOWN_SIDE: u32 = 2560;
 
-/// The picture at its smallest without losing what it shows: an opaque PNG as a JPEG, when smaller. A video, a GIF, an
-/// animated, see-through or color-profiled PNG, one past `MAX_SIDE`, or anything that doesn't decode stays as it is.
-fn slimmed(picture: &[u8]) -> Cow<'_, [u8]> {
+/// The picture at its smallest without losing what a window shows: an opaque PNG as a JPEG, no longer than `SHOWN_SIDE`,
+/// when smaller. A `tiled` one keeps its size: it repeats at it. A video, a GIF, an animated, see-through or
+/// color-profiled PNG, one past `MAX_SIDE`, or anything that doesn't decode stays as it is.
+fn slimmed(picture: &[u8], tiled: bool) -> Cow<'_, [u8]> {
     // `acTL`: an animated PNG, of which a JPEG would keep the first frame only. `iCCP`: a color profile the JPEG would lose.
     if image_ext(picture) != Some("png") || picture.windows(4).any(|chunk| chunk == b"acTL" || chunk == b"iCCP") {
         return picture.into();
@@ -97,6 +101,8 @@ fn slimmed(picture: &[u8]) -> Cow<'_, [u8]> {
     if decoded.color().has_alpha() && decoded.pixels().any(|(_, _, pixel)| pixel[3] != u8::MAX) {
         return picture.into();
     }
+    let too_long = !tiled && decoded.width().max(decoded.height()) > SHOWN_SIDE;
+    let decoded = if too_long { decoded.resize(SHOWN_SIDE, SHOWN_SIDE, FilterType::Lanczos3) } else { decoded };
     let mut jpeg = Vec::new();
     match JpegEncoder::new_with_quality(&mut jpeg, JPEG_QUALITY).encode_image(&decoded.into_rgb8()) {
         Ok(()) if jpeg.len() < picture.len() => jpeg.into(),
@@ -235,6 +241,41 @@ mod tests {
         assert_eq!(carried(&see_through), see_through);
         // The plain file never re-encodes.
         assert_eq!(unpack(&pack(&json!({}), Some(&opaque)).unwrap()).unwrap().1, Some(opaque));
+    }
+
+    /// A PNG of `width` x 64 that packs badly, one pixel's alpha as given.
+    fn wide_png(width: u32, alpha: u8) -> Vec<u8> {
+        let mut noise = 7u32;
+        let mut pixels = image::RgbaImage::from_fn(width, 64, |x, y| {
+            noise = noise.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            image::Rgba([x as u8, y as u8, (noise >> 16) as u8, 255])
+        });
+        pixels.put_pixel(3, 3, image::Rgba([0, 0, 0, alpha]));
+        let mut bytes = Vec::new();
+        pixels.write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png).unwrap();
+        bytes
+    }
+
+    #[test]
+    fn a_picture_wider_than_a_window_is_scaled_down() {
+        let carried = |theme: Value, picture: &[u8]| unpack_bytes(&pack_small(&theme, Some(picture)).unwrap()).unwrap().1.unwrap();
+        let opaque = wide_png(3000, 255);
+        let scaled = carried(json!({ "background": { "fit": "cover" } }), &opaque);
+        let decoded = image::load_from_memory(&scaled).unwrap();
+        assert_eq!((image_ext(&scaled), decoded.width(), decoded.height()), (Some("jpg"), SHOWN_SIDE, 55));
+        // A tile repeats at its own size.
+        let tiled = carried(json!({ "background": { "fit": "tile" } }), &opaque);
+        assert_eq!(image::load_from_memory(&tiled).unwrap().width(), 3000);
+        let see_through = wide_png(3000, 254);
+        assert_eq!(carried(json!({}), &see_through), see_through);
+    }
+
+    #[test]
+    fn a_small_file_packed_before_still_unpacks() {
+        // As written when pictures were never scaled: `{"name":"Old"}` and a PNG's first bytes.
+        let old = [SMALL, b"\x16\x00\x00\x00\x78\xda\xab\x56\xca\x4b\xcc\x4d\x55\xb2\x52\xf2\xcf\x49\x51\xaa\x05\x00\x22\x3e\x04\x7b\x89\x50\x4e\x47\x01\x02\x03"].concat();
+        let (theme, picture) = unpack_bytes(&old).unwrap();
+        assert_eq!((theme, picture.as_deref()), (json!({ "name": "Old" }), Some(PNG)));
     }
 
     #[test]
