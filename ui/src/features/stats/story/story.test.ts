@@ -2,6 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { RecapScene } from '../recapCards'
+import { Emblem } from './Emblem'
 import { EMBLEMS } from './emblems'
 import { cellDelay, litCells } from './lights'
 import { Meter } from './Meter'
@@ -44,6 +45,10 @@ describe('recap story pictures', () => {
       }
     }
     expect(outside).toEqual([])
+  })
+
+  it('never flips an emblem right to left', () => {
+    expect(renderToStaticMarkup(createElement(Emblem, { personality: 'explorer', color: '#abcdef' }))).toContain('dir="ltr"')
   })
 
   it('reads a meter as one sentence', () => {

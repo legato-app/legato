@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { CARD_SIZES, mirrored, PICTURE, sceneRoom, type CardShape, type Foot } from './recapCardLayout'
-import { paintShine } from './recapCardObjects'
-import type { RecapScene } from './recapCards'
-import { boxInRoom, CARD_PARTS, drawnBounds, GROUND, hasGround, partBox, SCENES } from './story/scenes'
+import { CARD_SIZES, markBox, mirrored, PICTURE, sceneRoom, type CardShape, type Foot } from './recapCardLayout'
+import { paintEmblem, paintMeter, paintShine } from './recapCardObjects'
+import type { RecapCard, RecapScene } from './recapCards'
+import { EMBLEMS } from './story/emblems'
+import { boxInRoom, CARD_PARTS, drawnBounds, EMBLEM_GAP, GROUND, hasGround, partBox, SCENES } from './story/scenes'
 
 /** The ten cards' scenes: every slide but the opening. */
 const CARDS: RecapScene[] = ['time', 'day', 'artist', 'songs', 'album', 'months', 'clock', 'discoveries', 'personality', 'share']
@@ -18,15 +19,14 @@ const overlap = (one: Edges, other: Edges) => one.left < other.right - 0.5 && ot
 
 /** What a card's scene really covers, in the picture's pixels, with its words ending at `copyBottom` over `foot`. */
 function objectsOf(scene: RecapScene, shape: CardShape, copyBottom: number, foot: Foot, rtl: boolean): Edges[] {
-  const room = sceneRoom(shape, copyBottom, foot)
   const parts = CARD_PARTS[scene]
-  const { x, y, side } = boxInRoom(parts, { ...room, x: mirrored(rtl, PICTURE[shape].width).left(room.x, room.width) })
+  const { x, y, side } = boxInRoom(parts, sceneRoom(shape, copyBottom, foot, mirrored(rtl, PICTURE[shape].width)))
   const ground = { left: GROUND.inset, top: 1 - GROUND.height, right: 1 - GROUND.inset, bottom: 1 }
   const all = [...(hasGround(parts) ? [ground] : []), ...parts.map(drawnBounds)]
   return all.map((bounds) => ({ left: x + bounds.left * side, top: y + bounds.top * side, right: x + bounds.right * side, bottom: y + bounds.bottom * side }))
 }
 
-/** Where a card's words are drawn: the copy, and the foot with the mark under it. */
+/** Where a card's words are drawn: the copy, the foot's rows and figures, the mark. */
 function wordsOf(shape: CardShape, copyBottom: number, foot: Foot, rtl: boolean): Edges[] {
   const { pad, copyWidth } = CARD_SIZES[shape]
   const { width, height } = PICTURE[shape]
@@ -34,6 +34,7 @@ function wordsOf(shape: CardShape, copyBottom: number, foot: Foot, rtl: boolean)
   const places = [
     { left: pad, top: pad, right: pad + copyWidth, bottom: copyBottom },
     { left: pad, top: foot.top, right: foot.right, bottom: height - pad },
+    markBox(shape),
   ]
   return places.map((place) => {
     const left = side.left(place.left, place.right - place.left)
@@ -82,6 +83,32 @@ describe('recap card objects', () => {
     const [rightToLeft, leftToRight] = [mirrored(true, 1080), mirrored(false, 1080)]
     expect([rightToLeft.point(96), rightToLeft.left(96, 200)]).toEqual([984, 784])
     expect([leftToRight.point(96), leftToRight.left(96, 200)]).toEqual([96, 96])
+  })
+
+  /** A canvas that notes where each circle and cell goes, and how many fills glow. */
+  const noting = () => {
+    const arcs: number[] = []
+    const glows: string[] = []
+    const g = { shadowBlur: 0, fillStyle: '', arc: (x: number) => arcs.push(x), roundRect: () => {}, beginPath: () => {}, moveTo: () => {}, fillRect: () => {}, fillText: () => {}, fill: () => g.shadowBlur && glows.push(g.fillStyle) }
+    return { g: g as unknown as CanvasRenderingContext2D, arcs, glows }
+  }
+  const card = (more: Partial<RecapCard>): RecapCard => ({ id: 'one', scene: 'clock', kicker: '', title: '', ...more })
+
+  it('draws an emblem’s dots left to right, whatever the language, in one glow', () => {
+    const { g, arcs, glows } = noting()
+    paintEmblem(g, card({ emblem: 'explorer' }), 300, 3, '#abcdef')
+    const gap = EMBLEM_GAP * 3
+    const dot = (300 - 11 * gap) / 12
+    // The unlit dots first, then the lit ones, each where its column in the table is.
+    const places = (on: boolean) => EMBLEMS.explorer.flatMap((line) => [...line].flatMap((mark, column) => ((mark === '#') === on ? [column * (dot + gap) + dot / 2] : [])))
+    expect(arcs).toEqual([...places(false), ...places(true)])
+    expect(glows).toEqual(['#abcdef'])
+  })
+
+  it('lights a meter with one glow for each colour', () => {
+    const { g, glows } = noting()
+    paintMeter(g, card({ meter: { values: [3, 9, 5], top: 1, topName: '', labels: ['', '', ''] } }), 300, 3, '#abcdef', false)
+    expect(glows.sort()).toEqual(['#FFFFFF', '#abcdef'])
   })
 
   it('stands a card’s wall without titles or ground, so it is shorter than the slide’s', () => {

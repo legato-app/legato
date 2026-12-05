@@ -3,10 +3,10 @@ import { LOGO_MARK } from '../../shared/ui/logoMark'
 import { hue, type Rgb } from '../player/ambient'
 import { wrapText } from '../share/shareCard'
 import { RECAP_ASSETS } from './recapAssets'
-import { balancedLines, CARD_SIZES, mirrored, PICTURE, rowLists, rowsThatFit, sceneRoom, titleFit, type CardShape, type Foot, type Mirror } from './recapCardLayout'
+import { balancedLines, CARD_SIZES, markBox, mirrored, PICTURE, rowLists, rowsThatFit, sceneRoom, titleFit, type CardShape, type Foot, type Mirror } from './recapCardLayout'
 import { paintCardScene, type CardLook } from './recapCardObjects'
 import { rowTitle, type RecapCard, type RecapRow } from './recapCards'
-import { cover, picture } from './recapImages'
+import { cover, paintCover, picture } from './recapImages'
 import type { Pool, RecapPalette } from './recapPalette'
 import { keepPairs } from './recapPoster'
 
@@ -22,21 +22,13 @@ export function cardColors(rgb: Rgb | null): [string, string] {
 /** One line of the current font, cut with an ellipsis. */
 const fitLine = (g: CanvasRenderingContext2D, text: string, width: number) => wrapText(text, width, 1, (s) => g.measureText(s).width)[0] ?? ''
 
-/** A square cover, its middle cut out of a video frame. A faint square (`empty`) without one. */
+/** A square cover with round corners, its middle cut out of a video frame. A faint square (`empty`) without one. */
 function square(g: CanvasRenderingContext2D, img: HTMLImageElement | null, x: number, y: number, size: number, radius: number, empty = 'rgba(255, 255, 255, 0.12)') {
   g.save()
   g.beginPath()
   g.roundRect(x, y, size, size, radius)
   g.clip()
-  // A square one drawn whole: an SVG without a size of its own (the demo's covers) ignores a source rectangle.
-  if (img && img.naturalWidth === img.naturalHeight) g.drawImage(img, x, y, size, size)
-  else if (img) {
-    const s = Math.min(img.naturalWidth, img.naturalHeight)
-    g.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, x, y, size, size)
-  } else {
-    g.fillStyle = empty
-    g.fillRect(x, y, size, size)
-  }
+  paintCover(g, img, x, y, size, size, empty)
   g.restore()
 }
 
@@ -132,6 +124,7 @@ const MONO_FONT = "'Geist Mono Variable', ui-monospace, monospace"
 interface CardPen {
   g: CanvasRenderingContext2D
   palette: RecapPalette
+  shape: CardShape
   sizes: (typeof CARD_SIZES)[CardShape]
   /** The theme's family: every text but the poster title and the monospaced ones. */
   font: string
@@ -224,7 +217,7 @@ function paintCopy(pen: CardPen, card: RecapCard, label: string, limit: number):
 /** The mark and the name, at the bottom. */
 function paintBrand(pen: CardPen) {
   const { g, palette, sizes, font, side } = pen
-  const top = g.canvas.height - sizes.pad - sizes.logo
+  const { top } = markBox(pen.shape)
   g.save()
   g.translate(side.left(sizes.pad, sizes.logo), top)
   g.scale(sizes.logo / LOGO_MARK.side, sizes.logo / LOGO_MARK.side)
@@ -362,7 +355,7 @@ export async function drawStoryCard(card: RecapCard, look: CardLook, shape: Card
   if (!g) throw new Error('No canvas')
   const side = mirrored(isRtl(lang()), canvas.width)
   g.direction = side.rtl ? 'rtl' : 'ltr'
-  const pen: CardPen = { g, palette: look.palette, sizes: CARD_SIZES[shape], font, side }
+  const pen: CardPen = { g, palette: look.palette, shape, sizes: CARD_SIZES[shape], font, side }
   const { sizes } = pen
   await Promise.all([document.fonts.load(`900 100px ${POSTER_FONT}`), document.fonts.load(`500 28px ${MONO_FONT}`), document.fonts.load(`700 36px ${font}`)])
   await paintField(pen)
@@ -374,7 +367,6 @@ export async function drawStoryCard(card: RecapCard, look: CardLook, shape: Card
   const copyBottom = paintCopy(pen, card, label, footBottom - kept)
   paintBrand(pen)
   const foot = await paintFoot(pen, card, copyBottom, footBottom)
-  const room = sceneRoom(shape, copyBottom, foot)
-  await paintCardScene(g, card, { ...room, x: side.left(room.x, room.width) }, look, side.rtl)
+  await paintCardScene(g, card, sceneRoom(shape, copyBottom, foot, side), look, side.rtl)
   return canvas
 }

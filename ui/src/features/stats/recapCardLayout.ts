@@ -103,6 +103,13 @@ export function mirrored(rtl: boolean, width: number) {
 }
 export type Mirror = ReturnType<typeof mirrored>
 
+/** Where the mark stands, left to right: the logo, then the name ("Legato" in its bold type is under 3.5 em). */
+export function markBox(shape: CardShape) {
+  const { pad, logo, brand } = CARD_SIZES[shape]
+  const bottom = PICTURE[shape].height - pad
+  return { left: pad, top: bottom - logo, right: pad + logo * 1.4 + brand * 3.5, bottom }
+}
+
 /** What a card's rows and figures take at its foot: where they start, how far right they reach. */
 export interface Foot {
   top: number
@@ -114,14 +121,16 @@ export interface Foot {
  * square beside the words, down to the frame or, when the foot reaches that far, down to the foot. Never past the
  * frame: a cover, a column or a month cut off would read as a fault.
  */
-export function sceneRoom(shape: CardShape, copyBottom: number, foot: Foot) {
+export function sceneRoom(shape: CardShape, copyBottom: number, foot: Foot, side: Mirror) {
   const { pad, gap, copyWidth } = CARD_SIZES[shape]
   const { width, height } = PICTURE[shape]
-  if (shape === 'story') return { x: pad, y: copyBottom + gap, width: width - 2 * pad, height: Math.max(0, foot.top - copyBottom - 2 * gap) }
+  // Reckoned left to right, then set on the card's reading side.
+  const set = (x: number, y: number, own: number, tall: number) => ({ x: side.left(x, own), y, width: own, height: Math.max(0, tall) })
+  if (shape === 'story') return set(pad, copyBottom + gap, width - 2 * pad, foot.top - copyBottom - 2 * gap)
   const x = pad + copyWidth + gap
   const bottom = foot.right > x ? foot.top - gap : height - pad
   // Objects stand closer to the frame than words do.
-  return { x, y: pad, width: width - pad / 3 - x, height: Math.max(0, bottom - pad) }
+  return set(x, pad, width - pad / 3 - x, bottom - pad)
 }
 
 /** How many rows of `rowHeight` stand between `top` and `bottom`: no row is ever cut. */

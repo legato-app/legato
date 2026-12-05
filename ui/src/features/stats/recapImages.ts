@@ -19,3 +19,21 @@ export async function cover(track: LibraryTrack | undefined): Promise<HTMLImageE
   }
   return null
 }
+
+/** A picture filling its place (cut at the sides it overflows); a faint fill without one. */
+export function paintCover(g: CanvasRenderingContext2D, image: HTMLImageElement | null, x: number, y: number, width: number, height: number, empty: string) {
+  if (!image) {
+    g.fillStyle = empty
+    g.fillRect(x, y, width, height)
+    return
+  }
+  // Placed bigger and clipped, no source rectangle: an SVG without a size of its own ignores one.
+  const [natural, tall] = [image.naturalWidth || width, image.naturalHeight || height]
+  const scale = Math.max(width / natural, height / tall)
+  g.save()
+  g.beginPath()
+  g.rect(x, y, width, height)
+  g.clip()
+  g.drawImage(image, x + (width - natural * scale) / 2, y + (height - tall * scale) / 2, natural * scale, tall * scale)
+  g.restore()
+}

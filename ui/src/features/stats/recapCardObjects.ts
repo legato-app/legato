@@ -3,7 +3,7 @@
 import { RECAP_ASSETS } from './recapAssets'
 import { mirrored } from './recapCardLayout'
 import type { RecapCard } from './recapCards'
-import { cover, picture } from './recapImages'
+import { cover, paintCover, picture } from './recapImages'
 import type { RecapPalette } from './recapPalette'
 import { EMBLEMS } from './story/emblems'
 import { litCells } from './story/lights'
@@ -77,37 +77,18 @@ function paintPlane(g: Canvas, place: Place, outline: Outline, edge: string, fac
   })
 }
 
-/** A picture filling its place (cut at the sides it overflows); a faint fill without one. */
-function paintCover(g: Canvas, image: HTMLImageElement | null, x: number, y: number, width: number, height: number, empty: string) {
-  if (!image) {
-    g.fillStyle = empty
-    g.fillRect(x, y, width, height)
-    return
-  }
-  // Placed bigger and clipped, no source rectangle: an SVG without a size of its own ignores one.
-  const [natural, tall] = [image.naturalWidth || width, image.naturalHeight || height]
-  const scale = Math.max(width / natural, height / tall)
-  g.save()
-  g.beginPath()
-  g.rect(x, y, width, height)
-  g.clip()
-  g.drawImage(image, x + (width - natural * scale) / 2, y + (height - tall * scale) / 2, natural * scale, tall * scale)
-  g.restore()
-}
-
 /** A record's shine: a conic sweep, or two lighter arcs where the canvas has none (an older Android WebView). */
 export function paintShine(g: Canvas, width: number, height: number) {
   if (typeof g.createConicGradient === 'function') {
     const sweep = g.createConicGradient(0, width / 2, height / 2)
-    const stops = [RECORD.face, '#4A4A4A', RECORD.face, RECORD.face, '#3C3C3C', RECORD.face, RECORD.face]
-    stops.forEach((color, at) => sweep.addColorStop(at / (stops.length - 1), color))
+    RECORD.shine.forEach((color, at) => sweep.addColorStop(at / (RECORD.shine.length - 1), color))
     g.fillStyle = sweep
     g.fillRect(0, 0, width, height)
     return
   }
   g.fillStyle = RECORD.face
   g.fillRect(0, 0, width, height)
-  g.strokeStyle = '#2E2E2E'
+  g.strokeStyle = RECORD.groove
   g.lineWidth = width * 0.2
   for (const from of [0.9, 1.9]) {
     g.beginPath()
@@ -116,7 +97,8 @@ export function paintShine(g: Canvas, width: number, height: number) {
   }
 }
 
-function paintRing(g: Canvas, width: number, height: number, share: number) {
+/** Traces the ellipse of `share` of the disc round its middle, to stroke, fill or clip. */
+function traceRing(g: Canvas, width: number, height: number, share: number) {
   g.beginPath()
   g.ellipse(width / 2, height / 2, width * share, height * share, 0, 0, Math.PI * 2)
 }
@@ -126,25 +108,27 @@ function paintRecord(g: Canvas, place: Place, label: string, image: HTMLImageEle
   const { width, height } = place
   paintPlane(g, place, 'round', PLANE_EDGE, () => {
     paintShine(g, width, height)
-    g.strokeStyle = '#2E2E2E'
+    g.strokeStyle = RECORD.groove
     g.lineWidth = Math.max(1, width * 0.004)
-    for (const share of [0.44, 0.39, 0.29]) {
-      paintRing(g, width, height, share)
+    for (const radius of RECORD.grooves) {
+      traceRing(g, width, height, radius)
       g.stroke()
     }
     g.save()
-    paintRing(g, width, height, 0.5 - RECORD.label)
+    traceRing(g, width, height, 0.5 - RECORD.label)
     g.clip()
     paintCover(g, image, width * RECORD.label, height * RECORD.label, width * (1 - 2 * RECORD.label), height * (1 - 2 * RECORD.label), label)
     g.restore()
-    paintRing(g, width, height, 0.5 - RECORD.spindle)
+    traceRing(g, width, height, 0.5 - RECORD.spindle)
     g.fillStyle = RECORD.face
     g.fill()
   })
 }
 
-/** Fills the current path as a lit cell: the colour, glowing. */
-function light(g: Canvas, color: string, glow: number) {
+/** Fills every shape `trace` adds as one lit path: one blur for the colour, however many cells it lights. */
+function light(g: Canvas, color: string, glow: number, traceCells: () => void) {
+  g.beginPath()
+  traceCells()
   g.shadowColor = color
   g.shadowBlur = glow
   g.fillStyle = color
@@ -153,7 +137,7 @@ function light(g: Canvas, color: string, glow: number) {
 }
 
 /** The meter's columns, the tallest white with its mark, the labels under them. `unit`: a hundredth of the box. */
-function paintMeter(g: Canvas, card: RecapCard, width: number, unit: number, lit: string, rtl: boolean) {
+export function paintMeter(g: Canvas, card: RecapCard, width: number, unit: number, lit: string, rtl: boolean) {
   if (!card.meter) return
   const { values, top, labels } = card.meter
   const rows = meterRows(card)
@@ -162,10 +146,8 @@ function paintMeter(g: Canvas, card: RecapCard, width: number, unit: number, lit
   const columnGap = METER.columnGap * unit
   const column = (width - (values.length - 1) * columnGap) / values.length
   const side = mirrored(rtl, width)
-  const block = (x: number, y: number, height: number) => {
-    g.beginPath()
-    g.roundRect(x, y, column, height, unit * 0.3)
-  }
+  const traceCell = (x: number, y: number) => g.roundRect(x, y, column, cell, unit * 0.3)
+  const glowing: { x: number; y: number; color: string }[] = []
   g.font = `500 ${unit * 2.4}px ${MONO_FONT}`
   g.textAlign = 'center'
   g.textBaseline = 'middle'
@@ -174,9 +156,11 @@ function paintMeter(g: Canvas, card: RecapCard, width: number, unit: number, lit
     const count = litCells(value, values[top], rows)
     const own = at === top ? '#FFFFFF' : lit
     for (let row = 0; row < rows; row++) {
-      block(x, (rows - 1 - row) * (cell + rowGap), cell)
-      if (row < count) light(g, own, unit * 1.4)
+      const y = (rows - 1 - row) * (cell + rowGap)
+      if (row < count) glowing.push({ x, y, color: own })
       else {
+        g.beginPath()
+        traceCell(x, y)
         g.fillStyle = CELL_OFF
         g.fill()
       }
@@ -189,27 +173,30 @@ function paintMeter(g: Canvas, card: RecapCard, width: number, unit: number, lit
     g.fillStyle = at === top ? '#FFFFFF' : 'rgba(255, 255, 255, 0.6)'
     g.fillText(labels[at], x + column / 2, markTop + (METER.mark + METER.cellGap + METER.label / 2) * unit)
   })
+  for (const color of new Set(glowing.map((one) => one.color))) light(g, color, unit * 1.4, () => glowing.filter((one) => one.color === color).forEach((one) => traceCell(one.x, one.y)))
   g.textAlign = 'start'
   g.textBaseline = 'top'
 }
 
-/** The personality in 12 × 12 dots. */
-function paintEmblem(g: Canvas, card: RecapCard, width: number, unit: number, lit: string, rtl: boolean) {
+/** The personality in 12 × 12 dots. A picture: the same way round in every language. */
+export function paintEmblem(g: Canvas, card: RecapCard, width: number, unit: number, lit: string) {
   if (!card.emblem) return
   const gap = EMBLEM_GAP * unit
   const dot = (width - 11 * gap) / 12
-  const side = mirrored(rtl, width)
-  EMBLEMS[card.emblem].forEach((line, row) =>
-    [...line].forEach((mark, column) => {
-      g.beginPath()
-      g.arc(side.left(column * (dot + gap), dot) + dot / 2, row * (dot + gap) + dot / 2, dot / 2, 0, Math.PI * 2)
-      if (mark === '#') light(g, lit, unit * 1.4)
-      else {
-        g.fillStyle = CELL_OFF
-        g.fill()
-      }
-    }),
-  )
+  const dots = EMBLEMS[card.emblem].flatMap((line, row) => [...line].map((mark, column) => ({ x: column * (dot + gap) + dot / 2, y: row * (dot + gap) + dot / 2, on: mark === '#' })))
+  const traceDots = (on: boolean) => () =>
+    dots
+      .filter((one) => one.on === on)
+      .forEach((one) => {
+        // Each its own circle: no line from the one before.
+        g.moveTo(one.x + dot / 2, one.y)
+        g.arc(one.x, one.y, dot / 2, 0, Math.PI * 2)
+      })
+  g.beginPath()
+  traceDots(false)()
+  g.fillStyle = CELL_OFF
+  g.fill()
+  light(g, lit, unit * 1.4, traceDots(true))
 }
 
 /** The display as a thing: a black slab, what it shows inside its padding. */
@@ -243,19 +230,23 @@ function paintWall(g: Canvas, card: RecapCard, place: Place, unit: number, image
   const step = (wallRow(tile / unit, true) + WALL.rowGap) * unit
   const side = mirrored(rtl, place.width)
   leaning(g, place, () => {
-    g.font = `500 ${unit * 2.2}px ${MONO_FONT}`
+    g.font = `500 ${unit * WALL.type}px ${MONO_FONT}`
     card.tiles?.forEach((month, at) => {
       const x = side.left((at % 4) * (tile + columnGap), tile)
       const y = Math.floor(at / 4) * step
       if (month.track) paintCover(g, images[at], x, y, tile, tile, `${palette.text}1f`)
       else {
-        g.strokeStyle = `${palette.text}40`
-        g.lineWidth = 2
-        g.strokeRect(x, y, tile, tile)
+        g.strokeStyle = palette.text
+        g.lineWidth = unit * WALL.line
+        g.globalAlpha = WALL.emptyOpacity
+        g.beginPath()
+        g.roundRect(x, y, tile, tile, unit * WALL.corner)
+        g.stroke()
+        g.globalAlpha = 1
       }
       g.fillStyle = palette.secondText
       // The month starts where its cover does, on the reading side.
-      g.fillText((month.label ?? '').toLocaleUpperCase(), rtl ? x + tile : x, y + tile + WALL.gap * unit * 2)
+      g.fillText((month.label ?? '').toLocaleUpperCase(), rtl ? x + tile : x, y + tile + WALL.gap * unit)
     })
   })
 }
@@ -311,7 +302,7 @@ function paintPart(g: Canvas, part: Part, card: RecapCard, place: Place, unit: n
     case 'display':
       return paintSlab(g, place, unit, (width) => paintMeter(g, card, width, unit, look.lit, rtl))
     case 'emblem':
-      return paintSlab(g, place, unit, (width) => paintEmblem(g, card, width, unit, look.lit, rtl))
+      return paintSlab(g, place, unit, (width) => paintEmblem(g, card, width, unit, look.lit))
     case 'wall':
       return paintWall(g, card, place, unit, images, look, rtl)
     case 'note':

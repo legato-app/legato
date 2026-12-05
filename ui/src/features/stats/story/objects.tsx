@@ -45,7 +45,11 @@ export const Sleeve = ({ track }: { track?: LibraryTrack }) => (
 export function Record({ label, track }: { label: string; track?: LibraryTrack }) {
   return (
     <Plane shape="rounded-[50%]">
-      <div className="size-full" style={{ background: `repeating-radial-gradient(circle closest-side, #161616 0 5%, ${RECORD.face} 5.5% 6%)` }} />
+      {/* From 3 o'clock, as the card's canvas sweeps. */}
+      <div className="size-full" style={{ background: `conic-gradient(from 90deg, ${RECORD.shine.join(', ')})` }} />
+      {RECORD.grooves.map((radius) => (
+        <span key={radius} className="absolute rounded-[50%] border" style={{ inset: `${(0.5 - radius) * 100}%`, borderColor: RECORD.groove }} />
+      ))}
       <span className="absolute overflow-hidden rounded-[50%]" style={{ inset: `${RECORD.label * 100}%`, background: label }}>
         {track && <Art track={track} />}
       </span>

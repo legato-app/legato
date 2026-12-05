@@ -16,7 +16,7 @@ export const EDGE_DROP = 0.015
 /** The insides of the display and of the wall, in hundredths of the box's side (cqw): drawn from these very numbers. */
 export const METER = { pad: 2.6, cells: 38, cellGap: 0.4, columnGap: 0.5, mark: 0.4, label: 3.6 }
 export const EMBLEM_GAP = 0.6
-export const WALL = { columnGap: 1.6, rowGap: 1.4, gap: 0.6, label: 2.8, title: 3.2 }
+export const WALL = { columnGap: 1.6, rowGap: 1.4, gap: 0.6, label: 2.8, title: 3.2, type: 2, line: 0.25, corner: 0.8, emptyOpacity: 0.25 }
 
 /** A plane's edge, and a coin's gold one. */
 export const PLANE_EDGE = '#0A0A0A'
@@ -35,8 +35,16 @@ export const SHEEN = {
 export const SLAB = { face: '#0F0F0F', edge: '#000000', sheen: 0.4 }
 /** An unlit cell of the display, on its black. */
 export const CELL_OFF = '#262626'
-/** A record: its black, and how far in from each side the label and the spindle's hole start. */
-export const RECORD = { face: '#0B0B0B', label: 0.31, spindle: 0.475 }
+/** A record: its black, the light sweeping round it, its grooves (their radii, in parts of the disc's width), and how
+ *  far in from each side the label and the spindle's hole start. */
+export const RECORD = {
+  face: '#0B0B0B',
+  shine: ['#0B0B0B', '#4A4A4A', '#0B0B0B', '#0B0B0B', '#3C3C3C', '#0B0B0B', '#0B0B0B'],
+  groove: '#2E2E2E',
+  grooves: [0.44, 0.39, 0.29],
+  label: 0.31,
+  spindle: 0.475,
+}
 /** The soft ellipse under the objects: inset from the box's sides, its height, its darkest. */
 export const GROUND = { inset: 0.08, height: 0.07, shade: 'rgb(0 0 0 / 0.35)' }
 
