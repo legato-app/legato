@@ -5,7 +5,7 @@ import type { RecapScene } from '../recapCards'
 import { EMBLEMS } from './emblems'
 import { cellDelay, litCells } from './lights'
 import { Meter } from './Meter'
-import { EDGE_DEPTH, partBox, PLANE_LEAN, SCENES } from './scenes'
+import { EDGE_DEPTH, EDGE_DROP, partBox, PLANE_LEAN, SCENES } from './scenes'
 
 describe('recap story pictures', () => {
   it('lights no cell for nothing, one for the least bit, all for the most', () => {
@@ -40,7 +40,8 @@ describe('recap story pictures', () => {
         const flat = part.kind === 'note' || part.kind === 'headphones'
         const lean = flat ? 0 : width * PLANE_LEAN
         const edge = flat ? 0 : width * EDGE_DEPTH
-        if (x - edge < 0 || x + width > 1 || y - lean < 0 || y + height + lean > 1) outside.push(`${scene} ${part.kind} ${x},${y} ${width.toFixed(2)}×${height.toFixed(2)}`)
+        const drop = part.kind === 'display' || part.kind === 'emblem' ? height * EDGE_DROP : 0
+        if (x - edge < 0 || x + width > 1 || y - lean < 0 || y + height + lean + drop > 1) outside.push(`${scene} ${part.kind} ${x},${y} ${width.toFixed(2)}×${height.toFixed(2)}`)
       }
     }
     expect(outside).toEqual([])

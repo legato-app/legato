@@ -1,10 +1,10 @@
 // The story's objects: flat planes leaning one way, made of CSS. No filter, no blend, no canvas.
-import type { ReactNode } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { trackArt } from '../../../shared/art'
 import type { LibraryTrack } from '../../../shared/api'
 import { Cover } from '../../../shared/ui/Cover'
 import { Logo } from '../../../shared/ui/Logo'
-import { EDGE_DEPTH, PLANE_MATRIX } from './scenes'
+import { EDGE_DEPTH, EDGE_DROP, METER, PLANE_MATRIX } from './scenes'
 
 const SHEEN = 'linear-gradient(105deg, rgb(255 255 255 / 0.22), transparent 42%, transparent 65%, rgb(0 0 0 / 0.22))'
 const GOLD = '#C89B4F'
@@ -20,9 +20,21 @@ function Plane({ edge = '#0A0A0A', shape = 'rounded-[3%]', children }: { edge?: 
   )
 }
 
-/** A song's cover filling its place (drawn big: the picture itself, not a list's thumbnail). */
+/**
+ * A song's cover filling its place, asked at the size that place has (a big plane on a fine screen gets the whole
+ * picture). shortcut: measured as it appears, each slide anew; a window resized mid-slide waits for the next one.
+ */
 function Art({ track }: { track?: LibraryTrack }) {
-  return <Cover title={track?.album ?? track?.title ?? ''} art={track ? trackArt(track) : []} size={320} className="size-full! rounded-none! border-0!" eager />
+  const [side, setSide] = useState(0)
+  // The layout size: the plane's lean is a transform.
+  const measure = useCallback((place: HTMLDivElement | null) => {
+    if (place) setSide(Math.max(place.offsetWidth, place.offsetHeight))
+  }, [])
+  return (
+    <div ref={measure} className="size-full">
+      {side > 0 && <Cover title={track?.album ?? track?.title ?? ''} art={track ? trackArt(track) : []} size={side} className="size-full! rounded-none! border-0!" eager />}
+    </div>
+  )
 }
 
 export const Sleeve = ({ track }: { track?: LibraryTrack }) => (
@@ -55,9 +67,11 @@ export const Coin = ({ track }: { track?: LibraryTrack }) => (
 export function DisplaySlab({ children }: { children: ReactNode }) {
   return (
     <div className="relative" style={{ transform: PLANE_MATRIX }}>
-      <span className="absolute inset-0 rounded-2xl bg-black" style={{ translate: `${-EDGE_DEPTH * 100}% 1.5%` }} />
-      <div className="relative rounded-2xl bg-[#0F0F0F] p-4 phone:p-3">{children}</div>
-      <span className="absolute inset-0 rounded-2xl" style={{ background: SHEEN, opacity: 0.4 }} />
+      <span className="absolute inset-0 rounded-[2.6cqw] bg-black" style={{ translate: `${-EDGE_DEPTH * 100}% ${EDGE_DROP * 100}%` }} />
+      <div className="relative rounded-[2.6cqw] bg-[#0F0F0F]" style={{ padding: `${METER.pad}cqw` }}>
+        {children}
+      </div>
+      <span className="absolute inset-0 rounded-[2.6cqw]" style={{ background: SHEEN, opacity: 0.4 }} />
     </div>
   )
 }

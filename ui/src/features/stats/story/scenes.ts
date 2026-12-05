@@ -7,8 +7,14 @@ export const PLANE_RATIO = 0.82
 /** What the lean adds above and under a plane, and the edge's depth behind it, against its width. */
 export const PLANE_LEAN = 0.08
 export const EDGE_DEPTH = 0.03
+/** The display's edge also drops a little, against its height. */
+export const EDGE_DROP = 0.015
 
-export type PartKind = 'sleeve' | 'record' | 'coin' | 'card' | 'display' | 'wall' | 'note' | 'headphones'
+/** The insides of the display and of the wall, in hundredths of the box's side (cqw): drawn from these very numbers. */
+export const METER = { pad: 2.6, cells: 38, cellGap: 0.4, mark: 0.4, label: 3.6 }
+export const WALL = { columnGap: 1.6, rowGap: 1.4, gap: 0.6, label: 2.8, title: 3.2 }
+
+export type PartKind = 'sleeve' | 'record' | 'coin' | 'card' | 'display' | 'emblem' | 'wall' | 'note' | 'headphones'
 
 export interface Part {
   kind: PartKind
@@ -20,14 +26,37 @@ export interface Part {
   cover?: number
 }
 
-/** Width against height; the display's and the wall's are the most their content takes. */
-const SHAPE: Record<PartKind, number> = { sleeve: PLANE_RATIO, record: PLANE_RATIO, coin: PLANE_RATIO, card: (PLANE_RATIO * 9) / 16, display: 1.5, wall: 0.86, note: 115 / 136, headphones: 141 / 134 }
-const BY_HEIGHT: PartKind[] = ['sleeve', 'record', 'coin', 'card']
+/** Width against height, of what its content doesn't size. */
+const SHAPE = { sleeve: PLANE_RATIO, record: PLANE_RATIO, coin: PLANE_RATIO, card: (PLANE_RATIO * 9) / 16, note: 115 / 136, headphones: 141 / 134 }
+
+/** A meter's slab is as high whatever its width: columns, the mark and the label under them, the padding. */
+const METER_HEIGHT = (2 * METER.pad + METER.cells + 2 * METER.cellGap + METER.mark + METER.label) / 100
+
+/** Three rows of four square covers, a month and a title under each. */
+function wallHeight(width: number): number {
+  const tile = (width * 100 - 3 * WALL.columnGap) / 4
+  return (3 * (tile + 2 * WALL.gap + WALL.label + WALL.title) + 2 * WALL.rowGap) / 100
+}
 
 /** A part's place and size, in parts of the box's side. */
 export function partBox({ kind, x, y, size }: Part): { x: number; y: number; width: number; height: number } {
-  const width = BY_HEIGHT.includes(kind) ? size * SHAPE[kind] : size
-  return { x, y, width, height: BY_HEIGHT.includes(kind) ? size : size / SHAPE[kind] }
+  switch (kind) {
+    case 'sleeve':
+    case 'record':
+    case 'coin':
+    case 'card':
+      return { x, y, width: size * SHAPE[kind], height: size }
+    case 'display':
+      return { x, y, width: size, height: METER_HEIGHT }
+    // A square of dots with the same padding all round.
+    case 'emblem':
+      return { x, y, width: size, height: size }
+    case 'wall':
+      return { x, y, width: size, height: wallHeight(size) }
+    case 'note':
+    case 'headphones':
+      return { x, y, width: size, height: size / SHAPE[kind] }
+  }
 }
 
 /** Back to front. */
@@ -76,7 +105,7 @@ export const SCENES: Record<RecapScene, Part[]> = {
   ],
   personality: [
     { kind: 'record', x: 0.52, y: 0.05, size: 0.55 },
-    { kind: 'display', x: 0.08, y: 0.18, size: 0.62 },
+    { kind: 'emblem', x: 0.08, y: 0.18, size: 0.62 },
     { kind: 'headphones', x: 0.02, y: 0.66, size: 0.32 },
   ],
   share: [

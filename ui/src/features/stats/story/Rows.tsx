@@ -8,7 +8,7 @@ export function Rows({ rows, secondText }: { rows: RecapRow[]; secondText: strin
   return (
     <ul className="flex w-full max-w-md flex-col gap-2">
       {rows.map((row, at) => (
-        <li key={`${at} ${row.title}`} className="recap-in flex items-center gap-3" style={enterAfter(PICTURE_MS + at * 30)}>
+        <li key={`${at} ${row.title}`} className="recap-in flex items-center gap-3 data-gone:hidden" data-gives="1" style={enterAfter(PICTURE_MS + at * 30)}>
           {row.rank && (
             <span className="w-4 shrink-0 text-center font-mono text-xs tabular-nums" style={{ color: secondText }}>
               {row.rank}

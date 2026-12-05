@@ -7,7 +7,7 @@ import type { LibraryTrack, Play as Listen } from '../../shared/api'
 import { trackArt } from '../../shared/art'
 import { isRtl, lang, tr } from '../../shared/i18n/i18n'
 import { still } from '../../shared/motion'
-import { usePhone } from '../../shared/phone'
+import { usePhone, useShort } from '../../shared/phone'
 import { Button } from '../../shared/ui/Button'
 import { RoundButton } from '../../shared/ui/controls'
 import { CaretLeft, CaretRight } from '../../shared/ui/directional'
@@ -80,6 +80,9 @@ export default function RecapStory({ history, tracks, onClose }: { history: List
   const coverColor = useCoverColor(slide.cover ?? recap.stats.topSongs[0]?.item)
   const { field, text, secondText, pools } = recapPalette(recapHue(coverColor), dark)
   const phone = usePhone()
+  // A phone, upright or on its side (low and wide: the arrows stay, a finger works too). Never a desktop window.
+  const short = useShort()
+  const touched = phone || short
   // Animations off: no moving on by itself (the enter motion is CSS's to stop).
   const [moving] = useState(() => !still())
   const root = useRef<HTMLDivElement>(null)
@@ -113,7 +116,7 @@ export default function RecapStory({ history, tracks, onClose }: { history: List
     return () => window.removeEventListener('keydown', onKey, true)
   }, [onClose])
 
-  // The phone: a tap moves (the first third goes back), a finger held pauses.
+  // A phone: a tap moves (the first third goes back), a finger held pauses.
   const press = (e: PointerEvent) => {
     if ((e.target as Element).closest('button')) return
     pressedAt.current = e.timeStamp
@@ -128,7 +131,7 @@ export default function RecapStory({ history, tracks, onClose }: { history: List
     const fromStart = isRtl(lang()) ? window.innerWidth - e.clientX : e.clientX
     act({ type: fromStart < window.innerWidth / 3 ? 'back' : 'next' })
   }
-  const touch = phone ? { onPointerDown: press, onPointerUp: (e: PointerEvent<HTMLElement>) => release(e), onPointerCancel: (e: PointerEvent<HTMLElement>) => release(e, true), onContextMenu: (e: { preventDefault: () => void }) => e.preventDefault() } : {}
+  const touch = touched ? { onPointerDown: press, onPointerUp: (e: PointerEvent<HTMLElement>) => release(e), onPointerCancel: (e: PointerEvent<HTMLElement>) => release(e, true), onContextMenu: (e: { preventDefault: () => void }) => e.preventDefault() } : {}
 
   const last = clock.at === slides.length - 1
   const shownPart = moving ? clock.elapsed / SLIDE_MS : 1
@@ -181,7 +184,7 @@ export default function RecapStory({ history, tracks, onClose }: { history: List
         </div>
       </header>
 
-      <main {...touch} className="flex min-h-0 flex-1 items-center gap-6 px-6 py-2 phone:touch-none phone:items-start phone:px-5 phone:pt-6">
+      <main {...touch} className="flex min-h-0 flex-1 items-center gap-6 px-6 py-2 short:touch-none phone:touch-none phone:items-start phone:px-5 phone:pt-6">
         {!phone && (
           <RoundButton label={tr('Previous')} size="lg" kind="plain" style={arrow} disabled={clock.at === 0} onClick={() => act({ type: 'back' })}>
             <CaretLeft size={22} />
@@ -192,7 +195,7 @@ export default function RecapStory({ history, tracks, onClose }: { history: List
           <div ref={column} key={slide.id} className="my-auto flex h-max w-full max-w-[640px] origin-top-left flex-col items-start gap-6 short:gap-3 rtl:origin-top-right phone:my-0 phone:min-h-full phone:gap-4">
             <SlideCopy slide={slide} secondText={secondText} phone={phone} />
             {slide.scene === 'opening' && <Button onClick={() => act({ type: 'next' })}>{tr('Start')}</Button>}
-            {phone && <StoryScene {...sceneLook} className="min-h-48 w-full flex-1 basis-0" />}
+            {phone && <StoryScene {...sceneLook} className="min-h-48 w-full flex-1 basis-0 data-gone:min-h-24" gives={2} />}
             <SlideFacts slide={slide} secondText={secondText} />
           </div>
         </div>
@@ -215,9 +218,11 @@ export default function RecapStory({ history, tracks, onClose }: { history: List
               {counter}
             </div>
           </>
+        ) : short ? (
+          // A phone on its side has no keys: what a finger does, said once.
+          clock.at === 0 && <p>{tr('Tap to move, hold to pause')}</p>
         ) : (
-          // A phone on its side has no keys, and no room to say them.
-          <p className="short:hidden">{tr('← → to move · Space to pause · Esc to close')}</p>
+          <p>{tr('← → to move · Space to pause · Esc to close')}</p>
         )}
       </footer>
     </div>,
