@@ -19,7 +19,7 @@ export interface CardLook {
 /** A room too small for objects anyone could make out stays empty. */
 const SMALLEST_SIDE = 160
 
-const MONO_FONT = "'Geist Mono Variable', ui-monospace, monospace"
+export const MONO_FONT = "'Geist Mono Variable', ui-monospace, monospace"
 
 type Canvas = CanvasRenderingContext2D
 type Outline = 'rounded' | 'round'

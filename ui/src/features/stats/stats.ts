@@ -26,7 +26,7 @@ export function hours(ms: number) {
 }
 
 /** A play counts as a listen like the library's play stats: finished, or 30 s heard. */
-const counts = (p: Play) => p.completed || p.listenedMs >= 30_000
+export const counts = (p: Play) => p.completed || p.listenedMs >= 30_000
 
 export interface Ranked<T> {
   item: T

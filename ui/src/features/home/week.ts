@@ -1,6 +1,7 @@
 import type { LibraryTrack, Play } from '../../shared/api'
 import { primaryArtist } from '../library/filter'
 import { leftMusic } from '../books/books'
+import { counts } from '../stats/stats'
 
 /** Home's Your week: the last 7 days of listening, from the play history. */
 export interface Week {
@@ -14,9 +15,6 @@ export interface Week {
   topArtist?: { name: string; ms: number; cover: LibraryTrack }
   topSong?: { track: LibraryTrack; plays: number }
 }
-
-/** A play counts as a listen like the library's play stats: finished, or 30 s heard. */
-const counts = (p: Play) => p.completed || p.listenedMs >= 30_000
 
 export function weekOf(plays: Play[], tracks: LibraryTrack[], now = new Date()): Week {
   const starts = Array.from({ length: 7 }, (_, i) => {

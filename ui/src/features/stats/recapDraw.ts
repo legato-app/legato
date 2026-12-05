@@ -4,7 +4,7 @@ import { LOGO_MARK } from '../../shared/ui/logoMark'
 import { wrapText } from '../share/shareCard'
 import { RECAP_ASSETS } from './recapAssets'
 import { balancedLines, CARD_SIZES, markBox, mirrored, PICTURE, rowLists, rowsThatFit, sceneRoom, titleFit, type CardShape, type Foot, type Mirror } from './recapCardLayout'
-import { paintCardScene, type CardLook } from './recapCardObjects'
+import { MONO_FONT, paintCardScene, type CardLook } from './recapCardObjects'
 import type { RecapCard, RecapRow } from './recapCards'
 import { cover, paintCover, picture } from './recapImages'
 import type { Pool, RecapPalette } from './recapPalette'
@@ -24,7 +24,6 @@ function square(g: CanvasRenderingContext2D, img: HTMLImageElement | null, x: nu
 }
 
 const POSTER_FONT = "'Roboto Variable', Roboto, sans-serif"
-const MONO_FONT = "'Geist Mono Variable', ui-monospace, monospace"
 
 interface CardPen {
   g: CanvasRenderingContext2D
