@@ -1232,6 +1232,8 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
       from its first strong letter. Known: the two arrows of Karaoke's key hint swap places; whether arrange mode's
       undo / redo arrows should mirror is for a native speaker. Left: that reading, Weblate; not seen:
       picture-in-picture, the installed app. The website stays in its 18 languages.
+      Language list typed into while opened upwards: the search field stays and the list stays in the window (1280×600;
+      400 wide it only opens upwards from about 540 high down, seen there).
 - [ ] `L` Cast: DLNA / UPnP speakers and Chromecast for local files and personal servers.
       2026-11-13, DLNA / UPnP for local files: Settings › Playback › Cast to speakers (off by default) adds "Cast to speakers…" to
       the player's menu: a box lists the renderers that answer an SSDP search (`connectors/dlna.rs`), one click plays the song
