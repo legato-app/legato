@@ -2857,6 +2857,7 @@ const nl: Record<string, string> = {
   'Slide {n} of {total}': 'Dia {n} van {total}',
   '← → to move · Space to pause · Esc to close': '← → om te bladeren · Spatie om te pauzeren · Esc om te sluiten',
   'Tap to move, hold to pause': 'Tik om te bladeren, houd vast om te pauzeren',
+  'Most listening: {when}, {time}': 'Meest geluisterd: {when}, {time}',
 }
 
 export default nl

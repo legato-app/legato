@@ -2119,7 +2119,9 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
     light, desktop and phone width), not in the app.
   - [ ] LOW (the owner's call): an English recap writes hours after Windows' display language, not its region
     format; reading the region needs a small Rust command (`hourName`, `recapCards.ts`).
-  - 5 `M` Pictures, the flat parts: `features/stats/story/` (`Meter`, `Rows`, `Figures`, `MonthTiles`, `Emblem`).
+  - 5 `M` [x] Pictures, the flat parts: `features/stats/story/` (`Meter`, `Rows`, `Figures`, `MonthTiles`, `Emblem`),
+    the display on a flat black panel until slice 6; no count-up of the figures. Done 2026-12-05, seen in the web demo
+    (time, biggest day, top songs, months, clock, personality; dark and light, desktop and phone), not in the app.
   - 6 `M` Objects: `Sleeve`, `Record`, `Coin`, `DisplaySlab`, `MonthWall`, `CardPlane`; the 11 scenes as a table.
   - 7 `M` Cards, text and layout: `drawStoryCard` in `recapDraw.ts`, beside `drawCard` (`recapDraw.ts:53`).
   - 8 `M` Cards, the objects: the same scenes on canvas, in `recapDraw.ts`.

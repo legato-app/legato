@@ -1,6 +1,6 @@
 import { hslHex } from '../../shared/hue'
 import { contrast, luminance, mix } from '../../shared/theme/theme'
-import { hue, type Rgb } from '../player/ambient'
+import { hue, vivid, type Rgb } from '../player/ambient'
 
 /** A pool of light on the field: its colour and how much of it shows at its middle. */
 export interface Pool {
@@ -24,6 +24,9 @@ const INK = '#0F0F0F'
 export function recapHue(rgb: Rgb | null): number {
   return !rgb || Math.max(...rgb) - Math.min(...rgb) < 20 ? 210 : Math.round(hue(rgb)[0])
 }
+
+/** What lights on the story's black display: the cover's vivid colour, the same blue-grey as the field without one. */
+export const recapLight = (rgb: Rgb | null) => (rgb && vivid(rgb, true)) ?? hslHex(recapHue(rgb), 0.6, 0.62)
 
 /** Are both texts at 4.5:1 or more wherever the pools fall, under the grain's lightest and darkest specks? */
 function readable({ field, text, secondText, pools: [first, second] }: RecapPalette): boolean {

@@ -2857,6 +2857,7 @@ const id: Record<string, string> = {
   'Slide {n} of {total}': 'Slide {n} dari {total}',
   '← → to move · Space to pause · Esc to close': '← → untuk berpindah · Spasi untuk jeda · Esc untuk menutup',
   'Tap to move, hold to pause': 'Ketuk untuk berpindah, tahan untuk jeda',
+  'Most listening: {when}, {time}': 'Paling banyak didengarkan: {when}, {time}',
 }
 
 export default id

@@ -2857,6 +2857,7 @@ const vi: Record<string, string> = {
   'Slide {n} of {total}': 'Trang {n}/{total}',
   '← → to move · Space to pause · Esc to close': '← → để chuyển · Phím cách để tạm dừng · Esc để đóng',
   'Tap to move, hold to pause': 'Chạm để chuyển, giữ để tạm dừng',
+  'Most listening: {when}, {time}': 'Nghe nhiều nhất: {when}, {time}',
 }
 
 export default vi

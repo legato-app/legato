@@ -2857,6 +2857,7 @@ const ko: Record<string, string> = {
   'Slide {n} of {total}': '슬라이드 {n}/{total}',
   '← → to move · Space to pause · Esc to close': '← → 이동 · 스페이스바 일시중지 · Esc 닫기',
   'Tap to move, hold to pause': '탭하여 이동, 길게 눌러 일시중지',
+  'Most listening: {when}, {time}': '가장 많이 들은 때: {when}, {time}',
 }
 
 export default ko

@@ -3,6 +3,9 @@
 /** The size of a Roboto 900 letter's width, near enough, against its height (tracking -4 %). */
 const LETTER_WIDTH = 0.58
 
+/** The most of the window's height a title takes: room is left for what the slide shows under it. */
+const HEIGHT_SHARE = 44
+
 const letters = (word: string) => [...word].length
 
 /** How many lines of `width` letters the words take, in their order. */
@@ -10,15 +13,15 @@ const linesTaken = (words: string[], width: number) =>
   words.reduce(([lines, used], word) => (used + 1 + letters(word) > width ? [lines + 1, letters(word)] : [lines, used + 1 + letters(word)]), [1, -1])[0]
 
 /**
- * The format's `cap`, or less so the title fits its box in `lines` lines: the longest word's width when that is enough.
- * In `cqw`: the box is a size container. Words are cut at normal spaces only, so a pair held by a no-break space counts
+ * The format's `cap`, or less so the title fits its box in `lines` lines (the longest word's width when that is
+ * enough) and a low window. In `cqw`: the box is a size container. Words are cut at normal spaces only, so a pair held by a no-break space counts
  * as one.
  */
 export function posterSize(title: string, cap: number, lines = 2): string {
   const words = title.split(' ')
   let width = Math.max(1, ...words.map(letters))
   while (linesTaken(words, width) > lines) width++
-  return `min(${cap}px, ${(100 / (LETTER_WIDTH * width)).toFixed(2)}cqw)`
+  return `min(${cap}px, ${(100 / (LETTER_WIDTH * width)).toFixed(2)}cqw, ${(HEIGHT_SHARE / linesTaken(words, width)).toFixed(2)}vh)`
 }
 
 /** A duration never breaks inside a pair: "412 h 30 min" breaks between "412 h" and "30 min" only. */

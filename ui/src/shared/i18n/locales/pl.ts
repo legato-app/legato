@@ -2857,6 +2857,7 @@ const pl: Record<string, string> = {
   'Slide {n} of {total}': 'Slajd {n} z {total}',
   '← → to move · Space to pause · Esc to close': '← → przechodzenie · Spacja wstrzymuje · Esc zamyka',
   'Tap to move, hold to pause': 'Dotknij, aby przejść dalej, przytrzymaj, aby wstrzymać',
+  'Most listening: {when}, {time}': 'Najwięcej słuchania: {when}, {time}',
 }
 
 export default pl

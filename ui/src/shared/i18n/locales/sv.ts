@@ -2857,6 +2857,7 @@ const sv: Record<string, string> = {
   'Slide {n} of {total}': 'Bild {n} av {total}',
   '← → to move · Space to pause · Esc to close': '← → för att bläddra · Blanksteg pausar · Esc stänger',
   'Tap to move, hold to pause': 'Tryck för att bläddra, håll för att pausa',
+  'Most listening: {when}, {time}': 'Mest lyssnande: {when}, {time}',
 }
 
 export default sv

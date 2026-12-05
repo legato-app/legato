@@ -2857,6 +2857,7 @@ const uk: Record<string, string> = {
   'Slide {n} of {total}': 'Слайд {n} із {total}',
   '← → to move · Space to pause · Esc to close': '← → — гортати · Пробіл — пауза · Esc — закрити',
   'Tap to move, hold to pause': 'Торкніться, щоб гортати, утримуйте для паузи',
+  'Most listening: {when}, {time}': 'Найбільше музики: {when}, {time}',
 }
 
 export default uk

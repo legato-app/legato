@@ -2857,6 +2857,7 @@ const ja: Record<string, string> = {
   'Slide {n} of {total}': 'スライド {n}/{total}',
   '← → to move · Space to pause · Esc to close': '← → で移動 · スペースで一時停止 · Esc で閉じる',
   'Tap to move, hold to pause': 'タップで移動、長押しで一時停止',
+  'Most listening: {when}, {time}': '最も聴いたのは {when}、{time}',
 }
 
 export default ja

@@ -31,8 +31,9 @@ export interface RecapCard {
   rows?: RecapRow[]
   /** Numbers drawn big, each over its label. */
   figures?: { value: string; label: string }[]
-  /** The display's columns: a value each, the tallest one, a label under some of them ('' under the others). */
-  meter?: { values: number[]; top: number; labels: string[] }
+  /** The display's columns: a value each, the tallest one and its name, a label under some of them ('' under the
+   *  others). */
+  meter?: { values: number[]; top: number; topName: string; labels: string[] }
   /** Covers set out as objects: the twelve months of the wall, the sleeves of the opening. */
   tiles?: { track?: LibraryTrack; label?: string; title?: string }[]
   /** The personality drawn on the display. */
@@ -60,9 +61,13 @@ export function hourName(hour: number, system = globalThis.navigator?.language ?
   return named.replace(/ /g, '\u00a0')
 }
 
-const meterOf = (values: number[], label: (column: number) => string) => ({ values, top: values.indexOf(Math.max(...values)), labels: values.map((_, column) => label(column)) })
+/** `name`: what the tallest column is called, said to screen readers. */
+function meterOf(values: number[], label: (column: number) => string, name: (column: number) => string) {
+  const top = values.indexOf(Math.max(...values))
+  return { values, top, topName: name(top), labels: values.map((_, column) => label(column)) }
+}
 
-const hoursMeter = (byHour: number[]) => meterOf(byHour, (hour) => (hour % 6 ? '' : hourName(hour)))
+const hoursMeter = (byHour: number[]) => meterOf(byHour, (hour) => (hour % 6 ? '' : hourName(hour)), (hour) => hourName(hour))
 
 const listensText = (listens: number) => trn(listens, '{n} listen', '{n} listens')
 
@@ -81,7 +86,12 @@ const PERSONALITY: Record<Personality, [string, string]> = {
 /** A year's time by month, or a month's by day (every seventh day named). */
 function timeSlide({ stats: s, span }: Recap): RecapCard {
   const wholeYear = span.month === null
-  const meter = meterOf(s.timeline.ms, (column) => (wholeYear ? monthName(span.year, column, 'narrow') : column % 7 ? '' : formatCount(column + 1)))
+  const dayName = (column: number) => new Date(span.year, span.month ?? 0, column + 1).toLocaleDateString(locale(), { month: 'long', day: 'numeric' })
+  const meter = meterOf(
+    s.timeline.ms,
+    (column) => (wholeYear ? monthName(span.year, column, 'narrow') : column % 7 ? '' : formatCount(column + 1)),
+    (column) => (wholeYear ? monthName(span.year, column, 'long') : dayName(column)),
+  )
   const figures = wholeYear
     ? [
         { value: monthName(span.year, meter.top, 'long'), label: tr('Your biggest month') },

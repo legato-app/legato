@@ -2857,6 +2857,7 @@ const de: Record<string, string> = {
   'Slide {n} of {total}': 'Folie {n} von {total}',
   '← → to move · Space to pause · Esc to close': '← → zum Blättern · Leertaste zum Anhalten · Esc zum Schließen',
   'Tap to move, hold to pause': 'Tippen zum Blättern, halten zum Anhalten',
+  'Most listening: {when}, {time}': 'Am meisten gehört: {when}, {time}',
 }
 
 export default de

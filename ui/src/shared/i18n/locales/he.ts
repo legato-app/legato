@@ -2797,6 +2797,7 @@ const he: Record<string, string> = {
   'Slide {n} of {total}': 'שקופית {n} מתוך {total}',
   '← → to move · Space to pause · Esc to close': '← → למעבר · רווח להשהיה · Esc לסגירה',
   'Tap to move, hold to pause': 'הקשה למעבר, לחיצה ארוכה להשהיה',
+  'Most listening: {when}, {time}': 'שיא ההאזנה: {when}, {time}',
 }
 
 export default he

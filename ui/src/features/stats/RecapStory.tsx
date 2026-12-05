@@ -18,8 +18,10 @@ import { recapOf, recapSpans } from './recap'
 import { RECAP_ASSETS } from './recapAssets'
 import { recapSlides, spanLabel, type RecapCard } from './recapCards'
 import { recapClock, recapKey, SLIDE_MS, startClock } from './recapClock'
-import { recapHue, recapPalette, type Pool } from './recapPalette'
+import { recapHue, recapLight, recapPalette, type Pool } from './recapPalette'
 import { keepPairs, posterSize } from './recapPoster'
+import { enterAfter } from './story/lights'
+import { SlidePictures } from './story/SlidePictures'
 
 /** A touch shorter than this is a tap (move); longer, a hold (pause). */
 const TAP_MS = 300
@@ -48,14 +50,14 @@ function SlideCopy({ slide, secondText, phone }: { slide: RecapCard; secondText:
   const title = slide.scene === 'time' || slide.scene === 'share' ? keepPairs(slide.title) : slide.title
   return (
     <div className="@container flex w-full max-w-[640px] min-w-0 flex-col items-start gap-5 phone:gap-3">
-      <p className="text-[0.9375rem] font-bold uppercase" style={{ color: secondText }}>
+      <p className="recap-in text-[0.9375rem] font-bold uppercase" style={{ color: secondText }}>
         {slide.kicker}
       </p>
-      <h1 className="w-full font-black text-balance break-words" style={{ fontFamily: "'Roboto Variable', Roboto, sans-serif", fontSize: posterSize(title, phone ? 132 : 280, slide.scene === 'clock' ? 3 : 2), lineHeight: 0.9, letterSpacing: '-0.04em' }}>
+      <h1 className="recap-in w-full font-black text-balance break-words" style={{ ...enterAfter(30), fontFamily: "'Roboto Variable', Roboto, sans-serif", fontSize: posterSize(title, phone ? 132 : 280, slide.scene === 'clock' ? 3 : 2), lineHeight: 0.9, letterSpacing: '-0.04em' }}>
         {title}
       </h1>
       {slide.sub && (
-        <p className="text-2xl font-medium phone:text-[1.0625rem]" style={{ color: secondText }}>
+        <p className="recap-in text-2xl font-medium phone:text-[1.0625rem]" style={{ color: secondText, ...enterAfter(60) }}>
           {slide.sub}
         </p>
       )}
@@ -73,9 +75,10 @@ export default function RecapStory({ history, tracks, onClose }: { history: List
   const slide = slides[Math.min(clock.at, slides.length - 1)]
   const dark = useSettings((s) => s.current().dark)
   // Slides without a cover take the top song's colours.
-  const { field, text, secondText, pools } = recapPalette(recapHue(useCoverColor(slide.cover ?? recap.stats.topSongs[0]?.item)), dark)
+  const coverColor = useCoverColor(slide.cover ?? recap.stats.topSongs[0]?.item)
+  const { field, text, secondText, pools } = recapPalette(recapHue(coverColor), dark)
   const phone = usePhone()
-  // Animations off: no moving on by itself, no enter motion.
+  // Animations off: no moving on by itself (the enter motion is CSS's to stop).
   const [moving] = useState(() => !still())
   const root = useRef<HTMLDivElement>(null)
   const pressedAt = useRef<number | null>(null)
@@ -179,10 +182,11 @@ export default function RecapStory({ history, tracks, onClose }: { history: List
           </RoundButton>
         )}
         {/* Its own scroll: a long title in a small window is never cut off. */}
-        <div className="flex max-h-full min-w-0 flex-1 overflow-y-auto ps-14 phone:ps-0" aria-live="polite">
-          <div key={slide.id} className={`my-auto flex w-full max-w-[640px] flex-col items-start gap-6 ${moving ? 'fade-in' : ''}`}>
+        <div className="flex max-h-full min-w-0 flex-1 overflow-y-auto ps-14 phone:h-full phone:ps-0" aria-live="polite">
+          <div key={slide.id} className="my-auto flex w-full max-w-[640px] flex-col items-start gap-6 phone:my-0 phone:min-h-full phone:gap-4">
             <SlideCopy slide={slide} secondText={secondText} phone={phone} />
             {slide.scene === 'opening' && <Button onClick={() => act({ type: 'next' })}>{tr('Start')}</Button>}
+            <SlidePictures slide={slide} lit={recapLight(coverColor)} secondText={secondText} phone={phone} />
           </div>
         </div>
         {!phone && (

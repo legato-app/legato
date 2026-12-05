@@ -275,6 +275,26 @@ code {
 .dialog-in {
   animation: pop-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
+/* Recap story: a slide's pieces come in, each after the delay set where it is drawn. Nothing loops. */
+@keyframes recap-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+.recap-in {
+  animation: recap-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.recap-light {
+  animation: fade-in 0.12s ease-out backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .recap-in,
+  .recap-light {
+    animation: none;
+  }
+}
+
 .fade-in {
   animation: fade-in 0.3s ease-out both;
 }

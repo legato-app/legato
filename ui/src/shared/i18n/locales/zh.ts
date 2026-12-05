@@ -2857,6 +2857,7 @@ const zh: Record<string, string> = {
   'Slide {n} of {total}': '第 {n} 张，共 {total} 张',
   '← → to move · Space to pause · Esc to close': '← → 切换 · 空格键暂停 · Esc 关闭',
   'Tap to move, hold to pause': '轻点切换，按住暂停',
+  'Most listening: {when}, {time}': '听得最多：{when}，{time}',
 }
 
 export default zh
