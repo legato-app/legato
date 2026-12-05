@@ -292,8 +292,10 @@ batch: the five lines down to "Back in the app"; the others after it.
         `ThemeStudio.tsx` asks "Save the theme as a file" with "Small file (.ltheme)" as the first button and "Plain file
         (.theme): the only one an older Legato opens" as the second (`themeExport.ts`). Decided alone (2026-12-02): the
         old text "Small file (.ltheme, needs an up-to-date Legato)" is gone from the 19 locale files, the three new ones in.
-- [ ] `S` Study: playlists offline, legally, with no subscription. Never YouTube's, Spotify's or Apple's audio. Leads: the
+- [x] `S` Study: playlists offline, legally, with no subscription. Never YouTube's, Spotify's or Apple's audio. Leads: the
       user's own files copied to the phone, their own server's files, freely licensed music.
+      Written 2026-12-05, the three leads studied. Proposed first: "Keep offline" from the user's own Subsonic or
+      Jellyfin server (`M`). The choice is the owner's.
 - [x] `S` Dragging an image from Discord shows a forbidden cursor on Windows: wry 0.57 accepts only real files. The
       page now takes the drop (`990e2e9b`), paths come through `postMessageWithAdditionalObjects`, the origin is checked
       (`4eed0f7d`). Done 2026-11-30; an image from Discord seen working for real (dev build). Drops from Explorer (a
