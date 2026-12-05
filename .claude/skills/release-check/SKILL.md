@@ -26,7 +26,10 @@ Run each step and report it in one line, in French for the owner, with what fail
    beta back.
 4. **What users will read**: `node scripts/release.mjs --dry-run` prints the next version and the update card's notes
    (the `feat` / `fix` / `perf` subjects since the last `v*` tag, 20 at most). Each should make sense to a listener; a
-   commit that shouldn't release at all says `[skip release]` in its first line.
+   commit that shouldn't release at all says `[skip release]` in its first line. A subject that tells the code's inner
+   workings (a slice with nothing to see yet, "the core of…", "in Lite too") is fixed before the push, in
+   `scripts/notes.mjs`: `INTERNAL_SUBJECTS` leaves it out, `REWORDED` says it in a listener's words; then the dry run
+   again.
 5. **Version**: `MAJOR.MINOR` alike in `src-tauri/tauri.conf.json`, `package.json` and the workspace `Cargo.toml`
    (the patch number is CI's). The updater's Stable URL in `tauri.conf.json` stays
    `releases/latest/download/latest.json`: installed versions read it.
@@ -36,7 +39,12 @@ Run each step and report it in one line, in French for the owner, with what fail
    (`site/components/content.tsx` › `PRIVACY`, `SERVICES`) say so. With `site/` changed: `pnpm build` in `site/` passes.
 8. **Docs**: `docs/notes/plan-v2.md` ticked for what landed, `docs/notes/handoff.md` current; the "Check live in the real
    app" lines name what was never tried for real, so the owner knows what a beta brings untested.
-9. **Promoting a beta to Stable**: `node scripts/promote.mjs --dry-run` (needs `gh` signed in) shows which version and
+9. **Code scanning**: `gh api 'repos/legato-app/legato/code-scanning/alerts?state=open&per_page=100'` lists what CodeQL
+   holds open. Read each one at its line: a fixed password, salt or key under `#[cfg(test)]` (or in a `*.test.ts`) is
+   closed as "used in tests", a wrong reading of real code as "false positive" with one sentence of why, both on the
+   owner's word only; anything else is a blocking item. They come back after a big push (moved lines count as new
+   alerts): that is expected, read them again.
+10. **Promoting a beta to Stable**: `node scripts/promote.mjs --dry-run` (needs `gh` signed in) shows which version and
    which notes; the betas since the last Stable should have run a while on the owner's PCs.
 
 End with: ready or not, the blocking items first, then what stays untested.

@@ -46,6 +46,9 @@ need. The repository is public: nothing about a person, a machine, an account or
 
 ## Commits
 - One local commit per plan line, Conventional Commits, English. Notes use `docs(notes): ...` or `docs(plan): ...`.
+- `feat`, `fix` and `perf` subjects are the release notes, read by a listener on the update card
+  (`scripts/notes.mjs`): each says what they will meet, in their words. A slice with nothing to see yet (a core,
+  plumbing, a first half) is `refactor(<area>)` or `chore(<area>)`; the slice that makes the feature appear is the `feat`.
 - Stage by name: `git add <file>`, or `git commit -m "…" -- <paths>`. Never `git add -A` or `git add .`.
 - `docs/notes/report*.md` never enters a commit. Those files are git-ignored and private; `git ls-files docs/notes | grep
   report` must print nothing.
