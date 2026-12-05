@@ -2877,6 +2877,10 @@ const ja: Record<string, string> = {
   'Copy over mobile data': 'モバイルデータでもコピー',
   'Songs kept offline are copied on Wi-Fi only, unless this is on': 'これをオンにしない限り、オフライン保存の曲はWi-Fiでのみコピーされます',
   'offline keep download wifi wi-fi cellular metered': 'オフライン 保存 ダウンロード wifi モバイルデータ 通信量',
+  'Move {point} half a second earlier': '{point}を0.5秒前へ',
+  'Move {point} half a second later': '{point}を0.5秒後へ',
+  'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'Bに来るとAに戻ります。ループを消すか別の曲が再生されるまで続きます。保存はされません。',
+  'Play a song that has a length to loop part of it.': '一部をループするには、長さのある曲を再生してください。',
 }
 
 export default ja

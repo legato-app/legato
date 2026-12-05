@@ -2877,6 +2877,10 @@ const vi: Record<string, string> = {
   'Copy over mobile data': 'Sao chép qua dữ liệu di động',
   'Songs kept offline are copied on Wi-Fi only, unless this is on': 'Bài hát giữ ngoại tuyến chỉ được sao chép qua Wi-Fi, trừ khi bật mục này',
   'offline keep download wifi wi-fi cellular metered': 'ngoại tuyến giữ tải xuống wifi dữ liệu di động',
+  'Move {point} half a second earlier': 'Dời {point} sớm nửa giây',
+  'Move {point} half a second later': 'Dời {point} muộn nửa giây',
+  'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'Đến B, bài hát quay về A cho đến khi bạn xóa vòng lặp hoặc bài khác phát. Vòng lặp không được lưu.',
+  'Play a song that has a length to loop part of it.': 'Phát một bài có thời lượng rõ để lặp một đoạn.',
 }
 
 export default vi

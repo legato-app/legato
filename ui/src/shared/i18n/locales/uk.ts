@@ -2877,6 +2877,10 @@ const uk: Record<string, string> = {
   'Copy over mobile data': 'Копіювати через мобільну мережу',
   'Songs kept offline are copied on Wi-Fi only, unless this is on': 'Пісні для офлайну копіюються лише через Wi-Fi, якщо це не ввімкнено',
   'offline keep download wifi wi-fi cellular metered': 'офлайн зберегти завантажити wifi мобільні дані трафік',
+  'Move {point} half a second earlier': 'Зсунути {point} на пів секунди раніше',
+  'Move {point} half a second later': 'Зсунути {point} на пів секунди пізніше',
+  'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'У точці B пісня повертається до A, доки ви не приберете петлю або не заграє інша пісня. Петля не зберігається.',
+  'Play a song that has a length to loop part of it.': 'Увімкніть пісню з відомою тривалістю, щоб зациклити її частину.',
 }
 
 export default uk

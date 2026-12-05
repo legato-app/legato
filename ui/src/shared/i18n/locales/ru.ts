@@ -2877,6 +2877,10 @@ const ru: Record<string, string> = {
   'Copy over mobile data': 'Копировать по мобильной сети',
   'Songs kept offline are copied on Wi-Fi only, unless this is on': 'Песни для офлайна копируются только по Wi-Fi, пока эта настройка выключена',
   'offline keep download wifi wi-fi cellular metered': 'офлайн сохранить скачать wifi мобильные данные трафик',
+  'Move {point} half a second earlier': 'Сдвинуть {point} на полсекунды раньше',
+  'Move {point} half a second later': 'Сдвинуть {point} на полсекунды позже',
+  'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'В точке B песня возвращается к A, пока вы не уберёте петлю или не заиграет другая песня. Петля не сохраняется.',
+  'Play a song that has a length to loop part of it.': 'Включите песню с известной длительностью, чтобы зациклить её часть.',
 }
 
 export default ru

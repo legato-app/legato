@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { loopBack, loopPress } from './abLoop'
+import { loopBack, loopPress, nudged, pointTime } from './abLoop'
 
 it('turns the song back to the loop start once its end is reached', () => {
   expect(loopBack(29_000, 10_000, 30_000)).toBeNull()
@@ -17,4 +17,14 @@ it('goes start, end, clear on three presses of the loop key', () => {
   expect(loopPress(null, null)).toBe('start')
   expect(loopPress(5_000, null)).toBe('end')
   expect(loopPress(5_000, 20_000)).toBe('clear')
+})
+
+it('nudges a point inside the song, never closer to the other than the shortest loop', () => {
+  expect(nudged(10_000, 30_000, false, -500, 60_000)).toBe(9_500)
+  expect(nudged(200, null, false, -500, 60_000)).toBe(0)
+  expect(nudged(29_000, 30_000, false, 500, 60_000)).toBe(29_000)
+  expect(nudged(10_000, 11_200, true, -500, 60_000)).toBe(11_000)
+  expect(nudged(10_000, 59_800, true, 500, 60_000)).toBe(60_000)
+  expect(nudged(10_000, null, true, 500, 60_000)).toBeNull()
+  expect(pointTime(62_549)).toBe('1:02.5')
 })

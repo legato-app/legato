@@ -2877,6 +2877,10 @@ const zh: Record<string, string> = {
   'Copy over mobile data': '使用移动数据复制',
   'Songs kept offline are copied on Wi-Fi only, unless this is on': '除非开启此项，否则离线保存的歌曲仅通过 Wi-Fi 复制',
   'offline keep download wifi wi-fi cellular metered': '离线 保存 下载 无线 wifi 移动数据 流量',
+  'Move {point} half a second earlier': '将 {point} 提前半秒',
+  'Move {point} half a second later': '将 {point} 延后半秒',
+  'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': '播到 B 时回到 A，直到清除循环或播放其他歌曲。循环不会保存。',
+  'Play a song that has a length to loop part of it.': '播放一首有时长的歌曲，才能循环其中一段。',
 }
 
 export default zh

@@ -176,7 +176,6 @@ export const MENU_ITEMS: Record<MenuKind, ItemDef[]> = {
     def('removeFromPlaylist', msg('Remove from the playing playlist'), 'library', 'essential'),
     def('rate', 'Rating', 'library', 'essential'),
     def('bookmarks', 'Bookmarks', 'tools', 'detail'),
-    def('abLoop', 'A–B loop', 'tools', 'detail'),
     def('output', 'Output device', 'sound', 'standard'),
     def('deviceEq', 'Equalizer for this output', 'sound', 'detail'),
     def('practiceSpeed', 'Practice speed', 'tools', 'detail'),

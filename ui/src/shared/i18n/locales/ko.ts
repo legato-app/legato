@@ -2877,6 +2877,10 @@ const ko: Record<string, string> = {
   'Copy over mobile data': '모바일 데이터로도 복사',
   'Songs kept offline are copied on Wi-Fi only, unless this is on': '이 설정을 켜지 않으면 오프라인 저장 곡은 Wi-Fi에서만 복사됩니다',
   'offline keep download wifi wi-fi cellular metered': '오프라인 저장 다운로드 와이파이 wifi 모바일 데이터',
+  'Move {point} half a second earlier': '{point}를 0.5초 앞으로',
+  'Move {point} half a second later': '{point}를 0.5초 뒤로',
+  'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'B에 닿으면 A로 돌아갑니다. 반복을 지우거나 다른 곡이 재생될 때까지입니다. 저장되지 않습니다.',
+  'Play a song that has a length to loop part of it.': '일부를 반복하려면 길이가 있는 곡을 재생하세요.',
 }
 
 export default ko

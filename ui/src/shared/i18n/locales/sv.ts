@@ -2877,6 +2877,10 @@ const sv: Record<string, string> = {
   'Copy over mobile data': 'Kopiera över mobildata',
   'Songs kept offline are copied on Wi-Fi only, unless this is on': 'Låtar som behålls offline kopieras bara över wifi, om inte detta är på',
   'offline keep download wifi wi-fi cellular metered': 'offline behåll ladda ner wifi mobildata',
+  'Move {point} half a second earlier': 'Flytta {point} en halv sekund tidigare',
+  'Move {point} half a second later': 'Flytta {point} en halv sekund senare',
+  'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'Vid B går låten tillbaka till A, tills du rensar slingan eller en annan låt spelas. Den sparas inte.',
+  'Play a song that has a length to loop part of it.': 'Spela en låt med känd längd för att loopa en del av den.',
 }
 
 export default sv

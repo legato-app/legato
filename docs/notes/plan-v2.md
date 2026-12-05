@@ -1650,7 +1650,8 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
   image file today), wormhole words.
 - [ ] `L` Practice mode for musicians: A-B loop, slow down without pitch change (Live Editor has it), key and chords shown,
       count-in / metronome on the song's tempo.
-      2026-11-12, the A-B loop: the player's menu has A–B loop (Loop starts here / Loop ends here / Clear the loop); at the end the
+      2026-11-12, the A-B loop. Since 2026-12-05 it is in the Live Editor's panel (A and B set to now, nudged by half a second,
+      cleared), not in the player's menu (the owner); the L key and the band on the bar stay. Not saved with the song. At the end the
       song goes back to the start, from the position the player reports (`abLoop.ts`, no engine change, so the turn is a
       quarter of a second late on a file); it goes when another song starts. Left: chords shown (no source gives them: the key is the tag's, a column and Edit song info).
       2026-11-12, the metronome: the player's menu has "Metronome" (clicks on the audio clock at the song's tempo tag, else a typed tempo, 30 to 400

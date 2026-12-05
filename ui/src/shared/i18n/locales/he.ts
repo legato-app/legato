@@ -2818,6 +2818,10 @@ const he: Record<string, string> = {
   'Copy over mobile data': 'העתקה ברשת סלולרית',
   'Songs kept offline are copied on Wi-Fi only, unless this is on': 'שירים שנשמרים לא מקוון מועתקים ב-Wi-Fi בלבד, אלא אם האפשרות הזו פעילה',
   'offline keep download wifi wi-fi cellular metered': 'לא מקוון שמירה הורדה wifi נתונים סלולריים',
+  'Move {point} half a second earlier': 'הקדמת {point} בחצי שנייה',
+  'Move {point} half a second later': 'איחור {point} בחצי שנייה',
+  'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'ב-B השיר חוזר אל A, עד שתנקו את הלולאה או שינוגן שיר אחר. היא לא נשמרת.',
+  'Play a song that has a length to loop part of it.': 'נגנו שיר שאורכו ידוע כדי לחזור על חלק ממנו.',
 }
 
 export default he

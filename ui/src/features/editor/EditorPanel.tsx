@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, Export, FloppyDisk, Plus } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, Export, FloppyDisk, Minus, Plus } from '@phosphor-icons/react'
 import { CaretRight } from '../../shared/ui/directional'
 import { save } from '@tauri-apps/plugin-dialog'
 import { revealItemInDir } from '@tauri-apps/plugin-opener'
@@ -10,7 +10,8 @@ import { tr } from '../../shared/i18n/i18n'
 import { onMenu } from '../../shared/ui/ContextMenu'
 import { RoundButton, Toggle } from '../../shared/ui/controls'
 import { editPresetMenu, editVersionMenu, editorMenu } from '../menus'
-import { EQ_FREQS, EQ_PRESETS, NEUTRAL, neutral, PRESETS } from '../player/effects'
+import { clearLoop, markLoop, nudgeLoop, pointTime, useLoop } from '../player/abLoop'
+import { EQ_FREQS, EQ_PRESETS, NEUTRAL, neutral, PRESETS, songKey } from '../player/effects'
 import { useLive } from '../player/live'
 import { usePlayer } from '../player/store'
 import { applyPreset, bypass, playVersion, presetEffects, renameVersion, reset, savePreset, saveVersion, setEffects, updateVersion, useEditor } from './editor'
@@ -127,6 +128,48 @@ function NameField({ initial, label, onSave, onCancel }: { initial: string; labe
 }
 
 const chip = (on: boolean) => `rounded-full px-2.5 py-1 text-xs font-medium transition ${on ? 'bg-ink text-bg' : 'border border-line text-ink hover:bg-raised'}`
+
+/** The A–B loop of the playing song (abLoop.ts): practice only, not one of the saved settings. */
+function LoopSection() {
+  const key = usePlayer((s) => songKey(s.now))
+  const hasLength = usePlayer((s) => !!s.durationMs)
+  const loop = useLoop()
+  const ready = !!key && hasLength
+  const mine = ready && loop.song === key
+  const point = (end: boolean) => {
+    const name = end ? 'B' : 'A'
+    const ms = mine ? (end ? loop.b : loop.a) : null
+    return (
+      <div className="flex flex-wrap items-center gap-1 text-xs">
+        <span className="w-4 font-semibold text-ink-2">{name}</span>
+        <span className="w-14 font-mono tabular-nums">{ms === null ? '–' : pointTime(ms)}</span>
+        <RoundButton label={tr('Move {point} half a second earlier', { point: name })} kind="plain" size="sm" disabled={ms === null} onClick={() => nudgeLoop(end, -500)}>
+          <Minus size={12} />
+        </RoundButton>
+        <RoundButton label={tr('Move {point} half a second later', { point: name })} kind="plain" size="sm" disabled={ms === null} onClick={() => nudgeLoop(end, 500)}>
+          <Plus size={12} />
+        </RoundButton>
+        <button disabled={!ready} onClick={() => markLoop(end)} className={`ms-auto disabled:opacity-40 ${chip(false)}`}>
+          {end ? tr('Loop ends here') : tr('Loop starts here')}
+        </button>
+      </div>
+    )
+  }
+  return (
+    <Section
+      title={tr('A–B loop')}
+      hint={ready ? tr('At B the song goes back to A, until you clear it or another song plays. It isn’t saved.') : tr('Play a song that has a length to loop part of it.')}
+      action={
+        <button disabled={!mine} onClick={clearLoop} className="text-[0.6875rem] font-medium text-ink-2 hover:text-ink disabled:opacity-40">
+          {tr('Clear the loop')}
+        </button>
+      }
+    >
+      {point(false)}
+      {point(true)}
+    </Section>
+  )
+}
 
 /** Where the editor can't be heard right now, and why. */
 function Reach() {
@@ -322,6 +365,8 @@ export function EditorPanel({ onHide }: { onHide: () => void }) {
           <Slider center label={tr('Tempo')} value={e.tempo} min={0.25} max={2.5} step={0.01} rest={1} show={times} onChange={(tempo) => setEffects({ tempo })} />
           <Slider center label={tr('Pitch')} value={e.pitch} min={-24} max={24} step={0.5} rest={0} show={(v) => tr('{n} st', { n: signed(v, v % 1 ? 1 : 0) })} onChange={(pitch) => setEffects({ pitch })} />
         </Section>
+
+        <LoopSection />
 
         <Section title={tr('Tone')}>
           <Slider label={tr('Bass boost')} value={e.bass} min={0} max={24} step={0.5} rest={0} show={db} onChange={(bass) => setEffects({ bass })} />

@@ -2877,6 +2877,10 @@ const id: Record<string, string> = {
   'Copy over mobile data': 'Salin lewat data seluler',
   'Songs kept offline are copied on Wi-Fi only, unless this is on': 'Lagu yang disimpan offline hanya disalin lewat Wi-Fi, kecuali ini aktif',
   'offline keep download wifi wi-fi cellular metered': 'offline simpan unduh wifi data seluler kuota',
+  'Move {point} half a second earlier': 'Majukan {point} setengah detik',
+  'Move {point} half a second later': 'Mundurkan {point} setengah detik',
+  'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'Di B lagu kembali ke A, sampai Anda menghapus pengulangan atau lagu lain diputar. Tidak disimpan.',
+  'Play a song that has a length to loop part of it.': 'Putar lagu yang durasinya diketahui untuk mengulang sebagiannya.',
 }
 
 export default id

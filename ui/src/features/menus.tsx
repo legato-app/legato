@@ -19,7 +19,6 @@ import { takesEdits, useServers } from './sources/servers'
 import { holds, playingFrom } from './library/holding'
 import { navOf, withHidden } from './sidebar/navHidden'
 import { isStation } from './radio/station'
-import { clearLoop, markLoop, useLoop } from './player/abLoop'
 import { toggleMetronome, useMetronome } from './player/metronome'
 import { layoutOf, setCoverLayout, useCoverLayouts, type CoverLayout } from './library/coverLayouts'
 import { shownMode } from './library/covers'
@@ -850,7 +849,6 @@ export function playerMenu({ controls = true }: { controls?: boolean } = {}): Me
     t && tag('removeFromPlaylist', removeFromPlayingList(t)),
     t && tag('rate', rateItem(t)),
     t && tag('bookmarks', bookmarkItem(t.id)),
-    tag('abLoop', loopItem()),
     tag('output', outputItem()),
     useSettings.getState().settings.eqPerDevice && tag('deviceEq', deviceEqItem()),
     t && tag('practiceSpeed', practiceSpeed()),
@@ -876,22 +874,6 @@ export function removeFromPlayingList(t: LibraryTrack): MenuEntry {
   const from = player().from
   const p = playingFrom(app().playlists, app().orders, from, t.id)
   return !!p && { label: tr('Remove from {name}', { name: p.name }), icon: <MinusCircle size={16} />, onSelect: () => void removeTrackFromPlaylist(p.id, t.id) }
-}
-
-/** A–B loop (abLoop.ts): the moment now as its start or end, or cleared. Any playing song with a position. */
-function loopItem(): MenuEntry {
-  const { a, b, song } = useLoop.getState()
-  const mine = song !== null
-  return {
-    label: tr('A–B loop'),
-    icon: <Repeat size={16} />,
-    checked: a !== null && b !== null,
-    items: [
-      { label: tr('Loop starts here'), checked: mine && a !== null, onSelect: () => markLoop(false) },
-      { label: tr('Loop ends here'), checked: mine && b !== null, onSelect: () => markLoop(true) },
-      { label: tr('Clear the loop'), disabled: !mine, onSelect: clearLoop },
-    ],
-  }
 }
 
 /** The playing song's bookmarks: keep this moment (with a note or not), go back to one, take one off. */

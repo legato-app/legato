@@ -2877,6 +2877,10 @@ const pt: Record<string, string> = {
   'Copy over mobile data': 'Copiar usando dados móveis',
   'Songs kept offline are copied on Wi-Fi only, unless this is on': 'As músicas mantidas offline são copiadas só por Wi-Fi, a menos que isto esteja ativado',
   'offline keep download wifi wi-fi cellular metered': 'offline manter baixar wifi dados móveis',
+  'Move {point} half a second earlier': 'Adiantar {point} meio segundo',
+  'Move {point} half a second later': 'Atrasar {point} meio segundo',
+  'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'Em B a música volta a A, até você limpar o loop ou outra música tocar. Ele não é salvo.',
+  'Play a song that has a length to loop part of it.': 'Toque uma música com duração conhecida para repetir um trecho.',
 }
 
 export default pt

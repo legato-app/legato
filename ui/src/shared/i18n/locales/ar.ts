@@ -2818,6 +2818,10 @@ const ar: Record<string, string> = {
   'Copy over mobile data': 'النسخ عبر بيانات الجوّال',
   'Songs kept offline are copied on Wi-Fi only, unless this is on': 'لا تُنسخ الأغاني المحفوظة دون اتصال إلا عبر Wi-Fi، ما لم يكن هذا الخيار مفعّلًا',
   'offline keep download wifi wi-fi cellular metered': 'دون اتصال حفظ تنزيل واي فاي wifi بيانات الجوال',
+  'Move {point} half a second earlier': 'تقديم {point} نصف ثانية',
+  'Move {point} half a second later': 'تأخير {point} نصف ثانية',
+  'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'عند B تعود الأغنية إلى A، إلى أن تمسح الحلقة أو تُشغَّل أغنية أخرى. لا تُحفظ.',
+  'Play a song that has a length to loop part of it.': 'شغّل أغنية لها مدة معروفة لتكرار جزء منها.',
 }
 
 export default ar

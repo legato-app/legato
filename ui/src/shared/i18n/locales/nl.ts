@@ -2877,6 +2877,10 @@ const nl: Record<string, string> = {
   'Copy over mobile data': 'Kopiëren via mobiele data',
   'Songs kept offline are copied on Wi-Fi only, unless this is on': 'Offline bewaarde nummers worden alleen via wifi gekopieerd, tenzij dit aanstaat',
   'offline keep download wifi wi-fi cellular metered': 'offline bewaren downloaden wifi mobiele data databundel',
+  'Move {point} half a second earlier': '{point} een halve seconde eerder',
+  'Move {point} half a second later': '{point} een halve seconde later',
+  'At B the song goes back to A, until you clear it or another song plays. It isn’t saved.': 'Bij B gaat het nummer terug naar A, tot je de lus wist of een ander nummer speelt. Ze wordt niet bewaard.',
+  'Play a song that has a length to loop part of it.': 'Speel een nummer met een bekende lengte af om een stuk te herhalen.',
 }
 
 export default nl
