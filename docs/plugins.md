@@ -104,7 +104,7 @@ Each plugin runs in its own JavaScript engine (QuickJS) inside the app, on its o
 plus `console.log/warn/error` (shown in the plugin's About › Log), `setTimeout`, `setInterval` (50 ms at least) and
 their `clear` functions (64 at most). Limits: 64 MB of memory; each run of its code (start, an event, an answer, a
 timer) may take 1 second, after which it is interrupted; interrupted 3 times, the plugin is stopped and its card shows
-why. 256 calls can wait for an answer at once.
+why. Promise callbacks that run together share the second. 256 calls can wait for an answer at once.
 
 Everything else goes through the global `app` object. Every call returns a `Promise`; it is rejected with an `Error`
 when a permission is missing ("Permission needed: player:control") or the call fails.
