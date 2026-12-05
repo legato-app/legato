@@ -80,7 +80,7 @@ export const de: Copy = {
     head: ['Quelle', 'Wie es spielt'],
     rows: [
       ['YouTube Music und YouTube', 'Im eigenen Player von YouTube, sein Video sichtbar: im rechten Bereich oder groß in der Aktuellen Wiedergabe.'],
-      ['Spotify', 'Nur Playlists: dein eigener App-Schlüssel, Links zu öffentlichen Playlists oder Spotify verbinden holen deine Listen herein, und ihre Songs laufen über YouTube.'],
+      ['Spotify', 'Nur Playlists: Links zu öffentlichen Playlists oder Spotify verbinden holen deine Listen herein, und ihre Songs laufen über YouTube.'],
       ['Apple Music', 'Katalogsuche und 30-Sekunden-Hörproben, ohne Konto. Der ganze Song läuft über YouTube, wenn die App ihn dort findet. Apple Music verbinden holt deine eigenen Playlists herein.'],
       ['Deine Dateien', 'Der eigene Player der App: lückenlos, auf deinem PC.'],
       ['Dein Musikserver', 'Derselbe Player, gestreamt von deinem Jellyfin-, Plex-, Navidrome-, Airsonic-, Gonic- oder Ampache-Server: lückenlos, mit Spulen, mit den Effekten des Live Editors. Ein Format, das die App nicht lesen kann, kommt als MP3 deines Servers (Jellyfin- und Subsonic-Server).'],
@@ -94,7 +94,7 @@ export const de: Copy = {
     services: 'Dienste verbinden',
     rows: [
       ['YouTube Music', 'Anmeldung mit Google, auf Googles eigener Seite. Mehrere Konten.'],
-      ['Spotify', 'Deine eigene App aus dem Spotify Developer Dashboard (Premium nötig, solange sie im Entwicklungsmodus ist), oder Musik hinzufügen › Spotify verbinden oder Spotifys eigener Datenexport, oder füge Links zu öffentlichen Playlists ein.'],
+      ['Spotify', 'Musik hinzufügen › Spotify verbinden oder Spotifys eigener Datenexport, oder füge Links zu öffentlichen Playlists ein.'],
       ['Apple Music', 'Katalogsuche, 30-Sekunden-Hörproben und Links zu öffentlichen Playlists oder Alben, ohne Konto. Für deine eigenen Playlists: Musik hinzufügen › Apple Music verbinden.'],
       ['Deezer', 'Füge den Link einer öffentlichen Playlist oder eines Albums ein: Die Songs kommen herein und laufen über YouTube. Ohne Konto.'],
       ['SoundCloud', 'Füge den Link eines Songs ein: Er kommt herein und läuft über YouTube. Ohne Konto; SoundCloud teilt die Songs einer Playlist nur mit registrierten Apps.'],
@@ -135,7 +135,7 @@ export const de: Copy = {
       { q: 'Ist es kostenlos?', a: 'Ja. Der Code liegt einsehbar auf GitHub (source-available): kostenlos nutzbar, aber nicht Open Source. Issues und Pull Requests sind willkommen.' },
       { q: 'Brauche ich ein Konto?', a: 'Keins bei uns. Du meldest dich bei den Diensten an, die du schon nutzt, auf deren eigenen Seiten.' },
       { q: 'Lädt es Musik herunter?', a: 'Nein. Musik läuft im eigenen Player jedes Dienstes oder aus deinen Dateien. Kein Audio einer Plattform wird heruntergeladen, aufgenommen oder extrahiert; nur die Musikerkennung hört zu, wenn du sie darum bittest.' },
-      { q: 'Brauche ich Spotify Premium?', a: 'Zum Abspielen nicht: Legato liest nur deine Spotify-Playlists, und ihre Songs laufen über YouTube, wenn die App sie dort findet. Zum Lesen mit eigenem App-Schlüssel braucht es einen kostenlosen Schlüssel aus Spotifys Entwickler-Dashboard, dessen Besitzer Premium braucht, solange die App im Entwicklungsmodus ist. Ohne ihn füge den Link einer öffentlichen Playlist ein, oder nutze Spotify verbinden unter Musik hinzufügen für deine privaten Listen und Lieblingssongs (lies zuerst, was dort steht: Spotifys Regeln verbieten es).' },
+      { q: 'Brauche ich Spotify Premium?', a: 'Zum Abspielen nicht: Legato liest nur deine Spotify-Playlists, und ihre Songs laufen über YouTube, wenn die App sie dort findet. Füge den Link einer öffentlichen Playlist ein, oder nutze Spotify verbinden unter Musik hinzufügen für deine privaten Listen und Lieblingssongs (lies zuerst, was dort steht: Spotifys Regeln verbieten es).' },
       { q: 'Mac oder Linux?', a: 'Windows 10 und 11. Eine Linux-Version (x86_64 und ARM64) ist neu und kaum erprobt: Ihre Dateien erscheinen unter dem Windows-Knopf, sobald das neueste Stable-Release sie enthält. Mac: noch nicht.' },
       { q: 'Gibt es eine Android-Version?', a: 'Eine Beta, ja: eine APK über den Download-Link unter dem Windows-Button (Android 8 oder neuer, 64 Bit). Öffne die Datei auf deinem Handy und erlaube Installationen aus deinem Browser, wenn Android fragt; es gibt keinen Store-Eintrag: Die App bietet jede neue Version selbst an (tippe auf Aktualisieren und bestätige im Installer von Android; beim ersten Mal bittet Android dich, Legato das Installieren von Apps zu erlauben). Sie spricht mit denselben Stellen wie die Windows-App, behält ihre Daten auf dem Handy und synchronisiert sich per WLAN mit deinen PCs über Einstellungen › Synchronisierung. iPhone: noch nicht.' },
       { q: 'Wie ziehe ich auf einen neuen PC um?', a: 'Die Synchronisierung hält mehrere PCs gleich. Für einen einmaligen Umzug: Einstellungen › Allgemein › Bibliothek sichern, dann Sicherung wiederherstellen auf dem neuen PC, und melde dich wieder bei deinen Konten an.' },

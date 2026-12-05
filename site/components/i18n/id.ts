@@ -80,7 +80,7 @@ export const id: Copy = {
     head: ['Sumber', 'Cara diputar'],
     rows: [
       ['YouTube Music dan YouTube', 'Di pemutar YouTube sendiri, videonya terlihat: di panel kanan, atau besar di Sedang diputar.'],
-      ['Spotify', 'Hanya playlist: kunci aplikasimu sendiri, tautan playlist publik, atau Hubungkan Spotify membawa daftarmu masuk, dan lagunya diputar dari YouTube.'],
+      ['Spotify', 'Hanya playlist: tautan playlist publik, atau Hubungkan Spotify membawa daftarmu masuk, dan lagunya diputar dari YouTube.'],
       ['Apple Music', 'Pencarian katalog dan cuplikan 30 detik, tanpa akun. Lagu lengkapnya diputar dari YouTube kalau aplikasi menemukannya di sana. Hubungkan Apple Music membawa playlist-mu sendiri masuk.'],
       ['File-mu', 'Pemutar aplikasi sendiri: tanpa jeda, di PC-mu.'],
       ['Server musikmu', 'Pemutar yang sama, di-stream dari server Jellyfin, Plex, Navidrome, Airsonic, Gonic, atau Ampache-mu: tanpa jeda, bisa digeser, dengan efek Live Editor. Format yang tidak bisa dibaca aplikasi datang sebagai MP3 buatan servermu (server Jellyfin dan Subsonic).'],
@@ -94,7 +94,7 @@ export const id: Copy = {
     services: 'Menghubungkan layanan',
     rows: [
       ['YouTube Music', 'Masuk dengan Google, di halaman Google sendiri. Beberapa akun.'],
-      ['Spotify', 'Aplikasimu sendiri dari Spotify Developer Dashboard (perlu Premium selama masih dalam mode pengembangan), atau Tambah musik › Hubungkan Spotify, atau ekspor data Spotify sendiri, atau tempel tautan playlist publik.'],
+      ['Spotify', 'Tambah musik › Hubungkan Spotify, atau ekspor data Spotify sendiri, atau tempel tautan playlist publik.'],
       ['Apple Music', 'Pencarian katalog, cuplikan 30 detik, dan tautan playlist atau album publik, tanpa akun. Untuk playlist-mu sendiri: Tambah musik › Hubungkan Apple Music.'],
       ['Deezer', 'Tempel tautan playlist atau album publik: lagunya masuk dan diputar dari YouTube. Tanpa akun.'],
       ['SoundCloud', 'Tempel tautan lagu: lagu itu masuk dan diputar dari YouTube. Tanpa akun; SoundCloud hanya membagikan lagu dalam playlist kepada aplikasi terdaftar.'],
@@ -135,7 +135,7 @@ export const id: Copy = {
       { q: 'Apakah gratis?', a: 'Ya. Kodenya ada di GitHub, sumbernya bisa dilihat: gratis dipakai, tapi bukan open source. Issue dan pull request disambut.' },
       { q: 'Perlu akun?', a: 'Tidak di kami. Kamu masuk ke layanan yang sudah kamu pakai, di halaman mereka sendiri.' },
       { q: 'Apakah mengunduh musik?', a: 'Tidak. Musik diputar di pemutar setiap layanan sendiri atau dari file-mu. Tidak ada audio platform yang diunduh, direkam, atau diekstrak; hanya Detektor Musik yang mendengarkan, saat kamu minta.' },
-      { q: 'Apakah perlu Spotify Premium?', a: 'Untuk memutar, tidak: Legato hanya membaca playlist Spotify-mu, dan lagunya diputar dari YouTube kalau aplikasi menemukannya di sana. Membacanya dengan kunci aplikasimu sendiri butuh kunci gratis dari dasbor pengembang Spotify, yang pemiliknya perlu Premium selama aplikasi masih dalam mode pengembangan. Tanpa itu, tempel tautan playlist publik, atau pakai Hubungkan Spotify di Tambah musik untuk daftar pribadimu dan Lagu yang Disukai (baca dulu keterangannya: aturan Spotify melarangnya).' },
+      { q: 'Apakah perlu Spotify Premium?', a: 'Untuk memutar, tidak: Legato hanya membaca playlist Spotify-mu, dan lagunya diputar dari YouTube kalau aplikasi menemukannya di sana. Tempel tautan playlist publik, atau pakai Hubungkan Spotify di Tambah musik untuk daftar pribadimu dan Lagu yang Disukai (baca dulu keterangannya: aturan Spotify melarangnya).' },
       { q: 'Mac atau Linux?', a: 'Windows 10 dan 11. Versi Linux (x86_64 dan ARM64) masih baru dan belum banyak dicoba: file-nya muncul di bawah tombol Windows setelah rilis Stable terbaru memuatnya. Mac: belum.' },
       { q: 'Ada versi Android?', a: 'Beta, ya: APK di tautan unduhan di bawah tombol Windows (Android 8 atau lebih baru, 64-bit). Buka file di ponselmu dan izinkan pemasangan dari peramban saat Android bertanya; tidak ada di toko aplikasi: aplikasinya sendiri menawarkan setiap versi baru (ketuk Perbarui, lalu konfirmasi di penginstal Android; pertama kali, Android memintamu mengizinkan Legato memasang aplikasi). Ia terhubung ke tempat yang sama dengan aplikasi Windows, menyimpan datanya di ponsel, dan sinkron dengan PC-mu lewat Wi-Fi dari Pengaturan › Mode Sinkron. iPhone: belum.' },
       { q: 'Bagaimana pindah ke PC baru?', a: 'Mode Sinkron menjaga beberapa PC tetap sama. Untuk pindah sekali saja: Pengaturan › Umum › Cadangkan koleksimu, lalu Pulihkan cadangan di PC baru, dan masuk lagi ke akun-akunmu.' },

@@ -203,28 +203,6 @@ Search, Spotify link and song list imports, Find full versions, another upload o
 - Writes are real. Exporting a playlist, adding to a playlist or liking a song changes your Google account. Use a
   secondary account for that kind of testing.
 
-## Spotify (optional, your own key)
-
-Spotify's official API needs each user's own Client ID. Without one, public playlist links still import
-(`crates/connectors/src/spotify_embed.rs`), and Connect Spotify brings in private playlists and Liked Songs
-([playback.md](playback.md)).
-
-1. [Spotify developer dashboard](https://developer.spotify.com/dashboard) › Create app. Any name and description; tick
-   "Web API".
-2. Redirect URIs: add exactly `http://127.0.0.1/callback` (no port, `127.0.0.1` and not `localhost`), then Save.
-3. Copy the Client ID (not the secret: the app uses PKCE) into Settings › Accounts › Spotify.
-4. Sign in: the browser opens Spotify's page, and the app waits for the redirect on `http://127.0.0.1:<free
-   port>/callback` for 5 minutes (`crates/connectors/src/oauth.rs`). Spotify accepts any port on a loopback address.
-
-Development mode limits: the app owner needs Premium, and only accounts added under the app's User Management (5 at
-most) can sign in.
-
-| Symptom | Cause |
-|---|---|
-| "INVALID_CLIENT: Invalid redirect URI" on Spotify's page | The redirect URI isn't exactly `http://127.0.0.1/callback`, or wasn't saved. |
-| "Sign-in timed out" | No redirect within 5 minutes. Start again. |
-| Sign-in works, then 403 errors | The account isn't in User Management, or the owner has no Premium. |
-
 ## Your music server (Navidrome, your own)
 
 The Subsonic connector is tested against mock answers and a local HTTP server only. To try it for real, with a
@@ -267,22 +245,21 @@ key, JSON values.
 
 | Entry | Holds |
 |---|---|
-| `credentials` | `{"spotifyClientId": "…"}` |
-| `spotify` | Spotify tokens: `accessToken`, `refreshToken`, `expiresAt` (epoch ms). Refreshed by the app. |
+| `credentials`, `spotify` | Retired: an older version's Spotify app key and its tokens, cleared at start |
 | `lastfm` | The Last.fm session |
 | `servers` | Your music servers: a list of accounts (kind, address, user; a Subsonic password, a Jellyfin access token, a Plex server token, never a Jellyfin or Plex password) |
 | `sync_key` | Sync Mode's key |
 
-To look at or delete them (here for `spotify`):
+To look at or delete them (here for `lastfm`):
 
 | System | List | Delete |
 |---|---|---|
-| Windows | `cmdkey /list:spotify.app.legato.desktop` (or Credential Manager › Windows Credentials) | `cmdkey /delete:spotify.app.legato.desktop` |
-| macOS | `security find-generic-password -s app.legato.desktop -a spotify` | `security delete-generic-password -s app.legato.desktop -a spotify` |
-| Linux | `secret-tool search service app.legato.desktop` | `secret-tool clear service app.legato.desktop username spotify` |
+| Windows | `cmdkey /list:lastfm.app.legato.desktop` (or Credential Manager › Windows Credentials) | `cmdkey /delete:lastfm.app.legato.desktop` |
+| macOS | `security find-generic-password -s app.legato.desktop -a lastfm` | `security delete-generic-password -s app.legato.desktop -a lastfm` |
+| Linux | `secret-tool search service app.legato.desktop` | `secret-tool clear service app.legato.desktop username lastfm` |
 
 Linux needs a running Secret Service (GNOME Keyring, or KWallet with its Secret Service on). Without one, sign-ins
-last until Legato closes, and Spotify stays signed out after a restart.
+last until Legato closes.
 
 Full reset: delete both keychain entries, the data folder and the webview profile above.
 

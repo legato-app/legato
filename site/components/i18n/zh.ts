@@ -80,7 +80,7 @@ export const zh: Copy = {
     head: ['来源', '怎么播放'],
     rows: [
       ['YouTube Music 和 YouTube', '在 YouTube 自己的播放器里，视频保持可见：在右侧面板，或在正在播放里放大。'],
-      ['Spotify', '仅限歌单：用你自己的应用密钥、公开歌单链接或“连接 Spotify”导入你的歌单，歌曲从 YouTube 播放。'],
+      ['Spotify', '仅限歌单：公开歌单链接或“连接 Spotify”导入你的歌单，歌曲从 YouTube 播放。'],
       ['Apple Music', '曲库搜索和 30 秒试听，不需要账号。应用在 YouTube 上找到的歌会完整播放。连接 Apple Music 可以导入你自己的歌单。'],
       ['你的文件', '应用自己的播放器：无缝播放，在你的电脑上。'],
       ['你的音乐服务器', '同一个播放器，从你的 Jellyfin、Plex、Navidrome、Airsonic、Gonic 或 Ampache 服务器串流：无缝、可拖动进度、支持 Live Editor 的效果。应用读不了的格式，会以服务器转出的 MP3 送来（Jellyfin 和 Subsonic 服务器）。'],
@@ -94,7 +94,7 @@ export const zh: Copy = {
     services: '连接服务',
     rows: [
       ['YouTube Music', '在 Google 自己的页面上用 Google 登录。支持多个账号。'],
-      ['Spotify', '你在 Spotify Developer Dashboard 创建的自己的应用（开发模式期间需要 Premium），或 添加音乐 › 连接 Spotify，或 Spotify 自己的数据导出，或粘贴公开歌单链接。'],
+      ['Spotify', '添加音乐 › 连接 Spotify，或 Spotify 自己的数据导出，或粘贴公开歌单链接。'],
       ['Apple Music', '曲库搜索、30 秒试听、公开歌单或专辑链接，不需要账号。你自己的歌单：添加音乐 › 连接 Apple Music。'],
       ['Deezer', '粘贴公开歌单或专辑链接：歌曲导入后从 YouTube 播放。不需要账号。'],
       ['SoundCloud', '粘贴一首歌的链接：导入后从 YouTube 播放。不需要账号；SoundCloud 只把歌单里的歌曲提供给注册过的应用。'],
@@ -135,7 +135,7 @@ export const zh: Copy = {
       { q: '免费吗？', a: '免费。代码在 GitHub 上，源码公开：可以免费使用，但不是开源软件。欢迎提 issue 和 pull request。' },
       { q: '需要账号吗？', a: '不需要我们的账号。你在自己已经在用的服务的页面上登录就行。' },
       { q: '会下载音乐吗？', a: '不会。音乐在每个服务自己的播放器里播放，或者来自你的文件。不下载、不录制、不提取任何平台的音频；只有 Music Detector 会在你要求时听一下。' },
-      { q: '需要 Spotify Premium 吗？', a: '播放不需要：Legato 只读取你的 Spotify 歌单，应用在 YouTube 上找到的歌曲会从那里播放。用你自己的应用密钥读取需要 Spotify 开发者后台的一个免费密钥，应用处于开发模式时密钥所有者需要 Premium。没有密钥的话，可以粘贴公开歌单链接，或者用 添加音乐 里的 连接 Spotify 导入你的私密歌单和已点赞的歌曲（先读它的说明：Spotify 的规则禁止这样做）。' },
+      { q: '需要 Spotify Premium 吗？', a: '播放不需要：Legato 只读取你的 Spotify 歌单，应用在 YouTube 上找到的歌曲会从那里播放。可以粘贴公开歌单链接，或者用 添加音乐 里的 连接 Spotify 导入你的私密歌单和已点赞的歌曲（先读它的说明：Spotify 的规则禁止这样做）。' },
       { q: 'Mac 或 Linux 呢？', a: '支持 Windows 10 和 11。Linux 版（x86_64 和 ARM64）刚推出，测试还不多：最新的 Stable 版本包含它时，文件会显示在 Windows 按钮下方。暂不支持 Mac。' },
       { q: '有 Android 版吗？', a: '有测试版：Windows 按钮下方下载链接里的 APK（Android 8 或更高，64 位）。在手机上打开文件，Android 询问时允许从浏览器安装；没有上架应用商店：新版本由应用自己提示（点 更新，然后在 Android 的安装程序里确认；第一次时 Android 会要求你允许 Legato 安装应用）。它连接的地方和 Windows 版相同，数据保存在手机上，并在 设置 › Sync Mode 里通过 Wi-Fi 与你的电脑同步。iPhone：还没有。' },
       { q: '怎么换到新电脑？', a: 'Sync Mode 能让几台电脑保持一致。只搬一次的话：设置 › 常规 › 备份你的音乐库，然后在新电脑上 从备份恢复，再重新登录你的账号。' },

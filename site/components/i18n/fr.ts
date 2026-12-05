@@ -80,7 +80,7 @@ export const fr: Copy = {
     head: ['Source', 'Comment ça joue'],
     rows: [
       ['YouTube Music et YouTube', 'Dans le lecteur de YouTube, sa vidéo visible : dans le panneau de droite, ou en grand dans la lecture en cours.'],
-      ['Spotify', 'Les playlists seulement : votre clé d’appli, les liens de playlists publiques ou Connecter Spotify font entrer vos listes, et leurs titres jouent depuis YouTube.'],
+      ['Spotify', 'Les playlists seulement : les liens de playlists publiques ou Connecter Spotify font entrer vos listes, et leurs titres jouent depuis YouTube.'],
       ['Apple Music', 'Recherche dans le catalogue et extraits de 30 secondes, sans compte. Le titre complet joue depuis YouTube quand l’appli l’y trouve. Connecter Apple Music fait entrer vos propres playlists.'],
       ['Vos fichiers', 'Le lecteur de l’appli : sans blanc, sur votre PC.'],
       ['Votre serveur de musique', 'Le même lecteur, en streaming depuis votre serveur Jellyfin, Plex, Navidrome, Airsonic, Gonic ou Ampache : sans blanc, avec avance rapide, avec les effets du Live Editor. Un format que l’appli ne sait pas lire arrive en MP3 fait par votre serveur (serveurs Jellyfin et Subsonic).'],
@@ -94,7 +94,7 @@ export const fr: Copy = {
     services: 'Connecter les services',
     rows: [
       ['YouTube Music', 'Connexion avec Google, sur la page de Google. Plusieurs comptes.'],
-      ['Spotify', 'Votre propre appli du Spotify Developer Dashboard (Premium nécessaire tant qu’elle est en mode développement), ou Ajouter de la musique › Connecter Spotify, ou l’export de données de Spotify, ou collez des liens de playlists publiques.'],
+      ['Spotify', 'Ajouter de la musique › Connecter Spotify, ou l’export de données de Spotify, ou collez des liens de playlists publiques.'],
       ['Apple Music', 'Recherche dans le catalogue, extraits de 30 secondes et liens de playlists ou d’albums publics, sans compte. Pour vos propres playlists : Ajouter de la musique › Connecter Apple Music.'],
       ['Deezer', 'Collez un lien de playlist ou d’album public : ses titres arrivent et jouent depuis YouTube. Sans compte.'],
       ['SoundCloud', 'Collez le lien d’un titre : il arrive et joue depuis YouTube. Sans compte ; SoundCloud ne partage les titres d’une playlist qu’avec les applis enregistrées.'],
@@ -135,7 +135,7 @@ export const fr: Copy = {
       { q: 'C’est gratuit ?', a: 'Oui. Le code est sur GitHub, en source disponible : libre d’utilisation, pas open source. Les issues et les pull requests sont les bienvenues.' },
       { q: 'Faut-il un compte ?', a: 'Pas chez nous. Vous vous connectez aux services que vous utilisez déjà, sur leurs propres pages.' },
       { q: 'Est-ce que ça télécharge de la musique ?', a: 'Non. La musique joue dans le lecteur de chaque service ou depuis vos fichiers. Aucun son d’une plateforme n’est téléchargé, enregistré ou extrait ; seule l’identification musicale écoute, quand vous le lui demandez.' },
-      { q: 'Faut-il Spotify Premium ?', a: 'Pas pour écouter : Legato lit seulement vos playlists Spotify, et leurs titres jouent depuis YouTube quand l’appli les y trouve. Les lire avec votre propre clé demande une clé gratuite du tableau de bord développeur de Spotify, dont le propriétaire doit avoir Premium tant que l’appli est en mode développement. Sans elle, collez un lien de playlist publique, ou utilisez Connecter Spotify dans Ajouter de la musique pour vos listes privées et vos Titres likés (lisez d’abord ce qu’il dit : les règles de Spotify l’interdisent).' },
+      { q: 'Faut-il Spotify Premium ?', a: 'Pas pour écouter : Legato lit seulement vos playlists Spotify, et leurs titres jouent depuis YouTube quand l’appli les y trouve. Collez un lien de playlist publique, ou utilisez Connecter Spotify dans Ajouter de la musique pour vos listes privées et vos Titres likés (lisez d’abord ce qu’il dit : les règles de Spotify l’interdisent).' },
       { q: 'Mac ou Linux ?', a: 'Windows 10 et 11. Une version Linux (x86_64 et ARM64) est nouvelle et peu essayée : ses fichiers apparaissent sous le bouton Windows dès que la dernière version Stable les contient. Mac : pas encore.' },
       { q: 'Y a-t-il une version Android ?', a: 'Une bêta, oui : un APK sur le lien de téléchargement sous le bouton Windows (Android 8 ou plus récent, 64 bits). Ouvrez le fichier sur votre téléphone et autorisez les installations depuis votre navigateur quand Android le demande ; il n’y a pas de fiche sur un store : l’appli propose elle-même chaque nouvelle version (touchez Mettre à jour, puis confirmez dans l’installeur d’Android ; la première fois, Android vous demande d’autoriser Legato à installer des applis). Elle parle aux mêmes endroits que l’appli Windows, garde ses données sur le téléphone et se synchronise avec vos PC en Wi-Fi depuis Paramètres › Synchronisation. iPhone : pas encore.' },
       { q: 'Comment passer à un nouveau PC ?', a: 'La synchronisation garde plusieurs PC identiques. Pour un déménagement unique : Paramètres › Général › Sauvegarder votre bibliothèque, puis Restaurer une sauvegarde sur le nouveau PC, et reconnectez-vous à vos comptes.' },

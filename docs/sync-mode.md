@@ -29,8 +29,8 @@ rest of the playback session (queue, shuffle, volume), lyrics cache, updater sta
 The brief's two options are both used, by the user's choice:
 
 - **Protected folder** (password, recommended when asked): files sealed with ChaCha20-Poly1305 under an Argon2id key
-  (64 MiB, 3 passes; passwords of 10 characters or more) from the password and the folder's salt. The Spotify app ID and the Music Detector token travel
-  sealed and fill what's missing on the other PC (never replace). The key stays in each PC's keychain; the password is
+  (64 MiB, 3 passes; passwords of 10 characters or more) from the password and the folder's salt. The Music Detector token travels
+  sealed and fills what's missing on the other PC (never replace). The key stays in each PC's keychain; the password is
   never stored. A check value in `sync.json` tells a wrong password at once.
 - **Plain folder**: no secrets in the files. Other PCs show the account list and the user signs in again.
 - **Local network**: always sealed end to end (SPAKE2 key from the 6-digit code), so secrets travel too.

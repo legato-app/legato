@@ -2064,10 +2064,13 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
 ## Not done yet
 
 **Spotify** (no keys; the user chose link import)
-- [ ] `S` Remove the Spotify app-key path (Settings › Accounts; the owner, 2026-12-01). Connect Spotify stays. Someone
-      connected with their key keeps every playlist and song already here, and is told once how to go on (Connect
-      Spotify), never a silent stop; the old key leaves the keychain. With it: CLAUDE.md's Spotify rule (the owner's
-      word given with this line; the orchestrator edits), `docs/development.md`, the website's `PRIVACY` and texts.
+- [x] `S` Remove the Spotify app-key path (the owner, 2026-12-01). Kept: `Source::Spotify`, every imported playlist and
+      song, Connect Spotify, Exportify, link imports, "remove what Spotify brought" (now behind that row's Sign out),
+      `spotifyClientId` and the `spotify` account flag in the sync format (read, never written). The old key leaves the
+      keychain at start, said once. Decided alone: a link import stops at 100 songs for everyone (Connect Spotify or
+      Exportify bring the rest); Linux has no Connect Spotify, so its ways are links and the Exportify file; a phone has
+      no Spotify row any more, its imports are removed from a PC; where no row exists the Spotify sync direction goes
+      back on. Not tried on a real keychain or on Android.
 - [ ] `L` Waiting (the owner, 2026-12-01): MusicKit, once they have the paid Apple Developer account.
 
 **Housekeeping**

@@ -80,7 +80,7 @@ export const sv: Copy = {
     head: ['Källa', 'Hur det spelas'],
     rows: [
       ['YouTube Music och YouTube', 'I YouTubes egen spelare, med videon synlig: i den högra panelen, eller stort i Spelas nu.'],
-      ['Spotify', 'Bara spellistor: din egen appnyckel, länkar till offentliga spellistor eller Anslut Spotify hämtar in dina listor, och låtarna spelas från YouTube.'],
+      ['Spotify', 'Bara spellistor: länkar till offentliga spellistor eller Anslut Spotify hämtar in dina listor, och låtarna spelas från YouTube.'],
       ['Apple Music', 'Katalogsökning och 30 sekunders förhandslyssning, utan konto. Hela låten spelas från YouTube när appen hittar den där. Anslut Apple Music tar in dina egna spellistor.'],
       ['Dina filer', 'Appens egen spelare: utan glapp, på din dator.'],
       ['Din musikserver', 'Samma spelare, strömmad från din Jellyfin-, Plex-, Navidrome-, Airsonic-, Gonic- eller Ampache-server: utan glapp, med spolning, med Live Editors effekter. Ett format appen inte kan läsa kommer som MP3 från din server (Jellyfin- och Subsonic-servrar).'],
@@ -94,7 +94,7 @@ export const sv: Copy = {
     services: 'Ansluta tjänster',
     rows: [
       ['YouTube Music', 'Logga in med Google, på Googles egen sida. Flera konton.'],
-      ['Spotify', 'Din egen app från Spotify Developer Dashboard (Premium krävs så länge den är i utvecklingsläge), eller Lägg till musik › Anslut Spotify eller Spotifys egen dataexport, eller klistra in länkar till offentliga spellistor.'],
+      ['Spotify', 'Lägg till musik › Anslut Spotify eller Spotifys egen dataexport, eller klistra in länkar till offentliga spellistor.'],
       ['Apple Music', 'Katalogsökning, 30 sekunders förhandslyssning och länkar till offentliga spellistor eller album, utan konto. För dina egna spellistor: Lägg till musik › Anslut Apple Music.'],
       ['Deezer', 'Klistra in en länk till en offentlig spellista eller ett album: låtarna kommer in och spelas från YouTube. Utan konto.'],
       ['SoundCloud', 'Klistra in en låts länk: den kommer in och spelas från YouTube. Utan konto; SoundCloud delar en spellistas låtar bara med registrerade appar.'],
@@ -135,7 +135,7 @@ export const sv: Copy = {
       { q: 'Är den gratis?', a: 'Ja. Koden finns på GitHub, med källkoden tillgänglig: gratis att använda, inte öppen källkod. Ärenden och pull requests är välkomna.' },
       { q: 'Behöver jag ett konto?', a: 'Inte hos oss. Du loggar in på tjänsterna du redan använder, på deras egna sidor.' },
       { q: 'Laddar den ned musik?', a: 'Nej. Musiken spelas i varje tjänsts egen spelare eller från dina filer. Inget ljud från någon plattform laddas ned, spelas in eller extraheras; bara Musikdetektorn lyssnar, när du ber den.' },
-      { q: 'Behöver jag Spotify Premium?', a: 'Inte för att lyssna: Legato läser bara dina spellistor på Spotify, och låtarna spelas från YouTube när appen hittar dem där. Att läsa dem med din egen appnyckel kräver en gratis nyckel från Spotifys utvecklarpanel, vars ägare behöver Premium så länge appen är i utvecklingsläge. Utan den klistrar du in länken till en offentlig spellista, eller använder Anslut Spotify under Lägg till musik för dina privata listor och Gillade låtar (läs först vad som står där: Spotifys regler förbjuder det).' },
+      { q: 'Behöver jag Spotify Premium?', a: 'Inte för att lyssna: Legato läser bara dina spellistor på Spotify, och låtarna spelas från YouTube när appen hittar dem där. Klistra in länken till en offentlig spellista, eller använder Anslut Spotify under Lägg till musik för dina privata listor och Gillade låtar (läs först vad som står där: Spotifys regler förbjuder det).' },
       { q: 'Mac eller Linux?', a: 'Windows 10 och 11. En Linuxversion (x86_64 och ARM64) är ny och lite testad: filerna visas under Windows-knappen när den senaste Stable-utgåvan har dem. Mac: inte än.' },
       { q: 'Finns det en Android-version?', a: 'En beta, ja: en APK via nedladdningslänken under Windows-knappen (Android 8 eller senare, 64-bitars). Öppna filen på telefonen och tillåt installationer från webbläsaren när Android frågar; den finns inte i någon butik: appen erbjuder själv varje ny version (tryck på Uppdatera och bekräfta i Androids installationsprogram; första gången ber Android dig att tillåta Legato att installera appar). Den pratar med samma ställen som Windows-appen, sparar sina data på telefonen och synkar med dina datorer över wifi från Inställningar › Synkläge. iPhone: inte än.' },
       { q: 'Hur flyttar jag till en ny dator?', a: 'Synkläge håller flera datorer lika. För en engångsflytt: Inställningar › Allmänt › Säkerhetskopiera ditt bibliotek, sedan Återställ en säkerhetskopia på den nya datorn, och logga in på dina konton igen.' },

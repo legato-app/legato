@@ -80,7 +80,7 @@ export const nl: Copy = {
     head: ['Bron', 'Hoe het speelt'],
     rows: [
       ['YouTube Music en YouTube', 'In de eigen speler van YouTube, met de video in beeld: in het rechterpaneel, of groot in Nu aan het afspelen.'],
-      ['Spotify', 'Alleen afspeellijsten: je eigen app-sleutel, links naar openbare afspeellijsten of Spotify verbinden halen je lijsten binnen, en de nummers spelen via YouTube.'],
+      ['Spotify', 'Alleen afspeellijsten: links naar openbare afspeellijsten of Spotify verbinden halen je lijsten binnen, en de nummers spelen via YouTube.'],
       ['Apple Music', 'Zoeken in de catalogus en fragmenten van 30 seconden, zonder account. Het hele nummer speelt via YouTube als de app het daar vindt. Apple Music koppelen haalt je eigen playlists binnen.'],
       ['Je bestanden', 'De eigen speler van de app: zonder pauzes, op je pc.'],
       ['Je muziekserver', 'Dezelfde speler, gestreamd van je Jellyfin-, Plex-, Navidrome-, Airsonic-, Gonic- of Ampache-server: zonder pauzes, met spoelen, met de effecten van de Live Editor. Een formaat dat de app niet kan lezen, komt als mp3 van je server (Jellyfin- en Subsonic-servers).'],
@@ -94,7 +94,7 @@ export const nl: Copy = {
     services: 'Diensten koppelen',
     rows: [
       ['YouTube Music', 'Inloggen met Google, op de eigen pagina van Google. Meerdere accounts.'],
-      ['Spotify', 'Je eigen app uit het Spotify Developer Dashboard (Premium nodig zolang die in ontwikkelmodus is), of Muziek toevoegen › Spotify verbinden of de eigen data-export van Spotify, of plak links naar openbare playlists.'],
+      ['Spotify', 'Muziek toevoegen › Spotify verbinden of de eigen data-export van Spotify, of plak links naar openbare playlists.'],
       ['Apple Music', 'Zoeken in de catalogus, fragmenten van 30 seconden en links naar openbare playlists of albums, zonder account. Voor je eigen playlists: Muziek toevoegen › Apple Music koppelen.'],
       ['Deezer', 'Plak een link naar een openbare playlist of een album: de nummers komen binnen en spelen via YouTube. Zonder account.'],
       ['SoundCloud', 'Plak de link van een nummer: het komt binnen en speelt via YouTube. Zonder account; SoundCloud deelt de nummers van een playlist alleen met geregistreerde apps.'],
@@ -135,7 +135,7 @@ export const nl: Copy = {
       { q: 'Is het gratis?', a: 'Ja. De code staat op GitHub, met de broncode inzichtelijk: gratis te gebruiken, geen open source. Issues en pull requests zijn welkom.' },
       { q: 'Heb ik een account nodig?', a: 'Niet bij ons. Je logt in bij de diensten die je al gebruikt, op hun eigen pagina’s.' },
       { q: 'Downloadt het muziek?', a: 'Nee. Muziek speelt in de eigen speler van elke dienst of uit je bestanden. Geen audio van een platform wordt gedownload, opgenomen of eruit gehaald; alleen Muziekherkenning luistert, als je erom vraagt.' },
-      { q: 'Heb ik Spotify Premium nodig?', a: 'Niet om te luisteren: Legato leest alleen je Spotify-afspeellijsten, en de nummers spelen via YouTube als de app ze daar vindt. Ze lezen met je eigen app-sleutel vraagt een gratis sleutel uit Spotifys ontwikkelaarsdashboard, waarvan de eigenaar Premium nodig heeft zolang de app in ontwikkelmodus is. Zonder sleutel plak je de link van een openbare afspeellijst, of gebruik je Spotify verbinden bij Muziek toevoegen voor je privélijsten en Gelikete nummers (lees eerst wat er staat: de regels van Spotify verbieden het).' },
+      { q: 'Heb ik Spotify Premium nodig?', a: 'Niet om te luisteren: Legato leest alleen je Spotify-afspeellijsten, en de nummers spelen via YouTube als de app ze daar vindt. Plak de link van een openbare afspeellijst, of gebruik je Spotify verbinden bij Muziek toevoegen voor je privélijsten en Gelikete nummers (lees eerst wat er staat: de regels van Spotify verbieden het).' },
       { q: 'Mac of Linux?', a: 'Windows 10 en 11. Een Linux-versie (x86_64 en ARM64) is nieuw en weinig getest: de bestanden verschijnen onder de Windows-knop zodra de nieuwste Stable-release ze bevat. Mac: nog niet.' },
       { q: 'Is er een Android-versie?', a: 'Een bèta, ja: een APK via de downloadlink onder de Windows-knop (Android 8 of nieuwer, 64-bit). Open het bestand op je telefoon en sta installaties vanuit je browser toe als Android erom vraagt; hij staat in geen enkele winkel: de app biedt elke nieuwe versie zelf aan (tik op Bijwerken en bevestig in het installatieprogramma van Android; de eerste keer vraagt Android je Legato toe te staan apps te installeren). Hij praat met dezelfde plekken als de Windows-app, houdt zijn gegevens op de telefoon en synchroniseert via wifi met je pc’s vanuit Instellingen › Synchronisatie. iPhone: nog niet.' },
       { q: 'Hoe verhuis ik naar een nieuwe pc?', a: 'Synchronisatie houdt meerdere pc’s gelijk. Voor een eenmalige verhuizing: Instellingen › Algemeen › Maak een back-up van je bibliotheek, dan Back-up terugzetten op de nieuwe pc, en log opnieuw in bij je accounts.' },

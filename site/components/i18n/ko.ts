@@ -80,7 +80,7 @@ export const ko: Copy = {
     head: ['소스', '재생 방식'],
     rows: [
       ['YouTube Music과 YouTube', 'YouTube 자체 플레이어에서, 동영상이 보이는 채로: 오른쪽 패널에서, 또는 지금 재생 중에서 크게.'],
-      ['Spotify', '재생목록만: 내 앱 키, 공개 재생목록 링크, 또는 Spotify 연결로 목록을 가져오고, 노래는 YouTube에서 재생됩니다.'],
+      ['Spotify', '재생목록만: 공개 재생목록 링크, 또는 Spotify 연결로 목록을 가져오고, 노래는 YouTube에서 재생됩니다.'],
       ['Apple Music', '카탈로그 검색과 30초 미리 듣기, 계정 없이. 앱이 YouTube에서 찾은 곡은 전체가 재생됩니다. Apple Music 연결로 내 재생목록을 가져옵니다.'],
       ['내 파일', '앱 자체 플레이어: 갭리스, PC에서.'],
       ['내 음악 서버', '같은 플레이어로 Jellyfin, Plex, Navidrome, Airsonic, Gonic, Ampache 서버에서 스트리밍: 갭리스, 탐색 가능, Live Editor 효과까지. 앱이 읽을 수 없는 형식은 서버가 만든 MP3로 옵니다(Jellyfin과 Subsonic 서버).'],
@@ -94,7 +94,7 @@ export const ko: Copy = {
     services: '서비스 연결',
     rows: [
       ['YouTube Music', 'Google 자체 페이지에서 Google로 로그인. 여러 계정 지원.'],
-      ['Spotify', 'Spotify Developer Dashboard에서 만든 내 앱(개발 모드인 동안은 Premium 필요), 또는 음악 추가 › Spotify 연결, 또는 Spotify 자체 데이터 내보내기, 또는 공개 재생목록 링크 붙여넣기.'],
+      ['Spotify', '음악 추가 › Spotify 연결, 또는 Spotify 자체 데이터 내보내기, 또는 공개 재생목록 링크 붙여넣기.'],
       ['Apple Music', '카탈로그 검색, 30초 미리 듣기, 공개 재생목록이나 앨범 링크, 계정 없이. 내 재생목록은: 음악 추가 › Apple Music 연결.'],
       ['Deezer', '공개 재생목록이나 앨범 링크를 붙여넣으면 노래가 들어오고 YouTube에서 재생됩니다. 계정 없이.'],
       ['SoundCloud', '노래 링크를 붙여넣으면 들어와서 YouTube에서 재생됩니다. 계정 없이. SoundCloud는 재생목록의 노래를 등록된 앱에만 알려 줍니다.'],
@@ -135,7 +135,7 @@ export const ko: Copy = {
       { q: '무료인가요?', a: '네. 코드는 GitHub에 있고 소스가 공개되어 있습니다: 무료로 쓸 수 있지만 오픈 소스는 아닙니다. 이슈와 풀 리퀘스트는 환영합니다.' },
       { q: '계정이 필요한가요?', a: '저희 계정은 필요 없습니다. 이미 쓰는 서비스에 각자의 페이지에서 로그인하면 됩니다.' },
       { q: '음악을 다운로드하나요?', a: '아니요. 음악은 각 서비스 자체 플레이어나 내 파일에서 재생됩니다. 어떤 플랫폼의 오디오도 다운로드, 녹음, 추출하지 않습니다. 소리를 듣는 건 요청했을 때의 Music Detector뿐입니다.' },
-      { q: 'Spotify Premium이 필요한가요?', a: '재생에는 필요 없습니다. Legato는 Spotify 재생목록을 읽기만 하고, 노래는 앱이 YouTube에서 찾으면 그곳에서 재생됩니다. 내 앱 키로 읽으려면 Spotify 개발자 대시보드의 무료 키가 필요하며, 앱이 개발 모드인 동안에는 키 소유자에게 Premium이 필요합니다. 키가 없다면 공개 재생목록 링크를 붙여넣거나, 비공개 목록과 좋아요 표시한 곡에는 음악 추가의 Spotify 연결을 쓰세요(먼저 안내를 읽으세요: Spotify 규정은 이를 금지합니다).' },
+      { q: 'Spotify Premium이 필요한가요?', a: '재생에는 필요 없습니다. Legato는 Spotify 재생목록을 읽기만 하고, 노래는 앱이 YouTube에서 찾으면 그곳에서 재생됩니다. 공개 재생목록 링크를 붙여넣거나, 비공개 목록과 좋아요 표시한 곡에는 음악 추가의 Spotify 연결을 쓰세요(먼저 안내를 읽으세요: Spotify 규정은 이를 금지합니다).' },
       { q: 'Mac이나 Linux는요?', a: 'Windows 10과 11. Linux 버전(x86_64, ARM64)은 새롭고 아직 충분히 시험되지 않았습니다. 최신 Stable 릴리스에 포함되면 Windows 버튼 아래에 파일이 표시됩니다. Mac은 아직 지원하지 않습니다.' },
       { q: 'Android 버전이 있나요?', a: '베타 버전이 있습니다: Windows 버튼 아래 다운로드 링크의 APK(Android 8 이상, 64비트). 휴대폰에서 파일을 열고, Android가 물으면 브라우저에서의 설치를 허용하세요. 스토어에는 없습니다: 새 버전은 앱이 직접 알려 줍니다(업데이트를 탭한 다음 Android 설치 프로그램에서 확인. 처음에는 Legato가 앱을 설치하도록 허용하라고 Android가 묻습니다). Windows 앱과 같은 곳과 통신하고, 데이터는 휴대폰에 두며, 설정 › Sync Mode에서 Wi-Fi로 PC와 동기화합니다. iPhone: 아직입니다.' },
       { q: '새 PC로 옮기려면?', a: 'Sync Mode는 여러 PC를 같은 상태로 유지합니다. 한 번만 옮기려면: 설정 › 일반 › 보관함 백업하기, 새 PC에서 백업 복원, 그리고 계정에 다시 로그인하세요.' },

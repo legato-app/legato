@@ -80,7 +80,7 @@ export const tr: Copy = {
     head: ['Kaynak', 'Nasıl çalar'],
     rows: [
       ['YouTube Music ve YouTube', 'YouTube’un kendi oynatıcısında, videosu görünür halde: sağ panelde ya da Şimdi çalıyor’da büyük.'],
-      ['Spotify', 'Yalnızca çalma listeleri: kendi uygulama anahtarın, herkese açık liste bağlantıları ya da Spotify’ı bağla listelerini getirir; şarkılar YouTube’dan çalar.'],
+      ['Spotify', 'Yalnızca çalma listeleri: herkese açık liste bağlantıları ya da Spotify’ı bağla listelerini getirir; şarkılar YouTube’dan çalar.'],
       ['Apple Music', 'Katalog araması ve 30 saniyelik önizlemeler, hesapsız. Uygulama şarkının tamamını YouTube’da bulursa oradan çalar. Apple Music’i bağla kendi çalma listelerini getirir.'],
       ['Dosyaların', 'Uygulamanın kendi oynatıcısı: boşluksuz, bilgisayarında.'],
       ['Müzik sunucun', 'Aynı oynatıcı, Jellyfin, Plex, Navidrome, Airsonic, Gonic ya da Ampache sunucundan akışla: boşluksuz, ileri sarılabilir, Live Editor efektleriyle. Uygulamanın okuyamadığı bir biçim, sunucunun yaptığı MP3 olarak gelir (Jellyfin ve Subsonic sunucuları).'],
@@ -94,7 +94,7 @@ export const tr: Copy = {
     services: 'Servisleri bağlamak',
     rows: [
       ['YouTube Music', 'Google ile giriş, Google’ın kendi sayfasında. Birden çok hesap.'],
-      ['Spotify', 'Spotify Developer Dashboard’dan kendi uygulaman (geliştirme modundayken Premium gerekir), ya da Müzik ekle › Spotify’ı bağla, ya da Spotify’ın kendi veri dışa aktarımı, ya da herkese açık çalma listesi bağlantıları yapıştır.'],
+      ['Spotify', 'Müzik ekle › Spotify’ı bağla, ya da Spotify’ın kendi veri dışa aktarımı, ya da herkese açık çalma listesi bağlantıları yapıştır.'],
       ['Apple Music', 'Katalog araması, 30 saniyelik önizlemeler ve herkese açık çalma listesi ya da albüm bağlantıları, hesapsız. Kendi çalma listelerin için: Müzik ekle › Apple Music’i bağla.'],
       ['Deezer', 'Herkese açık bir çalma listesi ya da albüm bağlantısı yapıştır: şarkıları gelir ve YouTube’dan çalar. Hesapsız.'],
       ['SoundCloud', 'Bir şarkının bağlantısını yapıştır: gelir ve YouTube’dan çalar. Hesapsız; SoundCloud bir çalma listesinin şarkılarını yalnızca kayıtlı uygulamalarla paylaşır.'],
@@ -135,7 +135,7 @@ export const tr: Copy = {
       { q: 'Ücretsiz mi?', a: 'Evet. Kod GitHub’da, kaynağı erişilebilir: kullanımı ücretsiz, ama açık kaynak değil. Issue’lar ve pull request’ler memnuniyetle karşılanır.' },
       { q: 'Hesap gerekiyor mu?', a: 'Bizde değil. Zaten kullandığın servislere kendi sayfalarında giriş yaparsın.' },
       { q: 'Müzik indiriyor mu?', a: 'Hayır. Müzik her servisin kendi oynatıcısında ya da dosyalarından çalar. Hiçbir platformun sesi indirilmez, kaydedilmez ya da çıkarılmaz; yalnızca Müzik Dedektörü, sen istediğinde dinler.' },
-      { q: 'Spotify Premium gerekiyor mu?', a: 'Dinlemek için hayır: Legato yalnızca Spotify çalma listelerini okur; şarkılar, uygulama onları YouTube’da bulursa oradan çalar. Kendi anahtarınla okumak için Spotify’ın geliştirici panelinden ücretsiz bir anahtar gerekir; uygulama geliştirme modundayken anahtar sahibinin Premium’u olmalıdır. Anahtar yoksa herkese açık bir liste bağlantısı yapıştır ya da özel listelerin ve Beğenilen Şarkılar için Müzik ekle’deki Spotify’ı bağla’yı kullan (önce ne dediğini oku: Spotify’ın kuralları bunu yasaklar).' },
+      { q: 'Spotify Premium gerekiyor mu?', a: 'Dinlemek için hayır: Legato yalnızca Spotify çalma listelerini okur; şarkılar, uygulama onları YouTube’da bulursa oradan çalar. Herkese açık bir liste bağlantısı yapıştır ya da özel listelerin ve Beğenilen Şarkılar için Müzik ekle’deki Spotify’ı bağla’yı kullan (önce ne dediğini oku: Spotify’ın kuralları bunu yasaklar).' },
       { q: 'Mac ya da Linux?', a: 'Windows 10 ve 11. Linux sürümü (x86_64 ve ARM64) yeni ve az denenmiş: en son Stable sürümde bulunduğunda dosyaları Windows düğmesinin altında görünür. Mac: henüz yok.' },
       { q: 'Android sürümü var mı?', a: 'Bir beta, evet: Windows düğmesinin altındaki indirme bağlantısında bir APK (Android 8 ya da üstü, 64 bit). Dosyayı telefonunda aç ve Android sorduğunda tarayıcından kuruluma izin ver; mağaza kaydı yok: uygulama her yeni sürümü kendisi önerir (Güncelle’ye dokun, sonra Android’in yükleyicisinde onayla; ilk seferde Android, Legato’nun uygulama yüklemesine izin vermeni ister). Windows uygulamasıyla aynı yerlerle konuşur, verilerini telefonda tutar ve Ayarlar › Eşitleme Modu’ndan Wi-Fi üzerinden bilgisayarlarınla eşitlenir. iPhone: henüz değil.' },
       { q: 'Yeni bir bilgisayara nasıl geçerim?', a: 'Eşitleme Modu birkaç bilgisayarı aynı tutar. Tek seferlik bir taşıma için: Ayarlar › Genel › Kitaplığını yedekle, sonra yeni bilgisayarda Yedeği geri yükle ve hesaplarına yeniden giriş yap.' },

@@ -80,7 +80,7 @@ export const it: Copy = {
     head: ['Fonte', 'Come suona'],
     rows: [
       ['YouTube Music e YouTube', 'Nel lettore di YouTube, con il suo video in vista: nel pannello destro, o in grande in In riproduzione.'],
-      ['Spotify', 'Solo playlist: la tua chiave app, i link a playlist pubbliche o Collega Spotify portano dentro le tue liste, e i loro brani suonano da YouTube.'],
+      ['Spotify', 'Solo playlist: i link a playlist pubbliche o Collega Spotify portano dentro le tue liste, e i loro brani suonano da YouTube.'],
       ['Apple Music', 'Ricerca nel catalogo e anteprime di 30 secondi, senza account. Il brano intero suona da YouTube quando l’app lo trova lì. Collega Apple Music porta dentro le tue playlist.'],
       ['I tuoi file', 'Il lettore dell’app: senza pause, sul tuo PC.'],
       ['Il tuo server musicale', 'Lo stesso lettore, in streaming dal tuo server Jellyfin, Plex, Navidrome, Airsonic, Gonic o Ampache: senza pause, con avanzamento e riavvolgimento, con gli effetti del Live Editor. Un formato che l’app non sa leggere arriva come MP3 creato dal tuo server (server Jellyfin e Subsonic).'],
@@ -94,7 +94,7 @@ export const it: Copy = {
     services: 'Collegare i servizi',
     rows: [
       ['YouTube Music', 'Accedi con Google, sulla pagina di Google. Più account.'],
-      ['Spotify', 'La tua app dallo Spotify Developer Dashboard (serve Premium finché è in modalità sviluppo), oppure Aggiungi musica › Collega Spotify o l’esportazione dei dati di Spotify, oppure incolla link di playlist pubbliche.'],
+      ['Spotify', 'Aggiungi musica › Collega Spotify o l’esportazione dei dati di Spotify, oppure incolla link di playlist pubbliche.'],
       ['Apple Music', 'Ricerca nel catalogo, anteprime di 30 secondi e link di playlist o album pubblici, senza account. Per le tue playlist: Aggiungi musica › Collega Apple Music.'],
       ['Deezer', 'Incolla il link di una playlist o di un album pubblico: i brani arrivano e suonano da YouTube. Senza account.'],
       ['SoundCloud', 'Incolla il link di un brano: arriva e suona da YouTube. Senza account; SoundCloud condivide i brani di una playlist solo con le app registrate.'],
@@ -135,7 +135,7 @@ export const it: Copy = {
       { q: 'È gratis?', a: 'Sì. Il codice è su GitHub, a sorgente disponibile: gratis da usare, non open source. Issue e pull request sono benvenute.' },
       { q: 'Mi serve un account?', a: 'Non uno nostro. Accedi ai servizi che già usi, sulle loro pagine.' },
       { q: 'Scarica musica?', a: 'No. La musica suona nel lettore di ogni servizio o dai tuoi file. Nessun audio di una piattaforma viene scaricato, registrato o estratto; solo il Rilevatore musicale ascolta, quando glielo chiedi.' },
-      { q: 'Serve Spotify Premium?', a: 'Per ascoltare no: Legato legge soltanto le tue playlist di Spotify, e i loro brani suonano da YouTube quando l’app li trova lì. Leggerle con la tua chiave app richiede una chiave gratuita dalla dashboard sviluppatori di Spotify, il cui proprietario deve avere Premium finché l’app è in modalità sviluppo. Senza, incolla il link di una playlist pubblica, oppure usa Collega Spotify in Aggiungi musica per le tue liste private e i Brani che ti piacciono (leggi prima cosa dice: le regole di Spotify lo vietano).' },
+      { q: 'Serve Spotify Premium?', a: 'Per ascoltare no: Legato legge soltanto le tue playlist di Spotify, e i loro brani suonano da YouTube quando l’app li trova lì. Incolla il link di una playlist pubblica, oppure usa Collega Spotify in Aggiungi musica per le tue liste private e i Brani che ti piacciono (leggi prima cosa dice: le regole di Spotify lo vietano).' },
       { q: 'Mac o Linux?', a: 'Windows 10 e 11. Una versione Linux (x86_64 e ARM64) è nuova e poco provata: i suoi file compaiono sotto il pulsante Windows quando l’ultima versione Stable li contiene. Mac: non ancora.' },
       { q: 'C’è una versione per Android?', a: 'Una beta, sì: un APK al link di download sotto il pulsante di Windows (Android 8 o successivo, 64 bit). Apri il file sul telefono e consenti le installazioni dal browser quando Android lo chiede; non è in nessuno store: l’app ti propone da sola ogni nuova versione (tocca Aggiorna, poi conferma nel programma di installazione di Android; la prima volta Android ti chiede di consentire a Legato di installare app). Parla con gli stessi posti dell’app per Windows, tiene i suoi dati sul telefono e si sincronizza con i tuoi PC via Wi-Fi da Impostazioni › Sincronizzazione. iPhone: non ancora.' },
       { q: 'Come passo a un nuovo PC?', a: 'La Sincronizzazione tiene uguali più PC. Per un trasloco una tantum: Impostazioni › Generali › Fai un backup della libreria, poi Ripristina un backup sul nuovo PC, e accedi di nuovo ai tuoi account.' },

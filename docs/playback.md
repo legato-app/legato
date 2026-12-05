@@ -735,8 +735,8 @@ Edit the playing song live; written from scratch, Audacity's ideas as inspiratio
 
 ## Spotify: playlists only, played through YouTube (2026-11-25)
 
-Spotify is read, never played by the app: its playlists come in (the user's own client ID, a public link, Connect
-Spotify or Spotify's data export) and each song plays from its YouTube version, looked up when it comes up if none is
+Spotify is read, never played by the app: its playlists come in (a public link, Connect Spotify or Spotify's data
+export; the user's own app key was removed, 2026-12-01) and each song plays from its YouTube version, looked up when it comes up if none is
 known. The remote control of the user's Spotify app (Spotify Connect) was removed, with its two playback scopes.
 
 ## Spotify without keys: prototype (2026-10-16)

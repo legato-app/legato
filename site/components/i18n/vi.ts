@@ -80,7 +80,7 @@ export const vi: Copy = {
     head: ['Nguồn', 'Cách phát'],
     rows: [
       ['YouTube Music và YouTube', 'Trong trình phát của chính YouTube, video hiển thị: ở khung bên phải, hoặc cỡ lớn trong Đang phát.'],
-      ['Spotify', 'Chỉ playlist: khóa ứng dụng của bạn, liên kết playlist công khai hoặc Kết nối Spotify đưa danh sách của bạn vào, và bài hát phát từ YouTube.'],
+      ['Spotify', 'Chỉ playlist: liên kết playlist công khai hoặc Kết nối Spotify đưa danh sách của bạn vào, và bài hát phát từ YouTube.'],
       ['Apple Music', 'Tìm trong danh mục và đoạn nghe thử 30 giây, không cần tài khoản. Cả bài phát từ YouTube khi ứng dụng tìm thấy ở đó. Kết nối Apple Music đưa playlist của riêng bạn vào.'],
       ['Tệp của bạn', 'Trình phát riêng của ứng dụng: liền mạch, trên PC của bạn.'],
       ['Máy chủ nhạc của bạn', 'Cùng trình phát, phát trực tuyến từ máy chủ Jellyfin, Plex, Navidrome, Airsonic, Gonic hoặc Ampache của bạn: liền mạch, tua được, với hiệu ứng của Live Editor. Định dạng ứng dụng không đọc được sẽ đến dưới dạng MP3 do máy chủ của bạn tạo (máy chủ Jellyfin và Subsonic).'],
@@ -94,7 +94,7 @@ export const vi: Copy = {
     services: 'Kết nối dịch vụ',
     rows: [
       ['YouTube Music', 'Đăng nhập bằng Google, trên trang của chính Google. Nhiều tài khoản.'],
-      ['Spotify', 'Ứng dụng riêng của bạn từ Spotify Developer Dashboard (cần Premium khi nó còn ở chế độ phát triển), hoặc Thêm nhạc › Kết nối Spotify, hoặc bản xuất dữ liệu của chính Spotify, hoặc dán liên kết playlist công khai.'],
+      ['Spotify', 'Thêm nhạc › Kết nối Spotify, hoặc bản xuất dữ liệu của chính Spotify, hoặc dán liên kết playlist công khai.'],
       ['Apple Music', 'Tìm trong danh mục, đoạn nghe thử 30 giây và liên kết playlist hoặc album công khai, không cần tài khoản. Với playlist của riêng bạn: Thêm nhạc › Kết nối Apple Music.'],
       ['Deezer', 'Dán liên kết playlist hoặc album công khai: bài hát được đưa vào và phát từ YouTube. Không cần tài khoản.'],
       ['SoundCloud', 'Dán liên kết một bài hát: bài được đưa vào và phát từ YouTube. Không cần tài khoản; SoundCloud chỉ chia sẻ bài trong playlist với ứng dụng đã đăng ký.'],
@@ -135,7 +135,7 @@ export const vi: Copy = {
       { q: 'Có miễn phí không?', a: 'Có. Mã nguồn ở trên GitHub, xem được mã nguồn: dùng miễn phí, nhưng không phải mã nguồn mở. Issue và pull request đều được hoan nghênh.' },
       { q: 'Tôi có cần tài khoản không?', a: 'Không cần tài khoản của chúng tôi. Bạn đăng nhập vào các dịch vụ bạn đang dùng, trên trang của chính họ.' },
       { q: 'Nó có tải nhạc xuống không?', a: 'Không. Nhạc phát trong trình phát của từng dịch vụ hoặc từ tệp của bạn. Không tải xuống, ghi âm hay trích xuất âm thanh của nền tảng nào; chỉ Music Detector nghe, khi bạn yêu cầu.' },
-      { q: 'Có cần Spotify Premium không?', a: 'Để nghe thì không: Legato chỉ đọc playlist Spotify của bạn, và bài hát phát từ YouTube khi ứng dụng tìm thấy ở đó. Đọc bằng khóa ứng dụng của bạn cần một khóa miễn phí từ bảng điều khiển nhà phát triển Spotify, chủ khóa cần Premium khi ứng dụng còn ở chế độ phát triển. Không có khóa, hãy dán liên kết playlist công khai, hoặc dùng Kết nối Spotify trong Thêm nhạc cho danh sách riêng tư và Bài hát đã thích (đọc kỹ lời nhắc trước: quy định của Spotify cấm việc này).' },
+      { q: 'Có cần Spotify Premium không?', a: 'Để nghe thì không: Legato chỉ đọc playlist Spotify của bạn, và bài hát phát từ YouTube khi ứng dụng tìm thấy ở đó. Hãy dán liên kết playlist công khai, hoặc dùng Kết nối Spotify trong Thêm nhạc cho danh sách riêng tư và Bài hát đã thích (đọc kỹ lời nhắc trước: quy định của Spotify cấm việc này).' },
       { q: 'Mac hay Linux?', a: 'Windows 10 và 11. Bản cho Linux (x86_64 và ARM64) còn mới và ít được thử: tệp của nó hiện dưới nút Windows khi bản Stable mới nhất có chúng. Mac: chưa có.' },
       { q: 'Có bản Android không?', a: 'Có bản beta: một tệp APK ở liên kết tải xuống bên dưới nút Windows (Android 8 trở lên, 64-bit). Mở tệp trên điện thoại và cho phép cài từ trình duyệt khi Android hỏi; không có trên cửa hàng nào: ứng dụng tự đề xuất mỗi phiên bản mới (chạm Cập nhật, rồi xác nhận trong trình cài đặt của Android; lần đầu, Android sẽ xin bạn cho phép Legato cài ứng dụng). Nó kết nối đến cùng những nơi như ứng dụng Windows, giữ dữ liệu trên điện thoại và đồng bộ với các PC của bạn qua Wi-Fi từ Cài đặt › Sync Mode. iPhone: chưa có.' },
       { q: 'Chuyển sang PC mới thế nào?', a: 'Sync Mode giữ nhiều PC giống nhau. Để chuyển một lần: Cài đặt › Chung › Sao lưu thư viện của bạn, rồi Khôi phục bản sao lưu trên PC mới, và đăng nhập lại các tài khoản.' },
