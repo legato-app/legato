@@ -318,7 +318,7 @@ batch: the five lines down to "Back in the app"; the others after it.
   - [x] 2 `S` Connectors: `download` for Subsonic and Jellyfin, a refusal in words, sizes. Jellyfin's
         `Items/{id}/Download` and its policy checked on api.jellyfin.org (12.4.0). Never tried on a real server.
   - [x] 3 `M` Shell: the worker, `Fetch::get` serves the copy first, sign-out and Storage remove them. Tested against a
-        mock server only: no real server, not run in the app.
+        mock server only: no real server, not run in the app. In Lite too (the owner, 2026-12-05).
   - [ ] 4 `M` Interface: "Keep offline" on a playlist and an album, size asked first, marks, Settings › Storage. The
         kept playlists and albums are per device; the shell takes the songs' server ids.
 - [x] `S` Dragging an image from Discord shows a forbidden cursor on Windows: wry 0.57 accepts only real files. The

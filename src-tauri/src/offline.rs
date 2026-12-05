@@ -1,7 +1,7 @@
 //! Keep offline: songs of the user's own server copied to this device, so they play without it (`music_core::offline`:
 //! names, what to fetch and remove, a copy read from a byte). The interface sends the whole list of kept songs, as
 //! server item ids; playlists and albums are its own business. Nothing is kept here but the folder. One worker copies,
-//! one song at a time. Not in Lite.
+//! one song at a time.
 
 use crate::{CmdResult, servers};
 use music_connectors::freespace;

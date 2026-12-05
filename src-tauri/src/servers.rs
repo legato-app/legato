@@ -85,7 +85,6 @@ pub fn start(app: &AppHandle) {
         allow_art(a);
     }
     *ACCOUNTS.write().unwrap() = list;
-    #[cfg(not(feature = "lite"))]
     crate::offline::start(app);
     state.player.send(music_player::Command::Remote { fetch: Remote(fetcher()) });
 }
@@ -273,7 +272,6 @@ pub async fn server_sign_out(state: State<'_, AppState>, key: String) -> CmdResu
     list.retain(|a| a.key() != key);
     save(&state, list).map_err(err)?;
     set_synced(&state, &key, None);
-    #[cfg(not(feature = "lite"))]
     crate::offline::forget(&key);
     let app = state.app.clone();
     tauri::async_runtime::spawn_blocking(move || {
@@ -675,7 +673,6 @@ impl PlayerFetch for Fetch {
             return Ok(Reply { status: s.status, content_length: s.content_length, content_range: s.content_range, content_type: s.content_type, body: Box::new(Body { body: s.body, left: Vec::new(), at: 0 }) });
         }
         // A copy kept on this device answers first, without the server; never for the server's transcoding.
-        #[cfg(not(feature = "lite"))]
         if !transcode && let Some(copy) = crate::offline::reply(key, from) {
             return Ok(copy);
         }

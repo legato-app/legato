@@ -340,7 +340,7 @@ visualizer and the media panel apply.
   native songs (local or server) goes to the engine at once. The engine gets `server:<key>:<item>` paths, never a URL:
   `music_player::http::Fetch` (built in `servers.rs`) makes each request with a fresh token, so no token reaches the
   interface or a log.
-- A song kept offline (Subsonic and Jellyfin, not in Lite): `Fetch` serves its copy first, as a ranged answer, and the
+- A song kept offline (Subsonic and Jellyfin, in Lite too): `Fetch` serves its copy first, as a ranged answer, and the
   server only when there is none or its own transcoding is asked. `src-tauri/src/offline.rs` copies one song at a time
   into `.part` from the list the interface sends, stops under a tenth of free disk, and removes what the list lacks;
   names and rules in `music_core::offline`. Sign out removes that server's copies. No screen asks for it yet.

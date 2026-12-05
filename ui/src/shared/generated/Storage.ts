@@ -2,6 +2,6 @@
 
 /**
  * Settings › General › Storage: what the app keeps on disk, by kind, in bytes. `webview`: WebView2's own folder (the
- * sign-ins, the pages' caches), a PC's only. `offline`: songs kept from a music server, none in Lite.
+ * sign-ins, the pages' caches), a PC's only. `offline`: songs kept from a music server.
  */
-export type Storage = { library: number, covers: number, caches: number, log: number, webview: number | null, offline: number | null, };
+export type Storage = { library: number, covers: number, caches: number, log: number, webview: number | null, offline: number, };
