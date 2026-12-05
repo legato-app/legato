@@ -10,11 +10,13 @@ changes; older versions are in git. Updated 2026-12-05.
 - **Beta v1.2.760** (2026-12-03, from `a821f7bb`, tag `v1.2.760`) is on `origin/master`. `check`, `release`, `pages`
   and CodeQL are green on `a821f7bb`.
 - **Not pushed**: the local commits above `a821f7bb` on `platforms` (`git log a821f7bb..platforms`). None is in a
-  release. Opus reviewed up to `0d1fd19f` (all GO, read and targeted tests, not run in the app); `212dfed5` and
-  `711b8d4f` are being reviewed. Another batch is under way.
-- **Not tried**: nothing of these commits in the running app or on a phone. Cast never with a real speaker or TV. The
-  Spotify retirement never against a real keychain: the next `pnpm dev` clears the dev profile's Spotify key, for the
-  owner to watch. Android, Linux and Lite builds are not made.
+  release. Opus reviewed up to `75035fbc` (all GO, read and targeted tests, not run in the app). Batch 6
+  (`ed940f0f` to `fde0b469`) is being reviewed.
+- **Not tried**: nothing of these commits in the running app or on a phone. No real speaker, TV or music server; no
+  real audio device plugged in; no native reader for Arabic or Hebrew, and Hebrew not seen on every surface. No older
+  Legato has opened a WebP theme (read in the code only). The Spotify retirement never against a real keychain: the
+  next `pnpm dev` clears the dev profile's Spotify key, for the owner to watch. Android, Linux and Lite builds are not
+  made.
 - **Recap as a story** (plan-v2, `L`, ticked): eleven slices, `882986a0` to `4ee671f8`, all in `ui/`. Seen in the web
   demo only. Its departures from `docs/design.md` and three open choices wait for the owner's word.
 - **Local, in those commits**: the Local files PC half (`8af89394`); the shared-playlist password (`ed506a05`,
@@ -32,7 +34,14 @@ changes; older versions are in git. Updated 2026-12-05.
   Spotify, Exportify and link imports stay. An old key leaves the keychain once, and is told once. A Spotify link
   import keeps only the first 100 songs of a playlist (`spotify_embed.rs:13`).
 - **Cast** (local, `d75a62e8`, `c8fabd40`, `0d1fd19f`): reads a renderer's position and volume, keeps one cast
-  session, and follows the speaker, the queue going on for local files. Not tried with a real speaker or TV.
+  session, and follows the speaker, the queue going on for local files. `90537ecc`: an end said late is seen, and
+  another speaker picked stops the first. `cde3cbac`, `a8d265de`: a music server's song can be cast, relayed by this
+  PC (the server's address and sign-in never reach the speaker). Not tried with a real speaker or TV.
+- **Batches 5 and 6** (local): a removed song's resume point and book speed are forgotten (`6b4bc144`); right-to-left
+  (`5f1b3e2f`, `dea013dd`, `08be2ad0`, `aeacb08d`: styles mirrored, the player's pages follow the direction, file
+  extensions keep their dot in Arabic and Hebrew sentences); dates and numbers in the app's language (`07763627`); a
+  see-through PNG in a small theme file travels as lossless WebP (`ed940f0f`), zstd dropped after measuring
+  (`75035fbc`); the output list follows devices plugged in or out (`fde0b469`). Not tried in the app.
 - **Brand**: a new logo is explored in Figma only; nothing in the repo changes until the owner gives an opinion.
 - **Stable v1.2.629** (2026-11-29, tag on `436dd094`); its Beta is the same code. The owner waived gate items 4 and 7.
 - **In Beta v1.2.760**: the three batches of the owner's 2026-11-30 list (`4af578c4` to `aa24c1a6`, reviewed GO and
@@ -71,7 +80,7 @@ changes; older versions are in git. Updated 2026-12-05.
   `01b15f8a`).
 
 ## Next, in order
-0. **Opus reviews `212dfed5` and `711b8d4f`**, then the owner's word on the push of the local commits.
+0. **Opus reviews batch 6** (`ed940f0f` to `fde0b469`), then the owner's word on the push of the local commits.
 1. **File sync, the phone**: slice 3b (MediaStore, service, switch, texts, privacy row) and the interface adapter
    from if-addrs; both wait for the owner's phone.
 2. **Local files, the phone half** (`M`, plan-v2:123): Android's own folder picker, several folders, an SD card too.
@@ -96,7 +105,11 @@ changes; older versions are in git. Updated 2026-12-05.
 - The go for the next Beta, and every Beta push.
 - A try of the recap in the app and on a phone; their answers on its departures from `docs/design.md` ("Recap story")
   and three open choices: auto-advance, sound, a Home card.
-- A first real Cast try, with a speaker or a TV: a song played to its end, and the volume slider.
+- A first real Cast try, with a speaker or a TV: a song played to its end, the volume slider, and a song of a music
+  server.
+- A real audio device plugged in and out, with the output list open: the list should follow it.
+- A native reader's look at Arabic and Hebrew (Weblate), and Hebrew on every surface.
+- Lossy WebP or AVIF for theme pictures needs a C encoder: the figures are in plan-v2 around line 312 and 325.
 - The Spotify retirement: the next `pnpm dev` clears the dev profile's Spotify key; to watch it once.
 - What the Spotify batches leave: a link import keeps only 100 songs for everyone; Linux has no Connect Spotify
   (links and the Exportify file only); a phone's "remove what Spotify brought" is done from a PC.
