@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Legato's L on the playback blue: the foreground keeps the L inside the 66 dp safe circle (src-tauri/icons/icon.svg is the source). -->
+<!-- Legato's mark on its night ground; themed icons take the one-colour layer. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
   <background android:drawable="@drawable/ic_launcher_background"/>
   <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+  <monochrome android:drawable="@drawable/ic_launcher_monochrome"/>
 </adaptive-icon>

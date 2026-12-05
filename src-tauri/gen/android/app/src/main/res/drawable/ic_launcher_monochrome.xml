@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <!-- The mark in one colour, for themed icons: the system tints it. -->
+  <path android:fillColor="#FFFFFF" android:pathData="M 36.340,33.518 C 36.340,32.853 36.567,32.247 36.971,31.833 C 37.376,31.419 37.924,31.231 38.496,31.311 L 48.562,32.715 C 49.134,32.795 49.682,33.136 50.087,33.663 C 50.491,34.190 50.719,34.859 50.719,35.524 L 50.719,56.424 L 36.340,54.418 Z"/>
+  <path android:fillColor="#FFFFFF" android:pathData="M 38.496,56.391 L 69.412,60.705 C 70.603,60.871 71.568,62.129 71.568,63.514 L 71.568,74.382 C 71.568,75.767 70.603,76.755 69.412,76.589 L 38.496,72.275 C 37.305,72.109 36.340,70.851 36.340,69.466 L 36.340,58.598 C 36.340,57.213 37.305,56.225 38.496,56.391 Z"/>
+</vector>
