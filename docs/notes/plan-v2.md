@@ -29,6 +29,16 @@ the order; a line leaves only when it ships or the user drops it.
   - [x] 1 A song's own lyrics (file, server) are searchable once shown, and survive Clear caches.
   - [x] 2 Local files' own lyrics read at the scan, and once for the files already known.
   - [x] 3 A hint under the empty search field.
+- [x] A sign that a recap's figures are real (the owner, 2026-12-05: a small code, then pixels the eye can't see, because
+      « le mec change juste sa db »). No app without a server can prove it; decided with Opus's design: checks for what a
+      real history can't hold, and the Last.fm page as an option on the picture. No code, visible or hidden; sealing the
+      plays set aside. Never said as « proven », « certified » or « verified ».
+  - [x] 1 The checks (`features/stats/recapChecks.ts`). Decided alone: a play may be up to 10 times its song's length
+        (restarts, rewinds and the A–B loop count the same seconds again); a listen lasts at least its time divided by 4
+        (the top speed); a finished play may have nothing heard.
+  - [x] 2 Under the story's last card: the result, and what the check can and cannot tell.
+  - [x] 3 On the shared picture when it passes, with « Also on Last.fm » unticked each time. Seen in the web demo, not
+        in the app.
 
 ## The owner's asks of 2026-12-01
 
@@ -1656,7 +1666,7 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
 - [ ] `L` Practice mode for musicians: A-B loop, slow down without pitch change (Live Editor has it), key and chords shown,
       count-in / metronome on the song's tempo.
       2026-11-12, the A-B loop. Since 2026-12-05 it is in the Live Editor's panel (A and B set to now, nudged by half a second,
-      cleared), not in the player's menu (the owner); the L key and the band on the bar stay. Not saved with the song. At the end the
+      cleared), not in the player's menu, except in Legato Lite, which has no Live Editor (the owner); the L key and the band on the bar stay. Not saved with the song. At the end the
       song goes back to the start, from the position the player reports (`abLoop.ts`, no engine change, so the turn is a
       quarter of a second late on a file); it goes when another song starts. Left: chords shown (no source gives them: the key is the tag's, a column and Edit song info).
       2026-11-12, the metronome: the player's menu has "Metronome" (clicks on the audio clock at the song's tempo tag, else a typed tempo, 30 to 400
