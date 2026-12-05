@@ -178,12 +178,14 @@ impl Timers {
 /// Message of what the plugin threw.
 fn thrown(ctx: &Ctx, e: rquickjs::Error) -> String {
     match e {
-        rquickjs::Error::Exception => {
-            let v = ctx.catch();
-            v.as_exception().map(|x| format!("{}{}", x.message().unwrap_or_default(), x.stack().map(|s| format!("\n{s}")).unwrap_or_default())).unwrap_or_else(|| format!("{v:?}"))
-        }
+        rquickjs::Error::Exception => described(ctx.catch()),
         e => e.to_string(),
     }
+}
+
+/// What was thrown, as the plugin's log says it.
+fn described(v: rquickjs::Value) -> String {
+    v.as_exception().map(|x| format!("{}{}", x.message().unwrap_or_default(), x.stack().map(|s| format!("\n{s}")).unwrap_or_default())).unwrap_or_else(|| format!("{v:?}"))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -270,13 +272,26 @@ fn run(kind: Kind, m: Manifest, granted: Vec<Permission>, code: String, app_vers
     });
     started?;
     let mut overruns = 0u32;
-    let jobs = || {
+    // The one count, for a call and for a job: interrupted MAX_OVERRUNS times, the plugin is stopped.
+    let mut ran = |result: Result<(), String>| -> Result<(), String> {
+        let Err(e) = result else { return Ok(()) };
+        out.log(&m.id, "error", &e);
+        if e.contains("interrupted") {
+            overruns += 1;
+            if overruns >= MAX_OVERRUNS {
+                return Err("Stopped: it kept running too long".into());
+            }
+        }
+        Ok(())
+    };
+    let jobs = || -> Result<(), String> {
         arm();
         // A job stopped for running too long ends the round (a throw only rejects its promise): the rest run in the next.
-        let _ = ctx.with(|ctx| ctx.drain_jobs());
+        let result = ctx.with(|ctx| ctx.drain_jobs().map_err(|failed| failed.into_value(&ctx).map_or_else(|e| e.to_string(), described)));
         disarm();
+        result
     };
-    jobs();
+    ran(jobs())?;
 
     loop {
         let wait = timers.borrow().first().map_or(Duration::from_secs(3600), |at| at.saturating_duration_since(Instant::now()));
@@ -301,17 +316,9 @@ fn run(kind: Kind, m: Manifest, granted: Vec<Permission>, code: String, app_vers
                 f.call::<_, ()>((entry, payload)).map_err(|e| thrown(&ctx, e))
             });
             disarm();
-            if let Err(e) = r {
-                out.log(&m.id, "error", &e);
-                if e.contains("interrupted") {
-                    overruns += 1;
-                    if overruns >= MAX_OVERRUNS {
-                        return Err("Stopped: it kept running too long".into());
-                    }
-                }
-            }
+            ran(r)?;
         }
-        jobs();
+        ran(jobs())?;
     }
 }
 
@@ -473,6 +480,18 @@ mod tests {
         }
         wait_for(|| spy.stopped.lock().unwrap().is_some());
         assert!(spy.stopped.lock().unwrap().clone().unwrap().unwrap().contains("too long"));
+    }
+
+    #[test]
+    fn a_then_that_never_ends_is_stopped_like_a_call() {
+        let (r, spy) = start("app.on('playing', () => { Promise.resolve().then(() => { for (;;) {} }) })", vec![Permission::PlayerRead]);
+        for _ in 0..MAX_OVERRUNS {
+            r.event("playing", json!(true));
+        }
+        wait_for(|| spy.stopped.lock().unwrap().is_some());
+        assert!(spy.stopped.lock().unwrap().clone().unwrap().unwrap().contains("too long"));
+        let logged = spy.logs.lock().unwrap().iter().filter(|line| line.starts_with("error: interrupted")).count();
+        assert_eq!(logged, MAX_OVERRUNS as usize, "{:?}", spy.logs.lock().unwrap());
     }
 
     #[test]
