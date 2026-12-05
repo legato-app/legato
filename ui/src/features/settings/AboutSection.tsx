@@ -164,7 +164,8 @@ export function AboutSection() {
               <Toggle label={tr('Automatic updates')} checked={s.autoUpdate} onChange={(autoUpdate) => update({ autoUpdate })} />
             </Row>
           )}
-          <Row label={msg('Last update')} sub={status?.lastUpdate ? `${status.lastUpdate.from} → ${status.lastUpdate.to}, ${timeAgo(status.lastUpdate.at * 1000)}` : tr('None installed yet')} />
+          {/* The version pair reads old → new in every language. */}
+          <Row label={msg('Last update')} sub={status?.lastUpdate ? `\u2066${status.lastUpdate.from} → ${status.lastUpdate.to}\u2069, ${timeAgo(status.lastUpdate.at * 1000)}` : tr('None installed yet')} />
           <Row label={msg('Last check')} sub={status?.lastCheck ? timeAgo(status.lastCheck * 1000) : tr('Not this session')} />
           {status?.state === 'error' && <Row label={msg('Error')} sub={<span className="break-words">{status.message}</span>} />}
           {(status?.state === 'ready' || status?.state === 'available') && status.notes && (
