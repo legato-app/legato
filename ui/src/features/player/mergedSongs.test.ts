@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { followMerged, followMergedSongs } from './mergedSongs'
+import { followMerged, followMergedSongs, forgetSongs } from './mergedSongs'
 
 const point = (ms: number, at: number) => ({ ms, at })
 
@@ -45,6 +45,16 @@ it('rewrites the resume points and the books’ speeds once, and leaves older se
   // Twice is the same: the old key is gone.
   followMergedSongs([[1, 2]])
   expect(JSON.parse(storage.data.get('legato.bookSpeed')!)).toEqual({ 't:2': 1.5 })
+})
+
+it('forgets a removed song’s resume point and speed, and no other’s', () => {
+  const storage = fake()
+  vi.stubGlobal('localStorage', storage)
+  storage.setItem('legato.resume', JSON.stringify({ 't:1': point(1, 1), 't:2': point(2, 2) }))
+  storage.setItem('legato.bookSpeed', JSON.stringify({ 't:1': 1.5 }))
+  forgetSongs([1, 3])
+  expect(JSON.parse(storage.data.get('legato.resume')!)).toEqual({ 't:2': point(2, 2) })
+  expect(JSON.parse(storage.data.get('legato.bookSpeed')!)).toEqual({})
 })
 
 it('opens a settings file written before there was anything to follow, and one that is not even an object', () => {

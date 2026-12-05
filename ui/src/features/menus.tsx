@@ -44,6 +44,7 @@ import { chooseOutput, refreshOutputs, useOutputs } from './player/outputs'
 import { setDeviceEq, useDeviceEq } from './player/deviceEq'
 import { EQ_PRESETS } from './player/effects'
 import { deleteFolder, newFolder, renameFolder, setFolder, togglePinned } from './sidebar/folderActions'
+import { forgetSongs } from './player/mergedSongs'
 import { closeKaraoke, nowFix, nudgeLyrics, toggleKaraoke } from './player/karaokeMode'
 import { canVizFull, toggleVizFull, useVizFull } from './player/vizFull'
 import { closeCoverFull, toggleCoverFull } from './player/coverFull'
@@ -420,6 +421,7 @@ function removeFrom(t: LibraryTrack): MenuEntry {
     if (!ok) return
     try {
       await api.removeFromLibrary(t.id)
+      forgetSongs([t.id])
       await app().refreshChanged()
       app().notify(tr('Removed “{title}” from your library', { title: t.title }), { kind: 'removed' })
     } catch (e) {

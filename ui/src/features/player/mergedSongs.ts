@@ -31,3 +31,18 @@ export function followMergedSongs(merged: Merged) {
   const speeds = followMerged(readStored<Speeds>(BOOK_SPEED_STORE, {}, isObject), merged, () => false)
   if (speeds) writeStored(BOOK_SPEED_STORE, speeds)
 }
+
+/**
+ * Drops what is kept for songs removed from the library: the library gives the last removed song's id to the next one
+ * added, which would start where the other was left, at its speed.
+ * shortcut: only removals by hand, songs a sync or a rescan takes out keep their entries.
+ */
+export function forgetSongs(ids: readonly number[]) {
+  for (const store of [RESUME_STORE, BOOK_SPEED_STORE]) {
+    const map = readStored<Record<string, unknown>>(store, {}, isObject)
+    const gone = ids.map((id) => `t:${id}`).filter((key) => key in map)
+    if (!gone.length) continue
+    for (const key of gone) delete map[key]
+    writeStored(store, map)
+  }
+}
