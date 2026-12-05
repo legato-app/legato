@@ -1,11 +1,11 @@
-import { CaretDown, Hourglass, Play } from '@phosphor-icons/react'
+import { CaretDown, Hourglass, Play, X } from '@phosphor-icons/react'
 import { useMemo, useState } from 'react'
 import type { LibraryTrack, Play as Listen } from '../../shared/api'
 import { trackArt } from '../../shared/art'
 import { tr, trn } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
 import { onMenu, openMenu } from '../../shared/ui/ContextMenu'
-import { Led } from '../../shared/ui/controls'
+import { Led, RoundButton } from '../../shared/ui/controls'
 import { CoverStrips } from '../../shared/ui/CoverStrips'
 import { recapMenu } from '../menus'
 import { spanRange, type RecapSpan } from './recap'
@@ -26,18 +26,20 @@ interface Props {
   onPlay: (span: RecapSpan) => void
 }
 
-/** A recap to play, its period picked here (never inside the story). */
-function Ready({ history, tracks, onPlay, spans }: Props & { spans: RecapSpan[] }) {
+/** A recap to play, its period picked here (never inside the story). `onDismiss`: Home's card, which can be put away. */
+export function RecapReady({ history, tracks, onPlay, spans, onDismiss }: Props & { spans: RecapSpan[]; onDismiss?: () => void }) {
   const [picked, setPicked] = useState(spans[0])
   const stats = useMemo(() => {
     const [from, to] = spanRange(picked)
     return statsOf(history, tracks, 'all', new Date(to - 1), [from, to])
   }, [history, tracks, picked])
   const covers = stats.topSongs.slice(0, 6).map((song) => trackArt(song.item))
-  const periods = () => periodEntries(spans, picked, setPicked)
+  // One period: nothing to pick.
+  const choice = spans.length > 1
+  const periods = () => (choice ? periodEntries(spans, picked, setPicked) : [])
   const play = () => onPlay(picked)
   return (
-    <section className={BANNER} onContextMenu={onMenu(() => recapMenu(play, periods()))}>
+    <section className={BANNER} onContextMenu={onMenu(() => [...recapMenu(play, periods()), ...(onDismiss ? [{ label: tr('Dismiss'), icon: <X size={16} />, onSelect: onDismiss }] : [])])}>
       <div className={LEAD}>
         {covers.length > 0 && <CoverStrips arts={covers} size={72} />}
         <div className={WORDS}>
@@ -46,14 +48,21 @@ function Ready({ history, tracks, onPlay, spans }: Props & { spans: RecapSpan[] 
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2 phone:w-full">
-        <Button variant="ghost" aria-haspopup="menu" title={tr('Period')} onClick={(e) => openMenu(e, periods(), { place: 'below' })}>
-          {spanLabel(picked)}
-          <CaretDown size={12} />
-        </Button>
+        {choice && (
+          <Button variant="ghost" aria-haspopup="menu" title={tr('Period')} onClick={(e) => openMenu(e, periods(), { place: 'below' })}>
+            {spanLabel(picked)}
+            <CaretDown size={12} />
+          </Button>
+        )}
         <Button className="phone:flex-1" onClick={play}>
           <Play size={13} weight="fill" />
           {tr('Play recap')}
         </Button>
+        {onDismiss && (
+          <RoundButton label={tr('Dismiss')} kind="plain" size="sm" onClick={onDismiss}>
+            <X size={16} />
+          </RoundButton>
+        )}
       </div>
     </section>
   )
@@ -87,5 +96,5 @@ export function RecapBanner(props: Props) {
   const offer = useMemo(() => recapOffer(props.history, props.tracks), [props.history, props.tracks])
   if (offer.state === 'none') return null
   if (offer.state === 'soon') return <Soon minutes={offer.minutes} lit={offer.lit} />
-  return <Ready {...props} spans={offer.spans} />
+  return <RecapReady {...props} spans={offer.spans} />
 }

@@ -622,6 +622,8 @@ export interface Settings {
   shortcuts: Custom
   /** First-launch welcome closed (features/welcome): it never shows again. */
   welcomed: boolean
+  /** Recaps played or put away ("2027", "2026-11"), the last four: Home offers none of them again. */
+  recapSeen: string[]
   defaultsVersion: number
 }
 
@@ -780,6 +782,7 @@ export const DEFAULTS: Settings = {
   discord: { appId: DISCORD_APP, status: 'song', buttons: true, paused: false, github: true },
   shortcuts: {},
   welcomed: false,
+  recapSeen: [],
   defaultsVersion: DEFAULTS_VERSION,
 }
 
@@ -1135,6 +1138,7 @@ export function sanitize(raw: unknown): Settings {
     addons: Object.fromEntries(Object.entries(r.addons && typeof r.addons === 'object' ? r.addons : {}).filter(([k, v]) => /^[a-z0-9-]{1,40}$/.test(k) && typeof v === 'boolean').slice(0, 100)),
     discord: sanitizeDiscord(r.discord),
     welcomed: r.welcomed === true,
+    recapSeen: Array.isArray(r.recapSeen) ? r.recapSeen.filter((key): key is string => typeof key === 'string' && /^\d{4}(-\d{1,2})?$/.test(key)).slice(-4) : [],
     defaultsVersion: DEFAULTS_VERSION,
     // Saved before the defaults changed: take the new ones once.
     ...(saved < 2 ? V2 : {}),

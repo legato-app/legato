@@ -2234,6 +2234,8 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
     nothing of the song outside the player, no update at a quiet moment while it plays.
   - 14 `M` [x] Sound: the period's top song under the story through the player (stored sources only, no search), the
     user's queue and position back at close, Mute, Settings › Sound in the recap (on). Not heard in the app.
+  - 15 `S` [x] Home card: "Your … in music is ready" on Home all January (the year) and the first week of a month (the
+    month before), Dismiss synced (`recapSeen`), Play opens the story on Stats. Not seen in the app.
 - [x] `M` Whole-app security pass (for Opus): read-only pass done 2026-11-28, fixes landed; details in the owner's private notes. Not tried for real.
 - [ ] `S` Signed-out YouTube search: check it on the owner's PC; if it still fails, read the error under the search.
 - [ ] `S` Settings labels: review the descriptions' length and read the labels in the app in every language; the JSX per group is optional.

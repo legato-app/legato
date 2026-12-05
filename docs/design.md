@@ -279,6 +279,8 @@ sent.
 - **Sound:** the period's top song from 30 % in (a stored source only, nothing searched; silent during a cast or a
   room). Pause holds it; Mute turns it off for good (Settings › Sound in the recap); closing gives the user's queue
   back where it was.
+- **The Home card:** all January (last year's recap) and the first seven days of a month (the month just ended),
+  above Home's sections: Stats' banner with a Dismiss. Play or Dismiss (Stats' Play too) and it doesn't come back.
 - **Cards:** the same field, title and objects on a canvas (`recapDraw.ts`), story (9:16) or square, light or dark.
 
 Where it departs from the rest of this document, **waiting for the owner's word** (neither accepted nor refused). Each
@@ -296,10 +298,9 @@ is inside the story and its cards only:
 10. More motion than the app's: slides that move on by themselves (the owner's choice, 2026-12-05), lighting
     sequences.
 11. Controls not drawn on a touch screen: tap to go on or back, hold to pause (a line says so once).
-12. The Stats header's recap button became a banner in the page.
+12. The Stats header's recap button became a banner in the page, and a card on Home in January and a month's
+    first week (not a Home section: it is dismissed, not moved or hidden).
 13. A surface that plays sound by itself and takes the player over for as long as it is open.
-
-Also open: the banner only or a Home card too.
 
 ## Shape, icons, motion
 

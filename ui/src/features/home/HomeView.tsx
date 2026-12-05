@@ -35,6 +35,7 @@ import { WaysIn } from '../welcome/WaysIn'
 import { BASE_DIM, homeVeil, parseColor } from './homeVeil'
 import { jumpLists, useOpenedLists, type OpenedList } from './recentLists'
 import { weekOf } from './week'
+import { recapDue } from '../stats/recapOffer'
 import { phoneApp } from '../../shared/platform'
 import { notifyError } from '../../app/notifyError'
 import { withoutBooks } from '../books/books'
@@ -43,6 +44,8 @@ const ROW = 12
 
 // Your playlists as a carousel of banners (loaded with Home's section, not at launch).
 const BannerCarousel = lazy(() => import('../library/PlaylistBanner').then((m) => ({ default: m.BannerCarousel })))
+// A recap just come due: its card.
+const HomeRecap = lazy(() => import('../stats/HomeRecap'))
 
 /** Over the flowing background the list does not end in a hard line under the chips or at the bottom: it fades out over 20 px (a static mask, nothing redrawn), with the room above it that the fade needs. */
 const FADE_EDGES = 'pt-5 [mask-image:linear-gradient(to_bottom,transparent,#000_20px,#000_calc(100%-24px),transparent)]'
@@ -499,7 +502,9 @@ function CustomizeHome({ onClose }: { onClose: () => void }) {
  */
 export function HomeView() {
   const { tracks, playlists, stats, go, status } = useStore(useShallow(({ tracks, playlists, stats, go, status }) => ({ tracks, playlists, stats, go, status })))
-  const { hiddenPlaylists: hidden, homeSections: sections, homeFilter } = useSettings((s) => s.settings)
+  const { hiddenPlaylists: hidden, homeSections: sections, homeFilter, recapSeen } = useSettings((s) => s.settings)
+  // A recap just come due (January, a month's first week): its card above the sections.
+  const due = recapDue(new Date(), recapSeen)
   const update = useSettings((s) => s.update)
   const [customizing, setCustomizing] = useState(false)
   const [mood, setMood] = useState<string | null>(null)
@@ -626,6 +631,11 @@ export function HomeView() {
     // Cards' padding reaches 12 px out (CardRow): room for it, or the row would scroll the page sideways.
     sections: (
       <div className={`@container stagger -mx-3 flex min-h-0 flex-1 flex-col gap-5.5 overflow-y-auto px-3 pb-8 ${homeFlow ? FADE_EDGES : ''}`}>
+        {due.length > 0 && !mood && filter !== 'youtube' && (
+          <Suspense fallback={null}>
+            <HomeRecap due={due} />
+          </Suspense>
+        )}
         {/* Nothing in the library yet: the welcome's ways in, first; tiles and a week with nothing in them, not yet. */}
         {empty && (
           <Section title={tr('Bring your music')} sub={tr('Your library is empty')}>

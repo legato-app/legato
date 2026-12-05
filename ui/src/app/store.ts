@@ -8,6 +8,7 @@ import { noteList } from '../features/home/recentLists'
 import { advance, BEAT, newRun, summary, type ImportKind, type ImportRun } from '../features/add/importRun'
 import { patchLibrary } from './libraryPatch'
 import { followMergedSongs } from '../features/player/mergedSongs'
+import type { RecapSpan } from '../features/stats/recap'
 import { pushView } from './navHistory'
 import { rememberScroll, restoreScroll } from './scrollMemory'
 import { fold, oneLiked, ownLiked, shownIds, youtubeLiked, type Lists } from '../features/library/likedMusic'
@@ -24,7 +25,8 @@ export type View =
   | { name: 'podcasts' }
   | { name: 'tv' }
   | { name: 'books' }
-  | { name: 'stats' }
+  /** recap = its story opens at once (Home's card). */
+  | { name: 'stats'; recap?: RecapSpan }
   | { name: 'history' }
   | { name: 'smart'; id: string }
   | { name: 'notFound' }

@@ -13,6 +13,7 @@ import { Cover } from '../../shared/ui/Cover'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { trackMenu, tracksMenu } from '../menus'
 import { usePlayer } from '../player/store'
+import { markRecapSeen } from './HomeRecap'
 import type { RecapSpan } from './recap'
 import { RecapBanner } from './RecapBanner'
 import { hours, statsOf, weekdayName, type Period } from './stats'
@@ -68,8 +69,21 @@ export function StatsView() {
   const [period, setPeriod] = useState<Period>('4w')
   const [history, setHistory] = useState<Listen[] | null>(null)
   // The span whose story is on screen.
-  const [story, setStory] = useState<RecapSpan | null>(null)
+  const [story, setStory] = useState<RecapSpan | null>(() => {
+    const { view } = useStore.getState()
+    return view.name === 'stats' ? (view.recap ?? null) : null
+  })
   const closeStory = useCallback(() => setStory(null), [])
+  // Asked once: Back to Stats later opens no story.
+  useEffect(() => {
+    const { view } = useStore.getState()
+    if (view.name === 'stats' && view.recap) useStore.setState({ view: { name: 'stats' } })
+  }, [])
+  // Seen here, not offered on Home.
+  const playRecap = (span: RecapSpan) => {
+    markRecapSeen(span)
+    setStory(span)
+  }
   useEffect(() => {
     api.playHistory(0).then(setHistory, () => setHistory([]))
   }, [])
@@ -92,7 +106,7 @@ export function StatsView() {
         sub={tr('From what you played in Legato')}
         actions={<Segmented label={tr('Period')} value={period} onChange={setPeriod} options={[{ value: '4w', label: tr('4 weeks') }, { value: '6m', label: tr('6 months') }, { value: 'year', label: tr('This year') }, { value: 'all', label: tr('All time') }]} />}
       />
-      {history && <RecapBanner history={history} tracks={tracks} onPlay={setStory} />}
+      {history && <RecapBanner history={history} tracks={tracks} onPlay={playRecap} />}
     </>
   )
   if (!s) return header
