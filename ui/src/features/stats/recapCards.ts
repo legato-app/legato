@@ -48,11 +48,17 @@ export const spanLabel = (s: RecapSpan) => (s.month === null ? String(s.year) : 
 
 const monthName = (year: number, month: number, style: 'long' | 'short' | 'narrow') => new Date(year, month, 1).toLocaleDateString(locale(), { month: style })
 
-// An English interface writes hours as the system's English region does: 17 in en-GB, "5 PM" in en-US.
+// An English interface writes hours as the system's English region does: "17:00" in en-GB, "5 PM" in en-US.
 const hourLocale = (system: string) => (lang() === 'en' && /^en\b/i.test(system) ? system : locale())
 
-// "12 AM" on one line.
-export const hourName = (hour: number, system = globalThis.navigator?.language ?? '') => new Date(2026, 0, 1, hour).toLocaleTimeString(hourLocale(system), { hour: 'numeric' }).replace(/ /g, ' ')
+// "12 AM" on one line. Where the hour alone is a bare "17" (en-GB, es, ru…), it reads as a number: said "17:00".
+export function hourName(hour: number, system = globalThis.navigator?.language ?? '') {
+  const at = new Date(2026, 0, 1, hour)
+  const language = hourLocale(system)
+  const alone = at.toLocaleTimeString(language, { hour: 'numeric' })
+  const named = /^\p{Nd}+$/u.test(alone) ? at.toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit' }) : alone
+  return named.replace(/ /g, '\u00a0')
+}
 
 const meterOf = (values: number[], label: (column: number) => string) => ({ values, top: values.indexOf(Math.max(...values)), labels: values.map((_, column) => label(column)) })
 

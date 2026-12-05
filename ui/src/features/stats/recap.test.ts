@@ -131,9 +131,15 @@ describe('recap', () => {
 
   it('writes the hour as the system’s English region does, in an English interface only', () => {
     const at17 = (system: string) => hourName(17, system).replace(/\s/g, ' ')
-    expect(['en-GB', 'en-US', 'fr-FR', ''].map(at17)).toEqual(['17', '5 PM', '5 PM', '5 PM'])
+    expect(['en-GB', 'en-US', 'fr-FR', ''].map(at17)).toEqual(['17:00', '5 PM', '5 PM', '5 PM'])
     useLang.setState({ lang: 'fr' })
     expect(at17('en-US')).toBe('17 h')
+    // A language whose hour alone is bare digits gets its minutes; one with a word for it keeps it.
+    const in17 = (['es', 'ru', 'de', 'ja'] as const).map((language) => {
+      useLang.setState({ lang: language })
+      return at17('en-US')
+    })
+    expect(in17).toEqual(['17:00', '17:00', '17 Uhr', '17時'])
     useLang.setState({ lang: 'en' })
   })
 
