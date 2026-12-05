@@ -24,6 +24,8 @@ the order; a line leaves only when it ships or the user drops it.
       le logo ne load que le bas et disparaît d'un coup. Note les temps de load et fais une moyenne à chaque fois, comme
       ça l'animation se fait vite, ou alors si tu sais que ça load trop vite tu mets pas l'anim »). Checked by its
       numbers in the web demo, not watched in the app.
+- [x] A search made from the player leaves it for the results (the owner, 2026-12-05: « quand on fait une recherche
+  alors qu'on est dans le lecteur ça doit nous en sortir et nous mettre sur la recherche »).
 - [x] A pasted Spotify song link is found (the owner, 2026-12-05: « fais en sorte aussi que ça trouve les liens Spotify
   comme ça »): named by Spotify's embed page, found on YouTube, shown in the search, added only on a click. No
   `spotify.link` short link (a host the app doesn't talk to). Never tried against a real Spotify page.

@@ -34,4 +34,16 @@ describe('navigation and Now Playing', () => {
     expect(usePlayer.getState().full).toBe(true)
     stop()
   })
+
+  it('a search closes the player, the search page under it already or not; typing does not', () => {
+    const stop = startClosingPlayerOnNavigate()
+    useStore.getState().searchFor('first')
+    expect(useStore.getState().view.name).toBe('search')
+    usePlayer.setState({ full: true })
+    useStore.getState().setQuery('seco')
+    expect(usePlayer.getState().full).toBe(true)
+    useStore.getState().searchFor('second')
+    expect(usePlayer.getState().full).toBe(false)
+    stop()
+  })
 })

@@ -48,10 +48,11 @@ export function restoreScreen() {
   if (saved.full && usePlayer.getState().now) usePlayer.getState().setFull(true)
 }
 
-/** Any navigation closes Now Playing: logo, shortcuts, menus and toasts all just call go. Returns cleanup. */
+/** Any navigation closes Now Playing: logo, shortcuts, menus and toasts all just call go. A new search too, even with the
+ * search page already under the player (no navigation then). Returns cleanup. */
 export function startClosingPlayerOnNavigate(): () => void {
   return useStore.subscribe((s, p) => {
-    if (s.view !== p.view && usePlayer.getState().full) usePlayer.getState().setFull(false)
+    if ((s.view !== p.view || s.search?.n !== p.search?.n) && usePlayer.getState().full) usePlayer.getState().setFull(false)
   })
 }
 
