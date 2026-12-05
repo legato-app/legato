@@ -123,7 +123,8 @@ export default function RecapStory({ history, tracks, span, onClose }: { history
 
   // A phone: a tap moves (the first third goes back), a finger held pauses.
   const press = (e: PointerEvent) => {
-    if ((e.target as Element).closest('button')) return
+    // A mouse's other buttons neither hold nor move: the right one opens the menu.
+    if (e.button !== 0 || (e.target as Element).closest('button')) return
     pressedAt.current = e.timeStamp
     act({ type: 'hold', held: true })
   }
@@ -173,7 +174,8 @@ export default function RecapStory({ history, tracks, span, onClose }: { history
   const togglePause = () => act({ type: 'pause' })
   // A finger held down pauses: no menu there, its three actions are buttons on screen.
   const menu = (event: MouseEvent) => {
-    if (touched) return event.preventDefault()
+    // The finger, not the window's size: a low window's mouse still has the menu.
+    if ((event.nativeEvent as { pointerType?: string }).pointerType === 'touch') return event.preventDefault()
     openMenu(event, recapStoryMenu({ paused: clock.paused, togglePause: canPause ? togglePause : undefined, share: sharing ? toShare : undefined, close: onClose }))
   }
   const pause = canPause && (

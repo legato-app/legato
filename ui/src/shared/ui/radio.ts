@@ -13,6 +13,8 @@ export function radioTarget(key: string, at: number, count: number): number | nu
 /** A radio group's onKeyDown: an arrow picks the radio it leads to and takes the focus there. */
 export function radioArrows(event: KeyboardEvent<HTMLElement>) {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  // Living-room mode: the arrows move between controls (livingRoom.ts), and must not pick on the way.
+  if (document.documentElement.classList.contains('living-room')) return
   const radios = [...event.currentTarget.querySelectorAll<HTMLElement>('[role=radio]')]
   const to = radioTarget(event.key, radios.indexOf(event.target as HTMLElement), radios.length)
   if (to === null) return

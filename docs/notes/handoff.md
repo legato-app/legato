@@ -78,8 +78,8 @@ changes; older versions are in git. Updated 2026-12-04.
 ## Waiting on the owner
 - The go for the push of the local commits (`git log a821f7bb..platforms`); nothing is pushed yet.
 - The go for the next Beta, and every Beta push.
-- The go to build the recap story, and their answers on its 13 departures from `docs/design.md` and three open
-  choices: auto-advance, sound, a Home card.
+- The recap story is built (local commits, seen in the web demo only): their answers on its 12 departures from the
+  design (`docs/design.md` "Recap story") and three open choices: auto-advance, sound, a Home card.
 - A look at the Radial ring and the sleep timer's sign on a phone.
 - A try of the Legato Trial build on a phone.
 - A Windows try of drops from Explorer: a folder, files, a `.lmix`, a theme, a QR image alone (`990e2e9b`,

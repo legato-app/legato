@@ -2118,6 +2118,8 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
       `docs/design.md` (listed there, "Recap story") is pending.
   - [ ] LOW (the owner's call, from the slice 10 review): the banner's period menu does not look like the drawing, and
         the "soon" banner has no right-click menu.
+  - [ ] LOW: no other radio group takes arrow keys (`Segmented` without `arrows`, and the hand-made ones): in
+        living-room mode the arrows move between controls, so each place needs its own look first.
   - 1 `S` [x] Recap data: `statsOf` (days with music, the biggest one, the new artists ranked), `Recap.biggestDay`,
     a month's timeline by day and a year's 12 months (`stats.ts`, `recap.ts`). Done 2026-12-05, not seen in the app.
   - 2 `S` [x] Slide list: `recapSlides` (the 11 slides and what each picture needs), `recapCards` derives today's cards

@@ -130,10 +130,10 @@ export function EndControls({ share, period, plane, onReplay }: { share: ReturnT
       <div className="order-2 flex w-full items-center gap-4 phone:order-1">
         <div className="flex flex-wrap gap-4 phone:flex-col">
           <Choice name={tr('Shape')}>
-            <Segmented label={tr('Shape')} className={OUTLINE} value={shape} onChange={setShape} options={[{ value: 'story', label: tr('Story') }, { value: 'square', label: tr('Square') }]} />
+            <Segmented arrows label={tr('Shape')} className={OUTLINE} value={shape} onChange={setShape} options={[{ value: 'story', label: tr('Story') }, { value: 'square', label: tr('Square') }]} />
           </Choice>
           <Choice name={tr('Look')}>
-            <Segmented label={tr('Look')} className={OUTLINE} value={look} onChange={setLook} options={[{ value: 'light', label: tr('Light') }, { value: 'dark', label: tr('Dark') }]} />
+            <Segmented arrows label={tr('Look')} className={OUTLINE} value={look} onChange={setLook} options={[{ value: 'light', label: tr('Light') }, { value: 'dark', label: tr('Dark') }]} />
           </Choice>
         </div>
         {plane}
