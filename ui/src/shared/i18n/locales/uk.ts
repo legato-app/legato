@@ -654,7 +654,7 @@ const uk: Record<string, string> = {
   'Scanning…': 'Сканування…',
   '{n} file': '{n} файл',
   '{n} files': 'Файлів: {n}',
-  'Remove {folder}': 'Видалити {folder}',
+  'Remove {name}': 'Видалити {name}',
   'Add folder': 'Додати папку',
   'Rescan': 'Пересканувати',
   'Which account is connected to which service. Nothing goes through a server of ours: everything stays on your computer.': 'Який обліковий запис до якого сервісу підключено. Ніщо не йде через наш сервер: усе залишається на твоєму комп’ютері.',

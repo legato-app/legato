@@ -739,7 +739,7 @@ function LocalFolders() {
             <li key={f} className="flex items-center gap-2 border-b border-line-soft py-1 pe-1 ps-3 last:border-0">
               <span className="flex-1 truncate font-mono text-[0.6875rem]">{f}</span>
               {booksPage && offered('audiobooks') && <LedChip on={bookFolders.includes(f)} label={tr('Audiobooks')} title={tr('Every file in this folder is an audiobook')} onClick={() => markBooks(f)} />}
-              <RoundButton label={tr('Remove {folder}', { folder: f })} kind="plain" size="xs" disabled={busy} onClick={() => run(() => api.setLocalFolders(folders.filter((x) => x !== f)))}>
+              <RoundButton label={tr('Remove {name}', { name: f })} kind="plain" size="xs" disabled={busy} onClick={() => run(() => api.setLocalFolders(folders.filter((x) => x !== f)))}>
                 <X size={12} />
               </RoundButton>
             </li>

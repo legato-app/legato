@@ -654,7 +654,7 @@ const vi: Record<string, string> = {
   'Scanning…': 'Đang quét…',
   '{n} file': '{n} tệp',
   '{n} files': '{n} tệp',
-  'Remove {folder}': 'Gỡ {folder}',
+  'Remove {name}': 'Gỡ {name}',
   'Add folder': 'Thêm thư mục',
   'Rescan': 'Quét lại',
   'Which account is connected to which service. Nothing goes through a server of ours: everything stays on your computer.': 'Tài khoản nào đang kết nối với dịch vụ nào. Không có gì đi qua máy chủ của chúng tôi: mọi thứ ở lại trên máy tính của bạn.',

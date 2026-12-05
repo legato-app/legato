@@ -37,7 +37,11 @@ pub(crate) fn accounts() -> Vec<Account> {
     ACCOUNTS.read().unwrap().clone()
 }
 
-/// Tests of what reads the accounts (`offline.rs`).
+/// Held by a test while it sets the accounts: they are the process's own, and tests run side by side.
+#[cfg(test)]
+pub(crate) static ACCOUNTS_IN_TEST: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Tests of what reads the accounts.
 #[cfg(test)]
 pub(crate) fn set_accounts(list: Vec<Account>) {
     *ACCOUNTS.write().unwrap() = list;
@@ -745,5 +749,26 @@ mod tests {
         assert!(!down("Your music server doesn't have this item (Song not found)"));
         assert!(!down("Your music server sent no audio for this song"));
         assert!(!down("Your music server said: odd (code 0)"));
+    }
+
+    #[test]
+    fn a_servers_lyrics_are_none_when_it_has_none_and_an_error_when_it_stays_silent() {
+        let _alone = ACCOUNTS_IN_TEST.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut mock = mockito::Server::new();
+        for (path, found) in [("/rest/getLyricsBySongId.view", r#""lyricsList":{}"#), ("/rest/getLyrics.view", r#""lyrics":{}"#)] {
+            mock.mock("GET", path).match_query(mockito::Matcher::Any).with_body(format!(r#"{{"subsonic-response":{{"status":"ok","version":"1.16.1",{found}}}}}"#)).create();
+        }
+        // Takes the connection and never answers.
+        let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let ask = |address: String| {
+            let account = Account { kind: Kind::Subsonic, address, user: "me".into(), password: "pw".into(), ..Default::default() };
+            let id = server::item_id(&account.key(), "song");
+            set_accounts(vec![account]);
+            tauri::async_runtime::block_on(lyrics(&id, "Artist", "Title"))
+        };
+        assert!(matches!(ask(mock.url()), Ok(None)));
+        let asked = ask(format!("http://{}", silent.local_addr().unwrap()));
+        assert!(asked.is_err_and(|said| said.contains("timed out")));
+        set_accounts(Vec::new());
     }
 }

@@ -654,7 +654,7 @@ const ja: Record<string, string> = {
   'Scanning…': 'スキャン中…',
   '{n} file': '{n}個のファイル',
   '{n} files': '{n}個のファイル',
-  'Remove {folder}': '{folder}を削除',
+  'Remove {name}': '{name}を削除',
   'Add folder': 'フォルダーを追加',
   'Rescan': '再スキャン',
   'Which account is connected to which service. Nothing goes through a server of ours: everything stays on your computer.': 'どのアカウントがどのサービスに接続されているか。私たちのサーバーを経由するものはなく、すべてお使いのコンピューターに保存されます。',

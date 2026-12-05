@@ -654,7 +654,7 @@ const sv: Record<string, string> = {
   'Scanning…': 'Skannar…',
   '{n} file': '{n} fil',
   '{n} files': '{n} filer',
-  'Remove {folder}': 'Ta bort {folder}',
+  'Remove {name}': 'Ta bort {name}',
   'Add folder': 'Lägg till mapp',
   'Rescan': 'Skanna igen',
   'Which account is connected to which service. Nothing goes through a server of ours: everything stays on your computer.': 'Vilket konto som är anslutet till vilken tjänst. Inget går via en server som är vår: allt stannar på din dator.',

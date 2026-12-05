@@ -654,7 +654,7 @@ const ko: Record<string, string> = {
   'Scanning…': '스캔 중…',
   '{n} file': '파일 {n}개',
   '{n} files': '파일 {n}개',
-  'Remove {folder}': '{folder} 제거',
+  'Remove {name}': '{name} 제거',
   'Add folder': '폴더 추가',
   'Rescan': '다시 스캔',
   'Which account is connected to which service. Nothing goes through a server of ours: everything stays on your computer.': '어떤 계정이 어떤 서비스에 연결되어 있는지 보여 줍니다. 저희 서버를 거치는 것은 없으며, 모든 것이 내 컴퓨터에 남습니다.',

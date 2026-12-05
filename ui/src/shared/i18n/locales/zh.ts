@@ -654,7 +654,7 @@ const zh: Record<string, string> = {
   'Scanning…': '正在扫描…',
   '{n} file': '{n} 个文件',
   '{n} files': '{n} 个文件',
-  'Remove {folder}': '移除 {folder}',
+  'Remove {name}': '移除 {name}',
   'Add folder': '添加文件夹',
   'Rescan': '重新扫描',
   'Which account is connected to which service. Nothing goes through a server of ours: everything stays on your computer.': '哪个账号连接到了哪个服务。不经过我们的任何服务器：一切都保存在你的电脑上。',

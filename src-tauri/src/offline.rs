@@ -376,6 +376,7 @@ mod tests {
         let fine = song("fine", 200, "audio/flac", "0123456789", 2);
         let refused = song("role", 403, "text/html", "Forbidden", 1);
         let after = song("after", 200, "audio/flac", "x", 0);
+        let _alone = servers::ACCOUNTS_IN_TEST.lock().unwrap_or_else(PoisonError::into_inner);
         let account = Account { kind: Kind::Subsonic, address: mock.url(), user: "me".into(), password: "pw".into(), ..Default::default() };
         let key = account.key();
         servers::set_accounts(vec![account]);

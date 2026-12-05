@@ -654,7 +654,7 @@ const ru: Record<string, string> = {
   'Scanning…': 'Сканирование…',
   '{n} file': '{n} файл',
   '{n} files': 'Файлов: {n}',
-  'Remove {folder}': 'Удалить {folder}',
+  'Remove {name}': 'Удалить {name}',
   'Add folder': 'Добавить папку',
   'Rescan': 'Пересканировать',
   'Which account is connected to which service. Nothing goes through a server of ours: everything stays on your computer.': 'Какой аккаунт к какому сервису подключён. Ничего не идёт через наш сервер: всё остаётся на твоём компьютере.',

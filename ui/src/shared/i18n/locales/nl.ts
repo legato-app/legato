@@ -654,7 +654,7 @@ const nl: Record<string, string> = {
   'Scanning…': 'Scannen…',
   '{n} file': '{n} bestand',
   '{n} files': '{n} bestanden',
-  'Remove {folder}': '{folder} verwijderen',
+  'Remove {name}': '{name} verwijderen',
   'Add folder': 'Map toevoegen',
   'Rescan': 'Opnieuw scannen',
   'Which account is connected to which service. Nothing goes through a server of ours: everything stays on your computer.': 'Welk account aan welke dienst gekoppeld is. Niets gaat via een server van ons: alles blijft op je computer.',

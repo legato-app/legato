@@ -654,7 +654,7 @@ const hi: Record<string, string> = {
   'Scanning…': 'स्कैन हो रहा है…',
   '{n} file': '{n} फ़ाइल',
   '{n} files': '{n} फ़ाइलें',
-  'Remove {folder}': '{folder} हटाएं',
+  'Remove {name}': '{name} हटाएं',
   'Add folder': 'फ़ोल्डर जोड़ें',
   'Rescan': 'फिर से स्कैन करें',
   'Which account is connected to which service. Nothing goes through a server of ours: everything stays on your computer.': 'कौन-सा अकाउंट किस सेवा से कनेक्ट है। हमारे किसी सर्वर से कुछ नहीं गुज़रता: सब कुछ आपके कंप्यूटर पर रहता है।',

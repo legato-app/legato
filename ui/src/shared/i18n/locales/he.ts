@@ -627,7 +627,7 @@ const he: Record<string, string> = {
   'Scanning…': 'סורק…',
   '{n} file': '{n} קובץ',
   '{n} files': '{n} קבצים',
-  'Remove {folder}': 'הסרת {folder}',
+  'Remove {name}': 'הסרת {name}',
   'Add folder': 'הוספת תיקייה',
   'Rescan': 'סריקה מחדש',
   'Which account is connected to which service. Nothing goes through a server of ours: everything stays on your computer.': 'איזה חשבון מחובר לאיזה שירות. שום דבר לא עובר בשרת שלנו: הכול נשאר במחשב שלכם.',

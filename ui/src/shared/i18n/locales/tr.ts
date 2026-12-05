@@ -654,7 +654,7 @@ const tr: Record<string, string> = {
   'Scanning…': 'Taranıyor…',
   '{n} file': '{n} dosya',
   '{n} files': '{n} dosya',
-  'Remove {folder}': 'Kaldır: {folder}',
+  'Remove {name}': 'Kaldır: {name}',
   'Add folder': 'Klasör ekle',
   'Rescan': 'Yeniden tara',
   'Which account is connected to which service. Nothing goes through a server of ours: everything stays on your computer.': 'Hangi hesabın hangi hizmete bağlı olduğu. Hiçbir şey bizim bir sunucumuzdan geçmez: her şey bilgisayarında kalır.',

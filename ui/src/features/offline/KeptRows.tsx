@@ -56,7 +56,7 @@ export function KeptRows({ bytes, onChanged }: { bytes: number | undefined; onCh
                 <span className="shrink-0 text-xs text-ink-3 tabular-nums">
                   {trn(kept.songs, '{n} song', '{n} songs')} · {formatBytes(kept.bytes)}
                 </span>
-                <Button variant="ghost" aria-label={`${tr('Remove')} ${kept.name}`} onClick={() => stopKeeping(kept.target)}>
+                <Button variant="ghost" aria-label={tr('Remove {name}', { name: kept.name })} onClick={() => stopKeeping(kept.target)}>
                   {tr('Remove')}
                 </Button>
               </div>

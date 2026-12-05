@@ -662,7 +662,7 @@ const fr: Record<string, string> = {
   'Scanning…': 'Analyse…',
   '{n} file': '{n} fichier',
   '{n} files': '{n} fichiers',
-  'Remove {folder}': 'Retirer {folder}',
+  'Remove {name}': 'Retirer {name}',
   'Add folder': 'Ajouter un dossier',
   'Rescan': 'Analyser à nouveau',
   'Which account is connected to which service. Nothing goes through a server of ours: everything stays on your computer.': 'Quel compte est connecté à quel service. Rien ne passe par un serveur à nous : tout reste sur votre ordinateur.',

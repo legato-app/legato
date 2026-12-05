@@ -56,3 +56,7 @@ describe('plainKind', () => {
     expect(rawOf(new Error('Error: Playlist not found'))).toBe('Playlist not found')
   })
 })
+
+it('words an unsigned server thrown by the interface itself', () => {
+  expect(explain(String(new Error('Your music server isn’t signed in'))).text).toBe('Your music server isn’t signed in: sign in again in Settings › Accounts')
+})

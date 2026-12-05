@@ -654,7 +654,7 @@ const id: Record<string, string> = {
   'Scanning…': 'Memindai…',
   '{n} file': '{n} file',
   '{n} files': '{n} file',
-  'Remove {folder}': 'Hapus {folder}',
+  'Remove {name}': 'Hapus {name}',
   'Add folder': 'Tambah folder',
   'Rescan': 'Pindai ulang',
   'Which account is connected to which service. Nothing goes through a server of ours: everything stays on your computer.': 'Akun mana yang terhubung ke layanan mana. Tidak ada yang melewati server kami: semuanya tetap di komputermu.',

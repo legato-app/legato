@@ -627,7 +627,7 @@ const ar: Record<string, string> = {
   'Scanning…': 'جارٍ الفحص…',
   '{n} file': '{n} ملف',
   '{n} files': '{n} ملفات',
-  'Remove {folder}': 'إزالة {folder}',
+  'Remove {name}': 'إزالة {name}',
   'Add folder': 'إضافة مجلد',
   'Rescan': 'إعادة الفحص',
   'Which account is connected to which service. Nothing goes through a server of ours: everything stays on your computer.': 'أي حساب متصل بأي خدمة. لا شيء يمر عبر خادم خاص بنا: كل شيء يبقى على حاسوبك.',
