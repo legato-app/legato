@@ -2123,15 +2123,13 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
 - [ ] `S` For the owner to choose: songs Shuffle draws go first, as one block, ahead of what is left past the 30 replaced, not mixed with it (`shuffleRedraw.ts:37`).
 - [ ] `S` Exportify guide: two columns may leave its pictures too small on a phone, look at 375 px (`ExportifyGuide.tsx:11`).
 - [ ] `S` Share with a password, on a real phone: one key derivation per pause in typing (`SharePanel.tsx:94`); the keyboard may learn the password typed in clear (`SharePanel.tsx:148`).
-- [ ] `S` Now Playing on a short window runs down over the seek bar. Measured 2026-12-05 in the website demo, 1280 wide,
-      the demo's song, in CSS px of window height. No panel: the visualizer strip crosses below 622, the words column
-      (lyrics line, Then) below 590, the cover below 558; strip off, the cover below 622. A video draws on top of the
-      seek bar: below 558, strip off 596. With Up next open (stage at its 200 px floor, `NowPlaying.tsx:139`): strip
-      below 460, cover below 396; a video below 418, its strip below 482, the Show switch squeezed. At 100 % the strip
-      already crosses at the app's 600 px minimum (4 px at 960 wide, 48 at 1920). Interface size 125 gives 480, Living
-      room 400 (`AppearanceSection.tsx:31`, `settings.ts:135`, `tauri.conf.json:21`). Cause with no panel: the words
-      column does not shrink and the grid row grows with it (`NowPlaying.tsx:442`, `:404`; the section clips nothing,
-      `:354`), not the stage's floor. No code yet: what gives way is a layout choice. Not seen: the app, a real video.
+- [ ] `S` Now Playing on a short window: the words still run down over the seek bar. Fixed 2026-12-05: the cover, a
+      video and the visualizer strip took the words' height; they now end where the seek row starts at 100 % (600 px
+      minimum), 960 to 1920 wide, with the strip on or off. Left, seen in the website demo with its song, in CSS px of
+      window height: the words column runs over the seek bar below 616 at 1920 wide (so at the minimum, its "Then" row),
+      590 at 1280, 572 at 960. The stage keeps its 200 px floor: the strip crosses below 460, the cover below 396; a
+      video below 418 (drawn on top of the bar), its strip below 482. Interface size 125 gives 480, Living room 400.
+      What gives way there is a layout choice. Not seen: the app, a real video.
 - [x] `S` Radial ring on a computer: it now comes on a smaller panel too (stage plus strip 320, not 330 with the strip shown), look at it there (`vizDraw.ts:152`).
       2026-12-05, website demo, 960 wide with Up next open: at 622 high (stage 320) the ring is there, inside the stage,
       round its smaller cover; at 621 (stage 255 plus strip 64) the bars are. One switch each way, no flicker. Also seen

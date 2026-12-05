@@ -401,7 +401,8 @@ export function NowPlaying() {
         )}
       </div>
     ) : (
-      <div className="flex min-w-0 flex-col justify-center gap-4 pb-8">
+      // safe: too tall, the words run down, never up past the window's top.
+      <div className="flex min-w-0 flex-col justify-center-safe gap-4 pb-8">
         {titleParts.map((part) => (
           <div key={part} className="contents" onContextMenu={hideMenu(part)}>
             <ArrangePart owner="nowPlaying" part={part}>
@@ -439,7 +440,8 @@ export function NowPlaying() {
       )}
 
       {/* Phone layout: one column, the cover over the song; an open panel (lyrics, Up next, sound) takes the cover's place. */}
-      <div className={`grid min-h-0 flex-1 grid-cols-(--columns) gap-12 phone:grid-cols-1 phone:gap-4 ${panel ? 'phone:grid-rows-1' : 'phone:grid-rows-[minmax(0,1fr)_auto]'}`} style={{ ['--columns' as string]: gridColumns }}>
+      {/* grid-rows-1: the row is the room left, not the words' height, else the cover's column runs over the seek bar. */}
+      <div className={`grid min-h-0 flex-1 grid-cols-(--columns) grid-rows-1 gap-12 phone:grid-cols-1 phone:gap-4 ${panel ? 'phone:grid-rows-1' : 'phone:grid-rows-[minmax(0,1fr)_auto]'}`} style={{ ['--columns' as string]: gridColumns }}>
         {columns.map((column) => (
           <ArrangePart key={column} owner="nowPlayingColumns" part={column}>
             {column === 'cover' ? stageColumn : wordsColumn}
