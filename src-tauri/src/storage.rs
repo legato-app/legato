@@ -25,7 +25,7 @@ pub fn set_art_cache_cap(state: State<AppState>, mb: u64) {
 }
 
 /// Settings › General › Storage: what the app keeps on disk, by kind, in bytes. `webview`: WebView2's own folder (the
-/// sign-ins, the pages' caches), a PC's only.
+/// sign-ins, the pages' caches), a PC's only. `offline`: songs kept from a music server, none in Lite.
 #[derive(Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -35,6 +35,7 @@ pub struct Storage {
     caches: u64,
     log: u64,
     webview: Option<u64>,
+    offline: Option<u64>,
 }
 
 #[tauri::command]
@@ -46,19 +47,25 @@ pub async fn storage(app: tauri::AppHandle) -> CmdResult<Storage> {
         let caches = state.lib().caches_bytes().map_err(err)?;
         // The caches live in the library's file: counted once, as caches.
         let library = music_core::storage::library(&dir).saturating_sub(caches);
-        Ok(Storage { library, covers: state.art.size(), caches, log: music_core::diag::bytes(&dir), webview })
+        #[cfg(not(feature = "lite"))]
+        let offline = Some(crate::offline::bytes());
+        #[cfg(feature = "lite")]
+        let offline = None;
+        Ok(Storage { library, covers: state.art.size(), caches, log: music_core::diag::bytes(&dir), webview, offline })
     })
     .await
     .map_err(err)?
 }
 
-/// Storage's Clear: "caches" (lyrics found, SponsorBlock's parts, local files measured) or "log"; never the library.
-/// Bytes freed.
+/// Storage's Clear: "caches" (lyrics found, SponsorBlock's parts, local files measured), "log" or "offline" (the songs
+/// kept from a music server); never the library. Bytes freed.
 #[tauri::command]
 pub async fn clear_storage(app: tauri::AppHandle, what: String) -> CmdResult<u64> {
     tauri::async_runtime::spawn_blocking(move || match what.as_str() {
         "caches" => app.state::<AppState>().lib().clear_caches().map_err(err),
         "log" => Ok(diag::clear()),
+        #[cfg(not(feature = "lite"))]
+        "offline" => Ok(crate::offline::clear()),
         _ => Err("Nothing to clear by that name".into()),
     })
     .await

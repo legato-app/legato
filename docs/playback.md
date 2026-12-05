@@ -340,6 +340,10 @@ visualizer and the media panel apply.
   native songs (local or server) goes to the engine at once. The engine gets `server:<key>:<item>` paths, never a URL:
   `music_player::http::Fetch` (built in `servers.rs`) makes each request with a fresh token, so no token reaches the
   interface or a log.
+- A song kept offline (Subsonic and Jellyfin, not in Lite): `Fetch` serves its copy first, as a ranged answer, and the
+  server only when there is none or its own transcoding is asked. `src-tauri/src/offline.rs` copies one song at a time
+  into `.part` from the list the interface sends, stops under a tenth of free disk, and removes what the list lacks;
+  names and rules in `music_core::offline`. Sign out removes that server's copies. No screen asks for it yet.
 - `crates/player/src/http.rs` `Stream`: a `Read + Seek` for symphonia. A worker thread reads 64 KB chunks ahead into a
   buffer of 4 MB ahead and 1 MB behind; a seek inside it is free, a seek within 256 KB ahead waits for the worker,
   elsewhere a new `Range` request. A cut connection: a new request from where it stopped (backoff 250 ms doubling, 4

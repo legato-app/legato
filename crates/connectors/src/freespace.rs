@@ -13,7 +13,7 @@ pub fn free_bytes(path: &Path) -> io::Result<u64> {
 }
 
 /// What is free for this user, and the whole size, of the disk `path` (or its nearest existing parent) is on.
-fn space(path: &Path) -> io::Result<(u64, u64)> {
+pub fn space(path: &Path) -> io::Result<(u64, u64)> {
     let existing = path.ancestors().find(|ancestor| ancestor.exists()).ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "No folder of this path exists"))?;
     // Windows wants a folder; a file is on the disk of the folder it is in.
     let folder = if existing.is_dir() { existing } else { existing.parent().unwrap_or(existing) };

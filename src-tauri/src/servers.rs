@@ -28,16 +28,22 @@ const SYNCED: &str = "server_syncs";
 /// An automatic sync (with the others, `sync_all`) reads a server again after this long; "Sync now" any time.
 const AGAIN_MS: i64 = 30 * 60_000;
 /// A song's bytes stop coming for this long: the read fails (the player retries, then says so).
-const CHUNK_WAIT: Duration = Duration::from_secs(20);
+pub(crate) const CHUNK_WAIT: Duration = Duration::from_secs(20);
 
 /// Signed-in accounts, read once from the keychain (each range request needs one).
 static ACCOUNTS: RwLock<Vec<Account>> = RwLock::new(Vec::new());
 
-fn accounts() -> Vec<Account> {
+pub(crate) fn accounts() -> Vec<Account> {
     ACCOUNTS.read().unwrap().clone()
 }
 
-fn account(key: &str) -> Option<Account> {
+/// Tests of what reads the accounts (`offline.rs`).
+#[cfg(test)]
+pub(crate) fn set_accounts(list: Vec<Account>) {
+    *ACCOUNTS.write().unwrap() = list;
+}
+
+pub(crate) fn account(key: &str) -> Option<Account> {
     ACCOUNTS.read().unwrap().iter().find(|a| a.key() == key).cloned()
 }
 
@@ -79,6 +85,8 @@ pub fn start(app: &AppHandle) {
         allow_art(a);
     }
     *ACCOUNTS.write().unwrap() = list;
+    #[cfg(not(feature = "lite"))]
+    crate::offline::start(app);
     state.player.send(music_player::Command::Remote { fetch: Remote(fetcher()) });
 }
 
@@ -265,6 +273,8 @@ pub async fn server_sign_out(state: State<'_, AppState>, key: String) -> CmdResu
     list.retain(|a| a.key() != key);
     save(&state, list).map_err(err)?;
     set_synced(&state, &key, None);
+    #[cfg(not(feature = "lite"))]
+    crate::offline::forget(&key);
     let app = state.app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
@@ -664,6 +674,11 @@ impl PlayerFetch for Fetch {
                 .map_err(|e| io::Error::new(io::ErrorKind::NotConnected, format!("{e:#}")))?;
             return Ok(Reply { status: s.status, content_length: s.content_length, content_range: s.content_range, content_type: s.content_type, body: Box::new(Body { body: s.body, left: Vec::new(), at: 0 }) });
         }
+        // A copy kept on this device answers first, without the server; never for the server's transcoding.
+        #[cfg(not(feature = "lite"))]
+        if !transcode && let Some(copy) = crate::offline::reply(key, from) {
+            return Ok(copy);
+        }
         let (a, item) = item(key).map_err(|e| io::Error::new(io::ErrorKind::PermissionDenied, e))?;
         let sub = Conn::from_account(&a);
         let s = tauri::async_runtime::block_on(async move { tokio::time::timeout(Duration::from_secs(30), sub.stream(&item, from, transcode)).await })
@@ -678,7 +693,7 @@ impl PlayerFetch for Fetch {
 
 /// The connector's words as the engine's kinds: the server off or refusing (the run stops, `http::unreachable`), or
 /// this song alone (the next one is tried).
-fn kind_of(said: &str) -> io::ErrorKind {
+pub(crate) fn kind_of(said: &str) -> io::ErrorKind {
     if said.starts_with("Your music server doesn't have this item") || said.starts_with("Your music server sent no audio") {
         io::ErrorKind::NotFound
     } else if said.starts_with("Your music server refused the sign-in") || said.starts_with("Your music server no longer accepts") || said.starts_with("Your music server doesn't take") || said.starts_with("Your music server doesn't allow") {

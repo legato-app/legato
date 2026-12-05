@@ -339,7 +339,7 @@ const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   nearby_status: () => ({ state: 'idle' }),
   cache_stats: () => Object.fromEntries(['library', 'playlists', 'mixes', 'stats', 'images'].map((k) => [k, { hits: 0, misses: 0, entries: 0, bytes: 0 }])),
   art_cache_size: () => 0,
-  storage: () => ({ library: 0, covers: 0, caches: 0, log: 0, webview: null }),
+  storage: () => ({ library: 0, covers: 0, caches: 0, log: 0, webview: null, offline: null }),
   detector_status: () => false,
   spotify_web_status: () => false,
   spotify_key_retire: () => false,

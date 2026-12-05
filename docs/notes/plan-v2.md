@@ -313,8 +313,10 @@ batch: the five lines down to "Back in the app"; the others after it.
   - [x] 1 `S` Core (`crates/core/src/offline.rs`): copy names, what to fetch and remove, from lists of songs.
   - [x] 2 `S` Connectors: `download` for Subsonic and Jellyfin, a refusal in words, sizes. Jellyfin's
         `Items/{id}/Download` and its policy checked on api.jellyfin.org (12.4.0). Never tried on a real server.
-  - [ ] 3 `M` Shell: the worker, `Fetch::get` serves the copy first, sign-out and Storage remove them.
-  - [ ] 4 `M` Interface: "Keep offline" on a playlist and an album, size asked first, marks, Settings › Storage.
+  - [x] 3 `M` Shell: the worker, `Fetch::get` serves the copy first, sign-out and Storage remove them. Tested against a
+        mock server only: no real server, not run in the app.
+  - [ ] 4 `M` Interface: "Keep offline" on a playlist and an album, size asked first, marks, Settings › Storage. The
+        kept playlists and albums are per device; the shell takes the songs' server ids.
 - [x] `S` Dragging an image from Discord shows a forbidden cursor on Windows: wry 0.57 accepts only real files. The
       page now takes the drop (`990e2e9b`), paths come through `postMessageWithAdditionalObjects`, the origin is checked
       (`4eed0f7d`). Done 2026-11-30; an image from Discord seen working for real (dev build). Drops from Explorer (a
