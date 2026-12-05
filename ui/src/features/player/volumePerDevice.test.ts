@@ -23,7 +23,7 @@ describe('volume per output device', () => {
 describe('the volume following the device picked', () => {
   it('brings a device its volume back when it is picked again, and stops when cleaned up', async () => {
     vi.resetModules()
-    vi.doMock('../../shared/api', () => ({ api: { outputDevices: () => new Promise(() => {}) } }))
+    vi.doMock('../../shared/api', () => ({ api: { outputDevices: () => new Promise(() => {}), onOutputsChanged: () => new Promise(() => {}) } }))
     const { startVolumePerDevice } = await import('./volumePerDevice')
     const { useOutputs } = await import('./outputs')
     const { usePlayer } = await import('./store')

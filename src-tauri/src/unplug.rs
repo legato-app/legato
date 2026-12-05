@@ -2,13 +2,17 @@
 //! notifications (IMMNotificationClient) say when the default output leaves; the interface pauses (setting
 //! `pauseOnUnplug`). A new default, picked or taking over, gets the native player's song (`Command::Reopen`); WebView2
 //! follows on its own. Calls: Windows' communications ducking (IAudioVolumeDuckNotification on the default output)
-//! says when a call starts and ends; the interface may pause, then play on (setting `pauseOnCall`).
+//! says when a call starts and ends; the interface may pause, then play on (setting `pauseOnCall`). A device added,
+//! removed or changed also says the output list is to be asked again.
 // Limit: headphones and speakers on one endpoint (Realtek jack retasking) change no endpoint: no event, no pause.
 
 use std::time::{Duration, Instant};
 
 /// Windows may move the default before it says the old one left: a device that was the default this recently counts.
 const GRACE: Duration = Duration::from_secs(2);
+
+/// One headset arrives as several changes: the output list's event waits this long, then is sent once.
+const LIST_SPACING: Duration = Duration::from_millis(500);
 
 /// What Windows' callbacks said.
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -22,6 +26,8 @@ enum Change {
     Default(Option<String>),
     /// A call (communications stream) started or ended.
     Call(bool),
+    /// A device came, left or changed state: the output list may differ.
+    List,
 }
 
 /// What a change means for the app.
@@ -46,6 +52,8 @@ struct Watch {
     /// Device already told lost: once, until it comes back.
     told: Option<String>,
     in_call: bool,
+    /// When to say the output list changed, if it did.
+    list_due: Option<Instant>,
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -80,7 +88,21 @@ impl Watch {
                 Heard { call: Some(on), ..Heard::default() }
             }
             Change::Call(_) => Heard::default(),
+            Change::List => {
+                self.list_due.get_or_insert(at + LIST_SPACING);
+                Heard::default()
+            }
         }
+    }
+
+    /// How long until the list's event is due (for ever with none pending).
+    fn until_list_news(&self, at: Instant) -> Duration {
+        self.list_due.map_or(Duration::MAX, |due| due.saturating_duration_since(at))
+    }
+
+    /// True once the list's event is due.
+    fn take_list_news(&mut self, at: Instant) -> bool {
+        self.list_due.take_if(|due| at >= *due).is_some()
     }
 }
 
@@ -90,7 +112,7 @@ pub use imp::spawn;
 #[cfg(windows)]
 mod imp {
     use super::{Change, Watch};
-    use std::sync::mpsc::{channel, Sender};
+    use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
     use std::time::Instant;
     use tauri::{AppHandle, Emitter, Manager};
     use windows::core::{implement, Result, PCWSTR};
@@ -115,6 +137,7 @@ mod imp {
 
     impl IMMNotificationClient_Impl for Client_Impl {
         fn OnDeviceStateChanged(&self, id: &PCWSTR, state: DEVICE_STATE) -> Result<()> {
+            let _ = self.0.send(Change::List);
             if let Some(id) = text(id) {
                 let _ = self.0.send(if state == DEVICE_STATE_ACTIVE { Change::Back(id) } else { Change::Gone(id) });
             }
@@ -122,10 +145,12 @@ mod imp {
         }
 
         fn OnDeviceAdded(&self, _: &PCWSTR) -> Result<()> {
+            let _ = self.0.send(Change::List);
             Ok(())
         }
 
         fn OnDeviceRemoved(&self, id: &PCWSTR) -> Result<()> {
+            let _ = self.0.send(Change::List);
             if let Some(id) = text(id) {
                 let _ = self.0.send(Change::Gone(id));
             }
@@ -175,7 +200,8 @@ mod imp {
         }
     }
 
-    /// Thread holding the registrations for the app's life; emits `audio-output-lost` and `audio-call`.
+    /// Thread holding the registrations for the app's life; emits `audio-output-lost`, `audio-call` and
+    /// `audio-outputs-changed`.
     pub fn spawn(app: AppHandle) {
         let _ = std::thread::Builder::new().name("output-watch".into()).spawn(move || {
             let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
@@ -189,22 +215,31 @@ mod imp {
             let mut watch = Watch { now: default_id(&devices), ..Watch::default() };
             let mut calls = listen_calls(&devices, &duck);
             // Never ends: the clients (holding the senders) stay registered.
-            for change in rx {
-                let heard = watch.hear(change, Instant::now());
-                if heard.lost {
-                    let _ = app.emit("audio-output-lost", ());
-                }
-                if heard.moved {
-                    if let Some(old) = calls.take() {
-                        let _ = unsafe { old.UnregisterDuckNotification(&duck) };
+            loop {
+                match rx.recv_timeout(watch.until_list_news(Instant::now())) {
+                    Ok(change) => {
+                        let heard = watch.hear(change, Instant::now());
+                        if heard.lost {
+                            let _ = app.emit("audio-output-lost", ());
+                        }
+                        if heard.moved {
+                            if let Some(old) = calls.take() {
+                                let _ = unsafe { old.UnregisterDuckNotification(&duck) };
+                            }
+                            calls = listen_calls(&devices, &duck);
+                            if let Some(state) = app.try_state::<crate::AppState>() {
+                                state.player.send(music_player::Command::Reopen);
+                            }
+                        }
+                        if let Some(on) = heard.call {
+                            let _ = app.emit("audio-call", on);
+                        }
                     }
-                    calls = listen_calls(&devices, &duck);
-                    if let Some(state) = app.try_state::<crate::AppState>() {
-                        state.player.send(music_player::Command::Reopen);
-                    }
+                    Err(RecvTimeoutError::Timeout) => {}
+                    Err(RecvTimeoutError::Disconnected) => return,
                 }
-                if let Some(on) = heard.call {
-                    let _ = app.emit("audio-call", on);
+                if watch.take_list_news(Instant::now()) {
+                    let _ = app.emit("audio-outputs-changed", ());
                 }
             }
         });
@@ -262,6 +297,22 @@ mod tests {
         assert_eq!(w.hear(Change::Gone(s("bt")), t), LOST);
         assert_eq!(w.hear(Change::Back(s("bt")), t), NOTHING);
         assert_eq!(w.hear(Change::Gone(s("bt")), t), LOST);
+    }
+
+    #[test]
+    fn a_burst_of_device_changes_is_one_list_event_half_a_second_later() {
+        let start = Instant::now();
+        let after = |millis| start + Duration::from_millis(millis);
+        let mut watch = Watch::default();
+        assert_eq!(watch.until_list_news(start), Duration::MAX);
+        assert_eq!(watch.hear(Change::List, start), NOTHING);
+        watch.hear(Change::List, after(400));
+        assert!(!watch.take_list_news(after(499)));
+        assert!(watch.take_list_news(after(500)));
+        assert!(!watch.take_list_news(after(600)));
+        // A later change waits its own half second.
+        watch.hear(Change::List, after(600));
+        assert_eq!(watch.until_list_news(after(700)), Duration::from_millis(400));
     }
 
     #[test]

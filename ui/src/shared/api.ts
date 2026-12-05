@@ -540,6 +540,8 @@ export const api = {
   /** The output device (outputs.rs): the system's list and the pick, null = the system's default. */
   outputDevices: () => invoke<OutputDevices>('output_devices'),
   setOutputDevice: (name: string | null) => invoke<void>('set_output_device', { name }),
+  /** An audio device was plugged in or out (unplug.rs, Windows). */
+  onOutputsChanged: (cb: () => void) => listen('audio-outputs-changed', () => cb()),
   podcastKeep: (show: PodcastFeed, keep: boolean) => invoke<PodcastFeed[]>('podcast_keep', { show, keep }),
   /** Imported YouTube Music playlist: added on YouTube (Liked Music = like), then locally. */
   addToYoutube: (id: number, trackIds: number[]) => invoke<AddReport>('add_to_youtube', { id, trackIds }),

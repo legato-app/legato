@@ -1210,6 +1210,9 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
       appears when there is a choice. Never tried with real devices. 2026-11-13, volume per device landed (Settings › Playback › Volume per output device,
       off by default; `volumePerDevice.ts`, the volume set on a device picked here comes back when it is picked again, this PC's, 50 devices; Windows' own
       default changing is not seen). Left: EQ preset per device (skipped for now), a change event (the list is asked when the menu opens).
+      2026-12-05, the change event: on Windows `unplug.rs` (always running, no setting) sends `audio-outputs-changed`
+      half a second after a device comes, leaves or changes state, and a list already asked is asked again. Linux keeps
+      asking when the menu opens. Not tried with a real device.
 - [ ] `M` Right-to-left languages (Arabic, Hebrew: mirrored layout) and community translations (Weblate), more languages.
       2026-11-13 (lot 27): the layout mirrors with `dir`: the shell and every shared component outside the player use logical
       sides (ms- me- ps- pe- start- end- text-start rounded-s border-s; `i18n/rtl.test.ts` fails on a physical one), the
