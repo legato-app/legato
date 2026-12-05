@@ -9,6 +9,7 @@ import { useCoverLayouts } from '../features/library/coverLayouts'
 import { effectiveFade } from '../features/player/fade'
 import { usePlayer } from '../features/player/store'
 import { useStore } from './store'
+import { whenSettingsRead } from './settingsRead'
 import { isRtl, loadLang, resolveLang, useLang, type Lang } from '../shared/i18n/i18n'
 
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)')
@@ -187,17 +188,18 @@ export const useSettings = create<SettingsState>((set, get) => ({
   async reload() {
     clearTimeout(saveTimer)
     const held = get().settings.customThemes
-    const arrived = sanitize(await api.loadSettings().catch(() => null))
-    const customThemes = withKeptScripts(arrived.customThemes, held)
-    const restored = customThemes !== arrived.customThemes
-    const s = restored ? { ...arrived, customThemes } : arrived
-    set({ settings: s })
-    apply(s)
-    sorts(s)
-    // The rows beside the interface settings that a sync brings with them.
-    void useCoverLayouts.getState().load()
-    // Saved without update's pause, so the script travels back to the other PCs: quitting meanwhile would lose it.
-    if (restored) await save(s)
+    await whenSettingsRead(api.loadSettings, async (arrived) => {
+      const customThemes = withKeptScripts(arrived.customThemes, held)
+      const restored = customThemes !== arrived.customThemes
+      const s = restored ? { ...arrived, customThemes } : arrived
+      set({ settings: s })
+      apply(s)
+      sorts(s)
+      // The rows beside the interface settings that a sync brings with them.
+      void useCoverLayouts.getState().load()
+      // Saved without update's pause, so the script travels back to the other PCs: quitting meanwhile would lose it.
+      if (restored) await save(s)
+    })
   },
 
   // Applied at once, saved after a short pause (sliders fire many updates).
