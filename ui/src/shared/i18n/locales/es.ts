@@ -1936,6 +1936,7 @@ const es: Record<string, string> = {
   'Your library didn’t change. Try again later, or read Spotify’s page instead.': 'Tu biblioteca no ha cambiado. Inténtalo más tarde o lee la página de Spotify en su lugar.',
   'Its playlists and likes come in. Nothing goes back to Spotify; YouTube Music’s own direction decides what reaches it.': 'Sus listas y “me gusta” llegan aquí. Nada vuelve a Spotify; el sentido propio de YouTube Music decide lo que le llega.',
   'Sync direction is Off: nothing comes in (Settings › Accounts)': 'El sentido de la sincronización está en No: no llega nada (Ajustes › Cuentas)',
+  'Sync direction is Off: nothing comes in': 'El sentido de la sincronización está en No: no llega nada',
   'Exportify, a free open-source tool, reads your lists in a window. If Spotify’s page asks, sign in and accept: everything else happens by itself.': 'Exportify, una herramienta gratuita y de código abierto, lee tus listas en una ventana. Si la página de Spotify lo pide, inicia sesión y acepta: todo lo demás ocurre solo.',
   'Waiting for your lists…': 'Esperando tus listas…',
   'Read Spotify’s page instead': 'Leer la página de Spotify en su lugar',

@@ -2070,7 +2070,7 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
       keychain at start, said once. Decided alone: a link import stops at 100 songs for everyone (Connect Spotify or
       Exportify bring the rest); Linux has no Connect Spotify, so its ways are links and the Exportify file; a phone has
       no Spotify row any more, its imports are removed from a PC; where no row exists the Spotify sync direction goes
-      back on. Not tried on a real keychain or on Android.
+      back on if it blocked imports. Not tried on a real keychain or on Android.
 - [ ] `L` Waiting (the owner, 2026-12-01): MusicKit, once they have the paid Apple Developer account.
 
 **Housekeeping**

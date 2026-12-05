@@ -1876,6 +1876,7 @@ const ar: Record<string, string> = {
   'Your library didn’t change. Try again later, or read Spotify’s page instead.': 'لم تتغيّر مكتبتك. حاول لاحقًا، أو اقرأ صفحة Spotify بدلًا من ذلك.',
   'Its playlists and likes come in. Nothing goes back to Spotify; YouTube Music’s own direction decides what reaches it.': 'تأتي قوائمه وإعجاباته. لا شيء يعود إلى Spotify؛ واتجاه YouTube Music نفسه يحدد ما يصل إليه.',
   'Sync direction is Off: nothing comes in (Settings › Accounts)': 'اتجاه المزامنة متوقف: لا شيء يدخل (الإعدادات ‹ الحسابات)',
+  'Sync direction is Off: nothing comes in': 'اتجاه المزامنة متوقف: لا شيء يدخل',
   'Exportify, a free open-source tool, reads your lists in a window. If Spotify’s page asks, sign in and accept: everything else happens by itself.': 'Exportify أداة مجانية مفتوحة المصدر تقرأ قوائمك في نافذة. إذا طلبت صفحة Spotify، سجّل الدخول ووافق: كل شيء آخر يحدث تلقائيًا.',
   'Waiting for your lists…': 'بانتظار قوائمك…',
   'Read Spotify’s page instead': 'اقرأ صفحة Spotify بدلًا من ذلك',

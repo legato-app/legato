@@ -1876,6 +1876,7 @@ const he: Record<string, string> = {
   'Your library didn’t change. Try again later, or read Spotify’s page instead.': 'הספרייה שלכם לא השתנתה. נסו שוב מאוחר יותר, או קראו את הדף של Spotify במקום.',
   'Its playlists and likes come in. Nothing goes back to Spotify; YouTube Music’s own direction decides what reaches it.': 'הרשימות והלייקים שלו נכנסים. דבר לא חוזר ל-Spotify; הכיוון של YouTube Music עצמו קובע מה מגיע אליו.',
   'Sync direction is Off: nothing comes in (Settings › Accounts)': 'כיוון הסנכרון כבוי: שום דבר לא נכנס (הגדרות ‹ חשבונות)',
+  'Sync direction is Off: nothing comes in': 'כיוון הסנכרון כבוי: שום דבר לא נכנס',
   'Exportify, a free open-source tool, reads your lists in a window. If Spotify’s page asks, sign in and accept: everything else happens by itself.': 'Exportify, כלי חופשי בקוד פתוח, קורא את הרשימות שלכם בחלון. אם הדף של Spotify מבקש, התחברו ואשרו: כל השאר קורה מעצמו.',
   'Waiting for your lists…': 'ממתין לרשימות שלכם…',
   'Read Spotify’s page instead': 'קריאת הדף של Spotify במקום',

@@ -1936,6 +1936,7 @@ const ko: Record<string, string> = {
   'Your library didn’t change. Try again later, or read Spotify’s page instead.': '라이브러리는 바뀌지 않았습니다. 나중에 다시 시도하거나 대신 Spotify 페이지를 읽으세요.',
   'Its playlists and likes come in. Nothing goes back to Spotify; YouTube Music’s own direction decides what reaches it.': '이 계정의 재생목록과 좋아요가 들어옵니다. Spotify로는 아무것도 돌아가지 않으며, YouTube Music에 무엇이 전달될지는 그쪽 동기화 방향이 정합니다.',
   'Sync direction is Off: nothing comes in (Settings › Accounts)': '동기화 방향이 꺼져 있어 아무것도 들어오지 않습니다 (설정 › 계정)',
+  'Sync direction is Off: nothing comes in': '동기화 방향이 꺼져 있어 아무것도 들어오지 않습니다',
   'Exportify, a free open-source tool, reads your lists in a window. If Spotify’s page asks, sign in and accept: everything else happens by itself.': '무료 오픈 소스 도구 Exportify가 창에서 목록을 읽습니다. Spotify 페이지에서 요청하면 로그인하고 동의하세요. 나머지는 모두 자동으로 진행됩니다.',
   'Waiting for your lists…': '목록을 기다리는 중…',
   'Read Spotify’s page instead': '대신 Spotify 페이지 읽기',

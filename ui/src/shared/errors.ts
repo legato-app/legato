@@ -1,4 +1,6 @@
 import { msg, tr } from './i18n/i18n'
+import { offered } from './liteCuts'
+import { phoneApp } from './platform'
 
 /** What went wrong, in words a listener can act on; detail = the raw message (Rust's error chain) for a closer look. */
 export interface Explained {
@@ -88,8 +90,8 @@ const KINDS: [RegExp, string][] = [
   // Add music › From iTunes or MusicBee (src-tauri libfile.rs).
   [/^Not a library file: pick iTunes Music Library\.xml/, msg('Not a library file: pick iTunes Music Library.xml (from iTunes, or the copy MusicBee writes for other apps)')],
   [/^No playlists in that library file/, msg('No playlists in that library file')],
-  // Connect Spotify with the account set to Off (src-tauri lib.rs).
-  [/^Spotify: sync direction is Off/, msg('Sync direction is Off: nothing comes in (Settings › Accounts)')],
+  // Connect Spotify with the account set to Off (src-tauri lib.rs). The page is named only where its Spotify row is.
+  [/^Spotify: sync direction is Off/, !phoneApp && offered('playerPageImports') ? msg('Sync direction is Off: nothing comes in (Settings › Accounts)') : msg('Sync direction is Off: nothing comes in')],
   [/^Apple changed its page/, msg('Apple changed its page: paste the songs as text instead (Add music › Import a list of songs)')],
 ]
 

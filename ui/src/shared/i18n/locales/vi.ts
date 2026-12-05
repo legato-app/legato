@@ -1936,6 +1936,7 @@ const vi: Record<string, string> = {
   'Your library didn’t change. Try again later, or read Spotify’s page instead.': 'Thư viện của bạn không thay đổi. Hãy thử lại sau, hoặc đọc trang của Spotify thay thế.',
   'Its playlists and likes come in. Nothing goes back to Spotify; YouTube Music’s own direction decides what reaches it.': 'Danh sách phát và lượt thích của tài khoản về đây. Không gì quay lại Spotify; chiều đồng bộ của YouTube Music quyết định những gì đến được đó.',
   'Sync direction is Off: nothing comes in (Settings › Accounts)': 'Chiều đồng bộ đang Tắt: không có gì về đây (Cài đặt › Tài khoản)',
+  'Sync direction is Off: nothing comes in': 'Chiều đồng bộ đang Tắt: không có gì về đây',
   'Exportify, a free open-source tool, reads your lists in a window. If Spotify’s page asks, sign in and accept: everything else happens by itself.': 'Exportify, một công cụ miễn phí và mã nguồn mở, đọc danh sách của bạn trong một cửa sổ. Nếu trang của Spotify yêu cầu, hãy đăng nhập và chấp nhận: mọi việc còn lại tự diễn ra.',
   'Waiting for your lists…': 'Đang chờ danh sách của bạn…',
   'Read Spotify’s page instead': 'Thay vào đó, đọc trang của Spotify',

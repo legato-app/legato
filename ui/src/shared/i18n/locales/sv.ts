@@ -1936,6 +1936,7 @@ const sv: Record<string, string> = {
   'Your library didn’t change. Try again later, or read Spotify’s page instead.': 'Ditt bibliotek ändrades inte. Försök igen senare, eller läs Spotifys sida i stället.',
   'Its playlists and likes come in. Nothing goes back to Spotify; YouTube Music’s own direction decides what reaches it.': 'Dess spellistor och gillningar kommer hit. Inget går tillbaka till Spotify; YouTube Musics egen riktning avgör vad som når dit.',
   'Sync direction is Off: nothing comes in (Settings › Accounts)': 'Synkroniseringsriktningen är Av: inget kommer in (Inställningar › Konton)',
+  'Sync direction is Off: nothing comes in': 'Synkroniseringsriktningen är Av: inget kommer in',
   'Exportify, a free open-source tool, reads your lists in a window. If Spotify’s page asks, sign in and accept: everything else happens by itself.': 'Exportify, ett gratis verktyg med öppen källkod, läser dina listor i ett fönster. Om Spotifys sida frågar loggar du in och godkänner: allt annat sker av sig självt.',
   'Waiting for your lists…': 'Väntar på dina listor…',
   'Read Spotify’s page instead': 'Läs Spotifys sida i stället',

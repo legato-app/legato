@@ -235,7 +235,7 @@ impl AppState {
 
     /// Connect Spotify is a pull: the account's direction has to allow it.
     fn spotify_takes(&self) -> CmdResult<()> {
-        if self.direction("spotify").pulls() { Ok(()) } else { Err("Spotify: sync direction is Off (Settings › Accounts)".into()) }
+        if self.direction("spotify").pulls() { Ok(()) } else { Err("Spotify: sync direction is Off".into()) }
     }
 
     /// Account's sync direction (Settings › Accounts). Keys: "spotify", "youtube:<account key>".

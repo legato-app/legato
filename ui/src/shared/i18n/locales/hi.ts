@@ -1936,6 +1936,7 @@ const hi: Record<string, string> = {
   'Your library didn’t change. Try again later, or read Spotify’s page instead.': 'आपकी लाइब्रेरी नहीं बदली। बाद में फिर कोशिश करें, या इसके बजाय Spotify का पेज पढ़ें।',
   'Its playlists and likes come in. Nothing goes back to Spotify; YouTube Music’s own direction decides what reaches it.': 'इसकी प्लेलिस्ट और पसंद यहाँ आती हैं। Spotify को कुछ वापस नहीं जाता; YouTube Music तक क्या पहुँचे, यह उसकी अपनी दिशा तय करती है।',
   'Sync direction is Off: nothing comes in (Settings › Accounts)': 'सिंक की दिशा बंद है: कुछ नहीं आता (सेटिंग › अकाउंट)',
+  'Sync direction is Off: nothing comes in': 'सिंक की दिशा बंद है: कुछ नहीं आता',
   'Exportify, a free open-source tool, reads your lists in a window. If Spotify’s page asks, sign in and accept: everything else happens by itself.': 'Exportify, एक मुफ़्त ओपन-सोर्स टूल, एक विंडो में आपकी सूचियाँ पढ़ता है। अगर Spotify का पेज कहे, तो साइन इन करें और स्वीकार करें: बाकी सब अपने आप हो जाएगा।',
   'Waiting for your lists…': 'आपकी सूचियों की प्रतीक्षा है…',
   'Read Spotify’s page instead': 'इसके बजाय Spotify का पेज पढ़ें',
