@@ -166,7 +166,7 @@ export function Karaoke() {
   return (
     <div role="dialog" aria-label={tr('Karaoke')} onContextMenu={onMenu(karaokeMenu)} className="fade-in fixed inset-0 z-40 isolate flex flex-col overflow-hidden bg-bg pt-6 text-ink">
       {backdrop && <Backdrop url={backdrop} dim={Math.max(backdropDim, MIN_DIM)} motion={false} />}
-      <RoundButton label={tr('Leave Karaoke (Esc)')} kind="plain" size="md" onClick={closeKaraoke} className="absolute top-4 right-4 z-10">
+      <RoundButton label={tr('Leave Karaoke (Esc)')} kind="plain" size="md" onClick={closeKaraoke} className="absolute end-4 top-4 z-10">
         <X size={22} />
       </RoundButton>
       {!mine || (!('lyrics' in mine) && !mine.error) ? (
@@ -201,7 +201,7 @@ export function Karaoke() {
             <div className="min-w-0 flex-1">
               <SeekBar />
             </div>
-            <TimeText part="total" className="w-10 text-right" />
+            <TimeText part="total" className="w-10 text-end" />
           </div>
           {/* Keys only: no keyboard on the phone. */}
           <p className="text-center text-[0.6875rem] text-ink-3 phone:hidden">{tr('← → move the lyrics · Esc leaves')}</p>

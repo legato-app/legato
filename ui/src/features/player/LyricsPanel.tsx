@@ -1,4 +1,5 @@
 import { ArrowCounterClockwise, CaretLeft, CaretRight, MicrophoneStage, MusicNotesSimple, PencilSimple, Queue, Timer } from '@phosphor-icons/react'
+import { CaretRight as HideCaret } from '../../shared/ui/directional'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useSettings } from '../../app/settings'
@@ -81,7 +82,7 @@ function Synced({ lines: sung, durationMs, fix, onTap }: { lines: Lyrics['lines'
               if (!onTap) seek(l.ms)
               else if (l.text && lyricMs !== undefined) onTap(lyricMs)
             }}
-            className={`block w-full origin-left py-2 text-left text-[1.625rem] leading-tight font-bold tracking-[-0.01em] text-ink transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,0.8,0.2,1)] hover:opacity-90! ${i === at ? 'scale-[1.04]' : ''}`}
+            className={`block w-full origin-left py-2 text-start rtl:origin-right text-[1.625rem] leading-tight font-bold tracking-[-0.01em] text-ink transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,0.8,0.2,1)] hover:opacity-90! ${i === at ? 'scale-[1.04]' : ''}`}
           >
             {!l.text ? (
               <MusicNotesSimple size={26} weight="bold" aria-label={tr('Instrumental')} className={i === at ? 'animate-pulse' : ''} />
@@ -367,7 +368,7 @@ export function LyricsPanel({ onHide, onUpNext, className = CARD, heading }: { o
           </RoundButton>
         )}
         <RoundButton label={tr('Hide lyrics')} kind="plain" size="sm" onClick={onHide}>
-          <CaretRight size={14} />
+          <HideCaret size={14} />
         </RoundButton>
       </div>
       {!mine || (!('lyrics' in mine) && !mine.error) ? (
@@ -396,15 +397,18 @@ export function LyricsPanel({ onHide, onUpNext, className = CARD, heading }: { o
             <div className="flex flex-col gap-2 rounded-xl border border-line bg-raised p-2.5 text-xs">
               <p className="text-ink-2">{tr('Click each line the moment you hear it start. Two lines far apart fix the speed too.')}</p>
               <div className="flex flex-wrap items-center gap-1.5">
-                <RoundButton label={tr('Lyrics earlier')} size="sm" onClick={() => saveFix({ ...fix, offset: fix.offset - NUDGE_MS })}>
-                  <CaretLeft size={13} />
-                </RoundButton>
-                <span className="min-w-20 text-center font-mono tabular-nums">
-                  {fixLabel(fix)}
+                {/* Earlier and later are places in time: left and right in every language. */}
+                <span dir="ltr" className="flex items-center gap-1.5">
+                  <RoundButton label={tr('Lyrics earlier')} size="sm" onClick={() => saveFix({ ...fix, offset: fix.offset - NUDGE_MS })}>
+                    <CaretLeft size={13} />
+                  </RoundButton>
+                  <span className="min-w-20 text-center font-mono tabular-nums">
+                    {fixLabel(fix)}
+                  </span>
+                  <RoundButton label={tr('Lyrics later')} size="sm" onClick={() => saveFix({ ...fix, offset: fix.offset + NUDGE_MS })}>
+                    <CaretRight size={13} />
+                  </RoundButton>
                 </span>
-                <RoundButton label={tr('Lyrics later')} size="sm" onClick={() => saveFix({ ...fix, offset: fix.offset + NUDGE_MS })}>
-                  <CaretRight size={13} />
-                </RoundButton>
                 <span className="flex-1" />
                 <button
                   onClick={() => {
@@ -440,7 +444,7 @@ export function LyricsPanel({ onHide, onUpNext, className = CARD, heading }: { o
             aria-haspopup="menu"
             disabled={looking}
             onClick={(e) => void pickSource(e.currentTarget, l)}
-            className="min-w-0 truncate rounded text-left hover:text-ink hover:underline disabled:cursor-wait"
+            className="min-w-0 truncate rounded text-start hover:text-ink hover:underline disabled:cursor-wait"
           >
             {looking ? tr('Looking for other lyrics…') : l.own ? tr('Lyrics from the song’s own file') : tr('Lyrics: {source}', { source: l.source })}
           </button>

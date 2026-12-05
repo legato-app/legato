@@ -65,7 +65,7 @@ export function CastDialog({ onClose }: { onClose: () => void }) {
           {status && status.volume !== null && (
             <label className="flex items-center gap-2 text-ink-3">
               <SpeakerHigh size={15} />
-              <input type="range" aria-label={tr('Volume')} min={0} max={100} step={1} value={status.volume} onChange={(e) => void setCastVolume(+e.target.value).catch(said)} className="bar w-40" style={barFill(status.volume)} />
+              <input dir="ltr" type="range" aria-label={tr('Volume')} min={0} max={100} step={1} value={status.volume} onChange={(e) => void setCastVolume(+e.target.value).catch(said)} className="bar w-40" style={barFill(status.volume)} />
             </label>
           )}
         </div>
@@ -75,7 +75,7 @@ export function CastDialog({ onClose }: { onClose: () => void }) {
       {devices?.length === 0 && !error && <p className="text-sm text-ink-2">{tr('No speaker found on this network')}</p>}
       <div className="flex flex-col gap-1">
         {devices?.map((d) => (
-          <button key={d.id} disabled={!ready} onClick={() => start(d)} className="rounded-lg px-3 py-2 text-left text-sm hover:bg-raised disabled:opacity-50">
+          <button key={d.id} disabled={!ready} onClick={() => start(d)} className="rounded-lg px-3 py-2 text-start text-sm hover:bg-raised disabled:opacity-50">
             {d.name}
           </button>
         ))}

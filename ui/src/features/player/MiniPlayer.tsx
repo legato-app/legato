@@ -91,7 +91,7 @@ export function MiniPlayer() {
   // The phone never has a card over the lists (the owner's try, 2026-11-06), and on any device a YouTube video shows only in
   // Now Playing or in this card when the mini player is on (the owner, 2026-11-18): else it plays out of sight (miniRule.ts).
   const slot = miniCard({ video, on, phone, full, docked })
-  if (slot === 'hidden') return <VideoSlot hidden className="fixed top-0 left-0 size-0" />
+  if (slot === 'hidden') return <VideoSlot hidden className="fixed start-0 top-0 size-0" />
   if (!now || slot !== 'card') return null
 
   const pos = drag ?? rest
@@ -162,7 +162,7 @@ export function MiniPlayer() {
       <div className="flex items-center gap-3 p-3">
         {!video && <Cover title={now.title} art={track && trackArt(track)} size={44} />}
         <div className="min-w-0 flex-1">
-          <button onClick={() => setFull(true)} className="block max-w-full truncate text-left text-[0.8125rem] font-semibold" title={tr('Open Now Playing')}>
+          <button onClick={() => setFull(true)} className="block max-w-full truncate text-start text-[0.8125rem] font-semibold" title={tr('Open Now Playing')}>
             {now.title}
           </button>
           <ArtistLink now={now} className="block max-w-full truncate text-xs text-ink-2" />

@@ -45,7 +45,7 @@ export function ArtistLine({ now, className = '' }: { now: NowPlaying; className
             {inner}
           </span>
         ) : (
-          <button key={name} type="button" title={tr('Go to artist')} onClick={() => open(name)} className="group flex min-w-0 items-center gap-2.5 text-left hover:text-ink">
+          <button key={name} type="button" title={tr('Go to artist')} onClick={() => open(name)} className="group flex min-w-0 items-center gap-2.5 text-start hover:text-ink">
             {inner}
           </button>
         )

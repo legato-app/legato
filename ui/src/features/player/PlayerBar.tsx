@@ -285,14 +285,15 @@ export function VolumeControl({ big }: { big?: boolean }) {
   const mode = useSettings((s) => s.settings.volume)
   if (mode === 'knob')
     return (
-      <span className="flex items-center gap-1.5 text-ink-3">
+      <span dir="ltr" className="flex items-center gap-1.5 text-ink-3">
         {!big && <SpeakerHigh size={15} />}
         <Knob value={volume} onChange={setVolume} size={big ? 50 : 30} ticks={big} />
       </span>
     )
   const Icon = volume === 0 ? SpeakerSlash : volume < 0.5 ? SpeakerLow : SpeakerHigh
   return (
-    <span className="flex max-w-full min-w-0 items-center gap-1">
+    // A media control, also drawn outside the bar: its sides stay.
+    <span dir="ltr" className="flex max-w-full min-w-0 items-center gap-1">
       <RoundButton label={volume > 0 ? tr('Mute') : tr('Unmute')} kind="plain" size={big ? 'md' : 'sm'} onClick={toggleMute}>
         <Icon key={Icon.displayName} size={big ? 20 : 16} className="icon-in" />
       </RoundButton>

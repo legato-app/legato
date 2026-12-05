@@ -48,7 +48,7 @@ export function CoverScreen() {
   return (
     <div role="dialog" aria-label={tr('Cover display')} onContextMenu={onMenu(coverScreenMenu)} onDoubleClick={closeCoverFull} className={`fade-in fixed inset-0 z-40 isolate grid place-items-center overflow-hidden bg-bg text-ink ${idle ? 'cursor-none' : ''}`}>
       {backdrop && <Backdrop url={backdrop} dim={Math.max(backdropDim, MIN_DIM)} motion={motion && backdropMotion} />}
-      <RoundButton label={tr('Leave the cover display (Esc)')} kind="plain" size="md" onClick={closeCoverFull} className={`absolute top-4 right-4 z-10 transition-opacity duration-500 ${idle ? 'opacity-0 focus-visible:opacity-100' : ''}`}>
+      <RoundButton label={tr('Leave the cover display (Esc)')} kind="plain" size="md" onClick={closeCoverFull} className={`absolute end-4 top-4 z-10 transition-opacity duration-500 ${idle ? 'opacity-0 focus-visible:opacity-100' : ''}`}>
         <X size={22} />
       </RoundButton>
       {coverClock && <Clock />}
@@ -109,7 +109,7 @@ function Clock() {
   }, [])
   const { time, day } = clockText(at, locale())
   return (
-    <div className="absolute top-[4vh] left-[4vw] z-10" style={{ fontSize: CLOCK_SIZE }}>
+    <div className="absolute start-[4vw] top-[4vh] z-10" style={{ fontSize: CLOCK_SIZE }}>
       <p className="leading-none font-light tabular-nums">{time}</p>
       <p className="mt-[1vh] text-ink-2 first-letter:uppercase" style={{ fontSize: 'max(0.85rem, 0.26em)' }}>
         {day}

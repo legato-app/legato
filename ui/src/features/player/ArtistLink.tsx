@@ -12,7 +12,7 @@ export function ArtistLink({ now, className = '' }: { now: NowPlaying; className
     useStore.getState().go({ name: 'artist', artist: primaryArtist(now.artist) })
   }
   return (
-    <button type="button" title={tr('Go to artist')} onClick={open} className={`text-left hover:text-ink hover:underline ${className}`}>
+    <button type="button" title={tr('Go to artist')} onClick={open} className={`text-start hover:text-ink hover:underline ${className}`}>
       {artistName(now.artist)}
     </button>
   )

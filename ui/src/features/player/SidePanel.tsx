@@ -63,7 +63,7 @@ export function SidePanel({ width = 300 }: { width?: number }) {
   const what = panelCard({ here, full, playing, video: now.via === 'youtube', on })
   const stage = what === 'stage'
   // A video not shown (mini player off, or paused) is kept unseen: without a slot it would show as the floating card.
-  const parked = what === 'parked' && <VideoSlot hidden className="fixed top-0 left-0 size-0" />
+  const parked = what === 'parked' && <VideoSlot hidden className="fixed start-0 top-0 size-0" />
   if (!stage && panel === 'none') return parked || null
   const tabs = (
     <span role="tablist" aria-label={tr('Show')} className="flex flex-wrap gap-1.5">

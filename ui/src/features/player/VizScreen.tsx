@@ -43,7 +43,7 @@ export function VizScreen() {
   return (
     <div role="dialog" data-viz-screen aria-label={tr('Visualizer')} onContextMenu={onMenu(vizMenu)} onDoubleClick={closeVizFull} className="fade-in fixed inset-0 z-40 isolate flex flex-col overflow-hidden bg-bg text-ink">
       {backdrop && <Backdrop url={backdrop} dim={Math.max(backdropDim, MIN_DIM)} motion={!calm && backdropMotion} />}
-      <RoundButton label={tr('Leave full screen')} kind="plain" size="md" onClick={closeVizFull} className="absolute top-4 right-4 z-10">
+      <RoundButton label={tr('Leave full screen')} kind="plain" size="md" onClick={closeVizFull} className="absolute end-4 top-4 z-10">
         <X size={22} />
       </RoundButton>
       {look === 'radial' ? (

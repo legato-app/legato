@@ -59,7 +59,7 @@ export function PipScreen() {
           </>
         )}
         {/* Under the cover: the video plays on unseen, at YouTube's minimum size. */}
-        {now.via === 'youtube' && (video ? <VideoSlot pip onClick={toggle} className="rounded-none!" style={{ width: 'min(100cqw, 100cqh * 16 / 9)', aspectRatio: '16 / 9' }} /> : <VideoSlot pip hidden className="absolute top-0 left-0 size-0" />)}
+        {now.via === 'youtube' && (video ? <VideoSlot pip onClick={toggle} className="rounded-none!" style={{ width: 'min(100cqw, 100cqh * 16 / 9)', aspectRatio: '16 / 9' }} /> : <VideoSlot pip hidden className="absolute start-0 top-0 size-0" />)}
     </div>
   )
   // Settings › General › Classic mini player: the picture at YouTube's 200 px on the left, a Winamp-like strip beside.
@@ -88,20 +88,23 @@ export function PipScreen() {
       {picture}
       <SungLine />
       <Line />
-      <div onMouseDown={moveWindow} onDoubleClick={() => void closePip()} className="flex h-11 shrink-0 items-center gap-0.5 pr-1.5 pl-3">
+      <div onMouseDown={moveWindow} onDoubleClick={() => void closePip()} className="flex h-11 shrink-0 items-center gap-0.5 ps-3 pe-1.5">
         <div className="min-w-0 flex-1 leading-tight">
           <p className="truncate text-[0.8125rem] font-medium">{now.title}</p>
           <p className="truncate text-xs text-ink-2">{artistName(now.artist)}</p>
         </div>
-        <RoundButton label={tr('Previous')} kind="plain" size="sm" onClick={() => step(-1)}>
-          <SkipBack size={16} weight="fill" />
-        </RoundButton>
-        <RoundButton label={playing ? tr('Pause') : tr('Play')} kind="primary" size="sm" onClick={toggle}>
-          {playing ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" />}
-        </RoundButton>
-        <RoundButton label={tr('Next')} kind="plain" size="sm" onClick={() => step(1)}>
-          <SkipForward size={16} weight="fill" />
-        </RoundButton>
+        {/* Media controls keep their sides. */}
+        <div dir="ltr" className="flex items-center gap-0.5">
+          <RoundButton label={tr('Previous')} kind="plain" size="sm" onClick={() => step(-1)}>
+            <SkipBack size={16} weight="fill" />
+          </RoundButton>
+          <RoundButton label={playing ? tr('Pause') : tr('Play')} kind="primary" size="sm" onClick={toggle}>
+            {playing ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" />}
+          </RoundButton>
+          <RoundButton label={tr('Next')} kind="plain" size="sm" onClick={() => step(1)}>
+            <SkipForward size={16} weight="fill" />
+          </RoundButton>
+        </div>
         <RoundButton label={tr('Back to the full window (Esc)')} kind="plain" size="sm" onClick={() => void closePip()}>
           <ArrowsIn size={16} />
         </RoundButton>
@@ -113,9 +116,10 @@ export function PipScreen() {
 /** The classic strip's title, scrolling on a loop (still with Animations off or the system's reduced motion). */
 function Marquee({ text }: { text: string }) {
   return (
-    <div onMouseDown={moveWindow} title={text} className="overflow-hidden text-[0.8125rem]/5 font-medium whitespace-nowrap">
-      <span className="marquee-run inline-block pr-8">{text}</span>
-      <span aria-hidden className="marquee-run inline-block pr-8">
+    // The loop runs leftwards: laid out left to right for it to join up.
+    <div dir="ltr" onMouseDown={moveWindow} title={text} className="overflow-hidden text-[0.8125rem]/5 font-medium whitespace-nowrap">
+      <span className="marquee-run inline-block pe-8">{text}</span>
+      <span aria-hidden className="marquee-run inline-block pe-8">
         {text}
       </span>
     </div>

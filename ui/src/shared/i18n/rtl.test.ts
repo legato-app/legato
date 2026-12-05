@@ -5,13 +5,14 @@ import { describe, expect, it } from 'vitest'
 import { arrowStep, isRtl } from './i18n'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
-// The player's own controls (and the visualizers) keep their physical sides, as media controls do in every language.
-const KEPT = [join(ROOT, 'features', 'player'), join(ROOT, 'features', 'viz')]
+// The player bar, the seek bar and the visualizers keep their physical sides, as media controls do in every language.
+const KEPT = [join(ROOT, 'features', 'player', 'PlayerBar.tsx'), join(ROOT, 'features', 'player', 'Progress.tsx'), join(ROOT, 'features', 'viz')]
 
 function tsx(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name)
-    if (statSync(path).isDirectory()) return KEPT.includes(path) ? [] : tsx(path)
+    if (KEPT.includes(path)) return []
+    if (statSync(path).isDirectory()) return tsx(path)
     return /\.tsx$/.test(name) && !/\.test\.tsx$/.test(name) ? [path] : []
   })
 }
@@ -22,8 +23,15 @@ const PHYSICAL = /(?<![\w/.-])(?:[a-z0-9[\]=&>*()_-]+:)*-?(?:(?:ml|mr|pl|pr|left
 // A physical side set from a style: an offset, a margin, a padding, a border or a corner by name, a gradient or text
 // pushed one way.
 const PHYSICAL_STYLE = /\b(?:left|right|(?:margin|padding|border)(?:Left|Right)\w*|border(?:Top|Bottom)(?:Left|Right)Radius)\s*[:,}]|\bto (?:left|right)\b|textAlign: ['"](?:left|right)/
-// Lines that keep a physical side, by file: part of the line, and why it must not mirror.
+// Class names that keep a physical side, by file: part of the line, and why it must not mirror.
+const KEPT_CLASSES: Record<string, string[]> = {
+  // The resize grip sits on whichever corner of the floating card faces the window's middle.
+  'features/player/MiniPlayer.tsx': ['grip.left ?'],
+}
+// Lines that keep a physical side from a style, the same way.
 const KEPT_STYLES: Record<string, string[]> = {
+  // The floating card and its grip, where they were dragged on screen.
+  'features/player/MiniPlayer.tsx': ['left: pos.x', 'left: grip.left'],
   // Placed on a box measured on screen, centred on it or on the side the direction picked in code.
   'features/arrange/ArrangeHeader.tsx': ['left: header.box.left + header.box.width / 2'],
   'features/arrange/ArrangeParts.tsx': ['rightToLeft ? { right:'],
@@ -43,6 +51,26 @@ const KEPT_STYLES: Record<string, string[]> = {
   'features/stats/story/StoryScene.tsx': ['recap-in absolute'],
 }
 
+/** The physical sides `sidesOf` reads on lines no reason keeps, and the kept parts that match no line any more. */
+function physicalSides(kept: Record<string, string[]>, sidesOf: (line: string) => string[]) {
+  const found: string[] = []
+  const unused = new Set(Object.entries(kept).flatMap(([file, parts]) => parts.map((part) => `${file}: ${part}`)))
+  for (const file of tsx(ROOT)) {
+    // ROOT ends with its separator.
+    const name = file.slice(ROOT.length).replaceAll('\\', '/')
+    readFileSync(file, 'utf8')
+      .split('\n')
+      .forEach((line, i) => {
+        const sides = sidesOf(line)
+        if (!sides.length) return
+        const reason = kept[name]?.find((part) => line.includes(part))
+        if (reason) unused.delete(`${name}: ${reason}`)
+        else found.push(...sides.map((side) => `${name}:${i + 1} ${side}`))
+      })
+  }
+  return { found, unused: [...unused] }
+}
+
 describe('right-to-left layout', () => {
   it('only Arabic and Hebrew are written right to left', () => {
     expect(['ar', 'he'].every(isRtl)).toBe(true)
@@ -55,40 +83,19 @@ describe('right-to-left layout', () => {
     expect(keys.map((key) => arrowStep(key, 'ar'))).toEqual(['next', 'back', null])
   })
 
-  it('nothing outside the player sets a physical side from a style, but the lines kept with their reason', () => {
-    const found: string[] = []
-    const unused = new Set(Object.entries(KEPT_STYLES).flatMap(([file, parts]) => parts.map((part) => `${file}: ${part}`)))
-    for (const file of tsx(ROOT)) {
-      // ROOT ends with its separator.
-      const name = file.slice(ROOT.length).replaceAll('\\', '/')
-      readFileSync(file, 'utf8')
-        .split('\n')
-        .forEach((line, i) => {
-          // Comments set nothing.
-          if (/^\s*(\/\/|\/?\*)/.test(line)) return
-          if (!/style|linear-gradient\(/.test(line) || !PHYSICAL_STYLE.test(line)) return
-          const kept = KEPT_STYLES[name]?.find((part) => line.includes(part))
-          if (kept) unused.delete(`${name}: ${kept}`)
-          else found.push(`${name}:${i + 1} ${line.trim().slice(0, 80)}`)
-        })
+  it('nothing sets a physical side from a style, but the lines kept with their reason', () => {
+    const styled = (line: string) => {
+      // Comments set nothing.
+      if (/^\s*(\/\/|\/?\*)/.test(line)) return []
+      return /style|linear-gradient\(/.test(line) && PHYSICAL_STYLE.test(line) ? [line.trim().slice(0, 80)] : []
     }
-    expect(found).toEqual([])
-    expect([...unused]).toEqual([])
+    expect(physicalSides(KEPT_STYLES, styled)).toEqual({ found: [], unused: [] })
   })
 
-  it('the shell and the shared components use logical sides, so `dir` mirrors them', () => {
-    const found: string[] = []
-    for (const file of tsx(ROOT)) {
-      readFileSync(file, 'utf8')
-        .split('\n')
-        .forEach((line, i) => {
-          for (const m of line.matchAll(PHYSICAL)) {
-            // Centered (left-1/2 pulled back by half its width): no side to mirror; start-1/2 would put it off center.
-            if (m[0].endsWith('left-') && line.slice(m.index).startsWith(`${m[0]}1/2`) && line.includes('-translate-x-1/2')) continue
-            found.push(`${file.slice(ROOT.length + 1)}:${i + 1} ${m[0]}`)
-          }
-        })
-    }
-    expect(found).toEqual([])
+  it('class names use logical sides, so `dir` mirrors them, but the lines kept with their reason', () => {
+    // Centered (left-1/2 pulled back by half its width): no side to mirror; start-1/2 would put it off center.
+    const centered = (line: string, side: RegExpExecArray) => side[0].endsWith('left-') && line.slice(side.index).startsWith(`${side[0]}1/2`) && line.includes('-translate-x-1/2')
+    const named = (line: string) => [...line.matchAll(PHYSICAL)].filter((side) => !centered(line, side)).map((side) => side[0])
+    expect(physicalSides(KEPT_CLASSES, named)).toEqual({ found: [], unused: [] })
   })
 })

@@ -54,17 +54,17 @@ import { RoomFloats, RoomPill } from '../rooms/RoomPill'
 import { inRoom, useRoom } from '../rooms/room'
 import { offered } from '../../shared/liteCuts'
 
-/** Seek bar drawn like a tuner dial: ticks, major every 5, accent needle. */
+/** Seek bar drawn like a tuner dial: ticks, major every 5, accent needle. A time axis: left to right in every language. */
 function TunerScale({ value, max, onChange }: { value: number; max: number; onChange: (v: number) => void }) {
   const pct = max ? Math.min(1, value / max) : 0
   return (
-    <div className="relative h-6 w-full">
+    <div dir="ltr" className="relative h-6 w-full">
       <div className="absolute inset-x-0 bottom-0 h-0.5 bg-line" />
-      <div className="absolute bottom-0 left-0 h-0.5 bg-ink" style={{ width: `${pct * 100}%` }} />
+      <div className="absolute start-0 bottom-0 h-0.5 bg-ink" style={{ width: `${pct * 100}%` }} />
       {Array.from({ length: 57 }, (_, i) => (
-        <span key={i} className={`absolute bottom-0.5 w-px ${i % 5 ? 'h-1.5' : 'h-3'} ${i / 56 <= pct ? 'bg-ink-2' : 'bg-ink-4'}`} style={{ left: `${(i / 56) * 100}%` }} />
+        <span key={i} className={`absolute bottom-0.5 w-px ${i % 5 ? 'h-1.5' : 'h-3'} ${i / 56 <= pct ? 'bg-ink-2' : 'bg-ink-4'}`} style={{ insetInlineStart: `${(i / 56) * 100}%` }} />
       ))}
-      <span className="absolute bottom-0 h-6 w-0.5 -translate-x-1/2 rounded-full bg-accent" style={{ left: `${pct * 100}%` }} />
+      <span className="absolute bottom-0 h-6 w-0.5 -translate-x-1/2 rounded-full bg-accent" style={{ insetInlineStart: `${pct * 100}%` }} />
       <input type="range" aria-label={tr('Position')} min={0} max={max || 1} step="any" value={Math.min(value, max)} disabled={!max} onChange={(e) => onChange(+e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" />
     </div>
   )
@@ -194,7 +194,7 @@ function LyricsPeek() {
   const line = l ? peekLine(synced ?? [], l.plain, pos + 200) || (l.instrumental ? `♪ ${tr('Instrumental')}` : '') : ''
   if (!line.trim()) return null
   return (
-    <button onClick={() => useSettings.getState().update({ lyrics: true, upNext: false, editor: false })} title={tr('Lyrics')} className="-mx-2 flex w-fit max-w-full flex-col gap-1 rounded-md p-2 text-left transition hover:bg-raised">
+    <button onClick={() => useSettings.getState().update({ lyrics: true, upNext: false, editor: false })} title={tr('Lyrics')} className="-mx-2 flex w-fit max-w-full flex-col gap-1 rounded-md p-2 text-start transition hover:bg-raised">
       <span className="text-sm font-medium">{tr('Lyrics')}</span>
       <span className="line-clamp-2 text-sm text-ink-2">{line}</span>
     </button>
@@ -209,7 +209,7 @@ function NextLine() {
   })
   if (!next) return null
   return (
-    <button onClick={() => useSettings.getState().update({ upNext: true, lyrics: false, editor: false })} title={tr('Up next')} className="-mx-2 flex w-fit max-w-full flex-col gap-2 rounded-md p-2 text-left transition hover:bg-raised">
+    <button onClick={() => useSettings.getState().update({ upNext: true, lyrics: false, editor: false })} title={tr('Up next')} className="-mx-2 flex w-fit max-w-full flex-col gap-2 rounded-md p-2 text-start transition hover:bg-raised">
       <span className="text-sm font-medium">{tr('Then')}</span>
       <span className="flex min-w-0 items-center gap-3">
         <Cover title={next.album ?? next.title} art={trackArt(next)} size={40} />
@@ -229,7 +229,7 @@ function AlbumLine({ track, album }: { track: LibraryTrack; album: string }) {
     useStore.getState().go({ name: 'album', album, artist: primaryArtist(track.artist) })
   }
   return (
-    <button type="button" title={tr('Go to album')} onClick={open} className="group flex w-fit max-w-full items-center gap-2.5 text-left text-base font-bold hover:text-ink">
+    <button type="button" title={tr('Go to album')} onClick={open} className="group flex w-fit max-w-full items-center gap-2.5 text-start text-base font-bold hover:text-ink">
       <span className="min-w-0 truncate group-hover:underline">{album}</span>
       <Cover title={album} art={trackArt(track)} size={32} className="shadow-[0_2px_10px_var(--shadow)]" />
     </button>
@@ -327,7 +327,7 @@ export function NowPlaying() {
     next: <NextLine />,
   }
   const controls: Record<string, ReactNode> = {
-    room: <RoomPill className="mr-1 max-w-40 phone:hidden" />,
+    room: <RoomPill className="me-1 max-w-40 phone:hidden" />,
     lyrics: <PanelToggle id="lyrics" label={tr('Lyrics')} icon={Quotes} active={panel} />,
     upNext: <PanelToggle id="upNext" label={tr('Up next')} icon={Queue} active={panel} />,
     sound: offered('liveEditor') && <PanelToggle id="editor" label={tr('Sound')} icon={SlidersHorizontal} active={panel} />,
@@ -457,7 +457,7 @@ export function NowPlaying() {
         <div dir="ltr" className="flex items-center gap-3 text-xs text-ink-2">
           <TimeText part="elapsed" className="w-10" />
           <div className="min-w-0 flex-1">{tuner ? <Tuner /> : <SeekBar />}</div>
-          <TimeText part="total" className="w-10 text-right" />
+          <TimeText part="total" className="w-10 text-end" />
         </div>
         {/* Side columns may shrink (small window): the volume bar narrows instead of running into the transport. */}
         {/* Phone layout: the transport on its own row first, the rest under it; no volume (the phone's buttons). */}

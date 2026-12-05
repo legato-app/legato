@@ -45,5 +45,6 @@ export function Transport({ size = 'md', compact = false, mini = false }: { size
       </RoundButton>
     ),
   ].filter(Boolean)
-  return <div className={`flex items-center ${size === 'lg' ? 'gap-5' : 'gap-3'}`}>{buttons}</div>
+  // Media controls keep their sides in every language.
+  return <div dir="ltr" className={`flex items-center ${size === 'lg' ? 'gap-5' : 'gap-3'}`}>{buttons}</div>
 }

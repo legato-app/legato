@@ -1,4 +1,5 @@
-import { CaretRight, ClipboardText, DotsSixVertical, DotsThreeVertical, FloppyDisk, MinusCircle, X } from '@phosphor-icons/react'
+import { ClipboardText, DotsSixVertical, DotsThreeVertical, FloppyDisk, MinusCircle, X } from '@phosphor-icons/react'
+import { CaretRight } from '../../shared/ui/directional'
 import { PlayingMark } from './PlayingMark'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react'
@@ -232,9 +233,9 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
                     move(r.i, n)
                   }}
                   title={movable ? tr('Drag to change the order (Alt+↑ / Alt+↓)') : undefined}
-                  className={`flex h-full w-full items-center gap-3 rounded-lg px-2 text-left ${r.current && !bare ? 'bg-raised' : 'enabled:hover:bg-raised'} ${r.played ? 'opacity-55 hover:opacity-100' : ''} ${movable ? 'cursor-grab active:cursor-grabbing' : ''}`}
+                  className={`flex h-full w-full items-center gap-3 rounded-lg px-2 text-start ${r.current && !bare ? 'bg-raised' : 'enabled:hover:bg-raised'} ${r.played ? 'opacity-55 hover:opacity-100' : ''} ${movable ? 'cursor-grab active:cursor-grabbing' : ''}`}
                 >
-                  {movable && <DotsSixVertical size={12} className="-mr-2 -ml-1.5 shrink-0 text-ink-3 opacity-0 group-hover:opacity-100" />}
+                  {movable && <DotsSixVertical size={12} className="-ms-1.5 -me-2 shrink-0 text-ink-3 opacity-0 group-hover:opacity-100" />}
                   <Cover title={title} art={art} size={44} className={bare ? 'border-0! shadow-[0_4px_14px_var(--shadow)]' : ''} />
                   <span className="min-w-0 flex-1">
                     <span className={`block truncate ${bare && r.current ? 'text-base font-bold' : 'text-sm font-medium'}`}>{title}</span>
@@ -249,7 +250,7 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
                   ) : t && <span className={`shrink-0 text-xs text-ink-3 tabular-nums ${movable ? 'group-hover:invisible' : ''}`}>{formatDuration(t.durationMs)}</span>}
                 </button>
                 {movable && !r.current && (
-                  <RoundButton label={tr('Remove from Up next')} kind="plain" size="xs" className="absolute top-1/2 right-1.5 -translate-y-1/2 opacity-0 group-hover:opacity-100 focus:opacity-100" onClick={() => usePlayer.getState().dequeue(r.i)}>
+                  <RoundButton label={tr('Remove from Up next')} kind="plain" size="xs" className="absolute end-1.5 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 focus:opacity-100" onClick={() => usePlayer.getState().dequeue(r.i)}>
                     <X size={13} />
                   </RoundButton>
                 )}
