@@ -17,7 +17,7 @@ async function slidesOn(today: Date) {
   const { tracks } = answer('library', {}) as { tracks: LibraryTrack[] }
   // Oldest first, as the app hands it out.
   expect(history.every((play, at) => at === 0 || play.startedAt >= history[at - 1].startedAt)).toBe(true)
-  const span = recapSpans(history)[0]
+  const span = recapSpans(history, tracks)[0]
   expect(span).toEqual({ year: today.getFullYear(), month: null })
   return recapSlides(recapOf(history, tracks, span), [{ name: 'Sunday Morning', songs: 9 }]).map((slide) => slide.id)
 }

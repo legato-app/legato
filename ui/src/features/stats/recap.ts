@@ -1,5 +1,5 @@
 import type { LibraryTrack, Play } from '../../shared/api'
-import { statsOf, type Ranked, type Stats } from './stats'
+import { musicPlays, statsOf, type Ranked, type Stats } from './stats'
 
 /** A recap: a whole year, or one of its months (0 = January). */
 export interface RecapSpan {
@@ -22,9 +22,9 @@ export function playsIn(history: Play[], span: RecapSpan): Play[] {
 }
 
 /** Spans with enough listening for a recap, newest first: each year, then its months. */
-export function recapSpans(history: Play[]): RecapSpan[] {
+export function recapSpans(history: Play[], tracks: LibraryTrack[]): RecapSpan[] {
   const heard = new Map<string, number>()
-  for (const p of history) {
+  for (const p of musicPlays(history, tracks)) {
     const d = new Date(p.startedAt * 1000)
     for (const key of [`${d.getFullYear()}`, `${d.getFullYear()}-${d.getMonth()}`]) heard.set(key, (heard.get(key) ?? 0) + p.listenedMs)
   }

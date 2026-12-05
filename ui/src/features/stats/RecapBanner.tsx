@@ -84,7 +84,7 @@ function Soon({ minutes, lit }: { minutes: number; lit: number }) {
 
 /** Stats' way into the recap story. */
 export function RecapBanner(props: Props) {
-  const offer = useMemo(() => recapOffer(props.history), [props.history])
+  const offer = useMemo(() => recapOffer(props.history, props.tracks), [props.history, props.tracks])
   if (offer.state === 'none') return null
   if (offer.state === 'soon') return <Soon minutes={offer.minutes} lit={offer.lit} />
   return <Ready {...props} spans={offer.spans} />

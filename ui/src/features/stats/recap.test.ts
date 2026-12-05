@@ -18,11 +18,20 @@ describe('recap', () => {
 
   it('offers years and months with an hour of music, newest first', () => {
     const history = [play(3, 11, 30, 12, 2025), play(3, 11, 31, 12, 2025), play(1, 8, 1), play(1, 9, 2), play(1, 9, 3)]
-    expect(recapSpans(history)).toEqual([
+    expect(recapSpans(history, tracks)).toEqual([
       { year: 2026, month: null },
       { year: 2026, month: 9 },
       { year: 2025, month: null },
       { year: 2025, month: 11 },
+    ])
+  })
+
+  it('makes no recap of a month of audiobooks', () => {
+    const book: LibraryTrack = { ...t(4, 'Chapter 1', 'Author'), audiobook: true, musicness: 'notMusic' }
+    const history = [play(4, 8, 1), play(4, 8, 2), play(4, 8, 3), play(1, 9, 1), play(1, 9, 2)]
+    expect(recapSpans(history, [...tracks, book])).toEqual([
+      { year: 2026, month: null },
+      { year: 2026, month: 9 },
     ])
   })
 

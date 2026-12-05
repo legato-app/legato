@@ -94,6 +94,12 @@ function buckets(period: Period, from: number, first: number, now: Date): number
   return starts
 }
 
+/** The plays that count as music: an audiobook's don't. */
+export function musicPlays(history: Play[], tracks: LibraryTrack[]): Play[] {
+  const books = new Set(tracks.filter(leftMusic).map((track) => track.id))
+  return books.size ? history.filter((play) => !books.has(play.trackId)) : history
+}
+
 /** Listening stats of a period from the whole play history (oldest first) and the library. `range`: these dates instead
  *  ([from, to) in ms, a recap's month or year); the period then shapes the timeline only. */
 export function statsOf(history: Play[], tracks: LibraryTrack[], period: Period, now = new Date(), range?: [number, number]): Stats {
@@ -110,12 +116,11 @@ export function statsOf(history: Play[], tracks: LibraryTrack[], period: Period,
   let ms = 0
   let listens = 0
   const kept: Play[] = []
-  for (const p of history) {
+  // Audiobooks aren't listening to music: out of every number.
+  for (const p of musicPlays(history, tracks)) {
     const at = p.startedAt * 1000
     if (at >= to) continue
     const t = byId.get(p.trackId)
-    // Audiobooks aren't listening to music: out of every number.
-    if (leftMusic(t)) continue
     if (at < from) {
       if (t && p.listenedMs > 0) seenBefore.add(primaryArtist(t.artist))
       continue
