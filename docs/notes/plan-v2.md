@@ -2118,7 +2118,10 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
 - [ ] `S` For the owner to choose: songs Shuffle draws go first, as one block, ahead of what is left past the 30 replaced, not mixed with it (`shuffleRedraw.ts:37`).
 - [ ] `S` Exportify guide: two columns may leave its pictures too small on a phone, look at 375 px (`ExportifyGuide.tsx:11`).
 - [ ] `S` Share with a password, on a real phone: one key derivation per pause in typing (`SharePanel.tsx:94`); the keyboard may learn the password typed in clear (`SharePanel.tsx:148`).
-- [ ] `S` Radial ring on a computer: it now comes on a smaller panel too (stage plus strip 320, not 330 with the strip shown), look at it there (`vizDraw.ts:152`).
+- [x] `S` Radial ring on a computer: it now comes on a smaller panel too (stage plus strip 320, not 330 with the strip shown), look at it there (`vizDraw.ts:152`).
+      2026-12-05, website demo, 960 wide with Up next open: at 622 high (stage 320) the ring is there, inside the stage,
+      round its smaller cover; at 621 (stage 255 plus strip 64) the bars are. One switch each way, no flicker. Also seen
+      at 960×600 and 1280×800 without a panel. Not seen: the ring moving (the demo is silent), the app, text zoom.
 - [ ] `S` Music and Downloads counts: a folder sent to a network share that hangs holds `read_dir` past the 5 s, the rows come late, the window stays free (`local.rs:137`).
 - [x] `S` A sign that the sleep timer runs, where the player shows without the bar's moon (the owner, 2026-12-04).
       Done 2026-12-04: the moon and the time left in Now Playing (phone and PC) and the phone's mini player
