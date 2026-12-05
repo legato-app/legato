@@ -5,7 +5,7 @@
 use anyhow::{Result, bail, ensure};
 use base64::Engine;
 use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
-use image::{GenericImageView, ImageFormat, ImageReader, Limits, codecs::jpeg::JpegEncoder, imageops::FilterType};
+use image::{DynamicImage, GenericImageView, ImageDecoder, ImageFormat, ImageReader, Limits, codecs::jpeg::JpegEncoder, imageops::FilterType};
 use serde_json::Value;
 use std::borrow::Cow;
 use std::hash::{Hash, Hasher};
@@ -63,7 +63,8 @@ pub fn pack(theme: &Value, picture: Option<&[u8]>) -> Result<String> {
 }
 
 /// Theme (+ its picture) → the small file: `SMALL`, the length of what follows (u32, little-endian), the theme's compact
-/// JSON under zlib, then the picture's bytes (an opaque PNG as a JPEG when that is smaller, scaled down past `SHOWN_SIDE`).
+/// JSON under zlib, then the picture's bytes (an opaque PNG as a JPEG when that is smaller; either scaled down past
+/// `SHOWN_SIDE`, see `slimmed`).
 pub fn pack_small(theme: &Value, picture: Option<&[u8]>) -> Result<Vec<u8>> {
     let mut bare = theme.clone();
     bare.as_object_mut().ok_or_else(|| anyhow::anyhow!("Not a theme"))?.remove("backgroundData");
@@ -84,30 +85,70 @@ const MAX_SIDE: u32 = 8192;
 /// A background longer than this on a side is scaled down to it: as wide as a 1440p window.
 const SHOWN_SIDE: u32 = 2560;
 
-/// The picture at its smallest without losing what a window shows: an opaque PNG as a JPEG, no longer than `SHOWN_SIDE`,
-/// when smaller. A `tiled` one keeps its size: it repeats at it. A video, a GIF, an animated, see-through or
-/// color-profiled PNG, one past `MAX_SIDE`, or anything that doesn't decode stays as it is.
+/// The picture at its smallest without losing what a window shows, kept only when smaller: an opaque PNG as a JPEG, and
+/// either one no longer than `SHOWN_SIDE`. A `tiled` one keeps its size: it repeats at it. Anything else, past
+/// `MAX_SIDE` or that doesn't decode stays as it is.
 fn slimmed(picture: &[u8], tiled: bool) -> Cow<'_, [u8]> {
-    // `acTL`: an animated PNG, of which a JPEG would keep the first frame only. `iCCP`: a color profile the JPEG would lose.
-    if image_ext(picture) != Some("png") || picture.windows(4).any(|chunk| chunk == b"acTL" || chunk == b"iCCP") {
-        return picture.into();
+    let smaller = match image_ext(picture) {
+        Some("png") => png_as_jpeg(picture, tiled),
+        Some("jpg") if !tiled => long_jpeg_scaled(picture),
+        _ => None,
+    };
+    match smaller {
+        Some(jpeg) if jpeg.len() < picture.len() => jpeg.into(),
+        _ => picture.into(),
     }
-    // Bounds on what a small file can unfold to: the sides here, the memory by the reader's defaults.
-    let mut reader = ImageReader::with_format(Cursor::new(picture), ImageFormat::Png);
+}
+
+/// None for an animated, see-through or color-profiled PNG.
+fn png_as_jpeg(picture: &[u8], tiled: bool) -> Option<Vec<u8>> {
+    // `acTL`: an animated PNG, of which a JPEG would keep the first frame only. `iCCP`: a color profile the JPEG would lose.
+    if picture.windows(4).any(|chunk| chunk == b"acTL" || chunk == b"iCCP") {
+        return None;
+    }
+    let decoded = bounded_reader(picture, ImageFormat::Png).decode().ok()?;
+    if decoded.color().has_alpha() && decoded.pixels().any(|(_, _, pixel)| pixel[3] != u8::MAX) {
+        return None;
+    }
+    let too_long = !tiled && decoded.width().max(decoded.height()) > SHOWN_SIDE;
+    jpeg_of(if too_long { scaled_to_shown(decoded) } else { decoded })
+}
+
+/// A JPEG longer than `SHOWN_SIDE`, scaled down and turned as its EXIF says (the new one carries none). None for a
+/// shorter one (never encoded twice for nothing) or a color-profiled one.
+fn long_jpeg_scaled(picture: &[u8]) -> Option<Vec<u8>> {
+    // The segment that holds a color profile, which the new JPEG would lose.
+    if picture.windows(12).any(|bytes| bytes == b"ICC_PROFILE\0") {
+        return None;
+    }
+    let mut decoder = bounded_reader(picture, ImageFormat::Jpeg).into_decoder().ok()?;
+    let (width, height) = decoder.dimensions();
+    if width.max(height) <= SHOWN_SIDE {
+        return None;
+    }
+    let orientation = decoder.orientation().ok()?;
+    let mut decoded = DynamicImage::from_decoder(decoder).ok()?;
+    decoded.apply_orientation(orientation);
+    jpeg_of(scaled_to_shown(decoded))
+}
+
+/// Bounds on what a picture can unfold to: the sides here, the memory by the reader's defaults.
+fn bounded_reader(picture: &[u8], format: ImageFormat) -> ImageReader<Cursor<&[u8]>> {
+    let mut reader = ImageReader::with_format(Cursor::new(picture), format);
     let mut limits = Limits::default();
     (limits.max_image_width, limits.max_image_height) = (Some(MAX_SIDE), Some(MAX_SIDE));
     reader.limits(limits);
-    let Ok(decoded) = reader.decode() else { return picture.into() };
-    if decoded.color().has_alpha() && decoded.pixels().any(|(_, _, pixel)| pixel[3] != u8::MAX) {
-        return picture.into();
-    }
-    let too_long = !tiled && decoded.width().max(decoded.height()) > SHOWN_SIDE;
-    let decoded = if too_long { decoded.resize(SHOWN_SIDE, SHOWN_SIDE, FilterType::Lanczos3) } else { decoded };
+    reader
+}
+
+fn scaled_to_shown(picture: DynamicImage) -> DynamicImage {
+    picture.resize(SHOWN_SIDE, SHOWN_SIDE, FilterType::Lanczos3)
+}
+
+fn jpeg_of(picture: DynamicImage) -> Option<Vec<u8>> {
     let mut jpeg = Vec::new();
-    match JpegEncoder::new_with_quality(&mut jpeg, JPEG_QUALITY).encode_image(&decoded.into_rgb8()) {
-        Ok(()) if jpeg.len() < picture.len() => jpeg.into(),
-        _ => picture.into(),
-    }
+    JpegEncoder::new_with_quality(&mut jpeg, JPEG_QUALITY).encode_image(&picture.into_rgb8()).ok()?;
+    Some(jpeg)
 }
 
 /// Either kind of theme file → theme JSON (still to be checked by the interface) and its picture, if any.
@@ -228,7 +269,7 @@ mod tests {
         // The same with a color profile, a real chunk after the header: not a byte changed.
         let mut encoder = ZlibEncoder::new(Vec::new(), Compression::best());
         encoder.write_all(b"a profile").unwrap();
-        let chunk = [&b"iCCPicc  "[..], &encoder.finish().unwrap()].concat();
+        let chunk = [&b"iCCPicc\0\0"[..], &encoder.finish().unwrap()].concat();
         let mut crc = flate2::Crc::new();
         crc.update(&chunk);
         // 8 bytes of signature, 25 of header chunk.
@@ -243,13 +284,18 @@ mod tests {
         assert_eq!(unpack(&pack(&json!({}), Some(&opaque)).unwrap()).unwrap().1, Some(opaque));
     }
 
-    /// A PNG of `width` x 64 that packs badly, one pixel's alpha as given.
-    fn wide_png(width: u32, alpha: u8) -> Vec<u8> {
+    /// A picture of `width` x 64 that packs badly.
+    fn wide_pixels(width: u32) -> image::RgbaImage {
         let mut noise = 7u32;
-        let mut pixels = image::RgbaImage::from_fn(width, 64, |x, y| {
+        image::RgbaImage::from_fn(width, 64, |x, y| {
             noise = noise.wrapping_mul(1_103_515_245).wrapping_add(12_345);
             image::Rgba([x as u8, y as u8, (noise >> 16) as u8, 255])
-        });
+        })
+    }
+
+    /// The same as a PNG, one pixel's alpha as given.
+    fn wide_png(width: u32, alpha: u8) -> Vec<u8> {
+        let mut pixels = wide_pixels(width);
         pixels.put_pixel(3, 3, image::Rgba([0, 0, 0, alpha]));
         let mut bytes = Vec::new();
         pixels.write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png).unwrap();
@@ -268,6 +314,40 @@ mod tests {
         assert_eq!(image::load_from_memory(&tiled).unwrap().width(), 3000);
         let see_through = wide_png(3000, 254);
         assert_eq!(carried(json!({}), &see_through), see_through);
+    }
+
+    /// The same as a JPEG, with one marker segment put right after its start when given.
+    fn wide_jpeg(width: u32, segment: Option<(u8, &[u8])>) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        JpegEncoder::new_with_quality(&mut bytes, 100).encode_image(&image::DynamicImage::from(wide_pixels(width)).into_rgb8()).unwrap();
+        if let Some((marker, payload)) = segment {
+            let length = (payload.len() as u16 + 2).to_be_bytes();
+            bytes.splice(2..2, [&[0xFF, marker][..], &length, payload].concat());
+        }
+        bytes
+    }
+
+    #[test]
+    fn a_long_jpeg_is_scaled_down_and_turned_as_its_exif_says() {
+        let carried = |theme: Value, picture: &[u8]| unpack_bytes(&pack_small(&theme, Some(picture)).unwrap()).unwrap().1.unwrap();
+        let sides = |picture: &[u8]| {
+            let decoded = image::load_from_memory(picture).unwrap();
+            (decoded.width(), decoded.height())
+        };
+        let long = wide_jpeg(3000, None);
+        let scaled = carried(json!({}), &long);
+        assert_eq!((image_ext(&scaled), sides(&scaled)), (Some("jpg"), (SHOWN_SIDE, 55)));
+        assert!(scaled.len() < long.len(), "{} against {}", scaled.len(), long.len());
+        // EXIF orientation 6 (a quarter turn): "Exif", a TIFF header, one tag.
+        let exif = b"Exif\0\0MM\0\x2a\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0";
+        assert_eq!(sides(&carried(json!({}), &wide_jpeg(3000, Some((0xE1, exif))))), (55, SHOWN_SIDE));
+        // Not a byte changed: a color-profiled one, a tiled one, one no longer than a window.
+        let profiled = wide_jpeg(3000, Some((0xE2, b"ICC_PROFILE\0\x01\x01a profile")));
+        assert!(image::load_from_memory(&profiled).is_ok());
+        assert_eq!(carried(json!({}), &profiled), profiled);
+        assert_eq!(carried(json!({ "background": { "fit": "tile" } }), &long), long);
+        let short = wide_jpeg(SHOWN_SIDE, None);
+        assert_eq!(carried(json!({}), &short), short);
     }
 
     #[test]
