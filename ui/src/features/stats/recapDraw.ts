@@ -1,16 +1,14 @@
-import type { LibraryTrack } from '../../shared/api'
-import { trackArt } from '../../shared/art'
+import { isRtl, lang } from '../../shared/i18n/i18n'
 import { LOGO_MARK } from '../../shared/ui/logoMark'
 import { hue, type Rgb } from '../player/ambient'
 import { wrapText } from '../share/shareCard'
 import { RECAP_ASSETS } from './recapAssets'
-import { balancedLines, CARD_SIZES, rowLists, rowsThatFit, titleFit, type CardShape } from './recapCardLayout'
+import { balancedLines, CARD_SIZES, mirrored, PICTURE, rowLists, rowsThatFit, sceneRoom, titleFit, type CardShape, type Foot, type Mirror } from './recapCardLayout'
+import { paintCardScene, type CardLook } from './recapCardObjects'
 import { rowTitle, type RecapCard, type RecapRow } from './recapCards'
+import { cover, picture } from './recapImages'
 import type { Pool, RecapPalette } from './recapPalette'
 import { keepPairs } from './recapPoster'
-
-/** A recap picture: a phone's story, 9:16, or a square. */
-export const PICTURE: Record<CardShape, { width: number; height: number }> = { story: { width: 1080, height: 1920 }, square: { width: 1080, height: 1080 } }
 
 /** A card's background, top and bottom: the cover's hue, deep enough for white text (4.5:1 at the top); blue-grey
  *  without a cover or for a grey one. */
@@ -19,25 +17,6 @@ export function cardColors(rgb: Rgb | null): [string, string] {
   const [h, s] = hue(rgb)
   const sat = Math.round(Math.min(70, Math.max(40, s * 100)))
   return [`hsl(${Math.round(h)} ${sat}% 26%)`, `hsl(${Math.round(h)} ${sat}% 9%)`]
-}
-
-/** A picture the canvas may read back (the art scheme answers with CORS), or null. */
-const picture = (src: string) =>
-  new Promise<HTMLImageElement | null>((done) => {
-    const image = new Image()
-    image.crossOrigin = 'anonymous'
-    image.onload = () => done(image)
-    image.onerror = () => done(null)
-    image.src = src
-  })
-
-/** A song's cover: the first of its pictures that loads. */
-async function cover(t: LibraryTrack | undefined): Promise<HTMLImageElement | null> {
-  for (const src of t ? trackArt(t) : []) {
-    const image = await picture(src)
-    if (image) return image
-  }
-  return null
 }
 
 /** One line of the current font, cut with an ellipsis. */
@@ -145,7 +124,7 @@ export async function drawCard(card: RecapCard, colors: [string, string], font: 
   return c
 }
 
-// The recap story's cards. The objects of each scene are not drawn yet (plan slice 8).
+// The recap story's cards: their words here, their objects in recapCardObjects.ts.
 
 const POSTER_FONT = "'Roboto Variable', Roboto, sans-serif"
 const MONO_FONT = "'Geist Mono Variable', ui-monospace, monospace"
@@ -156,11 +135,14 @@ interface CardPen {
   sizes: (typeof CARD_SIZES)[CardShape]
   /** The theme's family: every text but the poster title and the monospaced ones. */
   font: string
+  /** The reading side: every x below is reckoned left to right and goes through it. */
+  side: Mirror
 }
 
-function setType({ g }: CardPen, weight: number, size: number, family: string, tracking = 0) {
+function setType({ g, side }: CardPen, weight: number, size: number, family: string, tracking = 0) {
   g.font = `${weight} ${size}px ${family}`
-  g.letterSpacing = `${size * tracking}px`
+  // Arabic and Hebrew are never tracked: spaced letters come apart.
+  g.letterSpacing = `${side.rtl ? 0 : size * tracking}px`
 }
 
 /** One pool of light: a disc fading out round its middle. */
@@ -188,19 +170,19 @@ async function paintField(pen: CardPen) {
 }
 
 /** A paragraph from `top` down, `leading` × `size` a line. Where it ends. */
-function paintLines({ g }: CardPen, lines: string[], x: number, top: number, size: number, leading: number): number {
-  lines.forEach((line, at) => g.fillText(line, x, top + at * size * leading))
+function paintLines({ g, side }: CardPen, lines: string[], x: number, top: number, size: number, leading: number): number {
+  lines.forEach((line, at) => g.fillText(line, side.point(x), top + at * size * leading))
   return top + lines.length * size * leading
 }
 
 /** The span, kicker, poster title and line under it. The title shrinks so the whole ends by `limit`. Where it ends. */
 function paintCopy(pen: CardPen, card: RecapCard, label: string, limit: number): number {
-  const { g, palette, sizes, font } = pen
+  const { g, palette, sizes, font, side } = pen
   const { pad, copyWidth, gap } = sizes
   const measure = (s: string) => g.measureText(s).width
   g.fillStyle = palette.secondText
   setType(pen, 500, sizes.span, MONO_FONT, 0.04)
-  g.fillText(fitLine(g, label.toLocaleUpperCase(), g.canvas.width - 2 * pad), pad, pad)
+  g.fillText(fitLine(g, label.toLocaleUpperCase(), copyWidth), side.point(pad), pad)
 
   setType(pen, 700, sizes.kicker, font, 0.08)
   const kickerBottom = paintLines(pen, wrapText(card.kicker.toLocaleUpperCase(), copyWidth, 2, measure), pad, sizes.copyTop, sizes.kicker, 1.33)
@@ -212,7 +194,9 @@ function paintCopy(pen: CardPen, card: RecapCard, label: string, limit: number):
   // Durations are the titles of these two.
   const title = card.scene === 'time' || card.scene === 'share' ? keepPairs(card.title) : card.title
   const titleTop = kickerBottom + gap
-  const fit = titleFit(title, sizes.titleCap, copyWidth, card.scene === 'clock' ? 3 : 2, sizes.sub)
+  // The hour is a sentence: three lines, set smaller.
+  const long = card.scene === 'clock'
+  const fit = titleFit(title, long ? sizes.longTitleCap : sizes.titleCap, copyWidth, long ? 3 : 2, sizes.sub)
   let { size, lines: most } = fit
   const widestWord = () => Math.max(...title.split(' ').map(measure))
   const wrap = () => (setType(pen, 900, size, POSTER_FONT, -0.04), balancedLines(title, copyWidth, most, measure))
@@ -239,10 +223,10 @@ function paintCopy(pen: CardPen, card: RecapCard, label: string, limit: number):
 
 /** The mark and the name, at the bottom. */
 function paintBrand(pen: CardPen) {
-  const { g, palette, sizes, font } = pen
+  const { g, palette, sizes, font, side } = pen
   const top = g.canvas.height - sizes.pad - sizes.logo
   g.save()
-  g.translate(sizes.pad, top)
+  g.translate(side.left(sizes.pad, sizes.logo), top)
   g.scale(sizes.logo / LOGO_MARK.side, sizes.logo / LOGO_MARK.side)
   g.fillStyle = LOGO_MARK.blue
   g.beginPath()
@@ -254,23 +238,23 @@ function paintBrand(pen: CardPen) {
   g.fillStyle = palette.text
   setType(pen, 700, sizes.brand, font)
   g.textBaseline = 'middle'
-  g.fillText('Legato', sizes.pad + sizes.logo * 1.4, top + sizes.logo / 2)
+  g.fillText('Legato', side.point(sizes.pad + sizes.logo * 1.4), top + sizes.logo / 2)
   g.textBaseline = 'top'
 }
 
 /** A row: rank, cover (a disc for an artist), up to two lines of name with the line under it, a value at the end. */
-async function paintRow(pen: CardPen, row: RecapRow, x: number, top: number, width: number) {
-  const { g, palette, sizes, font } = pen
-  const middle = top + sizes.row / 2
+async function paintRow(pen: CardPen, row: RecapRow, x: number, top: number, width: number, height: number) {
+  const { g, palette, sizes, font, side } = pen
+  const middle = top + height / 2
   let left = x
   if (row.rank) {
     g.fillStyle = palette.secondText
     setType(pen, 500, sizes.rowValue, MONO_FONT)
     g.textBaseline = 'middle'
-    g.fillText(String(row.rank), left, middle)
+    g.fillText(String(row.rank), side.point(left), middle)
     left += sizes.rowValue + sizes.rowGap
   }
-  square(g, await cover(row.track), left, middle - sizes.rowCover / 2, sizes.rowCover, row.round ? sizes.rowCover / 2 : 9, `${palette.text}1f`)
+  square(g, await cover(row.track), side.left(left, sizes.rowCover), middle - sizes.rowCover / 2, sizes.rowCover, row.round ? sizes.rowCover / 2 : 9, `${palette.text}1f`)
   left += sizes.rowCover + sizes.rowGap
 
   let right = x + width
@@ -278,16 +262,18 @@ async function paintRow(pen: CardPen, row: RecapRow, x: number, top: number, wid
     g.fillStyle = palette.secondText
     setType(pen, 500, sizes.rowValue, MONO_FONT)
     g.textBaseline = 'middle'
-    g.textAlign = 'right'
-    g.fillText(row.value, right, middle)
+    g.textAlign = 'end'
+    g.fillText(row.value, side.point(right), middle)
     right -= g.measureText(row.value).width + sizes.rowGap
-    g.textAlign = 'left'
+    g.textAlign = 'start'
   }
   g.textBaseline = 'top'
 
-  // Two lines before a name is cut; smaller then when a line stands under them, so rows don't touch.
+  // Two lines before a name is cut; smaller then when a line stands under them, so rows don't touch. A low row has no
+  // room for both: its name stays on one line.
   let nameSize = sizes.rowName
-  const wrap = () => (setType(pen, 700, nameSize, font), wrapText(row.title, right - left, 2, (s) => g.measureText(s).width))
+  const nameLines = row.sub && height < sizes.row ? 1 : 2
+  const wrap = () => (setType(pen, 700, nameSize, font), wrapText(row.title, right - left, nameLines, (s) => g.measureText(s).width))
   let name = wrap()
   if (name.length > 1 && row.sub) {
     nameSize *= 0.85
@@ -295,7 +281,7 @@ async function paintRow(pen: CardPen, row: RecapRow, x: number, top: number, wid
   }
   // The line under a one-line name may take two.
   setType(pen, 500, sizes.rowLine, font)
-  const sub = row.sub ? wrapText(row.sub, right - left, name.length > 1 ? 1 : 2, (s) => g.measureText(s).width) : []
+  const sub = row.sub ? wrapText(row.sub, right - left, name.length > 1 || nameLines === 1 ? 1 : 2, (s) => g.measureText(s).width) : []
   const wordsHeight = name.length * nameSize * 1.15 + sub.length * sizes.rowLine * 1.25
   setType(pen, 700, nameSize, font)
   g.fillStyle = palette.text
@@ -307,37 +293,44 @@ async function paintRow(pen: CardPen, row: RecapRow, x: number, top: number, wid
 
 /** The numbers side by side, each over what it counts. */
 function paintFigures(pen: CardPen, figures: NonNullable<RecapCard['figures']>, top: number) {
-  const { g, palette, sizes, font } = pen
+  const { g, palette, sizes, font, side } = pen
   const room = (g.canvas.width - 2 * sizes.pad - (figures.length - 1) * sizes.figureGap) / figures.length
   let x = sizes.pad
   for (const figure of figures) {
     g.fillStyle = palette.text
     setType(pen, 700, sizes.figure, font)
     const value = fitLine(g, figure.value, room)
-    g.fillText(value, x, top)
+    g.fillText(value, side.point(x), top)
     const valueWidth = g.measureText(value).width
     g.fillStyle = palette.secondText
     setType(pen, 500, sizes.figureLabel, font)
     const label = fitLine(g, figure.label, room)
-    g.fillText(label, x, top + sizes.figure * 1.2)
+    g.fillText(label, side.point(x), top + sizes.figure * 1.2)
     x += Math.max(valueWidth, g.measureText(label).width) + sizes.figureGap
   }
+  return x - sizes.figureGap
 }
 
-/** Rows and figures, standing on `bottom`: only as many rows as fit under `top`, never a cut one. */
-async function paintFoot(pen: CardPen, card: RecapCard, top: number, bottom: number) {
+/**
+ * Rows and figures, standing on `bottom`: only as many rows as fit under `top`, never a cut one. Where they start and
+ * how far right they reach.
+ */
+async function paintFoot(pen: CardPen, card: RecapCard, top: number, bottom: number): Promise<Foot> {
   const { g, sizes } = pen
+  const taken: Foot = { top: bottom, right: sizes.pad }
   let foot = bottom
   if (card.figures) {
     foot -= sizes.figure * 1.2 + sizes.figureLabel * 1.3
-    paintFigures(pen, card.figures, foot)
+    taken.top = foot
+    taken.right = paintFigures(pen, card.figures, foot)
     foot -= sizes.footGap
   }
   const lists = rowLists(card.rows ?? [])
-  if (!lists.length) return
+  if (!lists.length) return taken
   const columns = Math.min(sizes.listColumns, lists.length)
   const stacked = lists.length / columns
-  const each = rowsThatFit(top + sizes.gap, foot, sizes.row * stacked, sizes.rows)
+  const rowHeight = stacked > 1 ? sizes.stackedRow : sizes.row
+  const each = rowsThatFit(top + sizes.gap, foot, rowHeight * stacked, sizes.rows)
   const full = g.canvas.width - 2 * sizes.pad
   // Side by side, the ranked list is the wider: its rows hold a rank and a value too.
   const widths = columns === 2 ? [(full - sizes.rowGap) * 0.58, (full - sizes.rowGap) * 0.42] : [sizes.listWidth]
@@ -347,30 +340,41 @@ async function paintFoot(pen: CardPen, card: RecapCard, top: number, bottom: num
     // The first of two stacked lists stands over the second.
     const under = columns === 1 ? lists.slice(at + 1).reduce((rows, next) => rows + Math.min(each, next.length), 0) : 0
     const shown = list.slice(0, each)
-    const listTop = foot - (under + shown.length) * sizes.row
-    for (const [place, row] of shown.entries()) await paintRow(pen, row, x, listTop + place * sizes.row, widths[column])
+    const listTop = foot - (under + shown.length) * rowHeight
+    if (shown.length) {
+      taken.top = Math.min(taken.top, listTop)
+      taken.right = Math.max(taken.right, x + widths[column])
+    }
+    for (const [place, row] of shown.entries()) await paintRow(pen, row, x, listTop + place * rowHeight, widths[column], rowHeight)
   }
+  return taken
 }
 
 /**
  * A slide of the story as a card to share, in one of the two shapes: the field, its words at the top, rows and figures
- * at the foot, the mark. `label`: "Your 2026 in music"; `font`: the theme's family.
+ * at the foot, the mark, and its objects where the words leave room. `label`: "Your 2026 in music"; `font`: the
+ * theme's family.
  */
-export async function drawStoryCard(card: RecapCard, palette: RecapPalette, shape: CardShape, font: string, label: string): Promise<HTMLCanvasElement> {
+export async function drawStoryCard(card: RecapCard, look: CardLook, shape: CardShape, font: string, label: string): Promise<HTMLCanvasElement> {
   const canvas = document.createElement('canvas')
   Object.assign(canvas, PICTURE[shape])
   const g = canvas.getContext('2d')
   if (!g) throw new Error('No canvas')
-  const pen: CardPen = { g, palette, sizes: CARD_SIZES[shape], font }
+  const side = mirrored(isRtl(lang()), canvas.width)
+  g.direction = side.rtl ? 'rtl' : 'ltr'
+  const pen: CardPen = { g, palette: look.palette, sizes: CARD_SIZES[shape], font, side }
   const { sizes } = pen
   await Promise.all([document.fonts.load(`900 100px ${POSTER_FONT}`), document.fonts.load(`500 28px ${MONO_FONT}`), document.fonts.load(`700 36px ${font}`)])
   await paintField(pen)
+  g.textAlign = 'start'
   g.textBaseline = 'top'
   const footBottom = canvas.height - sizes.pad - sizes.logo - sizes.footGap
   // What the title must leave under it: the figures, or two rows.
   const kept = card.figures ? sizes.figure * 1.2 + sizes.figureLabel * 1.3 + sizes.gap : card.rows?.length ? 2 * sizes.row + sizes.gap : 0
   const copyBottom = paintCopy(pen, card, label, footBottom - kept)
   paintBrand(pen)
-  await paintFoot(pen, card, copyBottom, footBottom)
+  const foot = await paintFoot(pen, card, copyBottom, footBottom)
+  const room = sceneRoom(shape, copyBottom, foot)
+  await paintCardScene(g, card, { ...room, x: side.left(room.x, room.width) }, look, side.rtl)
   return canvas
 }

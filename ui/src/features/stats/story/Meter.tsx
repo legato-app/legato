@@ -2,10 +2,7 @@ import { tr } from '../../../shared/i18n/i18n'
 import type { RecapCard } from '../recapCards'
 import { hours } from '../stats'
 import { cellDelay, enterAfter, litCells } from './lights'
-import { METER } from './scenes'
-
-/** An unlit cell of the display, on its black. */
-export const CELL_OFF = '#262626'
+import { CELL_OFF, METER } from './scenes'
 
 /** The glow of a lit cell: static. */
 export const glow = (color: string) => ({ background: color, boxShadow: `0 0 8px color-mix(in srgb, ${color} 55%, transparent)` })
@@ -18,7 +15,7 @@ export function Meter({ meter, rows, color }: { meter: NonNullable<RecapCard['me
   const cell = `${(METER.cells - (rows - 1) * METER.cellGap) / rows}cqw`
   const rowGap = `${METER.cellGap}cqw`
   return (
-    <div role="img" aria-label={tr('Most listening: {when}, {time}', { when: topName, time: hours(most) })} className="flex w-full gap-[0.5cqw]">
+    <div role="img" aria-label={tr('Most listening: {when}, {time}', { when: topName, time: hours(most) })} className="flex w-full" style={{ gap: `${METER.columnGap}cqw` }}>
       {values.map((value, column) => {
         const lit = litCells(value, most, rows)
         const own = column === top ? '#FFFFFF' : color

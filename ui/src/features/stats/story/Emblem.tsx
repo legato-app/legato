@@ -1,12 +1,13 @@
 import type { Personality } from '../recap'
 import { EMBLEMS } from './emblems'
 import { enterAfter, PICTURE_MS } from './lights'
-import { CELL_OFF, glow } from './Meter'
+import { glow } from './Meter'
+import { CELL_OFF, EMBLEM_GAP } from './scenes'
 
 /** The personality drawn in dots on the display. Its name is the slide's title: nothing to read here. */
 export function Emblem({ personality, color }: { personality: Personality; color: string }) {
   return (
-    <div aria-hidden className="grid w-full grid-cols-12 gap-[0.6cqw]">
+    <div aria-hidden className="grid w-full grid-cols-12" style={{ gap: `${EMBLEM_GAP}cqw` }}>
       {EMBLEMS[personality].flatMap((line, row) =>
         [...line].map((dot, column) => (
           <span key={`${row}-${column}`} className="aspect-square rounded-full" style={{ background: CELL_OFF }}>

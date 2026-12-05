@@ -5,7 +5,7 @@ import type { RecapScene } from '../recapCards'
 import { EMBLEMS } from './emblems'
 import { cellDelay, litCells } from './lights'
 import { Meter } from './Meter'
-import { EDGE_DEPTH, EDGE_DROP, partBox, PLANE_LEAN, SCENES } from './scenes'
+import { drawnBounds, SCENES } from './scenes'
 
 describe('recap story pictures', () => {
   it('lights no cell for nothing, one for the least bit, all for the most', () => {
@@ -36,12 +36,8 @@ describe('recap story pictures', () => {
     for (const [scene, parts] of Object.entries(SCENES)) {
       expect(parts.length).toBeGreaterThan(0)
       for (const part of parts) {
-        const { x, y, width, height } = partBox(part)
-        const flat = part.kind === 'note' || part.kind === 'headphones'
-        const lean = flat ? 0 : width * PLANE_LEAN
-        const edge = flat ? 0 : width * EDGE_DEPTH
-        const drop = part.kind === 'display' || part.kind === 'emblem' ? height * EDGE_DROP : 0
-        if (x - edge < 0 || x + width > 1 || y - lean < 0 || y + height + lean + drop > 1) outside.push(`${scene} ${part.kind} ${x},${y} ${width.toFixed(2)}×${height.toFixed(2)}`)
+        const { left, top, right, bottom } = drawnBounds(part)
+        if (left < 0 || right > 1 || top < 0 || bottom > 1) outside.push(`${scene} ${part.kind} ${left.toFixed(2)},${top.toFixed(2)} ${right.toFixed(2)},${bottom.toFixed(2)}`)
       }
     }
     expect(outside).toEqual([])

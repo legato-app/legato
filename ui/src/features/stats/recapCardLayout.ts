@@ -5,6 +5,9 @@ import { titlePixels } from './recapPoster'
 
 export type CardShape = 'story' | 'square'
 
+/** A recap picture: a phone's story, 9:16, or a square. */
+export const PICTURE: Record<CardShape, { width: number; height: number }> = { story: { width: 1080, height: 1920 }, square: { width: 1080, height: 1080 } }
+
 export const CARD_SIZES = {
   story: {
     pad: 96,
@@ -14,10 +17,14 @@ export const CARD_SIZES = {
     kicker: 34,
     gap: 30,
     titleCap: 256,
+    /** The cap of a title set in three lines (the hour). */
+    longTitleCap: 200,
     sub: 42,
     copyWidth: 888,
     listWidth: 888,
     row: 128,
+    /** A row of the profile's two lists, one under the other. */
+    stackedRow: 110,
     rowCover: 88,
     rowGap: 31,
     rowName: 36,
@@ -42,11 +49,13 @@ export const CARD_SIZES = {
     kicker: 26,
     gap: 22,
     titleCap: 190,
+    longTitleCap: 130,
     sub: 30,
     // The right half is the objects'.
     copyWidth: 540,
     listWidth: 540,
     row: 116,
+    stackedRow: 116,
     rowCover: 80,
     rowGap: 24,
     rowName: 30,
@@ -77,6 +86,42 @@ export function titleFit(title: string, cap: number, width: number, usual: numbe
   let lines = usual
   while (lines < MOST_TITLE_LINES && titlePixels(title, cap, width, lines) < floor) lines++
   return { size: Math.max(floor, titlePixels(title, cap, width, lines)), lines, floor }
+}
+
+/**
+ * A card set for its reading side. Every place is reckoned left to right; right to left, it is mirrored across `width`
+ * as it is drawn. Words and pictures themselves are never flipped.
+ */
+export function mirrored(rtl: boolean, width: number) {
+  return {
+    rtl,
+    /** Where a text anchored at `x` (by its start or its end) is anchored. */
+    point: (x: number) => (rtl ? width - x : x),
+    /** Where the left side of a thing `own` wide standing at `x` goes. */
+    left: (x: number, own: number) => (rtl ? width - x - own : x),
+  }
+}
+export type Mirror = ReturnType<typeof mirrored>
+
+/** What a card's rows and figures take at its foot: where they start, how far right they reach. */
+export interface Foot {
+  top: number
+  right: number
+}
+
+/**
+ * Where a card's objects may stand, out of its words: on a story between the line under the title and the foot, on a
+ * square beside the words, down to the frame or, when the foot reaches that far, down to the foot. Never past the
+ * frame: a cover, a column or a month cut off would read as a fault.
+ */
+export function sceneRoom(shape: CardShape, copyBottom: number, foot: Foot) {
+  const { pad, gap, copyWidth } = CARD_SIZES[shape]
+  const { width, height } = PICTURE[shape]
+  if (shape === 'story') return { x: pad, y: copyBottom + gap, width: width - 2 * pad, height: Math.max(0, foot.top - copyBottom - 2 * gap) }
+  const x = pad + copyWidth + gap
+  const bottom = foot.right > x ? foot.top - gap : height - pad
+  // Objects stand closer to the frame than words do.
+  return { x, y: pad, width: width - pad / 3 - x, height: Math.max(0, bottom - pad) }
 }
 
 /** How many rows of `rowHeight` stand between `top` and `bottom`: no row is ever cut. */

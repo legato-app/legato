@@ -2128,7 +2128,10 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
   - 7 `M` [x] Cards, text and layout: `drawStoryCard` (`recapDraw.ts`) and its measures (`recapCardLayout.ts`), story
     and square, not reachable from the story yet. Done 2026-12-05, drawn in the web demo from the console (the ten
     cards, both shapes, dark and light, long names), not in the app.
-  - 8 `M` Cards, the objects: the same scenes on canvas, in `recapDraw.ts`.
+  - 8 `M` [x] Cards, the objects: the story's scenes (`story/scenes.ts`, one look for both) on canvas
+    (`recapCardObjects.ts`), as big as the words leave room, never over them nor past the frame; mirrored right to left.
+    Done 2026-12-05, drawn in the web demo from the console (the ten cards, both shapes, dark and light, long names; five
+    in Arabic; the canvas still reads back), not in the app, not saved or copied, no phone.
   - 9 `S` End slide: the strip of cards, Shape, Look, Save, Copy, Replay (`RecapView.tsx:71-97`).
   - 10 `S` Entry: the Stats banner replaces the header button (`StatsView.tsx:87-90`); `RecapView.tsx` goes.
   - 11 `S` Finish: right-click menu (`features/menus.tsx`), Android Back, the website demo's history

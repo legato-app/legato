@@ -1,4 +1,3 @@
-import type { LibraryTrack } from '../../../shared/api'
 import { RECAP_ASSETS } from '../recapAssets'
 import type { RecapCard } from '../recapCards'
 import { Emblem } from './Emblem'
@@ -6,17 +5,7 @@ import { enterAfter, PICTURE_MS } from './lights'
 import { Meter } from './Meter'
 import { MonthTiles } from './MonthTiles'
 import { CardPlane, Coin, DisplaySlab, GroundShadow, MonthWall, Record, Sleeve } from './objects'
-import { partBox, SCENES, type Part } from './scenes'
-
-/** A day's 24 hours stand in fewer cells than the other meters. */
-const meterRows = (slide: RecapCard) => (slide.scene === 'day' ? 5 : 8)
-
-/** The covers a slide's objects show, in the order the scene table counts them. */
-function sceneCovers({ scene, cover, rows, tiles }: RecapCard): (LibraryTrack | undefined)[] {
-  if (scene === 'opening' || scene === 'share') return (tiles ?? []).map((tile) => tile.track)
-  if (scene === 'discoveries') return [cover, ...(rows ?? []).map((row) => row.track)]
-  return [cover]
-}
+import { meterRows, partBox, sceneCovers, SCENES, type Part } from './scenes'
 
 interface Look {
   slide: RecapCard

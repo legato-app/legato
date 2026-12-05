@@ -4,18 +4,17 @@ import { trackArt } from '../../../shared/art'
 import type { LibraryTrack } from '../../../shared/api'
 import { Cover } from '../../../shared/ui/Cover'
 import { Logo } from '../../../shared/ui/Logo'
-import { EDGE_DEPTH, EDGE_DROP, METER, PLANE_MATRIX } from './scenes'
+import { COIN_EDGE, EDGE_DEPTH, EDGE_DROP, GROUND, METER, PLANE_EDGE, PLANE_MATRIX, RECORD, SHEEN, SLAB } from './scenes'
 
-const SHEEN = 'linear-gradient(105deg, rgb(255 255 255 / 0.22), transparent 42%, transparent 65%, rgb(0 0 0 / 0.22))'
-const GOLD = '#C89B4F'
+const SHINE = `linear-gradient(${SHEEN.angle}deg, ${SHEEN.stops.map(([at, color]) => `${color} ${at * 100}%`).join(', ')})`
 
 /** A leaning plane: a darker copy just behind is its edge, a gradient on top its sheen. Fills its box. */
-function Plane({ edge = '#0A0A0A', shape = 'rounded-[3%]', children }: { edge?: string; shape?: string; children: ReactNode }) {
+function Plane({ edge = PLANE_EDGE, shape = 'rounded-[3%]', children }: { edge?: string; shape?: string; children: ReactNode }) {
   return (
     <div className="relative size-full" style={{ transform: PLANE_MATRIX }}>
       <span className={`absolute inset-0 ${shape}`} style={{ background: edge, translate: `${-EDGE_DEPTH * 100}%` }} />
       <div className={`absolute inset-0 overflow-hidden ${shape}`}>{children}</div>
-      <span className={`absolute inset-0 ${shape}`} style={{ background: SHEEN }} />
+      <span className={`absolute inset-0 ${shape}`} style={{ background: SHINE }} />
     </div>
   )
 }
@@ -46,32 +45,33 @@ export const Sleeve = ({ track }: { track?: LibraryTrack }) => (
 /** A black disc, its grooves, and in the middle a label: a colour, or the song's own cover for a single. */
 export function Record({ label, track }: { label: string; track?: LibraryTrack }) {
   return (
-    <Plane shape="rounded-full">
-      <div className="size-full" style={{ background: 'repeating-radial-gradient(circle closest-side, #161616 0 5%, #0B0B0B 5.5% 6%)' }} />
-      <span className="absolute inset-[31%] overflow-hidden rounded-full" style={{ background: label }}>
+    <Plane shape="rounded-[50%]">
+      <div className="size-full" style={{ background: `repeating-radial-gradient(circle closest-side, #161616 0 5%, ${RECORD.face} 5.5% 6%)` }} />
+      <span className="absolute overflow-hidden rounded-[50%]" style={{ inset: `${RECORD.label * 100}%`, background: label }}>
         {track && <Art track={track} />}
       </span>
-      <span className="absolute inset-[47.5%] rounded-full bg-[#0B0B0B]" />
+      <span className="absolute rounded-[50%]" style={{ inset: `${RECORD.spindle * 100}%`, background: RECORD.face }} />
     </Plane>
   )
 }
 
 /** An artist struck as a coin: their cover, round, on a gold edge. */
 export const Coin = ({ track }: { track?: LibraryTrack }) => (
-  <Plane shape="rounded-full" edge={GOLD}>
+  <Plane shape="rounded-[50%]" edge={COIN_EDGE}>
     <Art track={track} />
   </Plane>
 )
 
 /** The LED display as a thing: a black slab holding the meter or the emblem. */
 export function DisplaySlab({ children }: { children: ReactNode }) {
+  const corner = `${METER.pad}cqw`
   return (
     <div className="relative" style={{ transform: PLANE_MATRIX }}>
-      <span className="absolute inset-0 rounded-[2.6cqw] bg-black" style={{ translate: `${-EDGE_DEPTH * 100}% ${EDGE_DROP * 100}%` }} />
-      <div className="relative rounded-[2.6cqw] bg-[#0F0F0F]" style={{ padding: `${METER.pad}cqw` }}>
+      <span className="absolute inset-0" style={{ borderRadius: corner, background: SLAB.edge, translate: `${-EDGE_DEPTH * 100}% ${EDGE_DROP * 100}%` }} />
+      <div className="relative" style={{ borderRadius: corner, background: SLAB.face, padding: `${METER.pad}cqw` }}>
         {children}
       </div>
-      <span className="absolute inset-0 rounded-[2.6cqw]" style={{ background: SHEEN, opacity: 0.4 }} />
+      <span className="absolute inset-0" style={{ borderRadius: corner, background: SHINE, opacity: SLAB.sheen }} />
     </div>
   )
 }
@@ -95,4 +95,4 @@ export const CardPlane = ({ track }: { track?: LibraryTrack }) => (
 )
 
 /** The soft ellipse the objects stand over. */
-export const GroundShadow = () => <span className="absolute inset-x-[8%] bottom-0 h-[7%]" style={{ background: 'radial-gradient(closest-side, rgb(0 0 0 / 0.35), transparent)' }} />
+export const GroundShadow = () => <span className="absolute bottom-0" style={{ insetInline: `${GROUND.inset * 100}%`, height: `${GROUND.height * 100}%`, background: `radial-gradient(closest-side, ${GROUND.shade}, transparent)` }} />
