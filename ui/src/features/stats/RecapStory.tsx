@@ -24,6 +24,7 @@ import { useFitHeight } from './recapFit'
 import { recapHue, recapLight, recapPalette, type Pool } from './recapPalette'
 import { keepPairs, posterSize } from './recapPoster'
 import { pickedFrom } from './recapShare'
+import { Checked, useAddsUp } from './story/Checked'
 import { EndControls, useShareCard } from './story/EndSlide'
 import { enterAfter } from './story/lights'
 import { shareParts } from './story/scenes'
@@ -151,7 +152,8 @@ export default function RecapStory({ history, tracks, span, onClose }: { history
   const arrow = { color: text, background: `color-mix(in srgb, ${text} 10%, transparent)` }
   const sceneLook = { slide, lit: recapLight(coverColor), dark, secondText }
   const label = tr('Your {span} in music', { span: spanLabel(span) })
-  const share = useShareCard(slides, dark, label, recap.stats.topSongs[0]?.item, end)
+  const passed = useAddsUp(history, tracks, span)
+  const share = useShareCard(slides, dark, label, recap.stats.topSongs[0]?.item, end, passed)
   const picture = share.ready && { url: share.ready.url, words: cardWords(share.ready.card) }
   // The end slide's scene: the picked card standing, whatever its own data.
   const endScene = end && { ...sceneLook, picture, parts: shareParts(share.shape === 'square') }
@@ -247,6 +249,7 @@ export default function RecapStory({ history, tracks, span, onClose }: { history
               <>
                 <SlideCopy slide={{ scene: 'share', kicker: label, title: tr('Take it with you'), sub: tr('Pick a card, then save it as a picture or copy it. It goes nowhere unless you send it.') }} secondText={secondText} cap={phone ? 72 : 128} />
                 <EndControls share={share} period={spanLabel(span)} plane={phone && <StoryScene {...endScene} className="h-52 min-w-0 flex-1" />} onReplay={() => act({ type: 'go', at: 0 })} />
+                {passed !== null && <Checked passed={passed} secondText={secondText} />}
               </>
             ) : (
               <>

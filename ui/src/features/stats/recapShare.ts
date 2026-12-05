@@ -1,4 +1,5 @@
 // What the story's end slide offers to take away. Pure.
+import { tr } from '../../shared/i18n/i18n'
 import type { CardShape } from './recapCardLayout'
 import type { RecapCard } from './recapCards'
 
@@ -15,3 +16,12 @@ export const shareLook = (chosen: ShareLook | null, themeDark: boolean): ShareLo
 
 /** A saved card's file name, without its extension; `shape` keeps the two shapes of one card apart. */
 export const recapPictureName = (period: string, id: string, shape?: CardShape) => ['Legato', period, id, shape].filter(Boolean).join(' ')
+
+/** The line naming the user's Last.fm page, where anyone can look. The address is not translated. */
+export const lastfmLine = (user: string) => tr('Also on Last.fm · {address}', { address: `last.fm/user/${user}` })
+
+/**
+ * The small lines at the foot of a picture to share: the check only when it passed (nothing says it failed), the Last.fm
+ * page only when the user ticked it (`lastfmUser`: null otherwise).
+ */
+export const pictureNotes = (passed: boolean | null, lastfmUser: string | null) => [...(passed ? [tr('Checked by Legato: no impossible plays')] : []), ...(lastfmUser ? [lastfmLine(lastfmUser)] : [])]

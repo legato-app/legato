@@ -35,6 +35,7 @@ export const CARD_SIZES = {
     figureGap: 84,
     logo: 62,
     brand: 38,
+    note: 24,
     footGap: 48,
     pools: [900, 760],
     /** The most rows of one list. */
@@ -66,6 +67,7 @@ export const CARD_SIZES = {
     figureGap: 66,
     logo: 48,
     brand: 30,
+    note: 20,
     footGap: 36,
     pools: [640, 540],
     rows: 3,

@@ -138,6 +138,17 @@ function paintBrand(pen: CardPen) {
   g.textBaseline = 'top'
 }
 
+/** Small lines in the margin under the mark, where no object reaches: the check, the Last.fm address. */
+function paintNotes(pen: CardPen, notes: string[]) {
+  const { g, palette, sizes, font, side, shape } = pen
+  const { width, height } = PICTURE[shape]
+  const line = sizes.note * 1.3
+  setType(pen, 500, sizes.note, font)
+  g.fillStyle = palette.secondText
+  const top = height - sizes.pad + (sizes.pad - notes.length * line) / 2
+  notes.forEach((note, at) => g.fillText(fitLine(g, note, width - 2 * sizes.pad), side.point(sizes.pad), top + at * line))
+}
+
 /** A row: rank, cover (a disc for an artist), up to two lines of name with the line under it, a value at the end. */
 async function paintRow(pen: CardPen, row: RecapRow, x: number, top: number, width: number, height: number) {
   const { g, palette, sizes, font, side } = pen
@@ -249,9 +260,10 @@ async function paintFoot(pen: CardPen, card: RecapCard, top: number, bottom: num
 /**
  * A slide of the story as a card to share, in one of the two shapes: the field, its words at the top, rows and figures
  * at the foot, the mark, and its objects where the words leave room. `label`: "Your 2026 in music"; `font`: the
- * theme's family. `width`: a smaller picture of the same card (the end slide's strip), drawn at that size.
+ * theme's family. `width`: a smaller picture of the same card (the end slide's strip), drawn at that size. `notes`:
+ * the small lines under the mark, at most two.
  */
-export async function drawStoryCard(card: RecapCard, look: CardLook, shape: CardShape, font: string, label: string, width: number = PICTURE[shape].width): Promise<HTMLCanvasElement> {
+export async function drawStoryCard(card: RecapCard, look: CardLook, shape: CardShape, font: string, label: string, width: number = PICTURE[shape].width, notes: string[] = []): Promise<HTMLCanvasElement> {
   const full = PICTURE[shape]
   const canvas = document.createElement('canvas')
   canvas.width = width
@@ -272,6 +284,7 @@ export async function drawStoryCard(card: RecapCard, look: CardLook, shape: Card
   const kept = card.figures ? sizes.figure * 1.2 + sizes.figureLabel * 1.3 + sizes.gap : card.rows?.length ? 2 * sizes.row + sizes.gap : 0
   const copyBottom = paintCopy(pen, card, label, footBottom - kept)
   paintBrand(pen)
+  paintNotes(pen, notes)
   const foot = await paintFoot(pen, card, copyBottom, footBottom)
   await paintCardScene(g, card, sceneRoom(shape, copyBottom, foot, side), look, side.rtl)
   return canvas

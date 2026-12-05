@@ -7,12 +7,13 @@ import { Button } from '../../../shared/ui/Button'
 import { Segmented } from '../../../shared/ui/controls'
 import { radioArrows } from '../../../shared/ui/radio'
 import { averageColor } from '../../player/ambient'
+import { useLastfm } from '../../sources/lastfm'
 import { copyPicture, savePictureAs } from '../../share/pictureOut'
 import { PICTURE, type CardShape } from '../recapCardLayout'
 import type { RecapCard } from '../recapCards'
 import { drawStoryCard } from '../recapDraw'
 import { recapHue, recapLight, recapPalette } from '../recapPalette'
-import { recapPictureName, shareCards, shareLook, type ShareLook } from '../recapShare'
+import { lastfmLine, pictureNotes, recapPictureName, shareCards, shareLook, type ShareLook } from '../recapShare'
 
 /** What every card of one drawing shares. */
 interface Drawing {
@@ -24,12 +25,12 @@ interface Drawing {
   tint: LibraryTrack | undefined
 }
 
-/** A card, coloured by its own cover; `width`: smaller than full size. */
-async function drawShareCard(card: RecapCard, { shape, dark, label, tint }: Drawing, width?: number) {
+/** A card, coloured by its own cover; `width`: smaller than full size. `notes`: one line each, none in the strip. */
+async function drawShareCard(card: RecapCard, { shape, dark, label, tint }: Drawing, width?: number, notes = '') {
   const track = card.cover ?? tint
   const src = track && trackArt(track)[0]
   const color = src ? await averageColor(src) : null
-  return drawStoryCard(card, { palette: recapPalette(recapHue(color), dark), lit: recapLight(color), dark }, shape, getComputedStyle(document.body).fontFamily, label, width)
+  return drawStoryCard(card, { palette: recapPalette(recapHue(color), dark), lit: recapLight(color), dark }, shape, getComputedStyle(document.body).fontFamily, label, width, notes ? notes.split('\n') : [])
 }
 
 /** The strip's small pictures, each drawn once and kept as long as its card is; a failed one is not kept. */
@@ -74,7 +75,7 @@ function Thumbnail({ card, shape, dark, label, tint, picked, attempt }: Drawing 
 
 /** The end slide's choices and the picked card drawn: what its controls and its standing plane both show. Nothing is
  *  drawn until the end slide is on screen (`shown`). */
-export function useShareCard(slides: RecapCard[], themeDark: boolean, label: string, tint: LibraryTrack | undefined, shown: boolean) {
+export function useShareCard(slides: RecapCard[], themeDark: boolean, label: string, tint: LibraryTrack | undefined, shown: boolean, passed: boolean | null) {
   const cards = shareCards(slides)
   const [pickedId, setPicked] = useState<string>()
   const [shape, setShape] = useState<CardShape>('story')
@@ -83,25 +84,32 @@ export function useShareCard(slides: RecapCard[], themeDark: boolean, label: str
   const dark = look === 'dark'
   const card = cards.find((one) => one.id === pickedId) ?? cards[0]
   const [attempt, setAttempt] = useState(0)
+  // Unticked each time the story opens: the name goes on a picture only when asked for, this time.
+  const [withLastfm, setWithLastfm] = useState(false)
+  const lastfmUser = useLastfm((state) => state.user)
+  useEffect(() => {
+    if (shown) void useLastfm.getState().refresh()
+  }, [shown])
+  const notes = pictureNotes(passed, withLastfm ? lastfmUser : null).join('\n')
   /** The last drawing asked for; no picture: it failed. */
-  const [drawn, setDrawn] = useState<{ card: RecapCard; shape: CardShape; dark: boolean; attempt: number; picture: { canvas: HTMLCanvasElement; url: string } | null }>()
+  const [drawn, setDrawn] = useState<{ card: RecapCard; shape: CardShape; dark: boolean; notes: string; attempt: number; picture: { canvas: HTMLCanvasElement; url: string } | null }>()
   useEffect(() => {
     if (!card || !shown) return
     let live = true
-    drawShareCard(card, { shape, dark, label, tint })
+    drawShareCard(card, { shape, dark, label, tint }, undefined, notes)
       .then((canvas) => ({ canvas, url: canvas.toDataURL('image/jpeg', 0.92) }))
       .catch(() => null)
-      .then((picture) => live && setDrawn({ card, shape, dark, attempt, picture }))
+      .then((picture) => live && setDrawn({ card, shape, dark, notes, attempt, picture }))
     return () => {
       live = false
     }
-  }, [card, shape, dark, label, tint, shown, attempt])
+  }, [card, shape, dark, label, tint, shown, notes, attempt])
   // The choice on screen, once it is drawn: never the one before it.
-  const current = drawn && drawn.card === card && drawn.shape === shape && drawn.dark === dark && drawn.attempt === attempt ? drawn : undefined
+  const current = drawn && drawn.card === card && drawn.shape === shape && drawn.dark === dark && drawn.notes === notes && drawn.attempt === attempt ? drawn : undefined
   const ready = current?.picture ? { ...current.picture, card: current.card, shape: current.shape } : undefined
   const failed = current?.picture === null
   const retry = () => setAttempt((count) => count + 1)
-  return { cards, card, shape, setShape, look, setLook, setPicked, ready, failed, retry, attempt, drawing: { shape, dark, label, tint } }
+  return { cards, card, shape, setShape, look, setLook, setPicked, lastfmUser, withLastfm, setWithLastfm, ready, failed, retry, attempt, drawing: { shape, dark, label, tint } }
 }
 
 /** The theme's hairline is lost on the story's colours: outlines take the text's. */
@@ -117,7 +125,7 @@ const Choice = ({ name, children }: { name: string; children: ReactNode }) => (
 /** The end slide's controls: the strip of cards, Shape, Look, Save, Copy, Replay. `plane`: on a phone the picked card
  *  stands beside the two choices. */
 export function EndControls({ share, period, plane, onReplay }: { share: ReturnType<typeof useShareCard>; period: string; plane?: ReactNode; onReplay: () => void }) {
-  const { cards, card, shape, setShape, look, setLook, setPicked, ready, failed, retry, attempt, drawing } = share
+  const { cards, card, shape, setShape, look, setLook, setPicked, lastfmUser, withLastfm, setWithLastfm, ready, failed, retry, attempt, drawing } = share
   return (
     <div className="recap-in flex w-full min-w-0 flex-col gap-4">
       <div role="radiogroup" aria-label={tr('Pictures')} onKeyDown={radioArrows} className="no-scrollbar order-1 flex w-full flex-wrap gap-2 p-1 phone:order-2 phone:flex-nowrap phone:overflow-x-auto">
@@ -138,6 +146,12 @@ export function EndControls({ share, period, plane, onReplay }: { share: ReturnT
         </div>
         {plane}
       </div>
+      {lastfmUser && (
+        <label className="order-3 flex items-center gap-2 text-xs phone:min-h-11">
+          <input type="checkbox" className="size-3.5 accent-current" checked={withLastfm} onChange={(event) => setWithLastfm(event.target.checked)} />
+          <span className="min-w-0 break-words">{lastfmLine(lastfmUser)}</span>
+        </label>
+      )}
       {failed && (
         <div role="alert" className="order-3 flex flex-wrap items-center gap-3 text-sm">
           <Warning size={16} aria-hidden />
