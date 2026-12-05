@@ -374,6 +374,21 @@ mod tests {
     }
 
     #[test]
+    fn a_job_that_fails_leaves_the_others_waiting_for_the_next_round() {
+        let place = |spy: &Spy, line: &str| spy.logs.lock().unwrap().iter().position(|logged| logged == line);
+        // A throw inside `then` only rejects that promise: the job itself succeeds, the next one runs.
+        let (_running, spy) = start("Promise.resolve().then(() => { throw new Error('x') }); Promise.resolve().then(() => console.log('after'))", vec![]);
+        wait_for(|| place(&spy, "info: after").is_some());
+        // A job stopped for running too long does fail: what is left runs after the next event, not before it.
+        let code = "Promise.resolve().then(() => { for (;;) {} }); Promise.resolve().then(() => console.log('after')); app.on('playing', () => console.log('event'))";
+        let (running, spy) = start(code, vec![Permission::PlayerRead]);
+        running.event("playing", json!(true));
+        wait_for(|| place(&spy, "info: after").is_some());
+        assert!(place(&spy, "info: event") < place(&spy, "info: after"), "{:?}", spy.logs.lock().unwrap());
+        assert!(place(&spy, "info: event").is_some(), "{:?}", spy.logs.lock().unwrap());
+    }
+
+    #[test]
     fn events_need_their_permission_and_commands_run() {
         let code = "app.on('track', (t) => console.log('track', t.title)); app.ui.addCommand({ id: 'hi', title: 'Hi', run: (c) => console.log('ran', c.trackId) })";
         let (r, spy) = start(code, vec![Permission::Ui]);
