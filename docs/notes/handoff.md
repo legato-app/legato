@@ -10,7 +10,7 @@ changes; older versions are in git. Updated 2026-12-05.
 - **Beta v1.2.760** (2026-12-03, from `a821f7bb`, tag `v1.2.760`) is on `origin/master`. `check`, `release`, `pages`
   and CodeQL are green on `a821f7bb`.
 - **Not pushed**: the local commits above `a821f7bb` on `platforms` (`git log a821f7bb..platforms`). None is in a
-  release. Opus reviewed up to `49bc7c2d`: all GO (read and targeted tests; nothing run in the app).
+  release. Opus reviewed up to `d79f1b1e`: all GO (read and targeted tests; nothing run in the app).
 - **Not tried**: nothing of these commits in the running app or on a phone. No real speaker, TV or music server; no
   real audio device plugged in; no native reader for Arabic or Hebrew, Hebrew not seen on every surface;
   picture-in-picture not looked at. No older Legato has opened a WebP theme (read in the code only). The Spotify
@@ -111,8 +111,10 @@ short window (1920×600 and below). What gives way there is the owner's layout c
 9. **Theme code**, slices 3 and up, and **Profiles**, slices 6 and up: plan-v2. The launch picker waits for the owner.
    Joining (the owner, 2026-12-01): the pairing's code or QR carries the profile open on the PC.
 
-Not every open plan line waits on the owner, a phone, a library or a real service: the code-quality line (plan-v2
-near line 1816) is code only.
+The code-quality line (plan-v2 near line 1816) is code only. Its slices 14 and 15 are done (`56061de8` one
+watched-folders state for the three places that change them, `29323a00` two constants written once); an audit of
+the code written since 2026-11-27 found no other slice that removes more than it adds. The line stays open as the
+owner's standing ask: audit again after the next big feature.
 
 ## Waiting on the owner
 - The go for the push of the local commits (`git log a821f7bb..platforms`); nothing is pushed yet.
