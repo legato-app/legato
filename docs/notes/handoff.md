@@ -10,8 +10,7 @@ changes; older versions are in git. Updated 2026-12-05.
 - **Beta v1.2.760** (2026-12-03, from `a821f7bb`, tag `v1.2.760`) is on `origin/master`. `check`, `release`, `pages`
   and CodeQL are green on `a821f7bb`.
 - **Not pushed**: the local commits above `a821f7bb` on `platforms` (`git log a821f7bb..platforms`). None is in a
-  release. Opus reviewed up to `04e9723a` (batches 6 and 7, all GO, read and targeted tests, not run in the app).
-  Batch 8 (`ba6e6e3e` to `c9a0742d`) is being reviewed.
+  release. Opus reviewed up to `49bc7c2d`: all GO (read and targeted tests; nothing run in the app).
 - **Not tried**: nothing of these commits in the running app or on a phone. No real speaker, TV or music server; no
   real audio device plugged in; no native reader for Arabic or Hebrew, Hebrew not seen on every surface;
   picture-in-picture not looked at. No older Legato has opened a WebP theme (read in the code only). The Spotify
@@ -42,12 +41,15 @@ changes; older versions are in git. Updated 2026-12-05.
   (`ed940f0f`), zstd dropped after measuring (`75035fbc`); the output list follows devices plugged in or out
   (`fde0b469`), and a failed listen is tried again (`58afda27`); the Radial ring on a computer ticked on the website
   demo (`04e9723a`). Not tried in the app.
+- **Now Playing** (local, `7dc01618`, `acbf6698`): the cover and the visualizer no longer run over the seek bar on a
+  short window; the words stay centred where safe centring is unknown. Left: the words column on a wide, short window.
 - **Right-to-left** (local, `5f1b3e2f`, `dea013dd`, `08be2ad0`, `aeacb08d`, `98f43c00`, `ba6e6e3e`, `a7404153`,
-  `a85d94cb`, `4ec2daae`): styles mirrored; the player's pages follow the direction; lyrics and picture-in-picture's
-  sung line lay out in the song's own direction; karaoke's timing offset stays left to right; file extensions keep
-  their dot; the language list opens upwards when there is no room under it. Seen in the website demo at 1280×800 and
-  400 px, in Arabic and Hebrew. Known: the two arrows of Karaoke's key hint swap places. Tailwind's `rtl:` follows the
-  page, not a `dir` island (`3888b67b`). Not seen: picture-in-picture, the installed app, a native reader.
+  `a85d94cb`, `4ec2daae`, `92279bd6`, `1612dd5c`, `a3956f9a`, `3af180cf`, `49bc7c2d`): styles mirrored; the player's
+  pages follow the direction; lyrics and picture-in-picture's sung line lay out in the song's own direction; karaoke's
+  timing offset stays left to right; arrow keys and the recap's counter stay in order; About's last-update line reads
+  old to new; file extensions keep their dot; the language list opens upwards when there is no room under it. Seen in
+  the website demo at 1280×800 and 400 px, in Arabic and Hebrew. Tailwind's `rtl:` follows the page, not a `dir`
+  island (`3888b67b`). Not seen: picture-in-picture, the installed app, a native reader.
 - **Brand**: a new logo is explored in Figma only; nothing in the repo changes until the owner gives an opinion.
 - **Stable v1.2.629** (2026-11-29, tag on `436dd094`); its Beta is the same code. The owner waived gate items 4 and 7.
 - **In Beta v1.2.760**: the three batches of the owner's 2026-11-30 list (`4af578c4` to `aa24c1a6`, reviewed GO and
@@ -86,10 +88,10 @@ changes; older versions are in git. Updated 2026-12-05.
   `01b15f8a`).
 
 ## Next, in order
-Open defect, first: **Now Playing overlap on a short window** (plan-v2, `S`). The visualizer strip and the words
-column run over the seek bar below a window height of about 600 px, at the app's minimum too. No code yet: a layout
-choice comes first; the figures are in the plan line.
-0. **Opus reviews batch 8** (`ba6e6e3e` to `c9a0742d`), then the owner's word on the push of the local commits.
+The rest of **Now Playing on a short window** (plan-v2, `S`): the words column still runs over the seek bar on a wide,
+short window (1920×600 and below). What gives way there is the owner's layout choice; the figures are in the plan line.
+0. **The owner's word on the push of the local commits** (nothing is pushed; a push to master is a Beta), then their
+   try of the night's work in the app.
 1. **File sync, the phone**: slice 3b (MediaStore, service, switch, texts, privacy row) and the interface adapter
    from if-addrs; both wait for the owner's phone.
 2. **Local files, the phone half** (`M`, plan-v2:123): Android's own folder picker, several folders, an SD card too.
@@ -109,8 +111,15 @@ choice comes first; the figures are in the plan line.
 9. **Theme code**, slices 3 and up, and **Profiles**, slices 6 and up: plan-v2. The launch picker waits for the owner.
    Joining (the owner, 2026-12-01): the pairing's code or QR carries the profile open on the PC.
 
+Not every open plan line waits on the owner, a phone, a library or a real service: the code-quality line (plan-v2
+near line 1816) is code only.
+
 ## Waiting on the owner
 - The go for the push of the local commits (`git log a821f7bb..platforms`); nothing is pushed yet.
+- Their try of the night's work in the app: the recap story, Cast, right-to-left, Now Playing. None is tried yet.
+- What gives way when Now Playing's words are taller than a short, wide window (1920×600 and below): a layout choice.
+- Which text sorts follow which language: the library's filter sorts with `'en'` (`filter.ts:23`), the sidebar with the
+  system's collator (`Sidebar.tsx:125`), smart playlists with no locale (`smart/rules.ts:83`). To confirm.
 - The go for the next Beta, and every Beta push.
 - A try of the recap in the app and on a phone; their answers on its departures from `docs/design.md` ("Recap story")
   and three open choices: auto-advance, sound, a Home card.
