@@ -76,6 +76,8 @@ pub async fn lyrics(state: State<'_, AppState>, ask: LyricsAsk) -> CmdResult<Opt
         return Ok(Some(l));
     }
     if let Some(l) = own_lyrics(&state, &ask).await? {
+        // For the search; a failed write never keeps the lyrics from showing.
+        let _ = state.lib().save_own_lyrics(&key, &l, unix_now());
         return Ok(Some(l));
     }
     let now = unix_now();
@@ -245,7 +247,7 @@ pub async fn lyrics_pick(state: State<'_, AppState>, ask: LyricsAsk, picked: Opt
 }
 
 /// Library songs whose lyrics hold a typed line (the search page's "In the lyrics"): the lyrics cached when they were
-/// shown, nothing asked online.
+/// shown (a file's or a server's own too), nothing asked online.
 #[tauri::command]
 pub async fn search_lyrics(state: State<'_, AppState>, q: String) -> CmdResult<Vec<lyrics::LyricHit>> {
     // Trust boundary: text from the UI.

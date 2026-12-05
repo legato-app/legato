@@ -48,8 +48,15 @@ impl Library {
         Ok(())
     }
 
-    /// Library songs whose lyrics, cached when they were shown, hold `phrase` (`lyrics::fold`ed), with the line it
-    /// starts on; `limit` at most, in the library's order. Lyrics read from a song's own file aren't cached: not here.
+    /// A song's own lyrics remembered for the search (`lyrics::own_key`): the words only, no timings.
+    pub fn save_own_lyrics(&self, key: &str, own: &Lyrics, now: i64) -> Result<()> {
+        let Some(plain) = own.plain.clone() else { return Ok(()) };
+        let words = Lyrics { lines: Vec::new(), plain: Some(plain), instrumental: false, source: String::new(), own: true };
+        self.save_lyrics(&lyrics::own_key(key), serde_json::to_string(&words).ok().as_deref(), now)
+    }
+
+    /// Library songs whose lyrics, cached or remembered when they were shown, hold `phrase` (`lyrics::fold`ed), with the line it
+    /// starts on; `limit` at most, in the library's order.
     pub fn lyrics_search(&self, phrase: &str, limit: usize) -> Result<Vec<LyricHit>> {
         let mut found: HashMap<String, String> = HashMap::new();
         let mut q = self.db.prepare("SELECT key, body FROM lyrics WHERE body IS NOT NULL")?;
@@ -154,8 +161,8 @@ impl Library {
     /// Empties the caches, the file given back their room (VACUUM). The bytes they held.
     pub fn clear_caches(&self) -> Result<u64> {
         let held = self.caches_bytes()?;
-        // Lyrics picked by hand are the user's choice, not a cache.
-        let deletes: String = CACHES.iter().map(|t| if *t == "lyrics" { format!("DELETE FROM lyrics WHERE key NOT LIKE '{}%'; ", lyrics::PICK) } else { format!("DELETE FROM {t}; ") }).collect();
+        // Lyrics picked by hand are the user's choice, and a song's own are the user's files: not a cache.
+        let deletes: String = CACHES.iter().map(|t| if *t == "lyrics" { format!("DELETE FROM lyrics WHERE key NOT LIKE '{}%' AND key NOT LIKE '{}%'; ", lyrics::PICK, lyrics::OWN) } else { format!("DELETE FROM {t}; ") }).collect();
         self.db.execute_batch(&format!("BEGIN; {deletes}COMMIT; VACUUM;"))?;
         Ok(held)
     }

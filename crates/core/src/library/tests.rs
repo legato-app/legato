@@ -1588,6 +1588,26 @@ fn a_line_finds_library_songs_by_their_cached_lyrics() -> Result<()> {
 }
 
 #[test]
+fn a_songs_own_lyrics_are_found_once_and_survive_clear_caches() -> Result<()> {
+    let lib = Library::in_memory()?;
+    let one = lib.upsert_track(&song(1))?;
+    let key = lyrics::key("Artist 1", "Song 1", Some(200_000));
+    lib.save_own_lyrics(&key, &lyrics::from_file("[00:01.00]Hello there\n[00:03.00]General Kenobi").unwrap(), 1)?;
+    let found = [LyricHit { track_id: one, line: "General Kenobi".into() }];
+    assert_eq!(lib.lyrics_search("general ken", 10)?, found);
+    // A pick and a fetched answer for the same song: still one hit.
+    let body = serde_json::json!({ "lines": [], "plain": "General Kenobi", "instrumental": false, "source": "LRCLIB" }).to_string();
+    lib.save_lyrics(&key, Some(&body), 2)?;
+    lib.save_lyrics(&lyrics::pick_key(&key), Some(&body), 3)?;
+    assert_eq!(lib.lyrics_search("general ken", 10)?, found);
+    lib.clear_caches()?;
+    assert_eq!(lib.cached_lyrics(&key)?, None);
+    assert!(lib.cached_lyrics(&lyrics::own_key(&key))?.is_some());
+    assert_eq!(lib.lyrics_search("general ken", 10)?, found);
+    Ok(())
+}
+
+#[test]
 fn a_song_keeps_its_bookmarks_through_a_merge_not_a_removal() -> Result<()> {
     let lib = Library::in_memory()?;
     let (one, two) = (lib.upsert_track(&song(1))?, lib.upsert_track(&song(2))?);

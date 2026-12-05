@@ -355,6 +355,15 @@ pub fn pick_key(key: &str) -> String {
 /// Start of a pick's key.
 pub const PICK: &str = "pick|";
 
+/// Cache key of the words of a song's own lyrics (its file, its music server), kept for the search only: never shown
+/// from the cache, kept when the caches are cleared.
+pub fn own_key(key: &str) -> String {
+    format!("{OWN}{}", key.split_once('|').map_or(key, |(_, rest)| rest))
+}
+
+/// Start of such a key.
+pub const OWN: &str = "own|";
+
 /// Timed lines (start in ms, text) → LRC text, for a record: music servers give times, records keep LRC.
 pub fn to_lrc(lines: impl IntoIterator<Item = (u64, String)>) -> String {
     lines.into_iter().map(|(ms, text)| format!("[{:02}:{:02}.{:02}]{text}", ms / 60_000, ms / 1000 % 60, ms / 10 % 100)).collect::<Vec<_>>().join("\n")
