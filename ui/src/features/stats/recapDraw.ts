@@ -118,24 +118,23 @@ function paintCopy(pen: CardPen, card: RecapCard, label: string, limit: number):
   return paintLines(pen, sub, pad, titleBottom + gap, sizes.sub, 1.36)
 }
 
-/** The mark and the name, at the bottom. */
+/** The mark and the name, at the bottom. The mark in one colour: a card's ground may be any hue, the sky blue's too. */
 function paintBrand(pen: CardPen) {
   const { g, palette, sizes, font, side } = pen
   const { top } = markBox(pen.shape)
+  const { width, height, standing, lying } = LOGO_MARK.master
+  const scale = sizes.logo / height
   g.save()
-  g.translate(side.left(sizes.pad, sizes.logo), top)
-  g.scale(sizes.logo / LOGO_MARK.side, sizes.logo / LOGO_MARK.side)
-  g.fillStyle = LOGO_MARK.blue
-  g.beginPath()
-  g.roundRect(0, 0, LOGO_MARK.side, LOGO_MARK.side, LOGO_MARK.radius)
-  g.fill()
-  g.fillStyle = LOGO_MARK.ink
-  g.fill(new Path2D(LOGO_MARK.path))
+  g.translate(side.left(sizes.pad, width * scale), top)
+  g.scale(scale, scale)
+  g.fillStyle = palette.text
+  g.fill(new Path2D(standing))
+  g.fill(new Path2D(lying))
   g.restore()
   g.fillStyle = palette.text
   setType(pen, 700, sizes.brand, font)
   g.textBaseline = 'middle'
-  g.fillText('Legato', side.point(sizes.pad + sizes.logo * 1.4), top + sizes.logo / 2)
+  g.fillText('Legato', side.point(sizes.pad + sizes.logo * 1.1), top + sizes.logo / 2)
   g.textBaseline = 'top'
 }
 

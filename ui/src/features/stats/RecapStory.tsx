@@ -211,7 +211,7 @@ export default function RecapStory({ history, tracks, span, onClose }: { history
       </div>
       <header data-tauri-drag-region className="flex items-center gap-3 px-6 py-3 phone:px-4">
         <span data-brand="" className="flex items-center gap-2 text-[1.0625rem] font-bold">
-          <Logo />
+          <Logo oneColor />
           Legato
         </span>
         <span className="min-w-0 truncate text-sm" style={{ color: secondText }}>
