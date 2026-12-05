@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { LibraryTrack, Play } from '../../shared/api'
+import { useLang } from '../../shared/i18n/i18n'
 import { personalityOf, recapOf, recapSpans, spanRange } from './recap'
-import { recapCards, recapSlides, rowTitle } from './recapCards'
+import { hourName, recapCards, recapSlides, rowTitle } from './recapCards'
 import { statsOf } from './stats'
 
 const t = (id: number, title: string, artist: string, album: string | null = null): LibraryTrack => ({ id, added: id, addedAt: null, title, artist, album, durationMs: 200_000, isrc: null, ids: { youtube: `y${id}` } })
@@ -126,6 +127,14 @@ describe('recap', () => {
       ],
     ])
     expect(slide('habits').figures?.map((f) => f.label)).toEqual(['Your day of the week', 'Days in a row'])
+  })
+
+  it('writes the hour as the system’s English region does, in an English interface only', () => {
+    const at17 = (system: string) => hourName(17, system).replace(/\s/g, ' ')
+    expect(['en-GB', 'en-US', 'fr-FR', ''].map(at17)).toEqual(['17', '5 PM', '5 PM', '5 PM'])
+    useLang.setState({ lang: 'fr' })
+    expect(at17('en-US')).toBe('17 h')
+    useLang.setState({ lang: 'en' })
   })
 
   it('keeps today’s cards as they were', () => {

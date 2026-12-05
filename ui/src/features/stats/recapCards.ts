@@ -1,7 +1,7 @@
 import type { LibraryTrack } from '../../shared/api'
 import { artistName } from '../../shared/artistName'
 import { formatCount } from '../../shared/format'
-import { locale, msg, tr, trn } from '../../shared/i18n/i18n'
+import { lang, locale, msg, tr, trn } from '../../shared/i18n/i18n'
 import type { BiggestDay, Personality, Recap, RecapSpan } from './recap'
 import { hours, weekdayName, type Stats } from './stats'
 
@@ -48,8 +48,11 @@ export const spanLabel = (s: RecapSpan) => (s.month === null ? String(s.year) : 
 
 const monthName = (year: number, month: number, style: 'long' | 'short' | 'narrow') => new Date(year, month, 1).toLocaleDateString(locale(), { month: style })
 
+// An English interface writes hours as the system's English region does: 17 in en-GB, "5 PM" in en-US.
+const hourLocale = (system: string) => (lang() === 'en' && /^en\b/i.test(system) ? system : locale())
+
 // "12 AM" on one line.
-const hourName = (hour: number) => new Date(2026, 0, 1, hour).toLocaleTimeString(locale(), { hour: 'numeric' }).replace(/ /g, ' ')
+export const hourName = (hour: number, system = globalThis.navigator?.language ?? '') => new Date(2026, 0, 1, hour).toLocaleTimeString(hourLocale(system), { hour: 'numeric' }).replace(/ /g, ' ')
 
 const meterOf = (values: number[], label: (column: number) => string) => ({ values, top: values.indexOf(Math.max(...values)), labels: values.map((_, column) => label(column)) })
 
