@@ -401,8 +401,8 @@ export function NowPlaying() {
         )}
       </div>
     ) : (
-      // safe: too tall, the words run down, never up past the window's top.
-      <div className="flex min-w-0 flex-col justify-center-safe gap-4 pb-8">
+      // safe: too tall, the words run down, never up off the window. A webview without `safe` keeps the plain center.
+      <div className="flex min-w-0 flex-col justify-center justify-center-safe gap-4 pb-8">
         {titleParts.map((part) => (
           <div key={part} className="contents" onContextMenu={hideMenu(part)}>
             <ArrangePart owner="nowPlaying" part={part}>
