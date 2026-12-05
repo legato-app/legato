@@ -197,7 +197,8 @@ export function Karaoke() {
               <p className="truncate text-sm font-semibold">{now.title}</p>
               <p className="truncate text-xs text-ink-2">{artistName(now.artist)}</p>
             </div>
-            <span className="shrink-0 text-xs text-ink-3 tabular-nums">{(flash || fix.offset !== 0 || fix.rate !== 1) && fixLabel(fix)}</span>
+            {/* "+0.5 s · ×0.95" reads left to right in every language. */}
+            <span dir="ltr" className="shrink-0 text-xs text-ink-3 tabular-nums">{(flash || fix.offset !== 0 || fix.rate !== 1) && fixLabel(fix)}</span>
           </div>
           <div dir="ltr" className="flex items-center gap-3 text-xs text-ink-2">
             <TimeText part="elapsed" className="w-10" />
