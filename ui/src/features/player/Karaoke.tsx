@@ -63,7 +63,7 @@ const Line = memo(function Line({ text, sub, seat, calm }: { text: string; sub?:
       ) : (
         text
       )}
-      {sub && <span className="mt-[0.4em] block text-[0.5em] leading-snug font-semibold text-ink-2">{sub}</span>}
+      {sub && <span dir="auto" className="mt-[0.4em] block text-[0.5em] leading-snug font-semibold text-ink-2">{sub}</span>}
     </p>
   )
 })
@@ -97,6 +97,8 @@ function Lines({ lines: sung, durationMs, fix, calm }: { lines: Timed[]; duratio
     <div ref={view} className={`relative min-h-0 flex-1 overflow-hidden ${FADE_EDGES}`}>
       <div
         ref={col}
+        // The song's own direction (its first strong letter), whatever the interface's.
+        dir="auto"
         className="absolute inset-x-0 top-0"
         // Placed before it is seen: no slide in from the top at the start of a song.
         style={{ transform: `translate3d(0, ${shift ?? 0}px, 0)`, opacity: shift === undefined ? 0 : 1, transition: shift === undefined || calm || jump.current ? undefined : GLIDE }}
@@ -121,6 +123,7 @@ function Plain({ text, durationMs, calm }: { text: string; durationMs: number | 
     <div ref={view} className={`relative min-h-0 flex-1 overflow-hidden ${FADE_EDGES}`}>
       <p
         ref={col}
+        dir="auto"
         className="absolute inset-x-0 top-0 px-[10vw] py-[40vh] text-center text-[clamp(1.5rem,3vw,3rem)] leading-relaxed font-semibold whitespace-pre-line text-ink"
         style={{ transform: `translate3d(0, ${plainShift(pos, durationMs, colH, h)}px, 0)`, transition: calm ? undefined : 'transform 600ms linear' }}
       >

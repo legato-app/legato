@@ -69,7 +69,8 @@ function Synced({ lines: sung, durationMs, fix, onTap }: { lines: Lyrics['lines'
   const touched = () => void (hand.current = performance.now())
   return (
     <div ref={box} onWheel={touched} onPointerDown={touched} onKeyDown={touched} className="no-scrollbar relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2 pt-6 pb-12 [mask-image:linear-gradient(to_bottom,transparent,#000_1.5rem,#000_calc(100%-3rem),transparent)]">
-      <div ref={col}>
+      {/* The song's first strong letter sets the direction of all its lines, whatever the interface's. */}
+      <div ref={col} dir="auto">
         {lines.map((l, i) => (
           <button
             key={i}
@@ -82,7 +83,7 @@ function Synced({ lines: sung, durationMs, fix, onTap }: { lines: Lyrics['lines'
               if (!onTap) seek(l.ms)
               else if (l.text && lyricMs !== undefined) onTap(lyricMs)
             }}
-            className={`block w-full origin-left py-2 text-start rtl:origin-right text-[1.625rem] leading-tight font-bold tracking-[-0.01em] text-ink transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,0.8,0.2,1)] hover:opacity-90! ${i === at ? 'scale-[1.04]' : ''}`}
+            className={`block w-full origin-left py-2 text-start [&:dir(rtl)]:origin-right text-[1.625rem] leading-tight font-bold tracking-[-0.01em] text-ink transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,0.8,0.2,1)] hover:opacity-90! ${i === at ? 'scale-[1.04]' : ''}`}
           >
             {!l.text ? (
               <MusicNotesSimple size={26} weight="bold" aria-label={tr('Instrumental')} className={i === at ? 'animate-pulse' : ''} />
@@ -91,7 +92,7 @@ function Synced({ lines: sung, durationMs, fix, onTap }: { lines: Lyrics['lines'
             ) : (
               l.text
             )}
-            {under?.[i] && <span className="mt-1 block text-[1.0625rem] leading-snug font-medium text-ink-2">{under[i]}</span>}
+            {under?.[i] && <span dir="auto" className="mt-1 block text-[1.0625rem] leading-snug font-medium text-ink-2">{under[i]}</span>}
           </button>
         ))}
       </div>
@@ -120,7 +121,7 @@ function Plain({ text, durationMs }: { text: string; durationMs: number | null }
   const touched = () => void (hand.current = performance.now())
   return (
     <div ref={box} onWheel={touched} onPointerDown={touched} onKeyDown={touched} className="scroll-quiet min-h-0 flex-1 overflow-y-auto px-2 pt-6 pb-12 [mask-image:linear-gradient(to_bottom,transparent,#000_1.5rem,#000_calc(100%-3rem),transparent)]">
-      <p className="text-[1.25rem] leading-relaxed font-semibold whitespace-pre-line text-ink-2">{text}</p>
+      <p dir="auto" className="text-[1.25rem] leading-relaxed font-semibold whitespace-pre-line text-ink-2">{text}</p>
     </div>
   )
 }

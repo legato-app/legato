@@ -1227,8 +1227,8 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
       website demo at 1280×800 and 400 px. Both languages: Now Playing with lyrics at both widths, Settings and Songs.
       Hebrew: a song menu. Arabic: Karaoke and Up next at both widths, the More sheet at 400, and at 1280 only the cast
       box, Add to playlist and its dialog, the Language and Look popups, arrange mode, the floating mini player.
-      Known: English lyrics start on the
-      right with their punctuation on the wrong end; the Language popup runs past the window's bottom. Left: a native
+      Lyrics take their own direction, the whole song's from its first strong
+      letter. Known: the Language popup runs past the window's bottom. Left: a native
       speaker's reading, Weblate; not seen: picture-in-picture, the installed app. The website stays in its 18 languages.
 - [ ] `L` Cast: DLNA / UPnP speakers and Chromecast for local files and personal servers.
       2026-11-13, DLNA / UPnP for local files: Settings › Playback › Cast to speakers (off by default) adds "Cast to speakers…" to
