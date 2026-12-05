@@ -2787,7 +2787,7 @@ const ar: Record<string, string> = {
   'You stayed longest with {artist}.': 'أطول وقت قضيته كان مع {artist}.',
   'First heard in {month}': 'أول استماع: {month}',
   'Slide {n} of {total}': 'الشريحة {n} من {total}',
-  '← → to move · Space to pause · Esc to close': '← → للتنقل · مفتاح المسافة للإيقاف المؤقت · Esc للإغلاق',
+  '← → to move · Space to pause · Esc to close': '\u2066← →\u2069 للتنقل · مفتاح المسافة للإيقاف المؤقت · Esc للإغلاق',
   'Tap to move, hold to pause': 'انقر للتنقل، واضغط مطولًا للإيقاف المؤقت',
   'Most listening: {when}, {time}': 'أكثر استماع: {when}، {time}',
   'Take it with you': 'خذها معك',

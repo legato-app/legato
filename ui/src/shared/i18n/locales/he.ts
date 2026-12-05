@@ -2787,7 +2787,7 @@ const he: Record<string, string> = {
   'You stayed longest with {artist}.': 'הכי הרבה זמן נשארתם עם {artist}.',
   'First heard in {month}': 'האזנה ראשונה: {month}',
   'Slide {n} of {total}': 'שקופית {n} מתוך {total}',
-  '← → to move · Space to pause · Esc to close': '← → למעבר · רווח להשהיה · Esc לסגירה',
+  '← → to move · Space to pause · Esc to close': '\u2066← →\u2069 למעבר · רווח להשהיה · Esc לסגירה',
   'Tap to move, hold to pause': 'הקשה למעבר, לחיצה ארוכה להשהיה',
   'Most listening: {when}, {time}': 'שיא ההאזנה: {when}, {time}',
   'Take it with you': 'לקחת את זה איתך',
