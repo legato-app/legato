@@ -10,6 +10,12 @@ Stable: 1.2.629 (2026-11-29). Next: "The owner's asks of 2026-11-30" below, then
 Every idea here stays: the user wants them all built in the end, just later (user's choice 2026-10-31). The roadmap sets
 the order; a line leaves only when it ships or the user drops it.
 
+## The owner's notes of 2026-12-05 (for later)
+
+- [ ] `M` Switching between the video and the cover: make it easier, and automatic on the phone ("parce qu'il y est que
+      de temps en temps"; read as: on a phone the switch only shows now and then, to be checked).
+- [ ] `S` "Remove from playlist" is always offered when the song is in a playlist: today it is not always there.
+
 ## The owner's asks of 2026-12-01
 
 - [ ] `L` Sync Mode carries every local file between the user's devices, with LocalSend's way of doing it
@@ -225,6 +231,9 @@ batch: the five lines down to "Back in the app"; the others after it.
   - [ ] Open: `state -1` without a code on Linux, cause unknown (leads, none tested: WebKitGTK's autoplay rule, a
         particular video). Error 150 = embedding turned off by the video's owner (supposed; Windows hides it through the
         watch page).
+  - 2026-12-05, Linux Mint 22.3 VM, WebKitGTK 2.50.3: YouTube still does not play (error 150 on the first uploads, then
+    "the video never started, loading it again | state 3").
+  - [ ] `XS` The toast "… : skipped" shows a green check for what is a failure (same trial).
 - [x] `M` Phone: a playlist's songs are sometimes barely visible, or not at all. The list is
       `features/library/TrackTable.tsx` (lead: what takes its height on a short screen). Done: about three rows at least
       on every size tried, upright and on its side, text at 200% too; a repeatable size check, on the site's demo (the
@@ -2115,6 +2124,14 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
 - No circumventing Premium or DRM. Quotas respected, no server of ours.
 
 ## Left open (what the ticked lines still leave)
+- [ ] `S` Right-to-left: a long Latin title in a row is cut at its beginning (seen in Arabic on the phone's search rows,
+      a "(feat. …)" title); the subtitle under it is cut right (seen 2026-12-05, Android emulator).
+- [ ] `XS` Right-to-left: the Up next panel's two tabs wrap onto two lines in Arabic on a PC (seen 2026-12-05).
+- [ ] `S` Android, 16 KB pages: a build with NDK 27.1 is refused alignment for `liblegato_lib.so` (expected, the docs ask
+      for NDK 30), but the dialog also names `libsurface_util_jni.so` and `libimage_processing_util_jni.so` ("Unknown
+      error"): check those two on a build with the documented NDK (seen 2026-12-05, Android 37.1 emulator).
+- [ ] `S` Phone, Stats after two plays of 12 s: Songs 2, Artists 1, Days in a row 1, but Listens 0 and "0 plays". A
+      listen needs a finished song or 30 s: is it right to count the songs and the day? (seen 2026-12-05)
 - [x] `S` The merged songs' journal is read and rewritten whole, per fold and per new song (`crates/core/src/library/tracks.rs:423`, `:251`): measure on a big library before changing it.
       Measured 2026-12-05 (20,000 songs, release, one PC): a new song takes 19 µs with an empty journal and 0.74 ms with
       2,000 pairs, a fold 0.31 ms and 1.2 ms (debug build: 80 µs and 2.6 ms, 1 ms and 4.8 ms). Under 1 ms a new song:

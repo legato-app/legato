@@ -32,6 +32,16 @@ table, `MISSING_ON_LINUX` in `ui/src/shared/platform.ts`, which sits beside `lit
 artifact. Trigger: a push to `platforms` whose head commit message contains `[linux trial]` (the body counts too), or
 the workflow run by hand (`gh workflow run linux-trial.yml --ref platforms`). The job installs the packages above, plus `file`, `patchelf` and GStreamer's tools.
 
+**Android on Windows without developer mode.** `pnpm tauri android build` fails at its symbolic link, after the Rust
+build. What worked (2026-12-05): copy `target/x86_64-linux-android/debug/liblegato_lib.so` into
+`src-tauri/gen/android/app/src/main/jniLibs/x86_64/`, then `gradlew assembleX86_64Debug -x rustBuildX86_64Debug` (an
+emulator build). Under Claude desktop's shell, Gradle also needs
+`JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=<a plain folder> -Djava.io.tmpdir=<the same>`, else "Unable to establish
+loopback connection".
+
+**Disk.** Cargo never cleans `target\debug`: it was seen at 199 GB after six weeks (incremental 112 GB, deps 72 GB).
+Empty it by hand when it grows.
+
 **Trying on a phone.** A debug APK (`pnpm tauri android build --debug --target aarch64 --apk`, `.claude/skills/android-build`)
 is "Legato Trial", package `app.legato.mobile.trial`: it installs beside the real app, with its own library and sign-ins,
 and never updates itself (`src-tauri/src/mobile/update.rs`). Only the debug variant carries the suffix, in `app/trial.gradle.kts` (applied from `build.gradle.kts`).
