@@ -1,4 +1,4 @@
-import { Pause, Play, ShareNetwork, X } from '@phosphor-icons/react'
+import { Pause, Play, ShareNetwork, SpeakerHigh, SpeakerSlash, X } from '@phosphor-icons/react'
 import { useEffect, useMemo, useReducer, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useSettings } from '../../app/settings'
@@ -29,6 +29,7 @@ import { enterAfter } from './story/lights'
 import { shareParts } from './story/scenes'
 import { SlideFacts } from './story/SlideFacts'
 import { StoryScene } from './story/StoryScene'
+import { useStorySound } from './story/storySound'
 
 /** A touch shorter than this is a tap (move); longer, a hold (pause). */
 const TAP_MS = 300
@@ -89,6 +90,8 @@ export default function RecapStory({ history, tracks, span, onClose }: { history
   const touched = phone || short
   // Animations off: no moving on by itself (the enter motion is CSS's to stop).
   const [moving] = useState(() => !still())
+  // Its own Pause holds the sound too; a held finger, a hidden page or a lost focus only the slides.
+  const sound = useStorySound(recap.stats.topSongs[0]?.item, clock.paused)
   const root = useRef<HTMLDivElement>(null)
   const pressedAt = useRef<number | null>(null)
   const room = useRef<HTMLDivElement>(null)
@@ -177,7 +180,7 @@ export default function RecapStory({ history, tracks, span, onClose }: { history
   const menu = (event: MouseEvent) => {
     // The finger, not the window's size: a low window's mouse still has the menu.
     if ((event.nativeEvent as { pointerType?: string }).pointerType === 'touch') return event.preventDefault()
-    openMenu(event, recapStoryMenu({ paused: clock.paused, togglePause: canPause ? togglePause : undefined, share: sharing ? toShare : undefined, close: onClose }))
+    openMenu(event, recapStoryMenu({ paused: clock.paused, togglePause: canPause ? togglePause : undefined, sound: sound.audible ? { muted: sound.muted, toggle: sound.toggleMute } : undefined, share: sharing ? toShare : undefined, close: onClose }))
   }
   const pause = canPause && (
     <RoundButton label={clock.paused ? tr('Play') : tr('Pause')} kind="plain" style={phone ? { color: field, background: text } : { color: text }} onClick={togglePause}>
@@ -217,6 +220,11 @@ export default function RecapStory({ history, tracks, span, onClose }: { history
         <div className="ms-auto flex items-center gap-3">
           {!phone && counter}
           {!phone && pause}
+          {sound.audible && (
+            <RoundButton label={sound.muted ? tr('Unmute') : tr('Mute')} kind="plain" style={{ color: text }} onClick={sound.toggleMute}>
+              {sound.muted ? <SpeakerSlash size={18} /> : <SpeakerHigh size={18} />}
+            </RoundButton>
+          )}
           {!phone && sharing && (
             <RoundButton label={tr('Share')} kind="plain" style={{ color: text }} onClick={toShare}>
               <ShareNetwork size={18} />

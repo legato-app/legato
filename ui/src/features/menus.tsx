@@ -1,5 +1,5 @@
 /** Right-click menus, one builder per kind of thing (track, playlist, album, artist, player, app). Built when opened: fresh state. */
-import { UsersThree, Devices, DotsThree, ArrowCounterClockwise, ArrowsClockwise, ArrowsOutSimple, ArrowSquareOut, ClipboardText, Layout, Copy, CopySimple, Disc, DownloadSimple, ChartBar, Eye, EyeSlash, MusicNotesSimple, FolderOpen, FolderSimple, FolderSimplePlus, FrameCorners, PushPin, PushPinSlash, Info, Power, ImageSquare, Gear, Link, Timer, SpeakerHifi, Users, ListBullets, ListPlus, MagnifyingGlass, MicrophoneStage, MinusCircle, Moon, Palette, Gradient, Gauge, Equalizer, FlipVertical, Pause, PencilSimple, PictureInPicture, Play, Playlist, Plus, PlusCircle, Prohibit, PuzzlePiece, Queue, Books, Microphone, Television, Radio, Repeat, Scales, ShareNetwork, Shuffle, SlidersHorizontal, Sparkle, Star, SortAscending, SkipBack, SkipForward, SpeakerHigh, Swatches, ThumbsDown, Trash, UploadSimple, VinylRecord, BookmarkSimple, Alarm, ArrowsIn, Question, SquaresFour, X } from '@phosphor-icons/react'
+import { UsersThree, Devices, DotsThree, ArrowCounterClockwise, ArrowsClockwise, ArrowsOutSimple, ArrowSquareOut, ClipboardText, Layout, Copy, CopySimple, Disc, DownloadSimple, ChartBar, Eye, EyeSlash, MusicNotesSimple, FolderOpen, FolderSimple, FolderSimplePlus, FrameCorners, PushPin, PushPinSlash, Info, Power, ImageSquare, Gear, Link, Timer, SpeakerHifi, Users, ListBullets, ListPlus, MagnifyingGlass, MicrophoneStage, MinusCircle, Moon, Palette, Gradient, Gauge, Equalizer, FlipVertical, Pause, PencilSimple, PictureInPicture, Play, Playlist, Plus, PlusCircle, Prohibit, PuzzlePiece, Queue, Books, Microphone, Television, Radio, Repeat, Scales, ShareNetwork, Shuffle, SlidersHorizontal, Sparkle, Star, SortAscending, SkipBack, SkipForward, SpeakerHigh, SpeakerSlash, Swatches, ThumbsDown, Trash, UploadSimple, VinylRecord, BookmarkSimple, Alarm, ArrowsIn, Question, SquaresFour, X } from '@phosphor-icons/react'
 import { ArrowLeft, ArrowRight } from '../shared/ui/directional'
 import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
 import { useSettings } from '../app/settings'
@@ -73,9 +73,10 @@ const player = () => usePlayer.getState()
 export const recapMenu = (play: () => void, periods: MenuEntry[]): MenuEntry[] => [{ label: tr('Play recap'), icon: <Play size={16} />, onSelect: play }, '-', ...periods]
 
 /** The recap story (RecapStory.tsx): what its own buttons do; no pause or share where it has no such button. */
-export function recapStoryMenu({ paused, togglePause, share, close }: { paused: boolean; togglePause?: () => void; share?: () => void; close: () => void }): MenuEntry[] {
+export function recapStoryMenu({ paused, togglePause, sound, share, close }: { paused: boolean; togglePause?: () => void; sound?: { muted: boolean; toggle: () => void }; share?: () => void; close: () => void }): MenuEntry[] {
   return [
     togglePause && { label: paused ? tr('Play') : tr('Pause'), icon: paused ? <Play size={16} /> : <Pause size={16} />, onSelect: togglePause },
+    sound && { label: sound.muted ? tr('Unmute') : tr('Mute'), icon: sound.muted ? <SpeakerSlash size={16} /> : <SpeakerHigh size={16} />, onSelect: sound.toggle },
     share && { label: tr('Share'), icon: <ShareNetwork size={16} />, onSelect: share },
     '-',
     { label: tr('Close'), icon: <X size={16} />, onSelect: close },

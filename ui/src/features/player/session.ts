@@ -47,6 +47,15 @@ export function snapshot(p: { now?: { trackId?: number; via: Via }; list: Librar
   return { ids: list.map((t) => t.id), remote, index: p.index - from, order, added: order.length ? (p.added ?? []) : [], shuffle: p.shuffle, repeat: p.repeat, positionMs: Math.round(p.positionMs), via: p.now.via, volume: p.volume, paused: p.playing === false, from: p.from, fromKind: p.fromKind, fromId: p.fromId }
 }
 
+type Player = ReturnType<typeof usePlayer.getState>
+
+/** The player as `resume` takes it, to give a queue back as it was (memory only). Null: nothing loaded. */
+export function queueBack(p: Pick<Player, 'now' | 'list' | 'index' | 'order' | 'added' | 'shuffle' | 'repeat' | 'positionMs' | 'playing' | 'from' | 'fromKind' | 'fromId'>): Parameters<Player['resume']>[0] | null {
+  if (!p.now || !p.list.length) return null
+  const { list, index, order, added, shuffle, repeat, positionMs, from, fromKind, fromId } = p
+  return { list, index, order, added, shuffle, repeat, positionMs, via: p.now.via, paused: !p.playing, from, fromKind, fromId }
+}
+
 const isInt = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0
 
 /** Saved remote song back as a queue item (new id for this run), or nothing when junk. */

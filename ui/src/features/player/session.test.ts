@@ -1,11 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import type { LibraryTrack } from '../../shared/api'
-import { restore, resumeAs, snapshot } from './session'
+import { queueBack, restore, resumeAs, snapshot } from './session'
 
 const t = (id: number): LibraryTrack => ({ id, added: id, addedAt: null, title: `T${id}`, artist: 'A', album: null, durationMs: null, isrc: null, ids: { youtube: `v${id}` } })
 const lib = [t(1), t(2), t(3), t(4)]
 // T4 (index 3) queued by the user: next after T3 in the shuffled order.
 const player = { now: { trackId: 3, via: 'youtube' as const }, list: lib, index: 2, order: [2, 3, 0, 1], added: [3], shuffle: true, repeat: 'all' as const, positionMs: 61_234.5, volume: 0.4 }
+
+describe('a queue given back', () => {
+  const playing = { ...player, playing: true, from: 'Road trip', fromKind: 'playlist' as const, fromId: 7 }
+
+  it('carries everything `resume` takes, paused if it wasn’t playing', () => {
+    expect(queueBack(playing as never)).toEqual({ list: lib, index: 2, order: [2, 3, 0, 1], added: [3], shuffle: true, repeat: 'all', positionMs: 61_234.5, via: 'youtube', paused: false, from: 'Road trip', fromKind: 'playlist', fromId: 7 })
+    expect(queueBack({ ...playing, playing: false } as never)?.paused).toBe(true)
+  })
+
+  it('is nothing with nothing loaded', () => {
+    expect(queueBack({ ...playing, now: undefined } as never)).toBeNull()
+    expect(queueBack({ ...playing, list: [] } as never)).toBeNull()
+  })
+})
 
 describe('session', () => {
   it('nothing from the library playing: nothing saved', () => {

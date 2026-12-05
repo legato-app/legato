@@ -124,6 +124,7 @@ export const SETTINGS: SettingDef[] = [
   { id: msg('Focus and workout sessions'), in: 'Pages and modes', keywords: msg('focus workout session timer study run sport'), was: 'Up next' },
   { id: msg('Last.fm suggestions'), in: 'Pages and modes', keywords: msg('lastfm discoveries similar artists new music'), was: 'Up next' },
   { id: msg('Blind test'), in: 'Pages and modes', keywords: msg('blind test guess game quiz music snippet'), was: 'Up next' },
+  { id: msg('Sound in the recap'), in: 'Pages and modes', keywords: msg('recap sound music song wrapped') },
   { id: msg('Podcasts'), in: 'Pages and modes', keywords: msg('podcasts rss feed episodes show audio'), was: 'Up next' },
   { id: msg('Fade between songs'), in: 'Fades', keywords: msg('crossfade transition fade out in') },
   { id: msg('Sweet fades'), in: 'Fades', keywords: msg('fade crossfade tempo bpm beat dj'), was: 'Up next' },

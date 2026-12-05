@@ -4,6 +4,7 @@ import { api, type ServerStatus } from '../../shared/api'
 import { counts } from './listenbrainzRules'
 import { onListenEnd } from '../player/listens'
 import { usePlayer } from '../player/store'
+import { sampling } from '../player/sample'
 
 /** Your music servers (Settings › Accounts): what Rust says, and which one syncs now. */
 export const useServers = create<{ list: ServerStatus[]; syncing: string | null; refresh: () => Promise<void> }>((set) => ({
@@ -48,7 +49,7 @@ export function startServers() {
   let last: number | undefined
   const off = usePlayer.subscribe((s) => {
     const trackId = s.now?.trackId
-    if (!s.now || !s.playing || trackId === undefined || trackId === last) return
+    if (!s.now || !s.playing || trackId === undefined || trackId === last || sampling()) return
     last = trackId
     // Heard from the server only: a song played from a file or YouTube isn't the server's play.
     if (s.now.via !== 'server') return

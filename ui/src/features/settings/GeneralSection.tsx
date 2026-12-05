@@ -250,6 +250,7 @@ export function GeneralSection() {
           <Row setting="focusSessions" label={msg('Focus and workout sessions')} sub={tr('Adds Focus session… and Workout session… to the player\'s menu: a timer, a mix of your songs, and the music fades out at the end')} toggle />
           <Row setting="lastfmDiscoveries" label={msg('Last.fm suggestions')} sub={tr('Adds a Last.fm suggestions button to Mixes: songs by artists close to the three you play most, from Last.fm with your own key; their names go to Last.fm')} toggle />
           <Row setting="blindTest" label={msg('Blind test')} sub={tr('Adds Blind test… to the app menu: ten snippets of your library, four answers, a score; nothing of the player gives the song away')} toggle />
+          <Row setting="recapSound" label={msg('Sound in the recap')} sub={tr('The top song of the period plays under your recap; your own music comes back where it was when it closes.')} toggle />
           <Row setting="podcasts" label={msg('Podcasts')} sub={tr('Adds Podcasts to the app menu: open RSS feeds you type, keep your shows, play their episodes (the feed address and the servers it names are reached)')} toggle />
         </div>
       </Group>

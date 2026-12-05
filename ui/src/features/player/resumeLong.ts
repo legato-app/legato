@@ -4,6 +4,7 @@ import { formatDuration } from '../../shared/format'
 import { songKey } from './effects'
 import { positionNow } from './Progress'
 import { pointFor, RESUME_STORE, withPoint, type Points } from './resumePoints'
+import { sampling } from './sample'
 import { usePlayer } from './store'
 import { isObject, readStored, writeStored } from '../../shared/stored'
 
@@ -15,7 +16,8 @@ const save = (points: Points) => writeStored(STORE, points)
 /** The song playing is a file of this PC or a personal server's: the only ones with a stable place to come back to. */
 const mine = () => {
   const { now } = usePlayer.getState()
-  return now && (now.via === 'local' || now.via === 'server') ? songKey(now) : null
+  // A sample's place is not the user's: theirs stays.
+  return !sampling() && now && (now.via === 'local' || now.via === 'server') ? songKey(now) : null
 }
 
 /**

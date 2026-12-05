@@ -18,6 +18,7 @@ import { RECENT_S, shapedOrder, SHARP, shuffleWeight, smartOrder, steered } from
 import { primaryArtist } from '../library/filter'
 import { tasteFor, useTaste } from './taste'
 import { isNative, nativePath, SERVER_PATH, serverDown, toFind, vias, viaOfPath, type Via } from './sources'
+import { sampling, useSample } from './sample'
 import { formatDuration } from '../../shared/format'
 import { endCut, isUndone, landed, rememberUndone, toSkip, useSponsor } from './sponsor'
 import { offerEnd, rememberEnd, rememberStart, songEnd, songStart } from './ends'
@@ -612,6 +613,11 @@ async function tryOtherUpload(failed: string, why: string, cause: string) {
   note('playback', `youtube: ${cause}`)
   unplayable.add(failed)
   closeWatch()
+  // The recap's song: never searched for (searches count against the user's address), the story goes on silent.
+  if (useSample.getState().by === 'recap') {
+    clearTimeout(stuckTimer)
+    return void usePlayer.setState({ playing: false })
+  }
   const song = nowTrack()
   if (!song) {
     // Nothing to search with (its song is gone): counted failed, the queue moves on, never left at 0:00.
@@ -994,7 +1000,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     // One ask at a time (a second Next waits for the first answer), and one per run-out: what it added must play, or
     // the old stop (songs all passed over or already queued never ask again in a loop).
     if (asking) return
-    if (queueEnd && !again) {
+    // A sample plays alone: nothing is asked for after it.
+    if (queueEnd && !again && !sampling()) {
       asking = true
       const done = () => void (asking = false)
       return void queueEnd().then(

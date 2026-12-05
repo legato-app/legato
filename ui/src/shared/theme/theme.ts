@@ -481,6 +481,8 @@ export interface Settings {
   podcasts: boolean
   /** Adds Blind test… to the app menu: ten snippets of the library, four answers, a score, the player hidden (off: not in the menu). */
   blindTest: boolean
+  /** The period's top song plays under the recap story (on: the owner chose sound; the story is opened by a click). */
+  recapSound: boolean
   /** Adds a Last.fm suggestions button to Mixes: songs by artists close to the three you play most, asked of Last.fm with the user's own key (off: no button, nothing asked). */
   lastfmDiscoveries: boolean
   /** Adds Focus session… and Workout session… to the player's menu: a timer, a mix of your songs, the music fading out at the end (off: not in the menu). */
@@ -702,6 +704,7 @@ export const DEFAULTS: Settings = {
   livingRoom: false,
   podcasts: false,
   blindTest: false,
+  recapSound: true,
   lastfmDiscoveries: false,
   focusSessions: false,
   volumePerSource: false,
@@ -1057,6 +1060,7 @@ export function sanitize(raw: unknown): Settings {
     livingRoom: r.livingRoom === true,
     podcasts: r.podcasts === true,
     blindTest: r.blindTest === true,
+    recapSound: r.recapSound !== false,
     lastfmDiscoveries: r.lastfmDiscoveries === true,
     focusSessions: r.focusSessions === true,
     volumePerSource: r.volumePerSource === true,

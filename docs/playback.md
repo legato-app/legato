@@ -69,6 +69,12 @@ Status on 2026-10-16. YouTube, local files and Apple Music previews: done and te
   `shared/awake.ts` (the Cover display's too). The browser drops it when the page hides (minimized, tray): taken again
   when it shows. No Wake Lock API: the row hides.
 
+## Samples: heard, not listened to
+
+The blind test's snippets and the recap story's song play through the player under one gate (`features/player/sample.ts`):
+no play recorded, no scrobble, nothing shown in the media panel, the phone remote or plugins, no resume point, no songs
+asked for after it, no update installed meanwhile.
+
 ## Smart shuffle (2026-11-01)
 
 `features/player/shuffle.ts`, on by default (Settings › Playback › Up next; off: plain Fisher–Yates). Each artist
