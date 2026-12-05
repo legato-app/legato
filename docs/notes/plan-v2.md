@@ -1852,6 +1852,11 @@ colours, mirror, reflection.
     (`libraryPatch.ts`, the player store); a shared one with its test adds more than it removes.
   - [ ] 13. The FNV hashing: left (2026-11-27): three copies of 1 to 4 lines (`banner.ts`, `filter.ts`,
     `smart/rules.ts`), `connectors/src/art.rs` the only Rust one; a helper with its test adds more than it removes.
+  - [x] 14. The watched music folders: `add/useWatchedFolders.ts` over `watchedFolders.ts`, for Add music's two folder
+    cards and Settings › Accounts › Local files (2026-12-05; 53 lines out, 50 in, plus 30 of test; no phone, no real
+    folder picked or scanned). Local files' first read now swallows a failure, as the two cards' did.
+  - [x] 15. The listen rule (`stats.ts`, now also the week's) and the recap's monospaced font written once (2026-12-05;
+    7 lines out, 4 in; tests only, no recap picture drawn).
 
 Today: every green push to master is a Beta prerelease (479 commits so far, check 5-11 min then release 10-16 min) and
 Stable goes out by hand (`promote`); the smoke test runs on every push; `src-tauri/src/lib.rs` 2149 lines; CLAUDE.md
