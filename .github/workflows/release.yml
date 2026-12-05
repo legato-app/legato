@@ -103,7 +103,7 @@ jobs:
       # Third-party notices bundled in the installer (docs/licenses.md), from this commit's Cargo.lock and
       # pnpm-lock.yaml. The release build stops if they're missing.
       # Rebuilt every time: no cache restored into this privileged run (workflow_run), where it could be poisoned.
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-about@0.9.2
 
@@ -226,7 +226,7 @@ jobs:
           java-version: 17
 
       # The APK's own notices (next step).
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-about@0.9.2
 
@@ -310,7 +310,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/release.mjs
 
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-about@0.9.2
 
@@ -452,7 +452,7 @@ jobs:
         id: release
         run: node scripts/release.mjs
 
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-about@0.9.2
 
