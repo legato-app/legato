@@ -1225,6 +1225,8 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
       slider fills, popups and menus follow the direction; time axes (seek bar, stats charts) and the balance and
       direction sliders do not. The player's pages follow the direction too; the player bar, the seek bar, the
       visualizers and the media controls keep their sides. A cut line is cut at the end of its own words. Dotted file extensions are isolated (`i18n.test.ts`).
+      Trap: Tailwind's `rtl:` / `ltr:` match the page's direction, not a `dir="ltr"` or `dir="auto"` island's: write
+      `[&:dir(rtl)]:` there.
       Seen in the website demo, in Arabic and Hebrew, at 1280×800: Now Playing with lyrics, Karaoke, Up next, the cast
       box, Add to playlist and its dialog, the Language and Look popups, arrange mode, Settings, Songs (Arabic: the
       floating mini player too). At 400 px, both: Now Playing with lyrics; Hebrew: Songs, the cast box, the dialog, the
