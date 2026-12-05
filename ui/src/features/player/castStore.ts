@@ -36,6 +36,9 @@ function finish(notice?: string) {
 export async function startCast(device: CastDevice, track: LibraryTrack, positionMs: number) {
   const mine = ++session
   asked = device.id
+  // Another speaker picked while one plays: that one is told to stop. Not waited for: it may not answer.
+  const playing = useCasting.getState().device
+  if (playing && playing.id !== device.id) void api.castControl(playing.id, 'stop', 0).catch(() => {})
   try {
     await api.castPlay(device.id, track.id, `${track.title} - ${track.artist}`, positionMs)
   } catch (e) {
@@ -71,8 +74,8 @@ async function follow(device: CastDevice, trackId: number, mine: number) {
       continue
     }
     silences = 0
-    const [now, turn] = hear(heard, status)
-    heard = now
+    const [next, turn] = hear(heard, status, Date.now())
+    heard = next
     // A volume on its way: what the device says is the one before.
     const volume = sendingVolume ? (useCasting.getState().status?.volume ?? status.volume) : status.volume
     useCasting.setState({ status: { ...status, volume } })

@@ -11,21 +11,27 @@ export interface Heard {
   played: boolean
   positionMs: number | null
   durationMs: number | null
+  /** The last answer: it was playing, and when its place was said (ms). */
+  playing: boolean
+  heardAt: number
   /** "Stopped" answers before it ever played. */
   waited: number
 }
 
-export const NOTHING_HEARD: Heard = { played: false, positionMs: null, durationMs: null, waited: 0 }
+export const NOTHING_HEARD: Heard = { played: false, positionMs: null, durationMs: null, playing: false, heardAt: 0, waited: 0 }
 
 /** One answer more: the song is still on, it ended by itself, or it was stopped over there (or never started). */
-export function hear(before: Heard, status: CastStatus): [Heard, 'on' | 'ended' | 'stopped'] {
+export function hear(before: Heard, status: CastStatus, now: number): [Heard, 'on' | 'ended' | 'stopped'] {
   if (status.state !== 'STOPPED' && status.state !== 'NO_MEDIA_PRESENT') {
-    const heard = { ...before, played: before.played || status.state === 'PLAYING', positionMs: status.positionMs ?? before.positionMs, durationMs: status.durationMs ?? before.durationMs }
+    const playing = status.state === 'PLAYING'
+    const heard = { ...before, played: before.played || playing, playing, positionMs: status.positionMs ?? before.positionMs, durationMs: status.durationMs ?? before.durationMs, heardAt: status.positionMs === null ? before.heardAt : now }
     return [heard, 'on']
   }
   if (!before.played) return [{ ...before, waited: before.waited + 1 }, before.waited + 1 < START_PATIENCE ? 'on' : 'stopped']
-  // Many devices answer 0:00 once stopped: then the last place heard counts.
-  const at = status.positionMs || before.positionMs
+  // Many devices answer 0:00 once stopped: then the last place heard counts, and the time it went on playing since (a
+  // second between questions, whole seconds, a slow device).
+  const since = before.playing ? now - before.heardAt : 0
+  const at = status.positionMs || (before.positionMs === null ? null : before.positionMs + since)
   const length = status.durationMs ?? before.durationMs
   return [before, at !== null && length !== null && length - at <= NEAR_END_MS ? 'ended' : 'stopped']
 }

@@ -296,9 +296,11 @@ Off until Settings › Devices › Cast to speakers. Local files only.
 - `connectors/dlna.rs` finds the renderers (SSDP) and talks to one (SOAP: play, pause, stop, seek, state, position,
   volume). `src-tauri/src/cast.rs` hands it that one file from a private address behind a random token, and keeps the
   device from its play to its stop (`cast_status`, `cast_volume`).
+- Picking another speaker tells the one playing to stop; the file server closes only for the device it was handed to.
 - The interface follows it (`ui/src/features/player/castStore.ts`, kept when the box closes): asked every second while
   casting, never otherwise. The box shows the time, and a volume slider if the device has one.
-- A song ended by itself (`castRules.ts`: it played, then stopped within 2 s of its length): the queue's next song is
+- A song ended by itself (`castRules.ts`: it played, then stopped within 2 s of its length, the time since the last
+  answer counted): the queue's next song is
   moved to here, paused, and cast if it is a local file; else casting stops with a notice. Stopped on the speaker before
   the end, or five questions unanswered: the cast only ends. Playing something here ends it at the song's end too.
 - Sleep timer: a timed one stops the speaker; end of song or chapter, and end of album on its last song, end the cast

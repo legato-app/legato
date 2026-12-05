@@ -8,7 +8,7 @@ const said = (state: string, positionMs: number | null = null, durationMs: numbe
 const verdict = (...answers: CastStatus[]) => {
   let heard = NOTHING_HEARD
   let turn = 'on'
-  for (const answer of answers) [heard, turn] = hear(heard, answer)
+  for (const answer of answers) [heard, turn] = hear(heard, answer, 0)
   return turn
 }
 
@@ -23,6 +23,16 @@ describe('has the song cast ended', () => {
   it('was stopped over there when it was not near the end, or says no place', () => {
     expect(verdict(said('PLAYING', 60_000, 180_000), said('STOPPED', 0, 180_000))).toBe('stopped')
     expect(verdict(said('PLAYING'), said('STOPPED'))).toBe('stopped')
+  })
+
+  it('counts the time it played on since the last place was said', () => {
+    const [heard] = hear(NOTHING_HEARD, said('PLAYING', 177_400, 180_000), 10_000)
+    expect(hear(heard, said('STOPPED', 0, 180_000), 11_300)[1]).toBe('ended')
+    expect(hear(heard, said('STOPPED', 0, 180_000), 10_000)[1]).toBe('stopped')
+    // Paused: it went nowhere since.
+    const [paused] = hear(NOTHING_HEARD, said('PLAYING', 100_000, 180_000), 0)
+    const [still] = hear(paused, said('PAUSED_PLAYBACK', 100_000, 180_000), 1_000)
+    expect(hear(still, said('STOPPED', 0, 180_000), 90_000)[1]).toBe('stopped')
   })
 
   it('is on while it starts, plays or waits, for a while only before it ever plays', () => {

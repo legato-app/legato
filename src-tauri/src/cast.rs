@@ -39,6 +39,8 @@ pub struct CastDevice {
 struct Serving {
     at: SocketAddr,
     stop: Arc<AtomicBool>,
+    /// The control address of the device it was handed to.
+    to: Option<Url>,
 }
 
 static SERVING: Mutex<Option<Serving>> = Mutex::new(None);
@@ -171,7 +173,18 @@ fn serve(listener: TcpListener, path: PathBuf, mime: &'static str, token: String
 }
 
 fn stop_serving() {
-    let Some(s) = SERVING.lock().unwrap().take() else { return };
+    let taken = SERVING.lock().unwrap().take();
+    close(taken);
+}
+
+/// Closes the server unless it is for another device: one picked while the device at `control` was told to stop.
+fn stop_serving_to(control: &Url) {
+    let taken = SERVING.lock().unwrap().take_if(|s| s.to.as_ref().is_none_or(|to| to == control));
+    close(taken);
+}
+
+fn close(serving: Option<Serving>) {
+    let Some(s) = serving else { return };
     s.stop.store(true, Ordering::Relaxed);
     // Wakes the waiting accept, which then sees the flag (on the address it is bound to: 127.0.0.1 is not it).
     let _ = TcpStream::connect_timeout(&s.at, Duration::from_millis(300));
@@ -196,7 +209,7 @@ fn serve_file(ip: Ipv4Addr, path: PathBuf, mime: &'static str, idle: Duration, r
     let busy = Arc::new(Busy { open: AtomicUsize::new(0), last: Mutex::new(Instant::now()) });
     let busy_in = busy.clone();
     std::thread::Builder::new().name("cast".into()).spawn(move || serve(listener, path, mime, token_in, stop_in, busy_in)).map_err(err)?;
-    *SERVING.lock().unwrap() = Some(Serving { at, stop: stop.clone() });
+    *SERVING.lock().unwrap() = Some(Serving { at, stop: stop.clone(), to: renderer.as_ref().map(|r| r.control.clone()) });
     // The idle watch: closes this server (and only this one) once nothing has been connected to it for `idle`.
     let tick = (idle / 4).clamp(Duration::from_millis(50), Duration::from_secs(15));
     std::thread::Builder::new()
@@ -213,13 +226,8 @@ fn serve_file(ip: Ipv4Addr, path: PathBuf, mime: &'static str, idle: Duration, r
                     {
                         continue;
                     }
-                    let mut serving = SERVING.lock().unwrap();
-                    if serving.as_ref().is_some_and(|s| Arc::ptr_eq(&s.stop, &stop))
-                        && let Some(s) = serving.take()
-                    {
-                        s.stop.store(true, Ordering::Relaxed);
-                        let _ = TcpStream::connect_timeout(&s.at, Duration::from_millis(300));
-                    }
+                    let taken = SERVING.lock().unwrap().take_if(|s| Arc::ptr_eq(&s.stop, &stop));
+                    close(taken);
                     break;
                 }
             }
@@ -303,7 +311,7 @@ pub async fn cast_control(device_id: String, action: String, ms: u64) -> CmdResu
         "seek" => renderer.seek(ms).await,
         "stop" => {
             let r = renderer.stop().await;
-            stop_serving();
+            stop_serving_to(&renderer.control);
             CASTING.lock().unwrap().take_if(|(at, _)| *at == device_id);
             r
         }
@@ -453,6 +461,18 @@ mod tests {
         stop.assert();
         assert!(CASTING.lock().unwrap().is_none());
         assert!(tauri::async_runtime::block_on(cast_status(id)).is_err(), "forgotten: its description is asked, and there is none");
+    }
+
+    #[test]
+    fn a_stop_for_one_device_leaves_what_another_is_served() {
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let at = |control: &str| Url::parse(control).unwrap();
+        let second = Renderer { name: "Second".into(), control: at("http://127.0.0.1:2/ctl"), volume: None };
+        serve_file(AT, PathBuf::from("a.mp3"), "audio/mpeg", Duration::from_secs(300), Some(second)).unwrap();
+        stop_serving_to(&at("http://127.0.0.1:1/ctl"));
+        assert!(SERVING.lock().unwrap().is_some(), "the first's stop, come late");
+        stop_serving_to(&at("http://127.0.0.1:2/ctl"));
+        assert!(SERVING.lock().unwrap().is_none());
     }
 
     #[test]
