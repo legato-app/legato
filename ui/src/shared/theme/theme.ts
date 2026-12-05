@@ -526,8 +526,8 @@ export interface Settings {
   /** Playlists on top of Your library (playlistKey), in the order pinned. */
   pinnedPlaylists: string[]
   playlistFolders: PlaylistFolder[]
-  /** Playlists whose music-server songs are copied to this device (library ids). Per device. */
-  keptPlaylists: number[]
+  /** Playlists whose music-server songs are copied to this device (playlistKey, as pins). Per device. */
+  keptPlaylists: string[]
   /** Albums copied to this device, by the album page's own names (the library keeps no album id). Per device. */
   keptAlbums: KeptAlbum[]
   /** A phone's Keep offline copies over mobile data too; off, so no data plan is spent unasked. Per device. */
@@ -1106,7 +1106,8 @@ export function sanitize(raw: unknown): Settings {
     hiddenPlaylists: Array.isArray(r.hiddenPlaylists) ? [...new Set(r.hiddenPlaylists.filter((k): k is string => typeof k === 'string' && k.length <= 200))].slice(0, 500) : [],
     pinnedPlaylists: Array.isArray(r.pinnedPlaylists) ? [...new Set(r.pinnedPlaylists.filter((k): k is string => typeof k === 'string' && k.length <= 200))].slice(0, 200) : [],
     playlistFolders: sanitizeFolders(r.playlistFolders),
-    keptPlaylists: Array.isArray(r.keptPlaylists) ? [...new Set(r.keptPlaylists.filter((id): id is number => Number.isInteger(id) && (id as number) > 0))].slice(0, KEPT_MOST) : [],
+    // A library id saved before the keys waits as `id:7` for the library to be read (offline/wanted.ts keptKeys).
+    keptPlaylists: Array.isArray(r.keptPlaylists) ? [...new Set(r.keptPlaylists.map((k) => (Number.isInteger(k) && (k as number) > 0 ? `id:${k}` : k)).filter((k): k is string => typeof k === 'string' && k.length <= 200))].slice(0, KEPT_MOST) : [],
     keptAlbums: sanitizeKeptAlbums(r.keptAlbums),
     keepOverMobileData: typeof r.keepOverMobileData === 'boolean' ? r.keepOverMobileData : DEFAULTS.keepOverMobileData,
     lyricsSync: sanitizeLyricsSync(r.lyricsSync),

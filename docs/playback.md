@@ -348,7 +348,7 @@ visualizer and the media panel apply.
   names and rules in `music_core::offline`. Sign out removes that server's copies.
 - Keep offline in the interface (`ui/src/features/offline`): a switch on a playlist and an album page (and in their
   menus), the size asked first, a mark on the songs that have their copy, Settings › Storage with Remove all. What is
-  kept is two settings of this device (`keptPlaylists`, `keptAlbums`, albums by name: the library keeps no album id).
+  kept is two settings of this device (`keptPlaylists`, by `playlistKey` as pins; `keptAlbums`, by name: the library keeps no album id).
   One place sends the list (`offlineSender`), only once the settings and the library are read, since an empty list
   removes every copy; it follows the library, so a song added to a kept playlist on the server is fetched after the sync.
 - On a phone the worker rests on a metered connection (`NetworkState.kt`, looked at every 10 s, mid-song too: the song

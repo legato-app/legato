@@ -6,7 +6,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNo
 import { usePageParts } from '../../shared/ui/usePageParts'
 import { useSettings } from '../../app/settings'
 import { pageQuery, useStore } from '../../app/store'
-import { api, type LibraryTrack } from '../../shared/api'
+import { api, playlistKey, type LibraryTrack } from '../../shared/api'
 import { formatCount } from '../../shared/format'
 import { Button } from '../../shared/ui/Button'
 import { Led, LedChip, RoundButton, Segmented } from '../../shared/ui/controls'
@@ -412,7 +412,7 @@ export function PlaylistView({ id }: { id: number }) {
         sub={
           <span className="flex flex-col gap-1">
             <span>{`${trn(playlist.trackCount, '{n} song', '{n} songs')} · ${totalTime(playlistTracks)}`}</span>
-            <KeptProgress target={{ playlist: id }} />
+            <KeptProgress target={{ playlist: playlistKey(playlist) }} />
           </span>
         }
         // Spotify's policy: a theme can't leave it out.
@@ -426,7 +426,7 @@ export function PlaylistView({ id }: { id: number }) {
                 <Plus size={15} /> {tr('Add songs')}
               </Button>
             )}
-            <KeepButton target={{ playlist: id }} name={playlist.name} />
+            <KeepButton target={{ playlist: playlistKey(playlist) }} name={playlist.name} />
             <RoundButton label={tr('Share playlist')} kind="plain" onClick={() => useStore.setState({ sharing: id })} disabled={!playlistTracks.length}>
               <ShareNetwork size={17} />
             </RoundButton>

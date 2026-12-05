@@ -675,7 +675,7 @@ export function playlistMenu(p: LibraryPlaylist): MenuEntry[] {
     '-',
     { id: 'open', label: tr('Open'), icon: <Playlist size={16} />, onSelect: () => go({ name: 'playlist', id: p.id }) },
     tag('pin', pinned ? { label: tr('Unpin'), icon: <PushPinSlash size={16} />, onSelect: () => togglePinned(key) } : { label: tr('Pin to top'), icon: <PushPin size={16} />, onSelect: () => togglePinned(key) }),
-    keepItem({ playlist: p.id }, p.name),
+    keepItem({ playlist: key }, p.name),
     {
       id: 'moveToFolder',
       label: tr('Move to folder'),

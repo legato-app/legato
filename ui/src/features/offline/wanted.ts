@@ -1,4 +1,4 @@
-import type { LibraryTrack } from '../../shared/api'
+import { playlistKey, type LibraryPlaylist, type LibraryTrack } from '../../shared/api'
 import { albumKey, albumKeyOf } from '../library/filter'
 import type { KeptAlbum } from '../../shared/theme/theme'
 
@@ -14,11 +14,26 @@ export function albumSongsToKeep(tracks: LibraryTrack[], { album, artist }: Kept
   return tracks.filter((track) => keepable(track) && albumKeyOf(track) === key)
 }
 
+/**
+ * The kept keys as the library stands. An id saved by an older build becomes its playlist's key, or is forgotten. So is
+ * a playlist made here that left: its key holds its id, which SQLite may give to the next one made, kept unasked.
+ */
+export function keptKeys(kept: string[], playlists: LibraryPlaylist[]): string[] {
+  const keys = new Set(playlists.map(playlistKey))
+  const byId = new Map(playlists.map((playlist) => [`id:${playlist.id}`, playlistKey(playlist)]))
+  const now = kept.flatMap((key) => {
+    if (key.startsWith('id:')) return byId.get(key) ?? []
+    return key.startsWith('custom:') && !keys.has(key) ? [] : key
+  })
+  return [...new Set(now)]
+}
+
 /** The server items of everything kept, each once: the whole list Rust copies from. */
-export function wantedItems(tracks: LibraryTrack[], orders: Record<number, number[]>, keptPlaylists: number[], keptAlbums: KeptAlbum[]): string[] {
+export function wantedItems(tracks: LibraryTrack[], orders: Record<number, number[]>, playlists: LibraryPlaylist[], keptPlaylists: string[], keptAlbums: KeptAlbum[]): string[] {
   const byId = new Map(tracks.map((track) => [track.id, track]))
+  const ids = new Map(playlists.map((playlist) => [playlistKey(playlist), playlist.id]))
   const albums = new Set(keptAlbums.map(({ album, artist }) => albumKey(album, artist)))
-  const kept = [...keptPlaylists.flatMap((id) => playlistSongsToKeep(byId, orders[id])), ...(albums.size ? tracks.filter((track) => keepable(track) && albums.has(albumKeyOf(track) ?? '')) : [])]
+  const kept = [...keptPlaylists.flatMap((key) => playlistSongsToKeep(byId, orders[ids.get(key) ?? -1])), ...(albums.size ? tracks.filter((track) => keepable(track) && albums.has(albumKeyOf(track) ?? '')) : [])]
   return [...new Set(kept.map((track) => track.ids.server!))]
 }
 

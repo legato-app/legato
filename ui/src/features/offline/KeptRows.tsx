@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
+import { playlistKey } from '../../shared/api'
 import { formatBytes } from '../../shared/format'
 import { msg, tr, trn } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
@@ -23,9 +24,9 @@ export function KeptRows({ bytes, onChanged }: { bytes: number | undefined; onCh
     return { target, name, songs: items.length, bytes: items.reduce((total, item) => total + (sizes.get(item) ?? 0), 0) }
   }
   const entries = [
-    ...keptPlaylists.flatMap((id) => {
-      const playlist = playlists.find((p) => p.id === id)
-      return playlist ? [entry({ playlist: id }, playlist.name)] : []
+    ...keptPlaylists.flatMap((key) => {
+      const playlist = playlists.find((p) => playlistKey(p) === key)
+      return playlist ? [entry({ playlist: key }, playlist.name)] : []
     }),
     ...keptAlbums.map((album) => entry(album, album.album)),
   ]
