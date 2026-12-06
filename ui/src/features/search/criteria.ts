@@ -120,6 +120,7 @@ export function playlistToken(text: string): { value: string; start: number } | 
 
 /** The text with that `in:` finished by `name`, quoted when it has spaces, and a space after it to go on typing. */
 export function completeToken(text: string, token: { start: number }, name: string): string {
-  const plain = name.replace(/"/g, '').trim()
+  // A quote would end the value: it becomes a space (a name's spaces and quotes match alike once `searchForm` reads it).
+  const plain = name.replace(/"/g, ' ').replace(/\s+/g, ' ').trim()
   return `${text.slice(0, token.start)}in:${/\s/.test(plain) ? `"${plain}"` : plain} `
 }

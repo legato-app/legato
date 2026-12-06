@@ -68,6 +68,11 @@ describe('typed criteria', () => {
     expect(playlistsNamed(token.value, playlists).map((p) => p.name)).toEqual(['Chill Mix'])
     expect(completeToken(text, token, 'Chill Mix')).toBe('artist:tiesto in:"Chill Mix" ')
     expect(completeToken('in:', playlistToken('in:')!, 'Music')).toBe('in:Music ')
+    // A quote in the name would end the value: it goes quoted, with a space instead, and still finds the playlist.
+    const quoted = [list(7, 'Rock"n"Roll')]
+    const done = completeToken('', { start: 0 }, quoted[0].name)
+    expect(done).toBe('in:"Rock n Roll" ')
+    expect(playlistsNamed(splitChips(done).chips[0].value, quoted)).toEqual(quoted)
     // The closing quote typed, or a space after: no longer being typed.
     for (const done of ['in:"chill mix"', 'in:music ', 'music', 'login:x']) expect(playlistToken(done)).toBeNull()
     expect(playlistToken('in:"chill mi')).toEqual({ value: 'chill mi', start: 0 })
