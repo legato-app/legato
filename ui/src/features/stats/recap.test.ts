@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LibraryTrack, Play } from '../../shared/api'
 import { useLang } from '../../shared/i18n/i18n'
-import { personalityOf, recapOf, recapSpans, spanRange } from './recap'
+import { mostPlayed, personalityOf, recapOf, recapSpans, spanRange } from './recap'
 import { hourName, recapSlides, rowTitle } from './recapCards'
 import { statsOf } from './stats'
 
@@ -77,17 +77,50 @@ describe('recap', () => {
     expect(personalityOf(none)).toEqual({ personality: 'eclectic', share: 0 })
   })
 
-  it('ends on the profile card: the time, the top artists, the biggest playlists', () => {
+  it('ranks the playlists by the time heard from them in the span', () => {
+    const from = (fromId: number | undefined, month: number, day: number, year = 2026): Play => ({ ...play(1, month, day, 12, year), fromKind: 'playlist', fromId })
+    const history = [
+      // Last year: out of the span.
+      from(3, 11, 31, 2025),
+      from(1, 0, 1),
+      from(2, 0, 2),
+      from(2, 0, 3),
+      // A deleted playlist: its name, no id.
+      { ...from(undefined, 0, 4), fromName: 'Gone' },
+      // No origin, and an album: in no playlist.
+      play(1, 0, 5),
+      { ...play(1, 0, 6), fromKind: 'album', fromName: 'Discovery' },
+      // Only skipped through: not listened to.
+      { ...from(4, 0, 7), listenedMs: 5_000, completed: false },
+    ]
+    const lists = [1, 2, 3, 4].map((id) => ({ id }))
+    const times = recapOf(history, tracks, { year: 2026, month: null }).playlistTimes
+    expect(mostPlayed(times, lists).map((ranked) => [ranked.playlist.id, ranked.ms])).toEqual([[2, 60 * 60_000], [1, 30 * 60_000]])
+    // One page playing under two ids (Liked Music, yours folded into the account's): their time adds up.
+    expect(mostPlayed(times, [{ id: 3 }, { id: 1 }], (id) => (id === 3 ? [2, 3] : [id])).map((ranked) => ranked.playlist.id)).toEqual([3, 1])
+  })
+
+  it('ends on the profile card: the time, the top artists, the playlists played the most', () => {
     const recap = recapOf([play(1, 8, 1), play(1, 8, 2), play(2, 8, 3)], tracks, { year: 2026, month: null })
-    const profile = recapSlides(recap, [{ name: 'Road trip', songs: 42, track: tracks[1] }]).at(-1)!
+    const profile = recapSlides(recap, [{ name: 'Road trip', ms: 90 * 60_000, track: tracks[1] }]).at(-1)!
     expect(profile.id).toBe('profile')
     expect(profile.title).toBe('1 h 30 min of music')
     expect(profile.rows?.map(rowTitle)).toEqual(['1. Daft Punk', '2. Kavinsky', 'Road trip'])
-    expect(profile.rows?.at(-1)?.sub).toBe('42 songs')
+    expect(profile.rows?.at(-1)?.sub).toBe('1 h 30 min')
     // The playlist's row carries the song whose cover it shows, in the story and on the picture.
     expect(profile.rows?.at(-1)?.track).toBe(tracks[1])
     // Nothing heard: no profile.
     expect(recapSlides(recapOf([], tracks, { year: 2026, month: null })).some((c) => c.id === 'profile')).toBe(false)
+  })
+
+  it('ranks five artists and three playlists on the profile card', () => {
+    const many = [1, 2, 3, 4, 5, 6].map((id) => t(id, `Song ${id}`, `Artist ${id}`))
+    const recap = recapOf(many.map((track) => play(track.id, 8, track.id)), many, { year: 2026, month: null })
+    const lists = ['A', 'B', 'C', 'D'].map((name) => ({ name, ms: 60_000 }))
+    const rows = recapSlides(recap, lists).at(-1)!.rows!
+    expect(rows.map((row) => row.rank ?? row.title)).toEqual([1, 2, 3, 4, 5, 'A', 'B', 'C'])
+    // No playlist heard: no playlist row, never a stand-in.
+    expect(recapSlides(recap).at(-1)!.rows).toHaveLength(5)
   })
 
   // Old Band last year, then three artists new in 2026, a month each.

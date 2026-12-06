@@ -44,7 +44,7 @@ export interface RecapCard {
 }
 
 /** `track`: the song whose cover stands for the playlist; none, an empty one or songs without a picture. */
-type Playlists = { name: string; songs: number; track?: LibraryTrack }[]
+type Playlists = { name: string; ms: number; track?: LibraryTrack }[]
 
 export const rowTitle = (row: RecapRow) => (row.rank ? `${row.rank}. ${row.title}` : row.title)
 
@@ -172,8 +172,8 @@ export function recapSlides(r: Recap, playlists: Playlists = []): RecapCard[] {
   const vars = { share: percent(r.share), title: song ? tr('“{title}”', { title: song.item.title }) : '', artist: artist ? artistName(artist.item.name) : '', n: formatCount(s.artists) }
   slides.push({ id: 'personality', scene: 'personality', kicker: tr('Your listening personality'), title: tr(name), sub: tr(why, vars), emblem: r.personality })
   if (artist) {
-    const tops = s.topArtists.slice(0, 3).map((a, i) => ({ track: a.item.cover, rank: i + 1, title: artistName(a.item.name), value: hours(a.ms), round: true }))
-    const lists = playlists.slice(0, 3).map((p) => ({ track: p.track, title: p.name, sub: trn(p.songs, '{n} song', '{n} songs') }))
+    const tops = s.topArtists.slice(0, 5).map((a, i) => ({ track: a.item.cover, rank: i + 1, title: artistName(a.item.name), value: hours(a.ms), round: true }))
+    const lists = playlists.slice(0, 3).map((p) => ({ track: p.track, title: p.name, sub: hours(p.ms) }))
     slides.push({ id: 'profile', scene: 'share', kicker: tr('My music profile'), title: tr('{time} of music', { time: hours(s.ms) }), sub: time.sub, rows: [...tops, ...lists], tiles: sleeves })
   }
   return slides

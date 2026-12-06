@@ -4,7 +4,7 @@ import { initialsOf } from '../../shared/format'
 import { LOGO_MARK } from '../../shared/ui/logoMark'
 import { wrapText } from '../share/shareCard'
 import { RECAP_ASSETS } from './recapAssets'
-import { balancedLines, CARD_SIZES, markBox, mirrored, PICTURE, rowLists, rowsThatFit, sceneRoom, titleFit, type CardShape, type Foot, type Mirror } from './recapCardLayout'
+import { balancedLines, CARD_SIZES, markBox, mirrored, PICTURE, rowLists, rowsHeight, rowsShown, sceneRoom, titleFit, type CardShape, type Foot, type Mirror } from './recapCardLayout'
 import { MONO_FONT, paintCardScene, type CardLook } from './recapCardObjects'
 import type { RecapCard, RecapRow } from './recapCards'
 import { cover, paintCover, picture } from './recapImages'
@@ -163,18 +163,20 @@ async function paintRow(pen: CardPen, row: RecapRow, x: number, top: number, wid
     left += sizes.rowValue + sizes.rowGap
   }
   const image = await cover(row.track)
-  const coverLeft = side.left(left, sizes.rowCover)
-  square(g, image, coverLeft, middle - sizes.rowCover / 2, sizes.rowCover, row.round ? sizes.rowCover / 2 : 9, `${palette.text}1f`)
+  // A low row has a smaller cover, so two never touch.
+  const coverSize = Math.min(sizes.rowCover, height - 16)
+  const coverLeft = side.left(left, coverSize)
+  square(g, image, coverLeft, middle - coverSize / 2, coverSize, row.round ? coverSize / 2 : 9, `${palette.text}1f`)
   // Without a picture, the letters the story shows in its place (Cover).
   if (!image) {
     g.fillStyle = palette.secondText
-    setType(pen, 500, sizes.rowCover * 0.3, MONO_FONT)
+    setType(pen, 500, coverSize * 0.3, MONO_FONT)
     g.textAlign = 'center'
     g.textBaseline = 'middle'
-    g.fillText(initialsOf(row.title), coverLeft + sizes.rowCover / 2, middle)
+    g.fillText(initialsOf(row.title), coverLeft + coverSize / 2, middle)
     g.textAlign = 'start'
   }
-  left += sizes.rowCover + sizes.rowGap
+  left += coverSize + sizes.rowGap
 
   let right = x + width
   if (row.value) {
@@ -247,9 +249,9 @@ async function paintFoot(pen: CardPen, card: RecapCard, top: number, bottom: num
   const lists = rowLists(card.rows ?? [])
   if (!lists.length) return taken
   const columns = Math.min(sizes.listColumns, lists.length)
-  const stacked = lists.length / columns
-  const rowHeight = stacked > 1 ? sizes.stackedRow : sizes.row
-  const each = rowsThatFit(top + sizes.gap, foot, rowHeight * stacked, sizes.rows)
+  const profile = card.scene === 'share'
+  const rowHeight = profile ? sizes.profileRow : sizes.row
+  const counts = rowsShown(lists.map((list) => list.length), columns === 2, top + sizes.gap, foot, rowHeight, profile ? Infinity : sizes.rows)
   const full = PICTURE[pen.shape].width - 2 * sizes.pad
   // Side by side, the ranked list is the wider: its rows hold a rank and a value too.
   const widths = columns === 2 ? [(full - sizes.rowGap) * 0.58, (full - sizes.rowGap) * 0.42] : [sizes.listWidth]
@@ -257,8 +259,8 @@ async function paintFoot(pen: CardPen, card: RecapCard, top: number, bottom: num
     const column = at % columns
     const x = sizes.pad + (column ? widths[0] + sizes.rowGap : 0)
     // The first of two stacked lists stands over the second.
-    const under = columns === 1 ? lists.slice(at + 1).reduce((rows, next) => rows + Math.min(each, next.length), 0) : 0
-    const shown = list.slice(0, each)
+    const under = columns === 1 ? counts.slice(at + 1).reduce((sum, count) => sum + count, 0) : 0
+    const shown = list.slice(0, counts[at])
     const listTop = foot - (under + shown.length) * rowHeight
     if (shown.length) {
       taken.top = Math.min(taken.top, listTop)
@@ -292,8 +294,10 @@ export async function drawStoryCard(card: RecapCard, look: CardLook, shape: Card
   g.textAlign = 'start'
   g.textBaseline = 'top'
   const footBottom = full.height - sizes.pad - sizes.logo - sizes.footGap
-  // What the title must leave under it: the figures, or two rows.
-  const kept = card.figures ? sizes.figure * 1.2 + sizes.figureLabel * 1.3 + sizes.gap : card.rows?.length ? 2 * sizes.row + sizes.gap : 0
+  // What the title must leave under it: the figures, or two rows; the profile card, all its rows and its sleeves.
+  const lists = rowLists(card.rows ?? [])
+  const listsHeight = card.scene === 'share' ? rowsHeight(lists.map((list) => list.length), sizes.listColumns === 2, sizes.profileRow) + sizes.profileObjects : 2 * sizes.row
+  const kept = card.figures ? sizes.figure * 1.2 + sizes.figureLabel * 1.3 + sizes.gap : lists.length ? listsHeight + sizes.gap : 0
   const copyBottom = paintCopy(pen, card, label, footBottom - kept)
   paintBrand(pen)
   paintNotes(pen, notes)

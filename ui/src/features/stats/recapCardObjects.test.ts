@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { CARD_SIZES, markBox, mirrored, PICTURE, sceneRoom, type CardShape, type Foot } from './recapCardLayout'
+import { CARD_SIZES, markBox, mirrored, PICTURE, sceneRoom, type CardShape, type Foot, rowsHeight } from './recapCardLayout'
 import { paintEmblem, paintMeter, paintShine } from './recapCardObjects'
 import type { RecapCard, RecapScene } from './recapCards'
 import { EMBLEMS } from './story/emblems'
@@ -43,9 +43,9 @@ function wordsOf(shape: CardShape, copyBottom: number, foot: Foot, rtl: boolean)
 }
 
 /** A foot with the mark alone, with figures running past a square's column, with a list of three, and with the
- *  profile's two lists side by side. */
+ *  profile's two lists side by side, five rows high. */
 function feetOf(shape: CardShape): Foot[] {
-  const { pad, copyWidth, listWidth, logo, footGap, row } = CARD_SIZES[shape]
+  const { pad, copyWidth, listWidth, logo, footGap, row, profileRow, listColumns } = CARD_SIZES[shape]
   const { width, height } = PICTURE[shape]
   const bottom = height - pad - logo - footGap
   return [
@@ -53,6 +53,7 @@ function feetOf(shape: CardShape): Foot[] {
     { top: bottom - 120, right: pad + copyWidth + 160 },
     { top: bottom - 3 * row, right: pad + listWidth },
     { top: bottom - 3 * row, right: width - pad },
+    { top: bottom - rowsHeight([5, 3], listColumns === 2, profileRow), right: width - pad },
   ]
 }
 

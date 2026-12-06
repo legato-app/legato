@@ -23,8 +23,10 @@ export const CARD_SIZES = {
     copyWidth: 888,
     listWidth: 888,
     row: 128,
-    /** A row of the profile's two lists, one under the other. */
-    stackedRow: 110,
+    /** A row of the profile card: five artists and three playlists stand on it. */
+    profileRow: 100,
+    /** The room the profile card keeps for its sleeves between its words and its rows. */
+    profileObjects: 200,
     rowCover: 88,
     rowGap: 31,
     rowName: 36,
@@ -38,7 +40,7 @@ export const CARD_SIZES = {
     note: 24,
     footGap: 48,
     pools: [900, 760],
-    /** The most rows of one list. */
+    /** The most rows of one list, the profile card's apart. */
     rows: 3,
     /** The profile's two lists: one under the other, or side by side. */
     listColumns: 1,
@@ -56,7 +58,9 @@ export const CARD_SIZES = {
     copyWidth: 540,
     listWidth: 540,
     row: 116,
-    stackedRow: 116,
+    profileRow: 88,
+    // Its sleeves stand beside the words.
+    profileObjects: 0,
     rowCover: 80,
     rowGap: 24,
     rowName: 30,
@@ -140,6 +144,19 @@ export const rowsThatFit = (top: number, bottom: number, rowHeight: number, most
 
 /** The profile's rows are two lists, the ranked artists and the playlists; every other card's are one. */
 export const rowLists = (rows: RecapRow[]) => [rows.filter((row) => row.rank), rows.filter((row) => !row.rank)].filter((list) => list.length)
+
+/** What lists of these lengths take in height: side by side, the longest; one under the other, all of them. */
+export const rowsHeight = (lengths: number[], sideBySide: boolean, rowHeight: number) => rowHeight * (sideBySide ? Math.max(0, ...lengths) : lengths.reduce((sum, length) => sum + length, 0))
+
+/** How many rows of each list are drawn between `top` and `bottom`. One under the other, the first list is served first. */
+export function rowsShown(lengths: number[], sideBySide: boolean, top: number, bottom: number, rowHeight: number, most: number): number[] {
+  let free = bottom
+  return lengths.map((length) => {
+    const shown = rowsThatFit(top, sideBySide ? bottom : free, rowHeight, Math.min(most, length))
+    free -= shown * rowHeight
+    return shown
+  })
+}
 
 /**
  * Text in at most `most` lines of `width`, the lines as even as they go (a canvas has no `text-wrap: balance`). A

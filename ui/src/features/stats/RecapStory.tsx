@@ -15,9 +15,10 @@ import { holdLayer } from '../../shared/ui/layers'
 import { openMenu } from '../../shared/ui/ContextMenu'
 import { Logo } from '../../shared/ui/Logo'
 import { coverTracks } from '../library/covers'
+import { shownIds } from '../library/likedMusic'
 import { recapStoryMenu } from '../menus'
 import { averageColor, type Rgb } from '../player/ambient'
-import { recapOf, type RecapSpan } from './recap'
+import { mostPlayed, recapOf, type RecapSpan } from './recap'
 import { RECAP_ASSETS } from './recapAssets'
 import { cardWords, recapSlides, spanLabel, type RecapCard } from './recapCards'
 import { recapClock, recapKey, slideClick, SLIDE_MS, startClock } from './recapClock'
@@ -79,18 +80,19 @@ function SlideCopy({ slide, secondText, cap }: { slide: Pick<RecapCard, 'scene' 
 export default function RecapStory({ history, tracks, span, onClose }: { history: Listen[]; tracks: LibraryTrack[]; span: RecapSpan; onClose: () => void }) {
   const recap = useMemo(() => recapOf(history, tracks, span), [history, tracks, span])
   const playlists = useStore((s) => s.playlists)
+  const allPlaylists = useStore((s) => s.raw.playlists)
   const orders = useStore((s) => s.orders)
   const library = useStore((s) => s.tracks)
   const coverPicks = useSettings((s) => s.settings.playlistCovers)
-  // The three biggest, each with the cover the app shows for it at its smallest: the first song, in the order picked.
-  const biggest = useMemo(() => {
+  // The three played the most, each with the cover the app shows for it at its smallest: the first song, in the order
+  // picked. Liked Music's page plays under two ids (`shownIds`).
+  const played = useMemo(() => {
     const byId = new Map(library.map((track) => [track.id, track]))
-    return [...playlists]
-      .sort((a, b) => b.trackCount - a.trackCount)
+    return mostPlayed(recap.playlistTimes, playlists, (id) => shownIds(id, allPlaylists))
       .slice(0, 3)
-      .map((p) => ({ name: p.name, songs: p.trackCount, track: coverTracks(orders[p.id], byId, coverPicks[playlistKey(p)]?.order ?? 'playlist', 1)[0] }))
-  }, [playlists, orders, library, coverPicks])
-  const slides = useMemo(() => recapSlides(recap, biggest), [recap, biggest])
+      .map(({ playlist, ms }) => ({ name: playlist.name, ms, track: coverTracks(orders[playlist.id], byId, coverPicks[playlistKey(playlist)]?.order ?? 'playlist', 1)[0] }))
+  }, [recap, playlists, allPlaylists, orders, library, coverPicks])
+  const slides = useMemo(() => recapSlides(recap, played), [recap, played])
   const [clock, act] = useReducer(recapClock, slides.length, startClock)
   const slide = slides[Math.min(clock.at, slides.length - 1)]
   const dark = useSettings((s) => s.current().dark)

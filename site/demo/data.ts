@@ -129,7 +129,9 @@ function heardAt(at: number) {
 }
 function listen(startedAt: number, pick: number): Play {
   const track = TRACKS[pick % heardAt(startedAt)]
-  return { trackId: track.id, startedAt, listenedMs: track.durationMs ?? 0, completed: true }
+  // Some were started from a playlist, the first one the most: the recap ranks them.
+  const playlist = [1, 1, 1, 2, 2, 3][pick % 12]
+  return { trackId: track.id, startedAt, listenedMs: track.durationMs ?? 0, completed: true, ...(playlist && { fromKind: 'playlist', fromId: playlist }) }
 }
 const DENSE = Array.from({ length: 480 }, (_, i) => listen(NOW - i * 10_800 - ((i * 977) % 3000), i * 13 + (i >> 3)))
 // Three songs every other evening before them, not at the hour of the visit: the recap's clock says when they were.

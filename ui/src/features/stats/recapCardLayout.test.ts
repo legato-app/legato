@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { balancedLines, CARD_SIZES, rowLists, rowsThatFit, titleFit } from './recapCardLayout'
+import { balancedLines, CARD_SIZES, PICTURE, rowLists, rowsHeight, rowsShown, rowsThatFit, titleFit } from './recapCardLayout'
 import { keepPairs } from './recapPoster'
 
 /** Every letter 10 px wide. */
@@ -18,6 +18,26 @@ describe('recap card layout', () => {
   it('parts the profile’s artists from its playlists', () => {
     expect(rowLists([{ title: 'A', rank: 1 }, { title: 'List' }]).map((list) => list.length)).toEqual([1, 1])
     expect(rowLists([{ title: 'Song' }, { title: 'Other' }])).toHaveLength(1)
+  })
+
+  it('serves the artists first, in whole rows', () => {
+    // One under the other, room for six: the five artists, then one playlist.
+    expect(rowsShown([5, 3], false, 0, 640, 100, Infinity)).toEqual([5, 1])
+    expect(rowsShown([5, 3], false, 0, 480, 100, Infinity)).toEqual([4, 0])
+    // Side by side, each list has the height to itself.
+    expect(rowsShown([5, 3], true, 0, 450, 88, Infinity)).toEqual([5, 3])
+    // Another card's list keeps its three.
+    expect(rowsShown([4], false, 0, 900, 128, 3)).toEqual([3])
+  })
+
+  it('holds five artists and three playlists on the profile card, over a one-line title', () => {
+    for (const shape of ['story', 'square'] as const) {
+      const { pad, logo, footGap, gap, copyTop, kicker, sub, profileRow, profileObjects, listColumns } = CARD_SIZES[shape]
+      const rows = rowsHeight([5, 3], listColumns === 2, profileRow)
+      // The shortest words: the kicker, a title at its smallest, one line under it.
+      const words = copyTop + kicker * 1.33 + gap + sub * 1.8 * 0.9 + gap + sub * 1.36
+      expect(words + gap + rows + profileObjects).toBeLessThan(PICTURE[shape].height - pad - logo - footGap)
+    }
   })
 
   it('never breaks a duration inside a pair', () => {

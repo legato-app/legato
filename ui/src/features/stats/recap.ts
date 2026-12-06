@@ -1,5 +1,6 @@
 import type { LibraryTrack, Play } from '../../shared/api'
-import { musicPlays, statsOf, type Ranked, type Stats } from './stats'
+import { FROM_PLAYLIST } from '../player/fromLabel'
+import { counts, musicPlays, statsOf, type Ranked, type Stats } from './stats'
 
 /** A recap: a whole year, or one of its months (0 = January). */
 export interface RecapSpan {
@@ -63,6 +64,8 @@ export interface Recap {
   share: number
   /** Null when nothing was heard. */
   biggestDay: BiggestDay | null
+  /** Listening time of each playlist (by id) the span's plays were started from: `mostPlayed` ranks them. */
+  playlistTimes: Map<number, number>
 }
 
 const NIGHT = [22, 23, 0, 1, 2, 3]
@@ -91,6 +94,27 @@ function biggestDayOf(history: Play[], tracks: LibraryTrack[], date: number | nu
   return { date, ms, listens, byHour, songs: topSongs.slice(0, 3) }
 }
 
+/** Time heard from each playlist listened to at least once. A play of unknown origin, or of a deleted playlist (a name,
+ *  no id), is in none. */
+function playlistTimesOf(plays: Play[]): Map<number, number> {
+  const times = new Map<number, number>()
+  const listened = new Set<number>()
+  for (const play of plays) {
+    if (play.fromKind !== FROM_PLAYLIST || play.fromId === undefined) continue
+    times.set(play.fromId, (times.get(play.fromId) ?? 0) + play.listenedMs)
+    if (counts(play)) listened.add(play.fromId)
+  }
+  return new Map([...times].filter(([id]) => listened.has(id)))
+}
+
+/** The playlists heard, most listening time first. `idsOf`: every id one playlist's page plays under. */
+export function mostPlayed<Playlist extends { id: number }>(times: Map<number, number>, playlists: Playlist[], idsOf: (id: number) => number[] = (id) => [id]) {
+  return playlists
+    .map((playlist) => ({ playlist, ms: idsOf(playlist.id).reduce((sum, id) => sum + (times.get(id) ?? 0), 0) }))
+    .filter((ranked) => ranked.ms > 0)
+    .sort((a, b) => b.ms - a.ms)
+}
+
 /** A span's recap from the whole play history (oldest first): Stats' own numbers over its dates. */
 export function recapOf(history: Play[], tracks: LibraryTrack[], span: RecapSpan): Recap {
   const [from, to] = spanRange(span)
@@ -106,5 +130,6 @@ export function recapOf(history: Play[], tracks: LibraryTrack[], span: RecapSpan
         })
       : []
   const biggestDay = biggestDayOf(history, tracks, stats.biggestDayStart)
-  return { span, stats, months, biggestDay, topHour: stats.byHour.indexOf(Math.max(...stats.byHour)), ...personalityOf(stats) }
+  const playlistTimes = playlistTimesOf(musicPlays(playsIn(history, span), tracks))
+  return { span, stats, months, biggestDay, playlistTimes, topHour: stats.byHour.indexOf(Math.max(...stats.byHour)), ...personalityOf(stats) }
 }
