@@ -1449,6 +1449,7 @@ const id: Record<string, string> = {
   'Search everywhere for “{q}”': 'Cari “{q}” di mana saja',
   'Search everywhere instead (Backspace)': 'Cari di mana saja (Backspace)',
   'Search in a playlist': 'Cari di playlist',
+  'Remove {criterion}': 'Hapus {criterion}',
   'Kept on this PC only. Turn off in Settings › General.': 'Hanya disimpan di PC ini. Nonaktifkan di Pengaturan › Umum.',
   '↑ ↓ to move': '↑ ↓ untuk berpindah',
   'Enter to open': 'Enter untuk membuka',

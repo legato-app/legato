@@ -70,6 +70,30 @@ export function parseCriteria(text: string): Typed {
   return { criteria, found, words: found ? left.replace(/\s+/g, ' ').trim() : text.trim() }
 }
 
+/** A criterion typed and finished (a space after it): the search bar shows it as a bubble. `text` is how it was typed. */
+export interface Chip {
+  key: string
+  value: string
+  text: string
+}
+
+const FINISHED = new RegExp(`(^|\\s)(${KEYS.join('|')}):("[^"]*"|[^\\s"]\\S*)(?=\\s)`, 'gi')
+
+/** The text as bubbles and the text left to type: only a criterion followed by a space is a bubble. */
+export function splitChips(text: string): { chips: Chip[]; rest: string } {
+  const chips: Chip[] = []
+  const left = text.replace(FINISHED, (whole, before: string, key: string, value: string) => {
+    const bare = value.replace(/^"|"$/g, '').trim()
+    if (!take({ playlists: [], rules: [] }, key.toLowerCase(), bare)) return whole
+    chips.push({ key: key.toLowerCase(), value: bare, text: whole.slice(before.length) })
+    return before
+  })
+  return { chips, rest: chips.length ? left.replace(/\s{2,}/g, ' ').replace(/^\s+/, '') : text }
+}
+
+/** The text of bubbles and what is typed after them: `splitChips` reads it back the same. */
+export const joinChips = (chips: Chip[], rest: string) => chips.map((chip) => `${chip.text} `).join('') + rest
+
 /** The playlists whose name holds the text (accents and case ignored), the closest first: a name equal to it, then starting with it. */
 export function playlistsNamed(value: string, playlists: LibraryPlaylist[]): LibraryPlaylist[] {
   const want = searchForm(value)

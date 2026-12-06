@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LibraryPlaylist, LibraryTrack } from '../../shared/api'
-import { completeToken, criteriaTracks, parseCriteria, playlistsNamed, playlistToken } from './criteria'
+import { completeToken, criteriaTracks, joinChips, parseCriteria, playlistsNamed, playlistToken, splitChips } from './criteria'
 import { libraryMatches } from './results'
 
 const song = (id: number, title: string, artist: string, extra: Partial<LibraryTrack> = {}): LibraryTrack => ({ id, added: id, addedAt: null, title, artist, album: null, durationMs: 200_000, isrc: null, ids: { youtube: `y${id}` }, ...extra })
@@ -73,5 +73,27 @@ describe('typed criteria', () => {
     expect(playlistToken('in:"chill mi')).toEqual({ value: 'chill mi', start: 0 })
     // Name first, then the biggest.
     expect(playlistsNamed('music', playlists).map((p) => p.name)).toEqual(['Music', 'Dance music'])
+  })
+
+  it('makes a bubble of a criterion once a space follows it, and gives the rest back to the field', () => {
+    expect(splitChips('artist:tiesto red')).toEqual({ chips: [{ key: 'artist', value: 'tiesto', text: 'artist:tiesto' }], rest: 'red' })
+    // Still being typed: no space yet, an open quote, no value, a value that is no criterion, a link.
+    for (const typing of ['artist:tiesto', 'in:"chill mi', 'in:"chill mix"', 'artist: x', 'year:soon x', 'https://example.com/a x']) expect(splitChips(typing)).toEqual({ chips: [], rest: typing })
+    // A playlist picked by name: its quotes and spaces stay in the bubble's text, its name is the value.
+    const picked = completeToken('', { start: 0 }, 'Chill Mix')
+    expect(splitChips(`${picked}year:>2015 trance `)).toMatchObject({ chips: [{ key: 'in', value: 'Chill Mix', text: 'in:"Chill Mix"' }, { key: 'year', value: '>2015' }], rest: 'trance ' })
+    // Bubbles anywhere in the text leave the words as they were typed, one space between.
+    expect(splitChips('red artist:x lights ')).toMatchObject({ rest: 'red lights ' })
+  })
+
+  it('writes bubbles and the rest back, and removes the last bubble', () => {
+    const { chips, rest } = splitChips('in:music artist:tiesto red')
+    expect(joinChips(chips, rest)).toBe('in:music artist:tiesto red')
+    expect(joinChips(chips.slice(0, -1), rest)).toBe('in:music red')
+    expect(splitChips(joinChips(chips.slice(0, -1), rest)).chips.map((chip) => chip.key)).toEqual(['in'])
+    // None left: only what is typed.
+    expect(joinChips([], 'red')).toBe('red')
+    // A bubble with nothing typed after it stays a bubble.
+    expect(splitChips(joinChips(chips, ''))).toEqual({ chips, rest: '' })
   })
 })

@@ -1449,6 +1449,7 @@ const vi: Record<string, string> = {
   'Search everywhere for “{q}”': 'Tìm “{q}” ở mọi nơi',
   'Search everywhere instead (Backspace)': 'Tìm ở mọi nơi thay thế (Backspace)',
   'Search in a playlist': 'Tìm trong danh sách phát',
+  'Remove {criterion}': 'Xóa {criterion}',
   'Kept on this PC only. Turn off in Settings › General.': 'Chỉ giữ trên PC này. Tắt trong Cài đặt › Chung.',
   '↑ ↓ to move': '↑ ↓ để di chuyển',
   'Enter to open': 'Enter để mở',

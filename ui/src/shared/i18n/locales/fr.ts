@@ -1458,6 +1458,7 @@ const fr: Record<string, string> = {
   'Search everywhere for “{q}”': 'Chercher « {q} » partout',
   'Search everywhere instead (Backspace)': 'Chercher partout plutôt (Retour arrière)',
   'Search in a playlist': 'Chercher dans une playlist',
+  'Remove {criterion}': 'Retirer {criterion}',
   'Kept on this PC only. Turn off in Settings › General.': 'Gardées sur ce PC seulement. À désactiver dans Paramètres › Général.',
   '↑ ↓ to move': '↑ ↓ pour naviguer',
   'Enter to open': 'Entrée pour ouvrir',

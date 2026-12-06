@@ -103,6 +103,14 @@ the order; a line leaves only when it ships or the user drops it.
       - Decided alone (2026-12-06): the completion works at the end of the text only, the caret taken to be there.
       - Left: the library pages' own filter while the bar is scoped (`filterTracks`) is another function and takes no
         criteria; "See all" there is never offered with criteria.
+      - Bubbles (the owner, 2026-12-06: « quand c'est validé ça fait des bulles comme avec in music »): a picked playlist, or
+        a criterion followed by a space or Enter, leaves the field and becomes a bubble like the scope's (one `Chip` in
+        `SearchBar.tsx`); Backspace at the field's start or the bubble's button takes it away. Seen in the web demo.
+      - Decided alone (2026-12-06): the store keeps the whole text and the field shows the rest (`splitChips`), so the
+        dropdown, Enter, the Search page and "Search everywhere" read one text and nothing else changed; a long row of
+        bubbles scrolls (the newest kept in sight) and takes 65 % of the bar at most, a long label is cut at 12 rem.
+      - Decided alone (2026-12-06): on a library page (the bar scoped) criteria stay plain text, no bubbles: that filter
+        takes none, so a bubble there would promise what it does not do.
 
 ## The owner's asks of 2026-12-01
 

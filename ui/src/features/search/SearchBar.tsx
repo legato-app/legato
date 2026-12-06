@@ -1,4 +1,4 @@
-import { ArrowSquareIn, ArrowUpLeft, ClockCounterClockwise, GearSix, GlobeSimple, Lightning, LockSimple, MagnifyingGlass, MicrophoneStage, MusicNotes, Playlist, VinylRecord, X } from '@phosphor-icons/react'
+import { ArrowSquareIn, ArrowUpLeft, ClockCounterClockwise, GearSix, Funnel, GlobeSimple, Lightning, LockSimple, MagnifyingGlass, MicrophoneStage, MusicNotes, Playlist, VinylRecord, X } from '@phosphor-icons/react'
 import { artistName } from '../../shared/artistName'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { bindings, comboLabel } from '../../app/keys'
@@ -14,7 +14,7 @@ import { PlaylistCover } from '../library/PlaylistCover'
 import { usePlayer } from '../player/store'
 import { matchCommands, type Command } from './commands'
 import { clearRecent, forgetRecent, useRecent } from './recent'
-import { completeToken, parseCriteria, playlistsNamed, playlistToken } from './criteria'
+import { completeToken, joinChips, parseCriteria, playlistsNamed, playlistToken, splitChips } from './criteria'
 import { libraryMatches } from './results'
 import { phoneApp } from '../../shared/platform'
 import { usePhone } from '../../shared/phone'
@@ -40,6 +40,19 @@ interface Item {
   node: ReactNode
   /** Second action on the line (remove, fill the field): its own button. */
   side?: ReactNode
+}
+
+/** A bubble in the field: the scope ("In Songs") or a finished criterion ("artist: Tiësto"); its button takes it away. */
+function Chip({ icon, label, removeLabel, onRemove, className = '' }: { icon: ReactNode; label: string; removeLabel: string; onRemove: () => void; className?: string }) {
+  return (
+    <span className={`flex min-w-0 shrink-0 items-center gap-1.5 rounded-full bg-raised py-0.5 pe-0.5 ps-2.5 text-xs font-medium ${className}`}>
+      <span className="shrink-0 text-accent-ink">{icon}</span>
+      <span className="truncate">{label}</span>
+      <button type="button" aria-label={removeLabel} title={removeLabel} onClick={onRemove} className="grid size-5 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-line hover:text-ink">
+        <X size={10} weight="bold" />
+      </button>
+    </span>
+  )
 }
 
 /** Suggestion with what's typed plain and the rest bold, like YouTube's. */
@@ -82,6 +95,13 @@ export function SearchBar({ children }: { children?: ReactNode }) {
   // Criteria (`in:`, `artist:`…) are for the library alone: nothing but the words left goes to YouTube.
   const typed = useMemo(() => parseCriteria(text), [text])
   const plain = typed.words
+  // The store keeps the whole text; finished criteria show as bubbles and the field shows the rest. On a library page
+  // the text only filters that list (no criteria there): it stays plain.
+  const { chips, rest } = useMemo(() => (scope ? { chips: [], rest: query } : splitChips(query)), [scope, query])
+  const chipRow = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    chipRow.current?.lastElementChild?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+  }, [chips.length])
   const keys = bindings(shortcuts).search.keys?.split('+').map(comboLabel)
 
   const set = (q: string) => {
@@ -137,10 +157,10 @@ export function SearchBar({ children }: { children?: ReactNode }) {
   const commands = useMemo(() => (wantLibrary && makeList ? makeList() : []), [wantLibrary, makeList])
   const doable = useMemo(() => (typed.found ? [] : matchCommands(commands, text)), [commands, text, typed])
   // An `in:` being typed: the playlists it could mean, Enter or a click finishes it (the caret stays after it).
-  const token = open && !scope ? playlistToken(query) : null
+  const token = open && !scope ? playlistToken(rest) : null
   const choices = useMemo(() => (token ? playlistsNamed(token.value, playlists).slice(0, 6) : []), [token?.value, playlists])
   const complete = (name: string) => () => {
-    set(completeToken(query, token!, name))
+    set(joinChips(chips, completeToken(rest, token!, name)))
     input.current?.focus()
     requestAnimationFrame(() => input.current?.setSelectionRange(input.current.value.length, input.current.value.length))
   }
@@ -288,6 +308,10 @@ export function SearchBar({ children }: { children?: ReactNode }) {
       if (listed) return close()
       useStore.getState().setQuery('')
       e.currentTarget.blur()
+    } else if (e.key === 'Backspace' && chips.length && e.currentTarget.selectionStart === 0 && e.currentTarget.selectionEnd === 0) {
+      // At the start of the field: the last bubble goes.
+      e.preventDefault()
+      set(joinChips(chips.slice(0, -1), rest))
     } else if (e.key === 'Backspace' && scope && !query && e.currentTarget.selectionStart === 0) {
       e.preventDefault()
       useStore.getState().setScoped(false)
@@ -298,6 +322,8 @@ export function SearchBar({ children }: { children?: ReactNode }) {
     e.preventDefault()
     if (shown && active >= 0) items[active]?.run()
     else if (choices.length) complete(choices[0].name)()
+    // A criterion finished by Enter becomes a bubble; Enter again searches.
+    else if (!scope && splitChips(`${rest} `).chips.length) set(`${joinChips(chips, rest)} `)
     else if (text) searchFor(text)
   }
 
@@ -311,12 +337,15 @@ export function SearchBar({ children }: { children?: ReactNode }) {
         <MagnifyingGlass size={17} className="shrink-0 text-ink-3" aria-hidden />
         {scope && (
           // The phone's field is narrow: a long list name is cut, the field keeps room to type.
-          <span className="flex min-w-0 shrink-0 items-center gap-1.5 rounded-full bg-raised py-0.5 pe-0.5 ps-2.5 text-xs font-medium phone:max-w-[55%] phone:shrink">
-            <span className="shrink-0 text-accent-ink">{scope.icon}</span>
-            <span className="truncate">{scope.label}</span>
-            <button type="button" aria-label={tr('Search everywhere instead (Backspace)')} title={tr('Search everywhere instead (Backspace)')} onClick={() => (useStore.getState().setScoped(false), input.current?.focus())} className="grid size-5 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-line hover:text-ink">
-              <X size={10} weight="bold" />
-            </button>
+          <Chip icon={scope.icon} label={scope.label} removeLabel={tr('Search everywhere instead (Backspace)')} onRemove={() => (useStore.getState().setScoped(false), input.current?.focus())} className="phone:max-w-[55%] phone:shrink" />
+        )}
+        {chips.length > 0 && (
+          // A long row scrolls (the last bubble kept in sight) and never takes the room of the field.
+          <span ref={chipRow} className="no-scrollbar flex max-w-[65%] min-w-0 items-center gap-1.5 overflow-x-auto">
+            {chips.map((chip, at) => {
+              const label = `${chip.key}: ${chip.value}`
+              return <Chip key={`${at} ${chip.text}`} icon={chip.key === 'in' ? <Playlist size={13} /> : <Funnel size={13} />} label={label} removeLabel={tr('Remove {criterion}', { criterion: label })} onRemove={() => (set(joinChips(chips.filter((_, other) => other !== at), rest)), input.current?.focus())} className="max-w-48" />
+            })}
           </span>
         )}
         <input
@@ -328,14 +357,14 @@ export function SearchBar({ children }: { children?: ReactNode }) {
           aria-describedby={shown && hint ? 'search-hint' : undefined}
           aria-autocomplete="list"
           aria-activedescendant={shown && active >= 0 ? `search-item-${active}` : undefined}
-          value={query}
-          onChange={(e) => set(e.target.value)}
+          value={rest}
+          onChange={(e) => set(joinChips(chips, e.target.value))}
           onKeyDown={onKey}
           // The list keeps the focus here (its lines don't take it); the mic or a button next to the field closes it.
           onFocus={() => (setFocused(true), setOpen(true))}
           onBlur={() => (setFocused(false), close())}
           // The phone's field is narrow: short words (Enter there is the keyboard's search key).
-          placeholder={scope ? (phone ? tr('Search this list') : tr('Search this list, or press Enter to search everywhere')) : phone ? tr('Search') : tr('What do you want to play?')}
+          placeholder={chips.length ? '' : scope ? (phone ? tr('Search this list') : tr('Search this list, or press Enter to search everywhere')) : phone ? tr('Search') : tr('What do you want to play?')}
           aria-label={tr('Search')}
           className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-ink-3"
         />

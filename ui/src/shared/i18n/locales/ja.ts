@@ -1449,6 +1449,7 @@ const ja: Record<string, string> = {
   'Search everywhere for “{q}”': '「{q}」をすべてから検索',
   'Search everywhere instead (Backspace)': '代わりにすべてから検索 (Backspace)',
   'Search in a playlist': 'プレイリスト内を検索',
+  'Remove {criterion}': '{criterion}を削除',
   'Kept on this PC only. Turn off in Settings › General.': 'このPCにのみ保存されます。設定 › 一般 でオフにできます。',
   '↑ ↓ to move': '↑ ↓ で移動',
   'Enter to open': 'Enterで開く',

@@ -1449,6 +1449,7 @@ const ko: Record<string, string> = {
   'Search everywhere for “{q}”': '전체에서 \'{q}\' 검색',
   'Search everywhere instead (Backspace)': '대신 전체에서 검색 (Backspace)',
   'Search in a playlist': '플레이리스트에서 검색',
+  'Remove {criterion}': '{criterion} 제거',
   'Kept on this PC only. Turn off in Settings › General.': '이 PC에만 보관됩니다. 설정 › 일반에서 끌 수 있습니다.',
   '↑ ↓ to move': '↑ ↓ 이동',
   'Enter to open': 'Enter 열기',

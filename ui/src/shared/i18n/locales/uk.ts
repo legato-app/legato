@@ -1449,6 +1449,7 @@ const uk: Record<string, string> = {
   'Search everywhere for “{q}”': 'Шукати «{q}» усюди',
   'Search everywhere instead (Backspace)': 'Шукати всюди (Backspace)',
   'Search in a playlist': 'Шукати в плейлисті',
+  'Remove {criterion}': 'Прибрати {criterion}',
   'Kept on this PC only. Turn off in Settings › General.': 'Зберігається лише на цьому ПК. Вимикається в Налаштування › Загальні.',
   '↑ ↓ to move': '↑ ↓ — переміщення',
   'Enter to open': 'Enter — відкрити',
