@@ -171,6 +171,9 @@ pub async fn find_versions(state: State<'_, AppState>, ids: Vec<i64>) -> CmdResu
         if let Some(hit) = music_core::matching::best_match(t, &candidates) {
             state.lib().upsert_track(&merge_tracks(t, hit)).map_err(err)?;
             found += 1;
+        } else {
+            // Said as an import says it: the song leaves the "not searched" count and the Songs not found list has it.
+            state.lib().mark_not_found(t).map_err(err)?;
         }
     }
     Ok(FindReport { found, missing: todo.len() - found })

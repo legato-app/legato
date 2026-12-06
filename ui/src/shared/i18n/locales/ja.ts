@@ -432,6 +432,7 @@ const ja: Record<string, string> = {
   '{n} songs playable in full': '{n}曲をフルで再生できます',
   '{n} as 30 s preview': '{n}曲は30秒プレビュー',
   '{n} with no playable source': '{n}曲は再生できるソースがありません',
+  '{n} not searched on YouTube yet': '{n}曲はまだYouTubeで検索されていません',
   'Local file first, then the official YouTube player, then the Apple Music preview.': 'ローカルファイルが最優先、次に公式YouTubeプレーヤー、最後にApple Musicのプレビューです。',
   '{n} video hidden because it isn’t music': '音楽ではないため{n}本の動画を非表示にしています',
   '{n} videos hidden because they aren’t music': '音楽ではないため{n}本の動画を非表示にしています',

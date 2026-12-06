@@ -17,6 +17,12 @@ export const isFull = (t: Pick<Track, 'ids'>) => !!(t.ids.local || t.ids.server 
  * before. The player looks it up as it comes up to play. */
 export const toFind = (t: Pick<Track, 'ids' | 'artist'> & { id: number }, notFound: ReadonlySet<number>) => t.id > 0 && !isFull(t) && !!t.artist.trim() && !notFound.has(t.id)
 
+/** The songs YouTube was never asked about (what "Find full versions" searches): `toFind` over a list. */
+export const notSearched = <T extends Pick<Track, 'ids' | 'artist'> & { id: number }>(tracks: T[], notFound: readonly number[]): T[] => {
+  const searched = new Set(notFound)
+  return tracks.filter((t) => toFind(t, searched))
+}
+
 /** Engine paths of server songs (`music_player::http::PREFIX`): no URL, no auth, Rust builds the requests. */
 export const SERVER_PATH = 'server:'
 

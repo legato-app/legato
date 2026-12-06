@@ -432,6 +432,7 @@ const vi: Record<string, string> = {
   '{n} songs playable in full': '{n} bài phát được đầy đủ',
   '{n} as 30 s preview': '{n} bài là bản nghe thử 30 giây',
   '{n} with no playable source': '{n} bài không có nguồn phát được',
+  '{n} not searched on YouTube yet': '{n} bài chưa được tìm trên YouTube',
   'Local file first, then the official YouTube player, then the Apple Music preview.': 'Ưu tiên tệp trên máy, sau đó là trình phát YouTube chính thức, rồi đến bản nghe thử Apple Music.',
   '{n} video hidden because it isn’t music': 'Đã ẩn {n} video vì không phải nhạc',
   '{n} videos hidden because they aren’t music': 'Đã ẩn {n} video vì không phải nhạc',

@@ -432,6 +432,7 @@ const fr: Record<string, string> = {
   '{n} songs playable in full': '{n} titres jouables en entier',
   '{n} as 30 s preview': '{n} en extrait de 30 s',
   '{n} with no playable source': '{n} sans source jouable',
+  '{n} not searched on YouTube yet': '{n} pas encore cherchées sur YouTube',
   'Local file first, then the official YouTube player, then the Apple Music preview.': 'Fichier local d’abord, puis le lecteur YouTube officiel, puis l’extrait Apple Music.',
   '{n} video hidden because it isn’t music': '{n} vidéo masquée car ce n’est pas de la musique',
   '{n} videos hidden because they aren’t music': '{n} vidéos masquées car ce n’est pas de la musique',

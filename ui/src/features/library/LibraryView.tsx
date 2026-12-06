@@ -25,7 +25,7 @@ import { KeepButton, keepItem, KeptProgress } from '../offline/KeepOffline'
 import { SpotifyAttribution } from './SpotifyAttribution'
 import { sourceLabel } from '../../shared/ui/SourceIcon'
 import { startAutoDj } from '../player/autoDj'
-import { isFull, vias } from '../player/sources'
+import { isFull, notSearched, vias } from '../player/sources'
 import { canPlay, usePlayer } from '../player/store'
 import { FIT_FIELD, SongsThatFit } from './SongsThatFit'
 import { PlaylistCover } from './PlaylistCover'
@@ -249,8 +249,11 @@ function Playability({ tracks }: { tracks: LibraryTrack[] }) {
   const full = tracks.filter((t) => isFull(t)).length
   const missing = tracks.filter((t) => !isFull(t))
   const preview = missing.filter((t) => vias(t).length > 0).length
+  // An import that was stopped, or that YouTube refused, leaves its songs unsearched: they wait here for the button.
+  const notFound = useStore((s) => s.notFound)
+  const waiting = notSearched(missing, notFound)
   if (!tracks.length) return null
-  const parts = [trn(full, '{n} song playable in full', '{n} songs playable in full'), preview > 0 && trn(preview, '{n} as 30 s preview', '{n} as 30 s preview'), missing.length > preview && trn(missing.length - preview, '{n} with no playable source', '{n} with no playable source')].filter((x): x is string => !!x)
+  const parts = [trn(full, '{n} song playable in full', '{n} songs playable in full'), preview > 0 && trn(preview, '{n} as 30 s preview', '{n} as 30 s preview'), missing.length > preview && trn(missing.length - preview, '{n} with no playable source', '{n} with no playable source'), waiting.length > 0 && trn(waiting.length, '{n} not searched on YouTube yet', '{n} not searched on YouTube yet')].filter((x): x is string => !!x)
   return (
     <span className="relative min-w-0">
       {/* The LED and the i only (the phone since U1, the PC too since U2: a calmer toolbar); the words in its tooltip and
@@ -273,7 +276,7 @@ function Playability({ tracks }: { tracks: LibraryTrack[] }) {
               </span>
             ))}
             <span className="text-ink-2">{tr('Local file first, then the official YouTube player, then the Apple Music preview.')}</span>
-            <FindVersions tracks={missing} />
+            <FindVersions tracks={waiting} />
           </div>
         </>
       )}

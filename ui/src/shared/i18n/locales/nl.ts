@@ -432,6 +432,7 @@ const nl: Record<string, string> = {
   '{n} songs playable in full': '{n} nummers volledig af te spelen',
   '{n} as 30 s preview': '{n} als voorbeeld van 30 s',
   '{n} with no playable source': '{n} zonder afspeelbare bron',
+  '{n} not searched on YouTube yet': '{n} nog niet op YouTube gezocht',
   'Local file first, then the official YouTube player, then the Apple Music preview.': 'Eerst het lokale bestand, dan de officiële YouTube-speler, dan het Apple Music-voorbeeld.',
   '{n} video hidden because it isn’t music': '{n} video verborgen omdat het geen muziek is',
   '{n} videos hidden because they aren’t music': '{n} video\'s verborgen omdat het geen muziek is',

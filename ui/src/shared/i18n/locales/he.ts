@@ -403,6 +403,7 @@ const he: Record<string, string> = {
   '{n} songs playable in full': '{n} שירים ניתנים לניגון מלא',
   '{n} as 30 s preview': '{n} כתצוגה מקדימה של 30 שניות',
   '{n} with no playable source': '{n} ללא מקור הניתן לניגון',
+  '{n} not searched on YouTube yet': '{n} עדיין לא חיפשו ב-YouTube',
   'Local file first, then the official YouTube player, then the Apple Music preview.': 'קובץ מקומי קודם, אחר כך נגן YouTube הרשמי, ואז תצוגה מקדימה של Apple Music.',
   '{n} video hidden because it isn’t music': '{n} סרטון הוסתר כי הוא לא מוזיקה',
   '{n} videos hidden because they aren’t music': '{n} סרטונים הוסתרו כי הם לא מוזיקה',

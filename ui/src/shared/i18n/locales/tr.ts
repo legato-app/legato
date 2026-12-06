@@ -432,6 +432,7 @@ const tr: Record<string, string> = {
   '{n} songs playable in full': '{n} şarkı tam olarak çalınabilir',
   '{n} as 30 s preview': '{n} şarkı 30 sn önizleme olarak',
   '{n} with no playable source': '{n} şarkının çalınabilir kaynağı yok',
+  '{n} not searched on YouTube yet': '{n} henüz YouTube’da aranmadı',
   'Local file first, then the official YouTube player, then the Apple Music preview.': 'Önce yerel dosya, sonra resmi YouTube oynatıcısı, sonra Apple Music önizlemesi.',
   '{n} video hidden because it isn’t music': 'Müzik olmadığı için {n} video gizlendi',
   '{n} videos hidden because they aren’t music': 'Müzik olmadığı için {n} video gizlendi',

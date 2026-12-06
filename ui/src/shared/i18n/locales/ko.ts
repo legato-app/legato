@@ -432,6 +432,7 @@ const ko: Record<string, string> = {
   '{n} songs playable in full': '{n}곡 전체 재생 가능',
   '{n} as 30 s preview': '{n}곡은 30초 미리 듣기',
   '{n} with no playable source': '{n}곡은 재생 가능한 소스 없음',
+  '{n} not searched on YouTube yet': '{n}곡은 아직 YouTube에서 검색되지 않음',
   'Local file first, then the official YouTube player, then the Apple Music preview.': '로컬 파일이 먼저, 그다음 공식 YouTube 플레이어, 그다음 Apple Music 미리 듣기 순입니다.',
   '{n} video hidden because it isn’t music': '음악이 아니라서 숨긴 동영상 {n}개',
   '{n} videos hidden because they aren’t music': '음악이 아니라서 숨긴 동영상 {n}개',

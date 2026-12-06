@@ -432,6 +432,7 @@ const zh: Record<string, string> = {
   '{n} songs playable in full': '{n} 首歌可完整播放',
   '{n} as 30 s preview': '{n} 首为 30 秒试听',
   '{n} with no playable source': '{n} 首没有可播放的来源',
+  '{n} not searched on YouTube yet': '{n} 首尚未在 YouTube 上搜索',
   'Local file first, then the official YouTube player, then the Apple Music preview.': '优先本地文件，其次是官方 YouTube 播放器，最后是 Apple Music 试听。',
   '{n} video hidden because it isn’t music': '已隐藏 {n} 个视频，因为它不是音乐',
   '{n} videos hidden because they aren’t music': '已隐藏 {n} 个视频，因为它们不是音乐',

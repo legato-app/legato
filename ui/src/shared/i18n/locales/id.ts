@@ -432,6 +432,7 @@ const id: Record<string, string> = {
   '{n} songs playable in full': '{n} lagu bisa diputar penuh',
   '{n} as 30 s preview': '{n} sebagai pratinjau 30 dtk',
   '{n} with no playable source': '{n} tanpa sumber yang bisa diputar',
+  '{n} not searched on YouTube yet': '{n} belum dicari di YouTube',
   'Local file first, then the official YouTube player, then the Apple Music preview.': 'File lokal dulu, lalu pemutar resmi YouTube, lalu pratinjau Apple Music.',
   '{n} video hidden because it isn’t music': '{n} video disembunyikan karena bukan musik',
   '{n} videos hidden because they aren’t music': '{n} video disembunyikan karena bukan musik',

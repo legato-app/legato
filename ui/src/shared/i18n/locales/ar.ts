@@ -403,6 +403,7 @@ const ar: Record<string, string> = {
   '{n} songs playable in full': '{n} أغانٍ قابلة للتشغيل كاملة',
   '{n} as 30 s preview': '{n} كمعاينة 30 ثانية',
   '{n} with no playable source': '{n} بلا مصدر قابل للتشغيل',
+  '{n} not searched on YouTube yet': '{n} لم يُبحث عنها في YouTube بعد',
   'Local file first, then the official YouTube player, then the Apple Music preview.': 'الملف المحلي أولًا، ثم مشغّل YouTube الرسمي، ثم معاينة Apple Music.',
   '{n} video hidden because it isn’t music': 'تم إخفاء {n} فيديو لأنه ليس موسيقى',
   '{n} videos hidden because they aren’t music': 'تم إخفاء {n} فيديوهات لأنها ليست موسيقى',

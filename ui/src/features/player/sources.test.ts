@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { castable, isFull, nativePath, serverDown, toFind, vias, viaOfPath } from './sources'
+import { castable, isFull, nativePath, notSearched, serverDown, toFind, vias, viaOfPath } from './sources'
 
 it('orders sources: local, YouTube, then preview', () => {
   expect(vias({ ids: { apple: '1', youtube: 'y', local: 'C:/a.flac' } })).toEqual(['local', 'youtube', 'preview'])
@@ -28,6 +28,12 @@ it('tells a server that is off or refusing from a song it lacks', () => {
   expect(serverDown("Your music server doesn't have this item (Song not found)")).toBe(false)
   expect(serverDown('Your music server stopped sending this song (timed out)')).toBe(false)
   expect(serverDown('C:/a.flac: file not found')).toBe(false)
+})
+
+it('counts the songs never searched: not full, not found before', () => {
+  const song = (id: number, ids: Record<string, string>) => ({ id, artist: 'A', ids })
+  const tracks = [song(1, { spotify: 's' }), song(2, { spotify: 's' }), song(3, { youtube: 'y' }), song(4, { apple: 'a' })]
+  expect(notSearched(tracks, [2]).map((t) => t.id)).toEqual([1, 4])
 })
 
 it('looks up a library song with no way to play yet, unless it was not found before', () => {

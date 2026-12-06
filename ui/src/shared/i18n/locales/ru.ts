@@ -432,6 +432,7 @@ const ru: Record<string, string> = {
   '{n} songs playable in full': 'Доступны целиком: {n}',
   '{n} as 30 s preview': 'Как 30-секундный фрагмент: {n}',
   '{n} with no playable source': 'Без доступного источника: {n}',
+  '{n} not searched on YouTube yet': '{n} ещё не искали на YouTube',
   'Local file first, then the official YouTube player, then the Apple Music preview.': 'Сначала локальный файл, потом официальный плеер YouTube, потом фрагмент Apple Music.',
   '{n} video hidden because it isn’t music': '{n} видео скрыто, потому что это не музыка',
   '{n} videos hidden because they aren’t music': 'Скрыто видео, которые не музыка: {n}',

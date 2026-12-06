@@ -432,6 +432,7 @@ const sv: Record<string, string> = {
   '{n} songs playable in full': '{n} låtar kan spelas i sin helhet',
   '{n} as 30 s preview': '{n} som 30 s smakprov',
   '{n} with no playable source': '{n} utan spelbar källa',
+  '{n} not searched on YouTube yet': '{n} ännu inte sökta på YouTube',
   'Local file first, then the official YouTube player, then the Apple Music preview.': 'Lokal fil först, sedan den officiella YouTube-spelaren, sedan förhandslyssningen från Apple Music.',
   '{n} video hidden because it isn’t music': '{n} video dold eftersom den inte är musik',
   '{n} videos hidden because they aren’t music': '{n} videor dolda eftersom de inte är musik',

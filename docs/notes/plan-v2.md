@@ -112,6 +112,18 @@ the order; a line leaves only when it ships or the user drops it.
       - Decided alone (2026-12-06): on a library page (the bar scoped) criteria stay plain text, no bubbles: that filter
         takes none, so a bubble there would promise what it does not do.
 
+- [x] `S` Some Spotify songs of Liked Music have no cover, because the app never searched them on YouTube (the owner,
+      2026-12-06: "cherche la cause"). Cause: an import saves its lists first and searches after, one song at a time
+      (`links::search`, `spotify_export_import`, `web_reader`); a cancel, a closed app or YouTube's refusals (`gave_up`)
+      leave the rest saved and unsearched, with no `not_found` row, by design ("a later import looks up what's left")
+      but with no sign for the user. Fixed: the playlist page's playability pill says how many songs were never searched
+      and the button beside it searches those only; "Find full versions" now records a song it did not find like an
+      import does (`mark_not_found`), so it leaves the count and stops filling the 150 of the next run.
+      Not tried for real (no search run: the owner's call).
+  - Options left to the owner, none built (each costs requests): searching the unsearched in the background at the
+    import's pace (about one request per song, a refusal stops it); a bigger `FIND_MAX` (150 now: one request per
+    song more per run); resuming a cancelled import on the next start.
+
 ## The owner's asks of 2026-12-01
 
 - [ ] `L` Sync Mode carries every local file between the user's devices, with LocalSend's way of doing it
