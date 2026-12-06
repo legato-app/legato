@@ -52,12 +52,20 @@ fn public_name(host: &str) -> bool {
         && !["local", "lan", "localhost", "internal", "home", "corp", "intranet", "test", "invalid", "example"].contains(&tld)
 }
 
-/// What the log may say of a refused picture's address: its host when that is a public name (never an IP number or a
-/// home network's name), and nothing else of it.
+/// The services whose hosts the log may name when one of their pictures is refused (a new subdomain of theirs is the
+/// likely cause). `service` above holds exact hosts, so this keeps their domains once more.
+const SERVICE_DOMAINS: [&str; 16] = [
+    "google.com", "googleusercontent.com", "gstatic.com", "ggpht.com", "ytimg.com", "youtube.com", "mzstatic.com", "apple.com", "dzcdn.net", "deezer.com", "sndcdn.com", "archive.org", "coverartarchive.org", "discordapp.com", "scdn.co",
+    "spotifycdn.com",
+];
+
+/// What the log may say of a refused picture's address: its host when it sits under a known service's domain, and
+/// nothing else of it (a personal server's name can carry a home address or a machine's fingerprint, `*.plex.direct`).
 fn refused_host(url: &str) -> String {
     match Url::parse(url) {
         Ok(u) if u.scheme() == "https" => match u.host() {
-            Some(url::Host::Domain(host)) if public_name(host) => host.to_string(),
+            Some(url::Host::Domain(host)) if SERVICE_DOMAINS.iter().any(|domain| host == *domain || host.strip_suffix(domain).is_some_and(|rest| rest.ends_with('.'))) => host.to_string(),
+            Some(url::Host::Domain(host)) if public_name(host) => "another host".to_string(),
             _ => "not a public host name".to_string(),
         },
         _ => "not an https address".to_string(),
@@ -392,7 +400,14 @@ mod tests {
         let said = |url: &str| cache.newly_refused(url);
         assert_eq!(said("https://i9.ytimg.com/s_p/PL1/mqdefault.jpg?sqp=abc&rs=def").as_deref(), Some("i9.ytimg.com"));
         assert_eq!(said("https://i9.ytimg.com/s_p/PL2/mqdefault.jpg"), None);
-        assert_eq!(said("https://pictures.elsewhere.com/My%20Song.png").as_deref(), Some("pictures.elsewhere.com"));
+        // Only a service's domain is named: a personal server's name can carry an address (`plex.direct`) or be the user's own.
+        assert_eq!(said("https://is9.apple.com/image/x.jpg").as_deref(), Some("is9.apple.com"));
+        assert_eq!(said("https://i.scdn.co/image/ab").as_deref(), Some("i.scdn.co"));
+        assert_eq!(said("https://music.mine-example.com/My%20Song.png").as_deref(), Some("another host"));
+        assert_eq!(said("https://192-168-1-20.0123abcd.plex.direct/photo"), None, "the phrase was said already");
+        for other in ["https://192-168-1-20.0123abcd.plex.direct/photo", "https://notytimg.com/a.png", "https://ytimg.com.evil.net/a.png"] {
+            assert_eq!(refused_host(other), "another host", "{other}");
+        }
         assert_eq!(said("https://i.ytimg.com/vi/x/hqdefault.jpg"), None, "allowed: nothing to say");
         // A home network's address or a bare one is never quoted.
         assert_eq!(said("https://192.168.1.20/cover?token=1").as_deref(), Some("not a public host name"));
@@ -400,7 +415,7 @@ mod tests {
         assert_eq!(said("http://music.mine.com/rest/cover?t=1").as_deref(), Some("not an https address"));
         assert_eq!(said("nonsense"), None);
         for at in 0..100 {
-            said(&format!("https://h{at}.elsewhere.com/a"));
+            said(&format!("https://h{at}.ytimg.com/a"));
         }
         assert_eq!(cache.said.lock().unwrap().len(), MAX_SAID);
     }
