@@ -57,6 +57,9 @@
   Pop $2
   Pop $1
   Pop $0
+  ; Dec 2026: update with new icon, taskbar kept drawing old one (Windows' icon cache). Shell told its icons changed
+  ; (SHCNE_ASSOCCHANGED, SHCNF_FLUSH). Tauri's template has the call, never makes it. Touches nothing on first install.
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0x1000, p 0, p 0)'
 !macroend
 
 ; The legato:// link type the installed app registers for this user (src-tauri/src/protocol.rs): gone with the app.

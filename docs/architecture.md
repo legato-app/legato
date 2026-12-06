@@ -169,7 +169,8 @@ the tray after more than an hour, and every 6 hours (release builds). With Autom
 downloads in the background, else it only announces the version. Signature checked against the public key in
 `tauri.conf.json`. The interface (`features/update/updates.ts`) installs it without cutting a song: when a song ends on
 its own (nobody touched the app for a minute) the session is saved on the next song and the installer runs, or at a
-quiet moment (nothing played for 15 s, no input for a minute). The installer runs silently and starts the app again,
+quiet moment (nothing played for 15 s, no input for a minute). The installer runs silently, tells Windows its icons
+changed (`windows/hooks.nsh`, so a new icon shows without signing out) and starts the app again,
 which reopens as it was (queue, screen) and plays the next song. Settings › About shows the version and its channel,
 the update state and the app's caches. Only the installed app (identifier `app.legato.desktop`) updates: any other
 build, dev, bench or e2e, never installs (`identity.rs`, [development.md](development.md)).
