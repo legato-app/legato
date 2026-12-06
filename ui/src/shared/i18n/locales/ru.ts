@@ -1448,6 +1448,7 @@ const ru: Record<string, string> = {
   'Put “{q}” in the search bar': 'Вставить «{q}» в строку поиска',
   'Search everywhere for “{q}”': 'Искать «{q}» везде',
   'Search everywhere instead (Backspace)': 'Искать везде (Backspace)',
+  'Search in a playlist': 'Искать в плейлисте',
   'Kept on this PC only. Turn off in Settings › General.': 'Хранится только на этом ПК. Отключается в Настройки › Общие.',
   '↑ ↓ to move': '↑ ↓ — перемещение',
   'Enter to open': 'Enter — открыть',

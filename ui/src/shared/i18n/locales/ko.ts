@@ -1448,6 +1448,7 @@ const ko: Record<string, string> = {
   'Put “{q}” in the search bar': '\'{q}\'을(를) 검색창에 넣기',
   'Search everywhere for “{q}”': '전체에서 \'{q}\' 검색',
   'Search everywhere instead (Backspace)': '대신 전체에서 검색 (Backspace)',
+  'Search in a playlist': '플레이리스트에서 검색',
   'Kept on this PC only. Turn off in Settings › General.': '이 PC에만 보관됩니다. 설정 › 일반에서 끌 수 있습니다.',
   '↑ ↓ to move': '↑ ↓ 이동',
   'Enter to open': 'Enter 열기',

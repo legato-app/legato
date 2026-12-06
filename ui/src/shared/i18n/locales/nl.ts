@@ -1448,6 +1448,7 @@ const nl: Record<string, string> = {
   'Put “{q}” in the search bar': '‘{q}’ in de zoekbalk zetten',
   'Search everywhere for “{q}”': 'Overal zoeken naar ‘{q}’',
   'Search everywhere instead (Backspace)': 'In plaats daarvan overal zoeken (Backspace)',
+  'Search in a playlist': 'Zoeken in een playlist',
   'Kept on this PC only. Turn off in Settings › General.': 'Alleen op deze pc bewaard. Uitzetten in Instellingen › Algemeen.',
   '↑ ↓ to move': '↑ ↓ om te bewegen',
   'Enter to open': 'Enter om te openen',

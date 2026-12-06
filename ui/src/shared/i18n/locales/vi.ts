@@ -1448,6 +1448,7 @@ const vi: Record<string, string> = {
   'Put “{q}” in the search bar': 'Đưa “{q}” vào thanh tìm kiếm',
   'Search everywhere for “{q}”': 'Tìm “{q}” ở mọi nơi',
   'Search everywhere instead (Backspace)': 'Tìm ở mọi nơi thay thế (Backspace)',
+  'Search in a playlist': 'Tìm trong danh sách phát',
   'Kept on this PC only. Turn off in Settings › General.': 'Chỉ giữ trên PC này. Tắt trong Cài đặt › Chung.',
   '↑ ↓ to move': '↑ ↓ để di chuyển',
   'Enter to open': 'Enter để mở',

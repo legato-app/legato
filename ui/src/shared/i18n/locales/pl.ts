@@ -1448,6 +1448,7 @@ const pl: Record<string, string> = {
   'Put “{q}” in the search bar': 'Wstaw „{q}” do paska wyszukiwania',
   'Search everywhere for “{q}”': 'Szukaj „{q}” wszędzie',
   'Search everywhere instead (Backspace)': 'Zamiast tego szukaj wszędzie (Backspace)',
+  'Search in a playlist': 'Szukaj w playliście',
   'Kept on this PC only. Turn off in Settings › General.': 'Przechowywane tylko na tym komputerze. Wyłącz w Ustawienia › Ogólne.',
   '↑ ↓ to move': '↑ ↓, aby się poruszać',
   'Enter to open': 'Enter, aby otworzyć',

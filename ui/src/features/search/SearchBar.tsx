@@ -14,6 +14,7 @@ import { PlaylistCover } from '../library/PlaylistCover'
 import { usePlayer } from '../player/store'
 import { matchCommands, type Command } from './commands'
 import { clearRecent, forgetRecent, useRecent } from './recent'
+import { completeToken, parseCriteria, playlistsNamed, playlistToken } from './criteria'
 import { libraryMatches } from './results'
 import { phoneApp } from '../../shared/platform'
 import { usePhone } from '../../shared/phone'
@@ -65,6 +66,7 @@ export function SearchBar({ children }: { children?: ReactNode }) {
   const view = useStore((s) => s.view)
   const tracks = useStore((s) => s.tracks)
   const playlists = useStore((s) => s.playlists)
+  const orders = useStore((s) => s.orders)
   const stats = useStore((s) => s.stats)
   const { rememberSearches, searchSuggestions, shortcuts } = useSettings((s) => s.settings)
   const recent = useRecent((s) => s.list)
@@ -77,6 +79,9 @@ export function SearchBar({ children }: { children?: ReactNode }) {
 
   const scope = scoped && FILTERS.includes(view.name) ? scopeOf(view, playlists) : null
   const text = query.trim()
+  // Criteria (`in:`, `artist:`…) are for the library alone: nothing but the words left goes to YouTube.
+  const typed = useMemo(() => parseCriteria(text), [text])
+  const plain = typed.words
   const keys = bindings(shortcuts).search.keys?.split('+').map(comboLabel)
 
   const set = (q: string) => {
@@ -102,13 +107,13 @@ export function SearchBar({ children }: { children?: ReactNode }) {
   }
 
   // YouTube's suggestions, asked once typing pauses; a late answer for older text is dropped.
-  const wantSuggestions = open && !scope && !!text && searchSuggestions && isTextQuery(text)
+  const wantSuggestions = open && !scope && !!plain && searchSuggestions && isTextQuery(plain)
   useEffect(() => {
     if (!wantSuggestions) return
     let live = true
     const timer = setTimeout(() => {
-      api.searchSuggestions(text, lang(), region()).then(
-        (list) => live && setSuggested({ q: text, list }),
+      api.searchSuggestions(plain, lang(), region()).then(
+        (list) => live && setSuggested({ q: plain, list }),
         () => {},
       )
     }, 150)
@@ -116,13 +121,13 @@ export function SearchBar({ children }: { children?: ReactNode }) {
       live = false
       clearTimeout(timer)
     }
-  }, [text, wantSuggestions])
+  }, [plain, wantSuggestions])
 
   // Artists and albums made once per library, only once the list needs them.
   const wantLibrary = open && !scope && !!text
   const music = useMemo(() => withoutBooks(tracks), [tracks])
   const groups = useMemo(() => (wantLibrary ? { artists: groupArtists(music), albums: groupAlbums(music) } : null), [music, wantLibrary])
-  const lib = useMemo(() => (groups ? libraryMatches(music, playlists, text, groups, stats) : null), [music, playlists, text, groups, stats])
+  const lib = useMemo(() => (groups ? libraryMatches(music, playlists, text, groups, stats, orders) : null), [music, playlists, text, groups, stats, orders])
   // Pages, actions and settings: made as the list opens (the keys bound and the language then).
   // The list (and the settings' index it carries) loads the first time it is wanted, out of the launch.
   const [makeList, setMakeList] = useState<(() => Command[]) | null>(null)
@@ -130,7 +135,15 @@ export function SearchBar({ children }: { children?: ReactNode }) {
     if (wantLibrary && !makeList) void import('./commandList').then((m) => setMakeList(() => m.commandList))
   }, [wantLibrary, makeList])
   const commands = useMemo(() => (wantLibrary && makeList ? makeList() : []), [wantLibrary, makeList])
-  const doable = useMemo(() => matchCommands(commands, text), [commands, text])
+  const doable = useMemo(() => (typed.found ? [] : matchCommands(commands, text)), [commands, text, typed])
+  // An `in:` being typed: the playlists it could mean, Enter or a click finishes it (the caret stays after it).
+  const token = open && !scope ? playlistToken(query) : null
+  const choices = useMemo(() => (token ? playlistsNamed(token.value, playlists).slice(0, 6) : []), [token?.value, playlists])
+  const complete = (name: string) => () => {
+    set(completeToken(query, token!, name))
+    input.current?.focus()
+    requestAnimationFrame(() => input.current?.setSelectionRange(input.current.value.length, input.current.value.length))
+  }
 
   const sections: { label?: ReactNode; items: Item[] }[] = []
   if (!text) {
@@ -173,6 +186,15 @@ export function SearchBar({ children }: { children?: ReactNode }) {
         {extra}
       </>
     )
+    if (choices.length)
+      sections.push({
+        label: tr('Search in a playlist'),
+        items: choices.map((p, i) => ({
+          key: `c:${p.id}`,
+          run: complete(p.name),
+          node: row(<PlaylistCover p={p} size={36} />, p.name, trn(p.trackCount, '{n} song', '{n} songs'), i === 0 && <kbd className="rounded border border-line px-1.5 py-px font-sans text-[0.6875rem] text-ink-3">{tr('Enter')}</kbd>),
+        })),
+      })
     for (const a of lib.artists.slice(0, 1)) items.push({ key: `a:${a.artist}`, run: pick(() => go({ name: 'artist', artist: a.artist })), node: row(<Cover title={a.artist} art={trackArt(a.cover)} size={36} className="rounded-full!" />, artistName(a.artist), `${tr('Artist')} · ${trn(a.count, '{n} song', '{n} songs')}`) })
     lib.songs.slice(0, 3).forEach((t, i) => items.push({ key: `s:${t.id}`, run: pick(() => usePlayer.getState().playTracks(lib.songs, i)), node: row(<Cover title={t.album ?? t.title} art={trackArt(t)} size={36} />, t.title, `${tr('Song')} · ${artistName(t.artist)}`, <span className="font-mono text-[0.6875rem] text-ink-3">{formatDuration(t.durationMs)}</span>) }))
     for (const a of lib.albums.slice(0, 1)) items.push({ key: `b:${a.album}\u0000${a.artist}`, run: pick(() => go({ name: 'album', album: a.album, artist: a.artist })), node: row(<Cover title={a.album} art={trackArt(a.tracks[0])} size={36} />, a.album, `${tr('Album')} · ${artistName(a.artist)}`) })
@@ -206,7 +228,7 @@ export function SearchBar({ children }: { children?: ReactNode }) {
           }
         }),
       })
-    const ideas = suggested?.q === text ? suggested.list.filter((s) => s.toLowerCase() !== text.toLowerCase()).slice(0, 4) : []
+    const ideas = suggested?.q === plain ? suggested.list.filter((s) => s.toLowerCase() !== plain.toLowerCase()).slice(0, 4) : []
     if (ideas.length)
       sections.push({
         label: tr('Suggestions'),
@@ -217,7 +239,7 @@ export function SearchBar({ children }: { children?: ReactNode }) {
             <>
               <MagnifyingGlass size={16} className="shrink-0 text-ink-3" />
               <span className="min-w-0 flex-1 truncate">
-                <Suggested s={s} typed={text} />
+                <Suggested s={s} typed={plain} />
               </span>
             </>
           ),
@@ -229,7 +251,8 @@ export function SearchBar({ children }: { children?: ReactNode }) {
         })),
       })
   }
-  if (text)
+  // The page gets the whole text (its library results honour the criteria) and sends the catalogs the words alone.
+  if (plain)
     sections.push({
       items: [
         {
@@ -238,7 +261,7 @@ export function SearchBar({ children }: { children?: ReactNode }) {
           node: (
             <>
               <GlobeSimple size={16} className="shrink-0" />
-              <span className="min-w-0 flex-1 truncate">{tr('Search everywhere for “{q}”', { q: text })}</span>
+              <span className="min-w-0 flex-1 truncate">{tr('Search everywhere for “{q}”', { q: plain })}</span>
               <kbd className="rounded border border-line px-1.5 py-px font-sans text-[0.6875rem] text-ink-3">{tr('Enter')}</kbd>
             </>
           ),
@@ -274,6 +297,7 @@ export function SearchBar({ children }: { children?: ReactNode }) {
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (shown && active >= 0) items[active]?.run()
+    else if (choices.length) complete(choices[0].name)()
     else if (text) searchFor(text)
   }
 

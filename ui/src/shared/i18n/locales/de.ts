@@ -1448,6 +1448,7 @@ const de: Record<string, string> = {
   'Put “{q}” in the search bar': '„{q}“ in die Suchleiste setzen',
   'Search everywhere for “{q}”': 'Überall nach „{q}“ suchen',
   'Search everywhere instead (Backspace)': 'Stattdessen überall suchen (Rücktaste)',
+  'Search in a playlist': 'In einer Playlist suchen',
   'Kept on this PC only. Turn off in Settings › General.': 'Nur auf diesem PC gespeichert. Ausschalten unter Einstellungen › Allgemein.',
   '↑ ↓ to move': '↑ ↓ zum Bewegen',
   'Enter to open': 'Enter zum Öffnen',

@@ -85,6 +85,24 @@ the order; a line leaves only when it ships or the user drops it.
   - [x] 2 Under the story's last card: the result, and what the check can and cannot tell.
   - [x] 3 On the shared picture when it passes, with « Also on Last.fm » unticked each time. Seen in the web demo, not
         in the app.
+- [x] `M` Criteria typed in the search bar (the owner, 2026-12-06: « ça serait bien qu'on puisse choisir les playlists
+      avec des critères etc comme ça dans la barre de recherche »; `in:music` only matched the words "in music"):
+      `in:`, `artist:`, `album:`, `genre:`, `year:` (`2015`, `>2015`, `<2015`), `plays:`, `source:`, English in every
+      language, parsed in `features/search/criteria.ts`, tested with the rules smart playlists already use (`passes`).
+      `libraryMatches` is the one path of the bar's dropdown and the Search page's library. Typing `in:` offers the
+      matching playlists, Enter or a click finishes the token. Seen in the web demo, never in the app.
+      - Decided alone (2026-12-06): left out `title:` (the words do it), `tempo:`, `rating:`, `played:`, `added:` (each
+        needs a sentence to explain its typed form); `year:` ranges (`2010-2015`) not read.
+      - Decided alone (2026-12-06): several `in:` all must hold, and one `in:` matching several playlists takes their
+        songs together.
+      - Decided alone (2026-12-06): with criteria, no artist or album rows (they say nothing of a song's playlist or
+        year); the playlist rows are those `in:` named; with no words left, every passing song, the most played first.
+      - Decided alone (2026-12-06): the catalogs and YouTube's suggestions never see a criterion (they get the
+        words left, or nothing: no "Search everywhere" row, Enter opens the Search page on the library's matches);
+        the lyrics search is left out when criteria are typed.
+      - Decided alone (2026-12-06): the completion works at the end of the text only, the caret taken to be there.
+      - Left: the library pages' own filter while the bar is scoped (`filterTracks`) is another function and takes no
+        criteria; "See all" there is never offered with criteria.
 
 ## The owner's asks of 2026-12-01
 

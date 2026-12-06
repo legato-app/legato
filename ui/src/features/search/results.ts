@@ -1,5 +1,6 @@
 import type { LibraryPlaylist, LibraryTrack, Origin, SearchHit } from '../../shared/api'
 import type { AlbumGroup, ArtistGroup, PlayStats } from '../library/filter'
+import { criteriaTracks, parseCriteria, playlistsNamed, type Typed } from './criteria'
 import { correct, formOf, hasWords, scoreOf, searchForm, tierOf, wordsOf } from './match'
 
 /** Search page tabs. */
@@ -49,13 +50,28 @@ function namesOf(x: object, name: () => string, hay: () => string) {
 }
 
 /**
+ * Criteria typed in the text (`in:`, `artist:`, `year:`…, criteria.ts): the songs that pass them, searched for the words
+ * left, or all of them, the most played first. Artists and albums say nothing about a song's playlist or year, so
+ * none; the playlists are the ones `in:` named.
+ */
+function narrowed(tracks: LibraryTrack[], playlists: LibraryPlaylist[], { criteria, words }: Typed, stats: PlayStats, orders: Record<number, number[]>): LibraryMatches {
+  const passing = criteriaTracks(criteria, tracks, playlists, orders, stats)
+  const plays = (t: LibraryTrack) => stats[t.id]?.[0] ?? 0
+  const songs = wordsOf(words).length ? libraryMatches(passing, [], words, { artists: [], albums: [] }, stats).songs : [...passing].sort((a, b) => plays(b) - plays(a))
+  const named = new Set(criteria.playlists.flatMap((value) => playlistsNamed(value, playlists)))
+  return { songs, artists: [], albums: [], playlists: [...named].sort((a, b) => b.trackCount - a.trackCount) }
+}
+
+/**
  * Library side of a search: every word typed somewhere in the name (accents, case and marks ignored: "dont" finds
  * Don't, "acdc" AC/DC). Songs by how well they fit (scoreOf), then the most played; artists, albums and playlists
  * named by the text first, then starting with it, then the biggest. Albums match on their artist too. Nothing found:
  * the same with each unknown word's typo fixed (corrected). groups = the library's artists and albums, made once per
- * library (typing must stay fast at 50,000 songs).
+ * library (typing must stay fast at 50,000 songs). `orders`: each playlist's song ids, for `in:`.
  */
-export function libraryMatches(tracks: LibraryTrack[], playlists: LibraryPlaylist[], q: string, groups: { artists: ArtistGroup[]; albums: AlbumGroup[] }, stats: PlayStats = {}): LibraryMatches {
+export function libraryMatches(tracks: LibraryTrack[], playlists: LibraryPlaylist[], q: string, groups: { artists: ArtistGroup[]; albums: AlbumGroup[] }, stats: PlayStats = {}, orders: Record<number, number[]> = {}): LibraryMatches {
+  const typed = parseCriteria(q)
+  if (typed.found) return narrowed(tracks, playlists, typed, stats, orders)
   const find = (words: string[]): LibraryMatches => {
     if (!words.length) return NONE
     const phrase = words.join(' ')

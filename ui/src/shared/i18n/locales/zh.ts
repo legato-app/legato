@@ -1448,6 +1448,7 @@ const zh: Record<string, string> = {
   'Put “{q}” in the search bar': '将“{q}”填入搜索栏',
   'Search everywhere for “{q}”': '在全部内容中搜索“{q}”',
   'Search everywhere instead (Backspace)': '改为搜索全部 (Backspace)',
+  'Search in a playlist': '在歌单中搜索',
   'Kept on this PC only. Turn off in Settings › General.': '仅保存在此电脑上。可在设置 › 常规中关闭。',
   '↑ ↓ to move': '↑ ↓ 移动',
   'Enter to open': 'Enter 打开',

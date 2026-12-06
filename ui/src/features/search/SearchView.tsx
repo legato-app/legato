@@ -31,6 +31,7 @@ import { dropOn, editable } from '../library/playlistDrop'
 import { remoteTrack, usePlayer } from '../player/store'
 import { isTextQuery, linkKind, songLink } from '../welcome/firstRun'
 import { addRecent } from './recent'
+import { parseCriteria } from './criteria'
 import { countBy, errorOf, isSong, isVideo, libraryMatches, topOf, type Kind, type LibraryMatches, type Scope } from './results'
 import { lookUpSong } from './spotifySong'
 import { withoutBooks } from '../books/books'
@@ -199,7 +200,7 @@ const NONE: LibraryMatches = { songs: [], artists: [], albums: [], playlists: []
  */
 export function SearchView() {
   const request = useStore((s) => s.search)
-  const { tracks: every, playlists, stats, go } = useStore(useShallow(({ tracks, playlists, stats, go }) => ({ tracks, playlists, stats, go })))
+  const { tracks: every, playlists, orders, stats, go } = useStore(useShallow(({ tracks, playlists, orders, stats, go }) => ({ tracks, playlists, orders, stats, go })))
   const clean = useExplicit(every)
   const tracks = useMemo(() => withoutBooks(clean.kept), [clean])
   const play = usePlayer((s) => s.playTracks)
@@ -234,10 +235,13 @@ export function SearchView() {
   // Latest search only: a slow answer for the previous text must not land.
   const latest = useRef(0)
   const run = async (text: string) => {
+    // Criteria (`in:`, `artist:`…) are for the library alone: the catalogs get the words left, none, no search.
+    const words = parseCriteria(text).words
+    if (!words) return
     const mine = ++latest.current
     setBusy(true)
     try {
-      const r = await api.searchCatalogs(text, region())
+      const r = await api.searchCatalogs(words, region())
       if (mine !== latest.current) return
       setRes({ q: text, r })
       setRound((n) => n + 1)
@@ -299,12 +303,13 @@ export function SearchView() {
   const groups = useMemo(() => ({ artists: groupArtists(tracks), albums: groupAlbums(tracks) }), [tracks])
   const lib = useMemo(() => {
     const linked = added?.q === q ? tracks.find((t) => t.id === added.id) : undefined
-    return linked ? { ...NONE, songs: [linked] } : libraryMatches(tracks, playlists, q, groups, stats)
-  }, [tracks, playlists, q, groups, stats, added])
+    return linked ? { ...NONE, songs: [linked] } : libraryMatches(tracks, playlists, q, groups, stats, orders)
+  }, [tracks, playlists, orders, q, groups, stats, added])
   // Your songs whose lyrics, cached when they were shown, hold the text: "In the lyrics". Local, in both scopes.
   const [sung, setSung] = useState<{ q: string; hits: LyricHit[] }>()
   useEffect(() => {
-    if (!q.trim() || !isTextQuery(q)) return
+    // Lyrics know nothing of a song's playlist or year: with criteria typed, they are left out.
+    if (!q.trim() || !isTextQuery(q) || parseCriteria(q).found) return
     let live = true
     api.searchLyrics(q).then(
       (hits) => live && setSung({ q, hits }),

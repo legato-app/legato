@@ -1448,6 +1448,7 @@ const hi: Record<string, string> = {
   'Put “{q}” in the search bar': '“{q}” को सर्च बार में डालें',
   'Search everywhere for “{q}”': 'हर जगह “{q}” खोजें',
   'Search everywhere instead (Backspace)': 'इसके बजाय हर जगह खोजें (Backspace)',
+  'Search in a playlist': 'प्लेलिस्ट में खोजें',
   'Kept on this PC only. Turn off in Settings › General.': 'सिर्फ़ इस PC पर रखा जाता है। सेटिंग › सामान्य में बंद करें।',
   '↑ ↓ to move': '↑ ↓ से खिसकाएं',
   'Enter to open': 'Enter से खोलें',

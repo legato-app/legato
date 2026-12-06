@@ -1448,6 +1448,7 @@ const sv: Record<string, string> = {
   'Put “{q}” in the search bar': 'Lägg ”{q}” i sökfältet',
   'Search everywhere for “{q}”': 'Sök överallt efter ”{q}”',
   'Search everywhere instead (Backspace)': 'Sök överallt i stället (Backsteg)',
+  'Search in a playlist': 'Sök i en spellista',
   'Kept on this PC only. Turn off in Settings › General.': 'Sparas bara på den här datorn. Stäng av under Inställningar › Allmänt.',
   '↑ ↓ to move': '↑ ↓ för att flytta',
   'Enter to open': 'Enter för att öppna',

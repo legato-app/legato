@@ -1448,6 +1448,7 @@ const tr: Record<string, string> = {
   'Put “{q}” in the search bar': '“{q}” arama çubuğuna yaz',
   'Search everywhere for “{q}”': 'Her yerde ara: “{q}”',
   'Search everywhere instead (Backspace)': 'Bunun yerine her yerde ara (Geri tuşu)',
+  'Search in a playlist': 'Bir çalma listesinde ara',
   'Kept on this PC only. Turn off in Settings › General.': 'Yalnızca bu bilgisayarda saklanır. Ayarlar › Genel’den kapat.',
   '↑ ↓ to move': 'Gezinmek için ↑ ↓',
   'Enter to open': 'Açmak için Enter',
