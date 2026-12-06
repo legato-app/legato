@@ -130,8 +130,16 @@ async fn local_sized(app: &tauri::AppHandle, track_id: i64, size: u32, id: &str)
 
 /// Remote image through the cache (allowlisted hosts only), whole or as a thumbnail.
 pub async fn remote(app: &tauri::AppHandle, url: &str, size: Option<u32>) -> Option<(Vec<u8>, String)> {
-    let (bytes, kind) = app.try_state::<AppState>()?.art.get(url, size).await.ok()?;
-    Some((bytes, kind.to_string()))
+    let state = app.try_state::<AppState>()?;
+    match state.art.get(url, size).await {
+        Ok((bytes, kind)) => Some((bytes, kind.to_string())),
+        Err(_) => {
+            if let Some(host) = state.art.newly_refused(url) {
+                crate::diag::warn("art", "picture refused: host not allowed", &host);
+            }
+            None
+        }
+    }
 }
 
 #[cfg(test)]

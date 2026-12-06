@@ -39,17 +39,33 @@ const MAX_FAVICONS: usize = 4_000;
 pub fn favicon_ok(url: &str) -> bool {
     let Ok(u) = Url::parse(url) else { return false };
     let Some(url::Host::Domain(host)) = u.host() else { return false };
+    u.scheme() == "https" && url.len() <= 300 && u.port().is_none() && u.username().is_empty() && public_name(host)
+}
+
+/// A name that looks public: dotted, with a real-looking ending, no `.local`-like one.
+fn public_name(host: &str) -> bool {
     let tld = host.rsplit('.').next().unwrap_or_default();
-    u.scheme() == "https"
-        && url.len() <= 300
-        && u.port().is_none()
-        && u.username().is_empty()
-        && host.contains('.')
+    host.contains('.')
         && host.is_ascii()
         && tld.len() >= 2
         && tld.bytes().all(|b| b.is_ascii_alphabetic())
         && !["local", "lan", "localhost", "internal", "home", "corp", "intranet", "test", "invalid", "example"].contains(&tld)
 }
+
+/// What the log may say of a refused picture's address: its host when that is a public name (never an IP number or a
+/// home network's name), and nothing else of it.
+fn refused_host(url: &str) -> String {
+    match Url::parse(url) {
+        Ok(u) if u.scheme() == "https" => match u.host() {
+            Some(url::Host::Domain(host)) if public_name(host) => host.to_string(),
+            _ => "not a public host name".to_string(),
+        },
+        _ => "not an https address".to_string(),
+    }
+}
+
+/// Refused hosts said in one run, at most.
+const MAX_SAID: usize = 32;
 
 /// The favicons the interface may now ask for (the ones that pass `favicon_ok`).
 pub fn allow_favicons<'a>(urls: impl IntoIterator<Item = &'a str>) {
@@ -164,6 +180,8 @@ pub struct ArtCache {
     /// Same image asked by many rows at once (an album's songs): one read or download, shared.
     inflight: Mutex<HashMap<String, Pending>>,
     resizers: Semaphore,
+    /// Refused hosts already handed to the log.
+    said: Mutex<BTreeSet<String>>,
 }
 
 impl ArtCache {
@@ -171,7 +189,7 @@ impl ArtCache {
         let _ = std::fs::create_dir_all(&dir);
         // Redirects stay on image hosts too; a server's cover (its token in a header) stays on that server's host.
         let http = crate::builder().redirect(reqwest::redirect::Policy::custom(|a| if redirect_ok(a.previous().last(), a.url()) || favicon_hop(a.previous(), a.url()) { a.follow() } else { a.stop() })).build().unwrap_or_default();
-        Self { dir, cap: Arc::new(cap.into()), used: Arc::default(), pruning: Arc::default(), http, hot: Lru::new(HOT_BUDGET), inflight: Mutex::default(), resizers: Semaphore::new(RESIZERS) }
+        Self { dir, cap: Arc::new(cap.into()), used: Arc::default(), pruning: Arc::default(), http, hot: Lru::new(HOT_BUDGET), inflight: Mutex::default(), resizers: Semaphore::new(RESIZERS), said: Mutex::default() }
     }
 
     /// Image bytes + type: from memory, from disk, else downloaded (allowed hosts only) and kept.
@@ -180,6 +198,17 @@ impl ArtCache {
         ensure!(allowed(url), "Image host not allowed");
         let image = self.shared(url, size).await.context("Image not available")?;
         Ok((image.0.clone(), image.1))
+    }
+
+    /// For the log, after `get` failed: the host `url` was refused for, once a run each (a page of covers from one host is
+    /// one line). None: the address is allowed, or its host was said already.
+    pub fn newly_refused(&self, url: &str) -> Option<String> {
+        if allowed(url) {
+            return None;
+        }
+        let host = refused_host(url);
+        let mut said = self.said.lock().unwrap_or_else(PoisonError::into_inner);
+        (said.len() < MAX_SAID && said.insert(host.clone())).then_some(host)
     }
 
     /// Memory first; else one fetch per URL (and size), whoever asks meanwhile waits for the same one.
@@ -354,6 +383,26 @@ mod tests {
         for kept in ["https://music.example.net/rest/getCoverArt.view?id=al-1", "http://i.ytimg.com/vi/abc/hqdefault.jpg", "art://local/1", "C:/Music/cover.jpg", "https://cdn.discordapp.com/avatars/1/a.png?size=256", "https://CDN.discordapp.com/banners/1/b.png"] {
             assert!(!public_cover(kept), "{kept}");
         }
+    }
+
+    #[test]
+    fn a_refused_host_is_said_once_and_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = ArtCache::new(dir.path().into(), 1 << 20);
+        let said = |url: &str| cache.newly_refused(url);
+        assert_eq!(said("https://i9.ytimg.com/s_p/PL1/mqdefault.jpg?sqp=abc&rs=def").as_deref(), Some("i9.ytimg.com"));
+        assert_eq!(said("https://i9.ytimg.com/s_p/PL2/mqdefault.jpg"), None);
+        assert_eq!(said("https://pictures.elsewhere.com/My%20Song.png").as_deref(), Some("pictures.elsewhere.com"));
+        assert_eq!(said("https://i.ytimg.com/vi/x/hqdefault.jpg"), None, "allowed: nothing to say");
+        // A home network's address or a bare one is never quoted.
+        assert_eq!(said("https://192.168.1.20/cover?token=1").as_deref(), Some("not a public host name"));
+        assert_eq!(said("https://nas.local/cover"), None);
+        assert_eq!(said("http://music.mine.com/rest/cover?t=1").as_deref(), Some("not an https address"));
+        assert_eq!(said("nonsense"), None);
+        for at in 0..100 {
+            said(&format!("https://h{at}.elsewhere.com/a"));
+        }
+        assert_eq!(cache.said.lock().unwrap().len(), MAX_SAID);
     }
 
     #[test]
