@@ -208,10 +208,10 @@ static WANTED: Mutex<Option<Rect>> = Mutex::new(None);
 
 /// One open at a time, and a close that comes while one runs waits for it. The commands run on threads of their own, and a
 /// webview being made is not found by its label until it is done: a close then found nothing and the page appeared after
-/// it, and a second open made a second webview under the label, left over the app with nothing to close it (the black box,
-/// 2026-12-09). A close never waits for the lock: the main thread may ask for one, and a webview is made on it.
+/// it, and a second open failed (the label is taken) while the page kept its old video (the black box, 2026-12-09).
+/// A close never waits for the lock: the main thread may ask for one, and a webview is made on it.
 static CHANGING: Mutex<()> = Mutex::new(());
-/// A close came while a page was being made: closed once it is.
+/// A close came while an open ran (a page made, or a page open loading another video): closed once it is done.
 static CLOSE_LATER: AtomicBool = AtomicBool::new(false);
 
 /// Loads `video` from `start_s` in the watch webview over `rect`, or hidden (made on first use, reused after).
@@ -223,19 +223,22 @@ pub fn open(app: &AppHandle, video: &str, start_s: f64, rect: Option<Rect>, shie
     *WANTED.lock().unwrap() = rect;
     // Said in our own words, no title: the report tells which path ran (made, or a page already open that loads again).
     let seen = if rect.is_some() { "over the video slot" } else { "unseen" };
-    if let Some(wv) = app.get_webview(LABEL) {
-        crate::diag::info("watch", "the watch page loads another video while it is open", seen);
-        wv.navigate(url)?;
-        apply(&wv)?;
-        return Ok(());
-    }
-    crate::diag::info("watch", "the watch page opens", seen);
-    make(app, url, rect, shield)?;
+    let opened = match app.get_webview(LABEL) {
+        Some(wv) => {
+            crate::diag::info("watch", "the watch page loads another video while it is open", seen);
+            wv.navigate(url).and_then(|()| apply(&wv)).map_err(Into::into)
+        }
+        None => {
+            crate::diag::info("watch", "the watch page opens", seen);
+            make(app, url, rect, shield)
+        }
+    };
+    // Either way, a close asked meanwhile is done now (it did not wait for the lock).
     if CLOSE_LATER.swap(false, Ordering::SeqCst) {
         crate::diag::info("watch", "the watch page was asked to close while it opened: closed now", "");
         close_page(app)?;
     }
-    Ok(())
+    opened
 }
 
 /// Phones: one webview per window (Tauri mobile), no watch page.
