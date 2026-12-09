@@ -60,28 +60,38 @@ export function physical(r: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>, 
   return { x: r.left * ratio, y: r.top * ratio, width: r.width * ratio, height: r.height * ratio }
 }
 
+/** Every call to the watch webview goes one after the other, in the order asked: Rust runs each command on a thread of its
+ *  own, so a close and an open sent in the same turn (a song change) could arrive reversed and close the wanted page. A
+ *  call that fails does not stop the ones after it. */
+let sent: Promise<unknown> = Promise.resolve()
+export function inOrder<T>(call: () => Promise<T>): Promise<T> {
+  const mine = sent.then(call)
+  sent = mine.catch(() => {})
+  return mine
+}
+
 /** Opens `video` from `startS` over `rect` (CSS px), or hidden (null: cover mode). */
 export function openWatch(video: string, startS: number, rect: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'> | null) {
   useWatch.setState({ video })
   const r = rect && physical(rect, devicePixelRatio)
   placed = JSON.stringify(r)
-  return api.ytwatchOpen(video, startS, r)
+  return inOrder(() => api.ytwatchOpen(video, startS, r))
 }
 
 export function closeWatch() {
   if (!watching()) return
   useWatch.setState({ video: null })
-  void api.ytwatchClose().catch(() => {})
+  void inOrder(() => api.ytwatchClose()).catch(() => {})
 }
 
 /** Black bars baked into the video: only the picture shows, like the embed's crop. */
 export function cropWatch(box: { x: number; y: number; w: number; h: number }) {
-  if (watching()) void api.ytwatchCmd({ type: 'crop', ...box }).catch(() => {})
+  if (watching()) void inOrder(() => api.ytwatchCmd({ type: 'crop', ...box })).catch(() => {})
 }
 
 export function sendWatch(func: string, args: unknown[]) {
   const cmd = watchCommand(func, args)
-  if (cmd) void api.ytwatchCmd(cmd).catch(() => {})
+  if (cmd) void inOrder(() => api.ytwatchCmd(cmd)).catch(() => {})
 }
 
 /** What opens over the video: dialogs, menus, the search bar's list. Nothing of the page can be drawn above the watch
@@ -120,5 +130,5 @@ export function placeWatch(rect: Pick<DOMRect, 'left' | 'top' | 'width' | 'heigh
   const key = JSON.stringify(r)
   if (key === placed) return
   placed = key
-  void api.ytwatchPlace(r).catch(() => {})
+  void inOrder(() => api.ytwatchPlace(r)).catch(() => {})
 }
