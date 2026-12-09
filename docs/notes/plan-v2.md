@@ -124,6 +124,21 @@ the order; a line leaves only when it ships or the user drops it.
     import's pace (about one request per song, a refusal stops it); a bigger `FIND_MAX` (150 now: one request per
     song more per run); resuming a cancelled import on the next start.
 
+- [ ] `M` A black rectangle stays over the app (the owner's report, 2026-12-09, installed v1.2.963, two screenshots):
+      a 16:9 black box over Now Playing's cover while the cover mode is on, and still there, same place and size, over
+      Settings once the player is closed. Sound kept playing.
+  - Lead from the installed log, not proven: minutes before, a video the embed refused was played from its watch page
+    (`ui/src/features/player/store.ts:409`), then "the video never started, loading it again | state -1", sound after
+    7.8 s. The box has the watch page's shape: a child webview placed by `ytwatch::place`
+    (`src-tauri/src/ytwatch.rs:262`), following the video slot from `PlayerBar.tsx:182` (`placeWatch`, None = unseen).
+  - To find: what leaves that webview shown at its last place (a reload that goes back to the embed without
+    `ytwatch::close`, a second webview under the same label, `placeWatch(null)` not sent when the slot hides or the
+    player closes), and why it is black. Reproduce in `pnpm dev` with a video the embed refuses; log the webview's
+    opening, placing and closing so the next report says which.
+  - Also in that log, each its own question: three starts say the last run ended without closing (2026-12-06, twice on
+    2026-12-07), WebView2's browser process exited once (2026-12-07), and YouTube Music answered 401 to a playlist
+    change (signed out: the owner signs in again in Settings › Accounts).
+
 ## The owner's asks of 2026-12-01
 
 - [ ] `L` Sync Mode carries every local file between the user's devices, with LocalSend's way of doing it
