@@ -119,6 +119,8 @@ the order; a line leaves only when it ships or the user drops it.
       but with no sign for the user. Fixed: the playlist page's playability pill says how many songs were never searched
       and the button beside it searches those only; "Find full versions" now records a song it did not find like an
       import does (`mark_not_found`), so it leaves the count and stops filling the 150 of the next run.
+      After 30 days a miss leaves the "Songs not found" list and counts as never searched again (`not_found()` keeps
+      rows searched within `SEARCH_AGAIN`), so the button and the player offer it once more.
       Not tried for real (no search run: the owner's call).
   - Options left to the owner, none built (each costs requests): searching the unsearched in the background at the
     import's pace (about one request per song, a refusal stops it); a bigger `FIND_MAX` (150 now: one request per

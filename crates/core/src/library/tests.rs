@@ -431,7 +431,11 @@ fn a_song_not_found_is_listed_and_left_alone_for_a_while() -> Result<()> {
     assert!(!lib.not_found_lately(&spotify("s2", "Two"))?, "never searched");
     lib.db.execute("UPDATE not_found SET searched = 0", [])?;
     assert!(!lib.not_found_lately(&spotify("s1", "One"))?, "a month later: searched again");
-    assert_eq!(lib.not_found()?, [row], "still on the list meanwhile");
+    assert!(lib.not_found()?.is_empty(), "a month later: off the list, offered to the searches again");
+    // An old miss and a recent one: only the recent one is listed.
+    let recent = lib.upsert_track(&spotify("s2", "Two"))?;
+    lib.mark_not_found(&spotify("s2", "Two"))?;
+    assert_eq!(lib.not_found()?, [recent]);
     Ok(())
 }
 

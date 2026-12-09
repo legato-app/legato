@@ -88,12 +88,13 @@ impl Library {
         Ok(false)
     }
 
-    /// Songs not found: the rows still with nothing to play them from.
+    /// Songs not found lately: the rows still with nothing to play them from, searched within `SEARCH_AGAIN`. An older miss
+    /// leaves the list and counts as never searched (Find full versions and the player look it up again, like an import).
     pub fn not_found(&self) -> Result<Vec<i64>> {
         let mut stmt = self.db.prepare_cached(
-            "SELECT n.track_id FROM not_found n WHERE NOT EXISTS (SELECT 1 FROM track_ids i WHERE i.track_id = n.track_id AND i.source IN ('youtube', 'local'))",
+            "SELECT n.track_id FROM not_found n WHERE n.searched > ?1 AND NOT EXISTS (SELECT 1 FROM track_ids i WHERE i.track_id = n.track_id AND i.source IN ('youtube', 'local'))",
         )?;
-        Ok(stmt.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
+        Ok(stmt.query_map([now_ms() - SEARCH_AGAIN], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
     }
 
     /// Rows matching by source id, then ISRC, then title+artist+duration.
