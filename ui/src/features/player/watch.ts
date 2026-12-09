@@ -103,6 +103,15 @@ export function useUnderOverlay(active: boolean): boolean {
   return active && open
 }
 
+/** What the watch page must be, decided in one place (PlayerBar applies it): closed when the player has no video, or
+ *  another, to play (a page left over its slot is a black box over the app, 2026-12-09); unseen while `covered` (cover
+ *  mode, a dialog, a full-screen layer); else over the video slot. None: no watch page is open, nothing to decide. */
+export function watchWish(open: string | null, playing: string | null, covered: boolean): 'close' | 'unseen' | 'show' | null {
+  if (open === null) return null
+  if (open !== playing) return 'close'
+  return covered ? 'unseen' : 'show'
+}
+
 /** Follows the slot (null = hidden: cover mode, an overlay). Skips repeats: slots report often. */
 let placed = ''
 export function placeWatch(rect: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'> | null) {

@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import type { WatchReport } from '../../shared/api'
-import { embedReport, embedStarts, physical, useWatch, watchCommand, watchUpdate } from './watch'
+import { embedReport, embedStarts, physical, useWatch, watchCommand, watchUpdate, watchWish } from './watch'
 
 /** What the shell sends: every field there, null when the page said nothing. */
 const report = (r: Partial<WatchReport>): WatchReport => ({ state: null, time: null, duration: null, videoId: null, error: null, reason: null, click: false, ready: false, cropped: false, ...r })
 
 describe('watch page (blocked embeds)', () => {
+  it('decides closed, unseen or shown from the player, in one place', () => {
+    // No page open: nothing to decide.
+    expect(watchWish(null, 'a', false)).toBeNull()
+    // The player has no video (song over, local file) or another: the page goes, whatever the layout.
+    expect(watchWish('a', null, false)).toBe('close')
+    expect(watchWish('a', 'b', true)).toBe('close')
+    // Its own video: over the slot, unseen under cover mode, a dialog or a full-screen layer.
+    expect(watchWish('a', 'a', false)).toBe('show')
+    expect(watchWish('a', 'a', true)).toBe('unseen')
+  })
+
   it('takes the embed commands the store sends', () => {
     expect(watchCommand('playVideo', [])).toEqual({ type: 'play' })
     expect(watchCommand('pauseVideo', [])).toEqual({ type: 'pause' })

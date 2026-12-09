@@ -124,7 +124,7 @@ the order; a line leaves only when it ships or the user drops it.
     import's pace (about one request per song, a refusal stops it); a bigger `FIND_MAX` (150 now: one request per
     song more per run); resuming a cancelled import on the next start.
 
-- [ ] `M` A black rectangle stays over the app (the owner's report, 2026-12-09, installed v1.2.963, two screenshots):
+- [x] `M` A black rectangle stays over the app (the owner's report, 2026-12-09, installed v1.2.963, two screenshots):
       a 16:9 black box over Now Playing's cover while the cover mode is on, and still there, same place and size, over
       Settings once the player is closed. Sound kept playing.
   - Lead from the installed log, not proven: minutes before, a video the embed refused was played from its watch page
@@ -135,9 +135,21 @@ the order; a line leaves only when it ships or the user drops it.
     `ytwatch::close`, a second webview under the same label, `placeWatch(null)` not sent when the slot hides or the
     player closes), and why it is black. Reproduce in `pnpm dev` with a video the embed refuses; log the webview's
     opening, placing and closing so the next report says which.
-  - Also in that log, each its own question: three starts say the last run ended without closing (2026-12-06, twice on
-    2026-12-07), WebView2's browser process exited once (2026-12-07), and YouTube Music answered 401 to a playlist
-    change (signed out: the owner signs in again in Settings › Accounts).
+  - Cause (2026-12-09, not reproduced, from the code): `ytwatch_open` and `ytwatch_close` run on separate threads and a
+    webview being made is not found by its label until it is done (`ytwatch.rs`, `app.get_webview`). A close that came
+    while the page was being made found nothing, the page then appeared with the interface believing none was open
+    (`placeWatch` and `closeWatch` both return at once then): left at its last place and size, black. Two opens in a row
+    did the same with a second webview under the label. Fixed once, in `ytwatch.rs`: opens are serialised (`CHANGING`), a
+    close that cannot wait (the main thread asks for some) is remembered and done when the page is made (`CLOSE_LATER`);
+    and one decision in `watch.ts` `watchWish` (closed, unseen or shown), applied by PlayerBar, closes a page that is not
+    the player's video whatever the layout. The diagnostics log now says when the page opens, loads another video while
+    open, and closes ("watch" lines). What asked the close or the second open in that log is not known (the lines
+    now added will say). Not tried in the installed app.
+
+- [ ] `S` Also in the installed log of 2026-12-09, each its own question: three starts say the last run ended without
+      closing (2026-12-06, twice on 2026-12-07), WebView2's browser process exited once (2026-12-07), and YouTube Music
+      answered 401 to a playlist change (signed out: the owner signs in again in Settings › Accounts).
+
 
 ## The owner's asks of 2026-12-01
 

@@ -8,7 +8,8 @@
 #![cfg_attr(not(windows), allow(dead_code))]
 
 use serde::{Deserialize, Serialize};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError, TryLockError};
 use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, Url, WebviewUrl};
 
 pub const LABEL: &str = "ytwatch";
@@ -205,16 +206,36 @@ fn allowed(url: &Url) -> bool {
 /// is still being made (cover mode at launch, 2026-10-21 report: the video showed over the cover) applies once it is.
 static WANTED: Mutex<Option<Rect>> = Mutex::new(None);
 
+/// One open at a time, and a close that comes while one runs waits for it. The commands run on threads of their own, and a
+/// webview being made is not found by its label until it is done: a close then found nothing and the page appeared after
+/// it, and a second open made a second webview under the label, left over the app with nothing to close it (the black box,
+/// 2026-12-09). A close never waits for the lock: the main thread may ask for one, and a webview is made on it.
+static CHANGING: Mutex<()> = Mutex::new(());
+/// A close came while a page was being made: closed once it is.
+static CLOSE_LATER: AtomicBool = AtomicBool::new(false);
+
 /// Loads `video` from `start_s` in the watch webview over `rect`, or hidden (made on first use, reused after).
 pub fn open(app: &AppHandle, video: &str, start_s: f64, rect: Option<Rect>, shield: Arc<music_shield::Shield>) -> anyhow::Result<()> {
     let url = watch_url(video, start_s).ok_or_else(|| anyhow::anyhow!("Invalid video id"))?;
+    let _one = CHANGING.lock().unwrap_or_else(PoisonError::into_inner);
+    // This open comes after any close asked before it.
+    CLOSE_LATER.store(false, Ordering::SeqCst);
     *WANTED.lock().unwrap() = rect;
+    // Said in our own words, no title: the report tells which path ran (made, or a page already open that loads again).
+    let seen = if rect.is_some() { "over the video slot" } else { "unseen" };
     if let Some(wv) = app.get_webview(LABEL) {
+        crate::diag::info("watch", "the watch page loads another video while it is open", seen);
         wv.navigate(url)?;
         apply(&wv)?;
         return Ok(());
     }
-    make(app, url, rect, shield)
+    crate::diag::info("watch", "the watch page opens", seen);
+    make(app, url, rect, shield)?;
+    if CLOSE_LATER.swap(false, Ordering::SeqCst) {
+        crate::diag::info("watch", "the watch page was asked to close while it opened: closed now", "");
+        close_page(app)?;
+    }
+    Ok(())
 }
 
 /// Phones: one webview per window (Tauri mobile), no watch page.
@@ -276,9 +297,23 @@ pub fn command(app: &AppHandle, cmd: Cmd) -> tauri::Result<()> {
 
 /// Back to the embed: the watch page goes away (memory, and no second player).
 pub fn close(app: &AppHandle) -> tauri::Result<()> {
+    match CHANGING.try_lock() {
+        Ok(_one) => close_page(app),
+        Err(TryLockError::Poisoned(_one)) => close_page(app),
+        Err(TryLockError::WouldBlock) => {
+            CLOSE_LATER.store(true, Ordering::SeqCst);
+            Ok(())
+        }
+    }
+}
+
+fn close_page(app: &AppHandle) -> tauri::Result<()> {
     match app.get_webview(LABEL) {
         #[cfg(desktop)]
-        Some(wv) => wv.close(),
+        Some(wv) => {
+            crate::diag::info("watch", "the watch page closes", "");
+            wv.close()
+        }
         _ => Ok(()),
     }
 }
