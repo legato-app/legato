@@ -8,14 +8,14 @@
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
-    "fumadocs-core": "^16.19.7",
-    "fumadocs-mdx": "^15.6.4",
-    "fumadocs-ui": "^16.19.7",
-    "motion": "^14.14.0",
-    "next": "^16.4.6",
+    "fumadocs-core": "^16.19.11",
+    "fumadocs-mdx": "^15.6.6",
+    "fumadocs-ui": "^16.19.11",
+    "motion": "^15.0.1",
+    "next": "^16.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "simple-icons": "^16.39.0"
+    "simple-icons": "^16.40.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
