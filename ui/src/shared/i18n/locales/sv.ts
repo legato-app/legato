@@ -2906,6 +2906,26 @@ const sv: Record<string, string> = {
   'This theme’s code arranges the app too: its arrangement comes back after Done': 'Det här temats kod ordnar också appen: dess layout kommer tillbaka efter ”Klar”',
   'This theme’s code stopped: what it changed is taken off': 'Det här temats kod stoppades: det den ändrade har tagits bort',
   'This theme’s code covered Legato’s logo: its changes are taken off': 'Det här temats kod täckte Legatos logotyp: dess ändringar har tagits bort',
+
+  // Send files to a device
+  'Send to a device': 'Skicka till en enhet',
+  'Waiting for {device} to say yes…': 'Väntar på att {device} säger ja…',
+  'Sending to {device}: {done} of {total}': 'Skickar till {device}: {done} av {total}',
+  'Receiving from {device}: {done} of {total}': 'Tar emot från {device}: {done} av {total}',
+  'Sent to {device}: {songs}': 'Skickat till {device}: {songs}',
+  'Received from {device}: {songs}': 'Mottaget från {device}: {songs}',
+  '{device} said no': '{device} sa nej',
+  'Not enough room on {device}': 'Inte tillräckligt med utrymme på {device}',
+  'Not enough room on this device': 'Inte tillräckligt med utrymme på den här enheten',
+  '{device} is busy with another transfer': '{device} är upptagen med en annan överföring',
+  'Transfer stopped': 'Överföringen stoppades',
+  'The transfer stopped before the end': 'Överföringen stoppades före slutet',
+  '{n} song has no file here and stays behind': '{n} låt har ingen fil här och stannar kvar',
+  '{n} songs have no file here and stay behind': '{n} låtar har ingen fil här och stannar kvar',
+  '{size}, into {folder}': '{size}, till {folder}',
+  '{left} will be left': '{left} blir kvar',
+  '{device} wants to send you {songs}': '{device} vill skicka {songs} till dig',
+  'Receive': 'Ta emot',
 }
 
 export default sv

@@ -2906,6 +2906,26 @@ const id: Record<string, string> = {
   'This theme’s code arranges the app too: its arrangement comes back after Done': 'Kode tema ini juga menata aplikasi: tata letaknya kembali setelah “Selesai”',
   'This theme’s code stopped: what it changed is taken off': 'Kode tema ini berhenti: yang diubahnya sudah dilepas',
   'This theme’s code covered Legato’s logo: its changes are taken off': 'Kode tema ini menutupi logo Legato: perubahannya dilepas',
+
+  // Send files to a device
+  'Send to a device': 'Kirim ke perangkat',
+  'Waiting for {device} to say yes…': 'Menunggu {device} menyetujui…',
+  'Sending to {device}: {done} of {total}': 'Mengirim ke {device}: {done} dari {total}',
+  'Receiving from {device}: {done} of {total}': 'Menerima dari {device}: {done} dari {total}',
+  'Sent to {device}: {songs}': 'Terkirim ke {device}: {songs}',
+  'Received from {device}: {songs}': 'Diterima dari {device}: {songs}',
+  '{device} said no': '{device} menolak',
+  'Not enough room on {device}': 'Ruang tidak cukup di {device}',
+  'Not enough room on this device': 'Ruang tidak cukup di perangkat ini',
+  '{device} is busy with another transfer': '{device} sedang sibuk dengan transfer lain',
+  'Transfer stopped': 'Transfer dihentikan',
+  'The transfer stopped before the end': 'Transfer berhenti sebelum selesai',
+  '{n} song has no file here and stays behind': '{n} lagu tidak punya file di sini dan tertinggal',
+  '{n} songs have no file here and stay behind': '{n} lagu tidak punya file di sini dan tertinggal',
+  '{size}, into {folder}': '{size}, ke {folder}',
+  '{left} will be left': 'Akan tersisa {left}',
+  '{device} wants to send you {songs}': '{device} ingin mengirim {songs} kepada Anda',
+  'Receive': 'Terima',
 }
 
 export default id

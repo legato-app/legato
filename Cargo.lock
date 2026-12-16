@@ -3157,6 +3157,7 @@ name = "legato"
 version = "1.2.0"
 dependencies = [
  "anyhow",
+ "async-trait",
  "base64 0.23.1",
  "if-addrs",
  "jni 0.21.1",

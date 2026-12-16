@@ -2906,6 +2906,26 @@ const ru: Record<string, string> = {
   'This theme’s code arranges the app too: its arrangement comes back after Done': 'Код этой темы тоже расставляет части приложения: его расположение вернётся после «Готово»',
   'This theme’s code stopped: what it changed is taken off': 'Код этой темы остановился: всё, что он изменил, убрано',
   'This theme’s code covered Legato’s logo: its changes are taken off': 'Код этой темы закрыл логотип Legato: его изменения убраны',
+
+  // Send files to a device
+  'Send to a device': 'Отправить на устройство',
+  'Waiting for {device} to say yes…': 'Ждём согласия {device}…',
+  'Sending to {device}: {done} of {total}': 'Отправка на {device}: {done} из {total}',
+  'Receiving from {device}: {done} of {total}': 'Получение с {device}: {done} из {total}',
+  'Sent to {device}: {songs}': 'Отправлено на {device}: {songs}',
+  'Received from {device}: {songs}': 'Получено с {device}: {songs}',
+  '{device} said no': '{device} отказалось',
+  'Not enough room on {device}': 'Недостаточно места на {device}',
+  'Not enough room on this device': 'Недостаточно места на этом устройстве',
+  '{device} is busy with another transfer': '{device} занято другой передачей',
+  'Transfer stopped': 'Передача остановлена',
+  'The transfer stopped before the end': 'Передача остановилась до конца',
+  '{n} song has no file here and stays behind': 'У {n} трека нет файла здесь, он остаётся',
+  '{n} songs have no file here and stay behind': 'У {n} треков нет файла здесь, они остаются',
+  '{size}, into {folder}': '{size}, в {folder}',
+  '{left} will be left': 'Останется {left}',
+  '{device} wants to send you {songs}': '{device} хочет отправить вам {songs}',
+  'Receive': 'Принять',
 }
 
 export default ru

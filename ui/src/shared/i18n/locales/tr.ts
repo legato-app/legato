@@ -2906,6 +2906,26 @@ const tr: Record<string, string> = {
   'This theme’s code arranges the app too: its arrangement comes back after Done': 'Bu temanın kodu da uygulamayı düzenliyor: düzeni “Bitti”den sonra geri gelir',
   'This theme’s code stopped: what it changed is taken off': 'Bu temanın kodu durdu: değiştirdikleri geri alındı',
   'This theme’s code covered Legato’s logo: its changes are taken off': 'Bu temanın kodu Legato logosunu kapattı: değişiklikleri geri alındı',
+
+  // Send files to a device
+  'Send to a device': 'Bir cihaza gönder',
+  'Waiting for {device} to say yes…': '{device} onayı bekleniyor…',
+  'Sending to {device}: {done} of {total}': '{device} cihazına gönderiliyor: {done} / {total}',
+  'Receiving from {device}: {done} of {total}': '{device} cihazından alınıyor: {done} / {total}',
+  'Sent to {device}: {songs}': '{device} cihazına gönderildi: {songs}',
+  'Received from {device}: {songs}': '{device} cihazından alındı: {songs}',
+  '{device} said no': '{device} reddetti',
+  'Not enough room on {device}': '{device} üzerinde yeterli yer yok',
+  'Not enough room on this device': 'Bu cihazda yeterli yer yok',
+  '{device} is busy with another transfer': '{device} başka bir aktarımla meşgul',
+  'Transfer stopped': 'Aktarım durduruldu',
+  'The transfer stopped before the end': 'Aktarım bitmeden durdu',
+  '{n} song has no file here and stays behind': '{n} şarkının burada dosyası yok ve geride kalıyor',
+  '{n} songs have no file here and stay behind': '{n} şarkının burada dosyası yok ve geride kalıyor',
+  '{size}, into {folder}': '{size}, {folder} klasörüne',
+  '{left} will be left': '{left} kalacak',
+  '{device} wants to send you {songs}': '{device} sana {songs} göndermek istiyor',
+  'Receive': 'Al',
 }
 
 export default tr

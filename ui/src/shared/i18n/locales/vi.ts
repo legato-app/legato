@@ -2906,6 +2906,26 @@ const vi: Record<string, string> = {
   'This theme’s code arranges the app too: its arrangement comes back after Done': 'Mã của chủ đề này cũng sắp xếp ứng dụng: cách sắp xếp của nó trở lại sau “Xong”',
   'This theme’s code stopped: what it changed is taken off': 'Mã của chủ đề này đã dừng: những gì nó thay đổi đã được gỡ bỏ',
   'This theme’s code covered Legato’s logo: its changes are taken off': 'Mã của chủ đề này đã che logo Legato: các thay đổi của nó đã được gỡ bỏ',
+
+  // Send files to a device
+  'Send to a device': 'Gửi tới thiết bị',
+  'Waiting for {device} to say yes…': 'Đang chờ {device} đồng ý…',
+  'Sending to {device}: {done} of {total}': 'Đang gửi tới {device}: {done} / {total}',
+  'Receiving from {device}: {done} of {total}': 'Đang nhận từ {device}: {done} / {total}',
+  'Sent to {device}: {songs}': 'Đã gửi tới {device}: {songs}',
+  'Received from {device}: {songs}': 'Đã nhận từ {device}: {songs}',
+  '{device} said no': '{device} đã từ chối',
+  'Not enough room on {device}': 'Không đủ dung lượng trên {device}',
+  'Not enough room on this device': 'Không đủ dung lượng trên thiết bị này',
+  '{device} is busy with another transfer': '{device} đang bận với lần chuyển khác',
+  'Transfer stopped': 'Đã dừng chuyển',
+  'The transfer stopped before the end': 'Quá trình chuyển dừng trước khi xong',
+  '{n} song has no file here and stays behind': '{n} bài không có tệp ở đây và được bỏ lại',
+  '{n} songs have no file here and stay behind': '{n} bài không có tệp ở đây và được bỏ lại',
+  '{size}, into {folder}': '{size}, vào {folder}',
+  '{left} will be left': 'Sẽ còn {left}',
+  '{device} wants to send you {songs}': '{device} muốn gửi cho bạn {songs}',
+  'Receive': 'Nhận',
 }
 
 export default vi

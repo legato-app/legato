@@ -2906,6 +2906,26 @@ const nl: Record<string, string> = {
   'This theme’s code arranges the app too: its arrangement comes back after Done': 'De code van dit thema deelt de app ook in: de indeling komt terug na ‘Klaar’',
   'This theme’s code stopped: what it changed is taken off': 'De code van dit thema is gestopt: wat hij had veranderd, is weggehaald',
   'This theme’s code covered Legato’s logo: its changes are taken off': 'De code van dit thema bedekte het logo van Legato: wat hij veranderde, is weggehaald',
+
+  // Send files to a device
+  'Send to a device': 'Naar een apparaat sturen',
+  'Waiting for {device} to say yes…': 'Wachten tot {device} akkoord gaat…',
+  'Sending to {device}: {done} of {total}': 'Versturen naar {device}: {done} van {total}',
+  'Receiving from {device}: {done} of {total}': 'Ontvangen van {device}: {done} van {total}',
+  'Sent to {device}: {songs}': 'Verstuurd naar {device}: {songs}',
+  'Received from {device}: {songs}': 'Ontvangen van {device}: {songs}',
+  '{device} said no': '{device} zei nee',
+  'Not enough room on {device}': 'Niet genoeg ruimte op {device}',
+  'Not enough room on this device': 'Niet genoeg ruimte op dit apparaat',
+  '{device} is busy with another transfer': '{device} is bezig met een andere overdracht',
+  'Transfer stopped': 'Overdracht gestopt',
+  'The transfer stopped before the end': 'De overdracht stopte voor het einde',
+  '{n} song has no file here and stays behind': '{n} nummer heeft hier geen bestand en blijft achter',
+  '{n} songs have no file here and stay behind': '{n} nummers hebben hier geen bestand en blijven achter',
+  '{size}, into {folder}': '{size}, naar {folder}',
+  '{left} will be left': 'Er blijft {left} over',
+  '{device} wants to send you {songs}': '{device} wil je {songs} sturen',
+  'Receive': 'Ontvangen',
 }
 
 export default nl

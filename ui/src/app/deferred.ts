@@ -33,6 +33,7 @@ export function startDeferred(): () => void {
     ['Opened links', () => import('../features/share/openedLink').then((m) => m.startOpenedLinks())],
     ['Offline copies', () => import('../features/offline/offline').then((m) => m.startOffline())],
     ['Lyrics backfill', () => import('../features/library/lyricsBackfill').then((m) => m.startLyricsBackfill(api.lyricsBackfill))],
+    ['Files from your devices', () => import('../features/filesend/filesend').then((m) => m.startFileSend())],
     ['Scan progress', () => import('../features/library/scanProgress').then((m) => m.startScanProgress())],
     ['Taste signals', () => import('../features/player/taste').then((m) => m.startTaste())],
     ['Metronome', () => import('../features/player/metronome').then((m) => m.followSong())],

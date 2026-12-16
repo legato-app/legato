@@ -2847,6 +2847,26 @@ const ar: Record<string, string> = {
   'This theme’s code arranges the app too: its arrangement comes back after Done': 'رمز هذه السمة يرتّب التطبيق أيضًا: يعود ترتيبه بعد «تم»',
   'This theme’s code stopped: what it changed is taken off': 'توقّف رمز هذه السمة: أُزيل ما كان قد غيّره',
   'This theme’s code covered Legato’s logo: its changes are taken off': 'غطّى رمز هذه السمة شعار Legato: أُزيلت تغييراته',
+
+  // Send files to a device
+  'Send to a device': 'إرسال إلى جهاز',
+  'Waiting for {device} to say yes…': 'بانتظار موافقة {device}…',
+  'Sending to {device}: {done} of {total}': 'الإرسال إلى {device}: {done} من {total}',
+  'Receiving from {device}: {done} of {total}': 'الاستلام من {device}: {done} من {total}',
+  'Sent to {device}: {songs}': 'أُرسل إلى {device}: {songs}',
+  'Received from {device}: {songs}': 'استُلم من {device}: {songs}',
+  '{device} said no': 'رفض {device}',
+  'Not enough room on {device}': 'لا توجد مساحة كافية على {device}',
+  'Not enough room on this device': 'لا توجد مساحة كافية على هذا الجهاز',
+  '{device} is busy with another transfer': '{device} مشغول بنقل آخر',
+  'Transfer stopped': 'توقف النقل',
+  'The transfer stopped before the end': 'توقف النقل قبل النهاية',
+  '{n} song has no file here and stays behind': '{n} أغنية ليس لها ملف هنا وتبقى',
+  '{n} songs have no file here and stay behind': '{n} أغانٍ ليس لها ملف هنا وتبقى',
+  '{size}, into {folder}': '{size}، إلى {folder}',
+  '{left} will be left': 'سيتبقى {left}',
+  '{device} wants to send you {songs}': 'يريد {device} أن يرسل إليك {songs}',
+  'Receive': 'استلام',
 }
 
 export default ar
