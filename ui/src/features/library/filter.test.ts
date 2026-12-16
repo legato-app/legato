@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { LibraryTrack } from '../../shared/api'
 import { formatDuration, timeAgo } from '../../shared/format'
-import { allArtists, COMMA_NAMES, filterTracks, groupAlbums, groupArtists, libraryStats, musicOnly, primaryArtist, withoutExplicit, splitExplicit, sortGroups, sortTracks } from './filter'
+import { allArtists, COMMA_NAMES, filterTracks, groupAlbums, groupArtists, libraryStats, musicOnly, playlistShownCount, primaryArtist, withoutExplicit, splitExplicit, sortGroups, sortTracks } from './filter'
 
 const t = (id: number, title: string, artist: string, ids: LibraryTrack['ids']): LibraryTrack => ({
   id,
@@ -165,6 +165,17 @@ describe('withoutExplicit', () => {
     const list = [{ id: 1, explicit: true }, { id: 2 }, { id: 3, explicit: false }]
     expect(withoutExplicit(list, true)).toEqual([{ id: 2 }, { id: 3, explicit: false }])
     expect(withoutExplicit(list, false)).toBe(list)
+  })
+})
+
+describe('playlistShownCount', () => {
+  it('counts the rows shown once read, not the hidden videos or explicit songs', () => {
+    expect(playlistShownCount(25, 25, 21)).toBe(21)
+    expect(playlistShownCount(3, 3, 0)).toBe(0)
+  })
+  it('keeps the library count while the rows are being read', () => {
+    expect(playlistShownCount(25, 0, 0)).toBe(25)
+    expect(playlistShownCount(0, 0, 0)).toBe(0)
   })
 })
 

@@ -241,6 +241,12 @@ export function splitExplicit<T extends Pick<Track, 'explicit'>>(tracks: T[], hi
 
 export const withoutExplicit = <T extends Pick<Track, 'explicit'>>(tracks: T[], hide: boolean): T[] => (hide && tracks.some((t) => t.explicit) ? tracks.filter((t) => !t.explicit) : tracks)
 
+/** The songs a playlist page counts in its header: the rows its list shows (non-music and hidden explicit songs sit in
+ *  their own folds), or the library's count while the rows aren't read yet (or failed to load). */
+export function playlistShownCount(trackCount: number, read: number, listed: number): number {
+  return read === 0 && trackCount > 0 ? trackCount : listed
+}
+
 export function musicOnly<T extends Pick<Track, 'musicness'> & { audiobook?: boolean }>(tracks: T[]): { kept: T[]; hidden: T[] } {
   const kept = tracks.filter((t) => t.musicness !== 'notMusic')
   if (kept.length === tracks.length) return { kept: tracks, hidden: [] }
