@@ -834,6 +834,9 @@ Where a line says "reading", the owner hasn't confirmed it.
       - [x] Slice 1: developer docs, the theme code guide included and a Links and file formats page (`docs/formats.md`).
       - [x] Slice 2: Get started, one card per system (Windows with Lite, Linux by format, Android's APK). Seen with a
             made-up release list (GitHub's unreachable from where it was made).
+      - [x] Slice 3: What's next without what shipped (lyrics' translation and search by a line, the recap, DLNA cast,
+            pick up on the other PC, picture in picture, Android and Linux): four rows; the FAQ's Linux and Android files
+            "beside" the Windows button. Machine translations in the 17 other languages.
 
 - [x] `S` The site's build follows only the repository documents it includes: `pages.yml`'s paths list `docs/architecture.md`, `docs/plugins.md` and `CONTRIBUTING.md` in place of `docs/**`, so notes edits don't redeploy an identical site.
   - 2026-11-27: the three `<include>`s of `site/content/docs` are the only documents read; `docs.test.ts` fails when
