@@ -320,7 +320,11 @@ batch: the five lines down to "Back in the app"; the others after it.
         process. Reading: a process older than away = Android ended the process; a page older than away with an old
         process = the page loaded again; both old = our code. Kotlin not compiled; the owner reads it in Settings › About
         › copy diagnostics.
-  - [ ] Then restore the page, scroll and queue (the line stays open until then).
+  - [ ] Then restore the page, scroll and queue (the line stays open until then). Designed 2026-12-16 (the owner asleep):
+        [docs/comeback.md](../comeback.md), its choices there.
+    - [x] Slice 1, 2026-12-16: a comeback (Android's saved state, or the page loading again) restores exactly whatever
+          the launch settings, the queue paused; the scroll kept with the stored screen. Not tried on a phone.
+    - [ ] Slice 2: the Search page comes back with its words.
 - [x] `M` History says where a song was played from (playlist, mix, autoplay, radio...). `plays` (`history.rs:10`) has no
       such column: a migration with its old fixture, the sync with an older app kept, nothing invented for older plays.
       `fromLabel.ts` `contextOf` already names some places. Done 2026-11-30: kept (schema 27), shown on the History page,

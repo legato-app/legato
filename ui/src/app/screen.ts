@@ -2,8 +2,10 @@ import { usePlayer } from '../features/player/store'
 import { MAX_BACK } from './navHistory'
 import { useStore, type View } from './store'
 import { readStored, writeStored } from '../shared/stored'
+import { onScreen } from '../shared/screen'
+import { rememberScroll, restoreScroll, scrollEntries, seedScroll } from './scrollMemory'
 
-/** Where the app was: screen and Now Playing open. Per device (window state), localStorage. */
+/** Where the app was: screen, Now Playing open, and (kept beside them) the Back stack and the pages' scroll. Per device (window state), localStorage. */
 interface Screen {
   view: View
   full: boolean
@@ -38,11 +40,13 @@ export function validBack(raw: unknown, playlistIds: number[]): View[] {
   return raw.flatMap((v) => validScreen({ view: v }, playlistIds)?.view ?? []).slice(-MAX_BACK)
 }
 
-/** After launch (settings, library and resume done): same screen, Now Playing open if it was. */
+/** After launch (settings, library and resume done): same screen, at the same place, Now Playing open if it was. */
 export function restoreScreen() {
   const saved = validScreen(atLaunch, useStore.getState().playlists.map((p) => p.id))
   if (!saved) return
+  seedScroll((atLaunch as { scroll?: unknown }).scroll)
   useStore.getState().go(saved.view)
+  restoreScroll(saved.view)
   // The pages before it come back too: after the app was killed and reopened, Back still goes back a page instead of leaving.
   useStore.setState({ back: validBack((atLaunch as { back?: unknown } | null)?.back, useStore.getState().playlists.map((p) => p.id)) })
   if (saved.full && usePlayer.getState().now) usePlayer.getState().setFull(true)
@@ -58,12 +62,22 @@ export function startClosingPlayerOnNavigate(): () => void {
 
 /** Keeps the stored screen current. Returns cleanup. */
 export function startScreenSaving(): () => void {
-  // Not kept: opens on the start screen.
-  const save = () => writeStored(KEY, { view: useStore.getState().view, full: usePlayer.getState().full, back: useStore.getState().back.slice(-MAX_BACK) })
-  const a = useStore.subscribe((s, p) => s.view !== p.view && save())
-  const b = usePlayer.subscribe((s, p) => s.full !== p.full && save())
+  // withScroll: the page shown is the one on screen (not while `view` changes: the old page is still drawn then).
+  const save = (withScroll: boolean) => {
+    const view = useStore.getState().view
+    if (withScroll) rememberScroll(view)
+    writeStored(KEY, { view, full: usePlayer.getState().full, back: useStore.getState().back.slice(-MAX_BACK), scroll: scrollEntries() })
+  }
+  const a = useStore.subscribe((s, p) => s.view !== p.view && save(false))
+  const b = usePlayer.subscribe((s, p) => s.full !== p.full && save(false))
+  // Leaving the screen (the phone) or the page: Android may end the app before it comes back (docs/comeback.md).
+  const c = onScreen((on) => !on && save(true))
+  const leave = () => save(true)
+  window.addEventListener('pagehide', leave)
   return () => {
     a()
     b()
+    c()
+    window.removeEventListener('pagehide', leave)
   }
 }

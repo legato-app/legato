@@ -51,7 +51,12 @@ class MainActivity : TauriActivity() {
   override val handleBackNavigation: Boolean
     get() = wryWebView == null
 
+  // Android recreated this activity from its saved state: the user came back (Recents) to an app it had ended. Read by
+  // onWebViewCreate (later than this line) to tell the page (ui/src/app/comeback.ts, docs/comeback.md).
+  private var comeback = false
+
   override fun onCreate(savedInstanceState: Bundle?) {
+    comeback = savedInstanceState != null
     keepCrashes()
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
@@ -109,6 +114,8 @@ class MainActivity : TauriActivity() {
     runOnUiThread {
       if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
         WebViewCompat.addDocumentStartJavaScript(webView, VISIBLE, YOUTUBE)
+        // Before the app's page runs: a comeback restores everything, whatever the launch settings.
+        if (comeback) WebViewCompat.addDocumentStartJavaScript(webView, "window.legatoComeback = true", APP)
       }
       // The app's own page only (never YouTube's frames) tells what plays and takes the buttons back.
       if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {

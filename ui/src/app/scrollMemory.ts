@@ -37,7 +37,20 @@ export function rememberScroll(view: View) {
   if (saved.size > MAX_BACK) saved.delete(saved.keys().next().value!)
 }
 
-/** Called as `view` is shown again by Back or Forward: scrolls once its content is tall enough (up to ~1 s of frames), else as far as it gets. */
+/** What is remembered, oldest first, to keep with the stored screen: Android may end the app while it is away (docs/comeback.md). */
+export function scrollEntries(): [string, number][] {
+  return [...saved]
+}
+
+/** The entries kept by a page before this one, read back at start (each checked: a page key and a positive top). */
+export function seedScroll(entries: unknown) {
+  if (!Array.isArray(entries)) return
+  for (const entry of entries.slice(-MAX_BACK)) {
+    if (Array.isArray(entry) && typeof entry[0] === 'string' && typeof entry[1] === 'number' && entry[1] > 0 && Number.isFinite(entry[1])) saved.set(entry[0], entry[1])
+  }
+}
+
+/** Called as `view` is shown again by Back or Forward, or put back at start: scrolls once its content is tall enough (up to ~1 s of frames), else as far as it gets. */
 export function restoreScroll(view: View) {
   const want = saved.get(scrollKey(view))
   if (!want || typeof requestAnimationFrame === 'undefined') return
