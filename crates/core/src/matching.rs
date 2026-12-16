@@ -114,6 +114,16 @@ pub fn has_tag(name: &str) -> bool {
     TAG.is_match(name)
 }
 
+/// Whether one side of "A - B" is only bracketed tags, between spaces and dashes: no song's name ("Song - ( Best Part ) -
+/// ( Slowed )", the owner's report of 2026-12-12). Two of them, or one that says what it is ("[Sped Up]"); a single
+/// plain one is a title written in brackets ("Artist - (Title)").
+pub fn only_tags(side: &str) -> bool {
+    static BRACKETED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[(\[{][^()\[\]{}]*[)\]}]").unwrap());
+    let between = BRACKETED.replace_all(side, "");
+    let tags = BRACKETED.find_iter(side).count();
+    between.chars().all(|c| c.is_whitespace() || matches!(c, '-' | '–' | '—')) && (tags >= 2 || (tags == 1 && TAG.is_match(side)))
+}
+
 /// The two sides of a video titled "A - B" as (artist, title). No bracketed tag stays in the artist's name: a featured
 /// artist stays credited ("A feat. B"); any other tag goes after the title ("Long Time (Alternate intro)"), as does one
 /// the title began with. The order is judged without them (`reversed_credit`, by the artists `known`).
@@ -272,6 +282,17 @@ mod tests {
         assert_eq!(read("Playboi Carti [Live]", "Long Time (live)"), pair("Playboi Carti", "Long Time (live)"));
         for name in ["(G)I-DLE", "Sunn O)))", "[Alternate intro]"] {
             assert_eq!(read(name, "Song"), pair(name, "Song"));
+        }
+    }
+
+    #[test]
+    fn brackets_alone_after_a_dash_are_no_title() {
+        for side in ["( Best Part ) - ( Slowed )", "(Best Part) (Slowed)", "[Sped Up]", " (Official Video) "] {
+            assert!(only_tags(side), "{side}");
+        }
+        // A title written in brackets, a title with a tag, a name's own brackets, nothing.
+        for side in ["(Title)", "Song (Slowed)", "(G)I-DLE", "Sunn O)))", "", " - "] {
+            assert!(!only_tags(side), "{side}");
         }
     }
 
