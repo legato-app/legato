@@ -2896,6 +2896,26 @@ const ko: Record<string, string> = {
   'This theme’s code arranges the app too: its arrangement comes back after Done': '이 테마의 코드도 앱을 배치합니다: “완료” 후 그 배치가 돌아옵니다',
   'This theme’s code stopped: what it changed is taken off': '이 테마의 코드가 멈췄습니다: 바꾼 내용은 되돌려졌습니다',
   'This theme’s code covered Legato’s logo: its changes are taken off': '이 테마의 코드가 Legato 로고를 가렸습니다: 바꾼 내용은 되돌려졌습니다',
+
+  // Send files to a device
+  'Send to a device': '기기로 보내기',
+  'Waiting for {device} to say yes…': '{device}의 수락을 기다리는 중…',
+  'Sending to {device}: {done} of {total}': '{device}(으)로 보내는 중: {total} 중 {done}',
+  'Receiving from {device}: {done} of {total}': '{device}에서 받는 중: {total} 중 {done}',
+  'Sent to {device}: {songs}': '{device}(으)로 보냄: {songs}',
+  'Received from {device}: {songs}': '{device}에서 받음: {songs}',
+  '{device} said no': '{device}이(가) 거절했습니다',
+  'Not enough room on {device}': '{device}에 공간이 부족합니다',
+  'Not enough room on this device': '이 기기에 공간이 부족합니다',
+  '{device} is busy with another transfer': '{device}이(가) 다른 전송 중입니다',
+  'Transfer stopped': '전송이 중지되었습니다',
+  'The transfer stopped before the end': '전송이 끝나기 전에 멈췄습니다',
+  '{n} song has no file here and stays behind': '{n}곡은 여기에 파일이 없어 남겨집니다',
+  '{n} songs have no file here and stay behind': '{n}곡은 여기에 파일이 없어 남겨집니다',
+  '{size}, into {folder}': '{size}, {folder}(으)로',
+  '{left} will be left': '{left} 남음',
+  '{device} wants to send you {songs}': '{device}이(가) {songs}을(를) 보내려고 합니다',
+  'Receive': '받기',
 }
 
 export default ko

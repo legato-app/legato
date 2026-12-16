@@ -261,6 +261,9 @@ pub struct Peer {
     /// It no longer knows this device (forgot it): pair again.
     #[serde(default)]
     pub refused: bool,
+    /// The file wire its last intro said it speaks (`Intro::files`): 0 = it can't receive files (an older Legato, a phone).
+    #[serde(default)]
+    pub files: u32,
 }
 
 impl Peer {
@@ -342,7 +345,7 @@ mod tests {
     }
 
     fn peer(id: &str, name: &str) -> Peer {
-        Peer { card: card(id, name), added: 0, synced: None, addrs: vec![], merged: None, sent: None, refused: false }
+        Peer { card: card(id, name), added: 0, synced: None, addrs: vec![], merged: None, sent: None, refused: false, files: 0 }
     }
 
     #[test]

@@ -2896,6 +2896,26 @@ const it: Record<string, string> = {
   'This theme’s code arranges the app too: its arrangement comes back after Done': 'Anche il codice di questo tema dispone l’app: la sua disposizione torna dopo «Fine»',
   'This theme’s code stopped: what it changed is taken off': 'Il codice di questo tema si è fermato: ciò che aveva cambiato viene tolto',
   'This theme’s code covered Legato’s logo: its changes are taken off': 'Il codice di questo tema ha coperto il logo di Legato: le sue modifiche vengono tolte',
+
+  // Send files to a device
+  'Send to a device': 'Invia a un dispositivo',
+  'Waiting for {device} to say yes…': 'In attesa che {device} accetti…',
+  'Sending to {device}: {done} of {total}': 'Invio a {device}: {done} di {total}',
+  'Receiving from {device}: {done} of {total}': 'Ricezione da {device}: {done} di {total}',
+  'Sent to {device}: {songs}': 'Inviato a {device}: {songs}',
+  'Received from {device}: {songs}': 'Ricevuto da {device}: {songs}',
+  '{device} said no': '{device} ha rifiutato',
+  'Not enough room on {device}': 'Spazio insufficiente su {device}',
+  'Not enough room on this device': 'Spazio insufficiente su questo dispositivo',
+  '{device} is busy with another transfer': '{device} è occupato con un altro trasferimento',
+  'Transfer stopped': 'Trasferimento interrotto',
+  'The transfer stopped before the end': 'Il trasferimento si è interrotto prima della fine',
+  '{n} song has no file here and stays behind': '{n} brano non ha un file qui e resta indietro',
+  '{n} songs have no file here and stay behind': '{n} brani non hanno un file qui e restano indietro',
+  '{size}, into {folder}': '{size}, in {folder}',
+  '{left} will be left': 'Resteranno {left}',
+  '{device} wants to send you {songs}': '{device} vuole inviarti {songs}',
+  'Receive': 'Ricevi',
 }
 
 export default it
