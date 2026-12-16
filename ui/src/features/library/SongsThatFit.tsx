@@ -34,10 +34,8 @@ export function SongsThatFit({ id, songs }: { id: number; songs: LibraryTrack[] 
   return (
     <section className="mx-2 mt-6 mb-4 flex flex-col gap-2.5 rounded-xl border border-line bg-panel p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-col">
-          <h2 className="text-[0.9375rem] font-semibold">{tr('Songs that fit')}</h2>
-          <p className="text-xs text-ink-2">{tr('From your library: same artists and mixes as this playlist')}</p>
-        </div>
+        {/* Dec 2026, less text: each row says why it fits (same artist, in a mix). */}
+        <h2 className="text-[0.9375rem] font-semibold">{tr('Songs that fit')}</h2>
         <label className="flex h-9 w-72 items-center gap-2 rounded-full border border-line bg-bg px-3.5 focus-within:border-accent-ink">
           <MagnifyingGlass size={15} className="shrink-0 text-ink-3" />
           <input id={FIT_FIELD} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQ('')} placeholder={tr('Find songs to add')} aria-label={tr('Find songs to add')} className="min-w-0 flex-1 bg-transparent text-[0.8125rem] outline-none placeholder:text-ink-3" />

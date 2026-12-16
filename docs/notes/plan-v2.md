@@ -359,6 +359,7 @@ batch: the five lines down to "Back in the app"; the others after it.
         welcome's link card subtitle. Settings are left to their own rework.
   - [x] 2026-12-16, Home, History, Stats: Home's sections lose their line (Customize Home keeps them; New from your
         artists keeps its MusicBrainz line); History and Your stats lose "From what you played in Legato".
+  - [x] 2026-12-16, Up next's Auto-DJ bar and a playlist's Songs that fit keep their title only.
 - [x] `M` A password on a shared playlist. `core` has Argon2id and ChaCha20-Poly1305 (`syncmode.rs`). A new version of
       the `LG1` format (`share.rs`); an older app says to update. Say plainly: no server, so a weak password can be
       guessed and a link can't be withdrawn. The website's link page to check.
