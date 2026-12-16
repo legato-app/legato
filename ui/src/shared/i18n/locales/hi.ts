@@ -668,7 +668,6 @@ const hi: Record<string, string> = {
   // Settings
   'Appearance': 'रूप-रंग',
   'Accounts': 'अकाउंट',
-  'Shield': 'शील्ड',
   'Shortcuts': 'शॉर्टकट',
   'About': 'जानकारी',
   'About {artist}': '{artist} के बारे में',

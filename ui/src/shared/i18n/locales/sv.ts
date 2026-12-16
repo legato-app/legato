@@ -668,7 +668,6 @@ const sv: Record<string, string> = {
   // Settings
   'Appearance': 'Utseende',
   'Accounts': 'Konton',
-  'Shield': 'Sköld',
   'Shortcuts': 'Kortkommandon',
   'About': 'Om',
   'About {artist}': 'Om {artist}',

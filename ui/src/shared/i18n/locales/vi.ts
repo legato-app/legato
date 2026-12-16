@@ -668,7 +668,6 @@ const vi: Record<string, string> = {
   // Settings
   'Appearance': 'Giao diện',
   'Accounts': 'Tài khoản',
-  'Shield': 'Lá chắn',
   'Shortcuts': 'Phím tắt',
   'About': 'Giới thiệu',
   'About {artist}': 'Giới thiệu về {artist}',

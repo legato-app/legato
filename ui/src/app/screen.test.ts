@@ -17,9 +17,10 @@ describe('validScreen', () => {
   })
 
   it('settings reopen on the section only', () => {
-    expect(validScreen({ view: { name: 'settings', section: 'shield', focus: 'Theme', wizard: 'spotify' } }, [])?.view).toEqual({ name: 'settings', section: 'shield' })
+    expect(validScreen({ view: { name: 'settings', section: 'sync', focus: 'Theme', wizard: 'spotify' } }, [])?.view).toEqual({ name: 'settings', section: 'sync' })
     // Sections gone since: where their settings went.
     expect(validScreen({ view: { name: 'settings', section: 'advanced' } }, [])?.view).toEqual({ name: 'settings', section: 'playback' })
+    expect(validScreen({ view: { name: 'settings', section: 'shield' } }, [])?.view).toEqual({ name: 'settings', section: 'privacy' })
   })
 
   it('a page older versions lack is saved as the page they knew, and reopens on itself here', () => {

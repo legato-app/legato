@@ -668,7 +668,6 @@ const uk: Record<string, string> = {
   // Settings
   'Appearance': 'Вигляд',
   'Accounts': 'Облікові записи',
-  'Shield': 'Щит',
   'Shortcuts': 'Сполучення клавіш',
   'About': 'Про програму',
   'About {artist}': 'Про виконавця {artist}',

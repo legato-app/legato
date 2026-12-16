@@ -668,7 +668,6 @@ const zh: Record<string, string> = {
   // Settings
   'Appearance': '外观',
   'Accounts': '账号',
-  'Shield': '防护',
   'Shortcuts': '快捷键',
   'About': '关于',
   'About {artist}': '关于{artist}',

@@ -668,7 +668,6 @@ const de: Record<string, string> = {
   // Settings
   'Appearance': 'Darstellung',
   'Accounts': 'Konten',
-  'Shield': 'Schutzschild',
   'Shortcuts': 'Tastenkürzel',
   'About': 'Über',
   'About {artist}': 'Über {artist}',

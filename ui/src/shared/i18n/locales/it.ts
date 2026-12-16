@@ -668,7 +668,6 @@ const it: Record<string, string> = {
   // Settings
   'Appearance': 'Aspetto',
   'Accounts': 'Account',
-  'Shield': 'Scudo',
   'Shortcuts': 'Scorciatoie',
   'About': 'Informazioni',
   'About {artist}': 'Informazioni su {artist}',

@@ -1,5 +1,5 @@
 import { ShortcutsSection } from './ShortcutsSection'
-import { ArrowsClockwise, Database, MusicNotes, Devices, Fingerprint, GearSix, SquaresFour, Info, Keyboard, MagnifyingGlass, PaintBrush, Plugs, ShieldCheck, SpeakerHigh } from '@phosphor-icons/react'
+import { ArrowsClockwise, Database, MusicNotes, Devices, Fingerprint, GearSix, SquaresFour, Info, Keyboard, MagnifyingGlass, PaintBrush, Plugs, SpeakerHigh } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useStore, type SettingsSection } from '../../app/store'
 import { PageHeader } from '../../shared/ui/PageHeader'
@@ -30,7 +30,6 @@ const ICONS: Record<Category, ReactNode> = {
   library: <Database size={15} />,
   sources: <Plugs size={15} />,
   sync: <ArrowsClockwise size={15} />,
-  shield: <ShieldCheck size={15} />,
   privacy: <Fingerprint size={15} />,
   shortcuts: <Keyboard size={15} />,
   about: <Info size={15} />,
@@ -131,8 +130,12 @@ export function SettingsView({ section }: { section: SettingsSection }) {
           )}
           {page === 'sources' && <SourcesView />}
           {page === 'sync' && <SyncSection />}
-          {page === 'shield' && <ShieldSection />}
-          {page === 'privacy' && <PrivacySection />}
+          {page === 'privacy' && (
+            <div className="flex flex-col gap-8">
+              <ShieldSection />
+              <PrivacySection />
+            </div>
+          )}
           {page === 'shortcuts' && <ShortcutsSection />}
           {page === 'about' && <AboutSection />}
         </div>

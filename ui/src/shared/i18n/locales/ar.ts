@@ -639,7 +639,6 @@ const ar: Record<string, string> = {
   'Search add-ons': 'البحث في الإضافات',
   'Appearance': 'المظهر',
   'Accounts': 'الحسابات',
-  'Shield': 'الدرع',
   'Shortcuts': 'الاختصارات',
   'About': 'حول',
   'About {artist}': 'حول {artist}',

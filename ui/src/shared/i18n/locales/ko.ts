@@ -668,7 +668,6 @@ const ko: Record<string, string> = {
   // Settings
   'Appearance': '모양',
   'Accounts': '계정',
-  'Shield': '실드',
   'Shortcuts': '단축키',
   'About': '정보',
   'About {artist}': '{artist} 소개',

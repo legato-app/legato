@@ -668,7 +668,6 @@ const ru: Record<string, string> = {
   // Settings
   'Appearance': 'Оформление',
   'Accounts': 'Аккаунты',
-  'Shield': 'Щит',
   'Shortcuts': 'Сочетания клавиш',
   'About': 'О программе',
   'About {artist}': 'Об исполнителе {artist}',

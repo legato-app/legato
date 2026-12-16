@@ -668,7 +668,6 @@ const id: Record<string, string> = {
   // Settings
   'Appearance': 'Tampilan',
   'Accounts': 'Akun',
-  'Shield': 'Perisai',
   'Shortcuts': 'Pintasan',
   'About': 'Tentang',
   'About {artist}': 'Tentang {artist}',

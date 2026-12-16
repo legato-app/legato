@@ -26,8 +26,9 @@ export function validScreen(raw: unknown, playlistIds: number[]): Screen | null 
   if ((v.name === 'album' || v.name === 'artist') && typeof v.artist !== 'string') return null
   if (v.name === 'settings' && typeof v.section !== 'string') return null
   // Search highlight (and an older version's Spotify wizard): not worth reopening.
-  // Themes merged into Appearance (2026-10-21); Advanced split into General and Playback (2026-10-22).
-  const moved: Record<string, string> = { themes: 'appearance', advanced: 'playback' }
+  // Themes merged into Appearance (2026-10-21); Advanced split into General and Playback (2026-10-22); Shield into Privacy
+  // (2026-12-16).
+  const moved: Record<string, string> = { themes: 'appearance', advanced: 'playback', shield: 'privacy' }
   // A page older versions don't know is saved as its old neighbour, the real one beside it (`page`, see storedView).
   const section = typeof v.page === 'string' ? v.page : (v.section as string)
   const view = (v.name === 'settings' ? { name: 'settings', section: moved[section] ?? section } : v) as View

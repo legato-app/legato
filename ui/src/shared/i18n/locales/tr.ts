@@ -668,7 +668,6 @@ const tr: Record<string, string> = {
   // Settings
   'Appearance': 'Görünüm',
   'Accounts': 'Hesaplar',
-  'Shield': 'Kalkan',
   'Shortcuts': 'Kısayollar',
   'About': 'Hakkında',
   'About {artist}': '{artist} hakkında',

@@ -668,7 +668,6 @@ const nl: Record<string, string> = {
   // Settings
   'Appearance': 'Uiterlijk',
   'Accounts': 'Accounts',
-  'Shield': 'Schild',
   'Shortcuts': 'Sneltoetsen',
   'About': 'Over',
   'About {artist}': 'Over {artist}',

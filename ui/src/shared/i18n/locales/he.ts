@@ -639,7 +639,6 @@ const he: Record<string, string> = {
   'Search add-ons': 'חיפוש בתוספים',
   'Appearance': 'מראה',
   'Accounts': 'חשבונות',
-  'Shield': 'מגן',
   'Shortcuts': 'קיצורי דרך',
   'About': 'אודות',
   'About {artist}': 'אודות {artist}',

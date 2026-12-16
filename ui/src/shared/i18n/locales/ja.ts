@@ -668,7 +668,6 @@ const ja: Record<string, string> = {
   // Settings
   'Appearance': '外観',
   'Accounts': 'アカウント',
-  'Shield': 'シールド',
   'Shortcuts': 'ショートカット',
   'About': '情報',
   'About {artist}': '{artist}について',

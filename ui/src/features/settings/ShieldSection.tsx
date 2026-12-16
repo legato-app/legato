@@ -20,7 +20,9 @@ export function ShieldSection() {
     return () => clearInterval(id)
   }, [])
   return (
-    <div className="flex max-w-190 flex-col gap-6">
+    // On Privacy (2026-12-16): it was its own page, Shield.
+    <section className="flex max-w-190 flex-col gap-6">
+      <h2 className="kicker">{tr(labelOf('Block ads and trackers'))}</h2>
       <p className="text-[0.8125rem] text-ink-2">{tr('Blocks ads and trackers with Brave’s engine (adblock-rust) and the EasyList and EasyPrivacy lists, updated every 4 days. In the YouTube player, ad slots are removed before playback.')}</p>
       <div className="rounded-xl border border-line bg-raised">
         <Row label={msg('Block ads and trackers')} sub={tr('Network: right away. YouTube player: on next launch.')}>
@@ -52,6 +54,6 @@ export function ShieldSection() {
         </div>
       )}
       <p className="text-xs text-ink-2">{tr('Note: YouTube’s terms forbid blocking ads in its player. Risks: YouTube may restrict your account, and playback breaks when YouTube changes its player. YouTube Premium removes ads without this risk.')}</p>
-    </div>
+    </section>
   )
 }
