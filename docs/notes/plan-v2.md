@@ -19,8 +19,11 @@ the order; a line leaves only when it ships or the user drops it.
 
 ## The owner's notes of 2026-12-05 (for later)
 
-- [ ] `M` Switching between the video and the cover: make it easier, and automatic on the phone ("parce qu'il y est que
-      de temps en temps"; read as: on a phone the switch only shows now and then, to be checked).
+- [x] `M` Switching between the video and the cover: make it easier, and automatic on the phone ("parce qu'il y est que
+      de temps en temps"; read as: on a phone the switch only shows now and then, to be checked). Done 2026-12-16
+      (`stageShow.ts`, its test): the phone is always Auto (a still upload shows its cover, a real video plays), the
+      saved Show setting is the PC's only; one tap in the phone's top bar flips the song in front of it, never saved.
+      Not tried on a phone.
 - [ ] `S` "Remove from playlist" is always offered when the song is in a playlist: today it is not always there.
 - [x] A loading mark instead of an empty page (the owner, 2026-12-05: « le logo au milieu qui se construit de manière
       fluide comme un liquide, à l'infini jusqu'à ce que ça ait chargé »; on the prototypes: « NICKEL mais un peu plus
