@@ -14,9 +14,11 @@ import android.view.View
 import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import java.io.File
@@ -31,6 +33,14 @@ class MainActivity : TauriActivity() {
   // Your devices on the same Wi-Fi (mDNS): Android drops multicast packets unless an app holds this lock.
   private var multicast: WifiManager.MulticastLock? = null
   private var web: WebView? = null
+
+  // Android's folder picker (LegatoFolder): registered before the activity starts, as Android asks; its answer goes to
+  // the page that asked (one question at a time, shared/bridge.ts).
+  private var folderReply: JavaScriptReplyProxy? = null
+  private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { picked ->
+    folderReply?.postMessage(FolderTree.answer(this, picked))
+    folderReply = null
+  }
 
   // wry's own field for its WebView (private), emptied once the WebView is made: wry then never pauses it as the app
   // leaves the screen. Paused, Chromium paused YouTube's video; resumed at once, it still cut the music a moment (the
@@ -137,6 +147,24 @@ class MainActivity : TauriActivity() {
             "check" -> answer(has)
             "ask" -> if (has) answer(true) else requestPermissions(arrayOf(read)) { granted -> answer(granted == true) }
           }
+        }
+        // A folder of the user's choice: the songs permission first (the scan reads by path), then Android's folder
+        // picker; "no" when refused, "cancel" when nothing was picked, else the tree (FolderTree.answer).
+        WebViewCompat.addWebMessageListener(webView, "LegatoFolder", APP) { _, message, _, _, reply ->
+          if (message.data != "pick") return@addWebMessageListener
+          val read = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+          val pick = {
+            folderReply = reply
+            try {
+              folderPicker.launch(null)
+            } catch (e: Exception) {
+              // No picker on this phone (some cut-down builds).
+              folderReply = null
+              reply.postMessage("cancel")
+            }
+          }
+          if (checkSelfPermission(read) == PackageManager.PERMISSION_GRANTED) pick()
+          else requestPermissions(arrayOf(read)) { granted -> if (granted == true) pick() else reply.postMessage("no") }
         }
       }
     }

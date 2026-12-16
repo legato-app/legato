@@ -7,9 +7,9 @@ import { useStore } from '../../app/store'
 import { DiscordAccount } from './DiscordAccount'
 import { FoundFolders } from '../add/FoundFolders'
 import { AppleImport } from '../add/AppleConnect'
-import { openAppInfo } from '../add/phoneMic'
 import { useWatchedFolders } from '../add/useWatchedFolders'
-import { MUSIC_REFUSED, phoneFolders, withPhone } from '../add/phoneMusic'
+import { phoneFolders, withPhone } from '../add/phoneMusic'
+import { PhoneProblemNote, pickLabel, usePhoneFolderPick } from '../add/PhoneFolderPick'
 import { SpotifyImport } from '../add/SpotifyConnect'
 import { useScan } from '../library/scanProgress'
 import { accountKey, api, type Direction, type PlexPin, type PlexServer, type ServerExposure, type ServerKind, type ServerStatus, type YtmAccount } from '../../shared/api'
@@ -706,11 +706,11 @@ function ServerRow() {
   )
 }
 
-/** Music folders: scanned with tags, linked to tracks already known from other services. A phone's: its Music and Download. */
+/** Music folders: scanned with tags, linked to tracks already known from other services. A phone's: its Music and Download, and those picked in Android's folder picker. */
 function LocalFolders() {
   const tracks = useStore((s) => s.tracks)
   const { folders, busy, run } = useWatchedFolders()
-  const [refused, setRefused] = useState(false)
+  const { pick, problem, setProblem } = usePhoneFolderPick(folders, run)
   const reading = useScan((s) => s.progress)
   const files = tracks.filter((t) => t.ids.local).length
   const { booksPage, bookFolders } = useSettings(useShallow(({ settings }) => ({ booksPage: settings.booksPage, bookFolders: settings.bookFolders })))
@@ -720,7 +720,7 @@ function LocalFolders() {
   // Phone: Android's permission first (its dialog the first time); a scan it can't read would empty the folders' songs.
   const allowed = async (fn: (phone: string[]) => Promise<unknown>) => {
     const phone = await phoneFolders()
-    setRefused(!phone)
+    setProblem(phone ? null : 'refused')
     if (phone) await run(() => fn(phone))
   }
   const add = async () => {
@@ -754,19 +754,17 @@ function LocalFolders() {
           </span>
         </p>
       )}
-      {refused && (
-        <p className="ms-13 @max-lg:ms-0 text-xs text-ink">
-          {tr(MUSIC_REFUSED)}{' '}
-          <button onClick={() => openAppInfo()} className="font-medium underline-offset-2 hover:underline">
-            {tr('Open app info')}
-          </button>
-        </p>
-      )}
+      <PhoneProblemNote problem={problem} className="ms-13 @max-lg:ms-0" />
       {!phoneApp && <FoundFolders watched={folders} busy={busy} onAdd={(added) => void run(() => api.setLocalFolders([...folders, ...added]))} className="ms-13 @max-lg:ms-0" />}
-      <div className="ms-13 @max-lg:ms-0 flex gap-2">
+      <div className="ms-13 @max-lg:ms-0 flex flex-wrap gap-2">
         <Button disabled={busy} onClick={() => void add()}>
           {phoneApp ? <DeviceMobile size={14} /> : <FolderPlus size={14} />} {phoneApp ? tr('Find my songs') : tr('Add folder')}
         </Button>
+        {phoneApp && (
+          <Button variant="ghost" disabled={busy} onClick={() => void pick()}>
+            <FolderPlus size={14} /> {pickLabel(folders)}
+          </Button>
+        )}
         {folders.length > 0 && (
           <Button variant="ghost" disabled={busy} onClick={() => void rescan()}>
             {tr('Rescan')}

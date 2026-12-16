@@ -32,6 +32,45 @@ export function phoneFolders(how: 'ask' | 'check' = 'ask', music = bridge()): Pr
   return music ? question(music, how, folderList) : Promise.resolve(null)
 }
 
+/** Shown when the picked folder has no real path or doesn't read (Downloads, Drive, a folder Android hides). */
+export const FOLDER_UNREADABLE = msg('Legato can’t read this folder: pick one on the phone or its SD card.')
+
+/** Android's folder picker (`MainActivity.kt`, `FolderTree.kt`), the app's own page only. */
+const folderBridge = () => (globalThis as unknown as { LegatoFolder?: PhoneBridge }).LegatoFolder
+
+const picking = oneAtATime()
+
+/** What Android answers once its picker closes: the picked tree, or why there is none. */
+export type PickedTree = { authority: string; id: string; volumes: Record<string, string> }
+
+export function treeOf(answer: unknown): PickedTree | 'refused' | 'cancel' {
+  if (answer === 'no') return 'refused'
+  if (typeof answer !== 'string') return 'cancel'
+  try {
+    const tree: unknown = JSON.parse(answer)
+    if (!tree || typeof tree !== 'object') return 'cancel'
+    const { authority, id, volumes } = tree as Record<string, unknown>
+    if (typeof authority !== 'string' || typeof id !== 'string' || !volumes || typeof volumes !== 'object') return 'cancel'
+    const named = Object.entries(volumes).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
+    return { authority, id, volumes: Object.fromEntries(named) }
+  } catch {
+    return 'cancel'
+  }
+}
+
+/**
+ * A folder of the user's choice on the phone or its SD card: the songs permission (Android's dialog the first time),
+ * then Android's folder picker, then its real path from Rust. 'refused': no permission; 'unreadable': no path Legato can
+ * read; 'cancel': nothing picked, or no bridge (a PC, the demo).
+ */
+export async function pickPhoneFolder(folder = folderBridge(), realPath = api.pickedFolder): Promise<{ path: string } | 'refused' | 'unreadable' | 'cancel'> {
+  if (!folder) return 'cancel'
+  const tree = await picking(folder, 'pick', treeOf)
+  if (typeof tree === 'string') return tree
+  const path = await realPath(tree.authority, tree.id, tree.volumes)
+  return path ? { path } : 'unreadable'
+}
+
 /** The watched folders with the phone's added, each once. */
 export const withPhone = (folders: string[], phone: string[]) => [...new Set([...folders, ...phone])]
 

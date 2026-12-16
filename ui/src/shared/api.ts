@@ -248,6 +248,8 @@ export const api = {
   /** The system's Music and Downloads folders with their songs counted (no tags read). */
   countSongs: () => invoke<CountedFolder[]>('count_songs'),
   rescanLocal: () => invoke<number>('rescan_local'),
+  /** A folder from Android's folder picker as its real path; null when Legato can't read it (never watched then). */
+  pickedFolder: (authority: string, id: string, volumes: Record<string, string>) => invoke<string | null>('picked_folder', { authority, id, volumes }),
   /** Windows: the paths of files dropped on the window (file_drop.rs). */
   onFilesDropped: (cb: (paths: string[]) => void) => listen<string[]>('files-dropped', (e) => cb(e.payload)),
   /** A watched local folder changed and was scanned again (src-tauri folders.rs): local file count. */

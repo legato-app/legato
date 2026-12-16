@@ -175,10 +175,16 @@ the order; a line leaves only when it ships or the user drops it.
         Decided alone (2026-12-04): the command takes no path (it asks the system for both folders, the page can't have
         others counted); rows start unticked; each is named as its folder is; 5 s per folder, a count cut short shows what
         it reached with a "+"; a folder already watched, or inside a watched one, is not offered; counted once a session.
-  - [ ] Phone, pick: Android's own folder picker, several folders, an SD card too. Rust scans real paths
+  - [x] Phone, pick: Android's own folder picker, several folders, an SD card too. Rust scans real paths
         (`set_local_folders` takes existing absolute folders only), the picker answers a `content://` address: turning
         one into the other is a lead, not tested. A refusal says so; a folder Legato can't read is never scanned (a scan
         that reads nothing takes its songs out of the library).
+        Done 2026-12-16, not tried on a phone (Kotlin not compiled here): `LegatoFolder` in `MainActivity.kt`
+        (permission, then `OpenDocumentTree`), `FolderTree.kt` (the tree's id and each volume's folder),
+        `local::tree_path` and `picked_folder` (the real path, once it reads), "Pick a folder" / "Add another folder" in
+        Music on this phone and Settings › Accounts › Local files (`PhoneFolderPick.tsx`). Decided alone (2026-12-16):
+        one folder per pick, the button reopens it; below Android 11 the phone's own storage only (a volume tells no
+        folder there); a volume's root is taken when the picker gives it.
   - [ ] Both stay changeable in Settings › Accounts › Local files; the folders already picked stay as they are; the same
         choice in the welcome (`WaysIn`). Where files received from another device go: a folder the user can change.
 - [x] `M` Shuffle also changes the songs proposed, not only their order, when the queue isn't a playlist's or an artist's
