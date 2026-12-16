@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { startClosingPlayerOnNavigate, validScreen } from './screen'
+import { describe, expect, it, vi } from 'vitest'
+import { startClosingPlayerOnNavigate, startScreenSaving, validScreen } from './screen'
+import { installScreen } from '../shared/screen'
 import { usePlayer } from '../features/player/store'
 import { useStore } from './store'
 
@@ -45,5 +46,30 @@ describe('navigation and Now Playing', () => {
     useStore.getState().searchFor('second')
     expect(usePlayer.getState().full).toBe(false)
     stop()
+  })
+})
+
+describe('the stored screen', () => {
+  it('keeps the page and its scroll as the phone leaves the screen (Android may end the app while away)', () => {
+    const kept = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value), removeItem: () => {} })
+    vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} })
+    const list = { scrollHeight: 3000, clientHeight: 600, clientWidth: 300, scrollTop: 900, hasAttribute: () => false }
+    vi.stubGlobal('document', { querySelectorAll: () => [list] })
+    vi.stubGlobal('getComputedStyle', () => ({ overflowY: 'auto' }))
+    const phone: { legatoScreen?: (on?: boolean) => void } = {}
+    installScreen(phone)
+    const stop = startScreenSaving()
+    try {
+      useStore.getState().go({ name: 'songs' })
+      expect(JSON.parse(kept.get('screen')!).view).toEqual({ name: 'songs' })
+      phone.legatoScreen!(false)
+      const stored = JSON.parse(kept.get('screen')!)
+      expect(stored.view).toEqual({ name: 'songs' })
+      expect(stored.scroll).toContainEqual(['{"name":"songs"}', 900])
+    } finally {
+      stop()
+      vi.unstubAllGlobals()
+    }
   })
 })

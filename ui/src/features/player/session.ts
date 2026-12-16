@@ -102,19 +102,24 @@ export function restore(raw: unknown, tracks: LibraryTrack[]): { volume: number;
   }
 }
 
+/** How this start came: a launch, the first launch after an update, or the user back in an app Android (or a reload) took down (app/comeback.ts). */
+export type Start = 'launch' | 'updated' | 'comeback'
+
 /**
- * Launch: the last queue back where it stopped (enabled: Settings › Advanced; exact = first launch after an update, even
- * if resume is off). Playing only if it was: left paused, it comes back paused (2026-11-19: it played by itself).
+ * Start: the last queue back where it stopped. A launch follows Settings › "Resume playback" (enabled); an update's relaunch and
+ * a comeback bring it back whatever that setting says. Playing only if it was (2026-11-19: it played by itself), and never on a
+ * comeback: the user only looked back at the app (docs/comeback.md).
  */
-export function resumeAs<Q extends { paused: boolean }>(queue: Q | null, enabled: boolean, exact: boolean): Q | null {
-  return queue && (enabled || exact) ? queue : null
+export function resumeAs<Q extends { paused: boolean }>(queue: Q | null, enabled: boolean, start: Start): Q | null {
+  if (!queue || !(enabled || start !== 'launch')) return null
+  return start === 'comeback' ? { ...queue, paused: true } : queue
 }
 
-export async function resumeSession(enabled: boolean, exact = false) {
+export async function resumeSession(enabled: boolean, start: Start = 'launch') {
   const saved = restore(await api.loadSession().catch(() => null), useStore.getState().tracks)
   if (!saved) return
   usePlayer.setState({ volume: saved.volume })
-  const queue = resumeAs(saved.queue, enabled, exact)
+  const queue = resumeAs(saved.queue, enabled, start)
   if (!queue || usePlayer.getState().now) return
   usePlayer.getState().resume(queue)
 }

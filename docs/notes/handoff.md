@@ -50,7 +50,7 @@ changes; older versions are in git. Updated 2026-12-06.
 - **Linux playback** is still open: songs stuck with state -1 and no YouTube error code. Likely cause found 2026-12-16
   (Google's refusals went unheard on WebKit, plan-v2), fixed on `platforms`, not tried on a Linux VM yet. Accepted as a
   known problem for Betas (the owner, 2026-12-01).
-- **Android**: "back in the app" has only its measurement (Kotlin not compiled); the Legato Trial test app builds
+- **Android**: "back in the app" restores page, scroll and queue on a comeback (`docs/comeback.md`, untried on a phone); the Legato Trial test app builds
   beside the real one; the Android 17 local-network permission is asked as sync starts. None tried on a phone.
 - **Profiles**: slices 1 to 6 and removal (branch `platforms`), only Main used until a second profile exists; the Figma pages are left. **Theme code**: done, slices 1 to 9 (`docs/themes.md`; the code runs: CSS, variables, classes, layout, its own parts; it hears the app's events, opens pages and plays or skips; covering the logo takes its changes off), never tried in the app.
 - **Dependencies**: the Tauri npm packages stay on 2.12, the minor of the Rust crate (`package.json`). notify, zbus
