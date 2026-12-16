@@ -273,7 +273,7 @@ batch: the five lines down to "Back in the app"; the others after it.
         watch page).
   - 2026-12-05, Linux Mint 22.3 VM, WebKitGTK 2.50.3: YouTube still does not play (error 150 on the first uploads, then
     "the video never started, loading it again | state 3").
-  - [ ] `XS` The toast "… : skipped" shows a green check for what is a failure (same trial).
+  - [x] `XS` The toast "… : skipped" shows a green check for what is a failure (same trial). 2026-12-16: already `error` in the code (`skipFailed`, the unplayable video); a test now guards it.
 - [x] `M` Phone: a playlist's songs are sometimes barely visible, or not at all. The list is
       `features/library/TrackTable.tsx` (lead: what takes its height on a short screen). Done: about three rows at least
       on every size tried, upright and on its side, text at 200% too; a repeatable size check, on the site's demo (the
