@@ -380,7 +380,8 @@
   // listen = levels only (cover pulse, early ends): the element plays its own sound, untouched, and this only listens.
   // ending = the app fades the song out (the gain holds); gain = where a new song's gain starts (the app's last song,
   // which may have played in the other embed), null = this frame's own.
-  let settings = { on: false, listen: false, adaptive: false, targetLufs: -14, ending: false, viz: false, fine: false, wave: false, gain: null, level: 0 }
+  // expected = the new song's loudness as the app knows it (an earlier play), LUFS, used once like gain.
+  let settings = { on: false, listen: false, adaptive: false, targetLufs: -14, ending: false, viz: false, fine: false, wave: false, gain: null, expected: null, level: 0 }
   let effects = cleanFx(null)
   // { ctx, video, stream, track, src, full, gain, limiter, fx, raw, k, wanted, … } while attached; full = the sound
   // comes out of here (gain, limiter, fx), else they are null.
@@ -507,6 +508,7 @@
         prove(s, false)
         s.told = false
         if (track && full) s.gainDb = startGain(s.gainDb)
+        if (track && full) knownStart(s)
         s.src?.disconnect()
         s.track = track
         s.src = track ? s.ctx.createMediaStreamSource(new MediaStream([track])) : null
@@ -591,6 +593,32 @@
     return from
   }
 
+  /**
+   * YouTube's own loudness figure for the video playing, LUFS, from the player data the page already holds (no request):
+   * `perceptualLoudnessDb`, else `loudnessDb` over its -14 reference. Only when that data is the playing video's.
+   */
+  function youtubeLoudness() {
+    let data, playing
+    try {
+      const p = document.getElementById('movie_player') ?? document.querySelector('.html5-video-player')
+      data = p?.getPlayerResponse?.()
+      playing = p?.getVideoData?.()?.video_id
+    } catch {
+      return null
+    }
+    if (!data || !playing || data.videoDetails?.videoId !== playing) return null
+    const audio = data.playerConfig?.audioConfig ?? {}
+    const known = Number.isFinite(audio.perceptualLoudnessDb) ? audio.perceptualLoudnessDb : Number.isFinite(audio.loudnessDb) ? audio.loudnessDb - 14 : null
+    return known === null ? null : Math.min(0, Math.max(-60, known))
+  }
+
+  /** A new song: its known loudness (the app's, else YouTube's) is Adaptive Sound's head start, the gain starts on it. */
+  function knownStart(s) {
+    const known = settings.expected ?? youtubeLoudness()
+    settings = { ...settings, expected: null }
+    if (settings.adaptive && headStart(s, known)) s.gainDb = Math.min(MAX_BOOST, Math.max(MAX_CUT, settings.targetLufs - known))
+  }
+
   // The element's own volume (the app's volume and fades) no longer reaches the captured sound: applied here.
   function setGain() {
     if (!g?.full) return
@@ -657,6 +685,16 @@
       g.gated += g.momentary * span
       g.gatedS += span
     }
+  }
+
+  // Adaptive Sound's head start (processor.rs `take_prior`): a loudness known before the song plays (LUFS) counts as
+  // PRIOR_S of it heard. In the song's first 3 s only.
+  const PRIOR_S = 20
+  function headStart(g, known) {
+    if (!Number.isFinite(known) || known <= -70 || g.elapsed >= 3) return false
+    g.gated += 10 ** ((known + 0.691) / 10) * PRIOR_S
+    g.gatedS += PRIOR_S
+    return true
   }
   // lv:end
 
@@ -936,7 +974,7 @@
     }
     const t = Number(next.targetLufs)
     // A start gain waits for its song (the next track): later messages without one keep it.
-    settings = { on: next.on === true, listen: next.listen === true, adaptive: next.adaptive === true, targetLufs: Number.isFinite(t) ? Math.min(-6, Math.max(-30, t)) : -14, ending: next.ending === true, viz: next.viz === true, fine: next.fine === true, wave: next.wave === true, gain: num(next.gain, MAX_CUT, MAX_BOOST, settings.gain), level: num(next.level, MAX_CUT, MAX_BOOST, 0) }
+    settings = { on: next.on === true, listen: next.listen === true, adaptive: next.adaptive === true, targetLufs: Number.isFinite(t) ? Math.min(-6, Math.max(-30, t)) : -14, ending: next.ending === true, viz: next.viz === true, fine: next.fine === true, wave: next.wave === true, gain: num(next.gain, MAX_CUT, MAX_BOOST, settings.gain), expected: num(next.expected, -70, 0, settings.expected), level: num(next.level, MAX_CUT, MAX_BOOST, 0) }
     if (!settings.on) {
       clearInterval(retry)
       retry = 0
