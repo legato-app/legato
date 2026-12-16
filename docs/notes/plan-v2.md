@@ -1819,9 +1819,13 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
           to; an open profile edits only itself. The lock covers commands only: a locked profile's background rounds
           (sync, plugins) still run.
         - [x] Slice 6, the docs only (2026-12-05): `architecture.md` and `sync-mode.md` say what slices 1 to 5 built; the
-          site's `PRIVACY` is unchanged (nothing new leaves the PC). Left: the launch picker (waits for the owner),
-          removing a profile and, with it, dropping a stale `shared.json` (no case while nothing removes one), the design
-          pages.
+          site's `PRIVACY` is unchanged (nothing new leaves the PC). Left: the design pages (Figma); the launch picker
+          is not built (the owner, 2026-11-27: the app opens on the last profile).
+        - [x] Removing a profile (2026-12-16), not tried for real: the avatar menu's "Remove <name>" for each other profile
+          but the first, a confirm with its code when it has one, `profile_remove`. Its library is copied to
+          `profiles/removed/<id>.db` first (dropped after 30 days, at launch), then its folders, its keychain keys
+          (`KNOWN_SECRET_KEYS`, a test reads the sources for new ones) and, with no other profile left, `shared.json`.
+          Decided alone: the copy kept 30 days in the app's folder (asked of the owner, who may pick otherwise).
         - Brief, slice 1 (`M`): `crates/core/src/profiles.rs`, pure Rust, no callers: the model, tolerant read and write,
           `ProfilePaths::of` (Main = today's paths), salted `hash_code` / `check_code`, `add`. Tests: no file gives Main; a
           damaged file gives Main with a warning that names nothing; unknown keys survive; Main's paths are unchanged; on

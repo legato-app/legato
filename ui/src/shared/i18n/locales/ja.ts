@@ -2399,6 +2399,7 @@ const ja: Record<string, string> = {
   'Your room · {n}': 'あなたのルーム · {n}',
   'Following {name}': '{name} と一緒',
   'Wrong code': 'コードが違います',
+  'Their library, likes, history and sign-ins leave this PC. A copy of the library is kept for 30 days.': 'ライブラリ、いいね、履歴、サインイン情報はこのPCから削除されます。ライブラリのコピーは30日間保管されます。',
   'This room is full': 'このルームは満員です',
   'The code has 6 digits': 'コードは 6 桁です',
   'No room on this network': 'このネットワークにルームがありません',

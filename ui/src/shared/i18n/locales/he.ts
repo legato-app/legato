@@ -2340,6 +2340,7 @@ const he: Record<string, string> = {
   'Your room · {n}': 'החדר שלכם · {n}',
   'Following {name}': 'עוקבים אחרי {name}',
   'Wrong code': 'קוד שגוי',
+  'Their library, likes, history and sign-ins leave this PC. A copy of the library is kept for 30 days.': 'הספרייה, הלייקים, ההיסטוריה וההתחברויות שלו נמחקים מהמחשב הזה. עותק של הספרייה נשמר ל-30 יום.',
   'This room is full': 'החדר הזה מלא',
   'The code has 6 digits': 'הקוד מורכב מ-6 ספרות',
   'No room on this network': 'אין חדר ברשת הזו',

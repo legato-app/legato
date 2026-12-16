@@ -22,8 +22,8 @@ export function Avatar({ profile, size = 28 }: { profile: ProfileView; size?: nu
   )
 }
 
-/** The dialog open: adding a profile, or editing the open one. */
-export const useProfileDialog = create<{ open?: 'add' | 'edit' }>(() => ({}))
+/** The dialog open: adding a profile, editing the open one, or removing another. */
+export const useProfileDialog = create<{ open?: 'add' | 'edit'; removing?: ProfileView }>(() => ({}))
 
 /** At the end of the top bar, once there are several profiles. */
 export function ProfileButton() {
@@ -31,7 +31,7 @@ export function ProfileButton() {
   useEffect(() => void load(), [load])
   const open = view?.profiles.find((profile) => profile.open)
   if (!view || !open || view.profiles.length < 2) return null
-  const actions = { edit: () => useProfileDialog.setState({ open: 'edit' }), add: () => useProfileDialog.setState({ open: 'add' }), switchTo: switchProfile }
+  const actions = { edit: () => useProfileDialog.setState({ open: 'edit' }), add: () => useProfileDialog.setState({ open: 'add' }), switchTo: switchProfile, remove: (profile: ProfileView) => useProfileDialog.setState({ removing: profile }) }
   return (
     <button className="grid size-9 place-items-center rounded-full hover:bg-raised" aria-label={profileName(open)} title={profileName(open)} onClick={(event) => openMenu(event, profileEntries(view, actions), { place: 'below' })} onContextMenu={onMenu(() => profileEntries(view, actions))}>
       <Avatar profile={open} />
@@ -41,8 +41,47 @@ export function ProfileButton() {
 
 /** Mounted once in App. */
 export function ProfileDialogs() {
-  const which = useProfileDialog((state) => state.open)
+  const { open: which, removing } = useProfileDialog()
+  if (removing) return <RemoveProfile key={removing.id} profile={removing} />
   return which ? <ProfileForm key={which} adding={which === 'add'} /> : null
+}
+
+/** Another profile removed, once confirmed with its own code when it has one. */
+function RemoveProfile({ profile }: { profile: ProfileView }) {
+  const [code, setCode] = useState('')
+  const [wrong, setWrong] = useState(false)
+  const close = () => useProfileDialog.setState({ removing: undefined })
+  const remove = async (event: FormEvent) => {
+    event.preventDefault()
+    try {
+      useProfiles.setState({ view: await api.profileRemove(profile.id, profile.hasCode ? code : null) })
+      close()
+    } catch (error) {
+      if (String(error).includes('Wrong code')) setWrong(true)
+      else notifyError(error)
+    }
+  }
+  return (
+    <Dialog title={tr('Remove {name}', { name: profileName(profile) })} onClose={close}>
+      <form className="flex flex-col gap-4" onSubmit={(event) => void remove(event)}>
+        <p className="text-sm text-ink-2">{tr('Their library, likes, history and sign-ins leave this PC. A copy of the library is kept for 30 days.')}</p>
+        {profile.hasCode && (
+          <label className="flex flex-col gap-1.5 text-xs text-ink-2">
+            {tr('Current code')}
+            <input autoFocus className={field} type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]{4}" required value={code} onChange={(event) => (setWrong(false), setCode(event.target.value.replace(/\D/g, '').slice(0, 4)))} />
+          </label>
+        )}
+        {wrong && (
+          <p role="alert" className="text-sm text-danger">
+            {tr('Wrong code')}
+          </p>
+        )}
+        <Button type="submit" className="self-end">
+          {tr('Remove')}
+        </Button>
+      </form>
+    </Dialog>
+  )
 }
 
 /** A new profile's name and colour; or the open one's, with its code. */

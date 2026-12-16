@@ -2399,6 +2399,7 @@ const es: Record<string, string> = {
   'Your room · {n}': 'Tu sala · {n}',
   'Following {name}': 'Con {name}',
   'Wrong code': 'Código incorrecto',
+  'Their library, likes, history and sign-ins leave this PC. A copy of the library is kept for 30 days.': 'Su biblioteca, sus me gusta, su historial y sus inicios de sesión se borran de este PC. Se guarda una copia de la biblioteca durante 30 días.',
   'This room is full': 'Esta sala está llena',
   'The code has 6 digits': 'El código tiene 6 cifras',
   'No room on this network': 'No hay salas en esta red',

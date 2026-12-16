@@ -2340,6 +2340,7 @@ const ar: Record<string, string> = {
   'Your room · {n}': 'غرفتك · {n}',
   'Following {name}': 'تتابع {name}',
   'Wrong code': 'رمز خاطئ',
+  'Their library, likes, history and sign-ins leave this PC. A copy of the library is kept for 30 days.': 'تُحذف مكتبته وإعجاباته وسجله وتسجيلات دخوله من هذا الكمبيوتر. تُحفظ نسخة من المكتبة لمدة 30 يومًا.',
   'This room is full': 'هذه الغرفة ممتلئة',
   'The code has 6 digits': 'الرمز مكوّن من 6 أرقام',
   'No room on this network': 'لا توجد غرفة على هذه الشبكة',

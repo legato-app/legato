@@ -2399,6 +2399,7 @@ const hi: Record<string, string> = {
   'Your room · {n}': 'आपका कमरा · {n}',
   'Following {name}': '{name} के साथ',
   'Wrong code': 'गलत कोड',
+  'Their library, likes, history and sign-ins leave this PC. A copy of the library is kept for 30 days.': 'उनकी लाइब्रेरी, पसंद, इतिहास और साइन-इन इस PC से हट जाते हैं। लाइब्रेरी की एक कॉपी 30 दिन तक रखी जाती है।',
   'This room is full': 'यह कमरा भरा हुआ है',
   'The code has 6 digits': 'कोड में 6 अंक होते हैं',
   'No room on this network': 'इस नेटवर्क पर कोई कमरा नहीं',

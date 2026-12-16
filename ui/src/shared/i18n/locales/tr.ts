@@ -2399,6 +2399,7 @@ const tr: Record<string, string> = {
   'Your room · {n}': 'Odan · {n}',
   'Following {name}': '{name} ile',
   'Wrong code': 'Yanlış kod',
+  'Their library, likes, history and sign-ins leave this PC. A copy of the library is kept for 30 days.': 'Kitaplığı, beğenileri, geçmişi ve oturum açma bilgileri bu bilgisayardan silinir. Kitaplığın bir kopyası 30 gün saklanır.',
   'This room is full': 'Bu oda dolu',
   'The code has 6 digits': 'Kod 6 hanelidir',
   'No room on this network': 'Bu ağda oda yok',

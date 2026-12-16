@@ -2399,6 +2399,7 @@ const ko: Record<string, string> = {
   'Your room · {n}': '내 방 · {n}',
   'Following {name}': '{name}와 함께',
   'Wrong code': '잘못된 코드',
+  'Their library, likes, history and sign-ins leave this PC. A copy of the library is kept for 30 days.': '보관함, 좋아요, 기록, 로그인 정보가 이 PC에서 삭제됩니다. 보관함 사본은 30일 동안 보관됩니다.',
   'This room is full': '이 방은 가득 찼어요',
   'The code has 6 digits': '코드는 6자리예요',
   'No room on this network': '이 네트워크에 방이 없어요',

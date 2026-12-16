@@ -30,15 +30,17 @@ export function switchProfile(profile: ProfileView) {
     })
 }
 
-/** The avatar's menu: the open profile, the others to switch to, adding one. */
-export function profileEntries(view: ProfilesView, actions: { edit: () => void; add: () => void; switchTo: (profile: ProfileView) => void }): MenuEntry[] {
+/** The avatar's menu: the open profile, the others to switch to, adding one, removing another (never the first). */
+export function profileEntries(view: ProfilesView, actions: { edit: () => void; add: () => void; switchTo: (profile: ProfileView) => void; remove: (profile: ProfileView) => void }): MenuEntry[] {
   const others = view.profiles.filter((profile) => !profile.open)
+  // A damaged file is never written over: nothing to change.
+  const removable = view.damaged ? [] : others.filter((profile) => profile.id !== 'main')
   return [
-    // A damaged file is never written over: nothing to change.
     !view.damaged && { label: tr('Edit profile'), onSelect: actions.edit },
     '-',
     ...others.map((profile) => ({ label: tr('Switch to {name}', { name: profileName(profile) }), onSelect: () => actions.switchTo(profile) })),
     '-',
     !view.damaged && { label: tr('Add a profile'), onSelect: actions.add },
+    ...removable.map((profile) => ({ label: tr('Remove {name}', { name: profileName(profile) }), onSelect: () => actions.remove(profile) })),
   ]
 }

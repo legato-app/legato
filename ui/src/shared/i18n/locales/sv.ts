@@ -2399,6 +2399,7 @@ const sv: Record<string, string> = {
   'Your room · {n}': 'Ditt rum · {n}',
   'Following {name}': 'Med {name}',
   'Wrong code': 'Fel kod',
+  'Their library, likes, history and sign-ins leave this PC. A copy of the library is kept for 30 days.': 'Bibliotek, gillningar, historik och inloggningar tas bort från den här datorn. En kopia av biblioteket sparas i 30 dagar.',
   'This room is full': 'Rummet är fullt',
   'The code has 6 digits': 'Koden har 6 siffror',
   'No room on this network': 'Inget rum i nätverket',

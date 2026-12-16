@@ -2399,6 +2399,7 @@ const uk: Record<string, string> = {
   'Your room · {n}': 'Твоя кімната · {n}',
   'Following {name}': 'Разом: {name}',
   'Wrong code': 'Неправильний код',
+  'Their library, likes, history and sign-ins leave this PC. A copy of the library is kept for 30 days.': 'Медіатека, вподобання, історія та входи в акаунти зникають з цього ПК. Копія медіатеки зберігається 30 днів.',
   'This room is full': 'Ця кімната заповнена',
   'The code has 6 digits': 'Код має 6 цифр',
   'No room on this network': 'У цій мережі немає кімнат',

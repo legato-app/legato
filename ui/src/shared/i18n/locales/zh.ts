@@ -2399,6 +2399,7 @@ const zh: Record<string, string> = {
   'Your room · {n}': '你的房间 · {n}',
   'Following {name}': '跟听 {name}',
   'Wrong code': '房间码错误',
+  'Their library, likes, history and sign-ins leave this PC. A copy of the library is kept for 30 days.': '其资料库、喜欢、历史记录和登录信息将从这台电脑上删除。资料库副本会保留 30 天。',
   'This room is full': '此房间已满',
   'The code has 6 digits': '代码为 6 位数字',
   'No room on this network': '此网络上没有房间',
