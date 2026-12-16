@@ -81,7 +81,7 @@ let level = 0
 // The YouTube song playing's loudness measured on an earlier play, LUFS (ytLevel.ts): Adaptive Sound starts there.
 let knownLufs: number | undefined
 
-type FrameSettings = ReturnType<typeof frameSettings> & { ending: boolean; gain: number | null; level: number }
+type FrameSettings = ReturnType<typeof frameSettings> & { ending: boolean; gain: number | null; expected?: number | null; level: number }
 const post = (settings: FrameSettings, effects: Effects) => frame?.contentWindow?.postMessage(JSON.stringify({ legato: 'live', settings, effects }), YT_ORIGIN)
 
 /**
@@ -95,10 +95,11 @@ export function sendLive(next?: LiveWish, newSong = false) {
   void api.playerEffects(wish.effects).catch(() => {})
   const s = { ...frameSettings(wish), ending, gain: newSong ? startGain() : null, level }
   if (watching()) {
+    // The watch page has YouTube's own figure for the head start (live.js `youtubeLoudness`).
     void api.ytwatchCmd({ type: 'live', ...s, effects: wish.effects }).catch(() => {})
     // The embed stopped for the watch page: no second processing in the background.
     post({ ...s, on: false }, NEUTRAL)
-  } else post(s, wish.effects)
+  } else post({ ...s, expected: newSong ? (knownLufs ?? null) : null }, wish.effects)
   if (!s.on) useLive.setState({ attached: false, error: undefined })
 }
 
