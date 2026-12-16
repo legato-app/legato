@@ -12,7 +12,7 @@ import { onMenu, openMenu, type MenuEntry } from '../../shared/ui/ContextMenu'
 import { RoundButton, Segmented } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
 import { dragSource, useDrag, useDropTarget } from '../../shared/ui/drag'
-import { shaped, trackMenu } from '../menus'
+import { shaped, trackMenu } from '../menusLater'
 import { stopAutoDj, useDjWhy, whyText } from './autoDj'
 import { pickWhyText } from './pickWhy'
 import { usePickWhy } from './pickWhyStore'
@@ -68,7 +68,7 @@ async function saveQueue() {
 }
 
 /** Right-click on the panel (not on a row): the whole queue. */
-function queueMenu(onHide: () => void): MenuEntry[] {
+function queueMenu(onHide: () => void): Promise<MenuEntry[]> {
   const { list, order, index, shuffle, toggleShuffle, clearNext, dequeue } = usePlayer.getState()
   const queue = order.length > 0
   const ahead = repeatsAhead(order, index, (i) => list[i]?.id)

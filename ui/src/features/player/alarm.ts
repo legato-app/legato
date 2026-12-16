@@ -2,7 +2,7 @@ import { useSettings } from '../../app/settings'
 import { playlistSongs, useStore } from '../../app/store'
 import { api } from '../../shared/api'
 import { tr } from '../../shared/i18n/i18n'
-import { shufflePlay } from '../menus'
+import { shufflePlay } from './shufflePlay'
 import { nextAlarm } from './alarmTime'
 import { usePlayer } from './store'
 

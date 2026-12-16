@@ -24,11 +24,26 @@ export type MenuEntry = MenuItem | '-' | false | '' | 0 | null | undefined
 
 /** anchor: what the menu was opened on; a scroll that doesn't move it (synced lyrics going on) leaves the menu open. */
 const useMenu = create<{ at: { x: number; y: number; up?: boolean } | null; items: MenuEntry[]; anchor?: Element }>(() => ({ at: null, items: [] }))
-export const closeMenu = () => useMenu.setState({ at: null })
+/** Bumped by each menu asked for and each close: a menu whose items come late opens only if still the last one asked. */
+let asked = 0
+export const closeMenu = () => {
+  asked++
+  useMenu.setState({ at: null })
+}
 export const menuOpen = () => useMenu.getState().at !== null
 
+/** A menu's items, or their promise: the right-click menus' builders (features/menus.tsx) load on the first one. */
+export type MenuItems = MenuEntry[] | Promise<MenuEntry[]>
+
+/** Opens once the items are there, unless another menu was asked for or the menu closed meanwhile. */
+function show(items: MenuItems, state: Omit<ReturnType<typeof useMenu.getState>, 'items'>) {
+  const mine = ++asked
+  if (Array.isArray(items)) return useMenu.setState({ ...state, items })
+  void items.then((list) => mine === asked && useMenu.setState({ ...state, items: list }))
+}
+
 /** place: pinned to the clicked control instead of the pointer. 'above' for buttons at the window's foot (player bar), 'below' for dropdowns. */
-export function openMenu(e: MouseEvent | React.MouseEvent, items: MenuEntry[], { place }: { place?: 'above' | 'below' } = {}) {
+export function openMenu(e: MouseEvent | React.MouseEvent, items: MenuItems, { place }: { place?: 'above' | 'below' } = {}) {
   e.preventDefault()
   e.stopPropagation()
   if (place && e.currentTarget instanceof Element) return openMenuAt(e.currentTarget, items, place)
@@ -38,18 +53,18 @@ export function openMenu(e: MouseEvent | React.MouseEvent, items: MenuEntry[], {
     const r = e.target.getBoundingClientRect()
     ;[x, y] = [r.left + 8, r.bottom]
   }
-  useMenu.setState({ at: { x, y }, items, anchor: e.target instanceof Element ? e.target : undefined })
+  show(items, { at: { x, y }, anchor: e.target instanceof Element ? e.target : undefined })
 }
 
 /** Pinned to a control, e.g. once items asked on its click have come. */
-export function openMenuAt(el: Element, items: MenuEntry[], place: 'above' | 'below') {
+export function openMenuAt(el: Element, items: MenuItems, place: 'above' | 'below') {
   const r = el.getBoundingClientRect()
   const x = document.documentElement.dir === 'rtl' ? r.right : r.left
-  useMenu.setState({ at: place === 'above' ? { x, y: r.top - 6, up: true } : { x, y: r.bottom + 6 }, items, anchor: el })
+  show(items, { at: place === 'above' ? { x, y: r.top - 6, up: true } : { x, y: r.bottom + 6 }, anchor: el })
 }
 
 /** onContextMenu handler; items built when the menu opens (fresh state). */
-export const onMenu = (items: () => MenuEntry[]) => (e: React.MouseEvent) => openMenu(e, items())
+export const onMenu = (items: () => MenuItems) => (e: React.MouseEvent) => openMenu(e, items())
 
 /** Drops falsy entries and stray separators. */
 export function tidy(items: MenuEntry[]): (MenuItem | '-')[] {
@@ -231,7 +246,7 @@ function Sheet({ items }: { items: MenuEntry[] }) {
 }
 
 /** One menu for the whole app. fallback = menu for places with no menu of their own. Text fields and selected text keep the native one (cut, copy, paste). */
-export function ContextMenuHost({ fallback }: { fallback: () => MenuEntry[] }) {
+export function ContextMenuHost({ fallback }: { fallback: () => MenuItems }) {
   const { at, items } = useMenu()
   const phone = usePhone()
 

@@ -1,5 +1,6 @@
 import type { SettingsSection } from '../../app/store'
 import { msg } from '../../shared/i18n/i18n'
+import { isCutSection } from '../../shared/liteCuts'
 
 /**
  * Where every setting lives (plan-v2 › Settings reorganised, structure 1): one table, read by the page, the search and
@@ -276,3 +277,7 @@ export const labelOf = (id: string) => LABEL.get(id) ?? id
 /** Labels a language lacks that aren't marked toTranslate (i18n.test.ts asks each of the 19 for none). */
 export const missingLabels = (table: Record<string, string>, defs: (GroupDef | SettingDef)[] = [...GROUPS, ...SETTINGS]) =>
   defs.filter((e) => e.label && !e.toTranslate && !(e.label in table)).map((e) => e.label!)
+
+/** Settings' sections and their names (the search bar's commands name them too). */
+// Privacy: reached from its own links, not a sidebar entry's menu.
+export const SETTINGS_SECTIONS: [SettingsSection, string][] = CATEGORIES.filter((c) => c.id !== 'privacy' && !isCutSection(c.id)).map((c) => [c.id, c.label])
