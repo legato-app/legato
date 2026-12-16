@@ -60,7 +60,7 @@ export function DiscordAccount() {
         </span>
         <div className="flex-1">
           <p className="text-[0.8125rem] font-semibold">Discord</p>
-          <p className="text-xs text-ink-2">{tr('Optional. Your name and picture, and the playlists you share say who shared them. Never your e-mail or your servers.')}</p>
+          <p className="text-xs text-ink-2">{tr('Optional. Your name and picture, and the playlists and songs you share say who shared them. Never your e-mail or your servers.')}</p>
         </div>
         <div className="flex items-center gap-4 @max-lg:w-full @max-lg:ps-[4.125rem]">
           <span className="kicker">{card ? tr('Connected') : on ? tr('Not connected') : tr('Off')}</span>

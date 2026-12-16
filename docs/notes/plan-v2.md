@@ -756,7 +756,12 @@ Where a line says "reading", the owner hasn't confirmed it.
       carries it as version 3 (`share::Profile`), the share page and the import dialog show "shared by …" as NOT
       verified. Decided alone (2026-11-13): unverified, since a signature needs the bot (still the owner's call).
       Untried for real: the Discord page, the redirect once registered in the portal, a busy port 47819.
-      Left: the bot's signature, a song card's profile.
+      Left: the bot's signature (needs the bot: the owner's call, serverless rule).
+      2026-12-16, a song card's profile: `song_code` puts the signed-in profile in the song's link (the one shown and the one
+      hidden in the saved picture), never in its QR code (`to_qr_text` stays ids only); `share_song` gives it back and the
+      song plays with a note "Shared by … (not verified)" (`playShared.ts`, the import box's own words). The Discord
+      sign-in's texts and the website's privacy row now say playlists and songs. Decided alone (2026-12-16): a note, not
+      a box (a song plays at once, nothing to confirm); no picture in the note. Untried for real.
       2026-11-13 (lot 25): the profile counts only while the keychain still holds the sign-in (`discord_login::current`: links and Settings use it, a stale one is forgotten on the way; `standing` tested).
       2026-11-13 (lot 29): Settings › Accounts shows the account as a profile card (`DiscordAccount.tsx`: the banner, else the `accent_color`, the round avatar over it, the name, Sign out; no avatar: the initial). `users/@me` also gives `avatar`, `banner`, `accent_color`; `DiscordCard` (never in a link: `Profile` is unchanged, still unverified, no e-mail) keeps the two cdn.discordapp.com addresses, built in Rust from the id and a checked hash, shown through the `art` scheme (`art.rs`: only `/avatars/` and `/banners/` on that host). Settings › Privacy has a Discord reason (discord.com, discordapp.com), the website's privacy row says it. Untried for real: a signed-in account (animated avatars show their still PNG), the card in RTL and in the dark theme on screen.
 - [ ] `L` Settings reorganised (the owner, 2026-11-13: "messy").

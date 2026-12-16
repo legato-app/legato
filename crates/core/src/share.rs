@@ -887,6 +887,19 @@ mod tests {
         Ok(())
     }
 
+    /// A song card made while signed in to Discord: the link (shown, and hidden in the saved picture) names the sender, the
+    /// QR code in its corner stays ids only.
+    #[test]
+    fn a_song_link_names_its_sender_and_its_qr_code_never_does() {
+        let by = Profile { id: "80351110224678912".into(), name: "Nelly".into(), avatar: Some(HASH.into()) };
+        let shared = Shared { by: Some(by.clone()), ..song("Nightcall", "Kavinsky", Some("dQw4w9WgXcQ")) };
+        let back = parse(&to_web_link(&shared)).unwrap();
+        assert_eq!((back.by, back.items.len()), (Some(by), 1));
+        let qr = parse(&to_qr_text(&shared)).unwrap();
+        assert_eq!(qr.by, None);
+        assert_eq!(qr, song("Nightcall", "Kavinsky", Some("dQw4w9WgXcQ")).compact());
+    }
+
     #[test]
     fn base45_matches_rfc_9285() {
         for (raw, enc) in [("AB", "BB8"), ("Hello!!", "%69 VD92EX0"), ("base-45", "UJCLQE7W581"), ("ietf!", "QED8WEX0")] {
