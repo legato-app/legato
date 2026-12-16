@@ -13,14 +13,15 @@ import { formatCount } from '../../shared/format'
 import { RoundButton } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
 import { usePhone } from '../../shared/phone'
-import { onMenu, openMenu, type MenuEntry } from '../../shared/ui/ContextMenu'
+import { onMenu, openMenu, type MenuEntry, type MenuItems } from '../../shared/ui/ContextMenu'
 import { VirtualGrid } from '../../shared/ui/VirtualGrid'
 import { VirtualList } from '../../shared/ui/VirtualList'
 import { DEFAULTS, SIDEBAR_MAX, SIDEBAR_MIN, type PlaylistOrder, type Settings } from '../../shared/theme/theme'
 import { arrangeParts, PART_GROUPS, type PartsChoice } from '../../shared/theme/layout'
 import { byOpened, useOpenedLists } from '../home/recentLists'
 import { PlaylistCover } from '../library/PlaylistCover'
-import { canDropOn, dropOn, folderMenu, navMenu, playlistMenu, playlistsMenu } from '../menus'
+import { folderMenu, navMenu, playlistMenu, playlistsMenu } from '../menusLater'
+import { canDropOn, dropOn } from '../library/playlistDrop'
 import { arrange, type PlaylistRow } from './arrange'
 import { newFolder, toggleFolder } from './folderActions'
 import { useDrag, useDropTarget } from '../../shared/ui/drag'
@@ -50,7 +51,7 @@ interface Entry {
   sub: string
   round?: boolean
   to: View | (() => void)
-  menu: () => MenuEntry[]
+  menu: () => MenuItems
   playlist?: LibraryPlaylist
   /** Inside a folder. */
   depth?: number

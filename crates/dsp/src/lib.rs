@@ -44,3 +44,20 @@ pub fn db_to_gain(db: f32) -> f32 {
 pub fn gain_to_db(g: f32) -> f32 {
     if g <= 1e-6 { -120.0 } else { 20.0 * g.log10() }
 }
+
+/// Test signals the modules' tests share.
+#[cfg(test)]
+pub(crate) mod test_signal {
+    /// `secs` of a sine, the same on both sides (interleaved stereo).
+    pub fn stereo_sine(freq: f32, amp: f32, secs: f32, rate: u32) -> Vec<f32> {
+        (0..(secs * rate as f32) as usize).flat_map(|i| {
+            let x = amp * (2.0 * std::f32::consts::PI * freq * i as f32 / rate as f32).sin();
+            [x, x]
+        }).collect()
+    }
+
+    /// Root mean square of the samples.
+    pub fn rms(samples: &[f32]) -> f32 {
+        (samples.iter().map(|x| x * x).sum::<f32>() / samples.len() as f32).sqrt()
+    }
+}

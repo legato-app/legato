@@ -216,15 +216,10 @@ mod tests {
     use super::*;
     use crate::gain_to_db;
 
-    fn tone(amp: f32, secs: f32, rate: u32) -> Vec<f32> {
-        (0..(secs * rate as f32) as usize).flat_map(|i| {
-            let x = amp * (2.0 * std::f32::consts::PI * 1_000.0 * i as f32 / rate as f32).sin();
-            [x, x]
-        }).collect()
-    }
+    use crate::test_signal::{rms, stereo_sine};
 
-    fn rms(v: &[f32]) -> f32 {
-        (v.iter().map(|x| x * x).sum::<f32>() / v.len() as f32).sqrt()
+    fn tone(amp: f32, secs: f32, rate: u32) -> Vec<f32> {
+        stereo_sine(1_000.0, amp, secs, rate)
     }
 
     #[test]

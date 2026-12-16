@@ -8,9 +8,7 @@ use crate::silence::{self, Trim};
 use anyhow::Result;
 use music_dsp::loudness::Integrated;
 pub use music_dsp::loudness::Loudness;
-use rodio::{Decoder, Source};
 use serde::Deserialize;
-use std::fs::File;
 use std::path::Path;
 
 /// Where songs land: -14 LUFS, what Spotify, YouTube and Tidal play at, so a local song sits with the streamed ones
@@ -73,8 +71,7 @@ impl Gain {
 
 /// One full decode of a local file: where its music is, how loud it is, and its shape for the seek bar.
 pub fn analyse(path: &Path) -> Result<(Trim, Loudness, Vec<u8>)> {
-    let src = Decoder::try_from(File::open(path)?)?;
-    let (channels, rate) = (src.channels().get() as usize, src.sample_rate().get());
+    let (src, channels, rate) = crate::decode_file(path)?;
     let mut meter = Integrated::new(rate, channels);
     let mut shape = Shape::new(rate, channels);
     let trim = silence::scan(

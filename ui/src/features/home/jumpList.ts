@@ -1,7 +1,7 @@
 import { playlistSongs, useStore } from '../../app/store'
 import { api } from '../../shared/api'
 import { tr, useLang } from '../../shared/i18n/i18n'
-import { shufflePlay } from '../menus'
+import { shufflePlay } from '../player/shufflePlay'
 import { usePlayer } from '../player/store'
 import { jumpPlaylists, useOpenedLists } from './recentLists'
 

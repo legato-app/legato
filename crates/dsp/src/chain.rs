@@ -194,15 +194,10 @@ mod tests {
     use super::*;
     use crate::effects::{Echo, Reverb as ReverbSettings};
 
-    fn tone(freq: f32, secs: f32) -> Vec<f32> {
-        (0..(secs * 48_000.0) as usize).flat_map(|i| {
-            let x = 0.3 * (2.0 * std::f32::consts::PI * freq * i as f32 / 48_000.0).sin();
-            [x, x]
-        }).collect()
-    }
+    use crate::test_signal::{rms, stereo_sine};
 
-    fn rms(v: &[f32]) -> f32 {
-        (v.iter().map(|x| x * x).sum::<f32>() / v.len() as f32).sqrt()
+    fn tone(freq: f32, secs: f32) -> Vec<f32> {
+        stereo_sine(freq, 0.3, secs, 48_000)
     }
 
     #[test]

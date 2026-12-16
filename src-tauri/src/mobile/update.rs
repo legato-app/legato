@@ -4,8 +4,9 @@
 //! (`just_updated`). Same status as the PC's: Settings › About and `updates.ts` read both. The phone follows Beta: only
 //! Betas carry an APK (`music_connectors::apk`).
 
+use crate::CmdResult;
 use crate::java::with_class;
-use crate::{AppState, CmdResult};
+use crate::update_saved::{Installed, now, save, saved};
 use jni::objects::{JString, JValue};
 use music_connectors::apk::{Apk, Found};
 use serde::{Deserialize, Serialize};
@@ -16,8 +17,6 @@ use tauri::{AppHandle, Emitter, Manager};
 
 const FIRST_CHECK: Duration = Duration::from_secs(5);
 const EVERY: Duration = Duration::from_secs(6 * 3600);
-/// Settings key: the update handed to the installer, then the last one installed (the PC's record).
-const KEY: &str = "update";
 const CLASS: &str = "app.legato.mobile.ApkInstall";
 const NOTICE: &str = "app.legato.mobile.UpdateService";
 /// The download's notification, moved at most this often.
@@ -35,16 +34,6 @@ pub enum State {
     Downloading { version: String, percent: u8 },
     Ready { version: String, notes: Option<String> },
     Error { message: String },
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Installed {
-    pub from: String,
-    pub to: String,
-    pub at: i64,
-    #[serde(default)]
-    pub notes: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -71,20 +60,6 @@ pub struct Updater {
     found: Mutex<Option<(Found, Option<PathBuf>)>>,
 }
 
-fn now() -> i64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
-}
-
-fn saved(app: &AppHandle) -> Saved {
-    app.try_state::<AppState>().and_then(|s| s.lib().setting_as(KEY)).unwrap_or_default()
-}
-
-fn save(app: &AppHandle, s: &Saved) {
-    if let (Some(state), Ok(v)) = (app.try_state::<AppState>(), serde_json::to_value(s)) {
-        let _ = state.lib().set_setting(KEY, &v);
-    }
-}
-
 /// Downloaded APKs: in the cache, which `file_paths.xml` lets Android's installer read.
 fn folder(app: &AppHandle) -> Option<PathBuf> {
     app.path().app_cache_dir().ok().map(|d| d.join("updates"))
@@ -94,7 +69,7 @@ impl Updater {
     /// After the library is managed: what the last run handed to the installer, and whether it went in.
     pub fn new(app: &AppHandle) -> Self {
         let current = app.package_info().version.to_string();
-        let mut s = saved(app);
+        let mut s: Saved = saved(app);
         let just_updated = s.pending.as_ref().is_some_and(|p| p.to == current);
         if let Some(p) = s.pending.take() {
             if p.to == current {
@@ -201,7 +176,7 @@ impl Updater {
         let Some((found, Some(apk))) = self.found.lock().unwrap().clone() else { return Err("No update downloaded".into()) };
         let current = self.status().current;
         // Read at the new version's first launch: `just_updated`, the session resumed as it was.
-        let mut s = saved(app);
+        let mut s: Saved = saved(app);
         s.pending = Some(Installed { from: current, to: found.version.clone(), at: now(), notes: found.notes.clone() });
         save(app, &s);
         let answer = installer(&apk.to_string_lossy()).map_err(|e| e.to_string());

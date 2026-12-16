@@ -5,7 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { AddonsView, AddView, AlbumsView, AlbumView, ArtistsView, ArtistView, BlindTest, CoverScreen, HealthView, PipScreen, HistoryView, HomeView, ImportDialog, ImportScreen, Karaoke, MixesView, MixView, BooksView, NotFoundView, OnScreenKeyboard, PodcastsView, TvHome, RadioView, NowPlaying, PlaylistView, PluginColumn, preloadHome, ThemeSlot, RoomDialog, SearchView, SettingsView, ShareDialog, SmartView, SongsView, StatsView, VizScreen, Welcome } from './pages'
 // Up next running out: similar songs (registers itself with the player).
 import '../features/player/autoplay'
-import { appMenu, navMenu } from '../features/menus'
+import { appMenu, navMenu } from '../features/menusLater'
 import { startUpdates } from '../features/update/updates'
 import { startDeferred } from './deferred'
 import { PageBoundary } from './PageBoundary'

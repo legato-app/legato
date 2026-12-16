@@ -6,6 +6,7 @@
 //! (`release.yml`). Each has its own `latest.json`, same signature key.
 
 use crate::AppState;
+use crate::update_saved::{Installed, KEY, now, save, saved};
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -16,8 +17,6 @@ const FIRST_CHECK: Duration = Duration::from_secs(5);
 /// Back from the tray: checked again if the last check is older.
 const STALE: i64 = 3600;
 const EVERY: Duration = Duration::from_secs(6 * 3600);
-/// Settings key: the update being installed, then the last one installed.
-const KEY: &str = "update";
 /// Beta's file: the rolling `beta` release, whose latest.json `release.yml` replaces at every release. Stable's is
 /// `tauri.conf.json`'s endpoint (`releases/latest/download/latest.json`, which skips prereleases): every installed
 /// version reads it, so it stays.
@@ -70,20 +69,6 @@ pub enum State {
     Error { message: String },
 }
 
-/// One update installed: from which version, to which, when (unix s).
-#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, rename = "UpdateInstalled")]
-pub struct Installed {
-    pub from: String,
-    pub to: String,
-    pub at: i64,
-    /// Release notes of `to`, for "What's new" after the restart. Older saves: none.
-    #[serde(default)]
-    #[ts(optional = nullable)]
-    pub notes: Option<String>,
-}
-
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Saved {
@@ -113,25 +98,11 @@ pub struct Updater {
     ready: Mutex<Option<(Update, Vec<u8>)>>,
 }
 
-fn now() -> i64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
-}
-
-fn saved(app: &AppHandle) -> Saved {
-    app.try_state::<AppState>().and_then(|s| s.lib().setting_as(KEY)).unwrap_or_default()
-}
-
-fn save(app: &AppHandle, s: &Saved) {
-    if let (Some(state), Ok(v)) = (app.try_state::<AppState>(), serde_json::to_value(s)) {
-        let _ = state.lib().set_setting(KEY, &v);
-    }
-}
-
 impl Updater {
     /// After the library is managed: reads what the last run was installing.
     pub fn new(app: &AppHandle) -> Self {
         let current = app.package_info().version.to_string();
-        let mut s = saved(app);
+        let mut s: Saved = saved(app);
         // Pending and now running its version: it went in.
         let just_updated = s.pending.as_ref().is_some_and(|p| p.to == current);
         if let Some(p) = s.pending.take() {

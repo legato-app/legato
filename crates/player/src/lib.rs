@@ -468,6 +468,13 @@ impl Engine {
     }
 }
 
+/// A local file decoded from its start, with its channel count and sample rate: what the scans read.
+pub(crate) fn decode_file(path: &std::path::Path) -> Result<(Decoder<std::io::BufReader<File>>, usize, u32)> {
+    let src = Decoder::try_from(File::open(path)?)?;
+    let (channels, rate) = (src.channels().get() as usize, src.sample_rate().get());
+    Ok((src, channels, rate))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

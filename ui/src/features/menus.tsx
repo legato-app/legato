@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight } from '../shared/ui/directional'
 import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
 import { useSettings } from '../app/settings'
 import { shellLayoutOn, turnLayoutsOff } from '../app/shellLayout'
-import { playlistSongs, useStore, type SettingsSection, type View } from '../app/store'
+import { playlistSongs, useStore, type View } from '../app/store'
 import { api, playlistKey, type Edit, type LibraryPlaylist, type PluginInfo, type LibraryTrack, type SearchHit } from '../shared/api'
 import { pickFile, saveFile } from '../shared/files'
 import { bigTrackArt } from '../shared/art'
@@ -13,7 +13,7 @@ import { fileName, starsText } from '../shared/format'
 import { COVER_ORDERS, VIZ_BANDINGS, VIZ_COLORMAPS, VIZ_COLORS, VIZ_FACES, VIZ_GRADIENTS, VIZ_PRESET_COLORS, VIZ_WEIGHTINGS, type PlaylistCover, type PlaylistFolder } from '../shared/theme/theme'
 import type { MenuEntry } from '../shared/ui/ContextMenu'
 import { shapeMenu, type MenuKind } from '../shared/ui/menuShape'
-import { CATEGORIES, labelOf } from './settings/catalog'
+import { labelOf, SETTINGS_SECTIONS } from './settings/catalog'
 import { SourceIcon } from '../shared/ui/SourceIcon'
 import { takesEdits, useServers } from './sources/servers'
 import { holds, playingFrom, removalHere } from './library/holding'
@@ -67,7 +67,8 @@ import { keepItem } from './offline/KeepOffline'
 import { notifyError } from '../app/notifyError'
 import { sendableDevices } from './filesend/sendable'
 import { copyText } from '../app/copyText'
-import { isCutSection } from '../shared/liteCuts'
+import { shufflePlay } from './player/shufflePlay'
+import { addToYoutubePlaylist, writable } from './library/playlistDrop'
 
 const app = () => useStore.getState()
 const player = () => usePlayer.getState()
@@ -156,49 +157,10 @@ function listTools(tracks: LibraryTrack[], scope: { name?: string; playlistId?: 
   ]
 }
 
-export function shufflePlay(tracks: LibraryTrack[]) {
-  if (!tracks.length) return
-  usePlayer.setState({ shuffle: true })
-  player().playTracks(tracks, Math.floor(Math.random() * tracks.length))
-}
-
 const hidden = () => new Set(useSettings.getState().settings.hiddenPlaylists)
 const setHidden = (key: string, hide: boolean) => {
   const keys = useSettings.getState().settings.hiddenPlaylists.filter((k) => k !== key)
   useSettings.getState().update({ hiddenPlaylists: hide ? [...keys, key] : keys })
-}
-
-/** Adds songs to one of your YouTube Music playlists or your Subsonic server's (there too), with a toast saying what went in. */
-async function addToYoutubePlaylist(p: LibraryPlaylist, ids: number[]) {
-  if (!ids.length) return
-  try {
-    const server = p.source === 'server'
-    const r = await (server ? api.serverPlaylistAdd(p.id, ids) : api.addToYoutube(p.id, ids))
-    await app().refreshChanged()
-    const also = [r.already > 0 && trn(r.already, '{n} already there', '{n} already there'), r.noYoutube > 0 && (server ? trn(r.noYoutube, '{n} not on that server', '{n} not on that server') : trn(r.noYoutube, '{n} with no YouTube version', '{n} with no YouTube version'))].filter(Boolean).join(' · ')
-    const open = { label: tr('Open'), run: () => app().go({ name: 'playlist', id: p.id }) }
-    const what = { name: p.name, songs: r.added === ids.length ? songs(ids) : trn(r.added, '{n} song', '{n} songs') }
-    const added = server ? tr('Added to {name} on your music server: {songs}', what) : tr('Added to {name} on YouTube Music: {songs}', what)
-    if (r.added) app().notify(added + (also ? ` · ${also}` : ''), { action: open })
-    else if (r.already) app().notify(ids.length === 1 ? tr('Already in {name}', { name: p.name }) : tr('All already in {name}', { name: p.name }), { kind: 'info', action: open })
-    else app().notify(server ? tr('Nothing added to {name}: not on that server', { name: p.name }) : tr('Nothing added to {name}: no YouTube version', { name: p.name }), { kind: 'info' })
-  } catch (e) {
-    notifyError(e)
-  }
-}
-
-/** An imported playlist the app writes to at its source: one of your YouTube Music ones when signed in, a Subsonic server's. */
-const writable = (p: LibraryPlaylist) => !p.custom && ((p.source === 'youtube' && app().status.youtube.connected) || takesEdits(p))
-
-/** Songs dropped on a playlist (sidebar): yours, one written at its source, another imported one (kept here). False = can't take them. */
-/** A playlist the user can edit: their own, or one written at its service. */
-export const editable = (p: LibraryPlaylist) => p.custom || writable(p)
-export function canDropOn(p: LibraryPlaylist): boolean {
-  return p.custom || writable(p) || addsHere(p, writable)
-}
-export function dropOn(p: LibraryPlaylist, ids: number[]) {
-  if (writable(p)) return void addToYoutubePlaylist(p, ids)
-  if (canDropOn(p)) void addToPlaylist(p.id, ids)
 }
 
 /**
@@ -808,10 +770,6 @@ export function folderMenu(f: PlaylistFolder, playlists: LibraryPlaylist[]): Men
     { id: 'delete', label: tr('Delete folder'), icon: <Trash size={16} />, danger: true, onSelect: () => deleteFolder(f.id) },
   ])
 }
-
-/** Settings' sections and their names (the search bar's commands name them too). */
-// Privacy: reached from its own links, not a sidebar entry's menu.
-export const SETTINGS_SECTIONS: [SettingsSection, string][] = CATEGORIES.filter((c) => c.id !== 'privacy' && !isCutSection(c.id)).map((c) => [c.id, c.label])
 
 /** Sidebar entries (Home, Songs, Settings…): open it; its songs when it has some; settings sections; counts on/off. */
 export function navMenu(to: View, tracks?: LibraryTrack[]): MenuEntry[] {
