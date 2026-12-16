@@ -10,6 +10,13 @@ Stable: 1.2.629 (2026-11-29). Next: "The owner's asks of 2026-11-30" below, then
 Every idea here stays: the user wants them all built in the end, just later (user's choice 2026-10-31). The roadmap sets
 the order; a line leaves only when it ships or the user drops it.
 
+## The owner's reports of 2026-12-12
+
+- [x] `S` A YouTube title cut at the wrong dash: "Song - ( Best Part ) - ( Slowed )" showed the song as the artist and
+      the brackets as the title. Done 2026-12-16: a right side made only of bracketed tags is no title
+      (`matching::only_tags`: two of them, or one with a tag word; "Artist - (Title)" still splits), in `parse_video`,
+      `turn_round` and file names (`local::split_credit`). Songs already saved that way stay as they are.
+
 ## The owner's notes of 2026-12-05 (for later)
 
 - [ ] `M` Switching between the video and the cover: make it easier, and automatic on the phone ("parce qu'il y est que
