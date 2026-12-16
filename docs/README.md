@@ -11,6 +11,7 @@ the website: https://legato-app.github.io/legato/ (source in `site/`).
 | [playback.md](playback.md) | How each source plays (YouTube, local files, music servers, Apple previews) and why |
 | [sync-mode.md](sync-mode.md) | Sync Mode between PCs: files, sealing, the network exchange |
 | [plugins.md](plugins.md) | Writing a plugin |
+| [themes.md](themes.md) | Writing a theme with code |
 | [performance.md](performance.md) | Start time, RAM and CPU: how they are measured, every full run |
 | [licenses.md](licenses.md) | Third-party licenses: audit, what each one asks of us, the check that keeps it clean |
 
