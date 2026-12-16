@@ -715,12 +715,12 @@ batch: the five lines down to "Back in the app"; the others after it.
 
 ## The owner's asks of 2026-11-07, evening
 
-- [ ] `S` Android: scanning a sync QR code crashes the app right after the camera permission is accepted (Beta
-      1.1.785 on their phone; the diagnostics show three restarts in a minute and no error line: a native crash). 2026-11-07: the plugin's Kotlin (tauri-plugin-barcode-scanner
-      2.5.3) shows no sure cause; a Java crash now lands in the diagnostics (`MainActivity.kt` `keepCrashes`, never built
-      here: no Android toolchain on this PC), so the next Beta's Copy diagnostics names it. Faster: the phone on USB with
-      debugging on, `adb logcat -b crash -d` on a PC with the SDK. (to check: 8e9fb3f2 and 81f4511d show a crash in the
-      diagnostics; the crash cause is still open)
+- [x] `S` Android: scanning a sync QR code crashes the app right after the camera permission is accepted (Beta
+      1.1.785; three restarts in a minute, no error line). 2026-12-16: no stack trace ever came, so the native scanner
+      (tauri-plugin-barcode-scanner: CameraX, ML Kit through Play services, a preview view laid over the WebView with
+      no way out, exceptions thrown on the UI thread uncaught) is gone; the phone scans in the page like the webcam
+      (`WebcamScan`, jsQR, the back camera, let go when the screen goes off), the camera asked for by the WebView.
+      Not tried on a phone: the WebView's camera prompt, the back camera, a real code.
 
 ## The owner's answers of 2026-11-11 (still to build)
 Also settled: no push yet (they try with `pnpm dev` first); the flowing background, the new-releases section and the

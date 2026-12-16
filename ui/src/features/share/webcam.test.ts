@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { readFrame, untilLeft } from './webcam'
+import { CAMERA, readFrame, untilLeft } from './webcam'
 
 // "LG1:ABC-123" as a 21×21 QR code (qrcode-generator, level M), row-major.
 const N = 21
@@ -29,22 +29,40 @@ it('finds nothing in a frame with no code', async () => {
   expect(await readFrame(new Uint8ClampedArray(side * side * 4).fill(200), side, side)).toBeNull()
 })
 
-it('lets the camera go when the window hides or the page changes, and stops listening after', () => {
+it('lets the camera go when the window hides, the page changes or the phone screen goes off, and stops listening after', () => {
   const doc = Object.assign(new EventTarget(), { hidden: false })
   const leave = vi.fn()
   let page: (() => void) | undefined
-  const off = untilLeft(leave, doc, (f) => {
-    page = f
-    return () => (page = undefined)
-  })
+  let screen: ((on: boolean) => void) | undefined
+  const off = untilLeft(
+    leave,
+    doc,
+    (f) => {
+      page = f
+      return () => (page = undefined)
+    },
+    (f) => {
+      screen = f
+      return () => (screen = undefined)
+    },
+  )
   doc.dispatchEvent(new Event('visibilitychange'))
+  screen?.(true)
   expect(leave).not.toHaveBeenCalled()
   doc.hidden = true
   doc.dispatchEvent(new Event('visibilitychange'))
   page?.()
-  expect(leave).toHaveBeenCalledTimes(2)
+  screen?.(false)
+  expect(leave).toHaveBeenCalledTimes(3)
   off()
   doc.dispatchEvent(new Event('visibilitychange'))
   expect(page).toBeUndefined()
-  expect(leave).toHaveBeenCalledTimes(2)
+  expect(screen).toBeUndefined()
+  expect(leave).toHaveBeenCalledTimes(3)
+})
+
+// Dec 2026: the phone scans in the WebView too (the native scanner crashed the app as the camera opened).
+it('asks for the back camera without requiring one, so a PC webcam still opens', () => {
+  expect(CAMERA.facingMode).toEqual({ ideal: 'environment' })
+  expect(CAMERA.width).toEqual({ ideal: 640 })
 })
