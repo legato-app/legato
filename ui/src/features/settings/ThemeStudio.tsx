@@ -290,7 +290,7 @@ function ThemeEditor({ id, onClose }: { id: string; onClose: () => void }) {
 
       {tab === 'look' && (
         <div className="flex flex-col gap-3">
-          <p className="text-xs text-ink-2">{tr('A theme can bring its own look: cover shape, density, player and lists. Set them in Appearance below, then keep them here. Picking the theme sets them again.')}</p>
+          <p className="text-xs text-ink-2">{tr('A theme can bring its own look: cover shape, density, player and lists. Set them in Appearance and Player, then keep them here. Picking the theme sets them again.')}</p>
           <div className="flex gap-2">
             <Button variant="ghost" onClick={() => save({ look: lookOf(settings) })}>
               {t.look ? tr('Keep the current look again') : tr('Keep the current look')}

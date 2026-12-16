@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { startClosingPlayerOnNavigate, validScreen } from './screen'
+import { startClosingPlayerOnNavigate, storedView, validScreen } from './screen'
 import { usePlayer } from '../features/player/store'
 import { useStore } from './store'
 
@@ -20,6 +20,14 @@ describe('validScreen', () => {
     expect(validScreen({ view: { name: 'settings', section: 'shield', focus: 'Theme', wizard: 'spotify' } }, [])?.view).toEqual({ name: 'settings', section: 'shield' })
     // Sections gone since: where their settings went.
     expect(validScreen({ view: { name: 'settings', section: 'advanced' } }, [])?.view).toEqual({ name: 'settings', section: 'playback' })
+  })
+
+  it('a page older versions lack is saved as the page they knew, and reopens on itself here', () => {
+    const saved = storedView({ name: 'settings', section: 'player' })
+    expect(saved).toMatchObject({ section: 'appearance', page: 'player' })
+    expect(validScreen({ view: saved }, [])?.view).toEqual({ name: 'settings', section: 'player' })
+    expect(storedView({ name: 'settings', section: 'general' })).toEqual({ name: 'settings', section: 'general' })
+    expect(storedView({ name: 'songs' })).toEqual({ name: 'songs' })
   })
 })
 

@@ -187,7 +187,7 @@ export function Appearance() {
           <div className="flex items-center gap-5 border-b border-line-soft p-4 @max-lg:flex-col @max-lg:items-stretch @max-lg:gap-3">
             <NowPlayingScene s={{ ...s, immersive: true }} big />
             <p className="max-w-48 text-xs text-ink-2 @max-lg:max-w-none">
-              {s.immersive ? tr('Live preview: move the sliders and watch the background change.') : tr('Immersive player is off (Appearance › Player): this is how it would look.')}
+              {s.immersive ? tr('Live preview: move the sliders and watch the background change.') : tr('Immersive player is off (Player › General): this is how it would look.')}
               {playing ? '' : ` ${tr('Play a song to see it with its own cover.')}`}
             </p>
           </div>

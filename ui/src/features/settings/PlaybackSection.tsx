@@ -10,7 +10,7 @@ import { msg, tr } from '../../shared/i18n/i18n'
 import { canKeepAwake } from '../../shared/awake'
 import { offered } from '../../shared/liteCuts'
 import { Group, Row } from './SettingsRows'
-import { SoundGroup } from './SoundGroup'
+import { SoundGroup, VisualizerGroup } from './SoundGroup'
 import { AlarmGroup } from './AlarmGroup'
 
 const freshLabels: Record<number, string> = { 0: msg('No wait'), 1: msg('A day'), 7: msg('A week'), 30: msg('A month') }
@@ -132,6 +132,7 @@ export function PlaybackSection() {
         </div>
       </Group>
       <SoundGroup />
+      <VisualizerGroup />
       <Group title={msg('YouTube videos')}>
         <div className="rounded-xl border border-line bg-raised">
           <Row setting="subtitles" label={msg('Subtitles on videos')} sub={tr('Off: hidden even when your Google account shows them')} toggle />

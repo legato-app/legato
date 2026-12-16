@@ -44,6 +44,29 @@ export function SoundGroup() {
             ]}
           />
         </Row>
+        <Row
+          label={msg("Process YouTube's sound")}
+          sub={
+            !s.liveYoutube
+              ? tr('Off: YouTube plays untouched; Adaptive Sound, the visualizer and the Live Editor work on local files only')
+              : used && youtubeError
+                ? tr('Not on this video: {error}. It plays as usual.', { error: youtubeError })
+                : tr('Only while Adaptive Sound, the visualizer or the Live Editor are in use; otherwise YouTube plays untouched. Nothing is recorded or saved, and the video plays as usual if this fails.')
+          }
+        >
+          <Toggle label={tr("Process YouTube's sound")} checked={s.liveYoutube} onChange={(liveYoutube) => update({ liveYoutube })} />
+        </Row>
+      </div>
+    </Group>
+  )
+}
+
+/** What moves with the music: the cover and the visualizer (Settings › Player; it reads the same live sound). */
+export function VisualizerGroup() {
+  const { settings: s, update } = useSettings()
+  return (
+    <Group title={msg('Visualizer')}>
+      <div className="rounded-xl border border-line bg-raised">
         <Row setting="coverPulse" label={msg('Moving cover')} sub={s.motion ? tr('In Now Playing, the cover swells and settles with the music') : tr('Needs Animations on (Appearance)')} toggle />
         <Row setting="visualizer" label={msg('Visualizer')} sub={s.motion ? tr('In Now Playing, bars under the cover move with the music, low notes on the left') : tr('Needs Animations on (Appearance)')} toggle />
         {s.visualizer && (
@@ -124,18 +147,6 @@ export function SoundGroup() {
         {s.visualizer && (
           <Row setting="visualizerMini" label={msg('Visualizer in the mini player')} sub={tr('A thin strip of it under the song in the mini player, wherever it sits')} toggle />
         )}
-        <Row
-          label={msg("Process YouTube's sound")}
-          sub={
-            !s.liveYoutube
-              ? tr('Off: YouTube plays untouched; the features above and the Live Editor work on local files only')
-              : used && youtubeError
-                ? tr('Not on this video: {error}. It plays as usual.', { error: youtubeError })
-                : tr('Only while the features above or the Live Editor are in use; otherwise YouTube plays untouched. Nothing is recorded or saved, and the video plays as usual if this fails.')
-          }
-        >
-          <Toggle label={tr("Process YouTube's sound")} checked={s.liveYoutube} onChange={(liveYoutube) => update({ liveYoutube })} />
-        </Row>
       </div>
     </Group>
   )

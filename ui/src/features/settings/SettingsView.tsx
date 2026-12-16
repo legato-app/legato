@@ -1,5 +1,5 @@
 import { ShortcutsSection } from './ShortcutsSection'
-import { ArrowsClockwise, Database, Devices, Fingerprint, GearSix, SquaresFour, Info, Keyboard, MagnifyingGlass, PaintBrush, Plugs, ShieldCheck, SpeakerHigh } from '@phosphor-icons/react'
+import { ArrowsClockwise, Database, MusicNotes, Devices, Fingerprint, GearSix, SquaresFour, Info, Keyboard, MagnifyingGlass, PaintBrush, Plugs, ShieldCheck, SpeakerHigh } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useStore, type SettingsSection } from '../../app/store'
 import { PageHeader } from '../../shared/ui/PageHeader'
@@ -24,6 +24,7 @@ const ICONS: Record<Category, ReactNode> = {
   general: <GearSix size={15} />,
   playback: <SpeakerHigh size={15} />,
   appearance: <PaintBrush size={15} />,
+  player: <MusicNotes size={15} />,
   features: <SquaresFour size={15} />,
   devices: <Devices size={15} />,
   library: <Database size={15} />,
@@ -37,7 +38,7 @@ const ICONS: Record<Category, ReactNode> = {
 const sections = CATEGORIES.map((c) => ({ ...c, icon: ICONS[c.id] }))
 
 /** Pages drawn from groups (the catalog places them); the others are their own component. */
-const GROUPED: ReadonlySet<Category> = new Set(['general', 'playback', 'appearance', 'features', 'devices', 'library'])
+const GROUPED: ReadonlySet<Category> = new Set(['general', 'playback', 'appearance', 'player', 'features', 'devices', 'library'])
 
 /** Search box over the section list: results replace it while typing, Enter opens the first. */
 function SettingsSearch({ onPick }: { onPick: (e: SettingEntry) => void }) {

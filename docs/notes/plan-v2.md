@@ -764,6 +764,10 @@ Where a line says "reading", the owner hasn't confirmed it.
         - Brief: split `SettingsView.tsx` into one section component per group, one commit per group, no text or id change; the catalog, search and desktop-only tests stay green.
         - 2026-12-05: done as pure moves, a file for each page or family of groups (General, look, playback and its
           neighbours, sound, alarm, Ad blocker, Privacy), the group and row components in `SettingsRows.tsx`.
+      - Design: `docs/settings.md` (2026-12-16, decided alone). Slices: 1 a Player page (the player's look, the visualizer
+        out of Sound processing, immersive, Hi-Fi extras), Screen to Devices; 2 Shield folded into Privacy; 3 the
+        descriptions of General and Playback shortened ("less text"); 4 the other pages' descriptions.
+      - [x] Slice 1 done 2026-12-16 (tests only, never seen in the app).
 - [x] `L` Right-click menus customised (the owner, 2026-11-13: "it fills the screen").
       - [x] `M` Every other menu wired (its items in `MENU_ITEMS`, `shaped(kind, …)`), then the customising screen (per kind: tick, reorder, Reset).
         Done 2026-11-18 (lot 59) for the long ones: the visualizer's menu is its own kind `visualizer` (11 items, none `detail`, so Standard shows what it always did) and a catalog result's menu (Add music) is the songs' (`track`, with `addToLibrary` added) so the preset and the customising screen reach both; Album and artist keep using the songs' menu. Decided alone (2026-11-18): the karaoke, cover, picture-in-picture, Live Editor, version, preset, add-on and plugin menus stay as built (3 to 7 items each, mostly the way out of their screen: a hidden "Leave" would be a trap), easiest to wire later with the same two lines. Tested by `menuItems.test.ts`; never seen in the app.
