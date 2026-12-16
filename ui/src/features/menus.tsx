@@ -16,7 +16,7 @@ import { shapeMenu, type MenuKind } from '../shared/ui/menuShape'
 import { CATEGORIES, labelOf } from './settings/catalog'
 import { SourceIcon } from '../shared/ui/SourceIcon'
 import { takesEdits, useServers } from './sources/servers'
-import { holds, playingFrom } from './library/holding'
+import { holds, playingFrom, removalHere } from './library/holding'
 import { navOf, withHidden } from './sidebar/navHidden'
 import { isStation } from './radio/station'
 import { clearLoop, markLoop, useLoop } from './player/abLoop'
@@ -386,11 +386,18 @@ function remoteMenu(t: LibraryTrack, list: LibraryTrack[], index: number): MenuE
   ]
 }
 
+/** "Remove from this playlist" on a playlist's page, sorted or searched too (by the song then, its rows don't match). */
+function removeFromThisPlaylist(t: LibraryTrack, playlistId?: number, position?: number): MenuEntry {
+  const here = removalHere(app().playlists.find((p) => p.id === playlistId), t.id, position)
+  if (!here || playlistId === undefined) return false
+  return { label: tr('Remove from this playlist'), icon: <MinusCircle size={16} />, onSelect: () => void (here === 'song' ? removeTrackFromPlaylist(playlistId, t.id) : removeFromPlaylist(playlistId, here.row)) }
+}
+
 /**
  * "Remove from ›": every playlist holding the song (yours here, YouTube Music ones on the account, Liked Music = the
  * like goes, an imported one it was added to here; Spotify's own songs are read-only), then the whole library.
  */
-function removeFrom(t: LibraryTrack): MenuEntry {
+function removeFrom(t: LibraryTrack, { library = true }: { library?: boolean } = {}): MenuEntry {
   const { playlists, orders, status, raw } = app()
   const holding = playlists.filter((p) => orders[p.id]?.includes(t.id))
   // Liked Music shows yours folded in: a song only there leaves yours, one on the account leaves both.
@@ -430,6 +437,8 @@ function removeFrom(t: LibraryTrack): MenuEntry {
       notifyError(e)
     }
   }
+  // Without the library (the player's menu): only offered while a playlist holds the song.
+  if (!library && !holding.length) return false
   return {
     label: tr('Remove from'),
     icon: <MinusCircle size={16} />,
@@ -445,8 +454,8 @@ function removeFrom(t: LibraryTrack): MenuEntry {
           onSelect: () => void (p.custom ? removeTrackFromPlaylist(p.id, t.id) : !onAccount(p) && mineToo ? removeTrackFromPlaylist(mineToo.id, t.id) : fromYoutube(p)),
         }
       }),
-      holding.length > 0 && '-',
-      { label: tr('Library…'), icon: <Trash size={16} />, danger: true, onSelect: () => void fromLibrary() },
+      library && holding.length > 0 && '-',
+      library && { label: tr('Library…'), icon: <Trash size={16} />, danger: true, onSelect: () => void fromLibrary() },
     ],
   }
 }
@@ -485,7 +494,7 @@ export function shaped(kind: MenuKind, entries: MenuEntry[]): MenuEntry[] {
   return shapeMenu(kind, entries, useSettings.getState().settings.menuLayout, (items) => ({ id: 'more', label: tr('More…'), icon: <DotsThree size={16} />, items }))
 }
 
-/** ctx.list / index = where it sits (play from there). playlistId + position = custom playlist row. queueIndex = row of the Up next panel. */
+/** ctx.list / index = where it sits (play from there). playlistId = the playlist page it is on, position = its row there in the playlist's own order. queueIndex = row of the Up next panel. */
 export function trackMenu(t: LibraryTrack, ctx: { list?: LibraryTrack[]; index?: number; playlistId?: number; position?: number; queueIndex?: number } = {}): MenuEntry[] {
   const list = ctx.list ?? [t]
   const index = ctx.index ?? 0
@@ -504,7 +513,7 @@ export function trackMenu(t: LibraryTrack, ctx: { list?: LibraryTrack[]; index?:
     vias(t).length > 0 && { id: 'startMix', label: tr('Start a mix from this song'), icon: <Sparkle size={16} />, onSelect: () => void startMix(t) },
     '-',
     tag('addTo', addTo(() => [t], t)),
-    ctx.playlistId !== undefined && { id: 'removeFromPlaylist', label: tr('Remove from this playlist'), icon: <MinusCircle size={16} />, onSelect: () => void removeFromPlaylist(ctx.playlistId!, ctx.position!) },
+    tag('removeFromPlaylist', removeFromThisPlaylist(t, ctx.playlistId, ctx.position)),
     tag('removeFrom', removeFrom(t)),
     '-',
     t.album && { id: 'goToAlbum', label: tr('Go to album'), icon: <Disc size={16} />, onSelect: () => go({ name: 'album', album: t.album!, artist: primaryArtist(t.artist) }) },
@@ -871,11 +880,15 @@ export function playerMenu({ controls = true }: { controls?: boolean } = {}): Me
   ])
 }
 
-/** "Remove from {playlist}" for the own playlist the queue plays from (matched by the name the queue keeps). */
+/**
+ * "Remove from {playlist}" for the own playlist the queue plays from (matched by the name the queue keeps); played from
+ * anywhere else, "Remove from ›" every playlist holding the song, so it is offered whenever one does.
+ */
 export function removeFromPlayingList(t: LibraryTrack): MenuEntry {
   const from = player().from
   const p = playingFrom(app().playlists, app().orders, from, t.id)
-  return !!p && { label: tr('Remove from {name}', { name: p.name }), icon: <MinusCircle size={16} />, onSelect: () => void removeTrackFromPlaylist(p.id, t.id) }
+  if (!p) return removeFrom(t, { library: false })
+  return { label: tr('Remove from {name}', { name: p.name }), icon: <MinusCircle size={16} />, onSelect: () => void removeTrackFromPlaylist(p.id, t.id) }
 }
 
 /** A–B loop (abLoop.ts): the moment now as its start or end, or cleared. Shown without the Live Editor only (liteCuts.ts). */

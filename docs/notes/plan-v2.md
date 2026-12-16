@@ -24,7 +24,11 @@ the order; a line leaves only when it ships or the user drops it.
       (`stageShow.ts`, its test): the phone is always Auto (a still upload shows its cover, a real video plays), the
       saved Show setting is the PC's only; one tap in the phone's top bar flips the song in front of it, never saved.
       Not tried on a phone.
-- [ ] `S` "Remove from playlist" is always offered when the song is in a playlist: today it is not always there.
+- [x] `S` "Remove from playlist" is always offered when the song is in a playlist: today it is not always there.
+      Done 2026-12-16: on a playlist's page it hung on the list being in its own order (sorted, searched or with hidden
+      songs it was gone, the row's ✕ and Delete too): now by the song there (`holding::removalHere`), an imported
+      playlist's songs added here included; the player's menu, played from elsewhere, offers "Remove from ›" every
+      playlist holding it. Untried in the app.
 - [x] A loading mark instead of an empty page (the owner, 2026-12-05: « le logo au milieu qui se construit de manière
       fluide comme un liquide, à l'infini jusqu'à ce que ça ait chargé »; on the prototypes: « NICKEL mais un peu plus
       vif »): the main page area while a page's code or data loads (library's first read, a playlist, mixes, history,
