@@ -28,7 +28,7 @@ import { isFull, vias } from '../player/sources'
 import { canPlay, usePlayer } from '../player/store'
 import { FIT_FIELD, SongsThatFit } from './SongsThatFit'
 import { PlaylistCover } from './PlaylistCover'
-import { filterTracks, groupAlbums, groupArtists, groupStats, libraryStats, musicOnly, sortGroups as orderGroups, sortTracks, type Filter, type GroupSort, type Sort } from './filter'
+import { filterTracks, groupAlbums, groupArtists, groupStats, libraryStats, musicOnly, playlistShownCount, sortGroups as orderGroups, sortTracks, type Filter, type GroupSort, type Sort } from './filter'
 import { DuplicatesButton } from './dialogs'
 import { HiddenExplicit, HiddenVideos } from './HiddenVideos'
 import { useScan } from './scanProgress'
@@ -412,7 +412,7 @@ export function PlaylistView({ id }: { id: number }) {
         title={playlist.custom ? <EditableTitle key={playlist.name} id={id} name={playlist.name} /> : playlist.name}
         sub={
           <span className="flex flex-col gap-1">
-            <span>{`${trn(playlist.trackCount, '{n} song', '{n} songs')} · ${totalTime(playlistTracks)}`}</span>
+            <span>{`${trn(playlistShownCount(playlist.trackCount, playlistTracks.length, music.kept.length), '{n} song', '{n} songs')} · ${totalTime(music.kept)}`}</span>
             <KeptProgress target={{ playlist: playlistKey(playlist) }} />
           </span>
         }

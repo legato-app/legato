@@ -2152,7 +2152,7 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
 - [ ] `L` Waiting (the owner, 2026-12-01): MusicKit, once they have the paid Apple Developer account.
 
 **Housekeeping**
-- [ ] `S` Playlist `trackCount` vs rows mismatch (Workout Mix): to fix (the owner, 2026-12-01).
+- [x] `S` Playlist `trackCount` vs rows mismatch (Workout Mix): the page header counted the videos and explicit songs set aside in their folds; it now counts the rows shown (`playlistShownCount`). The sidebar still gives the library count.
 - Dependabot alert #1 (`glib` 0.18, Linux only, through Tauri's GTK3 stack) dismissed: re-check at each Tauri upgrade.
 
 ## Fixed limits
