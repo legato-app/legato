@@ -24,7 +24,8 @@ changes; older versions are in git. Updated 2026-12-06.
   - The loading mark: the logo filling like a liquid while a page or its data loads, paced on measured waits.
   - The A-B loop in the Live Editor panel (Lite keeps it in the player's menu).
   - A pasted Spotify song link, found on YouTube; a search made from the player leaves it for the results.
-  - `.ltheme`: lossy WebP for an opaque picture when smaller than JPEG, a long JPEG scaled down.
+  - `.ltheme`: lossy WebP for an opaque picture when smaller than JPEG, a long JPEG scaled down; a see-through
+    picture as lossy WebP with exact alpha, scaled down too; a short JPEG re-encoded when that saves a quarter.
   - The Spotify app key retired (an old key leaves the keychain once); a link import keeps a playlist's first 100 songs.
   - The shared-playlist password, the Local files PC half, the Exportify guide in pictures, the Settings split, the
     output list following devices, Now Playing on a short window (the words column on a wide, short one is left).
@@ -64,7 +65,7 @@ changes; older versions are in git. Updated 2026-12-06.
    from if-addrs; both wait for the owner's phone. **Local files, the phone half** (`M`): Android's folder picker.
 4. **"Less text"** (`L`): one screen first, for the owner to judge. The Linux cause of state -1 (no lead tested yet).
 5. **Listening rooms over the internet**, reported broken (hearsay): reproduce first with two instances, log each step.
-6. **Plan hygiene**: whether "`.ltheme` smaller still" can be ticked after the lossy WebP (`84dafcd4`); the ticked
+6. **Plan hygiene**: the ticked
    lines that say "not tried" stay until the owner tries them or says to drop them.
 7. **The next Beta**: count the lines ticked since v1.2.963 (workflow.md, Push: 30 points). The push needs the
    owner's word, each time.
