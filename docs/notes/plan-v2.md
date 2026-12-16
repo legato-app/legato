@@ -10,6 +10,29 @@ Stable: 1.2.629 (2026-11-29). Next: "The owner's asks of 2026-11-30" below, then
 Every idea here stays: the user wants them all built in the end, just later (user's choice 2026-10-31). The roadmap sets
 the order; a line leaves only when it ships or the user drops it.
 
+## Found in the PC trials of 2026-12-16 (`platforms` 6fb484af, dev build + the Linux trial `.deb` in the VM)
+
+- [ ] `S` Send to a device never shows for a device on the network: `features/filesend/transferText.ts`
+      `trustedDevices` keeps `!row.here`, and `here` means "on this network now" (`crates/core/src/devices.rs`). So the
+      menu entry shows only for a paired device that is away; its test locks the wrong rule in. Keep
+      `trusted && !refused` (with `here` if the entry should show only when the device can be reached).
+- [ ] `S` The logo guard cuts a theme's code for a false reason: `themeCodeHost.ts` `checkBrand` counts `LoadingMark`
+      (`data-brand`, in the middle of the page) as Legato's logo, so a page's text landing over it while the page loads
+      gives "This theme's code covered Legato's logo" (seen twice with `examples/themes/now-glow`, reloading Settings ›
+      Devices). Leave the loading mark out of the check, or check once it is gone; a test beside `brandCover.test.ts`.
+- [ ] `S` Appearance says "comes with code you haven't allowed" right after "Allow its code" from the import dialog:
+      `ThemeCodeStatus.tsx` reads its review once per `[id, script, allowed]`, and the allow made by the import doesn't
+      refresh it. Right once the page is opened again.
+- [ ] `M` Linux: some videos stay at state -1 and are then skipped for good. In the VM, 2 of 8 songs of a playlist
+      never started ("stuck after a reload, state -1", skipped in about 6 s), the same two each time; they play at once
+      on Windows in the embed, so their owner doesn't refuse embeds. They then land in the player's `blocked` list
+      (localStorage) and every later play says "already blocked". A -1 on Linux isn't remembered as a refusal (or is
+      forgotten after a while); and find why WebKitGTK leaves those videos at -1.
+- [ ] `S` Smaller: the pairing dialog shows Rust's raw "unexpected end of file" in English (Linux, French interface;
+      Windows said "The other device stopped answering"). "youtube: time to sound, asked" counts from a song restored
+      paused (717340 ms). Pairing two PCs carried the language too (it is in the synced `ui` settings): owner to say if
+      two PCs may keep different languages.
+
 ## The owner's reports of 2026-12-12
 
 - [x] `S` A YouTube title cut at the wrong dash: "Song - ( Best Part ) - ( Slowed )" showed the song as the artist and
