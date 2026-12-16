@@ -144,7 +144,7 @@ export function Appearance() {
           <Row setting="glow" label={msg('Glow')} sub={tr('A soft light around what plays: the play button, the playing song, the played part, the sung line and the cover. Strongest in dark themes')}>
             <Segmented label={tr('Glow')} value={s.glow} onChange={(glow) => update({ glow })} options={[{ value: 'off', label: tr('Off') }, { value: 'soft', label: tr('Soft') }, { value: 'strong', label: tr('Strong') }]} />
           </Row>
-          <Row setting="immersive" label={msg('Immersive player')} sub={tr("Now Playing over the song's cover, big and blurred")} preview={<NowPlayingScene s={s} />} toggle />
+          <Row setting="immersive" label={msg('Immersive player')} preview={<NowPlayingScene s={s} />} toggle />
           <Row setting="tint" label={msg('Cover tint')} sub={tr('Now Playing takes a flat color from the cover (when immersive is off)')} preview={<NowPlayingScene s={{ ...s, immersive: false }} />} toggle />
           <Row setting="appTint" label={msg('Whole app in the cover’s color')} sub={tr('While a song plays, every page takes a soft color from its cover. Text stays readable')} toggle />
           <Row setting="miniPlayer" label={msg('Mini player')} sub={tr('For every source. Off, a YouTube video plays out of sight; Now Playing shows it.')} preview={<MiniPlayerScene miniPlayer={s.miniPlayer} />} toggle />
@@ -197,8 +197,8 @@ export function Appearance() {
           <Row label={msg('Background dimming')} sub={tr('{n} %: veil in the theme’s color, keeps text readable', { n: s.backdropDim })}>
             <Slider label={tr('Background dimming')} value={s.backdropDim} max={80} onChange={(backdropDim) => update({ backdropDim })} />
           </Row>
-          <Row setting="backdropMotion" label={msg('Background motion')} sub={tr('The cover drifts slowly behind the player')} toggle />
-          <Row setting="backdropFlow" label={msg('Flowing background')} sub={tr('The cover’s colours flow slowly behind the player while a song plays')} toggle />
+          <Row setting="backdropMotion" label={msg('Background motion')} toggle />
+          <Row setting="backdropFlow" label={msg('Flowing background')} toggle />
           <Row setting="homeFlow" label={msg('Flowing background behind Home')} sub={tr('The same flowing colours from the playing song’s cover, behind Home. Off by default; it needs Animations on')} toggle />
         </div>
       </Group>
@@ -210,9 +210,9 @@ export function Appearance() {
             <CaretDown size={14} className="shrink-0 transition-transform group-open/hifi:rotate-180" />
           </summary>
           <div className="border-t border-line-soft">
-            <Row setting="readout" label={msg('Source icon')} sub={tr('Where the song plays from, in the player bar and Now Playing')} preview={<SourceIconScene readout={s.readout} />} toggle />
+            <Row setting="readout" label={msg('Source icon')} preview={<SourceIconScene readout={s.readout} />} toggle />
             <Row setting="sleepButton" label={msg('Sleep timer button')} sub={tr('Moon next to the volume (the timer stays in the player’s menu)')} preview={<SleepButtonScene sleepButton={s.sleepButton} />} toggle />
-            <Row setting="volume" label={msg('Volume control')} sub={tr('An amplifier knob, or a speaker and a bar')} preview={<VolumeScene volume={s.volume} />}>
+            <Row setting="volume" label={msg('Volume control')} preview={<VolumeScene volume={s.volume} />}>
               <Segmented label={tr('Volume control')} value={s.volume} onChange={(volume) => update({ volume })} options={[{ value: 'knob', label: tr('Knob') }, { value: 'bar', label: tr('Bar') }]} />
             </Row>
             <Row setting="tuner" label={msg('Tuner scale')} sub={tr('Tuner-style progress bar in full screen')} preview={<TunerScene tuner={s.tuner} />} toggle />
@@ -235,7 +235,7 @@ export function Appearance() {
               ))}
             </div>
           </Row>
-          <Row setting="sidebarCounts" label={msg('Counts in the sidebar')} sub={tr('Number of songs next to each entry')} preview={<CountsScene sidebarCounts={s.sidebarCounts} />} toggle />
+          <Row setting="sidebarCounts" label={msg('Counts in the sidebar')} preview={<CountsScene sidebarCounts={s.sidebarCounts} />} toggle />
           <Row setting="motion" label={msg('Animations')} sub={tr('Pages, menus, Now Playing and covers move a little. Off: nothing moves')} preview={<MotionScene motion={s.motion} />} toggle />
           <Row setting="menuLayout" label={msg('Right-click menus')} sub={tr('How much a right-click menu shows. Standard puts the rare items under More…; Full detail shows everything.')}>
             <Segmented

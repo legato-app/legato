@@ -105,7 +105,7 @@ export function PlaybackSection() {
       <AlarmGroup />
       <Group title={msg('Headphones and calls')}>
         <div className="rounded-xl border border-line bg-raised">
-          <Row setting="pauseOnUnplug" label={msg('Pause when headphones disconnect')} sub={tr('Headphones unplugged, a Bluetooth headset or speaker turned off: the music pauses instead of going on through the speakers')} toggle />
+          <Row setting="pauseOnUnplug" label={msg('Pause when headphones disconnect')} toggle />
           <Row setting="pauseOnCall" label={msg('Pause during calls')} sub={tr('A Teams or Skype call starts: the music pauses, and plays on when the call ends. Off: Windows lowers it, as set in its sound settings')} toggle />
         </div>
       </Group>
