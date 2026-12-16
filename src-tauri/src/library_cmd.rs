@@ -110,12 +110,12 @@ pub async fn count_songs(app: tauri::AppHandle) -> CmdResult<Vec<CountedFolder>>
 pub async fn picked_folder(authority: String, id: String, volumes: HashMap<String, String>) -> CmdResult<Option<String>> {
     let Some(path) = local::tree_path(&authority, &id, &volumes) else { return Ok(None) };
     let reads = tauri::async_runtime::spawn_blocking({
-        let path = path.clone();
+        let path = PathBuf::from(&path);
         move || path.is_dir() && std::fs::read_dir(&path).is_ok()
     })
     .await
     .map_err(err)?;
-    Ok(reads.then(|| path.to_string_lossy().into_owned()))
+    Ok(reads.then_some(path))
 }
 
 #[tauri::command]

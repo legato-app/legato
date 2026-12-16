@@ -198,21 +198,23 @@ pub const PHONE_STORAGE: &str = "com.android.externalstorage.documents";
 /// or `1234-ABCD:Music` (volume, colon, path inside it); `volumes` maps each volume's id (`primary` or its uuid) to its
 /// folder. None for another provider (Downloads, Drive, `msf:`, `raw:`), a volume with no folder, or a path that climbs
 /// out of its volume. Dec 2026: the id's form is stable since Android 5, not a written contract.
-pub fn tree_path(authority: &str, document_id: &str, volumes: &HashMap<String, String>) -> Option<PathBuf> {
+pub fn tree_path(authority: &str, document_id: &str, volumes: &HashMap<String, String>) -> Option<String> {
     if authority != PHONE_STORAGE {
         return None;
     }
     let (volume, inside) = document_id.split_once(':')?;
-    let root = Path::new(volumes.get(volume)?);
-    if volume.is_empty() || !root.is_absolute() {
+    // Android's paths, built by hand: the tests run on Windows too, where '/storage' is not absolute.
+    let root = volumes.get(volume)?.trim_end_matches('/');
+    if volume.is_empty() || !root.starts_with('/') {
         return None;
     }
-    let mut path = root.to_path_buf();
+    let mut path = root.to_string();
     for part in inside.split('/').filter(|part| !part.is_empty()) {
         if part == "." || part == ".." || part.contains(['\\', '\0']) {
             return None;
         }
-        path.push(part);
+        path.push('/');
+        path.push_str(part);
     }
     Some(path)
 }
@@ -707,11 +709,11 @@ pub(crate) mod tests {
     fn a_picked_phone_folder_becomes_its_real_path_or_nothing() {
         let volumes: HashMap<String, String> = [("primary", "/storage/emulated/0"), ("1234-ABCD", "/storage/1234-ABCD"), ("FFFF-0000", "relative/card")].into_iter().map(|(id, path)| (id.into(), path.into())).collect();
         let path = |provider: &str, id: &str| tree_path(provider, id, &volumes);
-        assert_eq!(path(PHONE_STORAGE, "primary:Music/Rock"), Some(PathBuf::from("/storage/emulated/0/Music/Rock")));
-        assert_eq!(path(PHONE_STORAGE, "1234-ABCD:Music"), Some(PathBuf::from("/storage/1234-ABCD/Music")));
-        assert_eq!(path(PHONE_STORAGE, "primary:Music/"), Some(PathBuf::from("/storage/emulated/0/Music")));
+        assert_eq!(path(PHONE_STORAGE, "primary:Music/Rock"), Some("/storage/emulated/0/Music/Rock".into()));
+        assert_eq!(path(PHONE_STORAGE, "1234-ABCD:Music"), Some("/storage/1234-ABCD/Music".into()));
+        assert_eq!(path(PHONE_STORAGE, "primary:Music/"), Some("/storage/emulated/0/Music".into()));
         // A volume's root (Android's picker refuses the phone's own, an SD card's may come).
-        assert_eq!(path(PHONE_STORAGE, "1234-ABCD:"), Some(PathBuf::from("/storage/1234-ABCD")));
+        assert_eq!(path(PHONE_STORAGE, "1234-ABCD:"), Some("/storage/1234-ABCD".into()));
         // An SD card not listed (unplugged, or no folder below Android 11), or listed with a relative folder.
         assert_eq!(path(PHONE_STORAGE, "9999-0000:Music"), None);
         assert_eq!(path(PHONE_STORAGE, "FFFF-0000:Music"), None);
