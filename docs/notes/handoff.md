@@ -47,7 +47,8 @@ changes; older versions are in git. Updated 2026-12-06.
 - **File sync** (plan-v2 PRIORITY work): slices 1, 2a, 2b and 3a are released; `crates/core/src/filesync/` and
   `crates/connectors/src/{files,filemsg,filesxfer,filesdisk,freespace}.rs`. Nothing calls them yet: no shell, no UI,
   no phone. Not tried for real (loopback and temp folders only).
-- **Linux playback** is still open: songs stuck with state -1 and no YouTube error code, cause unknown. Accepted as a
+- **Linux playback** is still open: songs stuck with state -1 and no YouTube error code. Likely cause found 2026-12-16
+  (Google's refusals went unheard on WebKit, plan-v2), fixed on `platforms`, not tried on a Linux VM yet. Accepted as a
   known problem for Betas (the owner, 2026-12-01).
 - **Android**: "back in the app" has only its measurement (Kotlin not compiled); the Legato Trial test app builds
   beside the real one; the Android 17 local-network permission is asked as sync starts. None tried on a phone.

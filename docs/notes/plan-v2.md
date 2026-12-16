@@ -281,8 +281,13 @@ batch: the five lines down to "Back in the app"; the others after it.
   - [x] 2026-11-30: `044a5b49`, `26ff97de`, `cd86cfb1` judged again with the trial above.
   - [x] 2026-11-30: `tryOtherUpload` steps on when `nowTrack()` finds none (`e3fba72d`).
   - [x] 2026-11-30: `alternative_videos` bounded with `ok_text` (`013ddd34`).
-  - [ ] Open: `state -1` without a code on Linux, cause unknown (leads, none tested: WebKitGTK's autoplay rule, a
-        particular video). Error 150 = embedding turned off by the video's owner (supposed; Windows hides it through the
+  - [ ] Open: `state -1` without a code on Linux. Found 2026-12-16 (by reading, not tried on Linux): `refused.js` read
+        Google's refusals (403 / 429 "Sorry…" page) from `PerformanceResourceTiming.responseStatus`, which WebKit
+        doesn't have, so on Linux a refusal was the stuck check's "state -1", the video blocked and another upload
+        searched (more searches, more refusals; trial 1 had Too Many Requests). WebKit now reads `fetch` / XHR answers.
+        To check on the VM: the log should say "Google refused the video" instead. Not ruled out: WebKitGTK refuses
+        third-party cookies by default (the embed sits under `tauri://localhost` and `127.0.0.1`), the shield's lists
+        (judged alike on both systems for the embed's usual addresses, checked). Error 150 = embedding turned off by the video's owner (supposed; Windows hides it through the
         watch page).
   - 2026-12-05, Linux Mint 22.3 VM, WebKitGTK 2.50.3: YouTube still does not play (error 150 on the first uploads, then
     "the video never started, loading it again | state 3").
