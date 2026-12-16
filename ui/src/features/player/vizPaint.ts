@@ -1,4 +1,5 @@
-import { paintOps, WARN, type DrawOp } from '../plugins/drawList'
+import type { DrawOp } from '../plugins/drawList'
+import { paintOps, WARN } from '../plugins/paintOps'
 import type { VisualizerStyle, VizBanding, VizColormap, VizFace, VizGradient, VizWeighting } from '../../shared/theme/theme'
 import { capSegment, levelOf, litSegments } from './ledBars'
 import { bandCount, DB_MARKS, FREQ_MARKS, framesFor, freqAt } from './vizBands'
