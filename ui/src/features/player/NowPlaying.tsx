@@ -29,6 +29,7 @@ import { SleepButton } from './SleepButton'
 import { SeekBar, TimeText, usePosition } from './Progress'
 import { viaLabel, type Via } from './sources'
 import { useStill } from './still'
+import { flipped, showsCover, stageShow, type Show, type SongPick } from './stageShow'
 import { ArtistLine } from './ArtistLine'
 import { FitTitle } from './FitTitle'
 import { ArtistLink } from './ArtistLink'
@@ -272,6 +273,8 @@ export function NowPlaying() {
   const still = useStill(now?.via === 'youtube' ? now.youtubeId : undefined)
   const backdrop = useBackdrop(immersive && track ? trackArt(track)[0] : undefined, backdropBlur)
   const phone = usePhone()
+  // The phone's pick for the song in front of it (stageShow.ts): never saved.
+  const [songPick, setSongPick] = useState<SongPick>()
   const columns = usePageParts('nowPlayingColumns')
   const titleParts = usePageParts('nowPlaying')
   const controlParts = usePageParts('nowPlayingControls')
@@ -291,15 +294,18 @@ export function NowPlaying() {
   // A file, a preview: its YouTube version, if it has one, can show the video.
   const ytVersion = !video && !!track?.ids.youtube
   const panel: PanelId | null = showEditor ? 'editor' : lyrics ? 'lyrics' : upNext ? 'upNext' : null
+  const song = songKey(now)
   // Every song (user's pick 2026-10-23): Video on a file or a preview switches to its YouTube version, same spot.
-  const show = video ? stage : stage === 'cover' ? 'cover' : 'auto'
+  const show = stageShow({ phone, saved: stage, pick: songPick, song, video })
+  const coverShown = !video || showsCover(show, still)
   const showOptions = [
-    { value: 'auto' as const, label: video && stage === 'auto' && still !== undefined ? (still ? tr('Auto · cover') : tr('Auto · video')) : tr('Auto'), icon: <MagicWand size={15} /> },
+    { value: 'auto' as const, label: video && show === 'auto' && still !== undefined ? (still ? tr('Auto · cover') : tr('Auto · video')) : tr('Auto'), icon: <MagicWand size={15} /> },
     ...(video || ytVersion ? [{ value: 'video' as const, label: tr('Video'), icon: <MonitorPlay size={15} /> }] : []),
     { value: 'cover' as const, label: tr('Cover'), icon: <ImageSquare size={15} /> },
   ]
-  const pickShow = (s: typeof stage) => {
-    update({ stage: s })
+  const pickShow = (s: Show) => {
+    if (phone) setSongPick(song ? { song, show: s } : undefined)
+    else update({ stage: s })
     if (s === 'video' && !video && ytVersion) void usePlayer.getState().playAt(usePlayer.getState().index, 'youtube', { from: usePlayer.getState().positionMs })
   }
   // More (the phone's bar, the PC's controls): the Show switch, Less like this, then the player's own menu (Karaoke,
@@ -361,7 +367,7 @@ export function NowPlaying() {
       {/* The phone: in More (one main thing on screen, the cover). The PC: only with a video to pick (a file with no
           YouTube version has Auto and Cover alike); always in More too. */}
       {!phone && (video || ytVersion) && <Segmented quiet className="glass" label={tr('Show')} value={show} onChange={pickShow} options={showOptions} />}
-      <Stage video={video} cover={stage === 'cover' || (stage === 'auto' && still === true)} track={track} title={now.title} youtubeId={now.youtubeId} pulse={coverPulse && offered('visualizer') && motion} wantRing={showVisualizer && motion && look === 'radial'} onRing={setRing} />
+      <Stage video={video} cover={showsCover(show, still)} track={track} title={now.title} youtubeId={now.youtubeId} pulse={coverPulse && offered('visualizer') && motion} wantRing={showVisualizer && motion && look === 'radial'} onRing={setRing} />
       {showVisualizer && motion && !ring && <Visualizer />}
       {now.via === 'preview' && (
         <div className="flex items-center justify-center gap-4">
@@ -438,6 +444,12 @@ export function NowPlaying() {
             </span>
           ) : (
             from ? <FromTag className="flex-1 justify-center" /> : <p className="kicker min-w-0 flex-1 truncate text-center">{tr('Now playing')}</p>
+          )}
+          {/* One tap: the video or the cover, for this song (Auto picks again on the next). */}
+          {(video || ytVersion) && (
+            <RoundButton label={coverShown ? tr('Video') : tr('Cover')} kind="plain" size="md" onClick={() => pickShow(flipped(coverShown))}>
+              {coverShown ? <MonitorPlay size={22} /> : <ImageSquare size={22} />}
+            </RoundButton>
           )}
           <RoundButton label={tr('More')} kind="plain" size="md" onClick={(e) => openMenu(e, more(), { place: 'below' })}>
             <DotsThree size={24} weight="bold" />
