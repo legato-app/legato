@@ -52,7 +52,7 @@ changes; older versions are in git. Updated 2026-12-06.
   known problem for Betas (the owner, 2026-12-01).
 - **Android**: "back in the app" has only its measurement (Kotlin not compiled); the Legato Trial test app builds
   beside the real one; the Android 17 local-network permission is asked as sync starts. None tried on a phone.
-- **Profiles**: slices 1 to 6 and removal (branch `platforms`), only Main used until a second profile exists; the Figma pages are left. **Theme code**: slices 1 to 6 (the code runs: CSS, variables, classes, layout, its own parts; it hears the app's events), never tried in the app.
+- **Profiles**: slices 1 to 6 and removal (branch `platforms`), only Main used until a second profile exists; the Figma pages are left. **Theme code**: slices 1 to 7 (the code runs: CSS, variables, classes, layout, its own parts; it hears the app's events; covering the logo takes its changes off), never tried in the app.
 - **Dependencies**: the Tauri npm packages stay on 2.12, the minor of the Rust crate (`package.json`). notify, zbus
   and windows stay for a move by hand. mdns-sd 0.22 fails at start when no network socket binds: the devices page
   shows it.
@@ -70,7 +70,7 @@ changes; older versions are in git. Updated 2026-12-06.
    lines that say "not tried" stay until the owner tries them or says to drop them.
 7. **The next Beta**: count the lines ticked since v1.2.963 (workflow.md, Push: 30 points). The push needs the
    owner's word, each time.
-8. **macOS** (branch `macos`, brief in the private notes; no Mac). **Theme code** slices 7 and up: plan-v2.
+8. **macOS** (branch `macos`, brief in the private notes; no Mac). **Theme code** slices 8 and 9: plan-v2.
 
 The code-quality line of plan-v2 stays open as the owner's standing ask: audit again after the next big feature.
 

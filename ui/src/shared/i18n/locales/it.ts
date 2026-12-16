@@ -2905,6 +2905,7 @@ const it: Record<string, string> = {
   'This theme’s code can’t be read: {size} KB of code at most.': 'Il codice di questo tema non è leggibile: al massimo {size} KB di codice.',
   'This theme’s code arranges the app too: its arrangement comes back after Done': 'Anche il codice di questo tema dispone l’app: la sua disposizione torna dopo «Fine»',
   'This theme’s code stopped: what it changed is taken off': 'Il codice di questo tema si è fermato: ciò che aveva cambiato viene tolto',
+  'This theme’s code covered Legato’s logo: its changes are taken off': 'Il codice di questo tema ha coperto il logo di Legato: le sue modifiche vengono tolte',
 }
 
 export default it

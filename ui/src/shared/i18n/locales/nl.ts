@@ -2905,6 +2905,7 @@ const nl: Record<string, string> = {
   'This theme’s code can’t be read: {size} KB of code at most.': 'De code van dit thema is onleesbaar: hoogstens {size} KB code.',
   'This theme’s code arranges the app too: its arrangement comes back after Done': 'De code van dit thema deelt de app ook in: de indeling komt terug na ‘Klaar’',
   'This theme’s code stopped: what it changed is taken off': 'De code van dit thema is gestopt: wat hij had veranderd, is weggehaald',
+  'This theme’s code covered Legato’s logo: its changes are taken off': 'De code van dit thema bedekte het logo van Legato: wat hij veranderde, is weggehaald',
 }
 
 export default nl

@@ -2905,6 +2905,7 @@ const zh: Record<string, string> = {
   'This theme’s code can’t be read: {size} KB of code at most.': '无法读取此主题的代码：代码最多 {size} KB。',
   'This theme’s code arranges the app too: its arrangement comes back after Done': '此主题的代码也会排列应用：点“完成”后恢复它的布局',
   'This theme’s code stopped: what it changed is taken off': '此主题的代码已停止：它所做的更改已撤销',
+  'This theme’s code covered Legato’s logo: its changes are taken off': '此主题的代码遮住了 Legato 的标志：它的更改已撤销',
 }
 
 export default zh

@@ -2905,6 +2905,7 @@ const pl: Record<string, string> = {
   'This theme’s code can’t be read: {size} KB of code at most.': 'Nie można odczytać kodu tego motywu: najwyżej {size} KB kodu.',
   'This theme’s code arranges the app too: its arrangement comes back after Done': 'Kod tego motywu też układa aplikację: jego układ wraca po „Gotowe”',
   'This theme’s code stopped: what it changed is taken off': 'Kod tego motywu się zatrzymał: to, co zmienił, zostało cofnięte',
+  'This theme’s code covered Legato’s logo: its changes are taken off': 'Kod tego motywu zasłonił logo Legato: jego zmiany zostały cofnięte',
 }
 
 export default pl
