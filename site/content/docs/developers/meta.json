@@ -1,5 +1,5 @@
 {
   "title": "For developers",
   "defaultOpen": true,
-  "pages": ["architecture", "plugins", "themes", "build", "contribute"]
+  "pages": ["architecture", "plugins", "themes", "formats", "build", "contribute"]
 }
