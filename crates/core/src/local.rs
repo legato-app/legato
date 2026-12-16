@@ -191,6 +191,34 @@ pub fn keep_watched(typed: Vec<String>, saved: &[String]) -> Vec<String> {
     typed.into_iter().map(|f| f.trim().to_string()).filter(|f| Path::new(f).is_absolute() && (Path::new(f).is_dir() || saved.contains(f))).take(MAX_FOLDERS).collect()
 }
 
+/// The provider of Android's own storage (the phone and its SD card): the only one whose folders have a real path.
+pub const PHONE_STORAGE: &str = "com.android.externalstorage.documents";
+
+/// The real path of a folder picked in Android's folder picker. `document_id` is the picked tree's id, `primary:Music/Rock`
+/// or `1234-ABCD:Music` (volume, colon, path inside it); `volumes` maps each volume's id (`primary` or its uuid) to its
+/// folder. None for another provider (Downloads, Drive, `msf:`, `raw:`), a volume with no folder, or a path that climbs
+/// out of its volume. Dec 2026: the id's form is stable since Android 5, not a written contract.
+pub fn tree_path(authority: &str, document_id: &str, volumes: &HashMap<String, String>) -> Option<String> {
+    if authority != PHONE_STORAGE {
+        return None;
+    }
+    let (volume, inside) = document_id.split_once(':')?;
+    // Android's paths, built by hand: the tests run on Windows too, where '/storage' is not absolute.
+    let root = volumes.get(volume)?.trim_end_matches('/');
+    if volume.is_empty() || !root.starts_with('/') {
+        return None;
+    }
+    let mut path = root.to_string();
+    for part in inside.split('/').filter(|part| !part.is_empty()) {
+        if part == "." || part == ".." || part.contains(['\\', '\0']) {
+            return None;
+        }
+        path.push('/');
+        path.push_str(part);
+    }
+    Some(path)
+}
+
 /// A drop from Explorer: a folder joins `folders` (unless one holds it already), an audio file outside them joins `loose`,
 /// each once; a file a new folder holds leaves `loose`. Returns the folders added.
 pub fn take_drop(dropped: &[PathBuf], folders: &mut Vec<String>, loose: &mut Vec<String>) -> usize {
@@ -675,6 +703,32 @@ pub(crate) mod tests {
         // The drive was saved when it was there: it stays; a new one that is not there, and a relative one, do not.
         assert_eq!(keep_watched(all.clone(), std::slice::from_ref(&unplugged)), [here.clone(), unplugged]);
         assert_eq!(keep_watched(all, &[]), [here]);
+    }
+
+    #[test]
+    fn a_picked_phone_folder_becomes_its_real_path_or_nothing() {
+        let volumes: HashMap<String, String> = [("primary", "/storage/emulated/0"), ("1234-ABCD", "/storage/1234-ABCD"), ("FFFF-0000", "relative/card")].into_iter().map(|(id, path)| (id.into(), path.into())).collect();
+        let path = |provider: &str, id: &str| tree_path(provider, id, &volumes);
+        assert_eq!(path(PHONE_STORAGE, "primary:Music/Rock"), Some("/storage/emulated/0/Music/Rock".into()));
+        assert_eq!(path(PHONE_STORAGE, "1234-ABCD:Music"), Some("/storage/1234-ABCD/Music".into()));
+        assert_eq!(path(PHONE_STORAGE, "primary:Music/"), Some("/storage/emulated/0/Music".into()));
+        // A volume's root (Android's picker refuses the phone's own, an SD card's may come).
+        assert_eq!(path(PHONE_STORAGE, "1234-ABCD:"), Some("/storage/1234-ABCD".into()));
+        // An SD card not listed (unplugged, or no folder below Android 11), or listed with a relative folder.
+        assert_eq!(path(PHONE_STORAGE, "9999-0000:Music"), None);
+        assert_eq!(path(PHONE_STORAGE, "FFFF-0000:Music"), None);
+        // Out of its volume.
+        assert_eq!(path(PHONE_STORAGE, "primary:Music/../../.."), None);
+        assert_eq!(path(PHONE_STORAGE, "primary:./Music"), None);
+        assert_eq!(path(PHONE_STORAGE, "primary:Music\\..\\.."), None);
+        // Another provider, whatever its id says: Downloads, the media one, Drive.
+        assert_eq!(path("com.android.providers.downloads.documents", "raw:/storage/emulated/0/Download"), None);
+        assert_eq!(path("com.android.providers.downloads.documents", "msf:42"), None);
+        assert_eq!(path("com.google.android.apps.docs.storage", "primary:Music"), None);
+        // No volume, or an empty id.
+        assert_eq!(path(PHONE_STORAGE, "Music"), None);
+        assert_eq!(path(PHONE_STORAGE, ":Music"), None);
+        assert_eq!(path(PHONE_STORAGE, ""), None);
     }
 
     #[test]

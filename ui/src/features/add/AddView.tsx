@@ -18,8 +18,8 @@ import { Card } from './Card'
 import { Detector } from './Detector'
 import { FoundFolders } from './FoundFolders'
 import { hasSpotifyTracks } from './pasted'
-import { openAppInfo } from './phoneMic'
-import { MUSIC_REFUSED, phoneFolders } from './phoneMusic'
+import { phoneFolders } from './phoneMusic'
+import { PhoneProblemNote, pickLabel, usePhoneFolderPick } from './PhoneFolderPick'
 import { AppleConnect } from './AppleConnect'
 import { AppFileImport } from './AppFileImport'
 import { SpotifyConnect } from './SpotifyConnect'
@@ -211,29 +211,25 @@ export function AddFolder() {
 }
 
 /**
- * The phone's own songs, AddFolder's twin: Android has no folder picker. Its permission (its dialog the first time), then
- * its Music and Download folders watched (Settings › Accounts › Local files lists and removes them). Also in the welcome.
+ * The phone's own songs, AddFolder's twin. Find: Android's permission (its dialog the first time), then its Music and
+ * Download folders watched. Pick: any folder on the phone or its SD card, in Android's own folder picker, one at a time.
+ * Settings › Accounts › Local files lists and removes them. Also in the welcome.
  */
 export function PhoneMusic() {
   const tracks = useStore((s) => s.tracks)
   const { folders, busy, run } = useWatchedFolders()
-  const [refused, setRefused] = useState(false)
+  const { pick, problem, setProblem } = usePhoneFolderPick(folders, run)
   const files = tracks.filter((t) => t.ids.local).length
   const find = async () => {
     const phone = await phoneFolders()
-    setRefused(!phone)
+    setProblem(phone ? null : 'refused')
     // Watched already: scanned again as they are (a folder removed in Settings stays out).
     if (phone) await run(() => (folders.length ? api.rescanLocal() : api.setLocalFolders(phone)))
   }
   return (
     <Card icon={DeviceMobile} title={tr('Music on this phone')} sub={tr('MP3, FLAC, WAV, OGG, M4A in your Music and Download folders. Linked to your YouTube and Spotify tracks and played first, gapless.')}>
-      {refused ? (
-        <p className="text-xs text-ink">
-          {tr(MUSIC_REFUSED)}{' '}
-          <button onClick={() => openAppInfo()} className="font-medium underline-offset-2 hover:underline">
-            {tr('Open app info')}
-          </button>
-        </p>
+      {problem ? (
+        <PhoneProblemNote problem={problem} />
       ) : (
         folders.length > 0 && (
           <p title={folders.join('\n')} className="truncate text-xs text-ink-3">
@@ -241,9 +237,14 @@ export function PhoneMusic() {
           </p>
         )
       )}
-      <Button disabled={busy} onClick={() => void find()} className="mt-auto self-start">
-        {busy ? tr('Scanning…') : folders.length ? tr('Rescan') : tr('Find my songs')}
-      </Button>
+      <div className="mt-auto flex flex-wrap gap-2">
+        <Button disabled={busy} onClick={() => void find()}>
+          {busy ? tr('Scanning…') : folders.length ? tr('Rescan') : tr('Find my songs')}
+        </Button>
+        <Button variant="ghost" disabled={busy} onClick={() => void pick()}>
+          <FolderPlus size={14} /> {pickLabel(folders)}
+        </Button>
+      </div>
     </Card>
   )
 }

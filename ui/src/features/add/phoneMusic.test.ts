@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { folderList, phoneFolders, withPhone } from './phoneMusic'
+import { folderList, phoneFolders, pickPhoneFolder, treeOf, withPhone } from './phoneMusic'
 import type { PhoneBridge } from './phoneMic'
 
 /** Android's side, answering each message. */
@@ -57,5 +57,35 @@ describe('phone songs', () => {
   it('adds the phone folders once', () => {
     expect(withPhone(['/storage/emulated/0/Music'], FOLDERS)).toEqual(FOLDERS)
     expect(withPhone([], FOLDERS)).toEqual(FOLDERS)
+  })
+
+  it('reads the picked tree, a refusal or nothing', () => {
+    const tree = { authority: 'com.android.externalstorage.documents', id: 'primary:Music/Rock', volumes: { primary: '/storage/emulated/0', bad: 7 } }
+    expect(treeOf(JSON.stringify(tree))).toEqual({ ...tree, volumes: { primary: '/storage/emulated/0' } })
+    expect(treeOf('no')).toBe('refused')
+    expect(treeOf('cancel')).toBe('cancel')
+    expect(treeOf(42)).toBe('cancel')
+    expect(treeOf(JSON.stringify({ authority: 'x', id: 3, volumes: {} }))).toBe('cancel')
+    expect(treeOf('null')).toBe('cancel')
+  })
+
+  it('a picked folder comes back as the path Rust gives, or unreadable', async () => {
+    const tree = JSON.stringify({ authority: 'com.android.externalstorage.documents', id: '1234-ABCD:Music', volumes: { '1234-ABCD': '/storage/1234-ABCD' } })
+    const asked: string[][] = []
+    const realPath = async (authority: string, id: string, volumes: Record<string, string>) => (asked.push([authority, id, volumes['1234-ABCD']]), '/storage/1234-ABCD/Music')
+    const picked = phone(tree)
+    expect(await pickPhoneFolder(picked.music, realPath)).toEqual({ path: '/storage/1234-ABCD/Music' })
+    expect(picked.sent).toEqual(['pick'])
+    expect(asked).toEqual([['com.android.externalstorage.documents', '1234-ABCD:Music', '/storage/1234-ABCD']])
+    expect(await pickPhoneFolder(phone(tree).music, async () => null)).toBe('unreadable')
+  })
+
+  it('a refusal, a cancel or a PC never asks Rust', async () => {
+    const never = async () => {
+      throw new Error('asked')
+    }
+    expect(await pickPhoneFolder(phone('no').music, never)).toBe('refused')
+    expect(await pickPhoneFolder(phone('cancel').music, never)).toBe('cancel')
+    expect(await pickPhoneFolder(undefined, never)).toBe('cancel')
   })
 })

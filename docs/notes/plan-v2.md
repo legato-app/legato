@@ -19,8 +19,11 @@ the order; a line leaves only when it ships or the user drops it.
 
 ## The owner's notes of 2026-12-05 (for later)
 
-- [ ] `M` Switching between the video and the cover: make it easier, and automatic on the phone ("parce qu'il y est que
-      de temps en temps"; read as: on a phone the switch only shows now and then, to be checked).
+- [x] `M` Switching between the video and the cover: make it easier, and automatic on the phone ("parce qu'il y est que
+      de temps en temps"; read as: on a phone the switch only shows now and then, to be checked). Done 2026-12-16
+      (`stageShow.ts`, its test): the phone is always Auto (a still upload shows its cover, a real video plays), the
+      saved Show setting is the PC's only; one tap in the phone's top bar flips the song in front of it, never saved.
+      Not tried on a phone.
 - [x] `S` "Remove from playlist" is always offered when the song is in a playlist: today it is not always there.
       Done 2026-12-16: on a playlist's page it hung on the list being in its own order (sorted, searched or with hidden
       songs it was gone, the row's ✕ and Delete too): now by the song there (`holding::removalHere`), an imported
@@ -179,10 +182,16 @@ the order; a line leaves only when it ships or the user drops it.
         Decided alone (2026-12-04): the command takes no path (it asks the system for both folders, the page can't have
         others counted); rows start unticked; each is named as its folder is; 5 s per folder, a count cut short shows what
         it reached with a "+"; a folder already watched, or inside a watched one, is not offered; counted once a session.
-  - [ ] Phone, pick: Android's own folder picker, several folders, an SD card too. Rust scans real paths
+  - [x] Phone, pick: Android's own folder picker, several folders, an SD card too. Rust scans real paths
         (`set_local_folders` takes existing absolute folders only), the picker answers a `content://` address: turning
         one into the other is a lead, not tested. A refusal says so; a folder Legato can't read is never scanned (a scan
         that reads nothing takes its songs out of the library).
+        Done 2026-12-16, not tried on a phone (Kotlin not compiled here): `LegatoFolder` in `MainActivity.kt`
+        (permission, then `OpenDocumentTree`), `FolderTree.kt` (the tree's id and each volume's folder),
+        `local::tree_path` and `picked_folder` (the real path, once it reads), "Pick a folder" / "Add another folder" in
+        Music on this phone and Settings › Accounts › Local files (`PhoneFolderPick.tsx`). Decided alone (2026-12-16):
+        one folder per pick, the button reopens it; below Android 11 the phone's own storage only (a volume tells no
+        folder there); a volume's root is taken when the picker gives it.
   - [ ] Both stay changeable in Settings › Accounts › Local files; the folders already picked stay as they are; the same
         choice in the welcome (`WaysIn`). Where files received from another device go: a folder the user can change.
 - [x] `M` Shuffle also changes the songs proposed, not only their order, when the queue isn't a playlist's or an artist's
@@ -277,7 +286,7 @@ batch: the five lines down to "Back in the app"; the others after it.
         watch page).
   - 2026-12-05, Linux Mint 22.3 VM, WebKitGTK 2.50.3: YouTube still does not play (error 150 on the first uploads, then
     "the video never started, loading it again | state 3").
-  - [ ] `XS` The toast "… : skipped" shows a green check for what is a failure (same trial).
+  - [x] `XS` The toast "… : skipped" shows a green check for what is a failure (same trial). 2026-12-16: already `error` in the code (`skipFailed`, the unplayable video); a test now guards it.
 - [x] `M` Phone: a playlist's songs are sometimes barely visible, or not at all. The list is
       `features/library/TrackTable.tsx` (lead: what takes its height on a short screen). Done: about three rows at least
       on every size tried, upright and on its side, text at 200% too; a repeatable size check, on the site's demo (the
@@ -374,7 +383,7 @@ batch: the five lines down to "Back in the app"; the others after it.
       25473, a NAT that WebRTC can't cross without a TURN server, the 30 s wait (`WAIT`). First: reproduce with two
       instances (installed + `pnpm dev`) and log which step stops (relay connect, offer sent, answer received, data
       channel open), each with its own words.
-- [ ] `S` `.ltheme` smaller still (the owner, 2026-11-30). Today: zlib JSON, raw image bytes, an opaque PNG as JPEG 85
+- [x] `S` `.ltheme` smaller still (the owner, 2026-11-30). Today: zlib JSON, raw image bytes, an opaque PNG as JPEG 85
       when smaller (2 902 → 374 bytes without a picture, -25 % with a 300 KB one: the picture is the weight). Next, in
       order: scale a picture larger than 2560 px down, WebP (or AVIF) instead of JPEG (check the encoder's licence and the
       app's size), zstd at its highest level for the text part. Videos stay untouched.
@@ -396,6 +405,11 @@ batch: the five lines down to "Back in the app"; the others after it.
         JPEG 85 and WebP 85, kept only if it decodes back (measured 2026-12-05: 3 to 4.6 times smaller than JPEG,
         +405 KB to the app). Done 2026-12-05; CI built it for Android (`cargo check`) and Ubuntu, notices not generated
         here, not tried in the app.
+  - [x] `S` The rest, same format (every `.ltheme` reader takes WebP): a see-through PNG travels as the smaller of
+        lossless WebP and lossy WebP 85 (its alpha kept exact), scaled down past 2560 px like an opaque one; a JPEG that
+        keeps its size (short or tiled) is re-encoded when that saves at least a quarter. Done 2026-12-16, measured on
+        made-up 1920 x 1080 pictures: a see-through photo 4.3 MB PNG → 219 KB (2.7 MB lossless before), a JPEG 95
+        822 → 254 KB. Not tried in the app.
 - Plugin manifest in TOML (the owner asked, left the choice to us): no. It is JSON already (`legato.manifest`, the older
   `plugin.json`), natural next to a JavaScript plugin, and both formats would have to be read for good.
 
