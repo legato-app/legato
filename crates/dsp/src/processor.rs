@@ -5,6 +5,10 @@
 //! count), clamped to -12..+9 dB. It settles in the first seconds, then hardly moves (an average over the whole song), so
 //! a quiet verse stays quieter than its chorus: no compression, no EQ. Held during the app's fade out (fades are the
 //! app's). A peak limiter right after keeps a boosted song from clipping; at the levels offered it almost never acts.
+//!
+//! Head start (2026-12-16, the owner: no big highs or lows): a song whose loudness is known before it plays (a file's
+//! measure or tags, a video heard before or YouTube's own figure) starts at its gain, and that loudness counts as
+//! `PRIOR_S` of it already heard: a quiet intro is no longer brought up, then turned down when the song comes in.
 
 use crate::control::{Control, Levels, Live};
 use crate::{Meter, db_to_gain};
@@ -27,6 +31,8 @@ const RELEASE_S: f32 = 0.12;
 const REPORT_S: f32 = 0.02;
 /// Frames per gain step (the target is worked out once per step).
 const STEP_FRAMES: usize = 256;
+/// A loudness known before the song plays counts as this much of it heard, seconds. Twin: live.js `PRIOR_S`.
+pub const PRIOR_S: f32 = 20.0;
 
 #[derive(Debug, Clone)]
 pub struct Processor {
@@ -41,6 +47,9 @@ pub struct Processor {
     glide_start: f32,
     /// Nothing processed yet: the gain starts where the last song's ended.
     fresh: bool,
+    /// The loudness the song is known to have, LUFS, until taken in (`expect`); taken: None and `prior_taken`.
+    prior: Option<f32>,
+    prior_taken: bool,
     /// The song's loudness so far: momentary mean squares of the blocks that passed the gates, summed, and how many.
     gated: f64,
     blocks: u32,
@@ -68,6 +77,8 @@ impl Processor {
             glide: 1.0 - (-1.0 / (GLIDE_S * r)).exp(),
             glide_start: 1.0 - (-1.0 / (GLIDE_START_S * r)).exp(),
             fresh: true,
+            prior: None,
+            prior_taken: false,
             gated: 0.0,
             blocks: 0,
             since_block: 0,
@@ -87,6 +98,29 @@ impl Processor {
     /// The song's integrated loudness so far, LUFS; None before any block passed the gates.
     pub fn integrated_lufs(&self) -> Option<f32> {
         (self.blocks > 0).then(|| lufs(self.gated / self.blocks as f64))
+    }
+
+    /// The song's loudness as it comes in here is known (LUFS): its head start. Taken once, in its first seconds only
+    /// (a measure that comes later is no better than what was heard by then).
+    pub fn expect(&mut self, lufs: f32) {
+        if !self.prior_taken && lufs.is_finite() && lufs > ABSOLUTE_GATE_LUFS {
+            self.prior = Some(lufs);
+        }
+    }
+
+    /// The known loudness into the song's, as `PRIOR_S` of blocks; before anything played, the gain starts on it.
+    fn take_prior(&mut self) {
+        let Some(lufs) = self.prior.take() else { return };
+        self.prior_taken = true;
+        if self.meter.heard_s() >= START_S {
+            return;
+        }
+        let blocks = (PRIOR_S / BLOCK_S) as u32;
+        self.gated += blocks as f64 * 10f64.powf((lufs as f64 + 0.691) / 10.0);
+        self.blocks += blocks;
+        if self.live.adaptive && self.meter.heard_s() == 0.0 {
+            self.gain_db = (self.live.target_lufs - lufs).clamp(MAX_CUT_DB, MAX_BOOST_DB);
+        }
     }
 
     /// One block's momentary loudness into the song's, if it passes the gates.
@@ -125,6 +159,7 @@ impl Processor {
         if std::mem::take(&mut self.fresh) && self.live.adaptive {
             self.gain_db = control.last_gain().unwrap_or(0.0).clamp(MAX_CUT_DB, MAX_BOOST_DB);
         }
+        self.take_prior();
         let step = STEP_FRAMES * self.channels;
         for part in block.chunks_mut(step) {
             self.run(part, control);
@@ -320,6 +355,58 @@ mod tests {
         let mut first = tone(0.05, 0.01, 48_000);
         next.process(&mut first, &c);
         assert!(next.gain_db > 7.5, "{}", next.gain_db);
+    }
+
+    /// The gain's lowest and highest over a song played in 1 s parts, its loudness known first or not.
+    fn gain_span(song: &[f32], known: Option<f32>) -> (f32, f32) {
+        let c = Control::default();
+        c.set(Live { adaptive: true, target_lufs: -14.0, ..Live::default() });
+        let mut p = Processor::new(48_000, 2);
+        if let Some(lufs) = known {
+            p.expect(lufs);
+        }
+        let (mut low, mut high) = (f32::MAX, f32::MIN);
+        for part in song.chunks(48_000 * 2) {
+            p.process(&mut part.to_vec(), &c);
+            (low, high) = (low.min(p.gain_db), high.max(p.gain_db));
+        }
+        (low, high)
+    }
+
+    #[test]
+    fn a_known_song_keeps_its_quiet_intro_quiet() {
+        // 8 s of a quiet intro (18 dB under), then the song.
+        let song: Vec<f32> = [tone(0.05, 8.0, 48_000), tone(0.4, 30.0, 48_000)].concat();
+        let whole = {
+            let mut p = Processor::new(48_000, 2);
+            p.process(&mut song.clone(), &Control::default());
+            p.integrated_lufs().unwrap()
+        };
+        let (low, high) = gain_span(&song, None);
+        assert!(high - low > 6.0, "unknown: the intro brought up, then down: {low}..{high}");
+        let (low, high) = gain_span(&song, Some(whole));
+        assert!(high - low < 1.5, "known: {low}..{high}");
+        assert!((low - (-14.0 - whole)).abs() < 1.5, "on its gain from the start: {low}, wanted {}", -14.0 - whole);
+    }
+
+    #[test]
+    fn a_known_song_starts_on_its_own_gain_not_the_last_ones() {
+        let c = Control::default();
+        c.set(Live { adaptive: true, target_lufs: -14.0, ..Live::default() });
+        let mut loud = Processor::new(48_000, 2);
+        loud.process(&mut tone(0.9, 5.0, 48_000), &c);
+        assert!(loud.gain_db < -3.0, "{}", loud.gain_db);
+        let mut next = Processor::new(48_000, 2);
+        next.expect(-20.0);
+        next.process(&mut tone(0.1, 0.01, 48_000), &c);
+        assert!((next.gain_db - 6.0).abs() < 0.5, "{}", next.gain_db);
+        // Known too late (after its first seconds): passed over.
+        let mut late = Processor::new(48_000, 2);
+        late.process(&mut tone(0.1, 4.0, 48_000), &c);
+        let blocks = late.blocks;
+        late.expect(-40.0);
+        late.process(&mut tone(0.1, 0.01, 48_000), &c);
+        assert!(late.blocks <= blocks + 1);
     }
 
     #[test]
