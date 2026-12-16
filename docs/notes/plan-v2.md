@@ -1605,6 +1605,18 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
       whose code can't run (a permission no theme may have, a newer API) joins with a message, its colors still
       apply; approvals of a deleted theme stay in the file (a re-imported file gets a new id, so it asks again); a
       copy (duplicate, arrange) asks nothing at once, the Appearance line shows it as not allowed yet.
+  - [x] Slice 4 (2026-12-16), not tried in the app: the current theme's code runs once allowed on this PC, outside a
+    safe start (`theme_code_start`, `_stop`, `_running`; one at a time, in the plugins' map as `theme.<id>`). It answers
+    `theme.style` (CSS, url() kept to data: and the app's local `art:` pictures, `cleanCss` `localArt`), `theme.vars`
+    (`:root:root { … !important }`, over the palette), `theme.classes` on topbar, sidebar, sidePanel, playerBar (never
+    the logo) and `theme.layout` (`sanitizeLayout`, newer refused); all taken off when it stops by itself (a message),
+    the theme changes, the setting goes off or the permission is taken back. Arranging pauses its layout, classes and
+    CSS; the bar says so. Storage at the root, `theme-storage/<id>.json`, 256 KB (`music_plugins::storage`, shared
+    with plugins). CSP held by `shared/csp.test.ts` (every `tauri*.conf.json`). Files: `features/settings/themeCodeHost.ts`,
+    `app/themeCodeOutput.ts`, `shared/theme/codeOutput.ts`.
+    - Decided alone (2026-12-16): the other theme methods (`slot`, `navigate`, `action`, `player.*`) answer "not in this
+      version yet" until slices 5, 6 and 8; variables are kept while arranging (only layout, classes and CSS pause); a
+      variable's value can't hold `; { } < > ! \` nor an unclosed parenthesis or quote; class names are not prefixed.
 - [x] `S-M` A theme file dropped on the app applies at once and joins My themes; a small warning only when it changes
       the layout (`askAboutLayout`, `themeLayoutImport.ts`, the drop handler in `PlayerBar.tsx`). The owner's word,
       2026-11-27: themes "dynamique et rapide", the app really user-friendly. Builder: Sonnet.

@@ -2903,6 +2903,8 @@ const id: Record<string, string> = {
   'It may also:': 'Kode ini juga bisa:',
   'You can take it back at any time in Settings › Appearance.': 'Anda bisa mencabutnya kapan saja di Pengaturan › Tampilan.',
   'This theme’s code can’t be read: {size} KB of code at most.': 'Kode tema ini tidak bisa dibaca: paling banyak {size} KB kode.',
+  'This theme’s code arranges the app too: its arrangement comes back after Done': 'Kode tema ini juga menata aplikasi: tata letaknya kembali setelah “Selesai”',
+  'This theme’s code stopped: what it changed is taken off': 'Kode tema ini berhenti: yang diubahnya sudah dilepas',
 }
 
 export default id

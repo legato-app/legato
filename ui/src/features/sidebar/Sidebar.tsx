@@ -1,4 +1,5 @@
 import { ArrowDownLeft, ArrowUpRight, ChartBar, ClockCounterClockwise, Disc, DotsThree, FolderSimple, FolderSimpleDashed, FolderSimplePlus, House, Lightning, MagnifyingGlass, MusicNotes, Plus, PlusCircle, PushPin, Radio, SortAscending } from '@phosphor-icons/react'
+import { useCodeClasses } from '../../app/themeCodeOutput'
 import { ArrangePart } from '../../app/ArrangePart'
 import { useArrangeDraft } from '../../app/arrangeDraft'
 import { artistName } from '../../shared/artistName'
@@ -132,6 +133,7 @@ const dot = (a: string, b: string) => (b ? `${a} · ${b}` : a)
 export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; fixedWidth?: number; choice?: PartsChoice }) {
   const { view, go, tracks, playlists, editPlaylist } = useStore(useShallow((s) => ({ view: s.view, go: s.go, tracks: s.tracks, playlists: s.playlists, editPlaylist: s.editPlaylist })))
   const [kind, setKind] = useState<Kind | null>(null)
+  const codeClasses = useCodeClasses('sidebar')
   const is = (name: View['name']) => view.name === name
   const hidden = useSettings((s) => s.settings.hiddenPlaylists)
   const order = useSettings((s) => s.settings.playlistOrder)
@@ -278,7 +280,7 @@ export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; 
   }
 
   return (
-    <aside data-surface="sidebar" className={`relative flex flex-col gap-2 ${wide ? 'min-w-0 flex-1' : 'shrink-0 phone:hidden'}`} style={wide ? undefined : { width }}>
+    <aside data-surface="sidebar" className={`relative flex flex-col gap-2 ${wide ? 'min-w-0 flex-1' : 'shrink-0 phone:hidden'} ${codeClasses}`} style={wide ? undefined : { width }}>
       {parts.map((part) => (
         <ArrangePart key={part} owner="sidebar" part={part}>
           {blocks[part]}

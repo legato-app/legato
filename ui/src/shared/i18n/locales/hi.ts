@@ -2903,6 +2903,8 @@ const hi: Record<string, string> = {
   'It may also:': 'यह ये भी कर सकता है:',
   'You can take it back at any time in Settings › Appearance.': 'आप इसे कभी भी सेटिंग › रूप-रंग में वापस ले सकते हैं।',
   'This theme’s code can’t be read: {size} KB of code at most.': 'इस थीम का कोड पढ़ा नहीं जा सकता: अधिकतम {size} KB कोड।',
+  'This theme’s code arranges the app too: its arrangement comes back after Done': 'इस थीम का कोड भी ऐप को व्यवस्थित करता है: “हो गया” के बाद उसकी व्यवस्था लौट आती है',
+  'This theme’s code stopped: what it changed is taken off': 'इस थीम का कोड रुक गया: उसने जो बदला था वह हटा दिया गया',
 }
 
 export default hi

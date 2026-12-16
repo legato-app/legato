@@ -2844,6 +2844,8 @@ const he: Record<string, string> = {
   'It may also:': 'הוא יכול גם:',
   'You can take it back at any time in Settings › Appearance.': 'אפשר לבטל את האישור בכל עת בהגדרות › מראה.',
   'This theme’s code can’t be read: {size} KB of code at most.': 'אי אפשר לקרוא את הקוד של ערכת הנושא הזו: עד {size} KB של קוד.',
+  'This theme’s code arranges the app too: its arrangement comes back after Done': 'גם הקוד של ערכת הנושא הזו מסדר את האפליקציה: הסידור שלו חוזר אחרי „סיום”',
+  'This theme’s code stopped: what it changed is taken off': 'הקוד של ערכת הנושא הזו נעצר: מה שהוא שינה הוסר',
 }
 
 export default he

@@ -364,6 +364,10 @@ export const api = {
   themeCodeReview: (themeId: string, script: object) => invoke<ThemeCodeReview>('theme_code_review', { themeId, script }),
   themeCodeAllow: (themeId: string, script: object) => invoke<void>('theme_code_allow', { themeId, script }),
   themeCodeForget: (themeId: string) => invoke<void>('theme_code_forget', { themeId }),
+  /** The current theme's code started, if this PC allowed it and the launch isn't a safe start: its id, else null. */
+  themeCodeStart: (themeId: string, name: string, script: object) => invoke<string | null>('theme_code_start', { themeId, name, script }),
+  themeCodeStop: () => invoke<void>('theme_code_stop'),
+  themeCodeRunning: () => invoke<string | null>('theme_code_running'),
   /** Third-party plugins (src-tauri plugins.rs, crates/plugins). */
   plugins: () => invoke<PluginInfo[]>('plugins_list'),
   /** A folder before installing it: its manifest and the permissions it asks for. */

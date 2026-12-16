@@ -1,0 +1,95 @@
+/**
+ * What a theme's code hands the interface (plan-v2 "Theme code", slice 4), checked before use: its CSS, its CSS
+ * variables, class names on the shell's fixed surfaces and a layout. Data only, never markup; nothing in it reaches
+ * the network (url() keeps data: pictures and the app's own local ones). Pure: no window, no settings.
+ */
+import { cleanCss } from '../css'
+import { LAYOUT_API, sanitizeLayout, type Layout } from './layout'
+
+/** Its CSS, like a theme's own (`MAX_THEME_CSS`) but room for what code writes. */
+export const MAX_CODE_CSS = 100_000
+const MAX_VARS = 200
+const MAX_VAR_VALUE = 500
+const VAR_NAME = /^--[a-zA-Z0-9_-]{1,64}$/
+/** The shell's parts a theme's code may put class names on: the logo never (`data-brand`). */
+export const CLASS_SURFACES = ['topbar', 'sidebar', 'sidePanel', 'playerBar'] as const
+export type ClassSurface = (typeof CLASS_SURFACES)[number]
+const MAX_CLASSES = 32
+const CLASS_NAME = /^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$/
+
+/** What one run of a theme's code changed. */
+export interface CodeOutput {
+  css: string
+  vars: Record<string, string>
+  classes: Partial<Record<ClassSurface, string[]>>
+  /** Null: the theme's own layout. */
+  layout: Layout | null
+}
+
+export const NO_OUTPUT: CodeOutput = { css: '', vars: {}, classes: {}, layout: null }
+
+/** `theme.style(css)`: the whole of its CSS, replacing the last. */
+export const codeCss = (raw: unknown) => cleanCss(raw, MAX_CODE_CSS, { localArt: true })
+
+/** A value that stays one declaration's: nothing that ends it or opens a block, nothing the CSS rules take out. */
+function varValue(raw: unknown): string | null {
+  const value = typeof raw === 'number' && Number.isFinite(raw) ? String(raw) : typeof raw === 'string' ? raw.trim() : null
+  if (value === null || !value || value.length > MAX_VAR_VALUE || /[;{}<>!\\]/.test(value) || !closed(value)) return null
+  return codeCss(value) === value ? value : null
+}
+
+/** Every parenthesis and quote it opens, closed: an open url( would run on into the next variable. */
+function closed(value: string): boolean {
+  let depth = 0
+  for (const char of value) {
+    depth += char === '(' ? 1 : char === ')' ? -1 : 0
+    if (depth < 0) return false
+  }
+  const count = (quote: string) => value.split(quote).length - 1
+  return depth === 0 && count('"') % 2 === 0 && count("'") % 2 === 0
+}
+
+/**
+ * `theme.vars({ '--name': value })` over the ones it set before: a null or empty value takes one off. Names and values
+ * that aren't right are passed over; an object that isn't one throws.
+ */
+export function withVars(current: Record<string, string>, raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('theme.vars needs an object of CSS variables')
+  const next = { ...current }
+  for (const [name, given] of Object.entries(raw)) {
+    if (!VAR_NAME.test(name)) continue
+    if (given === null || given === '') {
+      delete next[name]
+      continue
+    }
+    const value = varValue(given)
+    if (value !== null && (name in next || Object.keys(next).length < MAX_VARS)) next[name] = value
+  }
+  return next
+}
+
+/** The variables as CSS: over the app's own (its palette is set on the root's style, which `!important` passes). */
+export function varsCss(vars: Record<string, string>): string {
+  const lines = Object.entries(vars).map(([name, value]) => `${name}: ${value} !important;`)
+  return lines.length ? `:root:root { ${lines.join(' ')} }` : ''
+}
+
+/** `theme.classes(surface, names)`: the names it puts on one of the shell's surfaces, replacing the last; [] none. */
+export function withClasses(current: CodeOutput['classes'], surface: unknown, raw: unknown): CodeOutput['classes'] {
+  if (!CLASS_SURFACES.includes(surface as ClassSurface)) throw new Error(`theme.classes: no surface ${String(surface)}; one of ${CLASS_SURFACES.join(', ')}`)
+  if (!Array.isArray(raw)) throw new Error('theme.classes needs a list of class names')
+  const names = [...new Set(raw.filter((name): name is string => typeof name === 'string' && CLASS_NAME.test(name)))].slice(0, MAX_CLASSES)
+  const next = { ...current }
+  if (names.length) next[surface as ClassSurface] = names
+  else delete next[surface as ClassSurface]
+  return next
+}
+
+/** `theme.layout(layout)`: checked as a theme file's (its rules hold); null gives the theme's own back. */
+export function codeLayout(raw: unknown): Layout | null {
+  if (raw === null || raw === undefined) return null
+  const layout = sanitizeLayout(raw)
+  if (!layout) throw new Error('theme.layout: nothing in it this app can draw')
+  if (layout.v > LAYOUT_API) throw new Error(`theme.layout: layout version ${layout.v}, this app draws ${LAYOUT_API}`)
+  return layout
+}

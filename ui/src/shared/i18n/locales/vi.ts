@@ -2903,6 +2903,8 @@ const vi: Record<string, string> = {
   'It may also:': 'Mã còn có thể:',
   'You can take it back at any time in Settings › Appearance.': 'Bạn có thể thu hồi bất cứ lúc nào trong Cài đặt › Giao diện.',
   'This theme’s code can’t be read: {size} KB of code at most.': 'Không đọc được mã của chủ đề này: tối đa {size} KB mã.',
+  'This theme’s code arranges the app too: its arrangement comes back after Done': 'Mã của chủ đề này cũng sắp xếp ứng dụng: cách sắp xếp của nó trở lại sau “Xong”',
+  'This theme’s code stopped: what it changed is taken off': 'Mã của chủ đề này đã dừng: những gì nó thay đổi đã được gỡ bỏ',
 }
 
 export default vi

@@ -13,11 +13,18 @@ const plainLetters = (css: string) =>
 const IMAGE_SET = /(?:-webkit-)?image-set\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/gi
 const ADDRESS_IN_QUOTES = /["']\s*(?:[a-z][a-z0-9+.-]*:(?!image\/)|\/\/)/i
 
-const cleanOnce = (css: string) =>
+/** A url() that names a data: picture, kept: anything else in it goes. */
+const URL_BUT_DATA = /url\(\s*(['"]?)(?!data:image\/)[^)]*\)/gi
+/** The same, keeping too the app's own local pictures (`art.ts`: the user's covers/, a local song's cover, a plugin's
+ *  picture), whole to the parenthesis, on Windows' and Linux's way of writing the scheme. Never a remote one: its address
+ *  would go to the art cache's host (`remoteArt`). */
+const URL_BUT_DATA_OR_LOCAL_ART = /url\(\s*(?!(['"]?)(?:data:image\/|(?:http:\/\/art\.localhost|art:\/\/localhost)\/(?:cover|local|plugin)(?:%2F|\/)[\w.~-]+(?:\?s=\d{1,4})?\1\s*\)))[^)]*\)/gi
+
+const cleanOnce = (css: string, localArt: boolean) =>
   plainLetters(css)
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/@import[^;]*;?/gi, '')
-    .replace(/url\(\s*(['"]?)(?!data:image\/)[^)]*\)/gi, 'none')
+    .replace(localArt ? URL_BUT_DATA_OR_LOCAL_ART : URL_BUT_DATA, 'none')
     .replace(IMAGE_SET, (set) => (ADDRESS_IN_QUOTES.test(set) ? 'none' : set))
     .replace(/expression\s*\(|-moz-binding|behavior\s*:/gi, '')
     // One character, escaped as CSS reads it: no removal that could join its neighbors into the tag again.
@@ -28,10 +35,10 @@ const cleanOnce = (css: string) =>
  * own image scheme when allowed) and old script hooks taken out, a `<` that would open or close a <style> escaped. Again
  * until nothing changes: a removal can join the pieces around it into a banned one. Set as text, never parsed as HTML. Pure.
  */
-export function cleanCss(raw: unknown, max = 100_000): string {
+export function cleanCss(raw: unknown, max = 100_000, { localArt = false } = {}): string {
   let css = typeof raw === 'string' ? raw.slice(0, max) : ''
   for (let pass = 0; pass < CLEAN_PASSES; pass++) {
-    const cleaned = cleanOnce(css)
+    const cleaned = cleanOnce(css, localArt)
     if (cleaned === css) return css
     css = cleaned
   }

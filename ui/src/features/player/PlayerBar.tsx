@@ -1,4 +1,5 @@
 import { ArrowsOutSimple, DotsThree, Heart, Queue, Quotes, SpeakerHigh, SpeakerLow, SpeakerSlash } from '@phosphor-icons/react'
+import { useCodeClasses } from '../../app/themeCodeOutput'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrangePart } from '../../app/ArrangePart'
@@ -355,6 +356,7 @@ function LikeButton() {
 
 /** `hidden`: a theme leaves it out; mounted all the same, YouTube's player and the engine's polling live here. */
 export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }) {
+  const codeClasses = useCodeClasses('playerBar')
   const now = usePlayer((s) => s.now)
   const tail = usePlayer((s) => s.tail)
   const frameKey = usePlayer((s) => s.frameKey)
@@ -504,7 +506,7 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
   return (
     // On the window's background, under the panels (docs/design.md).
     // Phone layout: a mini player (cover, song, like, previous / play / next, a progress line); Now Playing has the rest.
-    <footer dir="ltr" data-surface="playerBar" ref={volumeWheelRef} onContextMenu={onMenu(() => barEntries(true))} style={{ order }} className={`relative flex shrink-0 items-center justify-between gap-6 px-4 phone:h-16 phone:gap-2 phone:px-3 ${hidden ? 'h-0' : 'h-22'}`}>
+    <footer dir="ltr" data-surface="playerBar" ref={volumeWheelRef} onContextMenu={onMenu(() => barEntries(true))} style={{ order }} className={`relative flex shrink-0 items-center justify-between gap-6 px-4 phone:h-16 phone:gap-2 phone:px-3 ${hidden ? 'h-0' : 'h-22'} ${codeClasses}`}>
       {/* In key order: each iframe keeps its place as the two swap roles (a moved iframe reloads). */}
       {now?.youtubeId &&
         relay !== undefined &&

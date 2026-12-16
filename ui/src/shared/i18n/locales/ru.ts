@@ -2903,6 +2903,8 @@ const ru: Record<string, string> = {
   'It may also:': 'Также он может:',
   'You can take it back at any time in Settings › Appearance.': 'Разрешение можно отозвать в любой момент: Настройки › Оформление.',
   'This theme’s code can’t be read: {size} KB of code at most.': 'Код этой темы не читается: не больше {size} КБ кода.',
+  'This theme’s code arranges the app too: its arrangement comes back after Done': 'Код этой темы тоже расставляет части приложения: его расположение вернётся после «Готово»',
+  'This theme’s code stopped: what it changed is taken off': 'Код этой темы остановился: всё, что он изменил, убрано',
 }
 
 export default ru

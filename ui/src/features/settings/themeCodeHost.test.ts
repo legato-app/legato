@@ -1,0 +1,99 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PluginCall } from '../../shared/api'
+import { DEFAULTS, type Theme } from '../../shared/theme/theme'
+
+const { api, notify, settings } = vi.hoisted(() => ({
+  api: { themeCodeStart: vi.fn(), themeCodeStop: vi.fn(), themeCodeRunning: vi.fn(), themeCodeForget: vi.fn() },
+  notify: vi.fn(),
+  settings: { current: {} as Record<string, unknown> },
+}))
+vi.mock('../../shared/api', () => ({ api }))
+vi.mock('../../app/settings', () => ({ useSettings: { getState: () => ({ settings: settings.current }) } }))
+vi.mock('../../app/store', () => ({ useStore: { getState: () => ({ notify }) } }))
+vi.mock('../../app/arrangeDraft', () => ({ useArrangeDraft: { getState: () => ({ draft: null }) } }))
+vi.mock('../plugins/host', () => ({ replyTo: vi.fn() }))
+vi.mock('./themeCode', () => ({ themeCodeHere: true }))
+
+const { useThemeCode, runningOutput } = await import('../../app/themeCodeOutput')
+const { answerThemeCode, followThemeCode, forgetThemeCode, heardOfStop } = await import('./themeCodeHost')
+
+const night = { id: 'custom-night', name: 'Night', script: { api: 1, code: 'theme.style("a{}")' } } as Theme
+const call = (method: string, args: Record<string, unknown>, plugin = 'theme.custom-night'): PluginCall => ({ plugin, id: 1, method, args })
+const output = () => runningOutput(useThemeCode.getState())
+
+function choose(theme: Theme | undefined, themeCode = true) {
+  settings.current = { ...DEFAULTS, themeCode, theme: theme?.id ?? 'modern', customThemes: theme ? [theme] : [] }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  api.themeCodeStop.mockResolvedValue(undefined)
+  api.themeCodeForget.mockResolvedValue(undefined)
+  api.themeCodeStart.mockResolvedValue('theme.custom-night')
+  api.themeCodeRunning.mockResolvedValue('theme.custom-night')
+  useThemeCode.setState({ running: null, outputs: {} })
+})
+
+describe('the theme’s code, run', () => {
+  it('starts the current theme’s code, and keeps what it changed before the start’s answer came', async () => {
+    choose(night)
+    api.themeCodeStart.mockImplementation(async () => {
+      await answerThemeCode(call('theme.style', { css: '.glow { color: red }' }))
+      return 'theme.custom-night'
+    })
+    await followThemeCode()
+    expect(api.themeCodeStart).toHaveBeenCalledWith('custom-night', 'Night', night.script)
+    expect(output()?.css).toBe('.glow { color: red }')
+    // The same theme and code: not started again.
+    await followThemeCode()
+    expect(api.themeCodeStart).toHaveBeenCalledTimes(1)
+  })
+
+  it('answers its own calls, and refuses what this version doesn’t do yet', async () => {
+    choose(night)
+    await followThemeCode(true)
+    await answerThemeCode(call('theme.vars', { vars: { '--glow': '1' } }))
+    await answerThemeCode(call('theme.classes', { surface: 'playerBar', names: ['loud'] }))
+    await answerThemeCode(call('theme.layout', { layout: { v: 1, regions: { right: ['sidebar'] } } }))
+    expect(output()).toEqual({ css: '', vars: { '--glow': '1' }, classes: { playerBar: ['loud'] }, layout: { v: 1, regions: { right: ['sidebar'] } } })
+    await expect(answerThemeCode(call('theme.classes', { surface: 'brand', names: ['gone'] }))).rejects.toThrow()
+    await expect(answerThemeCode(call('theme.navigate', { page: 'home' }))).rejects.toThrow(/version/)
+    await expect(answerThemeCode(call('player.state', {}))).rejects.toThrow()
+  })
+
+  it('takes off all it changed when it stops by itself, and says so', async () => {
+    choose(night)
+    await followThemeCode(true)
+    await answerThemeCode(call('theme.style', { css: 'a{}' }))
+    api.themeCodeRunning.mockResolvedValue(null)
+    // Rust's word that its state changed: what the host listens to.
+    await heardOfStop()
+    expect(output()).toBeUndefined()
+    expect(useThemeCode.getState()).toEqual({ running: null, outputs: {} })
+    expect(notify).toHaveBeenCalledWith(expect.stringContaining('stopped'), { kind: 'error' })
+  })
+
+  it('stops it, quietly, when the theme changes, the setting goes off or the permission is taken back', async () => {
+    choose(night)
+    await followThemeCode(true)
+    await answerThemeCode(call('theme.style', { css: 'a{}' }))
+    choose(night, false)
+    await followThemeCode()
+    expect(api.themeCodeStop).toHaveBeenCalled()
+    expect(useThemeCode.getState().outputs).toEqual({})
+    choose(night)
+    await followThemeCode()
+    await forgetThemeCode(night)
+    expect(api.themeCodeForget).toHaveBeenCalledWith('custom-night')
+    expect(useThemeCode.getState().running).toBeNull()
+    expect(notify).not.toHaveBeenCalled()
+  })
+
+  it('runs nothing that Rust didn’t start (not allowed here, a safe start)', async () => {
+    choose(night)
+    api.themeCodeStart.mockResolvedValue(null)
+    await followThemeCode(true)
+    await answerThemeCode(call('theme.style', { css: 'a{}' }))
+    expect(output()).toBeUndefined()
+  })
+})

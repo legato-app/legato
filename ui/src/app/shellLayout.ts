@@ -8,6 +8,7 @@ import { phoneApp } from '../shared/platform'
 import { layoutOn, resolveLayout, withHiddenParts, withPluginPanels, type Pages, type Placement } from '../shared/theme/layout'
 import { useArrangeDraft } from './arrangeDraft'
 import { useSettings } from './settings'
+import { runningOutput, useCodeLayout, useThemeCode } from './themeCodeOutput'
 import { useStore } from './store'
 
 /** A layout that broke while being drawn: the app's own for the rest of this run. */
@@ -19,11 +20,12 @@ export function dropLayout() {
   useStore.getState().notify(tr('This theme’s layout didn’t work: the default layout is back'), { kind: 'error' })
 }
 
-/** The arrangement on screen: the one being arranged, else the theme's, unless themes may not arrange the app or it
- *  broke; a phone keeps its own. */
+/** The arrangement on screen: the one being arranged, else the theme's code's, else the theme's, unless themes may not
+ *  arrange the app or it broke; a phone keeps its own. */
 export function useShellLayout(): Placement {
   const allowed = useSettings((s) => s.settings.themeLayouts)
-  const layout = useSettings((s) => s.current().layout)
+  const own = useSettings((s) => s.current().layout)
+  const layout = useCodeLayout() ?? own
   const failed = useLayoutFailure((s) => s.failed)
   const phone = usePhone()
   const plugins = usePlugins((s) => s.list)
@@ -42,7 +44,8 @@ export function useNowPlayingPages(pages: Pages): Pages {
 /** Is the shell drawn another way than the app's own right now (for a menu, built outside React)? */
 export function shellLayoutOn() {
   const { settings, current } = useSettings.getState()
-  return !phoneApp && !useLayoutFailure.getState().failed && layoutOn(settings.themeLayouts, current().layout)
+  const layout = runningOutput(useThemeCode.getState())?.layout ?? current().layout
+  return !phoneApp && !useLayoutFailure.getState().failed && layoutOn(settings.themeLayouts, layout)
 }
 
 /** The menu's way back: the setting off (on every synced PC), said, with a way to undo it. The theme keeps its layout. */
