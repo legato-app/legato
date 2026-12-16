@@ -30,7 +30,7 @@ export interface Theme extends Palette {
   css?: string
   /** Where the app's parts go (`layout.ts`). */
   layout?: Layout
-  /** The theme's own code: kept, reviewed per PC (`features/settings/themeCode.ts`), never run by this version. */
+  /** The theme's own code: kept, reviewed per PC (`features/settings/themeCode.ts`), run once allowed (`docs/themes.md`). */
   script?: ThemeScript
 }
 

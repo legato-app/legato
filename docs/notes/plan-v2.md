@@ -1538,7 +1538,7 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
   - 2026-11-27: slices 1 to 13 landed. Not tried for real: no theme with a layout was ever loaded in the installed app.
     - Decided alone (2026-11-27): ticked on the v1 the owner set (no theme scripts; a plugin named by a theme only
       puts its panel in a column).
-- [ ] `L` Theme code: a theme's own script acts on and changes the interface as much as it can, in a sandbox nothing
+- [x] `L` Theme code (2026-12-16, slices 1 to 9, never tried in the app): a theme's own script acts on and changes the interface as much as it can, in a sandbox nothing
       leaves; only `data-brand` (logo, legal notices) always shows (the owner's ask, 2026-11-27, after layout v1).
       Design: Opus, 2026-11-27 (report-inbox "Conception thèmes JS").
   - Engine: the theme's `script` block `{ api, permissions, code }` runs as a plugin of its own kind in
@@ -1646,6 +1646,9 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
     narrows the library); once a second at most a run, none while arranging.
     - Decided alone (2026-12-16): no Settings, Add-ons or health page (a theme could hide its own off switch or a
       plugin's review), no page that needs an id (a playlist, an album).
+  - [x] Slice 9 (2026-12-16): `docs/themes.md` (the author's guide), the example `examples/themes/now-glow` (its code
+    run against the real checks by `exampleTheme.test.ts`), a paragraph on the website's Themes page (English only, as
+    that page is). Every text the code added went into the 19 locales with its slice.
 - [x] `S-M` A theme file dropped on the app applies at once and joins My themes; a small warning only when it changes
       the layout (`askAboutLayout`, `themeLayoutImport.ts`, the drop handler in `PlayerBar.tsx`). The owner's word,
       2026-11-27: themes "dynamique et rapide", the app really user-friendly. Builder: Sonnet.
