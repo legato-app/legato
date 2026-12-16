@@ -403,8 +403,8 @@ function Head({ label, icon, sorts, sort, onSort, right = false }: { label: stri
   const now = sorts && sort ? (sort === sorts[0] ? 0 : sort === sorts[1] && sorts[1] !== sorts[0] ? 1 : null) : null
   if (!sorts || !onSort)
     return (
-      <span role="columnheader" aria-label={label} className={`flex min-w-0 truncate text-xs text-ink-3 ${right ? 'justify-end' : ''}`}>
-        {icon ?? label}
+      <span role="columnheader" aria-label={label} className={`flex min-w-0 text-xs text-ink-3 ${right ? 'justify-end' : ''}`}>
+        <span className="truncate">{icon ?? label}</span>
       </span>
     )
   return (

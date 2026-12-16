@@ -62,8 +62,9 @@ function ResultRow({ title, sub, art, badges, sources, ms, onPlay, menu, right }
         </span>
       </button>
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-2 truncate text-sm font-medium">
-          {title} {badges}
+        <p className="flex items-center gap-2 text-sm font-medium">
+          <span className="truncate">{title}</span>
+          {badges}
         </p>
         <p className="truncate text-[0.8125rem] text-ink-2">{sub}</p>
       </div>

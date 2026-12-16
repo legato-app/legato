@@ -2257,8 +2257,13 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
 - No circumventing Premium or DRM. Quotas respected, no server of ours.
 
 ## Left open (what the ticked lines still leave)
-- [ ] `S` Right-to-left: a long Latin title in a row is cut at its beginning (seen in Arabic on the phone's search rows,
-      a "(feat. …)" title); the subtitle under it is cut right (seen 2026-12-05, Android emulator).
+- [x] `S` Right-to-left: a long Latin title in a row is cut at its beginning (seen in Arabic on the phone's search rows,
+      a "(feat. …)" title); the subtitle under it is cut right (seen 2026-12-05, Android emulator). 2026-12-16: the
+      title's line was a flex box with `truncate`: its text, an anonymous flex item, is never cut with an ellipsis and
+      right to left spills out of its start. The title now sits in its own `truncate` span (search rows, YouTube
+      accounts, Home's section lines, the table's plain column heads); `rtl.test.ts` refuses a cut flex box. The
+      subtitle cut on the right is right for a Latin line (it ends there). Checked in Chromium on a test page, not
+      in the app.
 - [ ] `XS` Right-to-left: the Up next panel's two tabs wrap onto two lines in Arabic on a PC (seen 2026-12-05).
 - [ ] `S` Android, 16 KB pages: a build with NDK 27.1 is refused alignment for `liblegato_lib.so` (expected, the docs ask
       for NDK 30), but the dialog also names `libsurface_util_jni.so` and `libimage_processing_util_jni.so` ("Unknown

@@ -344,8 +344,9 @@ function GoogleAccounts() {
                   <div className="flex items-center gap-3">
                     <Cover title={a.name} art={a.photo ? [remoteArt(a.photo)] : []} size={30} className="rounded-full!" />
                     <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-2 truncate text-[0.8125rem] font-medium">
-                        {a.name} {first && on && <span className="kicker">{tr('Exports here')}</span>}
+                      <p className="flex items-center gap-2 text-[0.8125rem] font-medium">
+                        <span className="truncate">{a.name}</span>
+                        {first && on && <span className="kicker shrink-0">{tr('Exports here')}</span>}
                       </p>
                       <p className="truncate text-xs text-ink-2">{[a.handle, a.email, a.pageId && tr('channel')].filter(Boolean).join(' · ')}</p>
                     </div>
