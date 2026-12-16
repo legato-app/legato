@@ -44,8 +44,8 @@ the order; a line leaves only when it ships or the user drops it.
   comme ça »): named by Spotify's embed page, found on YouTube, shown in the search, added only on a click. No
   `spotify.link` short link (a host the app doesn't talk to). Never tried against a real Spotify page.
 - [x] The new logo, Tilted, adopted (the owner, 2026-12-05: yes, with the tile): app, Windows, macOS file, Android,
-      website, `docs/design.md` › Logo. Not seen on a real taskbar or phone. Left: the website's rendered pictures
-      (landing videos, the Blender scene `scripts/landing/scene.py`) still show the old L.
+      website, `docs/design.md` › Logo. Not seen on a real taskbar or phone. The landing's record carries it too
+      (2026-12-16: `scripts/landing/scene.py` reads it from the icon, the videos and README picture rendered again).
 - [x] Search by lyrics: typing words of a song finds it, on top of the title and artist search (owner's idea,
       2026-12-05). Design done (Opus); slices 1 to 3 built, not tried in the app; the background fetch from LRCLIB set aside by the
       owner (2026-12-05).
