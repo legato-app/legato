@@ -2387,6 +2387,7 @@ const ru: Record<string, string> = {
   'Your room · {n}': 'Твоя комната · {n}',
   'Following {name}': 'Вместе: {name}',
   'Wrong code': 'Неверный код',
+  'Their library, likes, history and sign-ins leave this PC. A copy of the library is kept for 30 days.': 'Медиатека, отметки «Нравится», история и входы в аккаунты удаляются с этого ПК. Копия медиатеки хранится 30 дней.',
   'This room is full': 'Эта комната заполнена',
   'The code has 6 digits': 'В коде 6 цифр',
   'No room on this network': 'В этой сети нет комнат',

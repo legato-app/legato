@@ -2387,6 +2387,7 @@ const vi: Record<string, string> = {
   'Your room · {n}': 'Phòng của bạn · {n}',
   'Following {name}': 'Cùng {name}',
   'Wrong code': 'Sai mã',
+  'Their library, likes, history and sign-ins leave this PC. A copy of the library is kept for 30 days.': 'Thư viện, lượt thích, lịch sử và thông tin đăng nhập của họ bị xóa khỏi PC này. Một bản sao thư viện được giữ trong 30 ngày.',
   'This room is full': 'Phòng này đã đầy',
   'The code has 6 digits': 'Mã có 6 chữ số',
   'No room on this network': 'Không có phòng nào trong mạng này',

@@ -2387,6 +2387,7 @@ const nl: Record<string, string> = {
   'Your room · {n}': 'Je kamer · {n}',
   'Following {name}': 'Met {name}',
   'Wrong code': 'Verkeerde code',
+  'Their library, likes, history and sign-ins leave this PC. A copy of the library is kept for 30 days.': 'Bibliotheek, likes, geschiedenis en aanmeldingen verdwijnen van deze pc. Een kopie van de bibliotheek blijft 30 dagen bewaard.',
   'This room is full': 'Deze kamer is vol',
   'The code has 6 digits': 'De code heeft 6 cijfers',
   'No room on this network': 'Geen kamer op dit netwerk',

@@ -2387,6 +2387,7 @@ const id: Record<string, string> = {
   'Your room · {n}': 'Ruangmu · {n}',
   'Following {name}': 'Bersama {name}',
   'Wrong code': 'Kode salah',
+  'Their library, likes, history and sign-ins leave this PC. A copy of the library is kept for 30 days.': 'Pustaka, suka, riwayat, dan info masuknya dihapus dari PC ini. Salinan pustaka disimpan selama 30 hari.',
   'This room is full': 'Ruang ini sudah penuh',
   'The code has 6 digits': 'Kodenya 6 digit',
   'No room on this network': 'Tidak ada ruang di jaringan ini',

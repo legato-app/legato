@@ -273,7 +273,52 @@ impl Profiles {
         self.profiles.push(profile);
         Ok(&self.profiles[self.profiles.len() - 1])
     }
+
+    /// Takes a listed profile off the list, `code` its own when it has one. Never the first one, nor `open`, the one this
+    /// run uses: its library and web views are in use. The next launch goes to the first profile if it was the last.
+    pub fn remove(&mut self, id: &str, open: &str, code: Option<&str>) -> Result<Profile> {
+        ensure!(id != MAIN, "The first profile is never removed");
+        ensure!(id != open, "The open profile is never removed");
+        let profile = self.listed(id)?;
+        if let Some(kept) = &profile.code {
+            ensure!(code.is_some_and(|code| check_code(kept, code)), "Wrong code");
+        }
+        let place = self.profiles.iter().position(|profile| profile.id == id).context("No such profile")?;
+        if self.last == id {
+            self.last = MAIN.into();
+        }
+        Ok(self.profiles.remove(place))
+    }
 }
+
+/// What removing a profile deletes, once its library is copied. Only its own folders: never the app's own, the first
+/// profile's or another's.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Removal {
+    /// Copied before anything goes.
+    pub library: PathBuf,
+    /// `profiles/<id>` in the data folder and in the local one: one on Linux.
+    pub folders: Vec<PathBuf>,
+    /// Its keychain service: each known key in it is cleared (a keychain can't be listed).
+    pub keychain: String,
+    /// No other profile left: `shared.json` would be laid over the first one's settings again, stale.
+    pub drop_shared: bool,
+}
+
+impl Removal {
+    /// For `id`, as `ProfilePaths::of` places it; `left`: the profiles listed once it is gone.
+    pub fn of(id: &str, data_dir: &Path, local_data_dir: &Path, identifier: &str, left: usize) -> Result<Self> {
+        ensure!(id != MAIN, "The first profile is never removed");
+        let paths = ProfilePaths::of(id, data_dir, local_data_dir, identifier)?;
+        let mut folders = vec![paths.data.clone()];
+        let local = local_data_dir.join("profiles").join(id);
+        if !folders.contains(&local) {
+            folders.push(local);
+        }
+        Ok(Self { library: paths.library, folders, keychain: paths.keychain, drop_shared: left < 2 })
+    }
+}
+
 
 /// The profile a launch's arguments (the program's name first) ask for. None when they carry a `legato:` link: a link's
 /// text, which anyone may write, never picks whose data opens.
@@ -576,6 +621,37 @@ mod tests {
         assert_ne!(hash_code("0042").unwrap(), kept, "a salt of its own");
         for bad in ["", "123", "12345", "12a4", " 123", "١٢٣٤"] {
             assert!(hash_code(bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn a_profile_is_removed_but_never_the_first_nor_the_open_one() {
+        let mut profiles = Profiles::default();
+        let (sam, robin) = (profiles.add("Sam", DEFAULT_COLOR).unwrap().id.clone(), profiles.add("Robin", DEFAULT_COLOR).unwrap().id.clone());
+        profiles.set_code(&robin, None, Some("1234")).unwrap();
+        profiles.set_last(&sam).unwrap();
+        assert!(profiles.remove(MAIN, &sam, None).is_err() && profiles.remove(&sam, &sam, None).is_err() && profiles.remove(ID, MAIN, None).is_err());
+        // Its own code first.
+        assert!(profiles.remove(&robin, MAIN, None).is_err() && profiles.remove(&robin, MAIN, Some("4321")).is_err());
+        assert_eq!(profiles.remove(&robin, MAIN, Some("1234")).unwrap().name, "Robin");
+        assert_eq!(profiles.remove(&sam, MAIN, None).unwrap().name, "Sam");
+        assert_eq!((ids(&profiles), profiles.launch(None)), (vec![MAIN], MAIN));
+        let (again, _) = Profiles::read(Some(&profiles.to_json().unwrap()));
+        assert_eq!(again, profiles);
+        assert!(Profiles::read(Some("torn")).0.remove(ID, MAIN, None).is_err());
+    }
+
+    #[test]
+    fn a_removal_deletes_the_profiles_own_folders_only() {
+        let (data, local) = (Path::new("/data/app"), Path::new("/local/app"));
+        let removal = Removal::of(ID, data, local, "app", 2).unwrap();
+        assert_eq!(removal.folders, [data.join("profiles").join(ID), local.join("profiles").join(ID)]);
+        assert_eq!((removal.library, removal.keychain.as_str(), removal.drop_shared), (data.join("profiles").join(ID).join("library.db"), "app.p.0123456789abcdef", false));
+        // Linux: the two folders are one.
+        let removal = Removal::of(ID, data, data, "app", 1).unwrap();
+        assert_eq!((removal.folders, removal.drop_shared), (vec![data.join("profiles").join(ID)], true));
+        for id in [MAIN, "..", "../x", ""] {
+            assert!(Removal::of(id, data, local, "app", 1).is_err(), "{id}");
         }
     }
 }

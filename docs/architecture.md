@@ -68,7 +68,9 @@ src-tauri/              thin shell: commands, keychain, webview hooks, media pan
   (commands only: its background rounds still run). With several, the look, the sound, the local folders and the
   servers' accounts are shared (`shared.json`, `music_core::profile_share`, the newest value wins): the theme is one, so
   rearranging in any profile changes the others' look too. Each profile syncs apart (`docs/sync-mode.md` "Profiles").
-  Desktop only (a phone has the one profile); no command removes a profile yet.
+  Desktop only (a phone has the one profile). `profile_remove` takes off another one (never the first nor the open
+  one, its code asked): its library is copied to `profiles/removed/<id>.db` (kept 30 days), then its folders and the
+  keychain keys in `KNOWN_SECRET_KEYS` go, and `shared.json` with the last other profile.
 - `crates/plugins`: one QuickJS runtime each.
 - `ui/`: React 19 + Zustand + Tailwind v4.
 - Android: `src-tauri/gen/android` (`MainActivity.kt`, `PlaybackService.kt`).
