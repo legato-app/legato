@@ -43,7 +43,8 @@ export const LITE_CUTS = {
   streamingOverlay: { settings: ['Streaming overlay', 'Visualizer on the overlay'], starters: ['Streaming overlay'] },
   phoneRemote: { settings: ['Phone remote'], starters: ['Phone remote'] },
   listeningRooms: { pages: ['room'], menuItems: ['room'], starters: ['Listening rooms'] },
-  plugins: { pages: ['addons', 'pluginColumn'], starters: ['Plugins'] },
+  // A theme's code runs like a plugin: gone with them.
+  plugins: { pages: ['addons', 'pluginColumn'], settings: ['Let themes run code'], starters: ['Plugins'] },
   blindTest: { pages: ['blindTest'], menuItems: ['blindTest'], settings: ['Blind test'] },
   karaoke: { pages: ['karaoke'], shortcuts: ['karaoke'], menuItems: ['karaoke'] },
   livingRoom: { pages: ['tv', 'keyboard'], menuItems: ['tvHome'], settings: ['Living-room mode', 'TV home'], starters: ['Living room', 'TV home'] },

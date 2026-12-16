@@ -7,10 +7,11 @@ import { pickFile, saveFile } from '../../shared/files'
 import { coverImage } from '../../shared/art'
 import { msg, tr } from '../../shared/i18n/i18n'
 import { phoneApp } from '../../shared/platform'
-import { contrastReport, duplicateTheme, FITS, FONTS, isVideo, LOOK_KEYS, lookOf, MAX_THEME_CSS, paletteFrom, PALETTE_KEYS, pickTheme, PRESETS, RADII, sanitizeTheme, type Background, type JoinOptions, type Palette, type PaletteKey, type Theme } from '../../shared/theme/theme'
+import { contrastReport, duplicateTheme, FITS, FONTS, isVideo, LOOK_KEYS, lookOf, MAX_THEME_CSS, paletteFrom, PALETTE_KEYS, importedTheme, pickTheme, PRESETS, RADII, sanitizeTheme, type Background, type JoinOptions, type Palette, type PaletteKey, type Theme } from '../../shared/theme/theme'
 import { LAYOUT_API } from '../../shared/theme/layout'
 import { joinThemes } from './themeJoin'
 import { askAboutLayout } from './themeLayoutImport'
+import { reviewThemeCode } from './themeCode'
 import { askChoice } from '../../shared/ui/Ask'
 import { Button } from '../../shared/ui/Button'
 import { Led, RoundButton, Segmented, Toggle, barFill } from '../../shared/ui/controls'
@@ -334,27 +335,27 @@ export function ThemeStudio() {
   const [editing, setEditing] = useState<string>()
   const [pasting, setPasting] = useState(false)
   const [paste, setPaste] = useState('')
-  const [bad, setBad] = useState(false)
+  const [bad, setBad] = useState('')
   const system: Theme = { ...current('system'), name: tr('System') }
   // The theme joins (from outside: the same one already there is picked) and opens in the editor. False: the list is full.
   const add = (t: Theme, options?: JoinOptions) => {
     const joined = joinThemes(t, options)
     if (joined) setEditing(joined.theme.id)
-    return !!joined
+    return joined
   }
-  // A theme from outside: asked first when it rearranges the app. True: added.
+  // A theme from outside: asked first when it rearranges the app, its code reviewed once it is on screen. True: added.
   const addImported = async (t: Theme) => {
     const accepted = await askAboutLayout(t)
-    return !!accepted && add(accepted)
+    const joined = accepted && add(accepted)
+    if (joined) await reviewThemeCode(joined.theme)
+    return !!joined
   }
   const fresh = (t: Partial<Theme>) => sanitizeTheme({ ...current(), ...t, id: undefined })
   const importFile = async () => {
     const file = await pickFile({ filters: [{ name: 'Legato theme', extensions: ['theme', 'ltheme', 'json'] }] }).catch((e) => void notifyError(e))
     if (!file) return
     try {
-      const t = sanitizeTheme({ ...((await api.importTheme(file)) as object), id: undefined })
-      if (!t) throw new Error(tr('Invalid theme: all 13 colors are needed, as #RRGGBB.'))
-      await addImported(t)
+      await addImported(importedTheme(await api.importTheme(file)))
     } catch (e) {
       notifyError(e)
     }
@@ -453,20 +454,19 @@ export function ThemeStudio() {
       </div>
       {pasting && (
         <div className="flex flex-col gap-2">
-          <textarea value={paste} onChange={(e) => (setPaste(e.target.value), setBad(false))} rows={5} placeholder={tr('Paste the contents of a .theme file here')} className="rounded-lg border border-line bg-raised p-3 font-mono text-[0.6875rem]" />
+          <textarea value={paste} onChange={(e) => (setPaste(e.target.value), setBad(''))} rows={5} placeholder={tr('Paste the contents of a .theme file here')} className="rounded-lg border border-line bg-raised p-3 font-mono text-[0.6875rem]" />
           <div className="flex items-center gap-3">
             <Button
               disabled={!paste.trim()}
               onClick={() => {
-                let theme: Theme | null = null
+                let theme: Theme
                 try {
                   // Pasted text: no picture (only files carry one).
-                  const raw = JSON.parse(paste)
-                  theme = sanitizeTheme({ ...raw, id: undefined, background: undefined })
-                } catch {
-                  theme = null
+                  const raw: unknown = JSON.parse(paste)
+                  theme = importedTheme(raw && typeof raw === 'object' ? { ...raw, background: undefined } : raw)
+                } catch (error) {
+                  return setBad(error instanceof SyntaxError ? tr('Invalid theme: all 13 colors are needed, as #RRGGBB.') : String((error as Error).message))
                 }
-                if (!theme) return setBad(true)
                 // Canceled: the text stays.
                 void addImported(theme).then((added) => {
                   if (!added) return
@@ -477,7 +477,7 @@ export function ThemeStudio() {
             >
               {tr('Add')}
             </Button>
-            {bad && <span className="text-xs text-danger">{tr('Invalid theme: all 13 colors are needed, as #RRGGBB.')}</span>}
+            {bad && <span className="text-xs text-danger">{bad}</span>}
           </div>
         </div>
       )}

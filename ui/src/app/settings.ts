@@ -4,7 +4,7 @@ import { create } from 'zustand'
 import { api } from '../shared/api'
 import { coverImage } from '../shared/art'
 import { BRAND_GUARD } from '../shared/css'
-import { cssVars, DEFAULTS, isVideo, resolveTheme, sanitize, withKeptScripts, type Settings, type SystemAccent, type Theme } from '../shared/theme/theme'
+import { cssVars, DEFAULTS, isVideo, resolveTheme, sanitize, themeWithNewCode, withKeptScripts, type Settings, type SystemAccent, type Theme } from '../shared/theme/theme'
 import { useCoverLayouts } from '../features/library/coverLayouts'
 import { effectiveFade } from '../features/player/fade'
 import { usePlayer } from '../features/player/store'
@@ -188,7 +188,8 @@ export const useSettings = create<SettingsState>((set, get) => ({
 
   async reload() {
     clearTimeout(saveTimer)
-    const held = get().settings.customThemes
+    const before = get().settings
+    const held = before.customThemes
     await whenSettingsRead(api.loadSettings, async (arrived) => {
       const customThemes = withKeptScripts(arrived.customThemes, held)
       const restored = customThemes !== arrived.customThemes
@@ -196,6 +197,9 @@ export const useSettings = create<SettingsState>((set, get) => ({
       set({ settings: s, read: true })
       apply(s)
       sorts(s)
+      // A theme whose code this PC hasn't seen: said in a message, reviewed on demand (loaded only then).
+      const withCode = themeWithNewCode(before, s)
+      if (withCode) void import('../features/settings/themeCode').then(({ reviewThemeCode }) => reviewThemeCode(withCode, 'arrived')).catch(() => {})
       // The rows beside the interface settings that a sync brings with them.
       void useCoverLayouts.getState().load()
       // Saved without update's pause, so the script travels back to the other PCs: quitting meanwhile would lose it.

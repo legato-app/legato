@@ -6,8 +6,10 @@
 use crate::manifest::{Manifest, id_ok};
 use crate::perms::Permission;
 use anyhow::{Context, Result, bail, ensure};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
 
 /// The theme code API this app offers. A script asks for one; a newer one's code doesn't run (the theme's colours, CSS
 /// and layout still apply).
@@ -58,6 +60,17 @@ impl ThemeScript {
         Ok(Self { api: api as u32, code: code.to_string(), permissions })
     }
 
+    /// What the user approves, and nothing else: the API, the permissions sorted, the code. The JSON's own text (key
+    /// order, spaces, keys this version passes over) changes nothing, so a sync or a round trip keeps the approval.
+    pub fn fingerprint(&self) -> String {
+        let mut permissions: Vec<String> = self.permissions.iter().map(Permission::as_string).collect();
+        permissions.sort();
+        let mut hash = Sha256::new();
+        hash.update(format!("{}\n{}\n", self.api, permissions.join(" ")));
+        hash.update(self.code.as_bytes());
+        hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect()
+    }
+
     /// What the runtime knows it as, in a plugin's place: its id, the theme's name, what it asks for.
     pub fn manifest(&self, theme_id: &str, name: &str) -> Manifest {
         Manifest {
@@ -86,6 +99,107 @@ pub fn plugin_id(theme_id: &str) -> String {
     }
     let hash: String = Sha256::digest(theme_id.as_bytes()).iter().take(16).map(|byte| format!("{byte:02x}")).collect();
     format!("{ID_PREFIX}h.{hash}")
+}
+
+/// The file of what this PC's user allowed to run, in the app's data folder, beside the profiles: every profile shares
+/// it, and it never syncs or travels in a backup (a theme arriving from another PC is reviewed here again).
+pub const APPROVALS_FILE: &str = "theme-code.json";
+
+/// The theme code this PC's user allowed: per code id (`plugin_id`), the fingerprint they approved. A theme whose code
+/// changed since asks again.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Approvals(BTreeMap<String, String>);
+
+impl Approvals {
+    /// The file's text; none, or one that can't be read, allows nothing (the user is asked again).
+    pub fn read(text: Option<&str>) -> Self {
+        text.and_then(|text| serde_json::from_str(text).ok()).unwrap_or_default()
+    }
+
+    pub fn text(&self) -> String {
+        serde_json::to_string_pretty(self).expect("a map of texts")
+    }
+
+    pub fn allows(&self, id: &str, fingerprint: &str) -> bool {
+        self.0.get(id).is_some_and(|approved| approved == fingerprint)
+    }
+
+    pub fn allow(&mut self, id: &str, fingerprint: String) {
+        self.0.insert(id.to_string(), fingerprint);
+    }
+
+    /// True when there was something to forget.
+    pub fn forget(&mut self, id: &str) -> bool {
+        self.0.remove(id).is_some()
+    }
+}
+
+/// Why no theme runs code for this whole launch.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum SafeStart {
+    /// Shift was held as the app started.
+    ShiftHeld,
+    /// The last run ended without closing: a crash maybe, so nothing that could have caused it runs.
+    LastRunUnclosed,
+}
+
+impl SafeStart {
+    pub fn of(shift_held: bool, last_run_unclosed: bool) -> Option<Self> {
+        if shift_held {
+            Some(Self::ShiftHeld)
+        } else if last_run_unclosed {
+            Some(Self::LastRunUnclosed)
+        } else {
+            None
+        }
+    }
+}
+
+/// Where a theme's code stands on this PC.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename = "ThemeCodeStatus")]
+pub enum CodeStatus {
+    /// The user allowed this very code: it may run.
+    Allowed,
+    /// Not reviewed here yet, or changed since: the user is asked.
+    Pending,
+    /// It needs a newer Legato: it never runs here, nothing to ask.
+    Newer,
+    /// Something in it isn't right (a permission no theme may have): it never runs.
+    Refused,
+}
+
+/// A theme's code as the review shows it.
+#[derive(Debug, Clone, PartialEq, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename = "ThemeCodeReview")]
+pub struct Review {
+    pub status: CodeStatus,
+    /// What it asks for, as the plugins' permissions are written.
+    pub permissions: Vec<String>,
+    /// Why it is refused or needs a newer Legato.
+    pub problem: Option<String>,
+    /// Allowed or not, none runs during this launch.
+    pub safe_start: Option<SafeStart>,
+}
+
+/// Where the code of the theme `theme_id` stands against what this PC allowed.
+pub fn review(theme_id: &str, script: &Value, approvals: &Approvals, safe_start: Option<SafeStart>) -> Review {
+    match ThemeScript::parse(script) {
+        Ok(read) => Review {
+            status: if approvals.allows(&plugin_id(theme_id), &read.fingerprint()) { CodeStatus::Allowed } else { CodeStatus::Pending },
+            permissions: read.permissions.iter().map(Permission::as_string).collect(),
+            problem: None,
+            safe_start,
+        },
+        Err(problem) => {
+            let newer = script.get("api").and_then(Value::as_u64).is_some_and(|api| api > u64::from(THEME_API));
+            Review { status: if newer { CodeStatus::Newer } else { CodeStatus::Refused }, permissions: Vec::new(), problem: Some(format!("{problem:#}")), safe_start }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -155,5 +269,56 @@ mod tests {
         let read = ThemeScript::parse(&script(json!({ "permissions": ["visualizer"] }))).unwrap();
         let manifest = read.manifest("custom-night", "Night");
         assert_eq!((manifest.id.as_str(), manifest.permissions()), ("theme.custom-night", vec![Permission::Visualizer]));
+    }
+
+    #[test]
+    fn the_fingerprint_is_what_the_user_approves() {
+        let base = ThemeScript::parse(&script(json!({ "permissions": ["player:read", "lyrics:read"] }))).unwrap().fingerprint();
+        // The same code, its permissions in another order, an unknown key: the same.
+        let same = ThemeScript::parse(&script(json!({ "permissions": ["lyrics:read", "player:read"], "notes": "hi" }))).unwrap();
+        assert_eq!(same.fingerprint(), base);
+        assert_eq!(base.len(), 64);
+        for changed in [json!({ "permissions": ["player:read"] }), json!({ "permissions": ["player:read", "lyrics:read"], "code": "theme.vars({})" })] {
+            assert_ne!(ThemeScript::parse(&script(changed)).unwrap().fingerprint(), base);
+        }
+    }
+
+    #[test]
+    fn approvals_are_kept_per_code_and_read_back() {
+        let mut approvals = Approvals::read(None);
+        assert!(!approvals.allows("theme.custom-a", "f1"));
+        approvals.allow("theme.custom-a", "f1".into());
+        let read = Approvals::read(Some(&approvals.text()));
+        assert!(read.allows("theme.custom-a", "f1") && !read.allows("theme.custom-a", "f2") && !read.allows("theme.custom-b", "f1"));
+        assert_eq!(read, approvals);
+        // A damaged file allows nothing.
+        for damaged in ["", "{", "[1]", "{\"theme.custom-a\": 3}"] {
+            assert_eq!(Approvals::read(Some(damaged)), Approvals::default(), "{damaged}");
+        }
+        assert!(approvals.forget("theme.custom-a") && !approvals.forget("theme.custom-a"));
+    }
+
+    #[test]
+    fn a_review_says_where_the_code_stands() {
+        let block = script(json!({ "permissions": ["player:read"] }));
+        let mut approvals = Approvals::default();
+        let pending = review("custom-a", &block, &approvals, None);
+        assert_eq!((pending.status, pending.permissions.as_slice(), pending.problem), (CodeStatus::Pending, ["player:read".to_string()].as_slice(), None));
+        approvals.allow("theme.custom-a", ThemeScript::parse(&block).unwrap().fingerprint());
+        assert_eq!(review("custom-a", &block, &approvals, None).status, CodeStatus::Allowed);
+        // Another theme with the same code, or this one's code changed: asked again.
+        assert_eq!(review("custom-b", &block, &approvals, None).status, CodeStatus::Pending);
+        assert_eq!(review("custom-a", &script(json!({ "code": "x" })), &approvals, None).status, CodeStatus::Pending);
+        assert_eq!(review("custom-a", &block, &approvals, Some(SafeStart::ShiftHeld)).safe_start, Some(SafeStart::ShiftHeld));
+        let newer = review("custom-a", &script(json!({ "api": 2 })), &approvals, None);
+        assert!(newer.status == CodeStatus::Newer && newer.problem.unwrap().contains("newer version"));
+        assert_eq!(review("custom-a", &script(json!({ "permissions": ["network:*"] })), &approvals, None).status, CodeStatus::Refused);
+    }
+
+    #[test]
+    fn a_safe_start_says_why() {
+        assert_eq!(SafeStart::of(false, false), None);
+        assert_eq!(SafeStart::of(true, true), Some(SafeStart::ShiftHeld));
+        assert_eq!(SafeStart::of(false, true), Some(SafeStart::LastRunUnclosed));
     }
 }
