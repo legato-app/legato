@@ -736,7 +736,7 @@ classic mini player stay off by default; the web share link stays the default; p
 Noted from their message, nothing built or checked yet. After the answers above, or later, by the plan's priorities.
 Where a line says "reading", the owner hasn't confirmed it.
 
-- [ ] `M` Remixes shared outside the app: a small file of ours, `.lmix` (or close, the owner's call), and its compact
+- [x] `M` Remixes shared outside the app: a small file of ours, `.lmix` (or close, the owner's call), and its compact
       link. It holds the song's YouTube link and the mix's Live Editor presets, never the audio (no mp3: Fixed
       limits, no download). Dropped on Legato, the song plays with the Live Editor open on those presets.
       A mix of a local file is the one case where the file carries audio (the owner's word, 2026-11-11): the mp3
@@ -762,6 +762,11 @@ Where a line says "reading", the owner hasn't confirmed it.
       double-click (app closed and open), uninstall. Still open: the local file that carries audio (the owner's call).
       2026-11-28, Linux (Linux slice 5, `025ca068`): a MIME type of ours, installed by the .deb and written by the AppImage;
       the Lite has its own entry. Untried: a double-click on a real Linux desktop.
+      2026-12-16, the local-file form that carries audio: `.lmix` version 2 ([docs/lmix.md](../lmix.md)): a library song
+      playing from its file is shared with its own audio (50 MB at most, kind told by its bytes), after a box saying it is
+      the user's responsibility; opened, the audio is copied to the cache and plays with the editor on its settings.
+      Decided alone (the owner's open questions, autonomous run): a box each time, 50 MB, a personal server's song not
+      local, the YouTube form still version 1. Untried in the app.
 - [ ] `M` Optional sign-in with Discord, for a profile (the owner will make a Discord bot anyway). Never required.
       First use: the share page shows who shared a playlist, their profile carried in the link so it can't be faked
       (the owner's word: encrypted in the link). Open before building: encryption alone doesn't stop a fake, a

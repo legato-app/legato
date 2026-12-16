@@ -33,6 +33,7 @@ import { primaryArtist } from './library/filter'
 import { isFull, viaLabel, vias } from './player/sources'
 import { bypass, deletePreset, deleteVersion, playVersion, presetEffects, reset, setEffects, useEditor } from './editor/editor'
 import { PRACTICE, practiceNow, practicePatch } from './editor/practice'
+import { mixSong } from './editor/mixSong'
 import { loadPlugins, pluginCommands, runCommand } from './plugins/host'
 import { canPlay, isRemote, nowTrack, remoteTrack, usePlayer } from './player/store'
 import { startAutoDj } from './player/autoDj'
@@ -858,7 +859,7 @@ export function playerMenu({ controls = true }: { controls?: boolean } = {}): Me
     tag('room', roomItem()),
     { id: 'liveEditor', label: tr('Live Editor'), icon: <SlidersHorizontal size={16} />, onSelect: () => (useSettings.getState().update({ editor: true }), setFull(true)) },
     // The mix now in the editor (a version playing included), shared from the player's own menu too.
-    video && { id: 'shareMix', label: tr('Share this mix as a file…'), icon: <ShareNetwork size={16} />, onSelect: () => void import('./editor/remixFile').then((m) => m.exportRemix()) },
+    mixSong(now) && { id: 'shareMix', label: tr('Share this mix as a file…'), icon: <ShareNetwork size={16} />, onSelect: () => void import('./editor/remixFile').then((m) => m.exportRemix()) },
     video && { id: 'copyMixLink', label: tr('Copy this mix’s link'), icon: <Link size={16} />, onSelect: () => void import('./editor/remixFile').then((m) => m.copyRemixLink()) },
     tag('chapters', chaptersMenu()),
     useSettings.getState().settings.castSpeakers && { id: 'cast', label: tr('Cast to speakers…'), icon: <SpeakerHifi size={16} />, onSelect: openCast },
@@ -1055,7 +1056,7 @@ export function editorMenu(hide: () => void): MenuEntry[] {
   return [
     { label: tr('Hear the changes'), checked: effects.on, onSelect: () => bypass(!effects.on) },
     { label: tr('Reset all'), icon: <ArrowCounterClockwise size={16} />, onSelect: reset },
-    { label: tr('Share this mix as a file…'), icon: <ShareNetwork size={16} />, disabled: !player().now?.youtubeId, onSelect: () => void import('./editor/remixFile').then((m) => m.exportRemix()) },
+    { label: tr('Share this mix as a file…'), icon: <ShareNetwork size={16} />, disabled: !mixSong(player().now), onSelect: () => void import('./editor/remixFile').then((m) => m.exportRemix()) },
     { label: tr('Copy this mix’s link'), icon: <Link size={16} />, disabled: !player().now?.youtubeId, onSelect: () => void import('./editor/remixFile').then((m) => m.copyRemixLink()) },
     '-',
     { label: tr('Hide the Live Editor'), icon: <EyeSlash size={16} />, onSelect: hide },
@@ -1068,7 +1069,7 @@ export function editVersionMenu(v: Edit, rename: () => void): MenuEntry[] {
     { label: tr('Play with this song'), icon: <Play size={16} />, checked: v.active, onSelect: () => playVersion(v.id).catch(notifyError) },
     { label: tr('Rename'), icon: <PencilSimple size={16} />, onSelect: rename },
     // This version's settings, not the ones in the editor now (a YouTube song only).
-    { label: tr('Share this mix as a file…'), icon: <ShareNetwork size={16} />, disabled: !player().now?.youtubeId, onSelect: () => void import('./editor/remixFile').then((m) => m.exportRemix(presetEffects(v))) },
+    { label: tr('Share this mix as a file…'), icon: <ShareNetwork size={16} />, disabled: !mixSong(player().now), onSelect: () => void import('./editor/remixFile').then((m) => m.exportRemix(presetEffects(v))) },
     { label: tr('Copy this mix’s link'), icon: <Link size={16} />, disabled: !player().now?.youtubeId, onSelect: () => void import('./editor/remixFile').then((m) => m.copyRemixLink(presetEffects(v))) },
     '-',
     { label: tr('Delete'), icon: <Trash size={16} />, danger: true, onSelect: () => deleteVersion(v.id).catch(notifyError) },
