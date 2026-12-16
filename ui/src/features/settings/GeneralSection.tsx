@@ -14,7 +14,7 @@ import { useProfileDialog } from '../profiles/ProfileViews'
 import { labelOf } from './catalog'
 import { msg, tr } from '../../shared/i18n/i18n'
 import { useDesktopSupport } from '../../shared/desktopSupport'
-import { linuxApp, phoneApp } from '../../shared/platform'
+import { phoneApp } from '../../shared/platform'
 import { LanguagePicker } from './LanguagePicker'
 import { ask } from '../../shared/ui/Ask'
 import { notifyError } from '../../app/notifyError'
@@ -37,7 +37,7 @@ function OpenAtStartup() {
     })
   }
   return (
-    <Row label={msg('Open at startup')} sub={linuxApp ? tr('Opens when you sign in to this computer') : tr('Opens when you sign in to Windows. Also in Task Manager › Startup apps')}>
+    <Row label={msg('Open at startup')}>
       <Toggle label={tr('Open at startup')} checked={on} onChange={change} />
     </Row>
   )
@@ -215,11 +215,11 @@ export function GeneralSection() {
           <Row setting={desktop.tray ? 'closeToTray' : undefined} label={msg('Keep running in the notification area')} sub={!desktop.tray ? tr('This desktop shows no tray icons: closing the window quits Legato') : s.closeToTray ? tr('Closing the window keeps the music going; Quit from the icon’s menu') : tr('Closing the window quits the app')}>
             {desktop.tray && <SettingToggle setting="closeToTray" label="Keep running in the notification area" />}
           </Row>
-          <Row setting="pipOnMinimize" label={msg('Picture-in-picture on minimize')} sub={tr('Minimizing while a song plays opens picture in picture, a small player above the other windows; its button brings the full window back')} toggle />
+          <Row setting="pipOnMinimize" label={msg('Picture-in-picture on minimize')} toggle />
           <Row setting="pipClassic" label={msg('Classic mini player')} sub={tr('Picture in picture as a slim strip, the old-school way: a scrolling title, the time, every control; a YouTube video stays beside it')} toggle />
-          <Row setting="reopen" label={msg('Reopen where you left off')} sub={tr('Same screen as when the app closed, Now Playing open if it was')} toggle />
-          <Row setting="resume" label={msg('Resume playback on launch')} sub={tr('The last song picks up where it stopped, with its queue, when the app opens')} toggle />
-          <Row label={msg('Open on')} sub={s.reopen ? tr('Used when “Reopen where you left off” is off (above)') : tr('Screen shown when the app starts')}>
+          <Row setting="reopen" label={msg('Reopen where you left off')} toggle />
+          <Row setting="resume" label={msg('Resume playback on launch')} toggle />
+          <Row label={msg('Open on')} sub={s.reopen ? tr('Used when “Reopen where you left off” is off (above)') : undefined}>
             <Segmented label={tr('Open on')} value={s.startView} onChange={(startView) => update({ startView })} options={[{ value: 'home', label: tr('Home') }, { value: 'songs', label: tr('Songs') }, { value: 'mixes', label: tr('Mixes') }, { value: 'albums', label: tr('Albums') }, { value: 'artists', label: tr('Artists') }]} />
           </Row>
         </div>
@@ -266,7 +266,7 @@ export function GeneralSection() {
       </Group>
       <Group title={msg('Notifications')}>
         <div className="rounded-xl border border-line bg-raised">
-          <Row setting="toastPlace" label={msg('Notification position')} sub={tr('Where the short messages show (song added, liked, errors…)')}>
+          <Row setting="toastPlace" label={msg('Notification position')}>
             <Segmented label={tr('Notification position')} value={s.toastPlace} onChange={(toastPlace) => update({ toastPlace })} options={[{ value: 'bottom', label: tr('Bottom') }, { value: 'bottomRight', label: tr('Bottom right') }, { value: 'top', label: tr('Top') }, { value: 'topRight', label: tr('Top right') }]} />
           </Row>
           <Row setting="toastShow" label={msg('Which notifications')} sub={tr('Important: errors, and the ones with a button (Undo, Open…)')}>
