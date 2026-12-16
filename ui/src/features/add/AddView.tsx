@@ -54,7 +54,6 @@ function SearchHero() {
         </Button>
       </form>
       <div className="flex flex-col gap-2 px-5 text-xs text-ink-2">
-        <p className="text-[0.8125rem]">{tr('Search for a track: it’s added to your library, with its YouTube version when one exists.')}</p>
         {/* The phone: the sources are the results' chips; this list stays on the desktop. */}
         <ul aria-label={tr('Search sources')} className="flex flex-wrap gap-x-4 gap-y-1.5 phone:hidden">
           {sources.map((s) => (
@@ -65,9 +64,9 @@ function SearchHero() {
         </ul>
         <p className="flex items-center gap-2">
           <ClipboardText size={15} className="shrink-0" />
-          <span>
-            <span className="font-medium text-ink">{tr('Paste a YouTube or SoundCloud link')}</span> {phoneApp ? tr('in the search box: the track is added right away.') : tr('anywhere (Ctrl+V): the track is added right away.')}
-          </span>
+          <span className="font-medium text-ink">{tr('Paste a YouTube or SoundCloud link')}</span>
+          {/* Dec 2026, less text: the key says where (anywhere on the PC); the phone pastes in the search box. */}
+          {!phoneApp && <kbd className="rounded border border-line px-1.5 font-sans text-[0.6875rem] text-ink-2">Ctrl+V</kbd>}
         </p>
       </div>
     </section>
@@ -83,7 +82,7 @@ function ImportCode() {
   const [busy, setBusy] = useState(false)
   const digits = /^\d{3}\s?\d{3}$/.test(text.trim())
   return (
-    <Card icon={QrCode} title={tr('Import a shared playlist')} sub={busy ? tr('Looking for the sender on this network…') : phoneApp ? tr('Paste a legato:// link or type a 6-digit code from a nearby Legato.') : tr('Paste a legato:// link, type a 6-digit code from a nearby Legato, or drop a QR screenshot on the window.')}>
+    <Card icon={QrCode} title={tr('Import a shared playlist')} sub={busy ? tr('Looking for the sender on this network…') : undefined}>
       <form
         onSubmit={async (e) => {
           e.preventDefault()
@@ -142,7 +141,7 @@ function ImportList() {
     if (file) void run(file)
   }
   return (
-    <Card icon={ListPlus} title={tr('Import a list of songs')} sub={tr('One song per line from SoundCloud, Deezer or anywhere, or an M3U / XSPF playlist file. Songs not in your library are found on YouTube.')}>
+    <Card icon={ListPlus} title={tr('Import a list of songs')}>
       <span className="mt-auto flex flex-wrap gap-2">
         <Button disabled={busy} onClick={() => setShown(true)}>
           {busy ? tr('Importing…') : tr('Paste a list')}
@@ -196,7 +195,7 @@ export function AddFolder() {
     if (typeof dir === 'string' && !folders.includes(dir)) await watch([dir])
   }
   return (
-    <Card icon={FolderPlus} title={tr('Add a music folder')} sub={tr('MP3, FLAC, WAV, OGG, M4A. Linked to your YouTube and Spotify tracks and played first, gapless.')}>
+    <Card icon={FolderPlus} title={tr('Add a music folder')}>
       {folders.length > 0 && (
         <p title={folders.join('\n')} className="truncate text-xs text-ink-3">
           {folders.map((f) => f.split(/[\\/]/).filter(Boolean).at(-1)).join(' · ')}
@@ -227,7 +226,7 @@ export function PhoneMusic() {
     if (phone) await run(() => (folders.length ? api.rescanLocal() : api.setLocalFolders(phone)))
   }
   return (
-    <Card icon={DeviceMobile} title={tr('Music on this phone')} sub={tr('MP3, FLAC, WAV, OGG, M4A in your Music and Download folders. Linked to your YouTube and Spotify tracks and played first, gapless.')}>
+    <Card icon={DeviceMobile} title={tr('Music on this phone')}>
       {problem ? (
         <PhoneProblemNote problem={problem} />
       ) : (
@@ -254,7 +253,7 @@ export function AddView() {
   const onFound = (t: Track) => useStore.getState().searchFor(`${t.artist} ${t.title}`, t)
   return (
     <>
-      <PageHeader kicker={tr('Add · YouTube, YouTube Music, Apple Music and your files')} title={tr('Add music')} />
+      <PageHeader title={tr('Add music')} />
       <div className="-mx-2 flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto px-2 pb-6 phone:gap-6">
         <SearchHero />
         <div className="stagger grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 phone:grid-cols-1 phone:gap-3">
