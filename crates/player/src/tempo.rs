@@ -4,8 +4,6 @@
 //! rhythmic, or too short, gets no answer rather than a wrong one.
 
 use anyhow::Result;
-use rodio::{Decoder, Source};
-use std::fs::File;
 use std::path::Path;
 
 /// Onset curve resolution.
@@ -63,8 +61,7 @@ pub fn estimate(samples: impl Iterator<Item = f32>, channels: usize, rate: u32) 
 
 /// The tempo of a file on disk (its first 90 seconds are decoded).
 pub fn detect(path: &Path) -> Result<Option<u32>> {
-    let src = Decoder::try_from(File::open(path)?)?;
-    let (channels, rate) = (src.channels().get() as usize, src.sample_rate().get());
+    let (src, channels, rate) = crate::decode_file(path)?;
     Ok(estimate(src, channels, rate))
 }
 

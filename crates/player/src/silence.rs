@@ -3,8 +3,6 @@
 //! front end as the song's early end (`ends.ts`, as for YouTube).
 
 use anyhow::Result;
-use rodio::{Decoder, Source};
-use std::fs::File;
 use std::path::Path;
 
 /// -60 dBFS as an RMS amplitude.
@@ -58,8 +56,7 @@ pub fn scan(samples: impl Iterator<Item = f32>, channels: usize, rate: u32, firs
 }
 
 fn decode(path: &Path, first_only: bool) -> Result<Trim> {
-    let src = Decoder::try_from(File::open(path)?)?;
-    let (channels, rate) = (src.channels().get() as usize, src.sample_rate().get());
+    let (src, channels, rate) = crate::decode_file(path)?;
     if first_only {
         let cap = (rate as u64 * LEAD_SCAN_MS / 1000) as usize * channels;
         return Ok(scan(src.take(cap), channels, rate, true));
