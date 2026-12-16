@@ -53,6 +53,10 @@ message, and download the debug AppImage from that run's artifacts (kept 7 days)
 last until it closes. An AppImage updates itself; a .deb or .rpm only says a new version is out. Details:
 [docs/development.md](docs/development.md).
 
+On a Mac (Apple silicon), the same with `[macos trial]`: the artifact holds a debug `.dmg`. It is not signed by an Apple
+developer account, so macOS blocks the first launch: drag Legato to Applications, open it once, then System Settings ›
+Privacy & Security › Open Anyway (or `xattr -dr com.apple.quarantine /Applications/Legato.app` in Terminal).
+
 ## Website
 
 `site/`: Next.js exported to plain files, deployed to GitHub Pages by `.github/workflows/pages.yml` when master's

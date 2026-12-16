@@ -901,6 +901,10 @@ copies, downloads for offline), their accounts, limits and paid plan.
 - [ ] `L` 19. A macOS build, unsigned first as Liner's (signing: the owner's Apple Developer Program): WKWebView, Now
       Playing, the menu bar. Built by GitHub's Actions on a macOS runner (the owner's word, 2026-11-07). Features › High's
       macOS and Linux line takes it; Linux is the `L` line "Linux for both versions" below (the former item 18, folded in 2026-11-27).
+      2026-12-16: an unsigned trial, `.github/workflows/macos-trial.yml` (`[macos trial]` in a `platforms` push): a debug
+      `.dmg`, Apple silicon, ad-hoc signed, guest identifier `app.legato.desktop.mactrial`. Never opened on a Mac. Next:
+      the owner (or a tester) opens it and notes what breaks (the embed in WKWebView, `live.js`, the Google sign-in,
+      the keychain, the custom title bar); then Now Playing and the menu bar; signing waits for the Apple account.
 
 ### Platforms (milestone 3, user's ask 2026-10-31)
 
