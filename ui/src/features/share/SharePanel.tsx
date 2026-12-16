@@ -35,7 +35,6 @@ function Together({ id, onClose }: { id: number; onClose: () => void }) {
       <p className="flex items-center gap-2 text-xs font-semibold">
         <UsersThree size={16} className="text-ink-2" /> {tr('Listen together')}
       </p>
-      <p className="text-xs text-ink-2">{tr('Play it here in a room: friends on the same network follow it, each from their own source.')}</p>
       <Button variant="ghost" className="w-fit" disabled={busy} onClick={() => void go()}>
         {hosting ? tr('Play it in your room') : tr('Start a room with it')}
       </Button>

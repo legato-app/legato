@@ -38,7 +38,7 @@ function LinkCard({ onLeave }: { onLeave?: () => void }) {
   const link = text.trim()
   const kind = linkKind(link)
   return (
-    <Card icon={LinkSimple} title={tr('Paste a link')} sub={tr('A public playlist or album from Spotify, Deezer or Apple Music comes in whole; a YouTube or SoundCloud link adds its song.')}>
+    <Card icon={LinkSimple} title={tr('Paste a link')}>
       <form
         onSubmit={(e) => {
           e.preventDefault()
