@@ -114,6 +114,15 @@ pub async fn theme_code_running(app: AppHandle) -> Option<String> {
     crate::plugins::theme_code_running(&app)
 }
 
+/// What the app tells the theme's code (what plays, the page, the window…). Visualizer frames go as a plugin's
+/// (`plugin_frame`). Sync, like `plugin_event`: events keep the order the interface sent them in.
+#[tauri::command]
+pub fn theme_code_event(app: AppHandle, name: String, payload: Value) {
+    if name != "visualizer" && music_plugins::perms::THEME_EVENTS.iter().any(|(event, _)| *event == name) {
+        crate::plugins::theme_event(&app, &name, payload);
+    }
+}
+
 /// A `storage.*` call of the theme's code `id`, on its own file.
 pub fn storage(app: &AppHandle, id: &str, method: &str, args: &Value) -> Result<Value, String> {
     let folder = crate::profile::root(app).map_err(err)?.join(STORAGE_DIR);

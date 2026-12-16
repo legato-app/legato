@@ -52,7 +52,7 @@ changes; older versions are in git. Updated 2026-12-06.
   known problem for Betas (the owner, 2026-12-01).
 - **Android**: "back in the app" has only its measurement (Kotlin not compiled); the Legato Trial test app builds
   beside the real one; the Android 17 local-network permission is asked as sync starts. None tried on a phone.
-- **Profiles**: slices 1 to 6 and removal (branch `platforms`), only Main used until a second profile exists; the Figma pages are left. **Theme code**: slices 1 to 4 (the code runs: CSS, variables, classes, layout), never tried in the app.
+- **Profiles**: slices 1 to 6 and removal (branch `platforms`), only Main used until a second profile exists; the Figma pages are left. **Theme code**: slices 1 to 5 (the code runs: CSS, variables, classes, layout; it hears the app's events), never tried in the app.
 - **Dependencies**: the Tauri npm packages stay on 2.12, the minor of the Rust crate (`package.json`). notify, zbus
   and windows stay for a move by hand. mdns-sd 0.22 fails at start when no network socket binds: the devices page
   shows it.
@@ -70,7 +70,7 @@ changes; older versions are in git. Updated 2026-12-06.
    lines that say "not tried" stay until the owner tries them or says to drop them.
 7. **The next Beta**: count the lines ticked since v1.2.963 (workflow.md, Push: 30 points). The push needs the
    owner's word, each time.
-8. **macOS** (branch `macos`, brief in the private notes; no Mac). **Theme code** slices 5 and up: plan-v2.
+8. **macOS** (branch `macos`, brief in the private notes; no Mac). **Theme code** slices 6 and up: plan-v2.
 
 The code-quality line of plan-v2 stays open as the owner's standing ask: audit again after the next big feature.
 
@@ -102,7 +102,7 @@ The code-quality line of plan-v2 stays open as the owner's standing ask: audit a
 - plan-v2 "Eight calls" wording in the profiles text.
 - Profiles: `defaultsVersion` is shared; each save rereads `profiles.json` and rewrites `shared.json`.
 - The width edge's keyboard (`ac319561`): arrow keys only, Alt ignored, Delete resets the width.
-- Theme code: `player.state` must give a theme a cleaned model; the `"log"` entry of `THEME_METHODS` is never used.
+- Theme code: the `"log"` entry of `THEME_METHODS` is never used.
 - Theme code: a small window between the sync write and `reload()` closes only with a per-theme merge in Rust.
 - rpm: check that the CLI 2.12.4 that `gst_plugin::download` calls at build downloads nothing surprising.
 - Docs: two lines of `CONTRIBUTING.md` run past 120 columns.

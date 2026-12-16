@@ -527,8 +527,24 @@ pub fn plugin_event(plugins: State<Plugins>, name: String, payload: Value) {
     if plugins.quiz.load(Ordering::Relaxed) && quiz::hides_event(&name) {
         return;
     }
-    for p in plugins.running.lock().unwrap().values() {
-        p.event(&name, payload.clone());
+    // A theme's code hears of the app its own way (`theme_event`).
+    for (id, p) in plugins.running.lock().unwrap().iter() {
+        if !id.starts_with(music_plugins::theme::ID_PREFIX) {
+            p.event(&name, payload.clone());
+        }
+    }
+}
+
+/// An event for the theme's code running now, if it may hear it (`THEME_EVENTS`), never what a blind test hides.
+pub(crate) fn theme_event(app: &AppHandle, name: &str, payload: Value) {
+    let plugins = app.state::<Plugins>();
+    if plugins.quiz.load(Ordering::Relaxed) && quiz::hides_event(name) {
+        return;
+    }
+    for (id, p) in plugins.running.lock().unwrap().iter() {
+        if id.starts_with(music_plugins::theme::ID_PREFIX) {
+            p.event(name, payload.clone());
+        }
     }
 }
 

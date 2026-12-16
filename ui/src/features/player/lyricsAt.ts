@@ -1,3 +1,12 @@
+import type { LibraryTrack, LyricsAsk } from '../../shared/api'
+import type { NowPlaying } from './store'
+
+/** What to ask the lyrics of what plays with. Its file or its music server's copy playing: the song's own lyrics first. */
+export function lyricsAsk(now: NowPlaying | undefined, track: LibraryTrack | undefined, durationMs: number | null): LyricsAsk {
+  const own = (now?.via === 'local' || now?.via === 'server') && track ? track.id : null
+  return { title: now?.title ?? '', artist: now?.artist ?? '', album: track?.album ?? null, durationMs, youtube: now?.youtubeId ?? track?.ids.youtube ?? null, trackId: own }
+}
+
 /** Line being sung at `ms` (the last one started), -1 before the first. Lines sorted by time. */
 export function lineAt(lines: { ms: number }[], ms: number): number {
   let lo = 0

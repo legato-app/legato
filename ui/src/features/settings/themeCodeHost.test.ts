@@ -13,6 +13,7 @@ vi.mock('../../app/store', () => ({ useStore: { getState: () => ({ notify }) } }
 vi.mock('../../app/arrangeDraft', () => ({ useArrangeDraft: { getState: () => ({ draft: null }) } }))
 vi.mock('../plugins/host', () => ({ replyTo: vi.fn() }))
 vi.mock('./themeCode', () => ({ themeCodeHere: true }))
+vi.mock('./themeCodeEvents', () => ({ nowState: () => ({ track: null, playing: false, durationMs: null }), nowQueue: () => ({ index: -1, tracks: [] }), startThemeEvents: () => () => {} }))
 
 const { useThemeCode, runningOutput } = await import('../../app/themeCodeOutput')
 const { answerThemeCode, followThemeCode, forgetThemeCode, heardOfStop } = await import('./themeCodeHost')
@@ -49,7 +50,7 @@ describe('the theme’s code, run', () => {
     expect(api.themeCodeStart).toHaveBeenCalledTimes(1)
   })
 
-  it('answers its own calls, and refuses what this version doesn’t do yet', async () => {
+  it('answers its own calls and what plays, and refuses what this version doesn’t do yet', async () => {
     choose(night)
     await followThemeCode(true)
     await answerThemeCode(call('theme.vars', { vars: { '--glow': '1' } }))
@@ -58,7 +59,8 @@ describe('the theme’s code, run', () => {
     expect(output()).toEqual({ css: '', vars: { '--glow': '1' }, classes: { playerBar: ['loud'] }, layout: { v: 1, regions: { right: ['sidebar'] } } })
     await expect(answerThemeCode(call('theme.classes', { surface: 'brand', names: ['gone'] }))).rejects.toThrow()
     await expect(answerThemeCode(call('theme.navigate', { page: 'home' }))).rejects.toThrow(/version/)
-    await expect(answerThemeCode(call('player.state', {}))).rejects.toThrow()
+    await expect(answerThemeCode(call('player.state', {}))).resolves.toEqual({ track: null, playing: false, durationMs: null })
+    await expect(answerThemeCode(call('theme.slot', {}))).rejects.toThrow(/version/)
   })
 
   it('takes off all it changed when it stops by itself, and says so', async () => {

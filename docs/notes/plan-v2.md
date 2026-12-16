@@ -1617,6 +1617,16 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
     - Decided alone (2026-12-16): the other theme methods (`slot`, `navigate`, `action`, `player.*`) answer "not in this
       version yet" until slices 5, 6 and 8; variables are kept while arranging (only layout, classes and CSS pause); a
       variable's value can't hold `; { } < > ! \` nor an unclosed parenthesis or quote; class names are not prefixed.
+  - [x] Slice 5 (2026-12-16), not tried in the app: the running code hears `state` (title, artist, album, whether a
+    cover shows; never an id, a file, a page or an address), `position` (4 a second while it plays and the window
+    shows), `queue` (without ids), `lyrics` (the line and the next), `visualizer` (the plugins' frames), `page`,
+    `window` (size, focus, shown) and `scheme` (dark); `theme.player.state()` and `.queue()` answer the same shapes
+    (`features/settings/themeCodeEvents.ts`, `themeCodePayloads.ts`). Rust: `theme_code_event`, themes kept out of
+    `plugin_event`, a blind test hides `state`, `position` and `lyrics` too.
+    - Decided alone (2026-12-16): the cover is never handed to the code: the app keeps it in `--now-art` (`url(...)`
+      or `none`) for the theme's CSS, so no address the code could bend reaches the art cache; lyrics are asked once
+      per song only for a theme with `lyrics:read` (the same cached request as the lyrics panel); frames are fed only
+      for a theme with `visualizer`, while the window shows.
 - [x] `S-M` A theme file dropped on the app applies at once and joins My themes; a small warning only when it changes
       the layout (`askAboutLayout`, `themeLayoutImport.ts`, the drop handler in `PlayerBar.tsx`). The owner's word,
       2026-11-27: themes "dynamique et rapide", the app really user-friendly. Builder: Sonnet.

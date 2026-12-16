@@ -368,6 +368,8 @@ export const api = {
   themeCodeStart: (themeId: string, name: string, script: object) => invoke<string | null>('theme_code_start', { themeId, name, script }),
   themeCodeStop: () => invoke<void>('theme_code_stop'),
   themeCodeRunning: () => invoke<string | null>('theme_code_running'),
+  /** Something the running theme's code may hear of (Rust checks its permissions and a blind test). */
+  themeCodeEvent: (name: string, payload: unknown) => invoke<void>('theme_code_event', { name, payload }),
   /** Third-party plugins (src-tauri plugins.rs, crates/plugins). */
   plugins: () => invoke<PluginInfo[]>('plugins_list'),
   /** A folder before installing it: its manifest and the permissions it asks for. */
