@@ -2918,6 +2918,9 @@ const hi: Record<string, string> = {
   '{left} will be left': '{left} बचेगा',
   '{device} wants to send you {songs}': '{device} आपको {songs} भेजना चाहता है',
   'Receive': 'प्राप्त करें',
+  'Files from your devices go to:': 'आपके डिवाइसों की फ़ाइलें यहाँ जाती हैं:',
+  'Files from your devices': 'आपके डिवाइसों की फ़ाइलें',
+  'Change folder': 'फ़ोल्डर बदलें',
 }
 
 export default hi

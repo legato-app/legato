@@ -2918,6 +2918,9 @@ const tr: Record<string, string> = {
   '{left} will be left': '{left} kalacak',
   '{device} wants to send you {songs}': '{device} sana {songs} göndermek istiyor',
   'Receive': 'Al',
+  'Files from your devices go to:': 'Cihazlarından gelen dosyalar buraya gider:',
+  'Files from your devices': 'Cihazlarından gelen dosyalar',
+  'Change folder': 'Klasörü değiştir',
 }
 
 export default tr

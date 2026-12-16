@@ -349,10 +349,26 @@ pub async fn files_cancel(app: AppHandle, sending: bool) -> CmdResult<()> {
     Ok(())
 }
 
-/// The folder received files land in: `Music/Legato`.
+/// The folder the user picked for received files (`receivedFolder`, Settings › Accounts › Local files): an absolute path
+/// only, anything else is no choice.
+fn picked_folder(ui: Option<&serde_json::Value>) -> Option<PathBuf> {
+    let picked = PathBuf::from(ui?.get("receivedFolder")?.as_str()?);
+    picked.is_absolute().then_some(picked)
+}
+
+/// The folder received files land in: the one picked, else `Music/Legato`.
 fn receiving_folder(app: &AppHandle) -> CmdResult<PathBuf> {
-    let music = app.path().audio_dir().map_err(err)?;
-    Ok(music.join(FOLDER))
+    let ui = app.state::<AppState>().lib().setting("ui").ok().flatten();
+    if let Some(picked) = picked_folder(ui.as_ref()) {
+        return Ok(picked);
+    }
+    Ok(app.path().audio_dir().map_err(err)?.join(FOLDER))
+}
+
+/// Where received files land when no folder is picked, for Settings.
+#[tauri::command]
+pub async fn files_folder(app: AppHandle) -> CmdResult<String> {
+    Ok(app.path().audio_dir().map_err(err)?.join(FOLDER).display().to_string())
 }
 
 /// Asks nothing already here and declines what can't fit (`DiskAsk`), then asks the user.
@@ -501,6 +517,17 @@ async fn receive(app: &AppHandle, control: Channel<TcpStream>, live: files::Live
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_an_absolute_folder_is_a_choice() {
+        let ui = |value: serde_json::Value| Some(serde_json::json!({ "receivedFolder": value }));
+        let absolute = if cfg!(windows) { "D:\\Received" } else { "/home/me/Received" };
+        assert_eq!(picked_folder(ui(serde_json::json!(absolute)).as_ref()), Some(PathBuf::from(absolute)));
+        assert_eq!(picked_folder(ui(serde_json::json!("")).as_ref()), None);
+        assert_eq!(picked_folder(ui(serde_json::json!("relative/here")).as_ref()), None);
+        assert_eq!(picked_folder(ui(serde_json::json!(3)).as_ref()), None);
+        assert_eq!(picked_folder(None), None);
+    }
 
     #[test]
     fn how_a_transfer_ended_is_told_from_the_exchanges_words() {

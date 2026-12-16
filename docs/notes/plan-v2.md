@@ -245,8 +245,8 @@ batch: the five lines down to "Back in the app"; the others after it.
       (`shared/files.ts`, never the dialog plugin), a size cap, a privacy row on the website, and that nothing leaves the
       local network. Never a platform's audio: only files the user's own scan found.
       Picked half built 2026-12-16 (`docs/file-send.md`; PRs into `platforms`), not tried for real: no two real devices,
-      the Windows interface kinds compiled by CI only. Left: Android's receiving side (MediaStore), the receiving folder
-      as a setting, an album's menu.
+      the Windows interface kinds compiled by CI only. The receiving folder is a setting (`receivedFolder`, this PC
+      only). Left: Android's receiving side.
 - [x] `M` PRIORITY: a local file named "Channel - Artist - Title" doesn't link to the song already in a playlist (the owner,
       2026-11-30, seen on the phone: the library's YouTube song kept playing from YouTube, the file beside it unlinked).
       Probable cause, tags not read: the name's three parts. `local::from_name` splits at the

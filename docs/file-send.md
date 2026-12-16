@@ -30,7 +30,7 @@ automatic half (plan-v2 "Sync Mode carries every local file", everything, deleti
    Linux `/sys/class/net/<name>/type` 1 and `wireless`, names elsewhere).
 3. The shell (`src-tauri/src/filesend.rs`): `files_send(peer, songs)`, `files_answer(yes)`, `files_cancel()`; the
    listener answers `Hello::Files`; events for the question and the progress.
-4. The interface (`ui/src/features/filesend/`): "Send to a device" in a song's, a selection's and a playlist's menu
+4. The interface (`ui/src/features/filesend/`): "Send to a device" in a song's, a selection's, an album's and a playlist's menu
    (local files only, absent while no device is paired), the question on the receiving device, a toast with the progress
    and Cancel. The website's privacy row "Send files to your devices".
 
@@ -40,8 +40,8 @@ automatic half (plan-v2 "Sync Mode carries every local file", everything, deleti
   the 2026-11-30 line's "a pick of what to send"; the automatic one reuses all of it later.
 - **Flat names**: a file arrives as its file name in the receiving folder; a clash takes the next free name
   (`Song (2).mp3`). The sender's folder names never travel (they can carry a person's name).
-- **Receiving folder**: `Music/Legato` on a PC (the system's Music folder), added to the library's folders once a file
-  arrived. Not changeable yet (a setting later). Android receives later (MediaStore, slice 3b of the sync: needs the phone); a phone can send.
+- **Receiving folder**: `Music/Legato` on a PC (the system's Music folder) unless the user picks another in Settings ›
+  Accounts › Local files (`receivedFolder`, this PC only), added to the library's folders once a file arrived. Android receives later (MediaStore, slice 3b of the sync: needs the phone); a phone can send.
 - **A yes for every offer**, on the receiving device, with the number of songs, the size and the room left
   ("12 songs, 340 MB. 49.7 GB will be left."). No setting to turn receiving on: the question is the guard, and only a
   paired device can ask. Unanswered in 15 minutes = declined (`filesxfer::Settings::decision_wait`).

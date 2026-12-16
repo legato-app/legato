@@ -2918,6 +2918,9 @@ const uk: Record<string, string> = {
   '{left} will be left': 'Залишиться {left}',
   '{device} wants to send you {songs}': '{device} хоче надіслати вам {songs}',
   'Receive': 'Отримати',
+  'Files from your devices go to:': 'Файли з ваших пристроїв потрапляють до:',
+  'Files from your devices': 'Файли з ваших пристроїв',
+  'Change folder': 'Змінити папку',
 }
 
 export default uk

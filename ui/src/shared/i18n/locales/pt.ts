@@ -2918,6 +2918,9 @@ const pt: Record<string, string> = {
   '{left} will be left': 'Restarão {left}',
   '{device} wants to send you {songs}': '{device} quer enviar {songs} para você',
   'Receive': 'Receber',
+  'Files from your devices go to:': 'Os arquivos dos seus dispositivos vão para:',
+  'Files from your devices': 'Arquivos dos seus dispositivos',
+  'Change folder': 'Mudar pasta',
 }
 
 export default pt

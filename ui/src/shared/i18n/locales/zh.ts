@@ -2918,6 +2918,9 @@ const zh: Record<string, string> = {
   '{left} will be left': '将剩余 {left}',
   '{device} wants to send you {songs}': '{device} 想向你发送 {songs}',
   'Receive': '接收',
+  'Files from your devices go to:': '来自你设备的文件存入：',
+  'Files from your devices': '来自你设备的文件',
+  'Change folder': '更改文件夹',
 }
 
 export default zh

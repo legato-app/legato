@@ -2918,6 +2918,9 @@ const sv: Record<string, string> = {
   '{left} will be left': '{left} blir kvar',
   '{device} wants to send you {songs}': '{device} vill skicka {songs} till dig',
   'Receive': 'Ta emot',
+  'Files from your devices go to:': 'Filer från dina enheter hamnar i:',
+  'Files from your devices': 'Filer från dina enheter',
+  'Change folder': 'Byt mapp',
 }
 
 export default sv

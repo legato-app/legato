@@ -707,6 +707,33 @@ function ServerRow() {
   )
 }
 
+/** Where files sent from the user's other devices land (`docs/file-send.md`): this PC only, Music/Legato unless picked. */
+function ReceivedFolder() {
+  const picked = useSettings((s) => s.settings.receivedFolder)
+  const update = useSettings((s) => s.update)
+  const [standard, setStandard] = useState('')
+  useEffect(() => void api.filesFolder().then(setStandard, () => setStandard('')), [])
+  const change = async () => {
+    const dir = await open({ directory: true, title: tr('Files from your devices') })
+    if (typeof dir === 'string') update({ receivedFolder: dir })
+  }
+  const folder = picked || standard
+  if (!folder) return null
+  return (
+    <div className="ms-13 @max-lg:ms-0 flex flex-wrap items-center gap-2 text-xs text-ink-2">
+      {tr('Files from your devices go to:')} <span className="truncate font-mono text-[0.6875rem]">{folder}</span>
+      <Button variant="ghost" onClick={() => void change()}>
+        {tr('Change folder')}
+      </Button>
+      {picked && (
+        <Button variant="ghost" onClick={() => update({ receivedFolder: '' })}>
+          {tr('Reset')}
+        </Button>
+      )}
+    </div>
+  )
+}
+
 /** Music folders: scanned with tags, linked to tracks already known from other services. A phone's: its Music and Download, and those picked in Android's folder picker. */
 function LocalFolders() {
   const tracks = useStore((s) => s.tracks)
@@ -756,6 +783,7 @@ function LocalFolders() {
         </p>
       )}
       <PhoneProblemNote problem={problem} className="ms-13 @max-lg:ms-0" />
+      {!phoneApp && <ReceivedFolder />}
       {!phoneApp && <FoundFolders watched={folders} busy={busy} onAdd={(added) => void run(() => api.setLocalFolders([...folders, ...added]))} className="ms-13 @max-lg:ms-0" />}
       <div className="ms-13 @max-lg:ms-0 flex flex-wrap gap-2">
         <Button disabled={busy} onClick={() => void add()}>

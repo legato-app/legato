@@ -490,6 +490,8 @@ export interface Settings {
   booksPage: boolean
   /** This PC's folders whose files are all audiobooks (Settings › Accounts › Local files, while Audiobooks is on). */
   bookFolders: string[]
+  /** Where files sent from the user's other devices land (empty: Music/Legato, the system's own). This PC only. */
+  receivedFolder: string
   /** Living-room mode: a larger interface and arrow-key navigation, for a PC on a TV (off: nothing changes). This PC only. */
   livingRoom: boolean
   /** Adds Podcasts to the app menu: open RSS feeds the user types, kept shows, episodes played (off: no entry, nothing asked). */
@@ -725,6 +727,7 @@ export const DEFAULTS: Settings = {
   podcastCheck: false,
   booksPage: false,
   bookFolders: [],
+  receivedFolder: '',
   livingRoom: false,
   podcasts: false,
   blindTest: false,
@@ -1105,6 +1108,7 @@ export function sanitize(raw: unknown): Settings {
     podcastCheck: r.podcastCheck === true,
     booksPage: r.booksPage === true,
     bookFolders: Array.isArray(r.bookFolders) ? r.bookFolders.filter((folder): folder is string => typeof folder === 'string' && folder.length > 0 && folder.length <= 1000).slice(0, 100) : [],
+    receivedFolder: typeof r.receivedFolder === 'string' && r.receivedFolder.length <= 1000 ? r.receivedFolder : '',
     livingRoom: r.livingRoom === true,
     podcasts: r.podcasts === true,
     blindTest: r.blindTest === true,
