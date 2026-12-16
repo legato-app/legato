@@ -25,10 +25,11 @@ pub fn shared_playlist(state: &AppState, id: i64) -> CmdResult<Shared> {
     Ok(Shared { name, items, by })
 }
 
-/// The playing song as a share for its card: link and QR modules (see `share_playlist`).
+/// The playing song as a share for its card: link and QR modules (see `share_playlist`). The link carries the Discord
+/// profile like a playlist's; the QR code never does (`to_qr_text` keeps ids only).
 #[tauri::command]
-pub async fn song_code(title: String, artist: String, youtube: Option<String>) -> CmdResult<ShareCode> {
-    let shared = share::song(&title, &artist, youtube.as_deref());
+pub async fn song_code(state: State<'_, AppState>, title: String, artist: String, youtube: Option<String>) -> CmdResult<ShareCode> {
+    let shared = Shared { by: crate::discord_login::current(&state), ..share::song(&title, &artist, youtube.as_deref()) };
     let qr = share::qr_modules(&share::to_qr_text(&shared)).map(|(size, dark)| (size, dark.iter().map(|&d| if d { '1' } else { '0' }).collect()));
     Ok(ShareCode { link: share::to_web_link(&shared), qr, tracks: 1, bytes: share::encode(&shared).len() })
 }
@@ -275,6 +276,8 @@ pub struct SharedSong {
     track: Track,
     /// Library row, when the song is already there.
     library_id: Option<i64>,
+    /// The sender's Discord profile when the link carries one. NOT verified: anyone can write a link by hand.
+    by: Option<share::Profile>,
 }
 
 /// A shared video as the code names it, put right on arrival: an older version may send title and artist swapped.
@@ -293,8 +296,9 @@ pub async fn share_song(state: State<'_, AppState>, code: String, country: Strin
         let lib = state.lib();
         lib.find(&probe(item)).map_err(err)?.map(|id| lib.tracks().map(|all| all.into_iter().find(|t| t.id == id)))
     };
+    let by = shared.by.clone();
     if let Some(row) = known.transpose().map_err(err)?.flatten() {
-        return Ok(SharedSong { track: row.track, library_id: Some(row.id) });
+        return Ok(SharedSong { track: row.track, library_id: Some(row.id), by });
     }
     let artists = state.lib().artist_keys().unwrap_or_default();
     let track = match item {
@@ -305,5 +309,5 @@ pub async fn share_song(state: State<'_, AppState>, code: String, country: Strin
         Item::Apple(n) => itunes::lookup(hosts::get().itunes_lookup, &[*n], &store(&country)).await.map_err(err)?.into_iter().next().ok_or("This song was not found on Apple Music")?,
         Item::Text { .. } => playable_hit(&state, probe(item)).await?,
     };
-    Ok(SharedSong { track, library_id: None })
+    Ok(SharedSong { track, library_id: None, by })
 }

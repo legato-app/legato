@@ -258,7 +258,7 @@ export function GeneralSection() {
       </Group>
       <Group title={msg('Sharing')}>
         <div className="rounded-xl border border-line bg-raised">
-          <Row setting="discordSignIn" label={msg('Discord sign-in')} sub={tr('Optional. Turns on Discord in Accounts: sign in with your name, picture and id only, no e-mail, and the playlists you share say who shared them, unverified; only Discord is asked, with the sign-in kept in the system keychain')}>
+          <Row setting="discordSignIn" label={msg('Discord sign-in')} sub={tr('Optional. Turns on Discord in Accounts: sign in with your name, picture and id only, no e-mail, and the playlists and songs you share say who shared them, unverified; only Discord is asked, with the sign-in kept in the system keychain')}>
             {/* Off: the sign-in is forgotten here (tokens, name and picture), nothing stays in links. Signing in is Accounts' (Discord). */}
             <Toggle label={tr('Discord sign-in')} checked={s.discordSignIn} onChange={(discordSignIn) => (update({ discordSignIn }), discordSignIn || void api.discordLoginDisconnect().catch(() => {}))} />
           </Row>
