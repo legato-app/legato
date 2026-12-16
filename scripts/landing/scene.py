@@ -42,6 +42,8 @@ RECT = arg("rect", "")
 STILL = arg("frame", "")
 DARK_SCREEN = "--dark-screen" in ARGS
 DARK = VARIANT == "dark"
+# The app icon: the record's label carries its mark.
+ICON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src-tauri", "icons", "icon.svg")
 R = math.radians
 
 # Clean slate.
@@ -87,6 +89,7 @@ M = {
     "blue": material("Legato blue", BLUE, rough=0.25, coat=0.4),
     "vinyl": material("Vinyl", (0.003, 0.003, 0.0035), rough=0.14, coat=1),
     "black": material("Matte black", (0.01, 0.01, 0.01), rough=0.6),
+    "ink": material("Ink", srgb("0F0F0F"), rough=0.35),
     "cushion": material("Cushion", (0.03, 0.03, 0.035), rough=0.55),
 }
 # Screens: the shot as emission under a glossy black glass.
@@ -258,14 +261,74 @@ def note(g):
     tube("Note flag", flag, 0.028, M["gold"], g)
 
 
+def mark_outlines(path=ICON, steps=12):
+    """The mark's two sleeves from the app icon (Tilted), as polygons in its 256-unit box, y down. The tile (first path)
+    is left out. Only the commands the Figma export writes: M L H V C Z, either case."""
+    import re
+
+    outlines = []
+    for d in re.findall(r'<path[^>]* d="([^"]+)"', open(path).read())[1:]:
+        tokens = re.findall(r"[MLHVCZmlhvcz]|-?(?:\d+\.?\d*|\.\d+)", d)
+        points, x, y, command, at = [], 0.0, 0.0, "", 0
+        while at < len(tokens):
+            if tokens[at].isalpha():
+                command, at = tokens[at], at + 1
+                if command in "Zz":
+                    continue
+            relative, kind = command.islower(), command.upper()
+            count = {"M": 2, "L": 2, "H": 1, "V": 1, "C": 6}[kind]
+            n = [float(t) for t in tokens[at : at + count]]
+            at += count
+            ox, oy = (x, y) if relative else (0.0, 0.0)
+            if kind in "ML":
+                x, y = ox + n[0], oy + n[1]
+                points.append((x, y))
+                command = "l" if relative else "L"  # numbers after a move are lines
+            elif kind == "H":
+                x = ox + n[0]
+                points.append((x, y))
+            elif kind == "V":
+                y = oy + n[0]
+                points.append((x, y))
+            else:
+                x0, y0 = x, y
+                (x1, y1), (x2, y2), (x, y) = (ox + n[0], oy + n[1]), (ox + n[2], oy + n[3]), (ox + n[4], oy + n[5])
+                for i in range(1, steps + 1):
+                    t = i / steps
+                    u = 1 - t
+                    points.append((u**3 * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t**3 * x, u**3 * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t**3 * y))
+        # Drop the closing point when it repeats the first.
+        if math.dist(points[0], points[-1]) < 1e-3:
+            points.pop()
+        outlines.append(points)
+    return outlines
+
+
+def flat(name, outline, depth, mat, parent, loc):
+    """A polygon (XY) extruded up by depth, as slab does in XZ."""
+    bm = bmesh.new()
+    bottom = [bm.verts.new((x, y, 0)) for x, y in outline]
+    top = [bm.verts.new((x, y, depth)) for x, y in outline]
+    bm.faces.new(bottom)
+    bm.faces.new(top)
+    for i in range(len(outline)):
+        j = (i + 1) % len(outline)
+        bm.faces.new((bottom[i], bottom[j], top[j], top[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return link(name, bm, mat, parent, loc, smooth=False)
+
+
 def vinyl(g):
     disc("Record", 0.34, 0.012, M["vinyl"], g, edge=0.003)
     disc("Record label", 0.115, 0.014, M["blue"], g, edge=0.001)
-    # The L mark from src-tauri/icons/icon.svg (128 units across).
-    s = 0.17 / 128
-    for x0, x1, y0, y1 in ((42.7, 59.16, 28.75, 97), (53.3, 87.8, 84.34, 97)):
-        cx, cy = ((x0 + x1) / 2 - 64) * s, (64 - (y0 + y1) / 2) * s
-        box("Record L", ((x1 - x0) * s, (y1 - y0) * s, 0.002), M["black"], g, (cx, cy, 0.0075), edge=0.0004)
+    # Dec 2026: the Tilted mark, one colour (docs/design.md › Logo): its sky sleeve would fade into the blue label.
+    outlines = mark_outlines()
+    xs = [x for outline in outlines for x, _ in outline]
+    ys = [y for outline in outlines for _, y in outline]
+    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    s = 0.13 / (max(ys) - min(ys))  # the mark 0.13 tall on the 0.23 label
+    for outline in outlines:
+        flat("Record mark", [((x - cx) * s, (cy - y) * s) for x, y in outline], 0.0015, M["ink"], g, (0, 0, 0.007))
 
 
 def headphones(g):
