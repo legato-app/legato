@@ -89,6 +89,8 @@ interface PlayerState {
   skipSilence: boolean
   /** Settings › Playback › Volume levelling: local files' gain (engine). */
   levelling: Levelling
+  /** Adaptive Sound: local files' loudness wanted too, its head start (engine). */
+  adaptive: boolean
   /** Settings › Playback › Skip non-music parts: SponsorBlock's marked intros, skits, outros (sponsor.ts). */
   skipNonMusic: boolean
   /** Settings › Appearance › Progress bar › Song's shape: local songs' shapes asked for (Progress.tsx). */
@@ -434,13 +436,17 @@ const SILENCE_WAIT_MS = 400
 
 const localPaths = (tracks: LibraryTrack[]) => tracks.flatMap((x) => (x.ids.local ? [x.ids.local] : x.ids.server ? [SERVER_PATH + x.ids.server] : []))
 
-/** The engine learns what it needs of local files about to play (cached): their silences, their levelling gains. */
+/**
+ * The engine learns what it needs of local files about to play (cached): their silences, their loudness (levelling's
+ * gain, Adaptive Sound's head start).
+ */
 function prepareLocal(all: string[]): Promise<void> {
-  const { skipSilence, levelling } = usePlayer.getState()
-  // Server songs: no file to scan; only the gains their server keeps (OpenSubsonic's ReplayGain), when levelling.
-  const paths = levelling === 'off' ? all.filter((p) => !p.startsWith(SERVER_PATH)) : all
-  if (!paths.length || (!skipSilence && levelling === 'off')) return Promise.resolve()
-  return api.localPrepare(paths, skipSilence, levelling !== 'off').catch(() => {})
+  const { skipSilence, levelling, adaptive } = usePlayer.getState()
+  const loudness = levelling !== 'off' || adaptive
+  // Server songs: no file to scan; only the gains their server keeps (OpenSubsonic's ReplayGain), when wanted.
+  const paths = loudness ? all : all.filter((p) => !p.startsWith(SERVER_PATH))
+  if (!paths.length || (!skipSilence && !loudness)) return Promise.resolve()
+  return api.localPrepare(paths, skipSilence, loudness).catch(() => {})
 }
 // Current song came by the queue moving on (song ended): Skip long songs applies once its length is known.
 let reachedAuto = false
@@ -700,6 +706,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   earlyEnds: true,
   skipSilence: false,
   levelling: 'off',
+  adaptive: false,
   skipNonMusic: false,
   songShape: false,
   fadeIn: 0,
@@ -854,10 +861,10 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       const live = (t: LibraryTrack) => !!t.ids.server?.startsWith('radio:')
       while (!get().shuffle && get().repeat !== 'one' && end < list.length && isNative(vias(list[end])[0]) && !live(list[end - 1]) && !live(list[end])) end++
       const paths = list.slice(index, end).map((x, i) => nativePath(x, i === 0 ? how : vias(x)[0])!)
-      // Skip silence, levelling: the engine learns where the music starts and how loud each file is before the song
-      // plays (cached, or tags). An answer not there in time plays the song as it is: the engine seeks past the silence
-      // when it comes late, and takes a late gain in the first seconds only.
-      if (get().skipSilence || get().levelling !== 'off') {
+      // Skip silence, levelling, Adaptive Sound: the engine learns where the music starts and how loud each file is
+      // before the song plays (cached, or tags). An answer not there in time plays the song as it is: the engine seeks
+      // past the silence when it comes late, and takes a late gain or loudness in the first seconds only.
+      if (get().skipSilence || get().levelling !== 'off' || get().adaptive) {
         await Promise.race([prepareLocal(paths), new Promise((done) => setTimeout(done, SILENCE_WAIT_MS))])
         if (mine !== seq) return
       }

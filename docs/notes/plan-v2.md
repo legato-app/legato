@@ -487,6 +487,11 @@ batch: the five lines down to "Back in the app"; the others after it.
       NOT ticked: to try on the phone and the PC: (1) Adaptive Sound on, Normal, a song with a quiet start and a loud
       chorus: the start stays quiet, the chorus loud, no swell. (2) A quiet song then a loud one: both about as loud,
       with no jump between. (3) Quiet / Loud: the whole song softer or louder, nothing else changed.
+      2026-12-16, the head start (`docs/playback.md` › Adaptive Sound's head start): a song's loudness known before it
+      plays counts as 20 s of it heard and its gain starts there, so a quiet intro isn't brought up then turned down.
+      Slice 1, local and server files (`FileLevel`, their levelling measure asked for while Adaptive Sound is on). Slice 2,
+      YouTube (an earlier play, else YouTube's own figure). Decided alone: 20 s of weight; taken in the first 3 s only.
+      Not heard: (4) a local song with a quiet intro, played twice: no swell at its start.
 
 - [x] `M` Lyrics animations to improve (the owner, 2026-11-18; only noted, nothing built, no detail given yet): what to
       change is to ask them when it is taken (the line change, the word-by-word fill, the scroll between lines, the karaoke

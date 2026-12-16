@@ -53,6 +53,11 @@ impl Gain {
         Self { track_db: track_db + shift, track_peak: track_peak.unwrap_or(1.0), album: album.map(|(db, peak)| (db + shift, peak.unwrap_or(1.0))) }
     }
 
+    /// The song's loudness once `level`'s multiplier is applied, LUFS: where Adaptive Sound starts (its head start).
+    pub fn loudness(&self, level: Level) -> f32 {
+        TARGET_LUFS - self.track_db + 20.0 * self.factor(level).log10()
+    }
+
     /// Multiplier for `level`. Album without an album gain (a measured file): the song's own.
     pub fn factor(&self, level: Level) -> f32 {
         let (db, peak) = match (level, self.album) {
