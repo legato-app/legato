@@ -379,7 +379,7 @@ batch: the five lines down to "Back in the app"; the others after it.
       25473, a NAT that WebRTC can't cross without a TURN server, the 30 s wait (`WAIT`). First: reproduce with two
       instances (installed + `pnpm dev`) and log which step stops (relay connect, offer sent, answer received, data
       channel open), each with its own words.
-- [ ] `S` `.ltheme` smaller still (the owner, 2026-11-30). Today: zlib JSON, raw image bytes, an opaque PNG as JPEG 85
+- [x] `S` `.ltheme` smaller still (the owner, 2026-11-30). Today: zlib JSON, raw image bytes, an opaque PNG as JPEG 85
       when smaller (2 902 → 374 bytes without a picture, -25 % with a 300 KB one: the picture is the weight). Next, in
       order: scale a picture larger than 2560 px down, WebP (or AVIF) instead of JPEG (check the encoder's licence and the
       app's size), zstd at its highest level for the text part. Videos stay untouched.
@@ -401,6 +401,11 @@ batch: the five lines down to "Back in the app"; the others after it.
         JPEG 85 and WebP 85, kept only if it decodes back (measured 2026-12-05: 3 to 4.6 times smaller than JPEG,
         +405 KB to the app). Done 2026-12-05; CI built it for Android (`cargo check`) and Ubuntu, notices not generated
         here, not tried in the app.
+  - [x] `S` The rest, same format (every `.ltheme` reader takes WebP): a see-through PNG travels as the smaller of
+        lossless WebP and lossy WebP 85 (its alpha kept exact), scaled down past 2560 px like an opaque one; a JPEG that
+        keeps its size (short or tiled) is re-encoded when that saves at least a quarter. Done 2026-12-16, measured on
+        made-up 1920 x 1080 pictures: a see-through photo 4.3 MB PNG → 219 KB (2.7 MB lossless before), a JPEG 95
+        822 → 254 KB. Not tried in the app.
 - Plugin manifest in TOML (the owner asked, left the choice to us): no. It is JSON already (`legato.manifest`, the older
   `plugin.json`), natural next to a JavaScript plugin, and both formats would have to be read for good.
 
