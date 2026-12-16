@@ -32,6 +32,11 @@ table, `MISSING_ON_LINUX` in `ui/src/shared/platform.ts`, which sits beside `lit
 artifact. Trigger: a push to `platforms` whose head commit message contains `[linux trial]` (the body counts too), or
 the workflow run by hand (`gh workflow run linux-trial.yml --ref platforms`). The job installs the packages above, plus `file`, `patchelf` and GStreamer's tools.
 
+**Trying on macOS.** `.github/workflows/macos-trial.yml` builds a debug `.dmg` (Apple silicon, identifier
+`app.legato.desktop.mactrial`: a guest), kept 7 days. Trigger: `[macos trial]` in the head commit message of a push to
+`platforms`, or `gh workflow run macos-trial.yml --ref platforms`. Ad-hoc signed, not notarized: see CONTRIBUTING.md for
+the first launch.
+
 **Android on Windows without developer mode.** `pnpm tauri android build` fails at its symbolic link, after the Rust
 build. What worked (2026-12-05): copy `target/x86_64-linux-android/debug/liblegato_lib.so` into
 `src-tauri/gen/android/app/src/main/jniLibs/x86_64/`, then `gradlew assembleX86_64Debug -x rustBuildX86_64Debug` (an
