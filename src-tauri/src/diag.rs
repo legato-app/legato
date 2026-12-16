@@ -245,8 +245,9 @@ mod tests {
         let all = log::recent(&dir, |_| true, 50);
         assert!(all.iter().any(|e| e.area == "app" && e.message == "started 9.9.9"), "{all:?}");
         assert!(all.iter().any(|e| e.level == Level::Error && e.area == "test" && e.message == "forced error" && e.detail.as_deref() == Some("its detail")), "{all:?}");
-        let panic = all.iter().find(|e| e.area == "panic").expect("the panic is in the log");
-        assert!(panic.message.contains("boom-thread") && panic.message.contains("diag.rs"), "{panic:?}");
+        // Other tests panic on purpose in parallel (the log is the process's): this one's own, by its thread's name.
+        let panic = all.iter().find(|e| e.area == "panic" && e.message.contains("boom-thread")).expect("the panic is in the log");
+        assert!(panic.message.contains("diag.rs"), "{panic:?}");
         assert_eq!(panic.detail.as_deref(), Some("kaboom"));
         let _ = std::fs::remove_dir_all(&dir);
     }
