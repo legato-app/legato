@@ -20,7 +20,8 @@ changes; older versions are in git. Updated 2026-12-06.
     Wi-Fi only unless mobile data is allowed. In Lite too.
   - Search by lyrics: a song's own lyrics once shown, and local files' own lyrics.
   - The Tilted logo: the mark in the app, the Windows icon drawn per size, Android's launcher and notification icons,
-    the site's share picture. The site's rendered landing videos and its floating record still show the old L.
+    the site's share picture. The landing videos and the README's floating record show it since 2026-12-16 (on
+    `platforms`).
   - The loading mark: the logo filling like a liquid while a page or its data loads, paced on measured waits.
   - The A-B loop in the Live Editor panel (Lite keeps it in the player's menu).
   - A pasted Spotify song link, found on YouTube; a search made from the player leaves it for the results.
@@ -60,8 +61,7 @@ changes; older versions are in git. Updated 2026-12-06.
 ## Next, in order
 0. **The Beta's result**: the `release` run, then the owner's try of v1.2.963 (the list under "Waiting on the owner").
 1. **Opus reads the five last fixes** (`006f5a5c` to `60ceda80`), then the next batch starts from a clean review.
-2. **The old L left on the website**: the rendered landing videos, the Blender scene, the record in
-   `site/public/landing/float-*.svg`.
+2. ~~The old L left on the website~~: done on `platforms` (2026-12-16).
 3. **File sync, the phone**: slice 3b (MediaStore, service, switch, texts, privacy row) and the interface adapter
    from if-addrs; both wait for the owner's phone. **Local files, the phone half** (`M`): Android's folder picker.
 4. **"Less text"** (`L`): one screen first, for the owner to judge. The Linux cause of state -1 (no lead tested yet).

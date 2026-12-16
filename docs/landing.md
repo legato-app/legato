@@ -1,8 +1,9 @@
 # The landing's 3D scene
 
 One Blender scene, built entirely by `scripts/landing/scene.py`: a phone, a desktop monitor and a laptop showing
-Legato (the site's own screenshots, `site/public/shots`), with a gold note, a record, headphones and a sync wave
-floating around them. Nothing is modelled by hand, so the renders can be made again at any time.
+Legato (the site's own screenshots, `site/public/shots`), with a gold note, a record (the Tilted mark on its label,
+read from `src-tauri/icons/icon.svg`), headphones and a sync wave floating around them. Nothing is modelled by hand,
+so the renders can be made again at any time.
 
 ## What it makes
 
@@ -43,6 +44,11 @@ node scripts/landing/render.mjs [--samples 32] [--only hero|readme]
 - About 5 minutes on an RTX 3060 Ti with Eevee for the six moves (`--only hero`). Renders run one at a time; nothing
   else should load the GPU then.
 - A release job could call the same command after the screenshots change, then commit `site/public/landing`.
+- Without a GPU or Blender (a Linux container, 2026-12-16): `pip install bpy` (Blender as a Python module) and Mesa's
+  EGL (`libegl1 libegl-mesa0 libgl1-mesa-dri`) run Eevee on the CPU, about 20 s a frame, some 3.5 hours for
+  everything. `BLENDER` then points at a stand-in that does `import bpy` and runs the scene; that bpy crashed after
+  about ten frames of one animation render, so the stand-in rendered a move frame by frame and started again where a
+  crash left it.
 
 For one still or the `.blend`:
 
