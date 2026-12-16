@@ -263,10 +263,7 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
       {/* Auto-DJ on: its picks come instead of the app's, its rules one click away; else the Variety control (Up next, Shuffle, mixes). */}
       {dj ? (
         <div className="flex items-center justify-between gap-3 border-t border-line-soft px-2 pt-2.5">
-          <span className="flex min-w-0 flex-col">
-            <span className="text-xs font-semibold">{tr('Auto-DJ')}</span>
-            <span className="text-[0.6875rem] text-ink-3">{tr('More songs by your rules as Up next runs out')}</span>
-          </span>
+          <span className="min-w-0 text-xs font-semibold">{tr('Auto-DJ')}</span>
           <span className="flex shrink-0 items-center gap-1.5">
             <Button variant="ghost" className="px-3! py-1! text-xs!" onClick={() => useStore.getState().go({ name: 'settings', section: 'playback', focus: 'Auto-DJ' })}>
               {tr('Rules')}

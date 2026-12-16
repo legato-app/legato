@@ -7,10 +7,9 @@ import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 
 /** JS at launch in kB, gzip (steadier than raw against the minifier's noise). 2026-11-05: 307 kB, so about 10 % room. */
-// 2026-12-16: 342, on purpose: the shell draws what a theme's code changes (its layout, classes and parts). Then 344,
-// on purpose: the same day's merges (file sending, less text, Adaptive Sound) came to 343; making the profiles' dialogs
-// lazy split shared code into more chunks and came to 344. Then 320: the right-click menus load on the first right-click
-// (features/menusLater.ts) and launch came to 307.
+// 2026-12-16: 342, on purpose: the shell draws what a theme's code changes (its layout, classes and parts). 343, on
+// purpose: the saved screen keeps a page older versions know (Settings › Player). The same day's merges came to 347;
+// then 320: the right-click menus load on the first right-click (features/menusLater.ts) and launch came to 307.
 export const BUDGET = { gzipKB: 320 }
 
 /** The page's own scripts and the chunks it preloads, in order, once. */

@@ -246,7 +246,8 @@ batch: the five lines down to "Back in the app"; the others after it.
       local network. Never a platform's audio: only files the user's own scan found.
       Picked half built 2026-12-16 (`docs/file-send.md`; PRs into `platforms`), not tried for real: no two real devices,
       the Windows interface kinds compiled by CI only. The receiving folder is a setting (`receivedFolder`, this PC
-      only). Left: Android's receiving side.
+      only). A phone receives into Download/Legato (Android 11 on, a probe
+      file first), never tried on a phone.
 - [x] `M` PRIORITY: a local file named "Channel - Artist - Title" doesn't link to the song already in a playlist (the owner,
       2026-11-30, seen on the phone: the library's YouTube song kept playing from YouTube, the file beside it unlinked).
       Probable cause, tags not read: the name's three parts. `local::from_name` splits at the
@@ -359,6 +360,7 @@ batch: the five lines down to "Back in the app"; the others after it.
         welcome's link card subtitle. Settings are left to their own rework.
   - [x] 2026-12-16, Home, History, Stats: Home's sections lose their line (Customize Home keeps them; New from your
         artists keeps its MusicBrainz line); History and Your stats lose "From what you played in Legato".
+  - [x] 2026-12-16, Up next's Auto-DJ bar and a playlist's Songs that fit keep their title only.
 - [x] `M` A password on a shared playlist. `core` has Argon2id and ChaCha20-Poly1305 (`syncmode.rs`). A new version of
       the `LG1` format (`share.rs`); an older app says to update. Say plainly: no server, so a weak password can be
       guessed and a link can't be withdrawn. The website's link page to check.
@@ -793,6 +795,14 @@ Where a line says "reading", the owner hasn't confirmed it.
         - Brief: split `SettingsView.tsx` into one section component per group, one commit per group, no text or id change; the catalog, search and desktop-only tests stay green.
         - 2026-12-05: done as pure moves, a file for each page or family of groups (General, look, playback and its
           neighbours, sound, alarm, Ad blocker, Privacy), the group and row components in `SettingsRows.tsx`.
+      - Design: `docs/settings.md` (2026-12-16, decided alone). Slices: 1 a Player page (the player's look, the visualizer
+        out of Sound processing, immersive, Hi-Fi extras), Screen to Devices; 2 Shield folded into Privacy; 3 the
+        descriptions of General and Playback shortened ("less text"); 4 the other pages' descriptions.
+      - [x] Slice 1 done 2026-12-16 (tests only, never seen in the app).
+      - [x] Slice 2 done 2026-12-16: Shield's switch, count and note at the top of Privacy; a saved `shield` screen opens Privacy.
+      - [x] Slice 3 done 2026-12-16: ten descriptions that said the title again removed from General and Playback (open at
+        startup, picture-in-picture, reopen, resume, open on, notification place, volume per source and per output,
+        gapless albums), their keys out of the 19 languages. Privacy notes, warnings and conditions kept.
 - [x] `L` Right-click menus customised (the owner, 2026-11-13: "it fills the screen").
       - [x] `M` Every other menu wired (its items in `MENU_ITEMS`, `shaped(kind, …)`), then the customising screen (per kind: tick, reorder, Reset).
         Done 2026-11-18 (lot 59) for the long ones: the visualizer's menu is its own kind `visualizer` (11 items, none `detail`, so Standard shows what it always did) and a catalog result's menu (Add music) is the songs' (`track`, with `addToLibrary` added) so the preset and the customising screen reach both; Album and artist keep using the songs' menu. Decided alone (2026-11-18): the karaoke, cover, picture-in-picture, Live Editor, version, preset, add-on and plugin menus stay as built (3 to 7 items each, mostly the way out of their screen: a hidden "Leave" would be a trap), easiest to wire later with the same two lines. Tested by `menuItems.test.ts`; never seen in the app.
