@@ -88,10 +88,17 @@ describe('session', () => {
   it('a launch comes back paused when left paused, playing only when left playing', () => {
     const paused = restore(snapshot({ ...player, playing: false }), lib)!.queue
     const playing = restore(snapshot({ ...player, playing: true }), lib)!.queue
-    expect(resumeAs(paused, true, false)?.paused).toBe(true)
-    expect(resumeAs(paused, false, true)?.paused).toBe(true)
-    expect(resumeAs(playing, true, false)?.paused).toBe(false)
-    expect(resumeAs(playing, false, false)).toBeNull()
+    expect(resumeAs(paused, true, 'launch')?.paused).toBe(true)
+    expect(resumeAs(paused, false, 'updated')?.paused).toBe(true)
+    expect(resumeAs(playing, true, 'launch')?.paused).toBe(false)
+    expect(resumeAs(playing, true, 'updated')?.paused).toBe(false)
+    expect(resumeAs(playing, false, 'launch')).toBeNull()
+  })
+
+  it('back in the app after Android ended it: the queue comes back paused, whatever the setting', () => {
+    const playing = restore(snapshot({ ...player, playing: true }), lib)!.queue
+    expect(resumeAs(playing, false, 'comeback')?.paused).toBe(true)
+    expect(resumeAs(playing, true, 'comeback')).toMatchObject({ index: playing!.index, positionMs: playing!.positionMs, paused: true })
   })
 
   it('current track gone or junk: no queue, volume kept when valid', () => {

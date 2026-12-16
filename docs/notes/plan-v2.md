@@ -320,7 +320,11 @@ batch: the five lines down to "Back in the app"; the others after it.
         process. Reading: a process older than away = Android ended the process; a page older than away with an old
         process = the page loaded again; both old = our code. Kotlin not compiled; the owner reads it in Settings › About
         › copy diagnostics.
-  - [ ] Then restore the page, scroll and queue (the line stays open until then).
+  - [ ] Then restore the page, scroll and queue (the line stays open until then). Designed 2026-12-16 (the owner asleep):
+        [docs/comeback.md](../comeback.md), its choices there.
+    - [x] Slice 1, 2026-12-16: a comeback (Android's saved state, or the page loading again) restores exactly whatever
+          the launch settings, the queue paused; the scroll kept with the stored screen. Not tried on a phone.
+    - [ ] Slice 2: the Search page comes back with its words.
 - [x] `M` History says where a song was played from (playlist, mix, autoplay, radio...). `plays` (`history.rs:10`) has no
       such column: a migration with its old fixture, the sync with an older app kept, nothing invented for older plays.
       `fromLabel.ts` `contextOf` already names some places. Done 2026-11-30: kept (schema 27), shown on the History page,
@@ -344,7 +348,12 @@ batch: the five lines down to "Back in the app"; the others after it.
         search's explanation, the subtitles that repeat the title or the button (Identify, shared playlist, list of
         songs, phone music, music folder, Apple Music), the iTunes card down to its file's name, the paste hint down to
         its key (Ctrl+V, desktop). Kept: From your PC, Spotify's free-account line and Exportify's guide. No new text,
-        12 texts gone from the 19 locales. Seen on the demo only. Waits for the owner's word before other screens.
+        12 texts gone from the 19 locales. Seen on the demo only. The owner: better, still text in places (2026-12-16).
+  - [x] 2026-12-16, Accounts: a connected account's line keeps its name and state, the pitch only sells what isn't
+        connected; Local files without its pitch; YouTube Music's import and 15-minute lines without explanation. Sync
+        Mode without its merge rule (docs/sync-mode.md keeps it). Privacy, warnings and confirmations stay. Demo only.
+  - [x] 2026-12-16, sharing: the share panel's room line, the room's host line, the import dialog's lookup line, the
+        welcome's link card subtitle. Settings are left to their own rework.
 - [x] `M` A password on a shared playlist. `core` has Argon2id and ChaCha20-Poly1305 (`syncmode.rs`). A new version of
       the `LG1` format (`share.rs`); an older app says to update. Say plainly: no server, so a weak password can be
       guessed and a link can't be withdrawn. The website's link page to check.
@@ -487,6 +496,11 @@ batch: the five lines down to "Back in the app"; the others after it.
       NOT ticked: to try on the phone and the PC: (1) Adaptive Sound on, Normal, a song with a quiet start and a loud
       chorus: the start stays quiet, the chorus loud, no swell. (2) A quiet song then a loud one: both about as loud,
       with no jump between. (3) Quiet / Loud: the whole song softer or louder, nothing else changed.
+      2026-12-16, the head start (`docs/playback.md` › Adaptive Sound's head start): a song's loudness known before it
+      plays counts as 20 s of it heard and its gain starts there, so a quiet intro isn't brought up then turned down.
+      Slice 1, local and server files (`FileLevel`, their levelling measure asked for while Adaptive Sound is on). Slice 2,
+      YouTube (an earlier play, else YouTube's own figure). Decided alone: 20 s of weight; taken in the first 3 s only.
+      Not heard: (4) a local song with a quiet intro, played twice: no swell at its start.
 
 - [x] `M` Lyrics animations to improve (the owner, 2026-11-18; only noted, nothing built, no detail given yet): what to
       change is to ask them when it is taken (the line change, the word-by-word fill, the scroll between lines, the karaoke
@@ -701,12 +715,12 @@ batch: the five lines down to "Back in the app"; the others after it.
 
 ## The owner's asks of 2026-11-07, evening
 
-- [ ] `S` Android: scanning a sync QR code crashes the app right after the camera permission is accepted (Beta
-      1.1.785 on their phone; the diagnostics show three restarts in a minute and no error line: a native crash). 2026-11-07: the plugin's Kotlin (tauri-plugin-barcode-scanner
-      2.5.3) shows no sure cause; a Java crash now lands in the diagnostics (`MainActivity.kt` `keepCrashes`, never built
-      here: no Android toolchain on this PC), so the next Beta's Copy diagnostics names it. Faster: the phone on USB with
-      debugging on, `adb logcat -b crash -d` on a PC with the SDK. (to check: 8e9fb3f2 and 81f4511d show a crash in the
-      diagnostics; the crash cause is still open)
+- [x] `S` Android: scanning a sync QR code crashes the app right after the camera permission is accepted (Beta
+      1.1.785; three restarts in a minute, no error line). 2026-12-16: no stack trace ever came, so the native scanner
+      (tauri-plugin-barcode-scanner: CameraX, ML Kit through Play services, a preview view laid over the WebView with
+      no way out, exceptions thrown on the UI thread uncaught) is gone; the phone scans in the page like the webcam
+      (`WebcamScan`, jsQR, the back camera, let go when the screen goes off), the camera asked for by the WebView.
+      Not tried on a phone: the WebView's camera prompt, the back camera, a real code.
 
 ## The owner's answers of 2026-11-11 (still to build)
 Also settled: no push yet (they try with `pnpm dev` first); the flowing background, the new-releases section and the
@@ -756,7 +770,12 @@ Where a line says "reading", the owner hasn't confirmed it.
       carries it as version 3 (`share::Profile`), the share page and the import dialog show "shared by …" as NOT
       verified. Decided alone (2026-11-13): unverified, since a signature needs the bot (still the owner's call).
       Untried for real: the Discord page, the redirect once registered in the portal, a busy port 47819.
-      Left: the bot's signature, a song card's profile.
+      Left: the bot's signature (needs the bot: the owner's call, serverless rule).
+      2026-12-16, a song card's profile: `song_code` puts the signed-in profile in the song's link (the one shown and the one
+      hidden in the saved picture), never in its QR code (`to_qr_text` stays ids only); `share_song` gives it back and the
+      song plays with a note "Shared by … (not verified)" (`playShared.ts`, the import box's own words). The Discord
+      sign-in's texts and the website's privacy row now say playlists and songs. Decided alone (2026-12-16): a note, not
+      a box (a song plays at once, nothing to confirm); no picture in the note. Untried for real.
       2026-11-13 (lot 25): the profile counts only while the keychain still holds the sign-in (`discord_login::current`: links and Settings use it, a stale one is forgotten on the way; `standing` tested).
       2026-11-13 (lot 29): Settings › Accounts shows the account as a profile card (`DiscordAccount.tsx`: the banner, else the `accent_color`, the round avatar over it, the name, Sign out; no avatar: the initial). `users/@me` also gives `avatar`, `banner`, `accent_color`; `DiscordCard` (never in a link: `Profile` is unchanged, still unverified, no e-mail) keeps the two cdn.discordapp.com addresses, built in Rust from the id and a checked hash, shown through the `art` scheme (`art.rs`: only `/avatars/` and `/banners/` on that host). Settings › Privacy has a Discord reason (discord.com, discordapp.com), the website's privacy row says it. Untried for real: a signed-in account (animated avatars show their still PNG), the card in RTL and in the dark theme on screen.
 - [ ] `L` Settings reorganised (the owner, 2026-11-13: "messy").

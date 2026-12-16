@@ -27,7 +27,7 @@ use std::collections::{HashMap, VecDeque};
 use std::fs::File;
 use std::io::Cursor;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -188,7 +188,7 @@ struct Engine {
     /// Levelling gains per file (set by the shell before a song plays).
     gains: HashMap<PathBuf, Gain>,
     /// Levelling multiplier per loaded item (same order as `stops`), read by its source block by block.
-    levels: VecDeque<Arc<AtomicU32>>,
+    levels: VecDeque<Arc<live::FileLevel>>,
     /// Opens server songs; none until the shell sets it.
     remote: Option<http::Remote>,
     /// A server song's failure mid-play (the decoder only sees its end), for the status.
@@ -314,13 +314,18 @@ impl Engine {
         self.gains.get(path).map_or(1.0, |g| g.factor(self.level))
     }
 
+    /// Loudness of `path` as it comes out levelled, LUFS, when known: Adaptive Sound's head start.
+    fn loudness(&self, path: &std::path::Path) -> Option<f32> {
+        self.gains.get(path).map(|g| g.loudness(self.level))
+    }
+
     /// Loaded files take their gain now: the next ones always, the playing one only early on or right after the setting
     /// moved.
     fn relevel(&self) {
         let early = self.control.position_ms() < LEVEL_EARLY_MS || self.level_moved.is_some_and(|t| t.elapsed() < LEVEL_MOVED);
         for (i, (path, level)) in self.queue.loaded().iter().zip(&self.levels).enumerate() {
             if i > 0 || early {
-                level.store(self.factor(path).to_bits(), Ordering::Relaxed);
+                level.set(self.factor(path), self.loudness(path));
             }
         }
     }
@@ -354,7 +359,7 @@ impl Engine {
     fn fill(&mut self) {
         let Some(p) = &self.player else { return };
         let control = self.control.clone();
-        let append = |p: &rodio::Player, src: Box<dyn Source + Send>, stop: Arc<AtomicBool>, level: Arc<AtomicU32>| -> Option<u64> {
+        let append = |p: &rodio::Player, src: Box<dyn Source + Send>, stop: Arc<AtomicBool>, level: Arc<live::FileLevel>| -> Option<u64> {
             let ms = src.total_duration().map(|d| d.as_millis() as u64);
             // Through the live chain. Checked from first sample on: a source dropped before it starts never plays.
             p.append(live::Live::new(src, control.clone()).levelled(level).stoppable().periodic_access(Duration::from_millis(20), move |s| {
@@ -369,7 +374,7 @@ impl Engine {
         for path in self.queue.to_load() {
             let stop = Arc::new(AtomicBool::new(false));
             let flag = stop.clone();
-            let level = Arc::new(AtomicU32::new(self.factor(&path).to_bits()));
+            let level = Arc::new(live::FileLevel::new(self.factor(&path), self.loudness(&path)));
             let gain = level.clone();
             let remote = http::is_remote(&path);
             let added = match &self.memory {
@@ -579,8 +584,10 @@ mod tests {
         e.handle(Command::Level { mode: Level::Track }).unwrap();
         e.handle(Command::Gains { list: vec![(a.clone(), half)] }).unwrap();
         e.handle(Command::Play { paths: vec![a.clone(), b.clone()], start: 0 }).unwrap();
-        let now = |e: &Engine, i: usize| f32::from_bits(e.levels[i].load(Ordering::Relaxed));
+        let now = |e: &Engine, i: usize| e.levels[i].factor();
         assert!((now(&e, 0) - 0.5).abs() < 1e-3 && now(&e, 1) == 1.0);
+        // Adaptive Sound's head start: the song as it comes out levelled, -14; the other one unknown.
+        assert!((e.levels[0].loudness().unwrap() + 14.0).abs() < 1e-2 && e.levels[1].loudness().is_none());
         // 4 s in, the setting moved long ago: a new gain for the playing song waits; the next song takes its own.
         e.level_moved = None;
         e.handle(Command::Seek { ms: 4_000 }).unwrap();

@@ -764,9 +764,6 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(window_place::plugin())
         .plugin(hotkeys::plugin());
-    // The phone's camera reads a pairing QR code (Settings › Sync Mode › Add a device).
-    #[cfg(mobile)]
-    let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
     // A reload of the interface forgets its channels: the visualizer's worker stops with it (viz.rs).
     #[cfg(not(feature = "lite"))]
     let builder = builder.on_page_load(|webview, payload| {

@@ -170,7 +170,6 @@ function Listening({ s }: { s: RoomStatus }) {
       )}
       <People s={s} />
       <Reactions />
-      <p className="text-xs text-ink-2">{tr('The host picks the songs; each one plays here from your own source. You can pause on your own.')}</p>
       <div className="flex justify-end">
         <Button variant="ghost" onClick={() => void leaveRoom().then(closeRoom)}>
           {tr('Leave')}
@@ -213,7 +212,7 @@ function Off() {
   const webcam = useSettings((s) => s.settings.webcamScan)
   const scan = async () => {
     try {
-      const text = await (phoneApp ? api.scanQr() : scanWebcam())
+      const text = await scanWebcam()
       if (text?.startsWith(ROOM_LINK)) await join(text)
       else if (text) setError(tr('Not a Legato room code'))
     } catch (e) {

@@ -17,6 +17,34 @@ const FEED: usize = 1024;
 /// A levelling gain that changes while the file plays: time constant of its glide (most of the way in 0.5 s).
 const GLIDE_S: f32 = 0.15;
 
+/// What the engine knows of one file's level, shared with its source while it plays (f32 bits; NaN = unknown).
+#[derive(Debug)]
+pub struct FileLevel {
+    /// Volume levelling's multiplier (1 = off or unknown); the engine may change it while the file plays.
+    factor: AtomicU32,
+    /// The file's loudness as it reaches Adaptive Sound (after the levelling), LUFS: its head start.
+    loudness: AtomicU32,
+}
+
+impl FileLevel {
+    pub fn new(factor: f32, loudness: Option<f32>) -> Self {
+        Self { factor: AtomicU32::new(factor.to_bits()), loudness: AtomicU32::new(loudness.unwrap_or(f32::NAN).to_bits()) }
+    }
+
+    pub fn factor(&self) -> f32 {
+        f32::from_bits(self.factor.load(Ordering::Relaxed))
+    }
+
+    pub fn loudness(&self) -> Option<f32> {
+        Some(f32::from_bits(self.loudness.load(Ordering::Relaxed))).filter(|l| l.is_finite())
+    }
+
+    pub fn set(&self, factor: f32, loudness: Option<f32>) {
+        self.factor.store(factor.to_bits(), Ordering::Relaxed);
+        self.loudness.store(loudness.unwrap_or(f32::NAN).to_bits(), Ordering::Relaxed);
+    }
+}
+
 pub struct Live<S: Source> {
     inner: S,
     proc: Processor,
@@ -32,9 +60,9 @@ pub struct Live<S: Source> {
     read: u64,
     channels: ChannelCount,
     rate: SampleRate,
-    /// Volume levelling: the engine's multiplier for this file (f32 bits), and the one applied to the last block (None
-    /// before the first: the song starts at its level, no glide from 1).
-    level: Option<Arc<AtomicU32>>,
+    /// Volume levelling: the engine's multiplier for this file and its loudness, and the multiplier applied to the last
+    /// block (None before the first: the song starts at its level, no glide from 1).
+    level: Option<Arc<FileLevel>>,
     gain: Option<f32>,
 }
 
@@ -61,8 +89,9 @@ impl<S: Source> Live<S> {
         }
     }
 
-    /// Volume levelling: decoded samples times `level` (the engine may change it while the file plays).
-    pub fn levelled(mut self, level: Arc<AtomicU32>) -> Self {
+    /// Volume levelling: decoded samples times `level`'s factor (the engine may change it while the file plays); its
+    /// loudness, when known, is Adaptive Sound's head start.
+    pub fn levelled(mut self, level: Arc<FileLevel>) -> Self {
         self.level = Some(level);
         self
     }
@@ -86,7 +115,7 @@ impl<S: Source> Live<S> {
     /// Levelling gain on fresh decoder samples. A change glides (eased per block, ramped within it): no click.
     fn level_up(&mut self, samples: &mut [f32], frames: usize) {
         let Some(level) = &self.level else { return };
-        let target = f32::from_bits(level.load(Ordering::Relaxed));
+        let target = level.factor();
         let from = *self.gain.get_or_insert(target);
         let to = if (target - from).abs() < 1e-4 { target } else { from + (target - from) * (1.0 - (-(frames as f32) / (GLIDE_S * self.rate.get() as f32)).exp()) };
         self.gain = Some(to);
@@ -135,6 +164,9 @@ impl<S: Source> Live<S> {
         let whole = buf.len() / ch * ch;
         let (frames, _) = buf.split_at_mut(whole);
         self.chain.process(frames, ch, &self.effects);
+        if let Some(loudness) = self.level.as_ref().and_then(|level| level.loudness()) {
+            self.proc.expect(loudness);
+        }
         self.proc.process(frames, &self.control);
         self.buf = buf;
         let heard = (self.read as f64 - self.stage.latency()).max(0.0);
@@ -222,11 +254,11 @@ mod tests {
     #[test]
     fn levelled_from_the_first_sample_then_gliding_to_a_new_gain() {
         let a: Vec<f32> = source(48_000 * 2).collect();
-        let level = Arc::new(AtomicU32::new(0.5f32.to_bits()));
+        let level = Arc::new(FileLevel::new(0.5, None));
         let mut live = Live::new(source(48_000 * 2), Arc::new(Control::default())).levelled(level.clone());
         let first: Vec<f32> = live.by_ref().take(4_800 * 2).collect();
         assert!(first.iter().zip(&a).all(|(b, a)| (b - a * 0.5).abs() < 1e-6));
-        level.store(1.0f32.to_bits(), Ordering::Relaxed);
+        level.set(1.0, None);
         let rest: Vec<f32> = live.collect();
         let a = &a[4_800 * 2..];
         assert_eq!(rest.len(), a.len());

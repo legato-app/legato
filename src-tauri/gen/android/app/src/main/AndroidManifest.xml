@@ -15,6 +15,11 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Music Detector: 10 s from the microphone, asked at its first listen (MainActivity's LegatoMic). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Scan a QR code (Add a device, Listening rooms): the page's own camera (WebcamScan.tsx), asked for by the WebView
+         (wry's RustWebChromeClient) as the scan opens. December 2026: no more native scanner plugin, which crashed the
+         app as the camera opened. Not required: a phone without a camera still installs it. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <!-- Music on this phone: its songs read where they are, asked when first looked for (MainActivity's LegatoMusic).
          Android 13 on asks for audio only; before it, for the shared storage. -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />

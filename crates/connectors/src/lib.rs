@@ -8,6 +8,7 @@ pub mod devices;
 pub mod filemsg;
 pub mod filesdisk;
 pub mod files;
+pub mod filesnet;
 pub mod filesxfer;
 pub mod freespace;
 pub mod discord;

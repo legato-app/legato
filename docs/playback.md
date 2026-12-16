@@ -471,6 +471,15 @@ never: downloading, extracting, recording or exporting a platform's audio, or to
   before the processor), Adaptive Sound measures that and lands on its target all the same; YouTube's `level` is
   ignored while it is on. Settings › Sound processing: one switch and the level (the player bar's switch and line went,
   2026-11-19).
+- **Adaptive Sound's head start** (2026-12-16; the owner asked for "no big highs or lows"). Measured from nothing, a
+  song's first seconds set its gain: a quiet intro was brought up, then turned down 6 dB and more once the song came in
+  (test `a_known_song_keeps_its_quiet_intro_quiet`). Now a loudness known before the song plays counts as 20 s of it
+  already heard (`PRIOR_S`, twins in `processor.rs` and `live.js`), and the gain starts on it instead of the last song's.
+  Taken in the song's first 3 s only. Where it comes from: a local or server file, its levelling gain (ReplayGain tags,
+  else its measure, the same cache; asked for while Adaptive Sound is on, levelling off or not), as it comes out
+  levelled (`FileLevel`); a YouTube video, its loudness from an earlier play (`ytLevel.ts`), else the figure YouTube's
+  own player gives for it (`playerConfig.audioConfig`, read in the page by `live.js`: no request of ours). Unknown: as
+  before, from the last song's gain.
 - **CPU** (2026-10-28): every recursive state (filters, reverb, echo, compressor, meter) puts values under −400 dB
   to 0. Decaying into denormal floats once the music stopped, the meter cost 1.4 s of CPU per minute of silence
   (21 ms from a clean start) and the reverb 3.3 s (77 ms); now ~35 and ~100 ms. Biquads clear both states together

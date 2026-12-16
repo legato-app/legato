@@ -108,7 +108,6 @@ export function ImportDialog({ code }: { code: string }) {
               {preview.avatarUrl ? tr('Shared by {name} (name and picture not verified)', { name: preview.by.name }) : tr('Shared by {name} (not verified)', { name: preview.by.name })}
             </p>
           )}
-          <p className="text-xs text-ink-2">{tr('Missing tracks are looked up on YouTube and Apple Music. You get a custom playlist you can edit.')}</p>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={close}>
               {tr('Cancel')}

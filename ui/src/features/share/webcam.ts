@@ -17,18 +17,33 @@ export const scanWebcam = () =>
     useWebcam.setState({ open: { id: ++ids, done } })
   })
 
-type Shown = Pick<Document, 'hidden' | 'addEventListener' | 'removeEventListener'>
+/** The camera asked for: the back one on a phone (a QR code is held in front of it), `ideal` so a PC's only webcam,
+ *  which faces the user, still opens. Small: a code is big in the picture. */
+export const CAMERA: MediaTrackConstraints = { width: { ideal: 640 }, facingMode: { ideal: 'environment' } }
 
-/** Calls `leave` when the window hides (minimized, closed to the tray) or the page changes (`onPage`): the camera is
- *  never kept for a view nobody sees. Returns the unsubscribe. */
-export function untilLeft(leave: () => void, doc: Shown, onPage: (changed: () => void) => () => void): () => void {
+type Shown = Pick<Document, 'hidden' | 'addEventListener' | 'removeEventListener'>
+type Unsubscribe = () => void
+
+/** Calls `leave` when the window hides (minimized, closed to the tray), the page changes (`onPage`) or the phone's
+ *  screen stops showing the app (`onScreen`: Android's page never hears `visibilitychange`, shared/screen.ts): the
+ *  camera is never kept for a view nobody sees. Returns the unsubscribe. */
+export function untilLeft(
+  leave: () => void,
+  doc: Shown,
+  onPage: (changed: () => void) => Unsubscribe,
+  onScreen: (heard: (on: boolean) => void) => Unsubscribe,
+): Unsubscribe {
   const seen = () => {
     if (doc.hidden) leave()
   }
   doc.addEventListener('visibilitychange', seen)
-  const off = onPage(leave)
+  const offPage = onPage(leave)
+  const offScreen = onScreen((on) => {
+    if (!on) leave()
+  })
   return () => {
     doc.removeEventListener('visibilitychange', seen)
-    off()
+    offPage()
+    offScreen()
   }
 }

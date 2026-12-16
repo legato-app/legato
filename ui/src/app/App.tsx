@@ -58,6 +58,7 @@ import { LayoutBoundary } from './LayoutBoundary'
 import { useCodeClasses } from './themeCodeOutput'
 import { arrangeParts, DEFAULT_LAYOUT, layoutRegions, PART_GROUPS, pluginOf, slotOf, type PartsChoice, type Surface } from '../shared/theme/layout'
 import { restoreScreen, startClosingPlayerOnNavigate, startScreenSaving } from './screen'
+import { comeback } from './comeback'
 import { startShortcuts } from './shortcuts'
 import { useStore, type View } from './store'
 import { pushNotice } from './pushNotice'
@@ -296,8 +297,8 @@ export function App() {
     const settings = useSettings.getState().load()
     void settings.finally(() => setSettingsIn(true))
     const library = refresh()
-    // Settings and library both needed: resume flag, and the saved queue's tracks. First launch after an update:
-    // everything back as it was (queue, paused or not, screen), whatever the resume settings.
+    // Settings and library both needed: resume flag, and the saved queue's tracks. First launch after an update, or the user
+    // back in an app Android ended (comeback.ts): everything back as it was (queue, screen, scroll), whatever the resume settings.
     const updated = api.updateStatus().catch(() => null)
     const loaded = Promise.all([settings, library, updated])
     // Up (even when a load failed): the deferred start follows, whatever the resume below does.
@@ -305,9 +306,10 @@ export function App() {
     void loaded
       .then(async ([, , u]) => {
         const exact = !!u?.justUpdated
+        const start = comeback ? 'comeback' : exact ? 'updated' : 'launch'
         const s = useSettings.getState().settings
-        await resumeSession(s.resume, exact)
-        if (s.reopen || exact) restoreScreen()
+        await resumeSession(s.resume, start)
+        if (s.reopen || start !== 'launch') restoreScreen()
         const lib = useStore.getState()
         if (shouldWelcome(s.welcomed, lib.tracks.length, lib.playlists.length)) setWelcome(true)
         if (exact && u?.lastUpdate) useStore.getState().notify(tr('Version {version} installed', { version: u.lastUpdate.to }), { action: { label: tr('What’s new'), run: () => useStore.getState().go({ name: 'settings', section: 'about', focus: 'Updates' }) } })
