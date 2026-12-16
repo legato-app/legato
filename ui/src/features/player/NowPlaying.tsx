@@ -405,7 +405,9 @@ export function NowPlaying() {
       </div>
     ) : (
       // safe: too tall, the words run down, never up off the window. A webview without `safe` keeps the plain center.
-      <div className="flex min-w-0 flex-col justify-center justify-center-safe gap-4 pb-8">
+      // Taller than their row (a short window, a very long title): they scroll in it, never over the seek bar, fading
+      // out over the bottom padding (empty when they fit).
+      <div className="flex min-h-0 min-w-0 flex-col justify-center justify-center-safe gap-4 overflow-y-auto pb-8 [mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] [scrollbar-width:thin]">
         {titleParts.map((part) => (
           <div key={part} className="contents" onContextMenu={hideMenu(part)}>
             <ArrangePart owner="nowPlaying" part={part}>
