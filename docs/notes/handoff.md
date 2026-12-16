@@ -51,7 +51,7 @@ changes; older versions are in git. Updated 2026-12-06.
   known problem for Betas (the owner, 2026-12-01).
 - **Android**: "back in the app" has only its measurement (Kotlin not compiled); the Legato Trial test app builds
   beside the real one; the Android 17 local-network permission is asked as sync starts. None tried on a phone.
-- **Profiles**: slices 1 to 5, only Main used until a second profile exists. **Theme code**: slices 1 and 2.
+- **Profiles**: slices 1 to 5, only Main used until a second profile exists. **Theme code**: slices 1 to 3 (3 on `platforms`, to ship only with slice 4).
 - **Dependencies**: the Tauri npm packages stay on 2.12, the minor of the Rust crate (`package.json`). notify, zbus
   and windows stay for a move by hand. mdns-sd 0.22 fails at start when no network socket binds: the devices page
   shows it.

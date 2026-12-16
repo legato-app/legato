@@ -53,11 +53,18 @@ pub fn init(dir: &Path, version: &str) {
     // Desktop only: Android ends a backgrounded app itself, every time.
     #[cfg(desktop)]
     if let Some(was) = log::mark_running(DIR.get_or_init(|| dir.to_path_buf()), version) {
+        UNCLOSED.store(true, std::sync::atomic::Ordering::Relaxed);
         warn("app", "the last run ended without closing (a crash, a kill or Windows shutting down)", &was);
     }
 }
 
 static DIR: OnceLock<std::path::PathBuf> = OnceLock::new();
+static UNCLOSED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The run before this one ended without closing (`init` found it): a crash maybe. Always false on a phone.
+pub fn last_run_unclosed() -> bool {
+    UNCLOSED.load(std::sync::atomic::Ordering::Relaxed)
+}
 
 /// Every clean exit (quit, restart, update) calls it before the process ends.
 pub fn closing() {

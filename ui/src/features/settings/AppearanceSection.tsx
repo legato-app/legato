@@ -7,6 +7,8 @@ import { Button } from '../../shared/ui/Button'
 import { Segmented, barFill } from '../../shared/ui/controls'
 import { usePlayer } from '../player/store'
 import { ThemeStudio } from './ThemeStudio'
+import { ThemeCodeStatus } from './ThemeCodeStatus'
+import { themeCodeHere } from './themeCode'
 import { BrowserScene, CountsScene, CoverShapes, DensityScene, ListCoversScene, MiniPlayerScene, MixCoverScene, MotionScene, NowPlayingScene, ProgressScene, SleepButtonScene, SourceIconScene, TunerScene, VolumeScene } from './previews'
 import { msg, tr } from '../../shared/i18n/i18n'
 import { linuxApp, phoneApp } from '../../shared/platform'
@@ -60,7 +62,7 @@ export function Appearance() {
   const playing = usePlayer((p) => !!p.now)
   const col = (c: Column) => (s.columns.includes(c) ? s.columns.filter((x) => x !== c) : COLUMNS.filter((x) => x === c || s.columns.includes(x)))
   const labels: Record<Column, string> = { album: msg('Album'), year: msg('Year'), genre: msg('Genre'), bpm: msg('BPM'), key: msg('Key'), sources: msg('Sources'), plays: msg('Plays'), rating: msg('Rating'), added: msg('Date added'), duration: msg('Duration') }
-  const reset: Partial<Settings> = { accent: DEFAULTS.accent, covers: DEFAULTS.covers, density: DEFAULTS.density, zoom: DEFAULTS.zoom, readout: DEFAULTS.readout, sleepButton: DEFAULTS.sleepButton, glow: DEFAULTS.glow, volume: DEFAULTS.volume, tuner: DEFAULTS.tuner, columns: DEFAULTS.columns, tint: DEFAULTS.tint, immersive: DEFAULTS.immersive, miniPlayer: DEFAULTS.miniPlayer, font: DEFAULTS.font, motion: DEFAULTS.motion, sidebarCounts: DEFAULTS.sidebarCounts, listCovers: DEFAULTS.listCovers, columnBrowser: DEFAULTS.columnBrowser, stage: DEFAULTS.stage, miniSpot: DEFAULTS.miniSpot, miniPlace: DEFAULTS.miniPlace, textSize: DEFAULTS.textSize, themeLayouts: DEFAULTS.themeLayouts, hiddenParts: DEFAULTS.hiddenParts }
+  const reset: Partial<Settings> = { accent: DEFAULTS.accent, covers: DEFAULTS.covers, density: DEFAULTS.density, zoom: DEFAULTS.zoom, readout: DEFAULTS.readout, sleepButton: DEFAULTS.sleepButton, glow: DEFAULTS.glow, volume: DEFAULTS.volume, tuner: DEFAULTS.tuner, columns: DEFAULTS.columns, tint: DEFAULTS.tint, immersive: DEFAULTS.immersive, miniPlayer: DEFAULTS.miniPlayer, font: DEFAULTS.font, motion: DEFAULTS.motion, sidebarCounts: DEFAULTS.sidebarCounts, listCovers: DEFAULTS.listCovers, columnBrowser: DEFAULTS.columnBrowser, stage: DEFAULTS.stage, miniSpot: DEFAULTS.miniSpot, miniPlace: DEFAULTS.miniPlace, textSize: DEFAULTS.textSize, themeLayouts: DEFAULTS.themeLayouts, themeCode: DEFAULTS.themeCode, hiddenParts: DEFAULTS.hiddenParts }
   return (
     <div className="contents">
       <Group title={msg('Theme')} bare>
@@ -82,6 +84,8 @@ export function Appearance() {
             </Row>
           )}
           <Row setting="themeLayouts" label={msg('Let themes arrange the app')} sub={tr('A theme may move or hide the sidebar, the side panel and the player bar. Off, only its colors and CSS apply. This setting applies to every synced PC')} toggle />
+          <Row setting="themeCode" label={msg('Let themes run code')} sub={linuxApp ? tr('A theme may bring code that changes how the app looks, run only once you allow it on this PC') : tr('A theme may bring code that changes how the app looks, run only once you allow it on this PC. Hold Shift as Legato starts to run none')} toggle />
+          {themeCodeHere && <ThemeCodeStatus />}
         </div>
       )}
       </Group>

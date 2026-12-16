@@ -30,7 +30,7 @@ export interface Theme extends Palette {
   css?: string
   /** Where the app's parts go (`layout.ts`). */
   layout?: Layout
-  /** The theme's own code: kept, never run by this version. */
+  /** The theme's own code: kept, reviewed per PC (`features/settings/themeCode.ts`), never run by this version. */
   script?: ThemeScript
 }
 
@@ -394,6 +394,8 @@ export interface Settings {
   appTint: boolean
   /** A theme may move or hide the app's parts (its layout, PC only). On: asked at import before one is taken. */
   themeLayouts: boolean
+  /** A theme's own code may run, once allowed on this PC (PC only, not in Lite). Off: no theme is asked about or runs any. */
+  themeCode: boolean
   /** Now Playing over the song's cover, big and blurred (tint used when off). */
   immersive: boolean
   /** Immersive background: blur in screen px (0–80), veil strength % (0–80), slow drift. */
@@ -672,6 +674,7 @@ export const DEFAULTS: Settings = {
   tint: true,
   appTint: false,
   themeLayouts: true,
+  themeCode: true,
   immersive: false,
   backdropBlur: 24,
   backdropDim: 40,
@@ -904,6 +907,15 @@ export function sanitizeTheme(raw: unknown): Theme | null {
   }
 }
 
+/** A theme from outside (a file, a drop, a paste), checked: refused whole, with what is wrong, rather than joined without
+ *  colors or without its code (over 64 KB, or not a code block). */
+export function importedTheme(raw: unknown): Theme {
+  const theme = sanitizeTheme(raw && typeof raw === 'object' ? { ...raw, id: undefined } : raw)
+  if (!theme) throw new Error(tr('Invalid theme: all 13 colors are needed, as #RRGGBB.'))
+  if ((raw as Record<string, unknown>).script !== undefined && !theme.script) throw new Error(tr('This theme’s code can’t be read: {size} KB of code at most.', { size: MAX_THEME_SCRIPT_CODE / 1024 }))
+  return theme
+}
+
 /** A preset or theme copied to be edited: only its own parts (never the current theme's picture or CSS), a new id. */
 export const duplicateTheme = (t: Theme, name: string, patch: Partial<Theme> = {}) => sanitizeTheme({ ...t, ...patch, name, id: undefined })
 
@@ -981,6 +993,16 @@ export function withKeptScripts(arrived: Theme[], held: Theme[]): Theme[] {
   return restored ? themes : arrived
 }
 
+/** After a sync: the picked theme of one's own when it brings code that wasn't on screen before (another theme picked, or
+ *  its code changed), for this PC to review. */
+export function themeWithNewCode(before: Pick<Settings, 'theme' | 'customThemes'>, after: Pick<Settings, 'theme' | 'customThemes'>): Theme | undefined {
+  const picked = (settings: typeof before) => settings.customThemes.find((own) => own.id === settings.theme)
+  const now = picked(after)
+  if (!now?.script) return undefined
+  const was = picked(before)
+  return was?.id === now.id && JSON.stringify(was.script) === JSON.stringify(now.script) ? undefined : now
+}
+
 /** The look settings as they are now (to save into a theme). */
 export const lookOf = (s: Settings): Look => Object.fromEntries(LOOK_KEYS.map((k) => [k, s[k]])) as Look
 
@@ -1034,6 +1056,7 @@ export function sanitize(raw: unknown): Settings {
     tint: typeof r.tint === 'boolean' ? r.tint : DEFAULTS.tint,
     appTint: r.appTint === true,
     themeLayouts: typeof r.themeLayouts === 'boolean' ? r.themeLayouts : DEFAULTS.themeLayouts,
+    themeCode: typeof r.themeCode === 'boolean' ? r.themeCode : DEFAULTS.themeCode,
     immersive: typeof r.immersive === 'boolean' ? r.immersive : DEFAULTS.immersive,
     backdropBlur: num(r.backdropBlur, 0, 80, DEFAULTS.backdropBlur),
     backdropDim: num(r.backdropDim, 0, 80, DEFAULTS.backdropDim),

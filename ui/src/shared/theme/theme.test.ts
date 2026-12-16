@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contrast, contrastReport, duplicateTheme, coverGlow, cssVars, DEFAULTS, glowVars, HIDEABLE_PARTS, HOME_SECTIONS, lookOf, MAX_THEME_SCRIPT, MAX_THEME_SCRIPT_CODE, moveHome, placeHome, onAccentFor, paletteFrom, pickTheme, PRESETS, resolveTheme, sanitize, sanitizeHome, sanitizeTheme, withKeptScripts } from './theme'
+import { contrast, contrastReport, duplicateTheme, coverGlow, cssVars, DEFAULTS, glowVars, HIDEABLE_PARTS, HOME_SECTIONS, lookOf, MAX_THEME_SCRIPT, MAX_THEME_SCRIPT_CODE, moveHome, placeHome, onAccentFor, paletteFrom, pickTheme, PRESETS, resolveTheme, sanitize, sanitizeHome, sanitizeTheme, importedTheme, themeWithNewCode, withKeptScripts } from './theme'
 import { PAGE_PARTS } from './layout'
 
 describe('sanitize', () => {
@@ -361,5 +361,33 @@ describe('a theme’s script', () => {
     expect(withKeptScripts(emptied, held)).toBe(emptied)
     // A theme deleted elsewhere stays deleted.
     expect(withKeptScripts([], held)).toEqual([])
+  })
+  it('comes in from a file or a paste whole, or is refused with what is wrong', () => {
+    const theme = importedTheme({ ...older, script })
+    expect([theme.script, theme.id === older.id]).toEqual([script, false])
+    expect(importedTheme(older)).not.toHaveProperty('script')
+    expect(() => importedTheme({ ...older, script: { api: 1, code: 'x'.repeat(MAX_THEME_SCRIPT_CODE + 1) } })).toThrow('64 KB')
+    expect(() => importedTheme({ ...older, script: 'run()' })).toThrow('64 KB')
+    expect(() => importedTheme({ ...older, ink: 'red' })).toThrow('13 colors')
+    expect(() => importedTheme(null)).toThrow('13 colors')
+  })
+
+  it('is said after a sync only when the picked theme brings code that wasn’t on screen', () => {
+    const withCode = kept(script)
+    const plain = sanitizeTheme({ ...older, id: 'custom-plain' })!
+    const state = (theme: string, customThemes = [withCode, plain]) => ({ theme, customThemes })
+    expect(themeWithNewCode(state('custom-plain'), state(older.id))).toBe(withCode)
+    expect(themeWithNewCode(state(older.id), state(older.id))).toBeUndefined()
+    expect(themeWithNewCode(state(older.id), state('custom-plain'))).toBeUndefined()
+    const changed = { ...withCode, script: { ...script, code: 'theme.vars({})' } }
+    expect(themeWithNewCode(state(older.id), state(older.id, [changed]))).toBe(changed)
+    // A preset has none.
+    expect(themeWithNewCode(state(older.id), state('paper'))).toBeUndefined()
+  })
+
+  it('may run by default, a saved choice kept', () => {
+    expect(DEFAULTS.themeCode).toBe(true)
+    expect(sanitize({ themeCode: false }).themeCode).toBe(false)
+    expect(sanitize({ themeCode: 'no' }).themeCode).toBe(true)
   })
 })

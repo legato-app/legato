@@ -22,7 +22,9 @@ Everything the user made, from one PC to the others:
   position alone never rewrites the file (`hash` leaves it out unless paused): a new song or a pause does.
 
 Never: local file paths (each PC scans its own folders; their songs are matched by title, artist and length), the
-rest of the playback session (queue, shuffle, volume), lyrics cache, updater state, WebView2 cookies (YouTube sign-in) or service tokens.
+rest of the playback session (queue, shuffle, volume), lyrics cache, updater state, WebView2 cookies (YouTube sign-in) or service tokens,
+nor which themes' code this PC allowed (`theme-code.json`, in the app's data folder): a synced theme with code is
+reviewed again on each PC, a message with Review saying so.
 
 ## Secrets
 

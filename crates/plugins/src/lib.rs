@@ -15,4 +15,4 @@ pub mod verify;
 pub use manifest::{API, Manifest};
 pub use perms::{Kind, Permission, Route};
 pub use runtime::{Call, Outbox, Running};
-pub use theme::{THEME_API, ThemeScript};
+pub use theme::{Approvals, SafeStart, THEME_API, ThemeScript};

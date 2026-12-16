@@ -102,6 +102,7 @@ export const SETTINGS: SettingDef[] = [
   { id: msg('Theme'), in: 'Theme', keywords: msg('dark light mode windows color themes editor custom colors import export palette contrast picture background image wallpaper corners css') },
   { id: msg('Arrange the app'), in: 'Theme', keywords: msg('layout move drag parts sidebar player bar hide arrange') },
   { id: msg('Let themes arrange the app'), in: 'Theme', keywords: msg('theme layout arrange move hide sidebar side panel player bar top') },
+  { id: msg('Let themes run code'), in: 'Theme', keywords: msg('theme code script javascript allow review safe start shift') },
   { id: msg('Accent color'), in: 'Accent color', keywords: msg('colour highlight windows') },
   { id: msg('Font'), in: 'Font', keywords: msg('typeface roboto text') },
   { id: msg('Covers'), in: 'Covers', keywords: msg('cover shape round vinyl sharp artwork') },

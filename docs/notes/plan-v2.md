@@ -1578,6 +1578,19 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
     - Decided alone (2026-11-28): no plugin's manifest takes an id starting `theme.`. For slice 3, the approval covers
       a fingerprint of the code, the sorted permissions and the API, never the JSON text. For slices 4 and 5, the host
       answers a theme's `player.state` and `player.queue` with title, artist, album and an `art:` handle only.
+  - [x] Slice 3 (2026-12-16), no code runs yet: ship it with slice 4, never alone in a Beta (it asks about code that
+    doesn't run). Rust: `ThemeScript::fingerprint`, `Approvals` (`theme-code.json` at the app's root, every profile's,
+    never synced), `review`, `SafeStart` (`music_plugins::theme`); `src-tauri/src/theme_code.rs` (`theme_code_review`,
+    `_allow`, `_forget`; Shift read with `GetAsyncKeyState`, Windows only; the last run unclosed from `diag`). Interface:
+    `features/settings/themeCode.ts` asks after a file, a drop or a paste joins (the theme already on screen), a sync
+    says it in a message with Review (`themeWithNewCode`); Settings › Appearance › "Let themes run code" (on, synced, PC
+    only, cut from Lite) and the current theme's state under it (Review…, Take back, the safe start's reason);
+    `importedTheme` refuses a file whose code can't be kept. Tests: Rust `theme`, `theme.test.ts`,
+    `themeCodeText.test.ts`. Not built here: `src-tauri` is checked by CI only.
+    - Decided alone (2026-12-16): the setting is on by default and synced (each code is still allowed per PC); a theme
+      whose code can't run (a permission no theme may have, a newer API) joins with a message, its colors still
+      apply; approvals of a deleted theme stay in the file (a re-imported file gets a new id, so it asks again); a
+      copy (duplicate, arrange) asks nothing at once, the Appearance line shows it as not allowed yet.
 - [x] `S-M` A theme file dropped on the app applies at once and joins My themes; a small warning only when it changes
       the layout (`askAboutLayout`, `themeLayoutImport.ts`, the drop handler in `PlayerBar.tsx`). The owner's word,
       2026-11-27: themes "dynamique et rapide", the app really user-friendly. Builder: Sonnet.
