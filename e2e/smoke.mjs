@@ -548,10 +548,11 @@ async function walk(o, dataDirs) {
 
     // Visualizer v2's renderer: on in Settings, Now Playing's strip is a canvas a worker draws (LED bars, the tone's band lit:
     // pixels that stand out from the page, not a blank or a faint grid), V takes it over the window, Esc gives it back.
+    // The visualizer has its own group on the Player page (2026-12-16).
     await step('visualizer', async () => {
       const key = (code) => page.cdp.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { code: ${JSON.stringify(code)}, bubbles: true, cancelable: true }))`)
       await page.press('Settings')
-      await page.press('Playback', { scope: 'page' })
+      await page.press('Player', { scope: 'page' })
       await page.press('Visualizer', { scope: 'page' })
       await app.cdp.waitFor(`document.querySelector('[aria-label="Visualizer"][role=switch]')?.getAttribute('aria-checked') === 'true'`, { timeout: 5000 })
       // The engine's own count (viz_stats: workers alive, frames sent): the stream follows the view.

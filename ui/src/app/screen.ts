@@ -37,10 +37,23 @@ export function validScreen(raw: unknown, playlistIds: number[]): Screen | null 
   const search = typeof r.search === 'string' ? r.search : undefined
   if (v.name === 'search') return plainWords(search) ? { view: { name: 'search' }, full: r.full === true, search } : null
   // Search highlight (and an older version's Spotify wizard): not worth reopening.
-  // Themes merged into Appearance (2026-10-21); Advanced split into General and Playback (2026-10-22).
-  const moved: Record<string, string> = { themes: 'appearance', advanced: 'playback' }
-  const view = (v.name === 'settings' ? { name: 'settings', section: moved[v.section as string] ?? v.section } : v) as View
+  // Themes merged into Appearance (2026-10-21); Advanced split into General and Playback (2026-10-22); Shield into Privacy
+  // (2026-12-16).
+  const moved: Record<string, string> = { themes: 'appearance', advanced: 'playback', shield: 'privacy' }
+  // A page older versions don't know is saved as its old neighbour, the real one beside it (`page`, see storedView).
+  const section = typeof v.page === 'string' ? v.page : (v.section as string)
+  const view = (v.name === 'settings' ? { name: 'settings', section: moved[section] ?? section } : v) as View
   return { view, full: r.full === true }
+}
+
+/** Settings pages newer than some installed versions, and where those versions find their rows. */
+const OLDER_PAGE: Record<string, string> = { player: 'appearance' }
+
+/** The view as saved: a page an older version doesn't know (it would fail on it, after a switch back to Stable) is
+ *  saved as the page that held its rows, the real one in `page`, which only this version reads. */
+export function storedView(view: View): View {
+  if (view.name !== 'settings' || !(view.section in OLDER_PAGE)) return view
+  return { ...view, section: OLDER_PAGE[view.section], page: view.section } as View
 }
 
 /** A stored back stack, read back at launch: each page checked like a restored screen (a deleted playlist drops out), the oddities dropped, the last `MAX_BACK` kept. */
@@ -78,7 +91,7 @@ export function startScreenSaving(): () => void {
     if (withScroll) rememberScroll(view)
     const words = useStore.getState().search?.q
     const search = view.name === 'search' && plainWords(words) ? words : undefined
-    writeStored(KEY, { view, full: usePlayer.getState().full, back: useStore.getState().back.slice(-MAX_BACK), scroll: scrollEntries(), search })
+    writeStored(KEY, { view: storedView(view), full: usePlayer.getState().full, back: useStore.getState().back.slice(-MAX_BACK).map(storedView), scroll: scrollEntries(), search })
   }
   const a = useStore.subscribe((s, p) => (s.view !== p.view || s.search !== p.search) && save(false))
   const b = usePlayer.subscribe((s, p) => s.full !== p.full && save(false))
