@@ -335,6 +335,11 @@ batch: the five lines down to "Back in the app"; the others after it.
 - [ ] `L` Less text everywhere, the phone first (two asks in one): delete explanations, an icon where a screen loses its
       meaning, reuse labels already translated. Rewriting means 17 translations each: last resort. One screen first, for
       the owner to judge. Stay: legal warnings (Spotify, Apple), privacy, confirmations of a deletion, accessible names.
+  - [x] 2026-12-16, first screen: Add music (and the two cards the welcome shares). Deleted: the header's kicker, the
+        search's explanation, the subtitles that repeat the title or the button (Identify, shared playlist, list of
+        songs, phone music, music folder, Apple Music), the iTunes card down to its file's name, the paste hint down to
+        its key (Ctrl+V, desktop). Kept: From your PC, Spotify's free-account line and Exportify's guide. No new text,
+        12 texts gone from the 19 locales. Seen on the demo only. Waits for the owner's word before other screens.
 - [x] `M` A password on a shared playlist. `core` has Argon2id and ChaCha20-Poly1305 (`syncmode.rs`). A new version of
       the `LG1` format (`share.rs`); an older app says to update. Say plainly: no server, so a weak password can be
       guessed and a link can't be withdrawn. The website's link page to check.
