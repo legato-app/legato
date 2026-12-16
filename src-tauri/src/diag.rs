@@ -59,9 +59,11 @@ pub fn init(dir: &Path, version: &str) {
 }
 
 static DIR: OnceLock<std::path::PathBuf> = OnceLock::new();
+#[cfg(desktop)]
 static UNCLOSED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// The run before this one ended without closing (`init` found it): a crash maybe. Always false on a phone.
+/// The run before this one ended without closing (`init` found it): a crash maybe. For theme code only.
+#[cfg(all(desktop, not(feature = "lite")))]
 pub fn last_run_unclosed() -> bool {
     UNCLOSED.load(std::sync::atomic::Ordering::Relaxed)
 }
