@@ -358,6 +358,8 @@ batch: the five lines down to "Back in the app"; the others after it.
         Mode without its merge rule (docs/sync-mode.md keeps it). Privacy, warnings and confirmations stay. Demo only.
   - [x] 2026-12-16, sharing: the share panel's room line, the room's host line, the import dialog's lookup line, the
         welcome's link card subtitle. Settings are left to their own rework.
+  - [x] 2026-12-16, Home, History, Stats: Home's sections lose their line (Customize Home keeps them; New from your
+        artists keeps its MusicBrainz line); History and Your stats lose "From what you played in Legato".
 - [x] `M` A password on a shared playlist. `core` has Argon2id and ChaCha20-Poly1305 (`syncmode.rs`). A new version of
       the `LG1` format (`share.rs`); an older app says to update. Say plainly: no server, so a weak password can be
       guessed and a link can't be withdrawn. The website's link page to check.
@@ -735,7 +737,7 @@ classic mini player stay off by default; the web share link stays the default; p
 Noted from their message, nothing built or checked yet. After the answers above, or later, by the plan's priorities.
 Where a line says "reading", the owner hasn't confirmed it.
 
-- [ ] `M` Remixes shared outside the app: a small file of ours, `.lmix` (or close, the owner's call), and its compact
+- [x] `M` Remixes shared outside the app: a small file of ours, `.lmix` (or close, the owner's call), and its compact
       link. It holds the song's YouTube link and the mix's Live Editor presets, never the audio (no mp3: Fixed
       limits, no download). Dropped on Legato, the song plays with the Live Editor open on those presets.
       A mix of a local file is the one case where the file carries audio (the owner's word, 2026-11-11): the mp3
@@ -761,6 +763,11 @@ Where a line says "reading", the owner hasn't confirmed it.
       double-click (app closed and open), uninstall. Still open: the local file that carries audio (the owner's call).
       2026-11-28, Linux (Linux slice 5, `025ca068`): a MIME type of ours, installed by the .deb and written by the AppImage;
       the Lite has its own entry. Untried: a double-click on a real Linux desktop.
+      2026-12-16, the local-file form that carries audio: `.lmix` version 2 ([docs/lmix.md](../lmix.md)): a library song
+      playing from its file is shared with its own audio (50 MB at most, kind told by its bytes), after a box saying it is
+      the user's responsibility; opened, the audio is copied to the cache and plays with the editor on its settings.
+      Decided alone (the owner's open questions, autonomous run): a box each time, 50 MB, a personal server's song not
+      local, the YouTube form still version 1. Untried in the app.
 - [ ] `M` Optional sign-in with Discord, for a profile (the owner will make a Discord bot anyway). Never required.
       First use: the share page shows who shared a playlist, their profile carried in the link so it can't be faked
       (the owner's word: encrypted in the link). Open before building: encryption alone doesn't stop a fake, a
@@ -2261,9 +2268,16 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
 - No circumventing Premium or DRM. Quotas respected, no server of ours.
 
 ## Left open (what the ticked lines still leave)
-- [ ] `S` Right-to-left: a long Latin title in a row is cut at its beginning (seen in Arabic on the phone's search rows,
-      a "(feat. …)" title); the subtitle under it is cut right (seen 2026-12-05, Android emulator).
-- [ ] `XS` Right-to-left: the Up next panel's two tabs wrap onto two lines in Arabic on a PC (seen 2026-12-05).
+- [x] `S` Right-to-left: a long Latin title in a row is cut at its beginning (seen in Arabic on the phone's search rows,
+      a "(feat. …)" title); the subtitle under it is cut right (seen 2026-12-05, Android emulator). 2026-12-16: the
+      title's line was a flex box with `truncate`: its text, an anonymous flex item, is never cut with an ellipsis and
+      right to left spills out of its start. The title now sits in its own `truncate` span (search rows, YouTube
+      accounts, Home's section lines, the table's plain column heads); `rtl.test.ts` refuses a cut flex box. The
+      subtitle cut on the right is right for a Latin line (it ends there). Checked in Chromium on a test page, not
+      in the app.
+- [x] `XS` Right-to-left: the Up next panel's two tabs wrap onto two lines in Arabic on a PC (seen 2026-12-05).
+      2026-12-16: Arabic's Up next shortened, « التالي في القائمة » to « القادم » (the upcoming; « التالي » is Next's).
+      No native reader; not seen in the app.
 - [ ] `S` Android, 16 KB pages: a build with NDK 27.1 is refused alignment for `liblegato_lib.so` (expected, the docs ask
       for NDK 30), but the dialog also names `libsurface_util_jni.so` and `libimage_processing_util_jni.so` ("Unknown
       error"): check those two on a build with the documented NDK (seen 2026-12-05, Android 37.1 emulator).

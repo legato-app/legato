@@ -96,6 +96,15 @@ function physicalSides(kept: Record<string, string[]>, sidesOf: (line: string) =
   return { found, unused: [...unused] }
 }
 
+/** Class names that make one element a flex box and cut its text: a flex box's text is never cut with an ellipsis, and
+ *  right to left a Latin title spills out of its start and loses its first words (seen 2026-12-05 on the phone's search
+ *  rows). The text goes in its own `truncate` child instead. */
+export function cutFlexBoxes(source: string): string[] {
+  const flex = /(?:^|\s)(?:inline-)?flex(?=\s|$)/
+  const cut = /(?:^|\s)truncate(?=\s|$)/
+  return [...source.matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`\})/g)].map((match) => match[1] ?? match[2]).filter((classes) => flex.test(classes) && cut.test(classes))
+}
+
 // Tailwind's `rtl:` / `ltr:` variants. Not the `[&:dir(rtl)]:` form: its parenthesis closes before the colon.
 const PAGE_VARIANT = /(?<![\w-])(?:rtl|ltr):(?=[\w[!*-])/
 
@@ -122,6 +131,13 @@ describe('right-to-left layout', () => {
     expect(['hover:rtl:origin-right', 'ltr:-ml-1', '[&:dir(rtl)]:origin-right', '{ rtl: true }'].map((text) => PAGE_VARIANT.test(text))).toEqual([true, true, false, false])
     const found = KEPT.filter((file) => PAGE_VARIANT.test(readFileSync(file, 'utf8')))
     expect(found, 'rtl: / ltr: match the page, not a dir island: write [&:dir(rtl)]: instead').toEqual([])
+  })
+
+  it('never cuts the text of a flex box, which would lose its first words right to left', () => {
+    expect(cutFlexBoxes('<p className="flex items-center gap-2 truncate">{title}</p>')).toHaveLength(1)
+    expect(cutFlexBoxes('<p className="flex-1 truncate">a</p><p className={`inline-flex ${x}`}><span className="truncate">a</span></p>')).toEqual([])
+    const found = [ROOT].flatMap(tsx).flatMap((file) => cutFlexBoxes(readFileSync(file, 'utf8')).map((classes) => `${file.slice(ROOT.length)}: ${classes}`))
+    expect(found).toEqual([])
   })
 
   it('nothing sets a physical side from a style, but the lines kept with their reason', () => {

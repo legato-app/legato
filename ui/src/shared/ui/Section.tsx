@@ -15,7 +15,8 @@ export function Section({ title, sub, onAll, action, menu, className = '', child
         <div className="flex min-w-0 flex-col gap-0.5">
           {/* The phone wraps the title and the line under it (two lines at most) instead of cutting them. */}
           <h2 className="truncate text-[1.375rem] leading-7 font-bold phone:line-clamp-2 phone:text-xl phone:whitespace-normal">{title}</h2>
-          {sub && <p className="flex items-center gap-1.5 truncate text-[0.8125rem] text-ink-2 phone:line-clamp-2 phone:whitespace-normal">{sub}</p>}
+          {/* Not a flex box: its text would not be cut with an ellipsis (right to left, cut at its beginning). An icon in it sits on the line. */}
+          {sub && <p className="truncate text-[0.8125rem] text-ink-2 phone:line-clamp-2 phone:whitespace-normal [&_svg]:inline [&_svg]:align-[-0.125em]">{sub}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-3">
           {action}
