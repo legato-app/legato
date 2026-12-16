@@ -2318,7 +2318,9 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
       2026-12-05: removing a song by hand forgets both (`forgetSongs`, `mergedSongs.ts`). Left: songs a sync or a rescan
       removes (`remove_track`, from Rust) keep their entries.
 - [ ] `S` For the owner to choose: songs Shuffle draws go first, as one block, ahead of what is left past the 30 replaced, not mixed with it (`shuffleRedraw.ts:37`).
-- [ ] `S` Exportify guide: two columns may leave its pictures too small on a phone, look at 375 px (`ExportifyGuide.tsx:11`).
+- [x] `S` Exportify guide: two columns may leave its pictures too small on a phone, look at 375 px (`ExportifyGuide.tsx:11`).
+      Done 2026-12-16: they were (the phone a third of its column); on a phone the picture is the phone's own box, about
+      three times bigger, two columns kept. Seen in the site's demo at 375 px, not on a phone.
 - [x] `S` Share with a password, on a real phone: one key derivation per pause in typing (`SharePanel.tsx:94`); the keyboard may learn the password typed in clear (`SharePanel.tsx:148`).
       Done 2026-12-16: one derivation at a time, the letters typed meanwhile sealed once it ends, the last only
       (`latestOnly.ts`); a password field (no suggestions, no learning) with the letters shown in clear under it. Not
