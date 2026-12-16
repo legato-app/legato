@@ -1,12 +1,12 @@
 'use client'
 
-import { ArrowRight, Check, Devices, FolderSimple, HardDrives, Key, Lock, Plus, PuzzlePiece, Playlist, ShieldCheck, Sparkle, Translate, WindowsLogo } from '@phosphor-icons/react'
+import { AndroidLogo, ArrowRight, Check, Devices, FolderSimple, HardDrives, Key, LinuxLogo, Lock, Plus, PuzzlePiece, Playlist, ShieldCheck, Sparkle, Translate, WindowsLogo } from '@phosphor-icons/react'
 import { AnimatePresence, motion } from 'motion/react'
 import { siApplemusic, siDiscord, siGithub, siSpotify, siYoutubemusic } from 'simple-icons'
 import { useState, type ReactNode } from 'react'
 import { DISCORD, FEATURE_ICONS, GITHUB, linked, type IconName } from './content'
 import { useCopy } from './copy'
-import { useLatest } from './latest'
+import { useAndroid, useLatest } from './latest'
 import { EASE, group, inView, item, Reveal } from './motion'
 
 const ICONS: Record<IconName, typeof Playlist> = { Playlist, Sparkle, FolderSimple, Devices, PuzzlePiece, Translate }
@@ -214,9 +214,26 @@ export function Privacy({ rows, english }: { rows: [string, string][]; english?:
 }
 
 /** Three steps, numbered in the playback blue, then the one way in. */
+/** A system's download: its logo and name, then what it offers. */
+function System({ icon: Icon, name, children }: { icon: typeof WindowsLogo; name: string; children: ReactNode }) {
+  return (
+    <motion.div variants={item} className={`${card} flex flex-col gap-4 p-7`}>
+      <h3 className="flex items-center gap-2.5 text-lg font-bold">
+        <Icon size={24} weight="fill" aria-hidden /> {name}
+      </h3>
+      {children}
+    </motion.div>
+  )
+}
+
+const mainButton = 'inline-flex w-fit items-center gap-2 rounded-full bg-ink px-6 py-3 text-[15px] font-semibold text-on-ink transition-transform hover:-translate-y-px motion-reduce:transition-none'
+const fileChip = 'rounded-full border border-line px-3 py-1 text-[13px] font-semibold text-ink transition-colors hover:border-ink'
+const small = 'text-sm leading-relaxed text-ink-2'
+
 export function Start() {
   const c = useCopy()
   const { href, lite, linux } = useLatest()
+  const android = useAndroid()
   const linuxEditions = [
     { product: 'Legato', files: linux.full },
     { product: 'Legato Lite', files: linux.lite },
@@ -234,36 +251,49 @@ export function Start() {
           </motion.li>
         ))}
       </motion.ol>
-      <Reveal className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
-        <a href={href} className="inline-flex items-center gap-2 rounded-full bg-ink px-7 py-3.5 text-[15px] font-semibold text-on-ink transition-transform hover:-translate-y-px motion-reduce:transition-none">
-          <WindowsLogo size={18} weight="fill" aria-hidden /> {c.hero.download}
-        </a>
-        <span className="text-sm text-ink-2">{c.hero.free}</span>
-      </Reveal>
-      {/* Only once the latest release carries it: no button without a file behind. */}
-      {lite && (
-        <p className="mt-4 max-w-2xl text-sm leading-relaxed text-ink-2">
-          <a href={lite} className="font-semibold text-ink underline decoration-line underline-offset-4">
-            {c.start.lite}
-          </a>{' '}
-          · {c.start.liteAbout}
-        </p>
-      )}
-      {linuxEditions.length > 0 && (
-        <div className="mt-4 max-w-2xl text-sm leading-relaxed text-ink-2">
-          <p>{c.start.linuxAbout}</p>
-          {linuxEditions.map(({ product, files }) => (
-            <p key={product} className="mt-1 flex flex-wrap gap-x-3">
-              <span>{product}</span>
-              {files.map((file) => (
-                <a key={file.name} href={file.href} className="font-semibold text-ink underline decoration-line underline-offset-4">
-                  {file.name}
-                </a>
-              ))}
+      {/* One card per system (2026-12-16): the files used to be lines of links under the button, Android only in the footer. */}
+      <motion.div {...inView} variants={group} className={`mt-4 grid grid-cols-1 gap-4 ${linuxEditions.length > 0 ? 'lg:grid-cols-3' : 'md:grid-cols-2'}`}>
+        <System icon={WindowsLogo} name="Windows">
+          <a href={href} className={mainButton}>
+            <WindowsLogo size={18} weight="fill" aria-hidden /> {c.hero.download}
+          </a>
+          <p className={small}>{c.hero.free}</p>
+          {/* Only once the latest release carries it: no link without a file behind. */}
+          {lite && (
+            <p className={`${small} mt-auto border-t border-line-soft pt-4`}>
+              <a href={lite} className="font-semibold text-ink underline decoration-line underline-offset-4">
+                {c.start.lite}
+              </a>{' '}
+              · {c.start.liteAbout}
             </p>
-          ))}
-        </div>
-      )}
+          )}
+        </System>
+        {linuxEditions.length > 0 && (
+          <System icon={LinuxLogo} name="Linux">
+            {linuxEditions.map(({ product, files }) => (
+              <div key={product} className="flex flex-col gap-2">
+                <p className="text-sm font-semibold">{product}</p>
+                <p className="flex flex-wrap gap-2">
+                  {files.map((file) => (
+                    <a key={file.name} href={file.href} className={fileChip}>
+                      {file.name}
+                    </a>
+                  ))}
+                </p>
+              </div>
+            ))}
+            <p className={`${small} mt-auto border-t border-line-soft pt-4`}>{c.start.linuxAbout}</p>
+          </System>
+        )}
+        <System icon={AndroidLogo} name="Android">
+          <a href={android.href} className={mainButton}>
+            <AndroidLogo size={18} weight="fill" aria-hidden /> {c.story.android}
+          </a>
+          <p className={small}>
+            {c.hero.android} · APK{android.version ? ` · ${android.version}` : ''}
+          </p>
+        </System>
+      </motion.div>
     </>
   )
 }
