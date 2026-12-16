@@ -144,7 +144,7 @@ export function Detector({ onFound }: { onFound: (t: Track) => void }) {
     } finally {
       off()
       busy.current = false
-      if (resume && !usePlayer.getState().playing) usePlayer.getState().toggle()
+      if (resume) usePlayer.getState().setPlaying(true)
     }
   }
 

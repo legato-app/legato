@@ -43,7 +43,7 @@ export function useStorySound(song: LibraryTrack | undefined, paused: boolean) {
       return
     }
     if (was) {
-      if (playsOurs(was.songId) && !player.playing) player.toggle()
+      if (playsOurs(was.songId)) player.setPlaying(true)
       return
     }
     taken.current = { before: queueBack(player), songId: song!.id }

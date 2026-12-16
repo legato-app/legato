@@ -37,7 +37,7 @@ export const RUN: Record<ActionId, () => void> = {
   next: () => player().step(1),
   previous: () => player().step(-1),
   stop: () => {
-    if (player().playing) player().toggle()
+    player().setPlaying(false)
     player().seek(0)
   },
   forward: () => seekBy(10_000),

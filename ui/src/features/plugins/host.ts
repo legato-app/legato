@@ -76,10 +76,8 @@ async function answer(c: PluginCall): Promise<unknown> {
       return p.enqueue(songs, a.next === true)
     }
     case 'player.play':
-      if (!p.playing) p.toggle()
-      return null
     case 'player.pause':
-      if (p.playing) p.toggle()
+      p.setPlaying(c.method === 'player.play')
       return null
     case 'player.toggle':
       return p.toggle()

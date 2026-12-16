@@ -2009,6 +2009,16 @@ colours, mirror, reflection.
     folder picked or scanned). Local files' first read now swallows a failure, as the two cards' did.
   - [x] 15. The listen rule (`stats.ts`, now also the week's) and the recap's monospaced font written once (2026-12-05;
     7 lines out, 4 in; tests only, no recap picture drawn).
+  - Audit 2026-12-16, after theme code and Adaptive Sound's head start (jscpd over `ui/src`, `crates`, `src-tauri/src`:
+    0.56 % of lines repeated, most of it in tables and tests). Taken:
+  - [x] 16. `setPlaying(on)` on the player store: "play / pause unless it already does" written 10 times (plugins,
+    theme code, Stop, voice, the story's sound, Music Detector, count-in, Next on the last song) (2026-12-16; tests only).
+  - [x] 17. `music_player::decode_file`: the key, tempo, silence and loudness scans opened a file the same way
+    (2026-12-16; tests only).
+  - [x] 18. `music_dsp::test_signal` (a stereo sine, rms) for the chain's, the processor's and the stretch's tests
+    (2026-12-16).
+  - Not looked at yet (outside theme code and sound): `ArrangeHeader.tsx` / `ArrangeParts.tsx` (36 lines alike),
+    `apple.js` / `spotify.js` (injected page scripts, 19 lines alike), `update.rs` and its phone twin (18).
 
 Today: every green push to master is a Beta prerelease (479 commits so far, check 5-11 min then release 10-16 min) and
 Stable goes out by hand (`promote`); the smoke test runs on every push; `src-tauri/src/lib.rs` 2149 lines; CLAUDE.md

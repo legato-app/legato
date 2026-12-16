@@ -18,11 +18,9 @@ export function runThemeAction(id: unknown) {
       return update({ libraryWide: !settings.libraryWide })
     }
     case 'play':
-      if (!player.playing) player.toggle()
-      return
+      return player.setPlaying(true)
     case 'pause':
-      if (player.playing) player.toggle()
-      return
+      return player.setPlaying(false)
     case 'toggle':
       return RUN.playPause()
     case 'next':
