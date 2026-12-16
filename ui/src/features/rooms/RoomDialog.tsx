@@ -170,7 +170,6 @@ function Listening({ s }: { s: RoomStatus }) {
       )}
       <People s={s} />
       <Reactions />
-      <p className="text-xs text-ink-2">{tr('The host picks the songs; each one plays here from your own source. You can pause on your own.')}</p>
       <div className="flex justify-end">
         <Button variant="ghost" onClick={() => void leaveRoom().then(closeRoom)}>
           {tr('Leave')}

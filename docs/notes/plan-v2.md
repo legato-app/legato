@@ -348,6 +348,8 @@ batch: the five lines down to "Back in the app"; the others after it.
   - [x] 2026-12-16, Accounts: a connected account's line keeps its name and state, the pitch only sells what isn't
         connected; Local files without its pitch; YouTube Music's import and 15-minute lines without explanation. Sync
         Mode without its merge rule (docs/sync-mode.md keeps it). Privacy, warnings and confirmations stay. Demo only.
+  - [x] 2026-12-16, sharing: the share panel's room line, the room's host line, the import dialog's lookup line, the
+        welcome's link card subtitle. Settings are left to their own rework.
 - [x] `M` A password on a shared playlist. `core` has Argon2id and ChaCha20-Poly1305 (`syncmode.rs`). A new version of
       the `LG1` format (`share.rs`); an older app says to update. Say plainly: no server, so a weak password can be
       guessed and a link can't be withdrawn. The website's link page to check.
