@@ -25,7 +25,8 @@ import { isFull } from '../player/sources'
 import { canPlay, usePlayer } from '../player/store'
 import { toggleLike, useLikedIds } from '../player/like'
 import { AddToPlaylist } from './AddToPlaylist'
-import { removeFromPlaylist, removePositions } from './edits'
+import { removeFromPlaylist, removePositions, removeTrackFromPlaylist } from './edits'
+import { rowsHolding } from './holding'
 import { dragSource, landing, useDrag, useDropTarget } from '../../shared/ui/drag'
 import { all, NONE, pick, picked, pickedRows, step, type Selection } from './selection'
 import { tr, trn, dateLocale } from '../../shared/i18n/i18n'
@@ -67,12 +68,12 @@ const headSorts: Partial<Record<Column | 'title', [Sort, Sort]>> = { title: ['ti
 
 /**
  * Virtualized: only visible rows hit the DOM, so 50k tracks stay smooth. editId = custom playlist shown unfiltered
- * (positions = indexes). rowActions = extra hover buttons.
+ * (positions = indexes); playlistId = the playlist shown however it is sorted (removing songs from it, by song then). rowActions = extra hover buttons.
  * Like a file list: Ctrl+click / Shift+click pick several songs (a bar offers what to do with them), the list is one
  * tab stop (↑ ↓ Home End Page↑ Page↓ move, Shift extends, Enter plays, Ctrl+A all, Esc clears, Delete removes from a
  * custom playlist). Songs drag to a playlist in the sidebar, or to another row of the custom playlist shown.
  */
-export function TrackTable({ tracks, empty, editId, rowActions, sort, onSort, footer }: { tracks: LibraryTrack[]; empty: React.ReactNode; editId?: number; rowActions?: (t: LibraryTrack) => React.ReactNode; sort?: Sort; onSort?: (s: Sort) => void; footer?: React.ReactNode }) {
+export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActions, sort, onSort, footer }: { tracks: LibraryTrack[]; empty: React.ReactNode; editId?: number; playlistId?: number; rowActions?: (t: LibraryTrack) => React.ReactNode; sort?: Sort; onSort?: (s: Sort) => void; footer?: React.ReactNode }) {
   const scroller = useRef<HTMLDivElement>(null)
   const { density, columns, listCovers, clickToPlay, textSize } = useSettings(useShallow((s) => ({ density: s.settings.density, columns: s.settings.columns, listCovers: s.settings.listCovers, clickToPlay: s.settings.clickToPlay, textSize: s.settings.textSize })))
   // Rows are laid out in px: they grow with a text made larger from outside (the system's), or its lines would run into the next row.
@@ -133,7 +134,13 @@ export function TrackTable({ tracks, empty, editId, rowActions, sort, onSort, fo
   )
   const dropAt = useDrag((s) => (s.target === dropId ? s.slot : null))
   const draggedRow = useDrag((s) => (s.data?.kind === 'tracks' && s.data.from && s.data.from.playlist === editId ? s.data.from.row : null))
-  const removeChosen = () => editId !== undefined && void removePositions(editId, pickedRows(sel, tracks)).then(() => choose(NONE))
+  // Several songs leave an own playlist sorted or searched too (an imported one gives each up from its own menu).
+  const removable = useStore((s) => playlistId !== undefined && s.playlists.some((p) => p.id === playlistId && p.custom))
+  // In the playlist's own order the rows picked; sorted or searched, every row holding a picked song.
+  const removeChosen = () => {
+    if (editId !== undefined) return void removePositions(editId, pickedRows(sel, tracks)).then(() => choose(NONE))
+    if (removable) void removePositions(playlistId!, rowsHolding(useStore.getState().orders[playlistId!] ?? [], [...sel.ids])).then(() => choose(NONE))
+  }
   const onKey = (e: React.KeyboardEvent) => {
     const at = sel.cursor ?? -1
     const page = Math.max(1, Math.floor((scroller.current?.clientHeight ?? row) / row) - 1)
@@ -148,7 +155,7 @@ export function TrackTable({ tracks, empty, editId, rowActions, sort, onSort, fo
     }
     if (e.key === 'Escape' && sel.ids.size) return choose({ ...NONE, cursor: sel.cursor })
     if (e.key === 'Enter' && sel.cursor !== null && canPlay(tracks[sel.cursor])) return play(tracks, sel.cursor)
-    if (e.key === 'Delete' && editId !== undefined && sel.ids.size) removeChosen()
+    if (e.key === 'Delete' && removable && sel.ids.size) removeChosen()
   }
   // Mockup order: the hover actions and the heart sit right before the time (last column).
   // The theme's column order (Time stays apart, after the hover actions).
@@ -287,8 +294,8 @@ export function TrackTable({ tracks, empty, editId, rowActions, sort, onSort, fo
                   onDoubleClick={(e) => !single && playable && !onControl(e) && !e.ctrlKey && !e.shiftKey && play(tracks, v.index)}
                   onContextMenu={onMenu(() =>
                     isPicked && chosen.length > 1
-                      ? tracksMenu(chosen, editId !== undefined ? ['-', { id: 'removeFromPlaylist', label: trn(chosen.length, 'Remove {n} song from playlist', 'Remove {n} songs from playlist'), icon: <X size={16} />, danger: true, onSelect: removeChosen }] : [])
-                      : trackMenu(t, { list: tracks, index: v.index, playlistId: editId, position: v.index }),
+                      ? tracksMenu(chosen, removable ? ['-', { id: 'removeFromPlaylist', label: trn(chosen.length, 'Remove {n} song from playlist', 'Remove {n} songs from playlist'), icon: <X size={16} />, danger: true, onSelect: removeChosen }] : [])
+                      : trackMenu(t, { list: tracks, index: v.index, playlistId, position: editId === undefined ? undefined : v.index }),
                   )}
                   data-slot={v.index}
                   onPointerDown={dragSource(
@@ -341,7 +348,7 @@ export function TrackTable({ tracks, empty, editId, rowActions, sort, onSort, fo
                   {lead.map((c) => cell(t, c))}
                   {phone ? (
                     <span role="gridcell" className="flex items-center">
-                      <RoundButton label={tr('More')} kind="plain" size="md" onClick={(e) => openMenu(e, trackMenu(t, { list: tracks, index: v.index, playlistId: editId, position: v.index }))}>
+                      <RoundButton label={tr('More')} kind="plain" size="md" onClick={(e) => openMenu(e, trackMenu(t, { list: tracks, index: v.index, playlistId, position: editId === undefined ? undefined : v.index }))}>
                         <DotsThreeVertical size={18} weight="bold" />
                       </RoundButton>
                     </span>
@@ -361,9 +368,14 @@ export function TrackTable({ tracks, empty, editId, rowActions, sort, onSort, fo
                           </RoundButton>
                         </>
                       )}
+                      {editId === undefined && removable && (
+                        <RoundButton label={tr('Remove from playlist')} kind="plain" size="xs" onClick={() => void removeTrackFromPlaylist(playlistId!, t.id)}>
+                          <X size={13} />
+                        </RoundButton>
+                      )}
                       {rowActions?.(t)}
                       <AddToPlaylist trackIds={[t.id]} label={tr('Add {title} to a playlist', { title: t.title })} />
-                      <RoundButton label={tr('More')} kind="plain" size="xs" onClick={(e) => openMenu(e, trackMenu(t, { list: tracks, index: v.index, playlistId: editId, position: v.index }))}>
+                      <RoundButton label={tr('More')} kind="plain" size="xs" onClick={(e) => openMenu(e, trackMenu(t, { list: tracks, index: v.index, playlistId, position: editId === undefined ? undefined : v.index }))}>
                         <DotsThreeVertical size={14} weight="bold" />
                       </RoundButton>
                       </span>

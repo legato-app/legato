@@ -21,7 +21,11 @@ the order; a line leaves only when it ships or the user drops it.
 
 - [ ] `M` Switching between the video and the cover: make it easier, and automatic on the phone ("parce qu'il y est que
       de temps en temps"; read as: on a phone the switch only shows now and then, to be checked).
-- [ ] `S` "Remove from playlist" is always offered when the song is in a playlist: today it is not always there.
+- [x] `S` "Remove from playlist" is always offered when the song is in a playlist: today it is not always there.
+      Done 2026-12-16: on a playlist's page it hung on the list being in its own order (sorted, searched or with hidden
+      songs it was gone, the row's ✕ and Delete too): now by the song there (`holding::removalHere`), an imported
+      playlist's songs added here included; the player's menu, played from elsewhere, offers "Remove from ›" every
+      playlist holding it. Untried in the app.
 - [x] A loading mark instead of an empty page (the owner, 2026-12-05: « le logo au milieu qui se construit de manière
       fluide comme un liquide, à l'infini jusqu'à ce que ça ait chargé »; on the prototypes: « NICKEL mais un peu plus
       vif »): the main page area while a page's code or data loads (library's first read, a playlist, mixes, history,

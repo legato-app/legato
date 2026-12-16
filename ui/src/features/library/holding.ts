@@ -8,3 +8,17 @@ export function playingFrom<P extends Own>(playlists: P[], orders: Record<number
   // shortcut: matched by name, two own playlists with one name give the first; the checks in "Add to playlist" still cover both.
   return from ? playlists.find((p) => p.custom && p.name === from && holds(orders, p.id, trackId)) : undefined
 }
+
+/**
+ * How "Remove from this playlist" takes a song out of the playlist whose page it is shown on: by its row when the list
+ * is in the playlist's own order, else by the song (sorted, searched or with hidden songs the rows don't match). An
+ * imported playlist only gives up the songs added to it here. Undefined: not offered.
+ */
+export function removalHere(playlist: { custom: boolean; added?: number[] } | undefined, trackId: number, row?: number): { row: number } | 'song' | undefined {
+  if (!playlist) return undefined
+  if (playlist.custom) return row === undefined ? 'song' : { row }
+  return playlist.added?.includes(trackId) ? 'song' : undefined
+}
+
+/** The rows of a playlist holding any of these songs (every copy of a song added twice). */
+export const rowsHolding = (order: number[], trackIds: number[]) => order.flatMap((id, row) => (trackIds.includes(id) ? [row] : []))
