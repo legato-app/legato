@@ -7,6 +7,7 @@ import { tr } from '../../shared/i18n/i18n'
 import { codeCss, codeLayout, NO_OUTPUT, varsCss, withClasses, withSlot, withVars, type CodeOutput } from '../../shared/theme/codeOutput'
 import type { Theme } from '../../shared/theme/theme'
 import { replyTo } from '../plugins/host'
+import { brandCovered } from './brandCover'
 import { themeCodeHere } from './themeCode'
 import { nowQueue, nowState, startThemeEvents } from './themeCodeEvents'
 
@@ -35,7 +36,13 @@ const askedPermissions = (theme: Theme | undefined): string[] => {
   return Array.isArray(asked) ? asked.filter((name): name is string => typeof name === 'string') : []
 }
 
-const clear = () => useThemeCode.setState({ running: null, outputs: {} })
+/** The run that covered Legato's logo: none of its changes show again until it stops (plan-v2 slice 7). */
+let coveredRun: string | null = null
+
+const clear = () => {
+  coveredRun = null
+  useThemeCode.setState({ running: null, outputs: {} })
+}
 
 /** Starts the current theme's code, or stops any; `again`: even when the same code was started before (just allowed). */
 export async function followThemeCode(again = false) {
@@ -75,11 +82,13 @@ export async function heardOfStop() {
 /** A call of a theme's code: what it changed kept, what plays told. Navigation and actions come in a later version. */
 export async function answerThemeCode(call: PluginCall): Promise<unknown> {
   const args = call.args
-  const change = (patch: (output: CodeOutput) => Partial<CodeOutput>) =>
+  const change = (patch: (output: CodeOutput) => Partial<CodeOutput>) => {
+    if (call.plugin === coveredRun) throw new Error('It covered Legato’s logo: its changes stay off until it starts again')
     useThemeCode.setState((state) => {
       const output = state.outputs[call.plugin] ?? NO_OUTPUT
       return { outputs: { ...state.outputs, [call.plugin]: { ...output, ...patch(output) } } }
     })
+  }
   switch (call.method) {
     case 'theme.style':
       change(() => ({ css: codeCss(args.css) }))
@@ -130,6 +139,20 @@ function showStyles() {
   setText(styleElement('theme-code-vars'), output ? varsCss(output.vars) : '')
 }
 
+/** After a change the code made, once drawn: Legato's name and logo covered takes all of its changes off for the run. */
+function checkBrand() {
+  const { running } = useThemeCode.getState()
+  if (!running || running === coveredRun || useArrangeDraft.getState().draft !== null) return
+  const brands = [...document.querySelectorAll<HTMLElement>('[data-brand]:not([data-toasts])')]
+  if (!brandCovered<Element>(brands, (x, y) => document.elementFromPoint(x, y), window.innerWidth, window.innerHeight)) return
+  coveredRun = running
+  useThemeCode.setState((state) => ({ outputs: { ...state.outputs, [running]: NO_OUTPUT } }))
+  useStore.getState().notify(tr('This theme’s code covered Legato’s logo: its changes are taken off'), { kind: 'error' })
+}
+
+/** Two frames on: React drew the new layout and parts, the browser laid out the new CSS. */
+const afterDrawn = (run: () => void) => requestAnimationFrame(() => requestAnimationFrame(run))
+
 /** Mounted once (deferred): the current theme's code followed, its calls answered, its styles kept on the page. Returns cleanup. */
 export async function startThemeCode(): Promise<() => void> {
   if (!themeCodeHere) return () => {}
@@ -139,7 +162,10 @@ export async function startThemeCode(): Promise<() => void> {
   const offSettings = useSettings.subscribe((state, before) => {
     if (state.settings !== before.settings) void followThemeCode()
   })
-  const offOutput = useThemeCode.subscribe(showStyles)
+  const offOutput = useThemeCode.subscribe((state, before) => {
+    showStyles()
+    if (runningOutput(state) !== runningOutput(before)) afterDrawn(checkBrand)
+  })
   // What it hears, from its start to its stop.
   let stopEvents: (() => void) | undefined
   const offEvents = useThemeCode.subscribe((state, before) => {

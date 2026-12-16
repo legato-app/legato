@@ -2846,6 +2846,7 @@ const he: Record<string, string> = {
   'This theme’s code can’t be read: {size} KB of code at most.': 'אי אפשר לקרוא את הקוד של ערכת הנושא הזו: עד {size} KB של קוד.',
   'This theme’s code arranges the app too: its arrangement comes back after Done': 'גם הקוד של ערכת הנושא הזו מסדר את האפליקציה: הסידור שלו חוזר אחרי „סיום”',
   'This theme’s code stopped: what it changed is taken off': 'הקוד של ערכת הנושא הזו נעצר: מה שהוא שינה הוסר',
+  'This theme’s code covered Legato’s logo: its changes are taken off': 'הקוד של ערכת הנושא הזו כיסה את הלוגו של Legato: השינויים שלו הוסרו',
 }
 
 export default he

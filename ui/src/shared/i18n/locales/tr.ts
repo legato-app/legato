@@ -2905,6 +2905,7 @@ const tr: Record<string, string> = {
   'This theme’s code can’t be read: {size} KB of code at most.': 'Bu temanın kodu okunamıyor: en fazla {size} KB kod.',
   'This theme’s code arranges the app too: its arrangement comes back after Done': 'Bu temanın kodu da uygulamayı düzenliyor: düzeni “Bitti”den sonra geri gelir',
   'This theme’s code stopped: what it changed is taken off': 'Bu temanın kodu durdu: değiştirdikleri geri alındı',
+  'This theme’s code covered Legato’s logo: its changes are taken off': 'Bu temanın kodu Legato logosunu kapattı: değişiklikleri geri alındı',
 }
 
 export default tr

@@ -2905,6 +2905,7 @@ const ko: Record<string, string> = {
   'This theme’s code can’t be read: {size} KB of code at most.': '이 테마의 코드를 읽을 수 없습니다: 코드는 최대 {size}KB입니다.',
   'This theme’s code arranges the app too: its arrangement comes back after Done': '이 테마의 코드도 앱을 배치합니다: “완료” 후 그 배치가 돌아옵니다',
   'This theme’s code stopped: what it changed is taken off': '이 테마의 코드가 멈췄습니다: 바꾼 내용은 되돌려졌습니다',
+  'This theme’s code covered Legato’s logo: its changes are taken off': '이 테마의 코드가 Legato 로고를 가렸습니다: 바꾼 내용은 되돌려졌습니다',
 }
 
 export default ko

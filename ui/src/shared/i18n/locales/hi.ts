@@ -2905,6 +2905,7 @@ const hi: Record<string, string> = {
   'This theme’s code can’t be read: {size} KB of code at most.': 'इस थीम का कोड पढ़ा नहीं जा सकता: अधिकतम {size} KB कोड।',
   'This theme’s code arranges the app too: its arrangement comes back after Done': 'इस थीम का कोड भी ऐप को व्यवस्थित करता है: “हो गया” के बाद उसकी व्यवस्था लौट आती है',
   'This theme’s code stopped: what it changed is taken off': 'इस थीम का कोड रुक गया: उसने जो बदला था वह हटा दिया गया',
+  'This theme’s code covered Legato’s logo: its changes are taken off': 'इस थीम के कोड ने Legato का लोगो ढक दिया: उसके बदलाव हटा दिए गए',
 }
 
 export default hi

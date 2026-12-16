@@ -2905,6 +2905,7 @@ const ru: Record<string, string> = {
   'This theme’s code can’t be read: {size} KB of code at most.': 'Код этой темы не читается: не больше {size} КБ кода.',
   'This theme’s code arranges the app too: its arrangement comes back after Done': 'Код этой темы тоже расставляет части приложения: его расположение вернётся после «Готово»',
   'This theme’s code stopped: what it changed is taken off': 'Код этой темы остановился: всё, что он изменил, убрано',
+  'This theme’s code covered Legato’s logo: its changes are taken off': 'Код этой темы закрыл логотип Legato: его изменения убраны',
 }
 
 export default ru

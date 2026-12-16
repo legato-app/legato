@@ -2905,6 +2905,7 @@ const id: Record<string, string> = {
   'This theme’s code can’t be read: {size} KB of code at most.': 'Kode tema ini tidak bisa dibaca: paling banyak {size} KB kode.',
   'This theme’s code arranges the app too: its arrangement comes back after Done': 'Kode tema ini juga menata aplikasi: tata letaknya kembali setelah “Selesai”',
   'This theme’s code stopped: what it changed is taken off': 'Kode tema ini berhenti: yang diubahnya sudah dilepas',
+  'This theme’s code covered Legato’s logo: its changes are taken off': 'Kode tema ini menutupi logo Legato: perubahannya dilepas',
 }
 
 export default id

@@ -1635,6 +1635,12 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
     - Decided alone (2026-12-16): no button, toggle, slider, field, choice or song list (a theme's code hears no
       `panel` event: nothing would answer); 8 parts filled at most, 100 pieces each; an older Legato passes over a
       `theme:` surface in a layout (no new layout version).
+  - [x] Slice 7 (2026-12-16), not tried in the app: two frames after each change the code makes, the element on top at
+    five points of each `data-brand` element must be the brand or one of the app's own (dialog, menu, search list,
+    toast); otherwise all of the run's changes go, its further ones are refused until it starts again, and a message
+    says so (`brandCover.ts`, `themeCodeHost.ts` `checkBrand`).
+    - Decided alone (2026-12-16): only the code's changes are dropped (the theme's own CSS and layout stay, the guard
+      holds them); hit-testing passes over what lets the pointer through, which the guard's CSS already keeps under.
 - [x] `S-M` A theme file dropped on the app applies at once and joins My themes; a small warning only when it changes
       the layout (`askAboutLayout`, `themeLayoutImport.ts`, the drop handler in `PlayerBar.tsx`). The owner's word,
       2026-11-27: themes "dynamique et rapide", the app really user-friendly. Builder: Sonnet.
