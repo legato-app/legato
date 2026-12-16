@@ -103,6 +103,21 @@ pub async fn count_songs(app: tauri::AppHandle) -> CmdResult<Vec<CountedFolder>>
     tauri::async_runtime::spawn_blocking(move || offered.iter().map(|folder| local::count_songs(folder, local::COUNT_MOST, local::COUNT_TIME)).collect()).await.map_err(err)
 }
 
+/// A folder picked in Android's folder picker (`MainActivity.kt`, `FolderTree.kt`): its real path, once it reads. None when
+/// Legato can't read it (another provider, a volume with no folder, a folder Android hides): never watched, since a scan
+/// that reads nothing would take its songs out of the library.
+#[tauri::command]
+pub async fn picked_folder(authority: String, id: String, volumes: HashMap<String, String>) -> CmdResult<Option<String>> {
+    let Some(path) = local::tree_path(&authority, &id, &volumes) else { return Ok(None) };
+    let reads = tauri::async_runtime::spawn_blocking({
+        let path = path.clone();
+        move || path.is_dir() && std::fs::read_dir(&path).is_ok()
+    })
+    .await
+    .map_err(err)?;
+    Ok(reads.then(|| path.to_string_lossy().into_owned()))
+}
+
 #[tauri::command]
 pub async fn rescan_local(state: State<'_, AppState>) -> CmdResult<usize> {
     let dirs = folders(&state.lib());
