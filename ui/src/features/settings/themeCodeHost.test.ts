@@ -2,16 +2,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PluginCall } from '../../shared/api'
 import { DEFAULTS, type Theme } from '../../shared/theme/theme'
 
-const { api, notify, settings } = vi.hoisted(() => ({
+const { api, notify, go, runThemeAction, settings } = vi.hoisted(() => ({
   api: { themeCodeStart: vi.fn(), themeCodeStop: vi.fn(), themeCodeRunning: vi.fn(), themeCodeForget: vi.fn() },
   notify: vi.fn(),
+  go: vi.fn(),
+  runThemeAction: vi.fn(),
   settings: { current: {} as Record<string, unknown> },
 }))
 vi.mock('../../shared/api', () => ({ api }))
 vi.mock('../../app/settings', () => ({ useSettings: { getState: () => ({ settings: settings.current }) } }))
-vi.mock('../../app/store', () => ({ useStore: { getState: () => ({ notify }) } }))
+vi.mock('../../app/store', () => ({ useStore: { getState: () => ({ notify, go }) } }))
 vi.mock('../../app/arrangeDraft', () => ({ useArrangeDraft: { getState: () => ({ draft: null }) } }))
 vi.mock('../plugins/host', () => ({ replyTo: vi.fn() }))
+vi.mock('./themeCodeActions', () => ({ runThemeAction }))
 vi.mock('./themeCode', () => ({ themeCodeHere: true }))
 vi.mock('./themeCodeEvents', () => ({ nowState: () => ({ track: null, playing: false, durationMs: null }), nowQueue: () => ({ index: -1, tracks: [] }), startThemeEvents: () => () => {} }))
 
@@ -50,7 +53,7 @@ describe('the theme’s code, run', () => {
     expect(api.themeCodeStart).toHaveBeenCalledTimes(1)
   })
 
-  it('answers its own calls and what plays, and refuses what this version doesn’t do yet', async () => {
+  it('answers its own calls and what plays, and refuses what it may not do', async () => {
     choose(night)
     await followThemeCode(true)
     await answerThemeCode(call('theme.vars', { vars: { '--glow': '1' } }))
@@ -59,9 +62,22 @@ describe('the theme’s code, run', () => {
     await answerThemeCode(call('theme.slot', { id: 'now', parts: [{ type: 'lyrics' }] }))
     expect(output()).toEqual({ css: '', vars: { '--glow': '1' }, classes: { playerBar: ['loud'] }, layout: { v: 1, regions: { right: ['sidebar'] } }, slots: { now: [{ type: 'lyrics' }] } })
     await expect(answerThemeCode(call('theme.classes', { surface: 'brand', names: ['gone'] }))).rejects.toThrow()
-    await expect(answerThemeCode(call('theme.navigate', { page: 'home' }))).rejects.toThrow(/version/)
     await expect(answerThemeCode(call('player.state', {}))).resolves.toEqual({ track: null, playing: false, durationMs: null })
-    await expect(answerThemeCode(call('theme.action', { id: 'next' }))).rejects.toThrow(/version/)
+    await expect(answerThemeCode(call('theme.unknown', {}))).rejects.toThrow(/version/)
+  })
+
+  it('moves the app to the pages it may open, once a second at most', async () => {
+    choose(night)
+    await followThemeCode(true)
+    await answerThemeCode(call('theme.navigate', { page: 'albums' }))
+    expect(go).toHaveBeenCalledWith({ name: 'albums' })
+    await expect(answerThemeCode(call('theme.action', { id: 'next' }))).rejects.toThrow(/once a second/i)
+    await expect(answerThemeCode(call('theme.navigate', { page: 'settings' }))).rejects.toThrow(/can’t open/)
+    expect(runThemeAction).not.toHaveBeenCalled()
+    vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 1000)
+    await answerThemeCode(call('theme.action', { id: 'next' }))
+    expect(runThemeAction).toHaveBeenCalledWith('next')
+    vi.restoreAllMocks()
   })
 
   it('takes off all it changed when it stops by itself, and says so', async () => {

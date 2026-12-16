@@ -1641,6 +1641,11 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
     says so (`brandCover.ts`, `themeCodeHost.ts` `checkBrand`).
     - Decided alone (2026-12-16): only the code's changes are dropped (the theme's own CSS and layout stay, the guard
       holds them); hit-testing passes over what lets the pointer through, which the guard's CSS already keeps under.
+  - [x] Slice 8 (2026-12-16), not tried in the app: `theme.navigate(page)` opens a page known by its name alone
+    (`themePages.ts`), `theme.action(id)` does what the same shortcut does (`themeCodeActions.ts`; `sidebar` widens or
+    narrows the library); once a second at most a run, none while arranging.
+    - Decided alone (2026-12-16): no Settings, Add-ons or health page (a theme could hide its own off switch or a
+      plugin's review), no page that needs an id (a playlist, an album).
 - [x] `S-M` A theme file dropped on the app applies at once and joins My themes; a small warning only when it changes
       the layout (`askAboutLayout`, `themeLayoutImport.ts`, the drop handler in `PlayerBar.tsx`). The owner's word,
       2026-11-27: themes "dynamique et rapide", the app really user-friendly. Builder: Sonnet.
