@@ -153,7 +153,7 @@ const ar: Record<string, string> = {
   'Add {title} to a playlist': 'إضافة {title} إلى قائمة تشغيل',
   'Hide lyrics': 'إخفاء الكلمات',
   'Lyrics': 'الكلمات',
-  'Up next': 'التالي في القائمة',
+  'Up next': 'القادم',
   '{n} next': '{n} تالية',
   'played': 'تم تشغيله',
   'About {time} a day': 'نحو {time} في اليوم',

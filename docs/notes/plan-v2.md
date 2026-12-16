@@ -2264,7 +2264,9 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
       accounts, Home's section lines, the table's plain column heads); `rtl.test.ts` refuses a cut flex box. The
       subtitle cut on the right is right for a Latin line (it ends there). Checked in Chromium on a test page, not
       in the app.
-- [ ] `XS` Right-to-left: the Up next panel's two tabs wrap onto two lines in Arabic on a PC (seen 2026-12-05).
+- [x] `XS` Right-to-left: the Up next panel's two tabs wrap onto two lines in Arabic on a PC (seen 2026-12-05).
+      2026-12-16: Arabic's Up next shortened, « التالي في القائمة » to « القادم » (the upcoming; « التالي » is Next's).
+      No native reader; not seen in the app.
 - [ ] `S` Android, 16 KB pages: a build with NDK 27.1 is refused alignment for `liblegato_lib.so` (expected, the docs ask
       for NDK 30), but the dialog also names `libsurface_util_jni.so` and `libimage_processing_util_jni.so` ("Unknown
       error"): check those two on a build with the documented NDK (seen 2026-12-05, Android 37.1 emulator).
