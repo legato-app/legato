@@ -83,14 +83,15 @@ function DirectionPicker({ service, value, onChange, receives = true, help = dir
  * An account's first line: its light and icon, its name and what it does, then its state and buttons. A narrow pane (the
  * phone, a small window) puts the state and buttons under the words: beside them, the words got one per line.
  */
-function AccountLine({ on, icon, title, pitch, state, children }: { on: boolean; icon: ReactNode; title: ReactNode; pitch: ReactNode; state: ReactNode; children?: ReactNode }) {
+// Dec 2026, less text: the pitch sells what isn't connected yet; once on, the state and the LED say enough.
+function AccountLine({ on, icon, title, pitch, state, children }: { on: boolean; icon: ReactNode; title: ReactNode; pitch?: ReactNode; state: ReactNode; children?: ReactNode }) {
   return (
     <div className="flex items-center gap-4 @max-lg:flex-wrap @max-lg:gap-x-3 @max-lg:gap-y-2">
       <Led on={on} />
       <span className="grid size-9 shrink-0 place-items-center rounded-full border border-line text-ink-2">{icon}</span>
       <div className="flex-1">
         <p className="text-[0.8125rem] font-semibold">{title}</p>
-        <p className="text-xs text-ink-2">{pitch}</p>
+        {pitch && <p className="text-xs text-ink-2">{pitch}</p>}
       </div>
       <div className="flex items-center gap-4 @max-lg:w-full @max-lg:flex-wrap @max-lg:gap-x-3 @max-lg:gap-y-2 @max-lg:ps-[4.125rem]">
         <span className="kicker">{state}</span>
@@ -128,7 +129,7 @@ function SpotifyAccount() {
         on={!!on}
         icon={<SourceIcon source="spotify" size={16} />}
         title={tr('Connect Spotify')}
-        pitch={tr('Your Spotify playlists and Liked Songs, without a key. Their songs play through YouTube.')}
+        pitch={on ? undefined : tr('Your Spotify playlists and Liked Songs, without a key. Their songs play through YouTube.')}
         state={on ? tr('Signed in') : tr('Not signed in')}
       >
         {on && (
@@ -158,7 +159,7 @@ function AppleWeb() {
   return (
     <div data-setting="Apple Music" className="border-b border-line-soft px-4 py-3.5">
       {/* Apple's page opens in a window: the phone shows it over the app with no way back. */}
-      <AccountLine on={!!on} icon={<SourceIcon source="apple" size={16} />} title={tr('Apple Music')} pitch={phoneApp ? tr('Connect it in Legato on your PC: your playlists come here when your devices sync.') : tr('Your playlists are read on Apple Music’s own page, signed in there, and their songs play through YouTube.')} state={on ? tr('Signed in') : tr('Not signed in')}>
+      <AccountLine on={!!on} icon={<SourceIcon source="apple" size={16} />} title={tr('Apple Music')} pitch={on ? undefined : phoneApp ? tr('Connect it in Legato on your PC: your playlists come here when your devices sync.') : tr('Your playlists are read on Apple Music’s own page, signed in there, and their songs play through YouTube.')} state={on ? tr('Signed in') : tr('Not signed in')}>
         {!phoneApp && <AppleImport label={tr('Import my lists')} />}
       </AccountLine>
     </div>
@@ -198,7 +199,7 @@ function LastfmRow() {
         on={!!user}
         icon={<span className="text-xs font-bold">fm</span>}
         title="Last.fm"
-        pitch={user ? tr('Every song you listen to goes to your profile (half of it or 4 minutes heard)') : tr('Scrobbling: your listens on your Last.fm profile, from every source. Free, with your own API key')}
+        pitch={user ? undefined : tr('Scrobbling: your listens on your Last.fm profile, from every source. Free, with your own API key')}
         state={user ? (waiting ? tr('{user} · {n} waiting', { user, n: waiting }) : user) : configured ? tr('Signed out') : tr('Not connected')}
       >
         {user ? (
@@ -265,7 +266,7 @@ function ListenbrainzRow() {
         on={!!user}
         icon={<span className="text-xs font-bold">LB</span>}
         title="ListenBrainz"
-        pitch={user ? tr('Every song you listen to goes to your profile (half of it or 4 minutes heard)') : tr('Your listens on your ListenBrainz profile, from every source. Free and open, with your own token')}
+        pitch={user ? undefined : tr('Your listens on your ListenBrainz profile, from every source. Free and open, with your own token')}
         state={user ? (waiting ? tr('{user} · {n} waiting', { user, n: waiting }) : user) : tr('Not connected')}
       >
         {user ? (
@@ -323,7 +324,7 @@ function GoogleAccounts() {
         on={!!data?.signedIn}
         icon={<SourceIcon source="youtube" size={16} />}
         title="YouTube Music"
-        pitch={data?.signedIn ? tr('Your playlists, search and export. No keys, no daily limit.') : phoneApp ? tr('Google refuses sign-ins inside phone apps: sign in in Legato on your PC, and your playlists come here when your devices sync.') : tr('Sign in with Google to import your YouTube Music playlists and Liked Music. No keys.')}
+        pitch={data?.signedIn ? undefined : phoneApp ? tr('Google refuses sign-ins inside phone apps: sign in in Legato on your PC, and your playlists come here when your devices sync.') : tr('Sign in with Google to import your YouTube Music playlists and Liked Music. No keys.')}
         state={data?.signedIn ? trn(data.accounts.length, '{n} account', '{n} accounts') : waiting ? tr('Waiting for Google…') : tr('Not signed in')}
       >
         {!data?.signedIn && !phoneApp && (
@@ -363,7 +364,7 @@ function GoogleAccounts() {
           <div className="ms-13 @max-lg:ms-0 flex items-center gap-3 rounded-lg bg-recess px-3 py-2.5">
             <div className="flex-1">
               <p className="text-[0.8125rem] font-medium">{tr('Playlists and Liked Music')}</p>
-              <p className="text-xs text-ink-2">{busy ? tr('Importing…') : lastSync ? tr('Last import {when}: {n} playlists', { when: timeAgo(lastSync.at), n: lastSync.report.playlists }) : tr('Imported when you sign in. Import again any time to pick up changes.')}</p>
+              <p className="text-xs text-ink-2">{busy ? tr('Importing…') : lastSync ? tr('Last import {when}: {n} playlists', { when: timeAgo(lastSync.at), n: lastSync.report.playlists }) : null}</p>
             </div>
             <Button disabled={busy || !data.picked.length} onClick={() => void sync()}>
               <ArrowsClockwise size={14} className={busy ? 'animate-spin' : ''} /> {tr('Import playlists now')}
@@ -372,7 +373,6 @@ function GoogleAccounts() {
           <div data-setting="Update every 15 minutes" className="ms-13 @max-lg:ms-0 flex items-center gap-3 px-3">
             <div className="flex-1">
               <p className="text-[0.8125rem] font-medium">{tr(labelOf('Update every 15 minutes'))}</p>
-              <p className="text-xs text-ink-2">{tr('While the app is open, your playlists and Liked Music come in again by themselves. If Google limits this PC, it waits longer.')}</p>
             </div>
             <Toggle label={tr(labelOf('Update every 15 minutes'))} checked={autoSync} onChange={(on) => updateSettings({ autoSync: on })} />
           </div>
@@ -732,7 +732,7 @@ function LocalFolders() {
 
   return (
     <div data-setting="Local files" className="flex flex-col gap-3 px-4 py-3.5">
-      <AccountLine on={folders.length > 0} icon={<SourceIcon source="local" size={16} />} title={tr('Local files')} pitch={tr('MP3, FLAC, WAV, OGG, M4A. Linked to your YouTube and Spotify tracks and played first, gapless.')} state={busy ? tr('Scanning…') : trn(files, '{n} file', '{n} files')} />
+      <AccountLine on={folders.length > 0} icon={<SourceIcon source="local" size={16} />} title={tr('Local files')} state={busy ? tr('Scanning…') : trn(files, '{n} file', '{n} files')} />
       {folders.length > 0 && (
         <ul className="ms-13 @max-lg:ms-0 flex flex-col rounded-lg border border-line-soft">
           {folders.map((f) => (
