@@ -70,7 +70,7 @@ changes; older versions are in git. Updated 2026-12-06.
    lines that say "not tried" stay until the owner tries them or says to drop them.
 7. **The next Beta**: count the lines ticked since v1.2.963 (workflow.md, Push: 30 points). The push needs the
    owner's word, each time.
-8. **macOS** (branch `macos`, brief in the private notes; no Mac). **Theme code** slices 3 and up: plan-v2.
+8. **macOS** (branch `macos`, brief in the private notes; no Mac). **Theme code** slices 4 and up: plan-v2.
 
 The code-quality line of plan-v2 stays open as the owner's standing ask: audit again after the next big feature.
 
