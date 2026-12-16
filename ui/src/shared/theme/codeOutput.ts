@@ -4,7 +4,9 @@
  * the network (url() keeps data: pictures and the app's own local ones). Pure: no window, no settings.
  */
 import { cleanCss } from '../css'
-import { LAYOUT_API, sanitizeLayout, type Layout } from './layout'
+import { cleanOps, type DrawOp } from '../../features/plugins/drawList'
+import { cleanTree } from '../../features/plugins/panel'
+import { LAYOUT_API, sanitizeLayout, SLOT_NAME, type Layout } from './layout'
 
 /** Its CSS, like a theme's own (`MAX_THEME_CSS`) but room for what code writes. */
 export const MAX_CODE_CSS = 100_000
@@ -24,9 +26,72 @@ export interface CodeOutput {
   classes: Partial<Record<ClassSurface, string[]>>
   /** Null: the theme's own layout. */
   layout: Layout | null
+  /** Its parts, by name, drawn where a layout names `theme:<name>`. */
+  slots: Record<string, SlotPart[]>
 }
 
-export const NO_OUTPUT: CodeOutput = { css: '', vars: {}, classes: {}, layout: null }
+export const NO_OUTPUT: CodeOutput = { css: '', vars: {}, classes: {}, layout: null, slots: {} }
+
+/**
+ * What a theme code's part holds: a plugin panel's words (no button, field or link: nothing sends anything back), and
+ * what plays drawn by the app (its cover, its progress, the line being sung) and shapes (`drawList.ts`).
+ */
+export type SlotPart =
+  | { type: 'heading'; text: string }
+  | { type: 'text'; text: string; muted: boolean }
+  | { type: 'divider' }
+  | { type: 'row'; children: SlotPart[] }
+  | { type: 'art'; size: number }
+  | { type: 'progress' }
+  | { type: 'lyrics' }
+  | { type: 'shapes'; height: number; ops: DrawOp[] }
+
+const MAX_SLOTS = 8
+const MAX_PARTS = 100
+const MAX_DEPTH = 4
+const clamp = (raw: unknown, low: number, high: number, fallback: number) => (typeof raw === 'number' && Number.isFinite(raw) ? Math.min(high, Math.max(low, Math.round(raw))) : fallback)
+
+/** A part's list, checked: unknown parts dropped, sizes bounded. */
+export function cleanSlot(raw: unknown): SlotPart[] {
+  let count = 0
+  const walk = (list: unknown, depth: number): SlotPart[] => {
+    if (!Array.isArray(list) || depth > MAX_DEPTH) return []
+    return list.flatMap((node): SlotPart[] => {
+      if (++count > MAX_PARTS || !node || typeof node !== 'object') return []
+      const given = node as Record<string, unknown>
+      switch (given.type) {
+        // A panel's own checks.
+        case 'heading':
+        case 'text':
+        case 'divider':
+          return cleanTree([given]) as SlotPart[]
+        case 'row':
+          return [{ type: 'row', children: walk(given.children, depth + 1) }]
+        case 'art':
+          return [{ type: 'art', size: clamp(given.size, 32, 320, 96) }]
+        case 'progress':
+        case 'lyrics':
+          return [{ type: given.type }]
+        case 'shapes':
+          return [{ type: 'shapes', height: clamp(given.height, 16, 400, 120), ops: cleanOps(given.ops) }]
+      }
+      return []
+    })
+  }
+  return walk(raw, 0)
+}
+
+/** `theme.slot(name, parts)`: one of its parts filled, replacing what it held; null or [] takes it off. */
+export function withSlot(current: CodeOutput['slots'], name: unknown, raw: unknown): CodeOutput['slots'] {
+  if (typeof name !== 'string' || !SLOT_NAME.test(name)) throw new Error('theme.slot: a name of 1 to 32 characters, a-z, 0-9 and -')
+  const parts = raw === null || raw === undefined ? [] : Array.isArray(raw) ? cleanSlot(raw) : null
+  if (!parts) throw new Error('theme.slot needs a list of parts')
+  const next = { ...current }
+  if (!parts.length) delete next[name]
+  else if (name in next || Object.keys(next).length < MAX_SLOTS) next[name] = parts
+  else throw new Error(`theme.slot: ${MAX_SLOTS} parts at most`)
+  return next
+}
 
 /** `theme.style(css)`: the whole of its CSS, replacing the last. */
 export const codeCss = (raw: unknown) => cleanCss(raw, MAX_CODE_CSS, { localArt: true })

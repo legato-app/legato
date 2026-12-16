@@ -1,4 +1,5 @@
 import type { DrawOp } from '../plugins/drawList'
+import { paintOps, WARN } from '../plugins/paintOps'
 import type { VisualizerStyle, VizBanding, VizColormap, VizFace, VizGradient, VizWeighting } from '../../shared/theme/theme'
 import { capSegment, levelOf, litSegments } from './ledBars'
 import { bandCount, DB_MARKS, FREQ_MARKS, framesFor, freqAt } from './vizBands'
@@ -27,7 +28,6 @@ const LIT_HIGH = 0.95
 const BAR = 0.85
 
 /** The VU dial's alarm colour when the caller sends none (the theme's danger red). */
-const WARN = '#d93a2b'
 
 /** Glossy floor: the bars' share of the box (their reflection fades below), its opacity at the floor. */
 const GROUND = 0.76
@@ -571,43 +571,9 @@ export function createPainter(canvas: OffscreenCanvas) {
     return resting
   }
 
-  /** A plugin's picture (drawList.ts checked it): positions are the box's shares, a radius its shorter side's, sizes CSS px. */
+  /** A plugin's picture (drawList.ts checked it). */
   function drawOps(W: number, H: number) {
-    if (!ctx) return
-    const side = Math.min(W, H)
-    ctx.lineJoin = 'round'
-    ctx.lineCap = 'round'
-    ctx.textBaseline = 'middle'
-    for (const o of shapes) {
-      const c = o.color === 'ink' ? ink : o.color === 'warn' ? warn : o.color
-      ctx.globalAlpha = o.alpha
-      ctx.fillStyle = c
-      ctx.strokeStyle = c
-      if (o.op === 'rect') ctx.fillRect(o.x * W, o.y * H, o.w * W, o.h * H)
-      else if (o.op === 'circle') {
-        ctx.beginPath()
-        ctx.arc(o.x * W, o.y * H, o.r * side, 0, Math.PI * 2)
-        if (o.width > 0) {
-          ctx.lineWidth = o.width * dpr
-          ctx.stroke()
-        } else ctx.fill()
-      } else if (o.op === 'text') {
-        ctx.font = `${Math.round(o.size * dpr)}px system-ui, sans-serif`
-        ctx.textAlign = o.align
-        ctx.fillText(o.text, o.x * W, o.y * H)
-      } else {
-        ctx.beginPath()
-        for (let i = 0; i + 1 < o.points.length; i += 2) ctx.lineTo(o.points[i] * W, o.points[i + 1] * H)
-        if (o.op === 'shape') {
-          ctx.closePath()
-          ctx.fill()
-        } else {
-          ctx.lineWidth = o.width * dpr
-          ctx.stroke()
-        }
-      }
-    }
-    ctx.globalAlpha = 1
+    if (ctx) paintOps(ctx, shapes, W, H, dpr, ink, warn)
   }
 
   /**

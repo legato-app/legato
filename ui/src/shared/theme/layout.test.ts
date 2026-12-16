@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arrangeParts, DEFAULT_LAYOUT, COLUMNS, headerLayout, orderColumns, PAGE_PARTS, pagePartIds, PART_GROUPS, layoutOn, layoutRegions, layoutSummary, resolveLayout, sanitizeLayout, withHiddenParts, withoutLayout, withPluginPanels, type Layout } from './layout'
+import { arrangeParts, DEFAULT_LAYOUT, COLUMNS, headerLayout, orderColumns, PAGE_PARTS, pagePartIds, PART_GROUPS, layoutOn, layoutRegions, layoutSummary, resolveLayout, sanitizeLayout, withHiddenParts, withoutLayout, withPluginPanels, withThemeSlots, type Layout } from './layout'
 
 const resolve = (raw: unknown) => resolveLayout(sanitizeLayout(raw) ?? undefined)
 const draw = (raw: unknown, playerOpen = false) => layoutRegions(resolve(raw), playerOpen)
@@ -164,6 +164,22 @@ describe('plugins’ panels', () => {
 
   it('leaves a placement without one as it is', () => {
     expect(withPluginPanels(DEFAULT_LAYOUT, [])).toBe(DEFAULT_LAYOUT)
+  })
+})
+
+describe('a theme code’s parts in a layout', () => {
+  const theme = sanitizeLayout({ v: 1, regions: { top: ['theme:clock'], left: ['theme:now', 'sidebar'], right: ['theme:Big', 'theme:clock', 'theme:third', 'theme:', 'sidePanel'] } })!
+
+  it('keeps two, on the sides only, under a short name', () => {
+    expect(theme).toEqual({ v: 1, regions: { left: ['theme:now', 'sidebar'], right: ['theme:clock', 'sidePanel'] } })
+  })
+
+  it('draws one only once the running code filled it', () => {
+    const regions = (filled: string[]) => withThemeSlots(resolveLayout(theme), filled).regions
+    expect(regions(['now']).left).toEqual(['theme:now', 'sidebar'])
+    expect(regions(['now']).right).toEqual(['sidePanel'])
+    expect(regions([]).left).toEqual(['sidebar'])
+    expect(withThemeSlots(DEFAULT_LAYOUT, [])).toBe(DEFAULT_LAYOUT)
   })
 })
 

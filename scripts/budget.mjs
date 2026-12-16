@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 
 /** JS at launch in kB, gzip (steadier than raw against the minifier's noise). 2026-11-05: 307 kB, so about 10 % room. */
-export const BUDGET = { gzipKB: 340 }
+// 2026-12-16: 342, on purpose: the shell draws what a theme's code changes (its layout, classes and parts).
+export const BUDGET = { gzipKB: 342 }
 
 /** The page's own scripts and the chunks it preloads, in order, once. */
 export function launchFiles(html) {

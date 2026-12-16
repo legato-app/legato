@@ -47,3 +47,4 @@ export function cleanOps(list: unknown): DrawOp[] {
 
 /** A plugin's look's name: its own few words, or the plugin's name. */
 export const cleanLookName = (v: unknown, fallback: string) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 40) : fallback)
+

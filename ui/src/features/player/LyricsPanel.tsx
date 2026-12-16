@@ -13,7 +13,7 @@ import { RoundButton } from '../../shared/ui/controls'
 import { Dialog } from '../../shared/ui/Dialog'
 import { songKey } from './effects'
 import { glideFrom, GLIDE, LEAD_MS } from './karaokeLines'
-import { applyFix, fixesWith, fixFromTaps, fixLabel, lineAt, lyricsAsk, NO_FIX, toLrc, withBreaks, type LyricsFix } from './lyricsAt'
+import { applyFix, fixesWith, fixFromTaps, fixLabel, lineAt, lyricsAsk, NO_FIX, peekLine, toLrc, withBreaks, type LyricsFix } from './lyricsAt'
 import { toggleKaraoke } from './karaokeMode'
 import { positionNow, usePosition } from './Progress'
 import { useNowTrack, usePlayer } from './store'
@@ -168,6 +168,19 @@ export function useNowLyrics() {
   }, [key, ready, retry]) // once per song (and per retry)
   const mine = got?.for === key ? got : undefined
   return { mine, key, durationMs, ask, retry: () => setRetry((n) => n + 1) }
+}
+
+/** The line being sung (or the first one), or instrumental; '' while looking or when none were found. */
+export function useSungLine(): string {
+  const now = usePlayer((s) => s.now)
+  const { mine } = useNowLyrics()
+  const song = songKey(now)
+  const fix = useSettings((s) => (song && s.settings.lyricsSync[song]) || NO_FIX)
+  const pos = usePosition(250)
+  const lyrics = mine?.lyrics
+  const synced = useMemo(() => (lyrics?.lines.length ? applyFix(lyrics.lines, fix) : null), [lyrics, fix])
+  // A line shows a moment early, as in the lyrics panel.
+  return lyrics ? peekLine(synced ?? [], lyrics.plain, pos + 200) || (lyrics.instrumental ? `♪ ${tr('Instrumental')}` : '') : ''
 }
 
 /** Plain lyrics timed by tapping Now as each line starts, the song playing (a local song): saved into its file as LRC. */

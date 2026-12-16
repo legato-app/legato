@@ -2,7 +2,7 @@ import { CaretDown, DotsThree, Gear, PuzzlePiece, Warning, WifiSlash, X } from '
 import { CaretLeft, CaretRight } from '../shared/ui/directional'
 import { lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { AddonsView, AddView, AlbumsView, AlbumView, ArtistsView, ArtistView, BlindTest, CoverScreen, HealthView, PipScreen, HistoryView, HomeView, ImportDialog, ImportScreen, Karaoke, MixesView, MixView, BooksView, NotFoundView, OnScreenKeyboard, PodcastsView, TvHome, RadioView, NowPlaying, PlaylistView, PluginColumn, preloadHome, RoomDialog, SearchView, SettingsView, ShareDialog, SmartView, SongsView, StatsView, VizScreen, Welcome } from './pages'
+import { AddonsView, AddView, AlbumsView, AlbumView, ArtistsView, ArtistView, BlindTest, CoverScreen, HealthView, PipScreen, HistoryView, HomeView, ImportDialog, ImportScreen, Karaoke, MixesView, MixView, BooksView, NotFoundView, OnScreenKeyboard, PodcastsView, TvHome, RadioView, NowPlaying, PlaylistView, PluginColumn, preloadHome, ThemeSlot, RoomDialog, SearchView, SettingsView, ShareDialog, SmartView, SongsView, StatsView, VizScreen, Welcome } from './pages'
 // Up next running out: similar songs (registers itself with the player).
 import '../features/player/autoplay'
 import { appMenu, navMenu } from '../features/menus'
@@ -56,7 +56,7 @@ import { useArrangeDraft } from './arrangeDraft'
 import { ArrangePart } from './ArrangePart'
 import { LayoutBoundary } from './LayoutBoundary'
 import { useCodeClasses } from './themeCodeOutput'
-import { arrangeParts, DEFAULT_LAYOUT, layoutRegions, PART_GROUPS, pluginOf, type PartsChoice, type Surface } from '../shared/theme/layout'
+import { arrangeParts, DEFAULT_LAYOUT, layoutRegions, PART_GROUPS, pluginOf, slotOf, type PartsChoice, type Surface } from '../shared/theme/layout'
 import { restoreScreen, startClosingPlayerOnNavigate, startScreenSaving } from './screen'
 import { startShortcuts } from './shortcuts'
 import { useStore, type View } from './store'
@@ -402,6 +402,15 @@ export function App() {
         surface,
         <PageBoundary fallback={null}>
           <PluginColumn plugin={plugin} />
+        </PageBoundary>,
+      )
+    }
+    const slot = slotOf(surface)
+    if (slot) {
+      return part(
+        surface,
+        <PageBoundary fallback={null}>
+          <ThemeSlot slot={slot} />
         </PageBoundary>,
       )
     }

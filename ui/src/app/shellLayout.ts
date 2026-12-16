@@ -5,10 +5,10 @@ import { useShallow } from 'zustand/react/shallow'
 import { tr } from '../shared/i18n/i18n'
 import { useNarrow, usePhone } from '../shared/phone'
 import { phoneApp } from '../shared/platform'
-import { layoutOn, resolveLayout, withHiddenParts, withPluginPanels, type Pages, type Placement } from '../shared/theme/layout'
+import { layoutOn, resolveLayout, withHiddenParts, withPluginPanels, withThemeSlots, type Pages, type Placement } from '../shared/theme/layout'
 import { useArrangeDraft } from './arrangeDraft'
 import { useSettings } from './settings'
-import { runningOutput, useCodeLayout, useThemeCode } from './themeCodeOutput'
+import { runningOutput, useCodeLayout, useCodeSlotNames, useThemeCode } from './themeCodeOutput'
 import { useStore } from './store'
 
 /** A layout that broke while being drawn: the app's own for the rest of this run. */
@@ -29,10 +29,11 @@ export function useShellLayout(): Placement {
   const failed = useLayoutFailure((s) => s.failed)
   const phone = usePhone()
   const plugins = usePlugins((s) => s.list)
+  const slots = useCodeSlotNames()
   // Not drawn by a window narrowed meanwhile: the phone's own, as for a theme's.
   const draft = useArrangeDraft((state) => (phone ? null : state.draft))
   // The app's own arrangement stays `DEFAULT_LAYOUT` itself: a copy would pass for a theme's (LayoutBoundary).
-  return useMemo(() => withPluginPanels(draft ?? resolveLayout(allowed && !failed ? layout : undefined, phone), plugins), [draft, allowed, failed, layout, phone, plugins])
+  return useMemo(() => withThemeSlots(withPluginPanels(draft ?? resolveLayout(allowed && !failed ? layout : undefined, phone), plugins), slots), [draft, allowed, failed, layout, phone, plugins, slots])
 }
 
 /** Now Playing's pages: the arrangement's, with the parts the user hid. */

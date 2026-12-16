@@ -56,11 +56,12 @@ describe('the theme’s code, run', () => {
     await answerThemeCode(call('theme.vars', { vars: { '--glow': '1' } }))
     await answerThemeCode(call('theme.classes', { surface: 'playerBar', names: ['loud'] }))
     await answerThemeCode(call('theme.layout', { layout: { v: 1, regions: { right: ['sidebar'] } } }))
-    expect(output()).toEqual({ css: '', vars: { '--glow': '1' }, classes: { playerBar: ['loud'] }, layout: { v: 1, regions: { right: ['sidebar'] } } })
+    await answerThemeCode(call('theme.slot', { id: 'now', parts: [{ type: 'lyrics' }] }))
+    expect(output()).toEqual({ css: '', vars: { '--glow': '1' }, classes: { playerBar: ['loud'] }, layout: { v: 1, regions: { right: ['sidebar'] } }, slots: { now: [{ type: 'lyrics' }] } })
     await expect(answerThemeCode(call('theme.classes', { surface: 'brand', names: ['gone'] }))).rejects.toThrow()
     await expect(answerThemeCode(call('theme.navigate', { page: 'home' }))).rejects.toThrow(/version/)
     await expect(answerThemeCode(call('player.state', {}))).resolves.toEqual({ track: null, playing: false, durationMs: null })
-    await expect(answerThemeCode(call('theme.slot', {}))).rejects.toThrow(/version/)
+    await expect(answerThemeCode(call('theme.action', { id: 'next' }))).rejects.toThrow(/version/)
   })
 
   it('takes off all it changed when it stops by itself, and says so', async () => {
