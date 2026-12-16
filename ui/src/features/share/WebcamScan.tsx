@@ -3,15 +3,17 @@ import { tr } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
 import { Dialog } from '../../shared/ui/Dialog'
 import { useStore } from '../../app/store'
-import { readFrame, untilLeft, useWebcam } from './webcam'
-import { linuxApp } from '../../shared/platform'
+import { CAMERA, readFrame, untilLeft, useWebcam } from './webcam'
+import { linuxApp, phoneApp } from '../../shared/platform'
+import { onScreen } from '../../shared/screen'
 
 /** Frames read a second, and the widest one read (a code is big in a webcam's picture: smaller is faster). */
 const EVERY_MS = 150
 const WIDE = 480
 
-/** The window that holds the webcam open until it reads one QR code (mounted once in App). Opened by `scanWebcam`: the
- *  camera is asked for here, when it opens, and let go of when it closes; nothing is recorded, nothing is sent. */
+/** The window that holds the webcam (a phone's back camera) open until it reads one QR code (mounted once in App).
+ *  Opened by `scanWebcam`: the camera is asked for here, when it opens (on Android the WebView asks for the permission),
+ *  and let go of when it closes; nothing is recorded, nothing is sent. */
 export function WebcamScan() {
   const open = useWebcam((s) => s.open)
   return open && <Scanner key={open.id} done={open.done} />
@@ -40,6 +42,7 @@ function Scanner({ done }: { done: (text: string | null) => void }) {
       },
       document,
       (f) => useStore.subscribe((s, p) => s.view !== p.view && f()),
+      onScreen,
     )
     const look = async () => {
       const v = video.current
@@ -59,7 +62,7 @@ function Scanner({ done }: { done: (text: string | null) => void }) {
       }
     }
     navigator.mediaDevices
-      .getUserMedia({ video: { width: { ideal: 640 } }, audio: false })
+      .getUserMedia({ video: CAMERA, audio: false })
       .then((s) => {
         if (over) return s.getTracks().forEach((t) => t.stop())
         stream = s
@@ -75,10 +78,10 @@ function Scanner({ done }: { done: (text: string | null) => void }) {
     }
   }, [done])
   return (
-    <Dialog title={tr('Scan with the webcam')} onClose={() => end(null)}>
+    <Dialog title={phoneApp ? tr('Scan a QR code') : tr('Scan with the webcam')} onClose={() => end(null)}>
       <div className="flex flex-col gap-4">
         {failed ? (
-          <p className="text-sm text-ink-2">{linuxApp ? tr('The camera could not be opened: check that one is connected and that your system lets apps use it.') : tr('The camera could not be opened: check that one is connected and that Windows lets apps use it.')}</p>
+          <p className="text-sm text-ink-2">{linuxApp || phoneApp ? tr('The camera could not be opened: check that one is connected and that your system lets apps use it.') : tr('The camera could not be opened: check that one is connected and that Windows lets apps use it.')}</p>
         ) : (
           <>
             <video ref={video} autoPlay muted playsInline className="aspect-video w-full rounded-lg bg-black object-cover" />

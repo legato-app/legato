@@ -128,10 +128,11 @@ function AddDevice({ mode: first, name, onClose }: { mode: 'show' | 'enter'; nam
     }
   }
   const webcam = useSettings((s) => s.settings.webcamScan)
-  // The phone's camera, or the webcam when that setting is on: the other device's QR code carries the whole pairing link.
+  // The phone's camera, or the webcam when that setting is on (both read in the page, WebcamScan): the other device's QR
+  // code carries the whole pairing link.
   const scan = async () => {
     try {
-      const text = await (phoneApp ? api.scanQr() : scanWebcam())
+      const text = await scanWebcam()
       const to = text ? typedCode(text) : null
       if (to) await pair(to)
       else if (text) setError(tr('Not a Legato pairing code'))

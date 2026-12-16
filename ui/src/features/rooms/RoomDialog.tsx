@@ -213,7 +213,7 @@ function Off() {
   const webcam = useSettings((s) => s.settings.webcamScan)
   const scan = async () => {
     try {
-      const text = await (phoneApp ? api.scanQr() : scanWebcam())
+      const text = await scanWebcam()
       if (text?.startsWith(ROOM_LINK)) await join(text)
       else if (text) setError(tr('Not a Legato room code'))
     } catch (e) {
