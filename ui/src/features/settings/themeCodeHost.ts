@@ -8,11 +8,13 @@ import { codeCss, codeLayout, NO_OUTPUT, varsCss, withClasses, withVars, type Co
 import type { Theme } from '../../shared/theme/theme'
 import { replyTo } from '../plugins/host'
 import { themeCodeHere } from './themeCode'
+import { nowQueue, nowState, startThemeEvents } from './themeCodeEvents'
 
 /**
  * The current theme's code, run (plan-v2 "Theme code", slice 4): started in Rust once this PC allowed it, its calls
  * answered here (its CSS, CSS variables, class names on the shell's parts, layout), all of it taken off when the code
- * stops, throws at its start, or the theme changes. Rust checked every call against what a theme may do.
+ * stops, throws at its start, or the theme changes. Rust checked every call against what a theme may do. What it hears
+ * of the app: `themeCodeEvents.ts` (slice 5).
  */
 
 /** The current theme, when its code may run here: a theme of one's own with code, the setting on. */
@@ -26,6 +28,12 @@ function wantedTheme(): Theme | undefined {
 let startedFor: string | null = null
 /** Each start or stop a turn: an answer that comes after a newer turn is passed over. */
 let turn = 0
+
+/** What the theme's code asked for (all of it approved, or it wouldn't run). */
+const askedPermissions = (theme: Theme | undefined): string[] => {
+  const asked = (theme?.script as { permissions?: unknown } | undefined)?.permissions
+  return Array.isArray(asked) ? asked.filter((name): name is string => typeof name === 'string') : []
+}
 
 const clear = () => useThemeCode.setState({ running: null, outputs: {} })
 
@@ -64,8 +72,8 @@ export async function heardOfStop() {
   useStore.getState().notify(tr('This theme’s code stopped: what it changed is taken off'), { kind: 'error' })
 }
 
-/** A call of a theme's code, answered with what it changed. Only the theme's own methods are answered in this version. */
-export async function answerThemeCode(call: PluginCall): Promise<null> {
+/** A call of a theme's code: what it changed kept, what plays told. Slots, navigation and actions come in later versions. */
+export async function answerThemeCode(call: PluginCall): Promise<unknown> {
   const args = call.args
   const change = (patch: (output: CodeOutput) => Partial<CodeOutput>) =>
     useThemeCode.setState((state) => {
@@ -85,6 +93,10 @@ export async function answerThemeCode(call: PluginCall): Promise<null> {
     case 'theme.layout':
       change(() => ({ layout: codeLayout(args.layout) }))
       return null
+    case 'player.state':
+      return nowState()
+    case 'player.queue':
+      return nowQueue()
   }
   throw new Error(`${call.method} isn’t in this version of Legato yet`)
 }
@@ -125,9 +137,18 @@ export async function startThemeCode(): Promise<() => void> {
     if (state.settings !== before.settings) void followThemeCode()
   })
   const offOutput = useThemeCode.subscribe(showStyles)
+  // What it hears, from its start to its stop.
+  let stopEvents: (() => void) | undefined
+  const offEvents = useThemeCode.subscribe((state, before) => {
+    if (state.running === before.running) return
+    stopEvents?.()
+    stopEvents = state.running ? startThemeEvents(state.running, askedPermissions(wantedTheme())) : undefined
+  })
   const offDraft = useArrangeDraft.subscribe((state, before) => (state.draft === null) !== (before.draft === null) && showStyles())
   const states = api.onPluginState((id) => void (isThemeCode(id) && heardOfStop()))
   return () => {
+    offEvents()
+    stopEvents?.()
     offCalls()
     offSettings()
     offOutput()

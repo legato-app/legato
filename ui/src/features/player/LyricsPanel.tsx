@@ -6,14 +6,14 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
-import { api, type Lyrics, type LyricsAsk } from '../../shared/api'
+import { api, type Lyrics } from '../../shared/api'
 import { openMenuAt } from '../../shared/ui/ContextMenu'
 import { Button } from '../../shared/ui/Button'
 import { RoundButton } from '../../shared/ui/controls'
 import { Dialog } from '../../shared/ui/Dialog'
 import { songKey } from './effects'
 import { glideFrom, GLIDE, LEAD_MS } from './karaokeLines'
-import { applyFix, fixesWith, fixFromTaps, fixLabel, lineAt, NO_FIX, toLrc, withBreaks, type LyricsFix } from './lyricsAt'
+import { applyFix, fixesWith, fixFromTaps, fixLabel, lineAt, lyricsAsk, NO_FIX, toLrc, withBreaks, type LyricsFix } from './lyricsAt'
 import { toggleKaraoke } from './karaokeMode'
 import { positionNow, usePosition } from './Progress'
 import { useNowTrack, usePlayer } from './store'
@@ -153,9 +153,7 @@ export function useNowLyrics() {
     return () => clearTimeout(id)
   }, [key])
   const ready = !!title && (durationMs !== null || waited)
-  // Its file or its music server's copy playing: the song's own lyrics first.
-  const own = (now?.via === 'local' || now?.via === 'server') && track ? track.id : null
-  const ask: LyricsAsk = { title, artist, album: track?.album ?? null, durationMs, youtube: now?.youtubeId ?? track?.ids.youtube ?? null, trackId: own }
+  const ask = lyricsAsk(now, track, durationMs)
   useEffect(() => {
     if (!ready) return
     let live = true

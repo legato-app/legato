@@ -3,9 +3,9 @@
 
 use serde_json::{Value, json};
 
-/// An event that names the song or follows it.
+/// An event that names the song or follows it: a plugin's, or a theme's code's (`state`, `position`, `lyrics`).
 pub fn hides_event(name: &str) -> bool {
-    matches!(name, "track" | "playing" | "seek" | "queue" | "ended")
+    matches!(name, "track" | "playing" | "seek" | "queue" | "ended" | "state" | "position" | "lyrics")
 }
 
 /// What a call reading the player or the history answers meanwhile: as with nothing. None: the call goes through.
@@ -21,7 +21,7 @@ pub fn blank_answer(method: &str) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::perms::{EVENTS, METHODS};
+    use crate::perms::{EVENTS, METHODS, THEME_EVENTS};
 
     #[test]
     fn a_quiz_sends_no_event_of_the_song_and_answers_an_empty_player() {
@@ -29,6 +29,8 @@ mod tests {
         assert_eq!(heard, ["volume", "command", "panel", "visualizer"]);
         let blanked: Vec<&str> = METHODS.iter().map(|(method, _, _)| *method).filter(|method| blank_answer(method).is_some()).collect();
         assert_eq!(blanked, ["player.state", "player.queue", "history.recent"]);
+        let theirs: Vec<&str> = THEME_EVENTS.iter().map(|(name, _)| *name).filter(|name| !hides_event(name)).collect();
+        assert_eq!(theirs, ["visualizer", "page", "window", "scheme"]);
         let state = blank_answer("player.state").unwrap();
         assert!(state["track"].is_null() && state["playing"] == false);
     }
