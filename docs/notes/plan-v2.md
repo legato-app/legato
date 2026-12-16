@@ -344,7 +344,10 @@ batch: the five lines down to "Back in the app"; the others after it.
         search's explanation, the subtitles that repeat the title or the button (Identify, shared playlist, list of
         songs, phone music, music folder, Apple Music), the iTunes card down to its file's name, the paste hint down to
         its key (Ctrl+V, desktop). Kept: From your PC, Spotify's free-account line and Exportify's guide. No new text,
-        12 texts gone from the 19 locales. Seen on the demo only. Waits for the owner's word before other screens.
+        12 texts gone from the 19 locales. Seen on the demo only. The owner: better, still text in places (2026-12-16).
+  - [x] 2026-12-16, Accounts: a connected account's line keeps its name and state, the pitch only sells what isn't
+        connected; Local files without its pitch; YouTube Music's import and 15-minute lines without explanation. Sync
+        Mode without its merge rule (docs/sync-mode.md keeps it). Privacy, warnings and confirmations stay. Demo only.
 - [x] `M` A password on a shared playlist. `core` has Argon2id and ChaCha20-Poly1305 (`syncmode.rs`). A new version of
       the `LG1` format (`share.rs`); an older app says to update. Say plainly: no server, so a weak password can be
       guessed and a link can't be withdrawn. The website's link page to check.

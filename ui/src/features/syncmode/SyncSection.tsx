@@ -286,7 +286,6 @@ export function SyncSection() {
           })}
         </Card>
       )}
-      {note(tr('When the same thing changed on two devices, the most recent change wins. Deleted things stay deleted everywhere. Local files stay on each device: their songs are matched by title, artist and length.'))}
       {!phoneApp && note(tr('This PC: {name}. Its interface size and mini player spot stay its own.', { name: s.deviceName }))}
       {setup && (
         <Setup
