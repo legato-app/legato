@@ -65,7 +65,7 @@ import { addBookmark, bookmarkTime, goToBookmark, momentNow, removeBookmark, use
 import { artistBlocked } from './player/blockedArtists'
 import { keepItem } from './offline/KeepOffline'
 import { notifyError } from '../app/notifyError'
-import { sendableDevices, sendTo } from './filesend/filesend'
+import { sendableDevices } from './filesend/sendable'
 import { copyText } from '../app/copyText'
 import { isCutSection } from '../shared/liteCuts'
 
@@ -496,7 +496,7 @@ function sendToDevice(tracks: () => LibraryTrack[] | Promise<LibraryTrack[]>): M
   const devices = sendableDevices()
   const send = (device: (typeof devices)[number]) =>
     Promise.resolve(tracks())
-      .then((list) => sendTo(device, list.filter((t) => t.ids.local).map((t) => t.id)))
+      .then(async (list) => (await import('./filesend/filesend')).sendTo(device, list.filter((t) => t.ids.local).map((t) => t.id)))
       .catch(notifyError)
   return devices.length > 0 && { id: 'sendToDevice', label: tr('Send to a device'), icon: <Devices size={16} />, items: devices.map((device) => ({ label: device.name, onSelect: () => void send(device) })) }
 }

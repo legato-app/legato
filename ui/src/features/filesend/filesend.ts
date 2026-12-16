@@ -2,15 +2,11 @@ import { api } from '../../shared/api'
 import { formatBytes } from '../../shared/format'
 import { tr, trn } from '../../shared/i18n/i18n'
 import { songs, transferText, trustedDevices } from './transferText'
+import { setSendableDevices } from './sendable'
 import { ask } from '../../shared/ui/Ask'
 import { notifyError } from '../../app/notifyError'
 import { useStore } from '../../app/store'
 import type { FileOffer, FileTransfer, SyncDeviceRow } from '../../shared/generated'
-
-/** Paired devices files can go to, kept for the menus (they are built at once, no call on opening). */
-let devices: SyncDeviceRow[] = []
-
-export const sendableDevices = (): SyncDeviceRow[] => devices
 
 /** One toast per direction, said again as the transfer goes. */
 const toasts: { sending?: number; receiving?: number } = {}
@@ -44,7 +40,7 @@ export function startFileSend(): () => void {
   const refresh = () =>
     void api
       .devicesStatus()
-      .then((status) => (devices = trustedDevices(status.rows)))
+      .then((status) => setSendableDevices(trustedDevices(status.rows)))
       .catch(() => {})
   refresh()
   const offs = [api.onDevices(refresh), api.onFileOffer((offer) => void answerOffer(offer)), api.onFileTransfer(showTransfer)]
