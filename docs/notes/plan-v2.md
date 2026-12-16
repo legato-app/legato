@@ -790,7 +790,7 @@ Where a line says "reading", the owner hasn't confirmed it.
       a box (a song plays at once, nothing to confirm); no picture in the note. Untried for real.
       2026-11-13 (lot 25): the profile counts only while the keychain still holds the sign-in (`discord_login::current`: links and Settings use it, a stale one is forgotten on the way; `standing` tested).
       2026-11-13 (lot 29): Settings › Accounts shows the account as a profile card (`DiscordAccount.tsx`: the banner, else the `accent_color`, the round avatar over it, the name, Sign out; no avatar: the initial). `users/@me` also gives `avatar`, `banner`, `accent_color`; `DiscordCard` (never in a link: `Profile` is unchanged, still unverified, no e-mail) keeps the two cdn.discordapp.com addresses, built in Rust from the id and a checked hash, shown through the `art` scheme (`art.rs`: only `/avatars/` and `/banners/` on that host). Settings › Privacy has a Discord reason (discord.com, discordapp.com), the website's privacy row says it. Untried for real: a signed-in account (animated avatars show their still PNG), the card in RTL and in the dark theme on screen.
-- [ ] `L` Settings reorganised (the owner, 2026-11-13: "messy").
+- [x] `L` Settings reorganised (the owner, 2026-11-13: "messy"). Done 2026-12-16, `docs/settings.md`; never seen in the app.
       - [x] `M` The remaining JSX moved into one component per group (optional).
         - Brief: split `SettingsView.tsx` into one section component per group, one commit per group, no text or id change; the catalog, search and desktop-only tests stay green.
         - 2026-12-05: done as pure moves, a file for each page or family of groups (General, look, playback and its
@@ -803,6 +803,8 @@ Where a line says "reading", the owner hasn't confirmed it.
       - [x] Slice 3 done 2026-12-16: ten descriptions that said the title again removed from General and Playback (open at
         startup, picture-in-picture, reopen, resume, open on, notification place, volume per source and per output,
         gapless albums), their keys out of the 19 languages. Privacy notes, warnings and conditions kept.
+      - [x] Slice 4 done 2026-12-16: seven more on the other pages (immersive player, background motion, flowing
+        background, source icon, volume control, sidebar counts, pause on unplug). Settings reorganised: all slices done.
 - [x] `L` Right-click menus customised (the owner, 2026-11-13: "it fills the screen").
       - [x] `M` Every other menu wired (its items in `MENU_ITEMS`, `shaped(kind, …)`), then the customising screen (per kind: tick, reorder, Reset).
         Done 2026-11-18 (lot 59) for the long ones: the visualizer's menu is its own kind `visualizer` (11 items, none `detail`, so Standard shows what it always did) and a catalog result's menu (Add music) is the songs' (`track`, with `addToLibrary` added) so the preset and the customising screen reach both; Album and artist keep using the songs' menu. Decided alone (2026-11-18): the karaoke, cover, picture-in-picture, Live Editor, version, preset, add-on and plugin menus stay as built (3 to 7 items each, mostly the way out of their screen: a hidden "Leave" would be a trap), easiest to wire later with the same two lines. Tested by `menuItems.test.ts`; never seen in the app.
