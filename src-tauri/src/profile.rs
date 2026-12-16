@@ -346,6 +346,75 @@ pub async fn profile_unlock(app: AppHandle, code: String) -> crate::CmdResult<bo
     Ok(right)
 }
 
+/// Every key the app keeps in a profile's keychain service. A keychain can't be listed, so removing a profile clears
+/// these; a test below reads the sources so a new key isn't left behind. `sync_peer_<id>` keys belong to the first
+/// profile alone (only it pairs over the network), which is never removed.
+#[cfg(any(desktop, test))]
+const KNOWN_SECRET_KEYS: &[&str] = &["lastfm", "listenbrainz", "audd_token", "servers", "phone_remote_token", "sync_key", "discord-login", "spotify", "credentials"];
+
+/// Where the libraries of removed profiles wait before they leave: never a profile's id.
+fn removed_folder(root: &Path) -> PathBuf {
+    root.join("profiles").join("removed")
+}
+
+/// How long a removed profile's library is kept.
+const REMOVED_KEPT: std::time::Duration = std::time::Duration::from_secs(30 * 86_400);
+
+/// After the first screen: removed profiles' libraries past 30 days leave. A failure is only logged.
+pub fn drop_old_removed(app: &AppHandle) {
+    let dropped = root(app).map_err(Into::into).and_then(|root| music_core::library::remove_old_removed_libraries(&removed_folder(&root), REMOVED_KEPT));
+    if let Err(error) = dropped {
+        crate::diag::warn("profiles", "a removed profile's library not dropped", &format!("{error:#}"));
+    }
+}
+
+/// Removes another profile: its library copied aside first, then off the list, then its folders, its keychain keys and,
+/// with no other profile left, `shared.json`. Past the list, each step is best effort: a failure is logged, the rest
+/// goes on.
+#[cfg(any(desktop, test))]
+fn remove(root: &Path, local: &Path, identifier: &str, open: &str, id: &str, code: Option<&str>) -> Result<(Profiles, profiles::Removal)> {
+    let (listed_now, _) = listed(root);
+    let left = listed_now.profiles.len().saturating_sub(1);
+    let removal = profiles::Removal::of(id, root, local, identifier, left)?;
+    // Checked before the copy: a wrong code or the open profile leaves nothing behind.
+    listed_now.clone().remove(id, open, code)?;
+    music_core::library::keep_removed_library(&removal.library, &removed_folder(root), id)?;
+    let profiles = change(root, |profiles| profiles.remove(id, open, code).map(drop))?;
+    for folder in &removal.folders {
+        if let Err(error) = std::fs::remove_dir_all(folder)
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
+            crate::diag::warn("profiles", "a removed profile's folder not deleted", &format!("{id}: {error}"));
+        }
+    }
+    if removal.drop_shared
+        && let Err(error) = std::fs::remove_file(root.join(profile_share::FILE))
+        && error.kind() != std::io::ErrorKind::NotFound
+    {
+        crate::diag::warn("profiles", "shared settings not dropped", &error.to_string());
+    }
+    Ok((profiles, removal))
+}
+
+/// Another profile removed (never the first, nor the open one), `code` its own when it has one.
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn profile_remove(app: AppHandle, id: String, code: Option<String>) -> crate::CmdResult<ProfilesView> {
+    let root = root(&app).map_err(crate::err)?;
+    let local = app.path().app_local_data_dir().unwrap_or_else(|_| root.clone());
+    let identifier = app.config().identifier.clone();
+    let open = app.state::<Open>().id.clone();
+    let (profiles, removal) = tauri::async_runtime::spawn_blocking(move || remove(&root, &local, &identifier, &open, &id, code.as_deref())).await.map_err(crate::err)?.map_err(crate::err)?;
+    // Its own service only: the shared entries stay under the first profile's.
+    let keychain = crate::secrets::store(&removal.keychain, &removal.folders[0]);
+    for key in KNOWN_SECRET_KEYS {
+        if let Err(error) = keychain.set(key, None) {
+            crate::diag::warn("profiles", "a removed profile's sign-in not cleared", &format!("{key}: {error:#}"));
+        }
+    }
+    Ok(view(&app, &profiles))
+}
+
 #[cfg(desktop)]
 #[tauri::command]
 pub async fn profile_switch(app: AppHandle, id: String) -> crate::CmdResult<()> {
@@ -494,6 +563,94 @@ mod tests {
         assert_eq!(listed(folder.path()).0, profiles);
         assert!(change(folder.path(), |profiles| profiles.add("", DEFAULT_COLOR).map(drop)).is_err());
         assert_eq!(listed(folder.path()).0, profiles);
+    }
+
+    #[test]
+    fn removing_a_profile_keeps_its_library_aside_and_deletes_its_own_folders() {
+        let folder = tempfile::tempdir().unwrap();
+        let (root, local) = (folder.path().join("data"), folder.path().join("local"));
+        std::fs::create_dir_all(&root).unwrap();
+        let mut profiles = Profiles::default();
+        let sam = profiles.add("Sam", DEFAULT_COLOR).unwrap().id.clone();
+        let robin = profiles.add("Robin", DEFAULT_COLOR).unwrap().id.clone();
+        profiles.set_code(&robin, None, Some("1234")).unwrap();
+        std::fs::write(root.join(profiles::FILE), profiles.to_json().unwrap()).unwrap();
+        std::fs::write(root.join(profile_share::FILE), "{}").unwrap();
+        for id in [&sam, &robin] {
+            let paths = ProfilePaths::of(id, &root, &local, APP).unwrap();
+            std::fs::create_dir_all(paths.web.as_ref().unwrap()).unwrap();
+            std::fs::create_dir_all(&paths.data).unwrap();
+            Library::open(&paths.library).unwrap();
+        }
+        let first_library = root.join("library.db");
+        std::fs::write(&first_library, "the first one's").unwrap();
+
+        // Never the first, nor the open one, nor without its code: nothing moves.
+        assert!(remove(&root, &local, APP, &sam, MAIN, None).is_err());
+        assert!(remove(&root, &local, APP, &sam, &sam, None).is_err());
+        assert!(remove(&root, &local, APP, MAIN, &robin, Some("4321")).is_err());
+        assert_eq!(listed(&root).0.profiles.len(), 3);
+        assert!(!removed_folder(&root).exists());
+
+        let (left, removal) = remove(&root, &local, APP, MAIN, &robin, Some("1234")).unwrap();
+        assert_eq!((left.profiles.len(), removal.keychain, removal.drop_shared), (2, format!("{APP}.p.{robin}"), false));
+        assert!(removed_folder(&root).join(format!("{robin}.db")).exists());
+        assert!(!root.join("profiles").join(&robin).exists() && !local.join("profiles").join(&robin).exists());
+        assert!(root.join("profiles").join(&sam).join("library.db").exists() && root.join(profile_share::FILE).exists());
+
+        // The last other one: what was shared goes too.
+        let (left, removal) = remove(&root, &local, APP, MAIN, &sam, None).unwrap();
+        assert_eq!((left.profiles.len(), removal.drop_shared), (1, true));
+        assert!(!root.join(profile_share::FILE).exists());
+        assert_eq!(listed(&root).0.profiles.len(), 1);
+        assert_eq!(std::fs::read_to_string(&first_library).unwrap(), "the first one's");
+    }
+
+    /// A key kept in a profile's keychain and missing from the list would outlive the removed profile.
+    #[test]
+    fn every_keychain_key_is_known() {
+        let roots = [Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/connectors/src")];
+        let mut found = Vec::new();
+        for root in &roots {
+            for entry in std::fs::read_dir(root).unwrap().flatten() {
+                let path = entry.path();
+                if path.extension().is_none_or(|extension| extension != "rs") {
+                    continue;
+                }
+                let text = std::fs::read_to_string(&path).unwrap();
+                // What tests keep is theirs.
+                let code = text.split("mod tests {").next().unwrap();
+                let constant = |name: &str| -> Option<String> {
+                    let wanted = format!("const {name}: &str = \"");
+                    [code.to_string(), include_str!("secrets.rs").to_string()].iter().find_map(|text| text.split(&wanted).nth(1).map(|rest| rest.split('"').next().unwrap().to_string()))
+                };
+                for call in ["store.save(", "store.set(", "store.load(", "store.load::<String>("] {
+                    for rest in code.split(call).skip(1) {
+                        let argument = rest.split([',', ')']).next().unwrap().trim();
+                        let key = if let Some(quoted) = argument.strip_prefix('"') {
+                            quoted.trim_end_matches('"').to_string()
+                        } else if argument.starts_with("&format!(\"{KEY}") && path.ends_with("devices.rs") {
+                            // The first profile's paired devices.
+                            continue;
+                        } else if argument == "self.cfg.key" || argument == "key" {
+                            // OAuth: its `key: "…"` below.
+                            continue;
+                        } else {
+                            constant(argument).unwrap_or_else(|| panic!("{}: {argument}", path.display()))
+                        };
+                        found.push(key);
+                    }
+                }
+                if code.contains("OAuthConfig {") {
+                    for rest in code.split("key: \"").skip(1) {
+                        found.push(rest.split('"').next().unwrap().to_string());
+                    }
+                }
+            }
+        }
+        assert!(found.len() > 10, "{found:?}");
+        let unknown: Vec<&String> = found.iter().filter(|key| !KNOWN_SECRET_KEYS.contains(&key.as_str())).collect();
+        assert!(unknown.is_empty(), "add to KNOWN_SECRET_KEYS: {unknown:?}");
     }
 
     /// A window or a folder taken elsewhere would be the first profile's, whoever's is open.

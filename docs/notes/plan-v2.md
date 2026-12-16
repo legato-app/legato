@@ -281,8 +281,13 @@ batch: the five lines down to "Back in the app"; the others after it.
   - [x] 2026-11-30: `044a5b49`, `26ff97de`, `cd86cfb1` judged again with the trial above.
   - [x] 2026-11-30: `tryOtherUpload` steps on when `nowTrack()` finds none (`e3fba72d`).
   - [x] 2026-11-30: `alternative_videos` bounded with `ok_text` (`013ddd34`).
-  - [ ] Open: `state -1` without a code on Linux, cause unknown (leads, none tested: WebKitGTK's autoplay rule, a
-        particular video). Error 150 = embedding turned off by the video's owner (supposed; Windows hides it through the
+  - [ ] Open: `state -1` without a code on Linux. Found 2026-12-16 (by reading, not tried on Linux): `refused.js` read
+        Google's refusals (403 / 429 "Sorry…" page) from `PerformanceResourceTiming.responseStatus`, which WebKit
+        doesn't have, so on Linux a refusal was the stuck check's "state -1", the video blocked and another upload
+        searched (more searches, more refusals; trial 1 had Too Many Requests). WebKit now reads `fetch` / XHR answers.
+        To check on the VM: the log should say "Google refused the video" instead. Not ruled out: WebKitGTK refuses
+        third-party cookies by default (the embed sits under `tauri://localhost` and `127.0.0.1`), the shield's lists
+        (judged alike on both systems for the embed's usual addresses, checked). Error 150 = embedding turned off by the video's owner (supposed; Windows hides it through the
         watch page).
   - 2026-12-05, Linux Mint 22.3 VM, WebKitGTK 2.50.3: YouTube still does not play (error 150 on the first uploads, then
     "the video never started, loading it again | state 3").
@@ -335,6 +340,11 @@ batch: the five lines down to "Back in the app"; the others after it.
 - [ ] `L` Less text everywhere, the phone first (two asks in one): delete explanations, an icon where a screen loses its
       meaning, reuse labels already translated. Rewriting means 17 translations each: last resort. One screen first, for
       the owner to judge. Stay: legal warnings (Spotify, Apple), privacy, confirmations of a deletion, accessible names.
+  - [x] 2026-12-16, first screen: Add music (and the two cards the welcome shares). Deleted: the header's kicker, the
+        search's explanation, the subtitles that repeat the title or the button (Identify, shared playlist, list of
+        songs, phone music, music folder, Apple Music), the iTunes card down to its file's name, the paste hint down to
+        its key (Ctrl+V, desktop). Kept: From your PC, Spotify's free-account line and Exportify's guide. No new text,
+        12 texts gone from the 19 locales. Seen on the demo only. Waits for the owner's word before other screens.
 - [x] `M` A password on a shared playlist. `core` has Argon2id and ChaCha20-Poly1305 (`syncmode.rs`). A new version of
       the `LG1` format (`share.rs`); an older app says to update. Say plainly: no server, so a weak password can be
       guessed and a link can't be withdrawn. The website's link page to check.
@@ -1832,9 +1842,13 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
           to; an open profile edits only itself. The lock covers commands only: a locked profile's background rounds
           (sync, plugins) still run.
         - [x] Slice 6, the docs only (2026-12-05): `architecture.md` and `sync-mode.md` say what slices 1 to 5 built; the
-          site's `PRIVACY` is unchanged (nothing new leaves the PC). Left: the launch picker (waits for the owner),
-          removing a profile and, with it, dropping a stale `shared.json` (no case while nothing removes one), the design
-          pages.
+          site's `PRIVACY` is unchanged (nothing new leaves the PC). Left: the design pages (Figma); the launch picker
+          is not built (the owner, 2026-11-27: the app opens on the last profile).
+        - [x] Removing a profile (2026-12-16), not tried for real: the avatar menu's "Remove <name>" for each other profile
+          but the first, a confirm with its code when it has one, `profile_remove`. Its library is copied to
+          `profiles/removed/<id>.db` first (dropped after 30 days, at launch), then its folders, its keychain keys
+          (`KNOWN_SECRET_KEYS`, a test reads the sources for new ones) and, with no other profile left, `shared.json`.
+          Decided alone: the copy kept 30 days in the app's folder (asked of the owner, who may pick otherwise).
         - Brief, slice 1 (`M`): `crates/core/src/profiles.rs`, pure Rust, no callers: the model, tolerant read and write,
           `ProfilePaths::of` (Main = today's paths), salted `hash_code` / `check_code`, `add`. Tests: no file gives Main; a
           damaged file gives Main with a warning that names nothing; unknown keys survive; Main's paths are unchanged; on

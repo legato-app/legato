@@ -38,7 +38,7 @@ export function AppFileImport() {
     void useStore.getState().importSpotifyLists(() => api.libraryFileImport(file.path, picks), 'file')
   }
   return (
-    <Card icon={FileAudio} title={tr('From iTunes or MusicBee')} sub={tr('Open the library file, iTunes Music Library.xml (MusicBee can write one too), and pick its playlists. Songs not in your music folders are found on YouTube.')}>
+    <Card icon={FileAudio} title={tr('From iTunes or MusicBee')} sub="iTunes Music Library.xml">
       <Button disabled={busy} onClick={() => void pick()} className="mt-auto self-start">
         {busy ? tr('Reading the file…') : tr('Open the library file…')}
       </Button>

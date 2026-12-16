@@ -71,7 +71,7 @@ export function AppleImport({ label, className }: { label: string; className?: s
 
 export function AppleConnect() {
   return (
-    <Card icon={AppleLogo} title={tr('Connect Apple Music')} sub={tr('Import your Apple Music playlists, Favorite Songs included.')}>
+    <Card icon={AppleLogo} title={tr('Connect Apple Music')}>
       <AppleImport className="mt-auto self-start" label={tr('Connect')} />
     </Card>
   )

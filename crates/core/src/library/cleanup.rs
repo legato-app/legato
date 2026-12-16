@@ -50,11 +50,15 @@ fn left_key(spotify_id: &str) -> String {
 /// Returns how many.
 pub fn remove_cleanup_backups(library: &Path, older_than: std::time::Duration) -> Result<usize> {
     let Some(folder) = library.parent() else { return Ok(0) };
+    remove_older(folder, older_than, |name| [MIX_CLEANUP_COPY, SPOTIFY_REMOVAL_COPY].iter().any(|copy| name.starts_with(&format!("library-before-{copy}-"))))
+}
+
+/// The `.db` files in `folder` that `ours` names, `older_than` or more, removed. Returns how many.
+fn remove_older(folder: &Path, older_than: std::time::Duration, ours: impl Fn(&str) -> bool) -> Result<usize> {
     let mut removed = 0;
     for entry in std::fs::read_dir(folder)?.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        let ours = [MIX_CLEANUP_COPY, SPOTIFY_REMOVAL_COPY].iter().any(|copy| name.starts_with(&format!("library-before-{copy}-")));
-        if !ours || !name.ends_with(".db") {
+        if !ours(&name) || !name.ends_with(".db") {
             continue;
         }
         // A date ahead of the clock: as new as can be.
@@ -64,6 +68,26 @@ pub fn remove_cleanup_backups(library: &Path, older_than: std::time::Duration) -
         }
     }
     Ok(removed)
+}
+
+/// A removed profile's library, copied into `folder` as `<id>.db` before its own folder goes: kept until
+/// `remove_old_removed_libraries` (an id is never drawn twice). None: it never had a library.
+pub fn keep_removed_library(library: &Path, folder: &Path, id: &str) -> Result<Option<std::path::PathBuf>> {
+    if !library.exists() {
+        return Ok(None);
+    }
+    std::fs::create_dir_all(folder)?;
+    let to = folder.join(format!("{id}.db"));
+    back_up(library, &to)?;
+    Ok(Some(to))
+}
+
+/// The removed profiles' libraries `older_than` or more, removed. No folder: none.
+pub fn remove_old_removed_libraries(folder: &Path, older_than: std::time::Duration) -> Result<usize> {
+    if !folder.exists() {
+        return Ok(0);
+    }
+    remove_older(folder, older_than, |_| true)
 }
 
 /// The copy made before a cleanup (`copy` = which), next to the library: kept 30 days, or until the history is reset.
@@ -277,5 +301,27 @@ mod tests {
         // Reset history: whatever their age.
         assert_eq!(remove_cleanup_backups(&library, std::time::Duration::ZERO).unwrap(), 1);
         assert!(!recent.exists() && other.exists() && library.exists());
+    }
+
+    #[test]
+    fn a_removed_profiles_library_is_kept_aside_then_leaves() {
+        let folder = tempfile::tempdir().unwrap();
+        let own = folder.path().join("profiles").join("0123456789abcdef");
+        std::fs::create_dir_all(&own).unwrap();
+        let library = own.join("library.db");
+        Library::open(&library).unwrap().set_setting("ui", &serde_json::json!({ "theme": "dark" })).unwrap();
+        let removed = folder.path().join("profiles").join("removed");
+        assert_eq!(keep_removed_library(&own.join("none.db"), &removed, "fedcba9876543210").unwrap(), None);
+        assert_eq!(remove_old_removed_libraries(&removed, std::time::Duration::ZERO).unwrap(), 0);
+
+        let kept = keep_removed_library(&library, &removed, "0123456789abcdef").unwrap().unwrap();
+        std::fs::remove_dir_all(&own).unwrap();
+        assert_eq!(kept, removed.join("0123456789abcdef.db"));
+        assert_eq!(Library::open(&kept).unwrap().setting("ui").unwrap(), Some(serde_json::json!({ "theme": "dark" })));
+        let day = std::time::Duration::from_secs(86_400);
+        assert_eq!(remove_old_removed_libraries(&removed, day * 30).unwrap(), 0);
+        std::fs::File::options().write(true).open(&kept).unwrap().set_modified(std::time::SystemTime::now() - day * 31).unwrap();
+        assert_eq!(remove_old_removed_libraries(&removed, day * 30).unwrap(), 1);
+        assert!(!kept.exists());
     }
 }

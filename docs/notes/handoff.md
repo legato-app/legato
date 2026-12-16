@@ -47,11 +47,12 @@ changes; older versions are in git. Updated 2026-12-06.
 - **File sync** (plan-v2 PRIORITY work): slices 1, 2a, 2b and 3a are released; `crates/core/src/filesync/` and
   `crates/connectors/src/{files,filemsg,filesxfer,filesdisk,freespace}.rs`. Nothing calls them yet: no shell, no UI,
   no phone. Not tried for real (loopback and temp folders only).
-- **Linux playback** is still open: songs stuck with state -1 and no YouTube error code, cause unknown. Accepted as a
+- **Linux playback** is still open: songs stuck with state -1 and no YouTube error code. Likely cause found 2026-12-16
+  (Google's refusals went unheard on WebKit, plan-v2), fixed on `platforms`, not tried on a Linux VM yet. Accepted as a
   known problem for Betas (the owner, 2026-12-01).
 - **Android**: "back in the app" has only its measurement (Kotlin not compiled); the Legato Trial test app builds
   beside the real one; the Android 17 local-network permission is asked as sync starts. None tried on a phone.
-- **Profiles**: slices 1 to 5, only Main used until a second profile exists. **Theme code**: slices 1 to 3 (3 on `platforms`, to ship only with slice 4).
+- **Profiles**: slices 1 to 6 and removal (branch `platforms`), only Main used until a second profile exists; the Figma pages are left. **Theme code**: slices 1 to 3 (3 to ship only with slice 4).
 - **Dependencies**: the Tauri npm packages stay on 2.12, the minor of the Rust crate (`package.json`). notify, zbus
   and windows stay for a move by hand. mdns-sd 0.22 fails at start when no network socket binds: the devices page
   shows it.
@@ -69,8 +70,7 @@ changes; older versions are in git. Updated 2026-12-06.
    lines that say "not tried" stay until the owner tries them or says to drop them.
 7. **The next Beta**: count the lines ticked since v1.2.963 (workflow.md, Push: 30 points). The push needs the
    owner's word, each time.
-8. **macOS** (branch `macos`, brief in the private notes; no Mac). **Theme code** slices 3 and up, **Profiles**
-   slices 6 and up: plan-v2.
+8. **macOS** (branch `macos`, brief in the private notes; no Mac). **Theme code** slices 3 and up: plan-v2.
 
 The code-quality line of plan-v2 stays open as the owner's standing ask: audit again after the next big feature.
 

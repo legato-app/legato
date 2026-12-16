@@ -406,7 +406,7 @@ const CACHES: [&str; 5] = ["lyrics", "sponsor", "silence", "loudness", "waveform
 
 mod extras;
 mod cleanup;
-pub use cleanup::{CleanedUp, MIX_CLEANUP_COPY, SPOTIFY_REMOVAL_COPY, back_up_before_cleanup, is_made_up_mix, remove_cleanup_backups};
+pub use cleanup::{CleanedUp, MIX_CLEANUP_COPY, SPOTIFY_REMOVAL_COPY, back_up_before_cleanup, is_made_up_mix, keep_removed_library, remove_cleanup_backups, remove_old_removed_libraries};
 mod playlists;
 mod tracks;
 pub use tracks::turn_video_only;

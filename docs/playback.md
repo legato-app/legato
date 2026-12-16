@@ -151,7 +151,9 @@ Songs started in the last 24 h (play stats) come after all the others, spread th
 - Google's limit (2026-11-01): while Google limits the PC's address (many requests from it, an import's searches), its
   "Sorry…" page answers some of the embed's player requests (403 after about 7 s, or 429), and the embed then waits for
   good, black and silent, with no event. `crates/shield/src/refused.js`, in every frame, reads the embed's resource
-  timings (YouTube's fetch untouched) and posts `{ legato: 'refused' }` to the app: the video is loaded again once, at
+  timings (YouTube's fetch untouched) and posts `{ legato: 'refused' }` to the app. WebKit (Linux) puts no status in
+  its timings: there the script reads the answers of `fetch` and `XMLHttpRequest` as they pass (same promise, same
+  request back to YouTube's code). Before (2026-12-16), a refusal on Linux was the stuck embed at state -1 with no code: the video is loaded again once, at
   once; refused again, playback stops with one message. Nothing is blocked or searched and no watch page: the video
   isn't to blame, and the watch page is Google's too. The clock waits for a new song's first report (`Progress.tsx`).
 - The stuck check arms when the video is set, not only when the play count moves: `playAt` counts the play before it

@@ -190,7 +190,6 @@ export function Detector({ onFound }: { onFound: (t: Track) => void }) {
         </div>
       ) : (
         <>
-          <p className="text-[0.8125rem] text-ink-2">{input === 'mic' ? tr('A song playing around you? Legato listens for {n} seconds and names it.', { n: SECONDS }) : tr('A song playing in another app or a video? Legato listens to this PC for {n} seconds and names it.', { n: SECONDS })}</p>
           {phase.name === 'note' && (
             <p className="text-xs text-ink">
               {phase.text}{' '}

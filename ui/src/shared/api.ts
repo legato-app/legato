@@ -459,6 +459,8 @@ export const api = {
   profileCode: (current: string | null, code: string | null) => invoke<ProfilesView>('profile_code', { current, code }),
   /** True once the code is right. */
   profileUnlock: (code: string) => invoke<boolean>('profile_unlock', { code }),
+  /** Another profile removed (never the first nor the open one), `code` its own when it has one. */
+  profileRemove: (id: string, code: string | null) => invoke<ProfilesView>('profile_remove', { id, code }),
   /** The app starts again on that profile. */
   profileSwitch: (id: string) => invoke<void>('profile_switch', { id }),
   /** What this desktop gives: a tray, a keyring (Linux desktops may lack either). */
