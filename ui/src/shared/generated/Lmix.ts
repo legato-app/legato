@@ -10,6 +10,11 @@ export type Lmix = {
  */
 name: string, 
 /**
- * The YouTube video id (11 characters).
+ * The YouTube video id (11 characters); empty in the local-file form.
  */
-video: string, title: string, artist: string, effects: Effects, };
+video: string, title: string, artist: string, effects: Effects, 
+/**
+ * Version 2 only: a path on this PC. Written: the library's local file to carry (the video is then empty). Read: the
+ * carried audio's copy in the cache, to play. Never in a file or a link.
+ */
+audio?: string, };
