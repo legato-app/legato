@@ -25,7 +25,8 @@ export function ExportifyGuide() {
 function Picture({ picture }: { picture: ExportifyPicture }) {
   const content = <Content picture={picture} />
   return (
-    <svg viewBox="0 0 160 100" aria-hidden="true" data-frame={phoneApp ? 'phone' : 'desktop'} className="w-full">
+    // A phone's frame is narrow: its own box only, or two columns at 375 px leave it a third of its column.
+    <svg viewBox={phoneApp ? '44 0 72 100' : '0 0 160 100'} aria-hidden="true" data-frame={phoneApp ? 'phone' : 'desktop'} className="w-full">
       {phoneApp ? (
         <>
           <rect x="50" y="2" width="60" height="96" rx="9" className="fill-raised stroke-ink-3" />
