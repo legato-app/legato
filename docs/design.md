@@ -376,4 +376,4 @@ films and the Blender scene stay with their own work, `docs/landing.md`). Judged
    (`docs/formats.md`: `legato://` links, the shared playlist's bytes, `.lmix`, `.theme` / `.ltheme`).
 2. Get started: the downloads as one card per system (Windows with Lite, Linux by format, Android's APK, until now only
    in the footer) instead of lines of links under the button. No new sentence: the cards reuse the copy's texts.
-3. What's next: only what hasn't shipped (Android and lyrics' translation are out).
+3. What's next: only what hasn't shipped, checked against the plan and the releases.
