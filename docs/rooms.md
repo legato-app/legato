@@ -83,7 +83,13 @@ version, SPAKE2 on the code, sealed frames, tries counted).
   ChaCha20-Poly1305 under SHA-256("legato-room-offer-v1" ‖ id ‖ 0 ‖ code), "offer" bound in; the host, listening for that
   tag, answers with an event naming the offer's, sealed the same way ("answer"). A key is made for each meeting to sign
   them (BIP-340). An event that doesn't open is skipped; a relay's refusal (`OK` false, `CLOSED`) or 30 s with no answer
-  ends the meeting, never retried sooner or elsewhere.
+  ends the meeting, never retried sooner. The host listens on both relays and the listener sends the same signed offer
+  through every relay it reaches (the host may have reached only one); the host answers an offer once, known by its
+  event id, whichever relay brought it. No `since` on the listener's wait for the answer, and 15 minutes of slack on the
+  host's: two PCs' clocks are often apart, and a relay drops events older than a filter's `since` (2026-12-16: an answer
+  from a host whose clock was over 10 s behind was never seen). A relay quiet for 30 s is pinged, so an idle host is not
+  dropped. Each step goes to the diagnostics log (relays reached, offer heard, answer, direct link open or not, no
+  public address), so a failure says where it stopped.
 - Each side's public address (`connectors/src/stun.rs`): one STUN binding request to stun.cloudflare.com:3478 from the
   data channel's own UDP socket, 3 tries a second apart. Cloudflare sees that address and the time.
 - The link (`connectors/src/roomlink.rs`, desktop only): the listener's `dial` makes an offer with one data channel
@@ -109,8 +115,12 @@ sides see each other's IP address. The website's privacy row "Listening rooms" s
   frame before the code never read.
 - `roomFollow.test.ts`: load, seek, play / pause, the quiet time, an own pause and Catch up, a missing song, a song
   ended here first, no seek back at the end, a host's seek while paused.
-- `music_connectors::roomsignal`, on a mock relay (WebSocket on 127.0.0.1): an offer and its answer meet sealed, a wrong
-  code never heard and the listener giving up in time, a refusal, the tag and a valid signature.
+- `music_connectors::roomsignal`, on a mock relay (WebSocket on 127.0.0.1, `since` applied as real relays do): an offer
+  and its answer meet sealed, a wrong code never heard and the listener giving up in time, a refusal, the tag and a valid
+  signature, a host's or a listener's clock 2 minutes behind, an offer through two relays answered from the one the host
+  hears, a quiet relay pinged.
+- `music_connectors::roommeet`: an invite into a real room through the mock relay, a host on two relays answering an
+  offer sent through both once, a second guest not waiting for the first one's address.
 - `music_connectors::roomlink`: a real room (welcome, code, a song) over a data channel between two sockets on
   127.0.0.1, nobody answering ending in time.
 - `music_connectors::stun`: an answer read (its own only), a lost request retried, on a UDP socket on 127.0.0.1.

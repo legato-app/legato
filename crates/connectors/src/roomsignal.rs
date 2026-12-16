@@ -27,6 +27,10 @@ const KIND: u64 = 25_473;
 pub const WAIT: Duration = Duration::from_secs(30);
 /// An offer or answer larger than this is not one (an SDP is a few KB).
 const MAX: usize = 16 * 1024;
+/// A relay quiet this long is pinged: some close an idle connection, and a host listens for hours.
+const QUIET: Duration = Duration::from_secs(30);
+/// How far behind the host's clock a listener's may be (seconds): PCs set theirs now and then, not always.
+const SKEW: u64 = 15 * 60;
 
 /// What both sides know: the room's random id (16 hex) and its 6-digit code (the invite link carries both).
 #[derive(Debug, Clone)]
@@ -88,6 +92,7 @@ fn now_s() -> u64 {
 /// One relay connection, its messages as JSON arrays.
 pub struct Relay<S> {
     ws: WebSocketStream<S>,
+    quiet: Duration,
 }
 
 /// The relay said no (`OK` false, `CLOSED`): the meeting ends there, never tried elsewhere sooner.
@@ -121,17 +126,26 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Relay<S> {
     /// Over a stream already open (TLS to the relay, or a test's socket).
     pub async fn over(stream: S, host: &str) -> Result<Relay<S>> {
         let (ws, _) = tokio_tungstenite::client_async(format!("wss://{host}/"), stream).await?;
-        Ok(Relay { ws })
+        Ok(Relay { ws, quiet: QUIET })
     }
 
     async fn send(&mut self, v: Value) -> Result<()> {
         Ok(self.ws.send(Message::Text(v.to_string().into())).await?)
     }
 
-    /// The next message, by `end`. A refusal is an error; a notice or an unreadable frame is skipped.
+    /// The next message, by `end`, the relay pinged when quiet. A refusal is an error; a notice or an unreadable frame is
+    /// skipped.
     async fn next(&mut self, end: Instant) -> Result<Vec<Value>> {
         loop {
-            let m = timeout_at(end, self.ws.next()).await.map_err(|_| anyhow!("No answer from the room"))?.ok_or_else(|| anyhow!("The relay closed"))??;
+            let ping_at = (Instant::now() + self.quiet).min(end);
+            let m = match timeout_at(ping_at, self.ws.next()).await {
+                Ok(m) => m.ok_or_else(|| anyhow!("The relay closed"))??,
+                Err(_) if ping_at < end => {
+                    self.ws.send(Message::Ping(Default::default())).await?;
+                    continue;
+                }
+                Err(_) => bail!("No answer from the room"),
+            };
             let Message::Text(t) = m else { continue };
             if t.len() > 4 * MAX {
                 continue;
@@ -146,25 +160,37 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Relay<S> {
         }
     }
 
-    /// Events of this kind and `filter` from now on, on subscription `sub`.
-    async fn subscribe(&mut self, sub: &str, filter: Value) -> Result<()> {
+    /// Events of this kind and `filter`, on subscription `sub`; only those signed at `since` or later when given.
+    async fn subscribe(&mut self, sub: &str, filter: Value, since: Option<u64>) -> Result<()> {
         let mut f = filter;
         f["kinds"] = json!([KIND]);
-        f["since"] = json!(now_s().saturating_sub(10));
+        if let Some(since) = since {
+            f["since"] = json!(since);
+        }
         self.send(json!(["REQ", sub, f])).await
     }
 }
 
-/// The listener's side: sends its offer, waits for the host's answer (`WAIT`). The SDP comes back opened.
-pub async fn ask<S: AsyncRead + AsyncWrite + Unpin>(relay: &mut Relay<S>, invite: &Invite, offer: &str) -> Result<String> {
-    ask_by(relay, invite, offer, Instant::now() + WAIT).await
+/// The listener's side: sends its offer on every relay given (the host may hear only one), waits for the host's answer
+/// on any (`WAIT`). The SDP comes back opened.
+pub async fn ask<S: AsyncRead + AsyncWrite + Unpin>(relays: &mut [Relay<S>], invite: &Invite, offer: &str) -> Result<String> {
+    ask_by(relays, invite, offer, Instant::now() + WAIT, now_s()).await
 }
 
-async fn ask_by<S: AsyncRead + AsyncWrite + Unpin>(relay: &mut Relay<S>, invite: &Invite, offer: &str, end: Instant) -> Result<String> {
-    let key = new_key();
-    let ev = event(&key, now_s(), json!([["t", invite.tag()]]), &invite.seal(b"offer", offer));
-    // Answers to this offer only: they name it.
-    relay.subscribe("a", json!({ "#e": [ev["id"]] })).await?;
+async fn ask_by<S: AsyncRead + AsyncWrite + Unpin>(relays: &mut [Relay<S>], invite: &Invite, offer: &str, end: Instant, created_at: u64) -> Result<String> {
+    if relays.is_empty() {
+        bail!("No relay reachable");
+    }
+    // One event for all relays: the host, hearing it twice, knows it by its id.
+    let ev = event(&new_key(), created_at, json!([["t", invite.tag()]]), &invite.seal(b"offer", offer));
+    let waits = relays.iter_mut().map(|relay| Box::pin(answer_on(relay, invite, &ev, end)));
+    // The first answer wins; all relays failing gives the last one's reason.
+    Ok(futures_util::future::select_ok(waits).await?.0)
+}
+
+async fn answer_on<S: AsyncRead + AsyncWrite + Unpin>(relay: &mut Relay<S>, invite: &Invite, ev: &Value, end: Instant) -> Result<String> {
+    // Answers to this offer only: they name it. No `since`: the id is new, and the host's clock may be behind ours.
+    relay.subscribe("a", json!({ "#e": [ev["id"]] }), None).await?;
     relay.send(json!(["EVENT", ev])).await?;
     loop {
         let a = relay.next(end).await?;
@@ -180,6 +206,13 @@ pub struct Offer {
     event: String,
 }
 
+impl Offer {
+    /// The offer's event id: the same on every relay it went through.
+    pub fn id(&self) -> &str {
+        &self.event
+    }
+}
+
 /// The host's side: listens for the room's offers until dropped.
 pub struct Listening<S> {
     relay: Relay<S>,
@@ -189,7 +222,8 @@ pub struct Listening<S> {
 
 impl<S: AsyncRead + AsyncWrite + Unpin> Listening<S> {
     pub async fn start(mut relay: Relay<S>, invite: Invite) -> Result<Listening<S>> {
-        relay.subscribe("o", json!({ "#t": [invite.tag()] })).await?;
+        // A listener's clock may be minutes behind ours: only a relay keeping old events (it shouldn't) is held off.
+        relay.subscribe("o", json!({ "#t": [invite.tag()] }), Some(now_s().saturating_sub(SKEW))).await?;
         Ok(Listening { relay, invite, key: new_key() })
     }
 
@@ -205,7 +239,11 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Listening<S> {
     }
 
     pub async fn answer(&mut self, offer: &Offer, sdp: &str) -> Result<()> {
-        let ev = event(&self.key, now_s(), json!([["t", self.invite.tag()], ["e", offer.event]]), &self.invite.seal(b"answer", sdp));
+        self.answer_at(offer, sdp, now_s()).await
+    }
+
+    async fn answer_at(&mut self, offer: &Offer, sdp: &str, created_at: u64) -> Result<()> {
+        let ev = event(&self.key, created_at, json!([["t", self.invite.tag()], ["e", offer.event]]), &self.invite.seal(b"answer", sdp));
         self.relay.send(json!(["EVENT", ev])).await
     }
 }
@@ -246,6 +284,10 @@ pub(crate) mod tests {
                             }
                             Ok(e) = rx.recv() => {
                                 for (sub, f) in &subs {
+                                    // As real relays do: an event older than the filter's `since` is not sent.
+                                    if f["since"].as_u64().is_some_and(|since| e["created_at"].as_u64().unwrap() < since) {
+                                        continue;
+                                    }
                                     // A tag [k, v] matches a filter "#k" that lists v.
                                     if e["tags"].as_array().unwrap().iter().any(|t| f[format!("#{}", t[0].as_str().unwrap())].as_array().is_some_and(|w| w.contains(&t[1]))) {
                                         ws.send(Message::Text(json!(["EVENT", sub, e]).to_string().into())).await.unwrap();
@@ -278,7 +320,7 @@ pub(crate) mod tests {
             host.answer(&offer, "v=0 answer").await.unwrap();
         });
         tokio::time::sleep(Duration::from_millis(100)).await;
-        let got = ask(&mut relay(addr).await, &room("123456"), "v=0 offer").await.unwrap();
+        let got = ask(&mut [relay(addr).await], &room("123456"), "v=0 offer").await.unwrap();
         assert_eq!(got, "v=0 answer");
         host_side.await.unwrap();
     }
@@ -287,17 +329,84 @@ pub(crate) mod tests {
     async fn a_wrong_code_is_never_heard_and_the_listener_gives_up_in_time() {
         let addr = mock_relay(false).await;
         let mut host = Listening::start(relay(addr).await, room("123456")).await.unwrap();
-        let mut asker = relay(addr).await;
-        let asked = tokio::spawn(async move { ask_by(&mut asker, &room("654321"), "v=0 offer", Instant::now() + Duration::from_millis(500)).await });
+        let asker = relay(addr).await;
+        let asked = tokio::spawn(async move { ask_by(&mut [asker], &room("654321"), "v=0 offer", Instant::now() + Duration::from_millis(500), now_s()).await });
         let heard = host.next(Instant::now() + Duration::from_millis(500)).await;
         assert_eq!(heard.err().unwrap().to_string(), "No answer from the room");
         assert_eq!(asked.await.unwrap().err().unwrap().to_string(), "No answer from the room");
     }
 
+    /// Two PCs' clocks a few minutes apart (Windows sets its clock once a week).
+    const BEHIND: u64 = 120;
+
+    #[tokio::test]
+    async fn a_host_whose_clock_is_behind_is_still_heard() {
+        let addr = mock_relay(false).await;
+        let mut host = Listening::start(relay(addr).await, room("123456")).await.unwrap();
+        let host_side = tokio::spawn(async move {
+            let offer = host.next(Instant::now() + Duration::from_secs(5)).await.unwrap();
+            host.answer_at(&offer, "v=0 answer", now_s() - BEHIND).await.unwrap();
+        });
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let got = ask_by(&mut [relay(addr).await], &room("123456"), "v=0 offer", Instant::now() + Duration::from_secs(5), now_s()).await;
+        assert_eq!(got.unwrap(), "v=0 answer");
+        host_side.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_listener_whose_clock_is_behind_is_still_heard() {
+        let addr = mock_relay(false).await;
+        let mut host = Listening::start(relay(addr).await, room("123456")).await.unwrap();
+        let host_side = tokio::spawn(async move {
+            let offer = host.next(Instant::now() + Duration::from_secs(5)).await.unwrap();
+            host.answer(&offer, "v=0 answer").await.unwrap();
+        });
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let got = ask_by(&mut [relay(addr).await], &room("123456"), "v=0 offer", Instant::now() + Duration::from_secs(5), now_s() - BEHIND).await;
+        assert_eq!(got.unwrap(), "v=0 answer");
+        host_side.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn an_offer_goes_out_on_every_relay_and_the_one_the_host_hears_answers() {
+        let (unheard, heard) = (mock_relay(false).await, mock_relay(false).await);
+        let mut host = Listening::start(relay(heard).await, room("123456")).await.unwrap();
+        let host_side = tokio::spawn(async move {
+            let offer = host.next(Instant::now() + Duration::from_secs(5)).await.unwrap();
+            host.answer(&offer, "v=0 answer").await.unwrap();
+        });
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let got = ask(&mut [relay(unheard).await, relay(heard).await], &room("123456"), "v=0 offer").await;
+        assert_eq!(got.unwrap(), "v=0 answer");
+        host_side.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_quiet_relay_is_pinged_so_it_keeps_the_host_listening() {
+        let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = l.local_addr().unwrap();
+        // Counts the pings, the connection kept open until the host goes.
+        let relay_side = tokio::spawn(async move {
+            let mut ws = tokio_tungstenite::accept_async(l.accept().await.unwrap().0).await.unwrap();
+            let mut pings = 0;
+            while let Some(Ok(m)) = ws.next().await {
+                pings += usize::from(matches!(m, Message::Ping(_)));
+            }
+            pings
+        });
+        let mut quiet = relay(addr).await;
+        quiet.quiet = Duration::from_millis(50);
+        let mut host = Listening::start(quiet, room("123456")).await.unwrap();
+        let heard = host.next(Instant::now() + Duration::from_millis(500)).await;
+        assert_eq!(heard.err().unwrap().to_string(), "No answer from the room");
+        drop(host);
+        assert!(relay_side.await.unwrap() >= 2, "no ping sent");
+    }
+
     #[tokio::test]
     async fn a_refusal_ends_the_meeting_cleanly() {
         let addr = mock_relay(true).await;
-        let e = ask(&mut relay(addr).await, &room("123456"), "v=0 offer").await.err().unwrap();
+        let e = ask(&mut [relay(addr).await], &room("123456"), "v=0 offer").await.err().unwrap();
         assert!(e.is::<Refused>(), "{e}");
     }
 
