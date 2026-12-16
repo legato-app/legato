@@ -2155,7 +2155,10 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
       removes (`remove_track`, from Rust) keep their entries.
 - [ ] `S` For the owner to choose: songs Shuffle draws go first, as one block, ahead of what is left past the 30 replaced, not mixed with it (`shuffleRedraw.ts:37`).
 - [ ] `S` Exportify guide: two columns may leave its pictures too small on a phone, look at 375 px (`ExportifyGuide.tsx:11`).
-- [ ] `S` Share with a password, on a real phone: one key derivation per pause in typing (`SharePanel.tsx:94`); the keyboard may learn the password typed in clear (`SharePanel.tsx:148`).
+- [x] `S` Share with a password, on a real phone: one key derivation per pause in typing (`SharePanel.tsx:94`); the keyboard may learn the password typed in clear (`SharePanel.tsx:148`).
+      Done 2026-12-16: one derivation at a time, the letters typed meanwhile sealed once it ends, the last only
+      (`latestOnly.ts`); a password field (no suggestions, no learning) with the letters shown in clear under it. Not
+      tried on a phone.
 - [x] `S` Now Playing on a short window: the words ran down over the seek bar. The owner chose (2026-12-05) that the
       title shrinks: it now follows the window's height too (`titleRoom`, `NowPlaying.tsx`; `FitTitle.tsx`), down to
       22 px. Website demo: at 600 px of window height a one-line and a two-line title stay above the seek bar at 960,
