@@ -3,12 +3,13 @@
 
 use super::{Mode, rooms_mode};
 use crate::CmdResult;
-use music_connectors::roommeet::{self, Tls};
+use music_connectors::roommeet::{self, Heard, Hosting, Note, Tls};
 use music_connectors::rooms::{self as wire, Joined};
 use music_connectors::roomsignal::{self, Invite, RELAYS, Refused};
 use music_connectors::stun;
 use music_core::rooms::RoomLink;
 use std::net::{IpAddr, Ipv4Addr};
+use std::sync::Arc;
 use std::time::Duration;
 use tauri::AppHandle;
 use tauri::async_runtime::JoinHandle;
@@ -21,6 +22,11 @@ fn local_address() -> Result<IpAddr, &'static str> {
     crate::devices::lan_ips().first().copied().map(|ip: Ipv4Addr| IpAddr::V4(ip)).ok_or("No network")
 }
 
+/// The meeting's steps in the diagnostics log: a guest's failure then says where it stopped.
+fn note() -> Note {
+    Arc::new(|words: &'static str, detail: &str| crate::diag::info("rooms", words, detail))
+}
+
 /// Opens the room led here to the internet, under its code of now (again after a new code).
 pub async fn open(app: &AppHandle) -> CmdResult<()> {
     let hosted = match &*rooms_mode(app) {
@@ -28,11 +34,14 @@ pub async fn open(app: &AppHandle) -> CmdResult<()> {
         _ => None,
     };
     let invite = hosted.ok_or("Not hosting a room")?;
-    let local = local_address()?;
+    let hosting = Hosting { local: local_address()?, stun_server: Some(stun::SERVER), heard: Heard::default(), note: note() };
     let mut tasks = Vec::new();
     for relay in RELAYS {
         match roommeet::listen(relay, invite.clone()).await {
-            Ok(listening) => tasks.push(tauri::async_runtime::spawn(keep(app.clone(), relay, invite.clone(), local, listening))),
+            Ok(listening) => {
+                crate::diag::info("rooms", "listening for listeners on a relay", relay);
+                tasks.push(tauri::async_runtime::spawn(keep(app.clone(), relay, invite.clone(), hosting.clone(), listening)));
+            }
             Err(e) => crate::diag::warn("rooms", "a relay didn't answer", &e.to_string()),
         }
     }
@@ -54,10 +63,10 @@ fn abort(tasks: Vec<JoinHandle<()>>) {
 }
 
 /// One relay's listening, for as long as the room is open: back after a cut, never after a refusal.
-async fn keep(app: AppHandle, relay: &'static str, invite: Invite, local: IpAddr, mut listening: roomsignal::Listening<Tls>) {
+async fn keep(app: AppHandle, relay: &'static str, invite: Invite, hosting: Hosting, mut listening: roomsignal::Listening<Tls>) {
     loop {
         let (a, id) = (app.clone(), invite.id.clone());
-        let ended = roommeet::host(listening, local, Some(stun::SERVER), move |stream| {
+        let ended = roommeet::host(listening, hosting.clone(), move |stream| {
             if let Mode::Host(h) = &*rooms_mode(&a)
                 && h.id == id
             {
@@ -72,6 +81,7 @@ async fn keep(app: AppHandle, relay: &'static str, invite: Invite, local: IpAddr
         listening = loop {
             tokio::time::sleep(AGAIN).await;
             if let Ok(back) = roommeet::listen(relay, invite.clone()).await {
+                crate::diag::info("rooms", "listening again on a relay", relay);
                 break back;
             }
         };
@@ -80,8 +90,18 @@ async fn keep(app: AppHandle, relay: &'static str, invite: Invite, local: IpAddr
 
 /// Joins the room an invite names: the meeting through a relay, then the room's own handshake inside the channel.
 pub async fn join(link: RoomLink, name: &str) -> anyhow::Result<Joined> {
+    let joined = join_steps(link, name).await;
+    if let Err(e) = &joined {
+        crate::diag::warn("rooms", "joining over the internet failed", &e.to_string());
+    }
+    joined
+}
+
+async fn join_steps(link: RoomLink, name: &str) -> anyhow::Result<Joined> {
     let local = local_address().map_err(anyhow::Error::msg)?;
-    let relay = roommeet::first_relay().await?;
-    let stream = roommeet::join(relay, Invite { id: link.id, code: link.code.clone() }, local, Some(stun::SERVER)).await?;
+    let relays = roommeet::relays().await?;
+    crate::diag::info("rooms", "relays reached, offer sent", &relays.len().to_string());
+    let stream = roommeet::join(relays, Invite { id: link.id, code: link.code.clone() }, local, Some(stun::SERVER), note()).await?;
+    crate::diag::info("rooms", "the direct link to the host opened", "");
     wire::join_over(stream, &link.code, name, wire::SILENT).await
 }

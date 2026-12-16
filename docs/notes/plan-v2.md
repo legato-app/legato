@@ -383,6 +383,15 @@ batch: the five lines down to "Back in the app"; the others after it.
       25473, a NAT that WebRTC can't cross without a TURN server, the 30 s wait (`WAIT`). First: reproduce with two
       instances (installed + `pnpm dev`) and log which step stops (relay connect, offer sent, answer received, data
       channel open), each with its own words.
+      2026-12-16, found by reading against real relays' rules (still never tried across two networks; the relays are out
+      of reach from the cloud session): a relay drops an event older than the filter's `since`, and both sides asked
+      `since` = their own clock - 10 s, so a host whose clock was over 10 s behind the guest's was never heard (reproduced on
+      the mock relay, now applying `since`). Fixed: no `since` on the answer's wait, 15 min of slack on the host's. Also:
+      the guest sends one offer through both relays (it used only the first one it reached, maybe one the host never
+      reached), the host answers it once; a quiet relay pinged every 30 s; each step in the diagnostics log. Left to try
+      with two PCs on two networks (a phone's hotspot for one): the log then says which step stops. Known limits: no
+      TURN (two strict NATs, a 4G/5G box often, can't meet), and a relay may refuse an ephemeral event from a PC whose
+      clock is over a minute off (the refusal is in the log).
 - [x] `S` `.ltheme` smaller still (the owner, 2026-11-30). Today: zlib JSON, raw image bytes, an opaque PNG as JPEG 85
       when smaller (2 902 → 374 bytes without a picture, -25 % with a 300 KB one: the picture is the weight). Next, in
       order: scale a picture larger than 2560 px down, WebP (or AVIF) instead of JPEG (check the encoder's licence and the
@@ -877,7 +886,7 @@ copies, downloads for offline), their accounts, limits and paid plan.
         2026-11-26, slices 3 and 4: "Invite over the internet" in the room's view, the invite link (`legato://room?c=…&r=…`)
         pasted or opened then Join; the host listens on both relays (`roommeet.rs`, a new code listens again); the privacy
         row and Settings › Privacy name the relays and STUN. Desktop only. Decided alone (2026-11-26): an opened invite
-        never joins by itself; the guest asks through the first relay that answers. Never seen, never tried across two
+        never joins by itself; the guest asks through every relay it reaches (2026-12-16; the first one only before). Never seen, never tried across two
         networks.
 - [ ] `L` 19. A macOS build, unsigned first as Liner's (signing: the owner's Apple Developer Program): WKWebView, Now
       Playing, the menu bar. Built by GitHub's Actions on a macOS runner (the owner's word, 2026-11-07). Features › High's
