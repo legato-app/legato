@@ -319,12 +319,12 @@ pub fn from_name(stem: &str) -> (Option<String>, String) {
 }
 
 /// "Artist - Title" cut at its first dash (a hyphen with spaces, an en or an em dash), both sides trimmed. None: a side
-/// is empty, or the right one is a version of the title.
+/// is empty, or the right one is a version of the title or only tags (`matching::only_tags`).
 pub fn split_credit(name: &str) -> Option<(&str, &str)> {
     [" - ", " – ", " — "].iter().find_map(|dash| {
         let (artist, title) = name.split_once(dash)?;
         let (artist, title) = (artist.trim(), title.trim());
-        (!artist.is_empty() && !title.is_empty() && !VERSION.is_match(title)).then_some((artist, title))
+        (!artist.is_empty() && !title.is_empty() && !VERSION.is_match(title) && !crate::matching::only_tags(title)).then_some((artist, title))
     })
 }
 
@@ -821,12 +821,14 @@ pub(crate) mod tests {
         assert_eq!(from_name("01 - Daft Punk - Get Lucky"), some("Daft Punk", "Get Lucky"));
         assert_eq!(from_name("Daft Punk – Get Lucky (feat. Pharrell Williams)"), some("Daft Punk", "Get Lucky (feat. Pharrell Williams)"));
         assert_eq!(from_name("AC-DC - Back in Black"), some("AC-DC", "Back in Black"));
+        // A title written all in brackets still splits.
+        assert_eq!(from_name("Artist - (Title)"), some("Artist", "(Title)"));
         assert_eq!(from_name("Daft Punk - Get Lucky - Radio Edit"), some("Daft Punk", "Get Lucky - Radio Edit"));
         for (name, title) in [("03. Within", "Within"), ("1-01 Give Life Back to Music", "Give Life Back to Music"), ("01 Intro", "Intro"), ("12 - Contact", "Contact"), ("07_Touch", "Touch")] {
             assert_eq!(from_name(name), (None, title.to_string()), "{name}");
         }
         // Titles that open with a number, a version after a dash, a bare number: whole.
-        for name in ["99 Luftballons", "2 Become 1", "1-800-273-8255", "2-4-6-8 Motorway", "100 Bad Days", "Get Lucky - Radio Edit", "Imagine - Remastered 2010", "Song - 2011 Remaster", "05"] {
+        for name in ["99 Luftballons", "2 Become 1", "1-800-273-8255", "2-4-6-8 Motorway", "100 Bad Days", "Get Lucky - Radio Edit", "Imagine - Remastered 2010", "Song - 2011 Remaster", "05", "Song - ( Best Part ) - ( Slowed )", "Song - [Sped Up]"] {
             assert_eq!(from_name(name), (None, name.to_string()), "{name}");
         }
     }

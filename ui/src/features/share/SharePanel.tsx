@@ -13,6 +13,7 @@ import { inRoom, openRoom, useRoom } from '../rooms/room'
 import { CopyField } from '../../app/CopyField'
 import { offered } from '../../shared/liteCuts'
 import { linuxApp } from '../../shared/platform'
+import { latestOnly } from './latestOnly'
 
 /** Listen together: this playlist plays here in a room friends on the network follow. */
 function Together({ id, onClose }: { id: number; onClose: () => void }) {
@@ -86,20 +87,23 @@ function Nearby({ id }: { id: number }) {
   )
 }
 
-/** The link sealed with the password typed, made once the typing pauses. Undefined until it is the one for these letters. */
+/** The link sealed with the password typed, made once the typing pauses, one at a time. Undefined until it is the one for these letters. */
 function useSealedCode(id: number, password: string | undefined): ShareCode | undefined {
-  const [sealed, setSealed] = useState<{ password: string; code: ShareCode }>()
+  const [sealed, setSealed] = useState<{ id: number; password: string; code: ShareCode }>()
+  // One derivation at a time: letters typed while one runs wait for it, and only the last of them is sealed next.
+  const [seal] = useState(() =>
+    latestOnly(
+      (asked: { id: number; password: string }) => api.sharePlaylist(asked.id, asked.password),
+      (asked, code) => setSealed({ ...asked, code }),
+      (e) => useStore.setState({ error: String(e) }),
+    ),
+  )
   useEffect(() => {
     if (!password) return
-    const timer = setTimeout(() => {
-      api.sharePlaylist(id, password).then(
-        (code) => setSealed({ password, code }),
-        (e) => useStore.setState({ error: String(e) }),
-      )
-    }, 500)
+    const timer = setTimeout(() => seal({ id, password }), 500)
     return () => clearTimeout(timer)
-  }, [id, password])
-  return password && sealed?.password === password ? sealed.code : undefined
+  }, [id, password, seal])
+  return password && sealed?.id === id && sealed.password === password ? sealed.code : undefined
 }
 
 /** Share a playlist: QR code (scan or screenshot) and link (messages). With a password: the sealed link alone. */
@@ -144,8 +148,10 @@ export function SharePanel({ id, name, onClose }: { id: number; name: string; on
           </div>
           {protect && (
             <div className="flex flex-col gap-2">
-              {/* In clear: it is to be told to someone, and a typo unseen would make a link nobody opens. */}
-              <input type="text" autoFocus autoComplete="off" autoCapitalize="off" spellCheck={false} aria-label={tr('Password')} placeholder={tr('Password')} value={password} onChange={(e) => setPassword(e.target.value)} className="h-9 w-full rounded-md border border-line bg-bg px-3 text-sm" />
+              {/* A password field, so a phone's keyboard neither suggests nor learns it; the letters shown in clear under it,
+                  since it is to be told to someone and a typo unseen would make a link nobody opens. */}
+              <input type="password" autoFocus autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-label={tr('Password')} placeholder={tr('Password')} value={password} onChange={(e) => setPassword(e.target.value)} className="h-9 w-full rounded-md border border-line bg-bg px-3 text-sm" />
+              {password && <p className="font-mono text-sm break-all select-text">{password}</p>}
               <p className="text-xs text-ink-2">{tr('There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.')}</p>
             </div>
           )}

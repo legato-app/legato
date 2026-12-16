@@ -10,6 +10,13 @@ Stable: 1.2.629 (2026-11-29). Next: "The owner's asks of 2026-11-30" below, then
 Every idea here stays: the user wants them all built in the end, just later (user's choice 2026-10-31). The roadmap sets
 the order; a line leaves only when it ships or the user drops it.
 
+## The owner's reports of 2026-12-12
+
+- [x] `S` A YouTube title cut at the wrong dash: "Song - ( Best Part ) - ( Slowed )" showed the song as the artist and
+      the brackets as the title. Done 2026-12-16: a right side made only of bracketed tags is no title
+      (`matching::only_tags`: two of them, or one with a tag word; "Artist - (Title)" still splits), in `parse_video`,
+      `turn_round` and file names (`local::split_credit`). Songs already saved that way stay as they are.
+
 ## The owner's notes of 2026-12-05 (for later)
 
 - [ ] `M` Switching between the video and the cover: make it easier, and automatic on the phone ("parce qu'il y est que
@@ -2154,7 +2161,10 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
       removes (`remove_track`, from Rust) keep their entries.
 - [ ] `S` For the owner to choose: songs Shuffle draws go first, as one block, ahead of what is left past the 30 replaced, not mixed with it (`shuffleRedraw.ts:37`).
 - [ ] `S` Exportify guide: two columns may leave its pictures too small on a phone, look at 375 px (`ExportifyGuide.tsx:11`).
-- [ ] `S` Share with a password, on a real phone: one key derivation per pause in typing (`SharePanel.tsx:94`); the keyboard may learn the password typed in clear (`SharePanel.tsx:148`).
+- [x] `S` Share with a password, on a real phone: one key derivation per pause in typing (`SharePanel.tsx:94`); the keyboard may learn the password typed in clear (`SharePanel.tsx:148`).
+      Done 2026-12-16: one derivation at a time, the letters typed meanwhile sealed once it ends, the last only
+      (`latestOnly.ts`); a password field (no suggestions, no learning) with the letters shown in clear under it. Not
+      tried on a phone.
 - [x] `S` Now Playing on a short window: the words ran down over the seek bar. The owner chose (2026-12-05) that the
       title shrinks: it now follows the window's height too (`titleRoom`, `NowPlaying.tsx`; `FitTitle.tsx`), down to
       22 px. Website demo: at 600 px of window height a one-line and a two-line title stay above the seek bar at 960,

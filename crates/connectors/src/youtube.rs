@@ -2,7 +2,7 @@
 //! Account features (library, search, export) live in `ytmusic` (Google sign-in).
 
 use anyhow::Result;
-use music_core::matching::read_credit;
+use music_core::matching::{only_tags, read_credit};
 use music_core::model::{Source, Track};
 use regex::Regex;
 use serde::Deserialize;
@@ -16,12 +16,12 @@ static CHANNEL_NOISE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\s*VEV
 static VIDEO_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts/|embed/|live/)|youtu\.be/)([\w-]{11})").unwrap());
 
 /// Guess (artist, title). "X - Topic" channel = clean metadata; else "Artist - Title", bracketed tags kept out of the
-/// artist (`read_credit`); else channel.
+/// artist (`read_credit`); else channel, also when the right of the dash is only tags (`only_tags`).
 pub fn parse_video(title: &str, channel: &str) -> (String, String) {
     if let Some(c) = TOPIC.captures(channel) {
         return (c[1].to_string(), title.to_string());
     }
-    if let Some(c) = DASH.captures(title) {
+    if let Some(c) = DASH.captures(title).filter(|sides| !only_tags(&sides[2])) {
         return read_credit(&c[1], &c[2], |_| false);
     }
     (CHANNEL_NOISE.replace_all(channel, "").into_owned(), title.to_string())
@@ -33,7 +33,7 @@ pub fn turn_round(track: &mut Track, raw_title: &str, channel: &str, known: impl
     if TOPIC.is_match(channel) {
         return;
     }
-    if let Some(sides) = DASH.captures(raw_title) {
+    if let Some(sides) = DASH.captures(raw_title).filter(|sides| !only_tags(&sides[2])) {
         (track.artist, track.title) = read_credit(&sides[1], &sides[2], known);
     }
 }
@@ -87,6 +87,10 @@ mod tests {
             ("Stromae – Alors on danse", "stromae", "Stromae", "Alors on danse"),
             ("Hello", "AdeleVEVO", "Adele", "Hello"),
             ("Bad Guy", "Billie Eilish Official", "Billie Eilish", "Bad Guy"),
+            // 2026-12-12: brackets after the dash are no title; the whole title stays, the channel is the artist.
+            ("Song - ( Best Part ) - ( Slowed )", "Some Uploads", "Some Uploads", "Song - ( Best Part ) - ( Slowed )"),
+            ("Song - (Slowed + Reverb)", "Some Uploads", "Some Uploads", "Song - (Slowed + Reverb)"),
+            ("Artist - (Title)", "Some Uploads", "Artist", "(Title)"),
         ] {
             assert_eq!(parse_video(title, channel), (artist.to_string(), out.to_string()), "{title}");
         }
