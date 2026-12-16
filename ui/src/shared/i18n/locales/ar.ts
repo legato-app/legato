@@ -2844,6 +2844,8 @@ const ar: Record<string, string> = {
   'It may also:': 'ويمكنها أيضًا:',
   'You can take it back at any time in Settings › Appearance.': 'يمكنك سحب الإذن في أي وقت من الإعدادات › المظهر.',
   'This theme’s code can’t be read: {size} KB of code at most.': 'تعذّرت قراءة التعليمات البرمجية لهذه السمة: {size} كيلوبايت كحد أقصى.',
+  'This theme’s code arranges the app too: its arrangement comes back after Done': 'رمز هذه السمة يرتّب التطبيق أيضًا: يعود ترتيبه بعد «تم»',
+  'This theme’s code stopped: what it changed is taken off': 'توقّف رمز هذه السمة: أُزيل ما كان قد غيّره',
 }
 
 export default ar

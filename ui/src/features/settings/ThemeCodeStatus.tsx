@@ -5,6 +5,7 @@ import { api, type ThemeCodeReview } from '../../shared/api'
 import { tr } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
 import { reviewThemeCode, themeCodeHere } from './themeCode'
+import { forgetThemeCode } from './themeCodeHost'
 
 /** Appearance, under "Let themes run code": where the current theme's code stands on this PC, and the way to change it. */
 export function ThemeCodeStatus() {
@@ -25,7 +26,7 @@ export function ThemeCodeStatus() {
   const name = theme.name
   const askAgain = async () => setReview(await reviewThemeCode(theme, 'asked'))
   const takeBack = async () => {
-    await api.themeCodeForget(theme.id).catch(notifyError)
+    await forgetThemeCode(theme).catch(notifyError)
     setReview({ ...review, status: 'pending' })
   }
   const said = {

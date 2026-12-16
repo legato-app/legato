@@ -21,6 +21,7 @@ export function startDeferred(): () => void {
     ['Music server', () => import('../features/sources/servers').then((m) => m.startServers())],
     ['Sync Mode', () => import('../features/syncmode/syncmode').then((m) => m.startSyncMode())],
     ['Plugins', () => import('../features/plugins/host').then((m) => m.startPlugins())],
+    ['Theme code', () => import('../features/settings/themeCodeHost').then((m) => m.startThemeCode())],
     // After Plugins: the moved plugin's first calls find the interface listening.
     ['Discord plugin', () => import('../features/addons/discordMove').then((m) => m.startDiscordMove())],
     ['Spotify key notice', () => import('../features/sources/spotifyKeyNotice').then((m) => m.startSpotifyKeyNotice())],

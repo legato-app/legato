@@ -7,9 +7,10 @@
 use crate::{AppState, CmdResult, err};
 use music_plugins::discord_move;
 use music_plugins::quiz;
+use music_plugins::storage;
 use music_plugins::verify;
 use music_plugins::net::{Gateway, Request};
-use music_plugins::{Call, Manifest, Outbox, Permission, Route, Running};
+use music_plugins::{Call, Manifest, Outbox, Permission, Route, Running, ThemeScript};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -24,7 +25,6 @@ const MAX_FILES: usize = 50;
 const MAX_SIZE: u64 = 5 << 20;
 const MAX_SCRIPT: u64 = 2 << 20;
 const FILE_KINDS: [&str; 6] = ["js", "json", "md", "txt", "png", "css"];
-const MAX_STORAGE: usize = 1 << 20;
 const LOG_LINES: usize = 200;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -204,28 +204,19 @@ fn storage_key(id: &str) -> String {
 async fn shell_call(app: &AppHandle, call: &Call) -> Result<Value, String> {
     let state = app.state::<AppState>();
     let a = &call.args;
-    let key = || a["key"].as_str().filter(|k| !k.is_empty() && k.len() <= 100).map(String::from).ok_or_else(|| "storage: key must be 1-100 characters".to_string());
     match call.method.as_str() {
         "storage.get" | "storage.set" | "storage.remove" | "storage.keys" => {
-            let lib = state.lib();
-            let mut store = lib.setting(&storage_key(&call.plugin)).ok().flatten().and_then(|v| v.as_object().cloned()).unwrap_or_default();
-            match call.method.as_str() {
-                "storage.get" => Ok(store.get(&key()?).cloned().unwrap_or(Value::Null)),
-                "storage.keys" => Ok(json!(store.keys().collect::<Vec<_>>())),
-                m => {
-                    if m == "storage.set" {
-                        store.insert(key()?, a["value"].clone());
-                    } else {
-                        store.remove(&key()?);
-                    }
-                    let v = Value::Object(store);
-                    if v.to_string().len() > MAX_STORAGE {
-                        return Err("storage: over 1 MB for this plugin".into());
-                    }
-                    lib.set_setting(&storage_key(&call.plugin), &v).map_err(err)?;
-                    Ok(Value::Null)
-                }
+            // A theme's code keeps its own beside what this PC allowed (`theme_code.rs`), never in a profile's library.
+            if call.plugin.starts_with(music_plugins::theme::ID_PREFIX) {
+                return crate::theme_code::storage(app, &call.plugin, &call.method, a);
             }
+            let lib = state.lib();
+            let store = storage::store_of(lib.setting(&storage_key(&call.plugin)).ok().flatten());
+            let answer = storage::answer(store, &call.method, a, storage::MAX_PLUGIN)?;
+            if let Some(changed) = answer.changed {
+                lib.set_setting(&storage_key(&call.plugin), &Value::Object(changed)).map_err(err)?;
+            }
+            Ok(answer.value)
         }
         "library.tracks" => {
             let tracks = state.lib().tracks().map_err(err)?;
@@ -313,6 +304,32 @@ fn start(app: &AppHandle, id: &str, granted: &[String]) -> CmdResult<()> {
     let running = Running::start(m, granted, code, &app.package_info().version.to_string(), Arc::new(Bridge(app.clone())));
     plugins.running.lock().unwrap().insert(id.to_string(), running);
     Ok(())
+}
+
+/// A theme's code, in a plugin's place (`theme.<theme id>`): one at most runs, the current theme's. Its id.
+pub(crate) fn start_theme_code(app: &AppHandle, theme_id: &str, name: &str, script: ThemeScript) -> String {
+    stop_theme_code(app);
+    // The user approved this very code with what it asks for (`theme_code.rs`): all of it is granted.
+    let approved = script.permissions.clone();
+    let running = Running::start_theme(theme_id, name, script, &approved, &app.package_info().version.to_string(), Arc::new(Bridge(app.clone())));
+    let id = running.manifest.id.clone();
+    let plugins = app.state::<Plugins>();
+    plugins.errors.lock().unwrap().remove(&id);
+    plugins.running.lock().unwrap().insert(id.clone(), running);
+    id
+}
+
+/// Whatever theme's code runs, stopped: the interface takes off what it changed.
+pub(crate) fn stop_theme_code(app: &AppHandle) {
+    let ids: Vec<String> = app.state::<Plugins>().running.lock().unwrap().keys().filter(|id| id.starts_with(music_plugins::theme::ID_PREFIX)).cloned().collect();
+    for id in ids {
+        stop(app, &id);
+    }
+}
+
+/// The theme's code running now, if any.
+pub(crate) fn theme_code_running(app: &AppHandle) -> Option<String> {
+    app.state::<Plugins>().running.lock().unwrap().keys().find(|id| id.starts_with(music_plugins::theme::ID_PREFIX)).cloned()
 }
 
 fn stop(app: &AppHandle, id: &str) {

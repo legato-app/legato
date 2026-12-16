@@ -2903,6 +2903,8 @@ const sv: Record<string, string> = {
   'It may also:': 'Den får också:',
   'You can take it back at any time in Settings › Appearance.': 'Du kan återkalla det när som helst under Inställningar › Utseende.',
   'This theme’s code can’t be read: {size} KB of code at most.': 'Temats kod går inte att läsa: högst {size} KB kod.',
+  'This theme’s code arranges the app too: its arrangement comes back after Done': 'Det här temats kod ordnar också appen: dess layout kommer tillbaka efter ”Klar”',
+  'This theme’s code stopped: what it changed is taken off': 'Det här temats kod stoppades: det den ändrade har tagits bort',
 }
 
 export default sv

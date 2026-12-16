@@ -8,6 +8,7 @@ import { seekListeners, usePlayer } from '../player/store'
 import { cleanLookName, cleanOps } from './drawList'
 import { cleanCommand, cleanCss, cleanTree, type PanelNode, type PluginCommand } from './panel'
 import { usePluginViz } from './pluginViz'
+import { isThemeCode } from '../../app/themeCodeOutput'
 import { pluginQueue, pluginTrack } from './shapes'
 import { sampling, useSample } from '../player/sample'
 
@@ -142,6 +143,15 @@ async function answer(c: PluginCall): Promise<unknown> {
   throw new Error(`Unknown method: ${c.method}`)
 }
 
+/** A call answered, the answer (or why it failed) sent back. A note (id 0: drawings, CSS variables): nothing waits. */
+export function replyTo(call: PluginCall, answer: (call: PluginCall) => Promise<unknown>) {
+  if (call.id === 0) return void answer(call).catch(() => {})
+  answer(call)
+    .then((value) => api.pluginReply(call.plugin, call.id, true, value ?? null))
+    .catch((e) => api.pluginReply(call.plugin, call.id, false, undefined, e instanceof Error ? e.message : String(e)))
+    .catch(() => {})
+}
+
 /** Each plugin's CSS in its own <style>, as text. */
 function syncStyles(styles: Record<string, string>) {
   const have = new Map([...document.querySelectorAll<HTMLStyleElement>('style[data-plugin]')].map((el) => [el.dataset.plugin!, el]))
@@ -161,17 +171,8 @@ function syncStyles(styles: Record<string, string>) {
 /** Mounted once: answers plugins, tells them what plays, keeps their styles on the page. Returns cleanup. */
 export function startPlugins(): () => void {
   void loadPlugins()
-  const calls = api.onPluginCall((c) => {
-    // A note (id 0, the visualizer's drawings): nothing waits for an answer.
-    if (c.id === 0) {
-      void answer(c).catch(() => {})
-      return
-    }
-    answer(c)
-      .then((v) => api.pluginReply(c.plugin, c.id, true, v ?? null))
-      .catch((e) => api.pluginReply(c.plugin, c.id, false, undefined, e instanceof Error ? e.message : String(e)))
-      .catch(() => {})
-  })
+  // A theme's code has its own listener (`themeCodeHost.ts`).
+  const calls = api.onPluginCall((c) => void (!isThemeCode(c.plugin) && replyTo(c, answer)))
   const states = api.onPluginState(() => void loadPlugins())
   const offStyles = usePlugins.subscribe((s, prev) => s.styles !== prev.styles && syncStyles(s.styles))
   const listening = () => usePlugins.getState().list.some((p) => p.running)

@@ -2903,6 +2903,8 @@ const ja: Record<string, string> = {
   'It may also:': 'ほかにできること：',
   'You can take it back at any time in Settings › Appearance.': '設定 › 外観 でいつでも取り消せます。',
   'This theme’s code can’t be read: {size} KB of code at most.': 'このテーマのコードを読み取れません：コードは最大{size} KBです。',
+  'This theme’s code arranges the app too: its arrangement comes back after Done': 'このテーマのコードもアプリを配置します：「完了」の後にその配置に戻ります',
+  'This theme’s code stopped: what it changed is taken off': 'このテーマのコードが停止しました：変更した内容は元に戻されました',
 }
 
 export default ja

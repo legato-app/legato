@@ -2903,6 +2903,8 @@ const uk: Record<string, string> = {
   'It may also:': 'Також він може:',
   'You can take it back at any time in Settings › Appearance.': 'Дозвіл можна відкликати будь-коли: Налаштування › Вигляд.',
   'This theme’s code can’t be read: {size} KB of code at most.': 'Код цієї теми не читається: не більше {size} КБ коду.',
+  'This theme’s code arranges the app too: its arrangement comes back after Done': 'Код цієї теми теж розставляє частини застосунку: його розташування повернеться після «Готово»',
+  'This theme’s code stopped: what it changed is taken off': 'Код цієї теми зупинився: усе, що він змінив, прибрано',
 }
 
 export default uk

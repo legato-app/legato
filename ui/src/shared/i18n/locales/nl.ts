@@ -2903,6 +2903,8 @@ const nl: Record<string, string> = {
   'It may also:': 'Daarnaast mag hij:',
   'You can take it back at any time in Settings › Appearance.': 'Je kunt dit altijd intrekken via Instellingen › Uiterlijk.',
   'This theme’s code can’t be read: {size} KB of code at most.': 'De code van dit thema is onleesbaar: hoogstens {size} KB code.',
+  'This theme’s code arranges the app too: its arrangement comes back after Done': 'De code van dit thema deelt de app ook in: de indeling komt terug na ‘Klaar’',
+  'This theme’s code stopped: what it changed is taken off': 'De code van dit thema is gestopt: wat hij had veranderd, is weggehaald',
 }
 
 export default nl

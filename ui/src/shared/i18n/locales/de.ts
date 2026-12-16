@@ -2903,6 +2903,8 @@ const de: Record<string, string> = {
   'It may also:': 'Außerdem darf er:',
   'You can take it back at any time in Settings › Appearance.': 'Du kannst das jederzeit unter Einstellungen › Darstellung zurücknehmen.',
   'This theme’s code can’t be read: {size} KB of code at most.': 'Der Code dieses Themes ist nicht lesbar: höchstens {size} KB Code.',
+  'This theme’s code arranges the app too: its arrangement comes back after Done': 'Der Code dieses Themes ordnet die App ebenfalls an: Seine Anordnung kehrt nach „Fertig“ zurück',
+  'This theme’s code stopped: what it changed is taken off': 'Der Code dieses Themes wurde beendet: Was er geändert hat, wird zurückgenommen',
 }
 
 export default de

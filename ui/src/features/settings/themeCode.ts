@@ -34,5 +34,7 @@ export async function reviewThemeCode(theme: Theme, door: CodeDoor = 'joined'): 
   }
   if (!(await ask({ title: tr('Let this theme run its code?'), body: reviewText(theme.name, review.permissions), ok: tr('Allow its code'), cancel: tr('Not now') }))) return review
   await api.themeCodeAllow(theme.id, theme.script)
+  // Runs now if it is the theme on screen (loaded with the app's deferred starts already).
+  void import('./themeCodeHost').then((host) => host.followThemeCode(true))
   return { ...review, status: 'allowed' }
 }

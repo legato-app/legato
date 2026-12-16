@@ -9,6 +9,7 @@ pub mod net;
 pub mod perms;
 pub mod quiz;
 pub mod runtime;
+pub mod storage;
 pub mod theme;
 pub mod verify;
 

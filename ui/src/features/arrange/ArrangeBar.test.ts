@@ -7,11 +7,12 @@ import { focusOnceDrawn } from './handles'
 import { hideSurface } from './session'
 
 type ButtonProps = ComponentProps<'button'> & { 'data-show'?: string }
-const { buttons, openMenu } = vi.hoisted(() => ({ buttons: [] as ButtonProps[], openMenu: vi.fn() }))
+const { buttons, openMenu, code } = vi.hoisted(() => ({ buttons: [] as ButtonProps[], openMenu: vi.fn(), code: { layout: null as object | null } }))
 const draft = { hidden: ['sidebar', 'topbar'], pages: {} }
 
 vi.mock('../../app/arrangeDraft', () => ({ useArrangeDraft: (select: (s: object) => unknown) => select({ draft }) }))
 vi.mock('../../app/settings', () => ({ useSettings: (select: (s: object) => unknown) => select({ settings: { themeLayouts: true } }) }))
+vi.mock('../../app/themeCodeOutput', () => ({ useThemeCode: (select: (s: object) => unknown) => select({}), runningOutput: () => code }))
 vi.mock('../../app/store', () => ({ useStore: (select: (s: object) => unknown) => select({ view: { name: 'home' } }) }))
 vi.mock('../player/store', () => ({ usePlayer: (select: (s: object) => unknown) => select({ full: false }) }))
 vi.mock('../plugins/host', () => ({ usePlugins: (select: (s: object) => unknown) => select({ list: [] }) }))
@@ -38,4 +39,11 @@ it('offers everything hidden under one Show button, whose menu brings back the o
   entries[1].onSelect?.()
   expect(hideSurface).toHaveBeenCalledWith('topbar', entries[1].label)
   expect(focusOnceDrawn).toHaveBeenCalledWith('[data-arrange="topbar"]')
+})
+
+it('says when the theme’s code arranges the app too, since its arrangement comes back after Done', () => {
+  const said = 'This theme’s code arranges the app too'
+  expect(renderToStaticMarkup(createElement(ArrangeBar))).not.toContain(said)
+  code.layout = { v: 1, regions: { right: ['sidebar'] } }
+  expect(renderToStaticMarkup(createElement(ArrangeBar))).toContain(said)
 })

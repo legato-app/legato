@@ -1,4 +1,5 @@
 import { useSettings } from '../../app/settings'
+import { useCodeClasses } from '../../app/themeCodeOutput'
 import { useNarrow, usePhone } from '../../shared/phone'
 import { trackArt } from '../../shared/art'
 import { tr } from '../../shared/i18n/i18n'
@@ -46,6 +47,7 @@ function Stage({ width }: { width: number }) {
  * sidePanel; Now Playing keeps its own panels). Tabs on top switch between them, as in the mockups.
  */
 export function SidePanel({ width = 300 }: { width?: number }) {
+  const codeClasses = useCodeClasses('sidePanel')
   const now = usePlayer((s) => s.now)
   const playing = usePlayer((s) => s.playing)
   const full = usePlayer((s) => s.full)
@@ -74,7 +76,7 @@ export function SidePanel({ width = 300 }: { width?: number }) {
   const look = `slide-in min-h-0 flex-1 ${LOOK}`
   return (
     // Phone layout: none (Now Playing has Up next and the lyrics).
-    <div data-surface="sidePanel" className="flex shrink-0 flex-col gap-2 phone:hidden" style={{ width }}>
+    <div data-surface="sidePanel" className={`flex shrink-0 flex-col gap-2 phone:hidden ${codeClasses}`} style={{ width }}>
       {stage && <Stage width={width} />}
       {parked}
       {panel === 'lyrics' && (

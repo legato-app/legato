@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { useArrangeDraft } from '../../app/arrangeDraft'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
+import { runningOutput, useThemeCode } from '../../app/themeCodeOutput'
 import { tr } from '../../shared/i18n/i18n'
 import { hiddenParts } from '../../shared/theme/arrange'
 import { Button } from '../../shared/ui/Button'
@@ -26,6 +27,8 @@ export default function ArrangeBar() {
   const canUndo = useArrange((state) => state.history.past.length > 0)
   const canRedo = useArrange((state) => state.history.future.length > 0)
   const layoutsOff = useSettings((state) => !state.settings.themeLayouts)
+  // The theme's code placed parts: paused while arranging (`useShellLayout` draws the draft), back at Done.
+  const codeArranges = useThemeCode((state) => !!runningOutput(state)?.layout)
   const draft = useArrangeDraft((state) => state.draft)
   const plugins = usePlugins((state) => state.list)
   const view = useStore((state) => state.view.name)
@@ -68,6 +71,7 @@ export default function ArrangeBar() {
         <p className="text-[0.8125rem] font-medium">
           {tr('Drag a part to move it')}
           {layoutsOff && <span className="ms-2 text-xs font-normal text-ink-2">{tr('Done turns themes’ arrangements back on')}</span>}
+          {codeArranges && !layoutsOff && <span className="ms-2 text-xs font-normal text-ink-2">{tr('This theme’s code arranges the app too: its arrangement comes back after Done')}</span>}
         </p>
         <RoundButton label={tr('Undo')} size="sm" disabled={!canUndo} onClick={undoMove}>
           <ArrowUUpLeft size={16} />
