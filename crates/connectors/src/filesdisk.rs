@@ -17,7 +17,8 @@ use crate::filemsg::{Entry, Why};
 use crate::filesxfer::{Ask, Begun, Decision, Offered, Opened, Sink, Source};
 use anyhow::{Result, anyhow, bail};
 use async_trait::async_trait;
-use music_core::filesync::census::{Census, mtime_nanos};
+use music_core::filesync::census::{Census, MAX_LYRICS, hash_file, mtime_nanos, real};
+use music_core::filesync::names::safe_relative;
 use music_core::filesync::place::{Names, final_of, is_part, part_for, tag_of};
 use music_core::filesync::state::State;
 use std::collections::HashMap;
@@ -29,15 +30,28 @@ use tokio::io::{AsyncSeekExt, AsyncWriteExt};
 
 /// What the census saw of a file the source may serve.
 struct Listed {
-    rel: String,
+    /// Where it is on this disk.
+    path: PathBuf,
+    /// Where it is offered: its place under the folder, or its file name alone for a picked file.
+    offered: String,
     size: u64,
     mtime: i64,
 }
 
-/// A watched folder's files, as the last census listed them.
+/// A watched folder's files, as the last census listed them, or files the user picked (`picked`).
 pub struct DiskSource {
-    root: PathBuf,
     files: HashMap<String, Listed>,
+}
+
+/// One file the user picked to send, as `pick` read it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Picked {
+    pub path: PathBuf,
+    pub size: u64,
+    pub mtime: i64,
+    pub hash: String,
+    /// The name it is offered under: its file name, never the folders above it (they can carry a person's name).
+    pub offered: String,
 }
 
 impl DiskSource {
@@ -46,31 +60,85 @@ impl DiskSource {
         let mut files = HashMap::new();
         for entry in &census.files {
             if let (Some(hash), false) = (&entry.hash, entry.online_only) {
-                files.entry(hash.clone()).or_insert(Listed { rel: entry.rel.clone(), size: entry.size, mtime: entry.mtime });
+                files.entry(hash.clone()).or_insert(Listed { path: root.join(&entry.rel), offered: entry.rel.clone(), size: entry.size, mtime: entry.mtime });
             }
         }
-        DiskSource { root, files }
+        DiskSource { files }
+    }
+
+    /// Files the user picked (`pick` read them): each under its own hash, the first of two same contents kept.
+    pub fn picked(files: Vec<Picked>) -> DiskSource {
+        let mut listed = HashMap::new();
+        for file in files {
+            listed.entry(file.hash).or_insert(Listed { path: file.path, offered: file.offered, size: file.size, mtime: file.mtime });
+        }
+        DiskSource { files: listed }
     }
 
     /// The offer: every file the source can serve, by its place under the folder.
     pub fn entries(&self) -> Vec<Entry> {
-        let mut entries: Vec<Entry> = self.files.iter().map(|(hash, listed)| Entry { hash: hash.clone(), size: listed.size, path: listed.rel.clone() }).collect();
+        let mut entries: Vec<Entry> = self.files.iter().map(|(hash, listed)| Entry { hash: hash.clone(), size: listed.size, path: listed.offered.clone() }).collect();
         entries.sort_by(|a, b| a.path.cmp(&b.path));
         entries
     }
+}
+
+/// One picked file as it is now, or None when it can't be sent: not a plain file, unreadable, kept online by a cloud
+/// service (never opened, it would be downloaded), or a name the other side would refuse.
+fn pick_one(path: &Path, offered: String) -> Option<Picked> {
+    let meta = std::fs::symlink_metadata(path).ok()?;
+    if !meta.is_file() || (real().online_only)(path, &meta) || safe_relative(&offered).is_err() {
+        return None;
+    }
+    let mtime = mtime_nanos(&meta)?;
+    let hash = hash_file(path).ok()?;
+    Some(Picked { path: path.to_path_buf(), size: meta.len(), mtime, hash, offered })
+}
+
+/// The `.lrc` beside a song, same name, when it is lyrics (`census::MAX_LYRICS`).
+fn lyrics_beside(song: &Path) -> Option<PathBuf> {
+    let stem = song.file_stem()?.to_str()?.to_string();
+    [format!("{stem}.lrc"), format!("{stem}.LRC")].iter().map(|name| song.with_file_name(name)).find(|path| std::fs::metadata(path).is_ok_and(|meta| meta.is_file() && meta.len() <= MAX_LYRICS))
+}
+
+/// The files the user picked to send, read and hashed now (blocking: call it off the async threads), each with its
+/// `.lrc`, offered under its file name only. A path given twice is read once; what can't be sent is counted, not listed.
+pub fn pick(paths: &[PathBuf]) -> (Vec<Picked>, usize) {
+    let mut seen = std::collections::HashSet::new();
+    let mut picked = Vec::new();
+    let mut left_out = 0;
+    for path in paths {
+        if !seen.insert(path.clone()) {
+            continue;
+        }
+        let Some(song) = path.file_name().and_then(|name| name.to_str()).and_then(|name| pick_one(path, name.to_string())) else {
+            left_out += 1;
+            continue;
+        };
+        let song_stem = Path::new(&song.offered).file_stem().and_then(|stem| stem.to_str()).unwrap_or_default().to_string();
+        picked.push(song);
+        // The lyrics take the song's name, so the receiver's scan finds them beside it.
+        if let Some(lyrics) = lyrics_beside(path)
+            && seen.insert(lyrics.clone())
+            && let Some(file) = pick_one(&lyrics, format!("{song_stem}.lrc"))
+        {
+            picked.push(file);
+        }
+    }
+    (picked, left_out)
 }
 
 #[async_trait]
 impl Source for DiskSource {
     async fn open(&self, hash: &str, offset: u64) -> Result<Option<Opened>> {
         let Some(listed) = self.files.get(hash) else { return Ok(None) };
-        let path = self.root.join(&listed.rel);
+        let path = &listed.path;
         // The file the census saw, or nothing: a size or a time that moved is a file that changed since it was offered.
-        let Ok(meta) = tokio::fs::symlink_metadata(&path).await else { return Ok(None) };
+        let Ok(meta) = tokio::fs::symlink_metadata(path).await else { return Ok(None) };
         if !meta.is_file() || meta.len() != listed.size || mtime_nanos(&meta) != Some(listed.mtime) {
             return Ok(None);
         }
-        let Ok(mut file) = File::open(&path).await else { return Ok(None) };
+        let Ok(mut file) = File::open(path).await else { return Ok(None) };
         file.seek(SeekFrom::Start(offset)).await?;
         Ok(Some(Opened { reader: Box::new(file), size: listed.size }))
     }
@@ -317,6 +385,36 @@ mod tests {
         let path = root.join(rel);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, bytes).unwrap();
+    }
+
+    #[test]
+    fn a_picked_song_goes_under_its_file_name_with_its_lyrics() {
+        let dir = tempfile::tempdir().unwrap();
+        write(dir.path(), "Private Name/Album/Song.mp3", &content(1, 5000));
+        write(dir.path(), "Private Name/Album/Song.lrc", b"[00:01.00]la");
+        write(dir.path(), "Other.mp3", &content(2, 300));
+        let song = dir.path().join("Private Name/Album/Song.mp3");
+        let (picked, left_out) = pick(&[song.clone(), song.clone(), dir.path().join("Gone.mp3"), dir.path().join("Private Name"), dir.path().join("Other.mp3")]);
+        assert_eq!(left_out, 2);
+        let offered: Vec<&str> = picked.iter().map(|file| file.offered.as_str()).collect();
+        assert_eq!(offered, ["Song.mp3", "Song.lrc", "Other.mp3"]);
+        assert_eq!(picked[0].hash, hash_file(&song).unwrap());
+        assert_eq!(picked[0].size, 5000);
+        let paths: Vec<String> = DiskSource::picked(picked).entries().into_iter().map(|entry| entry.path).collect();
+        assert_eq!(paths, ["Other.mp3", "Song.lrc", "Song.mp3"]);
+    }
+
+    #[tokio::test]
+    async fn a_picked_file_changed_since_is_gone() {
+        let dir = tempfile::tempdir().unwrap();
+        write(dir.path(), "Song.mp3", &content(3, 1000));
+        let (picked, _) = pick(&[dir.path().join("Song.mp3")]);
+        let hash = picked[0].hash.clone();
+        let source = DiskSource::picked(picked);
+        assert!(source.open(&hash, 10).await.unwrap().is_some_and(|opened| opened.size == 1000));
+        write(dir.path(), "Song.mp3", &content(3, 1200));
+        assert!(source.open(&hash, 0).await.unwrap().is_none());
+        assert!(source.open("s2:nothing", 0).await.unwrap().is_none());
     }
 
     fn open_state(path: &Path) -> Arc<Mutex<State>> {
