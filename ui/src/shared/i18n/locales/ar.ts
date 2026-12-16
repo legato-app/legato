@@ -1477,7 +1477,6 @@ const ar: Record<string, string> = {
   '{h} h {m} min': '{h} س {m} د',
   '{n} h': '{n} س',
   'Your stats': 'إحصاءاتك',
-  'From what you played in Legato': 'مما شغّلته في Legato',
   'Period': 'الفترة',
   '4 weeks': '4 أسابيع',
   '6 months': '6 أشهر',

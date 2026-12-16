@@ -1520,7 +1520,6 @@ const de: Record<string, string> = {
   '{h} h {m} min': '{h} Std. {m} Min.',
   '{n} h': '{n} Std.',
   'Your stats': 'Deine Statistiken',
-  'From what you played in Legato': 'Aus dem, was du in Legato abgespielt hast',
   'Period': 'Zeitraum',
   '4 weeks': '4 Wochen',
   '6 months': '6 Monate',

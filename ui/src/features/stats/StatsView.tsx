@@ -105,7 +105,6 @@ export function StatsView() {
       {storyShown}
       <PageHeader
         title={tr('Your stats')}
-        sub={tr('From what you played in Legato')}
         actions={<Segmented label={tr('Period')} value={period} onChange={setPeriod} options={[{ value: '4w', label: tr('4 weeks') }, { value: '6m', label: tr('6 months') }, { value: 'year', label: tr('This year') }, { value: 'all', label: tr('All time') }]} />}
       />
       {history && <RecapBanner history={history} tracks={tracks} onPlay={playRecap} />}

@@ -1520,7 +1520,6 @@ const vi: Record<string, string> = {
   '{h} h {m} min': '{h} giờ {m} phút',
   '{n} h': '{n} giờ',
   'Your stats': 'Thống kê của bạn',
-  'From what you played in Legato': 'Từ những gì bạn đã phát trong Legato',
   'Period': 'Khoảng thời gian',
   '4 weeks': '4 tuần',
   '6 months': '6 tháng',

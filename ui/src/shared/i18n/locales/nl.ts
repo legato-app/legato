@@ -1520,7 +1520,6 @@ const nl: Record<string, string> = {
   '{h} h {m} min': '{h} u {m} min',
   '{n} h': '{n} u',
   'Your stats': 'Jouw statistieken',
-  'From what you played in Legato': 'Uit wat je in Legato hebt afgespeeld',
   'Period': 'Periode',
   '4 weeks': '4 weken',
   '6 months': '6 maanden',
