@@ -469,9 +469,11 @@ batch: the five lines down to "Back in the app"; the others after it.
       removes the made-up mixes still in the library and the songs only they hold that were never played, liked, rated or
       put elsewhere. Tests in core; never run on a real library.
       Decided alone (2026-11-27): ticked on that; the songs the mixes had already dropped have their own line below.
-- [ ] `S` Songs old mixes dropped, now in no playlist and never played (for the owner): not told apart from songs added
+- [x] `S` Songs old mixes dropped, now in no playlist and never played (for the owner): not told apart from songs added
       by hand or by link, so nothing removes them; a “Clean up songs” that shows them first, with undo, would be the
       way. (to check: 5789ef7d cleans them out once after a copy; is the visible, undoable Clean up still wanted?)
+      Decided alone 2026-12-16 (the owner let the night's sessions decide; theirs to undo): no visible Clean up. 5789ef7d's one pass took the old ones; a song
+      can't be told apart from one added by hand, so a button would offer the user's own songs for removal.
 - [x] `M` Disconnecting Spotify asks once to keep or remove what only Spotify brought, a library backup made first (the
       owner, 2026-11-26). 2026-11-27: the question after Disconnect removes the imported playlists and the songs only
       Spotify knows that nothing else holds (`library::cleanup`, the mix cleanup’s rule: no other source, no list that
@@ -841,8 +843,10 @@ Where a line says "reading", the owner hasn't confirmed it.
     release) reads it. Both frozen installs pass offline with 11.9.0 here; not tried for real (no CI run yet).
     - Decided alone (2026-11-27): 11.9.0, the local one (lockfileVersion 9.0 is read by 9 to 11; it needs Node
       22.13 or later, which `node-version: 22` gives); `release.yml` too, as two versions would stop the action.
-- [ ] `S` The FAQ label `[Docs › Plugins]` is English: translate "Docs" if the owner wants the word in every locale. (to
-      check: where the FAQ label is set, not located in this pass)
+- [x] `S` The FAQ label `[Docs › Plugins]` is English: translate "Docs" if the owner wants the word in every locale. (to
+      check: where the FAQ label is set, not located in this pass) Decided alone 2026-12-16 (the owner let the night's sessions decide; theirs to undo): kept in
+      English: it names the docs' own section, and the docs are in English only (`site/components/content.tsx` and
+      `site/components/i18n/*.ts`, the FAQ's plugin answer).
 - [x] `S` Bump the site's `motion` from `^14.9.0` to `^14.14.0` so it dedupes with the copy `fumadocs-ui` uses.
   - 2026-11-27: `pnpm why motion` in `site/` finds one version, 14.14.0. Site not built, not tried for real.
     - Decided alone (2026-11-27): lockfile updated offline, so nothing else moved.
@@ -2033,8 +2037,10 @@ colours, mirror, reflection.
     (2026-12-16).
   - [x] 19. `src-tauri/src/update_saved.rs`: the PC's and the phone's updaters kept the same record (`Installed`, the
     settings key, `now`, `saved`, `save`) twice (2026-12-16; 60 lines out, 40 in; the phone side built by CI only).
-  - Not looked at yet (outside theme code and sound): `ArrangeHeader.tsx` / `ArrangeParts.tsx` (36 lines alike),
-    `apple.js` / `spotify.js` (injected page scripts, 19 lines alike).
+  - Looked at, left (2026-12-16): `ArrangeHeader.tsx` / `ArrangeParts.tsx` is jscpd reading TSX as JavaScript (alike
+    token shapes, no shared code). `apple.js` / `spotify.js` share about 50 lines (scroller, waits, the reading loop),
+    but each is a page script injected alone: one prelude would be concatenated in Rust, and neither runs without the
+    real pages, which only the owner opens.
 
 Today: every green push to master is a Beta prerelease (479 commits so far, check 5-11 min then release 10-16 min) and
 Stable goes out by hand (`promote`); the smoke test runs on every push; `src-tauri/src/lib.rs` 2149 lines; CLAUDE.md
@@ -2317,7 +2323,10 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
 - [x] `S` A removed song's id can go to the next one added, which then shows its resume point or book speed (`crates/core/src/library/playlists.rs:299`). Waits because it is narrow: without AUTOINCREMENT SQLite gives max(id) + 1, so only the most recently added song's id comes back, when a song is added after that one is removed.
       2026-12-05: removing a song by hand forgets both (`forgetSongs`, `mergedSongs.ts`). Left: songs a sync or a rescan
       removes (`remove_track`, from Rust) keep their entries.
-- [ ] `S` For the owner to choose: songs Shuffle draws go first, as one block, ahead of what is left past the 30 replaced, not mixed with it (`shuffleRedraw.ts:37`).
+- [x] `S` For the owner to choose: songs Shuffle draws go first, as one block, ahead of what is left past the 30 replaced, not mixed with it (`shuffleRedraw.ts:37`).
+      Decided alone 2026-12-16 (the owner let the night's sessions decide; theirs to undo): kept as it is. Turning
+      Shuffle on asks for other songs: they come at once, where the ones they replace stood; the songs past them were
+      already in shuffled order. No code change.
 - [x] `S` Exportify guide: two columns may leave its pictures too small on a phone, look at 375 px (`ExportifyGuide.tsx:11`).
       Done 2026-12-16: they were (the phone a third of its column); on a phone the picture is the phone's own box, about
       three times bigger, two columns kept. Seen in the site's demo at 375 px, not on a phone.
@@ -2329,9 +2338,12 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
       title shrinks: it now follows the window's height too (`titleRoom`, `NowPlaying.tsx`; `FitTitle.tsx`), down to
       22 px. Website demo: at 600 px of window height a one-line and a two-line title stay above the seek bar at 960,
       1360 and 1920 wide. The cover and strip fix of that day is kept. Not seen: the app, a real video.
-  - [ ] `S` Still over the bar: a very long title at 600 px (about 140 letters: 20 px over at 1360 wide, 43 at 960), and
+  - [x] `S` Still over the bar: a very long title at 600 px (about 140 letters: 20 px over at 1360 wide, 43 at 960), and
         any title below about 550 px, which is Interface size 125 (480) and Living room (400): 94 px over at 1536×480.
         The title cannot make that room; what else gives way there is a layout choice.
+        Decided alone 2026-12-16 (the owner let the night's sessions decide; theirs to undo): the words' column scrolls in its row, fading out
+        over its bottom padding; the title keeps its 22 px floor. Website demo: at 1536×480 the lyrics peek fades above
+        the seek bar and Then is reached by scrolling; 1360×900 unchanged. Not seen in the app.
 - [x] `S` Radial ring on a computer: it now comes on a smaller panel too (stage plus strip 320, not 330 with the strip shown), look at it there (`vizDraw.ts:152`).
       2026-12-05, website demo, 960 wide with Up next open: at 622 high (stage 320) the ring is there, inside the stage,
       round its smaller cover; at 621 (stage 255 plus strip 64) the bars are. One switch each way, no flicker. Also seen
@@ -2371,8 +2383,10 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
       no new host). Design chosen by the owner 2026-12-04: take 1, flat vivid colours, light and dark. Built 2026-12-05:
       seen in the web demo only, not in the app nor on a phone. The owner's word on the departures from
       `docs/design.md` (listed there, "Recap story") is pending.
-  - [ ] LOW (the owner's call, from the slice 10 review): the banner's period menu does not look like the drawing, and
-        the "soon" banner has no right-click menu.
+  - [x] LOW (the owner's call, from the slice 10 review): the banner's period menu does not look like the drawing, and
+        the "soon" banner has no right-click menu. Decided alone 2026-12-16 (the owner let the night's sessions decide; theirs to undo): both kept. The period
+        menu is the app's one menu look (a drawing of its own would be a second); the "soon" banner has nothing to do,
+        so a right-click there gets the app's menu, as every place without its own.
   - [ ] LOW: no other radio group takes arrow keys (`Segmented` without `arrows`, and the hand-made ones): in
         living-room mode the arrows move between controls, so each place needs its own look first.
   - 1 `S` [x] Recap data: `statsOf` (days with music, the biggest one, the new artists ranked), `Recap.biggestDay`,
@@ -2385,8 +2399,9 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
   - 4 `M` [x] Story shell: `RecapStory.tsx` with its clock (`recapClock.ts`) and title size (`recapPoster.ts`), dev
     builds only: Shift-click "Your recap"; Share waits for slice 9. Done 2026-12-05, seen in the web demo (dark and
     light, desktop and phone width), not in the app.
-  - [ ] LOW (the owner's call): an English recap writes hours after Windows' display language, not its region
-    format; reading the region needs a small Rust command (`hourName`, `recapCards.ts`).
+  - [x] LOW (the owner's call): an English recap writes hours after Windows' display language, not its region
+    format; reading the region needs a small Rust command (`hourName`, `recapCards.ts`). Decided alone 2026-12-16 (the owner let the night's sessions decide; theirs to undo):
+    the app's language, as every date and number in the app (Beta v1.2.963); no Rust command.
   - 5 `M` [x] Pictures, the flat parts: `features/stats/story/` (`Meter`, `Rows`, `Figures`, `MonthTiles`, `Emblem`),
     the display on a flat black panel until slice 6; no count-up of the figures. Done 2026-12-05, seen in the web demo
     (time, biggest day, top songs, months, clock, personality; dark and light, desktop and phone), not in the app.
