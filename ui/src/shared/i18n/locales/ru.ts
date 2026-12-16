@@ -1520,7 +1520,6 @@ const ru: Record<string, string> = {
   '{h} h {m} min': '{h} ч {m} мин',
   '{n} h': '{n} ч',
   'Your stats': 'Твоя статистика',
-  'From what you played in Legato': 'По тому, что вы слушали в Legato',
   'Period': 'Период',
   '4 weeks': '4 недели',
   '6 months': '6 месяцев',

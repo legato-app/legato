@@ -1520,7 +1520,6 @@ const sv: Record<string, string> = {
   '{h} h {m} min': '{h} h {m} min',
   '{n} h': '{n} h',
   'Your stats': 'Din statistik',
-  'From what you played in Legato': 'Från det du spelat i Legato',
   'Period': 'Period',
   '4 weeks': '4 veckor',
   '6 months': '6 månader',

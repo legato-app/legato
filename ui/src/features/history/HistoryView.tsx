@@ -111,7 +111,6 @@ export function HistoryView() {
   const header = (
     <PageHeader
       title={tr('History')}
-      sub={tr('From what you played in Legato')}
       actions={!!plays?.length && <ResetHistory onDone={() => load(null)} />}
       onContextMenu={onMenu(() => navMenu({ name: 'history' }))}
     />

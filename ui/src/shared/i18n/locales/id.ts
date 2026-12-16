@@ -1520,7 +1520,6 @@ const id: Record<string, string> = {
   '{h} h {m} min': '{h} j {m} mnt',
   '{n} h': '{n} j',
   'Your stats': 'Statistikmu',
-  'From what you played in Legato': 'Dari yang kamu putar di Legato',
   'Period': 'Periode',
   '4 weeks': '4 minggu',
   '6 months': '6 bulan',

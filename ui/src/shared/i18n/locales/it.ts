@@ -1520,7 +1520,6 @@ const it: Record<string, string> = {
   '{h} h {m} min': '{h} h {m} min',
   '{n} h': '{n} h',
   'Your stats': 'Le tue statistiche',
-  'From what you played in Legato': 'Da quello che hai riprodotto in Legato',
   'Period': 'Periodo',
   '4 weeks': '4 settimane',
   '6 months': '6 mesi',

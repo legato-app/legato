@@ -1520,7 +1520,6 @@ const tr: Record<string, string> = {
   '{h} h {m} min': '{h} sa {m} dk',
   '{n} h': '{n} sa',
   'Your stats': 'İstatistiklerin',
-  'From what you played in Legato': 'Legato’da çaldıklarına göre',
   'Period': 'Dönem',
   '4 weeks': '4 hafta',
   '6 months': '6 ay',
