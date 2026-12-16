@@ -12,6 +12,8 @@ const REPOSITORY = 'https://github.com/legato-app/legato/blob/master/'
 export const INCLUDED: Record<string, string> = {
   'architecture.mdx': 'docs/architecture.md',
   'plugins.mdx': 'docs/plugins.md',
+  'themes.mdx': 'docs/themes.md',
+  'formats.mdx': 'docs/formats.md',
   'contribute.mdx': 'CONTRIBUTING.md',
 }
 

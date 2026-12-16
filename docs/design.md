@@ -367,3 +367,13 @@ Rules:
   phone's taps), Back to the page under it; Android's way out is the APK, an iPhone's the Windows app and a word.
 - Reduced motion gets the chapters one after another, each with a picture (the phone's under 1000 px).
 - In the demo, artists, songs and covers are invented; it makes no sound and reaches no network.
+
+Made more beautiful, 2026-12-16 (plan-v2 "The website made beautiful", decided alone while the owner slept; the hero, its
+films and the Blender scene stay with their own work, `docs/landing.md`). Judged on screenshots at 1440 px dark and
+390 px light: the hero and the chapters hold; what reads as "too basic" is lower down. In slices, one pull request each:
+
+1. Developer docs: the theme code guide (`docs/themes.md`) on the Themes page, and a new page, Links and file formats
+   (`docs/formats.md`: `legato://` links, the shared playlist's bytes, `.lmix`, `.theme` / `.ltheme`).
+2. Get started: the downloads as one card per system (Windows with Lite, Linux by format, Android's APK, until now only
+   in the footer) instead of lines of links under the button. No new sentence: the cards reuse the copy's texts.
+3. What's next: only what hasn't shipped (Android and lyrics' translation are out).
