@@ -597,7 +597,15 @@ mod tests {
         let (_, received) = tokio::time::timeout(std::time::Duration::from_secs(30), first).await.expect("never ended");
         assert!(received.unwrap().cancelled.is_some());
         let part = walk(to.path()).into_iter().find(|path| is_part(path)).expect("a part waits");
-        let kept = std::fs::metadata(&part).unwrap().len();
+        // tokio's file hands its last write to a blocking thread: the part may grow a moment after the session ended.
+        let mut kept = std::fs::metadata(&part).unwrap().len();
+        for _ in 0..100 {
+            if kept >= 300_000 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            kept = std::fs::metadata(&part).unwrap().len();
+        }
         assert!((300_000..900_000).contains(&kept), "a part of {kept} bytes waits");
         assert!(!to.path().join("Album/big.mp3").exists());
         assert!(locked(&state).part(&hash, PEER).unwrap().is_some());

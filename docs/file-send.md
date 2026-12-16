@@ -41,7 +41,10 @@ automatic half (plan-v2 "Sync Mode carries every local file", everything, deleti
 - **Flat names**: a file arrives as its file name in the receiving folder; a clash takes the next free name
   (`Song (2).mp3`). The sender's folder names never travel (they can carry a person's name).
 - **Receiving folder**: `Music/Legato` on a PC (the system's Music folder) unless the user picks another in Settings ›
-  Accounts › Local files (`receivedFolder`, this PC only), added to the library's folders once a file arrived. Android receives later (MediaStore, slice 3b of the sync: needs the phone); a phone can send.
+  Accounts › Local files (`receivedFolder`, this PC only), added to the library's folders once a file arrived. A phone
+  receives into `Download/Legato` (Download takes any kind of file, the `.legato-part` too, and the phone's scan already
+  reads it), with plain file writes: Android 11 on lets an app write its own files there. The phone says `files: 1` only
+  when a probe file can be written and removed there, so below Android 11 nothing is sent to it. No MediaStore.
 - **A yes for every offer**, on the receiving device, with the number of songs, the size and the room left
   ("12 songs, 340 MB. 49.7 GB will be left."). No setting to turn receiving on: the question is the guard, and only a
   paired device can ask. Unanswered in 15 minutes = declined (`filesxfer::Settings::decision_wait`).
@@ -53,5 +56,5 @@ automatic half (plan-v2 "Sync Mode carries every local file", everything, deleti
 
 ## Not done yet
 
-The automatic sync (plan-v2), Android's receiving side, the speed measures (plan-v2 "Speed, measured"), Android's
+The automatic sync (plan-v2), Android's receiving side tried on a real phone, the speed measures (plan-v2 "Speed, measured"), Android's
 interface kind by its network's transport (names for now), a transfer that survives the app being closed.
