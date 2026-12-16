@@ -2857,6 +2857,9 @@ const ar: Record<string, string> = {
   '{left} will be left': 'سيتبقى {left}',
   '{device} wants to send you {songs}': 'يريد {device} أن يرسل إليك {songs}',
   'Receive': 'استلام',
+  'Files from your devices go to:': 'تصل ملفات أجهزتك إلى:',
+  'Files from your devices': 'ملفات أجهزتك',
+  'Change folder': 'تغيير المجلد',
 }
 
 export default ar

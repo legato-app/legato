@@ -2916,6 +2916,9 @@ const nl: Record<string, string> = {
   '{left} will be left': 'Er blijft {left} over',
   '{device} wants to send you {songs}': '{device} wil je {songs} sturen',
   'Receive': 'Ontvangen',
+  'Files from your devices go to:': 'Bestanden van je apparaten komen in:',
+  'Files from your devices': 'Bestanden van je apparaten',
+  'Change folder': 'Map wijzigen',
 }
 
 export default nl

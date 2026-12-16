@@ -2916,6 +2916,9 @@ const ko: Record<string, string> = {
   '{left} will be left': '{left} 남음',
   '{device} wants to send you {songs}': '{device}이(가) {songs}을(를) 보내려고 합니다',
   'Receive': '받기',
+  'Files from your devices go to:': '기기에서 받은 파일 저장 위치:',
+  'Files from your devices': '기기에서 받은 파일',
+  'Change folder': '폴더 변경',
 }
 
 export default ko

@@ -2916,6 +2916,9 @@ const vi: Record<string, string> = {
   '{left} will be left': 'Sẽ còn {left}',
   '{device} wants to send you {songs}': '{device} muốn gửi cho bạn {songs}',
   'Receive': 'Nhận',
+  'Files from your devices go to:': 'Tệp từ các thiết bị của bạn được lưu vào:',
+  'Files from your devices': 'Tệp từ các thiết bị của bạn',
+  'Change folder': 'Đổi thư mục',
 }
 
 export default vi

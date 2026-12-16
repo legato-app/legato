@@ -2857,6 +2857,9 @@ const he: Record<string, string> = {
   '{left} will be left': 'יישארו {left}',
   '{device} wants to send you {songs}': '{device} רוצה לשלוח לך {songs}',
   'Receive': 'קבלה',
+  'Files from your devices go to:': 'קבצים מהמכשירים שלך מגיעים אל:',
+  'Files from your devices': 'קבצים מהמכשירים שלך',
+  'Change folder': 'החלפת תיקייה',
 }
 
 export default he

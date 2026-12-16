@@ -2916,6 +2916,9 @@ const ja: Record<string, string> = {
   '{left} will be left': '残り {left}',
   '{device} wants to send you {songs}': '{device} が {songs} を送ろうとしています',
   'Receive': '受け取る',
+  'Files from your devices go to:': 'デバイスからのファイルの保存先:',
+  'Files from your devices': 'デバイスからのファイル',
+  'Change folder': 'フォルダを変更',
 }
 
 export default ja

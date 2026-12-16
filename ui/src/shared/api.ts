@@ -321,6 +321,8 @@ export const api = {
   /** The answer to a "file-offer" (yes: receive). */
   filesAnswer: (yes: boolean) => invoke<void>('files_answer', { yes }),
   filesCancel: (sending: boolean) => invoke<void>('files_cancel', { sending }),
+  /** Where files from the user's other devices land when no folder is picked (Settings). */
+  filesFolder: () => invoke<string>('files_folder'),
   onFileOffer: (cb: (offer: FileOffer) => void) => listen<FileOffer>('file-offer', (e) => cb(e.payload)),
   onFileTransfer: (cb: (transfer: FileTransfer) => void) => listen<FileTransfer>('file-transfer', (e) => cb(e.payload)),
   /** Another PC's last song, if one came in since launch (pick up on another PC). */

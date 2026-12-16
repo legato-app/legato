@@ -2916,6 +2916,9 @@ const id: Record<string, string> = {
   '{left} will be left': 'Akan tersisa {left}',
   '{device} wants to send you {songs}': '{device} ingin mengirim {songs} kepada Anda',
   'Receive': 'Terima',
+  'Files from your devices go to:': 'File dari perangkat Anda masuk ke:',
+  'Files from your devices': 'File dari perangkat Anda',
+  'Change folder': 'Ganti folder',
 }
 
 export default id

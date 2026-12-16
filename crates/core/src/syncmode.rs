@@ -27,10 +27,10 @@ pub const FORMAT: u32 = 1;
 /// phone remote: a server on this PC's network).
 /// Also the window and tray, global keys, microphone and Discord: one device's own. And the animations: how much a PC can
 /// draw is its own matter (Legato Lite starts with them off, a full app joining it keeps its own).
-pub const LOCAL_SETTINGS: [&str; 35] = [
+pub const LOCAL_SETTINGS: [&str; 36] = [
     "zoom", "miniSpot", "miniWidth", "defaultsVersion", "updateChannel", "coverCacheMb", "phoneRemote", "streamOverlay", "visualizerOverlay", "miniPlace",
     "sidebarWidth", "closeToTray", "autoUpdate", "shortcuts", "welcomed", "reopen", "detectorInput", "detectorPc", "discord", "alarm", "pipPlace", "pipClassicPlace",
-    "keepScreenOn", "pipOnMinimize", "hiddenNav", "livingRoom", "discordSignIn", "webcamScan", "detectorSession", "bookFolders",
+    "keepScreenOn", "pipOnMinimize", "hiddenNav", "livingRoom", "discordSignIn", "webcamScan", "detectorSession", "bookFolders", "receivedFolder",
     "motion", "backdropMotion",
     // What is copied to this device (Keep offline).
     "keptPlaylists", "keptAlbums", "keepOverMobileData",

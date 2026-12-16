@@ -2916,6 +2916,9 @@ const de: Record<string, string> = {
   '{left} will be left': '{left} bleiben frei',
   '{device} wants to send you {songs}': '{device} möchte dir {songs} senden',
   'Receive': 'Empfangen',
+  'Files from your devices go to:': 'Dateien von deinen Geräten landen in:',
+  'Files from your devices': 'Dateien von deinen Geräten',
+  'Change folder': 'Ordner ändern',
 }
 
 export default de

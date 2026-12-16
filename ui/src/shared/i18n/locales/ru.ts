@@ -2916,6 +2916,9 @@ const ru: Record<string, string> = {
   '{left} will be left': 'Останется {left}',
   '{device} wants to send you {songs}': '{device} хочет отправить вам {songs}',
   'Receive': 'Принять',
+  'Files from your devices go to:': 'Файлы с ваших устройств попадают в:',
+  'Files from your devices': 'Файлы с ваших устройств',
+  'Change folder': 'Сменить папку',
 }
 
 export default ru
