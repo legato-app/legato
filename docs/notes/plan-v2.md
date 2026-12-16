@@ -1627,6 +1627,14 @@ Importance is a first estimate (2026-10-31), the user moves lines as they like.
       or `none`) for the theme's CSS, so no address the code could bend reaches the art cache; lyrics are asked once
       per song only for a theme with `lyrics:read` (the same cached request as the lyrics panel); frames are fed only
       for a theme with `visualizer`, while the window shows.
+  - [x] Slice 6 (2026-12-16), not tried in the app: `theme.slot(name, parts)` fills a part the app draws as a column
+    where a layout (the theme's or its code's) names `theme:<name>`, left or right, two at most, like a plugin's panel
+    (`withThemeSlots`, `ThemeSlot.tsx`, loaded on demand, cut from Lite). Parts: heading, text, divider, row, the
+    cover of what plays, its progress, the line being sung, shapes (`drawList.ts`, `paintOps` now shared with the
+    visualizer). Arranging moves them, never hides them (`neverHides`); the arrange name is the code's own.
+    - Decided alone (2026-12-16): no button, toggle, slider, field, choice or song list (a theme's code hears no
+      `panel` event: nothing would answer); 8 parts filled at most, 100 pieces each; an older Legato passes over a
+      `theme:` surface in a layout (no new layout version).
 - [x] `S-M` A theme file dropped on the app applies at once and joins My themes; a small warning only when it changes
       the layout (`askAboutLayout`, `themeLayoutImport.ts`, the drop handler in `PlayerBar.tsx`). The owner's word,
       2026-11-27: themes "dynamique et rapide", the app really user-friendly. Builder: Sonnet.

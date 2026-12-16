@@ -4,7 +4,7 @@ import { useStore } from '../../app/store'
 import { isThemeCode, runningOutput, useThemeCode } from '../../app/themeCodeOutput'
 import { api, type PluginCall } from '../../shared/api'
 import { tr } from '../../shared/i18n/i18n'
-import { codeCss, codeLayout, NO_OUTPUT, varsCss, withClasses, withVars, type CodeOutput } from '../../shared/theme/codeOutput'
+import { codeCss, codeLayout, NO_OUTPUT, varsCss, withClasses, withSlot, withVars, type CodeOutput } from '../../shared/theme/codeOutput'
 import type { Theme } from '../../shared/theme/theme'
 import { replyTo } from '../plugins/host'
 import { themeCodeHere } from './themeCode'
@@ -72,7 +72,7 @@ export async function heardOfStop() {
   useStore.getState().notify(tr('This theme’s code stopped: what it changed is taken off'), { kind: 'error' })
 }
 
-/** A call of a theme's code: what it changed kept, what plays told. Slots, navigation and actions come in later versions. */
+/** A call of a theme's code: what it changed kept, what plays told. Navigation and actions come in a later version. */
 export async function answerThemeCode(call: PluginCall): Promise<unknown> {
   const args = call.args
   const change = (patch: (output: CodeOutput) => Partial<CodeOutput>) =>
@@ -92,6 +92,9 @@ export async function answerThemeCode(call: PluginCall): Promise<unknown> {
       return null
     case 'theme.layout':
       change(() => ({ layout: codeLayout(args.layout) }))
+      return null
+    case 'theme.slot':
+      change((output) => ({ slots: withSlot(output.slots, args.id, args.parts) }))
       return null
     case 'player.state':
       return nowState()

@@ -3,7 +3,7 @@ import { ArrangePart } from '../../app/ArrangePart'
 import { artistName } from '../../shared/artistName'
 import { pop } from '../../shared/motion'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
@@ -38,9 +38,8 @@ import { volumeWheelRef } from './volume'
 import { Transport } from './Transport'
 import { UpNext } from './UpNext'
 import { AddToPlaylist } from '../library/AddToPlaylist'
-import { LyricsPanel, useNowLyrics } from './LyricsPanel'
+import { LyricsPanel, useSungLine } from './LyricsPanel'
 import { songKey } from './effects'
-import { applyFix, NO_FIX, peekLine } from './lyricsAt'
 import { PageBoundary } from '../../app/PageBoundary'
 import { usePageParts } from '../../shared/ui/usePageParts'
 import { EditorPanel } from '../../app/pages'
@@ -184,15 +183,7 @@ function PanelToggle({ id, label, icon: Icon, active }: { id: PanelId; label: st
 
 /** The mockup's peek at the lyrics: the line being sung (or the first one), or instrumental; none found = nothing. A click opens them. */
 function LyricsPeek() {
-  const now = usePlayer((s) => s.now)
-  const { mine } = useNowLyrics()
-  const song = songKey(now)
-  const fix = useSettings((s) => (song && s.settings.lyricsSync[song]) || NO_FIX)
-  const pos = usePosition(250)
-  const l = mine?.lyrics
-  const synced = useMemo(() => (l?.lines.length ? applyFix(l.lines, fix) : null), [l, fix])
-  // A line shows a moment early, as in the lyrics panel.
-  const line = l ? peekLine(synced ?? [], l.plain, pos + 200) || (l.instrumental ? `♪ ${tr('Instrumental')}` : '') : ''
+  const line = useSungLine()
   if (!line.trim()) return null
   return (
     <button onClick={() => useSettings.getState().update({ lyrics: true, upNext: false, editor: false })} title={tr('Lyrics')} className="-mx-2 flex w-fit max-w-full flex-col gap-1 rounded-md p-2 text-start transition hover:bg-raised">

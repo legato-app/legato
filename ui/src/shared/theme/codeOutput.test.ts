@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { codeCss, codeLayout, varsCss, withClasses, withVars } from './codeOutput'
+import { cleanSlot, codeCss, codeLayout, varsCss, withClasses, withSlot, withVars } from './codeOutput'
 
 const WINDOWS_COVER = 'http://art.localhost/cover%2Fbg-1a2b.png'
 const LINUX_COVER = 'art://localhost/cover%2Fbg-1a2b.png'
@@ -90,5 +90,40 @@ describe('a theme code’s layout', () => {
 
   it('refuses one it can’t draw', () => {
     for (const bad of [{}, { v: 1 }, 'sidebar', { v: 2, regions: { right: ['sidebar'] } }]) expect(() => codeLayout(bad), JSON.stringify(bad)).toThrow()
+  })
+})
+
+describe('a theme code’s parts', () => {
+  it('keep words, what plays and shapes, never a control, a field or a link', () => {
+    const parts = cleanSlot([
+      { type: 'heading', text: 'Now' },
+      { type: 'text', text: 'hello', muted: true },
+      { type: 'button', id: 'b', label: 'Go' },
+      { type: 'input', id: 'i', label: 'Name', value: '' },
+      { type: 'tracks', ids: [1, 2] },
+      { type: 'row', children: [{ type: 'art', size: 9999 }, { type: 'toggle', id: 't', label: 'x' }, { type: 'progress' }] },
+      { type: 'lyrics' },
+      { type: 'shapes', height: 5, ops: [{ op: 'rect', x: 0, y: 0, w: 1, h: 1, color: 'url(x)' }, { op: 'script' }] },
+      'text',
+    ])
+    expect(parts).toEqual([
+      { type: 'heading', text: 'Now' },
+      { type: 'text', text: 'hello', muted: true },
+      { type: 'row', children: [{ type: 'art', size: 320 }, { type: 'progress' }] },
+      { type: 'lyrics' },
+      { type: 'shapes', height: 16, ops: [{ op: 'rect', x: 0, y: 0, w: 1, h: 1, color: 'ink', alpha: 1 }] },
+    ])
+    expect(cleanSlot(Array.from({ length: 300 }, () => ({ type: 'divider' })))).toHaveLength(100)
+  })
+
+  it('are filled by name, replaced, and taken off with none', () => {
+    const filled = withSlot({}, 'now', [{ type: 'lyrics' }])
+    expect(filled).toEqual({ now: [{ type: 'lyrics' }] })
+    expect(withSlot(filled, 'now', null)).toEqual({})
+    expect(withSlot(filled, 'now', [])).toEqual({})
+    for (const name of ['', 'Now', 'a b', 'x'.repeat(33), 3]) expect(() => withSlot({}, name, [])).toThrow()
+    expect(() => withSlot({}, 'now', 'lyrics')).toThrow()
+    const eight = Object.fromEntries(Array.from({ length: 8 }, (_, index) => [`s${index}`, [{ type: 'lyrics' as const }]]))
+    expect(() => withSlot(eight, 'ninth', [{ type: 'lyrics' }])).toThrow()
   })
 })

@@ -3,7 +3,7 @@
  * rules, and the placement written back as a theme's layout. A move the rules refuse returns the same placement. Pure.
  */
 import { moveToSlot } from '../order'
-import { arrangeParts, DEFAULT_LAYOUT, fitSize, headerLayout, HIDEABLE, LAYOUT_API, MOVABLE_COLUMNS, PAGE_PARTS, pagePartIds, PART_GROUPS, placesOf, pluginOf, REGIONS, type HeaderChoice, type Layout, type Pages, type PartedPage, type PartedSurface, type PartsChoice, type Placement, type Region, type SizedSurface, type Surface } from './layout'
+import { arrangeParts, DEFAULT_LAYOUT, fitSize, headerLayout, HIDEABLE, LAYOUT_API, MOVABLE_COLUMNS, PAGE_PARTS, pagePartIds, PART_GROUPS, placesOf, pluginOf, REGIONS, slotOf, type HeaderChoice, type Layout, type Pages, type PartedPage, type PartedSurface, type PartsChoice, type Placement, type Region, type SizedSurface, type Surface } from './layout'
 
 /** `surface` at slot `at` of `region` (a drop slot, the end by default). */
 export function moveSurface(placement: Placement, surface: Surface, region: Region, at = placement.regions[region].length): Placement {
@@ -154,8 +154,8 @@ export type HideTarget = { surface: Surface; part?: undefined } | { owner: PartO
 
 const toggled = <Item>(list: readonly Item[], item: Item) => (list.includes(item) ? list.filter((other) => other !== item) : [...list, item])
 
-/** The logo and plugins' panels never hide: no eye, no key for them. */
-export const neverHides = (surface: Surface) => surface === 'brand' || pluginOf(surface) !== undefined
+/** The logo, plugins' panels and the theme code's parts never hide: no eye, no key for them. */
+export const neverHides = (surface: Surface) => surface === 'brand' || pluginOf(surface) !== undefined || slotOf(surface) !== undefined
 
 /** Whether `surface` can be hidden now: one of the sidebar and the top bar stays (a way around the app). */
 export function canHideSurface(hidden: Surface[], surface: Surface): boolean {

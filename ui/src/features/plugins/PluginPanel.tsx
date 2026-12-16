@@ -37,7 +37,8 @@ function Tracks({ ids }: { ids: number[] }) {
   )
 }
 
-function Node({ plugin, node }: { plugin: string; node: PanelNode }) {
+/** One part of a panel; its controls tell `plugin`. */
+export function Node({ plugin, node }: { plugin: string; node: PanelNode }) {
   switch (node.type) {
     case 'heading':
       return <h3 className="text-[0.875rem] font-semibold">{node.text}</h3>

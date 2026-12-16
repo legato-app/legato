@@ -1,7 +1,7 @@
 /** The surfaces' names, and where one is now, as said to a screen reader. */
 import { isRtl, lang, msg, tr } from '../../shared/i18n/i18n'
 import { hiddenParts, mirroredSide, orderedParts, partGroup, type ArtPlace, type PartOwner } from '../../shared/theme/arrange'
-import { pluginOf, type BuiltinSurface, type HeaderChoice, type Placement, type Region, type SizedSurface, type Surface } from '../../shared/theme/layout'
+import { pluginOf, slotOf, type BuiltinSurface, type HeaderChoice, type Placement, type Region, type SizedSurface, type Surface } from '../../shared/theme/layout'
 import { COLUMN_NAMES } from '../../shared/ui/columnNames'
 
 const NAMES: Record<BuiltinSurface, string> = { brand: msg('Logo'), topbar: msg('Top bar'), sidebar: msg('Sidebar'), sidePanel: msg('Side panel'), playerBar: msg('Player bar') }
@@ -64,6 +64,9 @@ export function whereIsHeader({ pages }: Placement, key: keyof HeaderChoice): st
 
 /** `plugins`: the installed ones, for a plugin's panel. */
 export function surfaceName(surface: Surface, plugins: readonly { id: string; manifest?: { name: string } | null }[]): string {
+  // A theme code's part: the name its code gave it.
+  const slot = slotOf(surface)
+  if (slot !== undefined) return slot
   const plugin = pluginOf(surface)
   if (plugin === undefined) return tr(NAMES[surface as BuiltinSurface])
   return plugins.find((installed) => installed.id === plugin)?.manifest?.name ?? plugin

@@ -40,6 +40,7 @@ const load = {
   coverScreen: () => import('../features/player/CoverScreen').then((m) => ({ default: m.CoverScreen })),
   pipScreen: () => import('../features/player/PipScreen').then((m) => ({ default: m.PipScreen })),
   pluginColumn: unlessCut('pluginColumn', () => import('../features/plugins/PluginColumn').then((m) => ({ default: m.PluginColumn }))),
+  themeSlot: unlessCut('themeSlot', () => import('../features/settings/ThemeSlot').then((m) => ({ default: m.ThemeSlot }))),
   share: () => import('../features/share/ShareDialog').then((m) => ({ default: m.ShareDialog })),
   room: unlessCut('room', () => import('../features/rooms/RoomDialog').then((m) => ({ default: m.RoomDialog }))),
   welcome: () => import('../features/welcome/Welcome').then((m) => ({ default: m.Welcome })),
@@ -109,6 +110,7 @@ export const VizScreen = page(load.vizScreen)
 export const CoverScreen = page(load.coverScreen)
 export const PipScreen = page(load.pipScreen)
 export const PluginColumn = page(load.pluginColumn)
+export const ThemeSlot = page(load.themeSlot)
 export const ShareDialog = page(load.share)
 export const RoomDialog = page(load.room)
 export const Welcome = page(load.welcome)

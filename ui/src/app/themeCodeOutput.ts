@@ -4,6 +4,7 @@
  * classes and CSS pause, and come back at Done.
  */
 import { create } from 'zustand'
+import { useShallow } from 'zustand/react/shallow'
 import type { ClassSurface, CodeOutput } from '../shared/theme/codeOutput'
 import { useArrangeDraft } from './arrangeDraft'
 
@@ -30,6 +31,12 @@ export function useCodeClasses(surface: ClassSurface): string {
   const names = useThemeCode((state) => runningOutput(state)?.classes[surface]?.join(' ') ?? NONE)
   return arranging ? NONE : names
 }
+
+/** The names of the parts the running code filled (`theme.slot`), drawn where a layout names them. */
+export const useCodeSlotNames = () => useThemeCode(useShallow((state) => Object.keys(runningOutput(state)?.slots ?? {})))
+
+/** What one of the running code's parts holds. */
+export const useCodeSlot = (name: string) => useThemeCode((state) => runningOutput(state)?.slots[name])
 
 /** The layout the running code set, in place of the theme's own; none while arranging (the draft is drawn). */
 export const useCodeLayout = () => useThemeCode((state) => runningOutput(state)?.layout ?? null)
