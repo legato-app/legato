@@ -63,6 +63,16 @@ describe('queue of refused videos on repeat all', () => {
     expect(usePlayer.getState().playing).toBe(true)
     expect(notify.mock.calls.map((c) => c[0])).not.toContain(STOPPED)
   })
+
+  it('says a refused song was skipped as a failure, not with the green check', async () => {
+    usePlayer.getState().playTracks([song(5), song(6)], 0)
+    usePlayer.getState().onYoutube({ error: 150 })
+    await settle()
+    const skipped = notify.mock.calls.filter((c) => String(c[0]).endsWith(': skipped'))
+    expect(skipped.length).toBeGreaterThan(0)
+    // Toasts default to `ok` (CheckCircle, green): each skip notice names its kind.
+    expect(skipped.map((c) => c[1]?.kind)).toEqual(skipped.map(() => 'error'))
+  })
 })
 
 describe('a refused video of a song outside the library', () => {
