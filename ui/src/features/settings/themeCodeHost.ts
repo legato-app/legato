@@ -8,8 +8,10 @@ import { codeCss, codeLayout, NO_OUTPUT, varsCss, withClasses, withSlot, withVar
 import type { Theme } from '../../shared/theme/theme'
 import { replyTo } from '../plugins/host'
 import { brandCovered } from './brandCover'
+import { runThemeAction } from './themeCodeActions'
 import { themeCodeHere } from './themeCode'
 import { nowQueue, nowState, startThemeEvents } from './themeCodeEvents'
+import { movePacer, themePageView } from './themePages'
 
 /**
  * The current theme's code, run (plan-v2 "Theme code", slice 4): started in Rust once this PC allowed it, its calls
@@ -39,8 +41,12 @@ const askedPermissions = (theme: Theme | undefined): string[] => {
 /** The run that covered Legato's logo: none of its changes show again until it stops (plan-v2 slice 7). */
 let coveredRun: string | null = null
 
+/** Its moves (pages, actions): once a second at most, counted from its start. */
+const moves = movePacer()
+
 const clear = () => {
   coveredRun = null
+  moves.reset()
   useThemeCode.setState({ running: null, outputs: {} })
 }
 
@@ -79,7 +85,7 @@ export async function heardOfStop() {
   useStore.getState().notify(tr('This theme’s code stopped: what it changed is taken off'), { kind: 'error' })
 }
 
-/** A call of a theme's code: what it changed kept, what plays told. Navigation and actions come in a later version. */
+/** A call of a theme's code: what it changed kept, what plays told, the app moved where it may (slice 8). */
 export async function answerThemeCode(call: PluginCall): Promise<unknown> {
   const args = call.args
   const change = (patch: (output: CodeOutput) => Partial<CodeOutput>) => {
@@ -88,6 +94,11 @@ export async function answerThemeCode(call: PluginCall): Promise<unknown> {
       const output = state.outputs[call.plugin] ?? NO_OUTPUT
       return { outputs: { ...state.outputs, [call.plugin]: { ...output, ...patch(output) } } }
     })
+  }
+  // Not while the user arranges the app, nor faster than once a second.
+  const move = () => {
+    if (useArrangeDraft.getState().draft !== null) throw new Error('The app is being arranged')
+    if (!moves.allow(performance.now())) throw new Error('Once a second at most')
   }
   switch (call.method) {
     case 'theme.style':
@@ -109,6 +120,17 @@ export async function answerThemeCode(call: PluginCall): Promise<unknown> {
       return nowState()
     case 'player.queue':
       return nowQueue()
+    case 'theme.navigate': {
+      const view = themePageView(args.page)
+      if (!view) throw new Error(`A theme can’t open this page: ${String(args.page)}`)
+      move()
+      useStore.getState().go(view)
+      return null
+    }
+    case 'theme.action':
+      move()
+      runThemeAction(args.id)
+      return null
   }
   throw new Error(`${call.method} isn’t in this version of Legato yet`)
 }
