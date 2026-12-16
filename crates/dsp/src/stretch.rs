@@ -306,10 +306,7 @@ mod tests {
     const RATE: u32 = 48_000;
 
     fn sine(freq: f32, secs: f32) -> Vec<f32> {
-        (0..(secs * RATE as f32) as usize).flat_map(|i| {
-            let x = 0.5 * (2.0 * std::f32::consts::PI * freq * i as f32 / RATE as f32).sin();
-            [x, x]
-        }).collect()
+        crate::test_signal::stereo_sine(freq, 0.5, secs, RATE)
     }
 
     /// Whole stream through at fixed rates.
