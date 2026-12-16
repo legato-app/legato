@@ -25,9 +25,33 @@ use tokio::io::{AsyncRead, ReadBuf};
 use tokio::net::TcpStream;
 use tokio::sync::{mpsc, oneshot, watch};
 
-/// The file wire this device says it speaks in its intro (`Intro::files`): a phone can't receive yet (MediaStore, later),
-/// so no device sends to it.
-pub const FILES: u32 = if cfg!(desktop) { 1 } else { 0 };
+/// The file wire this device says it speaks in its intro (`Intro::files`): 1 on a computer; on a phone only when its
+/// receiving folder takes a file (Android 11 on: an app writes its own files in Download; below, nothing is sent to it).
+pub fn files_word() -> u32 {
+    #[cfg(target_os = "android")]
+    {
+        static WRITABLE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        u32::from(*WRITABLE.get_or_init(|| takes_a_file(std::path::Path::new(PHONE_FOLDER))))
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        1
+    }
+}
+
+/// A phone's receiving folder: Download/Legato on its own storage. Download takes any kind of file (the `.legato-part`
+/// too, which Music would refuse), and the phone's scan already reads Download (`musicFolders`, MainActivity.kt).
+#[cfg(target_os = "android")]
+const PHONE_FOLDER: &str = "/storage/emulated/0/Download/Legato";
+
+/// Can a file be made, written and removed in `folder` (made when missing)?
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+fn takes_a_file(folder: &std::path::Path) -> bool {
+    let probe = folder.join(".legato-probe");
+    let written = std::fs::create_dir_all(folder).and_then(|()| std::fs::write(&probe, b"legato"));
+    let removed = std::fs::remove_file(&probe);
+    written.is_ok() && removed.is_ok()
+}
 /// Kept free on the receiving disk besides what is received.
 const MARGIN: u64 = 256 << 20;
 /// The user's answer: a little less than the exchange waits (`filesxfer::Settings::decision_wait`).
@@ -351,18 +375,26 @@ pub async fn files_cancel(app: AppHandle, sending: bool) -> CmdResult<()> {
 
 /// The folder the user picked for received files (`receivedFolder`, Settings › Accounts › Local files): an absolute path
 /// only, anything else is no choice.
+#[cfg_attr(target_os = "android", allow(dead_code))]
 fn picked_folder(ui: Option<&serde_json::Value>) -> Option<PathBuf> {
     let picked = PathBuf::from(ui?.get("receivedFolder")?.as_str()?);
     picked.is_absolute().then_some(picked)
 }
 
 /// The folder received files land in: the one picked, else `Music/Legato`.
+#[cfg(not(target_os = "android"))]
 fn receiving_folder(app: &AppHandle) -> CmdResult<PathBuf> {
     let ui = app.state::<AppState>().lib().setting("ui").ok().flatten();
     if let Some(picked) = picked_folder(ui.as_ref()) {
         return Ok(picked);
     }
     Ok(app.path().audio_dir().map_err(err)?.join(FOLDER))
+}
+
+/// On a phone, always Download/Legato.
+#[cfg(target_os = "android")]
+fn receiving_folder(_app: &AppHandle) -> CmdResult<PathBuf> {
+    Ok(PathBuf::from(PHONE_FOLDER))
 }
 
 /// Where received files land when no folder is picked, for Settings.
@@ -424,8 +456,10 @@ fn open_receiving(app: &AppHandle, folder: &std::path::Path) -> anyhow::Result<(
 async fn watch_received(app: &AppHandle, folder: &std::path::Path) {
     let state = app.state::<AppState>();
     let mut folders = crate::library_cmd::folders(&state.lib());
+    // Inside a watched folder already (a phone's Download): scanned again, not added twice.
+    let watched = folders.iter().any(|watched| folder.starts_with(watched));
     let folder = folder.display().to_string();
-    let result = if folders.contains(&folder) {
+    let result = if watched {
         crate::library_cmd::rescan_local(state).await
     } else {
         folders.push(folder);
@@ -438,7 +472,7 @@ async fn watch_received(app: &AppHandle, folder: &std::path::Path) {
 
 /// A connection with `Hello::Files` from a trusted device (`devices::answer`): a session's control, or one of its flows.
 pub async fn accepted(app: &AppHandle, incoming: Incoming, me_id: &str, key: &[u8; 32]) {
-    if FILES == 0 {
+    if files_word() == 0 {
         return incoming.refuse().await;
     }
     let listing = filesnet::interfaces;
@@ -527,6 +561,17 @@ mod tests {
         assert_eq!(picked_folder(ui(serde_json::json!("relative/here")).as_ref()), None);
         assert_eq!(picked_folder(ui(serde_json::json!(3)).as_ref()), None);
         assert_eq!(picked_folder(None), None);
+    }
+
+    #[test]
+    fn a_folder_that_takes_a_file_is_made_and_left_clean() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("Download/Legato");
+        assert!(takes_a_file(&folder));
+        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);
+        let blocked = dir.path().join("file");
+        std::fs::write(&blocked, b"x").unwrap();
+        assert!(!takes_a_file(&blocked.join("Legato")));
     }
 
     #[test]

@@ -246,7 +246,8 @@ batch: the five lines down to "Back in the app"; the others after it.
       local network. Never a platform's audio: only files the user's own scan found.
       Picked half built 2026-12-16 (`docs/file-send.md`; PRs into `platforms`), not tried for real: no two real devices,
       the Windows interface kinds compiled by CI only. The receiving folder is a setting (`receivedFolder`, this PC
-      only). Left: Android's receiving side.
+      only). A phone receives into Download/Legato (Android 11 on, a probe
+      file first), never tried on a phone.
 - [x] `M` PRIORITY: a local file named "Channel - Artist - Title" doesn't link to the song already in a playlist (the owner,
       2026-11-30, seen on the phone: the library's YouTube song kept playing from YouTube, the file beside it unlinked).
       Probable cause, tags not read: the name's three parts. `local::from_name` splits at the
@@ -359,6 +360,7 @@ batch: the five lines down to "Back in the app"; the others after it.
         welcome's link card subtitle. Settings are left to their own rework.
   - [x] 2026-12-16, Home, History, Stats: Home's sections lose their line (Customize Home keeps them; New from your
         artists keeps its MusicBrainz line); History and Your stats lose "From what you played in Legato".
+  - [x] 2026-12-16, Up next's Auto-DJ bar and a playlist's Songs that fit keep their title only.
 - [x] `M` A password on a shared playlist. `core` has Argon2id and ChaCha20-Poly1305 (`syncmode.rs`). A new version of
       the `LG1` format (`share.rs`); an older app says to update. Say plainly: no server, so a weak password can be
       guessed and a link can't be withdrawn. The website's link page to check.
@@ -788,11 +790,21 @@ Where a line says "reading", the owner hasn't confirmed it.
       a box (a song plays at once, nothing to confirm); no picture in the note. Untried for real.
       2026-11-13 (lot 25): the profile counts only while the keychain still holds the sign-in (`discord_login::current`: links and Settings use it, a stale one is forgotten on the way; `standing` tested).
       2026-11-13 (lot 29): Settings › Accounts shows the account as a profile card (`DiscordAccount.tsx`: the banner, else the `accent_color`, the round avatar over it, the name, Sign out; no avatar: the initial). `users/@me` also gives `avatar`, `banner`, `accent_color`; `DiscordCard` (never in a link: `Profile` is unchanged, still unverified, no e-mail) keeps the two cdn.discordapp.com addresses, built in Rust from the id and a checked hash, shown through the `art` scheme (`art.rs`: only `/avatars/` and `/banners/` on that host). Settings › Privacy has a Discord reason (discord.com, discordapp.com), the website's privacy row says it. Untried for real: a signed-in account (animated avatars show their still PNG), the card in RTL and in the dark theme on screen.
-- [ ] `L` Settings reorganised (the owner, 2026-11-13: "messy").
+- [x] `L` Settings reorganised (the owner, 2026-11-13: "messy"). Done 2026-12-16, `docs/settings.md`; never seen in the app.
       - [x] `M` The remaining JSX moved into one component per group (optional).
         - Brief: split `SettingsView.tsx` into one section component per group, one commit per group, no text or id change; the catalog, search and desktop-only tests stay green.
         - 2026-12-05: done as pure moves, a file for each page or family of groups (General, look, playback and its
           neighbours, sound, alarm, Ad blocker, Privacy), the group and row components in `SettingsRows.tsx`.
+      - Design: `docs/settings.md` (2026-12-16, decided alone). Slices: 1 a Player page (the player's look, the visualizer
+        out of Sound processing, immersive, Hi-Fi extras), Screen to Devices; 2 Shield folded into Privacy; 3 the
+        descriptions of General and Playback shortened ("less text"); 4 the other pages' descriptions.
+      - [x] Slice 1 done 2026-12-16 (tests only, never seen in the app).
+      - [x] Slice 2 done 2026-12-16: Shield's switch, count and note at the top of Privacy; a saved `shield` screen opens Privacy.
+      - [x] Slice 3 done 2026-12-16: ten descriptions that said the title again removed from General and Playback (open at
+        startup, picture-in-picture, reopen, resume, open on, notification place, volume per source and per output,
+        gapless albums), their keys out of the 19 languages. Privacy notes, warnings and conditions kept.
+      - [x] Slice 4 done 2026-12-16: seven more on the other pages (immersive player, background motion, flowing
+        background, source icon, volume control, sidebar counts, pause on unplug). Settings reorganised: all slices done.
 - [x] `L` Right-click menus customised (the owner, 2026-11-13: "it fills the screen").
       - [x] `M` Every other menu wired (its items in `MENU_ITEMS`, `shaped(kind, …)`), then the customising screen (per kind: tick, reorder, Reset).
         Done 2026-11-18 (lot 59) for the long ones: the visualizer's menu is its own kind `visualizer` (11 items, none `detail`, so Standard shows what it always did) and a catalog result's menu (Add music) is the songs' (`track`, with `addToLibrary` added) so the preset and the customising screen reach both; Album and artist keep using the songs' menu. Decided alone (2026-11-18): the karaoke, cover, picture-in-picture, Live Editor, version, preset, add-on and plugin menus stay as built (3 to 7 items each, mostly the way out of their screen: a hidden "Leave" would be a trap), easiest to wire later with the same two lines. Tested by `menuItems.test.ts`; never seen in the app.
@@ -2013,6 +2025,18 @@ colours, mirror, reflection.
     folder picked or scanned). Local files' first read now swallows a failure, as the two cards' did.
   - [x] 15. The listen rule (`stats.ts`, now also the week's) and the recap's monospaced font written once (2026-12-05;
     7 lines out, 4 in; tests only, no recap picture drawn).
+  - Audit 2026-12-16, after theme code and Adaptive Sound's head start (jscpd over `ui/src`, `crates`, `src-tauri/src`:
+    0.56 % of lines repeated, most of it in tables and tests). Taken:
+  - [x] 16. `setPlaying(on)` on the player store: "play / pause unless it already does" written 10 times (plugins,
+    theme code, Stop, voice, the story's sound, Music Detector, count-in, Next on the last song) (2026-12-16; tests only).
+  - [x] 17. `music_player::decode_file`: the key, tempo, silence and loudness scans opened a file the same way
+    (2026-12-16; tests only).
+  - [x] 18. `music_dsp::test_signal` (a stereo sine, rms) for the chain's, the processor's and the stretch's tests
+    (2026-12-16).
+  - [x] 19. `src-tauri/src/update_saved.rs`: the PC's and the phone's updaters kept the same record (`Installed`, the
+    settings key, `now`, `saved`, `save`) twice (2026-12-16; 60 lines out, 40 in; the phone side built by CI only).
+  - Not looked at yet (outside theme code and sound): `ArrangeHeader.tsx` / `ArrangeParts.tsx` (36 lines alike),
+    `apple.js` / `spotify.js` (injected page scripts, 19 lines alike).
 
 Today: every green push to master is a Beta prerelease (479 commits so far, check 5-11 min then release 10-16 min) and
 Stable goes out by hand (`promote`); the smoke test runs on every push; `src-tauri/src/lib.rs` 2149 lines; CLAUDE.md
@@ -2296,7 +2320,9 @@ video ahead, no Spotify previews, Android as the APK with its own updates (no Pl
       2026-12-05: removing a song by hand forgets both (`forgetSongs`, `mergedSongs.ts`). Left: songs a sync or a rescan
       removes (`remove_track`, from Rust) keep their entries.
 - [ ] `S` For the owner to choose: songs Shuffle draws go first, as one block, ahead of what is left past the 30 replaced, not mixed with it (`shuffleRedraw.ts:37`).
-- [ ] `S` Exportify guide: two columns may leave its pictures too small on a phone, look at 375 px (`ExportifyGuide.tsx:11`).
+- [x] `S` Exportify guide: two columns may leave its pictures too small on a phone, look at 375 px (`ExportifyGuide.tsx:11`).
+      Done 2026-12-16: they were (the phone a third of its column); on a phone the picture is the phone's own box, about
+      three times bigger, two columns kept. Seen in the site's demo at 375 px, not on a phone.
 - [x] `S` Share with a password, on a real phone: one key derivation per pause in typing (`SharePanel.tsx:94`); the keyboard may learn the password typed in clear (`SharePanel.tsx:148`).
       Done 2026-12-16: one derivation at a time, the letters typed meanwhile sealed once it ends, the last only
       (`latestOnly.ts`); a password field (no suggestions, no learning) with the letters shown in clear under it. Not

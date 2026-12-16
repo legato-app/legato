@@ -147,6 +147,8 @@ interface PlayerState {
   applyVolume: (force?: boolean) => void
   playFiles: (paths: string[]) => void
   toggle: () => void
+  /** Plays (true) or pauses (false), with the usual fade; nothing when it already does. */
+  setPlaying: (on: boolean) => void
   /** Pause at once, no fade (headphones unplugged: not a moment out of the speakers). */
   pauseNow: () => void
   /** Sleep timer: volume down over `ms`, then pause (volume back for next time). */
@@ -934,6 +936,10 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     ramp((t) => t, fade.pause)
   },
 
+  setPlaying(on) {
+    if (get().playing !== on) get().toggle()
+  },
+
   pauseNow() {
     const { now, playing } = get()
     if (!now || !playing) return
@@ -1000,7 +1006,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       if (auto) return void set({ playing: false })
       // Next on the last song (Repeat off): it stops and waits at its start, like Stop. It used to only mark itself
       // paused while the sound went on.
-      if (get().playing) get().toggle()
+      get().setPlaying(false)
       // A radio station is live: no start to go back to (the engine refuses the seek with an error).
       if (!list[index]?.ids.server?.startsWith('radio:')) get().seek(0)
     }

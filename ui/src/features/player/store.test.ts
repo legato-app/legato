@@ -755,3 +755,16 @@ describe('a long video split by its chapters', () => {
     expect(titles()).toEqual(['Intro', 'First track', 'Second track', 'Song 51'])
   })
 })
+
+describe('setPlaying', () => {
+  it('turns play or pause only when it isn’t so already', () => {
+    const toggle = vi.fn()
+    const was = usePlayer.getState().toggle
+    usePlayer.setState({ playing: true, toggle })
+    usePlayer.getState().setPlaying(true)
+    expect(toggle).not.toHaveBeenCalled()
+    usePlayer.getState().setPlaying(false)
+    expect(toggle).toHaveBeenCalledTimes(1)
+    usePlayer.setState({ playing: false, toggle: was })
+  })
+})

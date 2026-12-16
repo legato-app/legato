@@ -10,7 +10,7 @@ import { msg, tr } from '../../shared/i18n/i18n'
 import { canKeepAwake } from '../../shared/awake'
 import { offered } from '../../shared/liteCuts'
 import { Group, Row } from './SettingsRows'
-import { SoundGroup } from './SoundGroup'
+import { SoundGroup, VisualizerGroup } from './SoundGroup'
 import { AlarmGroup } from './AlarmGroup'
 
 const freshLabels: Record<number, string> = { 0: msg('No wait'), 1: msg('A day'), 7: msg('A week'), 30: msg('A month') }
@@ -30,7 +30,7 @@ export function PlaybackSection() {
           <Row label={msg('Advanced fade')} sub={s.fade.advanced ? tr('Your own lengths and shapes, below') : tr('Off: {fade}', { fade: s.crossfade ? tr('{n} s each way, S-curve', { n: s.crossfade }) : tr('no fade') })}>
             <Toggle label={tr('Advanced fade')} checked={s.fade.advanced} onChange={(advanced) => update({ fade: { ...s.fade, advanced } })} />
           </Row>
-          <Row setting="gaplessAlbums" label={msg('No fade within an album')} sub={tr('Songs of one album that follow each other play on without a fade: a live or continuous album never dips')} toggle />
+          <Row setting="gaplessAlbums" label={msg('No fade within an album')} toggle />
           <Row setting="earlyEnds" label={msg('Early endings')} sub={tr('YouTube videos whose song ends early (silence, an end screen): the fade and the next song start where the song ends. Learned as they play')} toggle />
           <Row setting="skipSilence" label={msg('Skip silence')} sub={tr('Songs start on the music and end where it ends, when they open or close with more than a moment of silence. Off by default: some silences are meant (hidden tracks, gapless albums)')} toggle />
           <Row setting="skipNonMusic" label={msg('Skip non-music parts')} sub={tr('Intros, skits and talking in music videos are skipped, from SponsorBlock’s community marks. For each YouTube video, 4 characters of its id’s hash go to sponsor.ajay.app, never the id. Off by default')} toggle />
@@ -59,8 +59,8 @@ export function PlaybackSection() {
       <Group title={msg('Volume and output')}>
         <div className="rounded-xl border border-line bg-raised">
           <Row setting="eqPerDevice" label={msg('Equalizer per output device')} sub={tr('Adds Equalizer for this output to the player\'s menu: one preset per output device, applied while it is in use (remembered on this PC)')} toggle />
-          <Row setting="volumePerSource" label={msg('Volume per source')} sub={tr('Each source remembers the volume you last set on it: files and YouTube need no turn of the knob when the queue switches source')} toggle />
-          <Row setting="volumePerDevice" label={msg('Volume per output device')} sub={tr('Each output device picked in the player menu remembers the volume you last set on it and gets it back when you switch to it')} toggle />
+          <Row setting="volumePerSource" label={msg('Volume per source')} toggle />
+          <Row setting="volumePerDevice" label={msg('Volume per output device')} toggle />
         </div>
       </Group>
       <Group title={msg('Song details')}>
@@ -105,7 +105,7 @@ export function PlaybackSection() {
       <AlarmGroup />
       <Group title={msg('Headphones and calls')}>
         <div className="rounded-xl border border-line bg-raised">
-          <Row setting="pauseOnUnplug" label={msg('Pause when headphones disconnect')} sub={tr('Headphones unplugged, a Bluetooth headset or speaker turned off: the music pauses instead of going on through the speakers')} toggle />
+          <Row setting="pauseOnUnplug" label={msg('Pause when headphones disconnect')} toggle />
           <Row setting="pauseOnCall" label={msg('Pause during calls')} sub={tr('A Teams or Skype call starts: the music pauses, and plays on when the call ends. Off: Windows lowers it, as set in its sound settings')} toggle />
         </div>
       </Group>
@@ -132,6 +132,7 @@ export function PlaybackSection() {
         </div>
       </Group>
       <SoundGroup />
+      <VisualizerGroup />
       <Group title={msg('YouTube videos')}>
         <div className="rounded-xl border border-line bg-raised">
           <Row setting="subtitles" label={msg('Subtitles on videos')} sub={tr('Off: hidden even when your Google account shows them')} toggle />

@@ -34,6 +34,6 @@ export async function countInPlay(known?: number) {
     void ctx.close()
     // Another song, or the player started by hand meanwhile: nothing to start.
     const now = usePlayer.getState()
-    if (songKey(now.now) === song && !now.playing) now.toggle()
+    if (songKey(now.now) === song) now.setPlaying(true)
   }, (start + 0.1) * 1000)
 }

@@ -129,6 +129,7 @@ mod tray;
 mod unplug;
 #[cfg_attr(mobile, path = "mobile/update.rs")]
 mod update;
+mod update_saved;
 mod window_bg;
 #[cfg_attr(mobile, path = "mobile/window_place.rs")]
 mod window_place;

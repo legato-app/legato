@@ -22,7 +22,7 @@ export async function runVoice(cmd: VoiceCommand, said: string) {
       p.step(-1)
       return done(tr('Previous track'))
     case 'pause':
-      if (p.playing) p.toggle()
+      p.setPlaying(false)
       return done(tr('Pause'))
     case 'play':
       if (!p.playing && p.now) p.toggle()

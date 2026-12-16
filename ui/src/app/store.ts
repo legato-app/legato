@@ -14,7 +14,7 @@ import { pushView } from './navHistory'
 import { rememberScroll, restoreScroll } from './scrollMemory'
 import { fold, oneLiked, ownLiked, shownIds, youtubeLiked, type Lists } from '../features/library/likedMusic'
 
-export type SettingsSection = 'general' | 'playback' | 'appearance' | 'features' | 'devices' | 'library' | 'sources' | 'sync' | 'shield' | 'privacy' | 'shortcuts' | 'about'
+export type SettingsSection = 'general' | 'playback' | 'appearance' | 'player' | 'features' | 'devices' | 'library' | 'sources' | 'sync' | 'privacy' | 'shortcuts' | 'about'
 
 export type View =
   | { name: 'home' }

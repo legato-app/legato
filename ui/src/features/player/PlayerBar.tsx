@@ -16,7 +16,7 @@ import { Transport } from './Transport'
 import { RoomFloats, RoomPill } from '../rooms/RoomPill'
 import { onMenu, openMenu, type MenuEntry } from '../../shared/ui/ContextMenu'
 import { SleepButton } from './SleepButton'
-import { playerMenu } from '../menus'
+import { playerMenu } from '../menusLater'
 import { trackArt } from '../../shared/art'
 import { Cover } from '../../shared/ui/Cover'
 import { ArtistLink } from './ArtistLink'
@@ -412,9 +412,9 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
   const actionParts = arrangeParts(choice, PART_GROUPS.playerBar[2])
   // The bar's menu: what the theme hid first, then the player's own. Right-click keeps the play controls; More, beside
   // them, has them only if the bar lost them. Nothing playing: the app's menu alone.
-  const barEntries = (controls: boolean): MenuEntry[] => {
+  const barEntries = async (controls: boolean): Promise<MenuEntry[]> => {
     const missing = now ? hiddenPartEntries(actionParts, away, controls) : []
-    return [...missing, ...(missing.length ? ['-' as const] : []), ...playerMenu({ controls })]
+    return [...missing, ...(missing.length ? ['-' as const] : []), ...(await playerMenu({ controls }))]
   }
   const center: Record<string, ReactNode> = {
     transport: <Transport />,

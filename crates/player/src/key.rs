@@ -5,8 +5,6 @@
 //! get no answer rather than a wrong one.
 
 use anyhow::Result;
-use rodio::{Decoder, Source};
-use std::fs::File;
 use std::path::Path;
 
 /// Audio looked at (seconds), after the first few: an intro is often bare.
@@ -110,8 +108,7 @@ pub fn estimate(samples: impl Iterator<Item = f32>, channels: usize, rate: u32) 
 
 /// The key of a file on disk (its first seconds are decoded).
 pub fn detect(path: &Path) -> Result<Option<String>> {
-    let src = Decoder::try_from(File::open(path)?)?;
-    let (channels, rate) = (src.channels().get() as usize, src.sample_rate().get());
+    let (src, channels, rate) = crate::decode_file(path)?;
     Ok(estimate(src, channels, rate))
 }
 
