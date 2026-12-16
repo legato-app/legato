@@ -1469,7 +1469,6 @@ const he: Record<string, string> = {
   '{h} h {m} min': '{h} שע׳ {m} דק׳',
   '{n} h': '{n} שע׳',
   'Your stats': 'הסטטיסטיקות שלכם',
-  'From what you played in Legato': 'ממה שניגנתם ב-Legato',
   'Period': 'תקופה',
   '4 weeks': '4 שבועות',
   '6 months': '6 חודשים',
@@ -2826,6 +2825,26 @@ const he: Record<string, string> = {
   'This theme’s code arranges the app too: its arrangement comes back after Done': 'גם הקוד של ערכת הנושא הזו מסדר את האפליקציה: הסידור שלו חוזר אחרי „סיום”',
   'This theme’s code stopped: what it changed is taken off': 'הקוד של ערכת הנושא הזו נעצר: מה שהוא שינה הוסר',
   'This theme’s code covered Legato’s logo: its changes are taken off': 'הקוד של ערכת הנושא הזו כיסה את הלוגו של Legato: השינויים שלו הוסרו',
+
+  // Send files to a device
+  'Send to a device': 'שליחה למכשיר',
+  'Waiting for {device} to say yes…': 'ממתין לאישור של {device}…',
+  'Sending to {device}: {done} of {total}': 'שולח אל {device}: {done} מתוך {total}',
+  'Receiving from {device}: {done} of {total}': 'מקבל מ-{device}: {done} מתוך {total}',
+  'Sent to {device}: {songs}': 'נשלח אל {device}: {songs}',
+  'Received from {device}: {songs}': 'התקבל מ-{device}: {songs}',
+  '{device} said no': '{device} סירב',
+  'Not enough room on {device}': 'אין מספיק מקום ב-{device}',
+  'Not enough room on this device': 'אין מספיק מקום במכשיר הזה',
+  '{device} is busy with another transfer': '{device} עסוק בהעברה אחרת',
+  'Transfer stopped': 'ההעברה נעצרה',
+  'The transfer stopped before the end': 'ההעברה נעצרה לפני הסוף',
+  '{n} song has no file here and stays behind': 'לשיר {n} אין קובץ כאן והוא נשאר מאחור',
+  '{n} songs have no file here and stay behind': 'ל-{n} שירים אין קובץ כאן והם נשארים מאחור',
+  '{size}, into {folder}': '{size}, אל {folder}',
+  '{left} will be left': 'יישארו {left}',
+  '{device} wants to send you {songs}': '{device} רוצה לשלוח לך {songs}',
+  'Receive': 'קבלה',
 }
 
 export default he

@@ -1512,7 +1512,6 @@ const uk: Record<string, string> = {
   '{h} h {m} min': '{h} год {m} хв',
   '{n} h': '{n} год',
   'Your stats': 'Твоя статистика',
-  'From what you played in Legato': 'За тим, що ви слухали в Legato',
   'Period': 'Період',
   '4 weeks': '4 тижні',
   '6 months': '6 місяців',
@@ -2885,6 +2884,26 @@ const uk: Record<string, string> = {
   'This theme’s code arranges the app too: its arrangement comes back after Done': 'Код цієї теми теж розставляє частини застосунку: його розташування повернеться після «Готово»',
   'This theme’s code stopped: what it changed is taken off': 'Код цієї теми зупинився: усе, що він змінив, прибрано',
   'This theme’s code covered Legato’s logo: its changes are taken off': 'Код цієї теми закрив логотип Legato: його зміни прибрано',
+
+  // Send files to a device
+  'Send to a device': 'Надіслати на пристрій',
+  'Waiting for {device} to say yes…': 'Чекаємо згоди {device}…',
+  'Sending to {device}: {done} of {total}': 'Надсилання на {device}: {done} з {total}',
+  'Receiving from {device}: {done} of {total}': 'Отримання з {device}: {done} з {total}',
+  'Sent to {device}: {songs}': 'Надіслано на {device}: {songs}',
+  'Received from {device}: {songs}': 'Отримано з {device}: {songs}',
+  '{device} said no': '{device} відмовився',
+  'Not enough room on {device}': 'Недостатньо місця на {device}',
+  'Not enough room on this device': 'Недостатньо місця на цьому пристрої',
+  '{device} is busy with another transfer': '{device} зайнятий іншою передачею',
+  'Transfer stopped': 'Передачу зупинено',
+  'The transfer stopped before the end': 'Передача зупинилася до кінця',
+  '{n} song has no file here and stays behind': 'У {n} пісні немає файлу тут, вона залишається',
+  '{n} songs have no file here and stay behind': 'У {n} пісень немає файлу тут, вони залишаються',
+  '{size}, into {folder}': '{size}, у {folder}',
+  '{left} will be left': 'Залишиться {left}',
+  '{device} wants to send you {songs}': '{device} хоче надіслати вам {songs}',
+  'Receive': 'Отримати',
 }
 
 export default uk

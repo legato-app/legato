@@ -17,6 +17,14 @@ describe('validScreen', () => {
     expect(validScreen('x', [])).toBeNull()
   })
 
+  it('the Search page comes back with its words, never with a link nor empty', () => {
+    expect(validScreen({ view: { name: 'search' }, search: 'daft punk' }, [])).toEqual({ view: { name: 'search' }, full: false, search: 'daft punk' })
+    expect(validScreen({ view: { name: 'search' } }, [])).toBeNull()
+    expect(validScreen({ view: { name: 'search' }, search: '  ' }, [])).toBeNull()
+    expect(validScreen({ view: { name: 'search' }, search: 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M' }, [])).toBeNull()
+    expect(validScreen({ view: { name: 'search' }, search: 'https://youtu.be/dQw4w9WgXcQ' }, [])).toBeNull()
+  })
+
   it('settings reopen on the section only', () => {
     expect(validScreen({ view: { name: 'settings', section: 'sync', focus: 'Theme', wizard: 'spotify' } }, [])?.view).toEqual({ name: 'settings', section: 'sync' })
     // Sections gone since: where their settings went.
@@ -76,6 +84,8 @@ describe('the stored screen', () => {
       const stored = JSON.parse(kept.get('screen')!)
       expect(stored.view).toEqual({ name: 'songs' })
       expect(stored.scroll).toContainEqual(['{"name":"songs"}', 900])
+      useStore.getState().searchFor('daft punk')
+      expect(JSON.parse(kept.get('screen')!)).toMatchObject({ view: { name: 'search' }, search: 'daft punk' })
     } finally {
       stop()
       vi.unstubAllGlobals()

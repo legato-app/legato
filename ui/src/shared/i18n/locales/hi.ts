@@ -1512,7 +1512,6 @@ const hi: Record<string, string> = {
   '{h} h {m} min': '{h} घंटे {m} मिनट',
   '{n} h': '{n} घंटे',
   'Your stats': 'आपके आंकड़े',
-  'From what you played in Legato': 'Legato में आपने जो चलाया उससे',
   'Period': 'अवधि',
   '4 weeks': '4 हफ़्ते',
   '6 months': '6 महीने',
@@ -2885,6 +2884,26 @@ const hi: Record<string, string> = {
   'This theme’s code arranges the app too: its arrangement comes back after Done': 'इस थीम का कोड भी ऐप को व्यवस्थित करता है: “हो गया” के बाद उसकी व्यवस्था लौट आती है',
   'This theme’s code stopped: what it changed is taken off': 'इस थीम का कोड रुक गया: उसने जो बदला था वह हटा दिया गया',
   'This theme’s code covered Legato’s logo: its changes are taken off': 'इस थीम के कोड ने Legato का लोगो ढक दिया: उसके बदलाव हटा दिए गए',
+
+  // Send files to a device
+  'Send to a device': 'किसी डिवाइस पर भेजें',
+  'Waiting for {device} to say yes…': '{device} की हाँ का इंतज़ार…',
+  'Sending to {device}: {done} of {total}': '{device} को भेजा जा रहा है: {total} में से {done}',
+  'Receiving from {device}: {done} of {total}': '{device} से प्राप्त हो रहा है: {total} में से {done}',
+  'Sent to {device}: {songs}': '{device} को भेजा गया: {songs}',
+  'Received from {device}: {songs}': '{device} से प्राप्त: {songs}',
+  '{device} said no': '{device} ने मना कर दिया',
+  'Not enough room on {device}': '{device} पर पर्याप्त जगह नहीं है',
+  'Not enough room on this device': 'इस डिवाइस पर पर्याप्त जगह नहीं है',
+  '{device} is busy with another transfer': '{device} किसी दूसरे ट्रांसफ़र में व्यस्त है',
+  'Transfer stopped': 'ट्रांसफ़र रोका गया',
+  'The transfer stopped before the end': 'ट्रांसफ़र पूरा होने से पहले रुक गया',
+  '{n} song has no file here and stays behind': '{n} गाने की यहाँ कोई फ़ाइल नहीं है, वह पीछे रह जाता है',
+  '{n} songs have no file here and stay behind': '{n} गानों की यहाँ कोई फ़ाइल नहीं है, वे पीछे रह जाते हैं',
+  '{size}, into {folder}': '{size}, {folder} में',
+  '{left} will be left': '{left} बचेगा',
+  '{device} wants to send you {songs}': '{device} आपको {songs} भेजना चाहता है',
+  'Receive': 'प्राप्त करें',
 }
 
 export default hi

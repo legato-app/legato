@@ -1512,7 +1512,6 @@ const pl: Record<string, string> = {
   '{h} h {m} min': '{h} godz. {m} min',
   '{n} h': '{n} godz.',
   'Your stats': 'Twoje statystyki',
-  'From what you played in Legato': 'Na podstawie tego, co grało w Legato',
   'Period': 'Okres',
   '4 weeks': '4 tygodnie',
   '6 months': '6 miesięcy',
@@ -2885,6 +2884,26 @@ const pl: Record<string, string> = {
   'This theme’s code arranges the app too: its arrangement comes back after Done': 'Kod tego motywu też układa aplikację: jego układ wraca po „Gotowe”',
   'This theme’s code stopped: what it changed is taken off': 'Kod tego motywu się zatrzymał: to, co zmienił, zostało cofnięte',
   'This theme’s code covered Legato’s logo: its changes are taken off': 'Kod tego motywu zasłonił logo Legato: jego zmiany zostały cofnięte',
+
+  // Send files to a device
+  'Send to a device': 'Wyślij na urządzenie',
+  'Waiting for {device} to say yes…': 'Czekanie na zgodę {device}…',
+  'Sending to {device}: {done} of {total}': 'Wysyłanie do {device}: {done} z {total}',
+  'Receiving from {device}: {done} of {total}': 'Odbieranie z {device}: {done} z {total}',
+  'Sent to {device}: {songs}': 'Wysłano do {device}: {songs}',
+  'Received from {device}: {songs}': 'Odebrano z {device}: {songs}',
+  '{device} said no': '{device} odmówiło',
+  'Not enough room on {device}': 'Za mało miejsca na {device}',
+  'Not enough room on this device': 'Za mało miejsca na tym urządzeniu',
+  '{device} is busy with another transfer': '{device} jest zajęte innym przesyłaniem',
+  'Transfer stopped': 'Przesyłanie zatrzymane',
+  'The transfer stopped before the end': 'Przesyłanie zatrzymało się przed końcem',
+  '{n} song has no file here and stays behind': '{n} utwór nie ma tu pliku i zostaje',
+  '{n} songs have no file here and stay behind': '{n} utworów nie ma tu pliku i zostaje',
+  '{size}, into {folder}': '{size}, do {folder}',
+  '{left} will be left': 'Zostanie {left}',
+  '{device} wants to send you {songs}': '{device} chce wysłać Ci {songs}',
+  'Receive': 'Odbierz',
 }
 
 export default pl

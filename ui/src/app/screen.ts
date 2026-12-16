@@ -3,30 +3,39 @@ import { MAX_BACK } from './navHistory'
 import { useStore, type View } from './store'
 import { readStored, writeStored } from '../shared/stored'
 import { onScreen } from '../shared/screen'
+import { linkKind, songLink } from '../features/welcome/firstRun'
 import { rememberScroll, restoreScroll, scrollEntries, seedScroll } from './scrollMemory'
 
 /** Where the app was: screen, Now Playing open, and (kept beside them) the Back stack and the pages' scroll. Per device (window state), localStorage. */
 interface Screen {
   view: View
   full: boolean
+  /** The Search page's words, when it was shown: asked again as it comes back (docs/comeback.md). */
+  search?: string
 }
+
+/** Words typed, not a link: a link pasted in the bar imports or adds, which coming back must never do again. */
+export const plainWords = (text: string | undefined): text is string => !!text?.trim() && linkKind(text) === null && !songLink(text)
 
 const KEY = 'screen'
 
 // Read once at import, before anything saves: the start screen applied on settings load used to overwrite it.
 const atLaunch: unknown = readStored<unknown>(KEY, null)
-const VIEWS = ['home', 'add', 'addons', 'mixes', 'mix', 'radio', 'podcasts', 'tv', 'books', 'stats', 'history', 'smart', 'notFound', 'health', 'songs', 'albums', 'album', 'artists', 'artist', 'playlist', 'settings'] as const
+const VIEWS = ['home', 'add', 'search', 'addons', 'mixes', 'mix', 'radio', 'podcasts', 'tv', 'books', 'stats', 'history', 'smart', 'notFound', 'health', 'songs', 'albums', 'album', 'artists', 'artist', 'playlist', 'settings'] as const
 
 /** Stored screen → view still valid today (playlist deleted since: no). */
 export function validScreen(raw: unknown, playlistIds: number[]): Screen | null {
   if (!raw || typeof raw !== 'object') return null
-  const r = raw as { view?: Record<string, unknown>; full?: unknown }
+  const r = raw as { view?: Record<string, unknown>; full?: unknown; search?: unknown }
   const v = r.view
   if (!v || !VIEWS.includes(v.name as (typeof VIEWS)[number])) return null
   if (v.name === 'playlist' && !playlistIds.includes(v.id as number)) return null
   if (v.name === 'mix' && typeof v.id !== 'string') return null
   if ((v.name === 'album' || v.name === 'artist') && typeof v.artist !== 'string') return null
   if (v.name === 'settings' && typeof v.section !== 'string') return null
+  // The Search page with nothing to ask again (an older version's screen, a link): not worth reopening empty.
+  const search = typeof r.search === 'string' ? r.search : undefined
+  if (v.name === 'search') return plainWords(search) ? { view: { name: 'search' }, full: r.full === true, search } : null
   // Search highlight (and an older version's Spotify wizard): not worth reopening.
   // Themes merged into Appearance (2026-10-21); Advanced split into General and Playback (2026-10-22); Shield into Privacy
   // (2026-12-16).
@@ -58,7 +67,8 @@ export function restoreScreen() {
   const saved = validScreen(atLaunch, useStore.getState().playlists.map((p) => p.id))
   if (!saved) return
   seedScroll((atLaunch as { scroll?: unknown }).scroll)
-  useStore.getState().go(saved.view)
+  if (saved.search) useStore.getState().searchFor(saved.search)
+  else useStore.getState().go(saved.view)
   restoreScroll(saved.view)
   // The pages before it come back too: after the app was killed and reopened, Back still goes back a page instead of leaving.
   useStore.setState({ back: validBack((atLaunch as { back?: unknown } | null)?.back, useStore.getState().playlists.map((p) => p.id)) })
@@ -79,9 +89,11 @@ export function startScreenSaving(): () => void {
   const save = (withScroll: boolean) => {
     const view = useStore.getState().view
     if (withScroll) rememberScroll(view)
-    writeStored(KEY, { view: storedView(view), full: usePlayer.getState().full, back: useStore.getState().back.slice(-MAX_BACK).map(storedView), scroll: scrollEntries() })
+    const words = useStore.getState().search?.q
+    const search = view.name === 'search' && plainWords(words) ? words : undefined
+    writeStored(KEY, { view: storedView(view), full: usePlayer.getState().full, back: useStore.getState().back.slice(-MAX_BACK).map(storedView), scroll: scrollEntries(), search })
   }
-  const a = useStore.subscribe((s, p) => s.view !== p.view && save(false))
+  const a = useStore.subscribe((s, p) => (s.view !== p.view || s.search !== p.search) && save(false))
   const b = usePlayer.subscribe((s, p) => s.full !== p.full && save(false))
   // Leaving the screen (the phone) or the page: Android may end the app before it comes back (docs/comeback.md).
   const c = onScreen((on) => !on && save(true))

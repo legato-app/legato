@@ -1512,7 +1512,6 @@ const zh: Record<string, string> = {
   '{h} h {m} min': '{h} 小时 {m} 分钟',
   '{n} h': '{n} 小时',
   'Your stats': '你的统计',
-  'From what you played in Legato': '来自你在 Legato 中播放的内容',
   'Period': '时段',
   '4 weeks': '4 周',
   '6 months': '6 个月',
@@ -2885,6 +2884,26 @@ const zh: Record<string, string> = {
   'This theme’s code arranges the app too: its arrangement comes back after Done': '此主题的代码也会排列应用：点“完成”后恢复它的布局',
   'This theme’s code stopped: what it changed is taken off': '此主题的代码已停止：它所做的更改已撤销',
   'This theme’s code covered Legato’s logo: its changes are taken off': '此主题的代码遮住了 Legato 的标志：它的更改已撤销',
+
+  // Send files to a device
+  'Send to a device': '发送到设备',
+  'Waiting for {device} to say yes…': '正在等待 {device} 同意…',
+  'Sending to {device}: {done} of {total}': '正在发送到 {device}：{done} / {total}',
+  'Receiving from {device}: {done} of {total}': '正在从 {device} 接收：{done} / {total}',
+  'Sent to {device}: {songs}': '已发送到 {device}：{songs}',
+  'Received from {device}: {songs}': '已从 {device} 接收：{songs}',
+  '{device} said no': '{device} 拒绝了',
+  'Not enough room on {device}': '{device} 空间不足',
+  'Not enough room on this device': '此设备空间不足',
+  '{device} is busy with another transfer': '{device} 正在进行另一项传输',
+  'Transfer stopped': '传输已停止',
+  'The transfer stopped before the end': '传输在完成前停止了',
+  '{n} song has no file here and stays behind': '{n} 首歌曲在此没有文件，将被留下',
+  '{n} songs have no file here and stay behind': '{n} 首歌曲在此没有文件，将被留下',
+  '{size}, into {folder}': '{size}，存入 {folder}',
+  '{left} will be left': '将剩余 {left}',
+  '{device} wants to send you {songs}': '{device} 想向你发送 {songs}',
+  'Receive': '接收',
 }
 
 export default zh

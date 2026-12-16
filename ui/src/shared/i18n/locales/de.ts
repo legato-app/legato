@@ -1512,7 +1512,6 @@ const de: Record<string, string> = {
   '{h} h {m} min': '{h} Std. {m} Min.',
   '{n} h': '{n} Std.',
   'Your stats': 'Deine Statistiken',
-  'From what you played in Legato': 'Aus dem, was du in Legato abgespielt hast',
   'Period': 'Zeitraum',
   '4 weeks': '4 Wochen',
   '6 months': '6 Monate',
@@ -2885,6 +2884,26 @@ const de: Record<string, string> = {
   'This theme’s code arranges the app too: its arrangement comes back after Done': 'Der Code dieses Themes ordnet die App ebenfalls an: Seine Anordnung kehrt nach „Fertig“ zurück',
   'This theme’s code stopped: what it changed is taken off': 'Der Code dieses Themes wurde beendet: Was er geändert hat, wird zurückgenommen',
   'This theme’s code covered Legato’s logo: its changes are taken off': 'Der Code dieses Themes hat das Legato-Logo verdeckt: Seine Änderungen werden zurückgenommen',
+
+  // Send files to a device
+  'Send to a device': 'An ein Gerät senden',
+  'Waiting for {device} to say yes…': 'Warten auf die Zustimmung von {device}…',
+  'Sending to {device}: {done} of {total}': 'Senden an {device}: {done} von {total}',
+  'Receiving from {device}: {done} of {total}': 'Empfangen von {device}: {done} von {total}',
+  'Sent to {device}: {songs}': 'An {device} gesendet: {songs}',
+  'Received from {device}: {songs}': 'Von {device} empfangen: {songs}',
+  '{device} said no': '{device} hat abgelehnt',
+  'Not enough room on {device}': 'Nicht genug Platz auf {device}',
+  'Not enough room on this device': 'Nicht genug Platz auf diesem Gerät',
+  '{device} is busy with another transfer': '{device} ist mit einer anderen Übertragung beschäftigt',
+  'Transfer stopped': 'Übertragung gestoppt',
+  'The transfer stopped before the end': 'Die Übertragung wurde vor dem Ende gestoppt',
+  '{n} song has no file here and stays behind': '{n} Titel hat hier keine Datei und bleibt zurück',
+  '{n} songs have no file here and stay behind': '{n} Titel haben hier keine Datei und bleiben zurück',
+  '{size}, into {folder}': '{size}, nach {folder}',
+  '{left} will be left': '{left} bleiben frei',
+  '{device} wants to send you {songs}': '{device} möchte dir {songs} senden',
+  'Receive': 'Empfangen',
 }
 
 export default de

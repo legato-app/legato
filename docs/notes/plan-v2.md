@@ -244,6 +244,9 @@ batch: the five lines down to "Back in the app"; the others after it.
       links each file to the song already there (title, artist, length). Open: where the phone keeps them
       (`shared/files.ts`, never the dialog plugin), a size cap, a privacy row on the website, and that nothing leaves the
       local network. Never a platform's audio: only files the user's own scan found.
+      Picked half built 2026-12-16 (`docs/file-send.md`; PRs into `platforms`), not tried for real: no two real devices,
+      the Windows interface kinds compiled by CI only. Left: Android's receiving side (MediaStore), the receiving folder
+      as a setting, an album's menu.
 - [x] `M` PRIORITY: a local file named "Channel - Artist - Title" doesn't link to the song already in a playlist (the owner,
       2026-11-30, seen on the phone: the library's YouTube song kept playing from YouTube, the file beside it unlinked).
       Probable cause, tags not read: the name's three parts. `local::from_name` splits at the
@@ -312,7 +315,7 @@ batch: the five lines down to "Back in the app"; the others after it.
 - [x] `S` Layout editor: one "Show" menu listing what is hidden, instead of one button each (`ArrangeBar.tsx:88`).
       Through `shared/ui/ContextMenu`, keyboard included; keep `data-show` and the focus on what comes back. Done 2026-11-30
       (`aa709ca7`, `fe75705e`, `370ff69c`): not tried for real; the keyboard was read in the code only.
-- [ ] `M` Back in the app, it rebuilds instead of staying as left (the phone above all). First slice `S`, measure only:
+- [x] `M` Back in the app, it rebuilds instead of staying as left (the phone above all). First slice `S`, measure only:
       did Android end the process or the page, or did we load again (diagnostics, `MainActivity.kt` onPause / onResume /
       onDestroy; `HistoryView` loads again at every focus)? Then restore page, scroll and queue: Android ending an app
       can't be prevented.
@@ -320,11 +323,11 @@ batch: the five lines down to "Back in the app"; the others after it.
         process. Reading: a process older than away = Android ended the process; a page older than away with an old
         process = the page loaded again; both old = our code. Kotlin not compiled; the owner reads it in Settings › About
         › copy diagnostics.
-  - [ ] Then restore the page, scroll and queue (the line stays open until then). Designed 2026-12-16 (the owner asleep):
+  - [x] Then restore the page, scroll and queue. Designed 2026-12-16 (the owner asleep):
         [docs/comeback.md](../comeback.md), its choices there.
     - [x] Slice 1, 2026-12-16: a comeback (Android's saved state, or the page loading again) restores exactly whatever
           the launch settings, the queue paused; the scroll kept with the stored screen. Not tried on a phone.
-    - [ ] Slice 2: the Search page comes back with its words.
+    - [x] Slice 2, 2026-12-16: the Search page comes back with its words (never a link), asked once again.
 - [x] `M` History says where a song was played from (playlist, mix, autoplay, radio...). `plays` (`history.rs:10`) has no
       such column: a migration with its old fixture, the sync with an older app kept, nothing invented for older plays.
       `fromLabel.ts` `contextOf` already names some places. Done 2026-11-30: kept (schema 27), shown on the History page,
@@ -354,6 +357,8 @@ batch: the five lines down to "Back in the app"; the others after it.
         Mode without its merge rule (docs/sync-mode.md keeps it). Privacy, warnings and confirmations stay. Demo only.
   - [x] 2026-12-16, sharing: the share panel's room line, the room's host line, the import dialog's lookup line, the
         welcome's link card subtitle. Settings are left to their own rework.
+  - [x] 2026-12-16, Home, History, Stats: Home's sections lose their line (Customize Home keeps them; New from your
+        artists keeps its MusicBrainz line); History and Your stats lose "From what you played in Legato".
 - [x] `M` A password on a shared playlist. `core` has Argon2id and ChaCha20-Poly1305 (`syncmode.rs`). A new version of
       the `LG1` format (`share.rs`); an older app says to update. Say plainly: no server, so a weak password can be
       guessed and a link can't be withdrawn. The website's link page to check.

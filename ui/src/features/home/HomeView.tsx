@@ -417,6 +417,7 @@ const sectionLabels: Record<HomeSectionId, string> = {
   added: msg('Recently added'),
 }
 
+// Dec 2026, less text: shown in Customize Home only; on Home itself, only New from your artists keeps its line (privacy).
 const sectionHints: Record<HomeSectionId, string> = {
   quick: msg('Playlists, albums, artists and mixes you opened lately'),
   week: msg('Time heard, top artist and song of the last 7 days'),
@@ -556,14 +557,14 @@ export function HomeView() {
   const sec: Record<HomeSectionId, () => ReactNode> = {
     quick: () => <Shortcuts tracks={music} mixes={mixes} />,
     week: () => (
-      <Section title={tr('Your week')} sub={tr(sectionHints.week)} onAll={() => go({ name: 'stats' })} menu={menuFor('week')}>
+      <Section title={tr('Your week')} onAll={() => go({ name: 'stats' })} menu={menuFor('week')}>
         <YourWeek />
       </Section>
     ),
     mixes: () =>
       mixes &&
       mixes.length > 0 && (
-        <Section title={tr('Your mixes')} sub={tr(sectionHints.mixes)} onAll={() => go({ name: 'mixes' })} menu={menuFor('mixes')}>
+        <Section title={tr('Your mixes')} onAll={() => go({ name: 'mixes' })} menu={menuFor('mixes')}>
           <CardRow>
             {mixes.slice(0, ROW).map((m) => (
               <MixCard key={m.id} mix={m} />
@@ -573,13 +574,13 @@ export function HomeView() {
       ),
     recent: () =>
       recent.length > 0 && (
-        <Section title={tr('Recently played')} sub={tr(sectionHints.recent)} action={<PlayAll tracks={recent} />} onAll={songsBy('recently-played')} menu={menuFor('recent')}>
+        <Section title={tr('Recently played')} action={<PlayAll tracks={recent} />} onAll={songsBy('recently-played')} menu={menuFor('recent')}>
           <SongList tracks={recent} />
         </Section>
       ),
     playlists: () =>
       shown.length > 0 && (
-        <Section title={tr('Browse your playlists')} sub={tr(sectionHints.playlists)} menu={menuFor('playlists')}>
+        <Section title={tr('Browse your playlists')} menu={menuFor('playlists')}>
             <Suspense fallback={null}>
               <BannerCarousel playlists={shown} open={(p) => go({ name: 'playlist', id: p.id })} />
             </Suspense>
@@ -603,7 +604,7 @@ export function HomeView() {
     youtube: () => ytOn && <ServiceShelves home={yt.home} error={yt.error} menu={menuFor('youtube')} />,
     added: () =>
       added.length > 0 && (
-        <Section title={tr('Recently added')} sub={tr(sectionHints.added)} onAll={songsBy('added-new')} menu={menuFor('added')}>
+        <Section title={tr('Recently added')} onAll={songsBy('added-new')} menu={menuFor('added')}>
           <SongList tracks={added} />
         </Section>
       ),

@@ -137,7 +137,7 @@ fn dev(app: &AppHandle) -> &Devices {
     app.state::<Devices>().inner()
 }
 
-fn me(state: &AppState) -> Card {
+pub(crate) fn me(state: &AppState) -> Card {
     let os = Os::this();
     Card { id: syncmode::config(state).device, name: syncmode::device_name(), os, form: Form::of(os, battery()) }
 }
@@ -146,7 +146,7 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-fn key_of(state: &AppState, id: &str) -> Option<[u8; 32]> {
+pub(crate) fn key_of(state: &AppState, id: &str) -> Option<[u8; 32]> {
     let text: String = state.store.load(&format!("{KEY}{id}"))?;
     let bytes: Option<Vec<u8>> = (0..text.len()).step_by(2).map(|i| u8::from_str_radix(text.get(i..i + 2)?, 16).ok()).collect();
     bytes?.try_into().ok()
@@ -396,7 +396,7 @@ async fn answer(app: &AppHandle, s: TcpStream) {
                 return inc.refuse().await;
             }
             let Some((code, trust)) = offered(app) else { return inc.refuse().await };
-            match inc.pair(&code, &Intro { card, port, trust, files: 0 }).await {
+            match inc.pair(&code, &Intro { card, port, trust, files: crate::filesend::FILES }).await {
                 Ok(p) => {
                     close_offer(app);
                     let out = paired(app, p, trust).await;
@@ -412,7 +412,7 @@ async fn answer(app: &AppHandle, s: TcpStream) {
             }
             let Some(key) = key_of(&state, &from) else { return inc.refuse().await };
             let id = card.id.clone();
-            if let Ok((session, theirs)) = inc.sync(&id, &key, &Intro { card, port, trust: true, files: 0 }).await {
+            if let Ok((session, theirs)) = inc.sync(&id, &key, &Intro { card, port, trust: true, files: crate::filesend::FILES }).await {
                 let _ = syncmode::logged("device", swap(app, session, &theirs).await);
             }
         }
@@ -422,12 +422,18 @@ async fn answer(app: &AppHandle, s: TcpStream) {
             }
             let Some(key) = key_of(&state, &from).filter(|_| !syncmode::config(&state).manual) else { return inc.refuse().await };
             let id = card.id.clone();
-            if let Ok((session, theirs)) = inc.sync(&id, &key, &Intro { card, port, trust: true, files: 0 }).await {
+            if let Ok((session, theirs)) = inc.sync(&id, &key, &Intro { card, port, trust: true, files: crate::filesend::FILES }).await {
                 let _ = syncmode::logged("live", taken(app, session, &theirs).await);
             }
         }
-        // The file sync's connections (`files.rs`) are not served by the shell yet: dropped, as an older app does.
-        Hello::Files { .. } => {}
+        // Files sent by a trusted device (`filesend.rs`): never to the wrong device, never from an unknown one.
+        Hello::Files { from, to } => {
+            if to != card.id {
+                return inc.not_me().await;
+            }
+            let Some(key) = key_of(&state, &from) else { return inc.refuse().await };
+            crate::filesend::accepted(app, inc, &card.id, &key).await;
+        }
     }
 }
 
@@ -498,7 +504,7 @@ async fn push_live(app: &AppHandle) {
             continue;
         }
         let pushed = async {
-            let (session, _) = wire::live(&addrs, &card.id, &peer.card.id, &key, &Intro { card: card.clone(), port, trust: true, files: 0 }).await?;
+            let (session, _) = wire::live(&addrs, &card.id, &peer.card.id, &key, &Intro { card: card.clone(), port, trust: true, files: crate::filesend::FILES }).await?;
             session.push(&bytes).await
         };
         if pushed.await.is_ok() {
@@ -514,7 +520,7 @@ async fn paired(app: &AppHandle, p: Paired, trust: bool) -> CmdResult<Merged> {
         state.store.save(&format!("{KEY}{}", p.theirs.card.id), &hex(&p.key)).map_err(err)?;
         let mut c = syncmode::config(&state);
         c.peers.retain(|x| x.card.id != p.theirs.card.id);
-        c.peers.push(Peer { card: p.theirs.card.clone(), added: now_ms(), synced: None, addrs: vec![], merged: None, sent: None, refused: false });
+        c.peers.push(Peer { card: p.theirs.card.clone(), added: now_ms(), synced: None, addrs: vec![], merged: None, sent: None, refused: false, files: p.theirs.files });
         c.network = true;
         syncmode::save_config(&state, &c)?;
     }
@@ -558,6 +564,7 @@ async fn swap(app: &AppHandle, session: Session, theirs: &Intro) -> CmdResult<Me
         p.merged = Some(got);
         p.sent = Some(sent);
         p.refused = false;
+        p.files = theirs.files;
         if let Some(a) = addr.filter(|_| theirs.port != 0) {
             p.reached_at(&SocketAddr::new(a.ip(), theirs.port).to_string());
         }
@@ -575,7 +582,7 @@ async fn swap(app: &AppHandle, session: Session, theirs: &Intro) -> CmdResult<Me
 }
 
 /// Where to reach a trusted device: what mDNS heard, then where it was last reached.
-fn addresses(app: &AppHandle, peer: &Peer) -> Vec<SocketAddr> {
+pub(crate) fn addresses(app: &AppHandle, peer: &Peer) -> Vec<SocketAddr> {
     let inner = dev(app).inner.lock().unwrap();
     let mut out: Vec<SocketAddr> = inner.heard.get(&peer.card.id).map(|(_, a)| a.clone()).unwrap_or_default();
     for a in peer.addrs.iter().filter_map(|a| a.parse::<SocketAddr>().ok()).filter(|a| private(a.ip())) {
@@ -599,7 +606,7 @@ async fn sync_with(app: &AppHandle, peer: &Peer) -> CmdResult<Merged> {
     let card = me(&state);
     let port = devices.inner.lock().unwrap().port;
     let id = card.id.clone();
-    match wire::sync(&addrs, &id, &peer.card.id, &key, &Intro { card, port, trust: true, files: 0 }).await {
+    match wire::sync(&addrs, &id, &peer.card.id, &key, &Intro { card, port, trust: true, files: crate::filesend::FILES }).await {
         Ok((session, theirs)) => swap(app, session, &theirs).await,
         Err(e) if e.is::<Refused>() => {
             let mut c = syncmode::config(&state);
@@ -701,7 +708,7 @@ async fn pair(app: AppHandle, state: &AppState, code: String, link: Option<Strin
     }
     let card = me(state);
     let port = dev(&app).inner.lock().unwrap().port;
-    let p = wire::pair(&addrs, &code, &Intro { card, port, trust, files: 0 }).await.map_err(err)?;
+    let p = wire::pair(&addrs, &code, &Intro { card, port, trust, files: crate::filesend::FILES }).await.map_err(err)?;
     paired(&app, p, trust).await
 }
 

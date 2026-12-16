@@ -1512,7 +1512,6 @@ const ja: Record<string, string> = {
   '{h} h {m} min': '{h}時間{m}分',
   '{n} h': '{n}時間',
   'Your stats': 'あなたの統計',
-  'From what you played in Legato': 'Legato で再生した内容から',
   'Period': '期間',
   '4 weeks': '4週間',
   '6 months': '6か月',
@@ -2885,6 +2884,26 @@ const ja: Record<string, string> = {
   'This theme’s code arranges the app too: its arrangement comes back after Done': 'このテーマのコードもアプリを配置します：「完了」の後にその配置に戻ります',
   'This theme’s code stopped: what it changed is taken off': 'このテーマのコードが停止しました：変更した内容は元に戻されました',
   'This theme’s code covered Legato’s logo: its changes are taken off': 'このテーマのコードがLegatoのロゴを覆いました：変更は元に戻されました',
+
+  // Send files to a device
+  'Send to a device': 'デバイスに送る',
+  'Waiting for {device} to say yes…': '{device} の承諾を待っています…',
+  'Sending to {device}: {done} of {total}': '{device} に送信中: {done} / {total}',
+  'Receiving from {device}: {done} of {total}': '{device} から受信中: {done} / {total}',
+  'Sent to {device}: {songs}': '{device} に送信しました: {songs}',
+  'Received from {device}: {songs}': '{device} から受信しました: {songs}',
+  '{device} said no': '{device} が断りました',
+  'Not enough room on {device}': '{device} の空き容量が足りません',
+  'Not enough room on this device': 'このデバイスの空き容量が足りません',
+  '{device} is busy with another transfer': '{device} は別の転送中です',
+  'Transfer stopped': '転送を停止しました',
+  'The transfer stopped before the end': '転送が途中で止まりました',
+  '{n} song has no file here and stays behind': '{n} 曲はここにファイルがないため残ります',
+  '{n} songs have no file here and stay behind': '{n} 曲はここにファイルがないため残ります',
+  '{size}, into {folder}': '{size}、{folder} へ',
+  '{left} will be left': '残り {left}',
+  '{device} wants to send you {songs}': '{device} が {songs} を送ろうとしています',
+  'Receive': '受け取る',
 }
 
 export default ja

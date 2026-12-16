@@ -69,6 +69,7 @@ export const MENU_ITEMS: Record<MenuKind, ItemDef[]> = {
     def('credits', 'Credits', 'info', 'detail'),
     def('editInfo', 'Edit song info', 'info', 'standard'),
     def('showInFolder', 'Show in folder', 'info', 'standard'),
+    def('sendToDevice', 'Send to a device', 'share', 'standard'),
     def('thisList', 'This list', 'list', 'standard'),
   ],
   // Album and artist pages build no menu of their own: their right-click is the songs' (`tracks`), with Go to artist added.
@@ -89,6 +90,7 @@ export const MENU_ITEMS: Record<MenuKind, ItemDef[]> = {
     def('goToArtist', 'Go to artist', 'go', 'essential'),
     def('findDuplicates', 'Find duplicates', 'tools', 'detail'),
     def('copyList', 'Copy song list', 'tools', 'detail'),
+    def('sendToDevice', 'Send to a device', 'tools', 'standard'),
   ],
   playlist: [
     def('play', 'Play', 'play', 'essential'),
@@ -107,6 +109,7 @@ export const MENU_ITEMS: Record<MenuKind, ItemDef[]> = {
     def('copyList', 'Copy song list', 'tools', 'detail'),
     def('saveFile', 'Save as file…', 'share', 'detail'),
     def('sendTo', msg('Send to a server'), 'share', 'detail'),
+    def('sendToDevice', 'Send to a device', 'share', 'detail'),
     def('copyName', 'Copy name', 'share', 'detail'),
     def('rename', 'Rename', 'edit', 'standard'),
     def('duplicate', 'Duplicate', 'edit', 'standard'),

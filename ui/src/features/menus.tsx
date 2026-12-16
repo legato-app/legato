@@ -64,6 +64,7 @@ import { addBookmark, bookmarkTime, goToBookmark, momentNow, removeBookmark, use
 import { artistBlocked } from './player/blockedArtists'
 import { keepItem } from './offline/KeepOffline'
 import { notifyError } from '../app/notifyError'
+import { sendableDevices, sendTo } from './filesend/filesend'
 import { copyText } from '../app/copyText'
 import { isCutSection } from '../shared/liteCuts'
 
@@ -489,6 +490,16 @@ function rateItem(t: LibraryTrack): MenuEntry {
 /** An item (or what a helper made) with its id in `MENU_ITEMS`. */
 const tag = (id: string, e: MenuEntry): MenuEntry => (e && e !== '-' ? { ...e, id } : e)
 
+/** The songs' own files sent to one of the user's paired devices (`docs/file-send.md`): absent while none is paired. */
+function sendToDevice(tracks: () => LibraryTrack[] | Promise<LibraryTrack[]>): MenuEntry {
+  const devices = sendableDevices()
+  const send = (device: (typeof devices)[number]) =>
+    Promise.resolve(tracks())
+      .then((list) => sendTo(device, list.filter((t) => t.ids.local).map((t) => t.id)))
+      .catch(notifyError)
+  return devices.length > 0 && { id: 'sendToDevice', label: tr('Send to a device'), icon: <Devices size={16} />, items: devices.map((device) => ({ label: device.name, onSelect: () => void send(device) })) }
+}
+
 /** A menu as the user's layout wants it (Settings: right-click menus): the preset, the items hidden, their order, the rest under More…. */
 export function shaped(kind: MenuKind, entries: MenuEntry[]): MenuEntry[] {
   return shapeMenu(kind, entries, useSettings.getState().settings.menuLayout, (items) => ({ id: 'more', label: tr('More…'), icon: <DotsThree size={16} />, items }))
@@ -557,6 +568,7 @@ export function trackMenu(t: LibraryTrack, ctx: { list?: LibraryTrack[]; index?:
     ...pages(t).map((p) => ({ id: 'openIn', label: tr('Open in {service}', { service: p.label }), icon: <ArrowSquareOut size={16} />, onSelect: () => openUrl(p.url).catch(notifyError) })),
     { id: 'credits', label: tr('Credits…'), icon: <Users size={16} />, onSelect: () => showCredits(t) },
     t.ids.local && { id: 'editInfo', label: tr('Edit song info…'), icon: <PencilSimple size={16} />, onSelect: () => editInfo([t]) },
+    t.ids.local && sendToDevice(() => [t]),
     t.ids.local && { id: 'showInFolder', label: tr('Show in folder'), icon: <FolderOpen size={16} />, onSelect: () => revealItemInDir(t.ids.local!).catch(notifyError) },
     list.length > 1 && {
       id: 'thisList',
@@ -646,6 +658,7 @@ export function tracksMenu(tracks: LibraryTrack[], extra: MenuEntry[] = []): Men
     '-',
     tag('addTo', addTo(() => tracks)),
     tag('editAll', editAll(tracks)),
+    tracks.some((t) => t.ids.local) && sendToDevice(() => tracks),
     ...extra,
     '-',
     ...listTools(tracks),
@@ -712,6 +725,7 @@ export function playlistMenu(p: LibraryPlaylist): MenuEntry[] {
       icon: <Devices size={16} />,
       onSelect: () => void sendToServer(p, s).catch(notifyError),
     })),
+    p.trackCount > 0 && sendToDevice(tracks),
     { id: 'copyName', label: tr('Copy name'), icon: <Copy size={16} />, onSelect: () => copyText(p.name, tr('Name copied')) },
     // A Subsonic server's playlist too: renamed there in the background, its old name back here if it refuses.
     (p.custom || takesEdits(p)) && {
