@@ -405,7 +405,8 @@ function videoRect(): DOMRect | null {
 function playOnWatchPage(video: string, startMs: number, why: string, embedFailed = false) {
   const rect = videoRect()
   const refusal = `the embed refused the video (${why})`
-  if (!offered('watchPage')) {
+  // A phone has no watch page (ytwatch.rs: one webview per window): its every try failed, a second later (Dec 2026 log).
+  if (!offered('watchPage') || phoneApp) {
     // Nothing is left to wait for from this video.
     clearTimeout(stuckTimer)
     return void tryOtherUpload(video, tr('This video can’t play in apps'), refusal)
@@ -602,7 +603,9 @@ function watchForStuck(playId: number, wait = 6_000) {
       if (!heard) return void (stuckTimer = setTimeout(check, 10_000))
       // Google limits this network: the video isn't to blame, and its watch page is Google's too.
       if (refusedPlay === playId) return tooMany()
-      block(id)
+      // A phone has no watch page to try it in, and its stalls (an app sent to the background as the video loads) look
+      // like this: blocked there, the song was skipped for good (Dec 2026 log). Another upload this time only.
+      if (!phoneApp) block(id)
       return playOnWatchPage(id, 0, `stuck after a reload, ${ytState === undefined ? 'no state' : `state ${ytState}`}`)
     }
     void tryOtherUpload(id, tr('This video can’t play in apps'), 'the watch page never started')
@@ -1108,7 +1111,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       // Any other refusal (101 / 150 embedding off, 152 / 153 player configuration, 5 player error…): same video from
       // its watch page, invisible switch. Refused there too: another upload, never a dead stop.
       if (now?.youtubeId && !watching(now.youtubeId)) {
-        block(now.youtubeId)
+        // A phone has no watch page: only the owner's "no embedding" (101, 150) is for good there; another error may pass.
+        if (!phoneApp || u.error === 101 || u.error === 150) block(now.youtubeId)
         return playOnWatchPage(now.youtubeId, get().positionMs, `player error ${u.error}`, true)
       }
       if (now?.trackId && now.youtubeId) return void tryOtherUpload(now.youtubeId, tr('YouTube playback failed (error {code}).', { code: u.error }), `player error ${u.error}`)
