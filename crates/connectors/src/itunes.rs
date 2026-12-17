@@ -229,8 +229,8 @@ pub enum AppleTarget {
     /// `storefront` = the country in the link (/fr/, /jp/): region-only albums are empty in the wrong store.
     Album { storefront: String, id: String },
     Playlist { storefront: String, id: String },
-    /// A single song (`/song/…`, or `?i=` inside an album): not an import.
-    Song,
+    /// A single song (`/song/…`, or `?i=` inside an album): not an import, added by itself (`link_song`).
+    Song { storefront: String, id: String },
 }
 
 /// What a pasted text is: a music.apple.com album or playlist link, nothing else (not even another Apple host).
@@ -250,10 +250,11 @@ pub fn apple_target(text: &str) -> Option<AppleTarget> {
     };
     let (what, rest) = segs.split_first()?;
     let id = rest.last()?.to_string();
-    let single = url.query_pairs().any(|(k, _)| k == "i");
+    let single = url.query_pairs().find(|(k, _)| k == "i").map(|(_, v)| v.into_owned());
+    let song_id = |id: String| (id.len() <= 20 && !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit())).then_some(id);
     match *what {
-        "song" => Some(AppleTarget::Song),
-        "album" if single => Some(AppleTarget::Song),
+        "song" => song_id(id).map(|id| AppleTarget::Song { storefront, id }),
+        "album" if single.is_some() => song_id(single?).map(|id| AppleTarget::Song { storefront, id }),
         "album" => (id.len() <= 20 && id.bytes().all(|b| b.is_ascii_digit())).then_some(AppleTarget::Album { storefront, id }),
         "playlist" => (id.len() <= 64 && id.starts_with("pl.") && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')).then_some(AppleTarget::Playlist { storefront, id }),
         _ => None,
@@ -273,9 +274,18 @@ pub async fn link_list(page: &str, lookup: &str, text: &str) -> Result<LinkList>
             anyhow::ensure!(res.status() != reqwest::StatusCode::NOT_FOUND, "This playlist is private or doesn't exist");
             playlist_page(&capped_text(res.error_for_status()?).await?)
         }
-        Some(AppleTarget::Song) => anyhow::bail!("That link is a single song: paste a playlist or album link"),
+        Some(AppleTarget::Song { .. }) => anyhow::bail!(crate::deezer::SINGLE),
         None => anyhow::bail!("Not an Apple Music playlist or album link"),
     }
+}
+
+/// The song behind a pasted Apple Music song link, from the lookup in the link's own store.
+pub async fn link_song(lookup: &str, text: &str) -> Result<Track> {
+    const GONE: &str = "This Apple Music song was removed, or isn't available in its store";
+    let Some(AppleTarget::Song { storefront, id }) = apple_target(text) else { anyhow::bail!("This Apple Music link doesn't lead to a song") };
+    let url = Url::parse_with_params(lookup, &[("id", id.as_str()), ("country", storefront.as_str())])?;
+    let page: Page = crate::http().get(url).timeout(REQUEST_TIMEOUT).send().await?.error_for_status()?.json().await?;
+    page.results.into_iter().find_map(song).context(GONE)
 }
 
 fn song(h: Hit) -> Option<Track> {
@@ -490,8 +500,8 @@ mod tests {
             ("https://music.apple.com/album/in-between-dreams/1440857781", album("us", "1440857781")),
             ("music.apple.com/us/playlist/todays-hits/pl.f4d106fed2bd41149aaacabb233eb5eb", list("us", "pl.f4d106fed2bd41149aaacabb233eb5eb")),
             ("https://music.apple.com/fr/playlist/a/pl.u-vxy6DBMtLY0gB?l=en", list("fr", "pl.u-vxy6DBMtLY0gB")),
-            ("https://music.apple.com/us/album/better-together/1440857781?i=1440857786", Some(AppleTarget::Song)),
-            ("https://music.apple.com/us/song/better-together/1440857786", Some(AppleTarget::Song)),
+            ("https://music.apple.com/us/album/better-together/1440857781?i=1440857786", Some(AppleTarget::Song { storefront: "us".into(), id: "1440857786".into() })),
+            ("https://music.apple.com/fr/song/better-together/1440857786", Some(AppleTarget::Song { storefront: "fr".into(), id: "1440857786".into() })),
         ] {
             assert_eq!(apple_target(link), want, "{link}");
         }
@@ -507,6 +517,8 @@ mod tests {
             "https://music.apple.com@evil.example/us/album/x/1",
             "https://music.apple.com:8080/us/album/x/1",
             "https://music.apple.com/us/album/x/1 and more",
+            "https://music.apple.com/us/song/x/abc",
+            "https://music.apple.com/us/album/x/1?i=abc",
         ] {
             assert_eq!(apple_target(bad), None, "{bad}");
         }
@@ -581,5 +593,20 @@ mod tests {
         assert!(l.cover.as_deref().unwrap().ends_with("/600x600bb.jpg"));
         let e = link_list(&s.url(), &lookup, "https://music.apple.com/us/album/x/7").await.unwrap_err().to_string();
         assert_eq!(e, "This album was removed, or isn't available in its store");
+    }
+
+    #[tokio::test]
+    async fn reads_one_song_from_its_link() {
+        let mut s = Server::new_async().await;
+        // itunes.apple.com/lookup?id=1440857786&country=fr, cut down to the fields read.
+        let hit = r#"{"resultCount":1,"results":[{"wrapperType":"track","kind":"song","trackId":1440857786,"trackName":"Better Together","artistName":"Jack Johnson","collectionName":"In Between Dreams","trackTimeMillis":207679,"artworkUrl100":"https://is1-ssl.mzstatic.com/image/thumb/Music/x/100x100bb.jpg","trackExplicitness":"notExplicit"}]}"#;
+        s.mock("GET", "/lookup").match_query(Matcher::AllOf(vec![Matcher::UrlEncoded("id".into(), "1440857786".into()), Matcher::UrlEncoded("country".into(), "fr".into())])).with_body(hit).create_async().await;
+        s.mock("GET", "/lookup").match_query(Matcher::UrlEncoded("id".into(), "9".into())).with_body(r#"{"resultCount":0,"results":[]}"#).create_async().await;
+        let lookup = format!("{}/lookup", s.url());
+        let t = link_song(&lookup, "https://music.apple.com/fr/album/in-between-dreams/1440857781?i=1440857786").await.unwrap();
+        assert_eq!((t.artist.as_str(), t.title.as_str(), t.album.as_deref(), t.ids[&Source::Apple].as_str()), ("Jack Johnson", "Better Together", Some("In Between Dreams"), "1440857786"));
+        assert!(t.art.unwrap().contains("600x600bb"));
+        assert_eq!(link_song(&lookup, "https://music.apple.com/fr/song/x/9").await.unwrap_err().to_string(), "This Apple Music song was removed, or isn't available in its store");
+        assert_eq!(link_song(&lookup, "https://music.apple.com/fr/album/x/1440857781").await.unwrap_err().to_string(), "This Apple Music link doesn't lead to a song");
     }
 }
