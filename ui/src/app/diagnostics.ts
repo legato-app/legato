@@ -1,5 +1,5 @@
 import { describe, note, report, reportError } from '../shared/diag'
-import { useScreen } from '../shared/screen'
+import { screenOn, useScreen } from '../shared/screen'
 import { useStore } from './store'
 
 /** The interface held up this long says so. */
@@ -25,14 +25,19 @@ export function startDiagnostics(): void {
     if (s.error && s.error !== before.error) reportError('ui', s.error, 'A command failed')
   })
   // Only a phone's shell says when the app leaves the screen (shared/screen.ts).
+  let backAt = -Infinity
   useScreen.subscribe((s, before) => {
     if (s.on !== before.on) note('app', s.on ? 'came back' : 'went to the background')
+    if (s.on && !before.on) backAt = performance.now()
   })
+  // A phone off screen: Android freezes the page, which reads as one long task, the whole time away (Dec 2026 log: "a
+  // stall of 1847 s" by the dozen). Not a stall: a task that ran while off screen isn't said.
+  const away = (task: { startTime: number }) => !screenOn() || task.startTime < backAt
   // WebView2 and Android's WebView report long tasks; another engine would not.
   if (typeof PerformanceObserver !== 'undefined' && PerformanceObserver.supportedEntryTypes?.includes('longtask')) {
     new PerformanceObserver((list) => {
       // Whole seconds: stalls alike are one line a minute (`throttled`), not thirty that push the errors out.
-      for (const task of list.getEntries()) if (task.duration >= STALL_MS) report('warn', 'ui', `a stall of ${Math.round(task.duration / 1000)} s`)
+      for (const task of list.getEntries()) if (task.duration >= STALL_MS && !away(task)) report('warn', 'ui', `a stall of ${Math.round(task.duration / 1000)} s`)
     }).observe({ type: 'longtask' })
   }
 }
