@@ -1361,6 +1361,23 @@ mod tests {
         Ok(())
     }
 
+    /// Dec 2026, a phone's log: "3 songs, 3 plays" merged every few seconds. A PC's file song travels with no id; each
+    /// scan on the phone took the row (no source) and its listens, the next live push brought both back, told each time.
+    #[test]
+    fn a_file_songs_listens_from_another_pc_survive_a_scan_here() -> Result<()> {
+        let (pc, phone) = (Library::in_memory()?, Library::in_memory()?);
+        let file = Track { title: "Song".into(), artist: "Artist".into(), duration_ms: Some(200_000), ids: BTreeMap::from([(Source::Local, "C:/a.mp3".into())]), ..Default::default() };
+        let id = pc.upsert_track(&file)?;
+        let started = now_ms() / 1000 - 10;
+        pc.record_play(&Play { track_id: id, started_at: started, listened_ms: 60_000, completed: true, ..Default::default() })?;
+        let push = changes_since(&snap(&pc), now_ms() - 5_000);
+        assert_eq!((phone.merge(&push)?.songs, phone.plays()?.len()), (1, 1));
+        phone.replace_local_keeping(&[], &[])?;
+        assert_eq!(phone.plays()?.len(), 1);
+        assert!(!phone.merge(&push)?.any());
+        Ok(())
+    }
+
     #[test]
     fn playlists_songs_and_history_travel_both_ways() -> Result<()> {
         let a = Library::in_memory()?;

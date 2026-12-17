@@ -15,6 +15,11 @@ export function mergedChanges(m: Merged): string {
     .join(', ')
 }
 
+/** A sync asked for, told: what it brought, or `upToDate`. */
+export function syncedText(m: Merged, upToDate: string): string {
+  return mergedText(m) ?? upToDate
+}
+
 /** What another device brought; null = nothing new. */
 export function mergedText(m: Merged): string | null {
   const changes = mergedChanges(m)

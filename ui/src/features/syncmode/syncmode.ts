@@ -5,7 +5,6 @@ import { tr } from '../../shared/i18n/i18n'
 import { offered } from '../../shared/liteCuts'
 import { onScreen } from '../../shared/screen'
 import { loadSong, useEditor } from '../editor/editor'
-import { mergedText } from './merged'
 import { warnIfSyncBlocked } from './networkBlocked'
 import { startPickup } from './pickup'
 
@@ -14,9 +13,9 @@ import { startPickup } from './pickup'
  * the question never asked: asked once, the answer is in Settings › Sync Mode.
  */
 export function startSyncMode(): () => void {
+  // Dec 2026: no toast here. A device syncs every few seconds while both are open, and its plays and songs aren't
+  // news (the owner: a stream of toasts for nothing). A sync asked for says what it brought (`syncedText`).
   const off = api.onSync((m) => {
-    const text = mergedText(m)
-    if (text) useStore.getState().notify(text, { kind: 'info' })
     if (m.settings) void useSettings.getState().reload()
     void useStore.getState().refreshChanged()
     // Edits from a full app stay in Lite's library, unread.

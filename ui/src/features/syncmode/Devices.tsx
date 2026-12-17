@@ -16,13 +16,13 @@ import { qrPath } from '../share/qr'
 import { scanWebcam } from '../share/webcam'
 import { DeviceIcon } from './DeviceIcon'
 import { kindLabel, left, rowNote, typedCode } from './devicesView'
-import { mergedText } from './merged'
+import { syncedText } from './merged'
 import { notifyError } from '../../app/notifyError'
 
 
-/** Nothing new from it: said here. Changes are told by the `sync` event. */
+/** What a sync asked for brought, or `text` when nothing. */
 function done(m: Merged, text: string) {
-  if (!mergedText(m)) useStore.getState().notify(text, { kind: 'ok' })
+  useStore.getState().notify(syncedText(m, text), { kind: 'ok' })
 }
 
 function Row({ r, busy, onSync, onPair, onForget }: { r: SyncDeviceRow; busy: boolean; onSync: () => void; onPair: () => void; onForget: () => void }) {
