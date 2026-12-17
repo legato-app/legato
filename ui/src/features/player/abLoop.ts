@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { useStore } from '../../app/store'
+import { note, report } from '../../shared/diag'
 import { tr } from '../../shared/i18n/i18n'
 import { songKey } from './effects'
 import { usePlayer } from './store'
@@ -52,6 +53,8 @@ export function markLoop(end: boolean) {
   const next = end ? { a, b: ms } : { a: ms, b }
   if (next.a !== null && next.b !== null && next.b - next.a < MIN) return void useStore.getState().notify(tr('The loop’s end must come after its start.'), { kind: 'error' })
   useLoop.setState({ song, ...next })
+  turnedBack = false
+  if (next.a !== null && next.b !== null) report('info', 'playback', 'A–B loop set', `${pointTime(next.a)} to ${pointTime(next.b)}, ${usePlayer.getState().now?.via ?? 'nothing'}`)
   if (next.a !== null && next.b !== null) useStore.getState().notify(tr('Looping {a} to {b}', { a: clock(next.a), b: clock(next.b) }))
 }
 
@@ -69,13 +72,23 @@ export function cycleLoop() {
 
 export const clearLoop = () => useLoop.setState({ song: null, a: null, b: null })
 
+// Dec 2026: a loop on a YouTube song was said not to turn back, on a phone; nothing broken found. The log says now
+// whether it was set, turned back once, or left with its song.
+let turnedBack = false
+
 /** Follows the player: the loop turns the song back at its end, and goes when the song changes. Returns cleanup. */
 export function startLoop(): () => void {
   return usePlayer.subscribe((s) => {
     const loop = useLoop.getState()
     if (loop.song === null) return
-    if (songKey(s.now) !== loop.song) return clearLoop()
+    if (songKey(s.now) !== loop.song) {
+      if (loop.a !== null && loop.b !== null) note('playback', 'A–B loop: gone with its song')
+      return clearLoop()
+    }
     const back = loopBack(s.positionMs, loop.a, loop.b)
-    if (back !== null) s.seek(back)
+    if (back === null) return
+    if (!turnedBack) note('playback', 'A–B loop: back to its start')
+    turnedBack = true
+    s.seek(back)
   })
 }
