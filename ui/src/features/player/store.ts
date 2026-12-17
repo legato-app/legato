@@ -1011,7 +1011,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     for (const heard of seekListeners) heard(ms)
     const via = get().now?.via
     if (via === 'youtube') yt('seekTo', ms / 1000, true)
-    else send({ type: 'seek', ms })
+    // Whole ms for the engine (a u64): a seek from the bar is a fraction (Dec 2026 log: "invalid type: floating point").
+    else send({ type: 'seek', ms: Math.max(0, Math.round(ms)) })
     set({ positionMs: ms })
   },
 

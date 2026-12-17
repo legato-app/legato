@@ -150,6 +150,17 @@ describe('network gone', () => {
   })
 })
 
+describe('a seek in a local file', () => {
+  it('reaches the engine in whole ms (a fraction failed there)', async () => {
+    const player = vi.spyOn(api, 'player').mockResolvedValue(undefined as never)
+    usePlayer.getState().playTracks([{ ...song(51), ids: { local: 'C:/Music/a.mp3' } }], 0)
+    await settle()
+    usePlayer.getState().seek(3214.26076696165)
+    expect(player.mock.calls.map((c) => c[0]).filter((c) => c.type === 'seek')).toEqual([{ type: 'seek', ms: 3214 }])
+    player.mockRestore()
+  })
+})
+
 describe('half a song loaded, then the network gone', () => {
   const notify = vi.fn()
   beforeEach(() => {
