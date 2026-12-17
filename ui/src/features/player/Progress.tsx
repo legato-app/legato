@@ -17,8 +17,9 @@ const clock = (ms: number | null) => formatDuration(ms) || '0:00'
 const BAR_STEPS = 2000
 
 /** How far the clock runs on past the last report: a source that stops reporting (a stalled stream, no data) isn't
- *  playing, and the bar waits for it (Dec 2026, a phone: the bar ran on through a silence). Reports come ~4 a second. */
-const RUN_ON_MS = 1_500
+ *  playing, and the bar waits for it (Dec 2026, a phone: the bar ran on through a silence). YouTube's embed reports about once a second, slower when
+ *  Chromium throttles it: well within this. */
+const RUN_ON_MS = 5_000
 
 /** Position between two source reports: last report + time since, while playing, `RUN_ON_MS` at most. Never past the end. */
 export function extrapolate(reported: number, at: number, now: number, playing: boolean, durationMs: number | null): number {

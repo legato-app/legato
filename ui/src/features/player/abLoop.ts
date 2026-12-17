@@ -72,23 +72,63 @@ export function cycleLoop() {
 
 export const clearLoop = () => useLoop.setState({ song: null, a: null, b: null })
 
-// Dec 2026: a loop on a YouTube song was said not to turn back, on a phone; nothing broken found. The log says now
-// whether it was set, turned back once, or left with its song.
+// Dec 2026: a loop on a YouTube song played on past B, on a phone, where a local file's turned back. YouTube's embed
+// tells its time about once a second, and less when Chromium throttles it (a phone): its reports alone may come late or
+// not at all near B. The loop now runs on its own clock too, from the last report. The log says when it was set, turned
+// back once, or left with its song.
 let turnedBack = false
+
+/** How far the loop's clock runs on past the last report, ms. */
+const RUN_ON_MS = 5_000
+/** After a seek back, a report still past B is the old time (YouTube answers late): not another seek this long, ms. */
+const SEEK_SETTLE_MS = 1_500
+/** The loop's clock looks this often while a loop is set and the song plays, ms. */
+const LOOK_MS = 100
+
+/** The position now, from the last report (`ms` at `at`) and the time since, `RUN_ON_MS` at most. */
+export const loopClock = (ms: number, at: number, now: number) => ms + Math.min(RUN_ON_MS, Math.max(0, now - at))
 
 /** Follows the player: the loop turns the song back at its end, and goes when the song changes. Returns cleanup. */
 export function startLoop(): () => void {
-  return usePlayer.subscribe((s) => {
+  let report = { ms: usePlayer.getState().positionMs, at: performance.now() }
+  let seekedAt = -Infinity
+  const turnBack = (position: number) => {
+    const loop = useLoop.getState()
+    const back = loopBack(position, loop.a, loop.b)
+    if (back === null || performance.now() - seekedAt < SEEK_SETTLE_MS) return
+    if (!turnedBack) note('playback', 'A–B loop: back to its start')
+    turnedBack = true
+    seekedAt = performance.now()
+    report = { ms: back, at: seekedAt }
+    usePlayer.getState().seek(back)
+  }
+  const off = usePlayer.subscribe((s, before) => {
+    if (s.positionMs !== before.positionMs) report = { ms: s.positionMs, at: performance.now() }
     const loop = useLoop.getState()
     if (loop.song === null) return
     if (songKey(s.now) !== loop.song) {
       if (loop.a !== null && loop.b !== null) note('playback', 'A–B loop: gone with its song')
       return clearLoop()
     }
-    const back = loopBack(s.positionMs, loop.a, loop.b)
-    if (back === null) return
-    if (!turnedBack) note('playback', 'A–B loop: back to its start')
-    turnedBack = true
-    s.seek(back)
+    turnBack(s.positionMs)
   })
+  const lookNow = () => {
+    const s = usePlayer.getState()
+    const loop = useLoop.getState()
+    if (loop.song === null || !s.playing || s.bufferingId === s.playId || songKey(s.now) !== loop.song) return
+    turnBack(loopClock(report.ms, report.at, performance.now()))
+  }
+  // Only while a whole loop is set: no timer the rest of the time.
+  let look: ReturnType<typeof setInterval> | undefined
+  const follow = ({ a, b }: { a: number | null; b: number | null }) => {
+    clearInterval(look)
+    look = a !== null && b !== null ? setInterval(lookNow, LOOK_MS) : undefined
+  }
+  follow(useLoop.getState())
+  const offLoop = useLoop.subscribe(follow)
+  return () => {
+    off()
+    offLoop()
+    clearInterval(look)
+  }
 }
