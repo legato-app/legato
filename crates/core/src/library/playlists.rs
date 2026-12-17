@@ -63,6 +63,27 @@ impl Library {
         self.judged(rows, Some(&group))
     }
 
+    /// Takes one id off the song that has it; that song's row, if any.
+    fn unlink_id(&self, source: Source, source_id: &str) -> Result<Option<i64>> {
+        let row = self.db.prepare_cached("DELETE FROM track_ids WHERE source = ?1 AND source_id = ?2 RETURNING track_id")?.query_row(params![source.as_str(), source_id], |row| row.get(0)).optional()?;
+        Ok(row)
+    }
+
+    /// Among `rows` (the songs that just lost an id or a list), those left with no source go; one still in a playlist
+    /// stays (FK), hidden from the library until a source returns. Only these: a row that came with no id at all (another
+    /// PC's file song, synced with its listens) is not this scan's to take. Dec 2026: every phone scan took such rows and
+    /// their listens, the next sync brought both back, told each time.
+    fn drop_rows_left_sourceless(&self, rows: &[i64]) -> Result<()> {
+        if rows.is_empty() {
+            return Ok(());
+        }
+        self.db.execute(
+            "DELETE FROM tracks WHERE id IN (SELECT value FROM json_each(?1)) AND id NOT IN (SELECT track_id FROM track_ids) AND id NOT IN (SELECT track_id FROM playlist_tracks)",
+            [ids_json(rows.iter().copied())],
+        )?;
+        Ok(())
+    }
+
     /// Local files mirror a fresh scan: upsert all (links to known tracks), drop vanished paths and orphan rows.
     pub fn replace_local(&self, songs: &[LocalSong]) -> Result<usize> {
         self.replace_local_keeping(songs, &[])
@@ -88,11 +109,11 @@ impl Library {
             };
             // By path components: `C:/Music2` is not under `C:/Music`.
             let unread_here = |path: &String| unread.iter().any(|folder| Path::new(path).starts_with(folder));
+            let mut losing = Vec::new();
             for p in old.iter().filter(|p| !keep.contains(p.as_str()) && !unread_here(p)) {
-                self.db.execute("DELETE FROM track_ids WHERE source = 'local' AND source_id = ?1", [p])?;
+                losing.extend(self.unlink_id(Source::Local, p)?);
             }
-            // Rows still in a playlist stay (FK), hidden from library until a source returns.
-            self.db.execute("DELETE FROM tracks WHERE id NOT IN (SELECT track_id FROM track_ids) AND id NOT IN (SELECT track_id FROM playlist_tracks)", [])?;
+            self.drop_rows_left_sourceless(&losing)?;
             Ok(keep.len())
         })
     }
@@ -116,10 +137,11 @@ impl Library {
             if !whole {
                 return Ok(old.len());
             }
+            let mut losing = Vec::new();
             for id in old.iter().filter(|id| !keep.contains(id.as_str())) {
-                self.db.execute("DELETE FROM track_ids WHERE source = 'server' AND source_id = ?1", [id])?;
+                losing.extend(self.unlink_id(Source::Server, id)?);
             }
-            self.db.execute("DELETE FROM tracks WHERE id NOT IN (SELECT track_id FROM track_ids) AND id NOT IN (SELECT track_id FROM playlist_tracks)", [])?;
+            self.drop_rows_left_sourceless(&losing)?;
             Ok(keep.len())
         })
     }
@@ -133,11 +155,13 @@ impl Library {
                 let mut stmt = self.db.prepare("SELECT id, source_id FROM playlists WHERE source = 'server' AND custom = 0 AND substr(source_id, 1, ?2) = ?1")?;
                 stmt.query_map(params![prefix, prefix.len() as i64], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?
             };
+            let mut released = Vec::new();
             for (id, sid) in mine.iter().filter(|(_, sid)| !keep.contains(sid)) {
+                released.extend(self.db.prepare_cached("SELECT track_id FROM playlist_tracks WHERE playlist_id = ?1")?.query_map([id], |row| row.get::<_, i64>(0))?.collect::<rusqlite::Result<Vec<_>>>()?);
                 self.db.execute("DELETE FROM playlists WHERE id = ?1", [id])?;
                 self.gone("playlist", &format!("server:{sid}"))?;
             }
-            self.db.execute("DELETE FROM tracks WHERE id NOT IN (SELECT track_id FROM track_ids) AND id NOT IN (SELECT track_id FROM playlist_tracks)", [])?;
+            self.drop_rows_left_sourceless(&released)?;
             Ok(())
         })
     }

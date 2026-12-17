@@ -8,7 +8,7 @@ import { tr } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
 import { Dialog } from '../../shared/ui/Dialog'
 import { Devices } from './Devices'
-import { mergedText } from './merged'
+import { syncedText } from './merged'
 import { passphrase, strength, type Hint } from './strength'
 import { phoneApp } from '../../shared/platform'
 import { notifyError } from '../../app/notifyError'
@@ -70,9 +70,9 @@ function Meter({ password }: { password: string }) {
 
 const note = (text: string) => <p className="text-xs text-ink-2">{text}</p>
 
-/** Changes are told by startSyncMode (they come as an event); here only "nothing new". */
+/** What a sync asked for brought, or "up to date". */
 function done(m: Awaited<ReturnType<typeof api.syncNow>>) {
-  if (!mergedText(m)) useStore.getState().notify(tr('Up to date with your other PCs'), { kind: 'ok' })
+  useStore.getState().notify(syncedText(m, tr('Up to date with your other PCs')), { kind: 'ok' })
 }
 
 /** Setting up a folder: new (password or not, the user's choice) or joined (the other PC's choice holds). */

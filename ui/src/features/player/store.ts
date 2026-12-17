@@ -103,6 +103,9 @@ interface PlayerState {
   fadeFrom: number
   /** Bumped each time an item starts (song, other upload, gapless move): per-song UI state checks it. */
   playId: number
+  /** The play (`playId`) whose video is waiting for data (YouTube's buffering): the bar and the phone's notification
+   *  hold still, no sound comes. Another play's id = none. */
+  bufferingId: number
   /** Restored paused (after an update): the first item loads without playing. */
   hold: boolean
   /**
@@ -402,7 +405,8 @@ function videoRect(): DOMRect | null {
 function playOnWatchPage(video: string, startMs: number, why: string, embedFailed = false) {
   const rect = videoRect()
   const refusal = `the embed refused the video (${why})`
-  if (!offered('watchPage')) {
+  // A phone has no watch page (ytwatch.rs: one webview per window): its every try failed, a second later (Dec 2026 log).
+  if (!offered('watchPage') || phoneApp) {
     // Nothing is left to wait for from this video.
     clearTimeout(stuckTimer)
     return void tryOtherUpload(video, tr('This video can’t play in apps'), refusal)
@@ -520,6 +524,11 @@ let reloaded = -1
 // Play whose start Google refused (its "Sorry…" page, refused.js), -1 = none.
 let refusedPlay = -1
 
+/** In the tray, before a video loads: Chromium starts no new media load in a hidden page, even in an embed that played
+ *  there before (Dec 2026: the next song waited for the window to open). Held `visible` until the music moves
+ *  (background.rs); nothing when the window shows. */
+const holdForNewVideo = () => void api.holdPage().catch(() => {})
+
 // No network (Windows says so): a video that won't start isn't refused. Nothing is blocked or skipped; playback pauses
 // and the song starts over in a new embed once the network is back (2026-10-30: a dropped Wi-Fi marked every song it
 // reached as refused, for good, and skipped through the queue). playId waiting, -1 = none.
@@ -541,7 +550,39 @@ function waitForNetwork(playId: number) {
     // Moved on meanwhile (another song, a local file): nothing to start again.
     if (p.playId !== id || p.now?.via !== 'youtube') return
     // The embed born offline holds an error page: a new one (key), asked to play (playId arms the stuck check again).
+    holdForNewVideo()
     usePlayer.setState((s) => ({ frameKey: Math.max(s.frameKey, s.tail?.key ?? 0) + 1, playId: s.playId + 1, positionMs: 0, playing: true }))
+  }
+  window.addEventListener('online', back)
+}
+
+// A video that started, then waits for data (state 3) this long with the network gone: paused where it is, played on
+// once the network is back (Dec 2026, a phone: half a song loaded, the bar ran on in silence).
+const MID_SONG_WAIT_MS = 5_000
+let bufferTimer: ReturnType<typeof setTimeout> | undefined
+
+/** YouTube's word on buffering (state 3 or not), for the playing video. */
+function followBuffering(buffering: boolean) {
+  const p = usePlayer.getState()
+  if (buffering !== (p.bufferingId === p.playId)) usePlayer.setState({ bufferingId: buffering ? p.playId : -1 })
+  clearTimeout(bufferTimer)
+  // Its start is the stuck check's (watchForStuck): only a video that played some of itself.
+  if (buffering && p.playing && p.positionMs > p.startAt + 1_000) bufferTimer = setTimeout(() => pauseIfOffline(p.playId), MID_SONG_WAIT_MS)
+}
+
+function pauseIfOffline(playId: number) {
+  const p = usePlayer.getState()
+  if (p.playId !== playId || p.bufferingId !== playId || !p.playing || !offline()) return
+  report('warn', 'playback', 'offline mid-song: paused until the network is back')
+  p.setPlaying(false)
+  useStore.getState().notify(phoneApp ? tr('No internet connection: the song starts again when your phone is back online.') : tr('No internet connection: the song starts again when your PC is back online.'), { kind: 'error' })
+  const back = () => {
+    window.removeEventListener('online', back)
+    const now = usePlayer.getState()
+    // Moved on, or played again by hand meanwhile: nothing to do.
+    if (now.playId !== playId || now.playing) return
+    note('playback', 'network back: the song goes on')
+    now.setPlaying(true)
   }
   window.addEventListener('online', back)
 }
@@ -568,7 +609,9 @@ function watchForStuck(playId: number, wait = 6_000) {
       if (!heard) return void (stuckTimer = setTimeout(check, 10_000))
       // Google limits this network: the video isn't to blame, and its watch page is Google's too.
       if (refusedPlay === playId) return tooMany()
-      block(id)
+      // A phone has no watch page to try it in, and its stalls (an app sent to the background as the video loads) look
+      // like this: blocked there, the song was skipped for good (Dec 2026 log). Another upload this time only.
+      if (!phoneApp) block(id)
       return playOnWatchPage(id, 0, `stuck after a reload, ${ytState === undefined ? 'no state' : `state ${ytState}`}`)
     }
     void tryOtherUpload(id, tr('This video can’t play in apps'), 'the watch page never started')
@@ -649,6 +692,7 @@ async function tryOtherUpload(failed: string, why: string, cause: string) {
     note('playback', `youtube: ${cause}, trying another upload`)
     notify(tr('{why}: playing another upload of the song', { why }))
     // Same embed: the frame loads the new id (loadVideoById).
+    holdForNewVideo()
     return usePlayer.setState((s) => (s.now ? { now: { ...s.now, youtubeId: next }, playId: s.playId + 1, positionMs: 0, playing: true } : {}))
   }
   skipFailed(song.id, why, cause)
@@ -715,6 +759,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   startAt: 0,
   fadeFrom: 0,
   playId: 0,
+  bufferingId: -1,
   hold: false,
   tail: null,
   frameKey: 0,
@@ -832,6 +877,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
         yt('playVideo')
       } else videoMs = 0
       ytFresh = true
+      holdForNewVideo()
       set({ now: { ...base, youtubeId: video } })
       if (get().skipNonMusic && !isUndone(video)) loadParts(video, get().playId)
       // Fade in starts silent: volume set before the embed loads the next video (it keeps the last one).
@@ -973,7 +1019,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     for (const heard of seekListeners) heard(ms)
     const via = get().now?.via
     if (via === 'youtube') yt('seekTo', ms / 1000, true)
-    else send({ type: 'seek', ms })
+    // Whole ms for the engine (a u64): a seek from the bar is a fraction (Dec 2026 log: "invalid type: floating point").
+    else send({ type: 'seek', ms: Math.max(0, Math.round(ms)) })
     set({ positionMs: ms })
   },
 
@@ -1073,7 +1120,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       // Any other refusal (101 / 150 embedding off, 152 / 153 player configuration, 5 player error…): same video from
       // its watch page, invisible switch. Refused there too: another upload, never a dead stop.
       if (now?.youtubeId && !watching(now.youtubeId)) {
-        block(now.youtubeId)
+        // A phone has no watch page: only the owner's "no embedding" (101, 150) is for good there; another error may pass.
+        if (!phoneApp || u.error === 101 || u.error === 150) block(now.youtubeId)
         return playOnWatchPage(now.youtubeId, get().positionMs, `player error ${u.error}`, true)
       }
       if (now?.trackId && now.youtubeId) return void tryOtherUpload(now.youtubeId, tr('YouTube playback failed (error {code}).', { code: u.error }), `player error ${u.error}`)
@@ -1088,7 +1136,10 @@ export const usePlayer = create<PlayerState>((set, get) => ({
         u = { ...u, time: undefined, duration: undefined, ...(u.time !== undefined && { state: undefined }) }
       } else ytFresh = false
     }
-    if (u.state !== undefined) ytState = u.state
+    if (u.state !== undefined) {
+      ytState = u.state
+      followBuffering(u.state === 3)
+    }
     // Paused (or restored paused) while it was starting, and YouTube plays it anyway: paused again.
     if (u.state === 1 && !get().playing && (get().hold || Date.now() - pausedAt < PAUSE_HOLD_MS)) {
       yt('pauseVideo')
@@ -1210,8 +1261,6 @@ function overlap() {
   if (i === null || i === index || !next || vias(next)[0] !== 'youtube' || next.ids.youtube === now.youtubeId) return
   if (beforeNext?.()) return
   endListen(true)
-  // In the tray: a new embed's video never starts in a hidden page (Chromium); a reused one has played there before.
-  if (!p.tail) void api.holdPage().catch(() => {})
   // Old embed plays on: commands meant for the new song go nowhere until its embed binds. Live settings too: the old
   // one keeps its Adaptive Sound held through its fade out.
   bindFrame(null)
