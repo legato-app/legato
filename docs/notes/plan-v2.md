@@ -1002,6 +1002,12 @@ What the services allow, read on 2026-10-31 (specs in [ideas/catch-up.md](ideas/
       session, the window covering Legato while it reads (Cancel in the toast may be behind it), a list with local files.
 - [ ] `S` per service: public playlist links from more services (TIDAL, Qobuz, Amazon Music), same flow as Deezer. Nothing
       checked yet.
+- [x] `S` A song's link from any service (the owner, 2026-12-17: "every audio share link there is"): Deezer and Apple
+      Music song links by their APIs (a Deezer short link that leads to a song adds it), and 26 other services by the
+      song's page (`crates/connectors/src/song_page.rs`: structured data, then `og:` tags, the host list mirrored in
+      `shared/format.ts`), found on YouTube; Instagram's own sounds said plainly. Not tried on the real pages: the
+      cloud reaches none of those hosts, so each service's page title is read from what is known of it, with the other
+      reading searched second. Instagram may show a visitor its sign-in page: said, not routed around.
 
 ### Features, sorted (user's ask 2026-10-31)
 
