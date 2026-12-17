@@ -2,7 +2,8 @@ import { create } from 'zustand'
 import { api, type LibraryPlaylist, type LibraryTrack, type PlaylistEdit, type Service, type SourceStatus, type SpotifyProgress, type SpotifyLibraryImport, type SyncReport, type Track } from '../shared/api'
 import type { Filter, GroupSize, GroupSort, PlayStats, Sort } from '../features/library/filter'
 import { explain } from '../shared/errors'
-import { soundcloudLink, starsText } from '../shared/format'
+import { starsText } from '../shared/format'
+import { addsSong, linkKind } from '../features/welcome/firstRun'
 import { waitFailed } from '../shared/loadTimes'
 import { tr, trn } from '../shared/i18n/i18n'
 import { noteList } from '../features/home/recentLists'
@@ -13,6 +14,9 @@ import type { RecapSpan } from '../features/stats/recap'
 import { pushView } from './navHistory'
 import { rememberScroll, restoreScroll } from './scrollMemory'
 import { fold, oneLiked, ownLiked, shownIds, youtubeLiked, type Lists } from '../features/library/likedMusic'
+
+/** Rust's words for a list link that leads to one song (deezer.rs SINGLE). */
+const SINGLE_SONG = 'That link is a single song'
 
 export type SettingsSection = 'general' | 'playback' | 'appearance' | 'player' | 'features' | 'devices' | 'library' | 'sources' | 'sync' | 'privacy' | 'shortcuts' | 'about'
 
@@ -355,8 +359,9 @@ export const useStore = create<State>((set, get) => {
     },
     async addLink(url) {
       let added: [number, string] | undefined
-      // A SoundCloud song is found on YouTube first: a few seconds.
-      if (soundcloudLink(url)) get().notify(tr('Finding this song on YouTube…'))
+      // Another service's song is found on YouTube first: a few seconds.
+      const kind = linkKind(url)
+      if (addsSong(kind) && kind !== 'youtube') get().notify(tr('Finding this song on YouTube…'))
       if (!(await run(async () => (added = await api.addLink(url)), false)) || !added) return undefined
       get().notify(tr('Added: {title}', { title: added[1] }))
       return added[0]
@@ -394,16 +399,20 @@ export const useStore = create<State>((set, get) => {
       const off = api.onImportProgress((done, total) => get().notify(tr('Importing from {service}… {done} of {total}', { service, done, total }), { sticky: true, id: shown }))
       let r: Awaited<ReturnType<typeof api.importLink>> | undefined
       let canceled = false
+      let single = false
       const ok = await run(async () => {
         try {
           r = await api.importLink(url)
         } catch (e) {
+          // A short link that leads to one song: that song is added instead.
+          if (String(e).startsWith(SINGLE_SONG)) return void (single = true)
           if (String(e) !== 'canceled') throw e
           canceled = true
         }
       })
       void off.then((f) => f())
       get().dismissToast(shown)
+      if (single) return void get().addLink(url)
       if (canceled) return void get().notify(tr('Import canceled'), { kind: 'info' })
       if (!ok || !r) return
       if (r.playlistId === null) {

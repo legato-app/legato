@@ -140,7 +140,7 @@ pub async fn set_cover_layout(state: State<'_, AppState>, key: String, layout: O
     Ok(lib.setting_as(ROW).unwrap_or_default())
 }
 
-/// Pasted link → library track: a YouTube video, or a SoundCloud song found on YouTube. Returns its library id, and
+/// Pasted link → library track: a YouTube video, or another service's song found on YouTube (`links::song_link`). Returns its library id, and
 /// "Artist – Title" for the notice.
 #[tauri::command]
 pub async fn add_link(state: State<'_, AppState>, url: String) -> CmdResult<(i64, String)> {

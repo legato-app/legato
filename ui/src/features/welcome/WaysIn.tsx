@@ -11,7 +11,7 @@ import { AddFolder, FIELD, FromPc, PhoneMusic } from '../add/AddView'
 import { Card } from '../add/Card'
 import { SpotifyConnect } from '../add/SpotifyConnect'
 import { useGoogleAccounts } from '../sources/google'
-import { linkKind } from './firstRun'
+import { linkBrand, linkKind } from './firstRun'
 
 /** YouTube Music: Google's own sign-in page, then the playlists come in on their own. */
 function GoogleCard() {
@@ -53,11 +53,11 @@ function LinkCard({ onLeave }: { onLeave?: () => void }) {
         className="mt-auto flex gap-2"
       >
         <div className="relative min-w-0 flex-1">
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={phoneApp ? tr('Paste a link') : tr('Spotify, Deezer, Apple Music, YouTube or SoundCloud link')} aria-label={tr('Paste a link')} spellCheck={false} className={`${FIELD} w-full`} style={kind ? { paddingInlineEnd: '2.25rem' } : undefined} />
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={phoneApp ? tr('Paste a link') : tr('A playlist, album or song link, from any service')} aria-label={tr('Paste a link')} spellCheck={false} className={`${FIELD} w-full`} style={kind ? { paddingInlineEnd: '2.25rem' } : undefined} />
           {/* The service the pasted link comes from. */}
           {kind && (
             <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-ink-2">
-              <LinkBrand kind={kind === 'spotifySong' ? 'spotify' : kind} />
+              {linkBrand(kind) ? <LinkBrand kind={linkBrand(kind)!} /> : <LinkSimple size={14} />}
             </span>
           )}
         </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isListLink, isTextQuery, linkKind, shouldWelcome, songLink, youtubeLink } from './firstRun'
+import { addsSong, isListLink, isTextQuery, linkBrand, linkKind, shouldWelcome, songLink, youtubeLink } from './firstRun'
 
 describe('welcome', () => {
   it('shows once, on an empty library only', () => {
@@ -42,6 +42,33 @@ describe('welcome', () => {
     for (const text of [song, `écoute ça ${song} !`, `<${song}>`, 'open.spotify.com/intl-fr/track/4uLU6hMCjMI75M1A2tKUQC', 'spotify:track:4uLU6hMCjMI75M1A2tKUQC', `${song}
 ${song}`]) expect(linkKind(text), text).toBe('spotifySong')
     for (const text of ['https://notopen.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC', 'https://evil.example/open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC', 'https://open.spotify.com.evil.example/track/4uLU6hMCjMI75M1A2tKUQC', `https://evil.example/?next=${song}`, 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQCx', `${song} https://open.spotify.com/track/3XmwAZpIMNpTJy8faw3ajD`]) expect(linkKind(text), text).toBeNull()
+  })
+
+  it('adds a song’s link from Deezer, Apple Music and the other services, and keeps their lists apart', () => {
+    for (const [text, kind] of [
+      ['https://www.deezer.com/fr/track/3135556', 'deezerSong'],
+      ['https://music.apple.com/fr/song/better-together/1440857786', 'appleSong'],
+      ['https://music.apple.com/us/album/in-between-dreams/1440857781?i=1440857786', 'appleSong'],
+      ['https://www.instagram.com/reels/audio/1936886923644991/', 'otherSong'],
+      ['https://tidal.com/browse/track/77646169', 'otherSong'],
+      ['https://music.amazon.com/albums/B07QK3H7L5?trackAsin=B07QJ9T1NY', 'otherSong'],
+      ['https://forss.bandcamp.com/track/flickermood', 'otherSong'],
+      ['https://www.shazam.com/song/1440857786/better-together', 'otherSong'],
+      ['https://www.last.fm/music/Daft+Punk/_/One+More+Time', 'otherSong'],
+      [' music.yandex.ru/album/1/track/2 ', 'otherSong'],
+      ['https://daftpunk.lnk.to/RAM', 'otherSong'],
+      // A list's short link stays a list: Rust says when it leads to a song, and that song is added.
+      ['https://link.deezer.com/s/32Xtqzp0nOOGSbVgBeVpe', 'deezer'],
+      ['https://music.apple.com/fr/album/in-between-dreams/1440857781', 'apple'],
+    ] as const) {
+      expect(linkKind(text), text).toBe(kind)
+      expect(isListLink(text), text).toBe(kind === 'deezer' || kind === 'apple')
+    }
+    for (const kind of ['deezerSong', 'appleSong', 'otherSong', 'youtube', 'soundcloud'] as const) expect(addsSong(kind)).toBe(true)
+    for (const kind of ['spotify', 'spotifySong', 'deezer', 'apple', null] as const) expect(addsSong(kind)).toBe(false)
+    expect([linkBrand('deezerSong'), linkBrand('appleSong'), linkBrand('otherSong'), linkBrand('soundcloud')]).toEqual(['deezer', 'apple', null, 'soundcloud'])
+    // Another host, a path that isn't a song's, a link inside words: not a song.
+    for (const text of ['https://tidal.com/', 'https://tidal.com/browse/artist/1', 'https://tidal.com.evil.example/track/1', 'https://evil.example/tidal.com/track/1', 'https://bandcamp.com/track/x', 'https://evilbandcamp.com/track/x', 'https://www.instagram.com/reel/Cx1/', 'https://music.amazon.com/albums/B07QK3H7L5', 'https://tidal.com:8443/track/1', 'listen https://tidal.com/track/1', 'https://music.apple.com/us/song/x/abc']) expect(linkKind(text), text).toBeNull()
   })
 
   it('takes any SoundCloud link as one song, Rust saying what isn’t one', () => {
