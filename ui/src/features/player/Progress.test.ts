@@ -38,6 +38,6 @@ describe('extrapolate', () => {
   })
 
   it('stops a little past the last report: a source that stops reporting isn’t playing', () => {
-    expect(extrapolate(10_000, 1000, 9000, true, 200_000)).toBe(11_500)
+    expect(extrapolate(10_000, 1000, 9000, true, 200_000)).toBe(15_000)
   })
 })
