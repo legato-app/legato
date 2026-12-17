@@ -1,11 +1,11 @@
 //! Pasted Deezer and Apple Music playlist / album links: the connectors read a name, a cover and the songs (metadata
 //! only), then each song gets its YouTube version like a Spotify import, and the ones found go in a new playlist.
-//! A SoundCloud song link: one song, named the same way (`song_link`). A Spotify song's too, shown and not added
-//! (`spotify_song`).
+//! A song's link from SoundCloud, Deezer, Apple Music or another service (`song_page`): one song, named the same way
+//! (`song_link`). A Spotify song's too, shown and not added (`spotify_song`).
 
 use crate::spotify_web::{SpotifyLibraryImport, SpotifyProgress, SpotifySong};
 use crate::{AppState, CmdResult, err, hosts, youtube_version};
-use music_connectors::{deezer, itunes, linklist::LinkList, soundcloud, spotify_embed};
+use music_connectors::{deezer, itunes, linklist::LinkList, song_page, soundcloud, spotify_embed};
 use music_core::library::PlaylistEdit;
 use music_core::matching::{merge_tracks, same_track};
 use music_core::model::{Source, Track};
@@ -65,19 +65,30 @@ pub async fn spotify_song(app: tauri::AppHandle, link: String) -> CmdResult<Trac
     Ok(song)
 }
 
-/// A SoundCloud song link, named by its oEmbed, then its YouTube version (one search, two at most). None: not one (a
-/// YouTube link, for `add_link`).
+/// A song's link from another service, named by that service (SoundCloud's oEmbed, Deezer's API, the iTunes lookup,
+/// or the song's page), then its YouTube version. None: not one (a YouTube link, for `add_link`).
 pub async fn song_link(state: &AppState, url: &str) -> CmdResult<Option<Track>> {
-    if !soundcloud::is_soundcloud(url) {
+    let h = hosts::get();
+    let readings = if soundcloud::is_soundcloud(url) {
+        vec![soundcloud::song(soundcloud::OEMBED, soundcloud::SHORT, url).await.map_err(err)?]
+    } else if deezer::is_deezer(url) {
+        vec![deezer::Deezer::with_urls(h.deezer, h.deezer_link).song(url).await.map_err(err)?]
+    } else if itunes::apple_target(url).is_some() {
+        vec![itunes::link_song(h.itunes_lookup, url).await.map_err(err)?]
+    } else if song_page::service(url).is_some() {
+        song_page::songs(url).await.map_err(err)?
+    } else {
         return Ok(None);
+    };
+    // A page's line read the other way round is searched only when the first reading finds nothing: two searches at most.
+    for named in readings.iter().take(2) {
+        // None: Google refused the search. Said like any refusal, never routed around.
+        let answer = youtube_version(state, named).await.ok_or("YouTube: Too Many Requests")?;
+        if has_version(&answer.song) {
+            return Ok(Some(answer.song));
+        }
     }
-    let named = soundcloud::song(soundcloud::OEMBED, soundcloud::SHORT, url).await.map_err(err)?;
-    // None: Google refused the search. Said like any refusal, never routed around.
-    let answer = youtube_version(state, &named).await.ok_or("YouTube: Too Many Requests")?;
-    if !has_version(&answer.song) {
-        return Err("This song wasn't found on YouTube: nothing to play it from".into());
-    }
-    Ok(Some(answer.song))
+    Err("This song wasn't found on YouTube: nothing to play it from".into())
 }
 
 /// One import at a time (the stop flag is shared).

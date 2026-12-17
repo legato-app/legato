@@ -86,6 +86,13 @@ const KINDS: [RegExp, string][] = [
   [/^This SoundCloud link doesn't exist/, msg("This SoundCloud link doesn't exist")],
   [/^This SoundCloud song is private or doesn't exist/, msg("This SoundCloud song is private or doesn't exist")],
   [/^This song wasn't found on YouTube/, msg("This song wasn't found on YouTube: nothing to play it from")],
+  // Pasted song links from Deezer, Apple Music and other services (deezer.rs, itunes.rs link_song, song_page.rs).
+  [/^This (Deezer|Apple Music) song was removed, or isn't available in its store/, msg("This song was removed, or isn't available in its store")],
+  [/^This (Deezer |Apple Music )?link doesn't lead to a song|^This link redirected too many times/, msg("This link doesn't lead to a song")],
+  [/^This page doesn't say which song it is/, msg("This page doesn't say which song it is: search its name instead")],
+  [/^This is someone's own sound/, msg("This is someone's own sound, not a released song: nothing to find on YouTube")],
+  [/^This site wants a sign-in to show this song/, msg('This site wants a sign-in to show this song: search its name instead')],
+  [/^This song's page doesn't exist any more/, msg("This song's page doesn't exist any more")],
   // Settings › Accounts › ListenBrainz (src-tauri listenbrainz.rs).
   [/^A ListenBrainz token is the long code/, msg('A ListenBrainz token is the long code under Settings › User token on listenbrainz.org')],
   [/^ListenBrainz does not know this token/, msg('ListenBrainz does not know this token: copy it again from listenbrainz.org › Settings')],

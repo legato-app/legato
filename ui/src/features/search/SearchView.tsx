@@ -283,7 +283,7 @@ export function SearchView() {
     if (link === 'spotify') return void useStore.getState().importSpotify(request.q.trim())
     if (link === 'deezer' || link === 'apple') return void useStore.getState().importLink(request.q.trim(), link)
     if (link === 'spotifySong') return void lookUp(request.q.trim())
-    // A YouTube or SoundCloud song's link is added, like pasted anywhere (the phone has no Ctrl+V outside a field).
+    // A song's link from any service but Spotify is added, like pasted anywhere (the phone has no Ctrl+V outside a field).
     if (songLink(request.q)) return void addSong(request.q, request.into)
     // A song named by the Music Detector isn't something you typed.
     if (rememberSearches && !t) addRecent(request.q)

@@ -41,11 +41,68 @@ export function spotifySongLink(text: string) {
   return new Set(Array.from(links, (link) => link[5])).size === 1
 }
 
-/** Deezer playlist / album link (a song's too, said plain by Rust) or short link: same rule as Rust deezer::target, the link alone. */
-export const deezerLink = (text: string) => /^\s*(https?:\/\/)?((www\.)?deezer\.com\/([a-z]{2}(-[a-z]{2})?\/)?(playlist|album|track)\/\d+|link\.deezer\.com\/s\/[A-Za-z0-9]+)\S*\s*$/i.test(text)
+/** Deezer playlist / album link or short link (a short one may lead to a song: Rust says so, the song is added
+ * instead): same rule as Rust deezer::target, the link alone. */
+export const deezerLink = (text: string) => /^\s*(https?:\/\/)?((www\.)?deezer\.com\/([a-z]{2}(-[a-z]{2})?\/)?(playlist|album)\/\d+|link\.deezer\.com\/s\/[A-Za-z0-9]+)\S*\s*$/i.test(text)
 
-/** Apple Music album / playlist link (a song's too, said plain by Rust): same rule as Rust itunes::apple_target, the link alone. */
-export const appleLink = (text: string) => /^\s*(https?:\/\/)?music\.apple\.com\/([a-z]{2}\/)?(album|playlist|song)\/\S+\s*$/i.test(text)
+/** A Deezer song's link, the link alone: added (Rust deezer::Deezer::song). */
+export const deezerSongLink = (text: string) => /^\s*(https?:\/\/)?(www\.)?deezer\.com\/([a-z]{2}(-[a-z]{2})?\/)?track\/\d+\S*\s*$/i.test(text)
+
+/** Apple Music album / playlist link: same rule as Rust itunes::apple_target, the link alone. */
+export const appleLink = (text: string) => /^\s*(https?:\/\/)?music\.apple\.com\/([a-z]{2}\/)?(album|playlist)\/\S+\s*$/i.test(text) && !appleSongLink(text)
+
+/** An Apple Music song's link (`/song/…`, or an album's with `?i=`), the link alone: added (Rust itunes::link_song). */
+export const appleSongLink = (text: string) => /^\s*(https?:\/\/)?music\.apple\.com\/([a-z]{2}\/)?(song\/\S*\/\d+\/?(\?\S*)?|album\/\S*[?&]i=\d+\S*)\s*$/i.test(text)
+
+/** Song links from other services, read from the song's page: the same list as Rust song_page::SERVICES (hosts, then
+ * what the path holds; a leading dot: any name under that domain). */
+const SONG_PAGES: [string[], string[]][] = [
+  [['tidal.com', 'www.tidal.com', 'listen.tidal.com'], ['/track/']],
+  [['music.amazon.com', 'music.amazon.co.uk', 'music.amazon.de', 'music.amazon.fr', 'music.amazon.it', 'music.amazon.es', 'music.amazon.ca', 'music.amazon.co.jp', 'music.amazon.com.au', 'music.amazon.com.br', 'music.amazon.com.mx', 'music.amazon.in'], ['/tracks/', '/albums/']],
+  [['open.qobuz.com', 'play.qobuz.com', 'www.qobuz.com'], []],
+  [['.bandcamp.com'], ['/track/']],
+  [['audiomack.com', 'www.audiomack.com'], []],
+  [['play.anghami.com', 'open.anghami.com', 'anghami.com', 'www.anghami.com'], []],
+  [['boomplay.com', 'www.boomplay.com'], ['/songs/', '/share/']],
+  [['napster.com', 'www.napster.com', 'play.napster.com', 'web.napster.com'], []],
+  [['pandora.com', 'www.pandora.com', 'pandora.app.link'], []],
+  [['jiosaavn.com', 'www.jiosaavn.com'], ['/song/']],
+  [['gaana.com', 'www.gaana.com'], ['/song/']],
+  [['music.yandex.ru', 'music.yandex.com', 'music.yandex.by', 'music.yandex.kz'], ['/track/']],
+  [['kkbox.com', 'www.kkbox.com'], []],
+  [['audius.co'], []],
+  [['beatport.com', 'www.beatport.com'], ['/track/']],
+  [['shazam.com', 'www.shazam.com'], ['/song/', '/track/', '/snippet/']],
+  [['genius.com'], []],
+  [['last.fm', 'www.last.fm'], ['/music/']],
+  [['musixmatch.com', 'www.musixmatch.com'], ['/lyrics/']],
+  [['musicbrainz.org'], ['/recording/']],
+  [['instagram.com', 'www.instagram.com'], ['/audio/']],
+  [['tiktok.com', 'www.tiktok.com'], ['/music/']],
+  [['song.link', 'odesli.co'], []],
+  [['.lnk.to'], []],
+  [['ffm.to'], []],
+  [['distrokid.com'], ['/hyperfollow/']],
+]
+
+/** A song's link from another service (TIDAL, Amazon Music, Bandcamp, Instagram's audio pages…), the link alone. */
+export function songPageLink(text: string) {
+  const link = text.trim()
+  if (!link || link.length > 2048 || /\s/.test(link)) return false
+  let url: URL
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(link) ? link : `https://${link}`)
+  } catch {
+    return false
+  }
+  if (!['http:', 'https:'].includes(url.protocol) || url.port || url.username || url.password) return false
+  const host = url.hostname.toLowerCase()
+  const path = url.pathname.toLowerCase()
+  // An Amazon album page is a song's only with the song picked in it.
+  if (host.startsWith('music.amazon.') && path.startsWith('/albums/') && !url.searchParams.has('trackAsin')) return false
+  const ofHost = (name: string) => (name.startsWith('.') ? host.endsWith(name) && host.length > name.length : host === name)
+  return path.length > 1 && SONG_PAGES.some(([hosts, paths]) => hosts.some(ofHost) && (!paths.length || paths.some((part) => path.includes(part))))
+}
 
 /** SoundCloud link, the link alone (a song's is added, Rust says plainly what isn't one): same rule as Rust soundcloud::is_soundcloud. */
 export const soundcloudLink = (text: string) => /^\s*(https?:\/\/)?((www|m|on)\.)?soundcloud\.com\/\S+\s*$/i.test(text)

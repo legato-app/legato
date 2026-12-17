@@ -94,7 +94,8 @@ fn attr(xml: &str, name: &str, attr: &str) -> Option<String> {
     None
 }
 
-fn text(raw: &str) -> String {
+/// Text from markup: CDATA unwrapped, the usual entities and numeric ones decoded (also `song_page`).
+pub(crate) fn text(raw: &str) -> String {
     let raw = raw.trim();
     let raw = raw.strip_prefix("<![CDATA[").and_then(|r| r.strip_suffix("]]>")).unwrap_or(raw);
     numeric(&raw.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'")).replace("&amp;", "&").trim().to_string()

@@ -38,6 +38,7 @@ pub mod roommeet;
 pub mod roomsignal;
 pub mod stun;
 pub mod servers;
+pub mod song_page;
 pub mod soundcloud;
 pub mod spotify_embed;
 pub mod spotify_page;

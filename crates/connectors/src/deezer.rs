@@ -39,8 +39,8 @@ pub enum Target {
     List(Kind, u64),
     /// link.deezer.com/s/<code>: one redirect to the real page.
     Short(String),
-    /// A single song: not an import.
-    Track,
+    /// A single song: not an import, added by itself (`song`).
+    Track(u64),
 }
 
 /// Locale prefix of a Deezer path: /fr/, /en/, /pt-br/…
@@ -91,7 +91,7 @@ pub fn target(text: &str) -> Option<Target> {
     match what {
         "playlist" => Some(Target::List(Kind::Playlist, id)),
         "album" => Some(Target::List(Kind::Album, id)),
-        "track" => Some(Target::Track),
+        "track" => Some(Target::Track(id)),
         _ => None,
     }
 }
@@ -125,8 +125,9 @@ impl Deezer {
     }
 
     /// One API answer. Quota / busy errors wait and try again; a gone or private list is said in plain words.
-    async fn get(&self, kind: Kind, path: &str) -> Result<Value> {
-        let gone = || anyhow::anyhow!(if kind == Kind::Playlist { "This playlist is private or doesn't exist" } else { "This album was removed, or isn't available in its store" });
+    /// `gone`: what a missing or private item is said as.
+    async fn get(&self, gone: &'static str, path: &str) -> Result<Value> {
+        let gone = || anyhow::anyhow!(gone);
         for attempt in 1..=TRIES {
             let res = crate::http().get(format!("{}{path}", self.api)).timeout(REQUEST_TIMEOUT).send().await?;
             let status = res.status();
@@ -151,29 +152,31 @@ impl Deezer {
         anyhow::bail!("Deezer is busy right now: try again in a minute")
     }
 
-    /// Short link → the list it leads to. One redirect, read here and followed only to a Deezer page.
-    async fn resolve(&self, code: &str) -> Result<(Kind, u64)> {
+    /// Short link → the list or song it leads to. One redirect, read here and followed only to a Deezer page.
+    async fn resolve(&self, code: &str) -> Result<Option<Target>> {
         let client = crate::builder().redirect(reqwest::redirect::Policy::none()).timeout(REQUEST_TIMEOUT).build()?;
         let res = client.get(format!("{}/s/{code}", self.link)).send().await?;
         let to = res.headers().get(reqwest::header::LOCATION).and_then(|v| v.to_str().ok()).filter(|_| res.status().is_redirection());
         let to = to.and_then(|l| Url::parse(&self.link).ok()?.join(l).ok());
-        match to.as_ref().and_then(|u| target(u.as_str())) {
-            Some(Target::List(kind, id)) => Ok((kind, id)),
-            Some(Target::Track) => anyhow::bail!("That link is a single song: paste a playlist or album link"),
-            _ => anyhow::bail!("This Deezer link doesn't lead to a playlist or an album"),
-        }
+        // A short link never leads to another short link.
+        Ok(to.as_ref().and_then(|u| target(u.as_str())).filter(|t| !matches!(t, Target::Short(_))))
     }
 
     /// The list behind a pasted link: name, cover and every song (paged).
     pub async fn fetch(&self, text: &str) -> Result<LinkList> {
-        let (kind, id) = match target(text) {
-            Some(Target::List(kind, id)) => (kind, id),
+        let found = match target(text) {
             Some(Target::Short(code)) => self.resolve(&code).await?,
-            Some(Target::Track) => anyhow::bail!("That link is a single song: paste a playlist or album link"),
-            None => anyhow::bail!("Not a Deezer playlist or album link"),
+            other => other,
+        };
+        let (kind, id) = match found {
+            Some(Target::List(kind, id)) => (kind, id),
+            Some(Target::Track(_)) => anyhow::bail!(SINGLE),
+            _ if matches!(target(text), Some(Target::Short(_))) => anyhow::bail!("This Deezer link doesn't lead to a playlist or an album"),
+            _ => anyhow::bail!("Not a Deezer playlist or album link"),
         };
         let what = kind.path();
-        let meta = self.get(kind, &format!("/{what}/{id}")).await?;
+        let gone = if kind == Kind::Playlist { "This playlist is private or doesn't exist" } else { "This album was removed, or isn't available in its store" };
+        let meta = self.get(gone, &format!("/{what}/{id}")).await?;
         anyhow::ensure!(meta.get("public") != Some(&Value::Bool(false)), "This playlist is private or doesn't exist");
         let name = meta["title"].as_str().filter(|n| !n.is_empty()).context("Deezer sent no name for this list")?.to_string();
         let cover = meta.get(if kind == Kind::Album { "cover_big" } else { "picture_big" }).and_then(Value::as_str).map(String::from);
@@ -183,7 +186,7 @@ impl Deezer {
         let mut tracks = Vec::new();
         let mut index = 0;
         loop {
-            let page = self.get(kind, &format!("/{what}/{id}/tracks?index={index}&limit={PAGE}")).await?;
+            let page = self.get(gone, &format!("/{what}/{id}/tracks?index={index}&limit={PAGE}")).await?;
             let data = page["data"].as_array().map_or(&[][..], Vec::as_slice);
             tracks.extend(data.iter().filter_map(|t| track(t, album, album_cover)));
             index += data.len();
@@ -196,7 +199,22 @@ impl Deezer {
         let total = meta["nb_tracks"].as_u64().map_or(tracks.len(), |n| n as usize);
         Ok(LinkList { kind: if kind == Kind::Album { "album" } else { "playlist" }, name, cover, tracks, total })
     }
+
+    /// The song behind a pasted song link (a short one too): title, artist, album, length, ISRC, cover.
+    pub async fn song(&self, text: &str) -> Result<Track> {
+        let found = match target(text) {
+            Some(Target::Short(code)) => self.resolve(&code).await?,
+            other => other,
+        };
+        let Some(Target::Track(id)) = found else { anyhow::bail!("This Deezer link doesn't lead to a song") };
+        const GONE: &str = "This Deezer song was removed, or isn't available in its store";
+        let body = self.get(GONE, &format!("/track/{id}")).await?;
+        track(&body, None, None).context(GONE)
+    }
 }
+
+/// Said by `fetch` for a song's link; the interface then adds that song instead (`song`).
+pub const SINGLE: &str = "That link is a single song: paste a playlist or album link";
 
 /// A track object → song (title, artist, album, length, ISRC; no Deezer id, no preview). `album` / `cover`: the album
 /// page's own, for album lists whose tracks carry none.
@@ -248,7 +266,7 @@ mod tests {
             ("https://deezer.com/en/album/1120288832", list(Kind::Album, 1120288832)),
             ("https://www.deezer.com/pt-br/album/1120288832/", list(Kind::Album, 1120288832)),
             ("  www.deezer.com/playlist/12  ", list(Kind::Playlist, 12)),
-            ("https://www.deezer.com/fr/track/4344812982", Some(Target::Track)),
+            ("https://www.deezer.com/fr/track/4344812982", Some(Target::Track(4344812982))),
             ("https://link.deezer.com/s/32Xtqzp0nOOGSbVgBeVpe", Some(Target::Short("32Xtqzp0nOOGSbVgBeVpe".into()))),
         ] {
             assert_eq!(target(link), want, "{link}");
@@ -384,5 +402,25 @@ mod tests {
             let e = said(&d, &format!("https://link.deezer.com/s/{code}")).await;
             assert_eq!(e, "This Deezer link doesn't lead to a playlist or an album", "{code}");
         }
+    }
+
+    #[tokio::test]
+    async fn reads_one_song_by_its_link_or_its_short_link() {
+        let mut s = Server::new_async().await;
+        // api.deezer.com/track/<id>, cut down to the fields read.
+        let one = r#"{"id":3135556,"title":"Harder, Better, Faster, Stronger","isrc":"gbduw0000059","duration":224,"artist":{"name":"Daft Punk"},"album":{"title":"Discovery","cover_big":"https://cdn-images.dzcdn.net/images/cover/x/500x500-000000-80-0-0.jpg"}}"#;
+        s.mock("GET", "/track/3135556").with_body(one).create_async().await;
+        s.mock("GET", "/track/9").with_body(r#"{"error":{"type":"DataException","message":"no data","code":800}}"#).create_async().await;
+        s.mock("GET", "/s/song").with_status(302).with_header("location", "https://www.deezer.com/en/track/3135556?host=0").create_async().await;
+        s.mock("GET", "/s/list").with_status(302).with_header("location", "https://www.deezer.com/en/playlist/5").create_async().await;
+        let d = client(&s);
+        for link in ["https://www.deezer.com/fr/track/3135556", "https://link.deezer.com/s/song"] {
+            let t = d.song(link).await.unwrap();
+            assert_eq!((t.artist.as_str(), t.title.as_str(), t.album.as_deref(), t.duration_ms, t.isrc.as_deref()), ("Daft Punk", "Harder, Better, Faster, Stronger", Some("Discovery"), Some(224_000), Some("GBDUW0000059")), "{link}");
+        }
+        assert_eq!(d.song("https://www.deezer.com/track/9").await.unwrap_err().to_string(), "This Deezer song was removed, or isn't available in its store");
+        assert_eq!(d.song("https://link.deezer.com/s/list").await.unwrap_err().to_string(), "This Deezer link doesn't lead to a song");
+        // A list's short link that leads to a song: the interface adds the song instead.
+        assert_eq!(said(&d, "https://link.deezer.com/s/song").await, SINGLE);
     }
 }

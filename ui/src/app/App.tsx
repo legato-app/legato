@@ -45,7 +45,7 @@ import { usePhone } from '../shared/phone'
 import { region } from '../shared/format'
 import { ContextMenuHost, onMenu, openMenu, type MenuEntry } from '../shared/ui/ContextMenu'
 import { CastHost, CreditsHost, DuplicatesHost, EditInfoHost } from '../features/library/dialogs'
-import { linkKind, shouldWelcome } from '../features/welcome/firstRun'
+import { addsSong, linkKind, shouldWelcome } from '../features/welcome/firstRun'
 import { isRemixLink } from '../features/editor/remixLink'
 import { isShareCode } from '../features/share/shareCode'
 import { Logo } from '../shared/ui/Logo'
@@ -356,8 +356,8 @@ export function App() {
   // Settings and library in (or failed), page mounted: the rest starts. Not on a paint: a hidden start has none.
   useEffect(() => (up ? startDeferred() : undefined), [up])
 
-  // Ctrl+V outside text fields: share code → import, Spotify / Deezer / Apple Music playlist or album → import, YouTube or SoundCloud
-  // song → library, Spotify song → the search finds it.
+  // Ctrl+V outside text fields: share code → import, Spotify / Deezer / Apple Music playlist or album → import, a song
+  // from YouTube, SoundCloud, Deezer, Apple Music or another service → library, Spotify song → the search finds it.
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
       // Target may be document itself (nothing focused): not an Element.
@@ -368,7 +368,7 @@ export function App() {
       else if (isShareCode(text)) useStore.setState({ incoming: text })
       else if (kind === 'spotify') void useStore.getState().importSpotify(text)
       else if (kind === 'deezer' || kind === 'apple') void useStore.getState().importLink(text, kind)
-      else if (kind === 'youtube' || kind === 'soundcloud') void useStore.getState().addLink(text)
+      else if (addsSong(kind)) void useStore.getState().addLink(text)
       else if (kind === 'spotifySong') useStore.getState().searchFor(text)
     }
     document.addEventListener('paste', onPaste)
