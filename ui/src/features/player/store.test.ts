@@ -150,6 +150,21 @@ describe('network gone', () => {
   })
 })
 
+describe('the next song in the tray', () => {
+  it('holds the page visible for each new video, not only the first overlap', async () => {
+    const hold = vi.spyOn(api, 'holdPage').mockResolvedValue(undefined)
+    usePlayer.setState({ repeat: 'off', fade: NO_FADE })
+    usePlayer.getState().playTracks([song(71), song(72)], 0)
+    hold.mockClear()
+    usePlayer.getState().onYoutube({ state: 1, time: 1 })
+    usePlayer.getState().onYoutube({ state: 0 })
+    await settle()
+    expect(usePlayer.getState().now?.youtubeId).toBe('video72')
+    expect(hold).toHaveBeenCalled()
+    hold.mockRestore()
+  })
+})
+
 describe('a seek in a local file', () => {
   it('reaches the engine in whole ms (a fraction failed there)', async () => {
     const player = vi.spyOn(api, 'player').mockResolvedValue(undefined as never)

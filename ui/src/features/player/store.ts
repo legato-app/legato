@@ -524,6 +524,11 @@ let reloaded = -1
 // Play whose start Google refused (its "Sorry…" page, refused.js), -1 = none.
 let refusedPlay = -1
 
+/** In the tray, before a video loads: Chromium starts no new media load in a hidden page, even in an embed that played
+ *  there before (Dec 2026: the next song waited for the window to open). Held `visible` until the music moves
+ *  (background.rs); nothing when the window shows. */
+const holdForNewVideo = () => void api.holdPage().catch(() => {})
+
 // No network (Windows says so): a video that won't start isn't refused. Nothing is blocked or skipped; playback pauses
 // and the song starts over in a new embed once the network is back (2026-10-30: a dropped Wi-Fi marked every song it
 // reached as refused, for good, and skipped through the queue). playId waiting, -1 = none.
@@ -545,6 +550,7 @@ function waitForNetwork(playId: number) {
     // Moved on meanwhile (another song, a local file): nothing to start again.
     if (p.playId !== id || p.now?.via !== 'youtube') return
     // The embed born offline holds an error page: a new one (key), asked to play (playId arms the stuck check again).
+    holdForNewVideo()
     usePlayer.setState((s) => ({ frameKey: Math.max(s.frameKey, s.tail?.key ?? 0) + 1, playId: s.playId + 1, positionMs: 0, playing: true }))
   }
   window.addEventListener('online', back)
@@ -686,6 +692,7 @@ async function tryOtherUpload(failed: string, why: string, cause: string) {
     note('playback', `youtube: ${cause}, trying another upload`)
     notify(tr('{why}: playing another upload of the song', { why }))
     // Same embed: the frame loads the new id (loadVideoById).
+    holdForNewVideo()
     return usePlayer.setState((s) => (s.now ? { now: { ...s.now, youtubeId: next }, playId: s.playId + 1, positionMs: 0, playing: true } : {}))
   }
   skipFailed(song.id, why, cause)
@@ -870,6 +877,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
         yt('playVideo')
       } else videoMs = 0
       ytFresh = true
+      holdForNewVideo()
       set({ now: { ...base, youtubeId: video } })
       if (get().skipNonMusic && !isUndone(video)) loadParts(video, get().playId)
       // Fade in starts silent: volume set before the embed loads the next video (it keeps the last one).
@@ -1253,8 +1261,6 @@ function overlap() {
   if (i === null || i === index || !next || vias(next)[0] !== 'youtube' || next.ids.youtube === now.youtubeId) return
   if (beforeNext?.()) return
   endListen(true)
-  // In the tray: a new embed's video never starts in a hidden page (Chromium); a reused one has played there before.
-  if (!p.tail) void api.holdPage().catch(() => {})
   // Old embed plays on: commands meant for the new song go nowhere until its embed binds. Live settings too: the old
   // one keeps its Adaptive Sound held through its fade out.
   bindFrame(null)
