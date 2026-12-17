@@ -16,9 +16,13 @@ const clock = (ms: number | null) => formatDuration(ms) || '0:00'
 /** Seek bar resolution: under a pixel on a full-width bar. */
 const BAR_STEPS = 2000
 
-/** Position between two source reports: last report + time since, while playing. Never past the end. */
+/** How far the clock runs on past the last report: a source that stops reporting (a stalled stream, no data) isn't
+ *  playing, and the bar waits for it (Dec 2026, a phone: the bar ran on through a silence). Reports come ~4 a second. */
+const RUN_ON_MS = 1_500
+
+/** Position between two source reports: last report + time since, while playing, `RUN_ON_MS` at most. Never past the end. */
 export function extrapolate(reported: number, at: number, now: number, playing: boolean, durationMs: number | null): number {
-  const p = playing ? reported + Math.max(0, now - at) : reported
+  const p = playing ? reported + Math.min(RUN_ON_MS, Math.max(0, now - at)) : reported
   return durationMs ? Math.min(p, durationMs) : p
 }
 
@@ -70,10 +74,13 @@ onScreen((on) => {
 })
 const still = () => () => {}
 
+/** The clock runs: playing, its source reporting, and no video waiting for data. */
+const running = (s: { playing: boolean; playId: number; bufferingId: number }) => s.playing && base.live && s.bufferingId !== s.playId
+
 /** Position at this instant (a click), outside React. */
 export function positionNow(): number {
-  const { playing, durationMs } = usePlayer.getState()
-  return extrapolate(base.ms, base.at, performance.now(), playing && base.live, durationMs)
+  const s = usePlayer.getState()
+  return extrapolate(base.ms, base.at, performance.now(), running(s), s.durationMs)
 }
 
 /**
@@ -83,9 +90,10 @@ export function positionNow(): number {
 export function usePosition(step = 1): number {
   const playing = usePlayer((s) => s.playing)
   const durationMs = usePlayer((s) => s.durationMs)
-  // Reports re-render too: seeking while paused.
+  // Reports re-render too: seeking while paused. A video waiting for data too: the clock stops there.
   usePlayer((s) => s.positionMs)
-  return useSyncExternalStore(playing ? onFrame : still, () => quantize(extrapolate(base.ms, base.at, frameAt, playing && base.live, durationMs), step))
+  const buffering = usePlayer((s) => s.bufferingId === s.playId)
+  return useSyncExternalStore(playing ? onFrame : still, () => quantize(extrapolate(base.ms, base.at, frameAt, playing && base.live && !buffering, durationMs), step))
 }
 
 /** Thin line of the song's progress along a card's edge (docked and phone mini players): ~500 steps a song, not 60 fps. */

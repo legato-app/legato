@@ -103,6 +103,9 @@ interface PlayerState {
   fadeFrom: number
   /** Bumped each time an item starts (song, other upload, gapless move): per-song UI state checks it. */
   playId: number
+  /** The play (`playId`) whose video is waiting for data (YouTube's buffering): the bar and the phone's notification
+   *  hold still, no sound comes. Another play's id = none. */
+  bufferingId: number
   /** Restored paused (after an update): the first item loads without playing. */
   hold: boolean
   /**
@@ -546,6 +549,37 @@ function waitForNetwork(playId: number) {
   window.addEventListener('online', back)
 }
 
+// A video that started, then waits for data (state 3) this long with the network gone: paused where it is, played on
+// once the network is back (Dec 2026, a phone: half a song loaded, the bar ran on in silence).
+const MID_SONG_WAIT_MS = 5_000
+let bufferTimer: ReturnType<typeof setTimeout> | undefined
+
+/** YouTube's word on buffering (state 3 or not), for the playing video. */
+function followBuffering(buffering: boolean) {
+  const p = usePlayer.getState()
+  if (buffering !== (p.bufferingId === p.playId)) usePlayer.setState({ bufferingId: buffering ? p.playId : -1 })
+  clearTimeout(bufferTimer)
+  // Its start is the stuck check's (watchForStuck): only a video that played some of itself.
+  if (buffering && p.playing && p.positionMs > p.startAt + 1_000) bufferTimer = setTimeout(() => pauseIfOffline(p.playId), MID_SONG_WAIT_MS)
+}
+
+function pauseIfOffline(playId: number) {
+  const p = usePlayer.getState()
+  if (p.playId !== playId || p.bufferingId !== playId || !p.playing || !offline()) return
+  report('warn', 'playback', 'offline mid-song: paused until the network is back')
+  p.setPlaying(false)
+  useStore.getState().notify(phoneApp ? tr('No internet connection: the song starts again when your phone is back online.') : tr('No internet connection: the song starts again when your PC is back online.'), { kind: 'error' })
+  const back = () => {
+    window.removeEventListener('online', back)
+    const now = usePlayer.getState()
+    // Moved on, or played again by hand meanwhile: nothing to do.
+    if (now.playId !== playId || now.playing) return
+    note('playback', 'network back: the song goes on')
+    now.setPlaying(true)
+  }
+  window.addEventListener('online', back)
+}
+
 function watchForStuck(playId: number, wait = 6_000) {
   // Once a play: a reload (stuck, refused) keeps the first ask.
   if (soundFrom?.playId !== playId) soundFrom = { playId, at: performance.now(), auto: reachedAuto }
@@ -715,6 +749,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   startAt: 0,
   fadeFrom: 0,
   playId: 0,
+  bufferingId: -1,
   hold: false,
   tail: null,
   frameKey: 0,
@@ -1088,7 +1123,10 @@ export const usePlayer = create<PlayerState>((set, get) => ({
         u = { ...u, time: undefined, duration: undefined, ...(u.time !== undefined && { state: undefined }) }
       } else ytFresh = false
     }
-    if (u.state !== undefined) ytState = u.state
+    if (u.state !== undefined) {
+      ytState = u.state
+      followBuffering(u.state === 3)
+    }
     // Paused (or restored paused) while it was starting, and YouTube plays it anyway: paused again.
     if (u.state === 1 && !get().playing && (get().hold || Date.now() - pausedAt < PAUSE_HOLD_MS)) {
       yt('pauseVideo')

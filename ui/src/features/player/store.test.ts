@@ -150,6 +150,53 @@ describe('network gone', () => {
   })
 })
 
+describe('half a song loaded, then the network gone', () => {
+  const notify = vi.fn()
+  beforeEach(() => {
+    notify.mockClear()
+    useStore.setState({ notify })
+    usePlayer.setState({ repeat: 'off', fade: NO_FADE })
+    vi.stubGlobal('window', new EventTarget())
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('holds the bar while the video waits, pauses offline, and goes on from there once back', () => {
+    vi.stubGlobal('navigator', { onLine: true })
+    usePlayer.getState().playTracks([song(41), song(42)], 0)
+    // Its first word starts it (an older video's last words don't count), then a minute of it.
+    usePlayer.getState().onYoutube({ state: 1, time: 1 })
+    usePlayer.getState().onYoutube({ state: 1, time: 60 })
+    usePlayer.getState().onYoutube({ state: 3, time: 61 })
+    const { playId } = usePlayer.getState()
+    expect(usePlayer.getState().bufferingId).toBe(playId)
+    vi.stubGlobal('navigator', { onLine: false })
+    vi.advanceTimersByTime(6_000)
+    expect(usePlayer.getState()).toMatchObject({ playing: false, playId, positionMs: 61_000 })
+    expect(notify).toHaveBeenCalledTimes(1)
+    vi.stubGlobal('navigator', { onLine: true })
+    window.dispatchEvent(new Event('online'))
+    // The same play, from where it stopped: no new embed, no start over.
+    expect(usePlayer.getState()).toMatchObject({ playing: true, playId, positionMs: 61_000 })
+    usePlayer.getState().onYoutube({ state: 1, time: 61.2 })
+    expect(usePlayer.getState().bufferingId).not.toBe(playId)
+  })
+
+  it('a wait with the network up is only a wait: nothing paused', () => {
+    vi.stubGlobal('navigator', { onLine: true })
+    usePlayer.getState().playTracks([song(43)], 0)
+    usePlayer.getState().onYoutube({ state: 1, time: 1 })
+    usePlayer.getState().onYoutube({ state: 1, time: 30 })
+    usePlayer.getState().onYoutube({ state: 3, time: 31 })
+    vi.advanceTimersByTime(20_000)
+    expect(usePlayer.getState().playing).toBe(true)
+    expect(notify).not.toHaveBeenCalled()
+  })
+})
+
 describe('fade in', () => {
   it('is short for a song picked by hand, full for one that follows on its own', async () => {
     usePlayer.setState({ repeat: 'off', fade: { out: 5, in: 5, outCurve: 'scurve', inCurve: 'scurve', skip: true, pause: 0 } })

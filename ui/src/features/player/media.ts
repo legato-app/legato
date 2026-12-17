@@ -137,7 +137,9 @@ export function startMedia(): () => void {
     }
   }
   const push = () => {
-    const { playing, positionMs, durationMs } = usePlayer.getState()
+    const { playing: asked, positionMs, durationMs, playId, bufferingId } = usePlayer.getState()
+    // A video waiting for data plays nothing: the phone's notification holds its bar still too.
+    const playing = asked && bufferingId !== playId
     // A sample: Windows' media panel and the phone's notification would give a blind test's song away.
     const now = sampling() ? undefined : usePlayer.getState().now
     const track = now && nowTrack()
@@ -168,7 +170,7 @@ export function startMedia(): () => void {
   }
   const unsub = usePlayer.subscribe((s, prev) => {
     if (s.list !== prev.list || s.order !== prev.order || s.index !== prev.index) sendQueue()
-    if (s.now !== prev.now || s.playing !== prev.playing || s.positionMs !== prev.positionMs || s.durationMs !== prev.durationMs) push()
+    if (s.now !== prev.now || s.playing !== prev.playing || s.positionMs !== prev.positionMs || s.durationMs !== prev.durationMs || s.bufferingId !== prev.bufferingId) push()
   })
   const offBlind = useSample.subscribe(push)
   const run = (action: ReturnType<typeof keyAction>) => {
