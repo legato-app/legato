@@ -143,6 +143,6 @@ export const zh: Copy = {
       { q: '该下载哪个文件？', a: '运行 Legato_…_x64-setup.exe。.msi 是同一个应用，面向受管理的电脑。新版本会在两首歌之间自动安装；设置 › 常规 › 更新可选 Stable（经过试用）或 Beta（每个通过的更改，更早也更粗糙）。' },
     ],
   },
-  community: { title: '加入社区', text: '来自其他听众和作者的提问、想法、帮助和消息，在 Discord 上。', join: '加入 Discord', discussions: 'GitHub Discussions' },
+  community: { title: '加入社区', text: '来自其他听众和作者的提问、想法、帮助和消息，在 GitHub Discussions 上。', discussions: 'GitHub Discussions' },
   footer: { community: '社区', legal: '法律信息', code: '源码公开。免费使用。代码在 [GitHub] 上。', releases: '版本发布', docs: '开发者文档', license: '许可证', notices: '第三方许可证', font: '字体许可证', marks: 'Spotify、YouTube 和 Apple Music 是其各自所有者的商标。', unaffiliated: 'Spotify 是 Spotify AB 的商标。Legato 与 Spotify 没有关联，也未获其认可。' },
 }

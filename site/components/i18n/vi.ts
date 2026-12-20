@@ -143,6 +143,6 @@ export const vi: Copy = {
       { q: 'Tải tệp nào?', a: 'Legato_…_x64-setup.exe: hãy chạy nó. Tệp .msi là cùng ứng dụng, cho máy tính được quản lý. Phiên bản mới tự cài giữa hai bài hát; Cài đặt › Chung › Cập nhật chọn Stable (đã thử) hoặc Beta (mọi thay đổi xanh, sớm hơn và thô hơn).' },
     ],
   },
-  community: { title: 'Tham gia cộng đồng', text: 'Câu hỏi, ý tưởng, trợ giúp và tin tức từ những người nghe khác và từ tác giả, trên Discord.', join: 'Tham gia Discord', discussions: 'GitHub Discussions' },
+  community: { title: 'Tham gia cộng đồng', text: 'Câu hỏi, ý tưởng, trợ giúp và tin tức từ những người nghe khác và từ tác giả, trên GitHub Discussions.', discussions: 'GitHub Discussions' },
   footer: { community: 'Cộng đồng', legal: 'Pháp lý', code: 'Xem được mã nguồn. Dùng miễn phí. Mã trên [GitHub].', releases: 'Bản phát hành', docs: 'Tài liệu cho nhà phát triển', license: 'Giấy phép', notices: 'Giấy phép bên thứ ba', font: 'Giấy phép phông chữ', marks: 'Spotify, YouTube và Apple Music là thương hiệu của chủ sở hữu tương ứng.', unaffiliated: 'Spotify là nhãn hiệu của Spotify AB. Legato không liên kết với Spotify và không được Spotify chứng thực.' },
 }

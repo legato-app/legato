@@ -6,8 +6,6 @@ import type { ReactNode } from 'react'
 // here changes there too. PRIVACY stays English in every language, the one reference for what leaves the PC.
 
 export const GITHUB = 'https://github.com/legato-app/legato'
-/** The public Discord invitation: a link out, the visitor clicks and nothing is sent from this site. */
-export const DISCORD = 'https://discord.gg/WsqAuCSxQU'
 // Absolute: the same from every language's page.
 export const PLUGINS_GUIDE = 'https://legato-app.github.io/legato/docs/developers/plugins/'
 
@@ -42,7 +40,7 @@ export type Copy = {
   next: { title: string; intro: string; head: Row; rows: Row[] }
   /** href: where an answer's `[label]` leads. */
   faq: { title: string; intro: string; items: { q: string; a: string; href?: string }[] }
-  community: { title: string; text: string; join: string; discussions: string }
+  community: { title: string; text: string; discussions: string }
   footer: { community: string; legal: string; code: string; releases: string; docs: string; license: string; notices: string; font: string; marks: string; unaffiliated: string }
 }
 
@@ -268,6 +266,6 @@ export const en: Copy = {
       { q: 'Which file do I download?', a: 'Legato_…_x64-setup.exe: run it. The .msi is the same app, for managed PCs. New versions install themselves between two songs; Settings › General › Updates picks Stable (tried) or Beta (every green change, sooner and rougher).' },
     ],
   },
-  community: { title: 'Join the community', text: 'Questions, ideas, help and news from other listeners and from the author, on Discord.', join: 'Join the Discord', discussions: 'GitHub Discussions' },
+  community: { title: 'Join the community', text: 'Questions, ideas, help and news from other listeners and from the author, on GitHub Discussions.', discussions: 'GitHub Discussions' },
   footer: { community: 'Community', legal: 'Legal', code: 'Source-available. Free to use. Code on [GitHub].', releases: 'Releases', docs: 'Docs for developers', license: 'License', notices: 'Third-party licenses', font: 'Font license', marks: 'Spotify, YouTube and Apple Music are trademarks of their owners.', unaffiliated: 'Spotify is a trademark of Spotify AB. Legato is not affiliated with or endorsed by Spotify.' },
 }

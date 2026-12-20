@@ -143,6 +143,6 @@ export const es: Copy = {
       { q: '¿Qué archivo descargo?', a: 'Legato_…_x64-setup.exe: ejecútalo. El .msi es la misma app, para PC gestionados. Las versiones nuevas se instalan entre dos canciones; Ajustes › General › Actualizaciones elige Estable (probada) o Beta (cada cambio verde, antes y más tosca).' },
     ],
   },
-  community: { title: 'Únete a la comunidad', text: 'Preguntas, ideas, ayuda y novedades de otros oyentes y del autor, en Discord.', join: 'Unirse al Discord', discussions: 'GitHub Discussions' },
+  community: { title: 'Únete a la comunidad', text: 'Preguntas, ideas, ayuda y novedades de otros oyentes y del autor, en GitHub Discussions.', discussions: 'GitHub Discussions' },
   footer: { community: 'Comunidad', legal: 'Legal', code: 'Fuente disponible. Gratis. El código está en [GitHub].', releases: 'Versiones', docs: 'Docs para desarrolladores', license: 'Licencia', notices: 'Licencias de terceros', font: 'Licencia de la fuente', marks: 'Spotify, YouTube y Apple Music son marcas de sus respectivos dueños.', unaffiliated: 'Spotify es una marca de Spotify AB. Legato no está afiliado a Spotify ni cuenta con su respaldo.' },
 }

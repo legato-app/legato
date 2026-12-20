@@ -143,6 +143,6 @@ export const it: Copy = {
       { q: 'Quale file scarico?', a: 'Legato_…_x64-setup.exe: eseguilo. Il .msi è la stessa app, per PC gestiti. Le nuove versioni si installano da sole tra due brani; Impostazioni › Generali › Aggiornamenti sceglie Stable (provata) o Beta (ogni modifica verde, prima e più grezza).' },
     ],
   },
-  community: { title: 'Unisciti alla community', text: 'Domande, idee, aiuto e novità da altri ascoltatori e dall’autore, su Discord.', join: 'Unisciti al Discord', discussions: 'GitHub Discussions' },
+  community: { title: 'Unisciti alla community', text: 'Domande, idee, aiuto e novità da altri ascoltatori e dall’autore, su GitHub Discussions.', discussions: 'GitHub Discussions' },
   footer: { community: 'Community', legal: 'Note legali', code: 'Sorgente disponibile. Gratis da usare. Codice su [GitHub].', releases: 'Versioni', docs: 'Documentazione per sviluppatori', license: 'Licenza', notices: 'Licenze di terze parti', font: 'Licenza del carattere', marks: 'Spotify, YouTube e Apple Music sono marchi dei rispettivi proprietari.', unaffiliated: 'Spotify è un marchio di Spotify AB. Legato non è affiliato a Spotify né approvato da Spotify.' },
 }

@@ -143,6 +143,6 @@ export const hi: Copy = {
       { q: 'कौन सी फ़ाइल डाउनलोड करूँ?', a: 'Legato_…_x64-setup.exe: इसे चलाएँ। .msi वही ऐप है, प्रबंधित PC के लिए। नए संस्करण दो गानों के बीच अपने आप इंस्टॉल होते हैं; Settings › General › Updates में Stable (परखा हुआ) या Beta (हर हरा बदलाव, जल्दी और कच्चा) चुनें।' },
     ],
   },
-  community: { title: 'समुदाय से जुड़ें', text: 'दूसरे श्रोताओं और लेखक से सवाल, विचार, मदद और ख़बरें, Discord पर।', join: 'Discord से जुड़ें', discussions: 'GitHub Discussions' },
+  community: { title: 'समुदाय से जुड़ें', text: 'दूसरे श्रोताओं और लेखक से सवाल, विचार, मदद और ख़बरें, GitHub Discussions पर।', discussions: 'GitHub Discussions' },
   footer: { community: 'समुदाय', legal: 'कानूनी', code: 'सोर्स उपलब्ध। इस्तेमाल मुफ़्त। कोड [GitHub] पर।', releases: 'रिलीज़', docs: 'डेवलपर के लिए दस्तावेज़', license: 'लाइसेंस', notices: 'तीसरे पक्ष के लाइसेंस', font: 'फ़ॉन्ट लाइसेंस', marks: 'Spotify, YouTube और Apple Music अपने मालिकों के ट्रेडमार्क हैं।', unaffiliated: 'Spotify, Spotify AB का ट्रेडमार्क है। Legato का Spotify से कोई संबंध नहीं है और न ही Spotify इसका समर्थन करता है।' },
 }

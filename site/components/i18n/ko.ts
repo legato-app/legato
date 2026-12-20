@@ -143,6 +143,6 @@ export const ko: Copy = {
       { q: '어떤 파일을 받아야 하나요?', a: 'Legato_…_x64-setup.exe를 실행하세요. .msi는 같은 앱이며 관리되는 PC용입니다. 새 버전은 곡과 곡 사이에 자동으로 설치됩니다. 설정 › 일반 › 업데이트에서 Stable(검증됨) 또는 Beta(통과한 모든 변경, 더 빠르고 거침)를 고릅니다.' },
     ],
   },
-  community: { title: '커뮤니티 참여', text: '다른 청취자와 제작자의 질문, 아이디어, 도움, 소식을 Discord에서.', join: 'Discord 참여', discussions: 'GitHub Discussions' },
+  community: { title: '커뮤니티 참여', text: '다른 청취자와 제작자의 질문, 아이디어, 도움, 소식을 GitHub Discussions에서.', discussions: 'GitHub Discussions' },
   footer: { community: '커뮤니티', legal: '법적 고지', code: '소스 공개. 무료로 사용. 코드는 [GitHub]에.', releases: '릴리스', docs: '개발자 문서', license: '라이선스', notices: '서드 파티 라이선스', font: '글꼴 라이선스', marks: 'Spotify, YouTube, Apple Music은 각 소유자의 상표입니다.', unaffiliated: 'Spotify는 Spotify AB의 상표입니다. Legato는 Spotify와 제휴하거나 Spotify의 보증을 받지 않았습니다.' },
 }

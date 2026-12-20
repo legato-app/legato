@@ -48,8 +48,7 @@ Stable or Beta, the FAQ: **<https://legato-app.github.io/legato/>** (its source 
 
 ## Community
 
-Questions, ideas and news: [join the Discord](https://discord.gg/WsqAuCSxQU), or use
-[GitHub Discussions](https://github.com/legato-app/legato/discussions).
+Questions, ideas and news: [GitHub Discussions](https://github.com/legato-app/legato/discussions).
 
 ## Contributing
 

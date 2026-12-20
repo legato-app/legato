@@ -143,6 +143,6 @@ export const id: Copy = {
       { q: 'File mana yang diunduh?', a: 'Legato_…_x64-setup.exe: jalankan. .msi adalah aplikasi yang sama, untuk PC terkelola. Versi baru terpasang sendiri di antara dua lagu; Pengaturan › Umum › Pembaruan memilih Stable (teruji) atau Beta (setiap perubahan hijau, lebih cepat dan lebih kasar).' },
     ],
   },
-  community: { title: 'Gabung dengan komunitas', text: 'Pertanyaan, ide, bantuan, dan kabar dari pendengar lain dan penulisnya, di Discord.', join: 'Gabung ke Discord', discussions: 'GitHub Discussions' },
+  community: { title: 'Gabung dengan komunitas', text: 'Pertanyaan, ide, bantuan, dan kabar dari pendengar lain dan penulisnya, di GitHub Discussions.', discussions: 'GitHub Discussions' },
   footer: { community: 'Komunitas', legal: 'Legal', code: 'Sumber bisa dilihat. Gratis dipakai. Kode di [GitHub].', releases: 'Rilis', docs: 'Dokumen untuk pengembang', license: 'Lisensi', notices: 'Lisensi pihak ketiga', font: 'Lisensi font', marks: 'Spotify, YouTube, dan Apple Music adalah merek dagang pemiliknya.', unaffiliated: 'Spotify adalah merek dagang Spotify AB. Legato tidak berafiliasi dengan atau didukung oleh Spotify.' },
 }

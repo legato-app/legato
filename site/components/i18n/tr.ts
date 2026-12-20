@@ -143,6 +143,6 @@ export const tr: Copy = {
       { q: 'Hangi dosyayı indirmeliyim?', a: 'Legato_…_x64-setup.exe: çalıştırın. .msi aynı uygulamadır, yönetilen bilgisayarlar içindir. Yeni sürümler iki şarkı arasında kendiliğinden kurulur; Ayarlar › Genel › Güncellemeler Stable (denenmiş) veya Beta (her yeşil değişiklik, daha erken ve daha ham) seçer.' },
     ],
   },
-  community: { title: 'Topluluğa katıl', text: 'Diğer dinleyicilerden ve yazardan sorular, fikirler, yardım ve haberler, Discord’da.', join: 'Discord’a katıl', discussions: 'GitHub Discussions' },
+  community: { title: 'Topluluğa katıl', text: 'Diğer dinleyicilerden ve yazardan sorular, fikirler, yardım ve haberler, GitHub Discussions’da.', discussions: 'GitHub Discussions' },
   footer: { community: 'Topluluk', legal: 'Yasal', code: 'Kaynağı erişilebilir. Kullanımı ücretsiz. Kod [GitHub]’da.', releases: 'Sürümler', docs: 'Geliştiriciler için belgeler', license: 'Lisans', notices: 'Üçüncü taraf lisansları', font: 'Yazı tipi lisansı', marks: 'Spotify, YouTube ve Apple Music, sahiplerinin ticari markalarıdır.', unaffiliated: 'Spotify, Spotify AB’nin ticari markasıdır. Legato’nun Spotify ile bir bağlantısı yoktur ve Spotify tarafından onaylanmamıştır.' },
 }

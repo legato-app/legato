@@ -1,7 +1,7 @@
 'use client'
 
-import { siDiscord, siGithub } from 'simple-icons'
-import { DISCORD, GITHUB, linked } from './content'
+import { siGithub } from 'simple-icons'
+import { GITHUB, linked } from './content'
 import { useCopy } from './copy'
 import { rootOf } from './langs'
 import { useAndroid, useLatest } from './latest'
@@ -18,7 +18,7 @@ export function Footer({ base = '' }: { base?: string }) {
   const android = useAndroid()
   const columns: [string, [string, string][]][] = [
     ['Legato', [[c.nav.download, href], [`${c.hero.android} (APK)`, android.href], [c.footer.releases, `${GITHUB}/releases`], [c.nav.docs, `${root}docs/`]]],
-    [c.footer.community, [['Discord', DISCORD], ['GitHub Discussions', `${GITHUB}/discussions`], ['GitHub', GITHUB], [c.footer.docs, `${GITHUB}/tree/master/docs`]]],
+    [c.footer.community, [['GitHub Discussions', `${GITHUB}/discussions`], ['GitHub', GITHUB], [c.footer.docs, `${GITHUB}/tree/master/docs`]]],
     [c.footer.legal, [[c.footer.license, `${GITHUB}/blob/master/LICENSE`], [c.footer.notices, `${root}third-party-licenses.txt`], [c.footer.font, `${root}roboto-LICENSE.txt`]]],
   ]
   return (
@@ -31,9 +31,6 @@ export function Footer({ base = '' }: { base?: string }) {
           </p>
           <p className="max-w-[340px] text-ink-2">{c.hero.lead}</p>
           <p className="flex gap-2">
-            <a href={DISCORD} rel="noopener" aria-label="Discord" className="grid size-10 place-items-center rounded-full border border-line text-ink-2 hover:text-ink">
-              <Brand path={siDiscord.path} />
-            </a>
             <a href={GITHUB} aria-label="GitHub" className="grid size-10 place-items-center rounded-full border border-line text-ink-2 hover:text-ink">
               <Brand path={siGithub.path} />
             </a>

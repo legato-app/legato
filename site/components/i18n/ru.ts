@@ -143,6 +143,6 @@ export const ru: Copy = {
       { q: 'Какой файл скачать?', a: 'Legato_…_x64-setup.exe: запустите его. .msi — то же приложение, для управляемых ПК. Новые версии ставятся сами между двумя песнями; Настройки › Общие › Обновления выбирает Stable (проверенная) или Beta (каждое зелёное изменение, раньше и грубее).' },
     ],
   },
-  community: { title: 'Присоединяйтесь к сообществу', text: 'Вопросы, идеи, помощь и новости от других слушателей и от автора, в Discord.', join: 'Войти в Discord', discussions: 'GitHub Discussions' },
+  community: { title: 'Присоединяйтесь к сообществу', text: 'Вопросы, идеи, помощь и новости от других слушателей и от автора, в GitHub Discussions.', discussions: 'GitHub Discussions' },
   footer: { community: 'Сообщество', legal: 'Правовая информация', code: 'Исходники доступны. Бесплатно. Код на [GitHub].', releases: 'Версии', docs: 'Документация для разработчиков', license: 'Лицензия', notices: 'Сторонние лицензии', font: 'Лицензия шрифта', marks: 'Spotify, YouTube и Apple Music — товарные знаки их владельцев.', unaffiliated: 'Spotify — товарный знак Spotify AB. Legato не связан со Spotify и не одобрен им.' },
 }

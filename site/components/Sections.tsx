@@ -2,9 +2,9 @@
 
 import { AndroidLogo, ArrowRight, Check, Devices, FolderSimple, HardDrives, Key, LinuxLogo, Lock, Plus, PuzzlePiece, Playlist, ShieldCheck, Sparkle, Translate, WindowsLogo } from '@phosphor-icons/react'
 import { AnimatePresence, motion } from 'motion/react'
-import { siApplemusic, siDiscord, siGithub, siSpotify, siYoutubemusic } from 'simple-icons'
+import { siApplemusic, siGithub, siSpotify, siYoutubemusic } from 'simple-icons'
 import { useState, type ReactNode } from 'react'
-import { DISCORD, FEATURE_ICONS, GITHUB, linked, type IconName } from './content'
+import { FEATURE_ICONS, GITHUB, linked, type IconName } from './content'
 import { useCopy } from './copy'
 import { useAndroid, useLatest } from './latest'
 import { EASE, group, inView, item, Reveal } from './motion'
@@ -344,7 +344,7 @@ export function Faq() {
   )
 }
 
-/** Discord and GitHub Discussions, on one wide card with the playback blue's glow. */
+/** GitHub Discussions, on one wide card with the playback blue's glow. */
 export function Community() {
   const c = useCopy()
   return (
@@ -352,15 +352,12 @@ export function Community() {
       <Reveal className={`${card} relative overflow-hidden px-[clamp(24px,5vw,72px)] py-[clamp(40px,6vw,88px)]`}>
         <div aria-hidden className="pointer-events-none absolute -top-1/2 -right-1/4 size-[640px] rounded-full bg-accent/25 blur-[120px]" />
         <div className="relative flex flex-col items-start gap-5">
-          <Eyebrow>Discord · GitHub</Eyebrow>
+          <Eyebrow>GitHub</Eyebrow>
           <h2 className={h2}>{c.community.title}</h2>
           <p className="max-w-[560px] text-[clamp(15px,1.2vw,17px)] leading-relaxed text-ink-2">{c.community.text}</p>
           <p className="mt-2 flex flex-wrap gap-3 text-[15px] font-semibold">
-            <a href={DISCORD} rel="noopener" className="inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3 text-on-ink">
-              <Brand path={siDiscord.path} /> {c.community.join} <ArrowRight size={16} aria-hidden />
-            </a>
-            <a href={`${GITHUB}/discussions`} className="inline-flex items-center gap-2 rounded-full border border-line bg-bg px-6 py-3 hover:border-ink-3">
-              <Brand path={siGithub.path} /> {c.community.discussions}
+            <a href={`${GITHUB}/discussions`} className="inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3 text-on-ink">
+              <Brand path={siGithub.path} /> {c.community.discussions} <ArrowRight size={16} aria-hidden />
             </a>
           </p>
         </div>

@@ -143,6 +143,6 @@ export const ja: Copy = {
       { q: 'どのファイルをダウンロードしますか？', a: 'Legato_…_x64-setup.exe を実行してください。.msi は同じアプリで、管理された PC 向けです。新しいバージョンは曲と曲の間に自動でインストールされます。設定 › 一般 › アップデートで Stable（検証済み）か Beta（緑になった変更をすべて、早く粗め）を選べます。' },
     ],
   },
-  community: { title: 'コミュニティに参加', text: '他のリスナーや作者からの質問、アイデア、ヘルプ、お知らせを Discord で。', join: 'Discord に参加', discussions: 'GitHub Discussions' },
+  community: { title: 'コミュニティに参加', text: '他のリスナーや作者からの質問、アイデア、ヘルプ、お知らせを GitHub Discussions で。', discussions: 'GitHub Discussions' },
   footer: { community: 'コミュニティ', legal: '法的情報', code: 'ソース公開。無料で使えます。コードは [GitHub] に。', releases: 'リリース', docs: '開発者向けドキュメント', license: 'ライセンス', notices: 'サードパーティーのライセンス', font: 'フォントのライセンス', marks: 'Spotify、YouTube、Apple Music は各所有者の商標です。', unaffiliated: 'Spotify は Spotify AB の商標です。Legato は Spotify と提携しておらず、Spotify の承認も受けていません。' },
 }

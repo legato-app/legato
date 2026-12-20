@@ -3,13 +3,13 @@
 import { Translate } from '@phosphor-icons/react'
 import { useMotionValueEvent, useScroll } from 'motion/react'
 import { useState } from 'react'
-import { DISCORD, GITHUB } from './content'
+import { GITHUB } from './content'
 import { useCopy, useLangs } from './copy'
 import { LANGS, pageOf, rootOf } from './langs'
 import { useLatest } from './latest'
 import { Logo } from './Logo'
 import { Brand } from './Sections'
-import { siDiscord, siGithub } from 'simple-icons'
+import { siGithub } from 'simple-icons'
 import { SAVED } from './pick'
 
 /** The page's code among LANGS ('pt' for pt-BR, 'zh' for zh-Hans). */
@@ -55,9 +55,6 @@ export function Header({ base = '' }: { base?: string }) {
               {label}
             </a>
           ))}
-          <a href={DISCORD} rel="noopener" aria-label="Discord" title="Discord" className={icon}>
-            <Brand path={siDiscord.path} />
-          </a>
           <a href={GITHUB} aria-label="GitHub" title="GitHub" className={icon}>
             <Brand path={siGithub.path} />
           </a>

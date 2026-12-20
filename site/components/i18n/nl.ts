@@ -143,6 +143,6 @@ export const nl: Copy = {
       { q: 'Welk bestand download ik?', a: 'Legato_…_x64-setup.exe: voer het uit. De .msi is dezelfde app, voor beheerde pc’s. Nieuwe versies installeren zichzelf tussen twee nummers; Instellingen › Algemeen › Updates kiest Stable (beproefd) of Beta (elke groene wijziging, sneller en ruwer).' },
     ],
   },
-  community: { title: 'Word lid van de community', text: 'Vragen, ideeën, hulp en nieuws van andere luisteraars en van de maker, op Discord.', join: 'Naar de Discord', discussions: 'GitHub Discussions' },
+  community: { title: 'Word lid van de community', text: 'Vragen, ideeën, hulp en nieuws van andere luisteraars en van de maker, op GitHub Discussions.', discussions: 'GitHub Discussions' },
   footer: { community: 'Community', legal: 'Juridisch', code: 'Broncode inzichtelijk. Gratis te gebruiken. Code op [GitHub].', releases: 'Releases', docs: 'Documentatie voor ontwikkelaars', license: 'Licentie', notices: 'Licenties van derden', font: 'Licentie van het lettertype', marks: 'Spotify, YouTube en Apple Music zijn handelsmerken van hun eigenaars.', unaffiliated: 'Spotify is een handelsmerk van Spotify AB. Legato is niet verbonden aan of onderschreven door Spotify.' },
 }
