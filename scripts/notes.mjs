@@ -113,6 +113,16 @@ const INTERNAL_SUBJECTS = new Set([
   'listen for output changes again after a listen that failed',
   'cut lines end at their own end right to left, and read a style over several lines',
   "leave a song's remembered lyrics unwritten when they haven't changed",
+  "read one song from a Deezer, Apple Music or other service's link",
+  "picked files, TCP flows and the interface list for sending files",
+  "keep the file sending code out of the first screen",
+  "a seek in a local file reaches the engine in whole ms",
+  "a phone's page frozen off screen is no stall",
+  "shapes drawn from their own module, launch budget 342 kB",
+  "the unclosed-run flag only where theme code is built",
+  "hear Google's refusals on WebKit, whose timings carry no status (#57)",
+  "seal a password link one derivation at a time, and keep the keyboard from learning the password (#47)",
+  "smaller .ltheme pictures, see-through and short JPEG (#54)",
 ])
 /** Subjects already in the history worth telling, in a developer's words: said in the reader's. */
 const REWORDED = new Map([
@@ -140,6 +150,9 @@ const REWORDED = new Map([
   ['mirror what styles placed physically, keep time axes and left/right sliders', 'right-to-left languages mirror the whole layout, time axes and sliders kept as they are'],
   ['take drops in the page on Windows, so a link dragged from Discord is accepted', 'a link dragged from Discord can be dropped on the window'],
   ['after a player error, the next video gets a new page', 'after a player error, the next video plays normally'],
+  ["the A–B loop turns back on its own clock, not on YouTube's reports alone", "the A–B loop turns back on time with YouTube songs"],
+  ["a scan keeps another PC's file songs and their listens, and syncs stop toasting", "a scan keeps the songs and listens of your other PC's files, and each sync no longer shows a message"],
+  ["a title whose right side is only bracketed tags is no credit", "a title ending only in bracketed tags no longer gives a wrong artist"],
 ])
 /** A commit's line, when listeners should read it: feat, fix and perf, minus what only the code's readers care about. */
 function itemOf({ subject, login }) {
