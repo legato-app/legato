@@ -4,9 +4,16 @@
 sections you need. Private notes are `docs/notes/report*.md`, on the PC that wrote them only; they are not in git.
 
 Where the work stands, for a session with no history here. Rewrite it, short, when a branch, a release or the next step
-changes; older versions are in git. Updated 2026-12-16.
+changes; older versions are in git. Updated 2026-12-21.
 
 ## Where things stand
+- **Stable v1.3.113** (2026-12-21, on the owner's word: "si c'est vert sur plateforme … push en stable"): `platforms`
+  (`86a82ea4`, check green on every system) pushed to `master`, Beta v1.3.113 built green on every job, then promoted;
+  `releases/latest/download/latest.json` reads 1.3.113. The Stable's notes were cut from 206 to 165 lines
+  (`scripts/notes.mjs`). Shipped untried on purpose, the owner's call: the plan lines marked "not tried for real" since
+  v1.2.629 (the recap story, a password on a shared playlist, small `.ltheme` files…), no stay on the owner's PCs, no
+  white-hat pass. The Discord server is gone: its invite left the website and the README. The next Beta's points
+  count from v1.3.113.
 - **`platforms`, 2026-12-16**: a night of threads working on their own (the owner's word: merge into `platforms` once
   CI is green, never `master`, no Beta yet). `platforms` is 110 commits ahead of `master`. Merged
   (`legato-app/legato#N`):
