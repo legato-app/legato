@@ -11,6 +11,7 @@ import { openMenuAt } from '../../shared/ui/ContextMenu'
 import { Button } from '../../shared/ui/Button'
 import { RoundButton } from '../../shared/ui/controls'
 import { Dialog } from '../../shared/ui/Dialog'
+import { FIELD } from '../../shared/ui/Field'
 import { songKey } from './effects'
 import { glideFrom, GLIDE, LEAD_MS } from './karaokeLines'
 import { applyFix, fixesWith, fixFromTaps, fixLabel, lineAt, lyricsAsk, NO_FIX, peekLine, toLrc, withBreaks, type LyricsFix } from './lyricsAt'
@@ -238,7 +239,7 @@ function LyricsEditor({ text: first, onSave, onClose }: { text: string; onSave: 
         spellCheck={false}
         rows={16}
         maxLength={80_000}
-        className="min-h-60 resize-y rounded-md border border-line bg-bg px-3 py-2 font-mono text-xs leading-relaxed outline-none focus:border-ink-3"
+        className={`${FIELD} h-auto! min-h-60 resize-y py-2 font-mono text-xs! leading-relaxed`}
       />
       <p className="text-[0.6875rem] text-ink-3">
         {tr('A line starting with a time like [01:02.50] is synced to it.')} {tr('Written into the file: other players see it too. The sound stays as it is.')}

@@ -364,7 +364,7 @@ export function NowPlaying() {
         <div className="flex items-center justify-center gap-4">
           <span className="kicker">{tr('30-second preview')}</span>
           {now.page && (
-            <Button variant="link" className="text-xs" onClick={() => openUrl(now.page!)}>
+            <Button variant="link" className="text-xs!" onClick={() => openUrl(now.page!)}>
               {tr('Listen on Apple Music')} <ArrowSquareOut size={13} />
             </Button>
           )}

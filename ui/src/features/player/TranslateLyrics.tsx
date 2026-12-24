@@ -3,6 +3,7 @@ import { api, type Lyrics } from '../../shared/api'
 import { explain } from '../../shared/errors'
 import { lang, LANGUAGES, tr } from '../../shared/i18n/i18n'
 import { Dialog } from '../../shared/ui/Dialog'
+import { FIELD } from '../../shared/ui/Field'
 import { songKey } from './effects'
 import { usePlayer } from './store'
 import { useTranslated } from './translated'
@@ -44,7 +45,7 @@ export function TranslateLyrics({ lyrics }: { lyrics: Lyrics }) {
               <p className="text-sm text-ink-2">{tr('The words of this song will be sent to MyMemory (api.mymemory.translated.net) to be translated into {language}. Nothing else is sent.', { language })}</p>
               <label className="mt-3 flex items-center gap-2 text-sm text-ink-2">
                 {tr('Translate into')}
-                <select value={code} onChange={(e) => setPicked(e.target.value)} className="rounded-md border border-line bg-bg px-2 py-1 text-ink">
+                <select value={code} onChange={(e) => setPicked(e.target.value)} className={FIELD}>
                   {[...new Set(LANGUAGES.map((l) => translateTarget(l.code)))].map((c) => (
                     <option key={c} value={c}>
                       {name(c)}
