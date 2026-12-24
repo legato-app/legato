@@ -15,8 +15,10 @@ export function episodeQueue(show: PodcastFeed, e: PodcastEpisode): { tracks: Li
   return { tracks: show.episodes.map((x) => episodeTrack(show, x)), index: at }
 }
 
-/** A feed's date (RSS writes it in English) as the interface's language says it; one that can't be read stays as written. */
+/** A feed's date (RSS writes it in English) as the interface's language says it, the day the feed wrote whatever the time zone
+ *  here; one that can't be read stays as written. */
 export function episodeDate(published: string, language: string): string {
-  const date = new Date(published)
+  // The zone off: a midnight in Paris is the day before in New York, and engines don't know them all (CEST).
+  const date = new Date(published.replace(/(\d\d:\d\d(?::\d\d)?) *([A-Z]{1,5}|[+-]\d{4})$/, '$1'))
   return Number.isNaN(date.getTime()) ? published : date.toLocaleDateString(language, { day: 'numeric', month: 'short', year: 'numeric' })
 }

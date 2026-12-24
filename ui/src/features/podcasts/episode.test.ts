@@ -25,6 +25,7 @@ describe('podcast episodes', () => {
   })
   it('a date reads in the interface’s language, or as the feed wrote it', () => {
     expect(episodeDate('Mon, 02 Nov 2026 12:00:00 GMT', 'fr')).toBe('2 nov. 2026')
+    for (const zone of ['GMT', '+1300', '-1100', 'CEST', 'Z', '']) for (const time of ['00:00:00', '23:59']) expect(episodeDate(`Mon, 02 Nov 2026 ${time} ${zone}`, 'fr'), `${time} ${zone}`).toBe('2 nov. 2026')
     expect([episodeDate('last Tuesday-ish', 'fr'), episodeDate('', 'fr')]).toEqual(['last Tuesday-ish', ''])
   })
 })
