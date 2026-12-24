@@ -10,10 +10,14 @@ import { playPicks, remoteTrack, usePlayer } from './store'
 import { crowdOf, fansOf, seedsOf } from './crowd'
 import { discoveryCandidates } from './discovery'
 import { primaryArtist } from '../library/filter'
+import { ownRow } from '../library/ownRow'
 import type { PickWhy } from './pickWhy'
 import { usePickWhy } from './pickWhyStore'
 import { loadTaste, tasteFor, useTaste } from './taste'
 import { withoutBlocked } from './blockedArtists'
+
+/** A song's YouTube Music radio, the songs you have as your own rows: a rating, a "Never" or a skip on them counts, and none comes twice. */
+const radioOf = async (video: string, library: LibraryTrack[]) => (await api.ytmList({ type: 'radio', videoId: video, playlistId: `RDAMVM${video}` })).map((t) => ownRow(remoteTrack(t), library))
 
 const keyOf = (t: LibraryTrack) => t.ids.youtube ?? `#${t.id}`
 
@@ -29,7 +33,7 @@ export async function similarTo(seed: LibraryTrack[], skip: Set<string>, max: nu
   const { status, tracks, stats } = useStore.getState()
   const video = last.ids.youtube
   if (status.youtube.connected && video) {
-    const radio = (await api.ytmList({ type: 'radio', videoId: video, playlistId: `RDAMVM${video}` }).catch(() => [])).map(remoteTrack).filter(fresh)
+    const radio = (await radioOf(video, tracks).catch(() => [])).filter(fresh)
     if (radio.length) return radio.slice(0, max)
   }
   const mixes = await api.mixes().catch(() => [])
@@ -74,15 +78,18 @@ export async function startRadioFrom(songs: LibraryTrack[], name = radioName(son
 /** The local hour for the time-of-day signal, only once there are enough plays of history to read it from. */
 const timeOfDay = (stats: Record<number, [plays: number, last: number, stars?: number] | undefined>) => (Object.values(stats).reduce((n, s) => n + (s?.[0] ?? 0), 0) >= K.timeOfDay.minPlays ? new Date().getHours() : undefined)
 
-/** What a pick around `seeds` is made from: the library, the merged YouTube Music radios of the seeds, signed in or out (their votes and order count), your taste. At most one request per seed (3 for Up next's end, 1 for a mix), through the app's cache. */
-async function around(seeds: LibraryTrack[], extra: (t: LibraryTrack) => Promise<Candidate[]> = async () => []) {
+/** What a pick around `seeds` for `queue` is made from, nothing the queue holds: the library, the merged YouTube Music radios of the seeds, signed in or out (their votes and order count), your taste. At most one request per seed (3 for Up next's end, 1 for a mix), through the app's cache. */
+async function around(queue: LibraryTrack[], seeds: LibraryTrack[], extra: (t: LibraryTrack) => Promise<Candidate[]> = async () => []) {
   const { settings } = useSettings.getState()
   const { tracks, stats } = useStore.getState()
-  const fresh = (t: LibraryTrack) => !(settings.hideExplicit && t.explicit) && t.musicness !== 'notMusic'
-  const candidates: Candidate[] = tracks.filter(fresh).map((track) => ({ track }))
+  // A catalog song queued, then added to the library: its row is the same song.
+  const queued = new Set(queue.map((t) => ownRow(t, tracks).id))
+  const fresh = (t: LibraryTrack) => !queued.has(t.id) && !(settings.hideExplicit && t.explicit) && t.musicness !== 'notMusic'
   // The radios of the last songs, signed in or out (the public ones), merged: a song in several carries votes (crowd.ts).
-  const radios = await crowdOf(seeds.flatMap((t) => (t.ids.youtube ? [t.ids.youtube] : [])), async (video) => (await api.ytmList({ type: 'radio', videoId: video, playlistId: `RDAMVM${video}` })).map(remoteTrack).filter(fresh))
-  candidates.push(...radios, ...(await extra(seeds[0])).filter((c) => fresh(c.track)))
+  const radios = await crowdOf(seeds.flatMap((t) => (t.ids.youtube ? [t.ids.youtube] : [])), async (video) => (await radioOf(video, tracks)).filter(fresh))
+  const extras = (await extra(seeds[0])).filter((c) => fresh(c.track))
+  // The library last: of a song in both, the ranking keeps the first, the one with its place in the radio.
+  const candidates: Candidate[] = [...radios, ...extras, ...tracks.filter(fresh).map((track) => ({ track }))]
   // Never in mixes and recent skips come from the taste store (loaded when idle; asked here only if it is still empty).
   if (!useTaste.getState().loaded) await loadTaste()
   return { candidates, library: tracks, taste: tasteFor(stats, useTaste.getState().signals, useSettings.getState().settings.blockedArtists), variety: settings.similarVariety, hour: timeOfDay(stats) }
@@ -95,7 +102,7 @@ async function around(seeds: LibraryTrack[], extra: (t: LibraryTrack) => Promise
 export async function similarForQueue(list: LibraryTrack[], index: number, max: number): Promise<LibraryTrack[]> {
   const last = list[index]
   if (!last) return []
-  const { candidates, library, taste, variety, hour } = await around(seedsOf(list, index, 3))
+  const { candidates, library, taste, variety, hour } = await around(list, seedsOf(list, index, 3))
   // Loaded when Up next runs out, not at launch.
   const { pickSimilar } = await import('./similarRank')
   const why = new Map<number, PickWhy>()
@@ -112,9 +119,9 @@ export async function startMix(seed: LibraryTrack) {
     if (!t.ids.youtube) return []
     const page = await api.ytmArtist(primaryArtist(t.artist), [t.title], t.ids.youtube).catch(() => null)
     // Their pages by channel id (the carousel's): the exact artist, never a namesake found by a search.
-    return fansOf(page?.related ?? [], async (id) => ((await api.ytmChannel(id))?.songs ?? []).map((s) => remoteTrack(s)))
+    return fansOf(page?.related ?? [], async (id) => ((await api.ytmChannel(id))?.songs ?? []).map((s) => ownRow(remoteTrack(s), useStore.getState().tracks)))
   }
-  const { candidates, library, taste, variety, hour } = await around([seed], fans)
+  const { candidates, library, taste, variety, hour } = await around([seed], [seed], fans)
   const { mixFromSong } = await import('./songMix')
   const why = new Map<number, PickWhy>()
   const list = mixFromSong({ seed, candidates, taste, variety, rand: Math.random, library, hour, why })

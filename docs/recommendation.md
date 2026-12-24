@@ -77,8 +77,9 @@ saturates (`tanh`), one song adds at most a fixed share, so one liked video neve
 The profile is rebuilt at start and every 20 plays, kept in memory, never written anywhere new.
 
 ## Candidates, score, diversity
-1. Candidates: the library (one cheap pass over 10 000 songs, no per-song call), the seed's YouTube Music radio when signed
-   in (already requested, nothing new), for a mix from a song the co-listening neighbours of its artist (`mixes` graph).
+1. Candidates: the library (one cheap pass over 10 000 songs, no per-song call), the seed's YouTube Music radio, signed in or
+   out. A radio's song you have is your row of it, once (`ownRow`: the same id on a service, never the names; another upload
+   counts as another song). For a mix from a song the co-listening neighbours of its artist (`mixes` graph).
 2. Score = fit x preference, x Less, x cooldown, x 0.3 per early skip of its artist in the queue (two at most). Fit = 0.05 +
    0.6 x the session profile's features (0..1 over the candidates) + 0.5 x the share of the queue it is played next to + 0.35
    x the same for its artist + a radio row 0.9 / (1 + 0.04 x its place). Multiplied, not added: a favourite that fits nothing

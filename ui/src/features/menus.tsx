@@ -69,6 +69,7 @@ import { notifyError } from '../app/notifyError'
 import { sendableDevices } from './filesend/sendable'
 import { copyText } from '../app/copyText'
 import { shufflePlay } from './player/shufflePlay'
+import { ownRow } from './library/ownRow'
 import { addToYoutubePlaylist, writable } from './library/playlistDrop'
 
 const app = () => useStore.getState()
@@ -294,12 +295,8 @@ function playVia(t: LibraryTrack, play: (via: Via) => void): MenuEntry {
   return ways.length > 1 && { label: tr('Play via'), icon: <SpeakerHigh size={16} />, items: ways.map((v) => ({ label: tr(viaLabel[v]), onSelect: () => play(v) })) }
 }
 
-/** Library row of a recommendation once added (same YouTube, Apple or Spotify id), else the song itself. */
-function ownOf(t: LibraryTrack): LibraryTrack {
-  if (!isRemote(t)) return t
-  const same = (x: LibraryTrack) => (['youtube', 'apple', 'spotify'] as const).some((s) => t.ids[s] && x.ids[s] === t.ids[s])
-  return app().tracks.find(same) ?? t
-}
+/** Library row of a recommendation once added, else the song itself. */
+const ownOf = (t: LibraryTrack) => ownRow(t, app().tracks)
 
 /** Recommendation → library (then it can go in playlists). */
 const addToLibraryItem = (t: LibraryTrack): MenuEntry => ({

@@ -1,0 +1,73 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useStore } from '../../app/store'
+import type { LibraryTrack, Track } from '../../shared/api'
+import { session } from './listens'
+import { similarForQueue, startMix, startRadio } from './radio'
+import { usePlayer } from './store'
+import { useTaste } from './taste'
+
+const { asked, answer, settings } = vi.hoisted(() => ({
+  asked: [] as string[],
+  answer: { radio: (video: string): unknown[] => (void video, []) },
+  settings: { hideExplicit: false, blockedArtists: [] as string[], similarVariety: 'balanced' },
+}))
+vi.mock('../../app/settings', () => ({ useSettings: { getState: () => ({ settings }) } }))
+vi.mock('@tauri-apps/api/core', () => ({
+  convertFileSrc: (p: string) => p,
+  invoke: vi.fn(async (command: string, args?: { list?: { videoId?: string } }) => {
+    if (command === 'ytm_list') return asked.push(args!.list!.videoId!), answer.radio(args!.list!.videoId!)
+    return command === 'mixes' || command === 'taste_signals' ? [] : undefined
+  }),
+}))
+
+const track = (video: string, artist: string): Track => ({ title: `Title ${video}`, artist, album: null, durationMs: 200_000, isrc: null, ids: { youtube: video } })
+const row = (id: number, video: string, artist: string): LibraryTrack => ({ ...track(video, artist), id, added: id, addedAt: null })
+/** Sixty songs of 20 artists, untagged; the first five are in the radio too. */
+const library = Array.from({ length: 60 }, (_, i) => row(i + 1, `mine${i + 1}`, `Mine ${1 + (i % 20)}`))
+const found = Array.from({ length: 30 }, (_, i) => track(`found${i}`, `Found ${i % 12}`))
+const owned = library.slice(0, 5).map((t) => track(t.ids.youtube!, t.artist))
+/** YouTube's radio, as it answers most often (its own seed first) and without it. */
+const withSeed = (video: string) => [track(video, 'Whoever'), ...owned, ...found]
+const withoutSeed = () => [...owned, ...found]
+
+const videos = (list: LibraryTrack[]) => list.map((t) => t.ids.youtube)
+const queue = () => usePlayer.getState().list
+
+beforeEach(() => {
+  asked.length = 0
+  answer.radio = withSeed
+  settings.blockedArtists = []
+  session.last.clear()
+  session.skips.clear()
+  useTaste.setState({ signals: new Map(), loaded: true })
+  useStore.setState({ tracks: library, stats: {}, status: { ...useStore.getState().status, youtube: { ...useStore.getState().status.youtube, connected: true } } })
+  usePlayer.setState({ shuffle: false, repeat: 'off' })
+})
+
+describe('one song is one song', () => {
+  it.each([['its seed first', withSeed], ['no seed in it', withoutSeed]])('a radio with %s: no video twice, none of the queue again', async (_, radio) => {
+    answer.radio = radio
+    for (let time = 0; time < 5; time++) {
+      const list = [library[0], library[1], library[30]]
+      const picks = await similarForQueue(list, 2, 15)
+      expect(picks).toHaveLength(15)
+      const all = videos([...list, ...picks])
+      expect(new Set(all).size).toBe(all.length)
+      await startMix(library[0])
+      expect(new Set(videos(queue())).size).toBe(queue().length)
+    }
+  })
+
+  it('a song of yours the radio names plays as yours', async () => {
+    await startRadio(library[30])
+    const mine = queue().filter((t) => t.ids.youtube!.startsWith('mine'))
+    expect(mine).toHaveLength(6)
+    expect(mine.every((t) => t.id > 0)).toBe(true)
+  })
+
+  it('"Never in mixes" on your row keeps the radio from bringing it back', async () => {
+    const never = { id: 2, playsDecayed: 0, playsLong: 0, lastPlayed: 0, skipsRecent: 0, liked: false, less: false, never: true, hours: 0, replays: 0, near: [] }
+    useTaste.setState({ signals: new Map([[2, never]]), loaded: true })
+    for (let time = 0; time < 5; time++) expect(videos(await similarForQueue([library[30]], 0, 15))).not.toContain('mine2')
+  })
+})
