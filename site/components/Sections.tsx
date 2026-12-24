@@ -405,7 +405,7 @@ export function Next() {
 export function Faq() {
   const c = useCopy()
   return (
-    <Reveal className="max-w-[920px] border-t border-line">
+    <Reveal className="border-t border-line">
       {c.faq.items.map(({ q, a, href }) => (
         <Fold key={q} group="faq" title={<h3 className="text-[17px] font-semibold">{q}</h3>}>
           <p className="max-w-[760px] pb-6 text-[15px] leading-relaxed text-ink-2">{href ? linked(a, href) : a}</p>
@@ -415,24 +415,21 @@ export function Faq() {
   )
 }
 
-/** GitHub Discussions, on one wide card with the playback blue's glow. */
+/** GitHub Discussions, on a card beside the questions (under them on a narrow screen), with the playback blue's glow. */
 export function Community() {
   const c = useCopy()
   return (
-    <section id="community" className="mx-auto max-w-[1440px] px-(--pad) pt-[clamp(16px,2vw,32px)] pb-[clamp(56px,7vw,104px)]">
-      <Reveal className={`${card} relative overflow-hidden px-[clamp(24px,5vw,72px)] py-[clamp(40px,6vw,88px)]`}>
-        <div aria-hidden className="pointer-events-none absolute -top-1/2 -right-1/4 size-[640px] rounded-full bg-accent/25 blur-[120px]" />
-        <div className="relative flex flex-col items-start gap-5">
-          <Eyebrow>GitHub</Eyebrow>
-          <h2 className={h2}>{c.community.title}</h2>
-          <p className="max-w-[560px] text-[clamp(15px,1.2vw,17px)] leading-relaxed text-ink-2">{c.community.text}</p>
-          <p className="mt-2 flex flex-wrap gap-3 text-[15px] font-semibold">
-            <a href={`${GITHUB}/discussions`} className="inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3 text-on-ink">
-              <Brand path={siGithub.path} /> {c.community.discussions} <ArrowRight size={16} aria-hidden />
-            </a>
-          </p>
-        </div>
-      </Reveal>
-    </section>
+    <Reveal className={`${card} relative overflow-hidden p-7 max-sm:p-5`}>
+      <div aria-hidden className="pointer-events-none absolute -top-1/2 -right-1/2 size-[420px] rounded-full bg-accent/25 blur-[100px]" />
+      <section id="community" aria-labelledby="community-title" className="relative flex flex-col items-start gap-4">
+        <h3 id="community-title" className="text-2xl leading-tight font-black tracking-[-0.02em] text-balance">
+          {c.community.title}
+        </h3>
+        <p className="text-[15px] leading-relaxed text-ink-2">{c.community.text}</p>
+        <a href={`${GITHUB}/discussions`} className="mt-2 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-3 text-[15px] font-semibold text-on-ink">
+          <Brand path={siGithub.path} /> {c.community.discussions} <ArrowRight size={16} aria-hidden />
+        </a>
+      </section>
+    </Reveal>
   )
 }
