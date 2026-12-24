@@ -2,16 +2,19 @@ import { PLUGINS_GUIDE, type Copy } from '../content'
 
 export const sv: Copy = {
   lang: 'sv',
-  title: 'Legato',
+  title: 'Legato: YouTube, dina servrar och dina filer i en musikspelare',
   skip: 'Hoppa till innehållet',
   nav: { fixes: 'Vad den löser', why: 'Varför Legato', features: 'Funktioner', privacy: 'Integritet', next: 'Kommande', faq: 'Frågor', docs: 'Dokumentation', download: 'Ladda ned', top: 'Legato, sidans början', sections: 'Avsnitt', language: 'Språk' },
   hero: {
     lines: ['ALLT', 'i ett.'],
     criteria: ['Ingen egen server', 'Flera plattformar', 'Modernt gränssnitt', 'Källkoden tillgänglig'],
-    lead: 'YouTube, dina musikservrar och dina filer spelas i en spelare; Spotify tar med dina spellistor. På din telefon, din dator och din laptop.',
+    lead: 'En gratis musikspelare för YouTube, dina musikservrar och dina filer. Spotify tar med dina spellistor. För Windows, Linux och Android.',
     download: 'Ladda ned för Windows',
+    linux: 'Ladda ned för Linux',
+    all: 'Visa nedladdningarna',
     free: 'Gratis · Windows 10 och 11',
     android: 'Android-beta',
+    mac: 'Ingen Mac-version ännu',
   },
   story: {
     frame: 'Legatos gränssnitt',
@@ -26,7 +29,7 @@ export const sv: Copy = {
     phone: 'Den telefonen visar det riktiga gränssnittet, med påhittade låtar och utan ljud.',
   },
   chapters: [
-    { title: 'Ett bibliotek', text: 'Samma låt på flera tjänster är ett spår, var du än sparade den. Bläddra efter artist och album i två paneler, som i MusicBee.', alt: 'Legatos sida Låtar: dina spellistor till vänster, en lista med låtar från alla källor, Näst på tur till höger.' },
+    { title: 'Ett bibliotek', text: 'Samma låt på flera tjänster är ett spår, var du än sparade den. Bläddra efter artist och album i två paneler.', alt: 'Legatos sida Låtar: dina spellistor till vänster, en lista med låtar från alla källor, Näst på tur till höger.' },
     { title: 'Dina Spotify-listor flyttar med', text: 'Låtarna kommer en i taget, varje lista räknad. Sedan söks var och en på YouTube, och de utan träff sparas till senare.', alt: 'Importskärmen: omslag som landar ett i taget, listan som läses och låtarna som är kvar.' },
     { title: 'En sökning', text: 'Ditt bibliotek, YouTube Music, YouTube och Apple Music på ett ställe, bästa träffen först och stavfel förlåtna. Ctrl+K hittar även appens sidor, åtgärder och inställningar.', alt: 'Sökresultat för ett ord: en toppträff, låtar och videor, var och en med sin källa.' },
     { title: 'En kö', text: 'Alla källor i en lista, med övertoning som lämnar album hela och en blandning som sprider ut artisterna. Det du lägger till spelas härnäst, i ett eget block, och finns kvar efter en omstart.', alt: 'Spelas nu: ett stort omslag, låten, dess text och den som spelas härnäst.' },
@@ -67,7 +70,7 @@ export const sv: Copy = {
     intro: 'Resten, en rad var.',
     items: [
       { title: 'Spellistor', text: 'Importera från en tjänst, en fil (M3U, XSPF, CSV) eller iTunes och MusicBee; skapa, fäst, sortera i mappar, spara som fil, exportera till YouTube Music, dela via länk eller QR-kod. Smarta spellistor fyller sig själva utifrån det du spelar och dina betyg i stjärnor.' },
-      { title: 'Mixar, radio och en Auto-DJ', text: 'Dagliga mixar, mixar för den här tiden på dygnet och den här veckodagen, ändlös radio från en låt, ett album, en artist eller en spellista, och en Auto-DJ som håller ditt bibliotek igång efter dina regler. Allt görs på din dator, med statistik från det du spelar, en sammanfattning av ditt år eller din månad att dela som bilder, och scrobbling till Last.fm eller ListenBrainz om du vill.' },
+      { title: 'Mixar, radio och en Auto-DJ', text: 'Dagliga mixar, mixar för den här tiden på dygnet och den här veckodagen, ändlös radio från en låt, ett album, en artist eller en spellista, och en Auto-DJ som håller ditt bibliotek igång efter dina regler. En radio spelar det YouTube Music föreslår kring låten, inloggad eller inte, och låtar ur ditt bibliotek när det inte kommer något svar. Mixarna sätts ihop på din dator, med statistik från det du spelar, en sammanfattning av ditt år eller din månad att dela som bilder, och scrobbling till Last.fm eller ListenBrainz om du vill.' },
       { title: 'Dina egna filer', text: 'Uppspelning utan glapp, lika högt som dina streamade låtar (deras ReplayGain-taggar, eller uppmätt), och deras taggar att redigera, ett helt album i taget: artist, album, genre, år, spårnummer, omslag. Deras egna låttexter går först: redigera dem, eller synka vanliga texter genom att knacka i takt. Din egen musikserver (Jellyfin, Plex, Navidrome eller en annan Subsonic) strömmar till samma spelare.' },
       { title: 'Synkläge och lyssningsrum', text: 'Ditt bibliotek på alla dina datorer, via en OneDrive-mapp eller ditt nätverk. Starta ett rum så följer vänner på samma wifi det som spelas, var och en från sin egen källa, med reaktioner.' },
       { title: 'Tillägg och plugin', text: 'Plugin från andra ber om det de behöver innan de kan göra något.' },
@@ -113,7 +116,7 @@ export const sv: Copy = {
     ],
     lite: 'Ladda ned Legato Lite',
     liteAbout: 'För enklare datorer: det viktigaste i Legato, utan Live Editor, visualisering, övertoning, låtigenkänning, plugins, lyssningsrum, fjärrkontroll i mobilen, streamingöverlägg, Discord, vardagsrumsläge, karaoke, blindtest, poddar och ljudböcker. Installeras bredvid Legato, med ett eget bibliotek.',
-    linuxAbout: 'Linux, nytt och lite testat (Ubuntu 22.04, Debian 12, Fedora 37 eller nyare, och andra lika nya; äldre använder .flatpak, som hämtar sin GNOME-körmiljö från Flathub): en AppImage uppdaterar sig själv, de andra säger till när du ska hämta nästa version.',
+    linuxAbout: 'Nytt och lite testat. En AppImage uppdaterar sig själv, de andra säger till när du ska hämta nästa version. Äldre distributioner använder .flatpak. [Vilken fil, och kommandot för att installera den].',
   },
   next: {
     title: 'Det som kommer',
@@ -122,7 +125,7 @@ export const sv: Copy = {
     rows: [
       ['Din egen musik', 'Din server i sökningen.'],
       ['Smartare lyssnande', 'Dina låtar analyserade på din dator (tempo, energi, tonart) för radio och övertoningar som passar, en väg från en artist till en annan.'],
-      ['Runt huset', 'Chromecast, och att lyssna tillsammans över internet.'],
+      ['Runt huset', 'Chromecast.'],
       ['Mac', 'En version för macOS, på samma Rust-kärna.'],
     ],
   },
@@ -133,10 +136,10 @@ export const sv: Copy = {
       { q: 'Är den gratis?', a: 'Ja. Koden finns på GitHub, med källkoden tillgänglig: gratis att använda, inte öppen källkod. Ärenden och pull requests är välkomna.' },
       { q: 'Behöver jag ett konto?', a: 'Inte hos oss. Du loggar in på tjänsterna du redan använder, på deras egna sidor.' },
       { q: 'Laddar den ned musik?', a: 'Nej. Musiken spelas i varje tjänsts egen spelare eller från dina filer. Inget ljud från någon plattform laddas ned, spelas in eller extraheras; bara Musikdetektorn lyssnar, när du ber den.' },
-      { q: 'Behöver jag Spotify Premium?', a: 'Inte för att lyssna: Legato läser bara dina spellistor på Spotify, och låtarna spelas från YouTube när appen hittar dem där. Klistra in länken till en offentlig spellista, eller använder Anslut Spotify under Lägg till musik för dina privata listor och Gillade låtar (läs först vad som står där: Spotifys regler förbjuder det).' },
-      { q: 'Mac eller Linux?', a: 'Windows 10 och 11. En Linuxversion (x86_64 och ARM64) är ny och lite testad: filerna visas bredvid Windows-knappen när den senaste Stable-utgåvan har dem. Mac: inte än.' },
-      { q: 'Finns det en Android-version?', a: 'En beta, ja: en APK via nedladdningslänken bredvid Windows-knappen (Android 8 eller senare, 64-bitars). Öppna filen på telefonen och tillåt installationer från webbläsaren när Android frågar; den finns inte i någon butik: appen erbjuder själv varje ny version (tryck på Uppdatera och bekräfta i Androids installationsprogram; första gången ber Android dig att tillåta Legato att installera appar). Den pratar med samma ställen som Windows-appen, sparar sina data på telefonen och synkar med dina datorer över wifi från Inställningar › Synkläge. iPhone: inte än.' },
-      { q: 'Hur flyttar jag till en ny dator?', a: 'Synkläge håller flera datorer lika. För en engångsflytt: Inställningar › Allmänt › Säkerhetskopiera ditt bibliotek, sedan Återställ en säkerhetskopia på den nya datorn, och logga in på dina konton igen.' },
+      { q: 'Behöver jag Spotify Premium?', a: 'Inte för att lyssna: Legato läser bara dina spellistor på Spotify, och låtarna spelas från YouTube när appen hittar dem där. Klistra in länken till en offentlig spellista, eller använder Anslut Spotify under Lägg till musik för dina privata listor och Gillade låtar (du loggar in på Spotifys egen sida).' },
+      { q: 'Mac eller Linux?', a: 'Windows 10 och 11, och Linux (x86_64 och ARM64), nytt och lite testat: alla filer finns under [Kom igång]. Mac: inte än.', href: '#start' },
+      { q: 'Finns det en Android-version?', a: 'En beta, ja: en APK under [Kom igång] (Android 8 eller senare, 64-bitars). Öppna filen på telefonen och tillåt installationer från webbläsaren när Android frågar; den finns inte i någon butik: appen erbjuder själv varje ny version (tryck på Uppdatera och bekräfta i Androids installationsprogram; första gången ber Android dig att tillåta Legato att installera appar). Den pratar med samma ställen som Windows-appen, sparar sina data på telefonen och synkar med dina datorer över wifi från Inställningar › Synkläge. iPhone: inte än.', href: '#start' },
+      { q: 'Hur flyttar jag till en ny dator?', a: 'Synkläge håller flera datorer lika. För en engångsflytt: Inställningar › Bibliotek och lagring › Säkerhetskopiera ditt bibliotek, sedan Återställ en säkerhetskopia på den nya datorn, och logga in på dina konton igen.' },
       { q: 'Hur fungerar uppdateringar?', a: 'Appen kollar GitHub vid start och installerar en ny version mellan två låtar, eller medan inget spelas. Du får versionerna som provats först (Stabil); Inställningar › Allmänt har en betakanal som får varje ändring först, och kan krångla. På Android följer appen Beta och laddar ned en ny version bara när du trycker på Uppdatera.' },
       { q: 'Kan jag skriva ett plugin?', a: 'Ja: en mapp med ett manifest och ett skript, som ber om sina behörigheter när någon installerar det. Guiden: [Docs › Plugins].', href: PLUGINS_GUIDE },
       { q: 'Windows varnar för installationsprogrammet: är det säkert?', a: 'Installationsprogrammet är inte signerat med ett Windows-certifikat för kodsignering, så SmartScreen kan varna första gången: Mer information › Kör ändå. Uppdateringar är signerade och appen kontrollerar dem innan de installeras.' },

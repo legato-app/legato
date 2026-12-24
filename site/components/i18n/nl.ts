@@ -2,16 +2,19 @@ import { PLUGINS_GUIDE, type Copy } from '../content'
 
 export const nl: Copy = {
   lang: 'nl',
-  title: 'Legato',
+  title: 'Legato: YouTube, je servers en je bestanden in één muziekspeler',
   skip: 'Naar de inhoud',
   nav: { fixes: 'Wat het oplost', why: 'Waarom Legato', features: 'Functies', privacy: 'Privacy', next: 'Binnenkort', faq: 'Vragen', docs: 'Documentatie', download: 'Downloaden', top: 'Legato, bovenaan de pagina', sections: 'Onderdelen', language: 'Taal' },
   hero: {
     lines: ['ALLES', 'in één.'],
     criteria: ['Geen eigen server', 'Multiplatform', 'Moderne interface', 'Broncode beschikbaar'],
-    lead: 'YouTube, je muziekservers en je bestanden spelen in één speler; Spotify brengt je playlists mee. Op je telefoon, je desktop en je laptop.',
+    lead: 'Een gratis muziekspeler voor YouTube, je muziekservers en je bestanden. Spotify brengt je playlists mee. Op Windows, Linux en Android.',
     download: 'Downloaden voor Windows',
+    linux: 'Downloaden voor Linux',
+    all: 'Bekijk de downloads',
     free: 'Gratis · Windows 10 en 11',
     android: 'Android-bèta',
+    mac: 'Nog geen Mac-versie',
   },
   story: {
     frame: 'De interface van Legato',
@@ -26,7 +29,7 @@ export const nl: Copy = {
     phone: 'Die telefoon is de echte interface, met verzonnen nummers en zonder geluid.',
   },
   chapters: [
-    { title: 'Eén bibliotheek', text: 'Hetzelfde nummer op meerdere diensten is één nummer, waar je het ook bewaard hebt. Blader per artiest en album in twee panelen, zoals in MusicBee.', alt: 'De pagina Nummers van Legato: je playlists links, één lijst met nummers uit elke bron, Hierna rechts.' },
+    { title: 'Eén bibliotheek', text: 'Hetzelfde nummer op meerdere diensten is één nummer, waar je het ook bewaard hebt. Blader per artiest en album in twee panelen.', alt: 'De pagina Nummers van Legato: je playlists links, één lijst met nummers uit elke bron, Hierna rechts.' },
     { title: 'Je Spotify-lijsten verhuizen mee', text: 'Nummers komen één voor één binnen, elke lijst geteld. Daarna wordt elk nummer op YouTube gezocht, en wat niet gevonden wordt, blijft bewaard voor later.', alt: 'Het importscherm: hoesjes die één voor één binnenkomen, de lijst die gelezen wordt en de nummers die nog over zijn.' },
     { title: 'Eén zoekopdracht', text: 'Je bibliotheek, YouTube Music, YouTube en Apple Music op één plek, de beste treffer eerst en een tikfout vergeven. Ctrl+K vindt ook de pagina’s, acties en instellingen van de app.', alt: 'Zoekresultaten voor één woord: een topresultaat, nummers en video’s, elk met hun bron.' },
     { title: 'Eén wachtrij', text: 'Elke bron in één lijst, met een crossfade die albums heel laat en een shuffle die artiesten spreidt. Wat je toevoegt, speelt hierna, in een eigen blok, en is er na een herstart weer.', alt: 'Nu aan het afspelen: een grote hoes, het nummer, de songtekst en wat hierna speelt.' },
@@ -67,7 +70,7 @@ export const nl: Copy = {
     intro: 'De rest, in één regel per stuk.',
     items: [
       { title: 'Playlists', text: 'Importeer ze uit een dienst, een bestand (M3U, XSPF, CSV) of iTunes en MusicBee; maak, pin, sorteer ze in mappen, bewaar ze als bestand, exporteer ze naar YouTube Music, deel ze via een link of QR-code. Slimme playlists vullen zichzelf met wat je afspeelt en je sterbeoordelingen.' },
-      { title: 'Mixen, radio’s en een Auto-DJ', text: 'Dagmixen, mixen voor dit moment van de dag en deze weekdag, eindeloze radio’s vanuit een nummer, album, artiest of playlist, en een Auto-DJ die je bibliotheek laat doorspelen volgens jouw regels. Allemaal gemaakt op je pc, met statistieken van wat je afspeelt, een terugblik op je jaar of maand om als afbeeldingen te delen, en scrobbelen naar Last.fm of ListenBrainz als je wilt.' },
+      { title: 'Mixen, radio’s en een Auto-DJ', text: 'Dagmixen, mixen voor dit moment van de dag en deze weekdag, eindeloze radio’s vanuit een nummer, album, artiest of playlist, en een Auto-DJ die je bibliotheek laat doorspelen volgens jouw regels. Een radio speelt wat YouTube Music rond het nummer voorstelt, ingelogd of niet, en nummers uit je bibliotheek als er geen antwoord komt. De mixen worden op je pc samengesteld, met statistieken van wat je afspeelt, een terugblik op je jaar of maand om als afbeeldingen te delen, en scrobbelen naar Last.fm of ListenBrainz als je wilt.' },
       { title: 'Je eigen bestanden', text: 'Afspelen zonder pauzes, even luid als je gestreamde nummers (hun ReplayGain-tags, of gemeten), en hun tags om te bewerken, een heel album tegelijk: artiest, album, genre, jaar, tracknummers, hoes. Hun eigen songteksten gaan voor: bewerk ze, of time gewone teksten door mee te tikken. Je eigen muziekserver (Jellyfin, Plex, Navidrome of een andere Subsonic) streamt in dezelfde speler.' },
       { title: 'Synchronisatie en luisterkamers', text: 'Je bibliotheek op al je pc’s, via een OneDrive-map of je netwerk. Start een kamer en vrienden op dezelfde wifi volgen wat er speelt, elk vanuit hun eigen bron, met reacties.' },
       { title: 'Add-ons en plug-ins', text: 'Plug-ins van anderen vragen om wat ze nodig hebben voordat ze iets kunnen doen.' },
@@ -113,7 +116,7 @@ export const nl: Copy = {
     ],
     lite: 'Legato Lite downloaden',
     liteAbout: 'Voor kleine pc’s: het belangrijkste van Legato, zonder Live Editor, visualisatie, crossfade, nummerherkenning, plugins, luisterkamers, telefoonafstandsbediening, streamingoverlay, Discord, huiskamermodus, karaoke, blindtest, podcasts en luisterboeken. Wordt naast Legato geïnstalleerd, met een eigen bibliotheek.',
-    linuxAbout: 'Linux, nieuw en weinig getest (Ubuntu 22.04, Debian 12, Fedora 37 of nieuwer, en andere die even recent zijn; oudere nemen de .flatpak, die zijn GNOME-runtime van Flathub haalt): een AppImage werkt zichzelf bij, de andere zeggen wanneer je de volgende versie kunt downloaden.',
+    linuxAbout: 'Nieuw en weinig getest. Een AppImage werkt zichzelf bij, de andere zeggen wanneer je de volgende versie kunt downloaden. Oudere distributies nemen de .flatpak. [Welk bestand, en de opdracht om het te installeren].',
   },
   next: {
     title: 'Wat er nog komt',
@@ -122,7 +125,7 @@ export const nl: Copy = {
     rows: [
       ['Je eigen muziek', 'Je server in de zoekresultaten.'],
       ['Slimmer luisteren', 'Je nummers geanalyseerd op je pc (tempo, energie, toonsoort) voor radio’s en overgangen die passen, een route van de ene artiest naar de andere.'],
-      ['In huis', 'Chromecast, en samen luisteren via internet.'],
+      ['In huis', 'Chromecast.'],
       ['Mac', 'Een versie voor macOS, op dezelfde Rust-kern.'],
     ],
   },
@@ -133,10 +136,10 @@ export const nl: Copy = {
       { q: 'Is het gratis?', a: 'Ja. De code staat op GitHub, met de broncode inzichtelijk: gratis te gebruiken, geen open source. Issues en pull requests zijn welkom.' },
       { q: 'Heb ik een account nodig?', a: 'Niet bij ons. Je logt in bij de diensten die je al gebruikt, op hun eigen pagina’s.' },
       { q: 'Downloadt het muziek?', a: 'Nee. Muziek speelt in de eigen speler van elke dienst of uit je bestanden. Geen audio van een platform wordt gedownload, opgenomen of eruit gehaald; alleen Muziekherkenning luistert, als je erom vraagt.' },
-      { q: 'Heb ik Spotify Premium nodig?', a: 'Niet om te luisteren: Legato leest alleen je Spotify-afspeellijsten, en de nummers spelen via YouTube als de app ze daar vindt. Plak de link van een openbare afspeellijst, of gebruik je Spotify verbinden bij Muziek toevoegen voor je privélijsten en Gelikete nummers (lees eerst wat er staat: de regels van Spotify verbieden het).' },
-      { q: 'Mac of Linux?', a: 'Windows 10 en 11. Een Linux-versie (x86_64 en ARM64) is nieuw en weinig getest: de bestanden verschijnen naast de Windows-knop zodra de nieuwste Stable-release ze bevat. Mac: nog niet.' },
-      { q: 'Is er een Android-versie?', a: 'Een bèta, ja: een APK via de downloadlink naast de Windows-knop (Android 8 of nieuwer, 64-bit). Open het bestand op je telefoon en sta installaties vanuit je browser toe als Android erom vraagt; hij staat in geen enkele winkel: de app biedt elke nieuwe versie zelf aan (tik op Bijwerken en bevestig in het installatieprogramma van Android; de eerste keer vraagt Android je Legato toe te staan apps te installeren). Hij praat met dezelfde plekken als de Windows-app, houdt zijn gegevens op de telefoon en synchroniseert via wifi met je pc’s vanuit Instellingen › Synchronisatie. iPhone: nog niet.' },
-      { q: 'Hoe verhuis ik naar een nieuwe pc?', a: 'Synchronisatie houdt meerdere pc’s gelijk. Voor een eenmalige verhuizing: Instellingen › Algemeen › Maak een back-up van je bibliotheek, dan Back-up terugzetten op de nieuwe pc, en log opnieuw in bij je accounts.' },
+      { q: 'Heb ik Spotify Premium nodig?', a: 'Niet om te luisteren: Legato leest alleen je Spotify-afspeellijsten, en de nummers spelen via YouTube als de app ze daar vindt. Plak de link van een openbare afspeellijst, of gebruik je Spotify verbinden bij Muziek toevoegen voor je privélijsten en Gelikete nummers (je logt in op de pagina van Spotify zelf).' },
+      { q: 'Mac of Linux?', a: 'Windows 10 en 11, en Linux (x86_64 en ARM64), nieuw en weinig getest: alle bestanden staan bij [Aan de slag]. Mac: nog niet.', href: '#start' },
+      { q: 'Is er een Android-versie?', a: 'Een bèta, ja: een APK bij [Aan de slag] (Android 8 of nieuwer, 64-bit). Open het bestand op je telefoon en sta installaties vanuit je browser toe als Android erom vraagt; hij staat in geen enkele winkel: de app biedt elke nieuwe versie zelf aan (tik op Bijwerken en bevestig in het installatieprogramma van Android; de eerste keer vraagt Android je Legato toe te staan apps te installeren). Hij praat met dezelfde plekken als de Windows-app, houdt zijn gegevens op de telefoon en synchroniseert via wifi met je pc’s vanuit Instellingen › Synchronisatie. iPhone: nog niet.', href: '#start' },
+      { q: 'Hoe verhuis ik naar een nieuwe pc?', a: 'Synchronisatie houdt meerdere pc’s gelijk. Voor een eenmalige verhuizing: Instellingen › Bibliotheek en opslag › Maak een back-up van je bibliotheek, dan Back-up terugzetten op de nieuwe pc, en log opnieuw in bij je accounts.' },
       { q: 'Hoe werken updates?', a: 'De app kijkt bij het starten op GitHub en installeert een nieuwe versie tussen twee nummers, of als er niets speelt. Je krijgt de versies die eerst getest zijn (Stabiel); Instellingen › Algemeen heeft een bètakanaal dat elke wijziging als eerste brengt, en kan haperen. Op Android volgt de app Beta en downloadt hij een nieuwe versie alleen als je op Bijwerken tikt.' },
       { q: 'Kan ik een plug-in schrijven?', a: 'Ja: een map met een manifest en een script, die om zijn rechten vraagt als iemand hem installeert. De handleiding: [Docs › Plugins].', href: PLUGINS_GUIDE },
       { q: 'Windows waarschuwt voor het installatieprogramma: is het veilig?', a: 'Het installatieprogramma is niet ondertekend met een Windows-codeondertekeningscertificaat, dus SmartScreen kan de eerste keer waarschuwen: Meer informatie › Toch uitvoeren. Updates zijn ondertekend en de app controleert ze voor het installeren.' },
