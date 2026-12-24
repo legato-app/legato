@@ -2081,7 +2081,7 @@ const he: Record<string, string> = {
   'The other device runs a newer Legato: update this one': 'במכשיר השני יש גרסה חדשה יותר של Legato: עדכנו את המכשיר הזה',
   'The two devices didn’t understand each other: update Legato on both, then pair them again': 'שני המכשירים לא הבינו זה את זה: עדכנו את Legato בשניהם, ואז התאימו אותם שוב',
   'The other device said no: pair the two again, or check that it can receive files': 'המכשיר השני סירב: התאימו שוב את השניים, או בדקו שהוא יכול לקבל קבצים',
-  'That device can’t receive files: update Legato on it (a phone needs Android 11 or newer)': 'המכשיר ההוא לא יכול לקבל קבצים: עדכנו בו את Legato (טלפון צריך Android 11 ומעלה)',
+  'That device can’t receive files: update Legato on it (a phone needs Android 11 or newer)': 'המכשיר ההוא לא יכול לקבל קבצים: עדכנו בו את Legato (בטלפון נדרש Android 11 ומעלה)',
   'Files are already being sent': 'כבר נשלחים קבצים',
   'None of these songs has a file on this device': 'לאף אחד מהשירים האלה אין קובץ במכשיר הזה',
   'These files can’t be read on this device': 'אי אפשר לקרוא את הקבצים האלה במכשיר הזה',

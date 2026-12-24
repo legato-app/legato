@@ -2140,7 +2140,7 @@ const hi: Record<string, string> = {
   'The other device runs a newer Legato: update this one': 'दूसरे डिवाइस पर Legato का नया वर्शन है: इस डिवाइस को अपडेट करें',
   'The two devices didn’t understand each other: update Legato on both, then pair them again': 'दोनों डिवाइस एक-दूसरे को समझ नहीं पाए: दोनों पर Legato अपडेट करें, फिर उन्हें दोबारा जोड़ें',
   'The other device said no: pair the two again, or check that it can receive files': 'दूसरे डिवाइस ने मना कर दिया: दोनों को फिर से जोड़ें, या देखें कि वह फ़ाइलें ले सकता है',
-  'That device can’t receive files: update Legato on it (a phone needs Android 11 or newer)': 'वह डिवाइस फ़ाइलें नहीं ले सकता: उस पर Legato अपडेट करें (फ़ोन में Android 11 या नया चाहिए)',
+  'That device can’t receive files: update Legato on it (a phone needs Android 11 or newer)': 'वह डिवाइस फ़ाइलें नहीं ले सकता: उस पर Legato अपडेट करें (फ़ोन में Android 11 या उससे नया चाहिए)',
   'Files are already being sent': 'फ़ाइलें पहले से भेजी जा रही हैं',
   'None of these songs has a file on this device': 'इनमें से किसी गाने की फ़ाइल इस डिवाइस पर नहीं है',
   'These files can’t be read on this device': 'ये फ़ाइलें इस डिवाइस पर पढ़ी नहीं जा सकतीं',

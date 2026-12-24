@@ -305,7 +305,7 @@ const pl: Record<string, string> = {
   'Add to queue': 'Dodaj do kolejki',
   'Copy link': 'Kopiuj link',
   'Open this link in Legato?': 'Otworzyć ten link w Legato?',
-  'It was made with Legato. A song may start playing right away.': 'Powstał w Legato. Utwór może zacząć grać od razu.',
+  'It was made with Legato. A song may start playing right away.': 'Został utworzony w Legato. Utwór może zacząć grać od razu.',
   'Import this playlist or album?': 'Zaimportować tę playlistę lub ten album?',
   'Add this song to your library?': 'Dodać ten utwór do biblioteki?',
   'There is no link here that Legato can open': 'Nie ma tu linku, który Legato może otworzyć',

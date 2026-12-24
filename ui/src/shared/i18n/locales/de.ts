@@ -305,7 +305,7 @@ const de: Record<string, string> = {
   'Add to queue': 'Zur Warteschlange hinzufügen',
   'Copy link': 'Link kopieren',
   'Open this link in Legato?': 'Diesen Link in Legato öffnen?',
-  'It was made with Legato. A song may start playing right away.': 'Er wurde mit Legato erstellt. Ein Song kann sofort starten.',
+  'It was made with Legato. A song may start playing right away.': 'Er wurde mit Legato erstellt. Eventuell startet sofort ein Song.',
   'Import this playlist or album?': 'Diese Playlist oder dieses Album importieren?',
   'Add this song to your library?': 'Diesen Song zu deiner Bibliothek hinzufügen?',
   'There is no link here that Legato can open': 'Hier ist kein Link, den Legato öffnen kann',
@@ -2914,7 +2914,7 @@ const de: Record<string, string> = {
 
   // Send files to a device
   'Send to a device': 'An ein Gerät senden',
-  'Connecting to {device}…': 'Verbindung zu {device}…',
+  'Connecting to {device}…': 'Verbinde mit {device}…',
   'Waiting for {device} to say yes…': 'Warten auf die Zustimmung von {device}…',
   'Sending to {device}: {done} of {total}': 'Senden an {device}: {done} von {total}',
   'Receiving from {device}: {done} of {total}': 'Empfangen von {device}: {done} von {total}',
