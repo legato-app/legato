@@ -157,6 +157,32 @@ it('a file added to the song since it was queued plays', async () => {
   expect(sentPlays()).toEqual([[FILE]])
 })
 
+it('clicked twice, a song is searched on YouTube once', async () => {
+  const wanted = song(85, { spotify: 's' })
+  libraryThen([wanted])
+  p().playTracks([song(86), wanted], 0)
+  void p().playAt(1)
+  void p().playAt(1)
+  await settle()
+  await settle()
+  expect(api.findNow).toHaveBeenCalledTimes(1)
+})
+
+it('a song that got the id of one removed after a vain lookup is looked up', async () => {
+  const removed = song(87, { spotify: 's' })
+  libraryThen([removed])
+  p().playTracks([removed], 0)
+  await settle()
+  await settle()
+  const added = { ...song(87, { spotify: 'other' }), title: 'Another song' }
+  useStore.setState({ tracks: [added] })
+  libraryThen([{ ...added, ids: { youtube: 'found' } }])
+  p().playTracks([added], 0)
+  await settle()
+  await settle()
+  expect(p()).toMatchObject({ playing: true, now: { trackId: 87, youtubeId: 'found' } })
+})
+
 describe('the last song of the queue is not found and nothing follows', () => {
   const missing = (id: number) => song(id, { spotify: 's' })
 

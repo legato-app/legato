@@ -258,8 +258,10 @@ function notFoundSet() {
 }
 // Looked up this session with nothing to play in the end (not found, the video belongs to another song's row, its own row is
 // gone): not asked again and again.
-const foundNothing = new Set<number>()
-const findable = (t: LibraryTrack) => Date.now() >= findOff && !foundNothing.has(t.id) && toFind(t, notFoundSet())
+const foundNothing = new Set<string>()
+// By its name too: a song removed from the library gives its id to the next one added.
+const lookedUpAs = (t: LibraryTrack) => `${t.id} ${t.artist} ${t.title}`
+const findable = (t: LibraryTrack) => Date.now() >= findOff && toFind(t, notFoundSet()) && !foundNothing.has(lookedUpAs(t))
 /** Plays here, or will once its YouTube version is looked up (Against Liner 13). */
 export const canPlay = (t: LibraryTrack) => vias(t).length > 0 || findable(t)
 // The queue passes over it: nothing to play it with, or longer than Skip long songs (known lengths only).
@@ -523,9 +525,17 @@ function cueNext() {
   if (!id || id === p.now.youtubeId) return
   usePlayer.setState({ tail: { key: p.tail?.key ?? p.frameKey + 1, videoId: id, end: 0, done: true, cue: true } })
 }
+// Lookups under way, by song: clicked twice, or reached while looked up ahead, it is one search.
+const finding = new Map<number, Promise<boolean | undefined>>()
 /** Asks Rust for a song's YouTube version (the imports' pace). True: found, its row plays; false: not found; undefined: refused or
  *  failed (a refusal stops lookups a while). What changed in the library is read either way. */
-async function findNow(t: LibraryTrack): Promise<boolean | undefined> {
+function findNow(t: LibraryTrack): Promise<boolean | undefined> {
+  const asked = finding.get(t.id) ?? askYoutube(t).finally(() => finding.delete(t.id))
+  finding.set(t.id, asked)
+  return asked
+}
+
+async function askYoutube(t: LibraryTrack): Promise<boolean | undefined> {
   const found = await api.findNow(t.id).catch((e) => {
     if (/Too Many Requests/.test(String(e))) findOff = Date.now() + REFUSED_MS
     report('warn', 'playback', 'youtube: a song not found yet could not be looked up', String(e))
@@ -534,7 +544,7 @@ async function findNow(t: LibraryTrack): Promise<boolean | undefined> {
   await useStore.getState().refreshChanged().catch(() => undefined)
   // Rust says a video was found, not that this song's row got it (tracks.rs, `links_another_song`).
   const plays = isFull(fresh(t))
-  if (!plays && Date.now() >= findOff) foundNothing.add(t.id)
+  if (!plays && Date.now() >= findOff) foundNothing.add(lookedUpAs(t))
   return found && plays
 }
 
