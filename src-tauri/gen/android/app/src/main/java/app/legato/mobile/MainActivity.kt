@@ -262,10 +262,12 @@ class MainActivity : TauriActivity() {
   }
 
   // Handled here (the manifest's configChanges), so the page and the song stay. Chromium reads the system's text size only
-  // as a WebView is made: given to it again.
+  // as a WebView is made: given to it again. The status bar's icons follow light or dark, the shortcuts the language.
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
     web?.settings?.textZoom = (newConfig.fontScale * 100).roundToInt()
+    enableEdgeToEdge()
+    Links.shortcuts(this)
   }
 
   // Back: the app's own first (`window.legatoBack`, ui/src/app/androidBack.ts: a menu, a dialog, a full screen, Now
