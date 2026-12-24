@@ -14,3 +14,9 @@ export function episodeQueue(show: PodcastFeed, e: PodcastEpisode): { tracks: Li
   const at = Math.max(0, show.episodes.findIndex((x) => x.id === e.id))
   return { tracks: show.episodes.map((x) => episodeTrack(show, x)), index: at }
 }
+
+/** A feed's date (RSS writes it in English) as the interface's language says it; one that can't be read stays as written. */
+export function episodeDate(published: string, language: string): string {
+  const date = new Date(published)
+  return Number.isNaN(date.getTime()) ? published : date.toLocaleDateString(language, { day: 'numeric', month: 'short', year: 'numeric' })
+}

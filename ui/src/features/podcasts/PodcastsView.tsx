@@ -1,15 +1,15 @@
-import { CaretDown, Heart, Microphone, Play, Rss } from '@phosphor-icons/react'
+import { CaretDown, CheckCircle, Heart, Microphone, Play, Rss, SpinnerGap } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { api, type PodcastFeed } from '../../shared/api'
 import { remoteArt } from '../../shared/art'
 import { formatDuration } from '../../shared/format'
-import { tr, trn } from '../../shared/i18n/i18n'
+import { dateLocale, tr, trn } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
 import { RoundButton } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { usePlayer } from '../player/store'
-import { episodeQueue } from './episode'
+import { episodeDate, episodeQueue } from './episode'
 import { fresh, load, save, seen, toggle, type Marks } from './played'
 import { notifyError } from '../../app/notifyError'
 import { copyText } from '../../app/copyText'
@@ -23,7 +23,7 @@ import { Section } from '../../shared/ui/Section'
  * was left, as any long song does.
  */
 export function PodcastsView() {
-  const [kept, setKept] = useState<PodcastFeed[]>([])
+  const [kept, setKept] = useState<PodcastFeed[] | null>(null)
   const [show, setShow] = useState<PodcastFeed | null>(null)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -32,7 +32,7 @@ export function PodcastsView() {
   const [paste, setPaste] = useState('')
   const change = (m: Marks) => (setMarks(m), save(m))
   useEffect(() => {
-    api.podcastKept().then(setKept, notifyError)
+    api.podcastKept().then(setKept, (e) => (setKept([]), notifyError(e)))
   }, [])
   const open = (url: string) => {
     if (!url.trim() || busy) return
@@ -47,7 +47,7 @@ export function PodcastsView() {
       }, notifyError)
       .finally(() => setBusy(false))
   }
-  const mine = show ? kept.some((k) => k.url === show.url) : false
+  const mine = show ? !!kept?.some((k) => k.url === show.url) : false
   return (
     <>
       <PageHeader title={show ? show.title : tr('Podcasts')} sub={show ? show.author : tr('Open RSS feeds: type a feed’s address. Only that address is asked for; nothing else is sent.')} />
@@ -60,13 +60,14 @@ export function PodcastsView() {
       >
         <SearchField icon={Rss} value={text} onChange={(e) => setText(e.target.value)} placeholder={tr('Feed address')} aria-label={tr('Podcast feed address')} className="flex-1" />
         <Button type="submit" disabled={busy || !text.trim()}>
+          {busy && <SpinnerGap size={14} className="animate-spin" />}
           {tr('Open')}
         </Button>
       </form>
       <div className="min-h-0 flex-1 overflow-y-auto pb-8">
         {show ? (
           <>
-            <div className="flex items-center gap-2 pb-2">
+            <div className="flex flex-wrap items-center gap-2 pb-2">
               <Button variant="ghost" onClick={() => setShow(null)}>
                 {tr('Back')}
               </Button>
@@ -77,7 +78,7 @@ export function PodcastsView() {
                 {tr('Refresh')}
               </Button>
               <span className="text-xs text-ink-2">{trn(show.episodes.length, '{n} episode', '{n} episodes')}</span>
-              {news.length > 0 && <span className="text-xs text-accent-ink">{trn(news.length, '{n} new episode', '{n} new episodes')}</span>}
+              {news.length > 0 && <span className="text-xs font-semibold">{trn(news.length, '{n} new episode', '{n} new episodes')}</span>}
             </div>
             <ul className="flex flex-col">
               {show.episodes.map((e) => (
@@ -93,25 +94,25 @@ export function PodcastsView() {
                   >
                     <Play weight="fill" size={16} />
                   </RoundButton>
-                  <span className={`min-w-0 flex-1 ${marks.played.includes(e.id) ? 'opacity-60' : ''}`}>
-                    <span className="block truncate font-medium">{news.includes(e.id) ? `${tr('New')} · ` : ''}{e.title}</span>
-                    <span className="block truncate text-xs text-ink-2">{[e.published.slice(0, 16), e.durationMs ? formatDuration(e.durationMs) : ''].filter(Boolean).join(' · ')}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block truncate font-medium ${marks.played.includes(e.id) ? 'text-ink-3' : ''}`}>{news.includes(e.id) ? `${tr('New')} · ` : ''}{e.title}</span>
+                    <span className="block truncate text-xs text-ink-2">{[episodeDate(e.published, dateLocale()), e.durationMs ? formatDuration(e.durationMs) : ''].filter(Boolean).join(' · ')}</span>
                   </span>
-                  <button type="button" aria-pressed={marks.played.includes(e.id)} onClick={() => change(toggle(marks, e.id))} className="shrink-0 rounded-full px-2 py-1 text-xs text-ink-2 hover:text-ink">
-                    {marks.played.includes(e.id) ? tr('Mark as unplayed') : tr('Mark as played')}
-                  </button>
+                  <RoundButton label={marks.played.includes(e.id) ? tr('Mark as unplayed') : tr('Mark as played')} kind="plain" size="sm" onClick={() => change(toggle(marks, e.id))}>
+                    <CheckCircle weight={marks.played.includes(e.id) ? 'fill' : 'regular'} size={18} />
+                  </RoundButton>
                 </li>
               ))}
             </ul>
           </>
         ) : (
           <>
-            {kept.length ? (
+            {kept?.length ? (
               <Section kicker title={tr('Your podcasts')}>
                 <ul className="flex flex-col">
                   {kept.map((k) => (
                     <li key={k.url} className="flex items-center gap-3 border-t border-line-soft py-2.5">
-                      <Cover title={k.title} art={k.image ? [remoteArt(k.image)] : []} size={36} className="rounded-lg!" />
+                      <Cover title={k.title} art={k.image ? [remoteArt(k.image)] : []} size={36} />
                       <button type="button" onClick={() => open(k.url)} className="min-w-0 flex-1 text-start">
                         <span className="block truncate font-medium">{k.title}</span>
                         <span className="block truncate text-xs text-ink-2">{k.author}</span>
@@ -124,7 +125,7 @@ export function PodcastsView() {
                 </Button>
               </Section>
             ) : (
-              <EmptyState icon={Microphone} text={tr('Open a feed and keep it with its heart: it waits here.')} />
+              kept && <EmptyState icon={Microphone} text={tr('Open a feed and keep it with its heart: it waits here.')} />
             )}
             <details className="group/opml pt-6">
               <summary className="flex w-fit cursor-pointer list-none items-center gap-2 text-sm text-ink-2 hover:text-ink [&::-webkit-details-marker]:hidden">
@@ -132,7 +133,7 @@ export function PodcastsView() {
               </summary>
               <p className="py-2 text-xs text-ink-2">{tr('Paste the text of the OPML file your podcast app exported. The shows are kept; nothing is asked of their servers.')}</p>
               <textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={5} aria-label={tr('OPML text')} className={`${FIELD} h-auto! w-full py-2 font-mono text-xs!`} />
-              <Button disabled={!paste.trim()} onClick={() => api.podcastImport(paste).then((k) => (setKept(k), setPaste('')), notifyError)}>
+              <Button className="mt-2" disabled={!paste.trim()} onClick={() => api.podcastImport(paste).then((k) => (setKept(k), setPaste('')), notifyError)}>
                 {tr('Import')}
               </Button>
             </details>
