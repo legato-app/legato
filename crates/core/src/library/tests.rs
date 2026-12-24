@@ -250,9 +250,18 @@ fn undo_puts_back_the_songs_still_in_the_library() -> Result<()> {
     lib.edit_playlist(PlaylistEdit::Add { id, track_ids: ids.clone() })?;
     let rows = vec![(0, ids[0]), (2, ids[2])];
     lib.edit_playlist(PlaylistEdit::RemoveMany { id, rows: rows.clone() })?;
-    lib.db.execute("DELETE FROM tracks WHERE id = ?1", [ids[0]])?;
+    lib.remove_track(ids[0])?;
+    // Merged into another meanwhile (Find duplicates, a sync): that one takes its row.
+    let kept = lib.upsert_track(&song(5))?;
+    lib.merge_tracks(kept, &[ids[2]])?;
     lib.edit_playlist(PlaylistEdit::PutBack { id, rows })?;
-    assert_eq!(lib.playlist_orders()?[&id], ids[1..]);
+    assert_eq!(lib.playlist_orders()?[&id], vec![ids[1], kept, ids[3]]);
+    // Merged into a song the list has: once, as a merge leaves it.
+    let rows = vec![(1, kept)];
+    lib.edit_playlist(PlaylistEdit::RemoveMany { id, rows: rows.clone() })?;
+    lib.merge_tracks(ids[3], &[kept])?;
+    lib.edit_playlist(PlaylistEdit::PutBack { id, rows })?;
+    assert_eq!(lib.playlist_orders()?[&id], vec![ids[1], ids[3]]);
     Ok(())
 }
 

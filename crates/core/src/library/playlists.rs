@@ -204,10 +204,15 @@ impl Library {
                 }
                 PlaylistEdit::PutBack { id, rows } => {
                     self.ensure_custom(id)?;
-                    // Removed or merged since its Undo was offered: the others still come back, one row up for each missing.
+                    // Since its Undo was offered, a song merged into another comes back as that one, unless the list has it
+                    // (as `absorb` does); one that left the library is passed over. The next ones a row up for each missing.
+                    let merged: std::collections::HashMap<i64, i64> = self.merged_ids()?.into_iter().collect();
+                    let mut held: BTreeSet<i64> = self.playlist_track_ids(id)?.into_iter().collect();
+                    held.extend(rows.iter().map(|(_, track_id)| *track_id));
                     let mut missing = 0;
                     let mut back = Vec::with_capacity(rows.len());
                     for (position, track_id) in rows {
+                        let track_id = merged.get(&track_id).copied().filter(|kept| !held.contains(kept)).unwrap_or(track_id);
                         if self.db.prepare_cached("SELECT 1 FROM tracks WHERE id = ?1")?.exists([track_id])? {
                             back.push((position.saturating_sub(missing), track_id));
                         } else {
