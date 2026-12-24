@@ -140,6 +140,10 @@ Always: the "Then, similar songs" switch goes (the stored value is ignored). The
 score the candidates, dose and re-rank above, 15 songs at a time (as `autoplay.ts` does). The Auto-DJ keeps its own picks.
 A queue the user ended on purpose (Stop, a one-song play with repeat off) is still a stop: only a run-out adds songs.
 
+## A song played from a search
+Words typed (top bar, Search page, a page's own filter) and ONE song played: `playSong.ts` plays it at once, then puts 15 songs
+like it behind (`similarForQueue`, one radio asked). Criteria alone, Play all, Shuffle, a selection of several: the list plays.
+
 ## A mix from a song
 `mixFromSong(seed)`: 30 songs. The seed first. Candidates: same-style neighbourhood = shared genre or decade or artist, the
 seed's YouTube Music radio, the artists listened to near the seed's artist (co-listening). Score as above with the seed's

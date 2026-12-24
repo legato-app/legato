@@ -42,8 +42,11 @@ export async function similarTo(seed: LibraryTrack[], skip: Set<string>, max: nu
 /** The radio plays, endless (autoplay.ts goes on with songs like the last few). */
 function playRadio(list: LibraryTrack[], name: string | undefined) {
   usePlayer.getState().playTracks(list, 0)
-  if (usePlayer.getState().list === list) usePlayer.setState({ radio: true, fromKind: 'radio', from: name ? tr('{name} radio', { name }) : tr('Radio') })
+  if (usePlayer.getState().list === list) nameRadio(name)
 }
+
+/** Up next and Now Playing say the queue is a radio, not the page it was started on. */
+export const nameRadio = (name: string | undefined) => usePlayer.setState({ radio: true, fromKind: 'radio', fromId: undefined, from: name ? tr('{name} radio', { name }) : tr('Radio') })
 
 /** Right-click › Start radio: the song, then songs like it. */
 export async function startRadio(t: LibraryTrack) {
