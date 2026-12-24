@@ -220,7 +220,8 @@ export const useStore = create<State>((set, get) => {
       set({ error: String(e) })
       return false
     } finally {
-      await (whole ? get().refresh() : get().refreshChanged())
+      // The read after it failed: the action went through or not all the same, and its own error comes first.
+      await (whole ? get().refresh() : get().refreshChanged()).catch((e) => set({ error: get().error ?? String(e) }))
       set({ busy: false })
     }
   }
@@ -463,7 +464,6 @@ export const useStore = create<State>((set, get) => {
       })
       let r: SpotifyLibraryImport | undefined
       let canceled = false
-      // A failed refresh after it says nothing about the import: its end still shows.
       const ok = await run(async () => {
         try {
           r = await job()
@@ -471,7 +471,7 @@ export const useStore = create<State>((set, get) => {
           if (String(e) !== 'canceled') throw e
           canceled = true
         }
-      }).catch(() => !!r)
+      })
       void off.then((f) => f())
       void offDoubt.then((f) => f())
       clearTimeout(timer)

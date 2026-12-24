@@ -26,3 +26,21 @@ describe('library read with both Liked Music lists', () => {
     expect(useStore.getState().view).toEqual({ name: 'playlist', id: 1 })
   })
 })
+
+describe('an action whose library read fails', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('went through all the same: no longer busy, and the error is said', async () => {
+    vi.spyOn(api, 'editPlaylist').mockResolvedValue(7)
+    vi.spyOn(api, 'libraryChanges').mockRejectedValue('database is locked')
+    expect(await useStore.getState().editPlaylist({ type: 'create', name: 'Road' })).toBe(7)
+    expect(useStore.getState()).toMatchObject({ busy: false, error: 'database is locked' })
+  })
+
+  it('keeps the error of the action itself', async () => {
+    vi.spyOn(api, 'editPlaylist').mockRejectedValue('Playlist not found')
+    vi.spyOn(api, 'libraryChanges').mockRejectedValue('database is locked')
+    expect(await useStore.getState().editPlaylist({ type: 'delete', id: 7 })).toBeNull()
+    expect(useStore.getState()).toMatchObject({ busy: false, error: 'Playlist not found' })
+  })
+})
