@@ -40,6 +40,13 @@ class UpdateService : Service() {
     return START_NOT_STICKY
   }
 
+  // Android 15 on allows a data sync service 6 hours a day, then ends an app whose service doesn't stop: the download goes
+  // on without it.
+  override fun onTimeout(startId: Int, fgsType: Int) {
+    running = false
+    stopSelf()
+  }
+
   companion object {
     private const val CHANNEL = "updates"
     private const val ID = 2

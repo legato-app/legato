@@ -19,6 +19,9 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Every class Rust calls by name needs its line here: R8 removes from the release what no Kotlin calls, without a word
+# (androidShell.test.ts compares this list with the Rust sources).
 # Called by name from Rust over JNI (src-tauri/src/mobile/keystore.rs).
 -keep class app.legato.mobile.KeystoreCrypto { *; }
 
@@ -30,6 +33,7 @@
 
 # Called by name from Rust over JNI (src-tauri/src/mobile/update.rs).
 -keep class app.legato.mobile.ApkInstall { *; }
+-keep class app.legato.mobile.UpdateService { *; }
 
 # wry's WebView field, emptied by MainActivity (wry would pause the WebView as the app leaves the screen): found by type.
 -keepclassmembers class app.legato.mobile.WryActivity { app.legato.mobile.RustWebView *; }
