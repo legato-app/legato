@@ -159,7 +159,7 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
 
   return (
     <aside onContextMenu={onMenu(() => queueMenu(onHide))} className={`flex min-h-0 flex-col gap-2 ${bare ? 'py-1' : className}`}>
-      <div className="flex items-center gap-2 px-1">
+      <div className="flex items-center gap-1 px-1">
         <span className={`flex min-w-0 flex-1 items-center font-semibold ${bare ? 'text-lg' : 'text-[0.8125rem]'}`}>{heading ?? tr('Up next')}</span>
         {/* Save, shuffle, clear what's next, copy: the panel's menu, as on a right-click (room for the tabs). */}
         <RoundButton label={tr('More')} kind="plain" size="sm" onClick={(e) => openMenu(e, queueMenu(onHide))}>
@@ -183,13 +183,13 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
           </div>
         </div>
       )}
-      <ol ref={scroller} data-list data-drop={queue ? 'queue' : undefined} className={`scroll-quiet relative min-h-0 flex-1 overflow-y-auto ${bare ? '[mask-image:linear-gradient(to_bottom,transparent,#000_1rem,#000_calc(100%-2.5rem),transparent)]' : ''}`}>
+      <ol ref={scroller} data-list data-drop={queue ? 'queue' : undefined} className={`scroll-quiet relative -mx-1 min-h-0 flex-1 overflow-y-auto ${bare ? '[mask-image:linear-gradient(to_bottom,transparent,#000_1rem,#000_calc(100%-2.5rem),transparent)]' : ''}`}>
         <div style={{ height: v.getTotalSize() }} className="relative">
           {v.getVirtualItems().map((item) => {
             const it = items[item.index]
             if ('head' in it)
               return (
-                <li key={`head-${it.head}`} className="absolute inset-x-0 flex items-end justify-between gap-2 px-1 pb-1.5" style={{ top: item.start, height: HEAD }}>
+                <li key={`head-${it.head}`} className="absolute inset-x-0 flex items-end justify-between gap-2 px-2 pb-1.5" style={{ top: item.start, height: HEAD }}>
                   <span className="truncate text-sm font-medium">{heads[it.head]}</span>
                   {it.head === 'mine' && (
                     <button onClick={clearAdded} className="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium text-ink-2 hover:bg-raised hover:text-ink">
@@ -238,7 +238,7 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
                   title={movable ? tr('Drag to change the order (Alt+↑ / Alt+↓)') : undefined}
                   className={`flex h-full w-full items-center gap-3 rounded-lg px-2 text-start ${r.current && !bare ? 'bg-raised' : 'enabled:hover:bg-raised'} ${r.played ? 'opacity-55 hover:opacity-100' : ''} ${movable ? 'cursor-grab active:cursor-grabbing' : ''}`}
                 >
-                  {movable && <DotsSixVertical size={12} className="-ms-1.5 -me-2 shrink-0 text-ink-3 opacity-0 group-hover:opacity-100" />}
+                  {movable && <DotsSixVertical size={12} className="absolute start-0 text-ink-3 opacity-0 group-hover:opacity-100" />}
                   <Cover title={title} art={art} size={44} className={bare ? 'border-0! shadow-[0_4px_14px_var(--shadow)]' : ''} />
                   <span className="min-w-0 flex-1">
                     <span className={`block truncate ${bare && r.current ? 'text-base font-bold' : 'text-sm font-medium'}`}>{title}</span>
@@ -277,11 +277,13 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
           </span>
         </div>
       ) : (
-        <div className="flex items-center justify-between gap-3 border-t border-line-soft px-2 pt-2.5">
+        // The right panel is too narrow for one line in most languages: the choices go under their name.
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-t border-line-soft px-1 pt-2.5">
           <span className="text-[0.6875rem] text-ink-3">{tr('Variety')}</span>
           <Segmented
             label={tr('Variety')}
             quiet
+            className="[&>button]:px-2"
             value={variety}
             onChange={(similarVariety) => useSettings.getState().update({ similarVariety })}
             options={[
