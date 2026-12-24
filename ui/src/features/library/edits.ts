@@ -56,11 +56,12 @@ export async function removeTrackFromPlaylist(id: number, trackId: number) {
   saidRemoved(id, [trackId], custom(id) ? { type: 'putBack', id, rows } : { type: 'add', id, trackIds: [trackId] })
 }
 
-/** Rows out of one of your playlists, as the user saw them: one edit, one toast, Undo puts each back in its place. */
-export async function removeRows(id: number, picked: PlaylistRow[]) {
+/** Rows out of one of your playlists, as the user saw them: one edit, one toast, Undo puts each back in its place. True once they are out. */
+export async function removeRows(id: number, picked: PlaylistRow[]): Promise<boolean> {
   const rows = picked.toSorted(([a], [b]) => a - b)
-  if (!rows.length || !(await edit({ type: 'removeMany', id, rows }))) return
+  if (!rows.length || !(await edit({ type: 'removeMany', id, rows }))) return false
   saidRemoved(id, rows.map(([, trackId]) => trackId), { type: 'putBack', id, rows })
+  return true
 }
 
 /**

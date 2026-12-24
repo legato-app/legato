@@ -27,7 +27,7 @@ describe('songs out of a playlist', () => {
   afterEach(() => useStore.setState({ toasts: [] }))
 
   it('many at once: one edit and one read, and as much for Undo, which gives the same order back', async () => {
-    await removeRows(ID, [[4, 13], [0, 10], [1, 11]])
+    expect(await removeRows(ID, [[4, 13], [0, 10], [1, 11]])).toBe(true)
     // The songs as seen on screen, for Rust to check against its own rows.
     expect(asked).toHaveBeenCalledWith({ type: 'removeMany', id: ID, rows: [[0, 10], [1, 11], [4, 13]] })
     expect(useStore.getState().orders[ID]).toEqual([10, 12])
@@ -53,7 +53,7 @@ describe('songs out of a playlist', () => {
   it('refused, the list on screen was old: said, nothing to undo, and the list is read again', async () => {
     asked.mockRejectedValueOnce('This playlist has just changed: nothing was removed')
     rows = [10, 12]
-    await removeRows(ID, [[1, 11]])
+    expect(await removeRows(ID, [[1, 11]])).toBe(false)
     expect(useStore.getState().toasts).toMatchObject([{ kind: 'error', text: 'This playlist has just changed: nothing was removed, try again' }])
     expect(useStore.getState().orders[ID]).toEqual([10, 12])
   })

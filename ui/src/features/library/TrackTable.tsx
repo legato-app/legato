@@ -142,8 +142,9 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
   const removable = useStore((s) => playlistId !== undefined && s.playlists.some((p) => p.id === playlistId && p.custom))
   // In the playlist's own order the rows picked; sorted or searched, every row holding a picked song.
   const removeChosen = () => {
-    if (editId !== undefined) return void removeRows(editId, pickedRows(sel, tracks)).then(() => choose(NONE))
-    if (removable) void removeRows(playlistId!, rowsHolding(useStore.getState().orders[playlistId!] ?? [], [...sel.ids])).then(() => choose(NONE))
+    const rows = editId !== undefined ? pickedRows(sel, tracks) : rowsHolding(useStore.getState().orders[playlistId!] ?? [], [...sel.ids])
+    // Refused: the songs stay picked for the next try.
+    if (removable) void removeRows(playlistId!, rows).then((gone) => gone && choose(NONE))
   }
   const onKey = (e: React.KeyboardEvent) => {
     const at = sel.cursor ?? -1
