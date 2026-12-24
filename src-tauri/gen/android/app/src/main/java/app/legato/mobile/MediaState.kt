@@ -20,6 +20,9 @@ object MediaState {
   @Volatile var loading = false
   // What a play / pause button shows and does: Pause.
   val asked get() = playing || loading
+  // The heart: in Liked Music or not, and what its button is called, in the app's language (null: no heart yet).
+  @Volatile var liked = false
+  @Volatile var likeLabel: String? = null
   // The user expects music, sound or not at this instant (media.ts `musicWanted`).
   @Volatile var wanted = false
   // The last moment there was music, or some was asked for (elapsedRealtime ms, 0 = never).
@@ -82,6 +85,8 @@ object MediaState {
         playing = o.optBoolean("playing", false)
         loading = o.optBoolean("loading", false)
         wanted = o.optBoolean("wanted", false)
+        liked = o.optBoolean("liked", false)
+        likeLabel = if (o.has("likeLabel")) o.getString("likeLabel") else null
         lastMusic = ServiceRules.lastMusic(lastMusic, SystemClock.elapsedRealtime(), wasPlaying, playing, wasWanted, wanted)
         positionMs = o.optLong("positionMs", 0)
         durationMs = o.optLong("durationMs", -1)
@@ -93,7 +98,7 @@ object MediaState {
     onChange?.invoke()
   }
 
-  // A button: play, pause, next, previous, or seek:<ms>.
+  // A button: play, pause, next, previous, like, or seek:<ms>.
   fun toPage(action: String) {
     try {
       page?.postMessage(action)

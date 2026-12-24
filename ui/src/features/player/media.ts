@@ -1,8 +1,10 @@
 import { listen } from '@tauri-apps/api/event'
+import { useStore } from '../../app/store'
 import { api, type LibraryTrack, type MediaNow } from '../../shared/api'
 import { sizedArt, trackArt } from '../../shared/art'
 import { useRoom } from '../rooms/room'
 import { useCasting } from './castStore'
+import { tr } from '../../shared/i18n/i18n'
 import { note } from '../../shared/diag'
 import { nowTrack, type NowPlaying, usePlayer } from './store'
 import { sampling, useSample } from './sample'
@@ -57,10 +59,10 @@ export function needsPush(last: Pushed | null, info: MediaNow | null, now: numbe
 }
 
 /** The phone's notification and lock screen (Android's MediaSession, `MainActivity.kt`): what plays, as JSON. `loading`:
- *  asked to play, no sound yet. */
-export function phoneMessage(info: MediaNow | null, loading = false): string {
+ *  asked to play, no sound yet; `liked`: its heart (its button named here, in the app's language). */
+export function phoneMessage(info: MediaNow | null, loading = false, liked = false): string {
   if (!info) return '{}'
-  return JSON.stringify({ title: info.title, artist: info.artist, playing: info.playing, loading, wanted: info.wanted, positionMs: info.positionMs, durationMs: info.durationMs ?? -1 })
+  return JSON.stringify({ title: info.title, artist: info.artist, playing: info.playing, loading, wanted: info.wanted, liked, likeLabel: liked ? tr('Remove from Liked Music') : tr('Add to Liked Music'), positionMs: info.positionMs, durationMs: info.durationMs ?? -1 })
 }
 
 /** The queue for the phone's home-screen widget (`Widgets.kt`): the current song and what follows in play order, 30 rows at most, each with its index in the list (`play:<i>` plays it). */
@@ -80,7 +82,7 @@ export function missingThumbs<T extends { id: number }>(list: readonly T[], orde
   return order.slice(from, from + max).flatMap((i) => (list[i] && !asked.has(list[i].id) ? [list[i]] : []))
 }
 
-/** A button of the phone's notification and widgets: play, pause, next, previous, seek:<ms> or play:<list index>. */
+/** A button of the phone's notification and widgets: play, pause, next, previous, like, seek:<ms> or play:<list index>. */
 export function phoneButton(text: string): { key: MediaKey } | { seek: number } | { play: number } | null {
   if (text.startsWith('seek:')) {
     const ms = Number(text.slice(5))
@@ -90,7 +92,7 @@ export function phoneButton(text: string): { key: MediaKey } | { seek: number } 
     const i = Number(text.slice(5))
     return Number.isInteger(i) && i >= 0 ? { play: i } : null
   }
-  return ['play', 'pause', 'next', 'previous'].includes(text) ? { key: text as MediaKey } : null
+  return ['play', 'pause', 'next', 'previous', 'like'].includes(text) ? { key: text as MediaKey } : null
 }
 
 /**
@@ -137,7 +139,9 @@ export function startMedia(): () => void {
   const phone = (window as unknown as { LegatoMedia?: PhoneBridge }).LegatoMedia
   let last: Pushed | null = null
   let lastTrack: number | undefined
-  let lastLoading = false
+  // What only the phone's notification shows: a video loading, the heart.
+  let lastShown = ''
+  let isLiked: ((t: LibraryTrack) => boolean) | undefined
   // The widget's queue follows the list, its order and the song, not the position (a sample shows nothing).
   const askedThumbs = new Set<number>()
   const sendQueue = () => {
@@ -164,15 +168,17 @@ export function startMedia(): () => void {
     const at = Date.now()
     const fresh = now?.trackId !== lastTrack
     // New track: always (same title twice in a row is still a new item).
-    if (!fresh && loading === lastLoading && !needsPush(last, info, at)) return
-    lastLoading = loading
+    const liked = !!track && !!isLiked?.(track)
+    const shown = phone ? `${loading} ${liked}` : ''
+    if (!fresh && shown === lastShown && !needsPush(last, info, at)) return
+    lastShown = shown
     last = { info, at }
     lastTrack = now?.trackId
     if (!phone) {
       void api.mediaUpdate(info, track?.ids.local ? track.id : null, track?.art ?? null).catch(() => {})
       return
     }
-    phone.postMessage(phoneMessage(info, loading))
+    phone.postMessage(phoneMessage(info, loading, liked))
     sendQueue()
     // Its cover follows, unless another song came first; then a bigger one for the disc widget (it draws at the widget's real size).
     if (fresh && info) {
@@ -209,7 +215,13 @@ export function startMedia(): () => void {
   const offSeek = listen<number>('media-seek', ({ payload }) => {
     if (usePlayer.getState().now) usePlayer.getState().seek(payload)
   })
+  let offLibrary = () => {}
   if (phone) {
+    void import('./like').then((m) => {
+      isLiked = m.isLiked
+      push()
+    })
+    offLibrary = useStore.subscribe((s, prev) => void (s.raw !== prev.raw && push()))
     phone.onmessage = (e) => {
       const b = typeof e.data === 'string' ? phoneButton(e.data) : null
       const p = usePlayer.getState()
@@ -233,6 +245,7 @@ export function startMedia(): () => void {
     offBlind()
     offRoom()
     offCast()
+    offLibrary()
     void offKey.then((f) => f())
     void offSeek.then((f) => f())
   }

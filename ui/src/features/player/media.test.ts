@@ -85,6 +85,8 @@ describe('when to push', () => {
     // Between two songs: no sound, music wanted (the service keeps the phone awake for it).
     expect(JSON.parse(phoneMessage(mediaNow(now, false, undefined, 0, null, true), true))).toMatchObject({ playing: false, loading: true, wanted: true })
     expect(phoneButton('next')).toEqual({ key: 'next' })
+    expect(phoneButton('like')).toEqual({ key: 'like' })
+    expect(JSON.parse(phoneMessage(at(true, 0), false, true))).toMatchObject({ liked: true, likeLabel: 'Remove from Liked Music' })
     expect(phoneButton('seek:42000')).toEqual({ seek: 42000 })
     expect(phoneButton('seek:x')).toBeNull()
     expect(phoneButton('play:7')).toEqual({ play: 7 })

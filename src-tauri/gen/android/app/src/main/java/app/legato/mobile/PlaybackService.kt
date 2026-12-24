@@ -17,6 +17,7 @@ import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -26,7 +27,7 @@ import androidx.core.content.ContextCompat
 
 // Music behind other apps: a media playback foreground service keeps the process alive (not frozen, not killed).
 // MainActivity starts it while on screen; off screen, it stops once there has been no music for 10 minutes (ServiceRules).
-// Its notification is a media one (previous, play / pause, next, title, artist, cover) and a MediaSession serves the lock
+// Its notification is a media one (previous, play / pause, next, heart, title, artist, cover) and a MediaSession serves the lock
 // screen and headset buttons: every button goes back to the page (`MediaState`), which owns the queue.
 class PlaybackService : Service() {
   private val tick = Handler(Looper.getMainLooper())
@@ -77,6 +78,7 @@ class PlaybackService : Service() {
           override fun onPause() = MediaState.toPage("pause")
           override fun onSkipToNext() = MediaState.toPage("next")
           override fun onSkipToPrevious() = MediaState.toPage("previous")
+          override fun onCustomAction(action: String, extras: Bundle?) = MediaState.toPage(action)
           override fun onSeekTo(pos: Long) = MediaState.toPage("seek:$pos")
         })
       }
@@ -127,6 +129,8 @@ class PlaybackService : Service() {
     val playing = MediaState.playing
     val position = if (playing) MediaState.positionMs + (System.currentTimeMillis() - MediaState.stamp) else MediaState.positionMs
     val cover = MediaState.cover
+    val likeLabel = MediaState.likeLabel
+    val heart = if (MediaState.liked) R.drawable.ic_heart_filled else R.drawable.ic_heart
     session?.let {
       it.setMetadata(
         MediaMetadata.Builder().apply {
@@ -140,6 +144,8 @@ class PlaybackService : Service() {
         PlaybackState.Builder()
           .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SEEK_TO)
           .setState(if (title == null) PlaybackState.STATE_NONE else if (playing) PlaybackState.STATE_PLAYING else if (MediaState.loading) PlaybackState.STATE_BUFFERING else PlaybackState.STATE_PAUSED, position, if (playing) 1f else 0f)
+          // Android 13 on draws the buttons from here, older ones from the notification's actions.
+          .apply { if (likeLabel != null) addCustomAction(PlaybackState.CustomAction.Builder("like", likeLabel, heart).build()) }
           .build()
       )
       it.isActive = title != null
@@ -154,9 +160,10 @@ class PlaybackService : Service() {
     if (title != null) {
       b.setContentText(MediaState.artist ?: "")
       if (cover != null) b.setLargeIcon(cover)
-      b.addAction(button(android.R.drawable.ic_media_previous, "Previous", "previous", 1))
-        .addAction(if (MediaState.asked) button(android.R.drawable.ic_media_pause, "Pause", "pause", 2) else button(android.R.drawable.ic_media_play, "Play", "play", 3))
-        .addAction(button(android.R.drawable.ic_media_next, "Next", "next", 4))
+      b.addAction(button(android.R.drawable.ic_media_previous, getString(R.string.widget_previous), "previous", 1))
+        .addAction(if (MediaState.asked) button(android.R.drawable.ic_media_pause, getString(R.string.widget_play_pause), "pause", 2) else button(android.R.drawable.ic_media_play, getString(R.string.widget_play_pause), "play", 3))
+        .addAction(button(android.R.drawable.ic_media_next, getString(R.string.widget_next), "next", 4))
+      if (likeLabel != null) b.addAction(button(heart, likeLabel, "like", 5))
       val style = Notification.MediaStyle().setShowActionsInCompactView(0, 1, 2)
       session?.let { style.setMediaSession(it.sessionToken) }
       b.setStyle(style)
