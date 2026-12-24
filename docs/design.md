@@ -329,8 +329,15 @@ is inside the story and its cards only:
 
 ## Shape, icons, motion
 
-- Radius: 4 covers, 6 rows and tiles, 8 panels and cards, pill for buttons, chips and search, round for the play
-  button and artist photos.
+- Radius: 4 covers, 6 rows, tiles and text boxes, 8 panels and cards, 12 dialogs, menus and Settings' cards, pill for
+  buttons, chips and search, round for the play button and artist photos.
+- One drawing each, in `ui/src/shared/ui`: `Button`, `RoundButton`, `Toggle`, `FIELD`, `SearchField`, `EmptyState`,
+  `Section`. Extend it rather than draw a second one.
+- Heights: 28 in a row, 32 in a toolbar, 36 a text box, 40 a button or a search field, 52 the page's play.
+- Seen on any ground: an outlined button's edge is ink4 (`line` vanishes on a card), a switch that is off an ink3
+  outline, a focused field's edge ink3. Never sky blue.
+- Titles: 40 the page, 56 a band (two lines at most), 22 a block (`Section`), 14 semibold ink a group of settings. The
+  small grey line over a title (`kicker`) names a band's kind or Settings, nothing else.
 - Flat. One shadow, for menus and dialogs over content; the glow above is light, not depth.
 - Icons: Phosphor (already in the app). Regular at rest, Fill when active.
 - Motion: hover and pressed 120 to 150 ms, panels 200 ms, opening Now Playing 240 ms. Icons answer: arrows lean the
