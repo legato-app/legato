@@ -13,6 +13,7 @@ import { Button } from '../../shared/ui/Button'
 import { Led, LedChip, RoundButton, Segmented, TOUCH } from '../../shared/ui/controls'
 import { VirtualGrid } from '../../shared/ui/VirtualGrid'
 import { VirtualList } from '../../shared/ui/VirtualList'
+import { usePhone } from '../../shared/phone'
 import { firstArt, trackArt } from '../../shared/art'
 import { useCoverTint } from '../player/coverTint'
 import { onMenu, openMenu, type MenuEntry } from '../../shared/ui/ContextMenu'
@@ -484,6 +485,7 @@ export function AlbumsView() {
   const plays = readsPlays(v.sort) ? stats : undefined
   const albums = useMemo(() => orderGroups(groupAlbums(filterTracks(all, query, v.filter)).map((g) => ({ ...g, name: g.album })), v.sort, { size: v.size, stats: plays, seed }), [all, query, v, plays, seed])
   const parts = usePageParts('albums')
+  const phone = usePhone()
   const blocks: Record<string, ReactNode> = {
     toolbar: <GroupBar page="albumView" tracks={all} />,
     list:
@@ -494,7 +496,8 @@ export function AlbumsView() {
         <VirtualGrid
           items={albums}
           itemKey={(a) => `${a.album}\u0000${a.artist}`}
-          min={200}
+          // The phone: two columns, not one cover a screen wide.
+          min={phone ? 160 : 200}
           gapX={0}
           gapY={0}
           className="-mx-3 pb-6"
