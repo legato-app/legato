@@ -1,4 +1,4 @@
-import { DotsThree, PencilSimple, Plus, X } from '@phosphor-icons/react'
+import { DotsThree, Lightning, PencilSimple, Plus, X } from '@phosphor-icons/react'
 import { useShallow } from 'zustand/react/shallow'
 import { useMemo, useState } from 'react'
 import { useStore } from '../../app/store'
@@ -11,6 +11,7 @@ import { onMenu, openMenu } from '../../shared/ui/ContextMenu'
 import { RoundButton, Segmented } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
 import { CoverGrid } from '../../shared/ui/CoverGrid'
+import { EmptyState } from '../../shared/ui/EmptyState'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { SMART_FIELDS, type SmartField, type SmartList, type SmartRule } from '../../shared/theme/theme'
 import { tracksMenu } from '../menus'
@@ -104,12 +105,12 @@ function RuleRow({ rule, onChange, onRemove }: { rule: SmartRule; onChange: (r: 
 function Editor({ list }: { list: SmartList }) {
   const set = (patch: Partial<SmartList>) => saveSmart({ ...list, ...patch })
   return (
-    <div className="mb-5 flex flex-col gap-4 rounded-xl border border-line bg-raised p-4">
+    <div className="mb-5 flex flex-col gap-4 rounded-lg border border-line bg-raised p-4">
       <label className="flex flex-col gap-1.5">
         <span className="text-xs text-ink-2">{tr('Name')}</span>
-        <input value={list.name} onChange={(e) => set({ name: e.target.value })} className={`${FIELD} w-80`} />
+        <input value={list.name} onChange={(e) => set({ name: e.target.value })} className={`${FIELD} w-80 max-w-full`} />
       </label>
-      <div className="flex items-center gap-3 text-[0.8125rem]">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.8125rem]">
         <span>{tr('Songs that match')}</span>
         <Segmented label={tr('Match')} value={list.match} onChange={(match) => set({ match })} options={[{ value: 'all', label: tr('every rule') }, { value: 'any', label: tr('any rule') }]} />
       </div>
@@ -145,7 +146,7 @@ export function SmartView({ id }: { id: string }) {
   const songs = useMemo(() => (list ? smartTracks(list, tracks, stats) : []), [list, tracks, stats])
   const arts = useMemo(() => coverTracks(songs.map((t) => t.id), new Map(songs.map((t) => [t.id, t])), 'playlist', 4).map(trackArt), [songs])
   const tint = useCoverTint(arts[0]?.[0])
-  if (!list) return <p className="py-16 text-center text-ink-3">{tr('This smart playlist was deleted.')}</p>
+  if (!list) return <EmptyState icon={Lightning} text={tr('This smart playlist was deleted.')} />
   const ids = songs.map((t) => t.id)
   const edit = () => setEditing((e) => !e)
   return (
@@ -175,7 +176,7 @@ export function SmartView({ id }: { id: string }) {
         }
       />
       {editing && <Editor list={list} />}
-      <TrackTable tracks={songs} empty={tr('No song matches these rules yet.')} />
+      {songs.length ? <TrackTable tracks={songs} empty={null} /> : <EmptyState icon={Lightning} text={tr('No song matches these rules yet.')} />}
     </>
   )
 }

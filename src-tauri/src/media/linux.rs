@@ -107,7 +107,7 @@ impl Player {
     }
 
     fn play_pause(&self) {
-        self.key(toggle_key(self.now.as_ref().is_some_and(|now| now.playing)));
+        self.key(toggle_key(self.now.as_ref().is_some_and(|now| now.asked)));
     }
 
     fn stop(&self) {

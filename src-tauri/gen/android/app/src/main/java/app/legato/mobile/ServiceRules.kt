@@ -1,0 +1,24 @@
+package app.legato.mobile
+
+// When PlaybackService may stop, and when it keeps the phone awake: pure, so tested without a phone (ServiceRulesTest).
+// Times are elapsedRealtime ms.
+object ServiceRules {
+  // Music that stopped is given this long to come back (a pause, a call, a tunnel, a slow song): Android's own measure for
+  // a playback service. Past it the service goes, and the phone sleeps.
+  const val QUIET_MS = 10 * 60_000L
+
+  // A widget's button after Android ended the app: a new process, no page to answer it and no service of its own.
+  fun unanswered(action: String?, running: Boolean, pageThere: Boolean): Boolean = action != null && !running && !pageThere
+
+  // The last moment music was there or asked for, after what the page just said.
+  fun lastMusic(before: Long, now: Long, wasPlaying: Boolean, playing: Boolean, wasWanted: Boolean, wanted: Boolean): Long =
+    if (playing || wasPlaying || (wanted && !wasWanted)) now else before
+
+  // Off screen and without music for long: nothing to stay for.
+  fun idle(onScreen: Boolean, playing: Boolean, lastMusic: Long, now: Long): Boolean =
+    !onScreen && !playing && (lastMusic == 0L || now - lastMusic >= QUIET_MS)
+
+  // Playing, or music on its way (the next song loading, the network to come back): the CPU stays awake to start it.
+  fun keepsAwake(playing: Boolean, wanted: Boolean, lastMusic: Long, now: Long): Boolean =
+    playing || (wanted && now - lastMusic < QUIET_MS)
+}

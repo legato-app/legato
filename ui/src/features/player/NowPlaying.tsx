@@ -33,7 +33,7 @@ import { flipped, showsCover, stageShow, type Show, type SongPick } from './stag
 import { ArtistLine } from './ArtistLine'
 import { FitTitle } from '../../shared/ui/FitTitle'
 import { ArtistLink } from './ArtistLink'
-import { isRemote, useNowTrack, usePlayer, useVideoSlot } from './store'
+import { isRemote, nextUp, useNowTrack, usePlayer, useVideoSlot } from './store'
 import { volumeWheelRef } from './volume'
 import { Transport } from './Transport'
 import { UpNext } from './UpNext'
@@ -202,8 +202,8 @@ const titleRoom = () => window.innerHeight - 32 * parseFloat(getComputedStyle(do
 /** What plays after this one; a click opens Up next. */
 function NextLine() {
   const next = usePlayer((s) => {
-    const at = s.order.indexOf(s.index)
-    return at >= 0 && at + 1 < s.order.length ? s.list[s.order[at + 1]] : undefined
+    const i = nextUp(s)
+    return i === null ? undefined : s.list[i]
   })
   if (!next) return null
   return (

@@ -5,6 +5,7 @@ import type { UpdateStatus } from '../../shared/api'
 vi.mock('../../app/settings', () => ({ useSettings: {} }))
 vi.mock('../../app/store', () => ({ useStore: {} }))
 vi.mock('../../shared/api', () => ({ api: {} }))
+vi.mock('../player/media', () => ({ musicWanted: () => false }))
 vi.mock('../player/session', () => ({ saveSessionNow: () => {}, saveSessionAtNext: () => {} }))
 vi.mock('../player/store', () => ({ usePlayer: {}, onSongEnd: () => {} }))
 

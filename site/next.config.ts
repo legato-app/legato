@@ -7,6 +7,8 @@ const config: NextConfig = {
   basePath: process.env.NODE_ENV === 'production' ? '/legato' : '',
   images: { unoptimized: true },
   trailingSlash: true,
+  // Each language is its own root layout: none of them can hold the page of a wrong address (app/global-not-found.tsx).
+  experimental: { globalNotFound: true },
 }
 
 // MDX for the docs: `defineDocs` in lib/source.ts is compiled by the bundler.
