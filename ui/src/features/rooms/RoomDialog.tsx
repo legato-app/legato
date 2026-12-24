@@ -103,7 +103,7 @@ function Invite({ link }: { link: string | null }) {
       <span className="kicker">{tr('Over the internet')}</span>
       {link ? (
         <div className="flex items-center gap-2">
-          <input readOnly value={link} aria-label={tr('Invite link')} onFocus={(e) => e.target.select()} className={`${FIELD} h-10! flex-1 text-xs!`} />
+          <input readOnly value={link} aria-label={tr('Invite link')} onFocus={(e) => e.target.select()} className={`${FIELD} h-10! phone:h-11! flex-1 text-xs!`} />
           <Button variant="ghost" onClick={() => void copyText(link, tr('Link copied'))}>
             {tr('Copy link')}
           </Button>
@@ -133,7 +133,7 @@ function JoinInvite({ busy, join }: { busy: boolean; join: (link: string) => voi
           autoComplete="off"
           placeholder={tr('Paste an invite link')}
           aria-label={tr('Invite link')}
-          className={`${FIELD} h-10! flex-1`}
+          className={`${FIELD} h-10! phone:h-11! flex-1`}
         />
         <Button variant="primary" disabled={busy || !ready} onClick={() => join(link.trim())}>
           {tr('Join')}
@@ -261,7 +261,7 @@ function Off() {
             autoComplete="off"
             placeholder={tr('6-digit code')}
             aria-label={tr('Room code')}
-            className={`${FIELD} h-10! w-40 font-mono text-base! tracking-[0.2em] tabular-nums placeholder:font-sans placeholder:text-sm placeholder:tracking-normal`}
+            className={`${FIELD} h-10! phone:h-11! w-40 font-mono text-base! tracking-[0.2em] tabular-nums placeholder:font-sans placeholder:text-sm placeholder:tracking-normal`}
           />
           <Button variant="primary" disabled={busy || code.length !== 6 || !pick} onClick={() => void join()}>
             {tr('Join')}

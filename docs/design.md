@@ -333,9 +333,10 @@ is inside the story and its cards only:
   buttons, chips and search, round for the play button and artist photos.
 - One drawing each, in `ui/src/shared/ui`: `Button`, `RoundButton`, `Toggle`, `FIELD`, `SearchField`, `EmptyState`,
   `Section`. Extend it rather than draw a second one.
-- Heights: 28 in a row, 32 in a toolbar, 36 a text box, 40 a button or a search field, 52 the page's play.
-- Seen on any ground: an outlined button's edge is ink4 (`line` vanishes on a card), a switch that is off an ink3
-  outline, a focused field's edge ink3. Never sky blue.
+- Heights: 28 in a row, 32 in a toolbar, 36 a text box, 40 a button or a search field, 52 the page's play. The phone:
+  44 a text box or a search field; buttons and switches keep their size in a 44 px touch area.
+- Seen on any ground (3:1): a field's and an outlined button's edge is `edge` (ink3 at 80 %), a switch that is off an
+  ink3 outline. A focused field: ink edge and the keyboard's ring, so never `outline-none` on it. Never sky blue.
 - Titles: 40 the page, 56 a band (two lines at most), 22 a block (`Section`), 14 semibold ink a group of settings. The
   small grey line over a title (`kicker`) names a band's kind or Settings, nothing else.
 - Flat. One shadow, for menus and dialogs over content; the glow above is light, not depth.
