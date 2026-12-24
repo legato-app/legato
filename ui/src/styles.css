@@ -33,6 +33,9 @@
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
   --color-ink-4: var(--ink-4);
+  /* The edge of a field or an outlined button: 3:1 at least on the page, a panel and a card, in every theme (ink-4 is
+     near 2:1, ink-3 is a text's). From the theme's colours, so users' themes have it too (theme.test.ts). */
+  --color-edge: color-mix(in srgb, var(--ink-3) 80%, var(--bg-solid, var(--bg)));
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
   /* Accent for text and thin lines: readable on light themes too (theme.ts cssVars). */
@@ -44,6 +47,8 @@
   --spacing-row: var(--row-h);
   /* Spacing in px: the root size is the text size (Settings › Appearance › Text size), boxes mustn't grow with it. */
   --spacing: 4px;
+  /* What floats over the page: menus, drop-downs, toasts. */
+  --shadow-pop: 0 12px 32px var(--shadow);
 }
 
 :root {
@@ -555,6 +560,16 @@ body:has([data-recap-story]) :is([data-toasts], [data-menu]) {
 /* Small label over a title or a value (Label style, Roboto only: docs/design.md). */
 .kicker {
   @apply text-xs font-medium text-ink-2;
+}
+
+/* A group's title in Settings, beside `kicker` (a theme's CSS for that one still reaches it). */
+.group-title {
+  @apply text-sm font-semibold text-ink;
+}
+
+/* A block's title (`Section`). After `kicker`, for the ones that keep it for themes. */
+.block-title {
+  @apply text-[1.375rem] leading-7 font-bold text-inherit phone:text-xl;
 }
 
 /* Indicator light. data-on = lit. */

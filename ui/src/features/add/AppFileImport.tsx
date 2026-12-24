@@ -39,7 +39,7 @@ export function AppFileImport() {
   }
   return (
     <Card icon={FileAudio} title={tr('From iTunes or MusicBee')} sub="iTunes Music Library.xml">
-      <Button disabled={busy} onClick={() => void pick()} className="mt-auto self-start">
+      <Button variant="ghost" disabled={busy} onClick={() => void pick()} className="mt-auto self-start">
         {busy ? tr('Reading the file…') : tr('Open the library file…')}
       </Button>
       {file && <ListPick title={tr('Playlists in the library file')} lists={file.lists} unticked={file.smart} onClose={() => setFile(undefined)} onStart={start} />}

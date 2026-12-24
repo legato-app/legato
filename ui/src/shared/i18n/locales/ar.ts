@@ -639,7 +639,6 @@ const ar: Record<string, string> = {
   'About {name}': 'حول {name}',
   'Turn on {name}': 'تفعيل {name}',
   'Paused': 'متوقف مؤقتًا',
-  'Extras': 'إضافات',
   'Extra features, off until you turn them on.': 'ميزات إضافية، متوقفة حتى تفعّلها.',
   'Search for an add-on…': 'ابحث عن إضافة…',
   'Search add-ons': 'البحث في الإضافات',

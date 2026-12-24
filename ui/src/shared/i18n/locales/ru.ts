@@ -667,7 +667,6 @@ const ru: Record<string, string> = {
   'About {name}': 'О {name}',
   'Turn on {name}': 'Включить {name}',
   'Paused': 'Пауза',
-  'Extras': 'Дополнительно',
   'Extra features, off until you turn them on.': 'Дополнительные функции, выключены, пока ты их не включишь.',
   'Search for an add-on…': 'Найти дополнение…',
   'Search add-ons': 'Поиск дополнений',

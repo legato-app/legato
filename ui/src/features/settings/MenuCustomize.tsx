@@ -7,6 +7,7 @@ import { Segmented } from '../../shared/ui/controls'
 import { Dialog } from '../../shared/ui/Dialog'
 import { foldedBy, moveItem, orderedDefs, resetKind, toggleItem, type MenuKind } from '../../shared/ui/menuShape'
 import { isCutMenuItem, isCutMenuKind } from '../../shared/liteCuts'
+import { FIELD } from '../../shared/ui/Field'
 
 /** The kinds of right-click menu that have items to choose (album and artist pages use the songs' menu). */
 const KINDS: [MenuKind, string][] = [
@@ -48,7 +49,7 @@ export default function MenuCustomize({ onClose }: { onClose: () => void }) {
             { value: 'full', label: tr('Full detail') },
           ]}
         />
-        <select aria-label={tr('Menu')} value={kind} onChange={(e) => setKind(e.target.value as MenuKind)} className="h-8 w-fit max-w-full rounded-md border border-line bg-bg px-2 text-[0.8125rem]">
+        <select aria-label={tr('Menu')} value={kind} onChange={(e) => setKind(e.target.value as MenuKind)} className={`${FIELD} w-fit max-w-full`}>
           {KINDS.filter(([k]) => !isCutMenuKind(k)).map(([k, label]) => (
             <option key={k} value={k}>
               {tr(label)}

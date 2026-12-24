@@ -667,7 +667,6 @@ const uk: Record<string, string> = {
   'About {name}': 'Про {name}',
   'Turn on {name}': 'Увімкнути {name}',
   'Paused': 'Пауза',
-  'Extras': 'Додатково',
   'Extra features, off until you turn them on.': 'Додаткові функції, вимкнені, доки ти їх не ввімкнеш.',
   'Search for an add-on…': 'Знайти доповнення…',
   'Search add-ons': 'Пошук доповнень',

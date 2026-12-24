@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { tr } from '../i18n/i18n'
 import { Button } from './Button'
 import { Dialog } from './Dialog'
+import { FIELD } from './Field'
 
 /**
  * The app's own confirm / prompt. window.confirm is async under Tauri's dialog plugin (a Promise, always truthy) and
@@ -77,7 +78,7 @@ function Question({ r }: { r: Request }) {
           onChange={(e) => setText(e.target.value)}
           onFocus={(e) => e.target.select()}
           onKeyDown={(e) => e.key === 'Enter' && ok()}
-          className="rounded-md border border-line bg-bg px-3 py-2 text-sm outline-none focus:border-ink-3"
+          className={FIELD}
         />
       )}
       <div className="flex justify-end gap-2">

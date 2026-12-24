@@ -6,6 +6,7 @@ import { tr, trn } from '../../shared/i18n/i18n'
 import { isLocalNetworkRefused } from '../../shared/localNetwork'
 import { phoneApp } from '../../shared/platform'
 import { Button } from '../../shared/ui/Button'
+import { RoundButton } from '../../shared/ui/controls'
 import { Dialog } from '../../shared/ui/Dialog'
 import { qrPath } from '../share/qr'
 import { scanWebcam } from '../share/webcam'
@@ -13,6 +14,7 @@ import { closeRoom, REACTIONS, ROOM_LINK, useRoom } from './room'
 import { RoomFloats } from './RoomPill'
 import { catchUp, endRoom, joinRoom, leaveRoom, openRoomToInternet, react, roomError, startRoom } from './rooms'
 import { copyText } from '../../app/copyText'
+import { FIELD } from '../../shared/ui/Field'
 
 /** Each reaction's name, for screen readers and tooltips. */
 function reactionName(r: RoomReaction): string {
@@ -27,9 +29,9 @@ function Reactions() {
       {/* Over the dialog too: the cover's own floats sit under its backdrop. */}
       <RoomFloats />
       {REACTIONS.map(([r, e]) => (
-        <button key={r} type="button" title={reactionName(r)} aria-label={reactionName(r)} onClick={() => react(r)} className="grid size-10 place-items-center rounded-full border border-line text-lg transition hover:bg-raised active:scale-90">
+        <RoundButton key={r} label={reactionName(r)} onClick={() => react(r)} className="text-lg active:scale-90">
           {e}
-        </button>
+        </RoundButton>
       ))}
     </div>
   )
@@ -101,7 +103,7 @@ function Invite({ link }: { link: string | null }) {
       <span className="kicker">{tr('Over the internet')}</span>
       {link ? (
         <div className="flex items-center gap-2">
-          <input readOnly value={link} aria-label={tr('Invite link')} onFocus={(e) => e.target.select()} className="h-10 min-w-0 flex-1 rounded-[9px] border border-line bg-raised px-3 text-xs outline-none focus:border-ink" />
+          <input readOnly value={link} aria-label={tr('Invite link')} onFocus={(e) => e.target.select()} className={`${FIELD} h-10! phone:h-11! flex-1 text-xs!`} />
           <Button variant="ghost" onClick={() => void copyText(link, tr('Link copied'))}>
             {tr('Copy link')}
           </Button>
@@ -133,7 +135,7 @@ function JoinInvite({ busy, join }: { busy: boolean; join: (link: string) => voi
           autoComplete="off"
           placeholder={tr('Paste an invite link')}
           aria-label={tr('Invite link')}
-          className="h-10 min-w-0 flex-1 rounded-[9px] border border-line bg-raised px-3 text-xs outline-none placeholder:text-sm focus:border-ink"
+          className={`${FIELD} h-10! phone:h-11! flex-1`}
         />
         <Button variant="primary" disabled={busy || !ready} onClick={() => join(link.trim())}>
           {tr('Join')}
@@ -224,15 +226,15 @@ function Off() {
   return (
     <div className="flex flex-col gap-5">
       <p className="text-xs text-ink-2">{phoneApp ? tr('Friends on the same Wi-Fi follow what plays here, each from their own source. No sound is sent, no server: the local network only.') : tr('Friends follow what plays here, each from their own source: on the same Wi-Fi, or over the internet with an invite link. No sound is sent.')}</p>
-      <Button variant="accent" className="w-fit" onClick={() => void startRoom()}>
+      <Button className="w-fit" onClick={() => void startRoom()}>
         <UsersThree size={16} /> {tr('Start a room')}
       </Button>
       <div className="flex flex-col gap-3 border-t border-line pt-4">
         <div className="flex items-center justify-between gap-2">
           <span className="kicker">{tr('Join a room')}</span>
-          <button type="button" onClick={look} disabled={rooms === null} title={tr('Look again')} aria-label={tr('Look again')} className="grid size-8 place-items-center rounded-full text-ink-2 transition hover:bg-raised hover:text-ink disabled:opacity-40">
+          <RoundButton label={tr('Look again')} kind="plain" size="sm" onClick={look} disabled={rooms === null}>
             <ArrowClockwise size={15} className={rooms === null ? 'animate-spin motion-reduce:animate-none' : ''} />
-          </button>
+          </RoundButton>
         </div>
         {rooms === null ? (
           <p className="text-xs text-ink-2">{tr('Looking for rooms on this network…')}</p>
@@ -261,7 +263,7 @@ function Off() {
             autoComplete="off"
             placeholder={tr('6-digit code')}
             aria-label={tr('Room code')}
-            className="h-10 w-40 min-w-0 rounded-[9px] border border-line bg-raised px-3 font-mono text-base tracking-[0.2em] tabular-nums outline-none placeholder:font-sans placeholder:text-sm placeholder:tracking-normal focus:border-ink"
+            className={`${FIELD} h-10! phone:h-11! w-40 font-mono text-base! tracking-[0.2em] tabular-nums placeholder:font-sans placeholder:text-sm placeholder:tracking-normal`}
           />
           <Button variant="primary" disabled={busy || code.length !== 6 || !pick} onClick={() => void join()}>
             {tr('Join')}

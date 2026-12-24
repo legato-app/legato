@@ -639,7 +639,6 @@ const he: Record<string, string> = {
   'About {name}': 'אודות {name}',
   'Turn on {name}': 'הפעלת {name}',
   'Paused': 'מושהה',
-  'Extras': 'תוספות',
   'Extra features, off until you turn them on.': 'תכונות נוספות, כבויות עד שתפעילו אותן.',
   'Search for an add-on…': 'חיפוש תוסף…',
   'Search add-ons': 'חיפוש בתוספים',

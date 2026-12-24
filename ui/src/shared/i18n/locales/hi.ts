@@ -667,7 +667,6 @@ const hi: Record<string, string> = {
   'About {name}': '{name} के बारे में',
   'Turn on {name}': '{name} चालू करें',
   'Paused': 'रुका हुआ',
-  'Extras': 'एक्स्ट्रा',
   'Extra features, off until you turn them on.': 'एक्स्ट्रा फ़ीचर, जब तक आप चालू न करें तब तक बंद।',
   'Search for an add-on…': 'कोई ऐड-ऑन खोजें…',
   'Search add-ons': 'ऐड-ऑन खोजें',

@@ -667,7 +667,6 @@ const tr: Record<string, string> = {
   'About {name}': '{name} hakkında',
   'Turn on {name}': '{name} eklentisini aç',
   'Paused': 'Duraklatıldı',
-  'Extras': 'Ekstralar',
   'Extra features, off until you turn them on.': 'Ekstra özellikler, sen açana kadar kapalı.',
   'Search for an add-on…': 'Bir eklenti ara…',
   'Search add-ons': 'Eklentilerde ara',

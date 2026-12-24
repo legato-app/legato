@@ -18,6 +18,7 @@ import { DeviceIcon } from './DeviceIcon'
 import { kindLabel, left, rowNote, typedCode } from './devicesView'
 import { syncedText } from './merged'
 import { notifyError } from '../../app/notifyError'
+import { FIELD } from '../../shared/ui/Field'
 
 
 /** What a sync asked for brought, or `text` when nothing. */
@@ -177,7 +178,7 @@ function AddDevice({ mode: first, name, onClose }: { mode: 'show' | 'enter'; nam
               >
                 {name && <p className="text-xs text-ink-2">{tr('On {name}: Settings › Sync Mode › Add a device › Show a code.', { name })}</p>}
                 <div className="flex gap-2">
-                  <input autoFocus inputMode="numeric" autoComplete="off" aria-label={tr('Code from the other device')} placeholder="000000" value={typed} onChange={(e) => setTyped(e.target.value)} className="w-40 min-w-0 rounded-md border border-line bg-bg px-3 py-2 font-mono text-lg tracking-[0.2em] outline-none focus:border-ink-3" />
+                  <input autoFocus inputMode="numeric" autoComplete="off" aria-label={tr('Code from the other device')} placeholder="000000" value={typed} onChange={(e) => setTyped(e.target.value)} className={`${FIELD} h-10! w-40 font-mono text-lg! tracking-[0.2em]`} />
                   <Button type="submit" disabled={!target || busy}>
                     {busy ? tr('Syncing…') : tr('Pair')}
                   </Button>

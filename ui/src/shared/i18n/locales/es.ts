@@ -667,7 +667,6 @@ const es: Record<string, string> = {
   'About {name}': 'Acerca de {name}',
   'Turn on {name}': 'Activar {name}',
   'Paused': 'En pausa',
-  'Extras': 'Extras',
   'Extra features, off until you turn them on.': 'Funciones extra, desactivadas hasta que las actives.',
   'Search for an add-on…': 'Buscar un complemento…',
   'Search add-ons': 'Buscar complementos',
