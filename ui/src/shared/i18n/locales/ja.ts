@@ -588,6 +588,7 @@ const ja: Record<string, string> = {
   'Get a token': 'トークンを取得',
   'AudD API token': 'AudD APIトークン',
   'Save': '保存',
+  'Saved': '保存済み',
   'Keep the current token': '現在のトークンを使い続ける',
   'No match. Try again closer to the music.': '一致する曲が見つかりません。音楽に近づいてもう一度お試しください。',
   'Listening… {n} s': '聞き取り中… {n}秒',

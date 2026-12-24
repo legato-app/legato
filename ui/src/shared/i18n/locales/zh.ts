@@ -588,6 +588,7 @@ const zh: Record<string, string> = {
   'Get a token': '获取令牌',
   'AudD API token': 'AudD API 令牌',
   'Save': '保存',
+  'Saved': '已保存',
   'Keep the current token': '保留当前令牌',
   'No match. Try again closer to the music.': '没有匹配结果。请靠近音乐再试一次。',
   'Listening… {n} s': '正在聆听… {n} 秒',

@@ -286,7 +286,7 @@ pub(super) fn panel_tracks(v: &Value) -> Vec<Track> {
 }
 
 /// Album page: rows carry neither artist nor cover, the header does.
-fn album_tracks(page: &Value) -> Vec<Track> {
+pub(super) fn album_tracks(page: &Value) -> Vec<Track> {
     let header = all(page, "musicResponsiveHeaderRenderer").into_iter().chain(all(page, "musicDetailHeaderRenderer")).next();
     let album = header.and_then(|h| h.get("title")).and_then(text);
     let artist = header.map(|h| artist_of(h.get("straplineTextOne").or_else(|| h.get("subtitle")))).unwrap_or_default();

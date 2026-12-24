@@ -215,6 +215,10 @@ Artist pages (`ytm_artist`) and the albums and playlists opened from them are pu
 (`YouTubeMusic::anonymous`), so they work signed out too. So do song searches signed out (`AppState::ytm_or_public`):
 Search, Spotify link and song list imports, Find full versions, another upload of a blocked video.
 
+The page of an album or a playlist (`ytm_page`, view `ytmList`) is asked with the first picked account when there is one,
+so it can say whether the list is saved, else signed out. Save (`ytm_save`) writes to that account, on a click only, and
+only when its sync direction sends changes.
+
 - The API is YouTube Music's own web API (InnerTube), unofficial: a change on YouTube's side can break a parser. The
   parsers have tests on sample responses (`crates/connectors/src/ytmusic.rs`, `ytmusic/home.rs`): when a real
   response stops parsing, add its shape there first.

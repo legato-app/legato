@@ -588,6 +588,7 @@ const vi: Record<string, string> = {
   'Get a token': 'Lấy mã token',
   'AudD API token': 'Mã token API AudD',
   'Save': 'Lưu',
+  'Saved': 'Đã lưu',
   'Keep the current token': 'Giữ mã token hiện tại',
   'No match. Try again closer to the music.': 'Không tìm thấy. Hãy thử lại gần nguồn nhạc hơn.',
   'Listening… {n} s': 'Đang nghe… {n} giây',

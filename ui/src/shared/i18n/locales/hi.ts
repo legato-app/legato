@@ -588,6 +588,7 @@ const hi: Record<string, string> = {
   'Get a token': 'टोकन पाएं',
   'AudD API token': 'AudD API टोकन',
   'Save': 'सेव करें',
+  'Saved': 'सेव किया गया',
   'Keep the current token': 'मौजूदा टोकन रखें',
   'No match. Try again closer to the music.': 'कोई मेल नहीं मिला। संगीत के पास जाकर दोबारा कोशिश करें।',
   'Listening… {n} s': 'सुन रहा है… {n} सेकंड',

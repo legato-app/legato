@@ -555,6 +555,7 @@ const he: Record<string, string> = {
   'Get a token': 'קבלת טוקן',
   'AudD API token': 'טוקן API של AudD',
   'Save': 'שמירה',
+  'Saved': 'נשמר',
   'Keep the current token': 'שמירת הטוקן הנוכחי',
   'No match. Try again closer to the music.': 'אין התאמה. נסו שוב קרוב יותר למוזיקה.',
   'Listening… {n} s': 'מאזין… {n} שנ׳',

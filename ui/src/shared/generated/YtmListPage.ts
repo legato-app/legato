@@ -3,7 +3,11 @@ import type { Shelf } from "./Shelf";
 import type { Track } from "./Track";
 import type { YtmArtistLink } from "./YtmArtistLink";
 
-export type YtmListPage = { title: string, 
+export type YtmListPage = { 
+/**
+ * Empty when the page came in an unknown shape.
+ */
+title: string, 
 /**
  * Album, EP, Single, Playlist, as YouTube Music says it.
  */
@@ -13,11 +17,11 @@ kind: string | null, by: Array<YtmArtistLink>, year: number | null, about: strin
  */
 complete: boolean, 
 /**
- * The list's id for `save_list` (an album's is not its page's id).
+ * The list's id for `save_list` (an album's is not its page's id). None: nothing to save (your own playlist).
  */
 saveId: string | null, 
 /**
- * In the account's library; None when signed out.
+ * In the account's library; None when signed out, or when the page doesn't say.
  */
 saved: boolean | null, 
 /**

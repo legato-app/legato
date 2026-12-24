@@ -588,6 +588,7 @@ const ko: Record<string, string> = {
   'Get a token': '토큰 받기',
   'AudD API token': 'AudD API 토큰',
   'Save': '저장',
+  'Saved': '저장됨',
   'Keep the current token': '현재 토큰 유지',
   'No match. Try again closer to the music.': '일치하는 곡이 없습니다. 음악에 더 가까이에서 다시 시도하세요.',
   'Listening… {n} s': '듣는 중… {n}초',

@@ -588,6 +588,7 @@ const ru: Record<string, string> = {
   'Get a token': 'Получить токен',
   'AudD API token': 'API-токен AudD',
   'Save': 'Сохранить',
+  'Saved': 'Сохранено',
   'Keep the current token': 'Оставить текущий токен',
   'No match. Try again closer to the music.': 'Совпадений нет. Попробуй ещё раз ближе к музыке.',
   'Listening… {n} s': 'Слушаю… {n} с',

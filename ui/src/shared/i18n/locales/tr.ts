@@ -588,6 +588,7 @@ const tr: Record<string, string> = {
   'Get a token': 'Token al',
   'AudD API token': 'AudD API token’ı',
   'Save': 'Kaydet',
+  'Saved': 'Kaydedildi',
   'Keep the current token': 'Mevcut token’ı koru',
   'No match. Try again closer to the music.': 'Eşleşme yok. Müziğe daha yakın tekrar dene.',
   'Listening… {n} s': 'Dinleniyor… {n} sn',

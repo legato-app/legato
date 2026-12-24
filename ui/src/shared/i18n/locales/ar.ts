@@ -555,6 +555,7 @@ const ar: Record<string, string> = {
   'Get a token': 'الحصول على رمز مميّز',
   'AudD API token': 'رمز API لـ AudD',
   'Save': 'حفظ',
+  'Saved': 'محفوظ',
   'Keep the current token': 'الاحتفاظ بالرمز الحالي',
   'No match. Try again closer to the music.': 'لا تطابق. حاول مرة أخرى وأنت أقرب إلى الموسيقى.',
   'Listening… {n} s': 'جارٍ الاستماع… {n} ث',

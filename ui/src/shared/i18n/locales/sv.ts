@@ -588,6 +588,7 @@ const sv: Record<string, string> = {
   'Get a token': 'Skaffa en token',
   'AudD API token': 'AudD API-token',
   'Save': 'Spara',
+  'Saved': 'Sparad',
   'Keep the current token': 'Behåll den nuvarande token',
   'No match. Try again closer to the music.': 'Ingen träff. Försök igen närmare musiken.',
   'Listening… {n} s': 'Lyssnar… {n} s',

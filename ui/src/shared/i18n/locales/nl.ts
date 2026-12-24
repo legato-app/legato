@@ -588,6 +588,7 @@ const nl: Record<string, string> = {
   'Get a token': 'Token aanvragen',
   'AudD API token': 'AudD-API-token',
   'Save': 'Opslaan',
+  'Saved': 'Opgeslagen',
   'Keep the current token': 'Huidige token behouden',
   'No match. Try again closer to the music.': 'Geen match. Probeer het opnieuw, dichter bij de muziek.',
   'Listening… {n} s': 'Luisteren… {n} s',

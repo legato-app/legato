@@ -588,6 +588,7 @@ const pl: Record<string, string> = {
   'Get a token': 'Zdobądź token',
   'AudD API token': 'Token API AudD',
   'Save': 'Zapisz',
+  'Saved': 'Zapisano',
   'Keep the current token': 'Zachowaj obecny token',
   'No match. Try again closer to the music.': 'Brak dopasowania. Spróbuj ponownie bliżej muzyki.',
   'Listening… {n} s': 'Słucham… {n} s',

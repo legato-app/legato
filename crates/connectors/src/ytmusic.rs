@@ -468,9 +468,13 @@ impl YouTubeMusic {
     /// False: cut short (a continuation came without songs, pages left unread, or a first page of an unknown shape).
     /// A playlist emptied on YouTube reads as that last one on purpose: the safe side, its songs stay here.
     async fn browse_pages(&self, browse_id: &str) -> Result<(Vec<Value>, bool)> {
-        let page = self.call("browse", json!({ "browseId": browse_id })).await?;
-        let known_shape = !all(&page, "musicPlaylistShelfRenderer").is_empty() || !rows(&page).is_empty();
-        let shelf = playlist_shelf(&page).clone();
+        self.pages_after(&self.call("browse", json!({ "browseId": browse_id })).await?).await
+    }
+
+    /// The same, its first page already read.
+    async fn pages_after(&self, page: &Value) -> Result<(Vec<Value>, bool)> {
+        let known_shape = !all(page, "musicPlaylistShelfRenderer").is_empty() || !rows(page).is_empty();
+        let shelf = playlist_shelf(page).clone();
         let mut token = continuation(&shelf);
         let mut out = vec![shelf];
         for _ in 0..MAX_PAGES {
