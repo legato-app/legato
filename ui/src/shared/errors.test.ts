@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { explain, plainKind, rawOf } from './errors'
 
@@ -42,6 +43,46 @@ describe('explain', () => {
       const once = explain(raw).text
       expect(explain(once).text).toBe(once)
     }
+  })
+})
+
+describe('pairing two devices, sending files to one', () => {
+  const rust = (file: string) => readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8')
+  const unsaid = (texts: string[]) => texts.filter((text) => explain(text).detail === undefined)
+
+  it('has words for every refusal the shell writes itself', () => {
+    const said = ['src-tauri/src/devices.rs', 'src-tauri/src/filesend.rs'].flatMap((file) => [...rust(file).matchAll(/(?:Err(?:::<[^>]*, String>)?|ok_or|String::from)\("([^"]+)"/g)].map((m) => m[1]))
+    expect(said.length).toBeGreaterThan(14)
+    expect(unsaid(said)).toEqual([])
+  })
+
+  it('has words for what the wire and the sync under them say, as Rust writes it', () => {
+    const texts: [string, string[]][] = [
+      ['crates/connectors/src/devices.rs', ['Wrong code', 'The other device said no', 'The other device stopped answering', 'Unreachable', 'Another device answers there', 'Another device', 'No device is showing a code on this network', 'Not on this network', "Can't use the local network", 'Bad intro', 'No ack', 'Handshake failed']],
+      ['crates/connectors/src/nearby.rs', ['Frame too big']],
+      ['crates/connectors/src/files.rs', ['The connection was cut', 'Not on the same local link', 'Bad frame', 'Bad reply', 'Bad first message']],
+      ['crates/core/src/syncmode.rs', ['This device syncs another profile: nothing was merged', 'Sync file from a newer version of the app: update this PC', 'Damaged sync data']],
+      ['src-tauri/src/syncmode.rs', ['Only the first profile pairs with other devices for now']],
+    ]
+    for (const [file, said] of texts) expect(said.filter((text) => !rust(file).includes(`"${text}`))).toEqual([])
+    expect(unsaid(texts.flatMap(([, said]) => said))).toEqual([])
+  })
+
+  // The shell's `err()` writes an error with its causes ("{:#}"): the log keeps them, the screen never shows them.
+  it('shows no system words when the shell gives the cause too', () => {
+    const cause = 'Connection refused (os error 111)'
+    for (const text of ['The other device stopped answering', 'Unreachable', "Can't use the local network", 'Bad intro', 'Damaged sync data']) {
+      const said = explain(`${text}: ${cause}`)
+      expect(said).toEqual({ text: explain(text).text, detail: `${text}: ${cause}` })
+      expect(said.text).not.toContain('os error')
+    }
+  })
+
+  it('tells a code tried too often here from a room shut for it, and leaves the unknown as it is', () => {
+    expect(explain('Too many wrong codes: start again').text).toBe('Too many wrong codes: start again')
+    expect(explain('Too many wrong codes').text).toBe('Too many requests for now: wait a few minutes, then try again.')
+    expect(explain('The relay refused: too many rooms').text).toBe('The relay refused this room. Try again later.')
+    expect(explain('Something new')).toEqual({ text: 'Something new' })
   })
 })
 

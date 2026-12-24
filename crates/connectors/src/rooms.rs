@@ -456,7 +456,7 @@ impl Drop for Link {
 
 /// `silent`: the host heard of (ticks every 5 s) at least this often, else gone (asleep, off the network).
 async fn join_at(addr: SocketAddr, code: &str, name: &str, silent: Duration) -> Result<Joined> {
-    let s = timeout(STEP, TcpStream::connect(addr)).await.map_err(|_| anyhow!("Unreachable"))??;
+    let s = crate::devices::reached(timeout(STEP, TcpStream::connect(addr)).await)?;
     join_over(s, code, name, silent).await
 }
 
