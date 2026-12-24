@@ -7,6 +7,9 @@ export type Filter = 'all' | Source | 'unlinked'
 /** recent = added-new (playlist covers keep the old name). manual = playlist order. */
 export type Sort = 'manual' | 'added-new' | 'added-old' | 'most-played' | 'recently-played' | 'rating' | 'title' | 'title-desc' | 'artist' | 'album' | 'year' | 'year-new' | 'genre' | 'bpm' | 'bpm-fast' | 'duration' | 'duration-short' | 'random' | 'recent'
 
+/** The sorts that read what was played: the others leave the list as it is when a play or a rating comes in. */
+export const readsPlays = (sort: Sort | GroupSort) => sort === 'most-played' || sort === 'recently-played' || sort === 'rating'
+
 /** Track id → [listens, last start, your rating in half stars] (history), for the play and rating sorts. */
 export type PlayStats = Record<number, [plays: number, last: number, stars?: number]>
 

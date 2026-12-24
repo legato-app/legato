@@ -29,7 +29,7 @@ import { isFull, notSearched, vias } from '../player/sources'
 import { canPlay, usePlayer } from '../player/store'
 import { FIT_FIELD, SongsThatFit } from './SongsThatFit'
 import { PlaylistCover } from './PlaylistCover'
-import { filterTracks, groupAlbums, groupArtists, groupStats, libraryStats, musicOnly, playlistShownCount, sortGroups as orderGroups, sortTracks, type Filter, type GroupSort, type Sort } from './filter'
+import { filterTracks, groupAlbums, groupArtists, groupStats, libraryStats, musicOnly, playlistShownCount, readsPlays, sortGroups as orderGroups, sortTracks, type Filter, type GroupSort, type Sort } from './filter'
 import { DuplicatesButton } from './dialogs'
 import { HiddenExplicit, HiddenVideos } from './HiddenVideos'
 import { useScan } from './scanProgress'
@@ -285,7 +285,8 @@ function Playability({ tracks }: { tracks: LibraryTrack[] }) {
 }
 
 export function SongsView() {
-  const { tracks, filter, setFilter, sort, setSort, go, stats: plays, seed } = useStore(useShallow(({ tracks, filter, setFilter, sort, setSort, go, stats, seed }) => ({ tracks, filter, setFilter, sort, setSort, go, stats, seed })))
+  const { tracks, filter, setFilter, sort, setSort, go, stats: allPlays, seed } = useStore(useShallow(({ tracks, filter, setFilter, sort, setSort, go, stats, seed }) => ({ tracks, filter, setFilter, sort, setSort, go, stats, seed })))
+  const plays = readsPlays(sort) ? allPlays : undefined
   const query = useStore(pageQuery)
   const browser = useSettings((s) => s.settings.columnBrowser)
   const picks = useBrowse()
@@ -333,6 +334,7 @@ export function SongsView() {
           tracks={shown}
           sort={sort}
           onSort={setSort}
+          askedFor={JSON.stringify([query, filter, sort, seed, browser && picks])}
           empty={
             tracks.length === 0 ? (
               <div className="flex flex-col items-center gap-3">
@@ -380,7 +382,8 @@ function EditableTitle({ id, name }: { id: number; name: string }) {
 }
 
 export function PlaylistView({ id }: { id: number }) {
-  const { playlists, playlistTracks, playlistReading, playlistSort, setPlaylistSort, stats, seed } = useStore(useShallow(({ playlists, playlistTracks, playlistReading, playlistSort, setPlaylistSort, stats, seed }) => ({ playlists, playlistTracks, playlistReading, playlistSort, setPlaylistSort, stats, seed })))
+  const { playlists, playlistTracks, playlistReading, playlistSort, setPlaylistSort, stats: allPlays, seed } = useStore(useShallow(({ playlists, playlistTracks, playlistReading, playlistSort, setPlaylistSort, stats, seed }) => ({ playlists, playlistTracks, playlistReading, playlistSort, setPlaylistSort, stats, seed })))
+  const stats = readsPlays(playlistSort) ? allPlays : undefined
   const query = useStore(pageQuery)
   const playlist = playlists.find((p) => p.id === id)
   const newestFirst = playlist?.newestFirst ?? false
@@ -452,7 +455,7 @@ export function PlaylistView({ id }: { id: number }) {
       <HiddenVideos tracks={hidden} />
       <HiddenExplicit tracks={filterTracks(clean.hidden, query, 'all')} />
       {sharing && <SharePanel id={id} name={playlist.name} onClose={closeShare} />}
-      <TrackTable tracks={shown} sort={playlistSort} onSort={setPlaylistSort} empty={playlistReading ? <LoadingMark kind="playlist" /> : playlist.custom ? tr('Empty playlist: add songs below, or from Songs with the “Add to playlist” button.') : tr('No songs.')} editId={playlist.custom && !query && playlistSort === 'manual' && !clean.hidden.length ? id : undefined} playlistId={id} footer={playlist.custom && <SongsThatFit id={id} songs={playlistTracks} />} />
+      <TrackTable tracks={shown} sort={playlistSort} onSort={setPlaylistSort} askedFor={JSON.stringify([query, playlistSort, seed])} empty={playlistReading ? <LoadingMark kind="playlist" /> : playlist.custom ? tr('Empty playlist: add songs below, or from Songs with the “Add to playlist” button.') : tr('No songs.')} editId={playlist.custom && !query && playlistSort === 'manual' && !clean.hidden.length ? id : undefined} playlistId={id} footer={playlist.custom && <SongsThatFit id={id} songs={playlistTracks} />} />
     </>
   )
 }

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { LibraryTrack } from '../../shared/api'
 import { formatDuration, timeAgo } from '../../shared/format'
-import { allArtists, COMMA_NAMES, filterTracks, groupAlbums, groupArtists, libraryStats, musicOnly, playlistShownCount, primaryArtist, withoutExplicit, splitExplicit, sortGroups, sortTracks } from './filter'
+import { allArtists, COMMA_NAMES, filterTracks, groupAlbums, groupArtists, libraryStats, musicOnly, playlistShownCount, primaryArtist, readsPlays, withoutExplicit, splitExplicit, sortGroups, sortTracks } from './filter'
 
 const t = (id: number, title: string, artist: string, ids: LibraryTrack['ids']): LibraryTrack => ({
   id,
@@ -250,5 +250,15 @@ describe('artist names that contain a comma stay one artist', () => {
     const block = /COMMA_NAMES: &\[&str\] = &\[([^\]]*)\]/.exec(rust)![1]
     const names = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1])
     expect(names).toEqual([...COMMA_NAMES])
+  })
+})
+
+describe('readsPlays', () => {
+  it('says which sorts a play or a rating can change', () => {
+    const songs = [t(1, 'C', 'A', {}), t(2, 'A', 'B', {}), t(3, 'B', 'C', {})]
+    const played = { 1: [0, 0, 0], 2: [1, 1, 2], 3: [9, 9, 9] } satisfies Record<number, [number, number, number]>
+    const sorts = ['manual', 'added-new', 'added-old', 'most-played', 'recently-played', 'rating', 'title', 'title-desc', 'artist', 'album', 'year', 'year-new', 'genre', 'bpm', 'bpm-fast', 'duration', 'duration-short', 'random', 'recent'] as const
+    const order = (sort: (typeof sorts)[number], stats = {}) => sortTracks(songs, sort, { stats }).map((x) => x.id)
+    expect(sorts.filter((sort) => order(sort, played).join() !== order(sort).join())).toEqual(sorts.filter(readsPlays))
   })
 })

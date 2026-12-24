@@ -42,6 +42,18 @@ export function step(sel: Selection, list: { id: number }[], to: number, extend:
 
 export const all = (list: { id: number }[]): Selection => ({ ids: new Set(list.map((t) => t.id)), anchor: 0, cursor: 0 })
 
+/** The selection made in `before`, in the list as it is now: by song, those gone left out. */
+export function follow(sel: Selection, before: { id: number }[], now: { id: number }[]): Selection {
+  const here = new Set(now.map((t) => t.id))
+  const row = (at: number | null) => {
+    const id = at === null ? undefined : before[at]?.id
+    if (at === null || id === undefined || !here.has(id)) return null
+    // Same place first: a song can be in a playlist twice.
+    return now[at]?.id === id ? at : now.findIndex((t) => t.id === id)
+  }
+  return { ids: new Set([...sel.ids].filter((id) => here.has(id))), anchor: row(sel.anchor), cursor: row(sel.cursor) }
+}
+
 /** Picked tracks in list order. */
 export const picked = <T extends { id: number }>(sel: Selection, list: T[]): T[] => list.filter((t) => sel.ids.has(t.id))
 
