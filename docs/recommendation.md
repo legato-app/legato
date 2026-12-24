@@ -139,7 +139,9 @@ the signals:
 
 ## After Up next runs out
 Always: the "Then, similar songs" switch goes (the stored value is ignored). The queue's session profile + the long profile
-score the candidates, dose and re-rank above, 15 songs at a time (as `autoplay.ts` does). The Auto-DJ keeps its own picks.
+score the candidates, dose and re-rank above, 15 songs at a time (as `autoplay.ts` does). The radios asked are those of the
+last 3 songs heard, in the order they were heard (Shuffle too), the ones skipped early left out; all skipped: the last 3.
+The Auto-DJ keeps its own picks.
 A queue the user ended on purpose (Stop, a one-song play with repeat off) is still a stop: only a run-out adds songs.
 
 ## A song played from a search

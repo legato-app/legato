@@ -1,4 +1,5 @@
 import { djMore } from './autoDj'
+import { inPlayOrder } from './crowd'
 import './shuffleRedraw'
 import { similarForQueue } from './radio'
 import { onQueueEnd, usePlayer } from './store'
@@ -13,8 +14,9 @@ const MORE = 15
  */
 async function similarSongs(): Promise<boolean> {
   if (usePlayer.getState().dj) return djMore()
-  const { list, index, enqueue } = usePlayer.getState()
-  const more = await similarForQueue(list, index, MORE)
+  const { list, order, index, enqueue } = usePlayer.getState()
+  const { queue, at } = inPlayOrder(list, order, index)
+  const more = await similarForQueue(queue, at, MORE)
   if (!more.length) return false
   // The app's pick, not the user's: at the end, outside "added by you".
   enqueue(more, false, false)

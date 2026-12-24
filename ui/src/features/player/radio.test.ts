@@ -44,6 +44,15 @@ beforeEach(() => {
   usePlayer.setState({ shuffle: false, repeat: 'off' })
 })
 
+describe('what comes after Up next', () => {
+  it('is asked from the songs kept, not from the ones just skipped: three requests at most', async () => {
+    const list = library.slice(0, 6)
+    for (const t of list.slice(3)) session.last.set(t.id, -1)
+    await similarForQueue(list, 5, 15)
+    expect(asked).toEqual(['mine3', 'mine2', 'mine1'])
+  })
+})
+
 describe('one song is one song', () => {
   it.each([['its seed first', withSeed], ['no seed in it', withoutSeed]])('a radio with %s: no video twice, none of the queue again', async (_, radio) => {
     answer.radio = radio

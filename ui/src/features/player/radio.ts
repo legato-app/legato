@@ -7,12 +7,13 @@ import { radioName, radioQueue, radioSeeds, shuffled } from './radioMix'
 import { K } from './score'
 import type { Candidate } from './similarRank'
 import { playPicks, remoteTrack, usePlayer } from './store'
-import { crowdOf, fansOf, seedsOf } from './crowd'
+import { crowdOf, fansOf, keptSeeds } from './crowd'
 import { discoveryCandidates } from './discovery'
 import { primaryArtist } from '../library/filter'
 import { ownRow } from '../library/ownRow'
 import type { PickWhy } from './pickWhy'
 import { usePickWhy } from './pickWhyStore'
+import { session } from './listens'
 import { loadTaste, tasteFor, useTaste } from './taste'
 import { withoutBlocked } from './blockedArtists'
 
@@ -102,7 +103,7 @@ async function around(queue: LibraryTrack[], seeds: LibraryTrack[], extra: (t: L
 export async function similarForQueue(list: LibraryTrack[], index: number, max: number): Promise<LibraryTrack[]> {
   const last = list[index]
   if (!last) return []
-  const { candidates, library, taste, variety, hour } = await around(list, seedsOf(list, index, 3))
+  const { candidates, library, taste, variety, hour } = await around(list, keptSeeds(list, index, 3, (t) => session.last.get(t.id) === -1))
   // Loaded when Up next runs out, not at launch.
   const { pickSimilar } = await import('./similarRank')
   const why = new Map<number, PickWhy>()

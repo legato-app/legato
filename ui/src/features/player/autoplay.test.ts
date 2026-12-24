@@ -24,6 +24,18 @@ describe('what plays when Up next runs out has no switch any more', () => {
     expect(usePlayer.getState().now?.youtubeId).toBe('video902')
   })
 
+  it('with Shuffle on, the songs asked for follow what was heard, not the list', async () => {
+    const { similarForQueue } = await import('./radio')
+    vi.mocked(similarForQueue).mockClear()
+    usePlayer.getState().playTracks([song(921), song(922), song(923)], 0)
+    usePlayer.setState({ order: [2, 0, 1], index: 1 })
+    usePlayer.getState().step(1, true)
+    await new Promise((r) => setTimeout(r))
+    const [queue, at] = vi.mocked(similarForQueue).mock.calls[0]
+    expect(queue.map((t) => t.id)).toEqual([923, 921, 922])
+    expect(at).toBe(2)
+  })
+
   it('a stop on purpose adds nothing: only a run-out asks for songs', async () => {
     const { similarForQueue } = await import('./radio')
     vi.mocked(similarForQueue).mockClear()
