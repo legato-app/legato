@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { GITHUB } from './content'
 import { useCopy, useLangs } from './copy'
 import { LANGS, pageOf, rootOf } from './langs'
-import { useLatest } from './latest'
+import { useDownload } from './Download'
 import { Logo } from './Logo'
 import { Brand } from './Sections'
 import { siGithub } from 'simple-icons'
@@ -30,7 +30,7 @@ export function Header({ base = '' }: { base?: string }) {
   const { scrollY } = useScroll()
   const [solid, setSolid] = useState(false)
   useMotionValueEvent(scrollY, 'change', (y) => setSolid(y > 16))
-  const { href } = useLatest()
+  const { href } = useDownload(base)
   const here = codeOf(c.lang)
   const langs = useLangs()
   const links = [
@@ -74,7 +74,8 @@ export function Header({ base = '' }: { base?: string }) {
               ))}
             </ul>
           </details>
-          <a href={href} className="rounded-full bg-ink px-[18px] py-[9px] text-sm leading-5 font-medium whitespace-nowrap text-on-ink">
+          {/* Quiet while the hero's own button is on screen, the page's main button once it has gone. */}
+          <a href={href} className={`rounded-full border px-[18px] py-2 text-sm leading-5 font-medium whitespace-nowrap transition-colors duration-200 ${solid || base ? 'border-ink bg-ink text-on-ink' : 'border-line hover:border-ink'}`}>
             {c.nav.download}
           </a>
         </nav>

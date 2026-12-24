@@ -2,16 +2,19 @@ import { PLUGINS_GUIDE, type Copy } from '../content'
 
 export const nl: Copy = {
   lang: 'nl',
-  title: 'Legato',
+  title: 'Legato: YouTube, je servers en je bestanden in één muziekspeler',
   skip: 'Naar de inhoud',
   nav: { fixes: 'Wat het oplost', why: 'Waarom Legato', features: 'Functies', privacy: 'Privacy', next: 'Binnenkort', faq: 'Vragen', docs: 'Documentatie', download: 'Downloaden', top: 'Legato, bovenaan de pagina', sections: 'Onderdelen', language: 'Taal' },
   hero: {
     lines: ['ALLES', 'in één.'],
     criteria: ['Geen eigen server', 'Multiplatform', 'Moderne interface', 'Broncode beschikbaar'],
-    lead: 'YouTube, je muziekservers en je bestanden spelen in één speler; Spotify brengt je playlists mee. Op je telefoon, je desktop en je laptop.',
+    lead: 'Een gratis muziekspeler voor YouTube, je muziekservers en je bestanden. Spotify brengt je playlists mee. Op Windows, Linux en Android.',
     download: 'Downloaden voor Windows',
+    linux: 'Downloaden voor Linux',
+    all: 'Bekijk de downloads',
     free: 'Gratis · Windows 10 en 11',
     android: 'Android-bèta',
+    mac: 'Nog geen Mac-versie',
   },
   story: {
     frame: 'De interface van Legato',

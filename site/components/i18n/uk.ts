@@ -2,16 +2,19 @@ import { PLUGINS_GUIDE, type Copy } from '../content'
 
 export const uk: Copy = {
   lang: 'uk',
-  title: 'Legato',
+  title: 'Legato: YouTube, ваші сервери й ваші файли в одному музичному плеєрі',
   skip: 'До вмісту',
   nav: { fixes: 'Що виправляє', why: 'Чому Legato', features: 'Можливості', privacy: 'Конфіденційність', next: 'Плани', faq: 'Питання', docs: 'Документація', download: 'Завантажити', top: 'Legato, початок сторінки', sections: 'Розділи', language: 'Мова' },
   hero: {
     lines: ['УСЕ', 'в одному.'],
     criteria: ['Без наших серверів', 'Кросплатформність', 'Сучасний інтерфейс', 'Вихідний код доступний'],
-    lead: 'YouTube, ваші музичні сервери й ваші файли грають в одному плеєрі; Spotify приносить ваші плейлисти. На телефоні, комп’ютері й ноутбуці.',
+    lead: 'Безкоштовний музичний плеєр для YouTube, ваших музичних серверів і ваших файлів. Spotify приносить ваші плейлисти. Для Windows, Linux та Android.',
     download: 'Завантажити для Windows',
+    linux: 'Завантажити для Linux',
+    all: 'Усі завантаження',
     free: 'Безкоштовно · Windows 10 і 11',
     android: 'Бета для Android',
+    mac: 'Версії для Mac поки немає',
   },
   story: {
     frame: 'Інтерфейс Legato',

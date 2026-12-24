@@ -2,16 +2,19 @@ import { PLUGINS_GUIDE, type Copy } from '../content'
 
 export const zh: Copy = {
   lang: 'zh-Hans',
-  title: 'Legato',
+  title: 'Legato：在一个音乐播放器里听 YouTube、你的服务器和你的文件',
   skip: '跳到正文',
   nav: { fixes: '解决什么', why: '为什么选 Legato', features: '功能', privacy: '隐私', next: '接下来', faq: '常见问题', docs: '文档', download: '下载', top: 'Legato，回到页面顶部', sections: '章节', language: '语言' },
   hero: {
     lines: ['全部，', '合而为一。'],
     criteria: ['没有我们的服务器', '多平台', '现代界面', '源代码公开'],
-    lead: 'YouTube、你的音乐服务器和你的文件，在同一个播放器里播放；Spotify 带来你的歌单。手机、台式机、笔记本，都一样。',
+    lead: '一款免费的音乐播放器，播放 YouTube、你的音乐服务器和你的文件；Spotify 带来你的歌单。支持 Windows、Linux 和 Android。',
     download: '下载 Windows 版',
+    linux: '下载 Linux 版',
+    all: '查看所有下载',
     free: '免费 · Windows 10 和 11',
     android: 'Android 测试版',
+    mac: '还没有 Mac 版',
   },
   story: {
     frame: 'Legato 的界面',

@@ -2,16 +2,19 @@ import { PLUGINS_GUIDE, type Copy } from '../content'
 
 export const ko: Copy = {
   lang: 'ko',
-  title: 'Legato',
+  title: 'Legato: YouTube, 내 서버, 내 파일을 하나의 음악 플레이어에서',
   skip: '본문으로 건너뛰기',
   nav: { fixes: '해결하는 문제', why: '왜 Legato인가', features: '기능', privacy: '개인 정보', next: '다음 계획', faq: '자주 묻는 질문', docs: '문서', download: '다운로드', top: 'Legato, 페이지 맨 위', sections: '섹션', language: '언어' },
   hero: {
     lines: ['모든 것을', '하나로.'],
     criteria: ['자체 서버 없음', '멀티 플랫폼', '모던 UI', '소스 코드 공개'],
-    lead: 'YouTube, 내 음악 서버, 내 파일이 하나의 플레이어에서 재생됩니다. Spotify는 플레이리스트를 가져옵니다. 휴대폰, 데스크톱, 노트북에서.',
+    lead: 'YouTube, 내 음악 서버, 내 파일을 위한 무료 음악 플레이어. Spotify는 플레이리스트를 가져옵니다. Windows, Linux, Android에서.',
     download: 'Windows용 다운로드',
+    linux: 'Linux용 다운로드',
+    all: '모든 다운로드 보기',
     free: '무료 · Windows 10 및 11',
     android: 'Android 베타 버전',
+    mac: 'Mac 버전은 아직 없습니다',
   },
   story: {
     frame: 'Legato의 인터페이스',

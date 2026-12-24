@@ -2,16 +2,19 @@ import { PLUGINS_GUIDE, type Copy } from '../content'
 
 export const tr: Copy = {
   lang: 'tr',
-  title: 'Legato',
+  title: 'Legato: YouTube, sunucuların ve dosyaların tek bir müzik oynatıcıda',
   skip: 'İçeriğe geç',
   nav: { fixes: 'Neyi çözüyor', why: 'Neden Legato', features: 'Özellikler', privacy: 'Gizlilik', next: 'Sırada', faq: 'SSS', docs: 'Belgeler', download: 'İndir', top: 'Legato, sayfanın başı', sections: 'Bölümler', language: 'Dil' },
   hero: {
     lines: ['HEPSİ', 'bir arada.'],
     criteria: ['Bize ait sunucu yok', 'Çok platformlu', 'Modern arayüz', 'Kaynak kodu erişilebilir'],
-    lead: 'YouTube, müzik sunucuların ve dosyaların tek bir oynatıcıda çalar; Spotify çalma listelerini getirir. Telefonunda, masaüstünde ve dizüstünde.',
+    lead: 'YouTube, müzik sunucuların ve dosyaların için ücretsiz bir müzik oynatıcı. Spotify çalma listelerini getirir. Windows, Linux ve Android’de.',
     download: 'Windows için indir',
+    linux: 'Linux için indir',
+    all: 'İndirmeleri gör',
     free: 'Ücretsiz · Windows 10 ve 11',
     android: 'Android betası',
+    mac: 'Henüz Mac sürümü yok',
   },
   story: {
     frame: 'Legato’nun arayüzü',

@@ -2,16 +2,19 @@ import { PLUGINS_GUIDE, type Copy } from '../content'
 
 export const it: Copy = {
   lang: 'it',
-  title: 'Legato',
+  title: 'Legato: YouTube, i tuoi server e i tuoi file in un unico lettore musicale',
   skip: 'Vai al contenuto',
   nav: { fixes: 'Cosa risolve', why: 'Perché Legato', features: 'Funzioni', privacy: 'Privacy', next: 'In arrivo', faq: 'Domande', docs: 'Documentazione', download: 'Scarica', top: 'Legato, inizio pagina', sections: 'Sezioni', language: 'Lingua' },
   hero: {
     lines: ['TUTTO', 'in uno.'],
     criteria: ['Nessun server nostro', 'Multipiattaforma', 'Interfaccia moderna', 'Codice disponibile'],
-    lead: 'YouTube, i tuoi server musicali e i tuoi file suonano in un unico lettore; Spotify porta le tue playlist. Sul telefono, sul desktop e sul portatile.',
+    lead: 'Un lettore musicale gratuito per YouTube, i tuoi server musicali e i tuoi file. Spotify porta le tue playlist. Su Windows, Linux e Android.',
     download: 'Scarica per Windows',
+    linux: 'Scarica per Linux',
+    all: 'Vedi i download',
     free: 'Gratis · Windows 10 e 11',
     android: 'Beta per Android',
+    mac: 'Ancora nessuna versione per Mac',
   },
   story: {
     frame: 'L’interfaccia di Legato',

@@ -2,16 +2,19 @@ import { PLUGINS_GUIDE, type Copy } from '../content'
 
 export const id: Copy = {
   lang: 'id',
-  title: 'Legato',
+  title: 'Legato: YouTube, server, dan file-mu di satu pemutar musik',
   skip: 'Langsung ke konten',
   nav: { fixes: 'Yang diperbaiki', why: 'Kenapa Legato', features: 'Fitur', privacy: 'Privasi', next: 'Berikutnya', faq: 'Tanya jawab', docs: 'Dokumentasi', download: 'Unduh', top: 'Legato, awal halaman', sections: 'Bagian', language: 'Bahasa' },
   hero: {
     lines: ['SEMUA', 'dalam satu.'],
     criteria: ['Tanpa server kami', 'Multiplatform', 'Antarmuka modern', 'Kode sumber tersedia'],
-    lead: 'YouTube, server musikmu, dan file-mu diputar di satu pemutar; Spotify membawa playlist-mu. Di ponsel, desktop, dan laptop-mu.',
+    lead: 'Pemutar musik gratis untuk YouTube, server musikmu, dan file-mu. Spotify membawa playlist-mu. Di Windows, Linux, dan Android.',
     download: 'Unduh untuk Windows',
+    linux: 'Unduh untuk Linux',
+    all: 'Lihat semua unduhan',
     free: 'Gratis · Windows 10 dan 11',
     android: 'Beta Android',
+    mac: 'Belum ada versi Mac',
   },
   story: {
     frame: 'Antarmuka Legato',

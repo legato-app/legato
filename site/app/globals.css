@@ -77,6 +77,19 @@ html[data-story='phone'] #site-header {
   --font-sans: var(--font-roboto), 'Segoe UI', system-ui, sans-serif;
 }
 
+/* The hero's lines, one after another (`--rise`: which), as motion.tsx's `item` with no script to wait for. */
+@media (prefers-reduced-motion: no-preference) {
+  .rise {
+    animation: rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--rise, 0) * 80ms) backwards;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 0.35em;
+  }
+}
+
 html {
   scroll-behavior: smooth;
   scroll-padding-top: 88px;

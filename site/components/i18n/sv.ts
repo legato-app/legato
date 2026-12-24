@@ -2,16 +2,19 @@ import { PLUGINS_GUIDE, type Copy } from '../content'
 
 export const sv: Copy = {
   lang: 'sv',
-  title: 'Legato',
+  title: 'Legato: YouTube, dina servrar och dina filer i en musikspelare',
   skip: 'Hoppa till innehållet',
   nav: { fixes: 'Vad den löser', why: 'Varför Legato', features: 'Funktioner', privacy: 'Integritet', next: 'Kommande', faq: 'Frågor', docs: 'Dokumentation', download: 'Ladda ned', top: 'Legato, sidans början', sections: 'Avsnitt', language: 'Språk' },
   hero: {
     lines: ['ALLT', 'i ett.'],
     criteria: ['Ingen egen server', 'Flera plattformar', 'Modernt gränssnitt', 'Källkoden tillgänglig'],
-    lead: 'YouTube, dina musikservrar och dina filer spelas i en spelare; Spotify tar med dina spellistor. På din telefon, din dator och din laptop.',
+    lead: 'En gratis musikspelare för YouTube, dina musikservrar och dina filer. Spotify tar med dina spellistor. För Windows, Linux och Android.',
     download: 'Ladda ned för Windows',
+    linux: 'Ladda ned för Linux',
+    all: 'Visa nedladdningarna',
     free: 'Gratis · Windows 10 och 11',
     android: 'Android-beta',
+    mac: 'Ingen Mac-version ännu',
   },
   story: {
     frame: 'Legatos gränssnitt',

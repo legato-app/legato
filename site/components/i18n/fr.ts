@@ -2,16 +2,19 @@ import { PLUGINS_GUIDE, type Copy } from '../content'
 
 export const fr: Copy = {
   lang: 'fr',
-  title: 'Legato',
+  title: 'Legato : YouTube, vos serveurs et vos fichiers dans un seul lecteur de musique',
   skip: 'Aller au contenu',
   nav: { fixes: 'Ce qu’il corrige', why: 'Pourquoi Legato', features: 'Fonctions', privacy: 'Vie privée', next: 'À venir', faq: 'FAQ', docs: 'Docs', download: 'Télécharger', top: 'Legato, haut de la page', sections: 'Sections', language: 'Langue' },
   hero: {
     lines: ['TOUT,', 'en un.'],
     criteria: ['Aucun serveur à nous', 'Multiplateforme', 'Interface moderne', 'Code source disponible'],
-    lead: 'YouTube, vos serveurs de musique et vos fichiers jouent dans un seul lecteur ; Spotify y apporte vos playlists. Sur votre téléphone, votre PC et votre portable.',
+    lead: 'Un lecteur de musique gratuit pour YouTube, vos serveurs de musique et vos fichiers. Spotify y apporte vos playlists. Sur Windows, Linux et Android.',
     download: 'Télécharger pour Windows',
+    linux: 'Télécharger pour Linux',
+    all: 'Voir les téléchargements',
     free: 'Gratuit · Windows 10 et 11',
     android: 'Bêta Android',
+    mac: 'Pas encore de version Mac',
   },
   story: {
     frame: 'L’interface de Legato',

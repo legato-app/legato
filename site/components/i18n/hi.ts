@@ -2,16 +2,19 @@ import { PLUGINS_GUIDE, type Copy } from '../content'
 
 export const hi: Copy = {
   lang: 'hi',
-  title: 'Legato',
+  title: 'Legato: YouTube, आपके सर्वर और आपकी फ़ाइलें एक ही म्यूज़िक प्लेयर में',
   skip: 'सामग्री पर जाएँ',
   nav: { fixes: 'क्या सुधारता है', why: 'Legato क्यों', features: 'सुविधाएँ', privacy: 'गोपनीयता', next: 'आगे', faq: 'सवाल', docs: 'दस्तावेज़', download: 'डाउनलोड', top: 'Legato, पेज की शुरुआत', sections: 'हिस्से', language: 'भाषा' },
   hero: {
     lines: ['सब कुछ', 'एक में।'],
     criteria: ['हमारा कोई सर्वर नहीं', 'मल्टी-प्लेटफ़ॉर्म', 'आधुनिक इंटरफ़ेस', 'सोर्स कोड उपलब्ध'],
-    lead: 'YouTube, आपके संगीत सर्वर और आपकी फ़ाइलें एक ही प्लेयर में चलती हैं; Spotify आपकी प्लेलिस्ट ले आता है। आपके फ़ोन, डेस्कटॉप और लैपटॉप पर।',
+    lead: 'YouTube, आपके संगीत सर्वर और आपकी फ़ाइलों के लिए एक मुफ़्त म्यूज़िक प्लेयर। Spotify आपकी प्लेलिस्ट ले आता है। Windows, Linux और Android पर।',
     download: 'Windows के लिए डाउनलोड करें',
+    linux: 'Linux के लिए डाउनलोड करें',
+    all: 'सभी डाउनलोड देखें',
     free: 'मुफ़्त · Windows 10 और 11',
     android: 'Android बीटा',
+    mac: 'अभी Mac वर्ज़न नहीं है',
   },
   story: {
     frame: 'Legato का इंटरफ़ेस',

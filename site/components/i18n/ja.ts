@@ -2,16 +2,19 @@ import { PLUGINS_GUIDE, type Copy } from '../content'
 
 export const ja: Copy = {
   lang: 'ja',
-  title: 'Legato',
+  title: 'Legato：YouTube も、サーバーも、手元のファイルも、ひとつの音楽プレーヤーで',
   skip: 'コンテンツへ移動',
   nav: { fixes: '解決すること', why: 'Legato を選ぶ理由', features: '機能', privacy: 'プライバシー', next: '今後', faq: 'よくある質問', docs: 'ドキュメント', download: 'ダウンロード', top: 'Legato、ページの先頭', sections: 'セクション', language: '言語' },
   hero: {
     lines: ['すべてを、', 'ひとつに。'],
     criteria: ['自前のサーバーなし', 'マルチプラットフォーム', 'モダンなUI', 'ソースコード公開'],
-    lead: 'YouTube、あなたの音楽サーバー、あなたのファイルがひとつのプレーヤーで鳴ります。Spotify からはプレイリストを。スマホでも、デスクトップでも、ノート PC でも。',
+    lead: 'YouTube、あなたの音楽サーバー、あなたのファイルをまとめて聴ける無料の音楽プレーヤー。Spotify からはプレイリストを。Windows、Linux、Android に対応。',
     download: 'Windows 版をダウンロード',
+    linux: 'Linux 版をダウンロード',
+    all: 'ダウンロード一覧を見る',
     free: '無料 · Windows 10 / 11',
     android: 'Android ベータ版',
+    mac: 'Mac 版はまだありません',
   },
   story: {
     frame: 'Legato のインターフェース',

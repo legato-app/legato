@@ -1,9 +1,9 @@
 import type { Point } from './homography'
 
 /**
- * On a phone, the hero's text and band lie over the 3D scene (Story.tsx), which covers the stage: on a short screen the
- * device would be drawn across the lead. This is how the scene is drawn there instead: sized and moved so its device
- * stands between the two, and whole again as the scroll takes the text away.
+ * The hero's text and band lie over the 3D scene (Story.tsx), which covers the stage: on a short screen the devices
+ * would be drawn across the text. This is how the scene is drawn there instead: sized and moved so its devices stand
+ * between the two, and whole again as the scroll takes the text away.
  */
 
 /** The scene on the stage: moved by `x`, `y` px, then scaled from its top left. `hidden`: no room for the device. */
@@ -12,12 +12,12 @@ export type SceneFit = { x: number; y: number; scale: number; hidden: boolean }
 export const WHOLE: SceneFit = { x: 0, y: 0, scale: 1, hidden: false }
 
 /** Under this size the device is too small to show: it waits for the text to leave. */
-const SMALLEST = 0.5
+const SMALLEST = 0.45
 /** The share of the hero's move by which the scene is whole again, and by which a hidden one shows. */
 const SETTLED = 0.35
 const SHOWN = 0.18
 
-/** `corners`: the device's screen in the scene's first frame, in stage px. `above`, `below`: the room it may take. */
+/** `corners`: the devices in the scene's first frame, in stage px. `above`, `below`: the room it may take. */
 export function fitBetween(corners: Point[], width: number, above: number, below: number): SceneFit {
   const heights = corners.map(([, y]) => y)
   const [top, bottom] = [Math.min(...heights), Math.max(...heights)]

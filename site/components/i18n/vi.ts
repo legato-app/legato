@@ -2,16 +2,19 @@ import { PLUGINS_GUIDE, type Copy } from '../content'
 
 export const vi: Copy = {
   lang: 'vi',
-  title: 'Legato',
+  title: 'Legato: YouTube, máy chủ và các tệp của bạn trong một trình phát nhạc',
   skip: 'Đến nội dung',
   nav: { fixes: 'Sửa được gì', why: 'Vì sao Legato', features: 'Tính năng', privacy: 'Quyền riêng tư', next: 'Sắp tới', faq: 'Hỏi đáp', docs: 'Tài liệu', download: 'Tải xuống', top: 'Legato, đầu trang', sections: 'Các phần', language: 'Ngôn ngữ' },
   hero: {
     lines: ['TẤT CẢ', 'trong một.'],
     criteria: ['Không có máy chủ riêng', 'Đa nền tảng', 'Giao diện hiện đại', 'Mã nguồn công khai'],
-    lead: 'YouTube, máy chủ nhạc và các tệp của bạn phát trong một trình phát; Spotify mang danh sách phát của bạn vào. Trên điện thoại, máy tính bàn và laptop của bạn.',
+    lead: 'Trình phát nhạc miễn phí cho YouTube, máy chủ nhạc và các tệp của bạn. Spotify mang danh sách phát của bạn vào. Trên Windows, Linux và Android.',
     download: 'Tải cho Windows',
+    linux: 'Tải cho Linux',
+    all: 'Xem các bản tải xuống',
     free: 'Miễn phí · Windows 10 và 11',
     android: 'Bản beta Android',
+    mac: 'Chưa có bản cho Mac',
   },
   story: {
     frame: 'Giao diện của Legato',
