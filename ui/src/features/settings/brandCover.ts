@@ -18,11 +18,16 @@ interface Box {
 export interface BrandElement<Top> {
   getBoundingClientRect: () => Box
   contains: (other: Top) => boolean
+  querySelector: (selector: string) => unknown
 }
 
 export interface TopElement {
   closest: (selector: string) => unknown
 }
+
+/** The loading mark: what a page waited for lands over it. Told by an attribute of the app's own markup, which a theme's
+ *  code (CSS, class names) can't put on the logo or a legal notice. */
+const LOADING_MARK = ':scope > [data-brand-drawing]'
 
 /** The points looked at: the middle, and a quarter in from each corner. */
 const points = (box: Box): [number, number][] => [
@@ -36,6 +41,7 @@ const points = (box: Box): [number, number][] => [
 /** True when something not the app's covers one of `brands`, on screen in a `width` × `height` window. */
 export function brandCovered<Top extends TopElement>(brands: BrandElement<Top>[], topAt: (x: number, y: number) => Top | null, width: number, height: number): boolean {
   return brands.some((brand) => {
+    if (brand.querySelector(LOADING_MARK)) return false
     const box = brand.getBoundingClientRect()
     if (box.width < 1 || box.height < 1) return false
     return points(box).some(([x, y]) => {
