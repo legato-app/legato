@@ -8,6 +8,8 @@ const songs = (from: number, n: number) => Array.from({ length: n }, (_, i) => (
 const madeIds = () => made.mock.calls.map(([t]) => (t as LibraryTrack).id)
 
 describe('search forms made while idle', () => {
+  const field = { matches: (selector: string) => selector === '[data-search]' }
+  let page: { focus: (target: unknown) => void; listening: () => boolean }
   let turns: ((idle: { timeRemaining: () => number }) => void)[]
   let startReadyForms: typeof import('./readyForms').startReadyForms
   beforeEach(async () => {
@@ -15,6 +17,9 @@ describe('search forms made while idle', () => {
     made.mockClear()
     vi.resetModules()
     vi.stubGlobal('window', { requestIdleCallback: (f: (typeof turns)[number]) => turns.push(f), cancelIdleCallback: () => (turns = []) })
+    let heard: ((e: { target: unknown }) => void) | undefined
+    page = { focus: (target) => heard?.({ target }), listening: () => !!heard }
+    vi.stubGlobal('document', { activeElement: null, addEventListener: (_: string, f: typeof heard) => (heard = f), removeEventListener: () => (heard = undefined) })
     ;({ startReadyForms } = await import('./readyForms'))
   })
   afterEach(() => vi.unstubAllGlobals())
@@ -25,6 +30,7 @@ describe('search forms made while idle', () => {
     let library = songs(0, 120)
     let changed = () => {}
     const stop = startReadyForms(() => library, (f) => ((changed = f), () => (changed = () => {})))
+    page.focus(field)
     expect(made).not.toHaveBeenCalled()
     turn(0)
     expect(made).toHaveBeenCalledTimes(50)
@@ -40,5 +46,16 @@ describe('search forms made while idle', () => {
     expect(madeIds().slice(120)).toEqual(library.slice(0, 50).map((t) => t.id))
     stop()
     expect(turns).toHaveLength(0)
+  })
+
+  it('nothing before the search field is used', () => {
+    const stop = startReadyForms(() => songs(0, 60), () => () => {})
+    page.focus({ matches: () => false })
+    expect(turns).toHaveLength(0)
+    page.focus(field)
+    expect([turns.length, page.listening()]).toEqual([1, false])
+    stop()
+    startReadyForms(() => songs(0, 60), () => () => {})()
+    expect(page.listening()).toBe(false)
   })
 })
