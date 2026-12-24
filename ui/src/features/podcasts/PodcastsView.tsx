@@ -107,7 +107,7 @@ export function PodcastsView() {
         ) : (
           <>
             {kept.length ? (
-              <Section title={tr('Your podcasts')}>
+              <Section kicker title={tr('Your podcasts')}>
                 <ul className="flex flex-col">
                   {kept.map((k) => (
                     <li key={k.url} className="flex items-center gap-3 border-t border-line-soft py-2.5">

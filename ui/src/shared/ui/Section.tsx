@@ -6,15 +6,16 @@ import { RoundButton } from './controls'
 
 /**
  * Titled block of a page (Home, Search): Title L, a line under it, then on the right its actions, Show all and a ⋮ that
- * opens `menu` (a right-click on the head does too). docs/design.md.
+ * opens `menu` (a right-click on the head does too). `kicker`: a title that was one before, still reached by a theme's CSS for
+ * `.kicker`. docs/design.md.
  */
-export function Section({ title, sub, onAll, action, menu, className = '', children }: { title: string; sub?: ReactNode; onAll?: () => void; action?: ReactNode; menu?: () => MenuEntry[]; className?: string; children: ReactNode }) {
+export function Section({ title, sub, onAll, action, menu, kicker = false, className = '', children }: { title: string; sub?: ReactNode; onAll?: () => void; action?: ReactNode; menu?: () => MenuEntry[]; kicker?: boolean; className?: string; children: ReactNode }) {
   return (
     <section className={`flex flex-col gap-3 ${className}`}>
       <div onContextMenu={menu && onMenu(menu)} className="flex items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-0.5">
           {/* The phone wraps the title and the line under it (two lines at most) instead of cutting them. */}
-          <h2 className="truncate text-[1.375rem] leading-7 font-bold phone:line-clamp-2 phone:text-xl phone:whitespace-normal">{title}</h2>
+          <h2 className={`truncate ${kicker ? 'kicker' : ''} block-title phone:line-clamp-2 phone:whitespace-normal`}>{title}</h2>
           {/* Not a flex box: its text would not be cut with an ellipsis (right to left, cut at its beginning). An icon in it sits on the line. */}
           {sub && <p className="truncate text-[0.8125rem] text-ink-2 phone:line-clamp-2 phone:whitespace-normal [&_svg]:inline [&_svg]:align-[-0.125em]">{sub}</p>}
         </div>

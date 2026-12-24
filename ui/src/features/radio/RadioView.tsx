@@ -94,17 +94,17 @@ export function RadioView() {
       <div className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto pb-8">
         {found?.length === 0 && <EmptyState icon={Radio} title={tr('No station found.')} />}
         {!!found?.length && (
-          <Section title={trn(found.length, '{n} station found', '{n} stations found')}>
+          <Section kicker title={trn(found.length, '{n} station found', '{n} stations found')}>
             <ul className="flex flex-col">{found.map(row(found))}</ul>
           </Section>
         )}
         {kept.length > 0 && (
-          <Section title={tr('Your stations')}>
+          <Section kicker title={tr('Your stations')}>
             <ul className="flex flex-col">{kept.map(row(kept))}</ul>
           </Section>
         )}
         {!kept.length && starters.length > 0 && (
-          <Section title={tr('Stations to start with')} sub={tr('Picked from the directory for your region and the genres in your library. Only a country code and genre words were sent.')}>
+          <Section kicker title={tr('Stations to start with')} sub={tr('Picked from the directory for your region and the genres in your library. Only a country code and genre words were sent.')}>
             <ul className="flex flex-col">{starters.map(row(starters))}</ul>
           </Section>
         )}
