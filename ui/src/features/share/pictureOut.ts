@@ -1,9 +1,11 @@
-// The two ways a drawn picture leaves: a file the user picks, or the clipboard. Nothing is sent.
+// The ways a drawn picture leaves: a file the user picks, the clipboard, or on the phone the app they pick in Android's
+// share sheet. Nothing else is sent.
 import { useStore } from '../../app/store'
 import { api } from '../../shared/api'
 import { saveFile } from '../../shared/files'
 import { fileName } from '../../shared/format'
 import { tr } from '../../shared/i18n/i18n'
+import { sharePictureOut } from '../../shared/phoneShare'
 import { cardBlob } from './drawCard'
 
 /** Asks where and writes the canvas as a PNG (or JPEG) file; says so. `link`: a share link hidden in the file. */
@@ -29,5 +31,13 @@ export async function copyPicture(canvas: HTMLCanvasElement) {
     notify(tr('Picture copied'))
   } catch {
     notify(tr('The picture could not be copied'))
+  }
+}
+
+export const sharePicture = async (canvas: HTMLCanvasElement) => {
+  try {
+    await sharePictureOut(await cardBlob(canvas))
+  } catch (e) {
+    useStore.getState().notify(String(e))
   }
 }

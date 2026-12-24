@@ -10,6 +10,11 @@ Opened from a browser or another app, the first three start Legato (registered f
 `src-tauri/src/protocol.rs`; on Linux the `.desktop` file, `src-tauri/src/desktop_file.rs`) and go where a pasted one
 goes (`ui/src/features/share/openedLink.ts`). Anything else handed over that way is dropped.
 
+On Android the manifest claims them, and takes a text shared from any app (`ACTION_SEND`, plain text: the first web address
+in it). `Links.kt` hands both to the page, which reads the link as a pasted one and asks before it opens, imports or adds
+(`ui/src/features/share/phoneLinks.ts`); a room's invitation
+waits for Join as on a PC, or says it needs a computer when it goes over the internet. Never a file or a path.
+
 | Link | What it opens |
 | --- | --- |
 | `legato://playlist/<code>` | A shared playlist (below), the same import dialog as a pasted one. |

@@ -47,7 +47,7 @@ when it throws as it starts, or when its runs go over a second three times. Ever
 
 Legato's name, logo and legal notices (`data-brand`) always show. Two frames after each change, the app looks at what
 lies over them: if the code covered them, all its changes are taken off, its next ones refused until it starts again,
-and the user is told.
+and the user is told. The mark a page shows while it loads is not watched: the page itself lands over it.
 
 ## The API
 

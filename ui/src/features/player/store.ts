@@ -28,10 +28,10 @@ import { ytPost, type YtUpdate } from './youtube'
 import { tr } from '../../shared/i18n/i18n'
 import { offline } from '../../shared/online'
 import { note, report } from '../../shared/diag'
-import { phoneApp } from '../../shared/platform'
+import { linuxApp, phoneApp } from '../../shared/platform'
 import type { PickWhy } from './pickWhy'
 import { usePickWhy } from './pickWhyStore'
-import { readStored, writeStored } from '../../shared/stored'
+import { readStored, removeStored, writeStored } from '../../shared/stored'
 
 /** via youtube = embed plays it, else Rust engine (local file, or Apple preview held in memory). */
 export interface NowPlaying {
@@ -390,7 +390,10 @@ function ramp(gain: (t: number) => number, ms: number, done?: () => void) {
 
 // Videos the embed refuses (they play from their watch page; kept between launches, newest 500), videos that can't
 // play at all here, and the other uploads still to try for the current track.
-const BLOCKED = 'embedBlocked'
+// Linux: the list kept before Dec 2026 mixed stalls with refusals, ids only, so it is dropped once: a video really refused
+// is found out again at its next play (the embed check, the player's error code).
+const BLOCKED = linuxApp ? 'embedRefused' : 'embedBlocked'
+if (linuxApp) removeStored('embedBlocked')
 const blocked = new Set(readStored<unknown[]>(BLOCKED, [], Array.isArray).filter((x): x is string => typeof x === 'string' && x.length === 11))
 function block(video: string) {
   blocked.delete(video)
@@ -398,6 +401,8 @@ function block(video: string) {
   writeStored(BLOCKED, [...blocked].slice(-500))
 }
 const unplayable = new Set<string>()
+// Linux: videos that never started, until the app closes: played again, they go straight to another upload.
+const stalled = new Set<string>()
 let others: { trackId: number; ids: string[] } | null = null
 // Songs skipped for failing since one last played (track ids): once they cover the queue, it stops.
 const failedRun = new Set<number>()
@@ -621,8 +626,10 @@ function watchForStuck(playId: number, wait = 6_000) {
       // Google limits this network: the video isn't to blame, and its watch page is Google's too.
       if (refusedPlay === playId) return tooMany()
       // A phone has no watch page to try it in, and its stalls (an app sent to the background as the video loads) look
-      // like this: blocked there, the song was skipped for good (Dec 2026 log). Another upload this time only.
-      if (!phoneApp) block(id)
+      // like this: blocked there, the song was skipped for good (Dec 2026 log). Another upload this time only. The same on
+      // Linux: WebKitGTK leaves some videos unstarted that the embed plays elsewhere (why: not known yet).
+      if (linuxApp) stalled.add(id)
+      else if (!phoneApp) block(id)
       return playOnWatchPage(id, 0, `stuck after a reload, ${ytState === undefined ? 'no state' : `state ${ytState}`}`)
     }
     void tryOtherUpload(id, tr('This video can’t play in apps'), 'the watch page never started')
@@ -706,6 +713,9 @@ async function tryOtherUpload(failed: string, why: string, cause: string) {
     holdForNewVideo()
     return usePlayer.setState((s) => (s.now ? { now: { ...s.now, youtubeId: next }, playId: s.playId + 1, positionMs: 0, playing: true } : {}))
   }
+  // Nothing else plays this song: its stalled video (the original too, when its replacement failed) is tried again next time.
+  stalled.delete(failed)
+  if (song.ids.youtube) stalled.delete(song.ids.youtube)
   skipFailed(song.id, why, cause)
 }
 
@@ -897,6 +907,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       get().applyVolume(true)
       // Refused by the embed before: its watch page at once.
       if (blocked.has(video) && !watching(video)) playOnWatchPage(video, start, 'already blocked')
+      else if (stalled.has(video)) playOnWatchPage(video, start, 'never started earlier')
       // Not known yet: oEmbed says whether its owner turned embedding off, for this one and the next ones (Rust caches
       // it a day), so the switch doesn't wait for the embed to fail. Late answer for a song gone: only remembered.
       const playId = get().playId
@@ -971,6 +982,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (!now) return
     // Stopped on a server that didn't answer: the engine holds nothing, so Play asks the server again.
     if (!playing && stalledOn === get().playId && now.via === 'server') return void get().playAt(get().index, 'server', { from: get().positionMs })
+    // Timed from this press, not from when it was loaded paused (a song restored at launch).
+    if (!playing) soundFrom = null
     set({ hold: false })
     const pause = () => {
       if (now.via === 'youtube') yt(playing ? 'pauseVideo' : 'playVideo')

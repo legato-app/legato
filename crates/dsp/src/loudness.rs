@@ -118,7 +118,7 @@ impl Integrated {
     pub fn result(&self) -> Loudness {
         let mean_over = |floor: f64| {
             let (sum, n) = self.blocks.iter().filter(|&&p| p > 0.0 && lufs(p) > floor).fold((0.0, 0usize), |(s, n), &p| (s + p, n + 1));
-            (n > 0).then(|| sum / n as f64)
+            (n > 0).then_some(sum / n as f64)
         };
         let lufs = mean_over(ABSOLUTE_GATE).and_then(|all| mean_over(ABSOLUTE_GATE.max(lufs(all) - RELATIVE_GATE))).map(|p| lufs(p) as f32);
         Loudness { lufs, peak: self.peak }

@@ -158,6 +158,9 @@ Songs started in the last 24 h (play stats) come after all the others, spread th
   request back to YouTube's code). Before (2026-12-16), a refusal on Linux was the stuck embed at state -1 with no code: the video is loaded again once, at
   once; refused again, playback stops with one message. Nothing is blocked or searched and no watch page: the video
   isn't to blame, and the watch page is Google's too. The clock waits for a new song's first report (`Progress.tsx`).
+- Linux (2026-12-24): a video still unstarted (-1, no error code) after its second load goes to another upload, at
+  once when played again until the app closes; it is no refusal to remember. The list kept before mixed the two, so Linux starts a new one
+  (`embedRefused`). Why WebKitGTK leaves some videos at -1 is not known.
 - The stuck check arms when the video is set, not only when the play count moves: `playAt` counts the play before it
   sets what plays, so the first YouTube song of a session (or after a file) was never watched (2026-10-30).
 - Now Playing Auto mode: frames `1.jpg` / `2.jpg` / `3.jpg` (25 / 50 / 75 %) compared at 32×24 (`still.ts`); nearly the

@@ -7,11 +7,13 @@ import { phoneApp } from '../../shared/platform'
 import { Button } from '../../shared/ui/Button'
 import { Led, RoundButton } from '../../shared/ui/controls'
 import { LinkBrand } from '../../shared/ui/SourceIcon'
-import { AddFolder, FIELD, FromPc, PhoneMusic } from '../add/AddView'
+import { AddFolder, FromPc, PhoneMusic } from '../add/AddView'
 import { Card } from '../add/Card'
 import { SpotifyConnect } from '../add/SpotifyConnect'
+import { openLink } from '../share/openLink'
 import { useGoogleAccounts } from '../sources/google'
 import { linkBrand, linkKind } from './firstRun'
+import { FIELD } from '../../shared/ui/Field'
 
 /** YouTube Music: Google's own sign-in page, then the playlists come in on their own. */
 function GoogleCard() {
@@ -44,11 +46,7 @@ function LinkCard({ onLeave }: { onLeave?: () => void }) {
           e.preventDefault()
           if (!kind) return
           onLeave?.()
-          const { importSpotify, importLink, addLink, searchFor } = useStore.getState()
-          if (kind === 'spotifySong') searchFor(link)
-          else if (kind === 'spotify') void importSpotify(link)
-          else if (kind === 'deezer' || kind === 'apple') void importLink(link, kind)
-          else void addLink(link)
+          openLink(link)
         }}
         className="mt-auto flex gap-2"
       >

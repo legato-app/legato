@@ -2,3 +2,6 @@
 [env]
 TS_RS_EXPORT_DIR = { value = "ui/src/shared/generated", relative = true }
 TS_RS_LARGE_INT = "number"
+# Android: what wry's build script adds to the WebView client it writes (generated/RustWebViewClient.kt). A dead page process:
+# MainActivity.pageGone.
+WRY_RUSTWEBVIEWCLIENT_CLASS_EXTENSION = "override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean = (view.context as? MainActivity)?.pageGone(detail.didCrash()) ?: false"
