@@ -12,7 +12,7 @@ export type SceneFit = { x: number; y: number; scale: number; hidden: boolean }
 export const WHOLE: SceneFit = { x: 0, y: 0, scale: 1, hidden: false }
 
 /** Under this size the device is too small to show: it waits for the text to leave. */
-const SMALLEST = 0.45
+const SMALLEST = 0.4
 /** The share of the hero's move by which the scene is whole again, and by which a hidden one shows. */
 const SETTLED = 0.35
 const SHOWN = 0.18

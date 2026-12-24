@@ -32,9 +32,9 @@ function onStage(device: Device, shares: number[], w: number, h: number): Point[
   return [0, 2, 4, 6].map((n) => [left + shares[n] * size.w * k, top + shares[n + 1] * size.h * k])
 }
 
-/** From a little over the monitor, where the record hangs, to the laptop's foot, in the wide view both PC films open on
+/** From the top of the record, over the monitor, to the laptop's foot, in the wide view both PC films open on
  *  (read off the poster). */
-const WIDE_VIEW = [0.14, 0.475, 0.88, 0.475, 0.88, 0.94, 0.14, 0.94]
+const WIDE_VIEW = [0.14, 0.41, 0.88, 0.41, 0.88, 0.94, 0.14, 0.94]
 
 /** What the hero's text must leave clear in the first frame: the phone's screen, or a PC's three devices (heroFit.ts). */
 export const devicesAtRest = (device: Device, w: number, h: number): Point[] => (device === 'phone' ? cornersAt(device, 0, w, h) : onStage(device, WIDE_VIEW, w, h))

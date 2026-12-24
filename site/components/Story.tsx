@@ -23,9 +23,8 @@ const DEVICE = { w: PHONE.w + 2 * RIM, h: PHONE.h + 2 * RIM }
 // The phone's stage: the chapter bar's height, the room between a chapter's text and the phone.
 const BAR = 44
 const GAP = 16
-// Between the hero's text or band and the scene's devices: the phone's body reaches past its screen, a PC's record hangs
-// over the monitor.
-const CLEAR = { phone: 20, pc: 32 }
+// Between the hero's text or band and the scene's devices (the phone's body reaches past its screen).
+const CLEAR = 20
 const PINNED = '(min-width: 1000px) and (prefers-reduced-motion: no-preference)'
 const POCKET = '(width < 1000px) and (prefers-reduced-motion: no-preference)'
 // Animations off: chapters stack, each with its picture (the phone's screen under 1000 px).
@@ -330,7 +329,7 @@ function useHeroFit(story: RefObject<HTMLElement | null>, device: Device | null)
     // Layout places, so the text's own entrance and exit don't count.
     const read = () => {
       const [w, h] = [panel.offsetWidth, panel.offsetHeight]
-      fit.set(fitBetween(devicesAtRest(device, w, h), w, text.offsetTop + text.offsetHeight + (device === 'phone' ? CLEAR.phone : CLEAR.pc), band.offsetTop - CLEAR.phone))
+      fit.set(fitBetween(devicesAtRest(device, w, h), w, text.offsetTop + text.offsetHeight + CLEAR, band.offsetTop - CLEAR))
     }
     read()
     // The text too: it reflows as its font arrives, the panel's size unchanged.

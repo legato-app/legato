@@ -46,11 +46,12 @@ function Drop({ label, button, className = '', children }: { label: string; butt
     }
   }, [])
   return (
-    <details ref={details} className={`relative ${className}`}>
+    // Tab out closes it. No new focus is a click (Safari focuses no link): the listener above has it.
+    <details ref={details} onBlur={({ currentTarget, relatedTarget }) => relatedTarget && !currentTarget.contains(relatedTarget) && currentTarget.removeAttribute('open')} className={`relative ${className}`}>
       <summary aria-label={label} title={label} className="flex h-9 min-w-9 cursor-pointer list-none items-center justify-center gap-1.5 rounded-full text-sm font-medium text-ink-2 transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
         {button}
       </summary>
-      <div className="absolute right-0 mt-3 max-h-[70vh] w-56 overflow-y-auto rounded-xl border border-line bg-bg p-1.5 shadow-lg">{children}</div>
+      <div className="absolute right-0 mt-3 max-h-[70vh] w-56 overflow-y-auto overscroll-contain rounded-xl border border-line bg-bg p-1.5 shadow-lg">{children}</div>
     </details>
   )
 }
