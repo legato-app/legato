@@ -1593,6 +1593,7 @@ const vi: Record<string, string> = {
   'End of song': 'Hết bài',
   'End of this song': 'Hết bài này',
   'Turn off the sleep timer': 'Tắt hẹn giờ tắt',
+  'Your queue was replaced': 'Hàng đợi của bạn đã được thay thế',
   'Save the queue as a playlist': 'Lưu hàng đợi thành danh sách phát',
   'Queue of {date}': 'Hàng đợi ngày {date}',
   'Date added': 'Ngày thêm',

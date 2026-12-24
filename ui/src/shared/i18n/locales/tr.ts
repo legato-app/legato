@@ -1593,6 +1593,7 @@ const tr: Record<string, string> = {
   'End of song': 'Şarkının sonu',
   'End of this song': 'Bu şarkının sonunda',
   'Turn off the sleep timer': 'Uyku zamanlayıcısını kapat',
+  'Your queue was replaced': 'Sıran değiştirildi',
   'Save the queue as a playlist': 'Sırayı çalma listesi olarak kaydet',
   'Queue of {date}': 'Sıra: {date}',
   'Date added': 'Eklenme tarihi',

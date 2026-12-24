@@ -1593,6 +1593,7 @@ const pl: Record<string, string> = {
   'End of song': 'Koniec utworu',
   'End of this song': 'Na końcu tego utworu',
   'Turn off the sleep timer': 'Wyłącz wyłącznik czasowy',
+  'Your queue was replaced': 'Twoja kolejka została zastąpiona',
   'Save the queue as a playlist': 'Zapisz kolejkę jako playlistę',
   'Queue of {date}': 'Kolejka z {date}',
   'Date added': 'Data dodania',

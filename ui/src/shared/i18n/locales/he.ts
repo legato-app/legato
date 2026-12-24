@@ -1550,6 +1550,7 @@ const he: Record<string, string> = {
   'End of song': 'סוף השיר',
   'End of this song': 'סוף השיר הזה',
   'Turn off the sleep timer': 'כיבוי טיימר השינה',
+  'Your queue was replaced': 'התור שלכם הוחלף',
   'Save the queue as a playlist': 'שמירת התור כרשימת השמעה',
   'Queue of {date}': 'תור מ-{date}',
   'Date added': 'תאריך הוספה',

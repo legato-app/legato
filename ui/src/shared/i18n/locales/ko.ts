@@ -1593,6 +1593,7 @@ const ko: Record<string, string> = {
   'End of song': '곡이 끝나면',
   'End of this song': '이 곡이 끝나면',
   'Turn off the sleep timer': '수면 타이머 끄기',
+  'Your queue was replaced': '대기열이 바뀌었습니다',
   'Save the queue as a playlist': '대기열을 플레이리스트로 저장',
   'Queue of {date}': '{date} 대기열',
   'Date added': '추가한 날짜',

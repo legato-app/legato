@@ -1593,6 +1593,7 @@ const uk: Record<string, string> = {
   'End of song': 'Кінець пісні',
   'End of this song': 'Наприкінці цієї пісні',
   'Turn off the sleep timer': 'Вимкнути таймер сну',
+  'Your queue was replaced': 'Твою чергу замінено',
   'Save the queue as a playlist': 'Зберегти чергу як плейлист',
   'Queue of {date}': 'Черга від {date}',
   'Date added': 'Дата додавання',

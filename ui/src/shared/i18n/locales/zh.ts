@@ -1593,6 +1593,7 @@ const zh: Record<string, string> = {
   'End of song': '歌曲结束时',
   'End of this song': '这首歌结束时',
   'Turn off the sleep timer': '关闭睡眠定时器',
+  'Your queue was replaced': '你的队列已被替换',
   'Save the queue as a playlist': '将队列保存为歌单',
   'Queue of {date}': '{date} 的队列',
   'Date added': '添加日期',

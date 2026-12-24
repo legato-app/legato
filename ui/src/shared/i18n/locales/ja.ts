@@ -1593,6 +1593,7 @@ const ja: Record<string, string> = {
   'End of song': '曲の終わり',
   'End of this song': 'この曲の終わり',
   'Turn off the sleep timer': 'スリープタイマーをオフにする',
+  'Your queue was replaced': 'キューが置き換えられました',
   'Save the queue as a playlist': 'キューをプレイリストとして保存',
   'Queue of {date}': '{date}のキュー',
   'Date added': '追加日',

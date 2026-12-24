@@ -1593,6 +1593,7 @@ const id: Record<string, string> = {
   'End of song': 'Akhir lagu',
   'End of this song': 'Di akhir lagu ini',
   'Turn off the sleep timer': 'Matikan timer tidur',
+  'Your queue was replaced': 'Antreanmu diganti',
   'Save the queue as a playlist': 'Simpan antrean sebagai playlist',
   'Queue of {date}': 'Antrean {date}',
   'Date added': 'Tanggal ditambahkan',

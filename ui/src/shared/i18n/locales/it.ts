@@ -1593,6 +1593,7 @@ const it: Record<string, string> = {
   'End of song': 'Fine del brano',
   'End of this song': 'Alla fine di questo brano',
   'Turn off the sleep timer': 'Disattiva il timer di spegnimento',
+  'Your queue was replaced': 'La tua coda è stata sostituita',
   'Save the queue as a playlist': 'Salva la coda come playlist',
   'Queue of {date}': 'Coda del {date}',
   'Date added': 'Data di aggiunta',

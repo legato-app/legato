@@ -1593,6 +1593,7 @@ const de: Record<string, string> = {
   'End of song': 'Ende des Songs',
   'End of this song': 'Am Ende dieses Songs',
   'Turn off the sleep timer': 'Sleep-Timer ausschalten',
+  'Your queue was replaced': 'Deine Warteschlange wurde ersetzt',
   'Save the queue as a playlist': 'Warteschlange als Playlist speichern',
   'Queue of {date}': 'Warteschlange vom {date}',
   'Date added': 'Hinzugefügt am',

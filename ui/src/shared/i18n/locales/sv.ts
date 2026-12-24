@@ -1593,6 +1593,7 @@ const sv: Record<string, string> = {
   'End of song': 'Slutet av låten',
   'End of this song': 'I slutet av den här låten',
   'Turn off the sleep timer': 'Stäng av insomningstimern',
+  'Your queue was replaced': 'Din kö har ersatts',
   'Save the queue as a playlist': 'Spara kön som en spellista',
   'Queue of {date}': 'Kö från {date}',
   'Date added': 'Tillagd den',

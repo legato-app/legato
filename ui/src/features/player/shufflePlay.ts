@@ -1,9 +1,8 @@
 import type { LibraryTrack } from '../../shared/api'
-import { usePlayer } from './store'
+import { canPlay, usePlayer } from './store'
 
-/** Plays these songs shuffled, from a random one. */
+/** Plays these songs shuffled, from a random one that can play. */
 export function shufflePlay(tracks: LibraryTrack[]) {
-  if (!tracks.length) return
-  usePlayer.setState({ shuffle: true })
-  usePlayer.getState().playTracks(tracks, Math.floor(Math.random() * tracks.length))
+  const playable = tracks.flatMap((track, index) => (canPlay(track) ? [index] : []))
+  usePlayer.getState().playTracks(tracks, playable[Math.floor(Math.random() * playable.length)] ?? 0, undefined, true)
 }
