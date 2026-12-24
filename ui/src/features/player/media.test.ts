@@ -26,13 +26,10 @@ describe('phone cover', () => {
 })
 
 describe('media keys', () => {
-  it('play and pause only act when they change state', () => {
+  it('play only acts when it changes something', () => {
     expect(keyAction('play', false)).toBe('toggle')
     expect(keyAction('play', true)).toBeNull()
-    expect(keyAction('pause', true)).toBe('toggle')
-    expect(keyAction('pause', false)).toBeNull()
     expect(keyAction('like', false)).toBe('like')
-    expect(keyAction('stop', true)).toBe('toggle')
   })
 
   it('next, previous and the tray toggle always act', () => {

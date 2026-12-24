@@ -8,8 +8,9 @@ import { startMedia } from './media'
 import { onQueueEnd, onSongEnd, usePlayer } from './store'
 
 // What Rust is told (`media_update`): the page is suspended in the tray only once music is not wanted (background.rs).
+const media = vi.hoisted(() => ({ key: null as ((event: { payload: string }) => void) | null }))
 const api = vi.hoisted(() => ({ mediaUpdate: vi.fn(), findNow: vi.fn(), alternativeVideos: vi.fn(), diagLog: vi.fn() }))
-vi.mock('@tauri-apps/api/event', () => ({ listen: () => Promise.resolve(() => {}) }))
+vi.mock('@tauri-apps/api/event', () => ({ listen: (name: string, heard: (event: { payload: string }) => void) => (name === 'media-key' && (media.key = heard), Promise.resolve(() => {})) }))
 vi.mock('../../shared/api', async (real) => ({ ...(await real<object>()), api: new Proxy(api, { get: (calls, name) => calls[name as keyof typeof calls] ?? (() => Promise.reject(new Error('no Tauri here'))) }) }))
 
 const song = (id: number, ids: LibraryTrack['ids'] = { youtube: `video${id}` }): LibraryTrack => ({ id, added: 0, addedAt: null, title: `Song ${id}`, artist: 'Artist', album: null, durationMs: null, isrc: null, ids })
@@ -221,6 +222,67 @@ describe('music is not wanted', () => {
     similar(true)
     await wait()
     expect(player()).toMatchObject({ playing: false, index: 0 })
+  })
+
+  it('once Stop, or a pause key, is pressed while the next song or the network is awaited', async () => {
+    let answer: (found: boolean) => void = () => {}
+    api.findNow.mockReturnValue(new Promise<boolean>((done) => (answer = done)))
+    playing(song(2, {}))
+    player().onYoutube({ state: 0 })
+    expect(lastTold()).toBe(true)
+    media.key!({ payload: 'stop' })
+    expect(lastTold()).toBe(false)
+    const { playId } = player()
+    answer(true)
+    await wait()
+    expect(player()).toMatchObject({ playing: false, playId })
+  })
+
+  it('once the sleep timer ends while the network is awaited', () => {
+    playing()
+    vi.stubGlobal('navigator', { onLine: false })
+    player().onYoutube({ error: 5 })
+    expect(lastTold()).toBe(true)
+    player().sleep(180_000)
+    expect(lastTold()).toBe(false)
+    vi.stubGlobal('navigator', { onLine: true })
+    window.dispatchEvent(new Event('online'))
+    expect(player().playing).toBe(false)
+  })
+
+  it('once played, then paused, on the video itself after a lost network or a call', async () => {
+    playing()
+    vi.stubGlobal('navigator', { onLine: false })
+    player().onYoutube({ state: 3, time: 61 })
+    await wait(6_000)
+    // Past the moment a late "playing" is paused again (PAUSE_HOLD_MS).
+    await wait(6_000)
+    player().onYoutube({ state: 1, time: 61 })
+    player().onYoutube({ state: 2, time: 62 })
+    expect(lastTold()).toBe(false)
+
+    playing()
+    player().toggle()
+    usePlayer.setState((s) => ({ callId: s.playId }))
+    await wait(6_000)
+    player().onYoutube({ state: 1, time: 61 })
+    player().onYoutube({ state: 2, time: 62 })
+    expect(lastTold()).toBe(false)
+  })
+
+  it('once the ask that follows a song not found is called off', async () => {
+    let similar: (added: boolean) => void = () => {}
+    onQueueEnd(() => new Promise<boolean>((done) => (similar = done)))
+    api.findNow.mockResolvedValue(false)
+    playing(song(2, {}))
+    player().onYoutube({ state: 0 })
+    await wait()
+    expect(lastTold()).toBe(true)
+    player().pauseNow()
+    player().enqueue([song(3)], false)
+    similar(true)
+    await wait()
+    expect(player()).toMatchObject({ playing: false, now: { youtubeId: 'video1' } })
   })
 
   it('once the network came back to a song paused by hand meanwhile', () => {

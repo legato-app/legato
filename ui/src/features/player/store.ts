@@ -1009,7 +1009,10 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   setPlaying(on) {
-    if (get().playing !== on) get().toggle()
+    const { playing, awaitedId, playId } = get()
+    if (playing !== on) get().toggle()
+    // Stopped by hand while music is on its way (the next song looked up, the network): it doesn't start by itself.
+    else if (!on && awaitedId === playId) get().pauseNow()
   },
 
   pauseNow() {
@@ -1029,8 +1032,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   sleep(ms) {
-    const { now, playing } = get()
-    if (!now || !playing) return
+    // Silent, but music may be on its way (the network, the next song, a call to end): called off.
+    if (!get().playing) return get().pauseNow()
     ramp((t) => (1 - t) ** 2, ms, () => get().pauseNow())
   },
 
@@ -1094,12 +1097,16 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (queueEnd && !again && !sampling()) {
       asking = true
       if (auto) set({ awaitedId: get().playId })
-      const done = () => void (asking = false)
+      const mine = seq
+      // Called off (pauseNow) or something else played meanwhile, or paused by hand: the songs wait in Up next.
+      const calledOff = () => {
+        asking = false
+        return mine !== seq || (auto && get().awaitedId === -1 && !get().playing)
+      }
       return void queueEnd().then(
         (added) => {
-          done()
-          // Called off meanwhile (pauseNow): the songs wait in Up next.
-          if (!added || (auto && get().awaitedId === -1 && !get().playing)) return stopped()
+          if (calledOff()) return
+          if (!added) return stopped()
           again = true
           try {
             get().step(1, auto)
@@ -1107,7 +1114,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
             again = false
           }
         },
-        () => (done(), stopped()),
+        () => void (calledOff() || stopped()),
       )
     }
     stopped()
@@ -1193,6 +1200,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       // Only a video that plays, pauses or ends says so: one that loads (-1, 3, 5) is still asked to play, and the last
       // one's "paused", sent as the new one loads, is not its own.
       ...((u.state === 0 || u.state === 1 || (u.state === 2 && !ytFresh)) && { playing: u.state === 1 }),
+      // Played on the video itself: nothing is waited for any more, a pause there is a pause.
+      ...(u.state === 1 && !get().playing && { awaitedId: -1, callId: -1 }),
       ...(u.time !== undefined && { positionMs: u.time * 1000 }),
       ...((u.duration || cut) && { durationMs: songMs }),
     })

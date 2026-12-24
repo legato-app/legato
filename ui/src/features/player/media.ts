@@ -18,8 +18,8 @@ export function mediaNow(now: NowPlaying | undefined, playing: boolean, track?: 
 
 /**
  * The user expects music, whether or not there is sound at this instant: asked to play (a video still loading
- * included), more on its way by itself, a call to end, a listening room's next song, or a speaker that follows the queue from here. The
- * page is what starts the next song, so the tray never suspends it then.
+ * included), more on its way by itself, a call to end, a listening room's next song, or a speaker that follows the queue
+ * from here. The page is what starts the next song, so the tray never suspends it then.
  */
 export function musicWanted(): boolean {
   const { playing, awaitedId, callId, playId } = usePlayer.getState()
@@ -40,15 +40,13 @@ function waitsFor(): string | null {
 /** Media keys and panel buttons; toggle comes from the tray menu. */
 export type MediaKey = 'play' | 'pause' | 'toggle' | 'next' | 'previous' | 'stop' | 'like'
 
-/** Media key → store action. Play / pause only act when they change something. */
-export function keyAction(key: MediaKey, playing: boolean): 'toggle' | 'next' | 'prev' | 'like' | null {
+/** Media key → store action. Play only acts when it changes something. */
+export function keyAction(key: Exclude<MediaKey, 'pause' | 'stop'>, playing: boolean): 'toggle' | 'next' | 'prev' | 'like' | null {
   if (key === 'like') return 'like'
   if (key === 'next') return 'next'
   if (key === 'previous') return 'prev'
   if (key === 'toggle') return 'toggle'
-  if (key === 'play') return playing ? null : 'toggle'
-  // pause, stop: our player has no stop, pausing keeps the queue.
-  return playing ? 'toggle' : null
+  return playing ? null : 'toggle'
 }
 
 /** Last pushed state, to decide whether position changed beyond normal playback. */
@@ -233,10 +231,13 @@ export function startMedia(): () => void {
     } else if (action === 'toggle') p.toggle()
     else if (action) p.step(action === 'next' ? 1 : -1)
   }
-  const offKey = listen<MediaKey>('media-key', ({ payload }) => {
+  const press = (key: MediaKey) => {
     const p = usePlayer.getState()
-    run(keyAction(payload, p.playing))
-  })
+    // Our player has no stop: pausing keeps the queue. Also calls off music on its way.
+    if (key === 'pause' || key === 'stop') p.setPlaying(false)
+    else run(keyAction(key, p.playing))
+  }
+  const offKey = listen<MediaKey>('media-key', ({ payload }) => press(payload))
   const offSeek = listen<number>('media-seek', ({ payload }) => {
     if (usePlayer.getState().now) usePlayer.getState().seek(payload)
   })
@@ -259,7 +260,7 @@ export function startMedia(): () => void {
         // A row of the queue widget: only a song still at that place.
         if (p.list[b.play] && !sampling()) void p.playAt(b.play)
       } else {
-        run(keyAction(b.key, p.playing))
+        press(b.key)
       }
     }
     push()
