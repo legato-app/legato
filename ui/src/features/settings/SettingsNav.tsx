@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, type KeyboardEvent as KeyPress, type React
 import { leaveLibrary } from '../../app/places'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
-import { useCodeClasses } from '../../app/themeCodeOutput'
 import { useDesktopSupport } from '../../shared/desktopSupport'
 import { tr } from '../../shared/i18n/i18n'
 import { isCutSection } from '../../shared/liteCuts'
@@ -99,14 +98,14 @@ export function SettingsSections({ row = false }: { row?: boolean }) {
   )
 }
 
-/** Settings' own column, in the sidebar's place and at its width: the way back to the music, the search, the sections. */
+/** Settings' own column, in the sidebar's place and at its width: the way back to the music, the search, the sections. A surface
+ *  of its own: a theme that hides or squeezes the sidebar (CSS, class names) must not take them away. */
 export function SettingsNav({ fixedWidth }: { fixedWidth?: number }) {
   const saved = useSettings((s) => s.settings.sidebarWidth)
-  const codeClasses = useCodeClasses('sidebar')
   // The library open wide stood in for the page: opening Settings closes it, as any page does (Sidebar, away here).
   useEffect(() => void leaveLibrary(), [])
   return (
-    <aside data-surface="sidebar" aria-label={tr('Settings')} style={{ width: fixedWidth ?? saved }} className={`flex shrink-0 flex-col scroll-quiet overflow-y-auto rounded-lg bg-panel p-3 [@media(max-height:700px)]:py-2 ${codeClasses}`}>
+    <aside data-surface="settings" aria-label={tr('Settings')} style={{ width: fixedWidth ?? saved }} className="flex shrink-0 flex-col scroll-quiet overflow-y-auto rounded-lg bg-panel p-3 [@media(max-height:700px)]:py-2">
       <div className="flex shrink-0 items-center gap-1.5 pb-3 [@media(max-height:700px)]:pb-2">
         <RoundButton label={tr('Back to your music')} kind="plain" size="sm" className="nudge-l" onClick={leaveSettings}>
           <CaretLeft size={16} weight="bold" />
