@@ -127,6 +127,13 @@ export async function resumeSession(enabled: boolean, start: Start = 'launch') {
   usePlayer.getState().resume(queue)
 }
 
+/** Resume asked for (the phone's icon shortcut): what is loaded plays on, else the last queue, whatever the settings. */
+export async function playLastSession() {
+  if (usePlayer.getState().now) return usePlayer.getState().setPlaying(true)
+  const queue = restore(await api.loadSession().catch(() => null), useStore.getState().tracks)?.queue
+  if (queue) usePlayer.getState().resume({ ...queue, paused: false })
+}
+
 // Update installing: its session is final. The ended song's last statuses must not overwrite it (came back paused at
 // the old song's end, 2026-10-26).
 let frozen = false

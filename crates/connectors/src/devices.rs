@@ -3,7 +3,7 @@
 //! Presence over mDNS (`_legato._tcp`). Kinds and rules: `music_core::devices`; shell: `src-tauri` `devices.rs`.
 
 use crate::nearby::{read_frame_max, write_frame};
-use anyhow::{Result, anyhow, bail, ensure};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce};
 use mdns_sd::{ServiceDaemon, ServiceEvent, ServiceInfo};
@@ -100,6 +100,13 @@ impl std::error::Error for Refused {}
 fn answered<T>(step: std::result::Result<Result<T>, Elapsed>) -> Result<T> {
     const STOPPED: &str = "The other device stopped answering";
     step.map_err(|_| anyhow!(STOPPED))?.map_err(|e| if e.is::<std::io::Error>() { e.context(STOPPED) } else { e })
+}
+
+/// A connection opened, or `Unreachable`: refused, no route, no answer in time are one thing to the user (the system's
+/// own words stay as the cause).
+pub(crate) fn reached(step: std::result::Result<std::io::Result<TcpStream>, Elapsed>) -> Result<TcpStream> {
+    const UNREACHABLE: &str = "Unreachable";
+    step.map_err(|_| anyhow!(UNREACHABLE))?.context(UNREACHABLE)
 }
 
 /// A sealed session: one key, a counter nonce per direction.
@@ -207,7 +214,7 @@ fn sync_id(a: &str, b: &str) -> Vec<u8> {
 }
 
 fn checked(raw: &[u8]) -> Result<Intro> {
-    let intro: Intro = serde_json::from_slice(raw)?;
+    let intro: Intro = serde_json::from_slice(raw).context("Bad intro")?;
     let card = intro.card.checked().ok_or_else(|| anyhow!("Bad intro"))?;
     Ok(Intro { card, ..intro })
 }
@@ -285,7 +292,7 @@ impl Incoming {
 }
 
 async fn open(addr: SocketAddr, hello: Hello) -> Result<TcpStream> {
-    greet(timeout(STEP, TcpStream::connect(addr)).await.map_err(|_| anyhow!("Unreachable"))??, hello).await
+    greet(reached(timeout(STEP, TcpStream::connect(addr)).await)?, hello).await
 }
 
 /// Says `hello` on a connection made by the caller (the file sync binds and limits its own socket) and reads the answer.
@@ -384,8 +391,8 @@ fn instance(id: &str) -> String {
 impl Presence {
     /// Starts hearing the others: read with `recv_async`, each through `event`.
     pub fn start() -> Result<(Presence, mdns_sd::Receiver<ServiceEvent>)> {
-        let daemon = ServiceDaemon::new()?;
-        let events = daemon.browse(SERVICE)?;
+        let daemon = ServiceDaemon::new().context("Can't use the local network")?;
+        let events = daemon.browse(SERVICE).context("Can't use the local network")?;
         Ok((Presence { daemon }, events))
     }
 
@@ -497,6 +504,14 @@ mod tests {
         let p = pair(&[addr], "042917", &intro(B, "Phone", true)).await.unwrap();
         server.await.unwrap();
         assert_eq!(p.session.swap(b"phone snapshot").await.unwrap_err().to_string(), "The other device stopped answering", "gone before its snapshot");
+    }
+
+    #[tokio::test]
+    async fn a_port_nobody_listens_on_is_unreachable_in_words() {
+        // Bound, then let go: the system refuses the connection.
+        let addr = TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap();
+        let e = pair(&[addr], "042917", &intro(B, "Phone", true)).await.err().unwrap();
+        assert_eq!(e.to_string(), "Unreachable");
     }
 
     #[tokio::test]

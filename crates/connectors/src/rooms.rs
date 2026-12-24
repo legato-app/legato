@@ -3,7 +3,7 @@
 //! frames both ways, each length checked before it is read. Presence over mDNS (`_legatoroom._tcp`). Messages and rules: `music_core::rooms`; shell: `src-tauri` `rooms.rs`.
 
 use crate::nearby::{read_frame_max, write_frame};
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce};
 use mdns_sd::{ServiceDaemon, ServiceEvent, ServiceInfo};
@@ -456,21 +456,23 @@ impl Drop for Link {
 
 /// `silent`: the host heard of (ticks every 5 s) at least this often, else gone (asleep, off the network).
 async fn join_at(addr: SocketAddr, code: &str, name: &str, silent: Duration) -> Result<Joined> {
-    let s = timeout(STEP, TcpStream::connect(addr)).await.map_err(|_| anyhow!("Unreachable"))??;
+    let s = crate::devices::reached(timeout(STEP, TcpStream::connect(addr)).await)?;
     join_over(s, code, name, silent).await
 }
 
 /// Joins the room at the other end of `s` (TCP, or a data channel over the internet).
 pub async fn join_over(mut s: impl Stream, code: &str, name: &str, silent: Duration) -> Result<Joined> {
-    write_frame(&mut s, &serde_json::to_vec(&Opening { v: rm::VERSION })?).await?;
-    match timeout(STEP, s.read_u8()).await.map_err(|_| anyhow!("No answer"))?? {
+    // Silent, or the connection gone: one thing to the user (the system's own words stay as the cause).
+    const SILENT_ROOM: &str = "No answer";
+    write_frame(&mut s, &serde_json::to_vec(&Opening { v: rm::VERSION })?).await.context(SILENT_ROOM)?;
+    match timeout(STEP, s.read_u8()).await.context(SILENT_ROOM)?.context(SILENT_ROOM)? {
         GO => {}
         FULL => return Err(Full.into()),
         OLD => bail!("This room runs another version of Legato"),
         SHUT => return Err(Shut.into()),
         _ => bail!("Not a room"),
     }
-    let key = timeout(STEP, spake(&mut s, code)).await.map_err(|_| anyhow!("No answer"))??;
+    let key = timeout(STEP, spake(&mut s, code)).await.context(SILENT_ROOM)?.context(SILENT_ROOM)?;
     let (mut opener, mut seal) = halves(s, &key, false)?;
     seal.send(&rm::encode(&ToHost::Hello { name: name.to_string() }).ok_or_else(|| anyhow!("Name too long"))?).await?;
     // Closed or unopened: the host couldn't read the hello, the code was wrong.
@@ -737,6 +739,16 @@ mod tests {
         // Its first tick in 5 s: watched every 300 ms, it went (asleep, off the network).
         let mut a = join_at(addr, CODE, "Phone", Duration::from_millis(300)).await.unwrap();
         assert!(timeout(Duration::from_secs(3), a.messages.recv()).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn a_room_gone_before_it_answers_is_said_in_words() {
+        let (mine, mut theirs) = tokio::io::duplex(1024);
+        // Its opening read, then gone.
+        let host = tokio::spawn(async move { read_frame_max(&mut theirs, OPENING_MAX).await.map(|_| ()) });
+        let e = join_over(mine, CODE, "Phone", Duration::from_secs(20)).await.err().unwrap();
+        assert_eq!(e.to_string(), "No answer");
+        host.await.unwrap().unwrap();
     }
 
     #[tokio::test]
