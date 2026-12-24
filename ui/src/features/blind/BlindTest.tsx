@@ -115,8 +115,8 @@ export function BlindTest() {
         </>
       ) : (
         <>
-          <div className="flex items-center gap-3">
-            <p className="text-sm text-ink-3">{trn(game.length, 'Round {r} of {n} song', 'Round {r} of {n} songs', { r: round + 1 })}</p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <p className="text-sm text-ink-3 phone:w-full phone:text-center">{trn(game.length, 'Round {r} of {n} song', 'Round {r} of {n} songs', { r: round + 1 })}</p>
             <select
               aria-label={tr('Players')}
               value={players}
