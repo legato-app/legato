@@ -31,7 +31,7 @@ describe('Remove from this playlist', () => {
   })
 
   it('finds every row holding the chosen songs', () => {
-    expect(rowsHolding([7, 8, 7, 9], [7, 9])).toEqual([0, 2, 3])
+    expect(rowsHolding([7, 8, 7, 9], [7, 9])).toEqual([[0, 7], [2, 7], [3, 9]])
     expect(rowsHolding([7], [])).toEqual([])
   })
 })

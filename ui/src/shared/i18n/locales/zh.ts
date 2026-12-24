@@ -381,7 +381,6 @@ const zh: Record<string, string> = {
   'Add anyway': '仍然添加',
   'Added to {name}: {songs}': '已添加到 {name}：{songs}',
   'Removed from {name}: {songs}': '已从 {name} 移除：{songs}',
-  'a song': '一首歌',
   // Track table
   'Sources': '来源',
   'Duration': '时长',
@@ -1594,6 +1593,7 @@ const zh: Record<string, string> = {
   'End of song': '歌曲结束时',
   'End of this song': '这首歌结束时',
   'Turn off the sleep timer': '关闭睡眠定时器',
+  'Your queue was replaced': '你的队列已被替换',
   'Save the queue as a playlist': '将队列保存为歌单',
   'Queue of {date}': '{date} 的队列',
   'Date added': '添加日期',
@@ -2561,6 +2561,7 @@ const zh: Record<string, string> = {
   'The translation service has had enough for today: try again later': '翻译服务今天的额度已用完：请稍后再试',
   'The translation service refused this text': '翻译服务拒绝了这段文字',
   'The translation came back misshapen: try again': '翻译返回的内容不完整：请重试',
+  'This playlist has just changed: nothing was removed, try again': '此歌单刚刚发生变化：未移除任何内容，请重试',
   'Cast to speakers…': '投放到音箱…',
   'Playing on {name}': '正在 {name} 上播放',
   'Stop casting': '停止投放',

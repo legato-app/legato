@@ -381,7 +381,6 @@ const hi: Record<string, string> = {
   'Add anyway': 'फिर भी जोड़ें',
   'Added to {name}: {songs}': '{name} में जोड़ा गया: {songs}',
   'Removed from {name}: {songs}': '{name} से हटाया गया: {songs}',
-  'a song': 'एक गाना',
   // Track table
   'Sources': 'सोर्स',
   'Duration': 'अवधि',
@@ -1594,6 +1593,7 @@ const hi: Record<string, string> = {
   'End of song': 'गाने के अंत में',
   'End of this song': 'इस गाने के अंत में',
   'Turn off the sleep timer': 'स्लीप टाइमर बंद करें',
+  'Your queue was replaced': 'आपकी कतार बदल दी गई',
   'Save the queue as a playlist': 'कतार को प्लेलिस्ट के रूप में सेव करें',
   'Queue of {date}': '{date} की कतार',
   'Date added': 'जोड़ने की तारीख',
@@ -2561,6 +2561,7 @@ const hi: Record<string, string> = {
   'The translation service has had enough for today: try again later': 'अनुवाद सेवा आज के लिए सीमा पर पहुँच गई: बाद में फिर कोशिश करें',
   'The translation service refused this text': 'अनुवाद सेवा ने इस पाठ को अस्वीकार कर दिया',
   'The translation came back misshapen: try again': 'अनुवाद अधूरा लौटा: फिर कोशिश करें',
+  'This playlist has just changed: nothing was removed, try again': 'यह प्लेलिस्ट अभी-अभी बदली है: कुछ नहीं हटाया गया, फिर कोशिश करें',
   'Cast to speakers…': 'स्पीकर पर कास्ट करें…',
   'Playing on {name}': '{name} पर चल रहा है',
   'Stop casting': 'कास्ट बंद करें',

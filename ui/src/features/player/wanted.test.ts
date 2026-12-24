@@ -14,6 +14,11 @@ vi.mock('@tauri-apps/api/event', () => ({ listen: (name: string, heard: (event: 
 vi.mock('../../shared/api', async (real) => ({ ...(await real<object>()), api: new Proxy(api, { get: (calls, name) => calls[name as keyof typeof calls] ?? (() => Promise.reject(new Error('no Tauri here'))) }) }))
 
 const song = (id: number, ids: LibraryTrack['ids'] = { youtube: `video${id}` }): LibraryTrack => ({ id, added: 0, addedAt: null, title: `Song ${id}`, artist: 'Artist', album: null, durationMs: null, isrc: null, ids })
+/** A song to look up on YouTube: another id each time, what was looked up is remembered for the session. */
+let lastId = 100
+const unfound = () => song(++lastId, {})
+/** The lookup's answer gives the row its video. */
+const foundThen = (t: LibraryTrack) => useStore.setState({ refreshChanged: () => Promise.resolve(useStore.setState({ tracks: [{ ...t, ids: { youtube: 'found' } }] })) })
 const told = () => api.mediaUpdate.mock.calls.map(([, , , wanted]) => wanted as boolean)
 const lastTold = () => told().at(-1)
 const player = () => usePlayer.getState()
@@ -26,7 +31,7 @@ beforeEach(() => {
   vi.stubGlobal('navigator', { onLine: true })
   for (const call of Object.values(api)) call.mockReset().mockResolvedValue(undefined)
   api.alternativeVideos.mockResolvedValue([])
-  useStore.setState({ notify: vi.fn(() => 0), dismissToast: vi.fn(), refresh: vi.fn(() => Promise.resolve()), tracks: [], notFound: [] })
+  useStore.setState({ notify: vi.fn(() => 0), dismissToast: vi.fn(), refreshChanged: vi.fn(() => Promise.resolve()), tracks: [], notFound: [] })
   usePlayer.setState({ repeat: 'off', shuffle: false, fade: NO_FADE })
   stop = startMedia()
 })
@@ -89,7 +94,7 @@ describe('music is wanted', () => {
   it('while the next song is looked up, and while similar songs are asked for', async () => {
     let answer: (found: boolean) => void = () => {}
     api.findNow.mockReturnValue(new Promise<boolean>((done) => (answer = done)))
-    playing(song(2, {}))
+    playing(unfound())
     player().onYoutube({ state: 0 })
     player().onYoutube({ state: 2 })
     expect(lastTold()).toBe(true)
@@ -101,6 +106,24 @@ describe('music is wanted', () => {
     similar(false)
     await wait()
     expect(lastTold()).toBe(false)
+  })
+
+  it('in the tray, the queue over and similar songs still asked for: they play once they come', async () => {
+    let similar: () => void = () => {}
+    onQueueEnd(() => new Promise<void>((done) => (similar = done)))
+    playing()
+    player().step(1)
+    player().onYoutube({ state: 1, time: 0 })
+    player().onYoutube({ state: 0 })
+    player().onYoutube({ state: 2 })
+    // Under a minute: the log says a longer wait once, for the test below.
+    await wait(50_000)
+    expect(lastTold()).toBe(true)
+    player().enqueue([song(3)], false, false)
+    similar()
+    await wait()
+    expect(player()).toMatchObject({ playing: true, now: { youtubeId: 'video3' } })
+    expect(lastTold()).toBe(true)
   })
 
   it('mid-song, though the player then says an error: it starts again with the network', async () => {
@@ -157,11 +180,11 @@ it('the last video’s “paused”, said as the next one loads, does not stop t
 
 it('a long wait is said in the log, once, with what it waits for', async () => {
   const waits = () => api.diagLog.mock.calls.map(([, , message]) => message as string).filter((message) => message.includes('waited'))
-  playing(song(2, {}))
+  // Looked up and never answered: no video is loading.
+  api.findNow.mockReturnValue(new Promise(() => {}))
+  playing(unfound())
   await wait(60_000)
   expect(waits()).toEqual([])
-  // Looked up and never answered, or found yet with nothing to play: no video is loading.
-  api.findNow.mockReturnValue(new Promise(() => {}))
   player().onYoutube({ state: 0 })
   await wait(59_000)
   expect(waits()).toEqual([])
@@ -210,7 +233,9 @@ describe('music is not wanted', () => {
   it('once a lookup, or the ask for similar songs, was called off (headphones unplugged): the late answer plays nothing', async () => {
     let answer: (found: boolean) => void = () => {}
     api.findNow.mockReturnValue(new Promise<boolean>((done) => (answer = done)))
-    playing(song(2, {}))
+    const next = unfound()
+    foundThen(next)
+    playing(next)
     player().onYoutube({ state: 0 })
     player().pauseNow()
     expect(lastTold()).toBe(false)
@@ -235,7 +260,9 @@ describe('music is not wanted', () => {
   it('once Stop, or a pause key, is pressed while the next song or the network is awaited', async () => {
     let answer: (found: boolean) => void = () => {}
     api.findNow.mockReturnValue(new Promise<boolean>((done) => (answer = done)))
-    playing(song(2, {}))
+    const next = unfound()
+    foundThen(next)
+    playing(next)
     player().onYoutube({ state: 0 })
     expect(lastTold()).toBe(true)
     media.key!({ payload: 'stop' })
@@ -244,6 +271,9 @@ describe('music is not wanted', () => {
     answer(true)
     await wait()
     expect(player()).toMatchObject({ playing: false, playId })
+    // The shortcut also goes back to the song's start: a video that ended plays again when it is sent anywhere.
+    player().onYoutube({ state: 1, time: 0 })
+    expect(player().playing).toBe(false)
   })
 
   it('once the sleep timer ends while the network is awaited', () => {
@@ -278,11 +308,52 @@ describe('music is not wanted', () => {
     expect(lastTold()).toBe(false)
   })
 
+  it.each([
+    ['the queue over', song(2)],
+    ['the last song not found', unfound()],
+  ])('once paused by hand while similar songs are asked for, %s: they wait in Up next', async (_when, last) => {
+    let similar: () => void = () => {}
+    onQueueEnd(() => new Promise<void>((done) => (similar = done)))
+    api.findNow.mockResolvedValue(false)
+    playing(last)
+    if (last.ids.youtube) {
+      player().step(1)
+      player().onYoutube({ state: 1, time: 0 })
+    }
+    player().onYoutube({ state: 0 })
+    await wait()
+    expect(lastTold()).toBe(true)
+    // Play, then Pause: the song in the bar starts again, and is stopped.
+    player().toggle()
+    player().toggle()
+    expect(lastTold()).toBe(false)
+    player().enqueue([song(3)], false, false)
+    similar()
+    await wait()
+    expect(player().playing).toBe(false)
+    expect(player().list[player().index].id).toBe(player().now?.trackId)
+  })
+
+  it.each([
+    ['after', 0],
+    ['before', 1],
+  ])('once a lookup is called off, and the song looked up, %s the one in the bar, is not passed over', async (_place, first) => {
+    api.findNow.mockReturnValue(new Promise(() => {}))
+    const wanted = unfound()
+    const list = first ? [wanted, song(1)] : [song(1), wanted]
+    player().playTracks(list, first)
+    player().onYoutube({ state: 1, time: 60 })
+    void player().playAt(1 - first)
+    expect(player().index).toBe(1 - first)
+    player().pauseNow()
+    expect(player()).toMatchObject({ index: first, now: { trackId: 1 } })
+  })
+
   it('once the ask that follows a song not found is called off', async () => {
     let similar: (added: boolean) => void = () => {}
     onQueueEnd(() => new Promise<boolean>((done) => (similar = done)))
     api.findNow.mockResolvedValue(false)
-    playing(song(2, {}))
+    playing(unfound())
     player().onYoutube({ state: 0 })
     await wait()
     expect(lastTold()).toBe(true)

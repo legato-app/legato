@@ -8,7 +8,7 @@ import { endListen, onListenEnd, progress, session, SKIP_MS, startListen } from 
 import { albumGoesOn, demoGain, demoLength, fadeGain, NO_FADE, overlapDue, PICK_IN_S, type Fade } from './fade'
 import { sweetFade } from './sweet'
 import { endsOf } from './sweetData'
-import { insertAt, keepQueued, moveInOrder, nextIndex, playOrder, queued, tooLong, type Repeat } from './queue'
+import { fitsList, insertAt, keepQueued, madeByHand, moveAfter, moveInOrder, nextIndex, placeIn, playOrder, queued, tooLong, type Repeat } from './queue'
 import { moveToSlot } from '../../shared/order'
 import { offered } from '../../shared/liteCuts'
 import { keepParts, partIn, partOf, partRows } from './videoParts'
@@ -17,7 +17,8 @@ import { lowRated, type Variety } from './score'
 import { RECENT_S, shapedOrder, SHARP, shuffleWeight, smartOrder, steered } from './shuffle'
 import { primaryArtist } from '../library/filter'
 import { tasteFor, useTaste } from './taste'
-import { isNative, nativePath, SERVER_PATH, serverDown, toFind, vias, viaOfPath, type Via } from './sources'
+import { keptId } from './mergedSongs'
+import { isFull, isNative, nativePath, SERVER_PATH, serverDown, toFind, vias, viaOfPath, type Via } from './sources'
 import { sampling, useSample } from './sample'
 import { formatDuration } from '../../shared/format'
 import { endCut, isUndone, landed, rememberUndone, toSkip, useSponsor } from './sponsor'
@@ -60,6 +61,8 @@ interface PlayerState {
   order: number[]
   /** List indexes the user queued (Play next, Add to queue, dropped into Up next): Up next shows them first. */
   added: number[]
+  /** List indexes whose place the user made: moved there, or next after a song they removed. */
+  arranged: number[]
   /** What the queue was started from (the page it was played on), for Up next's "Then from …". */
   from?: string
   /** What `from` is (its icon in Now Playing) and, for a playlist, its id (its own cover). */
@@ -132,11 +135,12 @@ interface PlayerState {
   full: boolean
   setFull: (full: boolean) => void
   /** via = force a source for the first track (context menu "Play via"). */
-  playTracks: (list: LibraryTrack[], index: number, via?: Via) => void
+  /** `shuffle`: turned on or off with it, else left as it is. */
+  playTracks: (list: LibraryTrack[], index: number, via?: Via, shuffle?: boolean) => void
   /** next = right after the current track, else after the songs already queued (`mine` = false: similar songs, at the end). Nothing playing: plays them. */
   enqueue: (tracks: LibraryTrack[], next: boolean, mine?: boolean) => void
-  /** Drops list index `i` from the play order. */
-  dequeue: (i: number) => void
+  /** Drops songs (list indexes) from the play order, the current one aside. */
+  dequeue: (gone: number | readonly number[]) => void
   /** Up next, dragged: list index `i` goes where `j` is in the play order. */
   move: (i: number, j: number) => void
   /** Up next, dragged: list index `i` lands at play-order position `at`. */
@@ -148,7 +152,7 @@ interface PlayerState {
   /** Queue item `index` through `via` (default: best source). auto = previous one ended; from = start position, ms. */
   playAt: (index: number, via?: Via, opts?: { auto?: boolean; from?: number; hold?: boolean }) => Promise<void>
   /** Last session's queue, picked up where it stopped. */
-  resume: (s: { list: LibraryTrack[]; index: number; order: number[]; added?: number[]; shuffle: boolean; repeat: Repeat; positionMs: number; via?: Via; paused?: boolean; from?: string; fromKind?: FromKind; fromId?: number }) => void
+  resume: (s: { list: LibraryTrack[]; index: number; order: number[]; added?: number[]; arranged?: number[]; shuffle: boolean; repeat: Repeat; positionMs: number; via?: Via; paused?: boolean; from?: string; fromKind?: FromKind; fromId?: number }) => void
   /** Plays a song change on the current song: fade out, silence, fade in (curve editor's Try it). */
   previewFade: () => void
   /** Sends volume × fade to whatever plays. force = even if unchanged. */
@@ -180,14 +184,16 @@ export const sounding = ({ playing, playId, bufferingId }: Pick<PlayerState, 'pl
 const remoteIds = new Map<string, number>()
 
 /** Service track → queue item, not in the library (no history, no playlists). */
-let queueEnd: (() => Promise<boolean>) | null = null
-/** Called when Up next runs out by itself; true = songs were added, playback goes on. */
-export const onQueueEnd = (fn: () => Promise<boolean>) => void (queueEnd = fn)
+let queueEnd: (() => Promise<unknown>) | null = null
+/** Called when Up next runs out; the songs it added, if any, play once it is done. */
+export const onQueueEnd = (fn: () => Promise<unknown>) => void (queueEnd = fn)
 /** Called after the user turned Shuffle on or off, with the play order from before (shuffleRedraw.ts). */
 let shuffleToggled: ((before: { order: number[]; index: number }) => void) | null = null
-export const onShuffleToggle = (fn: (before: { order: number[]; index: number }) => void) => void (shuffleToggled = fn)
-/** A run-out's ask in flight; the step right after its answer (that one never asks again). */
-let asking = false
+/** The songs a redraw took out of the play order for its own: not removed by the user, they come back with Shuffle off. */
+let setAside: () => readonly number[] = () => []
+export const onShuffleToggle = (fn: (before: { order: number[]; index: number }) => void, aside: () => readonly number[]) => void ([shuffleToggled, setAside] = [fn, aside])
+/** A run-out's ask in flight (its `seq`: a song played since asks for itself); the step right after its answer (that one never asks again). */
+let asking = -1
 let again = false
 
 export function remoteTrack(t: Track): LibraryTrack {
@@ -221,7 +227,10 @@ let beforeNext: (() => boolean) | null = null
 export const onSongEnd = (f: (() => boolean) | null) => void (beforeNext = f)
 // Sleep timer, "end of this song": the next one doesn't start; f runs instead.
 let stopAtEnd: (() => void) | null = null
-export const stopAfterSong = (f: (() => void) | null) => void (stopAtEnd = f)
+export const stopAfterSong = (f: (() => void) | null) => {
+  stopAtEnd = f
+  endStaleRun()
+}
 
 // Listening room, as a listener (features/rooms): the songs, skips and seeks are the room's; `held` says so. The
 // room's own moves pass through `roomMove`.
@@ -255,13 +264,23 @@ function notFoundSet() {
   if (notFound !== nfOf) [nfOf, nfSet] = [notFound, new Set(notFound)]
   return nfSet
 }
-const findable = (t: LibraryTrack) => Date.now() >= findOff && toFind(t, notFoundSet())
+// Looked up this session with nothing to play in the end (not found, the video belongs to another song's row, its own row is
+// gone): not asked again and again.
+const foundNothing = new Set<string>()
+// By its name too: a song removed from the library gives its id to the next one added.
+const lookedUpAs = (t: LibraryTrack) => `${t.id} ${t.artist} ${t.title}`
+const findable = (t: LibraryTrack) => Date.now() >= findOff && toFind(t, notFoundSet()) && !foundNothing.has(lookedUpAs(t))
 /** Plays here, or will once its YouTube version is looked up (Against Liner 13). */
 export const canPlay = (t: LibraryTrack) => vias(t).length > 0 || findable(t)
 // The queue passes over it: nothing to play it with, or longer than Skip long songs (known lengths only).
 export const passOver = (t: LibraryTrack, longMin: number) => !canPlay(t) || tooLong(t.durationMs, longMin)
-// The library's row now: the queue's copy may predate a version found.
-const fresh = (t: LibraryTrack) => useStore.getState().tracks.find((x) => x.id === t.id) ?? t
+/** List index of what plays when the current song ends (`auto`), or on Next; null = nothing left. */
+export const nextUp = (p: Pick<PlayerState, 'list' | 'order' | 'index' | 'repeat' | 'skipLong'>, auto = true) => nextIndex(p.order, p.index, 1, p.repeat, auto, (j) => passOver(p.list[j], p.skipLong))
+// The library's row now: the queue's copy may predate a version found, or name a row folded into another since.
+const fresh = (t: LibraryTrack) => {
+  const { tracks } = useStore.getState()
+  return tracks.find((x) => x.id === t.id) ?? tracks.find((x) => x.id === keptId(t.id)) ?? t
+}
 // List index i, next after the current song, carries on its album: no fades between them. The sleep timer's last song
 // still fades out.
 const albumGoesOnAt = (p: PlayerState, i: number | null) => p.gaplessAlbums && !stopAtEnd && i === p.index + 1 && albumGoesOn(p.list[p.index], p.list[i])
@@ -271,7 +290,7 @@ const albumGoesOnAt = (p: PlayerState, i: number | null) => p.gaplessAlbums && !
  * fade out is due only: before it, the fade out doesn't touch the volume anyway.
  */
 export function songFade(p: PlayerState): Fade {
-  const next = () => nextIndex(p.order, p.index, 1, p.repeat, true, (j) => passOver(p.list[j], p.skipLong))
+  const next = () => nextUp(p)
   // Sweet fades: the fade out follows the pair's tempos, looked at in the last 15 s only (the longest a fade runs is 12).
   let fade = p.fade
   if (p.sweetFades && p.durationMs && p.positionMs >= p.durationMs - SWEET_WINDOW_MS) {
@@ -289,18 +308,42 @@ const fadeInFor = (p: PlayerState, t: LibraryTrack) => (p.sweetFades ? sweetFade
 
 // Engine status lags commands: until it reports one of these paths, statuses are stale. [] = ignore all.
 let expect: string[] | null = null
-// Bumped per playAt: a slow preview download must not override a later choice.
+// Bumped per playAt: a slow answer (a preview, a song looked up, similar songs) must not override a later choice.
 let seq = 0
+// The `seq` of a song being looked up (`lookUp`): it is what comes next, whatever the song still playing does.
+let lookingUp = -1
 
 const send = (cmd: PlayerCommand) => api.player(cmd).catch((e) => useStore.setState({ error: String(e) }))
 // Embed, or the watch page when the embed refused the video: same commands.
 const yt = (func: string, ...args: unknown[]) => (watching() ? sendWatch(func, args) : ytPost(frame, 'command', func, args))
 export const fileTitle = (path: string) => path.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, '')
 const previewPath = (t: LibraryTrack) => `apple:${t.ids.apple}`
-// Library local run in engine: drop files queued after current (dropped files keep theirs).
-const endRun = () => {
-  const now = usePlayer.getState().now
-  if (isNative(now?.via) && now?.trackId) void send({ type: 'truncate' })
+// The gapless run the engine was given: list indexes in play order, the one playing first. Empty: it holds none of the queue's songs.
+let run: number[] = []
+/** The local and server songs that follow `index` with nothing else between them. A radio station never ends: it stays alone (the
+ *  next one would only hold a second stream open). */
+function runFrom({ list, order, shuffle, repeat, skipLong }: PlayerState, index: number): number[] {
+  const live = (t: LibraryTrack) => !!t.ids.server?.startsWith('radio:')
+  const out = [index]
+  if (shuffle || repeat === 'one' || stopAtEnd || live(list[index])) return out
+  let [last] = localPaths([list[index]])
+  for (const i of order.slice(order.indexOf(index) + 1)) {
+    if (passOver(list[i], skipLong)) continue
+    const [path] = localPaths([list[i]])
+    // The same file twice in a row ends the run: its reports couldn't tell one play from the other.
+    if (!isNative(vias(list[i])[0]) || live(list[i]) || path === last) break
+    out.push(i)
+    last = path
+  }
+  return out
+}
+/** What comes next is the queue's to say: once it isn't what the engine holds, the engine keeps the song that plays and drops the
+ *  rest, and the store starts the next one. The only place that decides it, whatever changed (the subscription below). */
+function endStaleRun() {
+  if (run.length < 2) return
+  const p = usePlayer.getState()
+  if (run[0] === p.index && run[1] === nextUp(p) && !stopAtEnd) return
+  void send({ type: 'truncate' })
 }
 /**
  * Play order for `list` from `current`: smart shuffle's unless off. Shaped once the taste store has loaded (docs/recommendation.md ›
@@ -482,7 +525,7 @@ function cueNext() {
   const p = usePlayer.getState()
   if (!offered('crossfade') || cuedFor === p.playId || !p.now?.youtubeId || (p.tail && !p.tail.done)) return
   cuedFor = p.playId
-  const i = nextIndex(p.order, p.index, 1, p.repeat, false, (j) => passOver(p.list[j], p.skipLong))
+  const i = nextUp(p, false)
   const next = i === null ? undefined : fresh(p.list[i])
   // No way to play it yet: looked up now, quietly, then cued (one search per song played, Against Liner 13).
   if (next && findable(next)) return void findAhead(next, p.playId)
@@ -490,16 +533,27 @@ function cueNext() {
   if (!id || id === p.now.youtubeId) return
   usePlayer.setState({ tail: { key: p.tail?.key ?? p.frameKey + 1, videoId: id, end: 0, done: true, cue: true } })
 }
-/** Asks Rust for a song's YouTube version (the imports' pace). True: found; false: not found; undefined: refused or
- *  failed (a refusal stops lookups a while). The library is read again either way. */
-async function findNow(t: LibraryTrack): Promise<boolean | undefined> {
+// Lookups under way, by song: clicked twice, or reached while looked up ahead, it is one search.
+const finding = new Map<number, Promise<boolean | undefined>>()
+/** Asks Rust for a song's YouTube version (the imports' pace). True: found, its row plays; false: not found; undefined: refused or
+ *  failed (a refusal stops lookups a while). What changed in the library is read either way. */
+function findNow(t: LibraryTrack): Promise<boolean | undefined> {
+  const asked = finding.get(t.id) ?? askYoutube(t).finally(() => finding.delete(t.id))
+  finding.set(t.id, asked)
+  return asked
+}
+
+async function askYoutube(t: LibraryTrack): Promise<boolean | undefined> {
   const found = await api.findNow(t.id).catch((e) => {
     if (/Too Many Requests/.test(String(e))) findOff = Date.now() + REFUSED_MS
     report('warn', 'playback', 'youtube: a song not found yet could not be looked up', String(e))
     return undefined
   })
-  await useStore.getState().refresh().catch(() => undefined)
-  return found
+  await useStore.getState().refreshChanged().catch(() => undefined)
+  // Rust says a video was found, not that this song's row got it (tracks.rs, `links_another_song`).
+  const plays = isFull(fresh(t))
+  if (!plays && Date.now() >= findOff) foundNothing.add(lookedUpAs(t))
+  return found && plays
 }
 
 async function findAhead(t: LibraryTrack, playId: number) {
@@ -511,23 +565,51 @@ async function findAhead(t: LibraryTrack, playId: number) {
 /** A song with no way to play it in full comes up (Against Liner 13): its YouTube version looked up now, then it plays;
  *  not found or refused, its preview if it has one, else the queue moves on. A later choice meanwhile wins. */
 async function lookUp(index: number, t: LibraryTrack, opts: { auto?: boolean; from?: number; hold?: boolean }) {
-  const mine = ++seq
+  const mine = (lookingUp = ++seq)
+  // The song that plays may end meanwhile: nothing of the old place follows it.
+  if (run.length > 1 || expect?.length) void send({ type: 'truncate' })
+  run = []
   // The queue's place: what comes after it if it isn't found.
   usePlayer.setState({ index, ...(!opts.hold && { awaitedId: usePlayer.getState().playId }) })
+  // A file clicked just before was still being measured: the video or the file that plays is the one to follow again.
+  const { now } = usePlayer.getState()
+  if (now?.via === 'youtube') expect = null
+  else if (expect?.length && now?.path) expect = [now.path]
   const { notify, dismissToast } = useStore.getState()
   const toast = notify(tr('Looking for “{title}” on YouTube…', { title: t.title }), { sticky: true, kind: 'info' })
   const found = await findNow(t)
   dismissToast(toast)
   if (mine !== seq) return
+  lookingUp = -1
   const p = usePlayer.getState()
-  if (found) return void p.playAt(index, 'youtube', opts)
-  if (t.ids.apple) {
+  const row = fresh(t)
+  if (isFull(row)) return void p.playAt(index, vias(row)[0], opts)
+  if (row.ids.apple) {
     note('playback', `youtube: ${found === false ? 'not found' : 'not looked up'}, preview played`)
     return void p.playAt(index, 'preview', opts)
   }
-  if (found === false) notify(tr('“{title}” wasn’t found on YouTube: skipped', { title: t.title }), { kind: 'info' })
-  else if (Date.now() < findOff) notify(`YouTube: ${tr('Too many requests for now: wait a few minutes, then try again.')}`, { kind: 'error' })
-  p.step(1)
+  passUnplayable(t, opts.hold)
+}
+
+/** Nothing plays from the queue's place: it goes back to the song in the bar, the one Play starts again. */
+function placeBack() {
+  const { now, list, order, index } = usePlayer.getState()
+  const inBar = (i: number) => list[i].id === now?.trackId
+  if (!list[index] || inBar(index)) return
+  // The last one before it, else after it (a song clicked further up).
+  const place = order.slice(0, order.indexOf(index)).findLast(inBar) ?? order.find(inBar)
+  if (place !== undefined) usePlayer.setState({ index: place })
+}
+
+/** The queue's song `t` can't play from anywhere: said, then the queue moves on. Restored paused (`hold`): the next one waits, paused. */
+function passUnplayable(t: LibraryTrack, hold = false): void {
+  const { notify } = useStore.getState()
+  if (Date.now() < findOff && toFind(t, notFoundSet())) notify(`YouTube: ${tr('Too many requests for now: wait a few minutes, then try again.')}`, { kind: 'error' })
+  else notify(tr('“{title}” wasn’t found on YouTube: skipped', { title: t.title }), { kind: 'info' })
+  const p = usePlayer.getState()
+  if (!hold) return p.step(1)
+  const next = nextUp(p, false)
+  if (next !== null) void p.playAt(next, undefined, { hold })
 }
 // Length of the playing video, ms (0 = not known yet). YouTube sends it once, as the video loads: kept for the song.
 let videoMs = 0
@@ -746,6 +828,38 @@ function queueSource() {
   return playSource(fromKind, from, fromId)
 }
 
+/** Song `i` moved by hand; dropped where it was, nothing changes. */
+const movedTo = (p: PlayerState, i: number, order: number[]) => (order.every((other, k) => other === p.order[k]) ? {} : { order, arranged: [...p.arranged, i] })
+
+// The toast that offers the last queue back.
+let queueOffer: number | undefined
+/** The queue it was offered over is gone: Undo would drop the one that plays now. */
+function withdrawQueueOffer() {
+  if (queueOffer !== undefined) useStore.getState().dismissToast(queueOffer)
+  queueOffer = undefined
+}
+
+/** Another queue is about to play: a toast gives this one back if songs still to come were queued or arranged by hand (`madeByHand`).
+ *  The last one replaced only: its toast takes the place of the one before. */
+function offerQueueBack() {
+  withdrawQueueOffer()
+  const p = usePlayer.getState()
+  const { now, list, index, order, added, arranged, shuffle, repeat, playing, from, fromKind, fromId, radio, dj } = p
+  if (!now?.trackId || !madeByHand(order, index, added, arranged)) return
+  const place = placeIn(p)
+  const chosen = [...picks]
+  const why = usePickWhy.getState()
+  const back = () => {
+    if (held) return held()
+    markPicks([])
+    markPicks(chosen)
+    usePickWhy.setState(why, true)
+    usePlayer.getState().resume({ list, index, order, added, arranged, shuffle, repeat, ...place, paused: !playing, from, fromKind, fromId })
+    usePlayer.setState({ radio, dj })
+  }
+  queueOffer = useStore.getState().notify(tr('Your queue was replaced'), { kind: 'info', action: { label: tr('Undo'), run: back } })
+}
+
 /** The page a queue is played from, for Up next's "Then from …" and Now Playing's "From …". */
 function contextName() {
   const { view, playlists } = useStore.getState()
@@ -762,6 +876,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   index: 0,
   order: [],
   added: [],
+  arranged: [],
   radio: false,
   shuffle: false,
   repeat: 'off',
@@ -791,12 +906,13 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   full: false,
   setFull: (full) => set({ full }),
 
-  playTracks(list, index, via) {
+  playTracks(list, index, via, shuffle = get().shuffle) {
     if (held) return held()
     const i = list.findIndex((t, j) => j >= index && canPlay(t))
     if (i < 0) return
+    offerQueueBack()
     markPicks([])
-    set({ list, order: shuffleOrder(get(), list, i, get().shuffle), added: [], ...contextName(), radio: false, dj: undefined })
+    set({ list, shuffle, order: shuffleOrder(get(), list, i, shuffle), added: [], arranged: [], ...contextName(), radio: false, dj: undefined })
     void get().playAt(i, i === index ? via : undefined)
   },
 
@@ -809,66 +925,79 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     set({ list: [...list, ...tracks], order: queued(order, index, fresh, next, mine ? added : undefined), added: mine ? [...added, ...fresh] : added })
   },
 
-  dequeue: (i) => set({ order: get().order.filter((x) => x !== i || x === get().index) }),
+  dequeue(gone) {
+    const { order, index, arranged } = get()
+    const out = new Set(typeof gone === 'number' ? [gone] : gone)
+    const last = order.findLastIndex((i) => i !== index && out.has(i))
+    if (last < 0) return
+    const kept = order.filter((i) => i === index || !out.has(i))
+    // The song that comes sooner, or the last one left.
+    set({ order: kept, arranged: [...arranged, order[last + 1] ?? kept.at(-1)!] })
+  },
 
   move(i, j) {
-    // Gapless local run queued in list order: engine keeps current only, store picks what's next.
-    endRun()
-    set({ order: moveInOrder(get().order, i, j) })
+    set(movedTo(get(), i, moveInOrder(get().order, i, j)))
   },
 
   moveTo(i, at) {
-    endRun()
-    set({ order: moveToSlot(get().order, i, at) })
+    set(movedTo(get(), i, moveToSlot(get().order, i, at)))
   },
 
   enqueueAt(tracks, at) {
     if (held) return held()
     const { list, order, now } = get()
     if (!now?.trackId) return get().playTracks(tracks, 0)
-    endRun()
     const fresh = tracks.map((_, k) => list.length + k)
     set({ list: [...list, ...tracks], order: insertAt(order, fresh, at), added: [...get().added, ...fresh] })
   },
 
   clearNext() {
     const { order, index } = get()
-    endRun()
     set({ order: order.slice(0, order.indexOf(index) + 1) })
   },
 
   toggleShuffle() {
     const { shuffle, list, index, order, added } = get()
-    // Gapless local run queued in list order: engine keeps current only, store picks what's next.
-    if (!shuffle) endRun()
-    set({ shuffle: !shuffle, order: keepQueued(shuffleOrder(get(), list, index, !shuffle), order, index, added) })
+    // Songs removed from Up next stay out.
+    const inQueue = new Set([...order, ...setAside()])
+    const redone = shuffleOrder(get(), list, index, !shuffle).filter((i) => inQueue.has(i))
+    set({ shuffle: !shuffle, order: keepQueued(redone, order, index, added) })
     shuffleToggled?.({ order, index })
   },
 
   cycleRepeat() {
     const repeat = ({ off: 'all', all: 'one', one: 'off' } as const)[get().repeat]
-    if (repeat === 'one') endRun()
     set({ repeat })
   },
 
-  resume({ list, index, order, added = [], shuffle, repeat, positionMs, via, paused = false, from, fromKind, fromId }) {
-    const valid = order.length === list.length && order.includes(index)
+  resume({ list, index, order, added = [], arranged = [], shuffle, repeat, positionMs, via, paused = false, from, fromKind, fromId }) {
+    withdrawQueueOffer()
+    const valid = fitsList(order, index, list.length)
     // Queued songs come back with their order (session.ts); a rebuilt order makes them part of the list again.
-    set({ list, shuffle, repeat, order: valid ? order : shuffleOrder(get(), list, index, shuffle), added: valid ? added : [], from, fromKind, fromId })
+    set({ list, shuffle, repeat, order: valid ? order : shuffleOrder(get(), list, index, shuffle), added: valid ? added : [], arranged: valid ? arranged : [], from, fromKind, fromId })
     void get().playAt(index, via, { from: positionMs, hold: paused })
   },
 
   async playAt(index, via, { auto = false, from = 0, hold = false } = {}) {
     const { list } = get()
+    // No such place in the queue: nothing was asked for, what plays goes on.
+    if (!list[index]) return
     // Fresh row: sources may have changed since the queue was built (Find versions).
-    const t = useStore.getState().tracks.find((x) => x.id === list[index]?.id) ?? list[index]
+    const t = fresh(list[index])
+    // The source asked for is gone (a file deleted since the last session): the best one left.
+    if (via && !vias(t).includes(via)) via = undefined
     // No way in full: YouTube is asked before settling for a preview.
-    if (t && !via && findable(t)) return lookUp(index, t, { auto, from, hold })
-    const how = via ?? (t && vias(t)[0])
-    if (!t || !how || !vias(t).includes(how)) return
+    if (!via && findable(t)) return lookUp(index, t, { auto, from, hold })
+    const how = via ?? vias(t)[0]
+    if (!how) {
+      // The queue's copy may still name a source: with the row as it is now, the queue passes over it from here on.
+      set({ index, list: list.map((x, j) => (j === index ? t : x)) })
+      return passUnplayable(t, hold)
+    }
     // It would have been looked up, but YouTube refused a lookup lately.
     if (!via && how === 'preview' && Date.now() < findOff && toFind(t, notFoundSet())) note('playback', 'youtube: lookups paused, preview played')
     const mine = ++seq
+    run = []
     reachedAuto = auto
     // The last song's pause isn't this one's.
     pausedAt = 0
@@ -883,6 +1012,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     // Preview: 30 s from Apple, no resume point.
     const start = how === 'preview' ? 0 : Math.max(from, part?.startMs ?? 0)
     const length = part ? (get().now?.youtubeId === t.ids.youtube ? get().durationMs : null) : t.durationMs
+    // Folded into another row since it was queued: the queue names that one from here on.
+    if (t.id !== list[index].id) set({ list: list.map((x, j) => (j === index ? t : x)) })
     set({ index, playId: get().playId + 1, playing: !hold, hold, positionMs: start, startAt: start, fadeFrom: 0, durationMs: length, upcoming: [], tail: how === 'youtube' ? stopTail(get().tail) : null, fadeIn: auto ? (albumGoesOnAt(get(), index) ? 0 : fadeInFor(get(), t)) : get().fade.skip ? Math.min(get().fade.in, PICK_IN_S) : 0 })
     sent = -1
     useSponsor.setState({ video: undefined, segs: [] })
@@ -928,19 +1059,21 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       return
     }
     if (isNative(how)) {
-      // Consecutive local and server tracks go to the engine as one run: gapless between them. List order only.
-      let end = index + 1
-      // A radio station never ends: it stays alone in its run (the next one would only hold a second stream open).
-      const live = (t: LibraryTrack) => !!t.ids.server?.startsWith('radio:')
-      while (!get().shuffle && get().repeat !== 'one' && end < list.length && isNative(vias(list[end])[0]) && !live(list[end - 1]) && !live(list[end])) end++
-      const paths = list.slice(index, end).map((x, i) => nativePath(x, i === 0 ? how : vias(x)[0])!)
+      // Consecutive local and server tracks go to the engine as one run: gapless between them.
+      // The first by its row as it is now: the queue's copy may predate the file.
+      const pathsOf = (indexes: number[]) => indexes.map((i, k) => (k === 0 ? nativePath(t, how) : nativePath(list[i], vias(list[i])[0]))!)
       // Skip silence, levelling, Adaptive Sound: the engine learns where the music starts and how loud each file is
       // before the song plays (cached, or tags). An answer not there in time plays the song as it is: the engine seeks
       // past the silence when it comes late, and takes a late gain or loudness in the first seconds only.
+      // From here only its reports count: the last song's end, said again, is not this one's.
+      expect = pathsOf(runFrom(get(), index))
       if (get().skipSilence || get().levelling !== 'off' || get().adaptive) {
-        await Promise.race([prepareLocal(paths), new Promise((done) => setTimeout(done, SILENCE_WAIT_MS))])
+        await Promise.race([prepareLocal(expect), new Promise((done) => setTimeout(done, SILENCE_WAIT_MS))])
         if (mine !== seq) return
       }
+      // Up next may have changed meanwhile.
+      run = runFrom(get(), index)
+      const paths = pathsOf(run)
       expect = paths
       send({ type: 'play', paths, start: 0 })
       if (start) send({ type: 'seek', ms: start })
@@ -954,11 +1087,16 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     set({ now: base, durationMs: 30_000 })
     try {
       const page = await api.playPreview(t.ids.apple!, region())
-      if (mine === seq) return set({ now: { ...base, page } })
+      if (mine === seq) {
+        // Restored paused, and not played since: a preview starts as it lands.
+        if (get().hold) send({ type: 'toggle' })
+        return set({ now: { ...base, page } })
+      }
       // User moved on meanwhile: our preview replaced their choice in the engine, so replay it.
       const cur = get().now
-      if (cur?.via === 'youtube') send({ type: 'stop' })
-      else if (cur) void get().playAt(get().index, cur.via)
+      if (cur?.via === 'youtube' || lookingUp === seq) send({ type: 'stop' })
+      else if (cur?.trackId) void get().playAt(get().index, placeIn(get()).via)
+      else if (cur?.path) get().playFiles([cur.path, ...get().upcoming])
     } catch (e) {
       if (mine !== seq) return
       expect = []
@@ -968,7 +1106,9 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   playFiles(paths) {
+    offerQueueBack()
     seq++
+    run = []
     closeWatch()
     startListen(undefined, null)
     expect = paths
@@ -981,8 +1121,13 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   toggle() {
     const { now, playing, fade } = get()
     if (!now) return
-    // Stopped on a server that didn't answer: the engine holds nothing, so Play asks the server again.
-    if (!playing && stalledOn === get().playId && now.via === 'server') return void get().playAt(get().index, 'server', { from: get().positionMs })
+    // The engine's run is over (the sleep timer, the end of the queue, a server that didn't answer): it holds nothing, so
+    // Play gives it the song again, from its start if it had ended.
+    if (!playing && endedOn === get().playId) {
+      if (!now.trackId) return get().playFiles([now.path!])
+      const { positionMs, durationMs } = get()
+      return void get().playAt(get().index, now.via, { from: durationMs && positionMs > durationMs - 1000 ? 0 : positionMs })
+    }
     // Timed from this press, not from when it was loaded paused (a song restored at launch).
     if (!playing) soundFrom = null
     set({ hold: false })
@@ -1020,8 +1165,15 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     const { now, playing, awaitedId, playId } = get()
     if (!now) return
     // Music on its way (a lookup, similar songs, the network): called off, the late answer starts nothing.
-    if (awaitedId === playId) seq++
-    if (!playing) return set({ awaitedId: -1, callId: -1 })
+    if (awaitedId === playId) {
+      seq++
+      placeBack()
+    }
+    if (!playing) {
+      // A video that ended plays again when it is sent anywhere (the Stop shortcut, to its start): paused again.
+      pausedAt = Date.now()
+      return set({ awaitedId: -1, callId: -1 })
+    }
     // A fade running (play's, the sleep timer's) stops here.
     clearInterval(rampTimer)
     gainNow = 1
@@ -1060,6 +1212,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   step(delta, auto = false) {
     // In a room: its next song comes from the host, not from here.
     if (held) return auto ? void set({ playing: false }) : held()
+    // The song picked is being looked up: it plays next, not the one after it.
+    if (auto && lookingUp === seq) return
     if (auto && delta > 0 && stopAtEnd) {
       const f = stopAtEnd
       stopAtEnd = null
@@ -1068,7 +1222,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     }
     if (auto && delta > 0 && beforeNext?.()) return
     const { now, list, index, order, repeat } = get()
-    if (now && !now.trackId) return void send({ type: delta > 0 ? 'next' : 'prev' })
+    // Dropped files: their run is all there is.
+    if (now && !now.trackId) return auto ? set({ playing: false }) : void send({ type: delta > 0 ? 'next' : 'prev' })
     const i = nextIndex(order, index, delta, repeat, auto, (j) => passOver(list[j], get().skipLong))
     const { tail, frameKey } = get()
     // Next to the song cued in the other embed (cueNext): that one takes over, its video loaded; this one waits.
@@ -1080,43 +1235,44 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     }
     if (i !== null) return void get().playAt(i, undefined, { auto })
     if (delta <= 0) return
-    // Up next ran out, by the song's end or by Next: similar songs (autoplay.ts; false = none to add).
+    // Up next ran out, by the song's end or by Next: similar songs (autoplay.ts).
     // Next used to restart the last song before it ever asked (a queue of one song, a .lmix, replayed itself).
     const stopped = () => {
       set({ awaitedId: -1 })
+      // The last songs had nothing to play.
+      placeBack()
       if (auto) return void set({ playing: false })
       // Next on the last song (Repeat off): it stops and waits at its start, like Stop. It used to only mark itself
       // paused while the sound went on.
       get().setPlaying(false)
+      // A video that ended plays again when it is sent anywhere.
+      if (now?.via === 'youtube' && overId === get().playId) return
       // A radio station is live: no start to go back to (the engine refuses the seek with an error).
-      if (!list[index]?.ids.server?.startsWith('radio:')) get().seek(0)
+      if (!list[get().index]?.ids.server?.startsWith('radio:')) get().seek(0)
     }
     // One ask at a time (a second Next waits for the first answer), and one per run-out: what it added must play, or
     // the old stop (songs all passed over or already queued never ask again in a loop).
-    if (asking) return
+    if (asking === seq) return
     // A sample plays alone: nothing is asked for after it.
     if (queueEnd && !again && !sampling()) {
-      asking = true
+      const mine = (asking = seq)
       if (auto) set({ awaitedId: get().playId })
-      const mine = seq
-      // Called off (pauseNow) or something else played meanwhile, or paused by hand: the songs wait in Up next.
-      const calledOff = () => {
-        asking = false
-        return mine !== seq || (auto && get().awaitedId === -1 && !get().playing)
+      const awaited = get().awaitedId === get().playId
+      // Whatever came (songs, none, an error): the next song if there is one now, else the stop above.
+      const goOn = () => {
+        // Something else was played meanwhile, or it was called off (pauseNow): the answer is of no use.
+        if (mine !== seq) return
+        asking = -1
+        // Paused by hand meanwhile: the songs wait in Up next.
+        if (awaited && get().awaitedId === -1 && !get().playing) return stopped()
+        again = true
+        try {
+          get().step(1, auto)
+        } finally {
+          again = false
+        }
       }
-      return void queueEnd().then(
-        (added) => {
-          if (calledOff()) return
-          if (!added) return stopped()
-          again = true
-          try {
-            get().step(1, auto)
-          } finally {
-            again = false
-          }
-        },
-        () => void (calledOff() || stopped()),
-      )
+      return void queueEnd().then(goOn, goOn)
     }
     stopped()
   },
@@ -1142,6 +1298,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   onYoutube(u) {
+    // The engine is being given a song (playAt): the video before it has nothing more to say.
+    if (expect) return
     heard = true
     const { now } = get()
     if (u.refused !== undefined) return refused(u.refused)
@@ -1206,6 +1364,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       ...(u.time !== undefined && { positionMs: u.time * 1000 }),
       ...((u.duration || cut) && { durationMs: songMs }),
     })
+    // Over, then played again by hand: its next end counts.
+    if (overId === get().playId && u.state !== 0 && u.time !== undefined && u.time * 1000 < (get().durationMs ?? Infinity) - 1000) overId = -1
     if (u.time !== undefined) {
       // Skip silence: this video's music starts later (learned by live.js): one seek past it, once per play, from the
       // start only (a resume or a seek back stays where it is).
@@ -1226,7 +1386,9 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       // length came once (2026-10-30: read from each report, an early end was only ever reached by the overlap).
       if (songMs < videoMs && time * 1000 >= songMs && get().now === now) return songOver()
     }
-    if (u.state === 0) {
+    // YouTube says an end twice (onStateChange, infoDelivery): once per play.
+    if (u.state === 0 && overId !== get().playId) {
+      overId = get().playId
       endListen(true)
       get().step(1, true)
     }
@@ -1245,24 +1407,29 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     }
     if (s.ended) {
       expect = []
+      endedOn = get().playId
       endListen(true)
       // Your music server off or refusing (the engine ended the run on it, said once): stopped here, not each next
       // song tried in turn. Play tries this one again.
       if (via === 'server' && Date.now() - serverDownAt < SERVER_DOWN_MS) {
         serverDownAt = 0
-        stalledOn = get().playId
         return set({ playing: false })
       }
       return get().step(1, true)
     }
     const { list, index, now } = get()
     // Gapless run moved on: follow it in the queue.
-    const i = s.path && now?.trackId ? list.findIndex((t, j) => j >= index && (t.ids.local === s.path || (!!t.ids.server && SERVER_PATH + t.ids.server === s.path))) : -1
-    if (i > index) {
+    const at = s.path && now?.trackId && run[0] === index ? run.findIndex((j) => list[j]?.ids.local === s.path || (!!list[j]?.ids.server && SERVER_PATH + list[j].ids.server === s.path)) : -1
+    const moved = at > 0
+    const i = moved ? run[at] : index
+    // Up next changed as the engine was already moving on: the song it plays is the one after the last, the change comes after it.
+    const late = at === 1 && nextUp(get()) !== i
+    if (moved) {
+      run = run.slice(at)
       endListen(true)
       startListen(list[i].id, s.durationMs, false, queueSource)
       // The run moved on: the engine learns the silences and gains of the songs now ahead of it.
-      void prepareLocal(localPaths(list.slice(i, i + 4)))
+      void prepareLocal(localPaths(run.slice(0, 4).map((j) => list[j])))
     }
     // Skip silence: the engine says where the music of this file ends; from there it is a video with an early end.
     const skip = get().skipSilence
@@ -1282,7 +1449,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       ...(jumped && { fadeFrom: s.positionMs }),
       upcoming: sameList(upcoming, was.upcoming) ? was.upcoming : upcoming,
       ...(songMs && { durationMs: songMs }),
-      ...(i > index && { index: i, playId: get().playId + 1, fadeIn: albumGoesOnAt(get(), i) ? 0 : get().fade.in, fadeFrom: skip && s.positionMs > 600 ? s.positionMs : 0, now: { title: list[i].title, artist: list[i].artist, trackId: list[i].id, via: viaOfPath(s.path!), path: s.path! } }),
+      ...(late && { order: moveAfter(get().order, i, index) }),
+      ...(moved && { index: i, playId: get().playId + 1, fadeIn: albumGoesOnAt(get(), i) ? 0 : get().fade.in, fadeFrom: skip && s.positionMs > 600 ? s.positionMs : 0, now: { title: list[i].title, artist: list[i].artist, trackId: list[i].id, via: viaOfPath(s.path!), path: s.path! } }),
       ...(s.path && !now?.trackId && s.path !== now?.path && { now: { title: fileTitle(s.path), artist: tr('Local file'), path: s.path, via: 'local' }, playId: get().playId + 1 }),
     })
     if (s.path) get().applyVolume()
@@ -1299,10 +1467,10 @@ export const usePlayer = create<PlayerState>((set, get) => ({
  */
 function overlap() {
   const p = usePlayer.getState()
-  const { now, list, order, index, repeat } = p
-  if (p.tail?.done === false || !p.playing || ytFresh || stopAtEnd || now?.via !== 'youtube' || !now.youtubeId || watching() || !overlapDue(p.positionMs, p.durationMs, songFade(p))) return
-  const i = nextIndex(order, index, 1, repeat, true, (j) => passOver(list[j], p.skipLong))
-  const next = i === null ? undefined : (useStore.getState().tracks.find((x) => x.id === list[i].id) ?? list[i])
+  const { now, list, index } = p
+  if (p.tail?.done === false || !p.playing || ytFresh || stopAtEnd || lookingUp === seq || now?.via !== 'youtube' || !now.youtubeId || watching() || !overlapDue(p.positionMs, p.durationMs, songFade(p))) return
+  const i = nextUp(p)
+  const next = i === null ? undefined : fresh(list[i])
   if (i === null || i === index || !next || vias(next)[0] !== 'youtube' || next.ids.youtube === now.youtubeId) return
   if (beforeNext?.()) return
   endListen(true)
@@ -1392,15 +1560,15 @@ function skipPart(time: number, own = false) {
 
 // The engine's own pause state, from its last status (songOver pauses what plays on; the store's `playing` is already false then).
 let enginePaused = false
-// Your music server off or refusing: when the engine said so (its run ends a report or two later), and the play
-// stopped on it (Play asks again).
+// Your music server off or refusing: when the engine said so (its run ends a report or two later).
 let serverDownAt = 0
-let stalledOn = -1
+// Play whose run the engine ended: it holds nothing any more.
+let endedOn = -1
 const SERVER_DOWN_MS = 5_000
 const sameList = (a: readonly string[], b: readonly string[]) => a === b || (a.length === b.length && a.every((x, k) => x === b[k]))
 // Play (playId) whose silent start was skipped: one seek per play, never a loop.
 let skipLeadId = -1
-// Song whose early end was reached (playId): over once.
+// Play (playId) whose end was reached, its own or an early one: over once.
 let overId = -1
 /** The playing song is over before its video or file (silence left): on to the next, as at the video's own end. */
 function songOver() {
@@ -1488,6 +1656,11 @@ onEndHeard((end, tail) => {
   songOver()
 })
 
+// Anything that can change what comes next, whoever changed it.
+usePlayer.subscribe((s, prev) => {
+  if (s.order !== prev.order || s.index !== prev.index || s.list !== prev.list || s.repeat !== prev.repeat || s.skipLong !== prev.skipLong) endStaleRun()
+})
+
 // Skip silence on / off: the engine skips the starts it knows (and says where music ends) only when asked.
 usePlayer.subscribe((s, prev) => {
   if (s.skipSilence !== prev.skipSilence) send({ type: 'skipSilence', on: s.skipSilence })
@@ -1498,7 +1671,7 @@ usePlayer.subscribe((s, prev) => {
 usePlayer.subscribe((s, prev) => {
   if (s.levelling === prev.levelling) return
   send({ type: 'level', mode: s.levelling })
-  if (prev.levelling === 'off' && isNative(s.now?.via)) void prepareLocal(localPaths(s.list.slice(s.index, s.index + 4)))
+  if (prev.levelling === 'off' && isNative(s.now?.via)) void prepareLocal(localPaths(run.slice(0, 4).map((j) => s.list[j])))
 })
 
 // Late start heard (live.js: 2 s or more of silence from the start, then music): kept for the next plays of the video,

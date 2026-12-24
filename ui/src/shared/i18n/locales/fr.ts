@@ -381,7 +381,6 @@ const fr: Record<string, string> = {
   'Add anyway': 'Ajouter quand même',
   'Added to {name}: {songs}': 'Ajouté à {name} : {songs}',
   'Removed from {name}: {songs}': 'Retiré de {name} : {songs}',
-  'a song': 'un titre',
   // Track table
   'Sources': 'Sources',
   'Duration': 'Durée',
@@ -1603,6 +1602,7 @@ const fr: Record<string, string> = {
   'End of song': 'Fin du titre',
   'End of this song': 'À la fin de ce titre',
   'Turn off the sleep timer': 'Arrêter la minuterie',
+  'Your queue was replaced': 'Votre file a été remplacée',
   'Save the queue as a playlist': 'Enregistrer la file comme playlist',
   'Queue of {date}': 'File du {date}',
   'Date added': 'Date d’ajout',
@@ -2561,6 +2561,7 @@ const fr: Record<string, string> = {
   'The translation service has had enough for today: try again later': 'Le service de traduction a atteint sa limite pour aujourd’hui : réessayez plus tard',
   'The translation service refused this text': 'Le service de traduction a refusé ce texte',
   'The translation came back misshapen: try again': 'La traduction est revenue incomplète : réessayez',
+  'This playlist has just changed: nothing was removed, try again': 'Cette playlist vient de changer : rien n’a été retiré, réessayez',
   'Cast to speakers…': 'Diffuser sur des enceintes…',
   'Playing on {name}': 'Lecture sur {name}',
   'Stop casting': 'Arrêter la diffusion',
