@@ -83,7 +83,7 @@ function Wall({ arts, rows, seed, fixed }: { arts: string[]; rows: number; seed:
 /** A tile's size (the phone's 240 px wide one shows less of the same wall). */
 const TILE = { w: 280, h: 140 }
 
-/** One tile: the wall (or, without covers, the plain wash and the name's first letter), the wash, the name in white capitals. */
+/** One tile: the wall (or, without covers, the plain wash and the name's first letter), the wash, the name in white. */
 function Face({ p }: { p: LibraryPlaylist }) {
   const { arts, seed } = useWall(p)
   const wash = useWash(arts[0], p.name)
@@ -97,13 +97,13 @@ function Face({ p }: { p: LibraryPlaylist }) {
         </span>
       )}
       <span className="absolute inset-0 grid place-items-center px-5 text-center">
-        <span className="line-clamp-2 text-lg font-extrabold tracking-[0.08em] break-words text-white uppercase [text-shadow:0_1px_8px_rgb(0_0_0/0.55)]">{p.name}</span>
+        <span className="line-clamp-2 text-xl font-bold break-words text-white [text-shadow:0_1px_8px_rgb(0_0_0/0.55)]">{p.name}</span>
       </span>
     </>
   )
 }
 
-/** "Browse your playlists": tiles in a row that snaps, arrows at both ends, a dot for each page. */
+/** "Browse your playlists": tiles in a row that snaps, arrows over both ends (a finger swipes), a dot for each page. */
 export function BannerCarousel({ playlists, open }: { playlists: LibraryPlaylist[]; open: (p: LibraryPlaylist) => void }) {
   const list = useRef<HTMLUListElement>(null)
   const [at, setAt] = useState({ page: 0, pages: 1 })
@@ -128,20 +128,20 @@ export function BannerCarousel({ playlists, open }: { playlists: LibraryPlaylist
   }
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="flex items-center gap-2">
-        <RoundButton label={tr('Show previous playlists')} kind="plain" disabled={at.page === 0} onClick={() => move(at.page - 1)}>
+      <div className="relative">
+        <RoundButton label={tr('Show previous playlists')} kind="soft" className="absolute start-2 top-1/2 z-10 -translate-y-1/2 disabled:invisible phone:hidden" disabled={at.page === 0} onClick={() => move(at.page - 1)}>
           <CaretLeft size={18} className="rtl:rotate-180" />
         </RoundButton>
-        <ul ref={list} className="no-scrollbar flex min-w-0 flex-1 snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth py-1 motion-reduce:scroll-auto">
+        <ul ref={list} className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth py-1 motion-reduce:scroll-auto">
           {playlists.map((p) => (
             <li key={p.id} onContextMenu={onMenu(() => playlistMenu(p))} className="shrink-0 snap-start">
-              <button onClick={() => open(p)} aria-label={p.name} className="group relative block h-[140px] w-[280px] overflow-hidden rounded-2xl bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent phone:w-[240px]">
+              <button onClick={() => open(p)} aria-label={p.name} className="group relative block h-[140px] w-[280px] overflow-hidden rounded-lg bg-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink phone:w-[240px]">
                 <Face p={p} />
               </button>
             </li>
           ))}
         </ul>
-        <RoundButton label={tr('Show next playlists')} kind="plain" disabled={at.page >= at.pages - 1} onClick={() => move(at.page + 1)}>
+        <RoundButton label={tr('Show next playlists')} kind="soft" className="absolute end-2 top-1/2 z-10 -translate-y-1/2 disabled:invisible phone:hidden" disabled={at.page >= at.pages - 1} onClick={() => move(at.page + 1)}>
           <CaretRight size={18} className="rtl:rotate-180" />
         </RoundButton>
       </div>
