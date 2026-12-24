@@ -247,10 +247,6 @@ pub(crate) fn change_config<T>(state: &AppState, change: impl FnOnce(&mut Config
     Ok(out)
 }
 
-pub(crate) fn save_config(state: &AppState, c: &Config) -> CmdResult<()> {
-    state.lib().set_setting(CONFIG, &serde_json::json!(c)).map_err(err)
-}
-
 fn read_manifest(dir: &Path) -> Option<Manifest> {
     serde_json::from_slice(&std::fs::read(dir.join(MANIFEST)).ok()?).ok()
 }
@@ -495,7 +491,7 @@ pub async fn sync_setup(app: AppHandle, state: State<'_, AppState>, folder: Stri
         Some(k) => state.store.save(KEY, &k.iter().map(|b| format!("{b:02x}")).collect::<String>()).map_err(err)?,
         None => state.store.set(KEY, None).map_err(err)?,
     }
-    let mut c = config(&state);
+    let c = config(&state);
     // The reference, joining others, or resuming this PC's own sync (`sm::settings_through_folder`).
     let configured = c.folder.as_deref() == Some(folder.as_str());
     let wrote_here = sm::device_file(&c.device).is_some_and(|name| dir.join(name).is_file());
@@ -507,9 +503,10 @@ pub async fn sync_setup(app: AppHandle, state: State<'_, AppState>, folder: Stri
         }
         sm::OwnSettings::Keep => {}
     }
-    c.folder = Some(folder);
-    c.asked = true;
-    save_config(&state, &c)?;
+    change_config(&state, |c| {
+        c.folder = Some(folder);
+        c.asked = true;
+    })?;
     app.state::<SyncMode>().forget_folder().await;
     round(&app).await
 }
@@ -517,10 +514,10 @@ pub async fn sync_setup(app: AppHandle, state: State<'_, AppState>, folder: Stri
 /// Stops syncing here; files stay in the folder (other PCs keep going).
 #[tauri::command]
 pub async fn sync_stop(state: State<'_, AppState>, sync: State<'_, SyncMode>) -> CmdResult<()> {
-    let mut c = config(&state);
-    c.folder = None;
-    c.left_a_sync = true;
-    save_config(&state, &c)?;
+    change_config(&state, |c| {
+        c.folder = None;
+        c.left_a_sync = true;
+    })?;
     state.store.set(KEY, None).map_err(err)?;
     sync.forget_folder().await;
     Ok(())
@@ -534,9 +531,7 @@ pub async fn sync_now(app: AppHandle) -> CmdResult<Merged> {
 /// "Not now" on the OneDrive question.
 #[tauri::command]
 pub async fn sync_dismiss(state: State<'_, AppState>) -> CmdResult<()> {
-    let mut c = config(&state);
-    c.asked = true;
-    save_config(&state, &c)
+    change_config(&state, |c| c.asked = true)
 }
 
 /// Over the network only the first profile pairs and syncs, until it is decided how a device joins a profile: an older
