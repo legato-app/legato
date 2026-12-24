@@ -31,7 +31,7 @@ import { remoteTrack, usePlayer } from '../player/store'
 import { isTextQuery } from '../welcome/firstRun'
 import { parseCriteria } from './criteria'
 import { countBy, errorOf, isSong, isVideo, libraryMatches, topOf, type Kind, type LibraryMatches } from './results'
-import { answerRequest, lookIn, markAdded, markFoundAdded, useSearchPage, type From } from './searchPage'
+import { answerRequest, foundNothing, lookIn, markAdded, markFoundAdded, useSearchPage, type From } from './searchPage'
 import { withoutBooks } from '../books/books'
 
 const order = ['youtube', 'apple', 'spotify', 'local'] as const
@@ -383,7 +383,7 @@ export function SearchView() {
   )
   const anySongs = mine.songs.length > 0 || (everywhere && songs.length > 0)
   const blank = adding !== q && !anySongs && !sungMine.length && !videos.length && !others.length && !mine.artists.length && !mine.albums.length && !mine.playlists.length && !identified
-  const nothing = !busy && blank
+  const nothing = !busy && blank && foundNothing(q, scope, results)
 
   const all = (
     <div className="flex flex-col gap-8">
