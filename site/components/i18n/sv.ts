@@ -83,10 +83,20 @@ export const sv: Copy = {
     head: ['Källa', 'Hur det spelas'],
     rows: [
       ['YouTube Music och YouTube', 'I YouTubes egen spelare, med videon synlig: i den högra panelen, eller stort i Spelas nu.'],
-      ['Spotify', 'Bara spellistor: länkar till offentliga spellistor eller Anslut Spotify hämtar in dina listor, och låtarna spelas från YouTube.'],
-      ['Apple Music', 'Katalogsökning och 30 sekunders förhandslyssning, utan konto. Hela låten spelas från YouTube när appen hittar den där. Anslut Apple Music tar in dina egna spellistor.'],
+      ['Spotify', 'Bara spellistor: låtarna spelas från YouTube.'],
+      ['Apple Music', 'Hela låten spelas från YouTube när appen hittar den där.'],
       ['Dina filer', 'Appens egen spelare: utan glapp, på din dator.'],
-      ['Din musikserver', 'Samma spelare, strömmad från din Jellyfin-, Plex-, Navidrome-, Airsonic-, Gonic- eller Ampache-server: utan glapp, med spolning, med Live Editors effekter. Ett format appen inte kan läsa kommer som MP3 från din server (Jellyfin- och Subsonic-servrar). Spellistor och album kan sparas offline, kopierade från din server till enheten (Jellyfin- och Subsonic-servrar).'],
+      ['Din musikserver', 'Samma spelare, strömmad från din server: utan glapp, med spolning, med Live Editors effekter. Ett format appen inte kan läsa kommer som MP3 från din server (Jellyfin- och Subsonic-servrar). Spellistor och album kan sparas offline, kopierade från din server till enheten (Jellyfin- och Subsonic-servrar).'],
+    ],
+    connect: [
+      ['YouTube Music', 'Logga in med Google, på Googles egen sida. Flera konton.'],
+      ['Spotify', 'Lägg till musik › Anslut Spotify eller Spotifys egen dataexport, eller klistra in länkar till offentliga spellistor.'],
+      ['Apple Music', 'Katalogsökning, 30 sekunders förhandslyssning och länkar till offentliga spellistor eller album, utan konto. För dina egna spellistor: Lägg till musik › Anslut Apple Music.'],
+      ['Dina filer', 'Lägg till dina musikmappar, eller släpp mappar och låtar från Utforskaren på fönstret; ändringar i dem syns direkt.'],
+      ['Din musikserver', 'Jellyfin, Plex, eller Navidrome, Airsonic, Gonic, Ampache och andra Subsonic-kompatibla servrar, i Inställningar › Konton: en Subsonic- eller Jellyfin-servers adress, ditt användarnamn och lösenord; Plex med Logga in med Plex, på Plex egen sida. Dess låtar, album och spellistor kommer in i ditt bibliotek och spelas i appen.'],
+      ['Deezer', 'Klistra in en länk till en offentlig spellista eller ett album: låtarna kommer in och spelas från YouTube. Utan konto.'],
+      ['SoundCloud', 'Klistra in en låts länk: den kommer in och spelas från YouTube. Utan konto; SoundCloud delar en spellistas låtar bara med registrerade appar.'],
+      ['Andra appar', 'Spellistefiler (M3U, XSPF, CSV) och biblioteksfilen från iTunes eller MusicBee: låtar på din dator kommer som de är, de andra spelas från YouTube.'],
     ],
   },
   privacy: {
@@ -94,17 +104,6 @@ export const sv: Copy = {
     intro: 'Ingenting, förrän du ansluter en tjänst eller slår på en funktion. Ingen server, inget konto hos oss.',
     head: ['Vad', 'Vart det går'],
     english: 'Den här tabellen stannar på engelska: den är den enda referensen för vad appen skickar.',
-    services: 'Ansluta tjänster',
-    rows: [
-      ['YouTube Music', 'Logga in med Google, på Googles egen sida. Flera konton.'],
-      ['Spotify', 'Lägg till musik › Anslut Spotify eller Spotifys egen dataexport, eller klistra in länkar till offentliga spellistor.'],
-      ['Apple Music', 'Katalogsökning, 30 sekunders förhandslyssning och länkar till offentliga spellistor eller album, utan konto. För dina egna spellistor: Lägg till musik › Anslut Apple Music.'],
-      ['Deezer', 'Klistra in en länk till en offentlig spellista eller ett album: låtarna kommer in och spelas från YouTube. Utan konto.'],
-      ['SoundCloud', 'Klistra in en låts länk: den kommer in och spelas från YouTube. Utan konto; SoundCloud delar en spellistas låtar bara med registrerade appar.'],
-      ['Din musikserver', 'Jellyfin, Plex, eller Navidrome, Airsonic, Gonic, Ampache och andra Subsonic-kompatibla servrar, i Inställningar › Konton: en Subsonic- eller Jellyfin-servers adress, ditt användarnamn och lösenord; Plex med Logga in med Plex, på Plex egen sida. Dess låtar, album och spellistor kommer in i ditt bibliotek och spelas i appen.'],
-      ['Dina filer', 'Lägg till dina musikmappar, eller släpp mappar och låtar från Utforskaren på fönstret; ändringar i dem syns direkt.'],
-      ['Andra appar', 'Spellistefiler (M3U, XSPF, CSV) och biblioteksfilen från iTunes eller MusicBee: låtar på din dator kommer som de är, de andra spelas från YouTube.'],
-    ],
   },
   start: {
     title: 'Kom igång',
@@ -147,5 +146,6 @@ export const sv: Copy = {
     ],
   },
   community: { title: 'Gå med i communityn', text: 'Frågor, idéer, hjälp och nyheter från andra lyssnare och från skaparen, på GitHub Discussions.', discussions: 'GitHub Discussions' },
+  notFound: { title: 'Sidan hittades inte', text: 'Det finns inget på den här adressen. Den kan vara felskriven, eller så har sidan flyttat.', home: 'Till startsidan' },
   footer: { community: 'Gemenskap', legal: 'Juridiskt', code: 'Källkoden tillgänglig. Gratis att använda. Koden på [GitHub].', releases: 'Utgåvor', docs: 'Dokumentation för utvecklare', license: 'Licens', notices: 'Tredjepartslicenser', font: 'Typsnittets licens', marks: 'Spotify, YouTube och Apple Music är varumärken som tillhör sina ägare.', unaffiliated: 'Spotify är ett varumärke som tillhör Spotify AB. Legato är inte anslutet till eller godkänt av Spotify.' },
 }

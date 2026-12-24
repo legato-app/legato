@@ -83,10 +83,20 @@ export const fr: Copy = {
     head: ['Source', 'Comment ça joue'],
     rows: [
       ['YouTube Music et YouTube', 'Dans le lecteur de YouTube, sa vidéo visible : dans le panneau de droite, ou en grand dans la lecture en cours.'],
-      ['Spotify', 'Les playlists seulement : les liens de playlists publiques ou Connecter Spotify font entrer vos listes, et leurs titres jouent depuis YouTube.'],
-      ['Apple Music', 'Recherche dans le catalogue et extraits de 30 secondes, sans compte. Le titre complet joue depuis YouTube quand l’appli l’y trouve. Connecter Apple Music fait entrer vos propres playlists.'],
+      ['Spotify', 'Les playlists seulement : leurs titres jouent depuis YouTube.'],
+      ['Apple Music', 'Le titre complet joue depuis YouTube quand l’appli l’y trouve.'],
       ['Vos fichiers', 'Le lecteur de l’appli : sans blanc, sur votre PC.'],
-      ['Votre serveur de musique', 'Le même lecteur, en streaming depuis votre serveur Jellyfin, Plex, Navidrome, Airsonic, Gonic ou Ampache : sans blanc, avec avance rapide, avec les effets du Live Editor. Un format que l’appli ne sait pas lire arrive en MP3 fait par votre serveur (serveurs Jellyfin et Subsonic). Vos playlists et albums peuvent être gardés hors ligne, copiés de votre serveur sur l’appareil (serveurs Jellyfin et Subsonic).'],
+      ['Votre serveur de musique', 'Le même lecteur, en streaming depuis votre serveur : sans blanc, avec avance rapide, avec les effets du Live Editor. Un format que l’appli ne sait pas lire arrive en MP3 fait par votre serveur (serveurs Jellyfin et Subsonic). Vos playlists et albums peuvent être gardés hors ligne, copiés de votre serveur sur l’appareil (serveurs Jellyfin et Subsonic).'],
+    ],
+    connect: [
+      ['YouTube Music', 'Connexion avec Google, sur la page de Google. Plusieurs comptes.'],
+      ['Spotify', 'Ajouter de la musique › Connecter Spotify, ou l’export de données de Spotify, ou collez des liens de playlists publiques.'],
+      ['Apple Music', 'Recherche dans le catalogue, extraits de 30 secondes et liens de playlists ou d’albums publics, sans compte. Pour vos propres playlists : Ajouter de la musique › Connecter Apple Music.'],
+      ['Vos fichiers', 'Ajoutez vos dossiers de musique, ou déposez des dossiers et des titres depuis l’Explorateur sur la fenêtre ; leurs changements apparaissent au fur et à mesure.'],
+      ['Votre serveur de musique', 'Jellyfin, Plex, ou Navidrome, Airsonic, Gonic, Ampache et les autres serveurs compatibles Subsonic, dans Paramètres › Comptes : l’adresse d’un serveur Subsonic ou Jellyfin, votre utilisateur et votre mot de passe ; Plex avec Se connecter avec Plex, sur la page de Plex. Ses titres, albums et playlists rejoignent votre bibliothèque et jouent dans l’appli.'],
+      ['Deezer', 'Collez un lien de playlist ou d’album public : ses titres arrivent et jouent depuis YouTube. Sans compte.'],
+      ['SoundCloud', 'Collez le lien d’un titre : il arrive et joue depuis YouTube. Sans compte ; SoundCloud ne partage les titres d’une playlist qu’avec les applis enregistrées.'],
+      ['Autres applis', 'Fichiers de playlists (M3U, XSPF, CSV) et fichier de bibliothèque d’iTunes ou de MusicBee : les titres présents sur votre PC arrivent tels quels, les autres jouent depuis YouTube.'],
     ],
   },
   privacy: {
@@ -94,17 +104,6 @@ export const fr: Copy = {
     intro: 'Rien, tant que vous ne connectez pas un service ou n’activez pas une fonction. Aucun serveur, aucun compte chez nous.',
     head: ['Quoi', 'Où ça va'],
     english: 'Ce tableau reste en anglais : c’est la seule référence de ce que l’appli envoie.',
-    services: 'Connecter les services',
-    rows: [
-      ['YouTube Music', 'Connexion avec Google, sur la page de Google. Plusieurs comptes.'],
-      ['Spotify', 'Ajouter de la musique › Connecter Spotify, ou l’export de données de Spotify, ou collez des liens de playlists publiques.'],
-      ['Apple Music', 'Recherche dans le catalogue, extraits de 30 secondes et liens de playlists ou d’albums publics, sans compte. Pour vos propres playlists : Ajouter de la musique › Connecter Apple Music.'],
-      ['Deezer', 'Collez un lien de playlist ou d’album public : ses titres arrivent et jouent depuis YouTube. Sans compte.'],
-      ['SoundCloud', 'Collez le lien d’un titre : il arrive et joue depuis YouTube. Sans compte ; SoundCloud ne partage les titres d’une playlist qu’avec les applis enregistrées.'],
-      ['Votre serveur de musique', 'Jellyfin, Plex, ou Navidrome, Airsonic, Gonic, Ampache et les autres serveurs compatibles Subsonic, dans Paramètres › Comptes : l’adresse d’un serveur Subsonic ou Jellyfin, votre utilisateur et votre mot de passe ; Plex avec Se connecter avec Plex, sur la page de Plex. Ses titres, albums et playlists rejoignent votre bibliothèque et jouent dans l’appli.'],
-      ['Vos fichiers', 'Ajoutez vos dossiers de musique, ou déposez des dossiers et des titres depuis l’Explorateur sur la fenêtre ; leurs changements apparaissent au fur et à mesure.'],
-      ['Autres applis', 'Fichiers de playlists (M3U, XSPF, CSV) et fichier de bibliothèque d’iTunes ou de MusicBee : les titres présents sur votre PC arrivent tels quels, les autres jouent depuis YouTube.'],
-    ],
   },
   start: {
     title: 'Pour commencer',
@@ -147,5 +146,6 @@ export const fr: Copy = {
     ],
   },
   community: { title: 'Rejoindre la communauté', text: 'Questions, idées, aide et nouvelles des autres auditeurs et de l’auteur, sur GitHub Discussions.', discussions: 'GitHub Discussions' },
+  notFound: { title: 'Page introuvable', text: 'Il n’y a rien à cette adresse. Elle est peut-être mal écrite, ou la page a changé de place.', home: 'Aller à la page d’accueil' },
   footer: { community: 'Communauté', legal: 'Mentions légales', code: 'Source disponible. Gratuit. Le code est sur [GitHub].', releases: 'Versions', docs: 'Docs pour les développeurs', license: 'Licence', notices: 'Licences tierces', font: 'Licence de la police', marks: 'Spotify, YouTube et Apple Music sont des marques de leurs propriétaires.', unaffiliated: 'Spotify est une marque de Spotify AB. Legato n’est ni affilié à Spotify ni approuvé par Spotify.' },
 }
