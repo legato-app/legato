@@ -75,7 +75,7 @@ export function ImportScreen() {
         <>
           <p className="flex items-start gap-2 text-sm">
             <CheckCircle size={20} weight="fill" className="pop-in shrink-0" />
-            {summary(result)}
+            {summary(result, kind)}
           </p>
           {result.failed.length > 0 && <p className="text-sm text-ink-2">{tr('Not read: {lists}', { lists: result.failed.slice(0, 3).join(', ') + (result.failed.length > 3 ? '…' : '') })}</p>}
           {run.doubts.length > 0 && <ImportDoubts doubts={run.doubts} />}

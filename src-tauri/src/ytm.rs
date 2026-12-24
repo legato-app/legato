@@ -46,6 +46,7 @@ pub fn open(app: &AppHandle, add_account: bool) -> tauri::Result<()> {
             let back = w.url().is_ok_and(|u| u.host_str() == Some("music.youtube.com"));
             if back && session(&app).is_some() {
                 if let Some(s) = app.try_state::<crate::AppState>() {
+                    s.cache.forget_account();
                     s.cache.status.clear();
                 }
                 let _ = w.close();

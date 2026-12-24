@@ -2,7 +2,7 @@ import { CaretDown, DotsThree, Gear, PuzzlePiece, Warning, WifiSlash, X } from '
 import { CaretLeft, CaretRight } from '../shared/ui/directional'
 import { lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { AddonsView, AddView, AlbumsView, AlbumView, ArtistsView, ArtistView, BlindTest, CoverScreen, HealthView, PipScreen, HistoryView, HomeView, ImportDialog, ImportScreen, Karaoke, MixesView, MixView, BooksView, NotFoundView, OnScreenKeyboard, PodcastsView, TvHome, RadioView, NowPlaying, PlaylistView, PluginColumn, preloadHome, ThemeSlot, RoomDialog, SearchView, SettingsView, ShareDialog, SmartView, SongsView, StatsView, VizScreen, Welcome } from './pages'
+import { AccountLibrary, AddonsView, AddView, AlbumsView, AlbumView, ArtistsView, ArtistView, BlindTest, CoverScreen, ExploreView, HealthView, PipScreen, HistoryView, HomeView, ImportDialog, ImportScreen, Karaoke, ListView, MixesView, MixView, MoreView, BooksView, NotFoundView, OnScreenKeyboard, PodcastsView, TvHome, RadioView, NowPlaying, PlaylistView, PluginColumn, preloadHome, ThemeSlot, RoomDialog, SearchView, SettingsView, ShareDialog, SmartView, SongsView, StatsView, VizScreen, Welcome } from './pages'
 // Up next running out: similar songs (registers itself with the player).
 import '../features/player/autoplay'
 import { appMenu, navMenu } from '../features/menusLater'
@@ -44,7 +44,7 @@ import { useOnline } from '../shared/online'
 import { usePhone } from '../shared/phone'
 import { region } from '../shared/format'
 import { ContextMenuHost, onMenu, openMenu, type MenuEntry } from '../shared/ui/ContextMenu'
-import { CastHost, CreditsHost, DuplicatesHost, EditInfoHost } from '../features/library/dialogs'
+import { CastHost, CreditsHost, DuplicatesHost, EditInfoHost, PlaylistDetailsHost } from '../features/library/dialogs'
 import { addsSong, linkKind, shouldWelcome } from '../features/welcome/firstRun'
 import { isRemixLink } from '../features/editor/remixLink'
 import { isShareCode } from '../features/share/shareCode'
@@ -457,8 +457,12 @@ export function App() {
                 {view.name === 'albums' && <AlbumsView />}
                 {view.name === 'album' && <AlbumView album={view.album} artist={view.artist} />}
                 {view.name === 'artists' && <ArtistsView />}
-                {view.name === 'artist' && <ArtistView artist={view.artist} />}
+                {view.name === 'artist' && <ArtistView artist={view.artist} channel={view.channel} />}
                 {view.name === 'playlist' && <PlaylistView id={view.id} />}
+                {view.name === 'ytmList' && <ListView list={view.list} title={view.title} art={view.art} />}
+                {view.name === 'ytmMore' && <MoreView title={view.title} more={view.more} />}
+                {view.name === 'explore' && <ExploreView />}
+                {view.name === 'ytmLibrary' && <AccountLibrary />}
                 {view.name === 'settings' && <SettingsView section={view.section} />}
                 {view.name === 'addons' && <AddonsView />}
               </PageBoundary>
@@ -526,6 +530,7 @@ export function App() {
       <ProfileDialogs />
       <WebcamScan />
       <EditInfoHost />
+      <PlaylistDetailsHost />
       <CastHost />
       <CreditsHost />
       <ContextMenuHost fallback={appMenu} />

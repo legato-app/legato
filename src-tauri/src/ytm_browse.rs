@@ -15,7 +15,7 @@ pub async fn ytm_home(state: State<'_, AppState>, mood: Option<String>) -> CmdRe
         return Ok((*hit).clone());
     }
     let Some(yt) = state.ytm() else { return Ok(Home { shelves: Vec::new(), moods: Vec::new() }) };
-    let home = yt.home((!key.is_empty()).then_some(key.as_str())).await.map_err(err)?;
+    let home = ask_quietly(yt.home((!key.is_empty()).then_some(key.as_str()))).await?;
     Ok((*state.cache.home.put(&key, home)).clone())
 }
 
@@ -67,6 +67,39 @@ pub async fn album_info(state: State<'_, AppState>, artist: String, album: Strin
 /// Google refused a YouTube Music list lately: every list, radio and artist page asked from here waits (`searchpace::Quiet`),
 /// Mixes' radios and a mix's related artists included.
 pub(crate) static LISTS_QUIET: std::sync::Mutex<music_core::searchpace::Quiet> = std::sync::Mutex::new(music_core::searchpace::Quiet::new());
+
+/// One read or change on YouTube Music, behind the refusal rule every one of them shares.
+pub(crate) async fn ask_quietly<T>(ask: impl Future<Output = anyhow::Result<T>>) -> CmdResult<T> {
+    music_connectors::ytmusic::quietly(&LISTS_QUIET, ask).await.map_err(err)
+}
+
+const SIGN_IN: &str = "Sign in to YouTube Music first (Settings › Accounts)";
+
+/// `ask_quietly` with the first picked account, its session refreshed once when it went stale. Signed out: an error.
+pub(crate) async fn ask_account<T, F, Fut>(state: &AppState, ask: F) -> CmdResult<T>
+where
+    F: Fn(YouTubeMusic) -> Fut,
+    Fut: Future<Output = anyhow::Result<T>>,
+{
+    let first = |accounts: Vec<YouTubeMusic>| {
+        let asked = accounts.into_iter().next().map(&ask);
+        async move { asked.context(SIGN_IN)?.await }
+    };
+    ask_quietly(with_ytm(state, first)).await
+}
+
+/// `ask_account` for a change the user makes: refused when that account's direction (Settings › Accounts › Sync) sends nothing.
+pub(crate) async fn change_account<T, F, Fut>(state: &AppState, change: F) -> CmdResult<T>
+where
+    F: Fn(YouTubeMusic) -> Fut,
+    Fut: Future<Output = anyhow::Result<T>>,
+{
+    let account = state.ytm().ok_or(SIGN_IN)?;
+    if !state.direction(&ytm_key(&account)).pushes() {
+        return Err(NOT_SENT.into());
+    }
+    ask_account(state, change).await
+}
 
 /// Songs of a home card's playlist, album or radio: played without importing it.
 #[tauri::command]

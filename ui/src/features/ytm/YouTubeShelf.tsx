@@ -1,7 +1,8 @@
-import { ListPlus, Play, Shuffle } from '@phosphor-icons/react'
+import { ListPlus, MicrophoneStage, Play, Shuffle } from '@phosphor-icons/react'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { useMemo, useState } from 'react'
 import { notifyError } from '../../app/notifyError'
+import { useStore } from '../../app/store'
 import { api, type HomeItem, type ListRef, type Shelf } from '../../shared/api'
 import { remoteArt } from '../../shared/art'
 import { tr } from '../../shared/i18n/i18n'
@@ -27,6 +28,7 @@ function listUrl(l: ListRef) {
 export function YouTubeShelf({ shelf, menu }: { shelf: Shelf; menu?: () => MenuEntry[] }) {
   const play = usePlayer((s) => s.playTracks)
   const enqueue = usePlayer((s) => s.enqueue)
+  const go = useStore((s) => s.go)
   const [busy, setBusy] = useState<number | null>(null)
   const songs = useMemo(() => shelf.items.flatMap((it) => (it.track ? [remoteTrack(it.track)] : [])), [shelf])
   const sub = (
@@ -62,6 +64,12 @@ export function YouTubeShelf({ shelf, menu }: { shelf: Shelf; menu?: () => MenuE
       const t = remoteTrack(it.track)
       const at = songs.findIndex((s) => s.id === t.id)
       return <MediaCard key={i} title={it.title} sub={it.subtitle} art={art} onOpen={() => play(songs, at)} onPlay={() => play(songs, at)} menu={() => trackMenu(t, { list: songs, index: at })} />
+    }
+    const { channel } = it
+    if (channel) {
+      const open = () => go({ name: 'artist', artist: it.title, channel })
+      const face = <Cover artist title={it.title} art={it.art ? [remoteArt(it.art)] : []} size={176} />
+      return <MediaCard key={i} round title={it.title} sub={it.subtitle} art={face} onOpen={open} menu={() => [{ label: tr('Go to artist'), icon: <MicrophoneStage size={16} />, onSelect: open }]} />
     }
     const list = it.list!
     const entries = (): MenuEntry[] => [

@@ -6,8 +6,7 @@ use super::*;
 #[tauri::command]
 pub async fn ytm_sign_out(state: State<'_, AppState>) -> CmdResult<()> {
     ytm::sign_out(&state.app).map_err(err)?;
-    state.cache.youtube.clear();
-    state.cache.home.clear();
+    state.cache.forget_account();
     state.cache.status.clear();
     state.lib().set_setting("ytm_accounts", &serde_json::json!([])).map_err(err)
 }
@@ -40,8 +39,7 @@ pub async fn set_ytm_accounts(state: State<'_, AppState>, accounts: Vec<Account>
     if !ok {
         return Err("Invalid accounts".into());
     }
-    state.cache.youtube.clear();
-    state.cache.home.clear();
+    state.cache.forget_account();
     state.lib().save_shared_setting("ytm_accounts", &serde_json::json!(accounts), music_core::library::now_ms()).map_err(err)
 }
 

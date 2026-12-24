@@ -1,7 +1,7 @@
 import { Copy } from '@phosphor-icons/react'
 import { useMemo } from 'react'
 import { create } from 'zustand'
-import { CastDialog, CreditsDialog, DuplicatesDialog, EditInfo } from '../../app/pages'
+import { CastDialog, CreditsDialog, DuplicatesDialog, EditInfo, PlaylistDetailsDialog } from '../../app/pages'
 import { PageBoundary } from '../../app/PageBoundary'
 import { useStore } from '../../app/store'
 import type { LibraryTrack } from '../../shared/api'
@@ -78,6 +78,23 @@ export function EditInfoHost() {
     tracks && (
       <PageBoundary fallback={null}>
         <EditInfo tracks={tracks} onClose={() => useEditInfo.setState({ tracks: null })} />
+      </PageBoundary>
+    )
+  )
+}
+
+const usePlaylistDetails = create<{ id: number | null }>(() => ({ id: null }))
+
+/** Edit on YouTube Music…, on an imported YouTube playlist (`id`: its row here). */
+export const editPlaylistDetails = (id: number) => usePlaylistDetails.setState({ id })
+
+/** Mounted once in App. */
+export function PlaylistDetailsHost() {
+  const id = usePlaylistDetails((s) => s.id)
+  return (
+    id !== null && (
+      <PageBoundary fallback={null}>
+        <PlaylistDetailsDialog id={id} onClose={() => usePlaylistDetails.setState({ id: null })} />
       </PageBoundary>
     )
   )

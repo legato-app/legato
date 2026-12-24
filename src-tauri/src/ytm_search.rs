@@ -1,0 +1,25 @@
+//! YouTube Music's search over every kind (the Search page).
+
+use super::ytm_browse::ask_quietly;
+use super::*;
+use ytmusic::{SearchScope, YtmSearch, valid_token};
+
+/// `next`: the last page's token, of one kind only. Signed out: the public catalog.
+#[tauri::command]
+pub async fn ytm_search(state: State<'_, AppState>, query: String, scope: SearchScope, next: Option<String>) -> CmdResult<YtmSearch> {
+    // Trust boundary: free text and a token go into a YouTube search.
+    let query = query.trim();
+    if query.is_empty() || query.chars().count() > 200 || next.as_deref().is_some_and(|token| scope == SearchScope::All || !valid_token(token)) {
+        return Err("Invalid search".into());
+    }
+    let key = format!("{scope:?}/{}/{}", next.as_deref().unwrap_or(""), query.to_lowercase());
+    if let Some(hit) = state.cache.ytm_searches.get(&key) {
+        return Ok((*hit).clone());
+    }
+    let ytm = state.ytm_or_public();
+    let found = match scope {
+        SearchScope::All => ask_quietly(ytm.search_all(query)).await?,
+        _ => ask_quietly(ytm.search_scope(query, scope, next.as_deref())).await?,
+    };
+    Ok((*state.cache.ytm_searches.put(&key, found)).clone())
+}

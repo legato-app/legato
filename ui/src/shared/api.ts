@@ -97,6 +97,7 @@ import type {
   ShareCode,
   SharedSong,
   SharePreview,
+  Shelf,
   ShieldStatus,
   ShortcutEntry,
   SongCredit,
@@ -129,7 +130,22 @@ import type {
   YtmAccount,
   YtmAccounts,
   YtmArtist,
+  YtmArtistLink,
+  YtmCharts,
+  YtmCreated,
+  YtmExplore,
+  YtmHistoryDay,
   YtmHome,
+  YtmLibraryPage,
+  YtmLibraryPart,
+  YtmListPage,
+  YtmMoodGroup,
+  YtmMore,
+  YtmMorePage,
+  YtmPlaylistChange,
+  YtmPlaylistDetails,
+  YtmSearch,
+  YtmSearchScope,
 } from './generated'
 
 // Every type the commands and events carry is a Rust type: `pnpm types` (ts-rs) writes it into ./generated, never by hand.
@@ -186,6 +202,35 @@ export const api = {
   /** Null = no artist of that name on YouTube Music. Works signed out. */
   ytmArtist: (name: string, titles?: string[], video?: string) => invoke<YtmArtist | null>('ytm_artist', { name, titles, video }),
   ytmChannel: (id: string) => invoke<YtmArtist | null>('ytm_channel', { id }),
+  /** An album's or a playlist's page (never a radio's). Works signed out. */
+  ytmPage: (list: ListRef) => invoke<YtmListPage>('ytm_page', { list }),
+  /** Into the account's library, or out of it; `saveId`: the page's. */
+  ytmSave: (list: ListRef, saveId: string, on: boolean) => invoke<void>('ytm_save', { list, saveId, on }),
+  /** YouTube Music's search over every kind; `next`: the last page's token, for one kind only. Works signed out. */
+  ytmSearch: (query: string, scope: YtmSearchScope, next: string | null = null) => invoke<YtmSearch>('ytm_search', { query, scope, next }),
+  ytmExplore: () => invoke<YtmExplore>('ytm_explore'),
+  ytmMoods: () => invoke<YtmMoodGroup[]>('ytm_moods'),
+  /** `country`: two capital letters, "ZZ" = the whole world. */
+  ytmCharts: (country: string) => invoke<YtmCharts>('ytm_charts', { country }),
+  /** The page behind a shelf's "Show all" or a mood; `next`: the last page's token. */
+  ytmMore: (more: YtmMore, next: string | null = null) => invoke<YtmMorePage>('ytm_more', { more, next }),
+  /** What the account saved, read live; `next`: the last page's token. Signed in only. */
+  ytmLibrary: (part: YtmLibraryPart, next: string | null = null) => invoke<YtmLibraryPage>('ytm_library', { part, next }),
+  /** The account's own listening history. Signed in only. */
+  ytmHistory: () => invoke<YtmHistoryDay[]>('ytm_history'),
+  ytmFollow: (channel: string, on: boolean) => invoke<void>('ytm_follow', { channel, on }),
+  /** Every artist the account follows. Signed in only. */
+  ytmFollowed: () => invoke<YtmArtistLink[]>('ytm_followed'),
+  /** A song's Related tab, by its YouTube id; empty when it has none. Works signed out. */
+  ytmRelated: (video: string) => invoke<Shelf[]>('ytm_related', { video }),
+  /** An imported YouTube playlist's details on the account; `id`: its row here. */
+  ytmPlaylistDetails: (id: number) => invoke<YtmPlaylistDetails>('ytm_playlist_details', { id }),
+  /** Only what `change` holds. */
+  ytmPlaylistSave: (id: number, change: YtmPlaylistChange) => invoke<void>('ytm_playlist_save', { id, change }),
+  /** A private playlist on the account, and its row here. */
+  ytmPlaylistCreate: (name: string, trackIds: number[]) => invoke<YtmCreated>('ytm_playlist_create', { name, trackIds }),
+  /** The first sign-in's import, told on onSpotifyImport. */
+  ytmImport: () => invoke<SpotifyLibraryImport>('ytm_import'),
   tempoScan: (limit: number) => invoke<number>('tempo_scan', { limit }),
   discordLoginStatus: () => invoke<DiscordCard | null>('discord_login_status'),
   discordLoginConnect: () => invoke<DiscordCard>('discord_login_connect'),

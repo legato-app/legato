@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { api, type LibraryPlaylist, type LibraryTrack, type PlaylistEdit, type Service, type SourceStatus, type SpotifyProgress, type SpotifyLibraryImport, type SyncReport, type Track } from '../shared/api'
+import { api, type LibraryPlaylist, type LibraryTrack, type ListRef, type PlaylistEdit, type Service, type SourceStatus, type SpotifyProgress, type SpotifyLibraryImport, type SyncReport, type Track, type YtmMore } from '../shared/api'
 import type { Filter, GroupSize, GroupSort, PlayStats, Sort } from '../features/library/filter'
 import { explain } from '../shared/errors'
 import { starsText } from '../shared/format'
@@ -41,7 +41,15 @@ export type View =
   | { name: 'albums' }
   | { name: 'album'; album: string; artist: string }
   | { name: 'artists' }
-  | { name: 'artist'; artist: string }
+  /** channel = their YouTube Music page (`UC…`), when the way here knew it: no search by name. */
+  | { name: 'artist'; artist: string; channel?: string }
+  /** An album or a playlist of YouTube Music, not in the library; title and art = its card's, shown while it loads. */
+  | { name: 'ytmList'; list: ListRef; title: string; art?: string }
+  /** The page behind a shelf's "Show all", or a mood. */
+  | { name: 'ytmMore'; title: string; more: YtmMore }
+  | { name: 'explore' }
+  /** What the account saved on YouTube Music. */
+  | { name: 'ytmLibrary' }
   | { name: 'playlist'; id: number }
   /** focus = setting label to scroll to and highlight (settings search). */
   | { name: 'settings'; section: SettingsSection; focus?: string }
@@ -185,6 +193,8 @@ let importToast = 0
 const importText = (p: SpotifyProgress | undefined, kind: ImportKind) => {
   if (!p) return tr('Importing…')
   const { list, lists, name, done, total } = p
+  // Its songs need no search: the lists count.
+  if (kind === 'youtube') return tr('Importing “{name}”… {done} of {total}', { name, done: list, total: lists })
   // None names a service: the songs not found searched again, a list shared with Legato, an app's library file.
   if (kind === 'again') return tr('Searching YouTube… {done} of {total}', { done: p.searched, total: p.toSearch })
   if (kind === 'shared' || kind === 'file') return tr('Importing “{name}”… {done} of {total}', { name, done, total })
@@ -476,7 +486,7 @@ export const useStore = create<State>((set, get) => {
       // Hidden: the app is in use, the news is a toast.
       set({ importRun: undefined })
       const id = r.playlistId
-      get().notify(summary(r), id === null ? {} : { action: { label: tr('Open'), run: () => get().go({ name: 'playlist', id }) } })
+      get().notify(summary(r, kind), id === null ? {} : { action: { label: tr('Open'), run: () => get().go({ name: 'playlist', id }) } })
       if (r.failed.length) get().notify(tr('Not read: {lists}', { lists: r.failed.slice(0, 3).join(', ') + (r.failed.length > 3 ? '…' : '') }), { kind: 'error' })
     },
     hideImport() {

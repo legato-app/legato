@@ -14,6 +14,14 @@ mod pictures;
 mod storage;
 mod ytm_accounts;
 mod ytm_browse;
+mod ytm_explore;
+mod ytm_follow;
+mod ytm_history;
+mod ytm_library;
+mod ytm_page;
+mod ytm_playlist;
+mod ytm_related;
+mod ytm_search;
 mod library_edits;
 mod sharing;
 mod lyrics_cmd;
@@ -139,7 +147,7 @@ mod ytwatch;
 use anyhow::Context;
 use music_connectors::lrclib::Lrclib;
 use music_connectors::oauth::Opener;
-use music_connectors::ytmusic::{Account, Artist, Home, ListRef, YouTubeMusic, YtLyrics, valid_mood};
+use music_connectors::ytmusic::{self, Account, Artist, Home, ListRef, YouTubeMusic, YtLyrics, valid_mood};
 use music_connectors::ytweb::YouTubeWeb;
 use music_core::cache::{Memo, Stats, Ttl};
 use music_core::history::{Play, Pref};
@@ -311,6 +319,33 @@ struct Caches {
     albums: Ttl<Option<music_connectors::itunes::Album>>,
     /// Video → may it play in an embed (oEmbed).
     embeds: Ttl<bool>,
+    /// YouTube Music's pages opened in the app: a list, a search (scope, page and words), Explore and what it leads to.
+    ytm_pages: Ttl<ytmusic::ListPage>,
+    ytm_searches: Ttl<ytmusic::YtmSearch>,
+    ytm_explore: Ttl<ytmusic::Explore>,
+    ytm_moods: Ttl<Vec<ytmusic::MoodGroup>>,
+    ytm_charts: Ttl<ytmusic::Charts>,
+    ytm_more: Ttl<ytmusic::MorePage>,
+    /// Video → its Related tab.
+    ytm_related: Ttl<Vec<ytmusic::Shelf>>,
+    /// The account's own: what it saved (part and page), who it follows, its listening history.
+    ytm_library: Ttl<ytmusic::LibraryPage>,
+    ytm_followed: Ttl<Vec<ytmusic::ArtistLink>>,
+    ytm_history: Ttl<Vec<ytmusic::HistoryDay>>,
+}
+
+impl Caches {
+    /// Another account, or none: what was read with the last one goes.
+    fn forget_account(&self) {
+        self.youtube.clear();
+        self.home.clear();
+        self.ytm_pages.clear();
+        self.ytm_searches.clear();
+        self.ytm_related.clear();
+        self.ytm_library.clear();
+        self.ytm_followed.clear();
+        self.ytm_history.clear();
+    }
 }
 
 impl Default for Caches {
@@ -331,6 +366,16 @@ impl Default for Caches {
             presence_artists: Ttl::new(Duration::from_secs(30 * 60), 32),
             albums: Ttl::new(Duration::from_secs(24 * 3600), 64),
             embeds: Ttl::new(Duration::from_secs(24 * 3600), 2000),
+            ytm_pages: Ttl::new(Duration::from_secs(15 * 60), 30),
+            ytm_searches: Ttl::new(Duration::from_secs(15 * 60), 60),
+            ytm_explore: Ttl::new(Duration::from_secs(6 * 3600), 1),
+            ytm_moods: Ttl::new(Duration::from_secs(6 * 3600), 1),
+            ytm_charts: Ttl::new(Duration::from_secs(6 * 3600), 8),
+            ytm_more: Ttl::new(Duration::from_secs(6 * 3600), 60),
+            ytm_related: Ttl::new(Duration::from_secs(6 * 3600), 100),
+            ytm_library: Ttl::new(Duration::from_secs(15 * 60), 60),
+            ytm_followed: Ttl::new(Duration::from_secs(30 * 60), 1),
+            ytm_history: Ttl::new(Duration::from_secs(5 * 60), 1),
         }
     }
 }
@@ -944,6 +989,7 @@ pub fn run() {
             sources::remove_spotify_imports,
             sources::spotify_key_retire,
             sources::sync_all,
+            sources::ytm_import,
             library_cmd::library,
             library_cmd::library_changes,
             library_cmd::playlist_tracks,
@@ -1084,6 +1130,21 @@ pub fn run() {
             ytm_browse::ytm_list,
             ytm_browse::ytm_artist,
             ytm_browse::ytm_channel,
+            ytm_explore::ytm_explore,
+            ytm_explore::ytm_moods,
+            ytm_explore::ytm_charts,
+            ytm_explore::ytm_more,
+            ytm_follow::ytm_follow,
+            ytm_follow::ytm_followed,
+            ytm_history::ytm_history,
+            ytm_library::ytm_library,
+            ytm_page::ytm_page,
+            ytm_page::ytm_save,
+            ytm_playlist::ytm_playlist_details,
+            ytm_playlist::ytm_playlist_save,
+            ytm_playlist::ytm_playlist_create,
+            ytm_related::ytm_related,
+            ytm_search::ytm_search,
             ytm_browse::album_info,
             #[cfg(all(desktop, not(feature = "lite")))] discord_login::discord_login_status,
             #[cfg(all(desktop, not(feature = "lite")))] discord_login::discord_login_connect,

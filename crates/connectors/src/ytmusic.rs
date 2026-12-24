@@ -17,8 +17,22 @@ use std::collections::{BTreeMap, HashSet};
 use std::sync::{LazyLock, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+mod explore;
+mod follow;
+mod history;
 mod home;
-pub use home::{Artist, Home, HomeItem, ListRef, Mood, Shelf, quietly, valid_channel, valid_mood};
+mod library;
+mod page;
+mod playlist_edit;
+mod related;
+mod search;
+pub use explore::{Charts, Explore, MoodGroup, MorePage, valid_country};
+pub use history::HistoryDay;
+pub use home::{Artist, ArtistLink, Home, HomeItem, ListRef, Mood, More, Shelf, quietly, valid_channel, valid_id, valid_mood, valid_token};
+pub use library::{LibraryPage, LibraryPart};
+pub use page::ListPage;
+pub use playlist_edit::{Created, PlaylistChange, PlaylistDetails, Privacy};
+pub use search::{Corrected, SearchScope, SearchSection, YtmSearch};
 
 pub const API: &str = "https://music.youtube.com/youtubei/v1";
 /// Start of the error when Google refuses the session as signed out (401): its cookies went stale (src-tauri ytm.rs).
