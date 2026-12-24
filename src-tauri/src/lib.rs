@@ -339,8 +339,13 @@ impl Caches {
     fn forget_account(&self) {
         self.youtube.clear();
         self.home.clear();
+        self.lists.clear();
         self.ytm_pages.clear();
         self.ytm_searches.clear();
+        self.ytm_explore.clear();
+        self.ytm_moods.clear();
+        self.ytm_charts.clear();
+        self.ytm_more.clear();
         self.ytm_related.clear();
         self.ytm_library.clear();
         self.ytm_followed.clear();
