@@ -99,6 +99,8 @@ need. The repository is public: nothing about a person, a machine, an account or
 - `docs/notes/plan-v2.md` holds the open work. Open lines are `- [ ]`, sized `S` (one session), `M` (a few) or `L`
   (many). `L` lines are designed first, with sub-bullets for the design and the slices.
 - Tick a line when it lands, with its date. A release drops ticked lines; the history stays in git.
+- What landed without a try in the app gets a short line under the plan's "To try in the real app": that line stays when
+  the ticked one leaves, until someone saw it work.
 - For the push cadence, count ticked lines by size: `S` = 1 point, `M` = 2, `L` = 3.
 
 ## Tests and checks
