@@ -40,6 +40,8 @@ object MediaState {
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Bitmap>): Boolean = size > 40
   }
 
+  val pageThere get() = page != null
+
   fun thumb(key: Long): Bitmap? = synchronized(thumbs) { thumbs[key] }
 
   // A message from the page: {} clears (nothing playing); {"cover": base64} follows each new song ("" = none).

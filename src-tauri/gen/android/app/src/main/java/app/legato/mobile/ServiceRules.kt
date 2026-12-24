@@ -7,6 +7,9 @@ object ServiceRules {
   // a playback service. Past it the service goes, and the phone sleeps.
   const val QUIET_MS = 10 * 60_000L
 
+  // A widget's button after Android ended the app: a new process, no page to answer it and no service of its own.
+  fun unanswered(action: String?, running: Boolean, pageThere: Boolean): Boolean = action != null && !running && !pageThere
+
   // The last moment music was there or asked for, after what the page just said.
   fun lastMusic(before: Long, now: Long, wasPlaying: Boolean, playing: Boolean, wasWanted: Boolean, wanted: Boolean): Long =
     if (playing || wasPlaying || (wanted && !wasWanted)) now else before

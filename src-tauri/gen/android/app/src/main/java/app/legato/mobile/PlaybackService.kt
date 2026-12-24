@@ -59,8 +59,15 @@ class PlaybackService : Service() {
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    val action = intent?.getStringExtra(ACTION)
+    if (ServiceRules.unanswered(action, MediaState.running, MediaState.pageThere)) {
+      // The widgets still show the song of the app Android ended: drawn at rest, their next tap opens the app.
+      Widgets.refresh(this)
+      stopSelf()
+      return START_NOT_STICKY
+    }
     MediaState.running = true
-    intent?.getStringExtra(ACTION)?.let { MediaState.toPage(it) }
+    action?.let { MediaState.toPage(it) }
     getSystemService(NotificationManager::class.java)
       .createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW))
     if (session == null) {

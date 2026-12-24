@@ -31,6 +31,15 @@ class ServiceRulesTest {
   }
 
   @Test
+  fun aWidgetsButtonWithNoAppBehindItStartsNothing() {
+    assertTrue(ServiceRules.unanswered("play", false, false))
+    assertFalse(ServiceRules.unanswered("play", true, false))
+    assertFalse(ServiceRules.unanswered("play", false, true))
+    // The app itself starts the service, before its page has spoken.
+    assertFalse(ServiceRules.unanswered(null, false, false))
+  }
+
+  @Test
   fun musicCountsFromItsLastMomentOrFromTheAsk() {
     assertEquals(9L, ServiceRules.lastMusic(1L, 9L, true, false, true, false))
     assertEquals(9L, ServiceRules.lastMusic(1L, 9L, false, false, false, true))
