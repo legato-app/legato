@@ -1,4 +1,4 @@
-import { createElement } from 'react'
+import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { firstRow } from './explained'
@@ -18,7 +18,7 @@ describe('the row explained first', () => {
 })
 
 describe('a settings row', () => {
-  const draw = (page: 'general' | null) => renderToStaticMarkup(createElement(PageOf.Provider, { value: page }, createElement(Row, { label: 'Open on', sub: 'What it does', children: 'control' })))
+  const draw = (page: 'general' | null, control: ReactNode = 'control') => renderToStaticMarkup(createElement(PageOf.Provider, { value: page }, createElement(Row, { label: 'Open on', sub: 'What it does', children: control })))
 
   it('keeps its explanation for a screen reader, tied to the row, where the eyes have it beside the page', () => {
     const drawn = draw('general')
@@ -29,5 +29,12 @@ describe('a settings row', () => {
 
   it('shows it under its name on a page with nothing beside it (Privacy)', () => {
     expect(draw(null)).not.toContain('sr-only')
+  })
+
+  it('keeps it in sight when it is all the row has: no control (a desktop with no tray icons)', () => {
+    const drawn = draw('general', false)
+    expect(drawn).toContain('What it does')
+    expect(drawn).not.toContain('sr-only')
+    expect(drawn).not.toContain('data-row')
   })
 })

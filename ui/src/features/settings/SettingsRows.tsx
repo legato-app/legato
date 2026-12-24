@@ -76,14 +76,15 @@ type RowProps = { label: string; sub?: string; preview?: ReactNode } & ({ toggle
  */
 export function Row({ label, sub, children, preview, setting, toggle }: RowProps) {
   const changed = useSettings((st) => !!setting && JSON.stringify(st.settings[setting]) !== JSON.stringify(DEFAULTS[setting]))
-  const beside = useContext(PageOf) !== null
+  // A row with no control (no tray icons on this desktop) has only its words: they stay in it.
+  const beside = useContext(PageOf) !== null && !!(toggle || children)
   const box = useExplained((state) => (beside && state.row === label ? state.box : null))
   const id = useId()
   if ((phoneApp ? DESKTOP_ONLY : PHONE_ONLY).has(label) || isCutSetting(label)) return null
   return (
     <div
       data-setting={label}
-      data-row={label}
+      data-row={beside ? label : undefined}
       // Not a class: React would rewrite them all and drop SettingsView's flash.
       data-explained={box ? '' : undefined}
       role="group"
