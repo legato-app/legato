@@ -5,9 +5,13 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
+import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
@@ -18,6 +22,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
 
 // Music behind other apps: a media playback foreground service keeps the process alive (not frozen, not killed).
 // MainActivity starts it while on screen; off screen, it stops once there has been no music for 10 minutes (ServiceRules).
@@ -28,6 +33,12 @@ class PlaybackService : Service() {
   private var session: MediaSession? = null
   private var wake: PowerManager.WakeLock? = null
   private var wifi: WifiManager.WifiLock? = null
+  // Headphones unplugged or Bluetooth lost, said before the sound moves to the speaker: the page pauses (its setting decides).
+  private val unplugged = object : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+      if (intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) MediaState.toPage("unplugged")
+    }
+  }
   private val check = object : Runnable {
     override fun run() {
       val now = SystemClock.elapsedRealtime()
@@ -63,6 +74,7 @@ class PlaybackService : Service() {
         })
       }
       MediaState.onChange = { tick.post { refresh() } }
+      ContextCompat.registerReceiver(this, unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED)
     }
     try {
       val notification = build()
@@ -153,6 +165,8 @@ class PlaybackService : Service() {
     MediaState.running = false
     Widgets.refresh(this)
     MediaState.onChange = null
+    // Registered with the session.
+    if (session != null) unregisterReceiver(unplugged)
     session?.release()
     session = null
     super.onDestroy()

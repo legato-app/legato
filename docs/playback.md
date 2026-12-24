@@ -53,7 +53,8 @@ Status on 2026-10-16. YouTube, local files and Apple Music previews: done and te
   was the default up to 2 s before counts too. Told once per device until it comes back. Another device leaving, or a
   default picked by hand, pauses nothing.
 - `features/player/unplug.ts`: setting `pauseOnUnplug` (Settings › Playback › Headphones and calls, on by default) and
-  something playing → `pauseNow` (no pause fade: not a moment out of the speakers), notice with Play.
+  something playing → `pauseNow` (no pause fade: not a moment out of the speakers), notice with Play. The phone the same
+  (`PlaybackService.kt` hears `ACTION_AUDIO_BECOMING_NOISY` while it runs, and tells the page "unplugged").
 - A new default (picked by hand, or the speakers taking over) → engine `Command::Reopen`: the playing file reloaded
   on the new device at the same place, paused or not (nothing playing: the next play opens it). WebView2 follows the
   default on its own.

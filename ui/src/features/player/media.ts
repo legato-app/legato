@@ -214,6 +214,7 @@ export function startMedia(): () => void {
       const b = typeof e.data === 'string' ? phoneButton(e.data) : null
       const p = usePlayer.getState()
       if (e.data === 'stopped') note('background', `the phone's playback service stopped, music ${musicWanted() ? 'still wanted' : 'not asked for'}`)
+      if (e.data === 'unplugged') void import('./unplug').then((m) => m.pauseUnplugged())
       if (!b) return
       if ('seek' in b) {
         if (p.now) p.seek(b.seek)
