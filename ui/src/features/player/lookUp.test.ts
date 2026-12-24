@@ -235,3 +235,21 @@ it('a file clicked while a preview downloads plays as the file, not as its own p
   await settle()
   expect(p().now).toMatchObject({ trackId: 96, via: 'local' })
 })
+
+it('a file that plays is still followed while a song is looked up, another file clicked in between, and nothing of its run comes next', async () => {
+  const playing = song(97, { local: 'C:/music/97.flac' })
+  vi.spyOn(api, 'localPrepare').mockReturnValue(new Promise(() => {}))
+  vi.spyOn(api, 'findNow').mockReturnValue(new Promise(() => {}))
+  p().playTracks([playing, song(98, { local: FILE }), song(99, { spotify: 's' })], 0)
+  await settle()
+  const status = { path: 'C:/music/97.flac', positionMs: 1000, durationMs: 200_000, paused: false, upcoming: [FILE], error: null, ended: false, trimEndMs: null }
+  p().onLocal(status)
+  usePlayer.setState({ skipSilence: true })
+  void p().playAt(1)
+  vi.mocked(api.player).mockClear()
+  void p().playAt(2)
+  usePlayer.setState({ skipSilence: false })
+  p().onLocal({ ...status, positionMs: 30_000 })
+  expect(p().positionMs).toBe(30_000)
+  expect(vi.mocked(api.player).mock.calls[0][0]).toEqual({ type: 'truncate' })
+})

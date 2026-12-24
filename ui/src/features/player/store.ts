@@ -559,12 +559,14 @@ async function findAhead(t: LibraryTrack, playId: number) {
 async function lookUp(index: number, t: LibraryTrack, opts: { auto?: boolean; from?: number; hold?: boolean }) {
   const mine = (lookingUp = ++seq)
   // The song that plays may end meanwhile: nothing of the old place follows it.
-  if (run.length > 1) void send({ type: 'truncate' })
+  if (run.length > 1 || expect?.length) void send({ type: 'truncate' })
   run = []
   // The queue's place: what comes after it if it isn't found.
   usePlayer.setState({ index })
-  // A file clicked just before was still being measured: the video that plays is the one to follow again.
-  if (usePlayer.getState().now?.via === 'youtube') expect = null
+  // A file clicked just before was still being measured: the video or the file that plays is the one to follow again.
+  const { now } = usePlayer.getState()
+  if (now?.via === 'youtube') expect = null
+  else if (expect?.length && now?.path) expect = [now.path]
   const { notify, dismissToast } = useStore.getState()
   const toast = notify(tr('Looking for “{title}” on YouTube…', { title: t.title }), { sticky: true, kind: 'info' })
   const found = await findNow(t)
