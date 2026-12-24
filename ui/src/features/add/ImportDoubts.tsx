@@ -49,7 +49,7 @@ export function ImportDoubts({ doubts }: { doubts: ImportDoubt[] }) {
             </p>
             <div className="flex flex-wrap gap-1.5">
               {d.candidates.map((v, n) => (
-                <Button key={v.ids.youtube ?? n} variant="ghost" onClick={() => void (n === 0 ? settle(i) : pick(i, d.song, v))} className="max-w-full min-w-0 px-2.5! py-1! text-xs">
+                <Button key={v.ids.youtube ?? n} variant="ghost" onClick={() => void (n === 0 ? settle(i) : pick(i, d.song, v))} className="max-w-full min-w-0 px-2.5! py-1! text-xs!">
                   {n === 0 && <CheckCircle size={14} weight="fill" aria-label={tr('Picked')} className="shrink-0" />}
                   <span className="truncate">{v.title}</span>
                   <span className="shrink-0 text-ink-3 tabular-nums">{formatDuration(v.durationMs)}</span>

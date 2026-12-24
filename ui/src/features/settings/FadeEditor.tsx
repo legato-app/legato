@@ -244,12 +244,12 @@ export function FadeEditor() {
         <div className="flex flex-wrap items-center gap-2">
           <div role="radiogroup" aria-label={tr('Fade presets')} className="flex flex-1 flex-wrap gap-1.5">
             {PRESETS.map((p) => (
-              <Button key={p.label} role="radio" variant={preset === p ? 'primary' : 'ghost'} aria-checked={preset === p} onClick={() => set(p.fade)} className="px-3! py-1! text-xs">
+              <Button key={p.label} role="radio" variant={preset === p ? 'primary' : 'ghost'} aria-checked={preset === p} onClick={() => set(p.fade)} className="px-3! py-1! text-xs!">
                 {tr(p.label)}
               </Button>
             ))}
           </div>
-          <Button variant="accent" onClick={preview} title={now && playing ? tr('Plays a song change on the current song') : tr('Play a song to hear it; the graph shows it meanwhile')} className="px-3.5! py-1! text-xs">
+          <Button variant="accent" onClick={preview} title={now && playing ? tr('Plays a song change on the current song') : tr('Play a song to hear it; the graph shows it meanwhile')} className="px-3.5! py-1! text-xs!">
             <Play size={12} weight="fill" /> {now && playing ? tr('Try on this song') : tr('Preview')}
           </Button>
         </div>

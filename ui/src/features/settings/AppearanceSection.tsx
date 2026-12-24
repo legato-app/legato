@@ -90,7 +90,7 @@ export function Appearance() {
       <Group title={msg('Accent color')} hint={s.accent === 'system' && !phoneApp && offered('systemAccent') ? tr('from Windows') : s.accent === 'cover' ? tr('from the cover') : s.accent && s.accent !== 'system' ? s.accent : tr('from theme')}>
         <div className="flex flex-wrap items-center gap-2">
           {([['system', 'Windows'], [null, msg('Theme')], ['cover', msg('Cover')]] as const).filter(([value]) => value !== 'system' || (!phoneApp && offered('systemAccent'))).map(([value, label]) => (
-            <Button key={label} variant={s.accent === value ? 'primary' : 'ghost'} onClick={() => update({ accent: value })} aria-pressed={s.accent === value} className="px-3! py-1! text-xs">
+            <Button key={label} variant={s.accent === value ? 'primary' : 'ghost'} onClick={() => update({ accent: value })} aria-pressed={s.accent === value} className="px-3! py-1! text-xs!">
               {tr(label)}
             </Button>
           ))}
@@ -279,7 +279,7 @@ export function Appearance() {
           {COLUMNS.map((c) => {
             const on = s.columns.includes(c)
             return (
-              <Button key={c} variant={on ? 'primary' : 'ghost'} aria-pressed={on} onClick={() => update({ columns: col(c) })} className="px-3! py-1! text-xs">
+              <Button key={c} variant={on ? 'primary' : 'ghost'} aria-pressed={on} onClick={() => update({ columns: col(c) })} className="px-3! py-1! text-xs!">
                 {on ? <Check size={12} /> : <Plus size={12} />} {tr(labels[c])}
               </Button>
             )
