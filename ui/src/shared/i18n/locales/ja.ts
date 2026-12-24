@@ -662,7 +662,6 @@ const ja: Record<string, string> = {
   'About {name}': '{name}について',
   'Turn on {name}': '{name}をオンにする',
   'Paused': '一時停止中',
-  'Extras': 'エクストラ',
   'Extra features, off until you turn them on.': '追加機能は、オンにするまでオフのままです。',
   'Search for an add-on…': 'アドオンを検索…',
   'Search add-ons': 'アドオンを検索',

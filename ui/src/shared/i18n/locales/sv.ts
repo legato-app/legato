@@ -662,7 +662,6 @@ const sv: Record<string, string> = {
   'About {name}': 'Om {name}',
   'Turn on {name}': 'Slå på {name}',
   'Paused': 'Pausad',
-  'Extras': 'Extra',
   'Extra features, off until you turn them on.': 'Extrafunktioner, avstängda tills du slår på dem.',
   'Search for an add-on…': 'Sök efter ett tillägg…',
   'Search add-ons': 'Sök tillägg',

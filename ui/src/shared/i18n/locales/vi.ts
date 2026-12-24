@@ -662,7 +662,6 @@ const vi: Record<string, string> = {
   'About {name}': 'Giới thiệu về {name}',
   'Turn on {name}': 'Bật {name}',
   'Paused': 'Đã tạm dừng',
-  'Extras': 'Tiện ích thêm',
   'Extra features, off until you turn them on.': 'Các tính năng thêm, tắt cho đến khi bạn bật.',
   'Search for an add-on…': 'Tìm tiện ích bổ sung…',
   'Search add-ons': 'Tìm tiện ích bổ sung',

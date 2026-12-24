@@ -662,7 +662,6 @@ const nl: Record<string, string> = {
   'About {name}': 'Over {name}',
   'Turn on {name}': '{name} aanzetten',
   'Paused': 'Gepauzeerd',
-  'Extras': 'Extra\'s',
   'Extra features, off until you turn them on.': 'Extra functies, uit totdat je ze aanzet.',
   'Search for an add-on…': 'Zoek een add-on…',
   'Search add-ons': 'Add-ons zoeken',

@@ -662,7 +662,6 @@ const id: Record<string, string> = {
   'About {name}': 'Tentang {name}',
   'Turn on {name}': 'Aktifkan {name}',
   'Paused': 'Dijeda',
-  'Extras': 'Ekstra',
   'Extra features, off until you turn them on.': 'Fitur ekstra, nonaktif sampai kamu mengaktifkannya.',
   'Search for an add-on…': 'Cari add-on…',
   'Search add-ons': 'Cari add-on',

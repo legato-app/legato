@@ -52,7 +52,7 @@ function Picture({ p, size }: { p: PluginInfo; size: number }) {
 function Standing({ verified }: { verified: boolean }) {
   return verified ? (
     <span className="flex items-center gap-1 font-medium text-ink-2">
-      <SealCheck size={14} weight="fill" className="text-accent-ink" /> {tr('Verified')}
+      <SealCheck size={14} weight="fill" /> {tr('Verified')}
     </span>
   ) : (
     <>{tr('Not verified')}</>
@@ -261,7 +261,7 @@ export function PluginsSection({ query }: { query: string }) {
   return (
     <section className="flex flex-col gap-2.5">
       <div className="flex items-center gap-2">
-        <h2 className="kicker flex-1">{tr('Plugins')}</h2>
+        <h2 className="flex-1 text-[1.375rem] leading-7 font-bold phone:text-xl">{tr('Plugins')}</h2>
         <Button variant="ghost" onClick={() => void pick()}>
           <FolderOpen size={14} /> {tr('Install a plugin…')}
         </Button>

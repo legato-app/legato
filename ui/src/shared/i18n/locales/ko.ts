@@ -662,7 +662,6 @@ const ko: Record<string, string> = {
   'About {name}': '{name} 정보',
   'Turn on {name}': '{name} 켜기',
   'Paused': '일시정지됨',
-  'Extras': '추가 기능',
   'Extra features, off until you turn them on.': '추가 기능은 직접 켜기 전까지 꺼져 있습니다.',
   'Search for an add-on…': '애드온 검색…',
   'Search add-ons': '애드온 검색',

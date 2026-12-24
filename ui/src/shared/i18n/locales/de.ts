@@ -662,7 +662,6 @@ const de: Record<string, string> = {
   'About {name}': 'Über {name}',
   'Turn on {name}': '{name} aktivieren',
   'Paused': 'Pausiert',
-  'Extras': 'Extras',
   'Extra features, off until you turn them on.': 'Zusätzliche Funktionen, aus, bis du sie einschaltest.',
   'Search for an add-on…': 'Add-on suchen …',
   'Search add-ons': 'Add-ons durchsuchen',

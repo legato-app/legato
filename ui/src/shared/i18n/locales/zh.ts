@@ -662,7 +662,6 @@ const zh: Record<string, string> = {
   'About {name}': '关于 {name}',
   'Turn on {name}': '开启 {name}',
   'Paused': '已暂停',
-  'Extras': '扩展',
   'Extra features, off until you turn them on.': '额外功能，在你开启之前保持关闭。',
   'Search for an add-on…': '搜索附加组件…',
   'Search add-ons': '搜索附加组件',
