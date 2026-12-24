@@ -381,7 +381,6 @@ const tr: Record<string, string> = {
   'Add anyway': 'Yine de ekle',
   'Added to {name}: {songs}': '{name} listesine eklendi: {songs}',
   'Removed from {name}: {songs}': '{name} listesinden kaldırıldı: {songs}',
-  'a song': 'bir şarkı',
   // Track table
   'Sources': 'Kaynaklar',
   'Duration': 'Süre',
@@ -1598,6 +1597,7 @@ const tr: Record<string, string> = {
   'End of song': 'Şarkının sonu',
   'End of this song': 'Bu şarkının sonunda',
   'Turn off the sleep timer': 'Uyku zamanlayıcısını kapat',
+  'Your queue was replaced': 'Sıran değiştirildi',
   'Save the queue as a playlist': 'Sırayı çalma listesi olarak kaydet',
   'Queue of {date}': 'Sıra: {date}',
   'Date added': 'Eklenme tarihi',
@@ -2565,6 +2565,7 @@ const tr: Record<string, string> = {
   'The translation service has had enough for today: try again later': 'Çeviri hizmeti bugünkü sınırına ulaştı: daha sonra tekrar dene',
   'The translation service refused this text': 'Çeviri hizmeti bu metni reddetti',
   'The translation came back misshapen: try again': 'Çeviri eksik döndü: tekrar dene',
+  'This playlist has just changed: nothing was removed, try again': 'Bu çalma listesi az önce değişti: hiçbir şey kaldırılmadı, tekrar dene',
   'Cast to speakers…': 'Hoparlörlere yayınla…',
   'Playing on {name}': '{name} üzerinde çalıyor',
   'Stop casting': 'Yayını durdur',

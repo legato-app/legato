@@ -381,7 +381,6 @@ const ru: Record<string, string> = {
   'Add anyway': 'Всё равно добавить',
   'Added to {name}: {songs}': 'Добавлено в «{name}»: {songs}',
   'Removed from {name}: {songs}': 'Удалено из «{name}»: {songs}',
-  'a song': 'песня',
   // Track table
   'Sources': 'Источники',
   'Duration': 'Длительность',
@@ -1598,6 +1597,7 @@ const ru: Record<string, string> = {
   'End of song': 'Конец песни',
   'End of this song': 'В конце этой песни',
   'Turn off the sleep timer': 'Выключить таймер сна',
+  'Your queue was replaced': 'Твоя очередь заменена',
   'Save the queue as a playlist': 'Сохранить очередь как плейлист',
   'Queue of {date}': 'Очередь от {date}',
   'Date added': 'Дата добавления',
@@ -2565,6 +2565,7 @@ const ru: Record<string, string> = {
   'The translation service has had enough for today: try again later': 'Служба перевода на сегодня исчерпала лимит: попробуйте позже',
   'The translation service refused this text': 'Служба перевода отклонила этот текст',
   'The translation came back misshapen: try again': 'Перевод вернулся неполным: попробуйте ещё раз',
+  'This playlist has just changed: nothing was removed, try again': 'Этот плейлист только что изменился: ничего не удалено, попробуйте ещё раз',
   'Cast to speakers…': 'Транслировать на колонки…',
   'Playing on {name}': 'Играет на: {name}',
   'Stop casting': 'Остановить трансляцию',

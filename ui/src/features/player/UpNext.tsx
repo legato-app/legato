@@ -76,7 +76,7 @@ function queueMenu(onHide: () => void): Promise<MenuEntry[]> {
   return shaped('queue', [
     queue && { id: 'saveQueue', label: tr('Save the queue as a playlist'), icon: <FloppyDisk size={16} />, onSelect: () => void saveQueue() },
     queue && { id: 'shuffle', label: tr('Shuffle'), checked: shuffle, onSelect: toggleShuffle },
-    ahead.length > 0 && { id: 'removeRepeats', label: trn(ahead.length, 'Remove {n} repeat', 'Remove {n} repeats'), icon: <MinusCircle size={16} />, onSelect: () => ahead.forEach(dequeue) },
+    ahead.length > 0 && { id: 'removeRepeats', label: trn(ahead.length, 'Remove {n} repeat', 'Remove {n} repeats'), icon: <MinusCircle size={16} />, onSelect: () => dequeue(ahead) },
     queue && order.indexOf(index) < order.length - 1 && { id: 'clearNext', label: tr('Clear what’s next'), icon: <X size={16} />, onSelect: clearNext },
     songs.length > 1 && { id: 'copyList', label: tr('Copy song list'), icon: <ClipboardText size={16} />, onSelect: () => void copyText(songs.map((t) => `${t.artist} – ${t.title}`).join('\n'), trn(songs.length, '{n} song copied', '{n} songs copied')) },
     '-',
@@ -123,7 +123,10 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
   const v = useVirtualizer({ count: items.length, getScrollElement: () => scroller.current, estimateSize: (n) => ('head' in items[n] ? HEAD : ROW), getItemKey: itemKey, overscan: 8 })
   const current = rows.findIndex((r) => r.current)
   const nowAt = items.findIndex((x) => 'head' in x && x.head === 'now')
-  const clearAdded = () => rows.slice(current + 1).forEach((r) => added.includes(r.i) && usePlayer.getState().dequeue(r.i))
+  const clearAdded = () => {
+    const own = new Set(added)
+    usePlayer.getState().dequeue(rows.slice(current + 1).map((r) => r.i).filter((i) => own.has(i)))
+  }
   const heads = { now: tr('Now playing'), mine: tr('Next, added by you'), then: from ? tr('Then from {name}', { name: from }) : tr('Then from the list') }
   const played = current < 0 ? 0 : current
   const next = rows.length - played - (current < 0 ? 0 : 1)

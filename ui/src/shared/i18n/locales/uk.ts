@@ -381,7 +381,6 @@ const uk: Record<string, string> = {
   'Add anyway': 'Усе одно додати',
   'Added to {name}: {songs}': 'Додано до «{name}»: {songs}',
   'Removed from {name}: {songs}': 'Видалено з «{name}»: {songs}',
-  'a song': 'пісня',
   // Track table
   'Sources': 'Джерела',
   'Duration': 'Тривалість',
@@ -1598,6 +1597,7 @@ const uk: Record<string, string> = {
   'End of song': 'Кінець пісні',
   'End of this song': 'Наприкінці цієї пісні',
   'Turn off the sleep timer': 'Вимкнути таймер сну',
+  'Your queue was replaced': 'Твою чергу замінено',
   'Save the queue as a playlist': 'Зберегти чергу як плейлист',
   'Queue of {date}': 'Черга від {date}',
   'Date added': 'Дата додавання',
@@ -2565,6 +2565,7 @@ const uk: Record<string, string> = {
   'The translation service has had enough for today: try again later': 'Служба перекладу на сьогодні вичерпала ліміт: спробуйте пізніше',
   'The translation service refused this text': 'Служба перекладу відхилила цей текст',
   'The translation came back misshapen: try again': 'Переклад повернувся неповним: спробуйте ще раз',
+  'This playlist has just changed: nothing was removed, try again': 'Цей плейлист щойно змінився: нічого не видалено, спробуйте ще раз',
   'Cast to speakers…': 'Транслювати на колонки…',
   'Playing on {name}': 'Грає на: {name}',
   'Stop casting': 'Зупинити трансляцію',

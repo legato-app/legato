@@ -23,7 +23,7 @@ import { clearLoop, markLoop, useLoop } from './player/abLoop'
 import { toggleMetronome, useMetronome } from './player/metronome'
 import { layoutOf, setCoverLayout, useCoverLayouts, type CoverLayout } from './library/coverLayouts'
 import { shownMode } from './library/covers'
-import { addToPlaylist, markMusic, markNotExplicit, removeFromPlaylist, removePositions, removeTrackFromPlaylist, songs } from './library/edits'
+import { addToPlaylist, markMusic, markNotExplicit, removeRows, removeTrackFromPlaylist, songs } from './library/edits'
 import { ownLiked, youtubeLiked } from './library/likedMusic'
 import { addsHere } from './library/addTo'
 import { editInfo, findDuplicates, openCast, showCredits } from './library/dialogs'
@@ -364,7 +364,7 @@ function remoteMenu(t: LibraryTrack, list: LibraryTrack[], index: number): MenuE
 function removeFromThisPlaylist(t: LibraryTrack, playlistId?: number, position?: number): MenuEntry {
   const here = removalHere(app().playlists.find((p) => p.id === playlistId), t.id, position)
   if (!here || playlistId === undefined) return false
-  return { label: tr('Remove from this playlist'), icon: <MinusCircle size={16} />, onSelect: () => void (here === 'song' ? removeTrackFromPlaylist(playlistId, t.id) : removeFromPlaylist(playlistId, here.row)) }
+  return { label: tr('Remove from this playlist'), icon: <MinusCircle size={16} />, onSelect: () => void (here === 'song' ? removeTrackFromPlaylist(playlistId, t.id) : removeRows(playlistId, [[here.row, t.id]])) }
 }
 
 /**
@@ -688,7 +688,7 @@ export function playlistMenu(p: LibraryPlaylist): MenuEntry[] {
         id: 'removeRepeated',
         label: tr('Remove repeated songs'),
         icon: <MinusCircle size={16} />,
-        onSelect: () => void removePositions(p.id, repeatedRows(app().orders[p.id] ?? [])),
+        onSelect: () => void removeRows(p.id, repeatedRows(app().orders[p.id] ?? [])),
       },
     { id: 'copyList', label: tr('Copy song list'), icon: <ClipboardText size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then(copyList, notifyError) },
     { id: 'saveFile', label: tr('Save as file…'), icon: <DownloadSimple size={16} />, disabled: !p.trackCount, onSelect: () => void savePlaylistFile(p).catch(notifyError) },

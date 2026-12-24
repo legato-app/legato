@@ -7,18 +7,19 @@ import { onQueueEnd, usePlayer } from './store'
 const MORE = 15
 
 /**
- * Up next ran out (always: there is no switch any more, docs/recommendation.md): songs like the whole queue, scored by your taste with
+ * The songs added as Up next runs out (always: there is no switch any more, docs/recommendation.md): songs like the whole queue, scored by your taste with
  * a dose of the new and a cap per artist (similarRank.ts, score.ts, radio.ts).
- * The Auto-DJ on: its own picks instead (autoDj.ts). False = nothing to add.
+ * The Auto-DJ on: its own picks instead (autoDj.ts).
  */
-async function similarSongs(): Promise<boolean> {
-  if (usePlayer.getState().dj) return djMore()
+export async function similarSongs(): Promise<void> {
+  if (usePlayer.getState().dj) return void djMore()
   const { list, index, enqueue } = usePlayer.getState()
   const more = await similarForQueue(list, index, MORE)
-  if (!more.length) return false
+  const now = usePlayer.getState()
+  // Something else played or queued while the answer came: these songs are not for that queue.
+  if (!more.length || now.list !== list || now.index !== index) return
   // The app's pick, not the user's: at the end, outside "added by you".
   enqueue(more, false, false)
-  return true
 }
 
 onQueueEnd(similarSongs)

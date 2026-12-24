@@ -381,7 +381,6 @@ const sv: Record<string, string> = {
   'Add anyway': 'Lägg till ändå',
   'Added to {name}: {songs}': 'Tillagt i {name}: {songs}',
   'Removed from {name}: {songs}': 'Borttaget från {name}: {songs}',
-  'a song': 'en låt',
   // Track table
   'Sources': 'Källor',
   'Duration': 'Längd',
@@ -1598,6 +1597,7 @@ const sv: Record<string, string> = {
   'End of song': 'Slutet av låten',
   'End of this song': 'I slutet av den här låten',
   'Turn off the sleep timer': 'Stäng av insomningstimern',
+  'Your queue was replaced': 'Din kö har ersatts',
   'Save the queue as a playlist': 'Spara kön som en spellista',
   'Queue of {date}': 'Kö från {date}',
   'Date added': 'Tillagd den',
@@ -2565,6 +2565,7 @@ const sv: Record<string, string> = {
   'The translation service has had enough for today: try again later': 'Översättningstjänsten har nått dagens gräns: försök igen senare',
   'The translation service refused this text': 'Översättningstjänsten avvisade den här texten',
   'The translation came back misshapen: try again': 'Översättningen kom tillbaka ofullständig: försök igen',
+  'This playlist has just changed: nothing was removed, try again': 'Den här spellistan har just ändrats: inget togs bort, försök igen',
   'Cast to speakers…': 'Casta till högtalare…',
   'Playing on {name}': 'Spelar på {name}',
   'Stop casting': 'Sluta casta',

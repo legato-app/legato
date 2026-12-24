@@ -381,7 +381,6 @@ const ja: Record<string, string> = {
   'Add anyway': '追加する',
   'Added to {name}: {songs}': '{name}に追加しました：{songs}',
   'Removed from {name}: {songs}': '{name}から削除しました：{songs}',
-  'a song': '1曲',
   // Track table
   'Sources': 'ソース',
   'Duration': '再生時間',
@@ -1598,6 +1597,7 @@ const ja: Record<string, string> = {
   'End of song': '曲の終わり',
   'End of this song': 'この曲の終わり',
   'Turn off the sleep timer': 'スリープタイマーをオフにする',
+  'Your queue was replaced': 'キューが置き換えられました',
   'Save the queue as a playlist': 'キューをプレイリストとして保存',
   'Queue of {date}': '{date}のキュー',
   'Date added': '追加日',
@@ -2565,6 +2565,7 @@ const ja: Record<string, string> = {
   'The translation service has had enough for today: try again later': '翻訳サービスは今日の上限に達しました。後でもう一度お試しください',
   'The translation service refused this text': '翻訳サービスがこのテキストを拒否しました',
   'The translation came back misshapen: try again': '翻訳が不完全な形で返ってきました。もう一度お試しください',
+  'This playlist has just changed: nothing was removed, try again': 'このプレイリストは変更されたばかりです。何も削除されていません。もう一度お試しください',
   'Cast to speakers…': 'スピーカーにキャスト…',
   'Playing on {name}': '{name} で再生中',
   'Stop casting': 'キャストを停止',
