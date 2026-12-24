@@ -136,6 +136,22 @@ export function groupAlbums(tracks: LibraryTrack[]): AlbumGroup[] {
   return [...map.values()].sort((a, b) => compareText(a.album, b.album) || compareText(a.artist, b.artist))
 }
 
+/** An artist's identity by name, as `groupArtists` groups them. */
+export const artistKeyOf = (t: LibraryTrack) => fold(primaryArtist(t.artist))
+
+/** How many albums or artists (`keyOf`) each source filter would show, in one pass. */
+export function countGroups(tracks: LibraryTrack[], keyOf: (t: LibraryTrack) => string | null): Record<Filter, number> {
+  const keys: Record<Filter, Set<string>> = { all: new Set(), unlinked: new Set(), spotify: new Set(), youtube: new Set(), local: new Set(), apple: new Set(), server: new Set() }
+  for (const t of tracks) {
+    const key = keyOf(t)
+    if (key === null) continue
+    keys.all.add(key)
+    if (sourceCount(t) <= 1) keys.unlinked.add(key)
+    for (const source of Object.keys(t.ids) as Source[]) keys[source].add(key)
+  }
+  return Object.fromEntries(Object.entries(keys).map(([filter, found]) => [filter, found.size])) as Record<Filter, number>
+}
+
 export interface ArtistGroup {
   artist: string
   count: number

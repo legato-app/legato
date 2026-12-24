@@ -29,7 +29,7 @@ import { isFull, notSearched, vias } from '../player/sources'
 import { canPlay, usePlayer } from '../player/store'
 import { FIT_FIELD, SongsThatFit } from './SongsThatFit'
 import { PlaylistCover } from './PlaylistCover'
-import { filterTracks, groupAlbums, groupArtists, groupStats, libraryStats, musicOnly, playlistShownCount, readsPlays, sortGroups as orderGroups, sortTracks, type Filter, type GroupSort, type Sort } from './filter'
+import { albumKeyOf, artistKeyOf, countGroups, filterTracks, groupAlbums, groupArtists, groupStats, libraryStats, musicOnly, playlistShownCount, readsPlays, sortGroups as orderGroups, sortTracks, type Filter, type GroupSort, type Sort } from './filter'
 import { DuplicatesButton } from './dialogs'
 import { HiddenExplicit, HiddenVideos } from './HiddenVideos'
 import { useScan } from './scanProgress'
@@ -171,10 +171,11 @@ const albumSorts: { id: GroupSort; label: string }[][] = [
 // Artists: no artist sort, Most albums next to Most songs.
 const artistSorts: { id: GroupSort; label: string }[][] = albumSorts.map((g) => g.filter((x) => x.id !== 'artist').flatMap((x) => (x.id === 'songs' ? [x, { id: 'albums' as const, label: msg('Most albums') }] : [x])))
 
-/** Source chips with counts, for a list of songs. countOf: what the page counts (albums, artists), songs by default. */
-function SourceChips({ tracks, value, onChange, countOf }: { tracks: LibraryTrack[]; value: Filter; onChange: (f: Filter) => void; countOf?: (tracks: LibraryTrack[]) => number }) {
+/** Source chips with counts, for a list of songs. keyOf: what the page counts (albums, artists), songs by default. */
+function SourceChips({ tracks, value, onChange, keyOf }: { tracks: LibraryTrack[]; value: Filter; onChange: (f: Filter) => void; keyOf?: (t: LibraryTrack) => string | null }) {
   const stats = useMemo(() => libraryStats(tracks), [tracks])
-  const count = useMemo(() => (f: Filter, songs: number) => (countOf ? countOf(filterTracks(tracks, '', f)) : songs), [tracks, countOf])
+  const groups = useMemo(() => keyOf && countGroups(tracks, keyOf), [tracks, keyOf])
+  const count = (f: Filter, songs: number) => groups?.[f] ?? songs
   const chips: { id: Filter; label: string; count: number }[] = [
     { id: 'all', label: msg('All'), count: count('all', stats.total) },
     ...(['youtube', 'spotify', 'apple', 'server', 'local'] as const).filter((s) => stats.perSource[s]).map((s) => ({ id: s, label: sourceLabel[s], count: count(s, stats.perSource[s]) })),
@@ -190,16 +191,13 @@ function SourceChips({ tracks, value, onChange, countOf }: { tracks: LibraryTrac
   )
 }
 
-const countAlbums = (t: LibraryTrack[]) => groupAlbums(t).length
-const countArtists = (t: LibraryTrack[]) => groupArtists(t).length
-
 /** Albums / Artists bar: source chips (counting albums or artists), how many songs you have of it, sort. */
 function GroupBar({ page, tracks }: { page: 'albumView' | 'artistView'; tracks: LibraryTrack[] }) {
   const v = useStore((s) => s[page])
   const setGroupView = useStore((s) => s.setGroupView)
   return (
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-3.5">
-      <SourceChips tracks={tracks} value={v.filter} onChange={(filter) => setGroupView(page, { filter })} countOf={page === 'albumView' ? countAlbums : countArtists} />
+      <SourceChips tracks={tracks} value={v.filter} onChange={(filter) => setGroupView(page, { filter })} keyOf={page === 'albumView' ? albumKeyOf : artistKeyOf} />
       <div className="flex items-center gap-2">
         <Segmented
           label={tr('How many songs')}
@@ -464,7 +462,8 @@ export function AlbumsView() {
   const { tracks, go, albumView: v, stats, seed } = useStore(useShallow(({ tracks, go, albumView, stats, seed }) => ({ tracks, go, albumView, stats, seed })))
   const query = useStore(pageQuery)
   const all = useMemo(() => withoutBooks(tracks).filter((t) => t.album), [tracks])
-  const albums = useMemo(() => orderGroups(groupAlbums(filterTracks(all, query, v.filter)).map((g) => ({ ...g, name: g.album })), v.sort, { size: v.size, stats, seed }), [all, query, v, stats, seed])
+  const plays = readsPlays(v.sort) ? stats : undefined
+  const albums = useMemo(() => orderGroups(groupAlbums(filterTracks(all, query, v.filter)).map((g) => ({ ...g, name: g.album })), v.sort, { size: v.size, stats: plays, seed }), [all, query, v, plays, seed])
   const parts = usePageParts('albums')
   const blocks: Record<string, ReactNode> = {
     toolbar: <GroupBar page="albumView" tracks={all} />,
@@ -520,7 +519,8 @@ export function ArtistsView() {
   const { tracks, go, artistView: v, stats, seed } = useStore(useShallow(({ tracks, go, artistView, stats, seed }) => ({ tracks, go, artistView, stats, seed })))
   const query = useStore(pageQuery)
   const all = useMemo(() => withoutBooks(tracks), [tracks])
-  const artists = useMemo(() => orderGroups(groupArtists(filterTracks(all, query, v.filter)).map((g) => ({ ...g, name: g.artist })), v.sort, { size: v.size, stats, seed }), [all, query, v, stats, seed])
+  const plays = readsPlays(v.sort) ? stats : undefined
+  const artists = useMemo(() => orderGroups(groupArtists(filterTracks(all, query, v.filter)).map((g) => ({ ...g, name: g.artist })), v.sort, { size: v.size, stats: plays, seed }), [all, query, v, plays, seed])
   const parts = usePageParts('artists')
   const blocks: Record<string, ReactNode> = {
     toolbar: <GroupBar page="artistView" tracks={all} />,

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { LibraryTrack } from '../../shared/api'
 import { formatDuration, timeAgo } from '../../shared/format'
-import { allArtists, COMMA_NAMES, filterTracks, groupAlbums, groupArtists, libraryStats, musicOnly, playlistShownCount, primaryArtist, readsPlays, withoutExplicit, splitExplicit, sortGroups, sortTracks } from './filter'
+import { albumKeyOf, allArtists, artistKeyOf, COMMA_NAMES, countGroups, filterTracks, groupAlbums, groupArtists, libraryStats, musicOnly, playlistShownCount, primaryArtist, readsPlays, withoutExplicit, splitExplicit, sortGroups, sortTracks } from './filter'
 
 const t = (id: number, title: string, artist: string, ids: LibraryTrack['ids']): LibraryTrack => ({
   id,
@@ -250,6 +250,15 @@ describe('artist names that contain a comma stay one artist', () => {
     const block = /COMMA_NAMES: &\[&str\] = &\[([^\]]*)\]/.exec(rust)![1]
     const names = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1])
     expect(names).toEqual([...COMMA_NAMES])
+  })
+})
+
+describe('countGroups', () => {
+  it('counts what each source filter would group', () => {
+    const songs = [t(1, 'A', 'Stromae', { spotify: 's', youtube: 'y' }), t(2, 'B', 'stromae feat. X', { youtube: 'z' }), t(3, 'C', 'Air', { local: 'c' }), t(4, 'D', 'Air', {})].map((x, i) => ({ ...x, album: ['One', 'one', 'Two', null][i] }))
+    const filters = ['all', 'unlinked', 'spotify', 'youtube', 'local', 'apple', 'server'] as const
+    for (const [keyOf, group] of [[albumKeyOf, groupAlbums], [artistKeyOf, groupArtists]] as const)
+      expect(countGroups(songs, keyOf)).toEqual(Object.fromEntries(filters.map((f) => [f, group(filterTracks(songs, '', f)).length])))
   })
 })
 
