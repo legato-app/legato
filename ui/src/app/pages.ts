@@ -34,7 +34,7 @@ const load = {
   settings: () => import('../features/settings/SettingsView').then((m) => ({ default: m.SettingsView })),
   addons: unlessCut('addons', () => import('../features/addons/AddonsView').then((m) => ({ default: m.AddonsView }))),
   editor: unlessCut('editor', () => import('../features/editor/EditorPanel').then((m) => ({ default: m.EditorPanel }))),
-  shelf: () => import('../features/home/HomeView').then((m) => ({ default: m.YouTubeShelf })),
+  shelf: () => import('../features/ytm/YouTubeShelf').then((m) => ({ default: m.YouTubeShelf })),
   karaoke: unlessCut('karaoke', () => import('../features/player/Karaoke').then((m) => ({ default: m.Karaoke }))),
   vizScreen: unlessCut('vizScreen', () => import('../features/player/VizScreen').then((m) => ({ default: m.VizScreen }))),
   coverScreen: () => import('../features/player/CoverScreen').then((m) => ({ default: m.CoverScreen })),
