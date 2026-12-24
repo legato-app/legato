@@ -21,14 +21,16 @@ pub use silence::Trim;
 
 use anyhow::Result;
 use output::Output;
+use rodio::source::SeekError;
 use rodio::{Decoder, Source};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 use std::fs::File;
 use std::io::Cursor;
-use std::path::PathBuf;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, RecvTimeoutError, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -36,6 +38,12 @@ use std::time::{Duration, Instant};
 /// setting moved; later it waits for the next play: no level change mid-song nobody asked for.
 const LEVEL_EARLY_MS: u64 = 3_000;
 const LEVEL_MOVED: Duration = Duration::from_secs(5);
+/// A song without an output looks for one this often.
+const OUTPUT_RETRY: Duration = Duration::from_secs(1);
+/// A seek is answered within a block of sound; a server's bytes that take longer are not waited for.
+const SEEK_WAIT: Duration = Duration::from_millis(500);
+/// Server songs being opened at once, given up ones included: skips on a server that stalls don't pile up requests.
+const OPENINGS: usize = 8;
 
 #[derive(Debug, Deserialize, ts_rs::TS)]
 #[serde(tag = "type", rename_all = "camelCase")]
@@ -110,9 +118,16 @@ impl Player {
         std::thread::spawn(move || {
             let mut e = Engine { volume: 1.0, control: live, ..Default::default() };
             loop {
-                // Timeout = tick: detect track ends, preload next.
-                match rx.recv_timeout(Duration::from_millis(100)) {
+                // Timeout = tick: detect track ends, preload next; sooner while a song is being opened, to start it at once.
+                // Nothing loaded: nothing to look at before the next command.
+                let next = match e.round() {
+                    Some(wait) => rx.recv_timeout(wait),
+                    None => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
+                };
+                match next {
                     Ok(cmd) => {
+                        // Before the command: a seek waits for an answer that a dead stream never gives.
+                        e.follow_output();
                         if let Err(err) = e.handle(cmd) {
                             e.error = Some(format!("{err:#}"));
                         }
@@ -162,18 +177,54 @@ impl Player {
     }
 }
 
+/// Where a song's failure is said while it plays (the sink only sees its end), for the status.
+type Failed = Arc<Mutex<Option<String>>>;
+
+/// A song opened, ready for the sink.
+struct Opened {
+    source: Box<dyn Source + Send>,
+    failed: Failed,
+    /// A server song's bytes: they end with the song.
+    stream: Option<http::Closer>,
+}
+
+/// A seek asked of a song, done by the sound thread, and where it answers.
+type SeekOrder = Arc<Mutex<Option<(Duration, Sender<Result<(), SeekError>>)>>>;
+
+/// A song in the sink.
+struct Loaded {
+    duration_ms: Option<u64>,
+    /// Set = source ends at once, sink moves past it.
+    stop: Arc<AtomicBool>,
+    /// Levelling multiplier, read by its source block by block.
+    level: Arc<live::FileLevel>,
+    seek: SeekOrder,
+    failed: Failed,
+    _stream: Option<http::Closer>,
+}
+
 #[derive(Default)]
 struct Engine {
     /// Opened on first play: no audio device needed until then.
     device: Option<Output>,
+    /// The output left and the current song waits for another, paused (true) or not: its place is `seek_to`.
+    stranded: Option<bool>,
+    /// When an output was last looked for by this thread itself.
+    output_tried: Option<Instant>,
     /// The output device the user picked (None: the system's default).
     device_name: Option<String>,
     player: Option<rodio::Player>,
+    /// The songs in `player` are paused. Ours and not rodio's: a paused song still has to take a seek (`land`).
+    paused: Arc<AtomicBool>,
     queue: Queue,
-    /// Durations of loaded items, same order as queue's loaded window.
-    durations: VecDeque<Option<u64>>,
-    /// Stop flag per loaded item (same order): set = source ends at once, sink moves past it.
-    stops: VecDeque<Arc<AtomicBool>>,
+    /// What the sink holds, same order as queue's loaded window.
+    loaded: VecDeque<Loaded>,
+    /// The server song being opened on a thread of its own: always the one the queue wants next. Dropped = given up.
+    opening: Option<Receiver<Result<Opened>>>,
+    /// Held by each thread that opens a song, given up or not: counts them (`OPENINGS`).
+    openings: Arc<()>,
+    /// Where the current song starts once it is open (a seek asked meanwhile, a new output); None: at its music.
+    seek_to: Option<u64>,
     volume: f32,
     error: Option<String>,
     /// In-memory item (preview), matched by label in queue.
@@ -187,12 +238,8 @@ struct Engine {
     level_moved: Option<Instant>,
     /// Levelling gains per file (set by the shell before a song plays).
     gains: HashMap<PathBuf, Gain>,
-    /// Levelling multiplier per loaded item (same order as `stops`), read by its source block by block.
-    levels: VecDeque<Arc<live::FileLevel>>,
     /// Opens server songs; none until the shell sets it.
     remote: Option<http::Remote>,
-    /// A server song's failure mid-play (the decoder only sees its end), for the status.
-    remote_failed: Arc<Mutex<Option<String>>>,
 }
 
 impl Engine {
@@ -217,10 +264,10 @@ impl Engine {
                 // Arrived after its song began (a slow scan): a seek past the silence, if still inside it.
                 let late = self.queue.current().and_then(|c| list.iter().find(|(p, t)| p == c && t.start_ms > 0 && self.trims.get(c).is_none_or(|old| old.start_ms == 0)).map(|(_, t)| t.start_ms));
                 self.trims.extend(list);
-                if let (Some(ms), Some(p)) = (late.filter(|_| self.skip_silence), &self.player)
+                if let Some(ms) = late.filter(|_| self.skip_silence && !self.loaded.is_empty())
                     && self.control.position_ms() + 200 < ms
                 {
-                    let _ = p.try_seek(Duration::from_millis(ms));
+                    let _ = self.seek(ms);
                 }
             }
             Command::Level { mode } => {
@@ -236,13 +283,18 @@ impl Engine {
                 self.relevel();
             }
             Command::Toggle => {
-                if let Some(p) = &self.player {
-                    if p.is_paused() { p.play() } else { p.pause() }
+                if let Some(paused) = &mut self.stranded {
+                    *paused = !*paused;
+                } else if self.player.is_some() {
+                    self.paused.fetch_xor(true, Ordering::Relaxed);
                 }
             }
             Command::Seek { ms } => {
-                if let Some(p) = &self.player {
-                    p.try_seek(Duration::from_millis(ms))?;
+                if !self.loaded.is_empty() {
+                    self.seek(ms)?;
+                } else if self.queue.current().is_some() {
+                    // Still being opened, or no output yet: it starts there.
+                    self.seek_to = Some(ms);
                 }
             }
             Command::Next => {
@@ -262,48 +314,32 @@ impl Engine {
                 }
             }
             Command::Truncate => {
-                let n = self.queue.truncate().min(self.stops.len());
-                for stop in self.stops.drain(self.stops.len() - n..) {
-                    stop.store(true, Ordering::Relaxed);
+                self.queue.truncate();
+                for song in self.loaded.drain(1.min(self.loaded.len())..) {
+                    song.stop.store(true, Ordering::Relaxed);
                 }
-                self.durations.truncate(self.stops.len());
-                self.levels.truncate(self.stops.len());
+                // The next song being opened goes too, not the current one.
+                if !self.loaded.is_empty() {
+                    self.opening = None;
+                }
             }
             Command::SetDevice { name } => {
                 self.device_name = name;
                 return self.handle(Command::Reopen);
             }
             Command::Reopen => {
-                let Some(old) = self.device.take() else { return Ok(()) };
-                // Nothing playing (stopped, queue over): the next play opens the new default.
-                if self.player.is_none() || self.queue.current().is_none() {
-                    return Ok(());
-                }
-                let at = self.control.position_ms();
-                let paused = self.player.as_ref().is_some_and(|p| p.is_paused());
-                // Old player and stream gone first: one stream at a time.
-                self.player = None;
-                let null = matches!(old, Output::Null(_));
-                drop(old);
-                self.device = Some(if null { Output::Null(output::Null::open()) } else { Output::open(self.device_name.as_deref())? });
-                // Same file again: nothing counts as loaded in the new player.
-                self.queue.jump(0);
-                self.restart()?;
-                if let Some(p) = &self.player {
-                    if paused {
-                        p.pause();
-                    }
-                    let _ = p.try_seek(Duration::from_millis(at));
-                }
+                self.strand();
+                self.find_output()?;
             }
             Command::Stop => {
                 self.control.quiet();
                 self.player = None;
                 self.memory = None;
                 self.queue = Queue::default();
-                self.durations.clear();
-                self.stops.clear();
-                self.levels.clear();
+                self.loaded.clear();
+                self.opening = None;
+                self.seek_to = None;
+                self.stranded = None;
             }
         }
         Ok(())
@@ -322,143 +358,210 @@ impl Engine {
     /// Loaded files take their gain now: the next ones always, the playing one only early on or right after the setting
     /// moved.
     fn relevel(&self) {
-        let early = self.control.position_ms() < LEVEL_EARLY_MS || self.level_moved.is_some_and(|t| t.elapsed() < LEVEL_MOVED);
-        for (i, (path, level)) in self.queue.loaded().iter().zip(&self.levels).enumerate() {
+        let early = self.position_ms() < LEVEL_EARLY_MS || self.level_moved.is_some_and(|t| t.elapsed() < LEVEL_MOVED);
+        for (i, (path, song)) in self.queue.loaded().iter().zip(&self.loaded).enumerate() {
             if i > 0 || early {
-                level.set(self.factor(path), self.loudness(path));
+                song.level.set(self.factor(path), self.loudness(path));
             }
         }
     }
 
-    /// Fresh rodio player at queue position. Dropping old one stops it.
+    /// Song time of the current song; one still being opened is where it will start.
+    fn position_ms(&self) -> u64 {
+        if self.loaded.is_empty() { self.seek_to.unwrap_or(0) } else { self.control.position_ms() }
+    }
+
+    /// The output goes (its player and stream first: one stream at a time). What was playing keeps its place, paused or
+    /// not; nothing playing (stopped, queue over): the next play opens an output.
+    fn strand(&mut self) {
+        if self.player.is_some() && self.queue.current().is_some() {
+            self.stranded = Some(self.paused.load(Ordering::Relaxed));
+            self.seek_to = Some(self.position_ms()).filter(|ms| *ms > 0);
+            self.player = None;
+            self.loaded.clear();
+            self.opening = None;
+            // Same song again: nothing counts as loaded in the new player.
+            self.queue.jump(0);
+        }
+        self.device = None;
+    }
+
+    /// The song left without an output goes on in the one there is now. None: it waits, its place kept.
+    fn find_output(&mut self) -> Result<()> {
+        self.stranded.map_or(Ok(()), |paused| self.start(self.seek_to, paused))
+    }
+
+    /// The stream says its device is gone (`Output::lost`): what plays moves as for `Reopen`. No output to be had: said
+    /// once, then looked for again while the song is not paused.
+    fn follow_output(&mut self) {
+        let lost = self.device.as_ref().is_some_and(Output::lost);
+        if lost {
+            self.strand();
+        }
+        if self.stranded == Some(false) && self.output_tried.is_none_or(|at| at.elapsed() >= OUTPUT_RETRY) {
+            self.output_tried = Some(Instant::now());
+            if let Err(e) = self.find_output()
+                && lost
+            {
+                self.error = Some(format!("{e:#}"));
+            }
+        }
+    }
+
     fn restart(&mut self) -> Result<()> {
+        self.start(None, false)
+    }
+
+    /// Fresh rodio player at queue position, the song from `at` (None: from its music). Dropping old one stops it.
+    fn start(&mut self, at: Option<u64>, paused: bool) -> Result<()> {
+        self.player = None;
+        self.loaded.clear();
+        self.opening = None;
+        self.seek_to = at;
         if self.device.is_none() {
             self.device = Some(Output::open(self.device_name.as_deref())?);
         }
+        self.stranded = None;
         let p = rodio::Player::connect_new(self.device.as_ref().unwrap().mixer());
         p.set_volume(self.volume);
-        self.control.set_position_ms(0);
+        // A new one: the old player's songs keep theirs.
+        self.paused = Arc::new(AtomicBool::new(paused));
         self.player = Some(p);
-        self.durations.clear();
-        self.stops.clear();
-        self.levels.clear();
         self.fill();
-        self.skip_start();
         Ok(())
     }
 
-    /// Current file starts on its music: a seek past the silence measured before (if skipping is on).
-    fn skip_start(&mut self) {
-        let (Some(p), Some(path)) = (&self.player, self.queue.current()) else { return };
-        if let Some(t) = self.trims.get(path).filter(|t| self.skip_silence && t.start_ms > 0) {
-            let _ = p.try_seek(Duration::from_millis(t.start_ms));
+    /// Current song just reached the front of the sink: from where it was asked, else on its music (a seek past the
+    /// silence measured before, if skipping is on).
+    fn begin(&mut self) {
+        let silence = self.queue.current().and_then(|path| self.trims.get(path)).map(|t| t.start_ms).filter(|ms| self.skip_silence && *ms > 0);
+        if let Some(ms) = self.seek_to.take().or(silence) {
+            let _ = self.seek(ms);
         }
     }
 
-    /// Append what queue wants loaded. Bad file = nothing appended, queue skips it on sync.
+    /// Seeks what plays. The sound thread does it: it may wait for a server's bytes, or be gone with its device, so it is
+    /// not waited for long. The order is this song's own: a later seek takes its place, no other song ever gets it.
+    fn seek(&self, ms: u64) -> Result<()> {
+        // A radio station has no other place: its decoder would read on until the time asked, in silence.
+        let (Some(song), false) = (self.loaded.front(), self.queue.current().is_some_and(|path| http::is_radio(path))) else { return Ok(()) };
+        let (tx, rx) = mpsc::channel();
+        *song.seek.lock().unwrap() = Some((Duration::from_millis(ms), tx));
+        Ok(rx.recv_timeout(SEEK_WAIT).unwrap_or(Ok(()))?)
+    }
+
+    /// Append what queue wants loaded, in order. A server song is opened aside and lands in a later round: this thread
+    /// never waits for a server.
     fn fill(&mut self) {
-        let Some(p) = &self.player else { return };
-        let control = self.control.clone();
-        let append = |p: &rodio::Player, src: Box<dyn Source + Send>, stop: Arc<AtomicBool>, level: Arc<live::FileLevel>| -> Option<u64> {
-            let ms = src.total_duration().map(|d| d.as_millis() as u64);
-            // Through the live chain. Checked from first sample on: a source dropped before it starts never plays.
-            p.append(live::Live::new(src, control.clone()).levelled(level).stoppable().periodic_access(Duration::from_millis(20), move |s| {
-                if stop.load(Ordering::Relaxed) {
-                    s.stop()
-                }
-            }));
-            ms
-        };
-        // A server that can't be reached (or refuses): its words, and no other song of it tried in this batch.
-        let mut down: Option<String> = None;
-        for path in self.queue.to_load() {
-            let stop = Arc::new(AtomicBool::new(false));
-            let flag = stop.clone();
-            let level = Arc::new(live::FileLevel::new(self.factor(&path), self.loudness(&path)));
-            let gain = level.clone();
-            let remote = http::is_remote(&path);
-            let added = match &self.memory {
-                Some((label, bytes)) if *label == path => Decoder::try_from(Cursor::new(bytes.clone())).map(|d| append(p, Box::new(d), flag, gain)).map_err(anyhow::Error::from),
-                _ if remote && down.is_some() => Err(anyhow::anyhow!("{}", down.clone().unwrap_or_default())),
-                _ if remote => self.open_remote(&path).map(|d| append(p, d, flag, gain)),
-                _ => File::open(&path).map_err(anyhow::Error::from).and_then(|f| Ok(append(p, Box::new(Decoder::try_from(f)?), flag, gain))),
-            };
-            self.stops.push_back(stop);
-            self.levels.push_back(level);
-            match added {
-                Ok(ms) => self.durations.push_back(ms),
-                Err(e) => {
-                    self.durations.push_back(None);
-                    if remote && down.is_none() && e.downcast_ref::<std::io::Error>().is_some_and(http::unreachable) {
-                        down = Some(format!("{e:#}"));
+        while self.player.is_some()
+            && let Some(path) = self.queue.wanted().cloned()
+        {
+            let opened = match (&self.opening, &self.memory) {
+                (Some(answer), _) => match answer.try_recv() {
+                    Err(TryRecvError::Empty) => return,
+                    // Its thread is gone without a word.
+                    Err(TryRecvError::Disconnected) => Err(anyhow::anyhow!("Your music server failed")),
+                    Ok(opened) => opened,
+                },
+                (None, Some((label, bytes))) if *label == path => contained(|| Ok(Opened { source: Box::new(Decoder::try_from(Cursor::new(bytes.clone()))?), failed: Failed::default(), stream: None })),
+                _ if http::is_remote(&path) => {
+                    // Too many still waiting for a server: a later round, once one has given up.
+                    if Arc::strong_count(&self.openings) <= OPENINGS {
+                        self.opening = Some(open_aside(self.remote.clone(), path, self.openings.clone()));
                     }
-                    // A server's words alone (no key in front): `shared/errors.ts` knows them.
-                    self.error = Some(if remote { format!("{e:#}") } else { format!("{}: {e:#}", path.display()) });
+                    return;
                 }
+                _ => contained(|| Ok(Opened { source: Box::new(Decoder::try_from(File::open(&path)?)?), failed: Failed::default(), stream: None })),
+            };
+            self.opening = None;
+            match opened {
+                Ok(song) => self.land(&path, song),
+                // The one after waits for the next round: commands are obeyed between two bad files.
+                Err(e) => return self.refuse(&path, &e),
             }
+        }
+    }
+
+    /// The song the queue wanted is open: into the sink.
+    fn land(&mut self, path: &Path, Opened { source, failed, stream }: Opened) {
+        let Some(p) = &self.player else { return };
+        let first = self.loaded.is_empty();
+        if first {
+            self.control.set_position_ms(0);
+        }
+        let duration_ms = source.total_duration().map(|d| d.as_millis() as u64);
+        let stop = Arc::new(AtomicBool::new(false));
+        let level = Arc::new(live::FileLevel::new(self.factor(path), self.loudness(path)));
+        let seek = SeekOrder::default();
+        let (flag, paused, order) = (stop.clone(), self.paused.clone(), seek.clone());
+        let decoder = live::Guarded::new(source, failed.clone(), unplayable(path, DAMAGED));
+        // Through the live chain. Checked from first sample on: a source dropped before it starts never plays.
+        p.append(live::Live::new(decoder, self.control.clone()).levelled(level.clone()).pausable(false).stoppable().periodic_access(Duration::from_millis(5), move |s| {
+            if flag.load(Ordering::Relaxed) {
+                s.stop()
+            }
+            s.inner_mut().set_paused(paused.load(Ordering::Relaxed));
+            // Taken out first: the lock is not held while a server is waited for.
+            let asked = order.lock().unwrap().take();
+            if let Some((at, answer)) = asked {
+                let _ = answer.send(s.inner_mut().try_seek(at));
+            }
+        }));
+        self.loaded.push_back(Loaded { duration_ms, stop, level, seek, failed, _stream: stream });
+        self.queue.added();
+        if first {
+            self.begin();
+        }
+    }
+
+    /// The song the queue wanted can't be opened: said once, out of the queue.
+    fn refuse(&mut self, path: &Path, e: &anyhow::Error) {
+        let remote = http::is_remote(path);
+        self.queue.drop_wanted();
+        let idle = self.loaded.is_empty();
+        if idle {
+            self.seek_to = None;
         }
         // Server off or refusing: the songs after would each fail the same way (a connect timeout each, the queue run
-        // through). The run ends here; the interface stops on it, and Play tries again.
-        if down.is_some() {
-            self.queue.end_loaded();
+        // through). The run ends here; the interface stops on it, and Play tries again. A local file right after still plays.
+        if remote && e.downcast_ref::<std::io::Error>().is_some_and(http::unreachable) {
+            let local_next = idle && self.queue.wanted().is_some_and(|next| !http::is_remote(next));
+            self.queue.end_after(usize::from(local_next));
         }
+        // A server's words alone (no key in front): `shared/errors.ts` knows them.
+        self.error = Some(if remote { format!("{e:#}") } else { unplayable(path, &format!("{e:#}")) });
     }
 
-    /// A server song's decoder: its bytes over HTTP, length and type from the first answer. A format the engine can't
-    /// read (Opus, WMA…): asked again as the server's MP3.
-    fn open_remote(&self, path: &std::path::Path) -> Result<Box<dyn Source + Send>> {
-        let Some(http::Remote(fetch)) = &self.remote else { return Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "Your music server isn't signed in").into()) };
-        let key = path.to_str().and_then(|p| p.strip_prefix(http::PREFIX)).unwrap_or_default();
-        // A radio station: endless, so no length and no seeking, and no second try as the server's MP3.
-        if key.starts_with(http::RADIO) {
-            let (stream, info) = http::Stream::open_live(fetch.clone(), key, self.remote_failed.clone())?;
-            let mut b = Decoder::builder().with_data(stream);
-            if let Some(mime) = &info.mime {
-                b = b.with_mime_type(mime);
-            }
-            return Ok(Box::new(b.build().map_err(|e| anyhow::anyhow!("This radio station sends a format Legato can't play ({e})"))?));
-        }
-        let open = |transcode: bool| -> Result<Decoder<http::Stream>> {
-            let (stream, info) = http::Stream::open(fetch.clone(), key, transcode, self.remote_failed.clone())?;
-            let mut b = Decoder::builder().with_data(stream).with_seekable(true);
-            if let Some(len) = info.len {
-                b = b.with_byte_len(len);
-            }
-            if let Some(mime) = &info.mime {
-                b = b.with_mime_type(mime);
-            }
-            b.build().map_err(|e| anyhow::anyhow!("Your music server sent a format Legato can't play ({e})"))
-        };
-        let decoder = match open(false) {
-            Err(e) if e.to_string().contains("format Legato can't play") => open(true)?,
-            d => d?,
-        };
-        Ok(Box::new(decoder))
+    /// How long until the engine has something to look at by itself.
+    fn round(&self) -> Option<Duration> {
+        let idle = self.player.is_none() && self.stranded.is_none();
+        (!idle).then(|| Duration::from_millis(if self.opening.is_some() { 10 } else { 100 }))
     }
 
     fn tick(&mut self) {
-        if let Some(e) = self.remote_failed.lock().unwrap().take() {
-            self.error = Some(e);
-        }
+        self.follow_output();
         let Some(p) = &self.player else { return };
         let done = self.queue.sync(p.len());
-        self.durations.drain(..done);
-        self.stops.drain(..done);
-        self.levels.drain(..done);
-        self.fill();
-        // Gapless hand-over to the next file: it starts on its music too.
-        if done > 0 {
-            self.skip_start();
+        for song in &self.loaded {
+            if let Some(said) = song.failed.lock().unwrap().take() {
+                self.error = Some(said);
+            }
         }
+        self.loaded.drain(..done);
+        // Gapless hand-over to the next file: it starts on its music too.
+        if done > 0 && !self.loaded.is_empty() {
+            self.begin();
+        }
+        self.fill();
     }
 
     fn status(&self) -> Status {
-        let path = self.player.as_ref().and(self.queue.current().cloned());
+        let path = self.queue.current().filter(|_| self.player.is_some() || self.stranded.is_some()).cloned();
         Status {
             // Song time from the live chain: rodio counts samples played, wrong once the speed changes.
-            position_ms: if self.player.is_some() { self.control.position_ms() } else { 0 },
-            duration_ms: path.as_ref().and(self.durations.front().copied().flatten()),
-            paused: self.player.as_ref().is_none_or(|p| p.is_paused()),
+            position_ms: self.position_ms(),
+            duration_ms: self.loaded.front().and_then(|song| song.duration_ms),
+            paused: self.stranded.unwrap_or_else(|| self.player.is_none() || self.paused.load(Ordering::Relaxed)),
             upcoming: if path.is_some() { self.queue.upcoming().iter().take(50).cloned().collect() } else { Vec::new() },
             ended: self.player.is_some() && path.is_none(),
             trim_end_ms: path.as_ref().filter(|_| self.skip_silence).and_then(|p| self.trims.get(p)).and_then(|t| t.end_ms),
@@ -466,6 +569,75 @@ impl Engine {
             error: None,
         }
     }
+}
+
+/// Opens a server song on a thread of its own: the server may take long to answer. Once the receiver is dropped, a late
+/// answer reaches nobody and its stream closes.
+fn open_aside(remote: Option<http::Remote>, path: PathBuf, counted: Arc<()>) -> Receiver<Result<Opened>> {
+    let (tx, rx) = mpsc::channel();
+    // No thread to be had: the sender is dropped, the song fails.
+    let _ = std::thread::Builder::new().name("song-open".into()).spawn(move || {
+        let _ = tx.send(open_remote(remote, &path));
+        drop(counted);
+    });
+    rx
+}
+
+/// A server song's decoder: its bytes over HTTP, length and type from the first answer. A format the engine can't
+/// read (Opus, WMA…): asked again as the server's MP3.
+fn open_remote(remote: Option<http::Remote>, path: &Path) -> Result<Opened> {
+    let Some(http::Remote(fetch)) = remote else { return Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "Your music server isn't signed in").into()) };
+    let key = path.to_str().and_then(|p| p.strip_prefix(http::PREFIX)).unwrap_or_default();
+    // A radio station: endless, so no length and no seeking, and no second try as the server's MP3.
+    if key.starts_with(http::RADIO) {
+        let failed = Failed::default();
+        let (stream, info) = http::Stream::open_live(fetch, key, failed.clone())?;
+        let closer = stream.closer();
+        let mut b = Decoder::builder().with_data(stream);
+        if let Some(mime) = &info.mime {
+            b = b.with_mime_type(mime);
+        }
+        let decoder = contained(|| Ok(b.build()?)).map_err(|e| said(&failed).unwrap_or_else(|| anyhow::anyhow!("This radio station sends a format Legato can't play ({e})")))?;
+        return Ok(Opened { source: Box::new(decoder), failed, stream: Some(closer) });
+    }
+    let open = |transcode: bool| -> Result<Opened> {
+        // Its own for each try: what the one given up says later reaches nobody.
+        let failed = Failed::default();
+        let (stream, info) = http::Stream::open(fetch.clone(), key, transcode, failed.clone())?;
+        let closer = stream.closer();
+        let mut b = Decoder::builder().with_data(stream).with_seekable(true);
+        if let Some(len) = info.len {
+            b = b.with_byte_len(len);
+        }
+        if let Some(mime) = &info.mime {
+            b = b.with_mime_type(mime);
+        }
+        let decoder = contained(|| Ok(b.build()?)).map_err(|e| said(&failed).unwrap_or_else(|| anyhow::anyhow!("Your music server sent a format Legato can't play ({e})")))?;
+        Ok(Opened { source: Box::new(decoder), failed, stream: Some(closer) })
+    };
+    match open(false) {
+        Err(e) if e.to_string().contains("format Legato can't play") => open(true),
+        opened => opened,
+    }
+}
+
+/// What a decoder that panics on a broken file is worth.
+const DAMAGED: &str = "the file is damaged";
+
+/// Runs a decoder: a panic (a file broken in a way it doesn't expect) is that file's error, not the end of the thread
+/// that plays. The panic hook has logged it by then.
+pub(crate) fn contained<T>(decode: impl FnOnce() -> Result<T>) -> Result<T> {
+    catch_unwind(AssertUnwindSafe(decode)).unwrap_or_else(|_| Err(anyhow::anyhow!(DAMAGED)))
+}
+
+/// Why a song can't play, in the words `shared/errors.ts` knows for a server's; a local file is named.
+fn unplayable(path: &Path, why: &str) -> String {
+    if http::is_remote(path) { format!("Your music server sent a format Legato can't play ({why})") } else { format!("{}: {why}", path.display()) }
+}
+
+/// Why the stream failed while the decoder read its start (cut, stalled): its words say more than the decoder's.
+fn said(failed: &Failed) -> Option<anyhow::Error> {
+    failed.lock().unwrap().take().map(anyhow::Error::msg)
 }
 
 /// A local file decoded from its start, with its channel count and sample rate: what the scans read.
@@ -511,6 +683,30 @@ mod tests {
         std::thread::sleep(Duration::from_millis(wait));
         e.tick();
         e.status()
+    }
+
+    /// Rounds of the engine thread until a status.
+    fn reach(e: &mut Engine, what: impl Fn(&Status) -> bool) -> Status {
+        let start = Instant::now();
+        loop {
+            e.tick();
+            let status = e.status();
+            if what(&status) {
+                return status;
+            }
+            assert!(start.elapsed() < Duration::from_secs(20), "still {status:?}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    /// Rounds of the engine thread until all the queue wants is in the sink (server songs open aside).
+    fn settle(e: &mut Engine) {
+        let start = Instant::now();
+        while e.queue.wanted().is_some() {
+            assert!(start.elapsed() < Duration::from_secs(5), "still opening");
+            std::thread::sleep(Duration::from_millis(5));
+            e.tick();
+        }
     }
 
     #[test]
@@ -574,6 +770,7 @@ mod tests {
         e.handle(Command::Stop).unwrap();
         e.handle(Command::Reopen).unwrap();
         assert!(e.device.is_none() && e.player.is_none());
+        assert_eq!(e.round(), None, "asleep until a command");
         // A device picked while stopped is remembered for the next play; None goes back to the default.
         e.handle(Command::SetDevice { name: Some("Speakers".into()) }).unwrap();
         assert_eq!(e.device_name.as_deref(), Some("Speakers"));
@@ -591,10 +788,10 @@ mod tests {
         e.handle(Command::Level { mode: Level::Track }).unwrap();
         e.handle(Command::Gains { list: vec![(a.clone(), half)] }).unwrap();
         e.handle(Command::Play { paths: vec![a.clone(), b.clone()], start: 0 }).unwrap();
-        let now = |e: &Engine, i: usize| e.levels[i].factor();
+        let now = |e: &Engine, i: usize| e.loaded[i].level.factor();
         assert!((now(&e, 0) - 0.5).abs() < 1e-3 && now(&e, 1) == 1.0);
         // Adaptive Sound's head start: the song as it comes out levelled, -14; the other one unknown.
-        assert!((e.levels[0].loudness().unwrap() + 14.0).abs() < 1e-2 && e.levels[1].loudness().is_none());
+        assert!((e.loaded[0].level.loudness().unwrap() + 14.0).abs() < 1e-2 && e.loaded[1].level.loudness().is_none());
         // 4 s in, the setting moved long ago: a new gain for the playing song waits; the next song takes its own.
         e.level_moved = None;
         e.handle(Command::Seek { ms: 4_000 }).unwrap();
@@ -616,20 +813,20 @@ mod tests {
         // Not signed in yet: a clear error, nothing plays.
         let (a, b) = (PathBuf::from("server:s1:a"), PathBuf::from("server:s1:b"));
         e.handle(Command::Play { paths: vec![a.clone()], start: 0 }).unwrap();
+        settle(&mut e);
         assert_eq!(e.error.take().as_deref(), Some("Your music server isn't signed in"));
         e.handle(Command::Remote { fetch: http::Remote(Arc::new(http::tests::Plain(srv.port))) }).unwrap();
         e.handle(Command::Play { paths: vec![a.clone(), b.clone()], start: 0 }).unwrap();
+        settle(&mut e);
         assert!(e.error.is_none(), "{:?}", e.error);
-        assert_eq!(e.durations.front().copied().flatten(), Some(6_000));
+        assert_eq!(e.status().duration_ms, Some(6_000));
         e.handle(Command::Seek { ms: 4_000 }).unwrap();
         std::thread::sleep(Duration::from_millis(300));
         e.tick();
         let st = e.status();
         assert!(st.path.as_ref() == Some(&a) && (4_000..5_000).contains(&st.position_ms), "{st:?}");
         // The next server song was loaded behind it: on at the end, same player (gapless).
-        std::thread::sleep(Duration::from_millis(2_300));
-        e.tick();
-        assert_eq!(e.status().path.as_ref(), Some(&b));
+        reach(&mut e, |s| s.path.as_ref() == Some(&b));
         assert!(srv.requests.load(std::sync::atomic::Ordering::SeqCst) >= 2);
         e.handle(Command::Stop).unwrap();
         let _ = std::fs::remove_file(file);
@@ -651,6 +848,7 @@ mod tests {
         e.handle(Command::Remote { fetch: http::Remote(off.clone()) }).unwrap();
         let paths: Vec<PathBuf> = (0..50).map(|i| PathBuf::from(format!("server:s1:{i}"))).collect();
         e.handle(Command::Play { paths, start: 0 }).unwrap();
+        settle(&mut e);
         assert!(e.error.take().is_some_and(|s| s.starts_with("Your music server doesn't answer")));
         for _ in 0..5 {
             e.tick();
@@ -670,8 +868,7 @@ mod tests {
         let lacks = Arc::new(Lacks(Default::default()));
         e.handle(Command::Remote { fetch: http::Remote(lacks.clone()) }).unwrap();
         e.handle(Command::Play { paths: vec![PathBuf::from("server:s1:a"), PathBuf::from("server:s1:b"), PathBuf::from("server:s1:c")], start: 0 }).unwrap();
-        e.tick();
-        e.tick();
+        settle(&mut e);
         assert_eq!(lacks.0.load(Ordering::SeqCst), 3);
         e.handle(Command::Stop).unwrap();
     }
@@ -694,8 +891,9 @@ mod tests {
         e.device = Some(Output::Null(Null::open()));
         e.handle(Command::Remote { fetch: http::Remote(fetch.clone()) }).unwrap();
         e.handle(Command::Play { paths: vec![PathBuf::from("server:s1:odd")], start: 0 }).unwrap();
+        settle(&mut e);
         assert!(e.error.is_none(), "{:?}", e.error);
-        assert_eq!(e.durations.front().copied().flatten(), Some(2_000));
+        assert_eq!(e.status().duration_ms, Some(2_000));
         assert_eq!(fetch.1.lock().unwrap()[..2], [false, true]);
         e.handle(Command::Stop).unwrap();
         let _ = std::fs::remove_file(file);
@@ -716,6 +914,7 @@ mod tests {
         e.device = Some(Output::Null(Null::open()));
         e.handle(Command::Remote { fetch: http::Remote(fetch.clone()) }).unwrap();
         e.handle(Command::Play { paths: vec![PathBuf::from("server:radio:https://radio.example/live")], start: 0 }).unwrap();
+        settle(&mut e);
         assert!(e.error.is_none(), "{:?}", e.error);
         let asked = fetch.1.lock().unwrap();
         assert_eq!(asked[0], ("radio:https://radio.example/live".to_string(), 0, false));
@@ -743,6 +942,7 @@ mod tests {
         e.device = Some(Output::Null(Null::open()));
         e.handle(Command::Remote { fetch: http::Remote(Arc::new(Station(adts_silence(200)))) }).unwrap();
         e.handle(Command::Play { paths: vec![PathBuf::from("server:radio:https://radio.example/aac")], start: 0 }).unwrap();
+        settle(&mut e);
         assert!(e.error.is_none(), "{:?}", e.error);
         e.handle(Command::Stop).unwrap();
     }
@@ -754,5 +954,346 @@ mod tests {
         assert_eq!(on.trim_end_ms, Some(3_200), "{on:?}");
         assert_eq!(played(&path, false, 100).trim_end_ms, None);
         let _ = std::fs::remove_file(path);
+    }
+
+    /// A server with one file for every song: `wait` says how long an answer takes (key, first byte), `asked` which came.
+    struct Slow {
+        file: Vec<u8>,
+        wait: fn(&str, u64) -> u64,
+        asked: Mutex<Vec<String>>,
+    }
+
+    impl http::Fetch for Slow {
+        fn get(&self, key: &str, from: u64, _: bool) -> std::io::Result<http::Reply> {
+            self.asked.lock().unwrap().push(key.into());
+            std::thread::sleep(Duration::from_millis((self.wait)(key, from)));
+            if key.ends_with("off") {
+                return Err(std::io::Error::new(std::io::ErrorKind::NotConnected, "Your music server doesn't answer"));
+            }
+            let body = self.file[from as usize..].to_vec();
+            let range = format!("bytes {from}-{}/{}", self.file.len() - 1, self.file.len());
+            Ok(http::Reply { status: 206, content_length: Some(body.len() as u64), content_range: Some(range), content_type: None, body: Box::new(Cursor::new(body)) })
+        }
+    }
+
+    fn slow(name: &str, music: u32, wait: fn(&str, u64) -> u64) -> Arc<Slow> {
+        let file = wav(name, 0, music, 0);
+        let bytes = std::fs::read(&file).unwrap();
+        let _ = std::fs::remove_file(file);
+        Arc::new(Slow { file: bytes, wait, asked: Mutex::default() })
+    }
+
+    /// A whole player (its own thread) on that server.
+    fn on(server: &Arc<Slow>) -> Player {
+        let player = Player::spawn();
+        player.send(Command::Remote { fetch: http::Remote(server.clone()) });
+        player
+    }
+
+    fn song(key: &str) -> PathBuf {
+        PathBuf::from(format!("server:s1:{key}"))
+    }
+
+    /// Waits for a status, well before the slowest server here answers.
+    fn soon(player: &Player, what: impl Fn(&Status) -> bool) -> Status {
+        let start = Instant::now();
+        loop {
+            let status = player.status();
+            if what(&status) {
+                return status;
+            }
+            assert!(start.elapsed() < Duration::from_secs(5), "still {status:?}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn a_slow_server_never_holds_the_controls() {
+        let server = slow("controls", 8, |key, _| if key.ends_with("slow") { 20_000 } else { 0 });
+        let player = on(&server);
+        player.send(Command::Play { paths: vec![song("a"), song("slow")], start: 0 });
+        soon(&player, |s| s.position_ms > 0);
+        // The next song is being opened: pause and play answer at once.
+        player.send(Command::Toggle);
+        soon(&player, |s| s.paused);
+        player.send(Command::Toggle);
+        soon(&player, |s| !s.paused);
+        // The song asked for is being opened: the same, and another song asked wins at once.
+        player.send(Command::Play { paths: vec![song("slow")], start: 0 });
+        soon(&player, |s| s.path == Some(song("slow")) && !s.paused);
+        player.send(Command::Toggle);
+        soon(&player, |s| s.paused);
+        player.send(Command::Play { paths: vec![song("b")], start: 0 });
+        soon(&player, |s| s.path == Some(song("b")) && s.position_ms > 0);
+    }
+
+    #[test]
+    fn a_seek_that_waits_for_the_server_never_holds_the_controls() {
+        // Far past what is read ahead: a new request, slow.
+        let server = slow("seek", 400, |_, from| if from > 0 { 20_000 } else { 0 });
+        let player = on(&server);
+        player.send(Command::Play { paths: vec![song("a")], start: 0 });
+        soon(&player, |s| s.position_ms > 0);
+        player.send(Command::Seek { ms: 390_000 });
+        player.send(Command::Toggle);
+        soon(&player, |s| s.paused);
+        // Another song asked wins there too, and is heard: the sound thread doesn't wait for the old one's bytes.
+        player.send(Command::Play { paths: vec![song("b")], start: 0 });
+        soon(&player, |s| s.path == Some(song("b")) && !s.paused && s.position_ms > 0);
+    }
+
+    #[test]
+    fn skips_on_a_stalled_server_dont_pile_up_requests() {
+        let server = slow("skips", 1, |_, _| 20_000);
+        let mut e = Engine { volume: 1.0, ..Default::default() };
+        e.handle(Command::Remote { fetch: http::Remote(server.clone()) }).unwrap();
+        e.handle(Command::Play { paths: (0..40).map(|i| song(&i.to_string())).collect(), start: 0 }).unwrap();
+        for _ in 0..30 {
+            e.handle(Command::Next).unwrap();
+        }
+        assert_eq!(Arc::strong_count(&e.openings) - 1, OPENINGS);
+        // The one asked for last waits for its turn, and gets it.
+        assert_eq!(e.status().path, Some(song("30")));
+        e.openings = Arc::default();
+        e.tick();
+        assert!(e.opening.is_some());
+    }
+
+    #[test]
+    fn a_seek_on_a_dead_output_leaves_nothing_behind() {
+        let (a, b) = (wav("dead-a", 0, 8, 0), wav("dead-b", 0, 8, 0));
+        let mut e = Engine { volume: 1.0, ..Default::default() };
+        e.handle(Command::Play { paths: vec![a.clone(), b.clone()], start: 0 }).unwrap();
+        unplug(&e);
+        std::thread::sleep(Duration::from_millis(200));
+        e.handle(Command::Seek { ms: 3_000 }).unwrap();
+        e.handle(Command::Stop).unwrap();
+        e.device = None;
+        // Every song (its file, its decoder) holds the control: none is left once the engine alone does.
+        let start = Instant::now();
+        while Arc::strong_count(&e.control) > 1 {
+            assert!(start.elapsed() < Duration::from_secs(5), "a song is still held");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let _ = (std::fs::remove_file(a), std::fs::remove_file(b));
+    }
+
+    #[test]
+    fn a_radio_station_goes_on_at_once_on_a_new_output() {
+        /// AAC frames without end, as fast as they are read.
+        struct Endless;
+        impl http::Fetch for Endless {
+            fn get(&self, _: &str, _: u64, _: bool) -> std::io::Result<http::Reply> {
+                let frames = adts_silence(1_000);
+                struct Again(Vec<u8>, usize);
+                impl std::io::Read for Again {
+                    fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+                        let n = out.len().min(self.0.len() - self.1);
+                        out[..n].copy_from_slice(&self.0[self.1..self.1 + n]);
+                        self.1 = (self.1 + n) % self.0.len();
+                        Ok(n)
+                    }
+                }
+                Ok(http::Reply { status: 200, content_length: None, content_range: None, content_type: Some("audio/aac".into()), body: Box::new(Again(frames, 0)) })
+            }
+        }
+        let mut e = Engine { volume: 1.0, ..Default::default() };
+        e.handle(Command::Remote { fetch: http::Remote(Arc::new(Endless)) }).unwrap();
+        e.handle(Command::Play { paths: vec![PathBuf::from("server:radio:https://radio.example/aac")], start: 0 }).unwrap();
+        settle(&mut e);
+        // Listened to for an hour, then the headphones: not an hour of the station read in silence first.
+        e.control.set_position_ms(3_600_000);
+        e.strand();
+        e.seek_to = Some(3_600_000);
+        e.find_output().unwrap();
+        settle(&mut e);
+        let status = reach(&mut e, |s| s.position_ms > 0);
+        assert!(status.position_ms < 60_000, "{status:?}");
+        e.handle(Command::Stop).unwrap();
+    }
+
+    #[test]
+    fn a_late_answer_never_starts_an_old_song() {
+        let server = slow("too-late", 8, |key, _| if key.ends_with("slow") || key.ends_with("off") { 1_000 } else { 0 });
+        let player = on(&server);
+        // Skipped while it was opening, stopped while it was opening, dropped from the queue while it was opening.
+        player.send(Command::Play { paths: vec![song("slow"), song("b")], start: 0 });
+        soon(&player, |s| s.path == Some(song("slow")));
+        player.send(Command::Next);
+        soon(&player, |s| s.path == Some(song("b")) && s.position_ms > 0);
+        player.send(Command::Play { paths: vec![song("a"), song("slow")], start: 0 });
+        soon(&player, |s| s.path == Some(song("a")) && s.position_ms > 0);
+        player.send(Command::Truncate);
+        std::thread::sleep(Duration::from_millis(1_300));
+        let status = player.status();
+        assert!(status.path == Some(song("a")) && status.upcoming.is_empty() && status.position_ms > 500, "{status:?}");
+        // A failure that comes late is no news either.
+        player.send(Command::Play { paths: vec![song("off")], start: 0 });
+        soon(&player, |s| s.path == Some(song("off")));
+        player.send(Command::Stop);
+        std::thread::sleep(Duration::from_millis(1_300));
+        let status = player.status();
+        assert!(status.path.is_none() && !status.ended && status.error.is_none(), "{status:?}");
+    }
+
+    #[test]
+    fn a_song_still_opening_starts_where_and_how_it_was_asked() {
+        let server = slow("asked", 8, |_, _| 2_000);
+        let player = on(&server);
+        // As the interface resumes a paused song: play, seek, pause.
+        player.send(Command::Play { paths: vec![song("a")], start: 0 });
+        player.send(Command::Seek { ms: 3_000 });
+        player.send(Command::Toggle);
+        soon(&player, |s| s.paused && s.position_ms == 3_000 && s.duration_ms.is_none());
+        let open = soon(&player, |s| s.duration_ms.is_some());
+        assert!(open.paused && (3_000..3_500).contains(&open.position_ms), "{open:?}");
+        player.send(Command::Toggle);
+        soon(&player, |s| s.position_ms > 3_500);
+        assert_eq!(server.asked.lock().unwrap().iter().filter(|key| *key == "s1:a").count(), 1, "opened once");
+    }
+
+    #[test]
+    fn a_server_that_goes_off_is_said_once_and_the_song_playing_goes_on() {
+        let server = slow("off", 2, |_, _| 0);
+        let player = on(&server);
+        player.send(Command::Play { paths: vec![song("a"), song("off"), song("b")], start: 0 });
+        assert_eq!(soon(&player, |s| s.error.is_some()).error.as_deref(), Some("Your music server doesn't answer"));
+        let playing = soon(&player, |s| s.position_ms > 600);
+        assert!(playing.path == Some(song("a")) && playing.error.is_none(), "{playing:?}");
+        // The run ends there.
+        let over = soon(&player, |s| s.ended);
+        assert!(over.error.is_none() && !server.asked.lock().unwrap().contains(&"s1:b".into()), "{over:?}");
+    }
+
+    #[test]
+    fn a_file_that_cant_be_read_doesnt_cut_the_song_before_it() {
+        let (a, c) = (wav("before", 0, 2, 0), wav("after", 0, 4, 0));
+        let bad = std::env::temp_dir().join("legato-not-there.wav");
+        let mut e = Engine { volume: 1.0, ..Default::default() };
+        e.handle(Command::Play { paths: vec![a.clone(), bad, c.clone()], start: 0 }).unwrap();
+        assert!(e.error.take().is_some_and(|said| said.contains("legato-not-there")));
+        settle(&mut e);
+        let status = e.status();
+        assert!(status.path.as_ref() == Some(&a) && status.duration_ms == Some(2_000) && status.upcoming == [c.clone()], "{status:?}");
+        reach(&mut e, |s| s.path.as_ref() == Some(&c));
+        assert!(e.error.is_none());
+        let _ = (std::fs::remove_file(a), std::fs::remove_file(c));
+    }
+
+    /// A second of sound, then a panic, as a decoder on a broken file.
+    struct Breaks(u32);
+
+    impl Iterator for Breaks {
+        type Item = f32;
+        fn next(&mut self) -> Option<f32> {
+            self.0 += 1;
+            assert!(self.0 < 8_000, "broken file");
+            Some(0.1)
+        }
+    }
+
+    impl Source for Breaks {
+        fn current_span_len(&self) -> Option<usize> {
+            None
+        }
+        fn channels(&self) -> rodio::ChannelCount {
+            std::num::NonZero::new(1).unwrap()
+        }
+        fn sample_rate(&self) -> rodio::SampleRate {
+            std::num::NonZero::new(8_000).unwrap()
+        }
+        fn total_duration(&self) -> Option<Duration> {
+            None
+        }
+    }
+
+    #[test]
+    fn a_decoder_that_panics_mid_song_ends_that_song_only() {
+        let good = wav("good", 0, 4, 0);
+        let mut e = Engine { volume: 1.0, ..Default::default() };
+        // The broken one lands as if it had just been opened.
+        let (send, answer) = mpsc::channel();
+        send.send(Ok(Opened { source: Box::new(Breaks(0)), failed: Failed::default(), stream: None })).unwrap();
+        e.handle(Command::Play { paths: vec![], start: 0 }).unwrap();
+        e.queue = Queue::new(vec![PathBuf::from("broken.flac"), good.clone()], 0);
+        e.opening = Some(answer);
+        settle(&mut e);
+        assert_eq!(e.status().path, Some(PathBuf::from("broken.flac")));
+        // The next one plays, on the same output.
+        reach(&mut e, |s| s.path.as_ref() == Some(&good) && s.position_ms > 0);
+        assert_eq!(e.error.take().as_deref(), Some("broken.flac: the file is damaged"));
+        e.tick();
+        assert!(e.error.is_none(), "said once");
+        let _ = std::fs::remove_file(good);
+    }
+
+    #[test]
+    fn a_decoder_that_panics_while_opening_is_a_bad_file() {
+        let opened: Result<()> = contained(|| panic!("broken file"));
+        assert_eq!(opened.unwrap_err().to_string(), "the file is damaged");
+        // A server song that panics as it is opened: said, and the next one plays.
+        struct Panics(Arc<Slow>);
+        impl http::Fetch for Panics {
+            fn get(&self, key: &str, from: u64, transcode: bool) -> std::io::Result<http::Reply> {
+                assert!(!key.ends_with("bad"), "broken song");
+                self.0.get(key, from, transcode)
+            }
+        }
+        let player = Player::spawn();
+        player.send(Command::Remote { fetch: http::Remote(Arc::new(Panics(slow("panics", 4, |_, _| 0)))) });
+        player.send(Command::Play { paths: vec![song("bad"), song("a")], start: 0 });
+        assert!(soon(&player, |s| s.error.is_some()).error.unwrap().starts_with("Your music server failed"));
+        soon(&player, |s| s.path == Some(song("a")) && s.position_ms > 0);
+    }
+
+    #[test]
+    fn an_output_that_dies_under_a_song_is_opened_again_where_it_was() {
+        let path = wav("dies", 0, 8, 0);
+        let mut e = Engine { volume: 1.0, ..Default::default() };
+        e.handle(Command::Play { paths: vec![path.clone()], start: 0 }).unwrap();
+        e.handle(Command::Seek { ms: 3_000 }).unwrap();
+        unplug(&e);
+        let at = e.status().position_ms;
+        assert!(at >= 3_000);
+        let status = reach(&mut e, |s| s.position_ms > at + 200);
+        assert!(status.path.as_ref() == Some(&path) && status.position_ms < at + 2_000, "{status:?}");
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn a_song_without_an_output_keeps_its_place_until_one_is_back() {
+        let path = wav("stranded", 0, 8, 0);
+        let mut e = Engine { volume: 1.0, ..Default::default() };
+        e.handle(Command::Play { paths: vec![path.clone()], start: 0 }).unwrap();
+        e.handle(Command::Seek { ms: 3_000 }).unwrap();
+        e.device_name = Some(output::tests::NO_OUTPUT.into());
+        unplug(&e);
+        e.tick();
+        // Said once; the song stays, where it was.
+        assert_eq!(e.error.take().as_deref(), Some("no output device"));
+        e.output_tried = None;
+        e.tick();
+        assert!(e.error.is_none());
+        let status = e.status();
+        assert!(status.path.as_ref() == Some(&path) && !status.paused && !status.ended && (3_000..5_000).contains(&status.position_ms), "{status:?}");
+        // The controls still answer.
+        e.handle(Command::Seek { ms: 5_000 }).unwrap();
+        e.handle(Command::Toggle).unwrap();
+        assert!(e.status().paused && e.status().position_ms == 5_000);
+        // An output is back: paused, nothing opens until the press on play.
+        e.device_name = None;
+        e.output_tried = None;
+        e.tick();
+        assert!(e.device.is_none());
+        e.handle(Command::Toggle).unwrap();
+        let status = reach(&mut e, |s| s.position_ms > 5_100);
+        assert!(!status.paused && status.position_ms < 7_000, "{status:?}");
+        let _ = std::fs::remove_file(path);
+    }
+
+    /// The device goes away: its thread takes no more sound.
+    fn unplug(e: &Engine) {
+        let Some(Output::Null(null)) = &e.device else { panic!("the silent output") };
+        null.unplug();
     }
 }
