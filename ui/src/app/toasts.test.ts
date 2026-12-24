@@ -41,6 +41,12 @@ describe('notifications', () => {
     expect(useStore.getState().toasts.map((t) => t.text)).toEqual(['Importing… 40 of 200', 'Sending…', 'Receiving…', 'Failed'])
   })
 
+  it('a job without a button leaves like any other message', () => {
+    const { notify } = useStore.getState()
+    for (const title of ['A', 'B', 'C', 'D', 'E']) notify(`Looking for ${title}`, { sticky: true })
+    expect(useStore.getState().toasts.map((t) => t.text)).toEqual(['Looking for C', 'Looking for D', 'Looking for E'])
+  })
+
   it('the end said in the toast of its job: no Cancel left, and it goes by itself', () => {
     vi.useFakeTimers()
     const { notify } = useStore.getState()

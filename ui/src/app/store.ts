@@ -52,7 +52,7 @@ export interface Toast {
   text: string
   kind: 'ok' | 'removed' | 'info' | 'error'
   action?: { label: string; run: () => void }
-  /** A job still running: newer toasts never push it out, its button may be the only way to stop it. */
+  /** A job still running: with a button, newer toasts never push it out (it may be the only way to stop it). */
   sticky?: boolean
   /** A theme's CSS can't hide it (`data-brand`): the way back from a theme just applied. */
   guarded?: boolean
@@ -80,11 +80,11 @@ export interface ToastOptions {
 const MAX_TOASTS = 3
 let toastId = 0
 
-/** The running jobs' toasts and the latest others (one at least) up to MAX_TOASTS. */
+/** The running jobs' toasts with a button and the latest others (one at least) up to MAX_TOASTS. */
 function roomFor(toasts: Toast[]): Toast[] {
-  const passing = toasts.filter((t) => !t.sticky)
+  const passing = toasts.filter((t) => !t.sticky || !t.action)
   const latest = passing.slice(-Math.max(1, MAX_TOASTS - (toasts.length - passing.length)))
-  return toasts.filter((t) => t.sticky || latest.includes(t))
+  return toasts.filter((t) => !passing.includes(t) || latest.includes(t))
 }
 
 interface State {
@@ -232,9 +232,10 @@ export const useStore = create<State>((set, get) => {
     return () => get().view === view && get().search?.n === search?.n
   }
 
-  /** The playlist an import made: opened if the user waited for it, else offered in the toast. */
+  /** The playlist an import made: opened if the user waited for it, else offered in the toast. Called last: the import's
+   *  other messages would push its Open out. */
   function showImported(id: number, said: string, waited: boolean) {
-    const open = () => get().go({ name: 'playlist', id })
+    const open = () => openPlaylist(id)
     if (waited) open()
     get().notify(said, waited ? {} : { action: { label: tr('Open'), run: open } })
   }
@@ -399,8 +400,8 @@ export const useStore = create<State>((set, get) => {
         get().notify(trn(r.songs, 'None of the {n} song was found on YouTube', 'None of the {n} songs were found on YouTube'), { kind: 'error' })
         return false
       }
-      showImported(r.playlistId, tr('Imported “{name}”: {found} of {songs} songs', { name: r.name, found: r.found, songs: r.songs }), waited())
       if (r.missing.length) get().notify(tr('Not found: {songs}', { songs: r.missing.slice(0, 3).join(', ') + (r.songs - r.found > 3 ? '…' : '') }), { kind: 'info' })
+      showImported(r.playlistId, tr('Imported “{name}”: {found} of {songs} songs', { name: r.name, found: r.found, songs: r.songs }), waited())
       return true
     },
     async importSpotify(url) {
@@ -411,9 +412,9 @@ export const useStore = create<State>((set, get) => {
       const missing = r.tracks - r.playable
       const done = trn(r.tracks, 'Imported “{name}”: {n} song', 'Imported “{name}”: {n} songs', { name: r.name })
       const lost = missing ? ` · ${trn(missing, '{n} without a YouTube version', '{n} without a YouTube version')}` : ''
-      showImported(r.playlistId, done + lost, waited())
       // Spotify's embed shows 100 songs at most.
       if (r.truncated) get().notify(tr('Only the first 100 songs came in: Connect Spotify, in Add music, imports the whole playlist.'), { kind: 'info', action: { label: tr('Connect Spotify'), run: () => get().go({ name: 'add' }) } })
+      showImported(r.playlistId, done + lost, waited())
     },
     async importLink(url, from) {
       const waited = samePlace()
@@ -444,10 +445,10 @@ export const useStore = create<State>((set, get) => {
         get().notify(trn(r.songs, 'None of the {n} song was found on YouTube', 'None of the {n} songs were found on YouTube'), { kind: 'error' })
         return
       }
-      showImported(r.playlistId, trn(r.songs, 'Imported “{name}”: {found} of {n} song found', 'Imported “{name}”: {found} of {n} songs found', { name: r.name, found: r.found }), waited())
       if (r.missing.length) get().notify(tr('Not found: {songs}', { songs: r.missing.slice(0, 3).join(', ') + (r.songs - r.found > 3 ? '…' : '') }), { kind: 'info' })
       // The link showed (or Apple's page listed) fewer songs than the list has.
       if (r.total > r.songs) get().notify(tr('Only {n} of the {total} songs came in: the link shows no more.', { n: r.songs, total: r.total }), { kind: 'info' })
+      showImported(r.playlistId, trn(r.songs, 'Imported “{name}”: {found} of {n} song found', 'Imported “{name}”: {found} of {n} songs found', { name: r.name, found: r.found }), waited())
     },
     async importSpotifyLists(job, kind) {
       set({ importRun: newRun(kind) })
@@ -499,8 +500,8 @@ export const useStore = create<State>((set, get) => {
       // Hidden: the app is in use, the news is a toast.
       set({ importRun: undefined })
       const id = r.playlistId
-      get().notify(summary(r), id === null ? {} : { action: { label: tr('Open'), run: () => get().go({ name: 'playlist', id }) } })
       if (r.failed.length) get().notify(tr('Not read: {lists}', { lists: r.failed.slice(0, 3).join(', ') + (r.failed.length > 3 ? '…' : '') }), { kind: 'error' })
+      get().notify(summary(r), id === null ? {} : { action: { label: tr('Open'), run: () => openPlaylist(id) } })
     },
     hideImport() {
       const run = get().importRun
@@ -523,8 +524,8 @@ export const useStore = create<State>((set, get) => {
       if (again !== undefined) {
         set({ toasts: get().toasts.map((t) => (t.id !== again ? t : sticky ? { ...t, text } : { ...t, text, kind, action, sticky })) })
       } else {
-        // Same text again: replace, don't stack.
-        const rest = get().toasts.filter((t) => t.text !== text)
+        // Same text again: replace, don't stack. Not the removals: each has its own Undo.
+        const rest = get().toasts.filter((t) => t.text !== text || (t.kind === 'removed' && t.action))
         set({ toasts: roomFor([...rest, { id, text, kind, action, sticky, guarded }]) })
       }
       if (!sticky) setTimeout(() => get().dismissToast(id), (guarded ? 15_000 : kind === 'error' ? 8000 : action ? 6000 : 4000) * scale)
@@ -556,6 +557,12 @@ export const useStore = create<State>((set, get) => {
     },
   }
 })
+
+/** From a toast's Open: nothing when the playlist was deleted since. */
+export function openPlaylist(id: number) {
+  const { raw, go } = useStore.getState()
+  if (raw.playlists.some((p) => p.id === id)) go({ name: 'playlist', id })
+}
 
 /** A playlist's songs as its page shows them: the account's Liked Music with yours folded in. */
 export async function playlistSongs(id: number): Promise<LibraryTrack[]> {

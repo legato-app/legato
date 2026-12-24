@@ -52,28 +52,32 @@ describe('an import that ends', () => {
   })
 
   /** A Spotify link's import, `meanwhile` done before its answer. */
-  async function importing(meanwhile: () => void) {
+  async function importing(meanwhile: () => void, truncated = false) {
     let answer: (made: Awaited<ReturnType<typeof api.importSpotifyLink>>) => void = () => {}
     vi.spyOn(api, 'importSpotifyLink').mockReturnValue(new Promise((done) => (answer = done)))
-    vi.spyOn(api, 'sourcesStatus').mockRejectedValue('not read in this test')
-    vi.spyOn(api, 'library').mockRejectedValue('not read in this test')
+    vi.spyOn(api, 'sourcesStatus').mockResolvedValue({ youtube: { connected: false } } as Awaited<ReturnType<typeof api.sourcesStatus>>)
+    vi.spyOn(api, 'library').mockResolvedValue({ tracks: [], playlists: [list(9, false, 'road')], orders: {}, merged: [] })
+    vi.spyOn(api, 'playStats').mockResolvedValue({})
+    vi.spyOn(api, 'notFound').mockResolvedValue([])
     vi.spyOn(api, 'playlistTracks').mockResolvedValue([])
-    useStore.setState({ view: { name: 'add' }, toasts: [] })
+    useStore.setState({ view: { name: 'add' }, search: { q: 'link', n: 4, pick: { id: 1, title: 'T', artist: 'A' } }, toasts: [] })
+    // Another job at work, its toast up.
+    useStore.getState().notify('Sending…', { sticky: true, action: { label: 'Cancel', run: () => {} } })
     const done = useStore.getState().importSpotify('link')
     meanwhile()
-    answer({ playlistId: 9, name: 'Road', tracks: 3, playable: 3, truncated: false })
+    answer({ playlistId: 9, name: 'Road', tracks: 3, playable: 3, truncated })
     await done
     return useStore.getState()
   }
 
-  it('opens its playlist while the user waits for it', async () => {
-    const { view, toasts } = await importing(() => {})
+  it('opens its playlist while the user waits for it, and says it last', async () => {
+    const { view, toasts } = await importing(() => {}, true)
     expect(view).toEqual({ name: 'playlist', id: 9 })
-    expect(toasts.at(-1)!.action).toBeUndefined()
+    expect(toasts.at(-1)).toMatchObject({ text: 'Imported “Road”: 3 songs', action: undefined })
   })
 
-  it('leaves the page opened since alone, and offers the playlist', async () => {
-    const { view, toasts } = await importing(() => useStore.getState().go({ name: 'albums' }))
+  it('leaves the page opened since alone, and offers the playlist after its other messages', async () => {
+    const { view, toasts } = await importing(() => useStore.getState().go({ name: 'albums' }), true)
     expect(view).toEqual({ name: 'albums' })
     toasts.at(-1)!.action!.run()
     expect(useStore.getState().view).toEqual({ name: 'playlist', id: 9 })
@@ -82,5 +86,11 @@ describe('an import that ends', () => {
   it('leaves a search made since alone', async () => {
     const { view } = await importing(() => useStore.getState().searchFor('daft punk'))
     expect(view).toEqual({ name: 'search' })
+  })
+
+  it('opens it on the Search page too once the version picker was left: no new search', async () => {
+    // SearchView's endPick.
+    const { view } = await importing(() => useStore.setState((s) => ({ search: s.search && { ...s.search, pick: undefined } })))
+    expect(view).toEqual({ name: 'playlist', id: 9 })
   })
 })
