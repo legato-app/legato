@@ -147,6 +147,14 @@ describe('music is wanted', () => {
   })
 })
 
+it('the last video’s “paused”, said as the next one loads, does not stop the check that loads a silent one again', async () => {
+  playing()
+  player().onYoutube({ state: 0 })
+  player().onYoutube({ state: 2 })
+  await wait(6_000)
+  expect(api.diagLog.mock.calls.map(([, , message]) => message as string)).toContain('youtube: the video never started, loading it again')
+})
+
 it('a long wait is said in the log, once, with what it waits for', async () => {
   const waits = () => api.diagLog.mock.calls.map(([, , message]) => message as string).filter((message) => message.includes('waited'))
   playing(song(2, {}))

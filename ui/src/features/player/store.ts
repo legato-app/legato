@@ -1171,9 +1171,10 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (ytFresh) {
       if (u.time === undefined || u.time * 1000 > get().startAt + 3000) {
         // Old video's last words: its time, duration and end don't count. Timed far from the new start, its state
-        // neither (2026-11-01: its "playing" kept the stuck check off a new video that never started).
+        // neither (2026-11-01: its "playing" kept the stuck check off a new video that never started), nor its "paused",
+        // sent as the new one loads.
         if (u.state === 0) return
-        u = { ...u, time: undefined, duration: undefined, ...(u.time !== undefined && { state: undefined }) }
+        u = { ...u, time: undefined, duration: undefined, ...((u.time !== undefined || u.state === 2) && { state: undefined }) }
       } else ytFresh = false
     }
     if (u.state !== undefined) {
@@ -1198,9 +1199,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (now?.youtubeId) offerEnd(now.youtubeId, cut)
     const songMs = videoMs && (get().earlyEnds || cut) ? songEnd(now?.youtubeId, videoMs) : videoMs
     set({
-      // Only a video that plays, pauses or ends says so: one that loads (-1, 3, 5) is still asked to play, and the last
-      // one's "paused", sent as the new one loads, is not its own.
-      ...((u.state === 0 || u.state === 1 || (u.state === 2 && !ytFresh)) && { playing: u.state === 1 }),
+      // Only a video that plays, pauses or ends says so: one that loads (-1, 3, 5) is still asked to play.
+      ...((u.state === 0 || u.state === 1 || u.state === 2) && { playing: u.state === 1 }),
       // Played on the video itself: nothing is waited for any more, a pause there is a pause.
       ...(u.state === 1 && !get().playing && { awaitedId: -1, callId: -1 }),
       ...(u.time !== undefined && { positionMs: u.time * 1000 }),
