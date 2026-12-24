@@ -250,7 +250,7 @@ Mono only for what reads as data: codes, links, paths, keys, hex colours, some c
 | Style | Weight | Size / line |
 |---|---|---|
 | Display XL | Black | 88 / 92, -2% |
-| Display L | Black | 56 / 60, -1.5% |
+| Display L | Black | 56 / 64, -1.5% |
 | Display M | Bold | 32 / 38, -1% |
 | Title L | Bold | 22 / 28 |
 | Title M | Medium | 16 / 22 |
