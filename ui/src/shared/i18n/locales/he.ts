@@ -1158,6 +1158,7 @@ const he: Record<string, string> = {
   'Enter the password': 'הקלידו את הסיסמה',
   'Stop syncing on this PC': 'הפסקת הסנכרון במחשב הזה',
   'OneDrive is on this PC ({folder}). Each PC keeps its own file there; OneDrive carries them.': 'OneDrive קיים במחשב הזה ({folder}). כל מחשב שומר שם קובץ משלו; OneDrive נושא אותם.',
+  'The sync file of {name} can’t be read: its changes don’t arrive here. Open Legato there, in the same version as here, to write it again.': 'אי אפשר לקרוא את קובץ הסנכרון של {name}: השינויים משם לא מגיעים לכאן. יש לפתוח שם את Legato, באותה גרסה כמו כאן, כדי שייכתב מחדש.',
   'OneDrive isn’t on this PC. Any folder your PCs share works the same way.': 'OneDrive לא קיים במחשב הזה. כל תיקייה שהמחשבים שלכם חולקים עובדת באותה דרך.',
   'Sync through OneDrive…': 'סנכרון דרך OneDrive…',
   'Another folder…': 'תיקייה אחרת…',

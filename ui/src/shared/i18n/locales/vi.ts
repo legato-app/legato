@@ -1191,6 +1191,7 @@ const vi: Record<string, string> = {
   'Enter the password': 'Nhập mật khẩu',
   'Stop syncing on this PC': 'Ngừng đồng bộ trên PC này',
   'OneDrive is on this PC ({folder}). Each PC keeps its own file there; OneDrive carries them.': 'PC này có OneDrive ({folder}). Mỗi PC giữ tệp riêng của mình ở đó; OneDrive chuyển chúng đi.',
+  'The sync file of {name} can’t be read: its changes don’t arrive here. Open Legato there, in the same version as here, to write it again.': 'Không đọc được tệp đồng bộ của {name}: các thay đổi ở đó không đến được đây. Hãy mở Legato ở đó, cùng phiên bản với ở đây, để ghi lại tệp.',
   'OneDrive isn’t on this PC. Any folder your PCs share works the same way.': 'PC này không có OneDrive. Bất kỳ thư mục nào các PC của bạn dùng chung cũng hoạt động như vậy.',
   'Sync through OneDrive…': 'Đồng bộ qua OneDrive…',
   'Another folder…': 'Thư mục khác…',

@@ -1191,6 +1191,7 @@ const ru: Record<string, string> = {
   'Enter the password': 'Ввести пароль',
   'Stop syncing on this PC': 'Остановить синхронизацию на этом ПК',
   'OneDrive is on this PC ({folder}). Each PC keeps its own file there; OneDrive carries them.': 'На этом ПК есть OneDrive ({folder}). Каждый ПК хранит там свой файл; OneDrive их переносит.',
+  'The sync file of {name} can’t be read: its changes don’t arrive here. Open Legato there, in the same version as here, to write it again.': 'Не удаётся прочитать файл синхронизации {name}: изменения оттуда сюда не приходят. Откройте там Legato той же версии, что и здесь, чтобы он записал файл заново.',
   'OneDrive isn’t on this PC. Any folder your PCs share works the same way.': 'На этом ПК нет OneDrive. Любая папка, общая для твоих ПК, работает так же.',
   'Sync through OneDrive…': 'Синхронизировать через OneDrive…',
   'Another folder…': 'Другая папка…',

@@ -1191,6 +1191,7 @@ const tr: Record<string, string> = {
   'Enter the password': 'Şifreyi gir',
   'Stop syncing on this PC': 'Bu bilgisayarda eşitlemeyi durdur',
   'OneDrive is on this PC ({folder}). Each PC keeps its own file there; OneDrive carries them.': 'OneDrive bu bilgisayarda ({folder}). Her bilgisayar orada kendi dosyasını tutar; OneDrive onları taşır.',
+  'The sync file of {name} can’t be read: its changes don’t arrive here. Open Legato there, in the same version as here, to write it again.': '{name} eşitleme dosyası okunamıyor: oradaki değişiklikler buraya gelmiyor. Yeniden yazılması için orada, buradakiyle aynı sürümde Legato’yu açın.',
   'OneDrive isn’t on this PC. Any folder your PCs share works the same way.': 'OneDrive bu bilgisayarda değil. Bilgisayarlarının paylaştığı herhangi bir klasör de aynı şekilde çalışır.',
   'Sync through OneDrive…': 'OneDrive üzerinden eşitle…',
   'Another folder…': 'Başka bir klasör…',

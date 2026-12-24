@@ -1158,6 +1158,7 @@ const ar: Record<string, string> = {
   'Enter the password': 'أدخل كلمة المرور',
   'Stop syncing on this PC': 'إيقاف المزامنة على هذا الحاسوب',
   'OneDrive is on this PC ({folder}). Each PC keeps its own file there; OneDrive carries them.': 'OneDrive موجود على هذا الحاسوب ({folder}). يحتفظ كل حاسوب بملفه الخاص هناك؛ وينقلها OneDrive.',
+  'The sync file of {name} can’t be read: its changes don’t arrive here. Open Legato there, in the same version as here, to write it again.': 'تتعذّر قراءة ملف مزامنة {name}: لا تصل تغييراته إلى هنا. افتح Legato هناك، بنفس الإصدار الموجود هنا، ليكتبه من جديد.',
   'OneDrive isn’t on this PC. Any folder your PCs share works the same way.': 'OneDrive غير موجود على هذا الحاسوب. أي مجلد تتشاركه حواسيبك يعمل بالطريقة نفسها.',
   'Sync through OneDrive…': 'المزامنة عبر OneDrive…',
   'Another folder…': 'مجلد آخر…',

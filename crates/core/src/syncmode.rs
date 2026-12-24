@@ -21,6 +21,7 @@ use serde_json::{Map, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 pub const FORMAT: u32 = 1;
 /// Settings that describe this PC, not the user: never synced (the update channel too: one PC can be the Beta one; the
@@ -277,6 +278,18 @@ impl Merged {
     pub fn summary(&self) -> String {
         let counts = [(self.playlists, "playlists"), (self.deleted, "deletions"), (self.songs, "songs"), (self.removed, "removals"), (self.plays, "plays"), (self.edits, "edits"), (self.settings, "settings")];
         counts.iter().filter(|(count, _)| *count > 0).map(|(count, what)| format!("{count} {what}")).collect::<Vec<_>>().join(", ")
+    }
+}
+
+impl std::ops::AddAssign for Merged {
+    fn add_assign(&mut self, more: Self) {
+        self.playlists += more.playlists;
+        self.deleted += more.deleted;
+        self.songs += more.songs;
+        self.removed += more.removed;
+        self.plays += more.plays;
+        self.edits += more.edits;
+        self.settings += more.settings;
     }
 }
 
@@ -1082,10 +1095,17 @@ impl Manifest {
     pub fn unlock(&self, password: &str) -> Result<Key> {
         use base64::Engine;
         let b64 = base64::engine::general_purpose::STANDARD;
-        let (Some(salt), Some(check)) = (&self.salt, &self.check) else { bail!("This sync folder has no password") };
+        let (Some(salt), Some(_)) = (&self.salt, &self.check) else { bail!("This sync folder has no password") };
         let key = derive_key(password, &b64.decode(salt)?, KEY_COST)?;
-        ensure!(open(&key, &b64.decode(check)?).ok().as_deref() == Some(CHECK), "Wrong password");
+        ensure!(self.opens_with(&key), "Wrong password");
         Ok(key)
+    }
+
+    /// `key` is this folder's.
+    pub fn opens_with(&self, key: &Key) -> bool {
+        use base64::Engine;
+        let check = self.check.as_ref().and_then(|check| base64::engine::general_purpose::STANDARD.decode(check).ok());
+        check.and_then(|check| open(key, &check).ok()).as_deref() == Some(CHECK)
     }
 }
 
@@ -1167,6 +1187,81 @@ pub const FILE_EXT: &str = "legatosync";
 /// A PC's file in the sync folder: its id, filesystem-safe.
 pub fn device_file(device: &str) -> Option<String> {
     (device.len() == 32 && device.bytes().all(|b| b.is_ascii_hexdigit())).then(|| format!("{device}.{FILE_EXT}"))
+}
+
+/// The other PCs' files in the sync folder.
+pub fn other_files(folder: &Path, me: &str) -> Vec<PathBuf> {
+    let mine = device_file(me);
+    let mut files: Vec<PathBuf> = std::fs::read_dir(folder)
+        .map(|entries| {
+            entries
+                .filter_map(Result::ok)
+                .map(|entry| entry.path())
+                .filter(|path| path.extension().is_some_and(|x| x == FILE_EXT))
+                .filter(|path| path.file_name().and_then(|n| n.to_str()).is_some_and(|n| Some(n) != mine.as_deref()))
+                .collect()
+        })
+        .unwrap_or_default();
+    files.sort();
+    files
+}
+
+/// A file nobody could read counts as unreadable once it stayed the same this long (ms): before, the cloud may still be
+/// writing it.
+const STILL_WRITTEN: i64 = 150_000;
+
+/// Another PC's file no round can read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unreadable {
+    /// Its name in the folder (`device_file`).
+    pub file: String,
+    pub error: String,
+}
+
+/// What the folder's rounds know of the other PCs' files. They are only ever read.
+#[derive(Debug, Default)]
+pub struct OtherFiles {
+    /// Merged already: path → modified time.
+    merged: HashMap<PathBuf, SystemTime>,
+    /// Not readable: path → modified time and size, and since when (unix ms).
+    failing: HashMap<PathBuf, (SystemTime, usize, i64)>,
+}
+
+impl OtherFiles {
+    /// The files that changed are handed to `take`. One that can't be read or taken in keeps no other from it: it is
+    /// tried again at each round, and told of once `STILL_WRITTEN` has passed.
+    pub fn round(&mut self, folder: &Path, me: &str, key: Option<&Key>, now: i64, mut take: impl FnMut(&Snapshot) -> Result<Merged>) -> (Merged, Vec<Unreadable>) {
+        let (mut total, mut unreadable) = (Merged::default(), Vec::new());
+        let paths = other_files(folder, me);
+        self.failing.retain(|path, _| paths.contains(path));
+        for path in paths {
+            let Ok(modified) = std::fs::metadata(&path).and_then(|m| m.modified()) else { continue };
+            if self.merged.get(&path) == Some(&modified) {
+                continue;
+            }
+            // OneDrive may still be writing it: next round.
+            let Ok(bytes) = std::fs::read(&path) else { continue };
+            match decode(&bytes, key).and_then(|s| take(&s)) {
+                Ok(merged) => {
+                    total += merged;
+                    self.failing.remove(&path);
+                    self.merged.insert(path, modified);
+                }
+                Err(error) => {
+                    let since = match self.failing.get(&path) {
+                        Some((at, size, since)) if (*at, *size) == (modified, bytes.len()) => *since,
+                        _ => now,
+                    };
+                    if now - since >= STILL_WRITTEN {
+                        let file = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                        unreadable.push(Unreadable { file, error: error.to_string() });
+                    }
+                    self.failing.insert(path, (modified, bytes.len(), since));
+                }
+            }
+        }
+        (total, unreadable)
+    }
 }
 
 /// New PC id (32 hex chars).
@@ -2276,6 +2371,55 @@ mod tests {
         assert!(decode(&plain, Some(&key)).is_err());
         assert!(decode(b"MASYNC\x00garbage", None).is_err());
         assert_eq!(unpack(&pack(&s)?)?, s);
+        Ok(())
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_stops_no_other_and_is_left_as_it_is() -> Result<()> {
+        let folder = tempfile::tempdir()?;
+        let at = |device: char| folder.path().join(device_file(&device.to_string().repeat(32)).unwrap());
+        let me = "e".repeat(32);
+        let from = |title: &str, id: &str| -> Result<Vec<u8>> {
+            let library = Library::in_memory()?;
+            library.upsert_track(&song(title, id))?;
+            encode(&snap(&library), None)
+        };
+        // First by name: half a file. Then a good one, a newer app's, one sealed in a folder without a password; this PC's own.
+        let whole = from("Late", "l1")?;
+        let half = whole[..whole.len() / 2].to_vec();
+        let newer = encode(&Snapshot { format: FORMAT + 1, ..snap(&Library::in_memory()?) }, None)?;
+        let sealed = encode(&snap(&Library::in_memory()?), Some(&[7; 32]))?;
+        for (device, bytes) in [('a', &half), ('b', &from("Good", "g1")?), ('c', &newer), ('d', &sealed), ('e', &half)] {
+            std::fs::write(at(device), bytes)?;
+        }
+        let library = Library::in_memory()?;
+        let titles = || -> Result<Vec<String>> {
+            let mut titles: Vec<String> = library.tracks()?.into_iter().map(|row| row.track.title).collect();
+            titles.sort();
+            Ok(titles)
+        };
+        let mut files = OtherFiles::default();
+        let mut round = |now| files.round(folder.path(), &me, None, now, |s| library.merge(s));
+
+        let (merged, unreadable) = round(0);
+        assert_eq!((merged.songs, titles()?), (1, vec!["Good".to_string()]));
+        assert!(unreadable.is_empty(), "OneDrive may still be writing them: {unreadable:?}");
+        assert!(round(60_000).1.is_empty());
+        let names: Vec<String> = round(STILL_WRITTEN).1.into_iter().map(|u| u.file).collect();
+        assert_eq!(names, ['a', 'c', 'd'].map(|d| device_file(&d.to_string().repeat(32)).unwrap()));
+        assert_eq!((std::fs::read(at('a'))?, std::fs::read(at('c'))?, std::fs::read(at('d'))?), (half, newer, sealed), "never rewritten");
+        // More of it came, still not all: the wait starts again. Then the whole file: merged, and no longer told of.
+        std::fs::write(at('a'), &whole[..whole.len() - 4])?;
+        assert_eq!(round(STILL_WRITTEN + 1).1.len(), 2);
+        std::fs::write(at('a'), &whole)?;
+        let (merged, unreadable) = round(STILL_WRITTEN + 2);
+        assert_eq!((merged.songs, unreadable.len()), (1, 2));
+        assert_eq!(titles()?, ["Good", "Late"]);
+        // Read once: the next round merges nothing again. A file gone from the folder is told of no more.
+        std::fs::remove_file(at('c'))?;
+        std::fs::remove_file(at('d'))?;
+        let (merged, unreadable) = round(3 * STILL_WRITTEN);
+        assert!(!merged.any() && unreadable.is_empty());
         Ok(())
     }
 

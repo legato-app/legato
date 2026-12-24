@@ -1191,6 +1191,7 @@ const ko: Record<string, string> = {
   'Enter the password': '비밀번호 입력',
   'Stop syncing on this PC': '이 PC에서 동기화 중지',
   'OneDrive is on this PC ({folder}). Each PC keeps its own file there; OneDrive carries them.': '이 PC에 OneDrive가 있습니다 ({folder}). 각 PC가 그곳에 자기 파일을 두고, OneDrive가 옮깁니다.',
+  'The sync file of {name} can’t be read: its changes don’t arrive here. Open Legato there, in the same version as here, to write it again.': '{name}의 동기화 파일을 읽을 수 없어 그곳의 변경 사항이 여기에 오지 않습니다. 그곳에서 여기와 같은 버전의 Legato를 열면 파일이 다시 작성됩니다.',
   'OneDrive isn’t on this PC. Any folder your PCs share works the same way.': '이 PC에는 OneDrive가 없습니다. PC들이 공유하는 폴더라면 어떤 것이든 똑같이 쓸 수 있습니다.',
   'Sync through OneDrive…': 'OneDrive로 동기화…',
   'Another folder…': '다른 폴더…',

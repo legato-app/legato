@@ -12,4 +12,8 @@ onedrive: Array<string>, folder: string | null, protected: boolean, asked: boole
 /**
  * Other PCs met (through the folder or the network).
  */
-devices: Array<SyncDevice>, last: number | null, error: string | null, };
+devices: Array<SyncDevice>, last: number | null, error: string | null, 
+/**
+ * PCs whose file in the folder can't be read (the others still sync).
+ */
+unreadable: Array<string>, };

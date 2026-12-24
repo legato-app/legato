@@ -1200,6 +1200,7 @@ const fr: Record<string, string> = {
   'Enter the password': 'Entrer le mot de passe',
   'Stop syncing on this PC': 'Arrêter la synchronisation sur ce PC',
   'OneDrive is on this PC ({folder}). Each PC keeps its own file there; OneDrive carries them.': 'OneDrive est sur ce PC ({folder}). Chaque PC y garde son propre fichier ; OneDrive les transporte.',
+  'The sync file of {name} can’t be read: its changes don’t arrive here. Open Legato there, in the same version as here, to write it again.': 'Le fichier de synchronisation de {name} est illisible : ses changements n’arrivent pas ici. Ouvrez Legato là-bas, dans la même version qu’ici, pour qu’il soit réécrit.',
   'OneDrive isn’t on this PC. Any folder your PCs share works the same way.': 'OneDrive n’est pas sur ce PC. Tout dossier partagé par vos PC fonctionne de la même façon.',
   'Sync through OneDrive…': 'Synchroniser par OneDrive…',
   'Another folder…': 'Un autre dossier…',

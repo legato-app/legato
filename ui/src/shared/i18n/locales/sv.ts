@@ -1191,6 +1191,7 @@ const sv: Record<string, string> = {
   'Enter the password': 'Ange lösenordet',
   'Stop syncing on this PC': 'Sluta synka på den här datorn',
   'OneDrive is on this PC ({folder}). Each PC keeps its own file there; OneDrive carries them.': 'OneDrive finns på den här datorn ({folder}). Varje dator har sin egen fil där; OneDrive för dem vidare.',
+  'The sync file of {name} can’t be read: its changes don’t arrive here. Open Legato there, in the same version as here, to write it again.': 'Synkfilen från {name} kan inte läsas: ändringarna därifrån kommer inte hit. Öppna Legato där, i samma version som här, så skrivs den på nytt.',
   'OneDrive isn’t on this PC. Any folder your PCs share works the same way.': 'OneDrive finns inte på den här datorn. Alla mappar som dina datorer delar fungerar på samma sätt.',
   'Sync through OneDrive…': 'Synka via OneDrive…',
   'Another folder…': 'En annan mapp…',

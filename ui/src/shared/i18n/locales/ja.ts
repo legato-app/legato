@@ -1191,6 +1191,7 @@ const ja: Record<string, string> = {
   'Enter the password': 'パスワードを入力',
   'Stop syncing on this PC': 'このPCでの同期を停止',
   'OneDrive is on this PC ({folder}). Each PC keeps its own file there; OneDrive carries them.': 'このPCにOneDriveがあります（{folder}）。各PCがそこに自分のファイルを置き、OneDriveが運びます。',
+  'The sync file of {name} can’t be read: its changes don’t arrive here. Open Legato there, in the same version as here, to write it again.': '{name}の同期ファイルを読み込めないため、そこでの変更がここに届きません。そちらでここと同じバージョンのLegatoを開くと、ファイルが書き直されます。',
   'OneDrive isn’t on this PC. Any folder your PCs share works the same way.': 'このPCにはOneDriveがありません。PC間で共有しているフォルダーなら、どれでも同じように使えます。',
   'Sync through OneDrive…': 'OneDriveで同期…',
   'Another folder…': '別のフォルダー…',

@@ -1191,6 +1191,7 @@ const id: Record<string, string> = {
   'Enter the password': 'Masukkan kata sandi',
   'Stop syncing on this PC': 'Hentikan sinkronisasi di PC ini',
   'OneDrive is on this PC ({folder}). Each PC keeps its own file there; OneDrive carries them.': 'OneDrive ada di PC ini ({folder}). Setiap PC menyimpan file-nya sendiri di sana; OneDrive yang membawanya.',
+  'The sync file of {name} can’t be read: its changes don’t arrive here. Open Legato there, in the same version as here, to write it again.': 'File sinkronisasi {name} tidak bisa dibaca: perubahannya tidak sampai ke sini. Buka Legato di sana, dengan versi yang sama seperti di sini, agar file itu ditulis ulang.',
   'OneDrive isn’t on this PC. Any folder your PCs share works the same way.': 'OneDrive tidak ada di PC ini. Folder apa pun yang dibagikan PC-mu bekerja dengan cara yang sama.',
   'Sync through OneDrive…': 'Sinkronkan melalui OneDrive…',
   'Another folder…': 'Folder lain…',

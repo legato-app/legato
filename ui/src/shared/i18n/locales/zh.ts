@@ -1191,6 +1191,7 @@ const zh: Record<string, string> = {
   'Enter the password': '输入密码',
   'Stop syncing on this PC': '在此电脑上停止同步',
   'OneDrive is on this PC ({folder}). Each PC keeps its own file there; OneDrive carries them.': '此电脑上有 OneDrive（{folder}）。每台电脑在其中保存自己的文件，由 OneDrive 传送。',
+  'The sync file of {name} can’t be read: its changes don’t arrive here. Open Legato there, in the same version as here, to write it again.': '无法读取 {name} 的同步文件：那里的更改不会传到这里。请在那台设备上打开与此处版本相同的 Legato，以重新写入该文件。',
   'OneDrive isn’t on this PC. Any folder your PCs share works the same way.': '此电脑上没有 OneDrive。你的电脑共享的任何文件夹都可以同样使用。',
   'Sync through OneDrive…': '通过 OneDrive 同步…',
   'Another folder…': '其他文件夹…',

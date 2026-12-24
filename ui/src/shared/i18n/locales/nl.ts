@@ -1191,6 +1191,7 @@ const nl: Record<string, string> = {
   'Enter the password': 'Wachtwoord invoeren',
   'Stop syncing on this PC': 'Stoppen met synchroniseren op deze pc',
   'OneDrive is on this PC ({folder}). Each PC keeps its own file there; OneDrive carries them.': 'OneDrive staat op deze pc ({folder}). Elke pc bewaart daar zijn eigen bestand; OneDrive brengt ze over.',
+  'The sync file of {name} can’t be read: its changes don’t arrive here. Open Legato there, in the same version as here, to write it again.': 'Het synchronisatiebestand van {name} kan niet worden gelezen: de wijzigingen daarvan komen hier niet aan. Open Legato daar, in dezelfde versie als hier, om het opnieuw te laten schrijven.',
   'OneDrive isn’t on this PC. Any folder your PCs share works the same way.': 'OneDrive staat niet op deze pc. Elke map die je pc\'s delen werkt op dezelfde manier.',
   'Sync through OneDrive…': 'Synchroniseren via OneDrive…',
   'Another folder…': 'Andere map…',

@@ -8,7 +8,7 @@ import { tr } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
 import { Dialog } from '../../shared/ui/Dialog'
 import { Devices } from './Devices'
-import { syncedText } from './merged'
+import { syncedText, unreadableText } from './merged'
 import { passphrase, strength, type Hint } from './strength'
 import { phoneApp } from '../../shared/platform'
 import { notifyError } from '../../app/notifyError'
@@ -239,6 +239,11 @@ export function SyncSection() {
               </span>
             </p>
             {s.error ? <p className="text-xs text-[#F23F43]">{s.error}</p> : note(s.last ? tr('Last checked {when}. Changes go out within a minute.', { when: timeAgo(s.last) }) : tr('First sync…'))}
+            {s.unreadable.map((name) => (
+              <p key={name} className="text-xs text-[#F23F43]">
+                {unreadableText(name)}
+              </p>
+            ))}
             <div className="flex gap-2">
               <Button variant="ghost" disabled={busy} onClick={() => void now()}>
                 <ArrowsClockwise size={14} className={busy ? 'animate-spin' : ''} /> {tr('Sync now')}

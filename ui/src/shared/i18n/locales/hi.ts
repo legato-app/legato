@@ -1191,6 +1191,7 @@ const hi: Record<string, string> = {
   'Enter the password': 'पासवर्ड डालें',
   'Stop syncing on this PC': 'इस PC पर सिंक बंद करें',
   'OneDrive is on this PC ({folder}). Each PC keeps its own file there; OneDrive carries them.': 'इस PC पर OneDrive है ({folder})। हर PC वहां अपनी फ़ाइल रखता है; OneDrive उन्हें ले जाता है।',
+  'The sync file of {name} can’t be read: its changes don’t arrive here. Open Legato there, in the same version as here, to write it again.': '{name} की सिंक फ़ाइल पढ़ी नहीं जा सकती: वहां के बदलाव यहां नहीं आते। उसे फिर से लिखने के लिए वहां Legato खोलें, उसी संस्करण में जो यहां है।',
   'OneDrive isn’t on this PC. Any folder your PCs share works the same way.': 'इस PC पर OneDrive नहीं है। आपके PC जो भी फ़ोल्डर शेयर करते हैं, वह ऐसे ही काम करता है।',
   'Sync through OneDrive…': 'OneDrive से सिंक करें…',
   'Another folder…': 'दूसरा फ़ोल्डर…',
