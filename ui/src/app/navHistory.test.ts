@@ -51,6 +51,15 @@ describe('the back stack a phone walks', () => {
     expect(sameView(B, { ...B, artist: 'Other' })).toBe(false)
   })
 
+  it('Settings is one place: Back leaves it for the page one came from, however many sections were seen', () => {
+    const w = walk()
+    w.go(B)
+    w.go({ name: 'settings', section: 'general' })
+    w.go({ name: 'settings', section: 'player' })
+    w.go({ name: 'settings', section: 'playback', focus: 'Alarm' })
+    expect(w.back()).toEqual(B)
+  })
+
   it('keeps the last MAX_BACK entries', () => {
     let back: View[] = []
     for (let i = 0; i < MAX_BACK + 20; i++) back = pushView(back, { name: 'playlist', id: i }, { name: 'playlist', id: i + 1 })
