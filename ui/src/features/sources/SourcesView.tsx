@@ -31,6 +31,7 @@ import { syncServer, useServers } from './servers'
 import { explain } from '../../shared/errors'
 import { labelOf } from '../settings/catalog'
 import { offered } from '../../shared/liteCuts'
+import { FIELD } from '../../shared/ui/Field'
 
 /** Each account's sync direction (user's request 2026-10-29), kept in Rust (music_core::sync). */
 function useDirections() {
@@ -192,7 +193,6 @@ function LastfmRow() {
     await api.lastfmDisconnect().catch(() => {})
     void refresh()
   }
-  const field = 'h-8 w-full rounded-md border border-line bg-bg px-2 font-mono text-xs'
   return (
     <div data-setting="Last.fm" className="flex flex-col gap-3 border-b border-line-soft px-4 py-3.5">
       <AccountLine
@@ -220,11 +220,11 @@ function LastfmRow() {
           </p>
           <label className="flex flex-col gap-1">
             <span className="text-ink-2">{tr('API key')}</span>
-            <input value={key} onChange={(e) => setKey(e.target.value)} spellCheck={false} className={field} />
+            <input value={key} onChange={(e) => setKey(e.target.value)} spellCheck={false} className={`${FIELD} font-mono`} />
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-ink-2">{tr('Shared secret')}</span>
-            <input value={secret} onChange={(e) => setSecret(e.target.value)} spellCheck={false} type="password" className={field} />
+            <input value={secret} onChange={(e) => setSecret(e.target.value)} spellCheck={false} type="password" className={`${FIELD} font-mono`} />
           </label>
           <Button className="w-fit" disabled={busy || key.trim().length !== 32 || secret.trim().length !== 32} onClick={() => void connect()}>
             {busy ? tr('Waiting for Last.fm…') : tr('Allow on Last.fm')}
@@ -287,7 +287,7 @@ function ListenbrainzRow() {
           </p>
           <label className="flex flex-col gap-1">
             <span className="text-ink-2">{tr('User token')}</span>
-            <input value={token} onChange={(e) => setToken(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !busy && token.trim().length >= 16 && void connect()} spellCheck={false} type="password" className="h-8 w-full rounded-md border border-line bg-bg px-2 font-mono text-xs" />
+            <input value={token} onChange={(e) => setToken(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !busy && token.trim().length >= 16 && void connect()} spellCheck={false} type="password" className={`${FIELD} w-full font-mono`} />
           </label>
           <Button className="w-fit" disabled={busy || token.trim().length < 16} onClick={() => void connect()}>
             {busy ? tr('Checking with ListenBrainz…') : tr('Connect')}
@@ -611,7 +611,6 @@ function ServerRow() {
       useStore.setState({ error: String(e) })
     }
   }
-  const field = 'h-8 w-full rounded-md border border-line bg-bg px-2 text-xs'
   return (
     <div data-setting="Your music server" className="flex flex-col gap-3 border-b border-line-soft px-4 py-3.5">
       {list.map((s) => (
@@ -641,7 +640,7 @@ function ServerRow() {
             >
               <label className="flex flex-col gap-1">
                 <span className="text-ink-2">{tr('Address')}</span>
-                <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder={kind === 'jellyfin' ? 'http://192.168.1.10:8096' : 'http://192.168.1.10:4533'} spellCheck={false} autoComplete="url" inputMode="url" className={`${field} font-mono`} />
+                <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder={kind === 'jellyfin' ? 'http://192.168.1.10:8096' : 'http://192.168.1.10:4533'} spellCheck={false} autoComplete="url" inputMode="url" className={`${FIELD} font-mono`} />
               </label>
               {exposure === 'open' && (
                 <p className="flex items-start gap-1.5 text-ink">
@@ -651,11 +650,11 @@ function ServerRow() {
               <div className="grid grid-cols-2 gap-2 @max-lg:grid-cols-1">
                 <label className="flex flex-col gap-1">
                   <span className="text-ink-2">{tr('User')}</span>
-                  <input value={user} onChange={(e) => setUser(e.target.value)} spellCheck={false} autoComplete="username" className={field} />
+                  <input value={user} onChange={(e) => setUser(e.target.value)} spellCheck={false} autoComplete="username" className={FIELD} />
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="text-ink-2">{tr('Password')}</span>
-                  <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="current-password" className={field} />
+                  <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="current-password" className={FIELD} />
                 </label>
               </div>
               <p className="flex items-start gap-1.5 text-ink-2">

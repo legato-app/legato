@@ -11,7 +11,7 @@ export function Card({ icon: Glyph, title, sub, className = '', children }: { ic
           <Glyph size={20} />
         </span>
         <div className="flex min-w-0 flex-col gap-1 phone:pt-0.5">
-          <h2 className="text-sm font-medium phone:text-[0.9375rem]">{title}</h2>
+          <h2 className="text-base font-medium">{title}</h2>
           {sub && <p className="text-[0.8125rem] text-ink-2">{sub}</p>}
         </div>
       </div>

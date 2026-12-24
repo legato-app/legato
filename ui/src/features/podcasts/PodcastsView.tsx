@@ -1,10 +1,11 @@
-import { Heart, Microphone, Play } from '@phosphor-icons/react'
+import { CaretDown, Heart, Microphone, Play, Rss } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { api, type PodcastFeed } from '../../shared/api'
 import { remoteArt } from '../../shared/art'
 import { formatDuration } from '../../shared/format'
 import { tr, trn } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
+import { RoundButton } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { usePlayer } from '../player/store'
@@ -12,6 +13,9 @@ import { episodeQueue } from './episode'
 import { fresh, load, save, seen, toggle, type Marks } from './played'
 import { notifyError } from '../../app/notifyError'
 import { copyText } from '../../app/copyText'
+import { FIELD, SearchField } from '../../shared/ui/Field'
+import { EmptyState } from '../../shared/ui/EmptyState'
+import { Section } from '../../shared/ui/Section'
 
 /**
  * Podcasts: the shows are open RSS feeds whose address you type (only that address is asked for; the episodes' audio comes
@@ -54,7 +58,7 @@ export function PodcastsView() {
         }}
         className="flex shrink-0 items-center gap-3 pb-4"
       >
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={tr('Feed address')} aria-label={tr('Podcast feed address')} className="min-w-0 flex-1 rounded-full border border-line bg-transparent px-4 py-2 text-sm outline-none placeholder:text-ink-3" />
+        <SearchField icon={Rss} value={text} onChange={(e) => setText(e.target.value)} placeholder={tr('Feed address')} aria-label={tr('Podcast feed address')} className="flex-1" />
         <Button type="submit" disabled={busy || !text.trim()}>
           {tr('Open')}
         </Button>
@@ -66,9 +70,9 @@ export function PodcastsView() {
               <Button variant="ghost" onClick={() => setShow(null)}>
                 {tr('Back')}
               </Button>
-              <button type="button" aria-pressed={mine} aria-label={mine ? tr('Forget this podcast') : tr('Keep this podcast')} onClick={() => void api.podcastKeep(show, !mine).then(setKept, notifyError)} className="grid size-8 place-items-center rounded-full text-ink-2 hover:text-ink">
+              <RoundButton label={mine ? tr('Forget this podcast') : tr('Keep this podcast')} kind="plain" size="sm" aria-pressed={mine} onClick={() => void api.podcastKeep(show, !mine).then(setKept, notifyError)}>
                 <Heart weight={mine ? 'fill' : 'regular'} size={18} />
-              </button>
+              </RoundButton>
               <Button variant="ghost" disabled={busy} onClick={() => open(show.url)}>
                 {tr('Refresh')}
               </Button>
@@ -78,18 +82,17 @@ export function PodcastsView() {
             <ul className="flex flex-col">
               {show.episodes.map((e) => (
                 <li key={e.id} className="flex items-center gap-3 border-t border-line-soft py-2.5">
-                  <button
-                    type="button"
-                    aria-label={tr('Play {title}', { title: e.title })}
+                  <RoundButton
+                    label={tr('Play {title}', { title: e.title })}
+                    kind="soft"
                     onClick={() => {
                       const q = episodeQueue(show, e)
                       if (!marks.played.includes(e.id)) change(toggle(marks, e.id))
                       usePlayer.getState().playTracks(q.tracks, q.index)
                     }}
-                    className="grid size-9 shrink-0 place-items-center rounded-full bg-raised text-ink hover:brightness-110"
                   >
                     <Play weight="fill" size={16} />
-                  </button>
+                  </RoundButton>
                   <span className={`min-w-0 flex-1 ${marks.played.includes(e.id) ? 'opacity-60' : ''}`}>
                     <span className="block truncate font-medium">{news.includes(e.id) ? `${tr('New')} · ` : ''}{e.title}</span>
                     <span className="block truncate text-xs text-ink-2">{[e.published.slice(0, 16), e.durationMs ? formatDuration(e.durationMs) : ''].filter(Boolean).join(' · ')}</span>
@@ -103,35 +106,32 @@ export function PodcastsView() {
           </>
         ) : (
           <>
-            <h2 className="kicker flex items-center gap-2 pb-1">
-              <Microphone size={14} /> {tr('Your podcasts')}
-            </h2>
             {kept.length ? (
-              <ul className="flex flex-col">
-                {kept.map((k) => (
-                  <li key={k.url} className="flex items-center gap-3 border-t border-line-soft py-2.5">
-                    <Cover title={k.title} art={k.image ? [remoteArt(k.image)] : []} size={36} className="rounded-lg!" />
-                    <button type="button" onClick={() => open(k.url)} className="min-w-0 flex-1 text-start">
-                      <span className="block truncate font-medium">{k.title}</span>
-                      <span className="block truncate text-xs text-ink-2">{k.author}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-ink-2">{tr('Open a feed and keep it with its heart: it waits here.')}</p>
-            )}
-            {kept.length > 0 && (
-              <div className="pt-4">
-                <Button variant="ghost" onClick={() => void api.podcastExport().then((t) => copyText(t, tr('Copied to clipboard')), notifyError)}>
+              <Section kicker title={tr('Your podcasts')}>
+                <ul className="flex flex-col">
+                  {kept.map((k) => (
+                    <li key={k.url} className="flex items-center gap-3 border-t border-line-soft py-2.5">
+                      <Cover title={k.title} art={k.image ? [remoteArt(k.image)] : []} size={36} className="rounded-lg!" />
+                      <button type="button" onClick={() => open(k.url)} className="min-w-0 flex-1 text-start">
+                        <span className="block truncate font-medium">{k.title}</span>
+                        <span className="block truncate text-xs text-ink-2">{k.author}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <Button variant="ghost" className="w-fit" onClick={() => void api.podcastExport().then((t) => copyText(t, tr('Copied to clipboard')), notifyError)}>
                   {tr('Copy the list as OPML')}
                 </Button>
-              </div>
+              </Section>
+            ) : (
+              <EmptyState icon={Microphone} text={tr('Open a feed and keep it with its heart: it waits here.')} />
             )}
-            <details className="pt-6">
-              <summary className="cursor-pointer text-sm text-ink-2">{tr('Import from an OPML file')}</summary>
+            <details className="group/opml pt-6">
+              <summary className="flex w-fit cursor-pointer list-none items-center gap-2 text-sm text-ink-2 hover:text-ink [&::-webkit-details-marker]:hidden">
+                {tr('Import from an OPML file')} <CaretDown size={14} className="transition-transform group-open/opml:rotate-180" />
+              </summary>
               <p className="py-2 text-xs text-ink-2">{tr('Paste the text of the OPML file your podcast app exported. The shows are kept; nothing is asked of their servers.')}</p>
-              <textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={5} aria-label={tr('OPML text')} className="w-full rounded-lg border border-line bg-transparent p-2 font-mono text-xs outline-none" />
+              <textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={5} aria-label={tr('OPML text')} className={`${FIELD} h-auto! w-full py-2 font-mono text-xs!`} />
               <Button disabled={!paste.trim()} onClick={() => api.podcastImport(paste).then((k) => (setKept(k), setPaste('')), notifyError)}>
                 {tr('Import')}
               </Button>

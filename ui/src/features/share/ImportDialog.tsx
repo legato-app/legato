@@ -8,6 +8,7 @@ import { Stat } from '../../shared/ui/controls'
 import { Dialog } from '../../shared/ui/Dialog'
 import { Picture } from '../../shared/ui/Picture'
 import { tr } from '../../shared/i18n/i18n'
+import { FIELD } from '../../shared/ui/Field'
 
 /** Shared code (pasted, QR image, nearby) → its password if protected → preview → the import screen → new custom playlist. */
 export function ImportDialog({ code }: { code: string }) {
@@ -76,7 +77,7 @@ export function ImportDialog({ code }: { code: string }) {
           }}
         >
           <p className="text-sm text-ink-2">{tr('This playlist is protected by a password')}</p>
-          <input autoFocus type="password" autoComplete="off" aria-label={tr('Password')} placeholder={tr('Password')} value={password} readOnly={opening} onChange={(e) => setPassword(e.target.value)} className="h-9 w-full rounded-md border border-line bg-bg px-3 text-sm" />
+          <input autoFocus type="password" autoComplete="off" aria-label={tr('Password')} placeholder={tr('Password')} value={password} readOnly={opening} onChange={(e) => setPassword(e.target.value)} className={`${FIELD} w-full`} />
           {locked === 'wrong' && !opening && (
             <p role="alert" className="text-xs">
               {tr('Wrong password, or a damaged link')}

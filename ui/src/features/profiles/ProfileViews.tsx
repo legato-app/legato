@@ -10,8 +10,8 @@ import { Button } from '../../shared/ui/Button'
 import { onMenu, openMenu } from '../../shared/ui/ContextMenu'
 import { Dialog } from '../../shared/ui/Dialog'
 import { PROFILE_COLORS, profileEntries, profileName, switchProfile, useProfiles } from './profiles'
+import { FIELD } from '../../shared/ui/Field'
 
-const field = 'h-9 w-full rounded-md border border-line bg-bg px-3 text-sm'
 
 /** A profile's initial on its colour. */
 export function Avatar({ profile, size = 28 }: { profile: ProfileView; size?: number }) {
@@ -68,7 +68,7 @@ function RemoveProfile({ profile }: { profile: ProfileView }) {
         {profile.hasCode && (
           <label className="flex flex-col gap-1.5 text-xs text-ink-2">
             {tr('Current code')}
-            <input autoFocus className={field} type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]{4}" required value={code} onChange={(event) => (setWrong(false), setCode(event.target.value.replace(/\D/g, '').slice(0, 4)))} />
+            <input autoFocus className={FIELD} type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]{4}" required value={code} onChange={(event) => (setWrong(false), setCode(event.target.value.replace(/\D/g, '').slice(0, 4)))} />
           </label>
         )}
         {wrong && (
@@ -116,7 +116,7 @@ function ProfileForm({ adding }: { adding: boolean }) {
         {adding && <p className="text-sm text-ink-2">{tr('Everyone keeps their own library, likes and history. The look, sound, local folders and music servers are shared.')}</p>}
         <label className="flex flex-col gap-1.5 text-xs text-ink-2">
           {tr('Name')}
-          <input className={field} value={name} maxLength={40} required={adding || edited?.id !== 'main'} onChange={(event) => setName(event.target.value)} />
+          <input className={FIELD} value={name} maxLength={40} required={adding || edited?.id !== 'main'} onChange={(event) => setName(event.target.value)} />
         </label>
         <div role="radiogroup" className="flex flex-wrap gap-2">
           {PROFILE_COLORS.map((choice, index) => (
@@ -128,12 +128,12 @@ function ProfileForm({ adding }: { adding: boolean }) {
             {edited.hasCode && (
               <label className="flex flex-col gap-1.5 text-xs text-ink-2">
                 {tr('Current code')}
-                <input className={field} type="password" inputMode="numeric" autoComplete="off" value={current} onChange={(event) => (setWrong(false), setCurrent(digits(event.target.value)))} />
+                <input className={FIELD} type="password" inputMode="numeric" autoComplete="off" value={current} onChange={(event) => (setWrong(false), setCurrent(digits(event.target.value)))} />
               </label>
             )}
             <label className="flex flex-col gap-1.5 text-xs text-ink-2">
               {tr('New 4-digit code')}
-              <input className={field} type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]{4}" value={code} onChange={(event) => setCode(digits(event.target.value))} />
+              <input className={FIELD} type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]{4}" value={code} onChange={(event) => setCode(digits(event.target.value))} />
               {tr('Current code alone: the code is removed. A code is a lock against mistakes, not protection.')}
             </label>
             {wrong && (
@@ -187,7 +187,7 @@ export function LockScreen({ onUnlock }: { onUnlock: () => void }) {
             if (ready) void unlock(code)
           }}
         >
-          <input autoFocus aria-label={tr('Current code')} className={`${field} text-center text-lg tracking-[0.6em]`} type="password" inputMode="numeric" autoComplete="off" value={code} onChange={(event) => (setWrong(false), setCode(event.target.value.replace(/\D/g, '').slice(0, 4)))} />
+          <input autoFocus aria-label={tr('Current code')} className={`${FIELD} text-center text-lg! tracking-[0.6em]`} type="password" inputMode="numeric" autoComplete="off" value={code} onChange={(event) => (setWrong(false), setCode(event.target.value.replace(/\D/g, '').slice(0, 4)))} />
           {wrong && (
             <p role="alert" className="text-center text-sm text-danger">
               {tr('Wrong code')}

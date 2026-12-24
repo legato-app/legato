@@ -1,6 +1,8 @@
+import { notifyError } from '../../app/notifyError'
 import { useStore } from '../../app/store'
 import { api, type LibraryTrack, type RoomEvent, type RoomFind, type RoomNow, type RoomReaction, type RoomSong, type RoomStatus } from '../../shared/api'
 import { note, reportError } from '../../shared/diag'
+import { explain } from '../../shared/errors'
 import { tr } from '../../shared/i18n/i18n'
 import { isLocalNetworkRefused } from '../../shared/localNetwork'
 import { holdControls, nowTrack, passOver, remoteTrack, roomMove, usePlayer, type NowPlaying } from '../player/store'
@@ -31,37 +33,12 @@ const found = new Map<string, RoomFind>()
 const asking = new Map<string, Promise<RoomFind>>()
 let floatId = 0
 
-const notify = (text: string, kind: 'ok' | 'info' | 'error' = 'info') => useStore.getState().notify(text, { kind })
+const notify = (text: string) => useStore.getState().notify(text, { kind: 'info' })
 
 function status(s: RoomStatus) {
   const was = useRoom.getState().status?.role ?? 'off'
   useRoom.setState({ status: s })
   if (s.role !== was) roleChanged(s)
-}
-
-/** Interface words for the errors Rust says (English there). */
-export function roomError(e: unknown): string {
-  const text = String(e)
-  const known: Record<string, string> = {
-    'Wrong code': tr('Wrong code'),
-    'This room is full': tr('This room is full'),
-    'The code has 6 digits': tr('The code has 6 digits'),
-    'No room on this network': tr('No room on this network'),
-    'Not a Legato room code': tr('Not a Legato room code'),
-    'Already in a room': tr('Already in a room'),
-    'This room runs another version of Legato': tr('This room runs another version of Legato'),
-    // Joins shut a while after too many wrong codes (Rust's `rooms::shut_ms`).
-    'Too many wrong codes': tr('Too many requests for now: wait a few minutes, then try again.'),
-    // Over the internet.
-    'Couldn’t reach the room': tr('Couldn’t reach the room: two strict networks can’t meet. Try the same Wi-Fi, or another connection.'),
-    'No answer from the room': tr('No answer from the room. Is it still open?'),
-    'No relay reachable': tr('No relay answered. Check your connection, then try again.'),
-    'No network': tr('No relay answered. Check your connection, then try again.'),
-    'Rooms over the internet need Legato on a computer': tr('Rooms over the internet need Legato on a computer.'),
-  }
-  // The relay's own reason follows its first words.
-  if (text.startsWith('The relay refused')) return tr('The relay refused this room. Try again later.')
-  return known[text] ?? text
 }
 
 export async function refreshRoom(): Promise<void> {
@@ -76,7 +53,7 @@ export async function startRoom(): Promise<void> {
   try {
     status(await api.roomStart())
   } catch (e) {
-    if (!isLocalNetworkRefused(e)) notify(roomError(e), 'error')
+    notifyError(e)
   }
 }
 
@@ -89,7 +66,7 @@ export async function openRoomToInternet(): Promise<void> {
   try {
     status(await api.roomOpenInternet())
   } catch (e) {
-    notify(roomError(e), 'error')
+    notifyError(e)
   }
 }
 
@@ -98,7 +75,7 @@ export async function joinRoom(id: string | null, link: string | null, code: str
   try {
     status(await api.roomJoin(id, link, code))
   } catch (e) {
-    throw isLocalNetworkRefused(e) ? e : new Error(roomError(e))
+    throw isLocalNetworkRefused(e) ? e : new Error(explain(e).text)
   }
 }
 

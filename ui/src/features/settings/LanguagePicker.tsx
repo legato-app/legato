@@ -95,7 +95,7 @@ export function LanguagePicker({ value, onChange }: { value: string; onChange: (
       {open &&
         createPortal(
           // Opened upwards it keeps its full height, else the search field would move as the list shrinks.
-          <div ref={panel} style={{ left: at.x, ...at.place, height: 'bottom' in at.place ? at.place.maxHeight : undefined }} onKeyDown={keys} className="pop-in fixed z-50 flex w-80 flex-col overflow-hidden rounded-xl border border-line bg-raised text-ink shadow-[0_12px_32px_var(--shadow)]">
+          <div ref={panel} style={{ left: at.x, ...at.place, height: 'bottom' in at.place ? at.place.maxHeight : undefined }} onKeyDown={keys} className="pop-in fixed z-50 flex w-80 flex-col overflow-hidden rounded-xl border border-line bg-raised text-ink shadow-pop">
             <label className="flex items-center gap-2 border-b border-line-soft px-3 py-2.5">
               <MagnifyingGlass size={15} className="shrink-0 text-ink-3" />
               <input
@@ -129,7 +129,7 @@ export function LanguagePicker({ value, onChange }: { value: string; onChange: (
                     <span className="truncate text-[0.8125rem] font-medium">{r.name}</span>
                     {r.sub && <span className="truncate text-xs text-ink-2">{r.sub}</span>}
                   </span>
-                  {r.value === value && <Check size={15} weight="bold" className="shrink-0 text-accent-ink" />}
+                  {r.value === value && <Check size={15} weight="bold" className="shrink-0" />}
                 </div>
               ))}
               {!shown.length && <p className="px-2.5 py-3 text-xs text-ink-2">{tr('No language matches “{query}”.', { query })}</p>}

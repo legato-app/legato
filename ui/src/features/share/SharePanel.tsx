@@ -14,6 +14,7 @@ import { CopyField } from '../../app/CopyField'
 import { offered } from '../../shared/liteCuts'
 import { linuxApp } from '../../shared/platform'
 import { latestOnly } from './latestOnly'
+import { FIELD } from '../../shared/ui/Field'
 
 /** Listen together: this playlist plays here in a room friends on the network follow. */
 function Together({ id, onClose }: { id: number; onClose: () => void }) {
@@ -149,7 +150,7 @@ export function SharePanel({ id, name, onClose }: { id: number; name: string; on
             <div className="flex flex-col gap-2">
               {/* A password field, so a phone's keyboard neither suggests nor learns it; the letters shown in clear under it,
                   since it is to be told to someone and a typo unseen would make a link nobody opens. */}
-              <input type="password" autoFocus autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-label={tr('Password')} placeholder={tr('Password')} value={password} onChange={(e) => setPassword(e.target.value)} className="h-9 w-full rounded-md border border-line bg-bg px-3 text-sm" />
+              <input type="password" autoFocus autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-label={tr('Password')} placeholder={tr('Password')} value={password} onChange={(e) => setPassword(e.target.value)} className={`${FIELD} w-full`} />
               {password && <p className="font-mono text-sm break-all select-text">{password}</p>}
               <p className="text-xs text-ink-2">{tr('There is no server: anyone with the link can try passwords, so a short one can be guessed. A sent link can’t be withdrawn.')}</p>
             </div>

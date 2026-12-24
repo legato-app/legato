@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app icon's long press (Links.kt): the interface's own icon (Phosphor, MIT) on a disc. No tint: launchers refuse one. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="256" android:viewportHeight="256">
+  <path android:fillColor="#F1F3F4" android:pathData="M0 128a128 128 0 1 0 256 0a128 128 0 1 0 -256 0z"/>
+  <group android:translateX="64" android:translateY="64" android:scaleX="0.5" android:scaleY="0.5">
+    <path android:fillColor="#202124" android:pathData="M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z"/>
+  </group>
+</vector>

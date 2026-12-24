@@ -1,14 +1,15 @@
-import { ArrowCounterClockwise, Copy, DownloadSimple, Warning } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, Copy, DownloadSimple, ShareNetwork, Warning } from '@phosphor-icons/react'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { LibraryTrack } from '../../../shared/api'
 import { trackArt } from '../../../shared/art'
 import { tr } from '../../../shared/i18n/i18n'
+import { canShareOut } from '../../../shared/phoneShare'
 import { Button } from '../../../shared/ui/Button'
 import { Segmented } from '../../../shared/ui/controls'
 import { radioArrows } from '../../../shared/ui/radio'
 import { averageColor } from '../../player/ambient'
 import { useLastfm } from '../../sources/lastfm'
-import { copyPicture, savePictureAs } from '../../share/pictureOut'
+import { copyPicture, savePictureAs, sharePicture } from '../../share/pictureOut'
 import { PICTURE, type CardShape } from '../recapCardLayout'
 import type { RecapCard } from '../recapCards'
 import { drawStoryCard } from '../recapDraw'
@@ -161,12 +162,18 @@ export function EndControls({ share, period, plane, onReplay }: { share: ReturnT
           </Button>
         </div>
       )}
-      {/* A phone: Save across, the two others under it; their words never wrap. */}
+      {/* A phone: Save across, the others under it; their words never wrap. */}
       <div className="order-3 flex flex-wrap gap-2 whitespace-nowrap">
         <Button className="phone:w-full" disabled={!ready} onClick={() => ready && void savePictureAs(ready.canvas, recapPictureName(period, ready.card.id, ready.shape))}>
           <DownloadSimple size={14} />
           {tr('Save picture…')}
         </Button>
+        {canShareOut() && (
+          <Button variant="ghost" className={`${OUTLINE} phone:flex-1`} disabled={!ready} onClick={() => ready && void sharePicture(ready.canvas)}>
+            <ShareNetwork size={14} />
+            {tr('Share…')}
+          </Button>
+        )}
         <Button variant="ghost" className={`${OUTLINE} phone:flex-1`} disabled={!ready} onClick={() => ready && void copyPicture(ready.canvas)}>
           <Copy size={14} />
           {tr('Copy picture')}
