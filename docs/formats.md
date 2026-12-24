@@ -10,6 +10,11 @@ Opened from a browser or another app, the first three start Legato (registered f
 `src-tauri/src/protocol.rs`; on Linux the `.desktop` file, `src-tauri/src/desktop_file.rs`) and go where a pasted one
 goes (`ui/src/features/share/openedLink.ts`). Anything else handed over that way is dropped.
 
+On Android the manifest claims them, and takes a text shared from any app (`ACTION_SEND`, plain text: the first web address
+in it). `Links.kt` hands both to the page, which reads the link as a pasted one and asks before it opens, imports or adds
+(`ui/src/features/share/phoneLinks.ts`); a room's invitation
+waits for Join as on a PC, or says it needs a computer when it goes over the internet. Never a file or a path.
+
 | Link | What it opens |
 | --- | --- |
 | `legato://playlist/<code>` | A shared playlist (below), the same import dialog as a pasted one. |
@@ -56,7 +61,7 @@ a cost outside its bounds rather than spend a phone's memory on a link.
 
 ## A remix, `.lmix`
 
-A Live Editor remix (`crates/dsp/src/lmix.rs`): a YouTube video and the editor's settings for it, never audio. A JSON
+A Live Editor remix (`crates/dsp/src/lmix.rs`): a YouTube video and the editor's settings for it, never its audio. A JSON
 text of 64 KB at most, unknown fields refused, every setting clamped to what the editor allows:
 
 ```json
@@ -73,6 +78,10 @@ text of 64 KB at most, unknown fields refused, every setting clamped to what the
 
 As a link, `legato://remix/` then the same JSON in base64url, `effects` holding only what differs from a neutral
 editor (a remix changes a few settings). Names keep 200 characters on one line.
+
+A remix of a song that plays from the user's own file is version 2: the same head on one line, without `video`, then the
+file's audio itself, 50 MB at most and never as a link
+([lmix.md](https://github.com/legato-app/legato/blob/master/docs/lmix.md)).
 
 ## A theme, `.theme` and `.ltheme`
 

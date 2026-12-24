@@ -120,7 +120,7 @@ function Panel({ items, x, y, up, anchor, focusFirst, onBack }: { items: MenuEnt
         e.preventDefault()
         e.stopPropagation()
       }}
-      className="pop-in fixed z-50 flex max-h-[80vh] min-w-56 flex-col overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-raised p-1.5 text-ink shadow-[0_12px_32px_var(--shadow)]"
+      className="pop-in fixed z-50 flex max-h-[80vh] min-w-56 flex-col overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-raised p-1.5 text-ink shadow-pop"
     >
       {list.map((it, i) =>
         it === '-' ? (

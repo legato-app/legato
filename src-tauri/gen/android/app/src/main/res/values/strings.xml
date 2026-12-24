@@ -16,4 +16,8 @@
     <string name="widget_sample_song_2">Second song</string>
     <string name="widget_sample_song_3">Third song</string>
     <string name="widget_sample_artist">Artist name</string>
+    <!-- The app icon's long press. -->
+    <string name="shortcut_search">Search</string>
+    <string name="shortcut_library">Library</string>
+    <string name="shortcut_resume">Resume</string>
 </resources>

@@ -18,6 +18,7 @@ import { Led, RoundButton, Segmented, Toggle, barFill } from '../../shared/ui/co
 import { notifyError } from '../../app/notifyError'
 import { exportExtension } from './themeExport'
 import { formatCount } from '../../shared/format'
+import { FIELD } from '../../shared/ui/Field'
 
 
 /** Mini window drawn in the theme's own colors (and picture). */
@@ -317,7 +318,7 @@ function ThemeEditor({ id, onClose }: { id: string; onClose: () => void }) {
             maxLength={MAX_THEME_CSS}
             placeholder=".kicker { letter-spacing: 0.2em; }"
             aria-label={tr('Theme CSS')}
-            className="rounded-lg border border-line bg-bg p-3 font-mono text-[0.6875rem]"
+            className={`${FIELD} h-auto! py-2 font-mono text-xs!`}
           />
           <p className="text-[0.6875rem] text-ink-3">{tr('Applied when you leave the field. {n} characters at most.', { n: formatCount(MAX_THEME_CSS) })}</p>
         </div>
@@ -379,7 +380,7 @@ export function ThemeStudio() {
   return (
     <section data-setting="Theme" className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <h2 className="kicker">
+        <h2 className="kicker group-title">
           {tr('Theme')} · {PRESETS.length + 1 + settings.customThemes.length}
         </h2>
         <span className="kicker">{tr('Applied: {name}', { name: current().name })}</span>
@@ -454,7 +455,7 @@ export function ThemeStudio() {
       </div>
       {pasting && (
         <div className="flex flex-col gap-2">
-          <textarea value={paste} onChange={(e) => (setPaste(e.target.value), setBad(''))} rows={5} placeholder={tr('Paste the contents of a .theme file here')} className="rounded-lg border border-line bg-raised p-3 font-mono text-[0.6875rem]" />
+          <textarea value={paste} onChange={(e) => (setPaste(e.target.value), setBad(''))} rows={5} placeholder={tr('Paste the contents of a .theme file here')} className={`${FIELD} h-auto! py-2 font-mono text-xs!`} />
           <div className="flex items-center gap-3">
             <Button
               disabled={!paste.trim()}

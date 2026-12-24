@@ -2,16 +2,19 @@ import { PLUGINS_GUIDE, type Copy } from '../content'
 
 export const zh: Copy = {
   lang: 'zh-Hans',
-  title: 'Legato',
+  title: 'Legato：在一个音乐播放器里听 YouTube、你的服务器和你的文件',
   skip: '跳到正文',
   nav: { fixes: '解决什么', why: '为什么选 Legato', features: '功能', privacy: '隐私', next: '接下来', faq: '常见问题', docs: '文档', download: '下载', top: 'Legato，回到页面顶部', sections: '章节', language: '语言' },
   hero: {
     lines: ['全部，', '合而为一。'],
     criteria: ['没有我们的服务器', '多平台', '现代界面', '源代码公开'],
-    lead: 'YouTube、你的音乐服务器和你的文件，在同一个播放器里播放；Spotify 带来你的歌单。手机、台式机、笔记本，都一样。',
+    lead: '一款免费的音乐播放器，播放 YouTube、你的音乐服务器和你的文件；Spotify 带来你的歌单。支持 Windows、Linux 和 Android。',
     download: '下载 Windows 版',
+    linux: '下载 Linux 版',
+    all: '查看所有下载',
     free: '免费 · Windows 10 和 11',
     android: 'Android 测试版',
+    mac: '还没有 Mac 版',
   },
   story: {
     frame: 'Legato 的界面',
@@ -26,7 +29,7 @@ export const zh: Copy = {
     phone: '这部手机就是真实界面，歌曲是虚构的，没有声音。',
   },
   chapters: [
-    { title: '一个音乐库', text: '同一首歌在几个服务里，不管存在哪里，都只算一首。像 MusicBee 那样，在两个窗格里按艺人和专辑浏览。', alt: 'Legato 的歌曲页：左边是你的歌单，中间是来自所有来源的歌曲列表，右边是接下来播放。' },
+    { title: '一个音乐库', text: '同一首歌在几个服务里，不管存在哪里，都只算一首。可以在两个窗格里按艺人和专辑浏览。', alt: 'Legato 的歌曲页：左边是你的歌单，中间是来自所有来源的歌曲列表，右边是接下来播放。' },
     { title: '把 Spotify 歌单搬过来', text: '歌曲一首首进来，每个歌单都计数。然后逐首在 YouTube 上查找，没找到的先留着以后再说。', alt: '导入画面：封面一张张落下，正在读取的歌单和剩下的歌曲。' },
     { title: '一个搜索', text: '你的音乐库、YouTube Music、YouTube 和 Apple Music 一处搜，最匹配的排在最前，打错字也能找到。Ctrl+K 还能找到应用的页面、操作和设置。', alt: '一个词的搜索结果：最佳结果、歌曲和视频，各自标明来源。' },
     { title: '一个播放队列', text: '所有来源在一个列表里，交叉淡入淡出不拆散专辑，随机播放会把艺人错开。你添加的歌接着播放，放在自己的区块里，重启后还在。', alt: '正在播放：大封面、歌曲、歌词和下一首。' },
@@ -67,7 +70,7 @@ export const zh: Copy = {
     intro: '其余的，一行一个。',
     items: [
       { title: '歌单', text: '从服务、文件（M3U、XSPF、CSV）或 iTunes 和 MusicBee 导入；新建、置顶、分文件夹整理、存成文件、导出到 YouTube Music、用链接或二维码分享。智能歌单根据你的播放记录和星级自动填充。' },
-      { title: '合辑、电台和自动 DJ', text: '每日合辑、此时此刻和今天星期几的合辑、从一首歌、一张专辑、一位艺人或一个歌单出发的无尽电台，还有按你的规则让音乐库一直播下去的自动 DJ。全部在你的电脑上生成，附带播放统计、可以做成图片分享的年度或月度回顾，想要的话还有 Last.fm 或 ListenBrainz 的 scrobble。' },
+      { title: '合辑、电台和自动 DJ', text: '每日合辑、此时此刻和今天星期几的合辑、从一首歌、一张专辑、一位艺人或一个歌单出发的无尽电台，还有按你的规则让音乐库一直播下去的自动 DJ。无论是否登录，电台都播放 YouTube Music 围绕这首歌推荐的内容；没有回应时，播放你音乐库里的歌。合辑在你的电脑上编排，附带播放统计、可以做成图片分享的年度或月度回顾，想要的话还有 Last.fm 或 ListenBrainz 的 scrobble。' },
       { title: '你自己的文件', text: '无缝播放，音量和流媒体歌曲一样（用 ReplayGain 标签或实测），标签可以整张专辑一起编辑：艺人、专辑、流派、年份、音轨号、封面。文件自带的歌词优先：可以编辑，也可以跟着节拍点按给普通歌词加上时间。你自己的音乐服务器（Jellyfin、Plex、Navidrome 或其他 Subsonic 服务器）也在同一个播放器里串流。' },
       { title: 'Sync Mode 和一起听', text: '通过 OneDrive 文件夹或你的网络，让所有电脑有同一个音乐库。开一个房间，同一 Wi-Fi 下的朋友各自用自己的来源跟着听正在播放的歌，还能发送表情回应。' },
       { title: '扩展和插件', text: '别人写的插件，在做任何事之前都会先申请它需要的权限。' },
@@ -113,7 +116,7 @@ export const zh: Copy = {
     ],
     lite: '下载 Legato Lite',
     liteAbout: '面向配置较低的电脑：只保留 Legato 的核心功能，不含 Live Editor、可视化、交叉淡入淡出、歌曲识别、插件、收听房间、手机遥控、直播叠加层、Discord、客厅模式、卡拉OK、盲听测试、播客和有声书。与 Legato 并排安装，使用独立的资料库。',
-    linuxAbout: 'Linux 版刚推出，测试还不多（适用于 Ubuntu 22.04、Debian 12、Fedora 37 或更新版本，以及其他同样新的发行版；更旧的系统请用 .flatpak，它会从 Flathub 获取 GNOME 运行环境）：AppImage 会自行更新，其他格式会在有新版本可下载时提醒你。',
+    linuxAbout: '刚推出，测试还不多。AppImage 会自行更新，其他格式会在有新版本可下载时提醒你。较旧的发行版请用 .flatpak。[选哪个文件，以及安装命令]。',
   },
   next: {
     title: '接下来',
@@ -122,7 +125,7 @@ export const zh: Copy = {
     rows: [
       ['你自己的音乐', '搜索里加入你的服务器。'],
       ['更聪明的聆听', '在你的电脑上分析歌曲（速度、能量、调性），让电台和淡入淡出更合拍，从一位艺人到另一位艺人的路径。'],
-      ['家里各处', 'Chromecast，以及通过互联网一起听。'],
+      ['家里各处', 'Chromecast。'],
       ['Mac', '基于同一个 Rust 核心的 macOS 版。'],
     ],
   },
@@ -133,10 +136,10 @@ export const zh: Copy = {
       { q: '免费吗？', a: '免费。代码在 GitHub 上，源码公开：可以免费使用，但不是开源软件。欢迎提 issue 和 pull request。' },
       { q: '需要账号吗？', a: '不需要我们的账号。你在自己已经在用的服务的页面上登录就行。' },
       { q: '会下载音乐吗？', a: '不会。音乐在每个服务自己的播放器里播放，或者来自你的文件。不下载、不录制、不提取任何平台的音频；只有 Music Detector 会在你要求时听一下。' },
-      { q: '需要 Spotify Premium 吗？', a: '播放不需要：Legato 只读取你的 Spotify 歌单，应用在 YouTube 上找到的歌曲会从那里播放。可以粘贴公开歌单链接，或者用 添加音乐 里的 连接 Spotify 导入你的私密歌单和已点赞的歌曲（先读它的说明：Spotify 的规则禁止这样做）。' },
-      { q: 'Mac 或 Linux 呢？', a: '支持 Windows 10 和 11。Linux 版（x86_64 和 ARM64）刚推出，测试还不多：最新的 Stable 版本包含它时，文件会显示在 Windows 按钮旁边。暂不支持 Mac。' },
-      { q: '有 Android 版吗？', a: '有测试版：Windows 按钮旁边下载链接里的 APK（Android 8 或更高，64 位）。在手机上打开文件，Android 询问时允许从浏览器安装；没有上架应用商店：新版本由应用自己提示（点 更新，然后在 Android 的安装程序里确认；第一次时 Android 会要求你允许 Legato 安装应用）。它连接的地方和 Windows 版相同，数据保存在手机上，并在 设置 › Sync Mode 里通过 Wi-Fi 与你的电脑同步。iPhone：还没有。' },
-      { q: '怎么换到新电脑？', a: 'Sync Mode 能让几台电脑保持一致。只搬一次的话：设置 › 常规 › 备份你的音乐库，然后在新电脑上 从备份恢复，再重新登录你的账号。' },
+      { q: '需要 Spotify Premium 吗？', a: '播放不需要：Legato 只读取你的 Spotify 歌单，应用在 YouTube 上找到的歌曲会从那里播放。可以粘贴公开歌单链接，或者用 添加音乐 里的 连接 Spotify 导入你的私密歌单和已点赞的歌曲（在 Spotify 自己的页面上登录）。' },
+      { q: 'Mac 或 Linux 呢？', a: '支持 Windows 10 和 11，以及 Linux（x86_64 和 ARM64）；Linux 版刚推出，测试还不多。所有文件都在[开始使用]里。暂不支持 Mac。', href: '#start' },
+      { q: '有 Android 版吗？', a: '有测试版：[开始使用]里的 APK（Android 8 或更高，64 位）。在手机上打开文件，Android 询问时允许从浏览器安装；没有上架应用商店：新版本由应用自己提示（点 更新，然后在 Android 的安装程序里确认；第一次时 Android 会要求你允许 Legato 安装应用）。它连接的地方和 Windows 版相同，数据保存在手机上，并在 设置 › Sync Mode 里通过 Wi-Fi 与你的电脑同步。iPhone：还没有。', href: '#start' },
+      { q: '怎么换到新电脑？', a: 'Sync Mode 能让几台电脑保持一致。只搬一次的话：设置 › 音乐库与存储 › 备份你的音乐库，然后在新电脑上 从备份恢复，再重新登录你的账号。' },
       { q: '更新是怎么进行的？', a: '应用启动时检查 GitHub，在两首歌之间或没有播放时安装新版本。你收到的是先经过测试的版本（稳定版）；设置 › 常规 里有测试版渠道，所有改动都会先到，但可能出问题。在 Android 上，应用跟随测试版，只在你点 更新 时才下载新版本。' },
       { q: '我能写插件吗？', a: '能：一个包含清单和脚本的文件夹，有人安装时它会申请所需的权限。指南：[Docs › Plugins]。', href: PLUGINS_GUIDE },
       { q: 'Windows 对安装程序发出警告：安全吗？', a: '安装程序没有 Windows 代码签名证书的签名，所以首次运行时 SmartScreen 可能发出警告：更多信息 › 仍要运行。更新带有签名，应用在安装前会校验。' },

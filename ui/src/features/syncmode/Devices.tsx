@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
 import { api, type DeviceOffer, type DevicesStatus, type Merged, type SyncDeviceRow } from '../../shared/api'
+import { explain } from '../../shared/errors'
 import { timeAgo } from '../../shared/format'
 import { tr } from '../../shared/i18n/i18n'
 import { checkLocalNetwork, isLocalNetworkRefused } from '../../shared/localNetwork'
@@ -18,6 +19,7 @@ import { DeviceIcon } from './DeviceIcon'
 import { kindLabel, left, rowNote, typedCode } from './devicesView'
 import { syncedText } from './merged'
 import { notifyError } from '../../app/notifyError'
+import { FIELD } from '../../shared/ui/Field'
 
 
 /** What a sync asked for brought, or `text` when nothing. */
@@ -93,7 +95,7 @@ function AddDevice({ mode: first, name, onClose }: { mode: 'show' | 'enter'; nam
           setOffer(o)
         } else void api.deviceOfferStop(o.code)
       },
-      (e) => live && !isLocalNetworkRefused(e) && setError(String(e)),
+      (e) => live && !isLocalNetworkRefused(e) && setError(explain(e).text),
     )
     const off = api.onDeviceOffer((r) => {
       if ('Ok' in r) {
@@ -101,7 +103,7 @@ function AddDevice({ mode: first, name, onClose }: { mode: 'show' | 'enter'; nam
         close.current()
       } else {
         setOffer(null)
-        setError(r.Err)
+        setError(explain(r.Err).text)
       }
     })
     const tick = setInterval(() => setNow(Date.now()), 1000)
@@ -122,7 +124,7 @@ function AddDevice({ mode: first, name, onClose }: { mode: 'show' | 'enter'; nam
       useStore.getState().notify(tr('Paired and synced'), { kind: 'ok' })
       close.current()
     } catch (e) {
-      if (!isLocalNetworkRefused(e)) setError(String(e))
+      if (!isLocalNetworkRefused(e)) setError(explain(e).text)
     } finally {
       setBusy(false)
     }
@@ -137,7 +139,7 @@ function AddDevice({ mode: first, name, onClose }: { mode: 'show' | 'enter'; nam
       if (to) await pair(to)
       else if (text) setError(tr('Not a Legato pairing code'))
     } catch (e) {
-      setError(String(e))
+      setError(explain(e).text)
     }
   }
   return (
@@ -177,7 +179,7 @@ function AddDevice({ mode: first, name, onClose }: { mode: 'show' | 'enter'; nam
               >
                 {name && <p className="text-xs text-ink-2">{tr('On {name}: Settings › Sync Mode › Add a device › Show a code.', { name })}</p>}
                 <div className="flex gap-2">
-                  <input autoFocus inputMode="numeric" autoComplete="off" aria-label={tr('Code from the other device')} placeholder="000000" value={typed} onChange={(e) => setTyped(e.target.value)} className="w-40 min-w-0 rounded-md border border-line bg-bg px-3 py-2 font-mono text-lg tracking-[0.2em] outline-none focus:border-ink-3" />
+                  <input autoFocus inputMode="numeric" autoComplete="off" aria-label={tr('Code from the other device')} placeholder="000000" value={typed} onChange={(e) => setTyped(e.target.value)} className={`${FIELD} h-10! w-40 font-mono text-lg! tracking-[0.2em]`} />
                   <Button type="submit" disabled={!target || busy}>
                     {busy ? tr('Syncing…') : tr('Pair')}
                   </Button>
@@ -283,7 +285,7 @@ export function Devices() {
         </>
       )}
       {!s.network && <p className="text-xs text-ink-2">{tr('Off: this device isn’t seen by your other devices, and doesn’t sync with them.')}</p>}
-      {s.error && <p className="text-xs text-[#F23F43]">{s.error}</p>}
+      {s.error && <p className="text-xs text-[#F23F43]">{explain(s.error).text}</p>}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <Button onClick={() => setAdding({ mode: 'show' })}>
           <Plus size={14} /> {tr('Add a device')}

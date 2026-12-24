@@ -15,8 +15,8 @@ describe('transferText', () => {
     expect(transferText(transfer({ stage: 'declined', sending: false }))).toBeNull()
   })
 
-  it('keeps only the trusted devices that still know this one', () => {
+  it('keeps the trusted devices that still know this one, on the network or away', () => {
     const row = (id: string, change: Partial<SyncDeviceRow>): SyncDeviceRow => ({ id, name: id, os: 'windows', form: 'desktop', trusted: true, here: false, offering: false, synced: null, refused: false, ...change })
-    expect(trustedDevices([row('a', {}), row('b', { trusted: false }), row('c', { refused: true }), row('d', { here: true })]).map((r) => r.id)).toEqual(['a'])
+    expect(trustedDevices([row('a', {}), row('b', { trusted: false }), row('c', { refused: true }), row('d', { here: true })]).map((r) => r.id)).toEqual(['a', 'd'])
   })
 })

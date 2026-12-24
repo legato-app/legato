@@ -2,6 +2,7 @@ import { DocsBody, DocsDescription, DocsPage, DocsTitle } from 'fumadocs-ui/layo
 import defaultComponents from 'fumadocs-ui/mdx'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import og from '@/assets/og.jpg'
 import { OldAnchors } from '@/components/OldAnchors'
 import { source } from '@/lib/source'
 
@@ -30,6 +31,14 @@ export const generateStaticParams = () => source.generateParams()
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const page = source.getPage((await params).slug)
   if (!page) notFound()
-  // The front page is already named after the docs.
-  return { title: page.slugs.length ? page.data.title : { absolute: page.data.title }, description: page.data.description, alternates: { canonical: `/legato${page.url.replace(/\/?$/, '/')}` } }
+  const { title, description } = page.data
+  const url = `/legato${page.url.replace(/\/?$/, '/')}`
+  return {
+    // The front page is already named after the docs.
+    title: page.slugs.length ? title : { absolute: title },
+    description,
+    alternates: { canonical: url },
+    openGraph: { type: 'article', siteName: 'Legato', title, description, url, images: [{ url: og.src, width: og.width, height: og.height }] },
+    twitter: { card: 'summary_large_image' },
+  }
 }
