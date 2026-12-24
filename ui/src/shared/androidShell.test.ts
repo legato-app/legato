@@ -33,6 +33,10 @@ it('no change of the phone’s settings rebuilds the activity, which would stop 
   expect(handled?.toSorted()).toEqual(changes)
 })
 
+it('Android never backs the library up to a Google account', () => {
+  expect(read('gen/android/app/src/main/AndroidManifest.xml')).toContain('android:allowBackup="false"')
+})
+
 it('a rebuilt activity forgets the old page before it takes a link, which waits for the new one', () => {
   const start = /override fun onCreate\([^]*?\n {2}\}\n/.exec(read('gen/android/app/src/main/java/app/legato/mobile/MainActivity.kt').replaceAll('\r\n', '\n'))?.[0] ?? ''
   expect(start.indexOf('Links.newPage()')).toBeGreaterThan(0)
