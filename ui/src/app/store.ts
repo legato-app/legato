@@ -229,7 +229,7 @@ export const useStore = create<State>((set, get) => {
   /** Asked later: true while the user is still where they were, no other page opened nor search made. */
   function samePlace() {
     const { view, search } = get()
-    return () => get().view === view && get().search === search
+    return () => get().view === view && get().search?.n === search?.n
   }
 
   /** The playlist an import made: opened if the user waited for it, else offered in the toast. */
