@@ -22,13 +22,13 @@ export function Home({ c }: { c: Copy }) {
         <Block id="features" eyebrow={c.nav.features} title={c.features.title} intro={c.features.intro} wide>
           <Features />
         </Block>
-        <Block id="playback" title={c.playback.title} intro={c.playback.intro} wide>
+        <Block id="playback" eyebrow={c.playback.head[0]} title={c.playback.title} intro={c.playback.intro} wide>
           <Sources />
         </Block>
         <Block id="privacy" eyebrow={c.nav.privacy} title={c.privacy.title} intro={c.privacy.intro} wide>
           <Privacy rows={PRIVACY} english={c.privacy.english} />
         </Block>
-        <Block id="start" title={c.start.title} intro={c.start.intro}>
+        <Block id="start" eyebrow={c.nav.download} title={c.start.title} intro={c.start.intro}>
           <Start />
         </Block>
         <Block id="next" eyebrow={c.nav.next} title={c.next.title} intro={linked(c.next.intro, `${GITHUB}/issues/new?template=feature.yml`)} wide>

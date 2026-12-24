@@ -45,6 +45,10 @@ export function Shell({ code, children, redirect = true }: { code: string; child
         <a href="#main" className="fixed -top-12 left-4 z-30 rounded-full bg-ink px-3.5 py-2 text-on-ink focus:top-4">
           {c.skip}
         </a>
+        {/* No script: nothing brings in the sections after the story, which wait for the scroll (motion.tsx), nor plays the story: its first screen stays. */}
+        <noscript>
+          <style>{'#main > section ~ section [style*="opacity:0"] { opacity: 1 !important; transform: none !important } @media (prefers-reduced-motion: no-preference) { #main > section:first-child { height: 100svh !important } }'}</style>
+        </noscript>
         <Motion>{children}</Motion>
       </body>
     </html>
