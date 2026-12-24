@@ -26,6 +26,7 @@ import { useExplicit } from '../library/useExplicit'
 import { PlaylistCover } from '../library/PlaylistCover'
 import { TrackTable } from '../library/TrackTable'
 import { hitMenu, playlistMenu, trackMenu, tracksMenu } from '../menus'
+import { inFull, playWhenReady } from '../player/playWhenReady'
 import { remoteTrack, usePlayer } from '../player/store'
 import { isTextQuery } from '../welcome/firstRun'
 import { parseCriteria } from './criteria'
@@ -257,10 +258,6 @@ export function SearchView() {
     const hit = results?.hits.find(same)
     return hit ? { ...hit, libraryId: hit.libraryId ?? found.libraryId } : found
   }, [found, results])
-  const playOne = async (h: SearchHit) => {
-    const own = tracks.find((t) => t.id === h.libraryId)
-    play([own ?? remoteTrack(h.ids.youtube ? trackOf(h) : await api.resolveTrack(trackOf(h)).catch(() => trackOf(h)))], 0)
-  }
   // Library id of the identified song, added on the way when needed (Add to playlist).
   const identifiedIds = async () => {
     if (identified?.libraryId) return [identified.libraryId]
@@ -272,11 +269,11 @@ export function SearchView() {
 
   // Results play as a queue, added or not (session-only items, like Home's recommendations). A hit with no YouTube
   // version gets one first (one search, nothing written) so it plays in full.
-  const playHit = async (h: SearchHit, list: SearchHit[]) => {
+  const playHit = (h: SearchHit, list: SearchHit[]) => {
     const queue = list.map((x) => tracks.find((t) => t.id === x.libraryId) ?? remoteTrack(trackOf(x)))
     const i = list.indexOf(h)
-    if (!h.libraryId && !h.ids.youtube) queue[i] = remoteTrack(await api.resolveTrack(trackOf(h)).catch(() => trackOf(h)))
-    play(queue, i)
+    if (tracks.includes(queue[i]) || h.ids.youtube) return play(queue, i)
+    void playWhenReady(inFull(trackOf(h)).then((full) => queue.map((t, k) => (k === i ? full : t))), (songs) => play(songs, i))
   }
   // Songs not found › Find this song: the picked result becomes that song's version (a library song merges into it).
   const pick = request?.pick
@@ -296,13 +293,13 @@ export function SearchView() {
     )
   const pickHit = pick ? (h: SearchHit) => () => picked(pick, api.pickVersion(pick.id, trackOf(h))) : undefined
   const pickOwn = pick ? (t: LibraryTrack) => picked(pick, t.id === pick.id ? Promise.resolve() : api.mergeTracks(pick.id, [t.id])) : undefined
-  const hitRows = (list: SearchHit[]) => list.map((h) => <HitRow key={Object.values(h.ids).join('|')} hit={h} onAdded={(id) => markAdded(h, id)} onPlay={() => void playHit(h, list)} onPick={pickHit?.(h)} />)
+  const hitRows = (list: SearchHit[]) => list.map((h) => <HitRow key={Object.values(h.ids).join('|')} hit={h} onAdded={(id) => markAdded(h, id)} onPlay={() => playHit(h, list)} onPick={pickHit?.(h)} />)
 
   // A catalog's chip shows that catalog alone: your library's matches step aside.
   const mine = only ? NONE : lib
   const artistCard = (a: ArtistGroup) => <MediaCard key={a.artist} round title={artistName(a.artist)} sub={trn(a.count, '{n} song', '{n} songs')} art={<Cover artist title={a.artist} art={trackArt(a.cover)} size={176} className="rounded-full!" />} onOpen={() => go({ name: 'artist', artist: a.artist })} onPlay={() => play(a.tracks, 0)} menu={() => tracksMenu(a.tracks)} />
   const albumCard = (a: AlbumGroup) => <MediaCard key={`${a.album}\u0000${a.artist}`} title={a.album} sub={artistName(a.artist)} art={<Cover title={a.album} art={trackArt(a.tracks[0])} size={176} />} onOpen={() => go({ name: 'album', album: a.album, artist: a.artist })} onPlay={() => play(a.tracks, 0)} menu={() => tracksMenu(a.tracks)} />
-  const playlistCards = mine.playlists.map((p) => <MediaCard key={p.id} title={p.name} sub={trn(p.trackCount, '{n} song', '{n} songs')} art={<PlaylistCover p={p} size={176} big />} onOpen={() => go({ name: 'playlist', id: p.id })} onPlay={() => void playlistSongs(p.id).then((t) => play(t, 0))} menu={() => playlistMenu(p)} />)
+  const playlistCards = mine.playlists.map((p) => <MediaCard key={p.id} title={p.name} sub={trn(p.trackCount, '{n} song', '{n} songs')} art={<PlaylistCover p={p} size={176} big />} onOpen={() => go({ name: 'playlist', id: p.id })} onPlay={() => void playWhenReady(playlistSongs(p.id))} menu={() => playlistMenu(p)} />)
   // Library page filtered by the same text (its own token on).
   const openPage = (name: 'songs' | 'albums' | 'artists') => {
     go({ name })
@@ -366,7 +363,7 @@ export function SearchView() {
           <p className={display}>{t.title}</p>,
           `${tr('Song')} · ${artistName(t.artist)}`,
           !!topSong || !!topHit?.libraryId,
-          <RoundButton label={tr('Play {title}', { title: t.title })} kind="primary" size="lg" onClick={() => (topSong ? play(mine.songs, 0) : void playHit(topHit!, songs.length ? songs : videos))}>
+          <RoundButton label={tr('Play {title}', { title: t.title })} kind="primary" size="lg" onClick={() => (topSong ? play(mine.songs, 0) : playHit(topHit!, songs.length ? songs : videos))}>
             <Play size={22} weight="fill" />
           </RoundButton>,
         )
@@ -393,7 +390,7 @@ export function SearchView() {
       {identified && (
         <Section title={request?.found ? tr('Identified by AudD') : tr('Songs')}>
           <ul>
-            <HitRow hit={identified} onAdded={markFoundAdded} onPlay={() => void playOne(identified)} extra={<AddToPlaylist trackIds={identifiedIds} label={tr('Add {title} to a playlist', { title: identified.title })} />} />
+            <HitRow hit={identified} onAdded={markFoundAdded} onPlay={() => playHit(identified, [identified])} extra={<AddToPlaylist trackIds={identifiedIds} label={tr('Add {title} to a playlist', { title: identified.title })} />} />
           </ul>
         </Section>
       )}
@@ -417,7 +414,7 @@ export function SearchView() {
           {/* One row, as many cards as fit the width (the rest wait behind Show all); their padding is the gap. */}
           <ul className="-mx-3 -mt-2 grid auto-rows-[0] grid-cols-[repeat(auto-fill,minmax(220px,1fr))] grid-rows-[auto] overflow-hidden">
             {videos.slice(0, 8).map((h) => (
-              <VideoCard key={Object.values(h.ids).join('|')} hit={h} onPlay={() => void playHit(h, videos)} onAdded={(id) => markAdded(h, id)} onPick={pickHit?.(h)} />
+              <VideoCard key={Object.values(h.ids).join('|')} hit={h} onPlay={() => playHit(h, videos)} onAdded={(id) => markAdded(h, id)} onPick={pickHit?.(h)} />
             ))}
           </ul>
         </Section>

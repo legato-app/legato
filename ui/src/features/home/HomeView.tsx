@@ -30,6 +30,7 @@ import { averageColor } from '../player/ambient'
 import { discoveryCandidates } from '../player/discovery'
 import { Backdrop } from '../player/Backdrop'
 import { useBackdrop } from '../player/immersive'
+import { playWhenReady } from '../player/playWhenReady'
 import { remoteTrack, useNowTrack, usePlayer } from '../player/store'
 import { WaysIn } from '../welcome/WaysIn'
 import { BASE_DIM, homeVeil, parseColor } from './homeVeil'
@@ -132,7 +133,7 @@ function Shortcuts({ tracks, mixes }: { tracks: LibraryTrack[]; mixes?: Mix[] })
   const tile = (l: OpenedList) => {
     if (l.kind === 'playlist') {
       const p = playlists.find((x) => x.id === l.id)!
-      const playIt = () => void playlistSongs(p.id).then((t) => play(t, 0))
+      const playIt = () => void playWhenReady(playlistSongs(p.id))
       const openIt = () => go({ name: 'playlist', id: p.id })
       return <JumpTile key={`p${p.id}`} art={<PlaylistCover p={p} size={56} />} title={p.name} onOpen={openIt} onPlay={playIt} menu={() => [{ label: tr('Play'), icon: <Play size={16} />, onSelect: playIt }, { label: tr('Open'), icon: <ArrowRight size={16} />, onSelect: openIt }]} />
     }
@@ -283,15 +284,14 @@ export function YouTubeShelf({ shelf, menu }: { shelf: Shelf; menu?: () => MenuE
       notifyError(e)
       return []
     } finally {
-      setBusy(null)
+      setBusy((now) => (now === i ? null : now))
     }
   }
-  const playList = async (i: number, list: ListRef, shuffle = false) => {
-    const tracks = await load(i, list)
-    if (!tracks.length) return
-    usePlayer.setState({ shuffle })
-    play(tracks, shuffle ? Math.floor(Math.random() * tracks.length) : 0)
-  }
+  const playList = (i: number, list: ListRef, shuffle = false) =>
+    playWhenReady(load(i, list), (tracks) => {
+      usePlayer.setState({ shuffle })
+      play(tracks, shuffle ? Math.floor(Math.random() * tracks.length) : 0)
+    })
   const card = (it: HomeItem, i: number) => {
     const art = <Cover title={it.title} art={it.art ? [remoteArt(it.art)] : []} size={176} />
     if (it.track) {
