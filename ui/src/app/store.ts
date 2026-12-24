@@ -52,6 +52,8 @@ export interface Toast {
   text: string
   kind: 'ok' | 'removed' | 'info' | 'error'
   action?: { label: string; run: () => void }
+  /** A job still running: newer toasts never push it out, its button may be the only way to stop it. */
+  sticky?: boolean
   /** A theme's CSS can't hide it (`data-brand`): the way back from a theme just applied. */
   guarded?: boolean
 }
@@ -70,12 +72,20 @@ export interface ToastOptions {
   sticky?: boolean
   /** Out of a theme's reach, and up for 15 s. */
   guarded?: boolean
-  /** Says it again in the toast with this id (kept, with its button) instead of adding one; gone by now: nothing. */
+  /** Says it again in the toast with this id instead of adding one; gone by now: nothing. Sticky: its button stays; not
+   *  any more: the job ended, the toast is an ordinary one from here. */
   id?: number
 }
 
 const MAX_TOASTS = 3
 let toastId = 0
+
+/** The running jobs' toasts and the latest others (one at least) up to MAX_TOASTS. */
+function roomFor(toasts: Toast[]): Toast[] {
+  const passing = toasts.filter((t) => !t.sticky)
+  const latest = passing.slice(-Math.max(1, MAX_TOASTS - (toasts.length - passing.length)))
+  return toasts.filter((t) => t.sticky || latest.includes(t))
+}
 
 interface State {
   view: View
@@ -496,14 +506,14 @@ export const useStore = create<State>((set, get) => {
       if (important && kind !== 'error' && !action && again === undefined) return 0
       // Errors often come raw from Rust (notify(String(e))): said in plain words when it's a network failure.
       const text = kind === 'error' ? explain(said).text : said
+      const id = again ?? ++toastId
       if (again !== undefined) {
-        set({ toasts: get().toasts.map((t) => (t.id === again ? { ...t, text } : t)) })
-        return again
+        set({ toasts: get().toasts.map((t) => (t.id !== again ? t : sticky ? { ...t, text } : { ...t, text, kind, action, sticky })) })
+      } else {
+        // Same text again: replace, don't stack.
+        const rest = get().toasts.filter((t) => t.text !== text)
+        set({ toasts: roomFor([...rest, { id, text, kind, action, sticky, guarded }]) })
       }
-      const id = ++toastId
-      // Same text again: replace, don't stack.
-      const rest = get().toasts.filter((t) => t.text !== text)
-      set({ toasts: [...rest, { id, text, kind, action, guarded }].slice(-MAX_TOASTS) })
       if (!sticky) setTimeout(() => get().dismissToast(id), (guarded ? 15_000 : kind === 'error' ? 8000 : action ? 6000 : 4000) * scale)
       return id
     },

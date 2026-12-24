@@ -25,4 +25,30 @@ describe('notifications', () => {
     vi.advanceTimersByTime(200)
     expect(useStore.getState().toasts).toHaveLength(0)
   })
+
+  it('a running job keeps its toast, and its Cancel, whatever is said after it', () => {
+    const { notify } = useStore.getState()
+    const cancel = { label: 'Cancel', run: () => {} }
+    const job = notify('Importing…', { sticky: true, action: cancel })
+    for (const said of ['Liked', 'Rated', 'Added', 'Removed']) notify(said)
+    expect(useStore.getState().toasts.map((t) => t.text)).toEqual(['Importing…', 'Added', 'Removed'])
+    notify('Importing… 40 of 200', { sticky: true, id: job })
+    expect(useStore.getState().toasts[0]).toMatchObject({ text: 'Importing… 40 of 200', action: cancel })
+    // Three jobs at once: the news still shows.
+    notify('Sending…', { sticky: true, action: cancel })
+    notify('Receiving…', { sticky: true, action: cancel })
+    notify('Failed', { kind: 'error' })
+    expect(useStore.getState().toasts.map((t) => t.text)).toEqual(['Importing… 40 of 200', 'Sending…', 'Receiving…', 'Failed'])
+  })
+
+  it('the end said in the toast of its job: no Cancel left, and it goes by itself', () => {
+    vi.useFakeTimers()
+    const { notify } = useStore.getState()
+    const job = notify('Sending…', { sticky: true, kind: 'info', action: { label: 'Cancel', run: () => {} } })
+    vi.advanceTimersByTime(60_000)
+    notify('Sent', { id: job })
+    expect(useStore.getState().toasts).toMatchObject([{ id: job, text: 'Sent', kind: 'ok', action: undefined }])
+    vi.advanceTimersByTime(4_100)
+    expect(useStore.getState().toasts).toHaveLength(0)
+  })
 })
