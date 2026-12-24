@@ -34,8 +34,8 @@ export function PageHeader({ kicker, title, sub, notice, actions, side, art, tin
     const words = (
       <div className={`flex min-w-0 flex-col gap-2 ${backdrop ? 'max-w-[70%] phone:max-w-none' : ''} ${wraps || place === 'end' ? 'flex-1' : ''}`}>
         {kickerLine}
-        {/* Display L (docs/design.md): Roboto Black, 56 / 60. Phone layout: 28, two lines, the cover above. */}
-        <h1 className="truncate pb-1 text-[3.5rem] leading-[1.07] font-black tracking-[-0.015em] phone:line-clamp-2 phone:text-[1.75rem] phone:whitespace-normal short:line-clamp-1 short:text-[1.75rem]">{title}</h1>
+        {/* Display L (docs/design.md): Roboto Black, 56 / 60. Two lines at most; 40 in a small window. Phone layout: 28, the cover above. */}
+        <h1 className="line-clamp-2 pb-1 text-[2.5rem] leading-[1.07] font-black tracking-[-0.015em] break-words phone:text-[1.75rem] short:line-clamp-1 short:text-[1.75rem] lg:text-[3.5rem]">{title}</h1>
         {subLine}
       </div>
     )
