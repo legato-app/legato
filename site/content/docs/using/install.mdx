@@ -1,10 +1,36 @@
 ---
 title: "Install"
-description: "Get Legato on Windows or Android, and how it updates."
+description: "Get Legato on Windows, Linux or Android, and how it updates."
 ---
+
+## Windows
 
 Download the installer from the home page or the releases page and run it, on Windows 10 or 11. There is no account to make: Legato has no server of ours.
 
 New versions install themselves between two songs. Settings › General chooses the channel: Stable, or Beta (every green change on master, so earlier and rougher).
 
-On Android, the APK on the same page installs the phone version of the app.
+## Legato Lite
+
+A lighter build for small PCs (`Legato.Lite_…_x64-setup.exe` on Windows), with its own library, installed beside Legato or alone. It leaves out the Live Editor, the visualizer, song fades, the Music Detector, Discord, plugins, listening rooms, the phone remote, the streaming overlay, the blind test, living-room mode, karaoke, podcasts and audiobooks.
+
+## Linux
+
+New and little tried. The releases carry an AppImage, a `.deb` and an `.rpm` of Legato and Legato Lite, and a `.flatpak` of Legato, for x86_64 and ARM64.
+
+- The AppImage, `.deb` and `.rpm` need glibc 2.35 or newer and WebKitGTK 4.1: Ubuntu 22.04+, Linux Mint 21+, Pop!_OS 22.04+, Debian 12+, Fedora 37+, openSUSE Tumbleweed and Leap 16, and Arch or Manjaro (the AppImage).
+- Older distributions (Ubuntu 20.04, Debian 11, RHEL 9 and its rebuilds) and those on musl (Alpine) take the `.flatpak`, which brings its own libraries: installing it fetches the GNOME runtime from Flathub.
+
+An AppImage only needs to be made executable. The others install with one command (the ARM64 files have their own names):
+
+```sh
+sudo apt install ./Legato_…_amd64.deb
+sudo dnf install ./Legato-….x86_64.rpm
+sudo zypper install ./Legato-….x86_64.rpm
+flatpak install --user ./Legato_…_x86_64.flatpak
+```
+
+The AppImage updates itself; the others only say that a new version is out.
+
+## Android
+
+The APK on the releases page installs the phone version of the app. It is still a Beta: the newest one is on the `beta` release, and the app offers each new version.
