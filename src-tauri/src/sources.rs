@@ -1,6 +1,7 @@
 //! Sources: each one's status, the sync of all of them, our own likes pushed back, the old Spotify key's retirement.
 
 use super::*;
+use music_connectors::ytmusic::Liked;
 
 #[derive(Serialize, Clone, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
@@ -72,8 +73,13 @@ pub async fn sync_all(state: State<'_, AppState>) -> CmdResult<SyncReport> {
     let (lists, errors) = servers::sync_due(&state).await;
     report.playlists += lists;
     report.errors.extend(errors);
-    if let Err(e) = push_own_likes(&state).await {
-        report.errors.push(format!("Liked Music: {e:#}"));
+    // Google just refused, and it was said: the likes wait for the next sync.
+    if !report.refused
+        && let Err(e) = push_own_likes(&state).await
+    {
+        let said = format!("Liked Music: {e:#}");
+        report.refused = music_connectors::refused(&said);
+        report.errors.push(said);
     }
     log_sync_errors(&report);
     Ok(report)
@@ -98,13 +104,14 @@ pub async fn sync_once(state: &AppState) -> SyncReport {
 }
 
 /// Likes made here while YouTube Music was out of reach wait in your own "Liked Music" (like.ts): liked on the account,
-/// then moved into its Liked Music. Nothing dropped on either side (user's choice 2026-10-28).
+/// then moved into its Liked Music. Nothing dropped on either side (user's choice 2026-10-28). One YouTube Music refuses
+/// stays in your list and is tried at a few more syncs (`pending_push`), without holding back the others.
 pub async fn push_own_likes(state: &AppState) -> anyhow::Result<()> {
     // Account set not to take changes: likes stay in your own list.
     if !state.direction("youtube:0").pushes() {
         return Ok(());
     }
-    let (own, liked, todo) = {
+    let (own, liked, waiting) = {
         let lib = state.lib();
         let playlists = lib.playlists()?;
         let own = playlists.iter().find(|p| p.custom && p.name == "Liked Music");
@@ -112,18 +119,44 @@ pub async fn push_own_likes(state: &AppState) -> anyhow::Result<()> {
         let (Some(own), Some(liked)) = (own, liked) else { return Ok(()) };
         let there: HashSet<i64> = lib.playlist_tracks(liked.id)?.into_iter().map(|t| t.id).collect();
         // Already liked there: only out of your list. No YouTube version: stays.
-        let todo: Vec<(i64, Option<String>)> = lib.playlist_tracks(own.id)?.into_iter().filter_map(|t| Some((t.id, t.track.ids.get(&Source::Youtube)?.clone()))).map(|(id, v)| (id, (!there.contains(&id)).then_some(v))).collect();
-        (own.id, liked.id, todo)
+        let (already, new): (Vec<_>, Vec<_>) = lib.playlist_tracks(own.id)?.into_iter().filter_map(|t| Some((t.id, t.track.ids.get(&Source::Youtube)?.clone()))).partition(|(id, _)| there.contains(id));
+        for (id, _) in already {
+            lib.edit_playlist(PlaylistEdit::RemoveTrack { id: own.id, track_id: id })?;
+        }
+        (own.id, liked.id, still_tried(&lib, own.id, new)?)
     };
-    let videos: Vec<String> = todo.iter().filter_map(|(_, v)| v.clone()).collect();
-    if !videos.is_empty() {
-        let videos = &videos;
-        with_ytm(state, |accounts| async move { accounts.into_iter().find(|y| y.account_key() == "0").context("Sign in to YouTube Music first (Settings › Accounts)")?.like(videos).await }).await?;
+    if waiting.is_empty() {
+        return Ok(());
     }
-    let lib = state.lib();
-    lib.append_to_imported(liked, &todo.iter().filter(|(_, v)| v.is_some()).map(|(id, _)| *id).collect::<Vec<_>>())?;
-    for (id, _) in &todo {
-        lib.edit_playlist(PlaylistEdit::RemoveTrack { id: own, track_id: *id })?;
+    let videos: Vec<String> = waiting.iter().map(|(_, v)| v.clone()).collect();
+    let videos = &videos;
+    let answer = with_ytm(state, |accounts| async move { accounts.into_iter().find(|y| y.account_key() == "0").context("Sign in to YouTube Music first (Settings › Accounts)")?.like(videos).await }).await?;
+    settle_likes(&state.lib(), own, liked, &waiting, &answer)?;
+    answer.stopped.map_or(Ok(()), Err)
+}
+
+/// The likes of your list `own` still worth sending: YouTube Music hasn't refused them at too many syncs.
+fn still_tried(lib: &Library, own: i64, mut likes: Vec<(i64, String)>) -> anyhow::Result<Vec<(i64, String)>> {
+    lib.add_pending_push(own, &likes.iter().map(|(id, _)| *id).collect::<Vec<_>>())?;
+    let tried: HashSet<i64> = lib.pending_pushes()?.into_iter().filter(|(list, _)| *list == own).map(|(_, id)| id).collect();
+    likes.retain(|(id, _)| tried.contains(id));
+    Ok(likes)
+}
+
+/// Likes taken: out of your list `own`, into the account's `liked`. Refused: still in yours, one more try counted. Not
+/// sent: as they were.
+fn settle_likes(lib: &Library, own: i64, liked: i64, sent: &[(i64, String)], answer: &Liked) -> anyhow::Result<()> {
+    let taken: Vec<i64> = sent.iter().filter(|(_, video)| answer.taken.contains(video)).map(|(id, _)| *id).collect();
+    lib.append_to_imported(liked, &taken)?;
+    for id in taken {
+        lib.edit_playlist(PlaylistEdit::RemoveTrack { id: own, track_id: id })?;
+        lib.clear_pending_push(own, id)?;
+    }
+    for (video, said) in &answer.refused {
+        diag::warn("push", "YouTube Music refused a like", said);
+        for (id, _) in sent.iter().filter(|(_, sent)| sent == video) {
+            push::keep_for_later(lib, own, &[*id], said);
+        }
     }
     Ok(())
 }
@@ -133,6 +166,7 @@ mod tests {
     use super::*;
     use music_core::model::MemoryStore;
     use serde_json::{Value, json};
+    use std::collections::BTreeMap;
 
     /// A keychain that reads and refuses every write.
     struct ReadOnly;
@@ -143,6 +177,33 @@ mod tests {
         fn set(&self, _: &str, _: Option<Value>) -> anyhow::Result<()> {
             anyhow::bail!("refused")
         }
+    }
+
+    #[test]
+    fn a_refused_like_stays_yours_and_stops_being_sent_after_a_few_syncs() {
+        let lib = Library::in_memory().unwrap();
+        let song = |video: &str| lib.upsert_track(&Track { title: video.into(), artist: "Artist".into(), ids: BTreeMap::from([(Source::Youtube, video.into())]), ..Default::default() }).unwrap();
+        let (a, gone, c) = (song("a"), song("gone"), song("c"));
+        let liked = lib.save_playlist(Source::Youtube, "LM", "Liked Music", &[]).unwrap();
+        let own = lib.keep_in_own_likes(&[a, gone, c]).unwrap();
+        let likes = || lib.playlist_tracks(own).unwrap().into_iter().map(|t| (t.id, t.track.ids[&Source::Youtube].clone())).collect::<Vec<_>>();
+        let ids = |list: i64| lib.playlist_tracks(list).unwrap().into_iter().map(|t| t.id).collect::<HashSet<_>>();
+
+        let refused = vec![("gone".to_string(), "YouTube Music like/like → 400 Bad Request {}".to_string())];
+        // c wasn't reached: it waits, no try counted.
+        let first = Liked { taken: vec!["a".into()], refused: refused.clone(), stopped: None };
+        settle_likes(&lib, own, liked, &still_tried(&lib, own, likes()).unwrap(), &first).unwrap();
+        assert_eq!((ids(own), ids(liked)), (HashSet::from([gone, c]), HashSet::from([a])));
+
+        let again = Liked { refused, ..Liked::default() };
+        let mut syncs = 1;
+        while still_tried(&lib, own, likes()).unwrap().iter().any(|(id, _)| *id == gone) {
+            settle_likes(&lib, own, liked, &still_tried(&lib, own, likes()).unwrap(), &again).unwrap();
+            syncs += 1;
+            assert!(syncs < 20, "sent for ever");
+        }
+        assert_eq!(still_tried(&lib, own, likes()).unwrap(), [(c, "c".to_string())]);
+        assert_eq!(ids(own), HashSet::from([gone, c]), "the like itself is kept here");
     }
 
     #[test]

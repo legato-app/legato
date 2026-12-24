@@ -248,7 +248,7 @@ async fn send_to_youtube(st: &AppState, source_id: &str, accounts: Vec<YouTubeMu
             })
             .await;
             match liked {
-                Ok(()) => (ids.iter().cloned().collect(), None),
+                Ok(liked) => (liked.taken.into_iter().collect(), liked.stopped.map(err).or_else(|| liked.refused.into_iter().next().map(|(_, said)| said))),
                 Err(e) => (HashSet::new(), Some(err(e))),
             }
         }

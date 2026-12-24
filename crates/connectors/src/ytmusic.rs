@@ -192,6 +192,19 @@ pub struct Added {
     pub refused: Option<String>,
 }
 
+/// What became of likes, sent one by one.
+#[derive(Debug, Default)]
+pub struct Liked {
+    pub taken: Vec<String>,
+    /// Videos YouTube Music can't like (deleted, blocked…), each with its answer: the others were sent all the same.
+    pub refused: Vec<(String, String)>,
+    /// Why the rest wasn't sent: Google's refusal, the network, or no like taken at all.
+    pub stopped: Option<anyhow::Error>,
+}
+
+/// Refused this many times with nothing taken: not about the videos any more.
+const LIKES_REFUSED_IN_A_ROW: usize = 5;
+
 enum Edit {
     Done,
     Duplicate,
@@ -546,16 +559,33 @@ impl YouTubeMusic {
         Ok(lyrics_of(&self.call("browse", json!({ "browseId": id })).await?).map(|(text, source)| YtLyrics::Plain(text, source)))
     }
 
-    /// Like videos: what "add to Liked Music" means on YouTube Music.
-    pub async fn like(&self, video_ids: &[String]) -> Result<()> {
+    /// Like videos: what "add to Liked Music" means on YouTube Music. An error: signed out (the caller may sign in again
+    /// and send them all once more, a like given twice is one like).
+    pub async fn like(&self, video_ids: &[String]) -> Result<Liked> {
+        let mut liked = Liked::default();
         for (n, v) in video_ids.iter().enumerate() {
             // Hundreds at once from an import: a person's pace, its web API being unofficial.
             if n > 0 {
                 tokio::time::sleep(std::time::Duration::from_millis(400)).await;
             }
-            self.call("like/like", json!({ "target": { "videoId": v } })).await?;
+            let Err(e) = self.call("like/like", json!({ "target": { "videoId": v } })).await else {
+                liked.taken.push(v.clone());
+                continue;
+            };
+            let said = e.to_string();
+            if said.starts_with(SIGNED_OUT) {
+                return Err(e);
+            }
+            let about_the_video = said.contains("→ 4") && !crate::refused(&said);
+            if about_the_video {
+                liked.refused.push((v.clone(), said));
+            }
+            if !about_the_video || (liked.taken.is_empty() && liked.refused.len() == LIKES_REFUSED_IN_A_ROW) {
+                liked.stopped = Some(e);
+                break;
+            }
         }
-        Ok(())
+        Ok(liked)
     }
 
     /// Takes the like back: what "remove from Liked Music" means on YouTube Music.
@@ -774,9 +804,37 @@ mod tests {
         let mut s = Server::new_async().await;
         let m = s.mock("POST", "/like/like").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "target": { "videoId": "a" } }))).with_body("{}").create_async().await;
         let yt = YouTubeMusic::with_api(&s.url(), COOKIE).unwrap();
-        yt.like(&["a".into()]).await.unwrap();
+        assert_eq!(yt.like(&["a".into()]).await.unwrap().taken, ["a"]);
         m.assert_async().await;
         assert_eq!(yt.account_key(), "0");
+    }
+
+    /// A mock where liking each video answers this status, and what `like` said of them, in order.
+    async fn likes(answers: &[(&str, usize)]) -> Result<Liked> {
+        let mut s = Server::new_async().await;
+        for (video, status) in answers {
+            s.mock("POST", "/like/like").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "target": { "videoId": video } }))).with_status(*status).with_body("{}").create_async().await;
+        }
+        YouTubeMusic::with_api(&s.url(), COOKIE).unwrap().like(&answers.iter().map(|(video, _)| video.to_string()).collect::<Vec<_>>()).await
+    }
+
+    #[tokio::test]
+    async fn a_video_that_cannot_be_liked_does_not_hold_back_the_others() {
+        let liked = likes(&[("a", 200), ("gone", 400), ("c", 200)]).await.unwrap();
+        assert_eq!(liked.taken, ["a", "c"]);
+        assert_eq!(liked.refused.iter().map(|(video, _)| video.as_str()).collect::<Vec<_>>(), ["gone"]);
+        assert!(liked.stopped.is_none());
+    }
+
+    #[tokio::test]
+    async fn likes_stop_at_googles_refusal_and_when_none_is_taken() {
+        let liked = likes(&[("a", 200), ("b", 429), ("c", 200)]).await.unwrap();
+        assert_eq!((liked.taken, liked.refused.len()), (vec!["a".to_string()], 0), "nothing is said of b, c isn't sent");
+        assert!(crate::refused(&liked.stopped.unwrap().to_string()));
+        // Signed out: an error, for the session to be refreshed.
+        assert!(likes(&[("a", 200), ("b", 401)]).await.unwrap_err().to_string().starts_with(SIGNED_OUT));
+        let all = likes(&[("a", 400), ("b", 400), ("c", 400), ("d", 400), ("e", 400), ("f", 200)]).await.unwrap();
+        assert_eq!((all.taken.len(), all.refused.len(), all.stopped.is_some()), (0, 5, true));
     }
 
     #[test]
