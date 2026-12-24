@@ -24,6 +24,7 @@ import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import java.io.File
+import java.lang.ref.WeakReference
 import java.lang.reflect.Field
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -62,6 +63,7 @@ class MainActivity : TauriActivity() {
     comeback = savedInstanceState != null
     keepCrashes()
     keepLastExit()
+    shown = WeakReference(this)
     // The page of an activity before this one is gone: a link waits for the new one.
     Links.newPage()
     // Not an activity built again, nor a return from Recents: Android gives those the first intent once more.
@@ -307,6 +309,16 @@ class MainActivity : TauriActivity() {
     // When it left the screen (elapsedRealtime ms): the service lingers a while after (your devices' sync).
     @Volatile var leftAt = 0L
     private var exitKept = false
+    // The activity there is now: the update's service only knows the application, which can't ask for a permission.
+    private var shown = WeakReference<MainActivity>(null)
+
+    // Android 13 on shows notifications only once allowed (a playing song's are exempt). From any thread.
+    fun askNotifications() {
+      val activity = shown.get() ?: return
+      if (Build.VERSION.SDK_INT < 33 || activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+      activity.runOnUiThread { if (!activity.isDestroyed) activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 41) }
+    }
+
     private var pageGoneAt = 0L
     // A literal: the compile SDK's Manifest.permission may not have it yet.
     private const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"

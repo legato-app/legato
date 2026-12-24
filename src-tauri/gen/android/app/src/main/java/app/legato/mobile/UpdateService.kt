@@ -1,7 +1,5 @@
 package app.legato.mobile
 
-import android.Manifest
-import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,7 +7,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
@@ -80,20 +77,14 @@ class UpdateService : Service() {
       }
       running = true
       nm.cancel(READY)
-      ask(context)
+      // As the first download starts (a tap on Update).
+      MainActivity.askNotifications()
       val start = Intent(context, UpdateService::class.java).putExtra(TITLE, title).putExtra(TEXT, text).putExtra(PERMILLE, permille)
       try {
         context.startForegroundService(start)
       } catch (e: Exception) {
         running = false
       }
-    }
-
-    // Android 13 on shows notifications only once allowed: asked as the first download starts (a tap on Update).
-    private fun ask(context: Context) {
-      if (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
-      val activity = context as? Activity ?: return
-      activity.runOnUiThread { activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 41) }
     }
 
     private fun build(context: Context, title: String, text: String, permille: Int): Notification {
