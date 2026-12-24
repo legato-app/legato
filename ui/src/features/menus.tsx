@@ -217,7 +217,7 @@ export function addToItems(ids: () => number[] | Promise<number[]>, only?: Libra
 
 /** "Add to playlist ›". */
 function addTo(tracks: () => LibraryTrack[] | Promise<LibraryTrack[]>, only?: LibraryTrack): MenuEntry {
-  return { label: tr('Add to playlist'), icon: <ListPlus size={16} />, items: addToItems(async () => (await tracks()).map((t) => t.id), only) }
+  return { label: tr('Add to playlist'), icon: <ListPlus size={16} />, items: addToItems(async () => libraryRows(await tracks()), only) }
 }
 
 const orderLabels: Record<PlaylistCover['order'], string> = { playlist: msg('Playlist order'), recent: msg('Recently added'), title: msg('Title'), artist: msg('Artist'), album: msg('Album'), duration: msg('Longest first') }
@@ -308,15 +308,21 @@ function ownOf(t: LibraryTrack): LibraryTrack {
   return app().tracks.find(same) ?? t
 }
 
-/** Recommendation → library (then it can go in playlists). */
-const addToLibraryItem = (t: LibraryTrack): MenuEntry => ({
+/** The library rows of these songs, a recommendation added to the library first: a playlist holds library rows. */
+async function libraryRows(tracks: LibraryTrack[]): Promise<number[]> {
+  const ids: number[] = []
+  for (const t of tracks.map(ownOf)) ids.push(isRemote(t) ? await api.addTrack(t) : t.id)
+  if (tracks.some(isRemote)) await app().refreshChanged()
+  return ids
+}
+
+/** Recommendations → library (then they can go in playlists). */
+export const addToLibraryItem = (tracks: LibraryTrack[]): MenuEntry => ({
   label: tr('Add to library'),
   icon: <Plus size={16} />,
   onSelect: () =>
-    api
-      .addTrack(t)
-      .then(() => app().refreshChanged())
-      .then(() => app().notify(tr('Added “{title}” to your library', { title: t.title })))
+    libraryRows(tracks)
+      .then(() => app().notify(tracks.length === 1 ? tr('Added “{title}” to your library', { title: tracks[0].title }) : trn(tracks.length, 'Added {n} song', 'Added {n} songs')))
       .catch(notifyError),
 })
 
@@ -331,10 +337,9 @@ function addRemoteTo(t: LibraryTrack): MenuEntry | false {
     label: tr('Add to playlist'),
     icon: <ListPlus size={16} />,
     items: addToItems(async () => {
-      const id = await api.addTrack(t)
-      await app().refreshChanged()
+      const ids = await libraryRows([t])
       app().notify(tr('Added “{title}” to your library too', { title: t.title }))
-      return [id]
+      return ids
     }),
   }
 }
@@ -347,7 +352,7 @@ function remoteMenu(t: LibraryTrack, list: LibraryTrack[], index: number): MenuE
     { label: tr('Add to queue'), icon: <ListPlus size={16} />, onSelect: () => player().enqueue([t], false) },
     { label: tr('Start radio'), icon: <Radio size={16} />, onSelect: () => void startRadio(t) },
     '-',
-    addToLibraryItem(t),
+    addToLibraryItem([t]),
     addRemoteTo(t),
     '-',
     // A song a mix discovered has no library row to hold "never": it is remembered by title and artist.
@@ -849,7 +854,7 @@ export function playerMenu({ controls = true }: { controls?: boolean } = {}): Me
     t?.album && { id: 'goToAlbum', label: tr('Go to album'), icon: <Disc size={16} />, onSelect: () => (setFull(false), app().go({ name: 'album', album: t.album!, artist: primaryArtist(t.artist) })) },
     t && { id: 'goToArtist', label: tr('Go to artist'), icon: <MicrophoneStage size={16} />, onSelect: () => (setFull(false), app().go({ name: 'artist', artist: primaryArtist(t.artist) })) },
     lib && tag('saveCover', saveCoverItem(lib)),
-    lib && isRemote(lib) && tag('addToLibrary', addToLibraryItem(lib)),
+    lib && isRemote(lib) && tag('addToLibrary', addToLibraryItem([lib])),
     lib && isRemote(lib) && tag('addTo', addRemoteTo(lib)),
     '-',
     video && { id: 'copyVideoUrl', label: tr('Copy video URL'), icon: <Link size={16} />, onSelect: () => copyText(`https://youtu.be/${video}`, tr('Video URL copied')) },
