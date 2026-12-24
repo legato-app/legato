@@ -13,7 +13,8 @@ export const REDRAW_MAX = 30
 /** The list indexes still to come that the app chose: after the current one, not queued by the user (`mine`), at most `max`. */
 export function comingOwn(order: number[], index: number, mine: readonly number[], max = REDRAW_MAX): number[] {
   const at = order.indexOf(index)
-  return at < 0 ? [] : order.slice(at + 1).filter((i) => !mine.includes(i)).slice(0, max)
+  const own = new Set(mine)
+  return at < 0 ? [] : order.slice(at + 1).filter((i) => !own.has(i)).slice(0, max)
 }
 
 /**

@@ -182,6 +182,8 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 
 ## Sync, devices and sharing
 
+- [ ] `M` **Paired devices found in seconds, in the background too** (the owner, 2026-12-25): listening starts 20 s after
+  launch, a device not heard is tried again after 10 minutes, and nothing reacts to a new network or a PC waking up.
 - [ ] `S` **bug, "Send to a device" never shows for a device that is here.** `trustedDevices`
   (`features/filesend/transferText.ts:6`) keeps `!row.here`, and `here` means "on this network now": the entry shows
   only for a paired device that is away, and its test locks that in. Keep `trusted && !refused`, with `here` if the
@@ -264,11 +266,15 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 - [ ] `S` **Settings labels**: read them in the app in every language, and the descriptions' length.
 - [ ] `S` LOW, **Arrow keys in radio groups**: only the recap's take them (`Segmented` with `arrows`). In living-room
   mode the arrows move between controls, so each place needs its own look first.
+- [ ] `M` **Counts in each language's own plural forms**: `trn` knows one and other only, so Arabic, Russian, Polish and
+  Ukrainian read wrong for some numbers (`Intl.PluralRules`, the other languages' texts unchanged).
 
 ## Website and reach
 
-- [ ] `M` **Reach**: the first winget package (microsoft/winget-pkgs#474341) is still open on 2026-12-24 and names
-  1.1.681; then a manifest per Stable (`packaging/README.md`). No Scoop.
+- [ ] `M` **Reach**: Legato is in winget (`Clovis500c.Legato`), its first package (microsoft/winget-pkgs#474341, 1.1.681)
+  merged on 2026-12-24; 1.2.629 (#492425) still waits for a moderator. Left: a new pull request once the
+  Stable that ends the current push is tried and settled, not 1.3.113 (the owner, 2026-12-24); then a manifest per Stable
+  (`packaging/README.md`), and winget named on the website. No Scoop.
 - [ ] `S` **Community**: a showcase of themes on the website, once there are themes to show. Discussions are linked from
   Settings › About.
 - [ ] `L` **The website made beautiful, with developer docs** (the owner, 2026-11-13): three slices shipped

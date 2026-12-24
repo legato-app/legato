@@ -5,6 +5,8 @@ use super::*;
 use std::path::{Path, PathBuf};
 
 const READ_ONLY: &str = "Imported playlist: edit it in its service, or duplicate it";
+/// Said in the user's language by `ui/src/shared/errors.ts`.
+const ROWS_MOVED: &str = "This playlist has just changed: nothing was removed";
 
 /// Refusals after which a song is no longer sent (it stays in the playlist here).
 const PUSH_TRIES: i64 = 10;
@@ -192,20 +194,41 @@ impl Library {
                     }
                     None
                 }
-                PlaylistEdit::Remove { id, position } => {
-                    if !self.is_custom(id)? {
-                        self.drop_added(id, self.playlist_track_ids(id)?.get(position).copied())?;
+                PlaylistEdit::RemoveMany { id, rows } => {
+                    self.ensure_custom(id)?;
+                    let now = self.playlist_track_ids(id)?;
+                    anyhow::ensure!(rows.iter().all(|(position, track_id)| now.get(*position) == Some(track_id)), ROWS_MOVED);
+                    let gone: BTreeSet<usize> = rows.into_iter().map(|(position, _)| position).collect();
+                    self.rewrite(id, |ids| *ids = ids.iter().enumerate().filter(|(position, _)| !gone.contains(position)).map(|(_, track_id)| *track_id).collect())?;
+                    None
+                }
+                PlaylistEdit::PutBack { id, rows } => {
+                    self.ensure_custom(id)?;
+                    // Since its Undo was offered, a song merged into another comes back as that one, unless the list has it
+                    // (as `absorb` does); one that left the library is passed over. The next ones a row up for each missing.
+                    let merged: std::collections::HashMap<i64, i64> = self.merged_ids()?.into_iter().collect();
+                    let mut held: BTreeSet<i64> = self.playlist_track_ids(id)?.into_iter().collect();
+                    held.extend(rows.iter().map(|(_, track_id)| *track_id));
+                    let mut missing = 0;
+                    let mut back = Vec::with_capacity(rows.len());
+                    for (position, track_id) in rows {
+                        let track_id = merged.get(&track_id).copied().filter(|kept| !held.contains(kept)).unwrap_or(track_id);
+                        if self.db.prepare_cached("SELECT 1 FROM tracks WHERE id = ?1")?.exists([track_id])? {
+                            back.push((position.saturating_sub(missing), track_id));
+                        } else {
+                            missing += 1;
+                        }
                     }
                     self.rewrite(id, |ids| {
-                        if position < ids.len() {
-                            ids.remove(position);
+                        for (position, track_id) in back {
+                            ids.insert(position.min(ids.len()), track_id);
                         }
                     })?;
                     None
                 }
                 PlaylistEdit::RemoveTrack { id, track_id } => {
                     if !self.is_custom(id)? {
-                        self.drop_added(id, Some(track_id))?;
+                        self.drop_added(id, track_id)?;
                     }
                     self.clear_pending_push(id, track_id)?;
                     self.rewrite(id, |ids| ids.retain(|t| *t != track_id))?;
@@ -502,13 +525,12 @@ impl Library {
     }
 
     /// A song added here leaves an imported playlist; the service's own songs never do (edit them in the service).
-    fn drop_added(&self, id: i64, track_id: Option<i64>) -> Result<()> {
-        let Some(t) = track_id else { anyhow::bail!(READ_ONLY) };
-        let gone = self.db.execute("DELETE FROM playlist_added WHERE playlist_id = ?1 AND track_id = ?2", params![id, t])?;
+    fn drop_added(&self, id: i64, track_id: i64) -> Result<()> {
+        let gone = self.db.execute("DELETE FROM playlist_added WHERE playlist_id = ?1 AND track_id = ?2", params![id, track_id])?;
         anyhow::ensure!(gone == 1, READ_ONLY);
         // Remembered for Sync Mode, under every name the song goes by: the other PCs take it out too, never back in.
         let key: String = self.db.query_row("SELECT source || ':' || source_id FROM playlists WHERE id = ?1", [id], |r| r.get(0))?;
-        for k in self.added_keys_of(&key, t)? {
+        for k in self.added_keys_of(&key, track_id)? {
             self.gone("added", &k)?;
         }
         Ok(())

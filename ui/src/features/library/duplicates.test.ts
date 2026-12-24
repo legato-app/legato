@@ -27,7 +27,7 @@ describe('duplicates', () => {
 
 describe('repeatedRows', () => {
   it('keeps the first of each song, lists the later rows', () => {
-    expect(repeatedRows([4, 7, 4, 9, 7, 4])).toEqual([2, 4, 5])
+    expect(repeatedRows([4, 7, 4, 9, 7, 4])).toEqual([[2, 4], [4, 7], [5, 4]])
     expect(repeatedRows([1, 2, 3])).toEqual([])
   })
 })
