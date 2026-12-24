@@ -172,16 +172,16 @@ interface PlayerState {
 const remoteIds = new Map<string, number>()
 
 /** Service track → queue item, not in the library (no history, no playlists). */
-let queueEnd: (() => Promise<boolean>) | null = null
-/** Called when Up next runs out by itself; true = songs were added, playback goes on. */
-export const onQueueEnd = (fn: () => Promise<boolean>) => void (queueEnd = fn)
+let queueEnd: (() => Promise<unknown>) | null = null
+/** Called when Up next runs out; the songs it added, if any, play once it is done. */
+export const onQueueEnd = (fn: () => Promise<unknown>) => void (queueEnd = fn)
 /** Called after the user turned Shuffle on or off, with the play order from before (shuffleRedraw.ts). */
 let shuffleToggled: ((before: { order: number[]; index: number }) => void) | null = null
 /** The songs a redraw took out of the play order for its own: not removed by the user, they come back with Shuffle off. */
 let setAside: () => readonly number[] = () => []
 export const onShuffleToggle = (fn: (before: { order: number[]; index: number }) => void, aside: () => readonly number[]) => void ([shuffleToggled, setAside] = [fn, aside])
-/** A run-out's ask in flight; the step right after its answer (that one never asks again). */
-let asking = false
+/** A run-out's ask in flight (its `seq`: a song played since asks for itself); the step right after its answer (that one never asks again). */
+let asking = -1
 let again = false
 
 export function remoteTrack(t: Track): LibraryTrack {
@@ -288,8 +288,10 @@ const fadeInFor = (p: PlayerState, t: LibraryTrack) => (p.sweetFades ? sweetFade
 
 // Engine status lags commands: until it reports one of these paths, statuses are stale. [] = ignore all.
 let expect: string[] | null = null
-// Bumped per playAt: a slow preview download must not override a later choice.
+// Bumped per playAt: a slow answer (a preview, a song looked up, similar songs) must not override a later choice.
 let seq = 0
+// The `seq` of a song being looked up (`lookUp`): it is what comes next, whatever the song still playing does.
+let lookingUp = -1
 
 const send = (cmd: PlayerCommand) => api.player(cmd).catch((e) => useStore.setState({ error: String(e) }))
 // Embed, or the watch page when the embed refused the video: same commands.
@@ -530,7 +532,7 @@ async function findAhead(t: LibraryTrack, playId: number) {
 /** A song with no way to play it in full comes up (Against Liner 13): its YouTube version looked up now, then it plays;
  *  not found or refused, its preview if it has one, else the queue moves on. A later choice meanwhile wins. */
 async function lookUp(index: number, t: LibraryTrack, opts: { auto?: boolean; from?: number; hold?: boolean }) {
-  const mine = ++seq
+  const mine = (lookingUp = ++seq)
   // The song that plays may end meanwhile: nothing of the old place follows it.
   if (run.length > 1) void send({ type: 'truncate' })
   run = []
@@ -541,6 +543,7 @@ async function lookUp(index: number, t: LibraryTrack, opts: { auto?: boolean; fr
   const found = await findNow(t)
   dismissToast(toast)
   if (mine !== seq) return
+  lookingUp = -1
   const p = usePlayer.getState()
   if (found) return void p.playAt(index, 'youtube', opts)
   if (t.ids.apple) {
@@ -962,7 +965,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       if (mine === seq) return set({ now: { ...base, page } })
       // User moved on meanwhile: our preview replaced their choice in the engine, so replay it.
       const cur = get().now
-      if (cur?.via === 'youtube') send({ type: 'stop' })
+      if (cur?.via === 'youtube' || lookingUp === seq) send({ type: 'stop' })
       else if (cur) void get().playAt(get().index, cur.via)
     } catch (e) {
       if (mine !== seq) return
@@ -1060,6 +1063,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   step(delta, auto = false) {
     // In a room: its next song comes from the host, not from here.
     if (held) return auto ? void set({ playing: false }) : held()
+    // The song picked is being looked up: it plays next, not the one after it.
+    if (auto && lookingUp === seq) return
     if (auto && delta > 0 && stopAtEnd) {
       const f = stopAtEnd
       stopAtEnd = null
@@ -1080,7 +1085,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     }
     if (i !== null) return void get().playAt(i, undefined, { auto })
     if (delta <= 0) return
-    // Up next ran out, by the song's end or by Next: similar songs (autoplay.ts; false = none to add).
+    // Up next ran out, by the song's end or by Next: similar songs (autoplay.ts).
     // Next used to restart the last song before it ever asked (a queue of one song, a .lmix, replayed itself).
     const stopped = () => {
       if (auto) return void set({ playing: false })
@@ -1092,24 +1097,23 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     }
     // One ask at a time (a second Next waits for the first answer), and one per run-out: what it added must play, or
     // the old stop (songs all passed over or already queued never ask again in a loop).
-    if (asking) return
+    if (asking === seq) return
     // A sample plays alone: nothing is asked for after it.
     if (queueEnd && !again && !sampling()) {
-      asking = true
-      const done = () => void (asking = false)
-      return void queueEnd().then(
-        (added) => {
-          done()
-          if (!added) return stopped()
-          again = true
-          try {
-            get().step(1, auto)
-          } finally {
-            again = false
-          }
-        },
-        () => (done(), stopped()),
-      )
+      const mine = (asking = seq)
+      // Whatever came (songs, none, an error): the next song if there is one now, else the stop above.
+      const goOn = () => {
+        // Something else was played meanwhile: the answer is of no use.
+        if (mine !== seq) return
+        asking = -1
+        again = true
+        try {
+          get().step(1, auto)
+        } finally {
+          again = false
+        }
+      }
+      return void queueEnd().then(goOn, goOn)
     }
     stopped()
   },
@@ -1294,7 +1298,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
 function overlap() {
   const p = usePlayer.getState()
   const { now, list, index } = p
-  if (p.tail?.done === false || !p.playing || ytFresh || stopAtEnd || now?.via !== 'youtube' || !now.youtubeId || watching() || !overlapDue(p.positionMs, p.durationMs, songFade(p))) return
+  if (p.tail?.done === false || !p.playing || ytFresh || stopAtEnd || lookingUp === seq || now?.via !== 'youtube' || !now.youtubeId || watching() || !overlapDue(p.positionMs, p.durationMs, songFade(p))) return
   const i = nextUp(p)
   const next = i === null ? undefined : (useStore.getState().tracks.find((x) => x.id === list[i].id) ?? list[i])
   if (i === null || i === index || !next || vias(next)[0] !== 'youtube' || next.ids.youtube === now.youtubeId) return

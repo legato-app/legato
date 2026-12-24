@@ -54,6 +54,14 @@ describe('Shuffle turned on draws the songs still to come again, where the queue
     expect(list.length).toBe(6)
   })
 
+  it('Up next cleared while the answer comes: it stays empty', async () => {
+    await queue('mix')
+    usePlayer.getState().toggleShuffle()
+    usePlayer.getState().clearNext()
+    await settle()
+    expect(ids()).toEqual([1])
+  })
+
   it('a playlist keeps its own songs, reordered as ever, and nothing is asked', async () => {
     const similar = await queue('playlist')
     usePlayer.getState().toggleShuffle()

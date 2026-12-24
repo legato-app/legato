@@ -14,6 +14,9 @@ Status on 2026-10-16. YouTube, local files and Apple Music previews: done and te
 - The queue decides what comes next, not the run: whenever the run's next song is no longer the queue's (`endStaleRun`, called on
   any change of the order, the list, Repeat, Skip long songs or the sleep timer), it sends `truncate`. The engine keeps the song
   that plays, uncut, and the store starts the next one: only that one change of song isn't gapless.
+- A newer choice wins over a slow answer: similar songs asked for as Up next ran out, a song being looked up on YouTube and a
+  preview being downloaded each note the store's `seq`, bumped by every play, and an answer to an older one is dropped. While a
+  picked song is looked up, the end of the song still playing starts nothing else.
 - Engine status lags commands: the store ignores statuses until the engine reports one of the paths it was just given.
 - "Find full versions" (`find_versions`): for tracks that only preview (or don't play), one YouTube search each, within the daily
   budget of 100, cached for the session. Matching = ISRC, then title + artist + duration.
