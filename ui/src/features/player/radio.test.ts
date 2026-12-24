@@ -32,6 +32,8 @@ const owned = library.slice(0, 5).map((t) => track(t.ids.youtube!, t.artist))
 const withSeed = (video: string) => [track(video, 'Whoever'), ...owned, ...found]
 const withoutSeed = () => [...owned, ...found]
 
+/** YouTube Music's Home, one shelf of the radio's songs. */
+const home = { shelves: [{ title: 'Shelf', items: found.map((song) => ({ track: song })) }] } as unknown as YtmHome
 const videos = (list: LibraryTrack[]) => list.map((t) => t.ids.youtube)
 const queue = () => usePlayer.getState().list
 
@@ -84,6 +86,16 @@ describe('Start radio signed out (every phone)', () => {
   })
 })
 
+describe('New for you', () => {
+  it.each([['a library never played', library], ['an empty library', []]])('%s: still 20 songs, the shelves’ first ones most of all', async (_, tracks) => {
+    useStore.setState({ tracks })
+    await startDiscovery(home)
+    expect(queue()).toHaveLength(20)
+    expect(usePlayer.getState().from).toBe('New for you')
+    expect(videos(queue()).filter((video) => Number(video!.slice(5)) < 15).length).toBeGreaterThan(10)
+  })
+})
+
 describe('one song is one song', () => {
   it.each([['its seed first', withSeed], ['no seed in it', withoutSeed]])('a radio with %s: no video twice, none of the queue again', async (_, radio) => {
     answer.radio = radio
@@ -122,7 +134,7 @@ describe('an artist never played again stays out of everything the app picks; th
     ['a mix from a song', () => startMix(byHand), [31]],
     ['what comes after Up next', async () => usePlayer.getState().playTracks(await similarForQueue([byHand], 0, 15), 0), []],
     ['the Auto-DJ', async () => startAutoDj(library), []],
-    ['New for you', () => (useStore.setState({ stats: { 1: [3, 100] } }), startDiscovery({ shelves: [{ title: 'Shelf', items: found.map((song) => ({ track: song })) }] } as unknown as YtmHome)), []],
+    ['New for you', () => (useStore.setState({ stats: { 1: [3, 100] } }), startDiscovery(home)), []],
   ])('%s', async (_, play, kept) => {
     for (let time = 0; time < 5; time++) {
       await play()

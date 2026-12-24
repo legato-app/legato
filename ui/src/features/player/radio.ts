@@ -149,9 +149,9 @@ export async function startDiscovery(home: YtmHome) {
   const { settings } = useSettings.getState()
   const { tracks, stats, notify } = useStore.getState()
   const candidates = discoveryCandidates(home.shelves, tracks).filter((c) => !(settings.hideExplicit && c.track.explicit))
-  // The queue the picks are made against: the last songs you played, most recent last.
+  // The queue the picks are made against: the last songs you played, most recent last (nothing played yet: none, the shelves' own order leads).
   const recent = tracks.filter((t) => (stats[t.id]?.[1] ?? 0) > 0).sort((a, b) => (stats[a.id]?.[1] ?? 0) - (stats[b.id]?.[1] ?? 0)).slice(-3)
-  if (!candidates.length || !recent.length) return notify(tr('No similar songs found'))
+  if (!candidates.length) return notify(tr('No similar songs found'))
   const why = new Map<number, PickWhy>()
   const { pickSimilar } = await import('./similarRank')
   const picks = pickSimilar(candidates, recent, recent.length - 1, await yourTaste(), settings.similarVariety, 20, Math.random, tracks, timeOfDay(stats), why)
