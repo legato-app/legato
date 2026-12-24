@@ -1,86 +1,61 @@
-import { ShortcutsSection } from './ShortcutsSection'
-import { ArrowsClockwise, Database, MusicNotes, Devices, Fingerprint, GearSix, SquaresFour, Info, Keyboard, PaintBrush, Plugs, SpeakerHigh } from '@phosphor-icons/react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useArrangeDraft } from '../../app/arrangeDraft'
+import { scrollToTop } from '../../app/scrollMemory'
+import { useSettingsSpace } from '../../app/shellLayout'
+import { inText } from '../../app/shortcuts'
 import { useStore, type SettingsSection } from '../../app/store'
+import { tr } from '../../shared/i18n/i18n'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { SourcesView } from '../sources/SourcesView'
 import { SyncSection } from '../syncmode/SyncSection'
 import { AboutSection } from './AboutSection'
-import { searchSettings, shownHere, type SettingEntry } from './search'
-import { CATEGORIES, categoryOf, type Category } from './catalog'
-import { tr } from '../../shared/i18n/i18n'
-import { useDesktopSupport } from '../../shared/desktopSupport'
-import { phoneApp } from '../../shared/platform'
-import { DESKTOP_ONLY_SECTIONS } from './desktopOnly'
-import { isCutSection } from '../../shared/liteCuts'
+import { Appearance } from './AppearanceSection'
+import { pageShown, type Category } from './catalog'
+import { firstRow, useExplained } from './explained'
+import { GeneralSection } from './GeneralSection'
+import { escapeLeaves, leaveSettings } from './leave'
+import { PlaybackSection } from './PlaybackSection'
+import { PrivacySection } from './PrivacySection'
+import { sectionLabel, SettingsSearch, SettingsSections } from './SettingsNav'
 import { PageOf } from './SettingsRows'
 import { ShieldSection } from './ShieldSection'
-import { PrivacySection } from './PrivacySection'
-import { GeneralSection } from './GeneralSection'
-import { Appearance } from './AppearanceSection'
-import { PlaybackSection } from './PlaybackSection'
-import { SearchField } from '../../shared/ui/Field'
+import { ShortcutsSection } from './ShortcutsSection'
 
-const ICONS: Record<Category, ReactNode> = {
-  general: <GearSix size={15} />,
-  playback: <SpeakerHigh size={15} />,
-  appearance: <PaintBrush size={15} />,
-  player: <MusicNotes size={15} />,
-  features: <SquaresFour size={15} />,
-  devices: <Devices size={15} />,
-  library: <Database size={15} />,
-  sources: <Plugs size={15} />,
-  sync: <ArrowsClockwise size={15} />,
-  privacy: <Fingerprint size={15} />,
-  shortcuts: <Keyboard size={15} />,
-  about: <Info size={15} />,
-}
-const sections = CATEGORIES.map((c) => ({ ...c, icon: ICONS[c.id] }))
+// The column in the sidebar's place comes with the page (app/pages.ts): one chunk.
+export { SettingsNav } from './SettingsNav'
 
 /** Pages drawn from groups (the catalog places them); the others are their own component. */
 const GROUPED: ReadonlySet<Category> = new Set(['general', 'playback', 'appearance', 'player', 'features', 'devices', 'library'])
 
-/** Search box over the section list: results replace it while typing, Enter opens the first. */
-function SettingsSearch({ onPick }: { onPick: (e: SettingEntry) => void }) {
-  const [q, setQ] = useState('')
-  const { selfUpdate, flatpak } = useDesktopSupport()
-  const hits = searchSettings(q).filter((entry) => shownHere(entry, { phone: phoneApp, selfUpdate, flatpak })).slice(0, 12)
-  const pick = (e: SettingEntry) => {
-    setQ('')
-    onPick(e)
-  }
-  return (
-    <>
-      <SearchField className="mb-2 w-full shrink-0" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => (e.key === 'Enter' && hits[0] ? pick(hits[0]) : e.key === 'Escape' && setQ(''))} placeholder={tr('Search settings')} aria-label={tr('Search settings')} />
-      {q.trim() && (
-        <div className="-m-1 flex min-h-0 flex-col gap-px overflow-y-auto p-1">
-          {hits.length === 0 && <p className="px-2 py-2 text-xs text-ink-3">{tr('No setting matches.')}</p>}
-          {hits.map((e) => (
-            <button key={`${e.section}/${e.label}`} onClick={() => pick(e)} className="flex shrink-0 flex-col rounded-md px-2 py-1.5 text-start hover:bg-raised">
-              <span className="text-[0.8125rem]">{tr(e.name ?? e.label)}</span>
-              <span className="kicker">{tr(sections.find((s) => s.id === e.section)!.label)}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </>
-  )
+/** The row under the pointer or the keyboard is the one explained; the last one stays while neither is on a row. */
+function explainRowAt(target: EventTarget) {
+  const row = (target as Element).closest<HTMLElement>('[data-row]')
+  if (row) useExplained.setState({ row: row.dataset.row! })
 }
 
+const holdBox = (box: HTMLElement | null) => useExplained.setState({ box })
+
 export function SettingsView({ section }: { section: SettingsSection }) {
-  const go = useStore((s) => s.go)
+  const space = useSettingsSpace()
   const focus = useStore((s) => (s.view.name === 'settings' ? s.view.focus : undefined))
-  // A setting opened by name lands on its page, wherever the caller thought it was (the catalog decides). A page this
-  // build leaves out (a screen saved elsewhere): General.
-  const wanted = (focus && categoryOf(focus)) || section
-  const page = isCutSection(wanted) ? 'general' : wanted
+  const page = pageShown(section, focus)
   const content = useRef<HTMLDivElement>(null)
-  const nav = useRef<HTMLElement>(null)
+  useLayoutEffect(() => scrollToTop(content.current), [page])
   useEffect(() => {
-    nav.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
-  }, [page])
-  // Set up once, signed out since (expired session): Accounts says so.
-  const signIn = useStore((s) => Object.values(s.status).some((x) => x.configured && !x.connected))
+    const onKey = (event: KeyboardEvent) => {
+      // Arranging the app has its own Escape.
+      const covered = useArrangeDraft.getState().draft !== null || !!document.querySelector('[role="dialog"], [role="menu"], [role="listbox"]')
+      if (!escapeLeaves(event, { typing: inText(event.target), recording: !!document.body.dataset.recording, covered })) return
+      // Living-room mode's own Escape goes back too: once is enough.
+      event.preventDefault()
+      leaveSettings()
+    }
+    // Capture: asked before Escape has closed what is open.
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [])
+  // Until a row is pointed at: the first one.
+  useEffect(() => useExplained.setState({ row: firstRow([...(content.current?.querySelectorAll<HTMLElement>('[data-row]') ?? [])])?.dataset.row ?? null }), [page])
   // Search result opened: bring the setting into view and flash it.
   useEffect(() => {
     if (!focus) return
@@ -88,6 +63,8 @@ export function SettingsView({ section }: { section: SettingsSection }) {
     if (!el) return
     // Folded groups (Hi-Fi extras, the phone's rare ones, one in the other): opened first, a closed one shows nothing.
     for (let fold = el.closest('details'); fold; fold = fold.parentElement?.closest('details') ?? null) fold.open = true
+    // A whole group searched for: its first row.
+    explainRowAt(el.querySelector('[data-row]') ?? el)
     el.scrollIntoView({ block: 'center', behavior: 'smooth' })
     el.classList.remove('flash')
     void el.offsetWidth
@@ -95,40 +72,35 @@ export function SettingsView({ section }: { section: SettingsSection }) {
   }, [focus, page])
   return (
     <>
-      <PageHeader kicker={tr('Settings')} title={tr(sections.find((s) => s.id === (isCutSection(section) ? page : section))!.label)} />
-      {/* Narrow (small window): sections in rows above the page, not a squeezed column.
-          The container is a wrapper: an element can't query its own width. */}
-      <div className="@container flex min-h-0 flex-1 flex-col">
+      <PageHeader kicker={space ? undefined : tr('Settings')} title={sectionLabel(page)} />
       {/* The phone scrolls the sections' row with the page: fixed, it took half the screen. The page's bleed (room for
           focus rings) moves here: on the content it overflowed sideways, and the row shifted under the left edge. */}
-      <div className="flex min-h-0 flex-1 flex-col gap-4 @xl:flex-row @xl:gap-6 @3xl:gap-9 phone:-mx-2 phone:overflow-y-auto phone:px-2">
-        <nav ref={nav} className="flex shrink-0 flex-col gap-px @xl:w-44 @3xl:w-52">
-          <SettingsSearch onPick={(e) => go({ name: 'settings', section: e.section, focus: e.label })} />
-          {/* The phone and a small window: the sections in one row scrolled sideways, to the scroller's edges (they took four
-              rows); a column that scrolls in a low window. The open one is brought into sight. Wider than its scroller (-mx-4) moved the whole page 8 px sideways.
-              -m-1 p-1: room for the focus ring, which a scroller clips. no-scrollbar plain: not a utility, no variant. */}
-          <div className="no-scrollbar -m-1 flex gap-1.5 overflow-x-auto p-1 phone:-mx-2 phone:w-[calc(100%+1rem)] phone:px-2 @xl:min-h-0 @xl:flex-col @xl:gap-px @xl:overflow-y-auto @xl:pb-8">
-            {sections.filter((s) => (!phoneApp || !DESKTOP_ONLY_SECTIONS.has(s.id)) && !isCutSection(s.id)).map((s) => (
-              <button key={s.id} aria-current={s.id === page ? 'page' : undefined} onClick={() => go({ name: 'settings', section: s.id })} className={`flex shrink-0 items-center gap-3 rounded-lg px-3 py-2 text-start whitespace-nowrap phone:min-h-10 phone:gap-2 phone:rounded-full @xl:whitespace-normal ${s.id === (isCutSection(section) ? page : section) ? 'bg-raised font-semibold' : 'text-ink-2 hover:text-ink'}`}>
-                {s.icon} <span className="flex-1">{tr(s.label)}</span>
-                {s.id === 'sources' && signIn && <span title={tr('A service needs you to sign in again')} className="size-2 rounded-full bg-danger" />}
-              </button>
-            ))}
+      <div className="flex min-h-0 flex-1 flex-col gap-4 phone:-mx-2 phone:overflow-y-auto phone:px-2">
+        {/* No column of its own (the phone, the app being arranged): the search and the sections over the page. */}
+        {!space && (
+          <div className="flex shrink-0 flex-col gap-px">
+            <SettingsSearch />
+            <SettingsSections row />
           </div>
-        </nav>
-        {/* Its own width decides the rows' layout (@max-lg): the phone, a small window or the sections' column beside it.
-            relative: its hidden inputs (sr-only) count in its own scroll, else the page scrolled too and cut the title. */}
-        <div ref={content} className="@container relative -mx-2 min-h-0 flex-1 overflow-y-auto px-2 pb-8 phone:mx-0 phone:flex-none phone:overflow-visible phone:px-0">
+        )}
+        {/* Its own width decides whether a row's explanation has room beside the page (@3xl/page). relative: its hidden inputs
+            (sr-only) count in its own scroll, else the page scrolled too and cut the title. */}
+        <div ref={content} onPointerOver={(e) => explainRowAt(e.target)} onFocus={(e) => explainRowAt(e.target)} className="@container/page relative -mx-2 min-h-0 flex-1 overflow-y-auto px-2 pb-8 phone:mx-0 phone:flex-none phone:overflow-visible phone:px-0">
           {GROUPED.has(page) && (
             <PageOf.Provider value={page}>
-              <div data-settings-page className={`flex flex-col gap-6 ${page === 'appearance' ? '' : 'max-w-190'}`}>
-                {/* Over the folded groups at the page's foot (styles.css shows it when there is one). */}
-                <h2 data-fold-head className="hidden pt-2 text-base font-semibold" style={{ order: 999 }}>
-                  {tr('Advanced')}
-                </h2>
-                <GeneralSection />
-                <PlaybackSection />
-                <Appearance />
+              <div className="flex gap-10">
+                {/* A container again: the rows lay themselves out on the room they have left (@max-lg). */}
+                <div data-settings-page className={`@container flex min-w-0 flex-1 flex-col gap-7 ${page === 'appearance' ? '' : 'max-w-190'}`}>
+                  {/* Over the folded groups at the page's foot (styles.css shows it when there is one). */}
+                  <h2 data-fold-head className="hidden pt-2 text-base font-semibold" style={{ order: 999 }}>
+                    {tr('Advanced')}
+                  </h2>
+                  <GeneralSection />
+                  <PlaybackSection />
+                  <Appearance />
+                </div>
+                {/* What the row pointed at does, always in the same place. For the eyes: a screen reader has it in the row. */}
+                <aside aria-hidden ref={holdBox} className="sticky top-0 hidden w-72 shrink-0 self-start pt-7 @3xl/page:block" />
               </div>
             </PageOf.Provider>
           )}
@@ -143,7 +115,6 @@ export function SettingsView({ section }: { section: SettingsSection }) {
           {page === 'shortcuts' && <ShortcutsSection />}
           {page === 'about' && <AboutSection />}
         </div>
-      </div>
       </div>
     </>
   )

@@ -59,6 +59,18 @@ room; nothing removed, every feature one menu away (no fake buttons). The phone'
 - **Sidebar:** the library's Expand and Sort buttons show under the pointer or on keyboard focus (always when open
   wide, on a touch screen and on the phone); New playlist (+) stays.
 
+## Settings
+
+A space of its own on the PC (the owner, 2026-12-24; `features/settings/SettingsNav.tsx`, `SettingsView.tsx`): the
+sections stand in the sidebar's place and at its width, in three families, under a way back and the settings search; the
+right panel steps aside, as in a narrow window. Whatever a theme does with the sidebar, the sections show.
+
+- A row says its name and its control. What it does, and its preview, show once beside the page, for the row under the
+  pointer or the keyboard. No room beside (`@3xl/page`), or a phone: under each name. A screen reader reads it in the row.
+- Accounts, Sync Mode, Privacy, Shortcuts and About keep their own page: what they say is their content.
+- Back and Escape leave Settings for the page one came from, however many sections were seen. A section opens at its top.
+- While the app is arranged, its usual columns come back and the sections are chips over the page, as on the phone.
+
 ## Phone
 
 The layout under 640 px (`phone:` in `styles.css`, `usePhone()` in `shared/phone.ts`): the Android app, a narrow

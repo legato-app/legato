@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { backStep, type BackState } from './backStep'
 import { MAX_BACK, pushView, sameView, scrollKey } from './navHistory'
-import { rememberScroll, restoreScroll } from './scrollMemory'
+import { rememberScroll, restoreScroll, scrollToTop } from './scrollMemory'
 import { validBack } from './screen'
 import type { View } from './store'
 
@@ -82,6 +82,18 @@ describe('scroll memory keys', () => {
     expect(scrollKey(B)).toBe(scrollKey({ ...B }))
     expect(scrollKey(B)).not.toBe(scrollKey(C))
     expect(scrollKey({ name: 'settings', section: 'general', focus: 'x' })).toBe(scrollKey({ name: 'settings', section: 'general' }))
+  })
+})
+
+describe('another section of a page', () => {
+  it('starts at the top, whichever box had scrolled, and leaves the rest of the window alone', () => {
+    const app = { localName: 'div', scrollTop: 7, parentElement: null }
+    const main = { localName: 'main', scrollTop: 5, parentElement: app }
+    const page = { localName: 'div', scrollTop: 40, parentElement: main }
+    const content = { localName: 'div', scrollTop: 900, parentElement: page }
+    scrollToTop(content as unknown as HTMLElement)
+    expect([content, page, main, app].map((box) => box.scrollTop)).toEqual([0, 0, 5, 7])
+    expect(() => scrollToTop(null)).not.toThrow()
   })
 })
 

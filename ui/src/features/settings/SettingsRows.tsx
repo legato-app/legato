@@ -1,5 +1,6 @@
 import { ArrowCounterClockwise, CaretDown, Copy } from '@phosphor-icons/react'
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useId, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useSettings } from '../../app/settings'
 import { DEFAULTS, type Settings } from '../../shared/theme/theme'
 import { onMenu } from '../../shared/ui/ContextMenu'
@@ -9,6 +10,7 @@ import { groupDef, labelOf, type Category } from './catalog'
 import { tr } from '../../shared/i18n/i18n'
 import { phoneApp } from '../../shared/platform'
 import { DESKTOP_ONLY, PHONE_ONLY } from './desktopOnly'
+import { useExplained } from './explained'
 import { PHONE_FOLDED } from './phoneFold'
 import { usePhone } from '../../shared/phone'
 import { ROW, ROW_TEXT } from './rowStyle'
@@ -69,35 +71,58 @@ type RowProps = { label: string; sub?: string; preview?: ReactNode } & ({ toggle
 
 /**
  * label: English, the setting's id (search, data-setting); shown translated. preview = live picture of what the setting
- * changes. setting = the key it edits: "Reset" shows once it's off its default.
+ * changes. setting = the key it edits: "Reset" shows once it's off its default. On a page of groups with room beside it
+ * (@3xl/page), `sub` and `preview` show there for the row pointed at (SettingsView); a screen reader still reads them here.
  */
 export function Row({ label, sub, children, preview, setting, toggle }: RowProps) {
   const changed = useSettings((st) => !!setting && JSON.stringify(st.settings[setting]) !== JSON.stringify(DEFAULTS[setting]))
+  const beside = useContext(PageOf) !== null
+  const box = useExplained((state) => (beside && state.row === label ? state.box : null))
+  const id = useId()
   if ((phoneApp ? DESKTOP_ONLY : PHONE_ONLY).has(label) || isCutSetting(label)) return null
   return (
     <div
       data-setting={label}
+      data-row={label}
+      // Not a class: React would rewrite them all and drop SettingsView's flash.
+      data-explained={box ? '' : undefined}
+      role="group"
+      aria-labelledby={`${id}label`}
+      aria-describedby={sub ? `${id}sub` : undefined}
       onContextMenu={onMenu(() => [
         setting && { label: tr('Back to the default'), icon: <ArrowCounterClockwise size={16} />, disabled: !changed, onSelect: () => useSettings.getState().update({ [setting]: DEFAULTS[setting] }) },
         { label: tr('Copy name'), icon: <Copy size={16} />, onSelect: () => void copyText(tr(labelOf(label)), tr('Name copied')) },
       ])}
       // A narrow pane (the phone, a small window) keeps the words at least half the row: a wide control goes under them.
-      className={ROW}
+      className={`${ROW} ${beside ? 'transition-colors first:rounded-t-xl last:rounded-b-xl @3xl/page:min-h-13 @3xl/page:py-2 @3xl/page:data-explained:bg-ink/4' : ''}`}
     >
       <div className={ROW_TEXT}>
         <p className="flex items-center gap-2 text-[0.8125rem] font-medium">
-          {tr(labelOf(label))}
+          <span id={`${id}label`}>{tr(labelOf(label))}</span>
           {changed && (
             <button type="button" onClick={() => useSettings.getState().update({ [setting!]: DEFAULTS[setting!] })} title={tr('Back to the default')} className="flex items-center gap-1 rounded-full bg-raised px-2 py-px text-[0.6875rem] font-normal text-ink-2 hover:text-ink">
               <ArrowCounterClockwise size={11} /> {tr('Reset')}
             </button>
           )}
         </p>
-        {sub && <p className="text-xs text-ink-2">{sub}</p>}
+        {sub && (
+          <p id={`${id}sub`} className={`text-xs text-ink-2 ${beside ? '@3xl/page:sr-only' : ''}`}>
+            {sub}
+          </p>
+        )}
       </div>
       {/* The phone: no room for a picture, it sent the switch under the words. */}
-      {preview && <div className="contents phone:hidden">{preview}</div>}
+      {preview && <div className={`contents phone:hidden ${beside ? '@3xl/page:hidden' : ''}`}>{preview}</div>}
       {toggle ? <SettingToggle setting={setting} label={label} /> : children}
+      {box &&
+        createPortal(
+          <div className="flex flex-col gap-3">
+            {preview && <div className="grid min-h-32 place-items-center rounded-lg border border-line-soft bg-panel *:scale-140">{preview}</div>}
+            <h3 className="text-base font-semibold">{tr(labelOf(label))}</h3>
+            {sub && <p className="text-sm leading-5.5 text-ink-2">{sub}</p>}
+          </div>,
+          box,
+        )}
     </div>
   )
 }

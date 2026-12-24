@@ -73,7 +73,7 @@ export const RUN: Record<ActionId, () => void> = {
 
 // Fields where keys type text. Range inputs and checkboxes are not: they must not swallow the app's shortcuts.
 const TEXT = 'input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=color]):not([type=button]), textarea, select, [contenteditable]'
-const inText = (target: EventTarget | null) => target instanceof Element && !!target.closest(TEXT)
+export const inText = (target: EventTarget | null) => target instanceof Element && !!target.closest(TEXT)
 // Sliders keep their arrows (no modifier); menus keep theirs.
 const ownsArrows = (target: EventTarget | null) => target instanceof Element && !!target.closest('input[type=range], [role="slider"], [role="menu"], [role="menuitem"]')
 

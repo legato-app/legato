@@ -2,7 +2,7 @@ import { CaretDown, DotsThree, Gear, PuzzlePiece, Warning, WifiSlash, X } from '
 import { CaretLeft, CaretRight } from '../shared/ui/directional'
 import { lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { AddonsView, AddView, AlbumsView, AlbumView, ArtistsView, ArtistView, BlindTest, CoverScreen, HealthView, PipScreen, HistoryView, HomeView, ImportDialog, ImportScreen, Karaoke, MixesView, MixView, BooksView, NotFoundView, OnScreenKeyboard, PodcastsView, TvHome, RadioView, NowPlaying, PlaylistView, PluginColumn, preloadHome, ThemeSlot, RoomDialog, SearchView, SettingsView, ShareDialog, SmartView, SongsView, StatsView, VizScreen, Welcome } from './pages'
+import { AddonsView, AddView, AlbumsView, AlbumView, ArtistsView, ArtistView, BlindTest, CoverScreen, HealthView, PipScreen, HistoryView, HomeView, ImportDialog, ImportScreen, Karaoke, MixesView, MixView, BooksView, NotFoundView, OnScreenKeyboard, PodcastsView, TvHome, RadioView, NowPlaying, PlaylistView, PluginColumn, preloadHome, ThemeSlot, RoomDialog, SearchView, SettingsNav, SettingsView, ShareDialog, SmartView, SongsView, StatsView, VizScreen, Welcome } from './pages'
 // Up next running out: similar songs (registers itself with the player).
 import '../features/player/autoplay'
 import { appMenu, navMenu } from '../features/menusLater'
@@ -50,12 +50,12 @@ import { openLink } from '../features/share/openLink'
 import { Logo } from '../shared/ui/Logo'
 import { searchShift } from './searchShift'
 import { useSettings } from './settings'
-import { dropLayout, useNowPlayingPages, useShellLayout } from './shellLayout'
+import { dropLayout, useNowPlayingPages, useSettingsSpace, useShellLayout } from './shellLayout'
 import { useArrangeDraft } from './arrangeDraft'
 import { ArrangePart } from './ArrangePart'
 import { LayoutBoundary } from './LayoutBoundary'
 import { useCodeClasses } from './themeCodeOutput'
-import { arrangeParts, DEFAULT_LAYOUT, layoutRegions, PART_GROUPS, pluginOf, slotOf, type PartsChoice, type Surface } from '../shared/theme/layout'
+import { arrangeParts, DEFAULT_LAYOUT, layoutRegions, PART_GROUPS, pluginOf, settingsColumns, slotOf, type PartsChoice, type Surface } from '../shared/theme/layout'
 import { restoreScreen, startClosingPlayerOnNavigate, startScreenSaving } from './screen'
 import { comeback } from './comeback'
 import { startShortcuts } from './shortcuts'
@@ -373,6 +373,8 @@ export function App() {
   const arranging = useArrangeDraft((state) => !!state.draft)
   const nowPlayingPages = useNowPlayingPages(placement.pages)
   const shell = layoutRegions(placement, full)
+  const inSettings = useSettingsSpace()
+  const columns = inSettings ? settingsColumns(shell.regions) : shell.regions
   // Open wide, the library stands in for the page: only with a sidebar to hold it.
   const sidebarShown = shell.regions.left.includes('sidebar') || shell.regions.right.includes('sidebar')
   // A part that throws under a theme's layout drops it (LayoutBoundary).
@@ -390,6 +392,14 @@ export function App() {
   // The columns keep off the window's edge when no bar is under them.
   const nothingUnder = !shell.regions.bottom.some((surface) => surface !== 'playerBar' || !shell.playerBarHidden)
   const column = (surface: Surface, side: 'left' | 'right') => {
+    if (surface === 'sidebar' && inSettings) {
+      return part(
+        surface,
+        <PageBoundary>
+          <SettingsNav fixedWidth={placement.sizes.sidebar} />
+        </PageBoundary>,
+      )
+    }
     if (surface === 'sidebar') return part(surface, <Sidebar side={side} fixedWidth={placement.sizes.sidebar} choice={placement.parts.sidebar} />)
     const plugin = pluginOf(surface)
     if (plugin) {
@@ -418,9 +428,9 @@ export function App() {
     <div className="flex h-full flex-col bg-recess transition-colors duration-700" style={appTint}>
       {shell.regions.top.map(bar)}
       <div className={`flex min-h-0 flex-1 gap-2 px-2 phone:px-0 ${nothingUnder ? 'pb-2' : ''}`} style={{ order: shell.order?.main }}>
-        {shell.regions.left.map((surface) => column(surface, 'left'))}
+        {columns.left.map((surface) => column(surface, 'left'))}
         {/* Your library open wide takes the page's place (kept, hidden: it comes back as it was). */}
-        <main className={`flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg bg-bg phone:rounded-none ${libraryWide && sidebarShown ? 'hidden' : ''}`}>
+        <main className={`flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg bg-bg phone:rounded-none ${libraryWide && sidebarShown && !inSettings ? 'hidden' : ''}`}>
           <Alerts />
           {/* New page: a short rise (styles.css .page-in), not when only its details change. Its padding is what a
               page band undoes to reach the pane's edges (PageHeader). */}
@@ -459,7 +469,7 @@ export function App() {
             )}
           </div>
         </main>
-        {shell.regions.right.map((surface) => column(surface, 'right'))}
+        {columns.right.map((surface) => column(surface, 'right'))}
       </div>
       {shell.regions.bottom.map(bar)}
       {/* Here whatever the layout (a moved video frame reloads): shown above by its flex order. */}
