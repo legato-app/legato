@@ -4,6 +4,7 @@ import { useStore } from '../../app/store'
 import { remoteArt } from '../../shared/art'
 import { formatDuration } from '../../shared/format'
 import { tr, trn } from '../../shared/i18n/i18n'
+import { RoundButton } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { onMenu } from '../../shared/ui/ContextMenu'
@@ -40,9 +41,9 @@ export function BooksView() {
               return (
                 <li key={b.id} onContextMenu={onMenu(() => trackMenu(b, { list: books, index: i }))} className="flex items-center gap-3 border-t border-line-soft py-2.5">
                   <Cover title={b.title} art={b.art ? [remoteArt(b.art)] : []} size={48} className="rounded-lg!" />
-                  <button type="button" aria-label={tr('Play {title}', { title: b.title })} onClick={() => usePlayer.getState().playTracks(books, i)} className="grid size-9 shrink-0 place-items-center rounded-full bg-raised text-ink hover:brightness-110">
+                  <RoundButton label={tr('Play {title}', { title: b.title })} kind="soft" onClick={() => usePlayer.getState().playTracks(books, i)}>
                     <Play weight="fill" size={16} />
-                  </button>
+                  </RoundButton>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{b.title}</span>
                     <span className="block truncate text-xs text-ink-2">{[b.artist, formatDuration(b.durationMs)].filter(Boolean).join(' · ')}</span>

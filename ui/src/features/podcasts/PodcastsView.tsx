@@ -5,6 +5,7 @@ import { remoteArt } from '../../shared/art'
 import { formatDuration } from '../../shared/format'
 import { tr, trn } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
+import { RoundButton } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { usePlayer } from '../player/store'
@@ -66,9 +67,9 @@ export function PodcastsView() {
               <Button variant="ghost" onClick={() => setShow(null)}>
                 {tr('Back')}
               </Button>
-              <button type="button" aria-pressed={mine} aria-label={mine ? tr('Forget this podcast') : tr('Keep this podcast')} onClick={() => void api.podcastKeep(show, !mine).then(setKept, notifyError)} className="grid size-8 place-items-center rounded-full text-ink-2 hover:text-ink">
+              <RoundButton label={mine ? tr('Forget this podcast') : tr('Keep this podcast')} kind="plain" size="sm" aria-pressed={mine} onClick={() => void api.podcastKeep(show, !mine).then(setKept, notifyError)}>
                 <Heart weight={mine ? 'fill' : 'regular'} size={18} />
-              </button>
+              </RoundButton>
               <Button variant="ghost" disabled={busy} onClick={() => open(show.url)}>
                 {tr('Refresh')}
               </Button>
@@ -78,18 +79,17 @@ export function PodcastsView() {
             <ul className="flex flex-col">
               {show.episodes.map((e) => (
                 <li key={e.id} className="flex items-center gap-3 border-t border-line-soft py-2.5">
-                  <button
-                    type="button"
-                    aria-label={tr('Play {title}', { title: e.title })}
+                  <RoundButton
+                    label={tr('Play {title}', { title: e.title })}
+                    kind="soft"
                     onClick={() => {
                       const q = episodeQueue(show, e)
                       if (!marks.played.includes(e.id)) change(toggle(marks, e.id))
                       usePlayer.getState().playTracks(q.tracks, q.index)
                     }}
-                    className="grid size-9 shrink-0 place-items-center rounded-full bg-raised text-ink hover:brightness-110"
                   >
                     <Play weight="fill" size={16} />
-                  </button>
+                  </RoundButton>
                   <span className={`min-w-0 flex-1 ${marks.played.includes(e.id) ? 'opacity-60' : ''}`}>
                     <span className="block truncate font-medium">{news.includes(e.id) ? `${tr('New')} · ` : ''}{e.title}</span>
                     <span className="block truncate text-xs text-ink-2">{[e.published.slice(0, 16), e.durationMs ? formatDuration(e.durationMs) : ''].filter(Boolean).join(' · ')}</span>

@@ -6,6 +6,7 @@ import { tr, trn } from '../../shared/i18n/i18n'
 import { isLocalNetworkRefused } from '../../shared/localNetwork'
 import { phoneApp } from '../../shared/platform'
 import { Button } from '../../shared/ui/Button'
+import { RoundButton } from '../../shared/ui/controls'
 import { Dialog } from '../../shared/ui/Dialog'
 import { qrPath } from '../share/qr'
 import { scanWebcam } from '../share/webcam'
@@ -27,9 +28,9 @@ function Reactions() {
       {/* Over the dialog too: the cover's own floats sit under its backdrop. */}
       <RoomFloats />
       {REACTIONS.map(([r, e]) => (
-        <button key={r} type="button" title={reactionName(r)} aria-label={reactionName(r)} onClick={() => react(r)} className="grid size-10 place-items-center rounded-full border border-line text-lg transition hover:bg-raised active:scale-90">
+        <RoundButton key={r} label={reactionName(r)} onClick={() => react(r)} className="text-lg active:scale-90">
           {e}
-        </button>
+        </RoundButton>
       ))}
     </div>
   )
@@ -222,15 +223,15 @@ function Off() {
   return (
     <div className="flex flex-col gap-5">
       <p className="text-xs text-ink-2">{phoneApp ? tr('Friends on the same Wi-Fi follow what plays here, each from their own source. No sound is sent, no server: the local network only.') : tr('Friends follow what plays here, each from their own source: on the same Wi-Fi, or over the internet with an invite link. No sound is sent.')}</p>
-      <Button variant="accent" className="w-fit" onClick={() => void startRoom()}>
+      <Button className="w-fit" onClick={() => void startRoom()}>
         <UsersThree size={16} /> {tr('Start a room')}
       </Button>
       <div className="flex flex-col gap-3 border-t border-line pt-4">
         <div className="flex items-center justify-between gap-2">
           <span className="kicker">{tr('Join a room')}</span>
-          <button type="button" onClick={look} disabled={rooms === null} title={tr('Look again')} aria-label={tr('Look again')} className="grid size-8 place-items-center rounded-full text-ink-2 transition hover:bg-raised hover:text-ink disabled:opacity-40">
+          <RoundButton label={tr('Look again')} kind="plain" size="sm" onClick={look} disabled={rooms === null}>
             <ArrowClockwise size={15} className={rooms === null ? 'animate-spin motion-reduce:animate-none' : ''} />
-          </button>
+          </RoundButton>
         </div>
         {rooms === null ? (
           <p className="text-xs text-ink-2">{tr('Looking for rooms on this network…')}</p>

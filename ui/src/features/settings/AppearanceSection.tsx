@@ -93,9 +93,9 @@ export function Appearance() {
       <Group title={msg('Accent color')} hint={s.accent === 'system' && !phoneApp && offered('systemAccent') ? tr('from Windows') : s.accent === 'cover' ? tr('from the cover') : s.accent && s.accent !== 'system' ? s.accent : tr('from theme')}>
         <div className="flex flex-wrap items-center gap-2">
           {([['system', 'Windows'], [null, msg('Theme')], ['cover', msg('Cover')]] as const).filter(([value]) => value !== 'system' || (!phoneApp && offered('systemAccent'))).map(([value, label]) => (
-            <button key={label} onClick={() => update({ accent: value })} aria-pressed={s.accent === value} className={`rounded-full px-3 py-1.5 text-xs font-medium ${s.accent === value ? 'bg-ink text-bg' : 'border border-line'}`}>
+            <Button key={label} variant={s.accent === value ? 'primary' : 'ghost'} onClick={() => update({ accent: value })} aria-pressed={s.accent === value} className="px-3! py-1! text-xs">
               {tr(label)}
-            </button>
+            </Button>
           ))}
           {ACCENTS.map((c) => (
             <button key={c} aria-label={tr('Accent {color}', { color: c })} aria-pressed={s.accent === c} onClick={() => update({ accent: c })} className={`grid size-8.5 place-items-center rounded-full ${s.accent === c ? 'border-2 border-ink' : ''}`}>
@@ -281,9 +281,9 @@ export function Appearance() {
           {COLUMNS.map((c) => {
             const on = s.columns.includes(c)
             return (
-              <button key={c} aria-pressed={on} onClick={() => update({ columns: col(c) })} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ${on ? 'bg-ink text-bg' : 'border border-line text-ink-2'}`}>
-                {on ? <Check size={11} /> : <Plus size={11} />} {tr(labels[c])}
-              </button>
+              <Button key={c} variant={on ? 'primary' : 'ghost'} aria-pressed={on} onClick={() => update({ columns: col(c) })} className="px-3! py-1! text-xs">
+                {on ? <Check size={12} /> : <Plus size={12} />} {tr(labels[c])}
+              </Button>
             )
           })}
         </div>
