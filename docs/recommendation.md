@@ -84,9 +84,10 @@ The profile is rebuilt at start and every 20 plays, kept in memory, never writte
    x the same for its artist + a radio row 0.9 / (1 + 0.04 x its place). Multiplied, not added: a favourite that fits nothing
    stays near the floor, so it never pushes out what fits (it still fills in when nothing else is left). The long profile is
    part of the preference, not of the fit. Standardised to z-scores so the weights below do not depend on the library's size.
-3. Exploration dose by variety: Alike 10 %, Balanced 20 %, Adventurous 35 % of the slots go to explore picks: songs with
-   middle fit (same genre or decade, another artist) and few plays, or never played; picked by weighted sampling,
-   not the top. Hard floor: never 0, whatever the setting.
+3. Exploration dose by variety: Alike 10 %, Balanced 20 %, Adventurous 35 % of the slots go to explore picks: a
+   radio's songs the library lacks, by an artist it lacks first; no radio (offline, a refusal): library songs with middle fit
+   and few plays. Untagged libraries have no "same genre", so their middle is any style: that is why a radio's songs come
+   first (2026-12-24). Picked by weighted sampling, not the top. Hard floor: never 0, whatever the setting.
 4. Diversity re-rank (greedy MMR, lambda 0.7): next pick = score - 0.3 x its similarity to the last 4 chosen. Caps: the same
    artist at most 2 in any 10 picks (3 for a mix from a song, whose seed artist gets 4), never twice in a row while another
    artist is left, same album at most 2 in 10.
