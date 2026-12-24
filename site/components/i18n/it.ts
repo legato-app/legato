@@ -2,16 +2,19 @@ import { PLUGINS_GUIDE, type Copy } from '../content'
 
 export const it: Copy = {
   lang: 'it',
-  title: 'Legato',
+  title: 'Legato: YouTube, i tuoi server e i tuoi file in un unico lettore musicale',
   skip: 'Vai al contenuto',
   nav: { fixes: 'Cosa risolve', why: 'Perché Legato', features: 'Funzioni', privacy: 'Privacy', next: 'In arrivo', faq: 'Domande', docs: 'Documentazione', download: 'Scarica', top: 'Legato, inizio pagina', sections: 'Sezioni', language: 'Lingua' },
   hero: {
     lines: ['TUTTO', 'in uno.'],
     criteria: ['Nessun server nostro', 'Multipiattaforma', 'Interfaccia moderna', 'Codice disponibile'],
-    lead: 'YouTube, i tuoi server musicali e i tuoi file suonano in un unico lettore; Spotify porta le tue playlist. Sul telefono, sul desktop e sul portatile.',
+    lead: 'Un lettore musicale gratuito per YouTube, i tuoi server musicali e i tuoi file. Spotify porta le tue playlist. Su Windows, Linux e Android.',
     download: 'Scarica per Windows',
+    linux: 'Scarica per Linux',
+    all: 'Vedi i download',
     free: 'Gratis · Windows 10 e 11',
     android: 'Beta per Android',
+    mac: 'Ancora nessuna versione per Mac',
   },
   story: {
     frame: 'L’interfaccia di Legato',
@@ -26,7 +29,7 @@ export const it: Copy = {
     phone: 'Quel telefono è la vera interfaccia, con brani inventati e senza suono.',
   },
   chapters: [
-    { title: 'Una sola libreria', text: 'Lo stesso brano su più servizi è un’unica traccia, ovunque tu l’abbia salvato. Sfogliala per artista e album in due riquadri, come in MusicBee.', alt: 'La pagina Brani di Legato: le tue playlist a sinistra, un’unica lista di brani da ogni fonte, Prossimi a destra.' },
+    { title: 'Una sola libreria', text: 'Lo stesso brano su più servizi è un’unica traccia, ovunque tu l’abbia salvato. Sfogliala per artista e album in due riquadri.', alt: 'La pagina Brani di Legato: le tue playlist a sinistra, un’unica lista di brani da ogni fonte, Prossimi a destra.' },
     { title: 'Le tue liste di Spotify arrivano', text: 'I brani arrivano uno alla volta, ogni lista contata. Poi ognuno viene cercato su YouTube, e quelli senza corrispondenza restano da parte per dopo.', alt: 'La schermata di importazione: copertine che arrivano una alla volta, la lista in lettura e i brani rimasti.' },
     { title: 'Una sola ricerca', text: 'La tua libreria, YouTube Music, YouTube e Apple Music in un solo posto, prima il risultato più vicino, un errore di battitura perdonato. Ctrl+K trova anche le pagine, le azioni e le impostazioni dell’app.', alt: 'Risultati di ricerca per una parola: un risultato principale, brani e video, ognuno con la sua provenienza.' },
     { title: 'Una sola coda', text: 'Tutte le fonti in una lista, con una dissolvenza che lascia interi gli album e una riproduzione casuale che distribuisce gli artisti. Ciò che aggiungi suona subito dopo, in un blocco tutto suo, e torna dopo un riavvio.', alt: 'In riproduzione: una grande copertina, il brano, il suo testo e quello che suona dopo.' },
@@ -67,7 +70,7 @@ export const it: Copy = {
     intro: 'Il resto, una riga ciascuno.',
     items: [
       { title: 'Playlist', text: 'Importale da un servizio, da un file (M3U, XSPF, CSV) o da iTunes e MusicBee; creale, fissale, ordinale in cartelle, salvale come file, esportale su YouTube Music, condividile con un link o un codice QR. Le playlist intelligenti si riempiono da sole con i tuoi ascolti e le valutazioni a stelle.' },
-      { title: 'Mix, radio e un Auto-DJ', text: 'Mix giornalieri, mix per quest’ora del giorno e questo giorno della settimana, radio infinite da un brano, un album, un artista o una playlist, e un Auto-DJ che tiene in riproduzione la tua libreria secondo le tue regole. Tutto fatto sul tuo PC, con statistiche da ciò che ascolti, un riepilogo del tuo anno o del tuo mese da condividere come immagini, e lo scrobbling su Last.fm o ListenBrainz se lo vuoi.' },
+      { title: 'Mix, radio e un Auto-DJ', text: 'Mix giornalieri, mix per quest’ora del giorno e questo giorno della settimana, radio infinite da un brano, un album, un artista o una playlist, e un Auto-DJ che tiene in riproduzione la tua libreria secondo le tue regole. Una radio suona ciò che YouTube Music suggerisce a partire dal brano, con o senza accesso, e brani della tua libreria quando non c’è risposta. I mix sono composti sul tuo PC, con statistiche da ciò che ascolti, un riepilogo del tuo anno o del tuo mese da condividere come immagini, e lo scrobbling su Last.fm o ListenBrainz se lo vuoi.' },
       { title: 'I tuoi file', text: 'Riproduzione senza pause, allo stesso volume dei brani in streaming (i loro tag ReplayGain, o misurato), e i loro tag da modificare, un album intero alla volta: artista, album, genere, anno, numeri di traccia, copertina. I loro testi vengono prima: modificali, o sincronizza quelli semplici battendo il tempo. Il tuo server musicale (Jellyfin, Plex, Navidrome o un altro Subsonic) suona nello stesso lettore.' },
       { title: 'Sincronizzazione e stanze d’ascolto', text: 'La tua libreria su tutti i tuoi PC, attraverso una cartella OneDrive o la tua rete. Apri una stanza e gli amici sulla stessa Wi-Fi seguono ciò che suona, ognuno dalla propria fonte, con reazioni.' },
       { title: 'Componenti aggiuntivi e plugin', text: 'I plugin di altri chiedono ciò di cui hanno bisogno prima di poter fare qualsiasi cosa.' },
@@ -113,7 +116,7 @@ export const it: Copy = {
     ],
     lite: 'Scarica Legato Lite',
     liteAbout: 'Per PC poco potenti: l’essenziale di Legato, senza Live Editor, visualizzatore, dissolvenza incrociata, riconoscimento dei brani, plugin, stanze d’ascolto, telecomando dal telefono, overlay per lo streaming, Discord, modalità salotto, karaoke, blind test, podcast e audiolibri. Si installa accanto a Legato, con la sua libreria.',
-    linuxAbout: 'Linux, nuovo e poco provato (Ubuntu 22.04, Debian 12, Fedora 37 o successive, e altre altrettanto recenti; quelle più vecchie usano il .flatpak, che scarica il suo runtime GNOME da Flathub): un’AppImage si aggiorna da sola, gli altri ti dicono quando scaricare la versione successiva.',
+    linuxAbout: 'Nuovo e poco provato. Un’AppImage si aggiorna da sola, gli altri ti dicono quando scaricare la versione successiva. Le distribuzioni più vecchie usano il .flatpak. [Quale file, e il comando per installarlo].',
   },
   next: {
     title: 'In arrivo',
@@ -122,7 +125,7 @@ export const it: Copy = {
     rows: [
       ['La tua musica', 'Il tuo server nella ricerca.'],
       ['Ascolto più intelligente', 'I tuoi brani analizzati sul tuo PC (tempo, energia, tonalità) per radio e dissolvenze che si adattano, un percorso da un artista all’altro.'],
-      ['Per casa', 'Chromecast, e ascoltare insieme via internet.'],
+      ['Per casa', 'Chromecast.'],
       ['Mac', 'Una versione per macOS, sullo stesso nucleo in Rust.'],
     ],
   },
@@ -133,10 +136,10 @@ export const it: Copy = {
       { q: 'È gratis?', a: 'Sì. Il codice è su GitHub, a sorgente disponibile: gratis da usare, non open source. Issue e pull request sono benvenute.' },
       { q: 'Mi serve un account?', a: 'Non uno nostro. Accedi ai servizi che già usi, sulle loro pagine.' },
       { q: 'Scarica musica?', a: 'No. La musica suona nel lettore di ogni servizio o dai tuoi file. Nessun audio di una piattaforma viene scaricato, registrato o estratto; solo il Rilevatore musicale ascolta, quando glielo chiedi.' },
-      { q: 'Serve Spotify Premium?', a: 'Per ascoltare no: Legato legge soltanto le tue playlist di Spotify, e i loro brani suonano da YouTube quando l’app li trova lì. Incolla il link di una playlist pubblica, oppure usa Collega Spotify in Aggiungi musica per le tue liste private e i Brani che ti piacciono (leggi prima cosa dice: le regole di Spotify lo vietano).' },
-      { q: 'Mac o Linux?', a: 'Windows 10 e 11. Una versione Linux (x86_64 e ARM64) è nuova e poco provata: i suoi file compaiono accanto al pulsante Windows quando l’ultima versione Stable li contiene. Mac: non ancora.' },
-      { q: 'C’è una versione per Android?', a: 'Una beta, sì: un APK al link di download accanto al pulsante di Windows (Android 8 o successivo, 64 bit). Apri il file sul telefono e consenti le installazioni dal browser quando Android lo chiede; non è in nessuno store: l’app ti propone da sola ogni nuova versione (tocca Aggiorna, poi conferma nel programma di installazione di Android; la prima volta Android ti chiede di consentire a Legato di installare app). Parla con gli stessi posti dell’app per Windows, tiene i suoi dati sul telefono e si sincronizza con i tuoi PC via Wi-Fi da Impostazioni › Sincronizzazione. iPhone: non ancora.' },
-      { q: 'Come passo a un nuovo PC?', a: 'La Sincronizzazione tiene uguali più PC. Per un trasloco una tantum: Impostazioni › Generali › Fai un backup della libreria, poi Ripristina un backup sul nuovo PC, e accedi di nuovo ai tuoi account.' },
+      { q: 'Serve Spotify Premium?', a: 'Per ascoltare no: Legato legge soltanto le tue playlist di Spotify, e i loro brani suonano da YouTube quando l’app li trova lì. Incolla il link di una playlist pubblica, oppure usa Collega Spotify in Aggiungi musica per le tue liste private e i Brani che ti piacciono (accedi sulla pagina di Spotify).' },
+      { q: 'Mac o Linux?', a: 'Windows 10 e 11, e Linux (x86_64 e ARM64), nuovo e poco provato: tutti i file sono in [Per iniziare]. Mac: non ancora.', href: '#start' },
+      { q: 'C’è una versione per Android?', a: 'Una beta, sì: un APK in [Per iniziare] (Android 8 o successivo, 64 bit). Apri il file sul telefono e consenti le installazioni dal browser quando Android lo chiede; non è in nessuno store: l’app ti propone da sola ogni nuova versione (tocca Aggiorna, poi conferma nel programma di installazione di Android; la prima volta Android ti chiede di consentire a Legato di installare app). Parla con gli stessi posti dell’app per Windows, tiene i suoi dati sul telefono e si sincronizza con i tuoi PC via Wi-Fi da Impostazioni › Sincronizzazione. iPhone: non ancora.', href: '#start' },
+      { q: 'Come passo a un nuovo PC?', a: 'La Sincronizzazione tiene uguali più PC. Per un trasloco una tantum: Impostazioni › Libreria e spazio › Fai un backup della libreria, poi Ripristina un backup sul nuovo PC, e accedi di nuovo ai tuoi account.' },
       { q: 'Come funzionano gli aggiornamenti?', a: 'L’app controlla GitHub all’avvio e installa una nuova versione tra due brani, o mentre non suona niente. Ricevi le versioni provate prima (Stabile); Impostazioni › Generali ha un canale Beta che porta ogni modifica per primo, e può rompersi. Su Android, l’app segue Beta e scarica una nuova versione solo quando tocchi Aggiorna.' },
       { q: 'Posso scrivere un plugin?', a: 'Sì: una cartella con un manifest e uno script, che chiede i suoi permessi quando qualcuno lo installa. La guida: [Docs › Plugins].', href: PLUGINS_GUIDE },
       { q: 'Windows mi avvisa sul programma di installazione: è sicuro?', a: 'Il programma di installazione non è firmato con un certificato di firma del codice di Windows, quindi SmartScreen può avvisare la prima volta: Ulteriori informazioni › Esegui comunque. Gli aggiornamenti sono firmati e l’app li controlla prima di installarli.' },

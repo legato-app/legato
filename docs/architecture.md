@@ -187,17 +187,17 @@ takes a version newer than the installed one, so Beta → Stable never downgrade
 running at that moment looks again when it ends. `promote.yml` / `scripts/promote.mjs` turn a beta into Stable
 (CONTRIBUTING › Releasing).
 
-The phone (`src-tauri/src/mobile/update.rs`: Android has no Tauri updater) gives the same status and commands. Only
-Betas carry an APK (`release.yml`), so it follows Beta: `music_connectors::apk` reads Beta's `latest.json` 5 s after the
-UI says ready and every 6 hours (release builds), and a version counts once its `Legato_<version>_android-arm64.apk`
-answers. It is only announced (a toast with Update, Settings › About): the APK downloads on the user's tap (mobile
-data) into the cache's `updates/` folder (behind other apps too: `UpdateService.kt`, a data sync foreground service
-while it comes, its notification "12.3 MB / 45.6 MB" with a progress bar, then one with the bar full that opens Legato),
-then goes to Android's installer (`ApkInstall.kt` over JNI, through the
-FileProvider), which asks the user; cancelled there, it stays ready. The first time, Android's "Install unknown apps"
-page comes first and the installer opens as Legato comes back; an APK ready while Legato is off screen waits for its
-return (Android opens nothing for an app in the background). Android refuses an APK not signed with the installed
-app's key. The pending record (setting `update`) makes the new version's first launch resume as it was, like the PC's.
+The phone (`src-tauri/src/mobile/update.rs`: Android has no Tauri updater) gives the same status and commands. It
+always follows Beta: `music_connectors::apk` reads Beta's `latest.json` 5 s after the UI says ready and every
+6 hours (release builds), and a version counts once its `Legato_<version>_android-arm64.apk` answers. It is only
+announced (a toast with Update, Settings › About): the APK downloads on the user's tap (mobile data) into the cache's
+`updates/` folder (behind other apps too: `UpdateService.kt`, a data sync foreground service while it comes, its
+notification "12.3 MB / 45.6 MB" with a progress bar, then one with the bar full that opens Legato), then goes to
+Android's installer (`ApkInstall.kt` over JNI, through the FileProvider), which asks the user; cancelled there, it stays
+ready. The first time, Android's "Install unknown apps" page comes first and the installer opens as Legato comes back;
+an APK ready while Legato is off screen waits for its return (Android opens nothing for an app in the background).
+Android refuses an APK not signed with the installed app's key. The pending record (setting `update`) makes the new
+version's first launch resume as it was, like the PC's.
 
 ## Diagnostics
 
@@ -236,20 +236,20 @@ the tray menu is the only exit. Measured: WebView2 working set 867 MB shown → 
 
 ## Add-ons
 
-Third-party plugins: local folders the user installs after approving their permissions, each in its own
-QuickJS runtime (`crates/plugins`, `src-tauri/src/plugins.rs`, `features/plugins/`, [plugins.md](plugins.md)).
-A theme's own code is to run there too, as a kind of its own with its own table of methods
-(`crates/plugins/src/theme.rs`, `perms::THEME_METHODS`); nothing starts one yet.
+Third-party plugins: local folders the user installs after approving their permissions, each in its own QuickJS runtime
+(`crates/plugins`, `src-tauri/src/plugins.rs`, `features/plugins/`, [plugins.md](plugins.md)). A theme's own code runs
+there too, as a kind of its own with its own table of methods (`crates/plugins/src/theme.rs`, `perms::THEME_METHODS`),
+started by `src-tauri/src/theme_code.rs` once the user allowed it ([themes.md](themes.md)).
 
 Discord Rich Presence is one, bundled (`examples/plugins/discord-presence`): its `discord.set` talks to the local Discord
 app over its IPC pipe (`crates/connectors/src/discord.rs`), from a dedicated thread in `src-tauri/src/discord.rs`.
 
 ## Listening rooms
 
-One device leads, friends on the same network follow, each playing the song from their own source: no sound is sent.
-Rules in `music_core::rooms`, the wire in `music_connectors::rooms`, the shell in `src-tauri/src/rooms.rs`, the
-interface in `ui/src/features/rooms/` (`roomFollow.ts` decides what a listener's player does). Details:
-[rooms.md](rooms.md).
+One device leads, friends follow, each playing the song from their own source: no sound is sent. On one network, or over
+the internet between PCs (never tried across two networks). Rules in `music_core::rooms`, the wire in
+`music_connectors::rooms`, the shell in `src-tauri/src/rooms.rs`, the interface in `ui/src/features/rooms/`
+(`roomFollow.ts` decides what a listener's player does). Details: [rooms.md](rooms.md).
 
 ## Testing
 

@@ -28,6 +28,7 @@ import { neverArtistItem, trackMenu, tracksMenu } from '../menus'
 import { KeepButton, keepItem, KeptMark, KeptProgress } from '../offline/KeepOffline'
 import { toggleLike, useLikedIds } from '../player/like'
 import { startRadioFrom } from '../player/radio'
+import { inFull, playWhenReady } from '../player/playWhenReady'
 import { canPlay, remoteTrack, usePlayer } from '../player/store'
 import { AddToPlaylist } from './AddToPlaylist'
 import { ArtistAbout } from './ArtistAbout'
@@ -168,7 +169,7 @@ function SongRow({ list, i, cover, extra, sub, number }: { list: LibraryTrack[];
 /** A song of the album you don't have: dimmed, plays its full version (found on YouTube), one click adds it. */
 function MissingRow({ track, number }: { track: Track; number: number }) {
   const [busy, setBusy] = useState(false)
-  const play = async () => usePlayer.getState().playTracks([remoteTrack(await api.resolveTrack(track).catch(() => track))], 0)
+  const play = () => playWhenReady(inFull(track).then((song) => [song]))
   const add = async () => {
     setBusy(true)
     try {
@@ -376,7 +377,8 @@ export function ArtistView({ artist }: { artist: string }) {
     setEverySong(null)
     api.ytmList(list).then(
       (t) => setEverySong(t.map(remoteTrack)),
-      (e) => (waitFailed('artistSongs'), notifyError(e), setAll(null)),
+      // Your own songs opened since: they stay.
+      (e) => (waitFailed('artistSongs'), notifyError(e), setAll((shown) => (shown === 'youtube' ? null : shown))),
     )
   }
   // The same picture as the round one beside the name on the big title; else the first song's cover, or YouTube Music's own.

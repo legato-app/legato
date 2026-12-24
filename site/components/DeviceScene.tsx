@@ -21,12 +21,23 @@ export const frameOf = (device: Device, move: number) => Math.min(SCREENS[device
  * corners, top left first, clockwise. The live interface is laid on them all the way in (Story.tsx).
  */
 export function cornersAt(device: Device, frame: number, w: number, h: number): Point[] {
+  return onStage(device, SCREENS[device][frame], w, h)
+}
+
+/** Points of a frame (x, y, x, y… as shares of it), in px of the stage the film covers. */
+function onStage(device: Device, shares: number[], w: number, h: number): Point[] {
   const size = FRAME[device]
   const k = Math.max(w / size.w, h / size.h)
   const [left, top] = [(w - size.w * k) / 2, (h - size.h * k) / 2]
-  const at = SCREENS[device][frame]
-  return [0, 2, 4, 6].map((n) => [left + at[n] * size.w * k, top + at[n + 1] * size.h * k])
+  return [0, 2, 4, 6].map((n) => [left + shares[n] * size.w * k, top + shares[n + 1] * size.h * k])
 }
+
+/** From the top of the record, over the monitor, to the laptop's foot, in the wide view both PC films open on
+ *  (read off the poster). */
+const WIDE_VIEW = [0.14, 0.41, 0.88, 0.41, 0.88, 0.94, 0.14, 0.94]
+
+/** What the hero's text must leave clear in the first frame: the phone's screen, or a PC's three devices (heroFit.ts). */
+export const devicesAtRest = (device: Device, w: number, h: number): Point[] => (device === 'phone' ? cornersAt(device, 0, w, h) : onStage(device, WIDE_VIEW, w, h))
 
 /** Where the screen lands as the move ends: its centre and size, square on. */
 export function screenOn(device: Device, w: number, h: number) {
@@ -56,11 +67,11 @@ export function useVisitor() {
   return { device, dark }
 }
 
-/** The wide view the move starts from: all that reduced motion shows (in the hero's flow). */
+/** The wide view the move starts from: all that reduced motion shows (in the hero's flow), less its empty top, where the pinned hero has its text. */
 export function DeviceStill() {
   const root = rootOf(useCopy().lang)
   const { dark } = useVisitor()
-  return <img src={`${root}landing/monitor-${dark ? 'dark' : 'light'}.webp`} alt="" width={1600} height={900} className="h-auto w-full max-w-[1100px]" />
+  return <img src={`${root}landing/monitor-${dark ? 'dark' : 'light'}.webp`} alt="" width={1600} height={900} className="aspect-[16/7] h-auto w-full max-w-[1100px] object-cover object-bottom" />
 }
 
 /**
