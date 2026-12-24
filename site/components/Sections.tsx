@@ -14,7 +14,7 @@ import { group, inView, item, Reveal } from './motion'
 const ICONS: Record<IconName, typeof Playlist> = { Playlist, Sparkle, FolderSimple, Devices, PuzzlePiece, Translate }
 
 const h2 = 'text-[clamp(30px,3.4vw,46px)] leading-[1.05] font-black tracking-[-0.025em] text-balance'
-const section = 'mx-auto max-w-[1440px] px-(--pad) py-[clamp(48px,6.5vw,96px)]'
+const section = 'mx-auto max-w-[1440px] px-(--pad) py-[clamp(32px,4.4vw,64px)]'
 /** A surface of the page: the app's raised panels, a hairline, soft corners. */
 export const card = 'rounded-2xl border border-line-soft bg-panel'
 
@@ -37,7 +37,7 @@ function Eyebrow({ children }: { children: ReactNode }) {
 /** Title above, a line under it. */
 function Head({ eyebrow, title, intro, wide = false }: { eyebrow?: string; title: string; intro: ReactNode; wide?: boolean }) {
   return (
-    <Reveal className={`mb-[clamp(32px,4vw,56px)] ${wide ? 'grid items-end gap-x-16 gap-y-4 min-[901px]:grid-cols-2' : 'max-w-[760px]'}`}>
+    <Reveal className={`mb-[clamp(24px,3vw,40px)] ${wide ? 'grid items-end gap-x-16 gap-y-4 min-[901px]:grid-cols-2' : 'max-w-[760px]'}`}>
       <div>
         {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
         <h2 className={h2}>{title}</h2>
@@ -181,7 +181,7 @@ export function Sources() {
 function Fold({ title, group: name, children }: { title: ReactNode; group?: string; children: ReactNode }) {
   return (
     <details name={name} className="fold group border-b border-line">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-medium [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-3 font-medium [&::-webkit-details-marker]:hidden">
         {title}
         <Plus aria-hidden size={16} className="shrink-0 text-ink-2 transition-transform duration-200 group-open:rotate-45 motion-reduce:transition-none" />
       </summary>
@@ -207,9 +207,9 @@ export function Privacy({ rows, english }: { rows: [string, string][]; english?:
           )
         })}
       </motion.ul>
-      <Reveal className="mt-[clamp(40px,5vw,72px)]">
+      <Reveal className="mt-[clamp(28px,3.4vw,48px)]">
         {english && <p className="mb-5 text-sm text-ink-2">{english}</p>}
-        <div className="grid grid-cols-1 gap-x-8 border-t border-line lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-8 border-t border-line lg:grid-cols-2 xl:grid-cols-3">
           {rows.slice(3).map(([what, text]) => (
             <Fold key={what} title={what}>
               <p className="pb-5 text-sm leading-relaxed text-ink-2">{text}</p>
