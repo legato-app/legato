@@ -25,7 +25,7 @@ describe('an end said twice', () => {
   })
 
   it('counts once while the next song is looked up', async () => {
-    let answer = (_: boolean) => {}
+    let answer: (found: boolean) => void = () => {}
     vi.spyOn(api, 'findNow').mockReturnValue(new Promise((resolve) => (answer = resolve)))
     p().playTracks([song(201), { ...song(202), ids: { apple: '202' } }, song(203)], 0)
     plays()
