@@ -30,3 +30,16 @@ describe('Shuffle on, then off', () => {
     expect(usePlayer.getState().order).toEqual([0, 2, 3])
   })
 })
+
+describe('several songs removed at once', () => {
+  it('go in one change of the queue, the song that plays stays', () => {
+    usePlayer.setState({ shuffle: false, repeat: 'off' })
+    usePlayer.getState().playTracks([song(1), song(2), song(3), song(4)], 1)
+    let changes = 0
+    const off = usePlayer.subscribe((s, prev) => void (s.order !== prev.order && changes++))
+    usePlayer.getState().dequeue([0, 1, 3])
+    off()
+    expect(usePlayer.getState().order).toEqual([1, 2])
+    expect(changes).toBe(1)
+  })
+})

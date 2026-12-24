@@ -23,14 +23,19 @@ export const fitsList = (order: readonly number[], index: number, length: number
  */
 export function queued(order: number[], index: number, added: number[], next: boolean, mine?: readonly number[]): number[] {
   let at = next || mine ? order.indexOf(index) + 1 : order.length
-  if (!next && mine) while (at < order.length && mine.includes(order[at])) at++
+  if (!next && mine) {
+    const own = new Set(mine)
+    while (at < order.length && own.has(order[at])) at++
+  }
   return [...order.slice(0, at), ...added, ...order.slice(at)]
 }
 
 /** A new play order (shuffle on or off) that keeps the user's songs still to come right after the current one. */
 export function keepQueued(fresh: number[], old: number[], index: number, mine: readonly number[]): number[] {
-  const ahead = old.slice(old.indexOf(index) + 1).filter((i) => mine.includes(i))
-  const rest = fresh.filter((i) => !ahead.includes(i))
+  // Sets: a queue made by hand reaches thousands of songs.
+  const own = new Set(mine)
+  const ahead = new Set(old.slice(old.indexOf(index) + 1).filter((i) => own.has(i)))
+  const rest = fresh.filter((i) => !ahead.has(i))
   const at = rest.indexOf(index) + 1
   return [...rest.slice(0, at), ...ahead, ...rest.slice(at)]
 }
@@ -77,8 +82,9 @@ export function queueItems(rows: QueueRow[], mine: readonly number[]): QueueItem
   const cur = rows.findIndex((r) => r.current)
   const span = (a: number, b: number): QueueItem[] => Array.from({ length: b - a }, (_, j) => ({ k: a + j }))
   if (cur < 0) return span(0, rows.length)
+  const own = new Set(mine)
   let end = cur + 1
-  while (end < rows.length && mine.includes(rows[end].i)) end++
+  while (end < rows.length && own.has(rows[end].i)) end++
   return [...span(0, cur), { head: 'now' }, { k: cur }, ...(end > cur + 1 ? [{ head: 'mine' as const }, ...span(cur + 1, end)] : []), ...(end < rows.length ? [{ head: 'then' as const }, ...span(end, rows.length)] : [])]
 }
 

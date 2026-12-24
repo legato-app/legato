@@ -130,8 +130,8 @@ interface PlayerState {
   playTracks: (list: LibraryTrack[], index: number, via?: Via) => void
   /** next = right after the current track, else after the songs already queued (`mine` = false: similar songs, at the end). Nothing playing: plays them. */
   enqueue: (tracks: LibraryTrack[], next: boolean, mine?: boolean) => void
-  /** Drops list index `i` from the play order. */
-  dequeue: (i: number) => void
+  /** Drops songs (list indexes) from the play order, the current one aside. */
+  dequeue: (gone: number | readonly number[]) => void
   /** Up next, dragged: list index `i` goes where `j` is in the play order. */
   move: (i: number, j: number) => void
   /** Up next, dragged: list index `i` lands at play-order position `at`. */
@@ -824,7 +824,11 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     set({ list: [...list, ...tracks], order: queued(order, index, fresh, next, mine ? added : undefined), added: mine ? [...added, ...fresh] : added })
   },
 
-  dequeue: (i) => set({ order: get().order.filter((x) => x !== i || x === get().index) }),
+  dequeue(gone) {
+    const { order, index } = get()
+    const out = new Set(typeof gone === 'number' ? [gone] : gone)
+    set({ order: order.filter((i) => i === index || !out.has(i)) })
+  },
 
   move(i, j) {
     set({ order: moveInOrder(get().order, i, j) })
