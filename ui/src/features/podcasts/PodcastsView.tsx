@@ -1,5 +1,5 @@
 import { CaretDown, CheckCircle, Heart, Microphone, Play, Rss, SpinnerGap } from '@phosphor-icons/react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api, type PodcastFeed } from '../../shared/api'
 import { remoteArt } from '../../shared/art'
 import { formatDuration } from '../../shared/format'
@@ -7,6 +7,7 @@ import { dateLocale, tr, trn } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
 import { RoundButton } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
+import { LoadFailed } from '../../shared/ui/LoadFailed'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { usePlayer } from '../player/store'
 import { episodeDate, episodeQueue } from './episode'
@@ -31,9 +32,12 @@ export function PodcastsView() {
   const [news, setNews] = useState<string[]>([])
   const [paste, setPaste] = useState('')
   const change = (m: Marks) => (setMarks(m), save(m))
-  useEffect(() => {
-    api.podcastKept().then(setKept, (e) => (setKept([]), notifyError(e)))
+  const [failed, setFailed] = useState(false)
+  const readKept = useCallback(() => {
+    setFailed(false)
+    api.podcastKept().then(setKept, (e) => (setFailed(true), notifyError(e)))
   }, [])
+  useEffect(readKept, [readKept])
   const open = (url: string) => {
     if (!url.trim() || busy) return
     setBusy(true)
@@ -127,6 +131,7 @@ export function PodcastsView() {
             ) : (
               kept && <EmptyState icon={Microphone} text={tr('Open a feed and keep it with its heart: it waits here.')} />
             )}
+            {!kept && failed && <LoadFailed onRetry={readKept} />}
             <details className="group/opml pt-6">
               <summary className="flex w-fit cursor-pointer list-none items-center gap-2 text-sm text-ink-2 hover:text-ink [&::-webkit-details-marker]:hidden">
                 {tr('Import from an OPML file')} <CaretDown size={14} className="transition-transform group-open/opml:rotate-180" />
