@@ -87,6 +87,24 @@ describe('a refused video where there is no watch page', () => {
     expect(remembered()).not.toContain('video4')
   })
 
+  it('is loaded again at the next play when the song has no other upload', async () => {
+    vi.useFakeTimers()
+    const search = vi.spyOn(api, 'alternativeVideos').mockResolvedValue([])
+    useStore.setState({ notify: vi.fn(() => 0) })
+    usePlayer.getState().playTracks([song(7)], 0)
+    await vi.advanceTimersByTimeAsync(6_000)
+    usePlayer.getState().onYoutube({ state: -1 })
+    await vi.advanceTimersByTimeAsync(6_000)
+    expect(search).toHaveBeenCalledTimes(1)
+    expect(usePlayer.getState().playing).toBe(false)
+    // Regression guard: skipped at once, at every play until the app closed.
+    usePlayer.getState().playTracks([song(7)], 0)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(usePlayer.getState()).toMatchObject({ playing: true, now: { youtubeId: 'video7' } })
+    expect(search).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+  })
+
   it('tries again a video an older version saved: a refusal and a stall look the same there', () => {
     const search = vi.spyOn(api, 'alternativeVideos').mockResolvedValue([])
     usePlayer.getState().playTracks([{ ...song(5), ids: { youtube: 'oldstuck001' } }], 0)

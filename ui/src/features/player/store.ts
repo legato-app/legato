@@ -702,6 +702,9 @@ async function tryOtherUpload(failed: string, why: string, cause: string) {
     holdForNewVideo()
     return usePlayer.setState((s) => (s.now ? { now: { ...s.now, youtubeId: next }, playId: s.playId + 1, positionMs: 0, playing: true } : {}))
   }
+  // Nothing else plays this song: its stalled video (the original too, when its replacement failed) is tried again next time.
+  stalled.delete(failed)
+  if (song.ids.youtube) stalled.delete(song.ids.youtube)
   skipFailed(song.id, why, cause)
 }
 
