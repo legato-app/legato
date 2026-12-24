@@ -311,7 +311,7 @@ export function App() {
         if (s.reopen || start !== 'launch') restoreScreen()
         const lib = useStore.getState()
         if (shouldWelcome(s.welcomed, lib.tracks.length, lib.playlists.length)) setWelcome(true)
-        if (exact && u?.lastUpdate) useStore.getState().notify(tr('Version {version} installed', { version: u.lastUpdate.to }), { action: { label: tr('What’s new'), run: () => useStore.getState().go({ name: 'settings', section: 'about', focus: 'Updates' }) } })
+        if (exact && u?.lastUpdate) useStore.getState().notify(tr('Version {version} installed', { version: u.lastUpdate.to }), { action: { label: tr('What’s new'), run: () => useStore.getState().go({ name: 'settings', section: 'about' }) } })
       })
       .catch(() => {})
       // Links from other apps, once the screen is back: it would take the place of what they open.
