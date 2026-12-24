@@ -2,8 +2,9 @@ import { DocsBody, DocsDescription, DocsPage, DocsTitle } from 'fumadocs-ui/layo
 import defaultComponents from 'fumadocs-ui/mdx'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import og from '@/assets/og.jpg'
+import { en } from '@/components/content'
 import { OldAnchors } from '@/components/OldAnchors'
+import { pictureOf } from '@/components/page'
 import { docAddress, source } from '@/lib/source'
 
 type Props = { params: Promise<{ slug?: string[] }> }
@@ -38,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: page.slugs.length ? title : { absolute: title },
     description,
     alternates: { canonical: url },
-    openGraph: { type: 'article', siteName: 'Legato', title, description, url, images: [{ url: og.src, width: og.width, height: og.height }] },
+    openGraph: { type: 'article', siteName: 'Legato', title, description, url, images: pictureOf(en) },
     twitter: { card: 'summary_large_image' },
   }
 }

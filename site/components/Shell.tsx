@@ -1,10 +1,9 @@
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
-import og from '@/assets/og.jpg'
 import { Motion } from './motion'
 import { ALTERNATES, COPIES } from './copies'
 import { addressOf } from './langs'
-import { roboto } from './page'
+import { pictureOf, roboto } from './page'
 import { pickSource } from './pick'
 import '../app/globals.css'
 
@@ -18,7 +17,7 @@ export function metadataOf(code: string): Metadata {
     title: c.title,
     description: c.hero.lead,
     alternates: { canonical: addressOf(code), languages: ALTERNATES },
-    openGraph: { type: 'website', title: 'Legato', description: c.hero.lead, url: addressOf(code), images: [{ url: og.src, width: og.width, height: og.height }] },
+    openGraph: { type: 'website', title: 'Legato', description: c.hero.lead, url: addressOf(code), images: pictureOf(c) },
     twitter: { card: 'summary_large_image' },
   }
 }
