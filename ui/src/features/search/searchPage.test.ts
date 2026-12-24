@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '../../app/store'
 import { api, type SearchHit, type SearchResults } from '../../shared/api'
-import { answerRequest, lookIn, markAdded, useSearchPage } from './searchPage'
+import { answerRequest, foundNothing, lookIn, markAdded, useSearchPage } from './searchPage'
 
 const settle = () => new Promise((done) => setTimeout(done))
 const hit = (title: string): SearchHit => ({ title, artist: 'Artist', album: null, durationMs: null, isrc: null, ids: { youtube: title }, libraryId: null, from: ['youtube'] })
@@ -126,6 +126,40 @@ describe('the catalogs', () => {
     searchAgain('night')
     expect(search).toHaveBeenCalledTimes(2)
   })
+})
+
+it('Back to a result deleted from the library since offers to add it again, the others stay in it', async () => {
+  vi.spyOn(api, 'searchCatalogs').mockResolvedValue({ hits: [{ ...hit('kept'), libraryId: 1 }, { ...hit('deleted'), libraryId: 2 }], errors: [] })
+  searchFor('night')
+  showPage()
+  await settle()
+  useSearchPage.setState({ found: { ...hit('deleted'), libraryId: 2 } })
+  useStore.setState({ tracks: [{ ...hit('kept'), id: 1, added: 0, addedAt: null }] })
+  showPage()
+  const { results, found } = useSearchPage.getState()
+  expect(results?.r.hits.map((h) => h.libraryId)).toEqual([1, null])
+  expect(found?.libraryId).toBeNull()
+})
+
+it('a new search takes the last one\'s error away', async () => {
+  vi.spyOn(api, 'searchCatalogs').mockRejectedValueOnce('offline').mockResolvedValue(answer('night'))
+  searchFor('night')
+  showPage()
+  await settle()
+  searchAgain('night')
+  await settle()
+  expect(useStore.getState().error).toBeUndefined()
+})
+
+it('says "No results" for words that were answered, not for a link nor a search that failed', () => {
+  const none: SearchResults = { hits: [], errors: [] }
+  expect(foundNothing('night', 'everywhere', none)).toBe(true)
+  expect(foundNothing('night', 'everywhere', undefined)).toBe(false)
+  expect(foundNothing(SPOTIFY_LIST, 'everywhere', undefined)).toBe(false)
+  expect(foundNothing(SPOTIFY_LIST, 'library', undefined)).toBe(false)
+  // Your library alone answers these: the catalogs were not asked.
+  expect(foundNothing('night', 'library', undefined)).toBe(true)
+  expect(foundNothing('artist:Nobody', 'everywhere', undefined)).toBe(true)
 })
 
 it('a result added to the library says so in its row alone', () => {

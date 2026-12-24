@@ -45,6 +45,8 @@ let latest = 0
 async function ask<Answer>(question: () => Promise<Answer>, land: (answer: Answer) => void) {
   const mine = ++latest
   show({ busy: true })
+  // The last search's failure.
+  useStore.setState({ error: undefined })
   try {
     const answer = await question()
     if (mine === latest) land(answer)
@@ -84,12 +86,22 @@ async function addSong(link: string, into?: number) {
   if (playlist && editable(playlist)) dropOn(playlist, [id])
 }
 
+/** Results kept while another page was open: a song deleted from the library there can be added again. */
+function forgetDeleted() {
+  const inLibrary = new Set(useStore.getState().tracks.map((t) => t.id))
+  const checked = (hit: SearchHit) => (hit.libraryId && !inLibrary.has(hit.libraryId) ? { ...hit, libraryId: null } : hit)
+  show(({ results, found }) => ({ results: results && { ...results, r: { ...results.r, hits: results.r.hits.map(checked) } }, found: found && checked(found) }))
+}
+
+/** With nothing to show: whether that is an answer. A pasted link is no search, and catalogs that failed said nothing. */
+export const foundNothing = (q: string, scope: Scope, results: SearchResults | undefined) => isTextQuery(q) && (scope === 'library' || !!results || !parseCriteria(q).words)
+
 /**
  * Answers a request of the top bar, once: the page shown again for the same one (Back) runs nothing, a pasted link least of all.
  * `arriving`: from another page, so the chips start over; a search made on the page keeps where it looks.
  */
 export function answerRequest({ n, q, found, into }: SearchRequest, { arriving, remember }: { arriving: boolean; remember: boolean }) {
-  if (n === page().answered) return
+  if (n === page().answered) return forgetDeleted()
   latest++
   show({
     answered: n,

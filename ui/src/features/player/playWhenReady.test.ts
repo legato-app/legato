@@ -42,6 +42,51 @@ it('leaves alone what was played since', async () => {
   expect(playing()).toBe(1)
 })
 
+/** Two songs in the queue, the first one playing. */
+const playTwo = () => {
+  useStore.setState({ dismissToast: vi.fn(), refresh: vi.fn(async () => {}), notFound: [] })
+  usePlayer.getState().playTracks([song(1), song(2), { ...song(3), ids: { apple: '3' } }], 0)
+}
+
+it('a song still looked up on YouTube when the card was clicked starts, then the card plays', async () => {
+  playTwo()
+  let found: (found: boolean) => void = () => {}
+  vi.spyOn(api, 'findNow').mockReturnValue(new Promise((done) => (found = done)))
+  usePlayer.getState().playTracks([{ ...song(7), ids: { apple: '7' } }], 0)
+  const card = slow()
+  void playWhenReady(card.songs)
+  const { playId } = usePlayer.getState()
+  useStore.setState({ tracks: [song(7)] })
+  found(true)
+  await settle()
+  expect(usePlayer.getState().playId).toBeGreaterThan(playId)
+  card.land([song(10)])
+  await settle()
+  expect(playing()).toBe(10)
+})
+
+it('leaves alone a song of the same queue picked since, still looked up on YouTube', async () => {
+  playTwo()
+  vi.spyOn(api, 'findNow').mockReturnValue(new Promise(() => {}))
+  const card = slow()
+  void playWhenReady(card.songs)
+  void usePlayer.getState().playAt(2)
+  card.land([song(10)])
+  await settle()
+  expect(playing()).toBe(1)
+})
+
+it('plays although the song before it ended by itself meanwhile', async () => {
+  playTwo()
+  const card = slow()
+  void playWhenReady(card.songs)
+  usePlayer.getState().step(1, true)
+  expect(playing()).toBe(2)
+  card.land([song(10)])
+  await settle()
+  expect(playing()).toBe(10)
+})
+
 it('two asks answered in reverse order: the last one asked plays', async () => {
   const [first, second] = [slow(), slow()]
   void playWhenReady(first.songs)
