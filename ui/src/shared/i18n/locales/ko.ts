@@ -381,7 +381,6 @@ const ko: Record<string, string> = {
   'Add anyway': '그래도 추가',
   'Added to {name}: {songs}': '{name}에 추가됨: {songs}',
   'Removed from {name}: {songs}': '{name}에서 삭제됨: {songs}',
-  'a song': '노래 한 곡',
   // Track table
   'Sources': '소스',
   'Duration': '재생 시간',
@@ -2561,6 +2560,7 @@ const ko: Record<string, string> = {
   'The translation service has had enough for today: try again later': '번역 서비스가 오늘 한도에 도달했습니다. 나중에 다시 시도하세요',
   'The translation service refused this text': '번역 서비스가 이 텍스트를 거부했습니다',
   'The translation came back misshapen: try again': '번역이 온전하지 않게 돌아왔습니다. 다시 시도하세요',
+  'This playlist has just changed: nothing was removed, try again': '이 플레이리스트가 방금 변경되었습니다. 아무것도 삭제되지 않았습니다. 다시 시도하세요',
   'Cast to speakers…': '스피커로 캐스트…',
   'Playing on {name}': '{name}에서 재생 중',
   'Stop casting': '캐스트 중지',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { all, NONE, pick, picked, pickedRows, step } from './selection'
+import { all, follow, NONE, pick, picked, pickedRows, step } from './selection'
 
 const list = [{ id: 10 }, { id: 11 }, { id: 12 }, { id: 13 }, { id: 14 }]
 const ids = (s: { ids: Set<number> }) => [...s.ids].sort()
@@ -34,11 +34,25 @@ describe('selection', () => {
     expect(step(NONE, [], 3, false)).toBe(NONE)
   })
 
+  it('follows its songs through a refresh of the list', () => {
+    const three = step(step(pick(NONE, list, 1, 'only'), list, 2, true), list, 3, true)
+    // A song added above, 12 gone, 13 before 11: what is left stays picked, anchor and cursor on their songs.
+    const after = [{ id: 9 }, { id: 10 }, { id: 13 }, { id: 11 }, { id: 14 }]
+    const kept = follow(three, list, after)
+    expect(ids(kept)).toEqual([11, 13])
+    expect([kept.anchor, kept.cursor]).toEqual([3, 2])
+    // The cursor's song gone: no cursor. Every song gone: nothing.
+    expect(follow(pick(NONE, list, 2, 'only'), list, after)).toEqual(NONE)
+    // A song in the list twice: the cursor stays on its own row.
+    const twice = [{ id: 10 }, { id: 11 }, { id: 10 }]
+    expect(follow(pick(NONE, twice, 2, 'only'), twice, twice.map((t) => ({ ...t }))).cursor).toBe(2)
+  })
+
   it('all, and picked rows in list order', () => {
     const s = all(list)
     expect(ids(s)).toEqual([10, 11, 12, 13, 14])
     const some = pick(pick(NONE, list, 3, 'toggle'), list, 0, 'toggle')
     expect(picked(some, list).map((t) => t.id)).toEqual([10, 13])
-    expect(pickedRows(some, list)).toEqual([0, 3])
+    expect(pickedRows(some, list)).toEqual([[0, 10], [3, 13]])
   })
 })

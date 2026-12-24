@@ -381,7 +381,6 @@ const vi: Record<string, string> = {
   'Add anyway': 'Vẫn thêm',
   'Added to {name}: {songs}': 'Đã thêm vào {name}: {songs}',
   'Removed from {name}: {songs}': 'Đã xóa khỏi {name}: {songs}',
-  'a song': 'một bài hát',
   // Track table
   'Sources': 'Nguồn',
   'Duration': 'Thời lượng',
@@ -2561,6 +2560,7 @@ const vi: Record<string, string> = {
   'The translation service has had enough for today: try again later': 'Dịch vụ dịch đã đạt giới hạn hôm nay: hãy thử lại sau',
   'The translation service refused this text': 'Dịch vụ dịch đã từ chối văn bản này',
   'The translation came back misshapen: try again': 'Bản dịch trả về không đầy đủ: hãy thử lại',
+  'This playlist has just changed: nothing was removed, try again': 'Danh sách phát này vừa thay đổi: chưa có gì bị xóa, hãy thử lại',
   'Cast to speakers…': 'Truyền đến loa…',
   'Playing on {name}': 'Đang phát trên {name}',
   'Stop casting': 'Dừng truyền',

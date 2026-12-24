@@ -20,5 +20,8 @@ export function removalHere(playlist: { custom: boolean; added?: number[] } | un
   return playlist.added?.includes(trackId) ? 'song' : undefined
 }
 
+/** A playlist's row and the song seen in it: Rust removes it only if that song is still there. */
+export type PlaylistRow = [position: number, trackId: number]
+
 /** The rows of a playlist holding any of these songs (every copy of a song added twice). */
-export const rowsHolding = (order: number[], trackIds: number[]) => order.flatMap((id, row) => (trackIds.includes(id) ? [row] : []))
+export const rowsHolding = (order: number[], trackIds: number[]) => order.flatMap((id, position): PlaylistRow[] => (trackIds.includes(id) ? [[position, id]] : []))

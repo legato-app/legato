@@ -7,6 +7,9 @@ export type Filter = 'all' | Source | 'unlinked'
 /** recent = added-new (playlist covers keep the old name). manual = playlist order. */
 export type Sort = 'manual' | 'added-new' | 'added-old' | 'most-played' | 'recently-played' | 'rating' | 'title' | 'title-desc' | 'artist' | 'album' | 'year' | 'year-new' | 'genre' | 'bpm' | 'bpm-fast' | 'duration' | 'duration-short' | 'random' | 'recent'
 
+/** The sorts that read what was played: the others leave the list as it is when a play or a rating comes in. */
+export const readsPlays = (sort: Sort | GroupSort) => sort === 'most-played' || sort === 'recently-played' || sort === 'rating'
+
 /** Track id → [listens, last start, your rating in half stars] (history), for the play and rating sorts. */
 export type PlayStats = Record<number, [plays: number, last: number, stars?: number]>
 
@@ -137,6 +140,22 @@ export function groupAlbums(tracks: LibraryTrack[]): AlbumGroup[] {
     g.tracks.push(t)
   }
   return [...map.values()].sort((a, b) => compareText(a.album, b.album) || compareText(a.artist, b.artist))
+}
+
+/** An artist's identity by name, as `groupArtists` groups them. */
+export const artistKeyOf = (t: LibraryTrack) => fold(primaryArtist(t.artist))
+
+/** How many albums or artists (`keyOf`) each source filter would show, in one pass. */
+export function countGroups(tracks: LibraryTrack[], keyOf: (t: LibraryTrack) => string | null): Record<Filter, number> {
+  const keys: Record<Filter, Set<string>> = { all: new Set(), unlinked: new Set(), spotify: new Set(), youtube: new Set(), local: new Set(), apple: new Set(), server: new Set() }
+  for (const t of tracks) {
+    const key = keyOf(t)
+    if (key === null) continue
+    keys.all.add(key)
+    if (sourceCount(t) <= 1) keys.unlinked.add(key)
+    for (const source of Object.keys(t.ids) as Source[]) keys[source].add(key)
+  }
+  return Object.fromEntries(Object.entries(keys).map(([filter, found]) => [filter, found.size])) as Record<Filter, number>
 }
 
 export interface ArtistGroup {

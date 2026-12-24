@@ -381,7 +381,6 @@ const pl: Record<string, string> = {
   'Add anyway': 'Dodaj mimo to',
   'Added to {name}: {songs}': 'Dodano do {name}: {songs}',
   'Removed from {name}: {songs}': 'Usunięto z {name}: {songs}',
-  'a song': 'utwór',
   // Track table
   'Sources': 'Źródła',
   'Duration': 'Czas trwania',
@@ -2561,6 +2560,7 @@ const pl: Record<string, string> = {
   'The translation service has had enough for today: try again later': 'Usługa tłumaczeń wyczerpała na dziś limit: spróbuj później',
   'The translation service refused this text': 'Usługa tłumaczeń odrzuciła ten tekst',
   'The translation came back misshapen: try again': 'Tłumaczenie wróciło niekompletne: spróbuj ponownie',
+  'This playlist has just changed: nothing was removed, try again': 'Ta playlista właśnie się zmieniła: nic nie usunięto, spróbuj ponownie',
   'Cast to speakers…': 'Prześlij na głośniki…',
   'Playing on {name}': 'Gra na: {name}',
   'Stop casting': 'Zatrzymaj przesyłanie',

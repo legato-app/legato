@@ -381,7 +381,6 @@ const nl: Record<string, string> = {
   'Add anyway': 'Toch toevoegen',
   'Added to {name}: {songs}': 'Toegevoegd aan {name}: {songs}',
   'Removed from {name}: {songs}': 'Verwijderd uit {name}: {songs}',
-  'a song': 'een nummer',
   // Track table
   'Sources': 'Bronnen',
   'Duration': 'Duur',
@@ -2561,6 +2560,7 @@ const nl: Record<string, string> = {
   'The translation service has had enough for today: try again later': 'De vertaaldienst heeft voor vandaag genoeg: probeer het later opnieuw',
   'The translation service refused this text': 'De vertaaldienst weigerde deze tekst',
   'The translation came back misshapen: try again': 'De vertaling kwam onvolledig terug: probeer het opnieuw',
+  'This playlist has just changed: nothing was removed, try again': 'Deze afspeellijst is net gewijzigd: er is niets verwijderd, probeer het opnieuw',
   'Cast to speakers…': 'Naar luidsprekers casten…',
   'Playing on {name}': 'Speelt op {name}',
   'Stop casting': 'Stoppen met casten',
