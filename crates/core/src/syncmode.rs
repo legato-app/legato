@@ -305,13 +305,45 @@ impl std::ops::AddAssign for Merged {
 struct Refs {
     tracks: Vec<TrackRef>,
     index: HashMap<i64, u32>,
+    /// Songs read ahead (`read_all`), not met yet.
+    ahead: HashMap<i64, TrackRef>,
 }
 
 impl Refs {
+    /// The whole library read ahead: two passes, not two statements per song.
+    fn read_all(lib: &Library) -> Result<Self> {
+        let mut ahead = HashMap::new();
+        let mut songs = lib.db.prepare_cached("SELECT id, title, artist, album, duration_ms, isrc, art FROM tracks")?;
+        for row in songs.query_map([], |r| Ok((r.get(0)?, TrackRef { title: r.get(1)?, artist: r.get(2)?, album: r.get(3)?, duration_ms: r.get(4)?, isrc: r.get(5)?, ids: BTreeMap::new(), art: r.get(6)? })))? {
+            let (id, song) = row?;
+            ahead.insert(id, song);
+        }
+        // By row, as `of` meets one song's: of two ids from one source, the last one travels.
+        let mut ids = lib.db.prepare_cached("SELECT track_id, source, source_id FROM track_ids WHERE source != 'local' ORDER BY rowid")?;
+        for row in ids.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))? {
+            let (id, source, source_id) = row?;
+            if let (Some(song), Ok(source)) = (ahead.get_mut(&id), serde_json::from_value::<Source>(Value::String(source))) {
+                song.ids.insert(source, source_id);
+            }
+        }
+        Ok(Self { ahead, ..Self::default() })
+    }
+
     fn of(&mut self, lib: &Library, id: i64) -> Result<u32> {
         if let Some(i) = self.index.get(&id) {
             return Ok(*i);
         }
+        let song = match self.ahead.remove(&id) {
+            Some(song) => song,
+            None => Self::read_one(lib, id)?,
+        };
+        let i = self.tracks.len() as u32;
+        self.tracks.push(song);
+        self.index.insert(id, i);
+        Ok(i)
+    }
+
+    fn read_one(lib: &Library, id: i64) -> Result<TrackRef> {
         let (title, artist, album, duration_ms, isrc, art) = lib.db.query_row("SELECT title, artist, album, duration_ms, isrc, art FROM tracks WHERE id = ?1", [id], |r| {
             Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
         })?;
@@ -323,10 +355,7 @@ impl Refs {
                 ids.insert(s, sid);
             }
         }
-        let i = self.tracks.len() as u32;
-        self.tracks.push(TrackRef { title, artist, album, duration_ms, isrc, ids, art });
-        self.index.insert(id, i);
-        Ok(i)
+        Ok(TrackRef { title, artist, album, duration_ms, isrc, ids, art })
     }
 }
 
@@ -484,7 +513,10 @@ impl Library {
 
     /// Everything this PC holds that other PCs should get.
     pub fn snapshot(&self, device: &str, device_name: &str, accounts: Accounts, secrets: Option<Secrets>) -> Result<Snapshot> {
-        let mut refs = Refs::default();
+        self.snapshot_from(Refs::read_all(self)?, device, device_name, accounts, secrets)
+    }
+
+    fn snapshot_from(&self, mut refs: Refs, device: &str, device_name: &str, accounts: Accounts, secrets: Option<Secrets>) -> Result<Snapshot> {
         let mut playlists = Vec::new();
         let mut list_keys = HashMap::new();
         {
@@ -1517,6 +1549,44 @@ mod tests {
         }
         assert!(!library.merge(&snap(&library))?.any());
         assert_eq!((library.snapshot_mark()?, said()), before, "a song playing, a sync noted, a merge with nothing new");
+        Ok(())
+    }
+
+    /// The songs read all at once and one by one, as before Dec 2026: the same file to the byte, or every synced PC would
+    /// see a change that isn't one.
+    #[test]
+    fn a_snapshot_is_the_same_with_its_songs_read_at_once() -> Result<()> {
+        let library = Library::in_memory()?;
+        let all_ids = [(Source::Youtube, "zz"), (Source::Apple, "1"), (Source::Spotify, "s"), (Source::Local, "C:/a.mp3")];
+        let full = Track { album: Some("Harbour".into()), isrc: Some("AAAAA0000001".into()), art: Some("https://example.invalid/a.jpg".into()), ids: all_ids.map(|(s, id)| (s, id.to_string())).into(), ..song("Full", "") };
+        let full = library.upsert_track(&full)?;
+        // Two more ids from one source on one song, neither in alphabetical order; a source this version doesn't know.
+        for (source, id) in [("youtube", "mm"), ("youtube", "aa"), ("future", "f1")] {
+            library.db.execute("INSERT INTO track_ids (source, source_id, track_id) VALUES (?1, ?2, ?3)", params![source, id, full])?;
+        }
+        let bare = library.upsert_track(&Track { duration_ms: None, ..song("Bare", "b1") })?;
+        let file = library.upsert_track(&Track { ids: BTreeMap::from([(Source::Local, "C:/f.mp3".into())]), ..song("File", "") })?;
+        let unused = library.upsert_track(&Track { ids: BTreeMap::from([(Source::Local, "C:/u.mp3".into())]), ..song("File nothing names", "") })?;
+        let played = library.upsert_track(&Track { ids: BTreeMap::from([(Source::Local, "C:/p.mp3".into())]), ..song("Playing", "") })?;
+        let list = library.edit_playlist(PlaylistEdit::Create { name: "Gym".into() })?.unwrap();
+        library.edit_playlist(PlaylistEdit::Add { id: list, track_ids: vec![file, bare] })?;
+        library.save_playlist(Source::Youtube, "PL1", "Imported", &[song("Y", "y1")])?;
+        let imported = library.playlists()?.into_iter().find(|p| p.name == "Imported").unwrap().id;
+        library.edit_playlist(PlaylistEdit::Add { id: imported, track_ids: vec![full] })?;
+        library.set_rating(file, 7)?;
+        library.set_pref(bare, Some(Pref::Never))?;
+        library.record_play(&Play { track_id: file, started_at: 1_000, listened_ms: 60_000, completed: true, from_kind: Some("playlist".into()), from_id: Some(list), ..Default::default() })?;
+        library.save_edit(None, Some(&format!("t:{full}")), "Slow", "{}", 5)?;
+        // A version of a song gone since: left out both ways.
+        library.save_edit(None, Some("t:9999"), "Lost", "{}", 5)?;
+        library.set_setting("session", &serde_json::json!({ "ids": [played], "index": 0, "positionMs": 5, "at": 1_700 }))?;
+        let written = |refs| -> Result<String> {
+            let s = library.snapshot_from(refs, &"a".repeat(32), "PC", Accounts::default(), None)?;
+            Ok(serde_json::to_string(&Snapshot { at: 0, ..s })?)
+        };
+        let (at_once, one_by_one) = (written(Refs::read_all(&library)?)?, written(Refs::default())?);
+        assert_eq!(at_once, one_by_one);
+        assert!(at_once.contains("\"Playing\"") && at_once.contains("\"aa\"") && !at_once.contains("nothing names"), "{unused}: {at_once}");
         Ok(())
     }
 
