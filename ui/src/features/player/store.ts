@@ -1024,7 +1024,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     }
     if (isNative(how)) {
       // Consecutive local and server tracks go to the engine as one run: gapless between them.
-      const pathsOf = (indexes: number[]) => indexes.map((i, k) => nativePath(list[i], k === 0 ? how : vias(list[i])[0])!)
+      // The first by its row as it is now: the queue's copy may predate the file.
+      const pathsOf = (indexes: number[]) => indexes.map((i, k) => (k === 0 ? nativePath(t, how) : nativePath(list[i], vias(list[i])[0]))!)
       // Skip silence, levelling, Adaptive Sound: the engine learns where the music starts and how loud each file is
       // before the song plays (cached, or tags). An answer not there in time plays the song as it is: the engine seeks
       // past the silence when it comes late, and takes a late gain or loudness in the first seconds only.

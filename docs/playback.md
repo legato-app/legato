@@ -21,6 +21,7 @@ remote control was removed on 2026-11-25).
 - A song found on YouTube plays only if its own row got the video (`findNow`): it may have been folded into another row, which
   plays instead (`keptId`), or the video belongs to another song. Then its preview, else a word and the next song
   (`passUnplayable`); it isn't looked up again this session. A play asked for on a source that is gone takes the best one left.
+  Nothing after it either: the queue's place goes back to the song in the bar, the one Play starts again. One search per song at a time.
 - A song's end counts once per play (`overId`): YouTube says it twice (`onStateChange`, `infoDelivery`). Played again by hand after
   its end, the next one counts. While a file is being measured before it starts, the video before it is no longer listened to.
 - Once the engine's run has ended (the sleep timer, the end of the queue, a server that didn't answer), it holds nothing: Play gives

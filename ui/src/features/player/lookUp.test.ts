@@ -135,3 +135,24 @@ it('files dropped while a preview downloads play again once it lands', async () 
   await settle()
   expect(vi.mocked(api.player).mock.calls[0][0]).toEqual({ type: 'play', paths: ['C:/music/a.mp3'], start: 0 })
 })
+
+const FILE = 'C:/music/found.flac'
+const sentPlays = () => vi.mocked(api.player).mock.calls.flatMap(([command]) => (command.type === 'play' ? [command.paths] : []))
+
+it('its row was folded into a file of yours: the file plays', async () => {
+  libraryThen([song(80), song(82, { local: FILE })], [[81, 82]])
+  p().playTracks([song(80), song(81, { spotify: 's' })], 0)
+  void p().playAt(1)
+  await settle()
+  await settle()
+  expect(p()).toMatchObject({ index: 1, playing: true, now: { trackId: 82, via: 'local', path: FILE } })
+  expect(sentPlays()).toEqual([[FILE]])
+})
+
+it('a file added to the song since it was queued plays', async () => {
+  p().playTracks([song(83), song(84)], 0)
+  useStore.setState({ tracks: [song(83), song(84, { youtube: 'video84', local: FILE })] })
+  void p().playAt(1)
+  await settle()
+  expect(sentPlays()).toEqual([[FILE]])
+})
