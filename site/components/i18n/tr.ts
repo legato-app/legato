@@ -2,16 +2,19 @@ import { PLUGINS_GUIDE, type Copy } from '../content'
 
 export const tr: Copy = {
   lang: 'tr',
-  title: 'Legato',
+  title: 'Legato: YouTube, sunucuların ve dosyaların tek bir müzik oynatıcıda',
   skip: 'İçeriğe geç',
   nav: { fixes: 'Neyi çözüyor', why: 'Neden Legato', features: 'Özellikler', privacy: 'Gizlilik', next: 'Sırada', faq: 'SSS', docs: 'Belgeler', download: 'İndir', top: 'Legato, sayfanın başı', sections: 'Bölümler', language: 'Dil' },
   hero: {
     lines: ['HEPSİ', 'bir arada.'],
     criteria: ['Bize ait sunucu yok', 'Çok platformlu', 'Modern arayüz', 'Kaynak kodu erişilebilir'],
-    lead: 'YouTube, müzik sunucuların ve dosyaların tek bir oynatıcıda çalar; Spotify çalma listelerini getirir. Telefonunda, masaüstünde ve dizüstünde.',
+    lead: 'YouTube, müzik sunucuların ve dosyaların için ücretsiz bir müzik oynatıcı. Spotify çalma listelerini getirir. Windows, Linux ve Android’de.',
     download: 'Windows için indir',
+    linux: 'Linux için indir',
+    all: 'İndirmeleri gör',
     free: 'Ücretsiz · Windows 10 ve 11',
     android: 'Android betası',
+    mac: 'Henüz Mac sürümü yok',
   },
   story: {
     frame: 'Legato’nun arayüzü',
@@ -26,7 +29,7 @@ export const tr: Copy = {
     phone: 'Bu telefon gerçek arayüzü gösteriyor, uydurma şarkılarla ve sessiz.',
   },
   chapters: [
-    { title: 'Tek kitaplık', text: 'Aynı şarkı birkaç serviste olsa da tek parçadır, nereye kaydedilmiş olursa olsun. MusicBee’deki gibi iki bölmede sanatçıya ve albüme göre gez.', alt: 'Legato’nun Şarkılar sayfası: solda çalma listelerin, her kaynaktan şarkılarla tek bir liste, sağda Sıradaki.' },
+    { title: 'Tek kitaplık', text: 'Aynı şarkı birkaç serviste olsa da tek parçadır, nereye kaydedilmiş olursa olsun. İki bölmede sanatçıya ve albüme göre gez.', alt: 'Legato’nun Şarkılar sayfası: solda çalma listelerin, her kaynaktan şarkılarla tek bir liste, sağda Sıradaki.' },
     { title: 'Spotify listelerin taşınıyor', text: 'Şarkılar birer birer gelir, her liste sayılır. Sonra her biri YouTube’da aranır, eşleşmeyenler sonraya saklanır.', alt: 'İçe aktarma ekranı: birer birer gelen kapaklar, okunan liste ve kalan şarkılar.' },
     { title: 'Tek arama', text: 'Kitaplığın, YouTube Music, YouTube ve Apple Music tek yerde; en iyi eşleşme önce, yazım hatası affedilir. Ctrl+K uygulamanın sayfalarını, eylemlerini ve ayarlarını da bulur.', alt: 'Tek kelimelik bir aramanın sonuçları: bir en iyi sonuç, şarkılar ve videolar, her biri kaynağıyla.' },
     { title: 'Tek sıra', text: 'Tüm kaynaklar tek listede; albümleri bütün bırakan bir geçiş ve sanatçıları dağıtan bir karıştırma ile. Eklediğin şey hemen ardından çalar, kendi bloğunda, ve yeniden başlattıktan sonra geri gelir.', alt: 'Şimdi çalıyor: büyük bir kapak, şarkı, sözleri ve sıradaki şarkı.' },
@@ -67,7 +70,7 @@ export const tr: Copy = {
     intro: 'Gerisi, her biri tek satırda.',
     items: [
       { title: 'Çalma listeleri', text: 'Bir servisten, bir dosyadan (M3U, XSPF, CSV) ya da iTunes ve MusicBee’den içe aktar; oluştur, sabitle, klasörlere ayır, dosya olarak kaydet, YouTube Music’e aktar, bağlantı ya da QR kodla paylaş. Akıllı çalma listeleri, dinlediklerinden ve yıldız puanlarından kendiliğinden dolar.' },
-      { title: 'Mixler, radyolar ve bir Otomatik DJ', text: 'Günlük mixler, günün bu saati ve haftanın bu günü için mixler; bir şarkıdan, albümden, sanatçıdan ya da çalma listesinden sonsuz radyolar ve kitaplığını senin kurallarınla çalmaya devam ettiren bir Otomatik DJ. Hepsi bilgisayarında yapılır; dinlediklerinden istatistikler, yılının ya da ayının resim olarak paylaşılacak bir özeti, istersen de Last.fm ya da ListenBrainz’e scrobble.' },
+      { title: 'Mixler, radyolar ve bir Otomatik DJ', text: 'Günlük mixler, günün bu saati ve haftanın bu günü için mixler; bir şarkıdan, albümden, sanatçıdan ya da çalma listesinden sonsuz radyolar ve kitaplığını senin kurallarınla çalmaya devam ettiren bir Otomatik DJ. Radyo, giriş yapmış ol ya da olma, YouTube Music’in o şarkı için önerdiklerini, yanıt gelmezse kitaplığındaki şarkıları çalar. Mixler bilgisayarında hazırlanır; dinlediklerinden istatistikler, yılının ya da ayının resim olarak paylaşılacak bir özeti, istersen de Last.fm ya da ListenBrainz’e scrobble.' },
       { title: 'Kendi dosyaların', text: 'Boşluksuz çalma, akıştaki şarkılarınla aynı ses düzeyinde (ReplayGain etiketleri ya da ölçülerek), ve düzenlenecek etiketleri, bütün bir albüm tek seferde: sanatçı, albüm, tür, yıl, parça numaraları, kapak. Kendi sözleri önce gelir: düzenle ya da düz sözleri ritme dokunarak zamanla. Kendi müzik sunucun (Jellyfin, Plex, Navidrome ya da başka bir Subsonic) aynı oynatıcıya akar.' },
       { title: 'Eşitleme ve dinleme odaları', text: 'Kitaplığın tüm bilgisayarlarında, bir OneDrive klasörü ya da ağın üzerinden. Bir oda aç; aynı Wi-Fi’daki arkadaşların çalanı takip etsin, her biri kendi kaynağından, tepkilerle.' },
       { title: 'Eklentiler', text: 'Başkalarının eklentileri bir şey yapabilmeden önce neye ihtiyaç duyduklarını sorar.' },
@@ -113,7 +116,7 @@ export const tr: Copy = {
     ],
     lite: 'Legato Lite’ı indir',
     liteAbout: 'Mütevazı bilgisayarlar için: Legato’nun temel özellikleri; Live Editor, görselleştirici, geçişli çalma, şarkı tanıma, eklentiler, dinleme odaları, telefondan kumanda, yayın katmanı, Discord, oturma odası modu, karaoke, kör test, podcast’ler ve sesli kitaplar olmadan. Legato’nun yanına, kendi kitaplığıyla kurulur.',
-    linuxAbout: 'Linux, yeni ve az denenmiş (Ubuntu 22.04, Debian 12, Fedora 37 veya daha yenisi ve aynı derecede güncel diğer dağıtımlar; daha eskileri, GNOME çalışma ortamını Flathub’dan alan .flatpak dosyasını kullanır): AppImage kendini günceller, diğerleri ise sıradaki sürümü ne zaman indireceğinizi söyler.',
+    linuxAbout: 'Yeni ve az denenmiş. AppImage kendini günceller, diğerleri sıradaki sürümü ne zaman indireceğini söyler. Daha eski dağıtımlar .flatpak dosyasını kullanır. [Hangi dosya ve kurulum komutu].',
   },
   next: {
     title: 'Sırada ne var',
@@ -122,7 +125,7 @@ export const tr: Copy = {
     rows: [
       ['Kendi müziğin', 'Sunucun aramada.'],
       ['Daha akıllı dinleme', 'Şarkıların bilgisayarında analiz edilir (tempo, enerji, ton): uyan radyolar ve geçişler ve bir sanatçıdan diğerine bir yol için.'],
-      ['Ev içinde', 'Chromecast ve internet üzerinden birlikte dinleme.'],
+      ['Ev içinde', 'Chromecast.'],
       ['Mac', 'Aynı Rust çekirdeği üzerinde bir macOS sürümü.'],
     ],
   },
@@ -133,10 +136,10 @@ export const tr: Copy = {
       { q: 'Ücretsiz mi?', a: 'Evet. Kod GitHub’da, kaynağı erişilebilir: kullanımı ücretsiz, ama açık kaynak değil. Issue’lar ve pull request’ler memnuniyetle karşılanır.' },
       { q: 'Hesap gerekiyor mu?', a: 'Bizde değil. Zaten kullandığın servislere kendi sayfalarında giriş yaparsın.' },
       { q: 'Müzik indiriyor mu?', a: 'Hayır. Müzik her servisin kendi oynatıcısında ya da dosyalarından çalar. Hiçbir platformun sesi indirilmez, kaydedilmez ya da çıkarılmaz; yalnızca Müzik Dedektörü, sen istediğinde dinler.' },
-      { q: 'Spotify Premium gerekiyor mu?', a: 'Dinlemek için hayır: Legato yalnızca Spotify çalma listelerini okur; şarkılar, uygulama onları YouTube’da bulursa oradan çalar. Herkese açık bir liste bağlantısı yapıştır ya da özel listelerin ve Beğenilen Şarkılar için Müzik ekle’deki Spotify’ı bağla’yı kullan (önce ne dediğini oku: Spotify’ın kuralları bunu yasaklar).' },
-      { q: 'Mac ya da Linux?', a: 'Windows 10 ve 11. Linux sürümü (x86_64 ve ARM64) yeni ve az denenmiş: en son Stable sürümde bulunduğunda dosyaları Windows düğmesinin yanında görünür. Mac: henüz yok.' },
-      { q: 'Android sürümü var mı?', a: 'Bir beta, evet: Windows düğmesinin yanındaki indirme bağlantısında bir APK (Android 8 ya da üstü, 64 bit). Dosyayı telefonunda aç ve Android sorduğunda tarayıcından kuruluma izin ver; mağaza kaydı yok: uygulama her yeni sürümü kendisi önerir (Güncelle’ye dokun, sonra Android’in yükleyicisinde onayla; ilk seferde Android, Legato’nun uygulama yüklemesine izin vermeni ister). Windows uygulamasıyla aynı yerlerle konuşur, verilerini telefonda tutar ve Ayarlar › Eşitleme Modu’ndan Wi-Fi üzerinden bilgisayarlarınla eşitlenir. iPhone: henüz değil.' },
-      { q: 'Yeni bir bilgisayara nasıl geçerim?', a: 'Eşitleme Modu birkaç bilgisayarı aynı tutar. Tek seferlik bir taşıma için: Ayarlar › Genel › Kitaplığını yedekle, sonra yeni bilgisayarda Yedeği geri yükle ve hesaplarına yeniden giriş yap.' },
+      { q: 'Spotify Premium gerekiyor mu?', a: 'Dinlemek için hayır: Legato yalnızca Spotify çalma listelerini okur; şarkılar, uygulama onları YouTube’da bulursa oradan çalar. Herkese açık bir liste bağlantısı yapıştır ya da özel listelerin ve Beğenilen Şarkılar için Müzik ekle’deki Spotify’ı bağla’yı kullan (Spotify’ın kendi sayfasında oturum açarsın).' },
+      { q: 'Mac ya da Linux?', a: 'Windows 10 ve 11, bir de yeni ve az denenmiş Linux (x86_64 ve ARM64): bütün dosyalar [Başlarken] bölümünde. Mac: henüz yok.', href: '#start' },
+      { q: 'Android sürümü var mı?', a: 'Bir beta, evet: [Başlarken] bölümünde bir APK (Android 8 ya da üstü, 64 bit). Dosyayı telefonunda aç ve Android sorduğunda tarayıcından kuruluma izin ver; mağaza kaydı yok: uygulama her yeni sürümü kendisi önerir (Güncelle’ye dokun, sonra Android’in yükleyicisinde onayla; ilk seferde Android, Legato’nun uygulama yüklemesine izin vermeni ister). Windows uygulamasıyla aynı yerlerle konuşur, verilerini telefonda tutar ve Ayarlar › Eşitleme Modu’ndan Wi-Fi üzerinden bilgisayarlarınla eşitlenir. iPhone: henüz değil.', href: '#start' },
+      { q: 'Yeni bir bilgisayara nasıl geçerim?', a: 'Eşitleme Modu birkaç bilgisayarı aynı tutar. Tek seferlik bir taşıma için: Ayarlar › Kitaplık ve depolama › Kitaplığını yedekle, sonra yeni bilgisayarda Yedeği geri yükle ve hesaplarına yeniden giriş yap.' },
       { q: 'Güncellemeler nasıl çalışır?', a: 'Uygulama açılışta GitHub’ı denetler ve yeni sürümü iki şarkı arasında ya da hiçbir şey çalmazken kurar. Önce denenmiş sürümleri alırsın (Kararlı); Ayarlar › Genel’de her değişikliği ilk getiren ve bozulabilen bir Beta kanalı var. Android’de uygulama Beta’yı izler ve yeni sürümü yalnızca Güncelle’ye dokunduğunda indirir.' },
       { q: 'Eklenti yazabilir miyim?', a: 'Evet: bir manifest ve bir betik içeren bir klasör; biri onu kurduğunda izinlerini ister. Rehber: [Docs › Plugins].', href: PLUGINS_GUIDE },
       { q: 'Windows yükleyici hakkında uyarıyor: güvenli mi?', a: 'Yükleyici bir Windows kod imzalama sertifikasıyla imzalı değil, bu yüzden SmartScreen ilk seferde uyarabilir: Daha fazla bilgi › Yine de çalıştır. Güncellemeler imzalıdır ve uygulama yüklemeden önce denetler.' },

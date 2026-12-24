@@ -100,7 +100,13 @@ const splitArtists = (artist: string): string[] =>
     .split(ARTIST_SPLIT)
     .map((n) => n.replace(COMMA_KEPT, ', '))
 const channelless = (name: string) => name.replace(/\s+-\s+Topic$/i, '').replace(/(?<=\S)VEVO$/, '').trim() || name
-export const primaryArtist = (artist: string) => channelless(splitArtists(artist)[0].trim() || artist)
+// Each credit cut once: asked of every song, several times a page (80 to 110 ms of opening Home at 10,000 songs).
+const primaries = new Map<string, string>()
+export function primaryArtist(artist: string): string {
+  let primary = primaries.get(artist)
+  if (primary === undefined) primaries.set(artist, (primary = channelless(splitArtists(artist)[0].trim() || artist)))
+  return primary
+}
 
 /** Every artist of a song, the primary one first, cut where `primaryArtist` cuts; no name twice. */
 export const allArtists = (artist: string) => {
@@ -146,7 +152,8 @@ export function groupArtists(tracks: LibraryTrack[]): ArtistGroup[] {
   const map = new Map<string, { artist: string; albums: Set<string>; cover: LibraryTrack; tracks: LibraryTrack[] }>()
   for (const t of tracks) {
     const artist = primaryArtist(t.artist)
-    const g = map.get(fold(artist)) ?? map.set(fold(artist), { artist, albums: new Set(), cover: t, tracks: [] }).get(fold(artist))!
+    const key = fold(artist)
+    const g = map.get(key) ?? map.set(key, { artist, albums: new Set(), cover: t, tracks: [] }).get(key)!
     g.tracks.push(t)
     if (t.album) g.albums.add(fold(t.album))
     if (!g.cover.art && t.art) g.cover = t

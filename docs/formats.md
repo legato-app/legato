@@ -56,7 +56,7 @@ a cost outside its bounds rather than spend a phone's memory on a link.
 
 ## A remix, `.lmix`
 
-A Live Editor remix (`crates/dsp/src/lmix.rs`): a YouTube video and the editor's settings for it, never audio. A JSON
+A Live Editor remix (`crates/dsp/src/lmix.rs`): a YouTube video and the editor's settings for it, never its audio. A JSON
 text of 64 KB at most, unknown fields refused, every setting clamped to what the editor allows:
 
 ```json
@@ -73,6 +73,10 @@ text of 64 KB at most, unknown fields refused, every setting clamped to what the
 
 As a link, `legato://remix/` then the same JSON in base64url, `effects` holding only what differs from a neutral
 editor (a remix changes a few settings). Names keep 200 characters on one line.
+
+A remix of a song that plays from the user's own file is version 2: the same head on one line, without `video`, then the
+file's audio itself, 50 MB at most and never as a link
+([lmix.md](https://github.com/legato-app/legato/blob/master/docs/lmix.md)).
 
 ## A theme, `.theme` and `.ltheme`
 

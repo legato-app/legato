@@ -1,8 +1,9 @@
 # Listening rooms
 
-One device leads a room; friends on the same network follow what plays there. Each listener plays the song from their
-own source (their library, YouTube, their Spotify): no sound ever travels, only the song's description, where it is
-and whether it plays. The local network today: no server, no relay. The internet half is being built (below).
+One device leads a room; friends follow what plays there, on the same network or over the internet (PCs only). Each
+listener plays the song from their own source (their library, YouTube): no sound ever travels, only the song's
+description, where it is and whether it plays. On the local network: no server, no relay. The internet half is built
+(below), never tried across two networks.
 
 | Part | Where |
 | --- | --- |
@@ -70,26 +71,26 @@ Reactions are a fixed set of six (heart, fire, laugh, clap, party, wow); no free
   queue and play-now say "You follow the room: the host picks the songs", with Leave. A song that ends waits for the
   host instead of playing the listener's own Up next.
 
-## Over the internet (plan-v2 line 17; never tried across two networks)
+## Over the internet (never tried across two networks)
 
 Desktop only: the host presses Invite over the internet and sends the link (`legato://room?c=…&r=…`, no address), the
-guest pastes or opens it, then Join. The listener and the host meet once through public Nostr relays (relay.damus.io, nos.lol), then
-talk directly over a WebRTC data channel (`str0m`, in Rust: never the WebView's), each side's public address learned from
-Cloudflare's STUN; no TURN, so two strict NATs can't meet. Inside the channel the room's own wire runs unchanged (the
-version, SPAKE2 on the code, sealed frames, tries counted).
+guest pastes or opens it, then Join. The listener and the host meet once through public Nostr relays (relay.damus.io,
+nos.lol), then talk directly over a WebRTC data channel (`str0m`, in Rust: never the WebView's), each side's public
+address learned from Cloudflare's STUN; no TURN, so two strict NATs can't meet. Inside the channel the room's own wire
+runs unchanged (the version, SPAKE2 on the code, sealed frames, tries counted).
 
 - The meeting (`connectors/src/roomsignal.rs`): the listener sends its offer as an ephemeral event (kind 25473: relays
   forward it, keep nothing) tagged with SHA-256("legato-room-tag-v1" ‖ id) cut to 16 bytes, its content sealed with
-  ChaCha20-Poly1305 under SHA-256("legato-room-offer-v1" ‖ id ‖ 0 ‖ code), "offer" bound in; the host, listening for that
-  tag, answers with an event naming the offer's, sealed the same way ("answer"). A key is made for each meeting to sign
-  them (BIP-340). An event that doesn't open is skipped; a relay's refusal (`OK` false, `CLOSED`) or 30 s with no answer
-  ends the meeting, never retried sooner. The host listens on both relays and the listener sends the same signed offer
-  through every relay it reaches (the host may have reached only one); the host answers an offer once, known by its
-  event id, whichever relay brought it. No `since` on the listener's wait for the answer, and 15 minutes of slack on the
-  host's: two PCs' clocks are often apart, and a relay drops events older than a filter's `since` (2026-12-16: an answer
-  from a host whose clock was over 10 s behind was never seen). A relay quiet for 30 s is pinged, so an idle host is not
-  dropped. Each step goes to the diagnostics log (relays reached, offer heard, answer, direct link open or not, no
-  public address), so a failure says where it stopped.
+  ChaCha20-Poly1305 under SHA-256("legato-room-offer-v1" ‖ id ‖ 0 ‖ code), "offer" bound in; the host, listening for
+  that tag, answers with an event naming the offer's, sealed the same way ("answer"). A key is made for each meeting to
+  sign them (BIP-340). An event that doesn't open is skipped; a relay's refusal (`OK` false, `CLOSED`) or 30 s with no
+  answer ends the meeting, never retried sooner. The host listens on both relays and the listener sends the same signed
+  offer through every relay it reaches (the host may have reached only one); the host answers an offer once, known by
+  its event id, whichever relay brought it. No `since` on the listener's wait for the answer, and 15 minutes of slack on
+  the host's: two PCs' clocks are often apart, and a relay drops events older than a filter's `since` (2026-12-16: an
+  answer from a host whose clock was over 10 s behind was never seen). A relay quiet for 30 s is pinged, so an idle host
+  is not dropped. Each step goes to the diagnostics log (relays reached, offer heard, answer, direct link open or not,
+  no public address), so a failure says where it stopped.
 - Each side's public address (`connectors/src/stun.rs`): one STUN binding request to stun.cloudflare.com:3478 from the
   data channel's own UDP socket, 3 tries a second apart. Cloudflare sees that address and the time.
 - The link (`connectors/src/roomlink.rs`, desktop only): the listener's `dial` makes an offer with one data channel
@@ -100,11 +101,11 @@ version, SPAKE2 on the code, sealed frames, tries counted).
 
 ## Privacy
 
-What leaves the host, to the devices in the room only, sealed: the song (title, artist, album, length, ISRC, YouTube id, an
-https cover address), its position, Up next's first 3, the device names in the room, reactions.
-On mDNS, in clear, to the network: the room's id, the host device's name, how many listen, full or not. Never a file
-path, an account, a token or sound. Over the internet, the relays and Cloudflare see what is listed above, and the two
-sides see each other's IP address. The website's privacy row "Listening rooms" says the same; change both together.
+What leaves the host, to the devices in the room only, sealed: the song (title, artist, album, length, ISRC, YouTube id,
+an https cover address), its position, Up next's first 3, the device names in the room, reactions. On mDNS, in clear, to
+the network: the room's id, the host device's name, how many listen, full or not. Never a file path, an account, a token
+or sound. Over the internet, the relays and Cloudflare see what is listed above, and the two sides see each other's IP
+address. The website's privacy row "Listening rooms" says the same; change both together.
 
 ## Tests
 
@@ -116,12 +117,13 @@ sides see each other's IP address. The website's privacy row "Listening rooms" s
 - `roomFollow.test.ts`: load, seek, play / pause, the quiet time, an own pause and Catch up, a missing song, a song
   ended here first, no seek back at the end, a host's seek while paused.
 - `music_connectors::roomsignal`, on a mock relay (WebSocket on 127.0.0.1, `since` applied as real relays do): an offer
-  and its answer meet sealed, a wrong code never heard and the listener giving up in time, a refusal, the tag and a valid
-  signature, a host's or a listener's clock 2 minutes behind, an offer through two relays answered from the one the host
-  hears, a quiet relay pinged.
+  and its answer meet sealed, a wrong code never heard and the listener giving up in time, a refusal, the tag and a
+  valid signature, a host's or a listener's clock 2 minutes behind, an offer through two relays answered from the one
+  the host hears, a quiet relay pinged.
 - `music_connectors::roommeet`: an invite into a real room through the mock relay, a host on two relays answering an
   offer sent through both once, a second guest not waiting for the first one's address.
 - `music_connectors::roomlink`: a real room (welcome, code, a song) over a data channel between two sockets on
   127.0.0.1, nobody answering ending in time.
 - `music_connectors::stun`: an answer read (its own only), a lost request retried, on a UDP socket on 127.0.0.1.
-- The interface in the site demo (an invented room to start or join). Two real devices: plan-v2 › Check live.
+- The interface in the site demo (an invented room to start or join). Two real devices: plan-v2 › To try in the real
+  app.
