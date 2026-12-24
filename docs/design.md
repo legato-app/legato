@@ -345,7 +345,7 @@ is inside the story and its cards only:
 
 - Radius: 4 covers, 6 rows, tiles and text boxes, 8 panels and cards, 12 dialogs, menus and Settings' cards, pill for
   buttons, chips and search, round for the play button and artist photos.
-- One drawing each, in `ui/src/shared/ui`: `Button`, `RoundButton`, `Toggle`, `FIELD`, `SearchField`, `EmptyState`,
+- One drawing each, in `ui/src/shared/ui`: `Button`, `RoundButton`, `Toggle`, `FIELD`, `SearchField`, `EmptyState`, `LoadFailed`,
   `Section`. Extend it rather than draw a second one.
 - Heights: 28 in a row, 32 in a toolbar, 36 a text box, 40 a button or a search field, 52 the page's play. The phone:
   44 a text box or a search field; buttons and switches keep their size in a 44 px touch area.
@@ -399,3 +399,7 @@ films and the Blender scene stay with their own work, `docs/landing.md`). Judged
 2. Get started: the downloads as one card per system (Windows with Lite, Linux by format, Android's APK, until now only
    in the footer) instead of lines of links under the button. No new sentence: the cards reuse the copy's texts.
 3. What's next: only what hasn't shipped, checked against the plan and the releases.
+
+Made shorter, 2026-12-25 (the hero untouched, no information lost): a chapter scrolls 100 svh (`STAGE` in `Story.tsx`), each
+source is said once, on one card (how it comes in, how it plays), the community's card stands beside the questions. A
+wrong address gets `site/app/global-not-found.tsx`, the sitemap is made from the pages (`site/app/sitemap.ts`).

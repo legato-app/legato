@@ -2,6 +2,7 @@ package app.legato.mobile
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.SystemClock
 import android.util.Base64
 import androidx.webkit.JavaScriptReplyProxy
 import org.json.JSONObject
@@ -15,6 +16,17 @@ object MediaState {
   @Volatile var title: String? = null
   @Volatile var artist: String? = null
   @Volatile var playing = false
+  // Asked to play, its video still loading or waiting for data: no sound yet.
+  @Volatile var loading = false
+  // What a play / pause button shows and does: Pause.
+  val asked get() = playing || loading
+  // The heart: in Liked Music or not, and what its button is called, in the app's language (null: no heart yet).
+  @Volatile var liked = false
+  @Volatile var likeLabel: String? = null
+  // The user expects music, sound or not at this instant (media.ts `musicWanted`).
+  @Volatile var wanted = false
+  // The last moment there was music, or some was asked for (elapsedRealtime ms, 0 = never).
+  @Volatile var lastMusic = 0L
   @Volatile var positionMs = 0L
   @Volatile var durationMs = -1L
   @Volatile var stamp = 0L
@@ -30,6 +42,8 @@ object MediaState {
   private val thumbs = object : LinkedHashMap<Long, Bitmap>(16, 0.75f, true) {
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Bitmap>): Boolean = size > 40
   }
+
+  val pageThere get() = page != null
 
   fun thumb(key: Long): Bitmap? = synchronized(thumbs) { thumbs[key] }
 
@@ -66,7 +80,14 @@ object MediaState {
         }
         title = next
         artist = if (o.has("artist")) o.getString("artist") else null
+        val wasPlaying = playing
+        val wasWanted = wanted
         playing = o.optBoolean("playing", false)
+        loading = o.optBoolean("loading", false)
+        wanted = o.optBoolean("wanted", false)
+        liked = o.optBoolean("liked", false)
+        likeLabel = if (o.has("likeLabel")) o.getString("likeLabel") else null
+        lastMusic = ServiceRules.lastMusic(lastMusic, SystemClock.elapsedRealtime(), wasPlaying, playing, wasWanted, wanted)
         positionMs = o.optLong("positionMs", 0)
         durationMs = o.optLong("durationMs", -1)
         stamp = System.currentTimeMillis()
@@ -77,7 +98,7 @@ object MediaState {
     onChange?.invoke()
   }
 
-  // A button: play, pause, next, previous, or seek:<ms>.
+  // A button: play, pause, next, previous, like, or seek:<ms>.
   fun toPage(action: String) {
     try {
       page?.postMessage(action)

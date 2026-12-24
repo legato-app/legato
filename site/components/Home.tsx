@@ -35,9 +35,11 @@ export function Home({ c }: { c: Copy }) {
           <Next />
         </Block>
         <Block id="faq" eyebrow={c.nav.faq} title={c.faq.title} intro={linked(c.faq.intro, `${GITHUB}/issues`)}>
-          <Faq />
+          <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
+            <Faq />
+            <Community />
+          </div>
         </Block>
-        <Community />
       </main>
       <Footer />
     </CopyProvider>
