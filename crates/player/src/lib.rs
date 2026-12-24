@@ -21,6 +21,7 @@ pub use silence::Trim;
 
 use anyhow::Result;
 use output::Output;
+use rodio::source::SeekError;
 use rodio::{Decoder, Source};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
@@ -185,6 +186,9 @@ struct Opened {
     stream: Option<http::Closer>,
 }
 
+/// A seek asked of a song, done by the sound thread, and where it answers.
+type SeekOrder = Arc<Mutex<Option<(Duration, Sender<Result<(), SeekError>>)>>>;
+
 /// A song in the sink.
 struct Loaded {
     duration_ms: Option<u64>,
@@ -192,6 +196,7 @@ struct Loaded {
     stop: Arc<AtomicBool>,
     /// Levelling multiplier, read by its source block by block.
     level: Arc<live::FileLevel>,
+    seek: SeekOrder,
     failed: Failed,
     _stream: Option<http::Closer>,
 }
@@ -206,8 +211,9 @@ struct Engine {
     output_tried: Option<Instant>,
     /// The output device the user picked (None: the system's default).
     device_name: Option<String>,
-    /// Shared with a seek under way.
-    player: Option<Arc<rodio::Player>>,
+    player: Option<rodio::Player>,
+    /// The songs in `player` are paused. Ours and not rodio's: a paused song still has to take a seek (`land`).
+    paused: Arc<AtomicBool>,
     queue: Queue,
     /// What the sink holds, same order as queue's loaded window.
     loaded: VecDeque<Loaded>,
@@ -275,8 +281,8 @@ impl Engine {
             Command::Toggle => {
                 if let Some(paused) = &mut self.stranded {
                     *paused = !*paused;
-                } else if let Some(p) = &self.player {
-                    if p.is_paused() { p.play() } else { p.pause() }
+                } else if self.player.is_some() {
+                    self.paused.fetch_xor(true, Ordering::Relaxed);
                 }
             }
             Command::Seek { ms } => {
@@ -364,8 +370,8 @@ impl Engine {
     /// The output goes (its player and stream first: one stream at a time). What was playing keeps its place, paused or
     /// not; nothing playing (stopped, queue over): the next play opens an output.
     fn strand(&mut self) {
-        if let (Some(p), Some(_)) = (&self.player, self.queue.current()) {
-            self.stranded = Some(p.is_paused());
+        if self.player.is_some() && self.queue.current().is_some() {
+            self.stranded = Some(self.paused.load(Ordering::Relaxed));
             self.seek_to = Some(self.position_ms()).filter(|ms| *ms > 0);
             self.player = None;
             self.loaded.clear();
@@ -414,10 +420,9 @@ impl Engine {
         self.stranded = None;
         let p = rodio::Player::connect_new(self.device.as_ref().unwrap().mixer());
         p.set_volume(self.volume);
-        if paused {
-            p.pause();
-        }
-        self.player = Some(Arc::new(p));
+        // A new one: the old player's songs keep theirs.
+        self.paused = Arc::new(AtomicBool::new(paused));
+        self.player = Some(p);
         self.fill();
         Ok(())
     }
@@ -431,13 +436,12 @@ impl Engine {
         }
     }
 
-    /// Seeks what plays. The sound thread does it, so aside: it may wait for a server's bytes, or be gone with its device.
+    /// Seeks what plays. The sound thread does it: it may wait for a server's bytes, or be gone with its device, so it is
+    /// not waited for long. The order is this song's own: a later seek takes its place, no other song ever gets it.
     fn seek(&self, ms: u64) -> Result<()> {
-        let Some(p) = self.player.clone() else { return Ok(()) };
+        let Some(song) = self.loaded.front() else { return Ok(()) };
         let (tx, rx) = mpsc::channel();
-        std::thread::Builder::new().name("song-seek".into()).spawn(move || {
-            let _ = tx.send(p.try_seek(Duration::from_millis(ms)));
-        })?;
+        *song.seek.lock().unwrap() = Some((Duration::from_millis(ms), tx));
         Ok(rx.recv_timeout(SEEK_WAIT).unwrap_or(Ok(()))?)
     }
 
@@ -480,15 +484,22 @@ impl Engine {
         let duration_ms = source.total_duration().map(|d| d.as_millis() as u64);
         let stop = Arc::new(AtomicBool::new(false));
         let level = Arc::new(live::FileLevel::new(self.factor(path), self.loudness(path)));
-        let flag = stop.clone();
+        let seek = SeekOrder::default();
+        let (flag, paused, order) = (stop.clone(), self.paused.clone(), seek.clone());
         let decoder = live::Guarded::new(source, failed.clone(), unplayable(path, DAMAGED));
         // Through the live chain. Checked from first sample on: a source dropped before it starts never plays.
-        p.append(live::Live::new(decoder, self.control.clone()).levelled(level.clone()).stoppable().periodic_access(Duration::from_millis(20), move |s| {
+        p.append(live::Live::new(decoder, self.control.clone()).levelled(level.clone()).pausable(false).stoppable().periodic_access(Duration::from_millis(5), move |s| {
             if flag.load(Ordering::Relaxed) {
                 s.stop()
             }
+            s.inner_mut().set_paused(paused.load(Ordering::Relaxed));
+            // Taken out first: the lock is not held while a server is waited for.
+            let asked = order.lock().unwrap().take();
+            if let Some((at, answer)) = asked {
+                let _ = answer.send(s.inner_mut().try_seek(at));
+            }
         }));
-        self.loaded.push_back(Loaded { duration_ms, stop, level, failed, _stream: stream });
+        self.loaded.push_back(Loaded { duration_ms, stop, level, seek, failed, _stream: stream });
         self.queue.added();
         if first {
             self.begin();
@@ -542,7 +553,7 @@ impl Engine {
             // Song time from the live chain: rodio counts samples played, wrong once the speed changes.
             position_ms: self.position_ms(),
             duration_ms: self.loaded.front().and_then(|song| song.duration_ms),
-            paused: self.stranded.unwrap_or_else(|| self.player.as_ref().is_none_or(|p| p.is_paused())),
+            paused: self.stranded.unwrap_or_else(|| self.player.is_none() || self.paused.load(Ordering::Relaxed)),
             upcoming: if path.is_some() { self.queue.upcoming().iter().take(50).cloned().collect() } else { Vec::new() },
             ended: self.player.is_some() && path.is_none(),
             trim_end_ms: path.as_ref().filter(|_| self.skip_silence).and_then(|p| self.trims.get(p)).and_then(|t| t.end_ms),
@@ -1020,6 +1031,25 @@ mod tests {
         // Another song asked wins there too, and is heard: the sound thread doesn't wait for the old one's bytes.
         player.send(Command::Play { paths: vec![song("b")], start: 0 });
         soon(&player, |s| s.path == Some(song("b")) && !s.paused && s.position_ms > 0);
+    }
+
+    #[test]
+    fn a_seek_on_a_dead_output_leaves_nothing_behind() {
+        let (a, b) = (wav("dead-a", 0, 8, 0), wav("dead-b", 0, 8, 0));
+        let mut e = Engine { volume: 1.0, ..Default::default() };
+        e.handle(Command::Play { paths: vec![a.clone(), b.clone()], start: 0 }).unwrap();
+        unplug(&e);
+        std::thread::sleep(Duration::from_millis(200));
+        e.handle(Command::Seek { ms: 3_000 }).unwrap();
+        e.handle(Command::Stop).unwrap();
+        e.device = None;
+        // Every song (its file, its decoder) holds the control: none is left once the engine alone does.
+        let start = Instant::now();
+        while Arc::strong_count(&e.control) > 1 {
+            assert!(start.elapsed() < Duration::from_secs(5), "a song is still held");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let _ = (std::fs::remove_file(a), std::fs::remove_file(b));
     }
 
     #[test]
