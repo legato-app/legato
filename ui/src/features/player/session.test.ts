@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest'
-import type { LibraryTrack } from '../../shared/api'
-import { queueBack, restore, resumeAs, snapshot } from './session'
+import { describe, expect, it, vi } from 'vitest'
+import { useStore } from '../../app/store'
+import { api, type LibraryTrack } from '../../shared/api'
+import { playLastSession, queueBack, restore, resumeAs, snapshot } from './session'
+import { usePlayer } from './store'
 
 const t = (id: number): LibraryTrack => ({ id, added: id, addedAt: null, title: `T${id}`, artist: 'A', album: null, durationMs: null, isrc: null, ids: { youtube: `v${id}` } })
 const lib = [t(1), t(2), t(3), t(4)]
@@ -106,4 +108,18 @@ describe('session', () => {
     expect(restore('junk', lib)).toBeNull()
     expect(restore({ ids: ['x'], index: 0, volume: 7 }, lib)).toEqual({ volume: 1, queue: null })
   })
+})
+
+it('Resume from the icon plays what is loaded, else the last queue even if it was paused', async () => {
+  const resume = vi.fn()
+  const setPlaying = vi.fn()
+  usePlayer.setState({ resume, setPlaying, now: { title: 'T1', artist: 'A', trackId: 1, via: 'youtube' } })
+  await playLastSession()
+  expect(setPlaying).toHaveBeenCalledExactlyOnceWith(true)
+  usePlayer.setState({ now: undefined })
+  useStore.setState({ tracks: lib })
+  vi.spyOn(api, 'loadSession').mockResolvedValue(snapshot({ ...player, playing: false }) as never)
+  await playLastSession()
+  expect(resume).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ index: 2, positionMs: 61_235, paused: false }))
+  vi.restoreAllMocks()
 })

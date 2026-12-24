@@ -11,6 +11,46 @@ export interface Explained {
 // Network failures as Rust (reqwest, Windows sockets) and the webview word them. "Too Many Requests" is HTTP's own
 // casing: the explanation below says it in lowercase, so explaining twice changes nothing.
 const KINDS: [RegExp, string][] = [
+  // Pairing two devices, syncing with one and sending files to it (connectors devices.rs, files.rs, core syncmode.rs,
+  // src-tauri devices.rs, filesend.rs).
+  [/^Wrong code$/, msg('Wrong code')],
+  [/^The code has 6 digits/, msg('The code has 6 digits')],
+  [/^This isn't a Legato pairing code/, msg('Not a Legato pairing code')],
+  [/^No device is showing a code on this network/, msg('No device is showing a code on this network. Is the other one on the same Wi-Fi, with its code still open?')],
+  [/^The other device said no/, msg('The other device isn’t showing a code any more: open a new one there')],
+  [/^Too many wrong codes: start again/, msg('Too many wrong codes: start again')],
+  [/^Code expired: start again/, msg('Code expired: start again')],
+  [/^The other device stopped answering|^The connection was cut/, msg('The other device stopped answering: check that Legato is still open there, then try again')],
+  [/^Unreachable(:|$)|^Another device( answers there)?$/, msg('The other device can’t be reached: check that both are on the same network and that no firewall blocks Legato')],
+  [/^Not on this network$/, msg('Not on this network')],
+  [/^Not on the same (network: both|local link)/, msg('Not on the same network: both devices need one Wi-Fi or a cable (no VPN, no mobile data)')],
+  [/^Can't use the local network/, msg('Legato can’t use the local network: check your connection, then try again')],
+  [/^Only the first profile pairs/, msg('Only the first profile pairs with other devices for now')],
+  [/^This device syncs another profile/, msg('The two devices use different profiles: nothing was synced')],
+  [/^That device no longer knows this one/, msg('It forgot this device: pair again')],
+  [/^Pair this device (first|again)|^This device isn't paired/, msg('This device is no longer paired with that one: pair them again')],
+  [/^Sync file from a newer version/, msg('The other device runs a newer Legato: update this one')],
+  [/^(Handshake failed|Frame too big|Bad (intro|frame|reply|first message)|No ack|Damaged sync data)/, msg('The two devices didn’t understand each other: update Legato on both, then pair them again')],
+  [/^That device said no: it forgot this one/, msg('The other device said no: pair the two again, or check that it can receive files')],
+  [/^That device can't receive files/, msg('That device can’t receive files: update Legato on it (a phone needs Android 11 or newer)')],
+  [/^Files are already being sent/, msg('Files are already being sent')],
+  [/^None of these songs has a file/, msg('None of these songs has a file on this device')],
+  [/^These files can't be read/, msg('These files can’t be read on this device')],
+  // Listening rooms (connectors rooms.rs, roomlink.rs, roomsignal.rs, src-tauri rooms.rs).
+  [/^This room is full$/, msg('This room is full')],
+  [/^No room on this network$/, msg('No room on this network')],
+  [/^Not a Legato room code$/, msg('Not a Legato room code')],
+  [/^Already in a room$/, msg('Already in a room')],
+  [/^This room runs another version of Legato$/, msg('This room runs another version of Legato')],
+  // Joins shut a while after too many wrong codes (Rust's `rooms::shut_ms`).
+  [/^Too many wrong codes$/, msg('Too many requests for now: wait a few minutes, then try again.')],
+  [/^Couldn’t reach the room$/, msg('Couldn’t reach the room: two strict networks can’t meet. Try the same Wi-Fi, or another connection.')],
+  // Rust's own chain may follow "No answer".
+  [/^No answer( from the room)?(:|$)|^Not a room$/, msg('No answer from the room. Is it still open?')],
+  [/^No relay reachable$|^No network$/, msg('No relay answered. Check your connection, then try again.')],
+  // The relay's own reason follows its first words.
+  [/^The relay refused/, msg('The relay refused this room. Try again later.')],
+  [/^Rooms over the internet need Legato on a computer$/, msg('Rooms over the internet need Legato on a computer.')],
   // Cast to speakers and lyrics translation (connectors dlna.rs, translate.rs, src-tauri cast.rs).
   [/^Only songs from your files or your music server can be cast/, msg('Only songs from your files or your music server can be cast.')],
   [/^This kind of file cannot be cast/, msg('This kind of file cannot be cast to a speaker')],

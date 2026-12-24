@@ -19,6 +19,7 @@ import { permissionText } from './permissions'
 import { pluginLinks } from './pluginLinks'
 import { PluginPanel } from './PluginPanel'
 import { notifyError } from '../../app/notifyError'
+import { EmptyState } from '../../shared/ui/EmptyState'
 
 
 function Permissions({ list, fresh }: { list: string[]; fresh?: string[] }) {
@@ -51,7 +52,7 @@ function Picture({ p, size }: { p: PluginInfo; size: number }) {
 function Standing({ verified }: { verified: boolean }) {
   return verified ? (
     <span className="flex items-center gap-1 font-medium text-ink-2">
-      <SealCheck size={14} weight="fill" className="text-accent-ink" /> {tr('Verified')}
+      <SealCheck size={14} weight="fill" /> {tr('Verified')}
     </span>
   ) : (
     <>{tr('Not verified')}</>
@@ -260,7 +261,7 @@ export function PluginsSection({ query }: { query: string }) {
   return (
     <section className="flex flex-col gap-2.5">
       <div className="flex items-center gap-2">
-        <h2 className="kicker flex-1">{tr('Plugins')}</h2>
+        <h2 className="kicker block-title flex-1">{tr('Plugins')}</h2>
         <Button variant="ghost" onClick={() => void pick()}>
           <FolderOpen size={14} /> {tr('Install a plugin…')}
         </Button>
@@ -272,7 +273,7 @@ export function PluginsSection({ query }: { query: string }) {
           ))}
         </div>
       ) : (
-        <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-[0.8125rem] text-ink-3">{list.length ? tr('No plugin matches.') : tr('Plugins made by others add features. Each asks before it can do anything, and runs apart from the app. How to write one: docs/plugins.md.')}</p>
+        <EmptyState icon={PuzzlePiece} text={list.length ? tr('No plugin matches.') : tr('Plugins made by others add features. Each asks before it can do anything, and runs apart from the app. How to write one: docs/plugins.md.')} />
       )}
       {installing && <Approve folder={installing} onClose={() => setInstalling(null)} />}
       {details && <Details p={details} onClose={() => setDetailsId(null)} />}

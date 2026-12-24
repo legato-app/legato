@@ -13,7 +13,8 @@ export function pixels(src: string, size: number): Promise<Uint8ClampedArray | n
       try {
         const c = document.createElement('canvas')
         c.width = c.height = size
-        const ctx = c.getContext('2d')!
+        // Read back at once: a canvas on the graphics card stalls the page while its pixels are copied.
+        const ctx = c.getContext('2d', { willReadFrequently: true })!
         // Video frames: black bars would darken the colours.
         ctx.drawImage(img, ...sourceRect(img, boxOf(img, src)), 0, 0, size, size)
         resolve(ctx.getImageData(0, 0, size, size).data)

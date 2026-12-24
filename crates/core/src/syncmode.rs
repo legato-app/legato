@@ -1064,7 +1064,7 @@ pub fn unpack(bytes: &[u8]) -> Result<Snapshot> {
     let mut json = Vec::new();
     GzDecoder::new(bytes).take(MAX_SNAPSHOT + 1).read_to_end(&mut json).context("Damaged sync data")?;
     ensure!(json.len() as u64 <= MAX_SNAPSHOT, "Sync data too big");
-    Ok(serde_json::from_slice(&json)?)
+    serde_json::from_slice(&json).context("Damaged sync data")
 }
 
 /// 32-byte file key, derived from the user's password.

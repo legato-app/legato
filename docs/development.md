@@ -10,7 +10,7 @@ keeps secrets and data. Written 2026-10-17; re-check the Spotify part when Spoti
 | Windows 10 or 11 | [Rust](https://rustup.rs) stable (MSVC), Node.js 22 or later, [pnpm](https://pnpm.io) 11 (`package.json` `packageManager`). WebView2 comes with Windows 11. |
 | macOS | Xcode Command Line Tools (`xcode-select --install`), Rust, Node.js 22, pnpm 11 (`package.json` `packageManager`). |
 | Linux (Debian, Ubuntu) | Rust, Node.js 22, pnpm 11 (`package.json` `packageManager`), and the packages below. |
-| Android (optional, from Windows) | JDK 17, the Android SDK (platform-tools, emulator, an API 36 image), NDK 30.0.16248370, and `rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android`. On the owner's PC all of it sits in `C:\dev\android` (outside AppData: Claude's shell sees a virtualized one), nothing on the PATH: dot-source `C:\dev\android\env.ps1` (sets `JAVA_HOME`, `ANDROID_HOME`, `NDK_HOME`, the PATH) before an Android build. Emulator: AVD `legato36`. |
+| Android (optional, from Windows) | JDK 17, the Android SDK (platform-tools, emulator, an API 36 image), NDK 30.0.16248370, and `rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android`. The `android-build` skill expects all of it in `C:\dev\android` (outside AppData, which some shells see virtualized), nothing on the PATH: dot-source its `env.ps1` (sets `JAVA_HOME`, `ANDROID_HOME`, `NDK_HOME`, the PATH) before an Android build. Emulator: AVD `legato36`. |
 
 ```bash
 sudo apt install build-essential pkg-config libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev libasound2-dev libdbus-1-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav
@@ -22,10 +22,12 @@ packages add `--config src-tauri/tauri.lite-linux.conf.json` after its own confi
 the two packages can sit side by side).
 
 Windows is the app's platform. In CI, macOS builds the whole app and passes every check; Linux checks the Rust crates,
-and on a Rust change runs clippy on the app shell, full and Lite (`check.yml`). Linux has its own pieces: the MPRIS media
-panel and media keys, open at startup through the desktop's autostart folder, `legato://` links from the .deb or AppImage
-(with both .deb installed, the full app takes the link from Lite when it starts),
-the ad blocker as a WebKit content filter (its blocked count is not shown), and the sound mixer names Legato. It was driven once, in a Debian VM (2026-11-29): YouTube songs mostly fail there (plan-v2, 2026-11-30). What Linux still hides is one
+and on a Rust change runs clippy on the app shell, full and Lite (`check.yml`). Android's Rust is checked on every push, its
+Kotlin compiled and its JVM tests run (`app/src/test`) when a push touches it. Linux has its own pieces: the MPRIS
+media panel and media keys, open at startup through the desktop's autostart folder, `legato://` links from the .deb or
+AppImage (with both .deb installed, the full app takes the link from Lite when it starts), the ad blocker as a WebKit
+content filter (its blocked count is not shown), and the sound mixer names Legato. It was driven in VMs only (Debian,
+Mint, 2026-11-29 to 2026-12-16): some YouTube songs never start there (plan-v2 › Linux). What Linux still hides is one
 table, `MISSING_ON_LINUX` in `ui/src/shared/platform.ts`, which sits beside `liteCuts.ts`.
 
 **Trying on Linux.** `.github/workflows/linux-trial.yml` builds a debug AppImage and `.deb`, kept 7 days as one
@@ -114,23 +116,24 @@ Checking it without touching the owner's running app:
   `<base href="http://localhost:5173/">` and a script defining `window.__TAURI_INTERNALS__` before anything else
   (`metadata`, `transformCallback`, `convertFileSrc`, `invoke` answering `plugin:event|listen`, `library`
   `{tracks, playlists, orders}`, `not_found`, `sources_status`, `play_stats`, `[]` for lists). Settings › About also needs
-  a full `cache_stats`. Fire events through the callback `transformCallback` kept. `site/demo` (branch in
-  [handoff.md](notes/handoff.md)) has a fuller one.
+  a full `cache_stats`. Fire events through the callback `transformCallback` kept. `site/demo` has a fuller one.
 - Reaching the stores: Vite serves modules by URL, so `import()` the URL listed in
   `performance.getEntriesByType('resource')` (after a hot reload it carries `?t=`), or you get a second instance.
 - Real app: the `app` entry of `.claude/launch.json` opens WebView2's DevTools port 9333. Drive the page over CDP from a
   node script (`scripts/cdp.mjs`): `Page.captureScreenshot`, `Emulation.setEmulatedMedia` for light and dark,
   `Input.dispatchMouseEvent` for hover. Pause right after each reload and keep checking a few seconds: YouTube's late
   state can start it again.
-- Screenshots by computer use: ask access for `C:\dev\music-app\target\debug\legato.exe`; the name "Legato" may map to the
+- Screenshots by computer use: ask access for `target\debug\legato.exe` by its full path; the name "Legato" may map to the
   installed app.
 
 Writing code:
 
 - No formatter. The repository has no Prettier config and isn't Prettier-clean: never run it, write lines like the code
   around them (long single-line JSX is normal here).
-- New interface text: its key in all 17 `ui/src/shared/i18n/locales/*.ts`. Keys use the typographic ’. A key you stop
+- New interface text: its key in all 19 `ui/src/shared/i18n/locales/*.ts`. Keys use the typographic ’. A key you stop
   using goes too. `scripts/i18n-fill.mjs` builds a new language from `fr.ts`.
+- Right to left: Tailwind's `rtl:` and `ltr:` follow the page's direction, not a `dir="ltr"` or `dir="auto"` island
+  inside it: there, write `[&:dir(rtl)]:`.
 - A virtual list whose rows change kind needs `getItemKey` (Up next's headers overlapped rows without it).
 - Text in the accent: `text-accent-ink` (darkened until AA). Selection `bg-line`, chips ink when picked (`LedChip`), LEDs ink.
 - Read `pnpm check`'s real exit code (`pnpm check > log; echo $?`): a pipe hides it.

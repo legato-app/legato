@@ -14,4 +14,7 @@
     <string name="widget_sample_song_2">İkinci şarkı</string>
     <string name="widget_sample_song_3">Üçüncü şarkı</string>
     <string name="widget_sample_artist">Sanatçı adı</string>
+    <string name="shortcut_search">Ara</string>
+    <string name="shortcut_library">Kitaplık</string>
+    <string name="shortcut_resume">Devam et</string>
 </resources>

@@ -2,6 +2,7 @@ import { Play } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useSettings } from '../../app/settings'
 import { FADE_CURVES, type FadeCurve, type FadeSettings } from '../../shared/theme/theme'
+import { Button } from '../../shared/ui/Button'
 import { Segmented, Toggle, barFill } from '../../shared/ui/controls'
 import { curveHints, curveLabels, curvePath, DEMO_GAP, demoLength, effectiveFade, shape, type Fade } from '../player/fade'
 import { usePlayer } from '../player/store'
@@ -243,14 +244,14 @@ export function FadeEditor() {
         <div className="flex flex-wrap items-center gap-2">
           <div role="radiogroup" aria-label={tr('Fade presets')} className="flex flex-1 flex-wrap gap-1.5">
             {PRESETS.map((p) => (
-              <button key={p.label} role="radio" aria-checked={preset === p} onClick={() => set(p.fade)} className={`rounded-full border px-3 py-1 text-xs font-medium transition ${preset === p ? 'border-ink bg-ink text-bg' : 'border-line text-ink-2 hover:text-ink'}`}>
+              <Button key={p.label} role="radio" variant={preset === p ? 'primary' : 'ghost'} aria-checked={preset === p} onClick={() => set(p.fade)} className="px-3! py-1! text-xs!">
                 {tr(p.label)}
-              </button>
+              </Button>
             ))}
           </div>
-          <button onClick={preview} title={now && playing ? tr('Plays a song change on the current song') : tr('Play a song to hear it; the graph shows it meanwhile')} className="flex items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-on-accent transition hover:opacity-90">
+          <Button variant="accent" onClick={preview} title={now && playing ? tr('Plays a song change on the current song') : tr('Play a song to hear it; the graph shows it meanwhile')} className="px-3.5! py-1! text-xs!">
             <Play size={12} weight="fill" /> {now && playing ? tr('Try on this song') : tr('Preview')}
-          </button>
+          </Button>
         </div>
         <FadeGraph fade={fade} onChange={set} playhead={head} />
         <p className="pb-1 text-xs text-ink-3">{tr('Drag the dots to change the lengths. Hover a curve to read the volume.')}</p>

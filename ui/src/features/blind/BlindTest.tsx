@@ -9,6 +9,7 @@ import { usePlayer } from '../player/store'
 import { ANSWER_SECONDS, DEFAULT_ANSWER_SECONDS, pickRounds, pointFor, SNIPPET_MS, snippetStart, TIMED_OUT } from './rounds'
 import { holdLayer } from '../../shared/ui/layers'
 import { closeBlind, useBlind } from './blindOpen'
+import { FIELD } from '../../shared/ui/Field'
 
 /** A round's song, started at its snippet (asked as the start: a seek sent with the play reaches the song before it). */
 export function startRound(song: LibraryTrack) {
@@ -114,8 +115,8 @@ export function BlindTest() {
         </>
       ) : (
         <>
-          <div className="flex items-center gap-3">
-            <p className="text-sm text-ink-3">{trn(game.length, 'Round {r} of {n} song', 'Round {r} of {n} songs', { r: round + 1 })}</p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <p className="text-sm text-ink-3 phone:w-full phone:text-center">{trn(game.length, 'Round {r} of {n} song', 'Round {r} of {n} songs', { r: round + 1 })}</p>
             <select
               aria-label={tr('Players')}
               value={players}
@@ -123,7 +124,7 @@ export function BlindTest() {
                 setPlayers(Number(e.target.value))
                 again(artists, Number(e.target.value))
               }}
-              className="rounded-md border border-line bg-bg px-2 py-0.5 text-xs text-ink-2"
+              className={FIELD}
             >
               {[1, 2, 3, 4].map((n) => (
                 <option key={n} value={n}>
@@ -140,7 +141,7 @@ export function BlindTest() {
                 setAnswerSeconds(Number(e.target.value))
                 again()
               }}
-              className="rounded-md border border-line bg-bg px-2 py-0.5 text-xs text-ink-2"
+              className={FIELD}
             >
               {ANSWER_SECONDS.map((n) => (
                 <option key={n} value={n}>

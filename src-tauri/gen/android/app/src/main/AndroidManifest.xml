@@ -36,15 +36,19 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
     <!-- requestLegacyExternalStorage: Android 10 opens shared songs by their paths only so (11 on, the permission is
-         enough, and the flag means nothing). -->
+         enough, and the flag means nothing).
+         allowBackup: the library never goes to a Google account on its own (the owner, December 2026). -->
     <application
+        android:allowBackup="false"
         android:requestLegacyExternalStorage="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:theme="@style/Theme.legato"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
+        <!-- The changes made under a running app (text or display size, a gamepad, a new wallpaper's colors): one missing
+             rebuilds the activity, so its WebView, and the song stops (androidShell.test.ts). -->
         <activity
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|layoutDirection|smallestScreenSize|screenLayout|uiMode|density|fontScale|fontWeightAdjustment|navigation|touchscreen|colorMode|grammaticalGender|assetsPaths"
             android:launchMode="singleTask"
             android:label="@string/main_activity_title"
             android:name=".MainActivity"
@@ -54,6 +58,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
                 <!-- AndroidTV support -->
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <!-- From other apps, untrusted (Links.kt): the website's "Open in Legato", and a song's link shared. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="legato" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
 

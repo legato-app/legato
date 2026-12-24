@@ -195,6 +195,62 @@ jobs:
           export CC_aarch64_linux_android="$bin/aarch64-linux-android26-clang" AR_aarch64_linux_android="$bin/llvm-ar"
           cargo check --locked -p legato --lib --target aarch64-linux-android
 
+  # The phone's Kotlin compiled and its JVM tests run, only when a push or a pull request touches it: `android` above has no
+  # Gradle. The cargo check comes first because wry's, Tauri's and the plugins' build scripts write the Kotlin and the
+  # Gradle files ours needs (what `tauri android build` sets for them); the Rust library itself is not built.
+  android-kotlin:
+    name: check (android kotlin)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      # Anything unclear (no base commit, a failed fetch) runs it.
+      - id: scope
+        shell: bash
+        run: |
+          kotlin=true
+          base="${{ github.event.pull_request.base.sha || github.event.before }}"
+          case "$base" in 0000000*) base="" ;; esac
+          if [ -n "$base" ] && git fetch --no-tags --depth=1 origin "$base" 2>/dev/null && files=$(git diff --name-only "$base" HEAD); then
+            grep -qE '^(src-tauri/gen/android/|src-tauri/src/mobile/|src-tauri/tauri\.android|\.cargo/|Cargo\.lock$|\.github/workflows/check\.yml$)' <<<"$files" || kotlin=false
+          fi
+          echo "kotlin=$kotlin" >> "$GITHUB_OUTPUT"
+          [ "$kotlin" = true ] || echo "No Android change in this push, the rest of this job is skipped."
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        if: steps.scope.outputs.kotlin != 'false'
+        with:
+          toolchain: stable
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: steps.scope.outputs.kotlin != 'false'
+
+      - uses: actions/setup-java@v6
+        if: steps.scope.outputs.kotlin != 'false'
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Generated Kotlin and Gradle files
+        if: steps.scope.outputs.kotlin != 'false'
+        shell: bash
+        run: |
+          mkdir -p dist && touch dist/index.html
+          bin="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC_aarch64_linux_android="$bin/aarch64-linux-android26-clang" AR_aarch64_linux_android="$bin/llvm-ar"
+          export TAURI_ANDROID_PROJECT_PATH="$PWD/src-tauri/gen/android"
+          export WRY_ANDROID_PACKAGE=app.legato.mobile WRY_ANDROID_LIBRARY=legato_lib
+          export WRY_ANDROID_KOTLIN_FILES_OUT_DIR="$TAURI_ANDROID_PROJECT_PATH/app/src/main/java/app/legato/mobile/generated"
+          mkdir -p "$WRY_ANDROID_KOTLIN_FILES_OUT_DIR"
+          cargo check --locked -p legato --lib --target aarch64-linux-android
+
+      - name: Kotlin and its JVM tests
+        if: steps.scope.outputs.kotlin != 'false'
+        working-directory: src-tauri/gen/android
+        run: bash gradlew --no-daemon :app:testUniversalDebugUnitTest
+
   # The built app, driven like a new user (e2e/smoke.mjs, docs/development.md): welcome, a demo folder, a song that plays,
   # search against a loopback mock, quit. Windows only: it is WebView2's page that is driven. A debug build with the `e2e`
   # cargo feature (its own identifier, no network, no sound card needed: the engine drains a silent output). The build

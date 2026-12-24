@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_search">חיפוש</string>
+    <string name="shortcut_library">ספרייה</string>
+    <string name="shortcut_resume">המשך</string>
+</resources>

@@ -80,7 +80,7 @@ export function LookPicker() {
             aria-activedescendant={options[active] ? `look-${active}` : undefined}
             onKeyDown={keys}
             style={{ left: at.x, width: WIDTH, ...at.place }}
-            className="pop-in fixed z-50 flex flex-col overflow-y-auto rounded-xl border border-line bg-raised p-1.5 text-ink shadow-[0_12px_32px_var(--shadow)] outline-none"
+            className="pop-in fixed z-50 flex flex-col overflow-y-auto rounded-xl border border-line bg-raised p-1.5 text-ink shadow-pop outline-none"
           >
             {options.map((o, i) => (
               <div
@@ -95,7 +95,7 @@ export function LookPicker() {
               >
                 <VizThumb look={lookSettings(o.value).visualizerStyle} className="h-9 w-20 shrink-0 rounded-md bg-recess" />
                 <span className="min-w-0 flex-1 truncate text-[0.8125rem] font-medium">{o.label}</span>
-                {o.value === value && <Check size={15} weight="bold" className="shrink-0 text-accent-ink" />}
+                {o.value === value && <Check size={15} weight="bold" className="shrink-0" />}
               </div>
             ))}
           </div>,
