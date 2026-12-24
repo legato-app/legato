@@ -1,8 +1,9 @@
 # Listening rooms
 
-One device leads a room; friends on the same network follow what plays there. Each listener plays the song from their
-own source (their library, YouTube, their Spotify): no sound ever travels, only the song's description, where it is
-and whether it plays. The local network today: no server, no relay. The internet half is being built (below).
+One device leads a room; friends follow what plays there, on the same network or over the internet (PCs only). Each
+listener plays the song from their own source (their library, YouTube): no sound ever travels, only the song's
+description, where it is and whether it plays. On the local network: no server, no relay. The internet half is built
+(below), never tried across two networks.
 
 | Part | Where |
 | --- | --- |
@@ -70,13 +71,13 @@ Reactions are a fixed set of six (heart, fire, laugh, clap, party, wow); no free
   queue and play-now say "You follow the room: the host picks the songs", with Leave. A song that ends waits for the
   host instead of playing the listener's own Up next.
 
-## Over the internet (plan-v2 line 17; never tried across two networks)
+## Over the internet (never tried across two networks)
 
 Desktop only: the host presses Invite over the internet and sends the link (`legato://room?c=…&r=…`, no address), the
-guest pastes or opens it, then Join. The listener and the host meet once through public Nostr relays (relay.damus.io, nos.lol), then
-talk directly over a WebRTC data channel (`str0m`, in Rust: never the WebView's), each side's public address learned from
-Cloudflare's STUN; no TURN, so two strict NATs can't meet. Inside the channel the room's own wire runs unchanged (the
-version, SPAKE2 on the code, sealed frames, tries counted).
+guest pastes or opens it, then Join. The listener and the host meet once through public Nostr relays (relay.damus.io,
+nos.lol), then talk directly over a WebRTC data channel (`str0m`, in Rust: never the WebView's), each side's public
+address learned from Cloudflare's STUN; no TURN, so two strict NATs can't meet. Inside the channel the room's own wire
+runs unchanged (the version, SPAKE2 on the code, sealed frames, tries counted).
 
 - The meeting (`connectors/src/roomsignal.rs`): the listener sends its offer as an ephemeral event (kind 25473: relays
   forward it, keep nothing) tagged with SHA-256("legato-room-tag-v1" ‖ id) cut to 16 bytes, its content sealed with
@@ -124,4 +125,4 @@ sides see each other's IP address. The website's privacy row "Listening rooms" s
 - `music_connectors::roomlink`: a real room (welcome, code, a song) over a data channel between two sockets on
   127.0.0.1, nobody answering ending in time.
 - `music_connectors::stun`: an answer read (its own only), a lost request retried, on a UDP socket on 127.0.0.1.
-- The interface in the site demo (an invented room to start or join). Two real devices: plan-v2 › Check live.
+- The interface in the site demo (an invented room to start or join). Two real devices: plan-v2 › To try in the real app.

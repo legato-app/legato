@@ -1,9 +1,9 @@
 # Send local files to another device (design, 2026-12-16)
 
-plan-v2 "Send local music files from one device to another" (the owner, 2026-11-30): the library syncs, the MP3s
-don't, so a phone shows a PC's songs but plays them through YouTube. This is the **picked** half: the user chooses what
-goes (a song, a selection, an album, a playlist), to which of their devices, and the other device says yes first. The
-automatic half (everything, deletions; below) comes later on the same wire.
+The owner's ask (2026-11-30): the library syncs, the MP3s don't, so a phone shows a PC's songs but plays them through
+YouTube. This is the **picked** half: the user chooses what goes (a song, a selection, an album, a playlist), to which
+of their devices, and the other device says yes first. The automatic half (everything, deletions; below) comes later on
+the same wire.
 
 ## Reused, nothing new on the network
 
@@ -30,9 +30,9 @@ automatic half (everything, deletions; below) comes later on the same wire.
    Linux `/sys/class/net/<name>/type` 1 and `wireless`, names elsewhere).
 3. The shell (`src-tauri/src/filesend.rs`): `files_send(peer, songs)`, `files_answer(yes)`, `files_cancel()`; the
    listener answers `Hello::Files`; events for the question and the progress.
-4. The interface (`ui/src/features/filesend/`): "Send to a device" in a song's, a selection's, an album's and a playlist's
-   menu (local files only, absent while no device is paired), the question on the receiving device, a toast with the
-   progress and Cancel. The website's privacy row "Send files to your devices".
+4. The interface (`ui/src/features/filesend/`): "Send to a device" in a song's, a selection's, an album's and a
+   playlist's menu (local files only, absent while no device is paired), the question on the receiving device, a toast
+   with the progress and Cancel. The website's privacy row "Send files to your devices".
 
 ## Decided alone (2026-12-16; the owner asleep, asked to choose)
 
