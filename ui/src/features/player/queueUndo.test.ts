@@ -3,6 +3,7 @@ import { useStore, type ToastOptions } from '../../app/store'
 import { api, type LibraryTrack } from '../../shared/api'
 import { NO_FADE } from './fade'
 import { restore, snapshot } from './session'
+import { shufflePlay } from './shufflePlay'
 import { usePlayer } from './store'
 
 vi.mock('@tauri-apps/api/core', () => ({ convertFileSrc: (p: string) => p, invoke: vi.fn(async () => undefined) }))
@@ -11,12 +12,14 @@ const song = (id: number): LibraryTrack => ({ id, added: 0, addedAt: null, title
 const p = () => usePlayer.getState()
 const queueIds = () => p().order.map((i) => p().list[i].id)
 const notify = vi.fn<(text: string, options?: ToastOptions) => number>(() => 0)
+const dismissToast = vi.fn()
 const undo = () => notify.mock.calls.at(-1)![1]!.action!.run()
 
 beforeEach(() => {
   vi.spyOn(api, 'player').mockResolvedValue(undefined as never)
-  notify.mockClear()
-  useStore.setState({ tracks: [], notFound: [], notify })
+  notify.mockReset().mockReturnValue(0)
+  dismissToast.mockClear()
+  useStore.setState({ tracks: [], notFound: [], notify, dismissToast })
   usePlayer.setState({ now: undefined, repeat: 'off', shuffle: false, fade: NO_FADE, tail: null })
   p().playTracks([song(1), song(2), song(3)], 0)
 })
@@ -79,10 +82,73 @@ describe('another queue played over one the user had made', () => {
     expect(notify).not.toHaveBeenCalled()
   })
 
+  it('nor once the songs they moved have played, were cleared, or were put back where they were', () => {
+    const replaced = () => {
+      p().playTracks([song(1), song(2), song(3), song(4)], 0)
+      return notify.mock.calls.length
+    }
+    replaced()
+    // Song 3 right after song 1, then played: what is left is the list's own.
+    p().moveTo(2, 1)
+    p().step(1)
+    p().step(1)
+    expect(replaced()).toBe(0)
+    p().moveTo(2, 1)
+    p().clearNext()
+    // Similar songs came in since.
+    p().enqueue([song(14)], false, false)
+    expect(replaced()).toBe(0)
+    // Dropped where it was: before itself, or before the one after it.
+    p().moveTo(2, 2)
+    p().moveTo(2, 3)
+    p().move(2, 2)
+    expect(replaced()).toBe(0)
+    // Song 2 removed: song 3 comes next by their hand.
+    p().dequeue(1)
+    p().step(1)
+    p().step(1)
+    expect(replaced()).toBe(0)
+    p().dequeue(1)
+    expect(replaced()).toBe(1)
+  })
+
+  it('Undo gives Shuffle back as it was', () => {
+    p().enqueue([song(8)], true)
+    shufflePlay([song(21), song(22)])
+    expect(p().shuffle).toBe(true)
+    undo()
+    expect(p().shuffle).toBe(false)
+    expect(queueIds()).toEqual([1, 8, 2, 3])
+  })
+
+  it('replaced while a song is looked up: that song comes back from its start, by its own source', async () => {
+    vi.spyOn(api, 'findNow').mockReturnValue(new Promise(() => {}))
+    const file: LibraryTrack = { ...song(1), ids: { local: 'C:/music/1.flac' } }
+    const both: LibraryTrack = { ...song(5), ids: { apple: '5' } }
+    p().playTracks([file, both, song(3)], 0)
+    usePlayer.setState({ positionMs: 65_000 })
+    void p().playAt(1)
+    p().enqueue([song(8)], false)
+    p().playTracks([song(21)], 0)
+    // Found since, in the library.
+    useStore.setState({ tracks: [{ ...both, ids: { apple: '5', youtube: 'video5' } }] })
+    undo()
+    expect(p()).toMatchObject({ index: 1, positionMs: 0, now: { trackId: 5, via: 'youtube' } })
+  })
+
+  it('the offer goes away with the queue that made it', () => {
+    p().enqueue([song(8)], true)
+    notify.mockReturnValue(7)
+    p().playTracks([song(21)], 0)
+    expect(dismissToast).not.toHaveBeenCalledWith(7)
+    p().playTracks([song(22)], 0)
+    expect(dismissToast).toHaveBeenCalledWith(7)
+  })
+
   it('a queue arranged before a relaunch still counts', () => {
     p().move(2, 1)
     const saved = restore(JSON.parse(JSON.stringify(snapshot(p()))), [song(1), song(2), song(3)])!
-    usePlayer.setState({ now: undefined, arranged: false })
+    usePlayer.setState({ now: undefined, arranged: [] })
     p().resume(saved.queue!)
     p().playTracks([song(21)], 0)
     expect(notify).toHaveBeenCalledTimes(1)

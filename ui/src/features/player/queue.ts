@@ -76,12 +76,15 @@ export function queueRows(order: number[], index: number, playable: (i: number) 
   return order.flatMap((i, k) => (k === at || playable(i) ? [{ key: String(i), i, played: at >= 0 && k < at, current: k === at }] : []))
 }
 
-/** Songs still to come that the user queued (`mine`) or whose order they made (`arranged`): lost if another queue plays. */
-export function madeByHand(order: readonly number[], index: number, mine: readonly number[], arranged: boolean): boolean {
-  const ahead = order.slice(order.indexOf(index) + 1)
-  const own = new Set(mine)
-  return ahead.length > 0 && (arranged || ahead.some((i) => own.has(i)))
+/** Songs still to come that the user queued (`mine`) or whose place they made (`arranged`): lost if another queue plays. */
+export function madeByHand(order: readonly number[], index: number, mine: readonly number[], arranged: readonly number[]): boolean {
+  const own = new Set([...mine, ...arranged])
+  return order.slice(order.indexOf(index) + 1).some((i) => own.has(i))
 }
+
+/** Where the queue's song is, to come back to it: none while it is still looked up, the player then says it of the song before. */
+export const placeIn = <Source>({ now, list, index, positionMs }: { now?: { trackId?: number; via: Source }; list: readonly { id: number }[]; index: number; positionMs: number }) =>
+  now?.trackId === list[index]?.id ? { via: now?.via, positionMs } : { via: undefined, positionMs: 0 }
 
 /** Up next as shown: played songs, then headers over Now playing, the user's run right after it, the rest. k = row in `rows`. */
 export type QueueItem = { head: 'now' | 'mine' | 'then' } | { k: number }
