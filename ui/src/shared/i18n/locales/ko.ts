@@ -307,7 +307,7 @@ const ko: Record<string, string> = {
   'Open this link in Legato?': '이 링크를 Legato에서 열까요?',
   'It was made with Legato. A song may start playing right away.': 'Legato에서 만든 링크입니다. 곡이 바로 재생될 수 있습니다.',
   'Import this playlist or album?': '이 플레이리스트 또는 앨범을 가져올까요?',
-  'Add this song to your library?': '이 곡을 라이브러리에 추가할까요?',
+  'Add this song to your library?': '이 곡을 보관함에 추가할까요?',
   'There is no link here that Legato can open': 'Legato가 열 수 있는 링크가 없습니다',
   'Link copied': '링크가 복사되었습니다',
   'Copy title and artist': '제목과 아티스트 복사',

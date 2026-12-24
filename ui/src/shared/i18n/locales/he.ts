@@ -2073,7 +2073,7 @@ const he: Record<string, string> = {
   'Code expired: start again': 'תוקף הקוד פג: התחילו מחדש',
   'The other device stopped answering: check that Legato is still open there, then try again': 'המכשיר השני הפסיק להגיב: בדקו ש-Legato עדיין פתוח בו, ואז נסו שוב',
   'The other device can’t be reached: check that both are on the same network and that no firewall blocks Legato': 'אי אפשר להגיע למכשיר השני: בדקו ששניהם באותה רשת ושאין חומת אש שחוסמת את Legato',
-  'Not on the same network: both devices need one Wi-Fi or a cable (no VPN, no mobile data)': 'לא באותה רשת: שני המכשירים צריכים Wi-Fi משותף או כבל (בלי VPN ובלי נתונים סלולריים)',
+  'Not on the same network: both devices need one Wi-Fi or a cable (no VPN, no mobile data)': 'לא באותה רשת: שני המכשירים צריכים Wi-Fi משותף או כבל (בלי VPN ובלי רשת סלולרית)',
   'Legato can’t use the local network: check your connection, then try again': 'Legato לא יכול להשתמש ברשת המקומית: בדקו את החיבור, ואז נסו שוב',
   'Only the first profile pairs with other devices for now': 'בינתיים אפשר להתאים מכשירים אחרים רק לפרופיל הראשון',
   'The two devices use different profiles: nothing was synced': 'שני המכשירים משתמשים בפרופילים שונים: שום דבר לא סונכרן',

@@ -307,7 +307,7 @@ const tr: Record<string, string> = {
   'Open this link in Legato?': 'Bu bağlantı Legato’da açılsın mı?',
   'It was made with Legato. A song may start playing right away.': 'Legato ile oluşturuldu. Bir şarkı hemen çalmaya başlayabilir.',
   'Import this playlist or album?': 'Bu çalma listesi veya albüm içe aktarılsın mı?',
-  'Add this song to your library?': 'Bu şarkı kitaplığınıza eklensin mi?',
+  'Add this song to your library?': 'Bu şarkı kitaplığına eklensin mi?',
   'There is no link here that Legato can open': 'Burada Legato’nun açabileceği bir bağlantı yok',
   'Link copied': 'Bağlantı kopyalandı',
   'Copy title and artist': 'Başlığı ve sanatçıyı kopyala',

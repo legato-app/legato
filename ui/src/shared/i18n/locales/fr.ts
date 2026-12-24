@@ -2125,7 +2125,7 @@ const fr: Record<string, string> = {
   'Listed when you click the search bar. Kept on this phone only, never synced': 'Affichées quand vous touchez la barre de recherche. Gardées sur ce téléphone seulement, jamais synchronisées',
   'No internet connection: the song starts again when your phone is back online.': 'Pas de connexion internet : le morceau repart quand le téléphone est de nouveau en ligne.',
   'Scan a QR code': 'Scanner un QR code',
-  'Not a Legato pairing code': 'Ce n’est pas un code d’association Legato',
+  'Not a Legato pairing code': 'Ce n’est pas un code d’appairage Legato',
   'No device is showing a code on this network. Is the other one on the same Wi-Fi, with its code still open?': 'Aucun appareil n’affiche de code sur ce réseau. L’autre est-il sur le même Wi-Fi, avec son code toujours affiché ?',
   'The other device isn’t showing a code any more: open a new one there': 'L’autre appareil n’affiche plus de code : affichez-y un nouveau code',
   'Too many wrong codes: start again': 'Trop de codes incorrects : recommencez',
