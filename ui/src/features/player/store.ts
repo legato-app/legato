@@ -943,10 +943,13 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       // Skip silence, levelling, Adaptive Sound: the engine learns where the music starts and how loud each file is
       // before the song plays (cached, or tags). An answer not there in time plays the song as it is: the engine seeks
       // past the silence when it comes late, and takes a late gain or loudness in the first seconds only.
+      // From here only its reports count: the last song's end, said again, is not this one's.
+      expect = pathsOf(runFrom(get(), index))
       if (get().skipSilence || get().levelling !== 'off' || get().adaptive) {
-        await Promise.race([prepareLocal(pathsOf(runFrom(get(), index))), new Promise((done) => setTimeout(done, SILENCE_WAIT_MS))])
+        await Promise.race([prepareLocal(expect), new Promise((done) => setTimeout(done, SILENCE_WAIT_MS))])
         if (mine !== seq) return
       }
+      // Up next may have changed meanwhile.
       run = runFrom(get(), index)
       const paths = pathsOf(run)
       expect = paths
@@ -1139,6 +1142,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   onYoutube(u) {
+    // The engine is being given a song (playAt): the video before it has nothing more to say.
+    if (expect) return
     heard = true
     const { now } = get()
     if (u.refused !== undefined) return refused(u.refused)
@@ -1198,6 +1203,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       ...(u.time !== undefined && { positionMs: u.time * 1000 }),
       ...((u.duration || cut) && { durationMs: songMs }),
     })
+    // Over, then played again by hand: its next end counts.
+    if (overId === get().playId && u.state !== 0 && u.time !== undefined && u.time * 1000 < (get().durationMs ?? Infinity) - 1000) overId = -1
     if (u.time !== undefined) {
       // Skip silence: this video's music starts later (learned by live.js): one seek past it, once per play, from the
       // start only (a resume or a seek back stays where it is).
@@ -1218,7 +1225,9 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       // length came once (2026-10-30: read from each report, an early end was only ever reached by the overlap).
       if (songMs < videoMs && time * 1000 >= songMs && get().now === now) return songOver()
     }
-    if (u.state === 0) {
+    // YouTube says an end twice (onStateChange, infoDelivery): once per play.
+    if (u.state === 0 && overId !== get().playId) {
+      overId = get().playId
       endListen(true)
       get().step(1, true)
     }
@@ -1398,7 +1407,7 @@ const SERVER_DOWN_MS = 5_000
 const sameList = (a: readonly string[], b: readonly string[]) => a === b || (a.length === b.length && a.every((x, k) => x === b[k]))
 // Play (playId) whose silent start was skipped: one seek per play, never a loop.
 let skipLeadId = -1
-// Song whose early end was reached (playId): over once.
+// Play (playId) whose end was reached, its own or an early one: over once.
 let overId = -1
 /** The playing song is over before its video or file (silence left): on to the next, as at the video's own end. */
 function songOver() {

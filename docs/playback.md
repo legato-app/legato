@@ -17,6 +17,8 @@ Status on 2026-10-16. YouTube, local files and Apple Music previews: done and te
 - A newer choice wins over a slow answer: similar songs asked for as Up next ran out, a song being looked up on YouTube and a
   preview being downloaded each note the store's `seq`, bumped by every play, and an answer to an older one is dropped. While a
   picked song is looked up, the end of the song still playing starts nothing else.
+- A song's end counts once per play (`overId`): YouTube says it twice (`onStateChange`, `infoDelivery`). Played again by hand after
+  its end, the next one counts. While a file is being measured before it starts, the video before it is no longer listened to.
 - Engine status lags commands: the store ignores statuses until the engine reports one of the paths it was just given.
 - "Find full versions" (`find_versions`): for tracks that only preview (or don't play), one YouTube search each, within the daily
   budget of 100, cached for the session. Matching = ISRC, then title + artist + duration.
