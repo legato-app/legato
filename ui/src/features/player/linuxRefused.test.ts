@@ -79,6 +79,14 @@ describe('a refused video where there is no watch page', () => {
     vi.useRealTimers()
   })
 
+  it('goes straight to another upload the next time that video is played, until the app closes', () => {
+    const search = vi.spyOn(api, 'alternativeVideos').mockResolvedValue(['upload00004'])
+    // Stuck in the test above; another song, so its uploads aren't known.
+    usePlayer.getState().playTracks([{ ...song(6), ids: { youtube: 'video4' } }], 0)
+    expect(search).toHaveBeenCalledTimes(1)
+    expect(remembered()).not.toContain('video4')
+  })
+
   it('tries again a video an older version saved: a refusal and a stall look the same there', () => {
     const search = vi.spyOn(api, 'alternativeVideos').mockResolvedValue([])
     usePlayer.getState().playTracks([{ ...song(5), ids: { youtube: 'oldstuck001' } }], 0)
