@@ -616,7 +616,7 @@ fn hold_page(app: tauri::AppHandle) {
 #[tauri::command]
 async fn media_update(app: tauri::AppHandle, state: State<'_, AppState>, now: Option<media::NowPlaying>, track_id: Option<i64>, art: Option<String>, wanted: bool, turn: u32) -> CmdResult<()> {
     static LAST_TURN: AtomicU32 = AtomicU32::new(0);
-    if LAST_TURN.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |last| media::newer(last, turn).then_some(turn)).is_err() {
+    if LAST_TURN.try_update(Ordering::Relaxed, Ordering::Relaxed, |last| media::newer(last, turn).then_some(turn)).is_err() {
         return Ok(());
     }
     remote::set_now(now.as_ref(), track_id, art.as_deref());
