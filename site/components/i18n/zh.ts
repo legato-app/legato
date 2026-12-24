@@ -147,5 +147,6 @@ export const zh: Copy = {
     ],
   },
   community: { title: '加入社区', text: '来自其他听众和作者的提问、想法、帮助和消息，在 GitHub Discussions 上。', discussions: 'GitHub Discussions' },
+  notFound: { title: '找不到页面', text: '这个地址没有内容。可能是地址写错了，或者页面已经移走。', home: '前往首页' },
   footer: { community: '社区', legal: '法律信息', code: '源码公开。免费使用。代码在 [GitHub] 上。', releases: '版本发布', docs: '开发者文档', license: '许可证', notices: '第三方许可证', font: '字体许可证', marks: 'Spotify、YouTube 和 Apple Music 是其各自所有者的商标。', unaffiliated: 'Spotify 是 Spotify AB 的商标。Legato 与 Spotify 没有关联，也未获其认可。' },
 }

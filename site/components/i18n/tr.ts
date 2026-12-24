@@ -147,5 +147,6 @@ export const tr: Copy = {
     ],
   },
   community: { title: 'Topluluğa katıl', text: 'Diğer dinleyicilerden ve yazardan sorular, fikirler, yardım ve haberler, GitHub Discussions’da.', discussions: 'GitHub Discussions' },
+  notFound: { title: 'Sayfa bulunamadı', text: 'Bu adreste bir şey yok. Adres yanlış yazılmış ya da sayfa taşınmış olabilir.', home: 'Ana sayfaya git' },
   footer: { community: 'Topluluk', legal: 'Yasal', code: 'Kaynağı erişilebilir. Kullanımı ücretsiz. Kod [GitHub]’da.', releases: 'Sürümler', docs: 'Geliştiriciler için belgeler', license: 'Lisans', notices: 'Üçüncü taraf lisansları', font: 'Yazı tipi lisansı', marks: 'Spotify, YouTube ve Apple Music, sahiplerinin ticari markalarıdır.', unaffiliated: 'Spotify, Spotify AB’nin ticari markasıdır. Legato’nun Spotify ile bir bağlantısı yoktur ve Spotify tarafından onaylanmamıştır.' },
 }

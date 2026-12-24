@@ -147,5 +147,6 @@ export const ja: Copy = {
     ],
   },
   community: { title: 'コミュニティに参加', text: '他のリスナーや作者からの質問、アイデア、ヘルプ、お知らせを GitHub Discussions で。', discussions: 'GitHub Discussions' },
+  notFound: { title: 'ページが見つかりません', text: 'このアドレスには何もありません。入力ミスか、ページが移動した可能性があります。', home: 'ホームページへ' },
   footer: { community: 'コミュニティ', legal: '法的情報', code: 'ソース公開。無料で使えます。コードは [GitHub] に。', releases: 'リリース', docs: '開発者向けドキュメント', license: 'ライセンス', notices: 'サードパーティーのライセンス', font: 'フォントのライセンス', marks: 'Spotify、YouTube、Apple Music は各所有者の商標です。', unaffiliated: 'Spotify は Spotify AB の商標です。Legato は Spotify と提携しておらず、Spotify の承認も受けていません。' },
 }

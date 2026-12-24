@@ -147,5 +147,6 @@ export const ko: Copy = {
     ],
   },
   community: { title: '커뮤니티 참여', text: '다른 청취자와 제작자의 질문, 아이디어, 도움, 소식을 GitHub Discussions에서.', discussions: 'GitHub Discussions' },
+  notFound: { title: '페이지를 찾을 수 없음', text: '이 주소에는 아무것도 없습니다. 주소가 잘못 입력되었거나 페이지가 옮겨졌을 수 있습니다.', home: '홈페이지로 이동' },
   footer: { community: '커뮤니티', legal: '법적 고지', code: '소스 공개. 무료로 사용. 코드는 [GitHub]에.', releases: '릴리스', docs: '개발자 문서', license: '라이선스', notices: '서드 파티 라이선스', font: '글꼴 라이선스', marks: 'Spotify, YouTube, Apple Music은 각 소유자의 상표입니다.', unaffiliated: 'Spotify는 Spotify AB의 상표입니다. Legato는 Spotify와 제휴하거나 Spotify의 보증을 받지 않았습니다.' },
 }

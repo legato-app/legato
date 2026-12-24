@@ -147,5 +147,6 @@ export const fr: Copy = {
     ],
   },
   community: { title: 'Rejoindre la communauté', text: 'Questions, idées, aide et nouvelles des autres auditeurs et de l’auteur, sur GitHub Discussions.', discussions: 'GitHub Discussions' },
+  notFound: { title: 'Page introuvable', text: 'Il n’y a rien à cette adresse. Elle est peut-être mal écrite, ou la page a changé de place.', home: 'Aller à la page d’accueil' },
   footer: { community: 'Communauté', legal: 'Mentions légales', code: 'Source disponible. Gratuit. Le code est sur [GitHub].', releases: 'Versions', docs: 'Docs pour les développeurs', license: 'Licence', notices: 'Licences tierces', font: 'Licence de la police', marks: 'Spotify, YouTube et Apple Music sont des marques de leurs propriétaires.', unaffiliated: 'Spotify est une marque de Spotify AB. Legato n’est ni affilié à Spotify ni approuvé par Spotify.' },
 }

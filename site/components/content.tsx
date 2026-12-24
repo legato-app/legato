@@ -43,6 +43,8 @@ export type Copy = {
   /** href: where an answer's `[label]` leads. */
   faq: { title: string; intro: string; items: { q: string; a: string; href?: string }[] }
   community: { title: string; text: string; discussions: string }
+  /** The page of an address that leads nowhere (app/global-not-found.tsx). */
+  notFound: { title: string; text: string; home: string }
   footer: { community: string; legal: string; code: string; releases: string; docs: string; license: string; notices: string; font: string; marks: string; unaffiliated: string }
 }
 
@@ -272,5 +274,6 @@ export const en: Copy = {
     ],
   },
   community: { title: 'Join the community', text: 'Questions, ideas, help and news from other listeners and from the author, on GitHub Discussions.', discussions: 'GitHub Discussions' },
+  notFound: { title: 'Page not found', text: 'Nothing is at this address. It may be mistyped, or the page has moved.', home: 'Go to the home page' },
   footer: { community: 'Community', legal: 'Legal', code: 'Source-available. Free to use. Code on [GitHub].', releases: 'Releases', docs: 'Docs for developers', license: 'License', notices: 'Third-party licenses', font: 'Font license', marks: 'Spotify, YouTube and Apple Music are trademarks of their owners.', unaffiliated: 'Spotify is a trademark of Spotify AB. Legato is not affiliated with or endorsed by Spotify.' },
 }

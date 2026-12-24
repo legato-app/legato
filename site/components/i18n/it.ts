@@ -147,5 +147,6 @@ export const it: Copy = {
     ],
   },
   community: { title: 'Unisciti alla community', text: 'Domande, idee, aiuto e novità da altri ascoltatori e dall’autore, su GitHub Discussions.', discussions: 'GitHub Discussions' },
+  notFound: { title: 'Pagina non trovata', text: 'A questo indirizzo non c’è nulla. Forse è scritto male, o la pagina è stata spostata.', home: 'Vai alla pagina iniziale' },
   footer: { community: 'Community', legal: 'Note legali', code: 'Sorgente disponibile. Gratis da usare. Codice su [GitHub].', releases: 'Versioni', docs: 'Documentazione per sviluppatori', license: 'Licenza', notices: 'Licenze di terze parti', font: 'Licenza del carattere', marks: 'Spotify, YouTube e Apple Music sono marchi dei rispettivi proprietari.', unaffiliated: 'Spotify è un marchio di Spotify AB. Legato non è affiliato a Spotify né approvato da Spotify.' },
 }

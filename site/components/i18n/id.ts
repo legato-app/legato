@@ -147,5 +147,6 @@ export const id: Copy = {
     ],
   },
   community: { title: 'Gabung dengan komunitas', text: 'Pertanyaan, ide, bantuan, dan kabar dari pendengar lain dan penulisnya, di GitHub Discussions.', discussions: 'GitHub Discussions' },
+  notFound: { title: 'Halaman tidak ditemukan', text: 'Tidak ada apa-apa di alamat ini. Mungkin salah ketik, atau halamannya sudah pindah.', home: 'Ke halaman utama' },
   footer: { community: 'Komunitas', legal: 'Legal', code: 'Sumber bisa dilihat. Gratis dipakai. Kode di [GitHub].', releases: 'Rilis', docs: 'Dokumen untuk pengembang', license: 'Lisensi', notices: 'Lisensi pihak ketiga', font: 'Lisensi font', marks: 'Spotify, YouTube, dan Apple Music adalah merek dagang pemiliknya.', unaffiliated: 'Spotify adalah merek dagang Spotify AB. Legato tidak berafiliasi dengan atau didukung oleh Spotify.' },
 }

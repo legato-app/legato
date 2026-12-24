@@ -147,5 +147,6 @@ export const nl: Copy = {
     ],
   },
   community: { title: 'Word lid van de community', text: 'Vragen, ideeën, hulp en nieuws van andere luisteraars en van de maker, op GitHub Discussions.', discussions: 'GitHub Discussions' },
+  notFound: { title: 'Pagina niet gevonden', text: 'Er staat niets op dit adres. Misschien is het verkeerd getypt, of is de pagina verplaatst.', home: 'Naar de startpagina' },
   footer: { community: 'Community', legal: 'Juridisch', code: 'Broncode inzichtelijk. Gratis te gebruiken. Code op [GitHub].', releases: 'Releases', docs: 'Documentatie voor ontwikkelaars', license: 'Licentie', notices: 'Licenties van derden', font: 'Licentie van het lettertype', marks: 'Spotify, YouTube en Apple Music zijn handelsmerken van hun eigenaars.', unaffiliated: 'Spotify is een handelsmerk van Spotify AB. Legato is niet verbonden aan of onderschreven door Spotify.' },
 }

@@ -147,5 +147,6 @@ export const uk: Copy = {
     ],
   },
   community: { title: 'Приєднуйтеся до спільноти', text: 'Питання, ідеї, допомога й новини від інших слухачів і від автора, у GitHub Discussions.', discussions: 'GitHub Discussions' },
+  notFound: { title: 'Сторінку не знайдено', text: 'За цією адресою нічого немає. Можливо, у ній помилка або сторінку перенесено.', home: 'На головну сторінку' },
   footer: { community: 'Спільнота', legal: 'Правова інформація', code: 'Вихідний код доступний. Безкоштовно. Код на [GitHub].', releases: 'Версії', docs: 'Документація для розробників', license: 'Ліцензія', notices: 'Сторонні ліцензії', font: 'Ліцензія шрифту', marks: 'Spotify, YouTube і Apple Music — торговельні марки їхніх власників.', unaffiliated: 'Spotify — торговельна марка Spotify AB. Legato не пов’язаний зі Spotify і не схвалений ним.' },
 }

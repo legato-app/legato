@@ -147,5 +147,6 @@ export const sv: Copy = {
     ],
   },
   community: { title: 'Gå med i communityn', text: 'Frågor, idéer, hjälp och nyheter från andra lyssnare och från skaparen, på GitHub Discussions.', discussions: 'GitHub Discussions' },
+  notFound: { title: 'Sidan hittades inte', text: 'Det finns inget på den här adressen. Den kan vara felskriven, eller så har sidan flyttat.', home: 'Till startsidan' },
   footer: { community: 'Gemenskap', legal: 'Juridiskt', code: 'Källkoden tillgänglig. Gratis att använda. Koden på [GitHub].', releases: 'Utgåvor', docs: 'Dokumentation för utvecklare', license: 'Licens', notices: 'Tredjepartslicenser', font: 'Typsnittets licens', marks: 'Spotify, YouTube och Apple Music är varumärken som tillhör sina ägare.', unaffiliated: 'Spotify är ett varumärke som tillhör Spotify AB. Legato är inte anslutet till eller godkänt av Spotify.' },
 }

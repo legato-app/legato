@@ -147,5 +147,6 @@ export const vi: Copy = {
     ],
   },
   community: { title: 'Tham gia cộng đồng', text: 'Câu hỏi, ý tưởng, trợ giúp và tin tức từ những người nghe khác và từ tác giả, trên GitHub Discussions.', discussions: 'GitHub Discussions' },
+  notFound: { title: 'Không tìm thấy trang', text: 'Không có gì ở địa chỉ này. Có thể địa chỉ bị gõ sai, hoặc trang đã chuyển đi.', home: 'Về trang chủ' },
   footer: { community: 'Cộng đồng', legal: 'Pháp lý', code: 'Xem được mã nguồn. Dùng miễn phí. Mã trên [GitHub].', releases: 'Bản phát hành', docs: 'Tài liệu cho nhà phát triển', license: 'Giấy phép', notices: 'Giấy phép bên thứ ba', font: 'Giấy phép phông chữ', marks: 'Spotify, YouTube và Apple Music là thương hiệu của chủ sở hữu tương ứng.', unaffiliated: 'Spotify là nhãn hiệu của Spotify AB. Legato không liên kết với Spotify và không được Spotify chứng thực.' },
 }
