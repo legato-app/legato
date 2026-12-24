@@ -26,6 +26,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 use std::fs::File;
 use std::io::Cursor;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
@@ -409,12 +410,12 @@ impl Engine {
                     Err(TryRecvError::Disconnected) => Err(anyhow::anyhow!("Your music server failed")),
                     Ok(opened) => opened,
                 },
-                (None, Some((label, bytes))) if *label == path => Decoder::try_from(Cursor::new(bytes.clone())).map(|d| Opened { source: Box::new(d), failed: Failed::default() }).map_err(anyhow::Error::from),
+                (None, Some((label, bytes))) if *label == path => contained(|| Ok(Opened { source: Box::new(Decoder::try_from(Cursor::new(bytes.clone()))?), failed: Failed::default() })),
                 _ if http::is_remote(&path) => {
                     self.opening = Some(open_aside(self.remote.clone(), path));
                     return;
                 }
-                _ => File::open(&path).map_err(anyhow::Error::from).and_then(|f| Ok(Opened { source: Box::new(Decoder::try_from(f)?), failed: Failed::default() })),
+                _ => contained(|| Ok(Opened { source: Box::new(Decoder::try_from(File::open(&path)?)?), failed: Failed::default() })),
             };
             self.opening = None;
             match opened {
@@ -436,8 +437,9 @@ impl Engine {
         let stop = Arc::new(AtomicBool::new(false));
         let level = Arc::new(live::FileLevel::new(self.factor(path), self.loudness(path)));
         let flag = stop.clone();
+        let decoder = live::Guarded::new(source, failed.clone(), unplayable(path, DAMAGED));
         // Through the live chain. Checked from first sample on: a source dropped before it starts never plays.
-        p.append(live::Live::new(source, self.control.clone()).levelled(level.clone()).stoppable().periodic_access(Duration::from_millis(20), move |s| {
+        p.append(live::Live::new(decoder, self.control.clone()).levelled(level.clone()).stoppable().periodic_access(Duration::from_millis(20), move |s| {
             if flag.load(Ordering::Relaxed) {
                 s.stop()
             }
@@ -464,7 +466,7 @@ impl Engine {
             self.queue.end_after(usize::from(local_next));
         }
         // A server's words alone (no key in front): `shared/errors.ts` knows them.
-        self.error = Some(if remote { format!("{e:#}") } else { format!("{}: {e:#}", path.display()) });
+        self.error = Some(if remote { format!("{e:#}") } else { unplayable(path, &format!("{e:#}")) });
     }
 
     fn tick(&mut self) {
@@ -523,7 +525,7 @@ fn open_remote(remote: Option<http::Remote>, path: &Path) -> Result<Opened> {
         if let Some(mime) = &info.mime {
             b = b.with_mime_type(mime);
         }
-        let decoder = b.build().map_err(|e| said(&failed).unwrap_or_else(|| anyhow::anyhow!("This radio station sends a format Legato can't play ({e})")))?;
+        let decoder = contained(|| Ok(b.build()?)).map_err(|e| said(&failed).unwrap_or_else(|| anyhow::anyhow!("This radio station sends a format Legato can't play ({e})")))?;
         return Ok(Opened { source: Box::new(decoder), failed });
     }
     let open = |transcode: bool| -> Result<Opened> {
@@ -537,13 +539,27 @@ fn open_remote(remote: Option<http::Remote>, path: &Path) -> Result<Opened> {
         if let Some(mime) = &info.mime {
             b = b.with_mime_type(mime);
         }
-        let decoder = b.build().map_err(|e| said(&failed).unwrap_or_else(|| anyhow::anyhow!("Your music server sent a format Legato can't play ({e})")))?;
+        let decoder = contained(|| Ok(b.build()?)).map_err(|e| said(&failed).unwrap_or_else(|| anyhow::anyhow!("Your music server sent a format Legato can't play ({e})")))?;
         Ok(Opened { source: Box::new(decoder), failed })
     };
     match open(false) {
         Err(e) if e.to_string().contains("format Legato can't play") => open(true),
         opened => opened,
     }
+}
+
+/// What a decoder that panics on a broken file is worth.
+const DAMAGED: &str = "the file is damaged";
+
+/// Runs a decoder: a panic (a file broken in a way it doesn't expect) is that file's error, not the end of the thread
+/// that plays. The panic hook has logged it by then.
+pub(crate) fn contained<T>(decode: impl FnOnce() -> Result<T>) -> Result<T> {
+    catch_unwind(AssertUnwindSafe(decode)).unwrap_or_else(|_| Err(anyhow::anyhow!(DAMAGED)))
+}
+
+/// Why a song can't play, in the words `shared/errors.ts` knows for a server's; a local file is named.
+fn unplayable(path: &Path, why: &str) -> String {
+    if http::is_remote(path) { format!("Your music server sent a format Legato can't play ({why})") } else { format!("{}: {why}", path.display()) }
 }
 
 /// Why the stream failed while the decoder read its start (cut, stalled): its words say more than the decoder's.
@@ -1018,5 +1034,71 @@ mod tests {
         reach(&mut e, |s| s.path.as_ref() == Some(&c));
         assert!(e.error.is_none());
         let _ = (std::fs::remove_file(a), std::fs::remove_file(c));
+    }
+
+    /// A second of sound, then a panic, as a decoder on a broken file.
+    struct Breaks(u32);
+
+    impl Iterator for Breaks {
+        type Item = f32;
+        fn next(&mut self) -> Option<f32> {
+            self.0 += 1;
+            assert!(self.0 < 8_000, "broken file");
+            Some(0.1)
+        }
+    }
+
+    impl Source for Breaks {
+        fn current_span_len(&self) -> Option<usize> {
+            None
+        }
+        fn channels(&self) -> rodio::ChannelCount {
+            std::num::NonZero::new(1).unwrap()
+        }
+        fn sample_rate(&self) -> rodio::SampleRate {
+            std::num::NonZero::new(8_000).unwrap()
+        }
+        fn total_duration(&self) -> Option<Duration> {
+            None
+        }
+    }
+
+    #[test]
+    fn a_decoder_that_panics_mid_song_ends_that_song_only() {
+        let good = wav("good", 0, 4, 0);
+        let mut e = Engine { volume: 1.0, ..Default::default() };
+        // The broken one lands as if it had just been opened.
+        let (send, answer) = mpsc::channel();
+        send.send(Ok(Opened { source: Box::new(Breaks(0)), failed: Failed::default() })).unwrap();
+        e.handle(Command::Play { paths: vec![], start: 0 }).unwrap();
+        e.queue = Queue::new(vec![PathBuf::from("broken.flac"), good.clone()], 0);
+        e.opening = Some(answer);
+        settle(&mut e);
+        assert_eq!(e.status().path, Some(PathBuf::from("broken.flac")));
+        // The next one plays, on the same output.
+        reach(&mut e, |s| s.path.as_ref() == Some(&good) && s.position_ms > 0);
+        assert_eq!(e.error.take().as_deref(), Some("broken.flac: the file is damaged"));
+        e.tick();
+        assert!(e.error.is_none(), "said once");
+        let _ = std::fs::remove_file(good);
+    }
+
+    #[test]
+    fn a_decoder_that_panics_while_opening_is_a_bad_file() {
+        let opened: Result<()> = contained(|| panic!("broken file"));
+        assert_eq!(opened.unwrap_err().to_string(), "the file is damaged");
+        // A server song that panics as it is opened: said, and the next one plays.
+        struct Panics(Arc<Slow>);
+        impl http::Fetch for Panics {
+            fn get(&self, key: &str, from: u64, transcode: bool) -> std::io::Result<http::Reply> {
+                assert!(!key.ends_with("bad"), "broken song");
+                self.0.get(key, from, transcode)
+            }
+        }
+        let player = Player::spawn();
+        player.send(Command::Remote { fetch: http::Remote(Arc::new(Panics(slow("panics", 4, |_, _| 0)))) });
+        player.send(Command::Play { paths: vec![song("bad"), song("a")], start: 0 });
+        assert!(soon(&player, |s| s.error.is_some()).error.unwrap().starts_with("Your music server failed"));
+        soon(&player, |s| s.path == Some(song("a")) && s.position_ms > 0);
     }
 }

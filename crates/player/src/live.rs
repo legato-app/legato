@@ -6,8 +6,8 @@
 use music_dsp::{Chain, Control, Effects, Processor, TimeStage};
 use rodio::source::SeekError;
 use rodio::{ChannelCount, SampleRate, Source};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// Frames per block: ~5 ms at 48 kHz, small enough that settings feel instant.
@@ -42,6 +42,66 @@ impl FileLevel {
     pub fn set(&self, factor: f32, loudness: Option<f32>) {
         self.factor.store(factor.to_bits(), Ordering::Relaxed);
         self.loudness.store(loudness.unwrap_or(f32::NAN).to_bits(), Ordering::Relaxed);
+    }
+}
+
+/// A decoder that may panic on a broken file. It plays on the sound thread, which a panic would end (no sound until the
+/// app starts again): here it ends this song alone, `words` said where the engine looks.
+pub struct Guarded<S> {
+    inner: S,
+    broken: bool,
+    failed: Arc<Mutex<Option<String>>>,
+    words: String,
+}
+
+impl<S: Source> Guarded<S> {
+    pub fn new(inner: S, failed: Arc<Mutex<Option<String>>>, words: String) -> Self {
+        Self { inner, broken: false, failed, words }
+    }
+
+    /// `decode`'s answer, None once the decoder has panicked: it is never called again.
+    fn run<T>(&mut self, decode: impl FnOnce(&mut S) -> T) -> Option<T> {
+        if self.broken {
+            return None;
+        }
+        let done = crate::contained(|| Ok(decode(&mut self.inner))).ok();
+        if done.is_none() {
+            self.broken = true;
+            *self.failed.lock().unwrap() = Some(std::mem::take(&mut self.words));
+        }
+        done
+    }
+}
+
+impl<S: Source> Iterator for Guarded<S> {
+    type Item = f32;
+
+    #[inline]
+    fn next(&mut self) -> Option<f32> {
+        self.run(Iterator::next).flatten()
+    }
+}
+
+impl<S: Source> Source for Guarded<S> {
+    fn current_span_len(&self) -> Option<usize> {
+        self.inner.current_span_len()
+    }
+
+    fn channels(&self) -> ChannelCount {
+        self.inner.channels()
+    }
+
+    fn sample_rate(&self) -> SampleRate {
+        self.inner.sample_rate()
+    }
+
+    fn total_duration(&self) -> Option<Duration> {
+        self.inner.total_duration()
+    }
+
+    fn try_seek(&mut self, pos: Duration) -> Result<(), SeekError> {
+        // Broken: the song ends at its next sample, which says more than a failed seek.
+        self.run(|inner| inner.try_seek(pos)).unwrap_or(Ok(()))
     }
 }
 
