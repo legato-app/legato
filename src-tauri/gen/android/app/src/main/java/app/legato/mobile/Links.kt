@@ -3,14 +3,19 @@ package app.legato.mobile
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.drawable.Icon
 import android.util.Base64
 import androidx.core.content.FileProvider
 import androidx.webkit.JavaScriptReplyProxy
 import java.io.File
+import java.util.UUID
 
 // Links between Legato and the other apps. In: a legato:// link opened, a text shared (a song's link from YouTube or a browser). Only
 // text, never a file or an address to open here. The page reads it as it reads a pasted link and asks the user before
-// anything is added or played (ui/src/features/share/phoneLinks.ts). Out: Android's share sheet.
+// anything is added or played (ui/src/features/share/phoneLinks.ts). Out: Android's share sheet. And the app icon's long
+// press, which comes in the same way.
 object Links {
   // The page's side, once it has asked ("ready"); what came before it waits, the newest only.
   private var page: JavaScriptReplyProxy? = null
@@ -19,10 +24,16 @@ object Links {
   // As long as the desktop's (protocol.rs).
   private const val MAX = 30_000
 
+  // The icon's shortcuts: the place asked for, and this install's key.
+  private const val GO = "app.legato.mobile.GO"
+  private const val PLACE = "place"
+  private const val KEY = "key"
+
   // An intent from outside: anything may be in it.
-  fun take(intent: Intent) {
+  fun take(context: Context, intent: Intent) {
     val message = try {
-      message(intent.action, intent.dataString, intent.getCharSequenceExtra(Intent.EXTRA_TEXT))
+      if (intent.action == GO) shortcut(intent.getStringExtra(PLACE), intent.getStringExtra(KEY), key(context))
+      else message(intent.action, intent.dataString, intent.getCharSequenceExtra(Intent.EXTRA_TEXT))
     } catch (e: Exception) {
       null
     }
@@ -36,6 +47,35 @@ object Links {
     Intent.ACTION_VIEW -> data?.takeIf { it.startsWith("legato://", ignoreCase = true) && it.length <= MAX && it.none(Char::isISOControl) }?.let { "link:$it" }
     Intent.ACTION_SEND -> text?.toString()?.takeIf { it.isNotBlank() && it.length <= MAX }?.let { "text:$it" }
     else -> null
+  }
+
+  // "go:<place>"; null without this install's key: any app can start the activity, only our shortcuts play without asking.
+  fun shortcut(place: String?, key: String?, own: String): String? = if (key == own && place != null) "go:$place" else null
+
+  private fun key(context: Context): String {
+    val kept = context.getSharedPreferences("links", Context.MODE_PRIVATE)
+    return kept.getString(KEY, null) ?: UUID.randomUUID().toString().also { kept.edit().putString(KEY, it).apply() }
+  }
+
+  // Written at each start, in the phone's language. Not an XML file: it would name one package, and the trial has its own.
+  fun shortcuts(context: Context) {
+    val places = listOf(
+      Triple("resume", R.string.shortcut_resume, R.drawable.shortcut_resume),
+      Triple("search", R.string.shortcut_search, R.drawable.shortcut_search),
+      Triple("library", R.string.shortcut_library, R.drawable.shortcut_library),
+    )
+    try {
+      context.getSystemService(ShortcutManager::class.java).dynamicShortcuts = places.mapIndexed { rank, (place, label, icon) ->
+        ShortcutInfo.Builder(context, place)
+          .setShortLabel(context.getString(label))
+          .setIcon(Icon.createWithResource(context, icon))
+          .setRank(rank)
+          .setIntent(Intent(context, MainActivity::class.java).setAction(GO).putExtra(PLACE, place).putExtra(KEY, key(context)))
+          .build()
+      }
+    } catch (e: Exception) {
+      // No launcher that takes them, or Android's limit reached: the app opens as before.
+    }
   }
 
   // The page's words (ui/src/shared/phoneShare.ts): "ready", or something the user shares out of Legato.

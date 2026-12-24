@@ -6,6 +6,11 @@ const openLink = vi.fn()
 const openInvite = vi.fn()
 const notify = vi.fn()
 vi.mock('../../shared/ui/Ask', () => ({ ask }))
+const places = { openSearch: vi.fn(), showLibrary: vi.fn() }
+const playLastSession = vi.fn()
+vi.mock('../../app/places', () => places)
+vi.mock('../player/session', () => ({ playLastSession }))
+vi.mock('../player/store', () => ({ usePlayer: { getState: () => ({ setFull: vi.fn() }) } }))
 vi.mock('./openLink', () => ({ openLink }))
 vi.mock('../rooms/room', () => ({ openInvite, ROOM_LINK: 'legato://room?' }))
 vi.mock('../../app/store', () => ({ useStore: { getState: () => ({ notify }) } }))
@@ -54,4 +59,10 @@ it('shows an invitation in the room’s view, and says when there is nothing to 
   expect(notify).toHaveBeenCalledTimes(3)
   expect(ask).not.toHaveBeenCalled()
   expect(openLink).not.toHaveBeenCalled()
+})
+
+it('goes where the icon’s shortcut says, without a question', async () => {
+  for (const place of ['resume', 'search', 'library', 'elsewhere']) await hand(`go:${place}`)
+  expect([playLastSession, places.openSearch, places.showLibrary].map((call) => call.mock.calls)).toEqual([[[]], [[]], [[true]]])
+  expect(ask).not.toHaveBeenCalled()
 })

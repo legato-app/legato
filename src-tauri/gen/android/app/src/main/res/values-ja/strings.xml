@@ -14,4 +14,7 @@
     <string name="widget_sample_song_2">2曲目</string>
     <string name="widget_sample_song_3">3曲目</string>
     <string name="widget_sample_artist">アーティスト名</string>
+    <string name="shortcut_search">検索</string>
+    <string name="shortcut_library">ライブラリ</string>
+    <string name="shortcut_resume">再開</string>
 </resources>

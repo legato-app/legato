@@ -23,4 +23,12 @@ class LinksTest {
     assertNull(Links.message("android.intent.action.MAIN", "legato://playlist/ABC", "https://youtu.be/x"))
     assertNull(Links.message(null, null, null))
   }
+
+  @Test
+  fun aShortcutNeedsThisInstallsKey() {
+    assertEquals("go:resume", Links.shortcut("resume", "own", "own"))
+    assertNull(Links.shortcut("resume", "other", "own"))
+    assertNull(Links.shortcut("resume", null, "own"))
+    assertNull(Links.shortcut(null, "own", "own"))
+  }
 }

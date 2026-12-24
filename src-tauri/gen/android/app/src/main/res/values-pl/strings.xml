@@ -14,4 +14,7 @@
     <string name="widget_sample_song_2">Drugi utwór</string>
     <string name="widget_sample_song_3">Trzeci utwór</string>
     <string name="widget_sample_artist">Nazwa wykonawcy</string>
+    <string name="shortcut_search">Szukaj</string>
+    <string name="shortcut_library">Biblioteka</string>
+    <string name="shortcut_resume">Wznów</string>
 </resources>

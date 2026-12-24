@@ -63,7 +63,8 @@ class MainActivity : TauriActivity() {
     keepCrashes()
     keepLastExit()
     // Not an activity built again, nor a return from Recents: Android gives those the first intent once more.
-    if (!comeback && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) Links.take(intent)
+    if (!comeback && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) Links.take(this, intent)
+    Links.shortcuts(this)
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     // Edge to edge (forced from Android 15): the page keeps clear of the bars, the cutout and the keyboard.
@@ -82,7 +83,7 @@ class MainActivity : TauriActivity() {
   // Legato already runs (singleTask): a link opened or a text shared into it.
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
-    Links.take(intent)
+    Links.take(this, intent)
   }
 
   // A line in the diagnostics file, in the format music_core::diag::parse_line reads: for what never reaches the Rust log.
