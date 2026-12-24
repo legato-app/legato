@@ -1,5 +1,5 @@
 import { ArrowCounterClockwise, CaretDown, Check, Plus } from '@phosphor-icons/react'
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useContext, useState } from 'react'
 import { useSettings } from '../../app/settings'
 import { NAV_LABEL, withHidden } from '../sidebar/navHidden'
 import { ACCENTS, COLUMNS, NAV_ITEMS, DEFAULTS, type Column, type Settings } from '../../shared/theme/theme'
@@ -16,7 +16,8 @@ import { usePhone } from '../../shared/phone'
 import { startArranging } from '../../app/arrangeDraft'
 import { ask } from '../../shared/ui/Ask'
 import { offered } from '../../shared/liteCuts'
-import { Group, Row } from './SettingsRows'
+import { groupDef } from './catalog'
+import { Group, PageOf, Row } from './SettingsRows'
 
 /** Applied on "Apply" only: zooming while dragging moves the slider under the pointer. */
 function InterfaceSize() {
@@ -57,6 +58,7 @@ const MenuCustomize = lazy(() => import('./MenuCustomize'))
 
 export function Appearance() {
   const [menus, setMenus] = useState(false)
+  const page = useContext(PageOf)
   const narrow = usePhone()
   const { settings: s, update, current } = useSettings()
   const playing = usePlayer((p) => !!p.now)
@@ -66,11 +68,6 @@ export function Appearance() {
   return (
     <div className="contents">
       <Group title={msg('Theme')} bare>
-      <div className="flex justify-end">
-        <Button variant="ghost" onClick={async () => (await ask({ title: tr('Reset appearance?'), body: tr('Every setting on this page goes back to its default, except the theme and the language.'), ok: tr('Reset') })) && update(reset)}>
-          <ArrowCounterClockwise size={14} /> {tr('Reset appearance')}
-        </Button>
-      </div>
       <ThemeStudio />
       {/* The phone keeps its own arrangement (its row is desktop only): no empty box. */}
       {!phoneApp && (
@@ -111,8 +108,9 @@ export function Appearance() {
       <Group title={msg('Font')} hint={s.font === 'theme' ? tr('theme: {font}', { font: current().font }) : undefined}>
         <Segmented label={tr('Font')} value={s.font} onChange={(font) => update({ font })} options={fonts.map((f) => ({ ...f, label: tr(f.label) }))} />
       </Group>
-      {/* A narrow pane stacks them: side by side, their choices were cut. */}
-      <div className="grid grid-cols-2 gap-6 @max-lg:grid-cols-1">
+      {/* A narrow pane stacks them: side by side, their choices were cut. Its own rank among the groups (without one it came
+          first), and no empty box on the pages that draw neither. */}
+      <div style={{ order: groupDef('Covers')?.index }} className="grid grid-cols-2 gap-6 empty:hidden @max-lg:grid-cols-1">
         <Group title={msg('Covers')}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Segmented label={tr('Cover shape')} value={s.covers} onChange={(covers) => update({ covers })} options={[{ value: 'net', label: tr('Sharp') }, { value: 'rounded', label: tr('Rounded') }, { value: 'vinyl', label: tr('Vinyl') }]} />
@@ -288,6 +286,14 @@ export function Appearance() {
           })}
         </div>
       </Group>
+      {/* The page's last line, after the folded groups. */}
+      {page === 'appearance' && (
+        <div style={{ order: 2000 }} className="flex justify-end">
+          <Button variant="ghost" onClick={async () => (await ask({ title: tr('Reset appearance?'), body: tr('Every setting on this page goes back to its default, except the theme and the language.'), ok: tr('Reset') })) && update(reset)}>
+            <ArrowCounterClockwise size={14} /> {tr('Reset appearance')}
+          </Button>
+        </div>
+      )}
     </div>
   )
 }
