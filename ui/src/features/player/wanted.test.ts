@@ -285,6 +285,16 @@ describe('music is not wanted', () => {
     expect(player()).toMatchObject({ playing: false, now: { youtubeId: 'video1' } })
   })
 
+  it('by a session restored paused without network: it stays paused as the network comes back', () => {
+    vi.stubGlobal('navigator', { onLine: false })
+    player().resume({ list: [song(3)], index: 0, order: [0], shuffle: false, repeat: 'off', positionMs: 5_000, via: 'youtube', paused: true })
+    player().onYoutube({ error: 5 })
+    expect(lastTold()).toBe(false)
+    vi.stubGlobal('navigator', { onLine: true })
+    window.dispatchEvent(new Event('online'))
+    expect(player().playing).toBe(false)
+  })
+
   it('once the network came back to a song paused by hand meanwhile', () => {
     playing()
     vi.stubGlobal('navigator', { onLine: false })
