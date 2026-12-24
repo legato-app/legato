@@ -84,7 +84,8 @@ Songs started in the last 24 h (play stats) come after all the others, spread th
 
 ## Cover art
 
-- `tracks.art` holds an https URL; local files' covers are read from their tags on demand (`local::picture`).
+- `tracks.art` holds an https URL; local files' covers are read from their tags on demand (`local::picture`), their
+  thumbnails kept in `art/` too, by the picture's hash: an album's songs share one.
 - The UI loads `http://art.localhost/<encoded URL>` or `/local/<track id>` (Tauri `art` URI scheme, `src-tauri/src/art.rs`).
   Rust fetches only from i.ytimg.com, yt3.ggpht.com, *.googleusercontent.com, *.mzstatic.com (redirects too),
   keeps images in `art/` in the app data folder (500 MB by default, a setting; least recently used out first, on a
