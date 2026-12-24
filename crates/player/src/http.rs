@@ -36,6 +36,11 @@ pub fn is_remote(path: &std::path::Path) -> bool {
     path.to_str().is_some_and(|p| p.starts_with(PREFIX))
 }
 
+/// Is this engine path a radio station's (endless, no seek)?
+pub fn is_radio(path: &std::path::Path) -> bool {
+    path.to_str().and_then(|p| p.strip_prefix(PREFIX)).is_some_and(|key| key.starts_with(RADIO))
+}
+
 /// One HTTP answer, as the fetcher got it. Status and headers are judged here (one place, tested).
 pub struct Reply {
     pub status: u16,

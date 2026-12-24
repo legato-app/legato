@@ -439,7 +439,8 @@ impl Engine {
     /// Seeks what plays. The sound thread does it: it may wait for a server's bytes, or be gone with its device, so it is
     /// not waited for long. The order is this song's own: a later seek takes its place, no other song ever gets it.
     fn seek(&self, ms: u64) -> Result<()> {
-        let Some(song) = self.loaded.front() else { return Ok(()) };
+        // A radio station has no other place: its decoder would read on until the time asked, in silence.
+        let (Some(song), false) = (self.loaded.front(), self.queue.current().is_some_and(|path| http::is_radio(path))) else { return Ok(()) };
         let (tx, rx) = mpsc::channel();
         *song.seek.lock().unwrap() = Some((Duration::from_millis(ms), tx));
         Ok(rx.recv_timeout(SEEK_WAIT).unwrap_or(Ok(()))?)
@@ -1050,6 +1051,40 @@ mod tests {
             std::thread::sleep(Duration::from_millis(10));
         }
         let _ = (std::fs::remove_file(a), std::fs::remove_file(b));
+    }
+
+    #[test]
+    fn a_radio_station_goes_on_at_once_on_a_new_output() {
+        /// AAC frames without end, as fast as they are read.
+        struct Endless;
+        impl http::Fetch for Endless {
+            fn get(&self, _: &str, _: u64, _: bool) -> std::io::Result<http::Reply> {
+                let frames = adts_silence(1_000);
+                struct Again(Vec<u8>, usize);
+                impl std::io::Read for Again {
+                    fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+                        let n = out.len().min(self.0.len() - self.1);
+                        out[..n].copy_from_slice(&self.0[self.1..self.1 + n]);
+                        self.1 = (self.1 + n) % self.0.len();
+                        Ok(n)
+                    }
+                }
+                Ok(http::Reply { status: 200, content_length: None, content_range: None, content_type: Some("audio/aac".into()), body: Box::new(Again(frames, 0)) })
+            }
+        }
+        let mut e = Engine { volume: 1.0, ..Default::default() };
+        e.handle(Command::Remote { fetch: http::Remote(Arc::new(Endless)) }).unwrap();
+        e.handle(Command::Play { paths: vec![PathBuf::from("server:radio:https://radio.example/aac")], start: 0 }).unwrap();
+        settle(&mut e);
+        // Listened to for an hour, then the headphones: not an hour of the station read in silence first.
+        e.control.set_position_ms(3_600_000);
+        e.strand();
+        e.seek_to = Some(3_600_000);
+        e.find_output().unwrap();
+        settle(&mut e);
+        let status = reach(&mut e, |s| s.position_ms > 0);
+        assert!(status.position_ms < 60_000, "{status:?}");
+        e.handle(Command::Stop).unwrap();
     }
 
     #[test]

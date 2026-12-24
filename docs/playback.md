@@ -61,7 +61,7 @@ remote control was removed on 2026-11-25).
 - Elsewhere (2026-12-24) the engine follows its own stream (`Output::lost`): Android ends it each time the sound moves
   (headphones, Bluetooth), and the engine then does what `Reopen` does. Windows keeps to `unplug.rs`: a device picked
   in Legato that leaves is not followed there. On both, no output to be had is said once; the song keeps its place and
-  looks for one every second while it isn't paused.
+  looks for one every second while it isn't paused. A radio station starts again live, never sought.
 - Calls: the same thread registers for the default output's ducking notifications (`IAudioVolumeDuckNotification`,
   every session's: none of ours changes) and moves them with the default. A communications stream opening (Teams,
   Skype) → `audio-call` true, closing → false. Setting `pauseOnCall` (off by default: Windows already lowers the
