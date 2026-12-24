@@ -1,4 +1,4 @@
-import { ArrowClockwise, ArrowSquareOut, Copy, Disc, DownloadSimple } from '@phosphor-icons/react'
+import { ArrowClockwise, ArrowSquareOut, Copy, DownloadSimple } from '@phosphor-icons/react'
 import { useShallow } from 'zustand/react/shallow'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -10,6 +10,7 @@ import { copyDiagnostics } from '../../shared/diag'
 import { formatBytes, formatCount, timeAgo } from '../../shared/format'
 import { Button } from '../../shared/ui/Button'
 import { Toggle } from '../../shared/ui/controls'
+import { Logo } from '../../shared/ui/Logo'
 import { groupAlbums, groupArtists } from '../library/filter'
 import { ReleaseNotes } from '../update/ReleaseNotes'
 import { downloadUpdate, installUpdate, openReleasePage, useUpdate } from '../update/updates'
@@ -121,8 +122,8 @@ export function AboutSection() {
     <div className="flex max-w-190 flex-col gap-6">
       {/* A phone: the button goes under the text, kept on one line (12rem). */}
       <div className="flex flex-wrap items-center gap-5 rounded-xl border border-line bg-raised p-5">
-        <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-accent text-on-accent">
-          <Disc size={34} weight="fill" />
+        <span data-brand className="grid size-16 shrink-0 place-items-center rounded-xl border border-line bg-bg [&_svg]:size-10">
+          <Logo />
         </span>
         <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
           <p className="text-xl font-bold tracking-[-0.02em]">Legato</p>
@@ -156,7 +157,7 @@ export function AboutSection() {
       )}
 
       <section data-setting="Updates" className="flex flex-col gap-2.5">
-        <h2 className="kicker">{tr('Updates')}</h2>
+        <h2 className="kicker group-title">{tr('Updates')}</h2>
         <div className="rounded-xl border border-line bg-raised">
           {/* A .deb or .rpm installs nothing by itself: no switch for it. */}
           {selfUpdate && (
@@ -178,7 +179,7 @@ export function AboutSection() {
       </section>
 
       <section data-setting="App status" className="flex flex-col gap-2.5">
-        <h2 className="kicker">{tr('App status')}</h2>
+        <h2 className="kicker group-title">{tr('App status')}</h2>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2 rounded-xl border border-line bg-raised p-3">
           <Stat value={formatCount(tracks.length)} name={tr('Songs')} />
           <Stat value={formatCount(counts.albums)} name={tr('Albums')} />
@@ -194,7 +195,7 @@ export function AboutSection() {
       </section>
 
       <section data-setting="About" data-brand className="flex flex-col gap-2.5">
-        <h2 className="kicker">{tr('About')}</h2>
+        <h2 className="kicker group-title">{tr('About')}</h2>
         <div className="rounded-xl border border-line bg-raised">
           <Row label={msg('Source code')} sub={tr('Source-available: free to use, not to copy. Built with Tauri 2, Rust and React.')}>
             <Button variant="ghost" onClick={() => void openUrl(REPO).catch(() => {})}>

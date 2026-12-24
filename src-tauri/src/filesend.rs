@@ -4,7 +4,7 @@
 
 use crate::devices::{addresses, key_of, me};
 use crate::{AppState, CmdResult, err, syncmode};
-use music_connectors::devices::Incoming;
+use music_connectors::devices::{Incoming, Refused};
 use music_connectors::filemsg::{Stopped, Why};
 use music_connectors::files::{self, Accepted, Channel, Registry, Token};
 use music_connectors::filesdisk::{self, DiskAsk, DiskSink, DiskSource};
@@ -301,7 +301,7 @@ pub async fn files_send(app: AppHandle, state: State<'_, AppState>, device: Stri
                 session = Some(opened);
                 break;
             }
-            Err(error) => refusal = error.to_string(),
+            Err(error) => refusal = if error.is::<Refused>() { String::from("That device said no: it forgot this one, or can't receive files now") } else { error.to_string() },
         }
     }
     let (control, flows) = session.ok_or(refusal)?;

@@ -45,9 +45,8 @@ import { usePhone } from '../shared/phone'
 import { region } from '../shared/format'
 import { ContextMenuHost, onMenu, openMenu, type MenuEntry } from '../shared/ui/ContextMenu'
 import { CastHost, CreditsHost, DuplicatesHost, EditInfoHost } from '../features/library/dialogs'
-import { addsSong, linkKind, shouldWelcome } from '../features/welcome/firstRun'
-import { isRemixLink } from '../features/editor/remixLink'
-import { isShareCode } from '../features/share/shareCode'
+import { shouldWelcome } from '../features/welcome/firstRun'
+import { openLink } from '../features/share/openLink'
 import { Logo } from '../shared/ui/Logo'
 import { searchShift } from './searchShift'
 import { useSettings } from './settings'
@@ -315,6 +314,8 @@ export function App() {
         if (exact && u?.lastUpdate) useStore.getState().notify(tr('Version {version} installed', { version: u.lastUpdate.to }), { action: { label: tr('What’s new'), run: () => useStore.getState().go({ name: 'settings', section: 'about', focus: 'Updates' }) } })
       })
       .catch(() => {})
+      // Links from other apps, once the screen is back: it would take the place of what they open.
+      .finally(() => void (phoneApp && import('../features/share/phoneLinks').then((m) => m.startPhoneLinks())))
     void library
       .then(() => api.backfillArt(region()))
       .then((n) => (n ? useStore.getState().refreshChanged() : undefined))
@@ -356,20 +357,12 @@ export function App() {
   // Settings and library in (or failed), page mounted: the rest starts. Not on a paint: a hidden start has none.
   useEffect(() => (up ? startDeferred() : undefined), [up])
 
-  // Ctrl+V outside text fields: share code → import, Spotify / Deezer / Apple Music / YouTube playlist or album → import, a song
-  // from YouTube, SoundCloud, Deezer, Apple Music or another service → library, Spotify song → the search finds it.
+  // Ctrl+V outside text fields.
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
       // Target may be document itself (nothing focused): not an Element.
       if (e.target instanceof Element && e.target.closest('input, textarea, [contenteditable]')) return
-      const text = e.clipboardData?.getData('text').trim() ?? ''
-      const kind = linkKind(text)
-      if (offered('liveEditor') && isRemixLink(text)) void import('../features/editor/remixFile').then((m) => m.openRemixLink(text))
-      else if (isShareCode(text)) useStore.setState({ incoming: text })
-      else if (kind === 'spotify') void useStore.getState().importSpotify(text)
-      else if (kind === 'deezer' || kind === 'apple' || kind === 'youtubeList') void useStore.getState().importLink(text, kind)
-      else if (addsSong(kind)) void useStore.getState().addLink(text)
-      else if (kind === 'spotifySong') useStore.getState().searchFor(text)
+      openLink(e.clipboardData?.getData('text').trim() ?? '')
     }
     document.addEventListener('paste', onPaste)
     return () => document.removeEventListener('paste', onPaste)

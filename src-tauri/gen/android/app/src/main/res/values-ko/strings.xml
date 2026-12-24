@@ -14,4 +14,7 @@
     <string name="widget_sample_song_2">두 번째 곡</string>
     <string name="widget_sample_song_3">세 번째 곡</string>
     <string name="widget_sample_artist">아티스트 이름</string>
+    <string name="shortcut_search">검색</string>
+    <string name="shortcut_library">보관함</string>
+    <string name="shortcut_resume">이어서 재생</string>
 </resources>

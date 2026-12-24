@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { contrast, contrastReport, duplicateTheme, coverGlow, cssVars, DEFAULTS, glowVars, HIDEABLE_PARTS, HOME_SECTIONS, lookOf, MAX_THEME_SCRIPT, MAX_THEME_SCRIPT_CODE, moveHome, placeHome, onAccentFor, paletteFrom, pickTheme, PRESETS, resolveTheme, sanitize, sanitizeHome, sanitizeTheme, importedTheme, themeWithNewCode, withKeptScripts } from './theme'
+import { FIELD } from '../ui/Field'
+import { contrast, contrastReport, duplicateTheme, coverGlow, cssVars, DEFAULTS, glowVars, HIDEABLE_PARTS, HOME_SECTIONS, lookOf, MAX_THEME_SCRIPT, MAX_THEME_SCRIPT_CODE, mix, moveHome, placeHome, onAccentFor, paletteFrom, pickTheme, PRESETS, resolveTheme, sanitize, sanitizeHome, sanitizeTheme, importedTheme, themeWithNewCode, withKeptScripts } from './theme'
 import { PAGE_PARTS } from './layout'
 
 describe('sanitize', () => {
@@ -57,6 +60,16 @@ describe('contrast', () => {
 
   it('every preset passes AA for readable text', () => {
     for (const t of PRESETS) expect(contrastReport(t).filter((c) => !c.ok), t.id).toEqual([])
+  })
+
+  it('draws the edge of fields and outlined buttons at 3:1 on every ground of every theme', () => {
+    const styles = readFileSync(join(__dirname, '../../styles.css'), 'utf8')
+    const share = Number(styles.match(/--color-edge: color-mix\(in srgb, var\(--ink-3\) (\d+)%/)?.[1]) / 100
+    for (const t of PRESETS) for (const ground of [t.bg, t.panel, t.raised]) expect(contrast(mix(t.bg, t.ink3, share), ground), `${t.id} on ${ground}`).toBeGreaterThanOrEqual(3)
+  })
+
+  it('keeps the keyboard ring on fields', () => {
+    expect(FIELD).not.toContain('outline')
   })
 
   it('the whole styles read on every surface the components draw (rows on raised, wells on recess, labels on accent)', () => {
