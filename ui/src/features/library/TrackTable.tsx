@@ -168,7 +168,8 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
   const lead = phone ? [] : ordered.filter((c) => c !== 'duration')
   const tail = !phone && ordered.includes('duration') ? (['duration'] as const) : []
   const grid = { gridTemplateColumns: phone ? '24px minmax(0,1fr) max-content' : ['32px', 'minmax(0,2fr)', ...(artistCol ? ['minmax(0,1fr)'] : []), ...lead.map((c) => width[c]), editId ? '188px' : rowActions ? 'max-content' : '96px', ...tail.map((c) => width[c])].join(' ') }
-  const cover = density === 'compact' ? 28 : density === 'comfort' ? 36 : 46
+  // A compact row grown to two lines takes comfort's cover with its height.
+  const cover = density === 'compact' && artistCol ? 28 : density === 'airy' ? 46 : 36
   const cell = (t: LibraryTrack, c: Column) =>
     c === 'album' ? (
       <span key={c} role="gridcell" className="truncate text-sm text-ink-2">
