@@ -2134,6 +2134,7 @@ const tr: Record<string, string> = {
   'This device is no longer paired with that one: pair them again': 'Bu cihaz artık diğeriyle eşleşmiş değil: yeniden eşleştir',
   'The other device runs a newer Legato: update this one': 'Diğer cihazda daha yeni bir Legato var: bu cihazdakini güncelle',
   'The two devices didn’t understand each other: update Legato on both, then pair them again': 'İki cihaz birbirini anlamadı: ikisinde de Legato’yu güncelle, sonra yeniden eşleştir',
+  'The other device said no: pair the two again, or check that it can receive files': 'Diğer cihaz reddetti: ikisini yeniden eşleştir ya da dosya alabildiğini kontrol et',
   'That device can’t receive files: update Legato on it (a phone needs Android 11 or newer)': 'O cihaz dosya alamıyor: oradaki Legato’yu güncelle (telefonda Android 11 veya üstü gerekir)',
   'Files are already being sent': 'Zaten dosya gönderiliyor',
   'None of these songs has a file on this device': 'Bu şarkıların hiçbirinin bu cihazda dosyası yok',

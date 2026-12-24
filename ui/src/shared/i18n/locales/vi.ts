@@ -2134,6 +2134,7 @@ const vi: Record<string, string> = {
   'This device is no longer paired with that one: pair them again': 'Thiết bị này không còn ghép đôi với thiết bị kia: hãy ghép đôi lại',
   'The other device runs a newer Legato: update this one': 'Thiết bị kia dùng Legato mới hơn: hãy cập nhật thiết bị này',
   'The two devices didn’t understand each other: update Legato on both, then pair them again': 'Hai thiết bị không hiểu nhau: hãy cập nhật Legato trên cả hai, rồi ghép đôi lại',
+  'The other device said no: pair the two again, or check that it can receive files': 'Thiết bị kia đã từ chối: hãy ghép đôi lại hai thiết bị, hoặc kiểm tra xem nó có nhận được tệp không',
   'That device can’t receive files: update Legato on it (a phone needs Android 11 or newer)': 'Thiết bị đó không nhận được tệp: hãy cập nhật Legato trên đó (điện thoại cần Android 11 trở lên)',
   'Files are already being sent': 'Đang gửi tệp rồi',
   'None of these songs has a file on this device': 'Không bài hát nào trong số này có tệp trên thiết bị này',

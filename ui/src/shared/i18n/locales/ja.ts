@@ -2134,6 +2134,7 @@ const ja: Record<string, string> = {
   'This device is no longer paired with that one: pair them again': 'このデバイスは相手とのペアリングが解除されています：もう一度ペアリングしてください',
   'The other device runs a newer Legato: update this one': 'もう一方のデバイスの Legato の方が新しいバージョンです：こちらを更新してください',
   'The two devices didn’t understand each other: update Legato on both, then pair them again': '2 台のデバイスがうまく通信できませんでした：両方の Legato を更新して、もう一度ペアリングしてください',
+  'The other device said no: pair the two again, or check that it can receive files': 'もう一方のデバイスに拒否されました：もう一度ペアリングするか、ファイルを受け取れる状態か確認してください',
   'That device can’t receive files: update Legato on it (a phone needs Android 11 or newer)': 'そのデバイスはファイルを受け取れません：そちらの Legato を更新してください（スマートフォンは Android 11 以降が必要）',
   'Files are already being sent': 'すでにファイルを送信中です',
   'None of these songs has a file on this device': 'これらの曲のファイルはこのデバイスにありません',

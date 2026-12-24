@@ -78,6 +78,10 @@ describe('pairing two devices, sending files to one', () => {
     }
   })
 
+  it('says a room that doesn’t answer as a room, never as a device to pair', () => {
+    for (const text of ['No answer', 'No answer: unexpected end of file', 'No answer: Handshake failed: x', 'Not a room']) expect(explain(text).text).toBe('No answer from the room. Is it still open?')
+  })
+
   it('tells a code tried too often here from a room shut for it, and leaves the unknown as it is', () => {
     expect(explain('Too many wrong codes: start again').text).toBe('Too many wrong codes: start again')
     expect(explain('Too many wrong codes').text).toBe('Too many requests for now: wait a few minutes, then try again.')

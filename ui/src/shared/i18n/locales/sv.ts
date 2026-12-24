@@ -2134,6 +2134,7 @@ const sv: Record<string, string> = {
   'This device is no longer paired with that one: pair them again': 'Den här enheten är inte längre parkopplad med den andra: parkoppla dem igen',
   'The other device runs a newer Legato: update this one': 'Den andra enheten har en nyare Legato: uppdatera den här',
   'The two devices didn’t understand each other: update Legato on both, then pair them again': 'De två enheterna förstod inte varandra: uppdatera Legato på båda och parkoppla dem sedan igen',
+  'The other device said no: pair the two again, or check that it can receive files': 'Den andra enheten sa nej: parkoppla de två igen, eller kontrollera att den kan ta emot filer',
   'That device can’t receive files: update Legato on it (a phone needs Android 11 or newer)': 'Den enheten kan inte ta emot filer: uppdatera Legato på den (en telefon behöver Android 11 eller senare)',
   'Files are already being sent': 'Filer skickas redan',
   'None of these songs has a file on this device': 'Ingen av låtarna har en fil på den här enheten',

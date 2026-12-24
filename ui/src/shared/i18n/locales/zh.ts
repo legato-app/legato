@@ -2134,6 +2134,7 @@ const zh: Record<string, string> = {
   'This device is no longer paired with that one: pair them again': '此设备已不再与那台设备配对：请重新配对',
   'The other device runs a newer Legato: update this one': '另一台设备的 Legato 版本更新：请更新这台设备',
   'The two devices didn’t understand each other: update Legato on both, then pair them again': '两台设备无法相互识别：请在两台设备上更新 Legato，然后重新配对',
+  'The other device said no: pair the two again, or check that it can receive files': '另一台设备拒绝了：请重新配对两台设备，或确认它能接收文件',
   'That device can’t receive files: update Legato on it (a phone needs Android 11 or newer)': '那台设备无法接收文件：请更新那里的 Legato（手机需要 Android 11 或更高版本）',
   'Files are already being sent': '文件已在发送中',
   'None of these songs has a file on this device': '这些歌曲在此设备上都没有文件',

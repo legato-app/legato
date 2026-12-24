@@ -2134,6 +2134,7 @@ const nl: Record<string, string> = {
   'This device is no longer paired with that one: pair them again': 'Dit apparaat is niet meer gekoppeld met het andere: koppel ze opnieuw',
   'The other device runs a newer Legato: update this one': 'Het andere apparaat heeft een nieuwere Legato: werk dit apparaat bij',
   'The two devices didn’t understand each other: update Legato on both, then pair them again': 'De twee apparaten begrepen elkaar niet: werk Legato op beide bij en koppel ze opnieuw',
+  'The other device said no: pair the two again, or check that it can receive files': 'Het andere apparaat weigerde: koppel de twee opnieuw, of kijk of het bestanden kan ontvangen',
   'That device can’t receive files: update Legato on it (a phone needs Android 11 or newer)': 'Dat apparaat kan geen bestanden ontvangen: werk Legato daar bij (een telefoon heeft Android 11 of nieuwer nodig)',
   'Files are already being sent': 'Er worden al bestanden verstuurd',
   'None of these songs has a file on this device': 'Geen van deze nummers heeft een bestand op dit apparaat',

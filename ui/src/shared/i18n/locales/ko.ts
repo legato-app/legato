@@ -2134,6 +2134,7 @@ const ko: Record<string, string> = {
   'This device is no longer paired with that one: pair them again': '이 기기는 더 이상 그 기기와 연결되어 있지 않습니다: 다시 연결하세요',
   'The other device runs a newer Legato: update this one': '다른 기기의 Legato가 더 새로운 버전입니다: 이 기기를 업데이트하세요',
   'The two devices didn’t understand each other: update Legato on both, then pair them again': '두 기기가 서로를 이해하지 못했습니다: 양쪽 Legato를 업데이트한 뒤 다시 연결하세요',
+  'The other device said no: pair the two again, or check that it can receive files': '다른 기기가 거부했습니다: 두 기기를 다시 연결하거나, 그 기기가 파일을 받을 수 있는지 확인하세요',
   'That device can’t receive files: update Legato on it (a phone needs Android 11 or newer)': '그 기기는 파일을 받을 수 없습니다: 그 기기의 Legato를 업데이트하세요(휴대폰은 Android 11 이상 필요)',
   'Files are already being sent': '이미 파일을 보내는 중입니다',
   'None of these songs has a file on this device': '이 노래들은 이 기기에 파일이 없습니다',

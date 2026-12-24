@@ -2134,6 +2134,7 @@ const it: Record<string, string> = {
   'This device is no longer paired with that one: pair them again': 'Questo dispositivo non è più abbinato all’altro: abbinali di nuovo',
   'The other device runs a newer Legato: update this one': 'L’altro dispositivo ha una versione più recente di Legato: aggiorna questo',
   'The two devices didn’t understand each other: update Legato on both, then pair them again': 'I due dispositivi non si sono capiti: aggiorna Legato su entrambi, poi abbinali di nuovo',
+  'The other device said no: pair the two again, or check that it can receive files': 'L’altro dispositivo ha rifiutato: abbina di nuovo i due, o controlla che possa ricevere file',
   'That device can’t receive files: update Legato on it (a phone needs Android 11 or newer)': 'Quel dispositivo non può ricevere file: aggiorna Legato su di esso (un telefono richiede Android 11 o successivo)',
   'Files are already being sent': 'È già in corso un invio di file',
   'None of these songs has a file on this device': 'Nessuno di questi brani ha un file su questo dispositivo',

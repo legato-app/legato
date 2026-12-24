@@ -301,7 +301,7 @@ pub async fn files_send(app: AppHandle, state: State<'_, AppState>, device: Stri
                 session = Some(opened);
                 break;
             }
-            Err(error) => refusal = if error.is::<Refused>() { "That device no longer knows this one: pair them again".into() } else { error.to_string() },
+            Err(error) => refusal = if error.is::<Refused>() { String::from("That device said no: it forgot this one, or can't receive files now") } else { error.to_string() },
         }
     }
     let (control, flows) = session.ok_or(refusal)?;

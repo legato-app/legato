@@ -31,6 +31,7 @@ const KINDS: [RegExp, string][] = [
   [/^Pair this device (first|again)|^This device isn't paired/, msg('This device is no longer paired with that one: pair them again')],
   [/^Sync file from a newer version/, msg('The other device runs a newer Legato: update this one')],
   [/^(Handshake failed|Frame too big|Bad (intro|frame|reply|first message)|No ack|Damaged sync data)/, msg('The two devices didn’t understand each other: update Legato on both, then pair them again')],
+  [/^That device said no: it forgot this one/, msg('The other device said no: pair the two again, or check that it can receive files')],
   [/^That device can't receive files/, msg('That device can’t receive files: update Legato on it (a phone needs Android 11 or newer)')],
   [/^Files are already being sent/, msg('Files are already being sent')],
   [/^None of these songs has a file/, msg('None of these songs has a file on this device')],
@@ -44,7 +45,8 @@ const KINDS: [RegExp, string][] = [
   // Joins shut a while after too many wrong codes (Rust's `rooms::shut_ms`).
   [/^Too many wrong codes$/, msg('Too many requests for now: wait a few minutes, then try again.')],
   [/^Couldn’t reach the room$/, msg('Couldn’t reach the room: two strict networks can’t meet. Try the same Wi-Fi, or another connection.')],
-  [/^No answer from the room$/, msg('No answer from the room. Is it still open?')],
+  // Rust's own chain may follow "No answer".
+  [/^No answer( from the room)?(:|$)|^Not a room$/, msg('No answer from the room. Is it still open?')],
   [/^No relay reachable$|^No network$/, msg('No relay answered. Check your connection, then try again.')],
   // The relay's own reason follows its first words.
   [/^The relay refused/, msg('The relay refused this room. Try again later.')],
