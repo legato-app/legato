@@ -2,7 +2,8 @@
 //! (Google sign-in in the app window, like Pear Desktop / ytmusicapi). No keys, no Data API quota.
 //! Unofficial: response shapes change, so parsing walks the JSON for known renderers instead of fixed paths.
 
-use anyhow::{Context, Result, anyhow, bail};
+use crate::linklist::LinkList;
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use async_trait::async_trait;
 use music_core::lyrics::Line;
 use music_core::library::is_made_up_mix;
@@ -308,6 +309,12 @@ fn rows(v: &Value) -> Vec<Track> {
     all(v, "musicResponsiveListItemRenderer").into_iter().filter_map(row_track).collect()
 }
 
+/// "1,204 songs", "12 tracks" → how many.
+fn song_count(said: &str) -> Option<usize> {
+    let (count, unit) = said.trim().split_once(' ')?;
+    matches!(unit, "song" | "songs" | "track" | "tracks" | "video" | "videos").then(|| count.replace(',', "").parse().ok())?
+}
+
 /// Playlist pages also carry a "Suggestions" shelf: keep the playlist shelf (rows + its continuation) only.
 fn playlist_shelf(page: &Value) -> &Value {
     all(page, "musicPlaylistShelfRenderer").into_iter().next().unwrap_or(page)
@@ -453,9 +460,13 @@ impl YouTubeMusic {
     /// False: cut short (a continuation came without songs, pages left unread, or a first page of an unknown shape).
     /// A playlist emptied on YouTube reads as that last one on purpose: the safe side, its songs stay here.
     async fn browse_pages(&self, browse_id: &str) -> Result<(Vec<Value>, bool)> {
-        let page = self.call("browse", json!({ "browseId": browse_id })).await?;
-        let known_shape = !all(&page, "musicPlaylistShelfRenderer").is_empty() || !rows(&page).is_empty();
-        let shelf = playlist_shelf(&page).clone();
+        self.pages_after(&self.call("browse", json!({ "browseId": browse_id })).await?).await
+    }
+
+    /// The same, its first page already read.
+    async fn pages_after(&self, page: &Value) -> Result<(Vec<Value>, bool)> {
+        let known_shape = !all(page, "musicPlaylistShelfRenderer").is_empty() || !rows(page).is_empty();
+        let shelf = playlist_shelf(page).clone();
         let mut token = continuation(&shelf);
         let mut out = vec![shelf];
         for _ in 0..MAX_PAGES {
@@ -493,6 +504,27 @@ impl YouTubeMusic {
             None | Some("STATUS_SUCCEEDED") => Ok(items.len()),
             Some(status) => bail!(refusal(&v).unwrap_or_else(|| format!("YouTube Music refused to remove the song ({status})"))),
         }
+    }
+
+    /// A pasted playlist link's list: its name and songs. A public or unlisted one needs no account; your private ones,
+    /// this session.
+    pub async fn playlist(&self, id: &str) -> Result<LinkList> {
+        const GONE: &str = "This playlist is private or doesn't exist";
+        ensure!(!is_made_up_mix(id), "This link is a YouTube mix, made up anew each time: only a playlist can be imported");
+        let page = self.call("browse", json!({ "browseId": format!("VL{id}") })).await.map_err(|e| {
+            let said = e.to_string();
+            let gone = if said.starts_with(SIGNED_OUT) { self.sapisid.is_none() } else { said.contains("→ 4") && !crate::refused(&said) };
+            if gone { anyhow!(GONE) } else { e }
+        })?;
+        let header = ["musicResponsiveHeaderRenderer", "musicDetailHeaderRenderer"].iter().find_map(|kind| all(&page, kind).into_iter().next());
+        let tracks: Vec<Track> = self.pages_after(&page).await?.0.iter().flat_map(rows).collect();
+        if tracks.is_empty() {
+            bail!(if header.is_some() { "This playlist has no songs" } else { GONE });
+        }
+        let name = header.and_then(|h| h.get("title")).and_then(text).unwrap_or_else(|| "YouTube".into());
+        // "1,204 songs": more than the rows when some can't be played any more.
+        let total = header.map(|h| all(h, "text")).unwrap_or_default().into_iter().filter_map(Value::as_str).find_map(song_count).unwrap_or(0).max(tracks.len());
+        Ok(LinkList { kind: "playlist", name, cover: None, tracks, total })
     }
 
     /// Video ids of a playlist (export resume).
@@ -798,6 +830,26 @@ mod tests {
             let read = YouTubeMusic::with_api(&s.url(), COOKIE).unwrap().list_playlists().await.unwrap();
             assert_eq!(read.lists.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ids);
             assert_eq!(read.cut.is_some(), status != 200);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_pasted_playlist_comes_with_its_name_and_every_page() {
+        let mut s = Server::new_async().await;
+        let song = |video: &str| row(video, video, vec![run("Glass Harbour", None)], Some("3:21"));
+        let header = |title: &str| json!({ "musicResponsiveHeaderRenderer": { "title": { "runs": [{ "text": title }] }, "secondSubtitle": { "runs": [{ "text": "1.2M views" }, { "text": " • " }, { "text": "1,003 songs" }] } } });
+        let first = json!({ "header": header("Road trip"), "contents": { "musicPlaylistShelfRenderer": { "contents": [song("v1"), { "continuationItemRenderer": { "continuationEndpoint": { "continuationCommand": { "token": "P2" } } } }] } } });
+        for (list, status, page) in [("VLPL1", 200, first), ("VLPLempty", 200, json!({ "header": header("Empty"), "contents": { "musicPlaylistShelfRenderer": { "contents": [] } } })), ("VLPLprivate", 200, json!({ "contents": {} })), ("VLPLgone", 404, json!({}))] {
+            s.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "browseId": list }))).with_status(status).with_body(page.to_string()).create_async().await;
+        }
+        s.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "continuation": "P2" }))).with_body(json!({ "items": [song("v2")] }).to_string()).create_async().await;
+        let yt = YouTubeMusic::anonymous_with_api(&s.url());
+        let list = yt.playlist("PL1").await.unwrap();
+        assert_eq!((list.name.as_str(), list.total), ("Road trip", 1003));
+        assert_eq!(list.tracks.iter().map(|t| t.ids[&Source::Youtube].as_str()).collect::<Vec<_>>(), ["v1", "v2"]);
+        for (id, said) in [("PLempty", "This playlist has no songs"), ("PLprivate", "This playlist is private"), ("PLgone", "This playlist is private"), ("RDAMVMv1", "This link is a YouTube mix")] {
+            let e = yt.playlist(id).await.unwrap_err().to_string();
+            assert!(e.starts_with(said), "{id}: {e}");
         }
     }
 

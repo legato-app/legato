@@ -32,7 +32,7 @@ function GoogleCard() {
   )
 }
 
-/** A public Spotify, Deezer or Apple Music playlist or album (imported whole, played from YouTube), or one song's link. */
+/** A public Spotify, Deezer, Apple Music or YouTube playlist or album (imported whole, played from YouTube), or one song's link. */
 function LinkCard({ onLeave }: { onLeave?: () => void }) {
   const [text, setText] = useState('')
   const link = text.trim()
@@ -47,7 +47,7 @@ function LinkCard({ onLeave }: { onLeave?: () => void }) {
           const { importSpotify, importLink, addLink, searchFor } = useStore.getState()
           if (kind === 'spotifySong') searchFor(link)
           else if (kind === 'spotify') void importSpotify(link)
-          else if (kind === 'deezer' || kind === 'apple') void importLink(link, kind)
+          else if (kind === 'deezer' || kind === 'apple' || kind === 'youtubeList') void importLink(link, kind)
           else void addLink(link)
         }}
         className="mt-auto flex gap-2"

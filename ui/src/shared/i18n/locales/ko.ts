@@ -1838,6 +1838,7 @@ const ko: Record<string, string> = {
   "This Spotify song was removed, or isn't available in your country": '이 Spotify 곡은 삭제되었거나 사용자의 국가에서 이용할 수 없습니다',
   "This album was removed, or isn't available in its store": '이 앨범은 삭제되었거나 해당 스토어에서 이용할 수 없습니다',
   'That link is a single song: paste a playlist or album link': '이 링크는 한 곡의 링크입니다: 플레이리스트나 앨범 링크를 붙여넣으세요',
+  'This link is a YouTube mix, made up anew each time: only a playlist can be imported': '이 링크는 매번 새로 만들어지는 YouTube 믹스입니다: 플레이리스트만 가져올 수 있습니다',
   'This playlist has no songs': '이 플레이리스트에는 곡이 없습니다',
   "This Deezer link doesn't lead to a playlist or an album": '이 Deezer 링크는 플레이리스트나 앨범으로 연결되지 않습니다',
   'Deezer is busy right now: try again in a minute': 'Deezer가 지금 혼잡합니다: 1분 후에 다시 시도하세요',

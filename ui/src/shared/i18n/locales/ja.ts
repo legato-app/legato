@@ -1838,6 +1838,7 @@ const ja: Record<string, string> = {
   "This Spotify song was removed, or isn't available in your country": 'この Spotify の曲は削除されたか、お住まいの国では利用できません',
   "This album was removed, or isn't available in its store": 'このアルバムは削除されたか、そのストアでは利用できません',
   'That link is a single song: paste a playlist or album link': 'このリンクは 1 曲のものです。プレイリストかアルバムのリンクを貼り付けてください',
+  'This link is a YouTube mix, made up anew each time: only a playlist can be imported': 'このリンクは毎回作り直される YouTube のミックスです。インポートできるのはプレイリストだけです',
   'This playlist has no songs': 'このプレイリストには曲がありません',
   "This Deezer link doesn't lead to a playlist or an album": 'この Deezer リンクはプレイリストにもアルバムにもつながっていません',
   'Deezer is busy right now: try again in a minute': 'Deezer は今混み合っています。1 分後にもう一度お試しください',

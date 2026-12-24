@@ -1838,6 +1838,7 @@ const id: Record<string, string> = {
   "This Spotify song was removed, or isn't available in your country": 'Lagu Spotify ini sudah dihapus, atau tidak tersedia di negara Anda',
   "This album was removed, or isn't available in its store": 'Album ini telah dihapus, atau tidak tersedia di tokonya',
   'That link is a single song: paste a playlist or album link': 'Tautan itu untuk satu lagu: tempel tautan playlist atau album',
+  'This link is a YouTube mix, made up anew each time: only a playlist can be imported': 'Tautan ini adalah mix YouTube yang disusun ulang setiap kali: hanya playlist yang bisa diimpor',
   'This playlist has no songs': 'Playlist ini tidak berisi lagu',
   "This Deezer link doesn't lead to a playlist or an album": 'Tautan Deezer ini tidak mengarah ke playlist atau album',
   'Deezer is busy right now: try again in a minute': 'Deezer sedang sibuk: coba lagi satu menit lagi',

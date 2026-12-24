@@ -1838,6 +1838,7 @@ const vi: Record<string, string> = {
   "This Spotify song was removed, or isn't available in your country": 'Bài hát Spotify này đã bị gỡ, hoặc không có ở quốc gia của bạn',
   "This album was removed, or isn't available in its store": 'Album này đã bị gỡ hoặc không có trong cửa hàng của nó',
   'That link is a single song: paste a playlist or album link': 'Liên kết đó là của một bài hát: hãy dán liên kết danh sách phát hoặc album',
+  'This link is a YouTube mix, made up anew each time: only a playlist can be imported': 'Liên kết này là một bản mix của YouTube, được tạo lại mỗi lần: chỉ có thể nhập danh sách phát',
   'This playlist has no songs': 'Danh sách phát này không có bài hát nào',
   "This Deezer link doesn't lead to a playlist or an album": 'Liên kết Deezer này không dẫn đến danh sách phát hay album nào',
   'Deezer is busy right now: try again in a minute': 'Deezer đang bận: hãy thử lại sau một phút',

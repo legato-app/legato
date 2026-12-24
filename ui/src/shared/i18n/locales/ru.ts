@@ -1838,6 +1838,7 @@ const ru: Record<string, string> = {
   "This Spotify song was removed, or isn't available in your country": 'Эта песня Spotify удалена или недоступна в вашей стране',
   "This album was removed, or isn't available in its store": 'Этот альбом удалён или недоступен в своём магазине',
   'That link is a single song: paste a playlist or album link': 'Эта ссылка ведёт на одну песню: вставьте ссылку на плейлист или альбом',
+  'This link is a YouTube mix, made up anew each time: only a playlist can be imported': 'Это ссылка на микс YouTube, который каждый раз составляется заново: импортировать можно только плейлист',
   'This playlist has no songs': 'В этом плейлисте нет песен',
   "This Deezer link doesn't lead to a playlist or an album": 'Эта ссылка Deezer не ведёт ни на плейлист, ни на альбом',
   'Deezer is busy right now: try again in a minute': 'Deezer сейчас перегружен: попробуйте ещё раз через минуту',

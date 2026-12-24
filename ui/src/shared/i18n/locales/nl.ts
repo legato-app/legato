@@ -1838,6 +1838,7 @@ const nl: Record<string, string> = {
   "This Spotify song was removed, or isn't available in your country": 'Dit Spotify-nummer is verwijderd, of is niet beschikbaar in jouw land',
   "This album was removed, or isn't available in its store": 'Dit album is verwijderd of is niet beschikbaar in zijn store',
   'That link is a single song: paste a playlist or album link': 'Die link is van één nummer: plak een link naar een afspeellijst of album',
+  'This link is a YouTube mix, made up anew each time: only a playlist can be imported': 'Deze link is een YouTube-mix die elke keer opnieuw wordt samengesteld: alleen een afspeellijst kan worden geïmporteerd',
   'This playlist has no songs': 'Deze afspeellijst bevat geen nummers',
   "This Deezer link doesn't lead to a playlist or an album": 'Deze Deezer-link leidt niet naar een afspeellijst of album',
   'Deezer is busy right now: try again in a minute': 'Deezer is nu druk bezet: probeer het over een minuut opnieuw',

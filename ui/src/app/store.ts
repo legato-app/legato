@@ -151,8 +151,8 @@ interface State {
   addLink: (url: string) => Promise<number | undefined>
   /** Public Spotify playlist / album link: import it and open it. */
   importSpotify: (url: string) => Promise<void>
-  /** A Deezer or Apple Music playlist / album link: a playlist of yours with the songs found on YouTube. */
-  importLink: (url: string, from: 'deezer' | 'apple') => Promise<void>
+  /** A Deezer, Apple Music or YouTube playlist / album link: a playlist of yours with the songs found on YouTube. */
+  importLink: (url: string, from: 'deezer' | 'apple' | 'youtubeList') => Promise<void>
   /** Spotify's ticked lists, by `job` (Exportify's file or Spotify's page): the import screen (features/add/ImportScreen). */
   /** On the import screen: Spotify's lists by default, else Apple Music's, the songs not found or a shared list. */
   importSpotifyLists: (job: () => Promise<SpotifyLibraryImport>, kind?: ImportKind) => Promise<void>
@@ -397,8 +397,9 @@ export const useStore = create<State>((set, get) => {
       const service = from === 'deezer' ? 'Deezer' : 'Apple Music'
       // Up to 3000 searches: a toast that counts them, with a way out.
       const cancel = { label: tr('Cancel'), run: () => void api.importLinkStop() }
-      const shown = get().notify(tr('Importing from {service}… (finding each song on YouTube)', { service }), { sticky: true, action: cancel })
-      const off = api.onImportProgress((done, total) => get().notify(tr('Importing from {service}… {done} of {total}', { service, done, total }), { sticky: true, id: shown }))
+      // A YouTube playlist's songs are there already: nothing to find.
+      const shown = get().notify(from === 'youtubeList' ? tr('Importing…') : tr('Importing from {service}… (finding each song on YouTube)', { service }), { sticky: true, action: cancel })
+      const off = api.onImportProgress((done, total) => from !== 'youtubeList' && get().notify(tr('Importing from {service}… {done} of {total}', { service, done, total }), { sticky: true, id: shown }))
       let r: Awaited<ReturnType<typeof api.importLink>> | undefined
       let canceled = false
       let single = false

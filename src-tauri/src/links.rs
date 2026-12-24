@@ -1,12 +1,14 @@
 //! Pasted Deezer and Apple Music playlist / album links: the connectors read a name, a cover and the songs (metadata
-//! only), then each song gets its YouTube version like a Spotify import, and the ones found go in a new playlist.
+//! only), then each song gets its YouTube version like a Spotify import, and the ones found go in a new playlist. A
+//! YouTube playlist's link too: its songs have theirs, nothing is searched.
 //! A song's link from SoundCloud, Deezer, Apple Music or another service (`song_page`): one song, named the same way
 //! (`song_link`). A Spotify song's too, shown and not added (`spotify_song`).
 
 use crate::spotify_web::{SpotifyLibraryImport, SpotifyProgress, SpotifySong};
 use crate::versions::REFUSED;
+use crate::ytm_browse::LISTS_QUIET;
 use crate::{AppState, CmdResult, err, hosts, library_rows, youtube_version};
-use music_connectors::{deezer, itunes, linklist::LinkList, song_page, soundcloud, spotify_embed};
+use music_connectors::{deezer, itunes, linklist::LinkList, song_page, soundcloud, spotify_embed, youtube, ytmusic::quietly};
 use music_core::library::PlaylistEdit;
 use music_core::matching::{merge_tracks, same_track};
 use music_core::model::{Source, Track};
@@ -47,6 +49,18 @@ async fn read(url: &str) -> anyhow::Result<LinkList> {
     } else {
         itunes::link_list(h.apple_page, h.itunes_lookup, url).await
     }
+}
+
+/// A pasted YouTube playlist link: read with your session if there is one (your private lists), as a visitor otherwise
+/// or once it has gone stale. Quiet after a refusal, like every list.
+async fn read_youtube(state: &AppState, id: &str) -> anyhow::Result<LinkList> {
+    let read = async {
+        match state.ytm_or_public().playlist(id).await {
+            Err(e) if crate::signed_out(&e) => crate::public_ytm().playlist(id).await,
+            read => read,
+        }
+    };
+    quietly(&LISTS_QUIET, read).await
 }
 
 /// A pasted Spotify song link: named by its public embed page, then one search at YouTube's pace. Nothing is added.
@@ -394,7 +408,7 @@ pub async fn not_found_search(app: tauri::AppHandle, state: State<'_, AppState>)
     Ok(SpotifyLibraryImport { playlist_id: None, lists: 0, songs: to_search, playable: found.tracks.iter().filter(|t| has_version(t)).count(), failed: Vec::new(), unsearched: found.unsearched })
 }
 
-/// Deezer or Apple Music playlist / album link → a playlist of yours, no account. Same flow as a Spotify link.
+/// Deezer or Apple Music playlist / album link, or a YouTube playlist's → a playlist of yours, no account. Same flow as a Spotify link.
 /// Progress: "import-progress" events `[searched, total]` after each batch of searches. `import_link_stop` ends it with
 /// "canceled", nothing made.
 #[tauri::command]
@@ -404,7 +418,11 @@ pub async fn import_link(app: tauri::AppHandle, state: State<'_, AppState>, url:
         return Err("Link too long".into());
     }
     let _running = begin()?;
-    let list = read(url.trim()).await.map_err(err)?;
+    let list = match youtube::playlist_id(&url) {
+        Some(id) => read_youtube(&state, &id).await,
+        None => read(url.trim()).await,
+    };
+    let list = list.map_err(err)?;
     let total = list.tracks.len();
     let progress = |step: Searched| {
         let _ = app.emit_to("main", "import-progress", [step.done, total]);

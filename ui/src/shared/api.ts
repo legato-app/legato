@@ -168,7 +168,7 @@ export const api = {
   ytmSignOut: () => invoke<void>('ytm_sign_out'),
   /** Public Spotify playlist / album link → imported playlist (no account); tracks get their YouTube version. */
   importSpotifyLink: (url: string) => invoke<SpotifyImport>('import_spotify_link', { url }),
-  /** Deezer or Apple Music playlist / album link → a playlist of yours (no account); songs found on YouTube. */
+  /** Deezer or Apple Music playlist / album link, or a YouTube playlist's → a playlist of yours (no account); songs found on YouTube. */
   /** Settings › General › Library backup: the whole library in one file (sign-ins stay out). */
   libraryBackup: (path: string) => invoke<void>('library_backup', { path }),
   /** A backup replaces the library, then the app restarts on it (no answer on success). */

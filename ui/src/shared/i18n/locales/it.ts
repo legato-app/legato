@@ -1838,6 +1838,7 @@ const it: Record<string, string> = {
   "This Spotify song was removed, or isn't available in your country": 'Questo brano di Spotify è stato rimosso, o non è disponibile nel tuo paese',
   "This album was removed, or isn't available in its store": 'Questo album è stato rimosso o non è disponibile nel suo store',
   'That link is a single song: paste a playlist or album link': 'Quel link è di un solo brano: incolla il link di una playlist o di un album',
+  'This link is a YouTube mix, made up anew each time: only a playlist can be imported': 'Questo link è un mix di YouTube, ricreato ogni volta: si può importare solo una playlist',
   'This playlist has no songs': 'Questa playlist non contiene brani',
   "This Deezer link doesn't lead to a playlist or an album": 'Questo link Deezer non porta a una playlist né a un album',
   'Deezer is busy right now: try again in a minute': 'Deezer è sovraccarico in questo momento: riprova tra un minuto',

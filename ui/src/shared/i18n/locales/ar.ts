@@ -1780,6 +1780,7 @@ const ar: Record<string, string> = {
   'This Spotify song was removed, or isn\'t available in your country': 'أُزيلت أغنية Spotify هذه، أو غير متاحة في بلدك',
   'This album was removed, or isn\'t available in its store': 'أُزيل هذا الألبوم، أو غير متاح في متجره',
   'That link is a single song: paste a playlist or album link': 'هذا الرابط لأغنية واحدة: الصق رابط قائمة تشغيل أو ألبوم',
+  'This link is a YouTube mix, made up anew each time: only a playlist can be imported': 'هذا الرابط لمزيج من YouTube يتغيّر في كل مرة: لا يمكن استيراد سوى قوائم التشغيل',
   'This playlist has no songs': 'لا توجد أغانٍ في قائمة التشغيل هذه',
   'This Deezer link doesn\'t lead to a playlist or an album': 'رابط Deezer هذا لا يؤدي إلى قائمة تشغيل أو ألبوم',
   'Deezer is busy right now: try again in a minute': 'Deezer مشغول حاليًا: حاول بعد دقيقة',

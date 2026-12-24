@@ -1838,6 +1838,7 @@ const zh: Record<string, string> = {
   "This Spotify song was removed, or isn't available in your country": '这首 Spotify 歌曲已被移除，或在你的国家/地区不可用',
   "This album was removed, or isn't available in its store": '此专辑已被移除，或在其商店中不可用',
   'That link is a single song: paste a playlist or album link': '该链接是单首歌曲：请粘贴播放列表或专辑链接',
+  'This link is a YouTube mix, made up anew each time: only a playlist can be imported': '此链接是每次都会重新生成的 YouTube 合辑：只能导入播放列表',
   'This playlist has no songs': '此播放列表中没有歌曲',
   "This Deezer link doesn't lead to a playlist or an album": '此 Deezer 链接没有指向播放列表或专辑',
   'Deezer is busy right now: try again in a minute': 'Deezer 目前繁忙：请一分钟后重试',

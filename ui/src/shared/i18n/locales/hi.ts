@@ -1838,6 +1838,7 @@ const hi: Record<string, string> = {
   "This Spotify song was removed, or isn't available in your country": 'यह Spotify गाना हटा दिया गया है, या आपके देश में उपलब्ध नहीं है',
   "This album was removed, or isn't available in its store": 'यह एल्बम हटा दिया गया है, या अपने स्टोर में उपलब्ध नहीं है',
   'That link is a single song: paste a playlist or album link': 'यह लिंक एक अकेले गाने का है: प्लेलिस्ट या एल्बम का लिंक पेस्ट करें',
+  'This link is a YouTube mix, made up anew each time: only a playlist can be imported': 'यह लिंक YouTube मिक्स का है, जो हर बार नया बनता है: केवल प्लेलिस्ट इंपोर्ट की जा सकती है',
   'This playlist has no songs': 'इस प्लेलिस्ट में कोई गाना नहीं है',
   "This Deezer link doesn't lead to a playlist or an album": 'यह Deezer लिंक किसी प्लेलिस्ट या एल्बम तक नहीं ले जाता',
   'Deezer is busy right now: try again in a minute': 'Deezer अभी व्यस्त है: एक मिनट बाद फिर कोशिश करें',

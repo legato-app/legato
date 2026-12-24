@@ -1780,6 +1780,7 @@ const he: Record<string, string> = {
   'This Spotify song was removed, or isn\'t available in your country': 'שיר ה-Spotify הזה הוסר, או שאינו זמין במדינה שלכם',
   'This album was removed, or isn\'t available in its store': 'האלבום הזה הוסר, או שאינו זמין בחנות שלו',
   'That link is a single song: paste a playlist or album link': 'הקישור הזה הוא של שיר בודד: הדביקו קישור לרשימת השמעה או לאלבום',
+  'This link is a YouTube mix, made up anew each time: only a playlist can be imported': 'הקישור הזה הוא מיקס של YouTube שמורכב מחדש בכל פעם: אפשר לייבא רק רשימת השמעה',
   'This playlist has no songs': 'אין שירים ברשימת ההשמעה הזו',
   'This Deezer link doesn\'t lead to a playlist or an album': 'קישור Deezer הזה לא מוביל לרשימת השמעה או לאלבום',
   'Deezer is busy right now: try again in a minute': 'Deezer עסוק כרגע: נסו שוב בעוד דקה',

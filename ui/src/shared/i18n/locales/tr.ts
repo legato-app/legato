@@ -1838,6 +1838,7 @@ const tr: Record<string, string> = {
   "This Spotify song was removed, or isn't available in your country": 'Bu Spotify şarkısı kaldırılmış ya da ülkende kullanılamıyor',
   "This album was removed, or isn't available in its store": 'Bu albüm kaldırılmış veya kendi mağazasında bulunmuyor',
   'That link is a single song: paste a playlist or album link': 'Bu bağlantı tek bir şarkıya ait: bir çalma listesi veya albüm bağlantısı yapıştırın',
+  'This link is a YouTube mix, made up anew each time: only a playlist can be imported': 'Bu bağlantı her seferinde yeniden oluşturulan bir YouTube miksi: yalnızca çalma listeleri içe aktarılabilir',
   'This playlist has no songs': 'Bu çalma listesinde şarkı yok',
   "This Deezer link doesn't lead to a playlist or an album": 'Bu Deezer bağlantısı bir çalma listesine ya da albüme çıkmıyor',
   'Deezer is busy right now: try again in a minute': 'Deezer şu an yoğun: bir dakika sonra tekrar deneyin',
