@@ -226,6 +226,19 @@ export const useStore = create<State>((set, get) => {
     }
   }
 
+  /** Asked later: true while the user is still where they were, no other page opened nor search made. */
+  function samePlace() {
+    const { view, search } = get()
+    return () => get().view === view && get().search === search
+  }
+
+  /** The playlist an import made: opened if the user waited for it, else offered in the toast. */
+  function showImported(id: number, said: string, waited: boolean) {
+    const open = () => get().go({ name: 'playlist', id })
+    if (waited) open()
+    get().notify(said, waited ? {} : { action: { label: tr('Open'), run: open } })
+  }
+
   // Latest playlist page asked: a slow answer for the previous one must not land on this one.
   let shown = 0
   function loadPlaylist(id: number) {
@@ -378,6 +391,7 @@ export const useStore = create<State>((set, get) => {
       return added[0]
     },
     async importSongList(name, text, path) {
+      const waited = samePlace()
       get().notify(tr('Importing your list… (finding each song on YouTube)'))
       let r: Awaited<ReturnType<typeof api.importSongList>> | undefined
       if (!(await run(async () => (r = await api.importSongList(name, text, path)))) || !r) return false
@@ -385,24 +399,24 @@ export const useStore = create<State>((set, get) => {
         get().notify(trn(r.songs, 'None of the {n} song was found on YouTube', 'None of the {n} songs were found on YouTube'), { kind: 'error' })
         return false
       }
-      get().notify(tr('Imported “{name}”: {found} of {songs} songs', { name: r.name, found: r.found, songs: r.songs }))
+      showImported(r.playlistId, tr('Imported “{name}”: {found} of {songs} songs', { name: r.name, found: r.found, songs: r.songs }), waited())
       if (r.missing.length) get().notify(tr('Not found: {songs}', { songs: r.missing.slice(0, 3).join(', ') + (r.songs - r.found > 3 ? '…' : '') }), { kind: 'info' })
-      get().go({ name: 'playlist', id: r.playlistId })
       return true
     },
     async importSpotify(url) {
+      const waited = samePlace()
       get().notify(tr('Importing from Spotify… (finding each song on YouTube)'))
       let r: Awaited<ReturnType<typeof api.importSpotifyLink>> | undefined
       if (!(await run(async () => (r = await api.importSpotifyLink(url)))) || !r) return
       const missing = r.tracks - r.playable
       const done = trn(r.tracks, 'Imported “{name}”: {n} song', 'Imported “{name}”: {n} songs', { name: r.name })
       const lost = missing ? ` · ${trn(missing, '{n} without a YouTube version', '{n} without a YouTube version')}` : ''
-      get().notify(done + lost)
+      showImported(r.playlistId, done + lost, waited())
       // Spotify's embed shows 100 songs at most.
       if (r.truncated) get().notify(tr('Only the first 100 songs came in: Connect Spotify, in Add music, imports the whole playlist.'), { kind: 'info', action: { label: tr('Connect Spotify'), run: () => get().go({ name: 'add' }) } })
-      get().go({ name: 'playlist', id: r.playlistId })
     },
     async importLink(url, from) {
+      const waited = samePlace()
       const service = from === 'deezer' ? 'Deezer' : 'Apple Music'
       // Up to 3000 searches: a toast that counts them, with a way out.
       const cancel = { label: tr('Cancel'), run: () => void api.importLinkStop() }
@@ -430,11 +444,10 @@ export const useStore = create<State>((set, get) => {
         get().notify(trn(r.songs, 'None of the {n} song was found on YouTube', 'None of the {n} songs were found on YouTube'), { kind: 'error' })
         return
       }
-      get().notify(trn(r.songs, 'Imported “{name}”: {found} of {n} song found', 'Imported “{name}”: {found} of {n} songs found', { name: r.name, found: r.found }))
+      showImported(r.playlistId, trn(r.songs, 'Imported “{name}”: {found} of {n} song found', 'Imported “{name}”: {found} of {n} songs found', { name: r.name, found: r.found }), waited())
       if (r.missing.length) get().notify(tr('Not found: {songs}', { songs: r.missing.slice(0, 3).join(', ') + (r.songs - r.found > 3 ? '…' : '') }), { kind: 'info' })
       // The link showed (or Apple's page listed) fewer songs than the list has.
       if (r.total > r.songs) get().notify(tr('Only {n} of the {total} songs came in: the link shows no more.', { n: r.songs, total: r.total }), { kind: 'info' })
-      get().go({ name: 'playlist', id: r.playlistId })
     },
     async importSpotifyLists(job, kind) {
       set({ importRun: newRun(kind) })

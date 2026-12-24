@@ -408,8 +408,21 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
   // shortcut: polls engine at 4 Hz. Switch to Tauri events if it shows in profiles.
   useEffect(() => {
     if (!local) return
-    const id = setInterval(() => api.playerStatus().then(onLocal), 250)
-    return () => clearInterval(id)
+    // One ask at a time: a slow answer never lands after a newer one, nor once something else plays.
+    let asking = false
+    let over = false
+    const ask = async () => {
+      if (asking) return
+      asking = true
+      const status = await api.playerStatus().catch(() => null)
+      asking = false
+      if (status && !over) onLocal(status)
+    }
+    const id = setInterval(() => void ask(), 250)
+    return () => {
+      over = true
+      clearInterval(id)
+    }
   }, [local, onLocal])
 
   const centerParts = arrangeParts(choice, PART_GROUPS.playerBar[1])

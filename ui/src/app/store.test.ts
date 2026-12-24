@@ -44,3 +44,43 @@ describe('an action whose library read fails', () => {
     expect(useStore.getState()).toMatchObject({ busy: false, error: 'Playlist not found' })
   })
 })
+
+describe('an import that ends', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    useStore.setState({ toasts: [] })
+  })
+
+  /** A Spotify link's import, `meanwhile` done before its answer. */
+  async function importing(meanwhile: () => void) {
+    let answer: (made: Awaited<ReturnType<typeof api.importSpotifyLink>>) => void = () => {}
+    vi.spyOn(api, 'importSpotifyLink').mockReturnValue(new Promise((done) => (answer = done)))
+    vi.spyOn(api, 'sourcesStatus').mockRejectedValue('not read in this test')
+    vi.spyOn(api, 'library').mockRejectedValue('not read in this test')
+    vi.spyOn(api, 'playlistTracks').mockResolvedValue([])
+    useStore.setState({ view: { name: 'add' }, toasts: [] })
+    const done = useStore.getState().importSpotify('link')
+    meanwhile()
+    answer({ playlistId: 9, name: 'Road', tracks: 3, playable: 3, truncated: false })
+    await done
+    return useStore.getState()
+  }
+
+  it('opens its playlist while the user waits for it', async () => {
+    const { view, toasts } = await importing(() => {})
+    expect(view).toEqual({ name: 'playlist', id: 9 })
+    expect(toasts.at(-1)!.action).toBeUndefined()
+  })
+
+  it('leaves the page opened since alone, and offers the playlist', async () => {
+    const { view, toasts } = await importing(() => useStore.getState().go({ name: 'albums' }))
+    expect(view).toEqual({ name: 'albums' })
+    toasts.at(-1)!.action!.run()
+    expect(useStore.getState().view).toEqual({ name: 'playlist', id: 9 })
+  })
+
+  it('leaves a search made since alone', async () => {
+    const { view } = await importing(() => useStore.getState().searchFor('daft punk'))
+    expect(view).toEqual({ name: 'search' })
+  })
+})
