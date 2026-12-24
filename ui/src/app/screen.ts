@@ -36,6 +36,7 @@ export function validScreen(raw: unknown, playlistIds: number[]): Screen | null 
   // Rust checks the ids themselves before a request.
   if (v.name === 'ytmList' && (typeof v.title !== 'string' || typeof (v.list as { type?: unknown } | null)?.type !== 'string')) return null
   if (v.name === 'ytmMore' && (typeof v.title !== 'string' || typeof (v.more as { id?: unknown } | null)?.id !== 'string')) return null
+  if (v.name === 'ytmLibrary' && v.part !== undefined && typeof v.part !== 'string') return null
   if (v.name === 'settings' && typeof v.section !== 'string') return null
   // The Search page with nothing to ask again (an older version's screen, a link): not worth reopening empty.
   const search = typeof r.search === 'string' ? r.search : undefined

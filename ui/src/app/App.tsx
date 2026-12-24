@@ -455,7 +455,7 @@ export function App() {
                 {view.name === 'ytmList' && <ListView list={view.list} title={view.title} art={view.art} />}
                 {view.name === 'ytmMore' && <MoreView title={view.title} more={view.more} />}
                 {view.name === 'explore' && <ExploreView />}
-                {view.name === 'ytmLibrary' && <AccountLibrary />}
+                {view.name === 'ytmLibrary' && <AccountLibrary part={view.part} />}
                 {view.name === 'settings' && <SettingsView section={view.section} />}
                 {view.name === 'addons' && <AddonsView />}
               </PageBoundary>

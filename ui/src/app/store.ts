@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { api, type LibraryPlaylist, type LibraryTrack, type ListRef, type PlaylistEdit, type Service, type SourceStatus, type SpotifyProgress, type SpotifyLibraryImport, type SyncReport, type Track, type YtmMore } from '../shared/api'
+import { api, type LibraryPlaylist, type LibraryTrack, type ListRef, type PlaylistEdit, type Service, type SourceStatus, type SpotifyProgress, type SpotifyLibraryImport, type SyncReport, type Track, type YtmLibraryPart, type YtmMore } from '../shared/api'
 import type { Filter, GroupSize, GroupSort, PlayStats, Sort } from '../features/library/filter'
 import { explain } from '../shared/errors'
 import { starsText } from '../shared/format'
@@ -48,8 +48,8 @@ export type View =
   /** The page behind a shelf's "Show all", or a mood. */
   | { name: 'ytmMore'; title: string; more: YtmMore }
   | { name: 'explore' }
-  /** What the account saved on YouTube Music. */
-  | { name: 'ytmLibrary' }
+  /** What the account saved on YouTube Music; `part` it opens on: albums by default. */
+  | { name: 'ytmLibrary'; part?: YtmLibraryPart }
   | { name: 'playlist'; id: number }
   /** focus = setting label to scroll to and highlight (settings search). */
   | { name: 'settings'; section: SettingsSection; focus?: string }
