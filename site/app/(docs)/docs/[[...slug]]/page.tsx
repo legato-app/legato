@@ -4,7 +4,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import og from '@/assets/og.jpg'
 import { OldAnchors } from '@/components/OldAnchors'
-import { source } from '@/lib/source'
+import { docAddress, source } from '@/lib/source'
 
 type Props = { params: Promise<{ slug?: string[] }> }
 
@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const page = source.getPage((await params).slug)
   if (!page) notFound()
   const { title, description } = page.data
-  const url = `/legato${page.url.replace(/\/?$/, '/')}`
+  const url = docAddress(page)
   return {
     // The front page is already named after the docs.
     title: page.slugs.length ? title : { absolute: title },
