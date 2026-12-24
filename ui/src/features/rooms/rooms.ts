@@ -5,7 +5,7 @@ import { note, reportError } from '../../shared/diag'
 import { explain } from '../../shared/errors'
 import { tr } from '../../shared/i18n/i18n'
 import { isLocalNetworkRefused } from '../../shared/localNetwork'
-import { holdControls, nowTrack, passOver, remoteTrack, roomMove, usePlayer, type NowPlaying } from '../player/store'
+import { holdControls, nowTrack, passOver, remoteTrack, roomMove, sounding, usePlayer, type NowPlaying } from '../player/store'
 import { queueRows } from '../player/queue'
 import { useRoom } from './room'
 import { catchUp as caughtUp, DRIFT_MS, follow, positionAt, SETTLE_MS, songKey, START, type Follow, type Mine, type Step } from './roomFollow'
@@ -125,6 +125,8 @@ export function nextSongs(list: LibraryTrack[], order: number[], index: number, 
 
 let offHost: (() => void) | null = null
 let seq = 0
+/** The room hears the host's song: not while it loads, still while it buffers midway (the listeners play on, SLIP_MS). */
+const heard = (p: ReturnType<typeof usePlayer.getState>) => sounding(p) || (p.playing && p.positionMs > p.startAt)
 
 function hostFeed(): () => void {
   let last = { pos: 0, at: Date.now() }
@@ -133,7 +135,7 @@ function hostFeed(): () => void {
     if (bump) seq++
     last = { pos: p.positionMs, at: Date.now() }
     const song = p.now ? roomSong(nowTrack(), p.now) : null
-    void api.roomHostNow({ song, positionMs: Math.max(0, Math.round(p.positionMs)), playing: p.playing && !!song, at: Date.now(), seq }).catch(() => {})
+    void api.roomHostNow({ song, positionMs: Math.max(0, Math.round(p.positionMs)), playing: heard(p) && !!song, at: Date.now(), seq }).catch(() => {})
   }
   const sendNext = () => {
     const { list, order, index } = usePlayer.getState()
@@ -141,10 +143,10 @@ function hostFeed(): () => void {
   }
   const off = usePlayer.subscribe((s, p) => {
     if (s.playId !== p.playId || s.now?.youtubeId !== p.now?.youtubeId || s.now?.title !== p.now?.title) return sendNow(true)
-    if (s.playing !== p.playing) return sendNow(false)
+    if (heard(s) !== heard(p)) return sendNow(false)
     if (s.positionMs !== p.positionMs) {
       // Against the place last sent (Rust ticks from it): a seek, or a slip that would grow song long.
-      const off = Math.abs(s.positionMs - (last.pos + (s.playing ? Date.now() - last.at : 0)))
+      const off = Math.abs(s.positionMs - (last.pos + (heard(s) ? Date.now() - last.at : 0)))
       if (off > JUMP_MS) sendNow(true)
       else if (off > SLIP_MS) sendNow(false)
     }
