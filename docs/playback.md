@@ -8,7 +8,12 @@ Status on 2026-10-16. YouTube, local files and Apple Music previews: done and te
 - Each track plays through its best source (`sources.ts`): **local file, then full YouTube, then Apple Music 30 s preview**.
   Tracks with none of these are skipped.
 - "Play via" in Now Playing switches the current track to another of its sources.
-- Consecutive local files go to the engine as one run, so they stay gapless. When the run ends (`Status.ended`), the store moves on.
+- Consecutive local and server songs go to the engine as one run, in play order, so they stay gapless (not with Shuffle, Repeat
+  one or the sleep timer at the end of the song; a song too long for Skip long songs is left out). When the run ends
+  (`Status.ended`), the store moves on.
+- The queue decides what comes next, not the run: whenever the run's next song is no longer the queue's (`endStaleRun`, called on
+  any change of the order, the list, Repeat, Skip long songs or the sleep timer), it sends `truncate`. The engine keeps the song
+  that plays, uncut, and the store starts the next one: only that one change of song isn't gapless.
 - Engine status lags commands: the store ignores statuses until the engine reports one of the paths it was just given.
 - "Find full versions" (`find_versions`): for tracks that only preview (or don't play), one YouTube search each, within the daily
   budget of 100, cached for the session. Matching = ISRC, then title + artist + duration.
@@ -17,9 +22,8 @@ Status on 2026-10-16. YouTube, local files and Apple Music previews: done and te
 
 - `Transport.tsx` (shuffle, previous, play, next, repeat) is the same in the bar, Now Playing and the mini player.
 - Play order lives in the store (`order`, `queue.ts`): shuffle = current track first, the rest Fisher–Yates; repeat one
-  replays on a natural end only (a manual Next still moves on). Gapless local runs are only built in list order without
-  repeat one; turning shuffle or repeat one on mid-run sends `truncate`: the engine keeps the current file and stops the
-  preloaded next one before its first sample (stop flag per source), then the store picks what's next.
+  replays on a natural end only (a manual Next still moves on). `truncate`: the engine keeps the current file and stops the
+  preloaded next one before its first sample (stop flag per source).
 - Now Playing sizes the video (16:9) or cover (square) to the space left with container query units, so the controls stay on
   screen at any window size. The background takes a flat tint from the cover (`ambient.ts`: canvas average weighted to
   colorful pixels; the tint is pushed darker or lighter until the theme's muted text keeps AA 4.5).

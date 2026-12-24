@@ -8,7 +8,7 @@ import { endListen, onListenEnd, progress, session, SKIP_MS, startListen } from 
 import { albumGoesOn, demoGain, demoLength, fadeGain, NO_FADE, overlapDue, PICK_IN_S, type Fade } from './fade'
 import { sweetFade } from './sweet'
 import { endsOf } from './sweetData'
-import { insertAt, keepQueued, moveInOrder, nextIndex, playOrder, queued, tooLong, type Repeat } from './queue'
+import { insertAt, keepQueued, moveAfter, moveInOrder, nextIndex, playOrder, queued, tooLong, type Repeat } from './queue'
 import { moveToSlot } from '../../shared/order'
 import { offered } from '../../shared/liteCuts'
 import { keepParts, partIn, partOf, partRows } from './videoParts'
@@ -213,7 +213,10 @@ let beforeNext: (() => boolean) | null = null
 export const onSongEnd = (f: (() => boolean) | null) => void (beforeNext = f)
 // Sleep timer, "end of this song": the next one doesn't start; f runs instead.
 let stopAtEnd: (() => void) | null = null
-export const stopAfterSong = (f: (() => void) | null) => void (stopAtEnd = f)
+export const stopAfterSong = (f: (() => void) | null) => {
+  stopAtEnd = f
+  endStaleRun()
+}
 
 // Listening room, as a listener (features/rooms): the songs, skips and seeks are the room's; `held` says so. The
 // room's own moves pass through `roomMove`.
@@ -252,6 +255,8 @@ const findable = (t: LibraryTrack) => Date.now() >= findOff && toFind(t, notFoun
 export const canPlay = (t: LibraryTrack) => vias(t).length > 0 || findable(t)
 // The queue passes over it: nothing to play it with, or longer than Skip long songs (known lengths only).
 export const passOver = (t: LibraryTrack, longMin: number) => !canPlay(t) || tooLong(t.durationMs, longMin)
+/** List index of what plays when the current song ends (`auto`), or on Next; null = nothing left. */
+export const nextUp = (p: Pick<PlayerState, 'list' | 'order' | 'index' | 'repeat' | 'skipLong'>, auto = true) => nextIndex(p.order, p.index, 1, p.repeat, auto, (j) => passOver(p.list[j], p.skipLong))
 // The library's row now: the queue's copy may predate a version found.
 const fresh = (t: LibraryTrack) => useStore.getState().tracks.find((x) => x.id === t.id) ?? t
 // List index i, next after the current song, carries on its album: no fades between them. The sleep timer's last song
@@ -263,7 +268,7 @@ const albumGoesOnAt = (p: PlayerState, i: number | null) => p.gaplessAlbums && !
  * fade out is due only: before it, the fade out doesn't touch the volume anyway.
  */
 export function songFade(p: PlayerState): Fade {
-  const next = () => nextIndex(p.order, p.index, 1, p.repeat, true, (j) => passOver(p.list[j], p.skipLong))
+  const next = () => nextUp(p)
   // Sweet fades: the fade out follows the pair's tempos, looked at in the last 15 s only (the longest a fade runs is 12).
   let fade = p.fade
   if (p.sweetFades && p.durationMs && p.positionMs >= p.durationMs - SWEET_WINDOW_MS) {
@@ -289,10 +294,32 @@ const send = (cmd: PlayerCommand) => api.player(cmd).catch((e) => useStore.setSt
 const yt = (func: string, ...args: unknown[]) => (watching() ? sendWatch(func, args) : ytPost(frame, 'command', func, args))
 export const fileTitle = (path: string) => path.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, '')
 const previewPath = (t: LibraryTrack) => `apple:${t.ids.apple}`
-// Library local run in engine: drop files queued after current (dropped files keep theirs).
-const endRun = () => {
-  const now = usePlayer.getState().now
-  if (isNative(now?.via) && now?.trackId) void send({ type: 'truncate' })
+// The gapless run the engine was given: list indexes in play order, the one playing first. Empty: it holds none of the queue's songs.
+let run: number[] = []
+/** The local and server songs that follow `index` with nothing else between them. A radio station never ends: it stays alone (the
+ *  next one would only hold a second stream open). */
+function runFrom({ list, order, shuffle, repeat, skipLong }: PlayerState, index: number): number[] {
+  const live = (t: LibraryTrack) => !!t.ids.server?.startsWith('radio:')
+  const out = [index]
+  if (shuffle || repeat === 'one' || stopAtEnd || live(list[index])) return out
+  let [last] = localPaths([list[index]])
+  for (const i of order.slice(order.indexOf(index) + 1)) {
+    if (passOver(list[i], skipLong)) continue
+    const [path] = localPaths([list[i]])
+    // The same file twice in a row ends the run: its reports couldn't tell one play from the other.
+    if (!isNative(vias(list[i])[0]) || live(list[i]) || path === last) break
+    out.push(i)
+    last = path
+  }
+  return out
+}
+/** What comes next is the queue's to say: once it isn't what the engine holds, the engine keeps the song that plays and drops the
+ *  rest, and the store starts the next one. The only place that decides it, whatever changed (the subscription below). */
+function endStaleRun() {
+  if (run.length < 2) return
+  const p = usePlayer.getState()
+  if (run[0] === p.index && run[1] === nextUp(p) && !stopAtEnd) return
+  void send({ type: 'truncate' })
 }
 /**
  * Play order for `list` from `current`: smart shuffle's unless off. Shaped once the taste store has loaded (docs/recommendation.md ›
@@ -472,7 +499,7 @@ function cueNext() {
   const p = usePlayer.getState()
   if (!offered('crossfade') || cuedFor === p.playId || !p.now?.youtubeId || (p.tail && !p.tail.done)) return
   cuedFor = p.playId
-  const i = nextIndex(p.order, p.index, 1, p.repeat, false, (j) => passOver(p.list[j], p.skipLong))
+  const i = nextUp(p, false)
   const next = i === null ? undefined : fresh(p.list[i])
   // No way to play it yet: looked up now, quietly, then cued (one search per song played, Against Liner 13).
   if (next && findable(next)) return void findAhead(next, p.playId)
@@ -502,6 +529,9 @@ async function findAhead(t: LibraryTrack, playId: number) {
  *  not found or refused, its preview if it has one, else the queue moves on. A later choice meanwhile wins. */
 async function lookUp(index: number, t: LibraryTrack, opts: { auto?: boolean; from?: number; hold?: boolean }) {
   const mine = ++seq
+  // The song that plays may end meanwhile: nothing of the old place follows it.
+  if (run.length > 1) void send({ type: 'truncate' })
+  run = []
   // The queue's place: what comes after it if it isn't found.
   usePlayer.setState({ index })
   const { notify, dismissToast } = useStore.getState()
@@ -792,13 +822,10 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   dequeue: (i) => set({ order: get().order.filter((x) => x !== i || x === get().index) }),
 
   move(i, j) {
-    // Gapless local run queued in list order: engine keeps current only, store picks what's next.
-    endRun()
     set({ order: moveInOrder(get().order, i, j) })
   },
 
   moveTo(i, at) {
-    endRun()
     set({ order: moveToSlot(get().order, i, at) })
   },
 
@@ -806,28 +833,23 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (held) return held()
     const { list, order, now } = get()
     if (!now?.trackId) return get().playTracks(tracks, 0)
-    endRun()
     const fresh = tracks.map((_, k) => list.length + k)
     set({ list: [...list, ...tracks], order: insertAt(order, fresh, at), added: [...get().added, ...fresh] })
   },
 
   clearNext() {
     const { order, index } = get()
-    endRun()
     set({ order: order.slice(0, order.indexOf(index) + 1) })
   },
 
   toggleShuffle() {
     const { shuffle, list, index, order, added } = get()
-    // Gapless local run queued in list order: engine keeps current only, store picks what's next.
-    if (!shuffle) endRun()
     set({ shuffle: !shuffle, order: keepQueued(shuffleOrder(get(), list, index, !shuffle), order, index, added) })
     shuffleToggled?.({ order, index })
   },
 
   cycleRepeat() {
     const repeat = ({ off: 'all', all: 'one', one: 'off' } as const)[get().repeat]
-    if (repeat === 'one') endRun()
     set({ repeat })
   },
 
@@ -849,6 +871,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     // It would have been looked up, but YouTube refused a lookup lately.
     if (!via && how === 'preview' && Date.now() < findOff && toFind(t, notFoundSet())) note('playback', 'youtube: lookups paused, preview played')
     const mine = ++seq
+    run = []
     reachedAuto = auto
     // The last song's pause isn't this one's.
     pausedAt = 0
@@ -907,19 +930,17 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       return
     }
     if (isNative(how)) {
-      // Consecutive local and server tracks go to the engine as one run: gapless between them. List order only.
-      let end = index + 1
-      // A radio station never ends: it stays alone in its run (the next one would only hold a second stream open).
-      const live = (t: LibraryTrack) => !!t.ids.server?.startsWith('radio:')
-      while (!get().shuffle && get().repeat !== 'one' && end < list.length && isNative(vias(list[end])[0]) && !live(list[end - 1]) && !live(list[end])) end++
-      const paths = list.slice(index, end).map((x, i) => nativePath(x, i === 0 ? how : vias(x)[0])!)
+      // Consecutive local and server tracks go to the engine as one run: gapless between them.
+      const pathsOf = (indexes: number[]) => indexes.map((i, k) => nativePath(list[i], k === 0 ? how : vias(list[i])[0])!)
       // Skip silence, levelling, Adaptive Sound: the engine learns where the music starts and how loud each file is
       // before the song plays (cached, or tags). An answer not there in time plays the song as it is: the engine seeks
       // past the silence when it comes late, and takes a late gain or loudness in the first seconds only.
       if (get().skipSilence || get().levelling !== 'off' || get().adaptive) {
-        await Promise.race([prepareLocal(paths), new Promise((done) => setTimeout(done, SILENCE_WAIT_MS))])
+        await Promise.race([prepareLocal(pathsOf(runFrom(get(), index))), new Promise((done) => setTimeout(done, SILENCE_WAIT_MS))])
         if (mine !== seq) return
       }
+      run = runFrom(get(), index)
+      const paths = pathsOf(run)
       expect = paths
       send({ type: 'play', paths, start: 0 })
       if (start) send({ type: 'seek', ms: start })
@@ -948,6 +969,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
 
   playFiles(paths) {
     seq++
+    run = []
     closeWatch()
     startListen(undefined, null)
     expect = paths
@@ -1218,12 +1240,17 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     }
     const { list, index, now } = get()
     // Gapless run moved on: follow it in the queue.
-    const i = s.path && now?.trackId ? list.findIndex((t, j) => j >= index && (t.ids.local === s.path || (!!t.ids.server && SERVER_PATH + t.ids.server === s.path))) : -1
-    if (i > index) {
+    const at = s.path && now?.trackId && run[0] === index ? run.findIndex((j) => list[j]?.ids.local === s.path || (!!list[j]?.ids.server && SERVER_PATH + list[j].ids.server === s.path)) : -1
+    const moved = at > 0
+    const i = moved ? run[at] : index
+    // Up next changed as the engine was already moving on: the song it plays is the one after the last, the change comes after it.
+    const late = at === 1 && nextUp(get()) !== i
+    if (moved) {
+      run = run.slice(at)
       endListen(true)
       startListen(list[i].id, s.durationMs, false, queueSource)
       // The run moved on: the engine learns the silences and gains of the songs now ahead of it.
-      void prepareLocal(localPaths(list.slice(i, i + 4)))
+      void prepareLocal(localPaths(run.slice(0, 4).map((j) => list[j])))
     }
     // Skip silence: the engine says where the music of this file ends; from there it is a video with an early end.
     const skip = get().skipSilence
@@ -1243,7 +1270,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       ...(jumped && { fadeFrom: s.positionMs }),
       upcoming: sameList(upcoming, was.upcoming) ? was.upcoming : upcoming,
       ...(songMs && { durationMs: songMs }),
-      ...(i > index && { index: i, playId: get().playId + 1, fadeIn: albumGoesOnAt(get(), i) ? 0 : get().fade.in, fadeFrom: skip && s.positionMs > 600 ? s.positionMs : 0, now: { title: list[i].title, artist: list[i].artist, trackId: list[i].id, via: viaOfPath(s.path!), path: s.path! } }),
+      ...(late && { order: moveAfter(get().order, i, index) }),
+      ...(moved && { index: i, playId: get().playId + 1, fadeIn: albumGoesOnAt(get(), i) ? 0 : get().fade.in, fadeFrom: skip && s.positionMs > 600 ? s.positionMs : 0, now: { title: list[i].title, artist: list[i].artist, trackId: list[i].id, via: viaOfPath(s.path!), path: s.path! } }),
       ...(s.path && !now?.trackId && s.path !== now?.path && { now: { title: fileTitle(s.path), artist: tr('Local file'), path: s.path, via: 'local' }, playId: get().playId + 1 }),
     })
     if (s.path) get().applyVolume()
@@ -1260,9 +1288,9 @@ export const usePlayer = create<PlayerState>((set, get) => ({
  */
 function overlap() {
   const p = usePlayer.getState()
-  const { now, list, order, index, repeat } = p
+  const { now, list, index } = p
   if (p.tail?.done === false || !p.playing || ytFresh || stopAtEnd || now?.via !== 'youtube' || !now.youtubeId || watching() || !overlapDue(p.positionMs, p.durationMs, songFade(p))) return
-  const i = nextIndex(order, index, 1, repeat, true, (j) => passOver(list[j], p.skipLong))
+  const i = nextUp(p)
   const next = i === null ? undefined : (useStore.getState().tracks.find((x) => x.id === list[i].id) ?? list[i])
   if (i === null || i === index || !next || vias(next)[0] !== 'youtube' || next.ids.youtube === now.youtubeId) return
   if (beforeNext?.()) return
@@ -1449,6 +1477,11 @@ onEndHeard((end, tail) => {
   songOver()
 })
 
+// Anything that can change what comes next, whoever changed it.
+usePlayer.subscribe((s, prev) => {
+  if (s.order !== prev.order || s.index !== prev.index || s.list !== prev.list || s.repeat !== prev.repeat || s.skipLong !== prev.skipLong) endStaleRun()
+})
+
 // Skip silence on / off: the engine skips the starts it knows (and says where music ends) only when asked.
 usePlayer.subscribe((s, prev) => {
   if (s.skipSilence !== prev.skipSilence) send({ type: 'skipSilence', on: s.skipSilence })
@@ -1459,7 +1492,7 @@ usePlayer.subscribe((s, prev) => {
 usePlayer.subscribe((s, prev) => {
   if (s.levelling === prev.levelling) return
   send({ type: 'level', mode: s.levelling })
-  if (prev.levelling === 'off' && isNative(s.now?.via)) void prepareLocal(localPaths(s.list.slice(s.index, s.index + 4)))
+  if (prev.levelling === 'off' && isNative(s.now?.via)) void prepareLocal(localPaths(run.slice(0, 4).map((j) => s.list[j])))
 })
 
 // Late start heard (live.js: 2 s or more of silence from the start, then music): kept for the next plays of the video,

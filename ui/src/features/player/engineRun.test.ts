@@ -1,0 +1,207 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useStore } from '../../app/store'
+import { api, type LibraryTrack, type PlayerCommand, type PlayerStatus } from '../../shared/api'
+import { NO_FADE } from './fade'
+import { startSleep, stopSleep } from './sleep'
+import { onQueueEnd, usePlayer } from './store'
+
+vi.mock('@tauri-apps/api/core', () => ({ convertFileSrc: (p: string) => p, invoke: vi.fn(async () => undefined) }))
+
+const pathOf = (id: number) => `C:/music/${id}.flac`
+const local = (id: number, durationMs = 200_000): LibraryTrack => ({ id, added: 0, addedAt: null, title: `Song ${id}`, artist: `Artist ${id}`, album: null, durationMs, isrc: null, ids: { local: pathOf(id) } })
+const settle = () => new Promise((resolve) => setTimeout(resolve))
+const p = () => usePlayer.getState()
+
+/** The Rust engine as the store sees it (crates/player queue.rs): plays the run it was given, gapless, until told otherwise. */
+const engine = { items: [] as string[], at: 0, plays: [] as string[][], heard: [] as string[], position: 0 }
+function command(cmd: PlayerCommand) {
+  if (cmd.type === 'play') {
+    Object.assign(engine, { items: [...cmd.paths], at: 0, position: 0 })
+    engine.plays.push(cmd.paths)
+    engine.heard.push(cmd.paths[0])
+  } else if (cmd.type === 'truncate') engine.items.length = Math.min(engine.items.length, engine.at + 1)
+  else if (cmd.type === 'stop') Object.assign(engine, { items: [], at: 0 })
+  return Promise.resolve(undefined as never)
+}
+/** What PlayerBar's poll hands to the store. */
+function report() {
+  const path = engine.items[engine.at] ?? null
+  const status: PlayerStatus = { path, positionMs: engine.position, durationMs: 200_000, paused: path === null, upcoming: engine.items.slice(engine.at + 1), error: null, ended: path === null && engine.items.length > 0, trimEndMs: null }
+  p().onLocal(status)
+}
+/** The song in the engine plays to its end; `seen`: the store hears of it (its next poll). */
+async function songEnds(seen = true) {
+  engine.position = 1000
+  report()
+  engine.at++
+  engine.position = 0
+  const path = engine.items[engine.at]
+  if (path) engine.heard.push(path)
+  if (seen) report()
+  await settle()
+}
+/** Song ids heard so far. */
+const heard = () => engine.heard.map((path) => Number(/(\d+)\.flac/.exec(path)![1]))
+
+async function playing(ids: number[], from = 0) {
+  p().playTracks(ids.map((id) => local(id)), from)
+  await settle()
+  report()
+}
+
+beforeEach(() => {
+  Object.assign(engine, { items: [], at: 0, plays: [], heard: [], position: 0 })
+  vi.spyOn(api, 'player').mockImplementation(command)
+  useStore.setState({ tracks: [], notify: vi.fn(() => 0) })
+  usePlayer.setState({ repeat: 'off', shuffle: false, smartShuffle: false, skipLong: 0, fade: NO_FADE })
+  onQueueEnd(async () => false)
+})
+afterEach(() => {
+  stopSleep()
+  vi.restoreAllMocks()
+})
+
+describe('what comes next changed while local songs play one after the other', () => {
+  it('Play next: the song comes right after the one playing, which goes on', async () => {
+    await playing([1, 2, 3])
+    p().enqueue([local(9)], true)
+    expect(engine.plays).toHaveLength(1)
+    for (let n = 0; n < 3; n++) await songEnds()
+    expect(heard()).toEqual([1, 9, 2, 3])
+    expect(p().now?.trackId).toBe(3)
+  })
+
+  it('Add to queue: after the songs already queued, before the rest of the list', async () => {
+    await playing([1, 2, 3])
+    p().enqueue([local(8)], false)
+    p().enqueue([local(9)], false)
+    for (let n = 0; n < 4; n++) await songEnds()
+    expect(heard()).toEqual([1, 8, 9, 2, 3])
+  })
+
+  it('a song removed from Up next is not heard', async () => {
+    await playing([1, 2, 3])
+    p().dequeue(1)
+    await songEnds()
+    expect(heard()).toEqual([1, 3])
+  })
+
+  it('a song removed further on: the ones before it still follow with no gap', async () => {
+    await playing([1, 2, 3, 4])
+    p().dequeue(2)
+    await songEnds()
+    // Still the run given at the start: 1 and 2 are chained by the engine.
+    expect(engine.plays).toHaveLength(1)
+    expect(p().now?.trackId).toBe(2)
+    await songEnds()
+    expect(heard()).toEqual([1, 2, 4])
+  })
+
+  it('moved, dropped in, cleared', async () => {
+    await playing([1, 2, 3])
+    p().move(2, 1)
+    await songEnds()
+    p().enqueueAt([local(9)], 2)
+    await songEnds()
+    expect(heard()).toEqual([1, 3, 9])
+    p().clearNext()
+    await songEnds()
+    expect(heard()).toEqual([1, 3, 9])
+    expect(p().playing).toBe(false)
+  })
+
+  it('Repeat one chosen in a menu, which sets it directly', async () => {
+    await playing([1, 2])
+    usePlayer.setState({ repeat: 'one' })
+    await songEnds()
+    expect(heard()).toEqual([1, 1])
+  })
+
+  it('Shuffle turned on, and off again', async () => {
+    await playing([1, 2, 3, 4, 5, 6])
+    p().toggleShuffle()
+    const shuffled = p().order.map((i) => p().list[i].id)
+    for (let n = 0; n < 2; n++) await songEnds()
+    expect(heard()).toEqual(shuffled.slice(0, 3))
+    p().toggleShuffle()
+    const after = p().order.slice(p().order.indexOf(p().index) + 1).map((i) => p().list[i].id)
+    if (after.length) await songEnds()
+    expect(heard().slice(3)).toEqual(after.slice(0, 1))
+  })
+
+  it('Skip long songs set while they play', async () => {
+    p().playTracks([local(1), local(2, 3_600_000), local(3)], 0)
+    await settle()
+    report()
+    usePlayer.setState({ skipLong: 10 })
+    await songEnds()
+    expect(heard()).toEqual([1, 3])
+  })
+
+  it('the sleep timer at the end of this song', async () => {
+    await playing([1, 2])
+    startSleep('song')
+    await songEnds()
+    expect(heard()).toEqual([1])
+    expect(p().playing).toBe(false)
+  })
+
+  it('a change just after the engine moved on, before the store knows: the song that plays is the one shown', async () => {
+    await playing([1, 2, 3])
+    await songEnds(false)
+    p().enqueue([local(9)], true)
+    report()
+    expect(p().now?.trackId).toBe(2)
+    for (let n = 0; n < 2; n++) await songEnds()
+    expect(heard()).toEqual([1, 2, 9, 3])
+  })
+
+  it('a change while the songs are being measured, before the engine is given them', async () => {
+    usePlayer.setState({ skipSilence: true })
+    vi.spyOn(api, 'localPrepare').mockResolvedValue(undefined as never)
+    p().playTracks([local(1), local(2), local(3)], 0)
+    p().dequeue(1)
+    await settle()
+    report()
+    await songEnds()
+    usePlayer.setState({ skipSilence: false })
+    expect(heard()).toEqual([1, 3])
+  })
+})
+
+describe('the run given to the engine is Up next as it stands', () => {
+  it('a song dragged up: each song once, then a stop with Repeat off', async () => {
+    await playing([1, 2, 3, 4])
+    p().moveTo(3, 1)
+    for (let n = 0; n < 6; n++) await songEnds()
+    expect(heard()).toEqual([1, 4, 2, 3])
+    expect(p().playing).toBe(false)
+  })
+
+  it('starts without a song removed before it', async () => {
+    await playing([1, 2, 3, 4])
+    p().dequeue(2)
+    await p().playAt(1)
+    expect(engine.plays.at(-1)).toEqual([2, 4].map(pathOf))
+  })
+
+  it('leaves out a song longer than Skip long songs', async () => {
+    usePlayer.setState({ skipLong: 10 })
+    p().playTracks([local(1), local(2, 3_600_000), local(3)], 0)
+    await settle()
+    expect(engine.plays).toEqual([[1, 3].map(pathOf)])
+  })
+
+  it('Repeat all goes round, one play each', async () => {
+    usePlayer.setState({ repeat: 'all' })
+    await playing([1, 2])
+    for (let n = 0; n < 3; n++) await songEnds()
+    expect(heard()).toEqual([1, 2, 1, 2])
+  })
+
+  it('the same file twice in a row plays twice, not three times', async () => {
+    await playing([1, 1, 2])
+    for (let n = 0; n < 4; n++) await songEnds()
+    expect(heard()).toEqual([1, 1, 2])
+  })
+})

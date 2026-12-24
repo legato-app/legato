@@ -95,6 +95,12 @@ export function moveInOrder(order: number[], i: number, j: number): number[] {
   return out
 }
 
+/** Order with list index `i` right after `after`, wherever it was (or wasn't). */
+export function moveAfter(order: number[], i: number, after: number): number[] {
+  const rest = order.filter((x) => x !== i)
+  return insertAt(rest, [i], rest.indexOf(after) + 1)
+}
+
 /** Songs still to come that are already higher in the queue (list indexes): "Remove repeats" in Up next's menu. */
 export function repeatsAhead(order: number[], index: number, idOf: (i: number) => number | undefined): number[] {
   const at = order.indexOf(index)
