@@ -2,16 +2,19 @@ import { PLUGINS_GUIDE, type Copy } from '../content'
 
 export const de: Copy = {
   lang: 'de',
-  title: 'Legato',
+  title: 'Legato: YouTube, deine Server und deine Dateien in einem Musikplayer',
   skip: 'Zum Inhalt springen',
   nav: { fixes: 'Was es löst', why: 'Warum Legato', features: 'Funktionen', privacy: 'Datenschutz', next: 'Geplant', faq: 'FAQ', docs: 'Doku', download: 'Herunterladen', top: 'Legato, Seitenanfang', sections: 'Abschnitte', language: 'Sprache' },
   hero: {
     lines: ['ALLES', 'in einem.'],
     criteria: ['Kein eigener Server', 'Plattformübergreifend', 'Moderne Oberfläche', 'Quellcode verfügbar'],
-    lead: 'YouTube, deine Musikserver und deine Dateien spielen in einem Player; Spotify bringt deine Playlists mit. Auf deinem Handy, deinem Desktop und deinem Laptop.',
+    lead: 'Ein kostenloser Musikplayer für YouTube, deine Musikserver und deine Dateien. Spotify bringt deine Playlists mit. Für Windows, Linux und Android.',
     download: 'Für Windows herunterladen',
+    linux: 'Für Linux herunterladen',
+    all: 'Zu den Downloads',
     free: 'Kostenlos · Windows 10 und 11',
     android: 'Android-Beta',
+    mac: 'Noch keine Mac-Version',
   },
   story: {
     frame: 'Die Oberfläche von Legato',
@@ -26,7 +29,7 @@ export const de: Copy = {
     phone: 'Dieses Handy zeigt die echte Oberfläche, mit erfundenen Songs und ohne Ton.',
   },
   chapters: [
-    { title: 'Eine Bibliothek', text: 'Derselbe Song auf mehreren Diensten ist ein Titel, egal wo du ihn gespeichert hast. Stöbere nach Künstler und Album in zwei Spalten, wie in MusicBee.', alt: 'Die Seite Songs von Legato: links deine Playlists, eine Liste mit Songs aus allen Quellen, rechts Als Nächstes.' },
+    { title: 'Eine Bibliothek', text: 'Derselbe Song auf mehreren Diensten ist ein Titel, egal wo du ihn gespeichert hast. Stöbere nach Künstler und Album in zwei Spalten.', alt: 'Die Seite Songs von Legato: links deine Playlists, eine Liste mit Songs aus allen Quellen, rechts Als Nächstes.' },
     { title: 'Deine Spotify-Listen ziehen um', text: 'Die Songs kommen einer nach dem anderen, jede Liste gezählt. Dann wird jeder auf YouTube gesucht, und die ohne Treffer werden für später aufgehoben.', alt: 'Der Importbildschirm: Cover, die einzeln eintreffen, die gerade gelesene Liste und die übrigen Songs.' },
     { title: 'Eine Suche', text: 'Deine Bibliothek, YouTube Music, YouTube und Apple Music an einem Ort, der beste Treffer zuerst, Tippfehler verziehen. Strg+K findet auch die Seiten, Aktionen und Einstellungen der App.', alt: 'Suchergebnisse für ein Wort: ein Top-Treffer, Songs und Videos, jeweils mit ihrer Herkunft.' },
     { title: 'Eine Warteschlange', text: 'Alle Quellen in einer Liste, mit Überblendung, die Alben ganz lässt, und einer Zufallswiedergabe, die Künstler verteilt. Was du hinzufügst, kommt als Nächstes, in einem eigenen Block, und ist nach einem Neustart wieder da.', alt: 'Aktuelle Wiedergabe: ein großes Cover, der Song, sein Text und der nächste.' },
@@ -67,7 +70,7 @@ export const de: Copy = {
     intro: 'Der Rest, je in einer Zeile.',
     items: [
       { title: 'Playlists', text: 'Importiere sie aus einem Dienst, einer Datei (M3U, XSPF, CSV) oder aus iTunes und MusicBee; erstelle, pinne, sortiere sie in Ordner, speichere sie als Datei, exportiere sie zu YouTube Music, teile sie per Link oder QR-Code. Intelligente Playlists füllen sich selbst aus deinen Wiedergaben und Sternebewertungen.' },
-      { title: 'Mixe, Radios und ein Auto-DJ', text: 'Tägliche Mixe, Mixe für diese Tageszeit und diesen Wochentag, endlose Radios aus einem Song, einem Album, einem Künstler oder einer Playlist, und ein Auto-DJ, der deine Bibliothek nach deinen Regeln weiterspielt. Alles auf deinem PC erstellt, mit Statistiken aus deinen Wiedergaben, einem Rückblick auf dein Jahr oder deinen Monat zum Teilen als Bilder, und Scrobbling an Last.fm oder ListenBrainz, wenn du willst.' },
+      { title: 'Mixe, Radios und ein Auto-DJ', text: 'Tägliche Mixe, Mixe für diese Tageszeit und diesen Wochentag, endlose Radios aus einem Song, einem Album, einem Künstler oder einer Playlist, und ein Auto-DJ, der deine Bibliothek nach deinen Regeln weiterspielt. Ein Radio spielt, was YouTube Music rund um den Song vorschlägt, angemeldet oder nicht, und Songs aus deiner Mediathek, wenn keine Antwort kommt. Die Mixe werden auf deinem PC zusammengestellt, mit Statistiken aus deinen Wiedergaben, einem Rückblick auf dein Jahr oder deinen Monat zum Teilen als Bilder, und Scrobbling an Last.fm oder ListenBrainz, wenn du willst.' },
       { title: 'Deine eigenen Dateien', text: 'Lückenlose Wiedergabe, so laut wie deine gestreamten Songs (ihre ReplayGain-Tags oder gemessen), und ihre Tags zum Bearbeiten, ein ganzes Album auf einmal: Künstler, Album, Genre, Jahr, Titelnummern, Cover. Ihre eigenen Songtexte kommen zuerst: Bearbeite sie oder synchronisiere einfache Texte durch Mittippen. Dein eigener Musikserver (Jellyfin, Plex, Navidrome oder ein anderer Subsonic-Server) streamt in denselben Player.' },
       { title: 'Synchronisierung und Hörräume', text: 'Deine Bibliothek auf all deinen PCs, über einen OneDrive-Ordner oder dein Netzwerk. Starte einen Raum, und Freunde im selben WLAN hören mit, was läuft, jeder aus seiner eigenen Quelle, mit Reaktionen.' },
       { title: 'Add-ons und Plugins', text: 'Plugins von anderen fragen nach dem, was sie brauchen, bevor sie irgendetwas tun können.' },
@@ -113,7 +116,7 @@ export const de: Copy = {
     ],
     lite: 'Legato Lite herunterladen',
     liteAbout: 'Für kleine PCs: das Wesentliche von Legato, ohne Live Editor, Visualisierung, Überblenden, Titelerkennung, Plugins, Hörräume, Handy-Fernbedienung, Streaming-Overlay, Discord, Wohnzimmermodus, Karaoke, Blindtest, Podcasts und Hörbücher. Wird neben Legato installiert, mit eigener Bibliothek.',
-    linuxAbout: 'Linux, neu und kaum erprobt (Ubuntu 22.04, Debian 12, Fedora 37 oder neuer, und andere ebenso aktuelle; ältere nehmen das .flatpak, das seine GNOME-Laufzeit von Flathub holt): Ein AppImage aktualisiert sich selbst, die anderen sagen dir, wann du die nächste Version herunterladen kannst.',
+    linuxAbout: 'Neu und kaum erprobt. Ein AppImage aktualisiert sich selbst, die anderen sagen dir, wann du die nächste Version herunterladen kannst. Ältere Distributionen nehmen das .flatpak. [Welche Datei, und der Befehl zum Installieren].',
   },
   next: {
     title: 'Was als Nächstes kommt',
@@ -122,7 +125,7 @@ export const de: Copy = {
     rows: [
       ['Deine eigene Musik', 'Dein Server in der Suche.'],
       ['Klügeres Hören', 'Deine Songs auf deinem PC analysiert (Tempo, Energie, Tonart) für passende Radios und Überblendungen, ein Weg von einem Künstler zum anderen.'],
-      ['Rund ums Haus', 'Chromecast, und gemeinsam hören übers Internet.'],
+      ['Rund ums Haus', 'Chromecast.'],
       ['Mac', 'Eine macOS-Version, auf demselben Rust-Kern.'],
     ],
   },
@@ -133,10 +136,10 @@ export const de: Copy = {
       { q: 'Ist es kostenlos?', a: 'Ja. Der Code liegt einsehbar auf GitHub (source-available): kostenlos nutzbar, aber nicht Open Source. Issues und Pull Requests sind willkommen.' },
       { q: 'Brauche ich ein Konto?', a: 'Keins bei uns. Du meldest dich bei den Diensten an, die du schon nutzt, auf deren eigenen Seiten.' },
       { q: 'Lädt es Musik herunter?', a: 'Nein. Musik läuft im eigenen Player jedes Dienstes oder aus deinen Dateien. Kein Audio einer Plattform wird heruntergeladen, aufgenommen oder extrahiert; nur die Musikerkennung hört zu, wenn du sie darum bittest.' },
-      { q: 'Brauche ich Spotify Premium?', a: 'Zum Abspielen nicht: Legato liest nur deine Spotify-Playlists, und ihre Songs laufen über YouTube, wenn die App sie dort findet. Füge den Link einer öffentlichen Playlist ein, oder nutze Spotify verbinden unter Musik hinzufügen für deine privaten Listen und Lieblingssongs (lies zuerst, was dort steht: Spotifys Regeln verbieten es).' },
-      { q: 'Mac oder Linux?', a: 'Windows 10 und 11. Eine Linux-Version (x86_64 und ARM64) ist neu und kaum erprobt: Ihre Dateien erscheinen neben dem Windows-Knopf, sobald das neueste Stable-Release sie enthält. Mac: noch nicht.' },
-      { q: 'Gibt es eine Android-Version?', a: 'Eine Beta, ja: eine APK über den Download-Link neben dem Windows-Button (Android 8 oder neuer, 64 Bit). Öffne die Datei auf deinem Handy und erlaube Installationen aus deinem Browser, wenn Android fragt; es gibt keinen Store-Eintrag: Die App bietet jede neue Version selbst an (tippe auf Aktualisieren und bestätige im Installer von Android; beim ersten Mal bittet Android dich, Legato das Installieren von Apps zu erlauben). Sie spricht mit denselben Stellen wie die Windows-App, behält ihre Daten auf dem Handy und synchronisiert sich per WLAN mit deinen PCs über Einstellungen › Synchronisierung. iPhone: noch nicht.' },
-      { q: 'Wie ziehe ich auf einen neuen PC um?', a: 'Die Synchronisierung hält mehrere PCs gleich. Für einen einmaligen Umzug: Einstellungen › Allgemein › Bibliothek sichern, dann Sicherung wiederherstellen auf dem neuen PC, und melde dich wieder bei deinen Konten an.' },
+      { q: 'Brauche ich Spotify Premium?', a: 'Zum Abspielen nicht: Legato liest nur deine Spotify-Playlists, und ihre Songs laufen über YouTube, wenn die App sie dort findet. Füge den Link einer öffentlichen Playlist ein, oder nutze Spotify verbinden unter Musik hinzufügen für deine privaten Listen und Lieblingssongs (du meldest dich auf Spotifys eigener Seite an).' },
+      { q: 'Mac oder Linux?', a: 'Windows 10 und 11, und Linux (x86_64 und ARM64), neu und kaum erprobt: Alle Dateien stehen unter [Loslegen]. Mac: noch nicht.', href: '#start' },
+      { q: 'Gibt es eine Android-Version?', a: 'Eine Beta, ja: eine APK unter [Loslegen] (Android 8 oder neuer, 64 Bit). Öffne die Datei auf deinem Handy und erlaube Installationen aus deinem Browser, wenn Android fragt; es gibt keinen Store-Eintrag: Die App bietet jede neue Version selbst an (tippe auf Aktualisieren und bestätige im Installer von Android; beim ersten Mal bittet Android dich, Legato das Installieren von Apps zu erlauben). Sie spricht mit denselben Stellen wie die Windows-App, behält ihre Daten auf dem Handy und synchronisiert sich per WLAN mit deinen PCs über Einstellungen › Synchronisierung. iPhone: noch nicht.', href: '#start' },
+      { q: 'Wie ziehe ich auf einen neuen PC um?', a: 'Die Synchronisierung hält mehrere PCs gleich. Für einen einmaligen Umzug: Einstellungen › Mediathek und Speicher › Bibliothek sichern, dann Sicherung wiederherstellen auf dem neuen PC, und melde dich wieder bei deinen Konten an.' },
       { q: 'Wie funktionieren Updates?', a: 'Die App prüft beim Start GitHub und installiert eine neue Version zwischen zwei Songs oder während nichts läuft. Du bekommst die Versionen, die zuerst erprobt wurden (Stabil); Einstellungen › Allgemein hat einen Beta-Kanal, der jede Änderung zuerst bringt und kaputtgehen kann. Unter Android folgt die App Beta und lädt eine neue Version nur herunter, wenn du auf Aktualisieren tippst.' },
       { q: 'Kann ich ein Plugin schreiben?', a: 'Ja: ein Ordner mit einem Manifest und einem Skript, das beim Installieren nach seinen Berechtigungen fragt. Die Anleitung: [Docs › Plugins].', href: PLUGINS_GUIDE },
       { q: 'Windows warnt mich vor dem Installer: Ist er sicher?', a: 'Der Installer ist nicht mit einem Windows-Codesignatur-Zertifikat signiert, daher kann SmartScreen beim ersten Mal warnen: Weitere Informationen › Trotzdem ausführen. Updates sind signiert, und die App prüft sie vor der Installation.' },

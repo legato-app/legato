@@ -2,16 +2,19 @@ import { PLUGINS_GUIDE, type Copy } from '../content'
 
 export const vi: Copy = {
   lang: 'vi',
-  title: 'Legato',
+  title: 'Legato: YouTube, máy chủ và các tệp của bạn trong một trình phát nhạc',
   skip: 'Đến nội dung',
   nav: { fixes: 'Sửa được gì', why: 'Vì sao Legato', features: 'Tính năng', privacy: 'Quyền riêng tư', next: 'Sắp tới', faq: 'Hỏi đáp', docs: 'Tài liệu', download: 'Tải xuống', top: 'Legato, đầu trang', sections: 'Các phần', language: 'Ngôn ngữ' },
   hero: {
     lines: ['TẤT CẢ', 'trong một.'],
     criteria: ['Không có máy chủ riêng', 'Đa nền tảng', 'Giao diện hiện đại', 'Mã nguồn công khai'],
-    lead: 'YouTube, máy chủ nhạc và các tệp của bạn phát trong một trình phát; Spotify mang danh sách phát của bạn vào. Trên điện thoại, máy tính bàn và laptop của bạn.',
+    lead: 'Trình phát nhạc miễn phí cho YouTube, máy chủ nhạc và các tệp của bạn. Spotify mang danh sách phát của bạn vào. Trên Windows, Linux và Android.',
     download: 'Tải cho Windows',
+    linux: 'Tải cho Linux',
+    all: 'Xem các bản tải xuống',
     free: 'Miễn phí · Windows 10 và 11',
     android: 'Bản beta Android',
+    mac: 'Chưa có bản cho Mac',
   },
   story: {
     frame: 'Giao diện của Legato',
@@ -26,7 +29,7 @@ export const vi: Copy = {
     phone: 'Chiếc điện thoại đó hiện giao diện thật, với bài hát bịa ra và không có tiếng.',
   },
   chapters: [
-    { title: 'Một thư viện', text: 'Cùng một bài hát trên nhiều dịch vụ là một bản nhạc, dù bạn lưu nó ở đâu. Duyệt theo nghệ sĩ và album trong hai khung, như trong MusicBee.', alt: 'Trang Bài hát của Legato: playlist của bạn bên trái, một danh sách bài hát từ mọi nguồn, Tiếp theo bên phải.' },
+    { title: 'Một thư viện', text: 'Cùng một bài hát trên nhiều dịch vụ là một bản nhạc, dù bạn lưu nó ở đâu. Duyệt theo nghệ sĩ và album trong hai khung.', alt: 'Trang Bài hát của Legato: playlist của bạn bên trái, một danh sách bài hát từ mọi nguồn, Tiếp theo bên phải.' },
     { title: 'Danh sách Spotify chuyển sang', text: 'Bài hát đến từng bài một, mỗi danh sách được đếm. Rồi mỗi bài được tìm trên YouTube, bài nào chưa tìm thấy được giữ lại để sau.', alt: 'Màn hình nhập: bìa đĩa đến từng cái một, danh sách đang được đọc và các bài còn lại.' },
     { title: 'Một lần tìm', text: 'Thư viện của bạn, YouTube Music, YouTube và Apple Music ở một chỗ, kết quả khớp nhất lên đầu, gõ sai vẫn được. Ctrl+K cũng tìm cả trang, thao tác và cài đặt của ứng dụng.', alt: 'Kết quả tìm một từ: kết quả hàng đầu, bài hát và video, mỗi mục kèm nguồn của nó.' },
     { title: 'Một hàng đợi', text: 'Mọi nguồn trong một danh sách, với chuyển tiếp mượt giữ nguyên album và phát ngẫu nhiên rải đều nghệ sĩ. Bài bạn thêm sẽ phát tiếp theo, trong khối riêng, và vẫn còn sau khi khởi động lại.', alt: 'Đang phát: bìa lớn, bài hát, lời bài hát và bài phát tiếp theo.' },
@@ -67,7 +70,7 @@ export const vi: Copy = {
     intro: 'Phần còn lại, mỗi thứ một dòng.',
     items: [
       { title: 'Playlist', text: 'Nhập từ một dịch vụ, một tệp (M3U, XSPF, CSV) hoặc iTunes và MusicBee; tạo, ghim, xếp vào thư mục, lưu thành tệp, xuất sang YouTube Music, chia sẻ bằng liên kết hoặc mã QR. Playlist thông minh tự đầy từ những gì bạn nghe và số sao bạn chấm.' },
-      { title: 'Mix, radio và Auto-DJ', text: 'Mix hằng ngày, mix cho giờ này trong ngày và thứ này trong tuần, radio bất tận từ một bài hát, album, nghệ sĩ hay playlist, và một Auto-DJ giữ thư viện của bạn phát mãi theo quy tắc của bạn. Tất cả làm trên PC của bạn, với thống kê từ những gì bạn nghe, bản tổng kết năm hoặc tháng để chia sẻ dưới dạng ảnh, và scrobble lên Last.fm hoặc ListenBrainz nếu bạn muốn.' },
+      { title: 'Mix, radio và Auto-DJ', text: 'Mix hằng ngày, mix cho giờ này trong ngày và thứ này trong tuần, radio bất tận từ một bài hát, album, nghệ sĩ hay playlist, và một Auto-DJ giữ thư viện của bạn phát mãi theo quy tắc của bạn. Radio phát những gì YouTube Music gợi ý quanh bài hát, dù bạn đăng nhập hay không, và phát bài trong thư viện của bạn khi không có câu trả lời. Các mix được ghép trên PC của bạn, với thống kê từ những gì bạn nghe, bản tổng kết năm hoặc tháng để chia sẻ dưới dạng ảnh, và scrobble lên Last.fm hoặc ListenBrainz nếu bạn muốn.' },
       { title: 'Tệp của riêng bạn', text: 'Phát liền mạch, to ngang các bài phát trực tuyến (thẻ ReplayGain của chúng, hoặc đo), và thẻ để sửa, cả album một lần: nghệ sĩ, album, thể loại, năm, số bài, bìa. Lời của chính chúng được ưu tiên: sửa lời, hoặc căn thời gian cho lời thường bằng cách gõ theo nhịp. Máy chủ nhạc riêng của bạn (Jellyfin, Plex, Navidrome hoặc một Subsonic khác) phát vào cùng trình phát.' },
       { title: 'Sync Mode và phòng nghe chung', text: 'Thư viện của bạn trên mọi PC, qua một thư mục OneDrive hoặc mạng của bạn. Mở một phòng và bạn bè cùng Wi-Fi nghe theo bài đang phát, mỗi người từ nguồn của mình, kèm cảm xúc.' },
       { title: 'Tiện ích và plugin', text: 'Plugin của người khác xin những gì chúng cần trước khi làm được bất cứ điều gì.' },
@@ -113,7 +116,7 @@ export const vi: Copy = {
     ],
     lite: 'Tải Legato Lite',
     liteAbout: 'Cho máy tính yếu: những phần cốt lõi của Legato, không có Live Editor, hình ảnh âm thanh, chuyển bài chồng mờ, nhận diện bài hát, plugin, phòng nghe chung, điều khiển bằng điện thoại, lớp phủ phát trực tiếp, Discord, chế độ phòng khách, karaoke, thử nghe đoán, podcast và sách nói. Cài song song với Legato, với thư viện riêng.',
-    linuxAbout: 'Linux, mới và ít được thử (Ubuntu 22.04, Debian 12, Fedora 37 trở lên và các bản phân phối mới tương đương; bản cũ hơn dùng .flatpak, vốn lấy môi trường GNOME từ Flathub): AppImage tự cập nhật, các định dạng còn lại báo cho bạn khi nào tải bản tiếp theo.',
+    linuxAbout: 'Mới và ít được thử. AppImage tự cập nhật, các định dạng còn lại báo cho bạn khi nào tải bản tiếp theo. Các bản phân phối cũ hơn dùng .flatpak. [Chọn tệp nào và lệnh để cài đặt].',
   },
   next: {
     title: 'Sắp có gì',
@@ -122,7 +125,7 @@ export const vi: Copy = {
     rows: [
       ['Nhạc của riêng bạn', 'Máy chủ của bạn trong tìm kiếm.'],
       ['Nghe thông minh hơn', 'Bài hát được phân tích trên PC của bạn (nhịp độ, năng lượng, giọng) cho radio và chuyển tiếp hợp nhau, một đường đi từ nghệ sĩ này sang nghệ sĩ khác.'],
-      ['Quanh nhà', 'Chromecast, và nghe chung qua internet.'],
+      ['Quanh nhà', 'Chromecast.'],
       ['Mac', 'Bản cho macOS, trên cùng lõi Rust.'],
     ],
   },
@@ -133,10 +136,10 @@ export const vi: Copy = {
       { q: 'Có miễn phí không?', a: 'Có. Mã nguồn ở trên GitHub, xem được mã nguồn: dùng miễn phí, nhưng không phải mã nguồn mở. Issue và pull request đều được hoan nghênh.' },
       { q: 'Tôi có cần tài khoản không?', a: 'Không cần tài khoản của chúng tôi. Bạn đăng nhập vào các dịch vụ bạn đang dùng, trên trang của chính họ.' },
       { q: 'Nó có tải nhạc xuống không?', a: 'Không. Nhạc phát trong trình phát của từng dịch vụ hoặc từ tệp của bạn. Không tải xuống, ghi âm hay trích xuất âm thanh của nền tảng nào; chỉ Music Detector nghe, khi bạn yêu cầu.' },
-      { q: 'Có cần Spotify Premium không?', a: 'Để nghe thì không: Legato chỉ đọc playlist Spotify của bạn, và bài hát phát từ YouTube khi ứng dụng tìm thấy ở đó. Hãy dán liên kết playlist công khai, hoặc dùng Kết nối Spotify trong Thêm nhạc cho danh sách riêng tư và Bài hát đã thích (đọc kỹ lời nhắc trước: quy định của Spotify cấm việc này).' },
-      { q: 'Mac hay Linux?', a: 'Windows 10 và 11. Bản cho Linux (x86_64 và ARM64) còn mới và ít được thử: tệp của nó hiện cạnh nút Windows khi bản Stable mới nhất có chúng. Mac: chưa có.' },
-      { q: 'Có bản Android không?', a: 'Có bản beta: một tệp APK ở liên kết tải xuống bên cạnh nút Windows (Android 8 trở lên, 64-bit). Mở tệp trên điện thoại và cho phép cài từ trình duyệt khi Android hỏi; không có trên cửa hàng nào: ứng dụng tự đề xuất mỗi phiên bản mới (chạm Cập nhật, rồi xác nhận trong trình cài đặt của Android; lần đầu, Android sẽ xin bạn cho phép Legato cài ứng dụng). Nó kết nối đến cùng những nơi như ứng dụng Windows, giữ dữ liệu trên điện thoại và đồng bộ với các PC của bạn qua Wi-Fi từ Cài đặt › Sync Mode. iPhone: chưa có.' },
-      { q: 'Chuyển sang PC mới thế nào?', a: 'Sync Mode giữ nhiều PC giống nhau. Để chuyển một lần: Cài đặt › Chung › Sao lưu thư viện của bạn, rồi Khôi phục bản sao lưu trên PC mới, và đăng nhập lại các tài khoản.' },
+      { q: 'Có cần Spotify Premium không?', a: 'Để nghe thì không: Legato chỉ đọc playlist Spotify của bạn, và bài hát phát từ YouTube khi ứng dụng tìm thấy ở đó. Hãy dán liên kết playlist công khai, hoặc dùng Kết nối Spotify trong Thêm nhạc cho danh sách riêng tư và Bài hát đã thích (bạn đăng nhập trên trang của chính Spotify).' },
+      { q: 'Mac hay Linux?', a: 'Windows 10 và 11, cùng Linux (x86_64 và ARM64), còn mới và ít được thử: mọi tệp nằm ở phần [Bắt đầu]. Mac: chưa có.', href: '#start' },
+      { q: 'Có bản Android không?', a: 'Có bản beta: một tệp APK ở phần [Bắt đầu] (Android 8 trở lên, 64-bit). Mở tệp trên điện thoại và cho phép cài từ trình duyệt khi Android hỏi; không có trên cửa hàng nào: ứng dụng tự đề xuất mỗi phiên bản mới (chạm Cập nhật, rồi xác nhận trong trình cài đặt của Android; lần đầu, Android sẽ xin bạn cho phép Legato cài ứng dụng). Nó kết nối đến cùng những nơi như ứng dụng Windows, giữ dữ liệu trên điện thoại và đồng bộ với các PC của bạn qua Wi-Fi từ Cài đặt › Sync Mode. iPhone: chưa có.', href: '#start' },
+      { q: 'Chuyển sang PC mới thế nào?', a: 'Sync Mode giữ nhiều PC giống nhau. Để chuyển một lần: Cài đặt › Thư viện và bộ nhớ › Sao lưu thư viện của bạn, rồi Khôi phục bản sao lưu trên PC mới, và đăng nhập lại các tài khoản.' },
       { q: 'Cập nhật hoạt động thế nào?', a: 'Ứng dụng kiểm tra GitHub khi mở và cài phiên bản mới giữa hai bài hát, hoặc khi không phát gì. Bạn nhận các phiên bản đã được thử trước (Ổn định); Cài đặt › Chung có kênh Beta nhận mọi thay đổi đầu tiên, và có thể lỗi. Trên Android, ứng dụng theo kênh Beta và chỉ tải phiên bản mới khi bạn chạm Cập nhật.' },
       { q: 'Tôi có thể viết plugin không?', a: 'Có: một thư mục có manifest và một script, xin quyền khi có người cài nó. Hướng dẫn: [Docs › Plugins].', href: PLUGINS_GUIDE },
       { q: 'Windows cảnh báo về trình cài đặt: có an toàn không?', a: 'Trình cài đặt không được ký bằng chứng chỉ ký mã của Windows, nên SmartScreen có thể cảnh báo lần đầu: More info › Run anyway. Bản cập nhật được ký và ứng dụng kiểm tra trước khi cài.' },

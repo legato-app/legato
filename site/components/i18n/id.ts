@@ -2,16 +2,19 @@ import { PLUGINS_GUIDE, type Copy } from '../content'
 
 export const id: Copy = {
   lang: 'id',
-  title: 'Legato',
+  title: 'Legato: YouTube, server, dan file-mu di satu pemutar musik',
   skip: 'Langsung ke konten',
   nav: { fixes: 'Yang diperbaiki', why: 'Kenapa Legato', features: 'Fitur', privacy: 'Privasi', next: 'Berikutnya', faq: 'Tanya jawab', docs: 'Dokumentasi', download: 'Unduh', top: 'Legato, awal halaman', sections: 'Bagian', language: 'Bahasa' },
   hero: {
     lines: ['SEMUA', 'dalam satu.'],
     criteria: ['Tanpa server kami', 'Multiplatform', 'Antarmuka modern', 'Kode sumber tersedia'],
-    lead: 'YouTube, server musikmu, dan file-mu diputar di satu pemutar; Spotify membawa playlist-mu. Di ponsel, desktop, dan laptop-mu.',
+    lead: 'Pemutar musik gratis untuk YouTube, server musikmu, dan file-mu. Spotify membawa playlist-mu. Di Windows, Linux, dan Android.',
     download: 'Unduh untuk Windows',
+    linux: 'Unduh untuk Linux',
+    all: 'Lihat semua unduhan',
     free: 'Gratis · Windows 10 dan 11',
     android: 'Beta Android',
+    mac: 'Belum ada versi Mac',
   },
   story: {
     frame: 'Antarmuka Legato',
@@ -26,7 +29,7 @@ export const id: Copy = {
     phone: 'Ponsel itu menampilkan antarmuka asli, dengan lagu karangan dan tanpa suara.',
   },
   chapters: [
-    { title: 'Satu koleksi', text: 'Lagu yang sama di beberapa layanan adalah satu lagu, di mana pun kamu menyimpannya. Jelajahi menurut artis dan album dalam dua panel, seperti di MusicBee.', alt: 'Halaman Lagu di Legato: playlist-mu di kiri, satu daftar lagu dari semua sumber, Berikutnya di kanan.' },
+    { title: 'Satu koleksi', text: 'Lagu yang sama di beberapa layanan adalah satu lagu, di mana pun kamu menyimpannya. Jelajahi menurut artis dan album dalam dua panel.', alt: 'Halaman Lagu di Legato: playlist-mu di kiri, satu daftar lagu dari semua sumber, Berikutnya di kanan.' },
     { title: 'Daftar Spotify-mu ikut pindah', text: 'Lagu masuk satu per satu, setiap daftar dihitung. Lalu masing-masing dicari di YouTube, dan yang tidak ketemu disimpan untuk nanti.', alt: 'Layar impor: sampul yang masuk satu per satu, daftar yang sedang dibaca, dan lagu yang tersisa.' },
     { title: 'Satu pencarian', text: 'Koleksimu, YouTube Music, YouTube, dan Apple Music di satu tempat, hasil paling cocok lebih dulu, salah ketik dimaafkan. Ctrl+K juga menemukan halaman, tindakan, dan pengaturan aplikasi.', alt: 'Hasil pencarian satu kata: hasil teratas, lagu dan video, masing-masing dengan sumbernya.' },
     { title: 'Satu antrean', text: 'Semua sumber dalam satu daftar, dengan crossfade yang membiarkan album utuh dan acak yang menyebar artis. Yang kamu tambahkan diputar berikutnya, dalam bloknya sendiri, dan kembali setelah dimulai ulang.', alt: 'Sedang diputar: sampul besar, lagunya, liriknya, dan lagu yang diputar setelahnya.' },
@@ -67,7 +70,7 @@ export const id: Copy = {
     intro: 'Sisanya, satu baris masing-masing.',
     items: [
       { title: 'Playlist', text: 'Impor dari layanan, file (M3U, XSPF, CSV), atau iTunes dan MusicBee; buat, sematkan, atur dalam folder, simpan sebagai file, ekspor ke YouTube Music, bagikan lewat tautan atau kode QR. Playlist pintar terisi sendiri dari yang kamu putar dan rating bintangmu.' },
-      { title: 'Mix, radio, dan Auto-DJ', text: 'Mix harian, mix untuk jam ini dan hari ini, radio tanpa akhir dari lagu, album, artis, atau playlist, dan Auto-DJ yang terus memutar koleksimu sesuai aturanmu. Semua dibuat di PC-mu, dengan statistik dari yang kamu putar, rangkuman tahun atau bulanmu untuk dibagikan sebagai gambar, dan scrobble ke Last.fm atau ListenBrainz kalau kamu mau.' },
+      { title: 'Mix, radio, dan Auto-DJ', text: 'Mix harian, mix untuk jam ini dan hari ini, radio tanpa akhir dari lagu, album, artis, atau playlist, dan Auto-DJ yang terus memutar koleksimu sesuai aturanmu. Radio memutar saran YouTube Music seputar lagu itu, baik kamu masuk maupun tidak, dan lagu dari koleksimu kalau tidak ada jawaban. Mix disusun di PC-mu, dengan statistik dari yang kamu putar, rangkuman tahun atau bulanmu untuk dibagikan sebagai gambar, dan scrobble ke Last.fm atau ListenBrainz kalau kamu mau.' },
       { title: 'File-mu sendiri', text: 'Pemutaran tanpa jeda, sekeras lagu streaming-mu (tag ReplayGain-nya, atau diukur), dan tag-nya bisa diedit, satu album sekaligus: artis, album, genre, tahun, nomor trek, sampul. Liriknya sendiri didahulukan: edit, atau beri timer pada lirik biasa dengan mengetuk mengikuti irama. Server musikmu sendiri (Jellyfin, Plex, Navidrome, atau Subsonic lain) mengalir ke pemutar yang sama.' },
       { title: 'Mode Sinkron dan ruang dengar', text: 'Koleksimu di semua PC-mu, lewat folder OneDrive atau jaringanmu. Buka ruang dan teman di Wi-Fi yang sama mengikuti yang diputar, masing-masing dari sumbernya sendiri, dengan reaksi.' },
       { title: 'Add-on dan plugin', text: 'Plugin buatan orang lain meminta yang mereka butuhkan sebelum bisa melakukan apa pun.' },
@@ -113,7 +116,7 @@ export const id: Copy = {
     ],
     lite: 'Unduh Legato Lite',
     liteAbout: 'Untuk PC kecil: inti Legato, tanpa Live Editor, visualisasi, crossfade, pengenalan lagu, plugin, ruang dengar, remote ponsel, overlay streaming, Discord, mode ruang tamu, karaoke, tes buta, podcast, dan buku audio. Terpasang di samping Legato, dengan pustakanya sendiri.',
-    linuxAbout: 'Linux, baru dan belum banyak dicoba (Ubuntu 22.04, Debian 12, Fedora 37 atau lebih baru, dan distro lain yang sama barunya; yang lebih lama memakai .flatpak, yang mengambil runtime GNOME-nya dari Flathub): AppImage memperbarui dirinya sendiri, yang lain memberi tahu saat versi berikutnya bisa diunduh.',
+    linuxAbout: 'Baru dan belum banyak dicoba. AppImage memperbarui dirinya sendiri, yang lain memberi tahu saat versi berikutnya bisa diunduh. Distro yang lebih lama memakai .flatpak. [File yang mana, dan perintah untuk memasangnya].',
   },
   next: {
     title: 'Yang akan datang',
@@ -122,7 +125,7 @@ export const id: Copy = {
     rows: [
       ['Musikmu sendiri', 'Servermu di pencarian.'],
       ['Mendengar lebih cerdas', 'Lagumu dianalisis di PC-mu (tempo, energi, kunci nada) untuk radio dan transisi yang pas, jalur dari satu artis ke artis lain.'],
-      ['Di sekitar rumah', 'Chromecast, dan mendengar bersama lewat internet.'],
+      ['Di sekitar rumah', 'Chromecast.'],
       ['Mac', 'Versi macOS, di inti Rust yang sama.'],
     ],
   },
@@ -133,10 +136,10 @@ export const id: Copy = {
       { q: 'Apakah gratis?', a: 'Ya. Kodenya ada di GitHub, sumbernya bisa dilihat: gratis dipakai, tapi bukan open source. Issue dan pull request disambut.' },
       { q: 'Perlu akun?', a: 'Tidak di kami. Kamu masuk ke layanan yang sudah kamu pakai, di halaman mereka sendiri.' },
       { q: 'Apakah mengunduh musik?', a: 'Tidak. Musik diputar di pemutar setiap layanan sendiri atau dari file-mu. Tidak ada audio platform yang diunduh, direkam, atau diekstrak; hanya Detektor Musik yang mendengarkan, saat kamu minta.' },
-      { q: 'Apakah perlu Spotify Premium?', a: 'Untuk memutar, tidak: Legato hanya membaca playlist Spotify-mu, dan lagunya diputar dari YouTube kalau aplikasi menemukannya di sana. Tempel tautan playlist publik, atau pakai Hubungkan Spotify di Tambah musik untuk daftar pribadimu dan Lagu yang Disukai (baca dulu keterangannya: aturan Spotify melarangnya).' },
-      { q: 'Mac atau Linux?', a: 'Windows 10 dan 11. Versi Linux (x86_64 dan ARM64) masih baru dan belum banyak dicoba: file-nya muncul di samping tombol Windows setelah rilis Stable terbaru memuatnya. Mac: belum.' },
-      { q: 'Ada versi Android?', a: 'Beta, ya: APK di tautan unduhan di samping tombol Windows (Android 8 atau lebih baru, 64-bit). Buka file di ponselmu dan izinkan pemasangan dari peramban saat Android bertanya; tidak ada di toko aplikasi: aplikasinya sendiri menawarkan setiap versi baru (ketuk Perbarui, lalu konfirmasi di penginstal Android; pertama kali, Android memintamu mengizinkan Legato memasang aplikasi). Ia terhubung ke tempat yang sama dengan aplikasi Windows, menyimpan datanya di ponsel, dan sinkron dengan PC-mu lewat Wi-Fi dari Pengaturan › Mode Sinkron. iPhone: belum.' },
-      { q: 'Bagaimana pindah ke PC baru?', a: 'Mode Sinkron menjaga beberapa PC tetap sama. Untuk pindah sekali saja: Pengaturan › Umum › Cadangkan koleksimu, lalu Pulihkan cadangan di PC baru, dan masuk lagi ke akun-akunmu.' },
+      { q: 'Apakah perlu Spotify Premium?', a: 'Untuk memutar, tidak: Legato hanya membaca playlist Spotify-mu, dan lagunya diputar dari YouTube kalau aplikasi menemukannya di sana. Tempel tautan playlist publik, atau pakai Hubungkan Spotify di Tambah musik untuk daftar pribadimu dan Lagu yang Disukai (kamu masuk di halaman Spotify sendiri).' },
+      { q: 'Mac atau Linux?', a: 'Windows 10 dan 11, serta Linux (x86_64 dan ARM64), yang masih baru dan belum banyak dicoba: semua file ada di [Mulai]. Mac: belum.', href: '#start' },
+      { q: 'Ada versi Android?', a: 'Beta, ya: APK di [Mulai] (Android 8 atau lebih baru, 64-bit). Buka file di ponselmu dan izinkan pemasangan dari peramban saat Android bertanya; tidak ada di toko aplikasi: aplikasinya sendiri menawarkan setiap versi baru (ketuk Perbarui, lalu konfirmasi di penginstal Android; pertama kali, Android memintamu mengizinkan Legato memasang aplikasi). Ia terhubung ke tempat yang sama dengan aplikasi Windows, menyimpan datanya di ponsel, dan sinkron dengan PC-mu lewat Wi-Fi dari Pengaturan › Mode Sinkron. iPhone: belum.', href: '#start' },
+      { q: 'Bagaimana pindah ke PC baru?', a: 'Mode Sinkron menjaga beberapa PC tetap sama. Untuk pindah sekali saja: Pengaturan › Pustaka dan penyimpanan › Cadangkan koleksimu, lalu Pulihkan cadangan di PC baru, dan masuk lagi ke akun-akunmu.' },
       { q: 'Bagaimana pembaruan bekerja?', a: 'Aplikasi memeriksa GitHub saat dibuka dan memasang versi baru di antara dua lagu, atau saat tidak ada yang diputar. Kamu mendapat versi yang sudah dicoba lebih dulu (Stabil); Pengaturan › Umum punya kanal Beta yang membawa setiap perubahan lebih dulu, dan bisa rusak. Di Android, aplikasi mengikuti Beta dan hanya mengunduh versi baru saat kamu mengetuk Perbarui.' },
       { q: 'Bisakah aku menulis plugin?', a: 'Bisa: sebuah folder dengan manifest dan skrip, yang meminta izinnya saat seseorang memasangnya. Panduannya: [Docs › Plugins].', href: PLUGINS_GUIDE },
       { q: 'Windows memperingatkan soal penginstal: apakah aman?', a: 'Penginstal tidak ditandatangani dengan sertifikat penandatanganan kode Windows, jadi SmartScreen mungkin memperingatkan pertama kali: More info › Run anyway. Pembaruan ditandatangani dan diperiksa aplikasi sebelum dipasang.' },
