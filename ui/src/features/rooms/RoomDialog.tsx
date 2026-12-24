@@ -4,7 +4,6 @@ import { useSettings } from '../../app/settings'
 import { api, type RoomHeard, type RoomReaction, type RoomStatus } from '../../shared/api'
 import { tr, trn } from '../../shared/i18n/i18n'
 import { isLocalNetworkRefused } from '../../shared/localNetwork'
-import { canShareOut, shareOut } from '../../shared/phoneShare'
 import { phoneApp } from '../../shared/platform'
 import { Button } from '../../shared/ui/Button'
 import { Dialog } from '../../shared/ui/Dialog'
@@ -106,11 +105,6 @@ function Invite({ link }: { link: string | null }) {
           <Button variant="ghost" onClick={() => void copyText(link, tr('Link copied'))}>
             {tr('Copy link')}
           </Button>
-          {canShareOut() && (
-            <Button variant="ghost" onClick={() => shareOut(link)}>
-              {tr('Share…')}
-            </Button>
-          )}
         </div>
       ) : (
         <Button variant="ghost" className="w-fit" disabled={busy} onClick={open}>
@@ -122,13 +116,15 @@ function Invite({ link }: { link: string | null }) {
   )
 }
 
-/** A guest's way in over the internet: the invite link pasted (or opened), then Join. */
+/** A guest's way in over the internet: the invite link pasted (or opened), then Join. The phone: only an opened link to a room on
+ *  its network (`phoneLinks.ts`). */
 function JoinInvite({ busy, join }: { busy: boolean; join: (link: string) => void }) {
   const link = useRoom((x) => x.invite)
   const ready = link.trim().startsWith(ROOM_LINK)
+  if (phoneApp && !link) return null
   return (
     <div className="flex flex-col gap-2 border-t border-line pt-4">
-      <span className="kicker">{tr('Over the internet')}</span>
+      <span className="kicker">{phoneApp ? tr('Invite link') : tr('Over the internet')}</span>
       <div className="flex items-center gap-2">
         <input
           value={link}
@@ -143,7 +139,7 @@ function JoinInvite({ busy, join }: { busy: boolean; join: (link: string) => voi
           {tr('Join')}
         </Button>
       </div>
-      <p className="text-xs text-ink-2">{tr('Joining shows your internet address to two public relays, Cloudflare and the host. Two strict networks can’t meet.')}</p>
+      {!phoneApp && <p className="text-xs text-ink-2">{tr('Joining shows your internet address to two public relays, Cloudflare and the host. Two strict networks can’t meet.')}</p>}
     </div>
   )
 }
@@ -277,7 +273,7 @@ function Off() {
           )}
         </div>
       </div>
-      {!phoneApp && <JoinInvite busy={busy} join={(link) => void join(link)} />}
+      <JoinInvite busy={busy} join={(link) => void join(link)} />
       {error && <p className="text-xs text-[#F23F43]">{error}</p>}
     </div>
   )

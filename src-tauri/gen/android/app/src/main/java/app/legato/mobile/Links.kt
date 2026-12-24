@@ -37,7 +37,11 @@ object Links {
     } catch (e: Exception) {
       null
     }
-    if (message == null) return
+    if (message != null) give(message)
+  }
+
+  // To the page, or kept until it asks.
+  fun give(message: String) {
     val reply = page
     if (reply == null) waiting = message else reply.postMessage(message)
   }
@@ -81,21 +85,36 @@ object Links {
   // The page's words (ui/src/shared/phoneShare.ts): "ready", or something the user shares out of Legato.
   fun fromPage(context: Context, message: String, reply: JavaScriptReplyProxy) {
     when {
-      message == "ready" -> {
-        page = reply
-        waiting?.let { reply.postMessage(it) }
-        waiting = null
-      }
+      message == "ready" -> ready(reply)
       message.startsWith("share:") -> share(context, Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message.substring(6)))
       message.startsWith("picture:") -> {
         // In the cache, which file_paths.xml shares; the next one takes its place.
-        val file = File(context.cacheDir, "shared/legato.png")
-        file.parentFile?.mkdirs()
-        file.writeBytes(Base64.decode(message.substring(8), Base64.DEFAULT))
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        share(context, Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        val file = File(pictures(context), "legato.png")
+        try {
+          file.parentFile?.mkdirs()
+          file.writeBytes(Base64.decode(message.substring(8), Base64.DEFAULT))
+          val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+          share(context, Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        } catch (e: Exception) {
+          // The phone's storage is full, most likely: no half a picture left, and the page says it.
+          file.delete()
+          reply.postMessage("picture failed")
+        }
       }
     }
+  }
+
+  fun ready(reply: JavaScriptReplyProxy) {
+    page = reply
+    waiting?.let { reply.postMessage(it) }
+    waiting = null
+  }
+
+  private fun pictures(context: Context) = File(context.cacheDir, "shared")
+
+  // At each start: the picture shared last time, which its app has read by now.
+  fun forgetPicture(context: Context) {
+    pictures(context).deleteRecursively()
   }
 
   // Android's share sheet, without Legato in it: it takes shared texts too.

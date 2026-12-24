@@ -1,5 +1,6 @@
 package app.legato.mobile
 
+import androidx.webkit.JavaScriptReplyProxy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -22,6 +23,27 @@ class LinksTest {
     assertNull(Links.message(send, null, "a".repeat(30_001)))
     assertNull(Links.message("android.intent.action.MAIN", "legato://playlist/ABC", "https://youtu.be/x"))
     assertNull(Links.message(null, null, null))
+  }
+
+  private class Page : JavaScriptReplyProxy() {
+    val heard = ArrayList<String>()
+    override fun postMessage(message: String) { heard.add(message) }
+    override fun postMessage(message: ByteArray) {}
+  }
+
+  @Test
+  fun aLinkThatComesBetweenTwoPagesWaitsForTheNewOne() {
+    val old = Page()
+    Links.ready(old)
+    Links.give("text:first")
+    Links.newPage()
+    Links.give("text:second")
+    val new = Page()
+    Links.ready(new)
+    Links.newPage()
+    Links.ready(new)
+    assertEquals(listOf("text:first"), old.heard)
+    assertEquals(listOf("text:second"), new.heard)
   }
 
   @Test

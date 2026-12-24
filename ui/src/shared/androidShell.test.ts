@@ -33,6 +33,12 @@ it('no change of the phone’s settings rebuilds the activity, which would stop 
   expect(handled?.toSorted()).toEqual(changes)
 })
 
+it('a rebuilt activity forgets the old page before it takes a link, which waits for the new one', () => {
+  const start = /override fun onCreate\([^]*?\n {2}\}\n/.exec(read('gen/android/app/src/main/java/app/legato/mobile/MainActivity.kt').replaceAll('\r\n', '\n'))?.[0] ?? ''
+  expect(start.indexOf('Links.newPage()')).toBeGreaterThan(0)
+  expect(start.indexOf('Links.take(')).toBeGreaterThan(start.indexOf('Links.newPage()'))
+})
+
 it('a dead page process reaches the activity, which wry’s own client does not do', () => {
   const added = /^WRY_RUSTWEBVIEWCLIENT_CLASS_EXTENSION = "(.*)"$/m.exec(read('../.cargo/config.toml'))?.[1]
   expect(added).toContain('override fun onRenderProcessGone(')
