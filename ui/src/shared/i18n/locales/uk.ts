@@ -2890,6 +2890,7 @@ const uk: Record<string, string> = {
 
   // Send files to a device
   'Send to a device': 'Надіслати на пристрій',
+  'Connecting to {device}…': 'З’єднання з {device}…',
   'Waiting for {device} to say yes…': 'Чекаємо згоди {device}…',
   'Sending to {device}: {done} of {total}': 'Надсилання на {device}: {done} з {total}',
   'Receiving from {device}: {done} of {total}': 'Отримання з {device}: {done} з {total}',

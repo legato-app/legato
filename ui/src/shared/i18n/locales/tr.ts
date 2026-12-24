@@ -2890,6 +2890,7 @@ const tr: Record<string, string> = {
 
   // Send files to a device
   'Send to a device': 'Bir cihaza gönder',
+  'Connecting to {device}…': '{device} cihazına bağlanılıyor…',
   'Waiting for {device} to say yes…': '{device} onayı bekleniyor…',
   'Sending to {device}: {done} of {total}': '{device} cihazına gönderiliyor: {done} / {total}',
   'Receiving from {device}: {done} of {total}': '{device} cihazından alınıyor: {done} / {total}',

@@ -2890,6 +2890,7 @@ const hi: Record<string, string> = {
 
   // Send files to a device
   'Send to a device': 'किसी डिवाइस पर भेजें',
+  'Connecting to {device}…': '{device} से कनेक्ट हो रहा है…',
   'Waiting for {device} to say yes…': '{device} की हाँ का इंतज़ार…',
   'Sending to {device}: {done} of {total}': '{device} को भेजा जा रहा है: {total} में से {done}',
   'Receiving from {device}: {done} of {total}': '{device} से प्राप्त हो रहा है: {total} में से {done}',

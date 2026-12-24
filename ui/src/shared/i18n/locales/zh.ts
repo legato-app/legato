@@ -2890,6 +2890,7 @@ const zh: Record<string, string> = {
 
   // Send files to a device
   'Send to a device': '发送到设备',
+  'Connecting to {device}…': '正在连接 {device}…',
   'Waiting for {device} to say yes…': '正在等待 {device} 同意…',
   'Sending to {device}: {done} of {total}': '正在发送到 {device}：{done} / {total}',
   'Receiving from {device}: {done} of {total}': '正在从 {device} 接收：{done} / {total}',

@@ -2890,6 +2890,7 @@ const id: Record<string, string> = {
 
   // Send files to a device
   'Send to a device': 'Kirim ke perangkat',
+  'Connecting to {device}…': 'Menghubungi {device}…',
   'Waiting for {device} to say yes…': 'Menunggu {device} menyetujui…',
   'Sending to {device}: {done} of {total}': 'Mengirim ke {device}: {done} dari {total}',
   'Receiving from {device}: {done} of {total}': 'Menerima dari {device}: {done} dari {total}',

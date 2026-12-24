@@ -2831,6 +2831,7 @@ const ar: Record<string, string> = {
 
   // Send files to a device
   'Send to a device': 'إرسال إلى جهاز',
+  'Connecting to {device}…': 'جارٍ الاتصال بـ {device}…',
   'Waiting for {device} to say yes…': 'بانتظار موافقة {device}…',
   'Sending to {device}: {done} of {total}': 'الإرسال إلى {device}: {done} من {total}',
   'Receiving from {device}: {done} of {total}': 'الاستلام من {device}: {done} من {total}',

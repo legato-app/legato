@@ -2890,6 +2890,7 @@ const ja: Record<string, string> = {
 
   // Send files to a device
   'Send to a device': 'デバイスに送る',
+  'Connecting to {device}…': '{device} に接続中…',
   'Waiting for {device} to say yes…': '{device} の承諾を待っています…',
   'Sending to {device}: {done} of {total}': '{device} に送信中: {done} / {total}',
   'Receiving from {device}: {done} of {total}': '{device} から受信中: {done} / {total}',

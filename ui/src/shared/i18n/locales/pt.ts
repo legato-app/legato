@@ -2890,6 +2890,7 @@ const pt: Record<string, string> = {
 
   // Send files to a device
   'Send to a device': 'Enviar para um dispositivo',
+  'Connecting to {device}…': 'Conectando a {device}…',
   'Waiting for {device} to say yes…': 'Aguardando {device} aceitar…',
   'Sending to {device}: {done} of {total}': 'Enviando para {device}: {done} de {total}',
   'Receiving from {device}: {done} of {total}': 'Recebendo de {device}: {done} de {total}',

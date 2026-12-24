@@ -2890,6 +2890,7 @@ const sv: Record<string, string> = {
 
   // Send files to a device
   'Send to a device': 'Skicka till en enhet',
+  'Connecting to {device}…': 'Ansluter till {device}…',
   'Waiting for {device} to say yes…': 'Väntar på att {device} säger ja…',
   'Sending to {device}: {done} of {total}': 'Skickar till {device}: {done} av {total}',
   'Receiving from {device}: {done} of {total}': 'Tar emot från {device}: {done} av {total}',

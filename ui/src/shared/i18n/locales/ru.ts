@@ -2890,6 +2890,7 @@ const ru: Record<string, string> = {
 
   // Send files to a device
   'Send to a device': 'Отправить на устройство',
+  'Connecting to {device}…': 'Подключение к {device}…',
   'Waiting for {device} to say yes…': 'Ждём согласия {device}…',
   'Sending to {device}: {done} of {total}': 'Отправка на {device}: {done} из {total}',
   'Receiving from {device}: {done} of {total}': 'Получение с {device}: {done} из {total}',

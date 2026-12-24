@@ -2831,6 +2831,7 @@ const he: Record<string, string> = {
 
   // Send files to a device
   'Send to a device': 'שליחה למכשיר',
+  'Connecting to {device}…': 'מתחבר אל {device}…',
   'Waiting for {device} to say yes…': 'ממתין לאישור של {device}…',
   'Sending to {device}: {done} of {total}': 'שולח אל {device}: {done} מתוך {total}',
   'Receiving from {device}: {done} of {total}': 'מקבל מ-{device}: {done} מתוך {total}',

@@ -2890,6 +2890,7 @@ const ko: Record<string, string> = {
 
   // Send files to a device
   'Send to a device': '기기로 보내기',
+  'Connecting to {device}…': '{device}에 연결 중…',
   'Waiting for {device} to say yes…': '{device}의 수락을 기다리는 중…',
   'Sending to {device}: {done} of {total}': '{device}(으)로 보내는 중: {total} 중 {done}',
   'Receiving from {device}: {done} of {total}': '{device}에서 받는 중: {total} 중 {done}',

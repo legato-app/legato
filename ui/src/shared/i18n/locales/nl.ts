@@ -2890,6 +2890,7 @@ const nl: Record<string, string> = {
 
   // Send files to a device
   'Send to a device': 'Naar een apparaat sturen',
+  'Connecting to {device}…': 'Verbinden met {device}…',
   'Waiting for {device} to say yes…': 'Wachten tot {device} akkoord gaat…',
   'Sending to {device}: {done} of {total}': 'Versturen naar {device}: {done} van {total}',
   'Receiving from {device}: {done} of {total}': 'Ontvangen van {device}: {done} van {total}',

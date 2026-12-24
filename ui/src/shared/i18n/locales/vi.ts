@@ -2890,6 +2890,7 @@ const vi: Record<string, string> = {
 
   // Send files to a device
   'Send to a device': 'Gửi tới thiết bị',
+  'Connecting to {device}…': 'Đang kết nối với {device}…',
   'Waiting for {device} to say yes…': 'Đang chờ {device} đồng ý…',
   'Sending to {device}: {done} of {total}': 'Đang gửi tới {device}: {done} / {total}',
   'Receiving from {device}: {done} of {total}': 'Đang nhận từ {device}: {done} / {total}',
