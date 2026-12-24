@@ -10,7 +10,7 @@ export function RoomPill({ className = '', compact = false }: { className?: stri
   const label = s.role === 'host' ? tr('Your room · {n}', { n: s.people.length }) : tr('Following {name}', { name: s.host })
   return (
     <button type="button" onClick={openRoom} title={`${tr('Listening room')} · ${label}`} aria-label={label} className={`glow-on flex h-8 min-w-0 shrink-0 items-center gap-1.5 rounded-full bg-raised px-2.5 text-xs font-semibold text-ink tabular-nums transition hover:brightness-110 ${className}`}>
-      <UsersThree size={15} className="shrink-0 text-accent-ink" />
+      <UsersThree size={15} className="shrink-0" />
       <span className="truncate">{compact ? s.people.length + (s.role === 'listener' ? 1 : 0) : label}</span>
     </button>
   )
