@@ -242,7 +242,11 @@ pub enum PlaylistEdit {
     Rename { id: i64, name: String },
     Delete { id: i64 },
     Add { id: i64, track_ids: Vec<i64> },
-    Remove { id: i64, position: usize },
+    /// Rows picked on screen, `(position, track_id)`: refused whole when one no longer holds that song (`ROWS_MOVED`).
+    RemoveMany { id: i64, rows: Vec<(usize, i64)> },
+    /// Their Undo: the same rows back, in ascending order; songs merged since come back as the one kept, those
+    /// that left the library are passed over.
+    PutBack { id: i64, rows: Vec<(usize, i64)> },
     /// Every occurrence of a song (right-click › Remove from).
     RemoveTrack { id: i64, track_id: i64 },
     Move { id: i64, from: usize, to: usize },

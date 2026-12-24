@@ -3,7 +3,7 @@ import { PlayingMark } from '../player/PlayingMark'
 import { artistName } from '../../shared/artistName'
 import { useShallow } from 'zustand/react/shallow'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { PageLayout } from '../../shared/ui/pageLayout'
 import { orderColumns } from '../../shared/theme/layout'
 import { COLUMN_NAMES } from '../../shared/ui/columnNames'
@@ -25,10 +25,10 @@ import { isFull } from '../player/sources'
 import { canPlay, usePlayer } from '../player/store'
 import { toggleLike, useLikedIds } from '../player/like'
 import { AddToPlaylist } from './AddToPlaylist'
-import { removeFromPlaylist, removePositions, removeTrackFromPlaylist } from './edits'
+import { removeRows, removeTrackFromPlaylist } from './edits'
 import { rowsHolding } from './holding'
 import { dragSource, landing, useDrag, useDropTarget } from '../../shared/ui/drag'
-import { all, NONE, pick, picked, pickedRows, step, type Selection } from './selection'
+import { all, follow, NONE, pick, picked, pickedRows, step, type Selection } from './selection'
 import { tr, trn, dateLocale } from '../../shared/i18n/i18n'
 import { pop } from '../../shared/motion'
 import { usePhone, useShort } from '../../shared/phone'
@@ -72,8 +72,10 @@ const headSorts: Partial<Record<Column | 'title', [Sort, Sort]>> = { title: ['ti
  * Like a file list: Ctrl+click / Shift+click pick several songs (a bar offers what to do with them), the list is one
  * tab stop (↑ ↓ Home End Page↑ Page↓ move, Shift extends, Enter plays, Ctrl+A all, Esc clears, Delete removes from a
  * custom playlist). Songs drag to a playlist in the sidebar, or to another row of the custom playlist shown.
+ * askedFor = what the user asked the page to list (text, filter, sort…), as one string: while it stays the same, a
+ * refreshed list keeps its selection. Without it, any new list starts with none.
  */
-export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActions, sort, onSort, footer }: { tracks: LibraryTrack[]; empty: React.ReactNode; editId?: number; playlistId?: number; rowActions?: (t: LibraryTrack) => React.ReactNode; sort?: Sort; onSort?: (s: Sort) => void; footer?: React.ReactNode }) {
+export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActions, sort, onSort, askedFor, footer }: { tracks: LibraryTrack[]; empty: React.ReactNode; editId?: number; playlistId?: number; rowActions?: (t: LibraryTrack) => React.ReactNode; sort?: Sort; onSort?: (s: Sort) => void; askedFor?: string; footer?: React.ReactNode }) {
   const scroller = useRef<HTMLDivElement>(null)
   const { density, columns, listCovers, clickToPlay, textSize } = useSettings(useShallow((s) => ({ density: s.settings.density, columns: s.settings.columns, listCovers: s.settings.listCovers, clickToPlay: s.settings.clickToPlay, textSize: s.settings.textSize })))
   // Rows are laid out in px: they grow with a text made larger from outside (the system's), or its lines would run into the next row.
@@ -109,11 +111,13 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
   const virtual = useVirtualizer({ count: tracks.length, getScrollElement: () => scroller.current, estimateSize: () => row, overscan: 12 })
   // New row height (density, a list narrowed or widened): the rows are laid out again.
   useEffect(() => virtual.measure(), [row, virtual])
-  // Selection belongs to the list it was made in: a new list (filter, sort, other page) starts with none.
-  const [held, setHeld] = useState<{ list: LibraryTrack[]; sel: Selection }>({ list: tracks, sel: NONE })
-  const sel = held.list === tracks ? held.sel : NONE
+  // Selection belongs to the list it was made in: another list (filter, sort, other page) starts with none, the same
+  // one refreshed (a rating, a play, a sync) keeps the songs still in it.
+  const [held, setHeld] = useState<{ list: LibraryTrack[]; sel: Selection; askedFor?: string }>({ list: tracks, sel: NONE, askedFor })
+  if (held.askedFor !== askedFor) setHeld({ list: tracks, sel: NONE, askedFor })
+  const sel = useMemo(() => (held.list === tracks ? held.sel : askedFor !== undefined && held.askedFor === askedFor ? follow(held.sel, held.list, tracks) : NONE), [held, tracks, askedFor])
   const choose = (next: Selection) => {
-    setHeld({ list: tracks, sel: next })
+    setHeld({ list: tracks, sel: next, askedFor })
     if (next.cursor !== null) virtual.scrollToIndex(next.cursor, { align: 'auto' })
   }
   const chosen = sel.ids.size > 1 ? picked(sel, tracks) : []
@@ -138,8 +142,9 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
   const removable = useStore((s) => playlistId !== undefined && s.playlists.some((p) => p.id === playlistId && p.custom))
   // In the playlist's own order the rows picked; sorted or searched, every row holding a picked song.
   const removeChosen = () => {
-    if (editId !== undefined) return void removePositions(editId, pickedRows(sel, tracks)).then(() => choose(NONE))
-    if (removable) void removePositions(playlistId!, rowsHolding(useStore.getState().orders[playlistId!] ?? [], [...sel.ids])).then(() => choose(NONE))
+    const rows = editId !== undefined ? pickedRows(sel, tracks) : rowsHolding(useStore.getState().orders[playlistId!] ?? [], [...sel.ids])
+    // Refused: the songs stay picked for the next try.
+    if (removable) void removeRows(playlistId!, rows).then((gone) => gone && choose(NONE))
   }
   const onKey = (e: React.KeyboardEvent) => {
     const at = sel.cursor ?? -1
@@ -363,7 +368,7 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
                           <RoundButton label={tr('Move down')} kind="plain" size="xs" disabled={v.index === tracks.length - 1} onClick={() => editPlaylist({ type: 'move', id: editId, from: v.index, to: v.index + 1 })}>
                             <ArrowDown size={13} />
                           </RoundButton>
-                          <RoundButton label={tr('Remove from playlist')} kind="plain" size="xs" onClick={() => void removeFromPlaylist(editId, v.index)}>
+                          <RoundButton label={tr('Remove from playlist')} kind="plain" size="xs" onClick={() => void removeRows(editId, [[v.index, t.id]])}>
                             <X size={13} />
                           </RoundButton>
                         </>

@@ -26,3 +26,71 @@ describe('library read with both Liked Music lists', () => {
     expect(useStore.getState().view).toEqual({ name: 'playlist', id: 1 })
   })
 })
+
+describe('an action whose library read fails', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('went through all the same: no longer busy, and the error is said', async () => {
+    vi.spyOn(api, 'editPlaylist').mockResolvedValue(7)
+    vi.spyOn(api, 'libraryChanges').mockRejectedValue('database is locked')
+    expect(await useStore.getState().editPlaylist({ type: 'create', name: 'Road' })).toBe(7)
+    expect(useStore.getState()).toMatchObject({ busy: false, error: 'database is locked' })
+  })
+
+  it('keeps the error of the action itself', async () => {
+    vi.spyOn(api, 'editPlaylist').mockRejectedValue('Playlist not found')
+    vi.spyOn(api, 'libraryChanges').mockRejectedValue('database is locked')
+    expect(await useStore.getState().editPlaylist({ type: 'delete', id: 7 })).toBeNull()
+    expect(useStore.getState()).toMatchObject({ busy: false, error: 'Playlist not found' })
+  })
+})
+
+describe('an import that ends', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    useStore.setState({ toasts: [] })
+  })
+
+  /** A Spotify link's import, `meanwhile` done before its answer. */
+  async function importing(meanwhile: () => void, truncated = false) {
+    let answer: (made: Awaited<ReturnType<typeof api.importSpotifyLink>>) => void = () => {}
+    vi.spyOn(api, 'importSpotifyLink').mockReturnValue(new Promise((done) => (answer = done)))
+    vi.spyOn(api, 'sourcesStatus').mockResolvedValue({ youtube: { connected: false } } as Awaited<ReturnType<typeof api.sourcesStatus>>)
+    vi.spyOn(api, 'library').mockResolvedValue({ tracks: [], playlists: [list(9, false, 'road')], orders: {}, merged: [] })
+    vi.spyOn(api, 'playStats').mockResolvedValue({})
+    vi.spyOn(api, 'notFound').mockResolvedValue([])
+    vi.spyOn(api, 'playlistTracks').mockResolvedValue([])
+    useStore.setState({ view: { name: 'add' }, search: { q: 'link', n: 4, pick: { id: 1, title: 'T', artist: 'A' } }, toasts: [] })
+    // Another job at work, its toast up.
+    useStore.getState().notify('Sending…', { sticky: true, action: { label: 'Cancel', run: () => {} } })
+    const done = useStore.getState().importSpotify('link')
+    meanwhile()
+    answer({ playlistId: 9, name: 'Road', tracks: 3, playable: 3, truncated })
+    await done
+    return useStore.getState()
+  }
+
+  it('opens its playlist while the user waits for it, and says it last', async () => {
+    const { view, toasts } = await importing(() => {}, true)
+    expect(view).toEqual({ name: 'playlist', id: 9 })
+    expect(toasts.at(-1)).toMatchObject({ text: 'Imported “Road”: 3 songs', action: undefined })
+  })
+
+  it('leaves the page opened since alone, and offers the playlist after its other messages', async () => {
+    const { view, toasts } = await importing(() => useStore.getState().go({ name: 'albums' }), true)
+    expect(view).toEqual({ name: 'albums' })
+    toasts.at(-1)!.action!.run()
+    expect(useStore.getState().view).toEqual({ name: 'playlist', id: 9 })
+  })
+
+  it('leaves a search made since alone', async () => {
+    const { view } = await importing(() => useStore.getState().searchFor('daft punk'))
+    expect(view).toEqual({ name: 'search' })
+  })
+
+  it('opens it on the Search page too once the version picker was left: no new search', async () => {
+    // SearchView's endPick.
+    const { view } = await importing(() => useStore.setState((s) => ({ search: s.search && { ...s.search, pick: undefined } })))
+    expect(view).toEqual({ name: 'playlist', id: 9 })
+  })
+})
