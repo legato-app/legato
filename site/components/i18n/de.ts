@@ -29,7 +29,7 @@ export const de: Copy = {
     phone: 'Dieses Handy zeigt die echte Oberfläche, mit erfundenen Songs und ohne Ton.',
   },
   chapters: [
-    { title: 'Eine Bibliothek', text: 'Derselbe Song auf mehreren Diensten ist ein Titel, egal wo du ihn gespeichert hast. Stöbere nach Künstler und Album in zwei Spalten, wie in MusicBee.', alt: 'Die Seite Songs von Legato: links deine Playlists, eine Liste mit Songs aus allen Quellen, rechts Als Nächstes.' },
+    { title: 'Eine Bibliothek', text: 'Derselbe Song auf mehreren Diensten ist ein Titel, egal wo du ihn gespeichert hast. Stöbere nach Künstler und Album in zwei Spalten.', alt: 'Die Seite Songs von Legato: links deine Playlists, eine Liste mit Songs aus allen Quellen, rechts Als Nächstes.' },
     { title: 'Deine Spotify-Listen ziehen um', text: 'Die Songs kommen einer nach dem anderen, jede Liste gezählt. Dann wird jeder auf YouTube gesucht, und die ohne Treffer werden für später aufgehoben.', alt: 'Der Importbildschirm: Cover, die einzeln eintreffen, die gerade gelesene Liste und die übrigen Songs.' },
     { title: 'Eine Suche', text: 'Deine Bibliothek, YouTube Music, YouTube und Apple Music an einem Ort, der beste Treffer zuerst, Tippfehler verziehen. Strg+K findet auch die Seiten, Aktionen und Einstellungen der App.', alt: 'Suchergebnisse für ein Wort: ein Top-Treffer, Songs und Videos, jeweils mit ihrer Herkunft.' },
     { title: 'Eine Warteschlange', text: 'Alle Quellen in einer Liste, mit Überblendung, die Alben ganz lässt, und einer Zufallswiedergabe, die Künstler verteilt. Was du hinzufügst, kommt als Nächstes, in einem eigenen Block, und ist nach einem Neustart wieder da.', alt: 'Aktuelle Wiedergabe: ein großes Cover, der Song, sein Text und der nächste.' },

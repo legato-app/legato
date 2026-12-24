@@ -29,7 +29,7 @@ export const pl: Copy = {
     phone: 'Ten telefon pokazuje prawdziwy interfejs, z wymyślonymi utworami i bez dźwięku.',
   },
   chapters: [
-    { title: 'Jedna biblioteka', text: 'Ten sam utwór w kilku serwisach to jeden utwór, gdziekolwiek jest zapisany. Przeglądaj według wykonawcy i albumu w dwóch panelach, jak w MusicBee.', alt: 'Strona Utwory w Legato: twoje playlisty po lewej, jedna lista utworów ze wszystkich źródeł, Następne po prawej.' },
+    { title: 'Jedna biblioteka', text: 'Ten sam utwór w kilku serwisach to jeden utwór, gdziekolwiek jest zapisany. Przeglądaj według wykonawcy i albumu w dwóch panelach.', alt: 'Strona Utwory w Legato: twoje playlisty po lewej, jedna lista utworów ze wszystkich źródeł, Następne po prawej.' },
     { title: 'Twoje listy ze Spotify', text: 'Utwory wpadają jeden po drugim, każda lista policzona. Potem każdy jest wyszukiwany na YouTube, a te bez dopasowania czekają na później.', alt: 'Ekran importu: okładki wpadające jedna po drugiej, czytana lista i pozostałe utwory.' },
     { title: 'Jedno wyszukiwanie', text: 'Twoja biblioteka, YouTube Music, YouTube i Apple Music w jednym miejscu, najlepsze dopasowanie na początku, literówka wybaczona. Ctrl+K znajduje też strony, akcje i ustawienia aplikacji.', alt: 'Wyniki wyszukiwania jednego słowa: najlepszy wynik, utwory i filmy, każdy ze swoim źródłem.' },
     { title: 'Jedna kolejka', text: 'Wszystkie źródła na jednej liście, z przenikaniem, które zostawia albumy w całości, i losowaniem, które rozkłada wykonawców. To, co dodasz, gra jako następne, we własnym bloku, i wraca po ponownym uruchomieniu.', alt: 'Teraz odtwarzane: duża okładka, utwór, jego tekst i to, co zagra potem.' },

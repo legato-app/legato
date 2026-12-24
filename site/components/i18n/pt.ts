@@ -29,7 +29,7 @@ export const pt: Copy = {
     phone: 'Esse celular é a interface real, com músicas inventadas e sem som.',
   },
   chapters: [
-    { title: 'Uma só biblioteca', text: 'A mesma música em vários serviços é uma faixa só, onde quer que você a tenha salvo. Navegue por artista e álbum em dois painéis, como no MusicBee.', alt: 'A página Músicas do Legato: suas playlists à esquerda, uma lista de músicas de todas as fontes, A seguir à direita.' },
+    { title: 'Uma só biblioteca', text: 'A mesma música em vários serviços é uma faixa só, onde quer que você a tenha salvo. Navegue por artista e álbum em dois painéis.', alt: 'A página Músicas do Legato: suas playlists à esquerda, uma lista de músicas de todas as fontes, A seguir à direita.' },
     { title: 'Suas listas do Spotify chegam', text: 'As músicas chegam uma a uma, cada lista contada. Depois cada uma é buscada no YouTube, e as que não têm correspondência ficam guardadas para depois.', alt: 'A tela de importação: capas chegando uma a uma, a lista sendo lida e as músicas que faltam.' },
     { title: 'Uma só busca', text: 'Sua biblioteca, YouTube Music, YouTube e Apple Music em um só lugar, o resultado mais próximo primeiro e o erro de digitação perdoado. Ctrl+K também encontra as páginas, ações e configurações do app.', alt: 'Resultados de busca para uma palavra: um resultado principal, músicas e vídeos, cada um com sua origem.' },
     { title: 'Uma só fila', text: 'Todas as fontes em uma lista, com crossfade que deixa os álbuns inteiros e um modo aleatório que espalha os artistas. O que você adiciona toca em seguida, em um bloco próprio, e volta depois de reiniciar.', alt: 'Tocando agora: uma capa grande, a música, a letra e a próxima que vai tocar.' },

@@ -29,7 +29,7 @@ export const nl: Copy = {
     phone: 'Die telefoon is de echte interface, met verzonnen nummers en zonder geluid.',
   },
   chapters: [
-    { title: 'Eén bibliotheek', text: 'Hetzelfde nummer op meerdere diensten is één nummer, waar je het ook bewaard hebt. Blader per artiest en album in twee panelen, zoals in MusicBee.', alt: 'De pagina Nummers van Legato: je playlists links, één lijst met nummers uit elke bron, Hierna rechts.' },
+    { title: 'Eén bibliotheek', text: 'Hetzelfde nummer op meerdere diensten is één nummer, waar je het ook bewaard hebt. Blader per artiest en album in twee panelen.', alt: 'De pagina Nummers van Legato: je playlists links, één lijst met nummers uit elke bron, Hierna rechts.' },
     { title: 'Je Spotify-lijsten verhuizen mee', text: 'Nummers komen één voor één binnen, elke lijst geteld. Daarna wordt elk nummer op YouTube gezocht, en wat niet gevonden wordt, blijft bewaard voor later.', alt: 'Het importscherm: hoesjes die één voor één binnenkomen, de lijst die gelezen wordt en de nummers die nog over zijn.' },
     { title: 'Eén zoekopdracht', text: 'Je bibliotheek, YouTube Music, YouTube en Apple Music op één plek, de beste treffer eerst en een tikfout vergeven. Ctrl+K vindt ook de pagina’s, acties en instellingen van de app.', alt: 'Zoekresultaten voor één woord: een topresultaat, nummers en video’s, elk met hun bron.' },
     { title: 'Eén wachtrij', text: 'Elke bron in één lijst, met een crossfade die albums heel laat en een shuffle die artiesten spreidt. Wat je toevoegt, speelt hierna, in een eigen blok, en is er na een herstart weer.', alt: 'Nu aan het afspelen: een grote hoes, het nummer, de songtekst en wat hierna speelt.' },

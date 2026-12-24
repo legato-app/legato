@@ -29,7 +29,7 @@ export const sv: Copy = {
     phone: 'Den telefonen visar det riktiga gränssnittet, med påhittade låtar och utan ljud.',
   },
   chapters: [
-    { title: 'Ett bibliotek', text: 'Samma låt på flera tjänster är ett spår, var du än sparade den. Bläddra efter artist och album i två paneler, som i MusicBee.', alt: 'Legatos sida Låtar: dina spellistor till vänster, en lista med låtar från alla källor, Näst på tur till höger.' },
+    { title: 'Ett bibliotek', text: 'Samma låt på flera tjänster är ett spår, var du än sparade den. Bläddra efter artist och album i två paneler.', alt: 'Legatos sida Låtar: dina spellistor till vänster, en lista med låtar från alla källor, Näst på tur till höger.' },
     { title: 'Dina Spotify-listor flyttar med', text: 'Låtarna kommer en i taget, varje lista räknad. Sedan söks var och en på YouTube, och de utan träff sparas till senare.', alt: 'Importskärmen: omslag som landar ett i taget, listan som läses och låtarna som är kvar.' },
     { title: 'En sökning', text: 'Ditt bibliotek, YouTube Music, YouTube och Apple Music på ett ställe, bästa träffen först och stavfel förlåtna. Ctrl+K hittar även appens sidor, åtgärder och inställningar.', alt: 'Sökresultat för ett ord: en toppträff, låtar och videor, var och en med sin källa.' },
     { title: 'En kö', text: 'Alla källor i en lista, med övertoning som lämnar album hela och en blandning som sprider ut artisterna. Det du lägger till spelas härnäst, i ett eget block, och finns kvar efter en omstart.', alt: 'Spelas nu: ett stort omslag, låten, dess text och den som spelas härnäst.' },

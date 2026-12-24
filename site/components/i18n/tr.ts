@@ -29,7 +29,7 @@ export const tr: Copy = {
     phone: 'Bu telefon gerçek arayüzü gösteriyor, uydurma şarkılarla ve sessiz.',
   },
   chapters: [
-    { title: 'Tek kitaplık', text: 'Aynı şarkı birkaç serviste olsa da tek parçadır, nereye kaydedilmiş olursa olsun. MusicBee’deki gibi iki bölmede sanatçıya ve albüme göre gez.', alt: 'Legato’nun Şarkılar sayfası: solda çalma listelerin, her kaynaktan şarkılarla tek bir liste, sağda Sıradaki.' },
+    { title: 'Tek kitaplık', text: 'Aynı şarkı birkaç serviste olsa da tek parçadır, nereye kaydedilmiş olursa olsun. İki bölmede sanatçıya ve albüme göre gez.', alt: 'Legato’nun Şarkılar sayfası: solda çalma listelerin, her kaynaktan şarkılarla tek bir liste, sağda Sıradaki.' },
     { title: 'Spotify listelerin taşınıyor', text: 'Şarkılar birer birer gelir, her liste sayılır. Sonra her biri YouTube’da aranır, eşleşmeyenler sonraya saklanır.', alt: 'İçe aktarma ekranı: birer birer gelen kapaklar, okunan liste ve kalan şarkılar.' },
     { title: 'Tek arama', text: 'Kitaplığın, YouTube Music, YouTube ve Apple Music tek yerde; en iyi eşleşme önce, yazım hatası affedilir. Ctrl+K uygulamanın sayfalarını, eylemlerini ve ayarlarını da bulur.', alt: 'Tek kelimelik bir aramanın sonuçları: bir en iyi sonuç, şarkılar ve videolar, her biri kaynağıyla.' },
     { title: 'Tek sıra', text: 'Tüm kaynaklar tek listede; albümleri bütün bırakan bir geçiş ve sanatçıları dağıtan bir karıştırma ile. Eklediğin şey hemen ardından çalar, kendi bloğunda, ve yeniden başlattıktan sonra geri gelir.', alt: 'Şimdi çalıyor: büyük bir kapak, şarkı, sözleri ve sıradaki şarkı.' },

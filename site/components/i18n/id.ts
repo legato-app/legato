@@ -29,7 +29,7 @@ export const id: Copy = {
     phone: 'Ponsel itu menampilkan antarmuka asli, dengan lagu karangan dan tanpa suara.',
   },
   chapters: [
-    { title: 'Satu koleksi', text: 'Lagu yang sama di beberapa layanan adalah satu lagu, di mana pun kamu menyimpannya. Jelajahi menurut artis dan album dalam dua panel, seperti di MusicBee.', alt: 'Halaman Lagu di Legato: playlist-mu di kiri, satu daftar lagu dari semua sumber, Berikutnya di kanan.' },
+    { title: 'Satu koleksi', text: 'Lagu yang sama di beberapa layanan adalah satu lagu, di mana pun kamu menyimpannya. Jelajahi menurut artis dan album dalam dua panel.', alt: 'Halaman Lagu di Legato: playlist-mu di kiri, satu daftar lagu dari semua sumber, Berikutnya di kanan.' },
     { title: 'Daftar Spotify-mu ikut pindah', text: 'Lagu masuk satu per satu, setiap daftar dihitung. Lalu masing-masing dicari di YouTube, dan yang tidak ketemu disimpan untuk nanti.', alt: 'Layar impor: sampul yang masuk satu per satu, daftar yang sedang dibaca, dan lagu yang tersisa.' },
     { title: 'Satu pencarian', text: 'Koleksimu, YouTube Music, YouTube, dan Apple Music di satu tempat, hasil paling cocok lebih dulu, salah ketik dimaafkan. Ctrl+K juga menemukan halaman, tindakan, dan pengaturan aplikasi.', alt: 'Hasil pencarian satu kata: hasil teratas, lagu dan video, masing-masing dengan sumbernya.' },
     { title: 'Satu antrean', text: 'Semua sumber dalam satu daftar, dengan crossfade yang membiarkan album utuh dan acak yang menyebar artis. Yang kamu tambahkan diputar berikutnya, dalam bloknya sendiri, dan kembali setelah dimulai ulang.', alt: 'Sedang diputar: sampul besar, lagunya, liriknya, dan lagu yang diputar setelahnya.' },

@@ -29,7 +29,7 @@ export const vi: Copy = {
     phone: 'Chiếc điện thoại đó hiện giao diện thật, với bài hát bịa ra và không có tiếng.',
   },
   chapters: [
-    { title: 'Một thư viện', text: 'Cùng một bài hát trên nhiều dịch vụ là một bản nhạc, dù bạn lưu nó ở đâu. Duyệt theo nghệ sĩ và album trong hai khung, như trong MusicBee.', alt: 'Trang Bài hát của Legato: playlist của bạn bên trái, một danh sách bài hát từ mọi nguồn, Tiếp theo bên phải.' },
+    { title: 'Một thư viện', text: 'Cùng một bài hát trên nhiều dịch vụ là một bản nhạc, dù bạn lưu nó ở đâu. Duyệt theo nghệ sĩ và album trong hai khung.', alt: 'Trang Bài hát của Legato: playlist của bạn bên trái, một danh sách bài hát từ mọi nguồn, Tiếp theo bên phải.' },
     { title: 'Danh sách Spotify chuyển sang', text: 'Bài hát đến từng bài một, mỗi danh sách được đếm. Rồi mỗi bài được tìm trên YouTube, bài nào chưa tìm thấy được giữ lại để sau.', alt: 'Màn hình nhập: bìa đĩa đến từng cái một, danh sách đang được đọc và các bài còn lại.' },
     { title: 'Một lần tìm', text: 'Thư viện của bạn, YouTube Music, YouTube và Apple Music ở một chỗ, kết quả khớp nhất lên đầu, gõ sai vẫn được. Ctrl+K cũng tìm cả trang, thao tác và cài đặt của ứng dụng.', alt: 'Kết quả tìm một từ: kết quả hàng đầu, bài hát và video, mỗi mục kèm nguồn của nó.' },
     { title: 'Một hàng đợi', text: 'Mọi nguồn trong một danh sách, với chuyển tiếp mượt giữ nguyên album và phát ngẫu nhiên rải đều nghệ sĩ. Bài bạn thêm sẽ phát tiếp theo, trong khối riêng, và vẫn còn sau khi khởi động lại.', alt: 'Đang phát: bìa lớn, bài hát, lời bài hát và bài phát tiếp theo.' },

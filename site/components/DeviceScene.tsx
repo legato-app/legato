@@ -67,11 +67,11 @@ export function useVisitor() {
   return { device, dark }
 }
 
-/** The wide view the move starts from: all that reduced motion shows (in the hero's flow). */
+/** The wide view the move starts from: all that reduced motion shows (in the hero's flow), less its empty top, where the pinned hero has its text. */
 export function DeviceStill() {
   const root = rootOf(useCopy().lang)
   const { dark } = useVisitor()
-  return <img src={`${root}landing/monitor-${dark ? 'dark' : 'light'}.webp`} alt="" width={1600} height={900} className="h-auto w-full max-w-[1100px]" />
+  return <img src={`${root}landing/monitor-${dark ? 'dark' : 'light'}.webp`} alt="" width={1600} height={900} className="aspect-[16/7] h-auto w-full max-w-[1100px] object-cover object-bottom" />
 }
 
 /**
