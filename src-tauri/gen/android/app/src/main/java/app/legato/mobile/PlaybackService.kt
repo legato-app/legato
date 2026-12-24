@@ -8,7 +8,6 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
-import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
@@ -18,11 +17,12 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 
 // Music behind other apps: a media playback foreground service keeps the process alive (not frozen, not killed).
-// MainActivity starts it while on screen; off screen and silent, it stops within a minute (30 s off screen at least). Its notification is a media
-// one (previous, play / pause, next, title, artist, cover) and a MediaSession serves the lock screen and headset buttons:
-// every button goes back to the page (`MediaState`), which owns the queue.
+// MainActivity starts it while on screen; off screen, it stops once there has been no music for 10 minutes (ServiceRules).
+// Its notification is a media one (previous, play / pause, next, title, artist, cover) and a MediaSession serves the lock
+// screen and headset buttons: every button goes back to the page (`MediaState`), which owns the queue.
 class PlaybackService : Service() {
   private val tick = Handler(Looper.getMainLooper())
   private var session: MediaSession? = null
@@ -30,13 +30,16 @@ class PlaybackService : Service() {
   private var wifi: WifiManager.WifiLock? = null
   private val check = object : Runnable {
     override fun run() {
-      val audio = getSystemService(AudioManager::class.java)
-      val idle = !MainActivity.onScreen && !audio.isMusicActive
+      val now = SystemClock.elapsedRealtime()
+      val idle = ServiceRules.idle(MainActivity.onScreen, MediaState.playing, MediaState.lastMusic, now)
       // Off screen at least LINGER first: the devices sync's round as the app leaves (syncmode.ts) gets to finish.
-      val off = android.os.SystemClock.elapsedRealtime() - MainActivity.leftAt
-      if (idle && off >= LINGER) stopSelf()
-      else {
-        hold(MediaState.playing)
+      val off = now - MainActivity.leftAt
+      if (idle && off >= LINGER) {
+        // For the diagnostics: the page knows whether music was still wanted.
+        MediaState.toPage("stopped")
+        stopSelf()
+      } else {
+        hold()
         tick.postDelayed(this, if (idle) LINGER - off else 60_000L)
       }
     }
@@ -75,7 +78,7 @@ class PlaybackService : Service() {
   }
 
   private fun refresh() {
-    hold(MediaState.playing)
+    hold()
     try {
       getSystemService(NotificationManager::class.java).notify(1, build())
     } catch (e: Exception) {
@@ -83,16 +86,16 @@ class PlaybackService : Service() {
     Widgets.refresh(this)
   }
 
-  // Screen off: the CPU and the Wi-Fi stay awake while a song plays, so the page loads the next one in time; both go as
-  // it stops. The time limit is a net, renewed by every change and the minute check.
+  // Screen off: the CPU and the Wi-Fi stay awake while a song plays or is on its way, so the page loads the next one in
+  // time; both go as the music is paused. The time limit is a net, renewed by every change and the minute check.
   @Suppress("DEPRECATION")
-  private fun hold(playing: Boolean) {
-    if (playing && wake == null) {
+  private fun hold(awake: Boolean = ServiceRules.keepsAwake(MediaState.playing, MediaState.wanted, MediaState.lastMusic, SystemClock.elapsedRealtime())) {
+    if (awake && wake == null) {
       wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "legato:playback").apply { setReferenceCounted(false) }
       wifi = applicationContext.getSystemService(WifiManager::class.java)?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "legato:playback")?.apply { setReferenceCounted(false) }
     }
-    wake?.let { if (playing) it.acquire(10 * 60_000L) else if (it.isHeld) it.release() }
-    wifi?.let { if (playing && !it.isHeld) it.acquire() else if (!playing && it.isHeld) it.release() }
+    wake?.let { if (awake) it.acquire(10 * 60_000L) else if (it.isHeld) it.release() }
+    wifi?.let { if (awake && !it.isHeld) it.acquire() else if (!awake && it.isHeld) it.release() }
   }
 
   private fun button(icon: Int, label: String, action: String, code: Int): Notification.Action {
@@ -117,7 +120,7 @@ class PlaybackService : Service() {
       it.setPlaybackState(
         PlaybackState.Builder()
           .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SEEK_TO)
-          .setState(if (title == null) PlaybackState.STATE_NONE else if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, position, 1f)
+          .setState(if (title == null) PlaybackState.STATE_NONE else if (playing) PlaybackState.STATE_PLAYING else if (MediaState.loading) PlaybackState.STATE_BUFFERING else PlaybackState.STATE_PAUSED, position, if (playing) 1f else 0f)
           .build()
       )
       it.isActive = title != null
@@ -133,7 +136,7 @@ class PlaybackService : Service() {
       b.setContentText(MediaState.artist ?: "")
       if (cover != null) b.setLargeIcon(cover)
       b.addAction(button(android.R.drawable.ic_media_previous, "Previous", "previous", 1))
-        .addAction(if (playing) button(android.R.drawable.ic_media_pause, "Pause", "pause", 2) else button(android.R.drawable.ic_media_play, "Play", "play", 3))
+        .addAction(if (MediaState.asked) button(android.R.drawable.ic_media_pause, "Pause", "pause", 2) else button(android.R.drawable.ic_media_play, "Play", "play", 3))
         .addAction(button(android.R.drawable.ic_media_next, "Next", "next", 4))
       val style = Notification.MediaStyle().setShowActionsInCompactView(0, 1, 2)
       session?.let { style.setMediaSession(it.sessionToken) }

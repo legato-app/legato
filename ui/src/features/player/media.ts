@@ -3,6 +3,7 @@ import { api, type LibraryTrack, type MediaNow } from '../../shared/api'
 import { sizedArt, trackArt } from '../../shared/art'
 import { useRoom } from '../rooms/room'
 import { useCasting } from './castStore'
+import { note } from '../../shared/diag'
 import { nowTrack, type NowPlaying, usePlayer } from './store'
 import { sampling, useSample } from './sample'
 
@@ -55,10 +56,11 @@ export function needsPush(last: Pushed | null, info: MediaNow | null, now: numbe
   return Math.abs(info.positionMs - expected) > 2000 || (info.playing && now - last.at > 10_000)
 }
 
-/** The phone's notification and lock screen (Android's MediaSession, `MainActivity.kt`): what plays, as JSON. */
-export function phoneMessage(info: MediaNow | null): string {
+/** The phone's notification and lock screen (Android's MediaSession, `MainActivity.kt`): what plays, as JSON. `loading`:
+ *  asked to play, no sound yet. */
+export function phoneMessage(info: MediaNow | null, loading = false): string {
   if (!info) return '{}'
-  return JSON.stringify({ title: info.title, artist: info.artist, playing: info.playing, positionMs: info.positionMs, durationMs: info.durationMs ?? -1 })
+  return JSON.stringify({ title: info.title, artist: info.artist, playing: info.playing, loading, wanted: info.wanted, positionMs: info.positionMs, durationMs: info.durationMs ?? -1 })
 }
 
 /** The queue for the phone's home-screen widget (`Widgets.kt`): the current song and what follows in play order, 30 rows at most, each with its index in the list (`play:<i>` plays it). */
@@ -135,6 +137,7 @@ export function startMedia(): () => void {
   const phone = (window as unknown as { LegatoMedia?: PhoneBridge }).LegatoMedia
   let last: Pushed | null = null
   let lastTrack: number | undefined
+  let lastLoading = false
   // The widget's queue follows the list, its order and the song, not the position (a sample shows nothing).
   const askedThumbs = new Set<number>()
   const sendQueue = () => {
@@ -152,7 +155,8 @@ export function startMedia(): () => void {
   const push = () => {
     const { playing: asked, positionMs, durationMs, playId, bufferingId } = usePlayer.getState()
     // A video waiting for data plays nothing: the phone's notification holds its bar still too.
-    const playing = asked && bufferingId !== playId
+    const loading = asked && bufferingId === playId
+    const playing = asked && !loading
     // A sample: Windows' media panel and the phone's notification would give a blind test's song away.
     const now = sampling() ? undefined : usePlayer.getState().now
     const track = now && nowTrack()
@@ -160,14 +164,15 @@ export function startMedia(): () => void {
     const at = Date.now()
     const fresh = now?.trackId !== lastTrack
     // New track: always (same title twice in a row is still a new item).
-    if (!fresh && !needsPush(last, info, at)) return
+    if (!fresh && loading === lastLoading && !needsPush(last, info, at)) return
+    lastLoading = loading
     last = { info, at }
     lastTrack = now?.trackId
     if (!phone) {
       void api.mediaUpdate(info, track?.ids.local ? track.id : null, track?.art ?? null).catch(() => {})
       return
     }
-    phone.postMessage(phoneMessage(info))
+    phone.postMessage(phoneMessage(info, loading))
     sendQueue()
     // Its cover follows, unless another song came first; then a bigger one for the disc widget (it draws at the widget's real size).
     if (fresh && info) {
@@ -208,6 +213,7 @@ export function startMedia(): () => void {
     phone.onmessage = (e) => {
       const b = typeof e.data === 'string' ? phoneButton(e.data) : null
       const p = usePlayer.getState()
+      if (e.data === 'stopped') note('background', `the phone's playback service stopped, music ${musicWanted() ? 'still wanted' : 'not asked for'}`)
       if (!b) return
       if ('seek' in b) {
         if (p.now) p.seek(b.seek)

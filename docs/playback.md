@@ -180,6 +180,10 @@ Songs started in the last 24 h (play stats) come after all the others, spread th
   similar songs asked for), a listening room followed, or a cast. Not wanted for a minute and hidden long enough: it
   sleeps. The diagnostics log says "the hidden page is put to sleep" and "is woken", with how long, and "time to sound"
   adds "page hidden" when a song started in a page Chromium counts as hidden.
+  The phone's twin (`PlaybackService.kt`, its rules in `ServiceRules.kt`): off screen, the service stays until there has
+  been no music for 10 minutes (a pause, a call, a tunnel), and the CPU and Wi-Fi locks are held while music plays or is
+  wanted, 10 minutes at most without a sound. A video loading shows as such on the lock screen (`STATE_BUFFERING`). The
+  log says when the service stopped, and whether music was still wanted.
 - Early endings (2026-10-28, Settings › Playback › Fades, on by default): videos that run on after their song
   (silence, a silent end screen). `live.js` listens (levels only when nothing else needs the sound: the element keeps
   its own sound) and reports `end` once the sound stayed under −50 LUFS for 2 s within the video's last 25 s. The
