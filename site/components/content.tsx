@@ -34,9 +34,10 @@ export type Copy = {
   why: { title: string; intro: string; items: { title: string; text: string }[]; figures: [string, string, string, string]; mb: string; s: string; note: string; measures: string }
   /** FEATURE_ICONS' text, in their order. */
   features: { title: string; intro: string; items: { title: string; text: string }[] }
-  playback: { title: string; intro: string; head: Row; rows: Row[] }
+  /** connect: how each source is brought in, the same sources as rows first (`Sources` puts both on one card). */
+  playback: { title: string; intro: string; head: Row; rows: Row[]; connect: Row[] }
   /** english: said under the intro when PRIVACY isn't in the page's language. */
-  privacy: { title: string; intro: string; head: Row; english: string; services: string; rows: Row[] }
+  privacy: { title: string; intro: string; head: Row; english: string }
   /** lite, liteAbout: the second download's link and what it leaves out. linuxAbout's link: the install guide. */
   start: { title: string; intro: string; steps: Row[]; lite: string; liteAbout: string; linuxAbout: string }
   next: { title: string; intro: string; head: Row; rows: Row[] }
@@ -209,10 +210,20 @@ export const en: Copy = {
     head: ['Source', 'How it plays'],
     rows: [
       ['YouTube Music and YouTube', "In YouTube's own player, its video in view: in the right panel, or big in Now Playing."],
-      ['Spotify', 'Playlists only: public playlist links or Connect Spotify bring your lists in, and their songs play from YouTube.'],
-      ['Apple Music', 'Catalog search and 30-second previews, no account. The full song plays from YouTube when the app finds it there. Connect Apple Music brings your own playlists in.'],
+      ['Spotify', 'Playlists only: their songs play from YouTube.'],
+      ['Apple Music', 'The full song plays from YouTube when the app finds it there.'],
       ['Your files', "The app's own player: gapless, on your PC."],
-      ['Your music server', "The same player, streamed from your Jellyfin, Plex, Navidrome, Airsonic, Gonic or Ampache server: gapless, seekable, with the Live Editor's effects. A format the app can't read comes as your server's own MP3 (Jellyfin and Subsonic servers). Playlists and albums can be kept offline, copied from your server to the device (Jellyfin and Subsonic servers)."],
+      ['Your music server', "The same player, streamed from your server: gapless, seekable, with the Live Editor's effects. A format the app can't read comes as your server's own MP3 (Jellyfin and Subsonic servers). Playlists and albums can be kept offline, copied from your server to the device (Jellyfin and Subsonic servers)."],
+    ],
+    connect: [
+      ['YouTube Music', "Sign in with Google, on Google's own page. Several accounts."],
+      ['Spotify', "Add music › Connect Spotify or Spotify's own data export, or paste public playlist links."],
+      ['Apple Music', 'Catalog search and 30-second previews, and public playlist or album links, no account. For your own playlists: Add music › Connect Apple Music.'],
+      ['Your files', 'Add your music folders, or drop folders and songs from Explorer onto the window; changes in them show up as they happen.'],
+      ['Your music server', "Jellyfin, Plex, or Navidrome, Airsonic, Gonic, Ampache and other Subsonic-compatible servers, in Settings › Accounts: a Subsonic or Jellyfin server's address, your user and password; Plex with Sign in with Plex, on Plex's own page. Its songs, albums and playlists join your library and play in the app."],
+      ['Deezer', 'Paste a public playlist or album link: its songs come in and play from YouTube. No account.'],
+      ['SoundCloud', "Paste a song's link: it comes in and plays from YouTube. No account; SoundCloud shares a playlist's songs only with registered apps."],
+      ['Other apps', "Playlist files (M3U, XSPF, CSV) and iTunes' or MusicBee's library file: songs on your PC come as they are, the others play from YouTube."],
     ],
   },
   privacy: {
@@ -220,17 +231,6 @@ export const en: Copy = {
     intro: 'Nothing, until you connect a service or turn a feature on. No server, no account of ours.',
     head: ['What', 'Where it goes'],
     english: '',
-    services: 'Connecting services',
-    rows: [
-      ['YouTube Music', "Sign in with Google, on Google's own page. Several accounts."],
-      ['Spotify', "Add music › Connect Spotify or Spotify's own data export, or paste public playlist links."],
-      ['Apple Music', 'Catalog search and 30-second previews, and public playlist or album links, no account. For your own playlists: Add music › Connect Apple Music.'],
-      ['Deezer', 'Paste a public playlist or album link: its songs come in and play from YouTube. No account.'],
-      ['SoundCloud', "Paste a song's link: it comes in and plays from YouTube. No account; SoundCloud shares a playlist's songs only with registered apps."],
-      ['Your music server', "Jellyfin, Plex, or Navidrome, Airsonic, Gonic, Ampache and other Subsonic-compatible servers, in Settings › Accounts: a Subsonic or Jellyfin server's address, your user and password; Plex with Sign in with Plex, on Plex's own page. Its songs, albums and playlists join your library and play in the app."],
-      ['Your files', 'Add your music folders, or drop folders and songs from Explorer onto the window; changes in them show up as they happen.'],
-      ['Other apps', "Playlist files (M3U, XSPF, CSV) and iTunes' or MusicBee's library file: songs on your PC come as they are, the others play from YouTube."],
-    ],
   },
   start: {
     title: 'Get started',

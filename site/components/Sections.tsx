@@ -1,6 +1,6 @@
 'use client'
 
-import { AndroidLogo, AppleLogo, ArrowRight, Check, Devices, FolderSimple, HardDrives, Key, LinuxLogo, Lock, Plus, PuzzlePiece, Playlist, ShieldCheck, Sparkle, Translate, WindowsLogo } from '@phosphor-icons/react'
+import { AndroidLogo, AppleLogo, ArrowRight, Check, Devices, FolderSimple, HardDrives, Key, LinkSimple, LinuxLogo, Lock, Plus, PuzzlePiece, Playlist, ShieldCheck, Sparkle, Translate, WindowsLogo } from '@phosphor-icons/react'
 import { motion } from 'motion/react'
 import { siApplemusic, siGithub, siSpotify, siYoutubemusic } from 'simple-icons'
 import { Fragment, type ReactNode } from 'react'
@@ -144,26 +144,35 @@ export function Features() {
   )
 }
 
-/** One card per source, its mark on top: how each one plays. Rows in content.tsx's order, the last with the longest text and a wide card. */
+/** One card per source, its mark on top: how to bring it in, then how it plays (a pasted link's songs: said in the same line). In `connect`'s order, the server with the longest text and a wide card. */
 const SOURCE_MARKS: ReactNode[] = [
   <Brand key="y" path={siYoutubemusic.path} className="size-6" />,
   <Brand key="s" path={siSpotify.path} className="size-6" />,
   <Brand key="a" path={siApplemusic.path} className="size-6" />,
   <FolderSimple key="f" size={24} weight="duotone" />,
   <HardDrives key="h" size={24} weight="duotone" />,
+  <LinkSimple key="d" size={24} weight="duotone" />,
+  <LinkSimple key="c" size={24} weight="duotone" />,
+  <Playlist key="o" size={24} weight="duotone" />,
 ]
+const SERVER = 4
 
 export function Sources() {
   const c = useCopy()
   return (
     <motion.ul {...inView} variants={group} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6">
-      {c.playback.rows.map(([source, how], i) => (
-        <motion.li key={source} variants={item} className={`${card} flex flex-col gap-3 p-6 ${i === SOURCE_MARKS.length - 1 ? 'sm:col-span-2 lg:col-span-4' : 'lg:col-span-2'}`}>
-          <span className="text-ink">{SOURCE_MARKS[i]}</span>
-          <h3 className="font-bold">{source}</h3>
-          <p className="text-sm leading-relaxed text-ink-2">{how}</p>
-        </motion.li>
-      ))}
+      {c.playback.connect.map(([name, connect], i) => {
+        const [source, plays] = c.playback.rows[i] ?? [name]
+        return (
+          <motion.li key={name} variants={item} className={`${card} flex flex-col gap-3 p-6 ${i === SERVER ? 'sm:col-span-2 lg:col-span-4' : 'lg:col-span-2'}`}>
+            <h3 className="flex items-center gap-3 font-bold">
+              {SOURCE_MARKS[i]} {source}
+            </h3>
+            <p className="text-sm leading-relaxed text-ink-2">{connect}</p>
+            {plays && <p className="border-t border-line-soft pt-3 text-sm leading-relaxed text-ink-2">{plays}</p>}
+          </motion.li>
+        )
+      })}
     </motion.ul>
   )
 }
@@ -181,9 +190,8 @@ function Fold({ title, group: name, children }: { title: ReactNode; group?: stri
   )
 }
 
-/** The promise in three cards, the services you may connect, then every line of what leaves the PC, each one opening in place. */
+/** The promise in three cards, then every line of what leaves the PC, each one opening in place. */
 export function Privacy({ rows, english }: { rows: [string, string][]; english?: string }) {
-  const c = useCopy()
   const pillars = [Lock, Key, ShieldCheck]
   return (
     <>
@@ -199,17 +207,6 @@ export function Privacy({ rows, english }: { rows: [string, string][]; english?:
           )
         })}
       </motion.ul>
-      <Reveal className="mt-[clamp(40px,5vw,72px)]">
-        <h3 className="mb-5 text-xl font-bold">{c.privacy.services}</h3>
-        <ul className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
-          {c.privacy.rows.map(([service, how]) => (
-            <li key={service} className="border-t border-line pt-4">
-              <p className="font-semibold">{service}</p>
-              <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{how}</p>
-            </li>
-          ))}
-        </ul>
-      </Reveal>
       <Reveal className="mt-[clamp(40px,5vw,72px)]">
         {english && <p className="mb-5 text-sm text-ink-2">{english}</p>}
         <div className="grid grid-cols-1 gap-x-8 border-t border-line lg:grid-cols-2">
