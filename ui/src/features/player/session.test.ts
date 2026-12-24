@@ -29,7 +29,7 @@ describe('session', () => {
 
   it('round trip gives the same queue, position and volume, and what the user queued', () => {
     const s = JSON.parse(JSON.stringify(snapshot(player)))
-    expect(restore(s, lib)).toEqual({ volume: 0.4, queue: { list: lib, index: 2, order: [2, 3, 0, 1], added: [3], shuffle: true, repeat: 'all', positionMs: 61_235, via: 'youtube', paused: false } })
+    expect(restore(s, lib)).toEqual({ volume: 0.4, queue: { arranged: false, list: lib, index: 2, order: [2, 3, 0, 1], added: [3], shuffle: true, repeat: 'all', positionMs: 61_235, via: 'youtube', paused: false } })
     // Older sessions (no added) and junk: nothing queued.
     expect(restore({ ...s, added: undefined }, lib)?.queue?.added).toEqual([])
     expect(restore({ ...s, added: [3, -1, 9, 'x'] }, lib)?.queue?.added).toEqual([3])

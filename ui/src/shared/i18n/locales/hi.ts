@@ -1590,6 +1590,7 @@ const hi: Record<string, string> = {
   'End of song': 'गाने के अंत में',
   'End of this song': 'इस गाने के अंत में',
   'Turn off the sleep timer': 'स्लीप टाइमर बंद करें',
+  'Your queue was replaced': 'आपकी कतार बदल दी गई',
   'Save the queue as a playlist': 'कतार को प्लेलिस्ट के रूप में सेव करें',
   'Queue of {date}': '{date} की कतार',
   'Date added': 'जोड़ने की तारीख',

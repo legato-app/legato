@@ -76,6 +76,13 @@ export function queueRows(order: number[], index: number, playable: (i: number) 
   return order.flatMap((i, k) => (k === at || playable(i) ? [{ key: String(i), i, played: at >= 0 && k < at, current: k === at }] : []))
 }
 
+/** Songs still to come that the user queued (`mine`) or whose order they made (`arranged`): lost if another queue plays. */
+export function madeByHand(order: readonly number[], index: number, mine: readonly number[], arranged: boolean): boolean {
+  const ahead = order.slice(order.indexOf(index) + 1)
+  const own = new Set(mine)
+  return ahead.length > 0 && (arranged || ahead.some((i) => own.has(i)))
+}
+
 /** Up next as shown: played songs, then headers over Now playing, the user's run right after it, the rest. k = row in `rows`. */
 export type QueueItem = { head: 'now' | 'mine' | 'then' } | { k: number }
 export function queueItems(rows: QueueRow[], mine: readonly number[]): QueueItem[] {

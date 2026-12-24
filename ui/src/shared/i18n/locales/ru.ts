@@ -1590,6 +1590,7 @@ const ru: Record<string, string> = {
   'End of song': 'Конец песни',
   'End of this song': 'В конце этой песни',
   'Turn off the sleep timer': 'Выключить таймер сна',
+  'Your queue was replaced': 'Твоя очередь заменена',
   'Save the queue as a playlist': 'Сохранить очередь как плейлист',
   'Queue of {date}': 'Очередь от {date}',
   'Date added': 'Дата добавления',

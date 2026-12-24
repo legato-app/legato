@@ -1590,6 +1590,7 @@ const pt: Record<string, string> = {
   'End of song': 'Fim da música',
   'End of this song': 'No fim desta música',
   'Turn off the sleep timer': 'Desligar o timer para dormir',
+  'Your queue was replaced': 'Sua fila foi substituída',
   'Save the queue as a playlist': 'Salvar a fila como playlist',
   'Queue of {date}': 'Fila de {date}',
   'Date added': 'Data de adição',

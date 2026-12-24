@@ -19,6 +19,8 @@ Status on 2026-10-16. YouTube, local files and Apple Music previews: done and te
   picked song is looked up, the end of the song still playing starts nothing else.
 - A song's end counts once per play (`overId`): YouTube says it twice (`onStateChange`, `infoDelivery`). Played again by hand after
   its end, the next one counts. While a file is being measured before it starts, the video before it is no longer listened to.
+- A play replaces the queue. If songs still to come had been queued by hand, or the queue moved or trimmed by hand (`madeByHand`,
+  kept in the session as `added` and `arranged`), a toast's Undo gives it back: order, song and place (`offerQueueBack`, one level).
 - Engine status lags commands: the store ignores statuses until the engine reports one of the paths it was just given.
 - "Find full versions" (`find_versions`): for tracks that only preview (or don't play), one YouTube search each, within the daily
   budget of 100, cached for the session. Matching = ISRC, then title + artist + duration.

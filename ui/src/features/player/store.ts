@@ -8,7 +8,7 @@ import { endListen, onListenEnd, progress, session, SKIP_MS, startListen } from 
 import { albumGoesOn, demoGain, demoLength, fadeGain, NO_FADE, overlapDue, PICK_IN_S, type Fade } from './fade'
 import { sweetFade } from './sweet'
 import { endsOf } from './sweetData'
-import { fitsList, insertAt, keepQueued, moveAfter, moveInOrder, nextIndex, playOrder, queued, tooLong, type Repeat } from './queue'
+import { fitsList, insertAt, keepQueued, madeByHand, moveAfter, moveInOrder, nextIndex, playOrder, queued, tooLong, type Repeat } from './queue'
 import { moveToSlot } from '../../shared/order'
 import { offered } from '../../shared/liteCuts'
 import { keepParts, partIn, partOf, partRows } from './videoParts'
@@ -60,6 +60,8 @@ interface PlayerState {
   order: number[]
   /** List indexes the user queued (Play next, Add to queue, dropped into Up next): Up next shows them first. */
   added: number[]
+  /** The user moved or removed songs of this queue. */
+  arranged: boolean
   /** What the queue was started from (the page it was played on), for Up next's "Then from …". */
   from?: string
   /** What `from` is (its icon in Now Playing) and, for a playlist, its id (its own cover). */
@@ -143,7 +145,7 @@ interface PlayerState {
   /** Queue item `index` through `via` (default: best source). auto = previous one ended; from = start position, ms. */
   playAt: (index: number, via?: Via, opts?: { auto?: boolean; from?: number; hold?: boolean }) => Promise<void>
   /** Last session's queue, picked up where it stopped. */
-  resume: (s: { list: LibraryTrack[]; index: number; order: number[]; added?: number[]; shuffle: boolean; repeat: Repeat; positionMs: number; via?: Via; paused?: boolean; from?: string; fromKind?: FromKind; fromId?: number }) => void
+  resume: (s: { list: LibraryTrack[]; index: number; order: number[]; added?: number[]; arranged?: boolean; shuffle: boolean; repeat: Repeat; positionMs: number; via?: Via; paused?: boolean; from?: string; fromKind?: FromKind; fromId?: number }) => void
   /** Plays a song change on the current song: fade out, silence, fade in (curve editor's Try it). */
   previewFade: () => void
   /** Sends volume × fade to whatever plays. force = even if unchanged. */
@@ -763,6 +765,24 @@ function queueSource() {
   return playSource(fromKind, from, fromId)
 }
 
+/** Another queue is about to play: a toast gives this one back if songs still to come were queued or arranged by hand (`madeByHand`).
+ *  The last one replaced only: its toast takes the place of the one before. */
+function offerQueueBack() {
+  const { now, list, index, order, added, arranged, shuffle, repeat, positionMs, playing, from, fromKind, fromId, radio, dj } = usePlayer.getState()
+  if (!now?.trackId || !madeByHand(order, index, added, arranged)) return
+  const chosen = [...picks]
+  const why = usePickWhy.getState()
+  const back = () => {
+    if (held) return held()
+    markPicks([])
+    markPicks(chosen)
+    usePickWhy.setState(why, true)
+    usePlayer.getState().resume({ list, index, order, added, arranged, shuffle, repeat, positionMs, via: now.via, paused: !playing, from, fromKind, fromId })
+    usePlayer.setState({ radio, dj })
+  }
+  useStore.getState().notify(tr('Your queue was replaced'), { kind: 'info', action: { label: tr('Undo'), run: back } })
+}
+
 /** The page a queue is played from, for Up next's "Then from …" and Now Playing's "From …". */
 function contextName() {
   const { view, playlists } = useStore.getState()
@@ -779,6 +799,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   index: 0,
   order: [],
   added: [],
+  arranged: false,
   radio: false,
   shuffle: false,
   repeat: 'off',
@@ -810,8 +831,9 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (held) return held()
     const i = list.findIndex((t, j) => j >= index && canPlay(t))
     if (i < 0) return
+    offerQueueBack()
     markPicks([])
-    set({ list, order: shuffleOrder(get(), list, i, get().shuffle), added: [], ...contextName(), radio: false, dj: undefined })
+    set({ list, order: shuffleOrder(get(), list, i, get().shuffle), added: [], arranged: false, ...contextName(), radio: false, dj: undefined })
     void get().playAt(i, i === index ? via : undefined)
   },
 
@@ -827,15 +849,15 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   dequeue(gone) {
     const { order, index } = get()
     const out = new Set(typeof gone === 'number' ? [gone] : gone)
-    set({ order: order.filter((i) => i === index || !out.has(i)) })
+    set({ order: order.filter((i) => i === index || !out.has(i)), arranged: true })
   },
 
   move(i, j) {
-    set({ order: moveInOrder(get().order, i, j) })
+    set({ order: moveInOrder(get().order, i, j), arranged: true })
   },
 
   moveTo(i, at) {
-    set({ order: moveToSlot(get().order, i, at) })
+    set({ order: moveToSlot(get().order, i, at), arranged: true })
   },
 
   enqueueAt(tracks, at) {
@@ -865,10 +887,10 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     set({ repeat })
   },
 
-  resume({ list, index, order, added = [], shuffle, repeat, positionMs, via, paused = false, from, fromKind, fromId }) {
+  resume({ list, index, order, added = [], arranged = false, shuffle, repeat, positionMs, via, paused = false, from, fromKind, fromId }) {
     const valid = fitsList(order, index, list.length)
     // Queued songs come back with their order (session.ts); a rebuilt order makes them part of the list again.
-    set({ list, shuffle, repeat, order: valid ? order : shuffleOrder(get(), list, index, shuffle), added: valid ? added : [], from, fromKind, fromId })
+    set({ list, shuffle, repeat, order: valid ? order : shuffleOrder(get(), list, index, shuffle), added: valid ? added : [], arranged: valid && arranged, from, fromKind, fromId })
     void get().playAt(index, via, { from: positionMs, hold: paused })
   },
 
@@ -983,6 +1005,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   playFiles(paths) {
+    offerQueueBack()
     seq++
     run = []
     closeWatch()

@@ -1547,6 +1547,7 @@ const ar: Record<string, string> = {
   'End of song': 'نهاية الأغنية',
   'End of this song': 'نهاية هذه الأغنية',
   'Turn off the sleep timer': 'إيقاف مؤقّت النوم',
+  'Your queue was replaced': 'تم استبدال قائمتك',
   'Save the queue as a playlist': 'حفظ القائمة كقائمة تشغيل',
   'Queue of {date}': 'قائمة {date}',
   'Date added': 'تاريخ الإضافة',

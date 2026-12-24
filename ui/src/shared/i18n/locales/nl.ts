@@ -1590,6 +1590,7 @@ const nl: Record<string, string> = {
   'End of song': 'Einde van nummer',
   'End of this song': 'Aan het einde van dit nummer',
   'Turn off the sleep timer': 'Slaaptimer uitzetten',
+  'Your queue was replaced': 'Je wachtrij is vervangen',
   'Save the queue as a playlist': 'Wachtrij opslaan als playlist',
   'Queue of {date}': 'Wachtrij van {date}',
   'Date added': 'Datum toegevoegd',
