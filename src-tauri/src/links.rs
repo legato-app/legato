@@ -5,14 +5,14 @@
 
 use crate::spotify_web::{SpotifyLibraryImport, SpotifyProgress, SpotifySong};
 use crate::versions::REFUSED;
-use crate::{AppState, CmdResult, err, hosts, youtube_version};
+use crate::{AppState, CmdResult, err, hosts, library_rows, youtube_version};
 use music_connectors::{deezer, itunes, linklist::LinkList, song_page, soundcloud, spotify_embed};
 use music_core::library::PlaylistEdit;
 use music_core::matching::{merge_tracks, same_track};
 use music_core::model::{Source, Track};
 use music_core::searchpace::{Line, Pace};
 use serde::Serialize;
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -380,8 +380,7 @@ pub async fn not_found_search(app: tauri::AppHandle, state: State<'_, AppState>)
     let _running = begin()?;
     let tracks: Vec<Track> = {
         let lib = state.lib();
-        let ids: BTreeSet<i64> = lib.not_found().map_err(err)?.into_iter().collect();
-        lib.tracks().map_err(err)?.into_iter().filter(|t| ids.contains(&t.id)).map(|t| t.track).collect()
+        library_rows(&lib, &lib.not_found().map_err(err)?)?.into_iter().map(|t| t.track).collect()
     };
     let to_search = tracks.len();
     let step = |step: Searched| {

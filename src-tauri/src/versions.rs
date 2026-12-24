@@ -57,6 +57,11 @@ pub async fn youtube_version(state: &AppState, track: &Track) -> Option<Answer> 
     Some(Answer { song: track.clone(), seen, doubt: Vec::new() })
 }
 
+/// These songs' rows, in this order, the ones gone left out: the whole library isn't read for a few of them.
+pub fn library_rows(lib: &Library, ids: &[i64]) -> CmdResult<Vec<LibraryTrack>> {
+    ids.iter().filter_map(|id| lib.track(*id).transpose()).collect::<Result<_, _>>().map_err(err)
+}
+
 /// A title or an artist from the UI, bounded.
 fn short_text(text: &str) -> bool {
     text.chars().count() <= 300
@@ -166,9 +171,8 @@ pub const FIND_MAX: usize = 150;
 #[tauri::command]
 pub async fn find_versions(state: State<'_, AppState>, ids: Vec<i64>) -> CmdResult<FindReport> {
     let todo: Vec<Track> = {
-        let lib = state.lib();
-        let tracks = lib.tracks().map_err(err)?;
-        tracks.into_iter().filter(|t| ids.contains(&t.id) && !t.track.ids.contains_key(&Source::Youtube) && !t.track.ids.contains_key(&Source::Local)).map(|t| t.track).take(FIND_MAX).collect()
+        let songs = library_rows(&state.lib(), &ids)?;
+        songs.into_iter().filter(|t| !t.track.ids.contains_key(&Source::Youtube) && !t.track.ids.contains_key(&Source::Local)).map(|t| t.track).take(FIND_MAX).collect()
     };
     let mut found = 0;
     for t in &todo {

@@ -188,8 +188,7 @@ pub async fn add_to_youtube(state: State<'_, AppState>, id: i64, track_ids: Vec<
         if p.source != Source::Youtube || p.custom {
             return Err("Not a YouTube Music playlist".into());
         }
-        let tracks = lib.tracks().map_err(err)?;
-        let videos: Vec<(i64, String)> = track_ids.iter().filter_map(|t| tracks.iter().find(|x| x.id == *t).and_then(|x| x.track.ids.get(&Source::Youtube).map(|v| (*t, v.clone())))).collect();
+        let videos: Vec<(i64, String)> = library_rows(&lib, &track_ids)?.into_iter().filter_map(|mut song| Some((song.id, song.track.ids.remove(&Source::Youtube)?))).collect();
         let there: HashSet<String> = lib.playlist_tracks(id).map_err(err)?.into_iter().filter_map(|t| t.track.ids.get(&Source::Youtube).cloned()).collect();
         (p, videos, there)
     };

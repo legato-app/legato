@@ -155,7 +155,7 @@ use library_cmd::{folders, loose_files, rescan};
 use library_edits::AddReport;
 use listening::unix_now;
 use sources::SourceStatus;
-use versions::{playable_hit, youtube_version};
+use versions::{library_rows, playable_hit, youtube_version};
 use sharing::NearbyState;
 use ytm_accounts::{NOT_SENT, ytm_key};
 use spotify_web::{SpotifyLibraryImport, SpotifyProgress, SpotifySong};
