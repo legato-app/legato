@@ -2132,7 +2132,7 @@ const it: Record<string, string> = {
   'Code expired: start again': 'Codice scaduto: ricomincia',
   'The other device stopped answering: check that Legato is still open there, then try again': 'L’altro dispositivo non risponde più: controlla che Legato sia ancora aperto lì, poi riprova',
   'The other device can’t be reached: check that both are on the same network and that no firewall blocks Legato': 'L’altro dispositivo non è raggiungibile: controlla che siano entrambi sulla stessa rete e che nessun firewall blocchi Legato',
-  'Not on the same network: both devices need one Wi-Fi or a cable (no VPN, no mobile data)': 'Non sulla stessa rete: i due dispositivi devono condividere una rete Wi-Fi o un cavo (niente VPN né dati mobili)',
+  'Not on the same network: both devices need one Wi-Fi or a cable (no VPN, no mobile data)': 'Non sono sulla stessa rete: i due dispositivi devono usare la stessa rete Wi-Fi o un cavo (niente VPN né dati mobili)',
   'Legato can’t use the local network: check your connection, then try again': 'Legato non può usare la rete locale: controlla la connessione, poi riprova',
   'Only the first profile pairs with other devices for now': 'Per ora solo il primo profilo si abbina ad altri dispositivi',
   'The two devices use different profiles: nothing was synced': 'I due dispositivi usano profili diversi: non è stato sincronizzato nulla',

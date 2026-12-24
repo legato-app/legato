@@ -2075,7 +2075,7 @@ const he: Record<string, string> = {
   'The other device can’t be reached: check that both are on the same network and that no firewall blocks Legato': 'אי אפשר להגיע למכשיר השני: בדקו ששניהם באותה רשת ושאין חומת אש שחוסמת את Legato',
   'Not on the same network: both devices need one Wi-Fi or a cable (no VPN, no mobile data)': 'לא באותה רשת: שני המכשירים צריכים Wi-Fi משותף או כבל (בלי VPN ובלי נתונים סלולריים)',
   'Legato can’t use the local network: check your connection, then try again': 'Legato לא יכול להשתמש ברשת המקומית: בדקו את החיבור, ואז נסו שוב',
-  'Only the first profile pairs with other devices for now': 'בינתיים רק הפרופיל הראשון מותאם למכשירים אחרים',
+  'Only the first profile pairs with other devices for now': 'בינתיים אפשר להתאים מכשירים אחרים רק לפרופיל הראשון',
   'The two devices use different profiles: nothing was synced': 'שני המכשירים משתמשים בפרופילים שונים: שום דבר לא סונכרן',
   'This device is no longer paired with that one: pair them again': 'המכשיר הזה כבר לא מותאם למכשיר ההוא: התאימו אותם שוב',
   'The other device runs a newer Legato: update this one': 'במכשיר השני יש גרסה חדשה יותר של Legato: עדכנו את המכשיר הזה',

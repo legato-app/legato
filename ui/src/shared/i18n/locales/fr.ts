@@ -2132,7 +2132,7 @@ const fr: Record<string, string> = {
   'Code expired: start again': 'Code expiré : recommencez',
   'The other device stopped answering: check that Legato is still open there, then try again': 'L’autre appareil ne répond plus : vérifiez que Legato y est toujours ouvert, puis réessayez',
   'The other device can’t be reached: check that both are on the same network and that no firewall blocks Legato': 'L’autre appareil est injoignable : vérifiez que les deux sont sur le même réseau et qu’aucun pare-feu ne bloque Legato',
-  'Not on the same network: both devices need one Wi-Fi or a cable (no VPN, no mobile data)': 'Pas sur le même réseau : les deux appareils doivent partager un Wi-Fi ou un câble (ni VPN, ni données mobiles)',
+  'Not on the same network: both devices need one Wi-Fi or a cable (no VPN, no mobile data)': 'Pas sur le même réseau : les deux appareils doivent être sur le même Wi-Fi ou reliés par câble (sans VPN ni données mobiles)',
   'Legato can’t use the local network: check your connection, then try again': 'Legato ne peut pas utiliser le réseau local : vérifiez votre connexion, puis réessayez',
   'Only the first profile pairs with other devices for now': 'Seul le premier profil s’appaire avec d’autres appareils pour l’instant',
   'The two devices use different profiles: nothing was synced': 'Les deux appareils utilisent des profils différents : rien n’a été synchronisé',

@@ -2128,7 +2128,7 @@ const pt: Record<string, string> = {
   'Not a Legato pairing code': 'Não é um código de emparelhamento do Legato',
   'No device is showing a code on this network. Is the other one on the same Wi-Fi, with its code still open?': 'Nenhum dispositivo está mostrando um código nesta rede. O outro está no mesmo Wi-Fi e ainda mostra o código?',
   'The other device isn’t showing a code any more: open a new one there': 'O outro dispositivo não está mais mostrando um código: mostre um novo nele',
-  'Too many wrong codes: start again': 'Muitos códigos errados: comece de novo',
+  'Too many wrong codes: start again': 'Códigos errados demais: comece de novo',
   'Code expired: start again': 'Código expirado: comece de novo',
   'The other device stopped answering: check that Legato is still open there, then try again': 'O outro dispositivo parou de responder: verifique se o Legato ainda está aberto nele e tente de novo',
   'The other device can’t be reached: check that both are on the same network and that no firewall blocks Legato': 'Não foi possível alcançar o outro dispositivo: verifique se os dois estão na mesma rede e se nenhum firewall bloqueia o Legato',
