@@ -41,6 +41,7 @@ import { discordText, takeLink } from '../library/discordDrop'
 import { onWindowDragOver, onWindowDrop } from '../library/windowDrop'
 import { pickUp, usePickup } from '../syncmode/pickup'
 import { usePip } from './pipMode'
+import { pollStatus } from './pollStatus'
 
 export const clock = (ms: number | null) => formatDuration(ms) || '0:00'
 export const fileFormat = (path?: string) => path?.split('.').pop()?.toUpperCase()
@@ -408,8 +409,7 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
   // shortcut: polls engine at 4 Hz. Switch to Tauri events if it shows in profiles.
   useEffect(() => {
     if (!local) return
-    const id = setInterval(() => api.playerStatus().then(onLocal), 250)
-    return () => clearInterval(id)
+    return pollStatus(api.playerStatus, onLocal)
   }, [local, onLocal])
 
   const centerParts = arrangeParts(choice, PART_GROUPS.playerBar[1])
