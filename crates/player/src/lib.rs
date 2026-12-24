@@ -37,6 +37,8 @@ use std::time::{Duration, Instant};
 /// setting moved; later it waits for the next play: no level change mid-song nobody asked for.
 const LEVEL_EARLY_MS: u64 = 3_000;
 const LEVEL_MOVED: Duration = Duration::from_secs(5);
+/// A song without an output looks for one this often.
+const OUTPUT_RETRY: Duration = Duration::from_secs(1);
 /// A seek is answered within a block of sound; a server's bytes that take longer are not waited for.
 const SEEK_WAIT: Duration = Duration::from_millis(500);
 
@@ -116,6 +118,8 @@ impl Player {
                 // Timeout = tick: detect track ends, preload next; sooner while a song is being opened, to start it at once.
                 match rx.recv_timeout(Duration::from_millis(if e.opening.is_some() { 10 } else { 100 })) {
                     Ok(cmd) => {
+                        // Before the command: a seek waits for an answer that a dead stream never gives.
+                        e.follow_output();
                         if let Err(err) = e.handle(cmd) {
                             e.error = Some(format!("{err:#}"));
                         }
@@ -188,6 +192,10 @@ struct Loaded {
 struct Engine {
     /// Opened on first play: no audio device needed until then.
     device: Option<Output>,
+    /// The output left and the current song waits for another, paused (true) or not: its place is `seek_to`.
+    stranded: Option<bool>,
+    /// When an output was last looked for by this thread itself.
+    output_tried: Option<Instant>,
     /// The output device the user picked (None: the system's default).
     device_name: Option<String>,
     /// Shared with a seek under way.
@@ -257,15 +265,17 @@ impl Engine {
                 self.relevel();
             }
             Command::Toggle => {
-                if let Some(p) = &self.player {
+                if let Some(paused) = &mut self.stranded {
+                    *paused = !*paused;
+                } else if let Some(p) = &self.player {
                     if p.is_paused() { p.play() } else { p.pause() }
                 }
             }
             Command::Seek { ms } => {
                 if !self.loaded.is_empty() {
                     self.seek(ms)?;
-                } else if self.player.is_some() && self.queue.current().is_some() {
-                    // Still being opened: it starts there.
+                } else if self.queue.current().is_some() {
+                    // Still being opened, or no output yet: it starts there.
                     self.seek_to = Some(ms);
                 }
             }
@@ -300,21 +310,8 @@ impl Engine {
                 return self.handle(Command::Reopen);
             }
             Command::Reopen => {
-                let Some(old) = self.device.take() else { return Ok(()) };
-                // Nothing playing (stopped, queue over): the next play opens the new default.
-                if self.player.is_none() || self.queue.current().is_none() {
-                    return Ok(());
-                }
-                let at = self.position_ms();
-                let paused = self.player.as_ref().is_some_and(|p| p.is_paused());
-                // Old player and stream gone first: one stream at a time.
-                self.player = None;
-                let null = matches!(old, Output::Null(_));
-                drop(old);
-                self.device = Some(if null { Output::Null(output::Null::open()) } else { Output::open(self.device_name.as_deref())? });
-                // Same file again: nothing counts as loaded in the new player.
-                self.queue.jump(0);
-                self.start(Some(at).filter(|ms| *ms > 0), paused)?;
+                self.strand();
+                self.find_output()?;
             }
             Command::Stop => {
                 self.control.quiet();
@@ -324,6 +321,7 @@ impl Engine {
                 self.loaded.clear();
                 self.opening = None;
                 self.seek_to = None;
+                self.stranded = None;
             }
         }
         Ok(())
@@ -355,6 +353,43 @@ impl Engine {
         if self.loaded.is_empty() { self.seek_to.unwrap_or(0) } else { self.control.position_ms() }
     }
 
+    /// The output goes (its player and stream first: one stream at a time). What was playing keeps its place, paused or
+    /// not; nothing playing (stopped, queue over): the next play opens an output.
+    fn strand(&mut self) {
+        if let (Some(p), Some(_)) = (&self.player, self.queue.current()) {
+            self.stranded = Some(p.is_paused());
+            self.seek_to = Some(self.position_ms()).filter(|ms| *ms > 0);
+            self.player = None;
+            self.loaded.clear();
+            self.opening = None;
+            // Same song again: nothing counts as loaded in the new player.
+            self.queue.jump(0);
+        }
+        self.device = None;
+    }
+
+    /// The song left without an output goes on in the one there is now. None: it waits, its place kept.
+    fn find_output(&mut self) -> Result<()> {
+        self.stranded.map_or(Ok(()), |paused| self.start(self.seek_to, paused))
+    }
+
+    /// The stream says its device is gone (`Output::lost`): what plays moves as for `Reopen`. No output to be had: said
+    /// once, then looked for again while the song is not paused.
+    fn follow_output(&mut self) {
+        let lost = self.device.as_ref().is_some_and(Output::lost);
+        if lost {
+            self.strand();
+        }
+        if self.stranded == Some(false) && self.output_tried.is_none_or(|at| at.elapsed() >= OUTPUT_RETRY) {
+            self.output_tried = Some(Instant::now());
+            if let Err(e) = self.find_output()
+                && lost
+            {
+                self.error = Some(format!("{e:#}"));
+            }
+        }
+    }
+
     fn restart(&mut self) -> Result<()> {
         self.start(None, false)
     }
@@ -368,6 +403,7 @@ impl Engine {
         if self.device.is_none() {
             self.device = Some(Output::open(self.device_name.as_deref())?);
         }
+        self.stranded = None;
         let p = rodio::Player::connect_new(self.device.as_ref().unwrap().mixer());
         p.set_volume(self.volume);
         if paused {
@@ -470,6 +506,7 @@ impl Engine {
     }
 
     fn tick(&mut self) {
+        self.follow_output();
         let Some(p) = &self.player else { return };
         let done = self.queue.sync(p.len());
         for song in &self.loaded {
@@ -486,12 +523,12 @@ impl Engine {
     }
 
     fn status(&self) -> Status {
-        let path = self.player.as_ref().and(self.queue.current().cloned());
+        let path = self.queue.current().filter(|_| self.player.is_some() || self.stranded.is_some()).cloned();
         Status {
             // Song time from the live chain: rodio counts samples played, wrong once the speed changes.
             position_ms: self.position_ms(),
             duration_ms: self.loaded.front().and_then(|song| song.duration_ms),
-            paused: self.player.as_ref().is_none_or(|p| p.is_paused()),
+            paused: self.stranded.unwrap_or_else(|| self.player.as_ref().is_none_or(|p| p.is_paused())),
             upcoming: if path.is_some() { self.queue.upcoming().iter().take(50).cloned().collect() } else { Vec::new() },
             ended: self.player.is_some() && path.is_none(),
             trim_end_ms: path.as_ref().filter(|_| self.skip_silence).and_then(|p| self.trims.get(p)).and_then(|t| t.end_ms),
@@ -1100,5 +1137,56 @@ mod tests {
         player.send(Command::Play { paths: vec![song("bad"), song("a")], start: 0 });
         assert!(soon(&player, |s| s.error.is_some()).error.unwrap().starts_with("Your music server failed"));
         soon(&player, |s| s.path == Some(song("a")) && s.position_ms > 0);
+    }
+
+    #[test]
+    fn an_output_that_dies_under_a_song_is_opened_again_where_it_was() {
+        let path = wav("dies", 0, 8, 0);
+        let mut e = Engine { volume: 1.0, ..Default::default() };
+        e.handle(Command::Play { paths: vec![path.clone()], start: 0 }).unwrap();
+        e.handle(Command::Seek { ms: 3_000 }).unwrap();
+        unplug(&e);
+        let at = e.status().position_ms;
+        assert!(at >= 3_000);
+        let status = reach(&mut e, |s| s.position_ms > at + 200);
+        assert!(status.path.as_ref() == Some(&path) && status.position_ms < at + 2_000, "{status:?}");
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn a_song_without_an_output_keeps_its_place_until_one_is_back() {
+        let path = wav("stranded", 0, 8, 0);
+        let mut e = Engine { volume: 1.0, ..Default::default() };
+        e.handle(Command::Play { paths: vec![path.clone()], start: 0 }).unwrap();
+        e.handle(Command::Seek { ms: 3_000 }).unwrap();
+        e.device_name = Some(output::tests::NO_OUTPUT.into());
+        unplug(&e);
+        e.tick();
+        // Said once; the song stays, where it was.
+        assert_eq!(e.error.take().as_deref(), Some("no output device"));
+        e.output_tried = None;
+        e.tick();
+        assert!(e.error.is_none());
+        let status = e.status();
+        assert!(status.path.as_ref() == Some(&path) && !status.paused && !status.ended && (3_000..5_000).contains(&status.position_ms), "{status:?}");
+        // The controls still answer.
+        e.handle(Command::Seek { ms: 5_000 }).unwrap();
+        e.handle(Command::Toggle).unwrap();
+        assert!(e.status().paused && e.status().position_ms == 5_000);
+        // An output is back: paused, nothing opens until the press on play.
+        e.device_name = None;
+        e.output_tried = None;
+        e.tick();
+        assert!(e.device.is_none());
+        e.handle(Command::Toggle).unwrap();
+        let status = reach(&mut e, |s| s.position_ms > 5_100);
+        assert!(!status.paused && status.position_ms < 7_000, "{status:?}");
+        let _ = std::fs::remove_file(path);
+    }
+
+    /// The device goes away: its thread takes no more sound.
+    fn unplug(e: &Engine) {
+        let Some(Output::Null(null)) = &e.device else { panic!("the silent output") };
+        null.unplug();
     }
 }
