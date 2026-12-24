@@ -2,6 +2,7 @@ import { ArrowClockwise, QrCode, UsersThree } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { useSettings } from '../../app/settings'
 import { api, type RoomHeard, type RoomReaction, type RoomStatus } from '../../shared/api'
+import { explain } from '../../shared/errors'
 import { tr, trn } from '../../shared/i18n/i18n'
 import { isLocalNetworkRefused } from '../../shared/localNetwork'
 import { phoneApp } from '../../shared/platform'
@@ -12,7 +13,7 @@ import { qrPath } from '../share/qr'
 import { scanWebcam } from '../share/webcam'
 import { closeRoom, REACTIONS, ROOM_LINK, useRoom } from './room'
 import { RoomFloats } from './RoomPill'
-import { catchUp, endRoom, joinRoom, leaveRoom, openRoomToInternet, react, roomError, startRoom } from './rooms'
+import { catchUp, endRoom, joinRoom, leaveRoom, openRoomToInternet, react, startRoom } from './rooms'
 import { copyText } from '../../app/copyText'
 import { FIELD } from '../../shared/ui/Field'
 
@@ -220,7 +221,7 @@ function Off() {
       if (text?.startsWith(ROOM_LINK)) await join(text)
       else if (text) setError(tr('Not a Legato room code'))
     } catch (e) {
-      setError(roomError(e))
+      setError(explain(e).text)
     }
   }
   return (
