@@ -669,23 +669,11 @@ impl Library {
         Ok(())
     }
 
-    /// Takes another PC's snapshot in: newest change wins per item, deletions spread.
-    /// A backup added to this library (Settings › General › Add from a backup): what it holds that this one doesn't comes
-    /// in as another PC's would (Sync Mode's merge), nothing here goes, and a list both hold stays as it is here, the
-    /// songs added to it joining. What this PC removed stays removed, and made-up mixes stay out. `settings`: its
-    /// interface settings replace these (this PC's own excepted), stamped `now` so they travel. The backup is only read:
-    /// an older one is brought up to date in a copy.
-    pub fn merge_backup(&self, from: &std::path::Path, settings: bool, now: i64) -> Result<Merged> {
-        let source = open_backup(from)?;
-        let folder = self.backup_work_folder(now);
-        std::fs::create_dir_all(&folder)?;
-        let taken = (|| -> Result<Snapshot> {
-            let copy = folder.join("library.db");
-            copy_to(&source, &copy)?;
-            Library::open(&copy)?.snapshot("backup", "backup", Accounts::default(), None)
-        })();
-        let _ = std::fs::remove_dir_all(&folder);
-        let mut added = taken?;
+    /// A backup (`read_backup`) added to this library (Settings › General › Add from a backup): what it holds that this
+    /// one doesn't comes in as another PC's would (Sync Mode's merge), nothing here goes, and a list both hold stays as it
+    /// is here, the songs added to it joining. What this PC removed stays removed, and made-up mixes stay out. `settings`:
+    /// its interface settings replace these (this PC's own excepted), stamped `now` so they travel.
+    pub fn merge_backup(&self, mut added: Snapshot, settings: bool, now: i64) -> Result<Merged> {
         // Its removals and the song it was playing stay in it.
         added.gone.clear();
         added.removed.clear();
@@ -704,13 +692,7 @@ impl Library {
         self.merge(&added)
     }
 
-    /// Where `merge_backup` brings its copy up to date: beside the library, the folder every system lets the app write
-    /// in (Android refuses the system's temporary one). A library held in memory has no such folder.
-    fn backup_work_folder(&self, now: i64) -> std::path::PathBuf {
-        let beside = self.db.path().filter(|path| !path.is_empty()).and_then(|path| std::path::Path::new(path).parent());
-        beside.map_or_else(std::env::temp_dir, std::path::Path::to_path_buf).join(format!("legato-add-backup-{}-{now}", std::process::id()))
-    }
-
+    /// Takes another PC's snapshot in: newest change wins per item, deletions spread.
     pub fn merge(&self, s: &Snapshot) -> Result<Merged> {
         ensure!(s.format == FORMAT, "Sync file from a newer version of the app: update this PC");
         self.tx(|| self.merge_in(s))
@@ -1010,6 +992,22 @@ impl Library {
         }
         Ok(true)
     }
+}
+
+/// What the backup at `from` holds, for `Library::merge_backup`: apart, since a big one takes a while to copy and bring up
+/// to date, and the open library (at `library`) needs no lock for it. The backup is only read, an older one brought up to
+/// date in a copy: beside the library, the folder every system lets the app write in (Android refuses the temporary one).
+pub fn read_backup(from: &Path, library: &Path, now: i64) -> Result<Snapshot> {
+    let source = open_backup(from)?;
+    let folder = library.with_file_name(format!("legato-add-backup-{}-{now}", std::process::id()));
+    std::fs::create_dir_all(&folder)?;
+    let taken = (|| {
+        let copy = folder.join("library.db");
+        copy_to(&source, &copy)?;
+        Library::open(&copy)?.snapshot("backup", "backup", Accounts::default(), None)
+    })();
+    let _ = std::fs::remove_dir_all(&folder);
+    taken
 }
 
 /// Snapshot → file bytes: gzip'd JSON, sealed when a key is given.
@@ -2439,7 +2437,8 @@ mod tests {
         library.db.execute("UPDATE playlists SET updated = 1", [])?;
         library.save_ui_settings(&serde_json::json!({ "theme": "light", "customThemes": [], "zoom": 100 }), 20)?;
 
-        let merged = library.merge_backup(&file, false, 1_000)?;
+        let add = |settings, now| library.merge_backup(read_backup(&file, &dir.join("library.db"), now)?, settings, now);
+        let merged = add(false, 1_000)?;
         assert_eq!((merged.plays, merged.settings, merged.deleted, merged.removed), (2, 0, 0, 0));
         assert_eq!(names(&library), ["Only in the backup", "Shared, renamed here"]);
         let titles: Vec<String> = library.tracks()?.into_iter().map(|row| row.track.title).collect();
@@ -2449,24 +2448,21 @@ mod tests {
         assert_eq!(library.setting("ui")?.unwrap()["theme"], "light");
 
         // With its settings: its themes back, this PC's own kept, stamped now so they travel.
-        let merged = library.merge_backup(&file, true, 2_000)?;
+        let merged = add(true, 2_000)?;
         // The theme and the themes change; the zoom is this PC's own.
         assert_eq!((merged.plays, merged.settings, merged.deleted), (0, 2, 0));
         let ui = library.setting("ui")?.unwrap();
         assert_eq!((ui["theme"].as_str(), ui["customThemes"][0]["id"].as_str(), ui["zoom"].as_i64()), (Some("custom-night"), Some("custom-night"), Some(100)));
         assert_eq!(snap(&library).settings["ui.theme"].at, 2_000);
         // Again: nothing changes, and nothing is said to; the newer time is still taken.
-        assert_eq!(library.merge_backup(&file, true, 2_500)?.settings, 0);
+        assert_eq!(add(true, 2_500)?.settings, 0);
         assert_eq!(snap(&library).settings["ui.theme"].at, 2_500);
         assert_eq!(std::fs::read(&file)?, before);
 
         std::fs::write(dir.join("not.legato"), "hello")?;
-        assert!(library.merge_backup(&dir.join("not.legato"), false, 3_000).is_err());
-        // The copy is made beside the library (a phone refuses the temporary folder), and leaves with the merge.
-        let work = library.backup_work_folder(4_000);
-        assert_eq!(std::fs::canonicalize(work.parent().unwrap())?, std::fs::canonicalize(&dir)?);
+        assert!(read_backup(&dir.join("not.legato"), &dir.join("library.db"), 3_000).is_err());
+        // The copy made beside the library left once read.
         assert!(std::fs::read_dir(&dir)?.all(|entry| !entry.unwrap().file_name().to_string_lossy().starts_with("legato-add-backup")));
-        assert_eq!(Library::in_memory()?.backup_work_folder(4_000).parent().map(std::path::Path::to_path_buf), Some(std::env::temp_dir().components().collect()));
         drop(library);
         std::fs::remove_dir_all(&dir)?;
         Ok(())
