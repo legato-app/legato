@@ -42,6 +42,8 @@ const LEVEL_MOVED: Duration = Duration::from_secs(5);
 const OUTPUT_RETRY: Duration = Duration::from_secs(1);
 /// A seek is answered within a block of sound; a server's bytes that take longer are not waited for.
 const SEEK_WAIT: Duration = Duration::from_millis(500);
+/// Server songs being opened at once, given up ones included: skips on a server that stalls don't pile up requests.
+const OPENINGS: usize = 8;
 
 #[derive(Debug, Deserialize, ts_rs::TS)]
 #[serde(tag = "type", rename_all = "camelCase")]
@@ -219,6 +221,8 @@ struct Engine {
     loaded: VecDeque<Loaded>,
     /// The server song being opened on a thread of its own: always the one the queue wants next. Dropped = given up.
     opening: Option<Receiver<Result<Opened>>>,
+    /// Held by each thread that opens a song, given up or not: counts them (`OPENINGS`).
+    openings: Arc<()>,
     /// Where the current song starts once it is open (a seek asked meanwhile, a new output); None: at its music.
     seek_to: Option<u64>,
     volume: f32,
@@ -461,7 +465,10 @@ impl Engine {
                 },
                 (None, Some((label, bytes))) if *label == path => contained(|| Ok(Opened { source: Box::new(Decoder::try_from(Cursor::new(bytes.clone()))?), failed: Failed::default(), stream: None })),
                 _ if http::is_remote(&path) => {
-                    self.opening = Some(open_aside(self.remote.clone(), path));
+                    // Too many still waiting for a server: a later round, once one has given up.
+                    if Arc::strong_count(&self.openings) <= OPENINGS {
+                        self.opening = Some(open_aside(self.remote.clone(), path, self.openings.clone()));
+                    }
                     return;
                 }
                 _ => contained(|| Ok(Opened { source: Box::new(Decoder::try_from(File::open(&path)?)?), failed: Failed::default(), stream: None })),
@@ -566,11 +573,12 @@ impl Engine {
 
 /// Opens a server song on a thread of its own: the server may take long to answer. Once the receiver is dropped, a late
 /// answer reaches nobody and its stream closes.
-fn open_aside(remote: Option<http::Remote>, path: PathBuf) -> Receiver<Result<Opened>> {
+fn open_aside(remote: Option<http::Remote>, path: PathBuf, counted: Arc<()>) -> Receiver<Result<Opened>> {
     let (tx, rx) = mpsc::channel();
     // No thread to be had: the sender is dropped, the song fails.
     let _ = std::thread::Builder::new().name("song-open".into()).spawn(move || {
         let _ = tx.send(open_remote(remote, &path));
+        drop(counted);
     });
     rx
 }
@@ -1032,6 +1040,23 @@ mod tests {
         // Another song asked wins there too, and is heard: the sound thread doesn't wait for the old one's bytes.
         player.send(Command::Play { paths: vec![song("b")], start: 0 });
         soon(&player, |s| s.path == Some(song("b")) && !s.paused && s.position_ms > 0);
+    }
+
+    #[test]
+    fn skips_on_a_stalled_server_dont_pile_up_requests() {
+        let server = slow("skips", 1, |_, _| 20_000);
+        let mut e = Engine { volume: 1.0, ..Default::default() };
+        e.handle(Command::Remote { fetch: http::Remote(server.clone()) }).unwrap();
+        e.handle(Command::Play { paths: (0..40).map(|i| song(&i.to_string())).collect(), start: 0 }).unwrap();
+        for _ in 0..30 {
+            e.handle(Command::Next).unwrap();
+        }
+        assert_eq!(Arc::strong_count(&e.openings) - 1, OPENINGS);
+        // The one asked for last waits for its turn, and gets it.
+        assert_eq!(e.status().path, Some(song("30")));
+        e.openings = Arc::default();
+        e.tick();
+        assert!(e.opening.is_some());
     }
 
     #[test]
