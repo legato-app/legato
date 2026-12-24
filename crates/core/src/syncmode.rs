@@ -829,8 +829,11 @@ impl Library {
 
         // 6. Listening history: every listen once.
         let cleared = self.gone_at("history", "")?;
+        // Older than all this PC keeps: dropped here once, it must not come back at each merge to be dropped again.
+        let oldest = self.oldest_play_kept()?.unwrap_or(i64::MIN);
+        let left_out = |started: i64| started < oldest || started * 1000 < cleared;
         for (i, started, listened, completed) in &s.plays {
-            if started * 1000 < cleared {
+            if left_out(*started) {
                 continue;
             }
             let Some(t) = row(*i, &mut m)? else { continue };
@@ -839,13 +842,13 @@ impl Library {
                 params![t, started, listened, completed],
             )?;
         }
-        self.db.execute("DELETE FROM plays WHERE id IN (SELECT id FROM plays ORDER BY started_at DESC LIMIT -1 OFFSET 50000)", [])?;
+        self.drop_oldest_plays()?;
         // Where each was started, filled in where this PC doesn't know: a known one is never replaced. The lists' ids by
         // their keys, read once: one file can name a list for thousands of plays.
         let lists: HashMap<String, i64> = self.db.prepare("SELECT source || ':' || source_id, id FROM playlists")?.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
         let mut fill = self.db.prepare_cached("UPDATE plays SET from_kind = ?3, from_id = ?4, from_name = ?5 WHERE track_id = ?1 AND started_at = ?2 AND from_kind IS NULL")?;
         for (i, started, kind, name) in &s.play_from {
-            if started * 1000 < cleared || kind.len() > 20 || name.as_ref().is_some_and(|name| name.chars().count() > 300) {
+            if left_out(*started) || kind.len() > 20 || name.as_ref().is_some_and(|name| name.chars().count() > 300) {
                 continue;
             }
             let Some(t) = row(*i, &mut m)? else { continue };
@@ -1314,6 +1317,48 @@ mod tests {
             eprintln!("merge of 50,000 plays with origins, {pass}: {:?}", start.elapsed());
         }
         assert_eq!(b.db.query_row("SELECT count(*) FROM plays WHERE from_kind IS NOT NULL", [], |r| r.get::<_, i64>(0))?, 50_000);
+        Ok(())
+    }
+
+    /// A listen as every PC knows it: the song's id on YouTube, when.
+    fn listens(lib: &Library) -> Result<Vec<(String, i64)>> {
+        let mut stmt = lib.db.prepare("SELECT i.source_id, p.started_at FROM plays p JOIN track_ids i ON i.track_id = p.track_id ORDER BY p.started_at, i.source_id")?;
+        Ok(stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?)
+    }
+
+    #[test]
+    fn two_pcs_at_the_listens_cap_end_with_the_same_ones_and_stay_there() -> Result<()> {
+        let (a, b) = (Library::in_memory()?, Library::in_memory()?);
+        for library in [&a, &b] {
+            library.tx(|| (0..500).try_for_each(|n| library.upsert_track(&song(&format!("Song {n}"), &format!("id{n}"))).map(drop)))?;
+        }
+        // Each at the cap over the same months. Every fourth second is on both, with another song: the cut falls in such ties.
+        let fill = "INSERT INTO plays (track_id, started_at, listened_ms, completed) WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 49999) SELECT (SELECT min(id) FROM tracks) + (i + ?1) % 500, 1000 + i * 40 + (i % 4 != 0) * ?1, 180000, 1 FROM n";
+        a.db.execute(fill, [0])?;
+        b.db.execute(fill, [7])?;
+        a.merge(&snap(&b))?;
+        b.merge(&snap(&a))?;
+        let same = listens(&a)?;
+        assert!(same.len() >= 50_000 && same == listens(&b)?, "{} and {}", same.len(), listens(&b)?.len());
+        // A listen on each drops the oldest there. The other PC's file still holds what was dropped: it neither comes back nor
+        // counts as news, and nothing more leaves.
+        for (library, at) in [(&a, 9_000_000), (&b, 9_000_100)] {
+            let id = library.find(&song("Song 3", "id3"))?.unwrap();
+            library.record_play(&Play { track_id: id, started_at: at, listened_ms: 60_000, completed: true, ..Default::default() })?;
+        }
+        assert_eq!(a.merge(&snap(&b))?.plays, 1);
+        assert_eq!(b.merge(&snap(&a))?.plays, 1);
+        let same = listens(&a)?;
+        assert!(same == listens(&b)?);
+        assert_eq!(same.last().unwrap().1, 9_000_100);
+        let before = (a.versions.history(), b.versions.history());
+        assert!(!a.merge(&snap(&b))?.any() && !b.merge(&snap(&a))?.any());
+        assert_eq!((a.versions.history(), b.versions.history()), before, "nothing written");
+        // A smaller library that kept older listens, from before: its file brings none of them, nor its songs only they name.
+        let c = Library::in_memory()?;
+        let old = c.upsert_track(&Track { ids: BTreeMap::new(), ..song("Only there", "") })?;
+        c.record_play(&Play { track_id: old, started_at: 10, listened_ms: 60_000, completed: true, from_kind: Some("album".into()), from_name: Some("Harbour".into()), ..Default::default() })?;
+        assert!(!a.merge(&snap(&c))?.any());
         Ok(())
     }
 

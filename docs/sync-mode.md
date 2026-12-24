@@ -126,7 +126,9 @@ trusted sync, presence), `src-tauri` `devices.rs` (listener, presence, the auto 
 Newest change wins, per item: a whole playlist (its `updated`), a setting key, a removed song, a preference, a Live
 Editor version. Deletions are remembered (`sync_gone`: playlist, removed-then-added-back, edit, history cleared) so a
 PC that missed them deletes too instead of bringing things back. Listening history is a union (one listen = song +
-start time). Ties keep what's here. Clocks come from each PC (Windows keeps them in time).
+start time) of the 50,000 newest by date (`history::drop_oldest_plays`, after a listen here as after a merge; those of the
+last second kept all stay, so every PC keeps the same ones). A listen older than that is never taken in again. Ties keep
+what's here. Clocks come from each PC (Windows keeps them in time).
 
 Spotify disconnected with "remove" (2026-11-27): each song that left is recorded (`import-left`, `spotify:<id>`). Every
 merge then takes it from the other PCs by the disconnect's own rule: it stays where that PC has a play, a rating, a
