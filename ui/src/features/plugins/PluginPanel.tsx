@@ -8,6 +8,7 @@ import { Toggle, barFill } from '../../shared/ui/controls'
 import { usePlayer } from '../player/store'
 import { usePlugins } from './host'
 import type { PanelNode } from './panel'
+import { FIELD } from '../../shared/ui/Field'
 
 const send = (plugin: string, id: string, value: unknown) => void api.pluginInput(plugin, 'panel', { id, value }).catch(() => {})
 
@@ -15,7 +16,7 @@ const send = (plugin: string, id: string, value: unknown) => void api.pluginInpu
 function Field({ plugin, node }: { plugin: string; node: Extract<PanelNode, { type: 'input' }> }) {
   const [v, setV] = useState(node.value)
   useEffect(() => setV(node.value), [node.value])
-  return <input aria-label={node.label} placeholder={node.label} value={v} onChange={(e) => setV(e.target.value)} onBlur={() => v !== node.value && send(plugin, node.id, v)} onKeyDown={(e) => e.key === 'Enter' && send(plugin, node.id, v)} className="min-w-0 flex-1 rounded-md border border-line bg-bg px-2.5 py-1.5 text-[0.8125rem] outline-none focus:border-ink-3" />
+  return <input aria-label={node.label} placeholder={node.label} value={v} onChange={(e) => setV(e.target.value)} onBlur={() => v !== node.value && send(plugin, node.id, v)} onKeyDown={(e) => e.key === 'Enter' && send(plugin, node.id, v)} className={`${FIELD} flex-1`} />
 }
 
 function Tracks({ ids }: { ids: number[] }) {
@@ -76,7 +77,7 @@ export function Node({ plugin, node }: { plugin: string; node: PanelNode }) {
       return (
         <label className="flex items-center gap-3 text-[0.8125rem]">
           <span className="w-32 shrink-0 truncate text-ink-2">{node.label}</span>
-          <select aria-label={node.label} value={node.value} onChange={(e) => send(plugin, node.id, e.target.value)} className="min-w-0 flex-1 rounded-md border border-line bg-bg px-2 py-1.5 text-[0.8125rem]">
+          <select aria-label={node.label} value={node.value} onChange={(e) => send(plugin, node.id, e.target.value)} className={`${FIELD} flex-1`}>
             {node.options.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}

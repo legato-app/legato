@@ -13,6 +13,7 @@ import { passphrase, strength, type Hint } from './strength'
 import { phoneApp } from '../../shared/platform'
 import { notifyError } from '../../app/notifyError'
 import { copyText } from '../../app/copyText'
+import { FIELD } from '../../shared/ui/Field'
 
 const MIN_PASSWORD = 10
 
@@ -119,7 +120,7 @@ function Setup({ folder, onClose, onDone }: { folder: string; onClose: () => voi
           if (e.key === 'Enter' && probe && ready && !busy) void start()
         }}
         onKeyUp={(e) => setCaps(e.getModifierState('CapsLock'))}
-        className="flex-1 rounded-md border border-line bg-bg py-2 pe-9 ps-3 text-sm outline-none focus:border-ink-3"
+        className={`${FIELD} flex-1 pe-9!`}
       />
       <button type="button" aria-label={shown ? tr('Hide password') : tr('Show password')} title={shown ? tr('Hide password') : tr('Show password')} onClick={() => setShown(!shown)} className="absolute inset-y-0 end-0 px-2.5 text-ink-2 hover:text-ink">
         {shown ? <EyeSlash size={16} /> : <Eye size={16} />}

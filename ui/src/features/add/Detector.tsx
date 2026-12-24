@@ -14,6 +14,7 @@ import { msg, tr } from '../../shared/i18n/i18n'
 import { linuxApp, phoneApp } from '../../shared/platform'
 import { askMic, openAppInfo } from './phoneMic'
 import { offered } from '../../shared/liteCuts'
+import { FIELD } from '../../shared/ui/Field'
 
 const DASHBOARD = 'https://dashboard.audd.io/'
 const SECONDS = 10
@@ -75,9 +76,9 @@ function TokenForm({ onSaved, onCancel, has }: { onSaved: () => void; onCancel?:
           onChange={(e) => setToken(e.target.value)}
           placeholder={tr('AudD API token')}
           aria-label={tr('AudD API token')}
-          className="h-8 min-w-0 flex-1 rounded-md border border-line bg-raised px-2.5 font-mono text-[0.6875rem] placeholder:text-ink-3"
+          className={`${FIELD} flex-1 font-mono text-xs!`}
         />
-        <Button type="submit" disabled={!token.trim()} className="h-8 py-0!">
+        <Button type="submit" disabled={!token.trim()} className="py-1.5!">
           {tr('Save')}
         </Button>
       </span>

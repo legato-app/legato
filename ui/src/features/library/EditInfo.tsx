@@ -10,8 +10,8 @@ import { Cover } from '../../shared/ui/Cover'
 import { Dialog } from '../../shared/ui/Dialog'
 import { canSave, formOf, numberOk, startOf, tagsToWrite, type TagField, type TagForm, type TagStart, withRelease } from './tagForm'
 import { notifyError } from '../../app/notifyError'
+import { FIELD } from '../../shared/ui/Field'
 
-const field = 'w-full rounded-md border border-line bg-bg px-3 py-2 text-sm outline-none focus:border-ink-3 aria-invalid:border-danger'
 
 /**
  * Tags written into the files themselves (other players see them too), for one song or several (an album, a selection).
@@ -96,7 +96,7 @@ export function EditInfo({ tracks, onClose }: { tracks: LibraryTrack[]; onClose:
           aria-invalid={numeric && !numberOk(form[f]) ? true : undefined}
           onChange={(e) => setForm({ ...form, [f]: e.target.value })}
           onKeyDown={(e) => e.key === 'Enter' && ok && !busy && void save()}
-          className={field}
+          className={FIELD}
         />
       </label>
     )

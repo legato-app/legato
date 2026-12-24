@@ -1,4 +1,4 @@
-import { Camera, ClipboardText, Desktop, DeviceMobile, FolderPlus, ListPlus, MagnifyingGlass, Plus, QrCode } from '@phosphor-icons/react'
+import { Camera, ClipboardText, Desktop, DeviceMobile, FolderPlus, ListPlus, Plus, QrCode } from '@phosphor-icons/react'
 import { useSettings } from '../../app/settings'
 import { ArrowRight } from '../../shared/ui/directional'
 import { open } from '@tauri-apps/plugin-dialog'
@@ -25,8 +25,7 @@ import { AppFileImport } from './AppFileImport'
 import { SpotifyConnect } from './SpotifyConnect'
 import { useWatchedFolders } from './useWatchedFolders'
 import { offered } from '../../shared/liteCuts'
-
-export const FIELD = 'h-9 min-w-0 rounded-md border border-line bg-raised px-3 text-[0.8125rem] placeholder:text-ink-3'
+import { FIELD, SearchField } from '../../shared/ui/Field'
 
 /** The main way in: search here, results on the Search page (a song found is added with its YouTube version). */
 function SearchHero() {
@@ -45,13 +44,12 @@ function SearchHero() {
           e.preventDefault()
           if (q.trim()) searchFor(q.trim())
         }}
-        className="flex h-14 items-center gap-3 rounded-full border border-line bg-raised pe-2 ps-5 transition-colors focus-within:border-ink-3"
       >
-        <MagnifyingGlass size={22} className="shrink-0 text-ink-2" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Song, artist or album')} aria-label={tr('Search')} className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-ink-3" />
-        <Button type="submit" disabled={!q.trim()}>
-          {tr('Search')}
-        </Button>
+        <SearchField large value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Song, artist or album')} aria-label={tr('Search')}>
+          <Button type="submit" disabled={!q.trim()}>
+            {tr('Search')}
+          </Button>
+        </SearchField>
       </form>
       <div className="flex flex-col gap-2 px-5 text-xs text-ink-2">
         {/* The phone: the sources are the results' chips; this list stays on the desktop. */}
@@ -100,7 +98,7 @@ function ImportCode() {
         }}
         className="mt-auto flex gap-2"
       >
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={tr('Link or 6-digit code')} aria-label={tr('Share link or code')} className={`${FIELD} flex-1 font-mono text-xs`} />
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={tr('Link or 6-digit code')} aria-label={tr('Share link or code')} className={`${FIELD} flex-1 font-mono text-xs!`} />
         {webcam && (
           <RoundButton label={tr('Scan with the webcam')} kind="plain" size="sm" type="button" onClick={scan}>
             <Camera size={14} />
@@ -154,7 +152,7 @@ function ImportList() {
         <Dialog title={tr('Import a list of songs')} onClose={() => setShown(false)}>
           <p className="text-sm text-ink-2">{tr('From SoundCloud, Deezer or anywhere: copy the titles, one per line like “Artist - Title”, and paste them here. Each song is found on YouTube.')}</p>
           {!phoneApp && <p className="text-sm text-ink-3">{tr('In Spotify’s app, Ctrl+A then Ctrl+C in a list copies its songs as links: they work here too, private lists and Liked Songs included.')}</p>}
-          <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} rows={8} placeholder={tr('Daft Punk - Get Lucky')} aria-label={tr('Songs to import')} className="resize-y rounded-md border border-line bg-raised px-3 py-2 text-[0.8125rem] placeholder:text-ink-3" />
+          <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} rows={8} placeholder={tr('Daft Punk - Get Lucky')} aria-label={tr('Songs to import')} className={`${FIELD} h-auto! resize-y py-2`} />
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} placeholder={tr('Playlist name')} aria-label={tr('Playlist name')} className={FIELD} />
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setShown(false)}>

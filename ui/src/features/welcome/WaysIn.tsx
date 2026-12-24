@@ -7,11 +7,12 @@ import { phoneApp } from '../../shared/platform'
 import { Button } from '../../shared/ui/Button'
 import { Led, RoundButton } from '../../shared/ui/controls'
 import { LinkBrand } from '../../shared/ui/SourceIcon'
-import { AddFolder, FIELD, FromPc, PhoneMusic } from '../add/AddView'
+import { AddFolder, FromPc, PhoneMusic } from '../add/AddView'
 import { Card } from '../add/Card'
 import { SpotifyConnect } from '../add/SpotifyConnect'
 import { useGoogleAccounts } from '../sources/google'
 import { linkBrand, linkKind } from './firstRun'
+import { FIELD } from '../../shared/ui/Field'
 
 /** YouTube Music: Google's own sign-in page, then the playlists come in on their own. */
 function GoogleCard() {

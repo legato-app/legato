@@ -1,5 +1,5 @@
 import { ShortcutsSection } from './ShortcutsSection'
-import { ArrowsClockwise, Database, MusicNotes, Devices, Fingerprint, GearSix, SquaresFour, Info, Keyboard, MagnifyingGlass, PaintBrush, Plugs, SpeakerHigh } from '@phosphor-icons/react'
+import { ArrowsClockwise, Database, MusicNotes, Devices, Fingerprint, GearSix, SquaresFour, Info, Keyboard, PaintBrush, Plugs, SpeakerHigh } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useStore, type SettingsSection } from '../../app/store'
 import { PageHeader } from '../../shared/ui/PageHeader'
@@ -19,6 +19,7 @@ import { PrivacySection } from './PrivacySection'
 import { GeneralSection } from './GeneralSection'
 import { Appearance } from './AppearanceSection'
 import { PlaybackSection } from './PlaybackSection'
+import { SearchField } from '../../shared/ui/Field'
 
 const ICONS: Record<Category, ReactNode> = {
   general: <GearSix size={15} />,
@@ -50,10 +51,7 @@ function SettingsSearch({ onPick }: { onPick: (e: SettingEntry) => void }) {
   }
   return (
     <>
-      <label className="mb-2 flex w-full items-center gap-2 rounded-full border border-line px-3 py-1.5 text-ink-3 focus-within:border-ink-3">
-        <MagnifyingGlass size={14} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => (e.key === 'Enter' && hits[0] ? pick(hits[0]) : e.key === 'Escape' && setQ(''))} placeholder={tr('Search settings')} aria-label={tr('Search settings')} className="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-ink outline-none placeholder:text-ink-3" />
-      </label>
+      <SearchField className="mb-2 w-full" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => (e.key === 'Enter' && hits[0] ? pick(hits[0]) : e.key === 'Escape' && setQ(''))} placeholder={tr('Search settings')} aria-label={tr('Search settings')} />
       {q.trim() && (
         <div className="flex flex-col gap-px">
           {hits.length === 0 && <p className="px-2 py-2 text-xs text-ink-3">{tr('No setting matches.')}</p>}
