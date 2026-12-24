@@ -1,18 +1,23 @@
-import { DotsThree, Lightning, PencilSimple, Plus, X } from '@phosphor-icons/react'
+import { DotsThree, PencilSimple, Plus, X } from '@phosphor-icons/react'
 import { useShallow } from 'zustand/react/shallow'
 import { useMemo, useState } from 'react'
 import { useStore } from '../../app/store'
 import { type Source } from '../../shared/api'
+import { trackArt } from '../../shared/art'
 import { starsText } from '../../shared/format'
 import { msg, tr, trn } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
 import { onMenu, openMenu } from '../../shared/ui/ContextMenu'
 import { RoundButton, Segmented } from '../../shared/ui/controls'
+import { Cover } from '../../shared/ui/Cover'
+import { CoverGrid } from '../../shared/ui/CoverGrid'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { SMART_FIELDS, type SmartField, type SmartList, type SmartRule } from '../../shared/theme/theme'
 import { tracksMenu } from '../menus'
-import { PlayAll, ShuffleRound, totalTime } from '../library/LibraryView'
+import { coverTracks } from '../library/covers'
+import { Facts, PlayAll, ShuffleRound, totalTime } from '../library/LibraryView'
 import { TrackTable } from '../library/TrackTable'
+import { useCoverTint } from '../player/coverTint'
 import { smartTracks } from './rules'
 import { saveSmart, smartMenu, useSmartList } from './actions'
 import { FIELD } from '../../shared/ui/Field'
@@ -138,6 +143,8 @@ export function SmartView({ id }: { id: string }) {
   const { tracks, stats } = useStore(useShallow(({ tracks, stats }) => ({ tracks, stats })))
   const [editing, setEditing] = useState(false)
   const songs = useMemo(() => (list ? smartTracks(list, tracks, stats) : []), [list, tracks, stats])
+  const arts = useMemo(() => coverTracks(songs.map((t) => t.id), new Map(songs.map((t) => [t.id, t])), 'playlist', 4).map(trackArt), [songs])
+  const tint = useCoverTint(arts[0]?.[0])
   if (!list) return <p className="py-16 text-center text-ink-3">{tr('This smart playlist was deleted.')}</p>
   const ids = songs.map((t) => t.id)
   const edit = () => setEditing((e) => !e)
@@ -145,18 +152,20 @@ export function SmartView({ id }: { id: string }) {
     <>
       <PageHeader
         onContextMenu={onMenu(() => [...smartMenu(list, ids, edit), '-', ...tracksMenu(songs)])}
+        art={(size) => (arts.length === 4 ? <CoverGrid arts={arts} size={size} /> : <Cover title={list.name} art={arts[0]} size={size} eager />)}
+        tint={tint}
         kicker={tr('Smart playlist')}
-        title={
-          <span className="flex items-center gap-3">
-            <Lightning size={26} weight="fill" /> {list.name || tr('Smart playlist')}
+        title={list.name || tr('Smart playlist')}
+        sub={
+          <span title={tr('Updates by itself as you add and play songs')}>
+            <Facts tracks={songs}>{`${trn(songs.length, '{n} song', '{n} songs')} · ${totalTime(songs)}`}</Facts>
           </span>
         }
-        sub={`${trn(songs.length, '{n} song', '{n} songs')} · ${totalTime(songs)} · ${tr('Updates by itself as you add and play songs')}`}
         actions={
           <>
             <PlayAll tracks={songs} />
             <ShuffleRound tracks={songs} />
-            <Button variant={editing ? 'accent' : 'ghost'} onClick={edit}>
+            <Button variant={editing ? 'primary' : 'ghost'} onClick={edit}>
               <PencilSimple size={15} /> {editing ? tr('Done') : tr('Edit rules')}
             </Button>
             <RoundButton label={tr('More')} kind="plain" onClick={(e) => openMenu(e, smartMenu(list, ids))}>

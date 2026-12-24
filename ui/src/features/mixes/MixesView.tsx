@@ -1,4 +1,4 @@
-import { Play, Prohibit, ThumbsDown } from '@phosphor-icons/react'
+import { DotsThree, Play, Prohibit, ThumbsDown } from '@phosphor-icons/react'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { ArrowRight } from '../../shared/ui/directional'
 import { useMemo, useState } from 'react'
@@ -9,6 +9,7 @@ import { trackArt } from '../../shared/art'
 import { hueOf } from '../../shared/hue'
 import { Button } from '../../shared/ui/Button'
 import { Led, RoundButton } from '../../shared/ui/controls'
+import { onMenu, openMenu } from '../../shared/ui/ContextMenu'
 import { Cover } from '../../shared/ui/Cover'
 import { CoverGrid } from '../../shared/ui/CoverGrid'
 import { PageHeader } from '../../shared/ui/PageHeader'
@@ -17,8 +18,10 @@ import { coverTracks } from '../library/covers'
 import { musicOnly } from '../library/filter'
 import { HiddenExplicit, HiddenVideos } from '../library/HiddenVideos'
 import { useExplicit } from '../library/useExplicit'
+import { ShuffleRound, totalTime } from '../library/LibraryView'
 import { TrackTable } from '../library/TrackTable'
 import { tracksMenu } from '../menus'
+import { useCoverTint } from '../player/coverTint'
 import { isRemote, remoteTrack, usePlayer } from '../player/store'
 import { msg, tr, trn } from '../../shared/i18n/i18n'
 import { coverStyleFor } from './coverStyle'
@@ -205,6 +208,7 @@ export function MixView({ id }: { id: string }) {
   const clean = useExplicit(all)
   const { kept: tracks, hidden } = useMemo(() => musicOnly(clean.kept), [clean])
   const play = usePlayer((s) => s.playTracks)
+  const tint = useCoverTint(tracks[0] && trackArt(tracks[0])[0])
   const steer = (t: LibraryTrack, pref: 'less' | 'never') =>
     api
       .setTrackPref(t.id, pref)
@@ -215,15 +219,23 @@ export function MixView({ id }: { id: string }) {
   return (
     <>
       <PageHeader
-        art={<MixCover mix={mix} tracks={tracks} size={150} />}
-        kicker={`${tr('Mix')} · ${trn(tracks.length, '{n} track', '{n} tracks')}`}
+        onContextMenu={onMenu(() => tracksMenu(tracks))}
+        art={(size) => <MixCover mix={mix} tracks={tracks} size={size} />}
+        tint={tint}
+        kicker={tr('Mix')}
         title={mixTitle(mix)}
-        sub={mixReason(mix)}
+        sub={`${trn(tracks.length, '{n} song', '{n} songs')} · ${totalTime(tracks)} · ${mixReason(mix)}`}
         actions={
           tracks.length > 0 && (
-            <RoundButton label={tr('Play mix')} kind="primary" size="lg" onClick={() => play(tracks, 0)}>
-              <Play weight="fill" size={20} />
-            </RoundButton>
+            <>
+              <RoundButton label={tr('Play mix')} kind="primary" size="lg" onClick={() => play(tracks, 0)}>
+                <Play weight="fill" size={20} />
+              </RoundButton>
+              <ShuffleRound tracks={tracks} />
+              <RoundButton label={tr('More')} kind="plain" onClick={(e) => openMenu(e, tracksMenu(tracks))}>
+                <DotsThree size={20} weight="bold" />
+              </RoundButton>
+            </>
           )
         }
       />

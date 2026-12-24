@@ -15,7 +15,6 @@ import { useCoverTint } from '../player/coverTint'
 import { fold, formatCount, formatDuration, region } from '../../shared/format'
 import { tr, trn } from '../../shared/i18n/i18n'
 import { pop } from '../../shared/motion'
-import { Button } from '../../shared/ui/Button'
 import { onMenu, openMenu, type MenuEntry } from '../../shared/ui/ContextMenu'
 import { LedChip, RoundButton } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
@@ -284,36 +283,36 @@ export function AlbumView({ album, artist }: { album: string; artist: string }) 
     <div className="-mx-6 -mt-5 flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-5 pb-8 phone:-mx-4 phone:-mt-3 phone:px-4 phone:pt-3">
       <PageHeader
         onContextMenu={onMenu(albumMenu)}
-        art={<Cover title={album} art={firstArt(shown)} size={200} eager className="border-0" />}
+        art={(size) => <Cover title={album} art={firstArt(shown)} size={size} eager className="border-0" />}
         tint={tint}
         kicker={tr('Album')}
         title={album}
         sub={
           <span className="flex flex-col gap-1.5">
-            <span className="flex items-center gap-2">
-              <button onClick={toArtist} className="font-semibold text-ink hover:underline">
+            <span className="flex min-w-0 items-center gap-1.5 phone:flex-wrap phone:gap-y-0.5">
+              <button onClick={toArtist} className="min-w-0 truncate font-semibold text-ink hover:underline">
                 {artistName(artist)}
               </button>
-              {info?.year && <>· {info.year}</>} · {missing ? tr('{n} of {total} songs', { n: shown.length, total: shown.length + missing }) : trn(shown.length, '{n} song', '{n} songs')} · {totalTime(shown)}
-            </span>
-            <KeptProgress target={{ album, artist }} />
-            {/* The phone: one line of detail; the sources are on each row's menu. */}
-            {from.length > 0 && (
-              <span className="flex flex-wrap items-center gap-x-3 gap-y-1 phone:hidden">
+              <span className="shrink-0">
+                {info?.year && <>· {info.year} </>}· {missing ? tr('{n} of {total} songs', { n: shown.length, total: shown.length + missing }) : trn(shown.length, '{n} song', '{n} songs')} · {totalTime(shown)}
+              </span>
+              {/* The phone: one line of detail; the sources are on each row's menu. */}
+              <span className="ms-1 flex shrink-0 items-center gap-1.5 phone:hidden">
                 {from.map((s) => (
-                  <span key={s} className="flex items-center gap-1.5">
-                    <SourceIcon source={s} size={13} /> {tr(sourceLabel[s])}
+                  <span key={s} role="img" aria-label={tr(sourceLabel[s])} title={tr(sourceLabel[s])}>
+                    <SourceIcon source={s} size={14} />
                   </span>
                 ))}
               </span>
-            )}
+            </span>
+            <KeptProgress target={{ album, artist }} />
           </span>
         }
         actions={
           <>
             <PlayAll tracks={ordered} />
             <ShuffleRound tracks={ordered} />
-            <AddToPlaylist trackIds={ordered.map((t) => t.id)} label={tr('Add {n} songs to a playlist', { n: shown.length })} />
+            <AddToPlaylist trackIds={ordered.map((t) => t.id)} label={tr('Add {n} songs to a playlist', { n: shown.length })} size="md" />
             <KeepButton target={{ album, artist }} name={album} />
             <RoundButton label={tr('More')} kind="plain" onClick={(e) => openMenu(e, albumMenu())}>
               <DotsThree size={20} weight="bold" />
@@ -391,7 +390,7 @@ export function ArtistView({ artist }: { artist: string }) {
   const header = (
     <PageHeader
       onContextMenu={onMenu(() => tracksMenu(playable, walk))}
-      art={<Cover artist title={artist} art={photo} size={168} eager className="rounded-full! border-0" />}
+      art={(size) => <Cover artist title={artist} art={photo} size={size} eager className="rounded-full! border-0" />}
       tint={tint}
       kicker={tr('Artist')}
       title={artistName(artist)}
@@ -400,9 +399,9 @@ export function ArtistView({ artist }: { artist: string }) {
         <>
           <PlayAll tracks={playable} />
           <ShuffleRound tracks={playable} />
-          <Button variant="ghost" onClick={() => void startRadioFrom(playable, artistName(artist))}>
-            <Radio size={16} /> {tr('Radio')}
-          </Button>
+          <RoundButton label={tr('Radio')} kind="plain" onClick={() => void startRadioFrom(playable, artistName(artist))}>
+            <Radio size={22} />
+          </RoundButton>
           <RoundButton label={tr('More')} kind="plain" onClick={(e) => openMenu(e, tracksMenu(playable, walk))}>
             <DotsThree size={20} weight="bold" />
           </RoundButton>
@@ -476,16 +475,18 @@ export function ArtistView({ artist }: { artist: string }) {
       </>
     )
   return (
-    <div className="-mx-6 -mt-5 flex min-h-0 flex-1 flex-col gap-9 overflow-y-auto px-6 pt-5 pb-8 phone:-mx-4 phone:-mt-3 phone:gap-7 phone:px-4 phone:pt-3">
+    <div className="-mx-6 -mt-5 flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-5 pb-8 phone:-mx-4 phone:-mt-3 phone:px-4 phone:pt-3">
       {header}
-      <HiddenExplicit tracks={hiddenHere} />
-      {parts.map((part) => (
-        <ArrangePart key={part} owner="artist" part={part}>
-          {blocks[part]}
-        </ArrangePart>
-      ))}
-      {/* None of their songs here: nothing under the name until YouTube Music's page is in. */}
-      {!shown.length && yt === undefined && <LoadingMark kind="artist" />}
+      <div className="flex flex-1 flex-col gap-9 pt-3 phone:gap-7">
+        <HiddenExplicit tracks={hiddenHere} />
+        {parts.map((part) => (
+          <ArrangePart key={part} owner="artist" part={part}>
+            {blocks[part]}
+          </ArrangePart>
+        ))}
+        {/* None of their songs here: nothing under the name until YouTube Music's page is in. */}
+        {!shown.length && yt === undefined && <LoadingMark kind="artist" />}
+      </div>
     </div>
   )
 }
