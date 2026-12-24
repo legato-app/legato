@@ -112,6 +112,19 @@ describe('a song whose way to play is gone since it was queued', () => {
   })
 })
 
+it('a video that plays is still followed while a song is looked up, a file clicked in between', async () => {
+  vi.spyOn(api, 'localPrepare').mockReturnValue(new Promise(() => {}))
+  vi.spyOn(api, 'findNow').mockReturnValue(new Promise(() => {}))
+  usePlayer.setState({ skipSilence: true })
+  p().playTracks([song(71), song(72, { local: 'C:/music/72.flac' }), song(73, { apple: '73' })], 0)
+  p().onYoutube({ state: 1, time: 1, duration: 200 })
+  void p().playAt(1)
+  void p().playAt(2)
+  p().onYoutube({ state: 1, time: 30, duration: 200 })
+  usePlayer.setState({ skipSilence: false })
+  expect(p().positionMs).toBe(30_000)
+})
+
 it('files dropped while a preview downloads play again once it lands', async () => {
   let land: (page: string) => void = () => {}
   vi.mocked(api.playPreview).mockReturnValue(new Promise((resolve) => (land = resolve)))

@@ -551,6 +551,8 @@ async function lookUp(index: number, t: LibraryTrack, opts: { auto?: boolean; fr
   run = []
   // The queue's place: what comes after it if it isn't found.
   usePlayer.setState({ index })
+  // A file clicked just before was still being measured: the video that plays is the one to follow again.
+  if (usePlayer.getState().now?.via === 'youtube') expect = null
   const { notify, dismissToast } = useStore.getState()
   const toast = notify(tr('Looking for “{title}” on YouTube…', { title: t.title }), { sticky: true, kind: 'info' })
   const found = await findNow(t)
