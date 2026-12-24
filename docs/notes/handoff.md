@@ -12,9 +12,9 @@ changes; older versions are in git. Updated 2026-12-24.
   the next Stable count from it.
 - **A big push is under way** (2026-12-24), YouTube Music first. Reviewed and merged into `platforms`: the plan and the
   README, Home and Search, the website, Android's share-in links, share sheet and shortcuts, the shared interface
-  components. Don't deploy the website before `work/reco` is merged: its words on radios without an account need it.
-- **Being finished on `work/<name>` branches** (worktrees in `.claude/worktrees/`), in the order to merge them: `fixes`
-  (noted bugs), `shell` (library, selection), `background` (the next song that didn't start with the window closed),
+  components, the noted bugs (devices, themes, Linux). Don't deploy the website before `work/reco` is merged: its words on radios without an account need it.
+- **Being finished on `work/<name>` branches** (worktrees in `.claude/worktrees/`), in the order to merge them:
+  `shell` (library, selection), `background` (the next song that didn't start with the window closed),
   `queue` (Up next, Undo), `net` (refusals, every playlist of the account), `reco` (recommendations, a song played from
   a search starts a radio), `localfiles`, `sync`, `engine`, then `ytm` (the foundation six slices build on). `proto`
   holds five interface prototypes, accepted, to be rewritten and never merged as they are.
