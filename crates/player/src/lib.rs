@@ -116,7 +116,12 @@ impl Player {
             let mut e = Engine { volume: 1.0, control: live, ..Default::default() };
             loop {
                 // Timeout = tick: detect track ends, preload next; sooner while a song is being opened, to start it at once.
-                match rx.recv_timeout(Duration::from_millis(if e.opening.is_some() { 10 } else { 100 })) {
+                // Nothing loaded: nothing to look at before the next command.
+                let next = match e.round() {
+                    Some(wait) => rx.recv_timeout(wait),
+                    None => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
+                };
+                match next {
                     Ok(cmd) => {
                         // Before the command: a seek waits for an answer that a dead stream never gives.
                         e.follow_output();
@@ -505,6 +510,12 @@ impl Engine {
         self.error = Some(if remote { format!("{e:#}") } else { unplayable(path, &format!("{e:#}")) });
     }
 
+    /// How long until the engine has something to look at by itself.
+    fn round(&self) -> Option<Duration> {
+        let idle = self.player.is_none() && self.stranded.is_none();
+        (!idle).then(|| Duration::from_millis(if self.opening.is_some() { 10 } else { 100 }))
+    }
+
     fn tick(&mut self) {
         self.follow_output();
         let Some(p) = &self.player else { return };
@@ -734,6 +745,7 @@ mod tests {
         e.handle(Command::Stop).unwrap();
         e.handle(Command::Reopen).unwrap();
         assert!(e.device.is_none() && e.player.is_none());
+        assert_eq!(e.round(), None, "asleep until a command");
         // A device picked while stopped is remembered for the next play; None goes back to the default.
         e.handle(Command::SetDevice { name: Some("Speakers".into()) }).unwrap();
         assert_eq!(e.device_name.as_deref(), Some("Speakers"));
