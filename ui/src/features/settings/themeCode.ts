@@ -1,3 +1,4 @@
+import { create } from 'zustand'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
 import { api, type ThemeCodeReview } from '../../shared/api'
@@ -10,6 +11,9 @@ import { reviewText } from './themeCodeText'
 
 /** A theme's code means something here: a PC with plugins (never a phone, nor Lite). Elsewhere it is kept, unasked. */
 export const themeCodeHere = !phoneApp && offered('plugins')
+
+/** How many times a theme's code was allowed since the start: Appearance reads again where the current one stands. */
+export const useCodeAllowed = create(() => ({ times: 0 }))
 
 /** How the theme came: it just joined (a file, a drop, a paste), Sync Mode brought it, or the user asked to review it. */
 export type CodeDoor = 'joined' | 'arrived' | 'asked'
@@ -34,6 +38,7 @@ export async function reviewThemeCode(theme: Theme, door: CodeDoor = 'joined'): 
   }
   if (!(await ask({ title: tr('Let this theme run its code?'), body: reviewText(theme.name, review.permissions), ok: tr('Allow its code'), cancel: tr('Not now') }))) return review
   await api.themeCodeAllow(theme.id, theme.script)
+  useCodeAllowed.setState((state) => ({ times: state.times + 1 }))
   // Runs now if it is the theme on screen (loaded with the app's deferred starts already).
   void import('./themeCodeHost').then((host) => host.followThemeCode(true))
   return { ...review, status: 'allowed' }
