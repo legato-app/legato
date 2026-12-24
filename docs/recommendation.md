@@ -66,7 +66,10 @@ Per library song, from `plays`, `track_prefs`, ratings, likes (same definitions 
   x0.3.
 - near: the 8 songs heard most often right before or after it, 30 min apart at most, skips passed over (`taste_signals`).
 - playlists: in one of yours +1.5, imported ones less (`mixes`, the Mixes page only).
-- heard in the last 20 h: x0.6 (cooldown, as `mixes`); the last 24 h go last in Shuffle.
+- heard in the last 20 h: x0.6 (cooldown); the last 24 h go last in Shuffle. The mixes that turn daily (daily, artists, genres,
+  "Like …", tempo, Supermix) rest a song longer: x (1 - 0.75 e^(-days since heard / 4)), and the day's draw multiplies its score by
+  0.6 to 1.65 (added, it moved no favourite). Their radios are asked from one of each mix's first 3 songs, another each day
+  (2026-12-24: Daily Mix 1 was 8 or 9 songs in 10 the day before's).
 All numbers are first guesses, never heard by ear; they live in one table at the top of `score.ts` (`K`) and of `shuffle.ts`.
 
 ## Taste profile

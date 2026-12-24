@@ -59,9 +59,11 @@ const FIXATION_MONTHS: i64 = 3;
 const GROUP_CAP: usize = 60;
 /// Big playlists: songs this close in the list count as related (added around the same time).
 const WINDOW: usize = 8;
-/// Heard in the last 20 h: ranked lower in daily and artist mixes, so they change from day to day.
-const COOLDOWN: i64 = 20 * 3600;
-const COOLDOWN_FACTOR: f64 = 0.6;
+/// A song just heard rests in the mixes that turn daily: this much less right after, coming back over about REST_DAYS.
+const REST: f64 = 0.75;
+const REST_DAYS: f64 = 4.0;
+/// The day's draw multiplies a score by e^-DRAW to e^DRAW: added, it moved nothing above a favourite's score.
+const DRAW: f64 = 0.5;
 const REPEAT_DAYS: i64 = 30;
 /// What you play NOW (the owner, 2026-11-19: daily mixes of artists no longer played, "For right now" full of songs played a lot long ago): daily
 /// mixes are seeded only by artists with this much listening in the last RECENT_DAYS (decayed full listens' worth); the moment mixes read only those
@@ -75,6 +77,7 @@ const NEW_TRACKS: usize = 60;
 const OVERLAP: f64 = 0.8;
 /// Radios asked per day (daily mixes, artist mixes, Supermix).
 const SEEDS: usize = 10;
+const LEADS: usize = 3;
 /// Discoveries by one artist in a mix.
 const NEW_PER_ARTIST: usize = 2;
 const WEEKDAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -263,8 +266,8 @@ fn bump<K: Ord + Clone>(edges: &mut BTreeMap<(K, K), f64>, a: &K, b: &K, w: f64)
 /// How a mix ranks its candidates.
 #[derive(Clone, Copy, Default)]
 struct Opts<'a> {
-    /// Heard in the last hours: ranked lower.
-    cooldown: bool,
+    /// A mix that turns daily: songs rest once heard, the order varies with the day.
+    turns: bool,
     /// Artist mix: this artist may fill half of it.
     favored: Option<&'a str>,
 }
@@ -278,7 +281,8 @@ struct Taste<'a> {
     score: HashMap<i64, f64>,
     /// Songs played back to back or next to each other in a playlist.
     near: HashMap<i64, HashMap<i64, f64>>,
-    recent: HashSet<i64>,
+    /// Track id → its last listen (skips aside).
+    heard: HashMap<i64, i64>,
     /// Track id → song key (all its versions share it).
     song: HashMap<i64, String>,
     /// Less / Never on any version holds for the song (Never wins).
@@ -298,12 +302,17 @@ impl<'a> Taste<'a> {
         self.pref(id) != Some(Pref::Never) && self.score.get(&id).is_none_or(|s| *s > FLOOR)
     }
 
-    /// Rank by score (Less dampened, cooldown, + a little daily noise), best version of each song only, spread artists
+    /// 1 = rested or never heard, 1 - REST right after a listen.
+    fn rest(&self, id: i64) -> f64 {
+        self.heard.get(&id).map_or(1.0, |at| 1.0 - REST * (-((self.input.now - at).max(0) as f64) / DAY as f64 / REST_DAYS).exp())
+    }
+
+    /// Rank by score (Less dampened, the rest and the day's draw, + a little daily noise), best version of each song only, spread artists
     /// out, then order for flow.
     fn pick(&self, candidates: impl Iterator<Item = (i64, f64)>, opts: Opts) -> Vec<i64> {
         let adjust = |id: i64, s: f64| {
             let s = if s > 0.0 && self.pref(id) == Some(Pref::Less) { s * LESS } else { s };
-            if s > 0.0 && opts.cooldown && self.recent.contains(&id) { s * COOLDOWN_FACTOR } else { s }
+            if s > 0.0 && opts.turns { s * self.rest(id) * (DRAW * (2.0 * noise(self.input.seed, id) - 1.0)).exp() } else { s }
         };
         let mut ranked: Vec<(i64, f64)> = candidates.filter(|(id, _)| self.allowed(*id)).map(|(id, s)| (id, adjust(id, s) + 0.3 * noise(self.input.seed, id))).collect();
         ranked.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
@@ -555,9 +564,12 @@ pub fn mixes(input: &Input) -> Vec<Mix> {
             }
         }
     }
-    let recent: HashSet<i64> = plays.iter().filter(|p| input.now - p.started_at < COOLDOWN && play_weight(p) > 0.0).map(|p| p.track_id).collect();
+    let mut heard: HashMap<i64, i64> = HashMap::new();
+    for p in plays.iter().filter(|p| play_weight(p) > 0.0) {
+        heard.entry(p.track_id).and_modify(|at| *at = p.started_at.max(*at)).or_insert(p.started_at);
+    }
     let videos: HashSet<String> = input.tracks.iter().filter_map(|t| t.track.ids.get(&Source::Youtube).cloned()).collect();
-    let taste = Taste { input, artist, display, score, near, recent, song, song_pref, known, videos };
+    let taste = Taste { input, artist, display, score, near, heard, song, song_pref, known, videos };
 
     let mut affinity: BTreeMap<&str, f64> = BTreeMap::new();
     for (id, s) in &taste.score {
@@ -637,7 +649,7 @@ pub fn mixes(input: &Input) -> Vec<Mix> {
         top.iter().take(n).map(|a| taste.display[*a].clone()).collect()
     };
     let joined = |list: &[String]| names(&list.iter().map(String::as_str).collect::<Vec<_>>());
-    let daily_opts = Opts { cooldown: true, favored: None };
+    let daily_opts = Opts { turns: true, favored: None };
 
     let mut out = Vec::new();
     let local_day = |t: i64| (t + input.utc_offset).div_euclid(DAY);
@@ -721,7 +733,7 @@ pub fn mixes(input: &Input) -> Vec<Mix> {
         let set: HashSet<&str> = friends.iter().map(|(f, _)| *f).chain([*a]).collect();
         // Their songs lead: boosted, and may fill half the mix.
         let cands = input.tracks.iter().filter(|t| set.contains(taste.artist[&t.id].as_str())).map(|t| (t.id, (score_of(t.id) + 0.5) * if taste.artist[&t.id] == *a { 1.5 } else { 1.0 }));
-        let ids = taste.pick(cands, Opts { cooldown: true, favored: Some(*a) });
+        let ids = taste.pick(cands, Opts { turns: true, favored: Some(*a) });
         if ids.len() < MIN_LEN || !new_enough(&out, &ids) {
             continue;
         }
@@ -752,7 +764,7 @@ pub fn mixes(input: &Input) -> Vec<Mix> {
                 break;
             }
             let cands = input.tracks.iter().filter(|t| label(t).is_some_and(|(k, _)| k == key)).map(|t| (t.id, score_of(t.id) + 0.5));
-            let ids = taste.pick(cands, Opts { cooldown: true, favored: None });
+            let ids = taste.pick(cands, Opts { turns: true, favored: None });
             if ids.len() < MIN_LEN || !new_enough(out, &ids) {
                 continue;
             }
@@ -803,7 +815,7 @@ pub fn mixes(input: &Input) -> Vec<Mix> {
         if cands.len() < TAG_MIN {
             continue;
         }
-        let mut ids = taste.pick(cands.into_iter(), Opts { cooldown: true, favored: Some(artist.as_str()) });
+        let mut ids = taste.pick(cands.into_iter(), Opts { turns: true, favored: Some(artist.as_str()) });
         ids.retain(|id| *id != seed);
         ids.insert(0, seed);
         ids.truncate(MIX_LEN);
@@ -821,7 +833,7 @@ pub fn mixes(input: &Input) -> Vec<Mix> {
         if cands.len() < TAG_MIN {
             continue;
         }
-        let ids = taste.pick(cands.into_iter(), Opts { cooldown: true, favored: None });
+        let ids = taste.pick(cands.into_iter(), Opts { turns: true, favored: None });
         if ids.len() >= MIN_LEN && new_enough(&out, &ids) {
             out.push(Mix { id: id.into(), title: title.into(), reason: reason.into(), track_ids: ids, kind: "favorites", words: Words::default(), found: Vec::new() });
         }
@@ -953,14 +965,16 @@ pub fn mixes(input: &Input) -> Vec<Mix> {
     out
 }
 
-/// Songs whose YouTube Music radio brings discoveries: the leading song with a YouTube video of each daily mix, artist
-/// mix and the Supermix. (track id, video id), for the shell to fetch into `Input::found`.
+/// Songs whose YouTube Music radio brings discoveries: of each daily mix, artist mix and the Supermix, one of its LEADS first
+/// songs with a YouTube video, another each day (the leading one's radio every day brought the same finds). (track id, video id), for the shell to fetch into `Input::found`.
 pub fn seeds(input: &Input) -> Vec<(i64, String)> {
     let video: HashMap<i64, &str> = input.tracks.iter().filter_map(|t| Some((t.id, t.track.ids.get(&Source::Youtube)?.as_str()))).collect();
     let mut out: Vec<(i64, String)> = Vec::new();
     for m in mixes(&Input { found: &[], ..*input }).iter().filter(|m| m.kind == "daily" || m.id.starts_with("artist-") || m.id == "supermix") {
-        if let Some(id) = m.track_ids.iter().find(|id| video.contains_key(id) && !out.iter().any(|(s, _)| s == *id)) {
-            out.push((*id, video[id].to_string()));
+        let leads: Vec<i64> = m.track_ids.iter().copied().filter(|id| video.contains_key(id) && !out.iter().any(|(s, _)| s == id)).take(LEADS).collect();
+        if !leads.is_empty() {
+            let id = leads[(input.seed % leads.len() as u64) as usize];
+            out.push((id, video[&id].to_string()));
         }
     }
     out.truncate(SEEDS);
@@ -1482,6 +1496,48 @@ mod tests {
         assert!(after >= before, "{before} → {after}");
     }
 
+    /// Ten days after two months of listening (8 artists, 15 songs each, a few played far more, 30 listens a day), the page read each
+    /// morning: the share of a mix's songs that were in it the day before, and the videos asked for radios.
+    fn ten_mornings() -> (HashMap<String, f64>, Vec<String>) {
+        let mut tracks: Vec<LibraryTrack> = (1..=120).map(|i| t(i, &format!("Artist {}", (i - 1) / 15))).collect();
+        for t in &mut tracks {
+            t.track.ids.insert(Source::Youtube, format!("v{}", t.id));
+        }
+        let mut plays = Vec::new();
+        let (mut shares, mut asked) = (HashMap::<String, Vec<f64>>::new(), Vec::new());
+        let mut before: HashMap<String, Vec<i64>> = HashMap::new();
+        for day in -60..10i64 {
+            let now = NOW + day * DAY;
+            if day >= 0 {
+                let input = Input { tracks: &tracks, plays: &plays, playlists: &[], saved: &[], liked: &[], prefs: &HashMap::new(), now, utc_offset: 0, seed: now.div_euclid(DAY) as u64, found: &[] };
+                asked.push(seeds(&input)[0].1.clone());
+                for m in mixes(&input) {
+                    if let Some(old) = before.insert(m.id.clone(), m.track_ids.clone()) {
+                        shares.entry(m.id).or_default().push(m.track_ids.iter().filter(|id| old.contains(id)).count() as f64 / m.track_ids.len() as f64);
+                    }
+                }
+            }
+            // One half of the artists a day, each song by its rank.
+            for k in 0..30i64 {
+                let (a, b) = (noise(1000 + (day + 60) as u64, k), noise(5000 + (day + 60) as u64, k));
+                let artist = (day.rem_euclid(2) * 4) + k / 8;
+                plays.push(play(artist * 15 + 1 + (b.powi(2) * 15.0) as i64, now + 3600 * 3 + k * 240 + a as i64, true));
+            }
+        }
+        (shares.into_iter().map(|(id, of)| (id, of.iter().sum::<f64>() / of.len() as f64)).collect(), asked)
+    }
+
+    // Dec 2026: "daily" mixes were 8 or 9 songs in 10 the day before's.
+    #[test]
+    fn daily_mixes_turn_from_one_day_to_the_next() {
+        let (shares, asked) = ten_mornings();
+        for id in ["daily-1", "supermix"] {
+            assert!(shares[id] < 0.68, "{id}: {shares:?}");
+            assert!(shares[id] > 0.2, "still your favourites, {id}: {shares:?}");
+        }
+        assert!(asked.iter().collect::<HashSet<_>>().len() >= 4, "radios asked for other songs: {asked:?}");
+    }
+
     fn video(title: &str, artist: &str, id: &str) -> Track {
         Track { title: title.into(), artist: artist.into(), ids: BTreeMap::from([(Source::Youtube, id.into())]), ..Default::default() }
     }
@@ -1549,7 +1605,7 @@ mod tests {
         let base = Input { tracks: &tracks, plays: &plays, playlists: &[], saved: &[], liked: &[], prefs: &HashMap::new(), now: NOW, utc_offset: 0, seed: 3, found: &[] };
         let seeds = seeds(&base);
         let daily: Vec<Mix> = mixes(&base).into_iter().filter(|m| m.kind == "daily").collect();
-        assert!(daily.iter().all(|m| seeds.iter().any(|(id, _)| *id == m.track_ids[0])), "{seeds:?}");
+        assert!(daily.iter().all(|m| seeds.iter().any(|(id, _)| m.track_ids[..LEADS].contains(id))), "{seeds:?}");
         assert!(seeds.iter().all(|(id, v)| *v == format!("lib{id:08}")));
         // Each radio: the seed, a version of a library song, a talk, then 15 new songs by 5 artists.
         let found: Vec<(i64, Vec<Track>)> = seeds
