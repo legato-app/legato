@@ -3,7 +3,7 @@ import { useStore } from '../../app/store'
 import { api, type LibraryTrack } from '../../shared/api'
 import { NO_FADE } from './fade'
 import { followMergedSongs } from './mergedSongs'
-import { onQueueEnd, usePlayer } from './store'
+import { bindFrame, onQueueEnd, usePlayer } from './store'
 
 vi.mock('@tauri-apps/api/core', () => ({ convertFileSrc: (p: string) => p, invoke: vi.fn(async () => undefined) }))
 
@@ -155,4 +155,38 @@ it('a file added to the song since it was queued plays', async () => {
   void p().playAt(1)
   await settle()
   expect(sentPlays()).toEqual([[FILE]])
+})
+
+describe('the last song of the queue is not found and nothing follows', () => {
+  const missing = (id: number) => song(id, { spotify: 's' })
+
+  it('the video that ended is not started again, and keeps the place in the queue', async () => {
+    const post = vi.fn<(message: string) => void>()
+    bindFrame({ contentWindow: { postMessage: post }, getBoundingClientRect: () => null } as unknown as HTMLIFrameElement)
+    libraryThen([song(90), missing(91)])
+    p().playTracks([song(90), missing(91)], 0)
+    p().onYoutube({ state: 1, time: 1, duration: 200 })
+    post.mockClear()
+    p().onYoutube({ state: 0 })
+    for (let n = 0; n < 4; n++) await settle()
+    bindFrame(null)
+    expect(p()).toMatchObject({ index: 0, playing: false, now: { trackId: 90 } })
+    expect(post.mock.calls.filter(([message]) => message.includes('seekTo'))).toEqual([])
+  })
+
+  it('Play starts the file that ended again', async () => {
+    const file = song(92, { local: FILE })
+    libraryThen([file, missing(93)])
+    p().playTracks([file, missing(93)], 0)
+    await settle()
+    const status = { path: FILE as string | null, positionMs: 1000, durationMs: 200_000, paused: false, upcoming: [], error: null, ended: false, trimEndMs: null }
+    p().onLocal(status)
+    p().onLocal({ ...status, path: null, ended: true })
+    for (let n = 0; n < 4; n++) await settle()
+    vi.mocked(api.player).mockClear()
+    p().toggle()
+    await settle()
+    expect(p()).toMatchObject({ index: 0, playing: true, now: { trackId: 92 } })
+    expect(sentPlays()).toEqual([[FILE]])
+  })
 })

@@ -1185,12 +1185,18 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     // Up next ran out, by the song's end or by Next: similar songs (autoplay.ts).
     // Next used to restart the last song before it ever asked (a queue of one song, a .lmix, replayed itself).
     const stopped = () => {
+      // The last songs had nothing to play: the queue's place goes back to the song in the bar, the one Play starts again.
+      const inBar = get().now?.trackId
+      const at = list[index]?.id === inBar ? undefined : order.slice(0, order.indexOf(index)).findLast((i) => list[i].id === inBar)
+      if (at !== undefined) set({ index: at })
       if (auto) return void set({ playing: false })
       // Next on the last song (Repeat off): it stops and waits at its start, like Stop. It used to only mark itself
       // paused while the sound went on.
       get().setPlaying(false)
+      // A video that ended plays again when it is sent anywhere.
+      if (now?.via === 'youtube' && overId === get().playId) return
       // A radio station is live: no start to go back to (the engine refuses the seek with an error).
-      if (!list[index]?.ids.server?.startsWith('radio:')) get().seek(0)
+      if (!list[at ?? index]?.ids.server?.startsWith('radio:')) get().seek(0)
     }
     // One ask at a time (a second Next waits for the first answer), and one per run-out: what it added must play, or
     // the old stop (songs all passed over or already queued never ask again in a loop).
