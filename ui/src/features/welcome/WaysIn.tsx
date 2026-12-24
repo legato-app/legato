@@ -10,6 +10,7 @@ import { LinkBrand } from '../../shared/ui/SourceIcon'
 import { AddFolder, FIELD, FromPc, PhoneMusic } from '../add/AddView'
 import { Card } from '../add/Card'
 import { SpotifyConnect } from '../add/SpotifyConnect'
+import { openLink } from '../share/openLink'
 import { useGoogleAccounts } from '../sources/google'
 import { linkBrand, linkKind } from './firstRun'
 
@@ -44,11 +45,7 @@ function LinkCard({ onLeave }: { onLeave?: () => void }) {
           e.preventDefault()
           if (!kind) return
           onLeave?.()
-          const { importSpotify, importLink, addLink, searchFor } = useStore.getState()
-          if (kind === 'spotifySong') searchFor(link)
-          else if (kind === 'spotify') void importSpotify(link)
-          else if (kind === 'deezer' || kind === 'apple') void importLink(link, kind)
-          else void addLink(link)
+          openLink(link)
         }}
         className="mt-auto flex gap-2"
       >

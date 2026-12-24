@@ -68,7 +68,7 @@ function Question({ r }: { r: Request }) {
   const ok = () => end(r.text === undefined ? true : text)
   return (
     <Dialog title={r.title} onClose={cancel}>
-      {r.body && <p className="text-sm whitespace-pre-line text-ink-2">{r.body}</p>}
+      {r.body && <p className="text-sm wrap-anywhere whitespace-pre-line text-ink-2">{r.body}</p>}
       {r.text !== undefined && (
         <input
           value={text}
