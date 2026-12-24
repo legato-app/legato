@@ -1,15 +1,15 @@
 'use client'
 
-import { AndroidLogo, ArrowRight, SpeakerHigh, WindowsLogo } from '@phosphor-icons/react'
+import { ArrowRight, SpeakerHigh } from '@phosphor-icons/react'
 import { animate, motion, useMotionValue, useMotionValueEvent, useScroll, useSpring, useTransform, type MotionValue } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { CHAPTER_SCENES, linked, type Pose } from './content'
+import { CHAPTER_SCENES, type Pose } from './content'
 import { useCopy } from './copy'
 import { rootOf } from './langs'
 import { Hero } from './Hero'
-import { useAndroid, useLatest } from './latest'
+import { useDownload } from './Download'
 import { EASE } from './motion'
-import { cornersAt, DeviceMove, frameOf, screenOn, useVisitor } from './DeviceScene'
+import { cornersAt, DeviceMove, devicesAtRest, frameOf, screenOn, useVisitor } from './DeviceScene'
 import { homography } from './homography'
 import { fitAt, fitBetween, placed, WHOLE, type SceneFit } from './heroFit'
 import type { Device } from './device'
@@ -23,7 +23,7 @@ const DEVICE = { w: PHONE.w + 2 * RIM, h: PHONE.h + 2 * RIM }
 // The phone's stage: the chapter bar's height, the room between a chapter's text and the phone.
 const BAR = 44
 const GAP = 16
-// Between the hero's text or band and the scene phone's screen: its body reaches past the screen.
+// Between the hero's text or band and the scene's devices (the phone's body reaches past its screen).
 const CLEAR = 20
 const PINNED = '(min-width: 1000px) and (prefers-reduced-motion: no-preference)'
 const POCKET = '(width < 1000px) and (prefers-reduced-motion: no-preference)'
@@ -234,10 +234,10 @@ function useStage(box: RefObject<HTMLDivElement | null>, w0: number, h0: number)
   return [w, h] as const
 }
 
-type WindowProps = { at: MotionValue<number>; move: MotionValue<number>; take: MotionValue<number>; ready: boolean; live: boolean; onReady: () => void; onLeave: () => void }
+type WindowProps = { at: MotionValue<number>; move: MotionValue<number>; take: MotionValue<number>; ready: boolean; live: boolean; heroFit: MotionValue<SceneFit>; onReady: () => void; onLeave: () => void }
 
 /** The window: one transform, from the scroll, the stage's size and the visitor's turn. No demo: each chapter's picture. */
-function AppWindow({ at, move, take, ready, live, onReady, onLeave, device }: WindowProps & { device: Device }) {
+function AppWindow({ at, move, take, ready, live, heroFit, onReady, onLeave, device }: WindowProps & { device: Device }) {
   const box = useRef<HTMLDivElement>(null)
   const [still, setStill] = useState('library')
   useMotionValueEvent(at, 'change', (a) => ready || setStill(STAGES[stageOf(a)].scene))
@@ -248,11 +248,13 @@ function AppWindow({ at, move, take, ready, live, onReady, onLeave, device }: Wi
   useMotionValueEvent(at, 'animationComplete', () => willChange.set('auto'))
   // During the hero's 3D move it rides the scene's screen, corner on corner: the interface stays sharp all the way in.
   const transformOrigin = useTransform(move, (m) => (m < 1 ? '0 0' : '50% 50%'))
+  const opacity = useTransform(() => fitAt(heroFit.get(), move.get()).opacity)
   const transform = useTransform(() => {
     if (move.get() < 1) {
       // Its place in the stage, before any transform (centred by its margins).
       const [left, top] = [w.get() / 2 - APP.w / 2, h.get() / 2 - APP.h / 2]
-      const corners = cornersAt(device, frameOf(device, move.get()), w.get(), h.get())
+      const fit = fitAt(heroFit.get(), move.get())
+      const corners = cornersAt(device, frameOf(device, move.get()), w.get(), h.get()).map((corner) => placed(fit, corner))
       return homography(APP.w, APP.h, corners.map(([x, y]) => [x - left, y - top]))
     }
     const fitting = Math.min((w.get() * 0.66) / APP.w, (h.get() * 0.84) / APP.h)
@@ -266,7 +268,7 @@ function AppWindow({ at, move, take, ready, live, onReady, onLeave, device }: Wi
     return `translate3d(${mix(p.x, 0, t) * w.get()}px, ${mix(p.y, 0.005, t) * h.get()}px, 0) rotateX(${mix(p.rx, 0, t)}deg) rotateY(${mix(p.ry, 0, t)}deg) scale(${mix(fit, full, t)})`
   })
   return (
-    <motion.div ref={box} aria-hidden={!live} style={{ transform, transformOrigin, willChange, width: APP.w, height: APP.h, marginLeft: -APP.w / 2, marginTop: -APP.h / 2 }} className="absolute top-1/2 left-1/2 overflow-hidden rounded-[10px] bg-panel shadow-(--shot-shadow) outline outline-line">
+    <motion.div ref={box} aria-hidden={!live} style={{ transform, transformOrigin, opacity, willChange, width: APP.w, height: APP.h, marginLeft: -APP.w / 2, marginTop: -APP.h / 2 }} className="absolute top-1/2 left-1/2 overflow-hidden rounded-[10px] bg-panel shadow-(--shot-shadow) outline outline-line">
       <Still name={still} alt="" className="absolute inset-0 size-full" />
       <Demo at={at} ready={ready} live={live} onReady={onReady} onLeave={onLeave} />
     </motion.div>
@@ -277,7 +279,7 @@ function AppWindow({ at, move, take, ready, live, onReady, onLeave, device }: Wi
  * The phone: its screen a phone's size, so the interface takes its phone layout, under each chapter's text. Taken, it
  * fades through to the interface at the stage's own size, the phone's edge gone: a phone's real taps, a real phone's size.
  */
-function PhoneWindow({ at, move, take, ready, live, failed, tops, heroFit, onReady, onLeave, onFail }: WindowProps & { failed: boolean; tops: MotionValue<number[]>; heroFit: MotionValue<SceneFit>; onFail: () => void }) {
+function PhoneWindow({ at, move, take, ready, live, failed, tops, heroFit, onReady, onLeave, onFail }: WindowProps & { failed: boolean; tops: MotionValue<number[]>; onFail: () => void }) {
   const box = useRef<HTMLDivElement>(null)
   const [still, setStill] = useState('library')
   useMotionValueEvent(at, 'change', (a) => ready || setStill(STAGES[stageOf(a)].scene))
@@ -315,29 +317,29 @@ function PhoneWindow({ at, move, take, ready, live, failed, tops, heroFit, onRea
   )
 }
 
-/** On a phone, how the scene is drawn so its device stands between the hero's lead and band (heroFit.ts). */
-function useHeroFit(story: RefObject<HTMLElement | null>, phone: boolean) {
+/** How the scene is drawn so its devices stand between the hero's text and band (heroFit.ts). */
+function useHeroFit(story: RefObject<HTMLElement | null>, device: Device | null) {
   const fit = useMotionValue<SceneFit>(WHOLE)
   useEffect(() => {
-    const lead = story.current?.querySelector<HTMLElement>('[data-hero-lead]')
+    const text = story.current?.querySelector<HTMLElement>('[data-hero-get]')
     const band = story.current?.querySelector<HTMLElement>('[data-hero-band]')
-    // The hero's panel: the stage's size, where the lead's and the band's places count from.
-    const panel = lead?.closest('article')
-    if (!phone || !lead || !band || !panel) return
+    // The hero's panel: the stage's size, where the text's and the band's places count from.
+    const panel = text?.closest('article')
+    if (!device || !text || !band || !panel) return
     // Layout places, so the text's own entrance and exit don't count.
     const read = () => {
       const [w, h] = [panel.offsetWidth, panel.offsetHeight]
-      fit.set(fitBetween(cornersAt('phone', 0, w, h), w, lead.offsetTop + lead.offsetHeight + CLEAR, band.offsetTop - CLEAR))
+      fit.set(fitBetween(devicesAtRest(device, w, h), w, text.offsetTop + text.offsetHeight + CLEAR, band.offsetTop - CLEAR))
     }
     read()
     // The text too: it reflows as its font arrives, the panel's size unchanged.
     const watch = new ResizeObserver(read)
-    for (const part of [panel, lead, band]) watch.observe(part)
+    for (const part of [panel, text, band]) watch.observe(part)
     return () => {
       watch.disconnect()
       fit.set(WHOLE)
     }
-  }, [story, phone, fit])
+  }, [story, device, fit])
   return fit
 }
 
@@ -420,21 +422,9 @@ function ChapterBar({ at, taken, onBack }: { at: MotionValue<number>; taken: boo
   )
 }
 
-/** The device reading the page, for the way out: Android gets the APK, an iPhone the Windows app and a word. */
-function useDevice() {
-  const [device, setDevice] = useState<'android' | 'iphone' | null>(null)
-  useEffect(() => {
-    const ua = navigator.userAgent
-    setDevice(/Android/i.test(ua) ? 'android' : /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iphone' : null)
-  }, [])
-  return device
-}
-
-/** The last chapter's way out: the window itself if the demo is up, the installer always (the APK on Android). */
+/** The last chapter's way out: the window itself if the demo is up, the visitor's download always. */
 function Actions({ ready, phone, onTake, button }: { ready: boolean; phone: boolean; onTake: () => void; button: RefObject<HTMLButtonElement | null> }) {
-  const { href } = useLatest()
-  const android = useAndroid()
-  const device = useDevice()
+  const { system, href, label, Icon: SystemIcon, note } = useDownload()
   const c = useCopy()
   const pill = 'inline-flex items-center gap-2 rounded-full px-6 py-3 text-[15px] font-medium'
   const get = ready ? 'inline-flex items-center gap-2 text-[15px] font-medium' : `${pill} bg-ink text-on-ink`
@@ -447,21 +437,11 @@ function Actions({ ready, phone, onTake, button }: { ready: boolean; phone: bool
             {c.story.tryIt} <ArrowRight size={16} />
           </button>
         )}
-        {device === 'android' ? (
-          <a href={android.href} className={get}>
-            <AndroidLogo size={18} weight="fill" /> {c.story.android}
-          </a>
-        ) : (
-          <a href={href} className={get}>
-            <WindowsLogo size={18} weight="fill" /> {c.hero.download}
-          </a>
-        )}
+        <a href={href} className={get}>
+          <SystemIcon size={18} weight="fill" aria-hidden /> {label}
+        </a>
       </div>
-      {device === 'iphone' && (
-        <p className="mt-3 text-[13px] text-ink-3">
-          {linked(c.story.iphone, '#faq', 'underline decoration-line underline-offset-4')}
-        </p>
-      )}
+      {(system === 'iphone' || system === 'mac') && <p className="mt-3 text-[13px] text-ink-2">{note}</p>}
     </>
   )
 }
@@ -487,20 +467,23 @@ export function Story() {
   const visitor = useVisitor()
   // A phone's stage stands up: the phone's move. A PC's: its own device (device.ts), an Android tablet a laptop.
   const device: Device | null = mode === 'phone' ? 'phone' : visitor.device && (visitor.device === 'monitor' ? 'monitor' : 'laptop')
+  // The film has the page's plain colour behind its devices: the light comes as it goes, or its edge would show.
+  const glow = useTransform(at, (a) => clamp(a / 0.2))
   const night = useTransform(at, shade)
   const zIndex = useTransform(night, (d) => (d > 0 ? 30 : 0))
   const [black, setBlack] = useState(false)
   useMotionValueEvent(night, 'change', (d) => setBlack(d > 0.5))
   const tops = useMotionValue<number[]>([])
-  // On a phone the scene is drawn clear of the hero's text; elsewhere, whole.
-  const heroFit = useHeroFit(section, mode === 'phone')
+  // The scene is drawn clear of the hero's text, then whole as the scroll takes the text away.
+  const heroFit = useHeroFit(section, mode && device)
   const sceneTransform = useTransform(() => {
     const { x, y, scale } = fitAt(heroFit.get(), move.get())
     return scale === 1 && !x && !y ? 'none' : `translate(${x}px, ${y}px) scale(${scale})`
   })
   const sceneShown = useTransform(() => fitAt(heroFit.get(), move.get()).opacity)
-  // Smaller than the stage, its edges would cut the notes and discs around the device: they fade out instead.
-  const sceneMask = useTransform(() => (fitAt(heroFit.get(), move.get()).scale < 1 ? 'radial-gradient(closest-side, #000 80%, transparent)' : 'none'))
+  // Smaller than the stage, its edges would cut the notes and discs around the phone, or a laptop's foot: they fade out.
+  const sceneFade = mode === 'phone' ? 'radial-gradient(closest-side, #000 80%, transparent)' : 'linear-gradient(to top, transparent, #000 12%)'
+  const sceneMask = useTransform(() => (fitAt(heroFit.get(), move.get()).scale < 1 ? sceneFade : 'none'))
 
   // The visitor's turn: the window comes flat and takes the stage, until they leave or scroll away.
   const [ready, setReady] = useState(false)
@@ -535,13 +518,13 @@ export function Story() {
     }
   }, [mode])
 
-  const windowProps = { at, move, take, ready, live: taken, onReady: () => setReady(true), onLeave: back }
+  const windowProps = { at, move, take, ready, live: taken, heroFit, onReady: () => setReady(true), onLeave: back }
   return (
     <section ref={section} style={{ ['--stages' as string]: INTRO + LAST + TAIL }} className="story:relative story:-mt-[78px] story:h-[calc(100svh+var(--stages)*130svh)]">
       {mode && CHAPTER_SCENES.map(({ scene }, n) => <span key={scene} id={`chapter-${scene}`} style={{ top: `${(INTRO + n + 1) * 130}svh` }} className="absolute" />)}
       <motion.div data-black={black || undefined} style={mode ? { perspective, zIndex } : undefined} className="text-ink story:sticky story:top-0 story:h-svh story:overflow-hidden">
         {/* The playback blue's light behind the window: the app's one colour, nothing else on the page glows. */}
-        <div aria-hidden className="pointer-events-none absolute hidden pinned:block top-[8%] right-[-12%] size-[min(70vw,980px)] rounded-full bg-accent/18 blur-[150px]" />
+        <motion.div aria-hidden style={{ opacity: glow }} className="pointer-events-none absolute hidden pinned:block top-[8%] right-[-12%] size-[min(70vw,980px)] rounded-full bg-accent/18 blur-[150px]" />
         {mode && device && (
           <motion.div style={{ transform: sceneTransform, opacity: sceneShown, maskImage: sceneMask }} className="pointer-events-none absolute inset-0 origin-top-left">
             <DeviceMove device={device} dark={visitor.dark} move={move} opacity={sceneOpacity} />
@@ -554,7 +537,6 @@ export function Story() {
             {...windowProps}
             failed={failed}
             tops={tops}
-            heroFit={heroFit}
             onFail={() => {
               setFailed(true)
               setReady(false)

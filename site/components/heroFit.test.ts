@@ -10,7 +10,7 @@ const drawn = (above: number, below: number) => {
   return { fit, top: Math.min(...heights), bottom: Math.max(...heights) }
 }
 
-describe('the hero scene on a phone', () => {
+describe('the hero scene under its text', () => {
   it('stays whole where the device already has room', () => {
     expect(drawn(280, 600).fit).toEqual(WHOLE)
   })

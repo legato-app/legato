@@ -68,6 +68,7 @@ import { keepItem } from './offline/KeepOffline'
 import { notifyError } from '../app/notifyError'
 import { sendableDevices } from './filesend/sendable'
 import { copyText } from '../app/copyText'
+import { canShareOut, shareOut } from '../shared/phoneShare'
 import { shufflePlay } from './player/shufflePlay'
 import { addToYoutubePlaylist, writable } from './library/playlistDrop'
 
@@ -87,6 +88,15 @@ export function recapStoryMenu({ paused, togglePause, sound, share, close }: { p
     { label: tr('Close'), icon: <X size={16} />, onSelect: close },
   ]
 }
+
+/** A song's link: copied, or on the phone sent through Android's share sheet (one id: shown and hidden together). */
+const linkItems = (url: string | undefined): MenuEntry[] =>
+  url
+    ? [
+        { id: 'copyLink', label: tr('Copy link'), icon: <Link size={16} />, onSelect: () => copyText(url, tr('Link copied')) },
+        canShareOut() && { id: 'copyLink', label: tr('Share…'), icon: <ShareNetwork size={16} />, onSelect: () => shareOut(url) },
+      ]
+    : []
 
 /** A text the page shows (an artist's About): copy it. */
 export const textMenu = (text: string): MenuEntry[] => [{ label: tr('Copy'), icon: <Copy size={16} />, onSelect: () => copyText(text, tr('Copied')) }]
@@ -342,7 +352,7 @@ function remoteMenu(t: LibraryTrack, list: LibraryTrack[], index: number): MenuE
     '-',
     // A song a mix discovered has no library row to hold "never": it is remembered by title and artist.
     !isStation(t) && { label: tr('Never in mixes'), icon: <Prohibit size={16} />, onSelect: () => api.blockFind(t.title, t.artist).then(() => app().notify(tr('Left out of your mixes'), { action: { label: tr('Undo'), run: () => void api.blockFind(t.title, t.artist, false).catch(notifyError) } }), notifyError) },
-    pages(t).length > 0 && { label: tr('Copy link'), icon: <Link size={16} />, onSelect: () => copyText(pages(t)[0].url, tr('Link copied')) },
+    ...linkItems(pages(t)[0]?.url),
     { label: tr('Copy title and artist'), icon: <Copy size={16} />, onSelect: () => copyText(`${t.artist} – ${t.title}`, tr('Title and artist copied')) },
     ...pages(t).map((p) => ({ label: tr('Open in {service}', { service: p.label }), icon: <ArrowSquareOut size={16} />, onSelect: () => openUrl(p.url).catch(notifyError) })),
   ]
@@ -523,7 +533,7 @@ export function trackMenu(t: LibraryTrack, ctx: { list?: LibraryTrack[]; index?:
       ? { id: 'music', label: tr('It’s music'), icon: <MusicNotesSimple size={16} />, onSelect: () => void markMusic([t.id], true) }
       : { id: 'music', label: tr('Not music: hide it'), icon: <EyeSlash size={16} />, onSelect: () => void markMusic([t.id], false) },
     '-',
-    pages(t).length > 0 && { id: 'copyLink', label: tr('Copy link'), icon: <Link size={16} />, onSelect: () => copyText(pages(t)[0].url, tr('Link copied')) },
+    ...linkItems(pages(t)[0]?.url),
     { id: 'copyTitle', label: tr('Copy title and artist'), icon: <Copy size={16} />, onSelect: () => copyText(`${t.artist} – ${t.title}`, tr('Title and artist copied')) },
     tag('saveCover', saveCoverItem(t)),
     ...pages(t).map((p) => ({ id: 'openIn', label: tr('Open in {service}', { service: p.label }), icon: <ArrowSquareOut size={16} />, onSelect: () => openUrl(p.url).catch(notifyError) })),
@@ -593,7 +603,7 @@ export function hitMenu(hit: SearchHit, add: () => void, busy: boolean, play: ()
     { id: 'addToLibrary', label: tr('Add to library'), icon: <Plus size={16} />, disabled: busy, onSelect: add },
     tag('addTo', addRemoteTo(item)),
     '-',
-    links.length > 0 && { id: 'copyLink', label: tr('Copy link'), icon: <Link size={16} />, onSelect: () => copyText(links[0].url, tr('Link copied')) },
+    ...linkItems(links[0]?.url),
     { id: 'copyTitle', label: tr('Copy title and artist'), icon: <Copy size={16} />, onSelect: () => copyText(`${hit.artist} – ${hit.title}`, tr('Title and artist copied')) },
     ...links.map((p) => ({ id: 'openIn', label: tr('Open in {service}', { service: p.label }), icon: <ArrowSquareOut size={16} />, onSelect: () => openUrl(p.url).catch(notifyError) })),
   ])
@@ -843,6 +853,7 @@ export function playerMenu({ controls = true }: { controls?: boolean } = {}): Me
     lib && isRemote(lib) && tag('addTo', addRemoteTo(lib)),
     '-',
     video && { id: 'copyVideoUrl', label: tr('Copy video URL'), icon: <Link size={16} />, onSelect: () => copyText(`https://youtu.be/${video}`, tr('Video URL copied')) },
+    video && canShareOut() && { id: 'copyVideoUrl', label: tr('Share…'), icon: <ShareNetwork size={16} />, onSelect: () => shareOut(`https://youtu.be/${video}`) },
     video && { id: 'copyVideoUrlAt', label: tr('Copy video URL at current time'), icon: <Link size={16} />, onSelect: () => copyText(`https://youtu.be/${video}?t=${Math.floor(positionMs / 1000)}`, tr('Video URL copied')) },
     video && { id: 'openYoutube', label: tr('Open on YouTube'), icon: <ArrowSquareOut size={16} />, onSelect: () => openUrl(`https://www.youtube.com/watch?v=${video}&t=${Math.floor(positionMs / 1000)}s`).catch(notifyError) },
     now.page && { id: 'listenApple', label: tr('Listen on Apple Music'), icon: <ArrowSquareOut size={16} />, onSelect: () => openUrl(now.page!).catch(notifyError) },

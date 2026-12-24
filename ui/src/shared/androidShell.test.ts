@@ -1,0 +1,51 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+
+/** Android's shell read from its sources: what only shows in an optimised release, or on a phone. */
+const shell = new URL('../../../src-tauri/', import.meta.url)
+const read = (path: string) => readFileSync(new URL(path, shell), 'utf8')
+const sources = (folder: string, type: string) =>
+  readdirSync(new URL(folder, shell), { recursive: true, encoding: 'utf8' })
+    .filter((name) => name.endsWith(type))
+    .map((name) => read(folder + name.replaceAll('\\', '/')))
+
+describe('the optimised release', () => {
+  // R8 removes what no Kotlin calls. The update's notification was gone from every release that way until December 2026.
+  const kept = new Set([...read('gen/android/app/proguard-rules.pro').matchAll(/^-keep class app\.legato\.mobile\.(\w+) \{ \*; \}/gm)].map((rule) => rule[1]))
+  const kotlin = sources('gen/android/app/src/main/java/app/legato/mobile/', '.kt').filter((source) => !source.includes('AUTO-GENERATED'))
+
+  it('keeps every Kotlin class Rust names', () => {
+    const named = new Set(sources('src/', '.rs').flatMap((source) => [...source.matchAll(/"app[./]legato[./]mobile[./]([A-Z]\w*)"/g)].map((name) => name[1])))
+    expect([...named]).toEqual(expect.arrayContaining(['KeystoreCrypto', 'UpdateService']))
+    expect([...named].filter((name) => !kept.has(name))).toEqual([])
+  })
+
+  it('keeps every Kotlin class with a method the page calls by name', () => {
+    const called = kotlin.filter((source) => source.includes('@JavascriptInterface')).flatMap((source) => [...source.matchAll(/^(?:\w+ )*(?:class|object) (\w+)/gm)].map((name) => name[1]))
+    expect(called.filter((name) => !kept.has(name))).toEqual([])
+  })
+})
+
+it('no change of the phone’s settings rebuilds the activity, which would stop the song', () => {
+  const handled = /android:configChanges="([^"]*)"/.exec(read('gen/android/app/src/main/AndroidManifest.xml'))?.[1].split('|')
+  // Not here: mcc and mnc, which never rebuild it since Android 8.
+  const changes = ['assetsPaths', 'colorMode', 'density', 'fontScale', 'fontWeightAdjustment', 'grammaticalGender', 'keyboard', 'keyboardHidden', 'layoutDirection', 'locale', 'navigation', 'orientation', 'screenLayout', 'screenSize', 'smallestScreenSize', 'touchscreen', 'uiMode']
+  expect(handled?.toSorted()).toEqual(changes)
+})
+
+it('Android never backs the library up to a Google account', () => {
+  expect(read('gen/android/app/src/main/AndroidManifest.xml')).toContain('android:allowBackup="false"')
+})
+
+it('a rebuilt activity forgets the old page before it takes a link, which waits for the new one', () => {
+  const start = /override fun onCreate\([^]*?\n {2}\}\n/.exec(read('gen/android/app/src/main/java/app/legato/mobile/MainActivity.kt').replaceAll('\r\n', '\n'))?.[0] ?? ''
+  expect(start.indexOf('Links.newPage()')).toBeGreaterThan(0)
+  expect(start.indexOf('Links.take(')).toBeGreaterThan(start.indexOf('Links.newPage()'))
+})
+
+it('a dead page process reaches the activity, which wry’s own client does not do', () => {
+  const added = /^WRY_RUSTWEBVIEWCLIENT_CLASS_EXTENSION = "(.*)"$/m.exec(read('../.cargo/config.toml'))?.[1]
+  expect(added).toContain('override fun onRenderProcessGone(')
+  expect(added).toContain('MainActivity)?.pageGone(detail.didCrash())')
+  expect(read('gen/android/app/src/main/java/app/legato/mobile/MainActivity.kt')).toContain('fun pageGone(crashed: Boolean): Boolean')
+})

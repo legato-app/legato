@@ -4,7 +4,8 @@ import { siGithub } from 'simple-icons'
 import { GITHUB, linked } from './content'
 import { useCopy } from './copy'
 import { rootOf } from './langs'
-import { useAndroid, useLatest } from './latest'
+import { useDownload } from './Download'
+import { useAndroid } from './latest'
 import { Logo } from './Logo'
 import { Brand } from './Sections'
 
@@ -14,11 +15,11 @@ const link = 'text-ink-2 transition-colors hover:text-ink'
 export function Footer({ base = '' }: { base?: string }) {
   const c = useCopy()
   const root = base || rootOf(c.lang)
-  const { href } = useLatest()
+  const { href } = useDownload(base)
   const android = useAndroid()
   const columns: [string, [string, string][]][] = [
     ['Legato', [[c.nav.download, href], [`${c.hero.android} (APK)`, android.href], [c.footer.releases, `${GITHUB}/releases`], [c.nav.docs, `${root}docs/`]]],
-    [c.footer.community, [['GitHub Discussions', `${GITHUB}/discussions`], ['GitHub', GITHUB], [c.footer.docs, `${GITHUB}/tree/master/docs`]]],
+    [c.footer.community, [['GitHub Discussions', `${GITHUB}/discussions`], ['GitHub', GITHUB], [c.footer.docs, `${root}docs/developers/architecture/`]]],
     [c.footer.legal, [[c.footer.license, `${GITHUB}/blob/master/LICENSE`], [c.footer.notices, `${root}third-party-licenses.txt`], [c.footer.font, `${root}roboto-LICENSE.txt`]]],
   ]
   return (

@@ -14,4 +14,7 @@
     <string name="widget_sample_song_2">Tweede nummer</string>
     <string name="widget_sample_song_3">Derde nummer</string>
     <string name="widget_sample_artist">Naam van de artiest</string>
+    <string name="shortcut_search">Zoeken</string>
+    <string name="shortcut_library">Bibliotheek</string>
+    <string name="shortcut_resume">Hervatten</string>
 </resources>
