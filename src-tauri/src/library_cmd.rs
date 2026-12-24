@@ -50,32 +50,41 @@ pub fn loose_files(lib: &Library) -> Vec<String> {
     lib.setting_as("files").unwrap_or_default()
 }
 
-/// Scan off the IPC thread, then mirror into library. Returns local file count. Files dropped on their own go with the
-/// folders.
-pub async fn rescan(state: &AppState, dirs: Vec<String>) -> CmdResult<usize> {
-    let loose = loose_files(&state.lib());
-    let paths: Vec<PathBuf> = dirs.iter().chain(&loose).map(PathBuf::from).collect();
-    // Files read so far, told to the interface (at most every 200 ms, and the last): Songs shows it while a big folder reads.
-    let app = state.app.clone();
-    let last = std::sync::atomic::AtomicU64::new(0);
-    let started = std::time::Instant::now();
-    let scanned = tauri::async_runtime::spawn_blocking(move || {
-        music_core::local::scan_read(&paths, &|done, total| {
+/// What the library's local files come from: the watched folders, and the files dropped on their own.
+fn local_roots(lib: &Library) -> Vec<PathBuf> {
+    folders(lib).into_iter().chain(loose_files(lib)).map(PathBuf::from).collect()
+}
+
+/// The library follows its folders and loose files as they are saved (`local::mirror`), off the IPC thread. Returns the
+/// local file count. Save a new folder list first.
+pub async fn rescan(app: &tauri::AppHandle) -> CmdResult<usize> {
+    scan(app, |lib, progress| local::mirror(lib, &local_roots, progress)).await
+}
+
+/// The scan at launch (`deferred.rs`): what changed in the folders while Legato was closed. None = nothing did.
+pub async fn rescan_changed(app: &tauri::AppHandle) -> CmdResult<Option<usize>> {
+    scan(app, |lib, progress| local::mirror_changed(lib, &local_roots, progress)).await
+}
+
+type Progress<'a> = &'a (dyn Fn(usize, usize) + Sync);
+
+/// Files read so far, told to the interface (at most every 200 ms, and the last): Songs shows it while a big folder reads.
+async fn scan<T: Send + 'static>(app: &tauri::AppHandle, run: impl FnOnce(&Mutex<Library>, Progress) -> anyhow::Result<T> + Send + 'static) -> CmdResult<T> {
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let last = std::sync::atomic::AtomicU64::new(0);
+        let started = std::time::Instant::now();
+        run(&app.state::<AppState>().lib, &|done, total| {
             let now = started.elapsed().as_millis() as u64;
-            if done == total || now >= last.load(std::sync::atomic::Ordering::Relaxed) + 200 {
-                last.store(now, std::sync::atomic::Ordering::Relaxed);
+            if done == total || now >= last.load(Ordering::Relaxed) + 200 {
+                last.store(now, Ordering::Relaxed);
                 let _ = app.emit("scan-progress", [done, total]);
             }
         })
     })
     .await
-    .map_err(err)?;
-    // A folder the scan could not read keeps its songs (an unplugged drive is not an empty one).
-    let lib = state.lib();
-    let count = lib.replace_local_keeping(&scanned.songs, &scanned.unread).map_err(err)?;
-    // For the lyrics search; a failed write never fails the scan.
-    let _ = lib.save_scanned_lyrics(&scanned.songs, crate::listening::unix_now());
-    Ok(count)
+    .map_err(err)?
+    .map_err(err)
 }
 
 #[tauri::command]
@@ -91,7 +100,7 @@ pub async fn set_local_folders(state: State<'_, AppState>, folders: Vec<String>)
     state.lib().save_shared_setting("folders", &serde_json::json!(clean), music_core::library::now_ms()).map_err(err)?;
     crate::profile::give_shared(&state.app, &state.lib());
     folders::watch(&state.app, &clean);
-    rescan(&state, clean).await
+    rescan(&state.app).await
 }
 
 /// The user's Music and Downloads folders with their songs counted, offered before either is watched. The paths are
@@ -120,8 +129,7 @@ pub async fn picked_folder(authority: String, id: String, volumes: HashMap<Strin
 
 #[tauri::command]
 pub async fn rescan_local(state: State<'_, AppState>) -> CmdResult<usize> {
-    let dirs = folders(&state.lib());
-    rescan(&state, dirs).await
+    rescan(&state.app).await
 }
 
 /// Each playlist's cover layout (`music_core::cover_layouts`).

@@ -245,7 +245,9 @@ We still pin the policy on the iframe: a meta tag or header added later can't br
 - An unreadable file is skipped and the error is shown.
 - IPC: `player` (`play`, `toggle`, `seek`, `next`, `prev`, `volume`, `stop`) and `player_status`, polled 4 times a second by the PlayerBar.
 - Input: music folders (Settings › Accounts › Local files, watched: `src-tauri/src/folders.rs`), or audio files dropped on
-  the window.
+  the window. One scan at a time (`music_core::local::mirror`), the newest folder list winning. At launch, after the first
+  screen, names, sizes and dates are compared with the last scan's (`mirror_changed`): no tag is read and the library is
+  not written when nothing changed. A folder that does not read, or an empty one (an unplugged drive), keeps its songs.
 - Live processing chain on every file: see Live processing below.
 - Limits: no opus; position obtained by polling, not events.
 - Skip silence (2026-10-31, Settings › Playback, off by default: hidden tracks and gapless albums mean their silence).
