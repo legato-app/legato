@@ -19,13 +19,13 @@ export function Section({ title, sub, onAll, action, menu, className = '', child
           {sub && <p className="truncate text-[0.8125rem] text-ink-2 phone:line-clamp-2 phone:whitespace-normal [&_svg]:inline [&_svg]:align-[-0.125em]">{sub}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          {action}
+          {action && <span className="-my-1.5 flex items-center">{action}</span>}
           {onAll && (
             <button onClick={onAll} className="text-sm font-medium text-ink-2 transition-colors hover:text-ink">
               {tr('Show all')}
             </button>
           )}
-          {/* Out of the line's height: Show all stays on the line under the title. */}
+          {/* Out of the line's height, as the action: titles keep one height and Show all stays on the line under them. */}
           {menu && (
             <RoundButton label={tr('Section options')} kind="plain" size="sm" className="-my-1.5" onClick={(e) => openMenu(e, menu())}>
               <DotsThreeVertical size={16} weight="bold" />
