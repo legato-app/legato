@@ -2561,7 +2561,7 @@ const es: Record<string, string> = {
   'The translation service has had enough for today: try again later': 'El servicio de traducción ha llegado a su límite de hoy: inténtalo más tarde',
   'The translation service refused this text': 'El servicio de traducción rechazó este texto',
   'The translation came back misshapen: try again': 'La traducción llegó incompleta: inténtalo de nuevo',
-  'This playlist has just changed: nothing was removed, try again': 'Esta lista acaba de cambiar: no se ha quitado nada, inténtalo de nuevo',
+  'This playlist has just changed: nothing was removed, try again': 'Esta playlist acaba de cambiar: no se ha quitado nada, inténtalo de nuevo',
   'Cast to speakers…': 'Enviar a altavoces…',
   'Playing on {name}': 'Sonando en {name}',
   'Stop casting': 'Dejar de enviar',

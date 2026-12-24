@@ -2561,7 +2561,7 @@ const ru: Record<string, string> = {
   'The translation service has had enough for today: try again later': 'Служба перевода на сегодня исчерпала лимит: попробуйте позже',
   'The translation service refused this text': 'Служба перевода отклонила этот текст',
   'The translation came back misshapen: try again': 'Перевод вернулся неполным: попробуйте ещё раз',
-  'This playlist has just changed: nothing was removed, try again': 'Этот плейлист только что изменился: ничего не удалено, попробуйте ещё раз',
+  'This playlist has just changed: nothing was removed, try again': 'Этот плейлист только что изменился: ничего не удалено, попробуй ещё раз',
   'Cast to speakers…': 'Транслировать на колонки…',
   'Playing on {name}': 'Играет на: {name}',
   'Stop casting': 'Остановить трансляцию',

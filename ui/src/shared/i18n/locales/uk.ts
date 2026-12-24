@@ -2561,7 +2561,7 @@ const uk: Record<string, string> = {
   'The translation service has had enough for today: try again later': 'Служба перекладу на сьогодні вичерпала ліміт: спробуйте пізніше',
   'The translation service refused this text': 'Служба перекладу відхилила цей текст',
   'The translation came back misshapen: try again': 'Переклад повернувся неповним: спробуйте ще раз',
-  'This playlist has just changed: nothing was removed, try again': 'Цей плейлист щойно змінився: нічого не видалено, спробуйте ще раз',
+  'This playlist has just changed: nothing was removed, try again': 'Цей плейлист щойно змінився: нічого не видалено, спробуй ще раз',
   'Cast to speakers…': 'Транслювати на колонки…',
   'Playing on {name}': 'Грає на: {name}',
   'Stop casting': 'Зупинити трансляцію',
