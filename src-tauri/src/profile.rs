@@ -189,10 +189,7 @@ pub fn take_others_settings(app: &AppHandle) {
 
 /// Written beside, then put in place: a torn file would count as damaged for good.
 fn replace(file: &Path, text: &str) -> Result<()> {
-    let part = file.with_extension("json.part");
-    std::fs::write(&part, text)?;
-    std::fs::rename(&part, file)?;
-    Ok(())
+    Ok(music_core::syncmode::replace_file(file, text.as_bytes())?)
 }
 
 // Every web view of one launch: the same browser arguments and, past the first profile, the same data folder (WebView2

@@ -10,7 +10,6 @@ use music_core::syncmode::{self as sm, Accounts, Key, Manifest, Merged, Secrets,
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::hash::{Hash, Hasher};
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -18,7 +17,6 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 /// Folder made inside the chosen one.
 const DIR: &str = "Legato Sync";
-const MANIFEST: &str = "sync.json";
 /// This PC's Sync Mode settings (library settings row, never synced).
 const CONFIG: &str = "sync";
 /// Keychain entry: the folder's file key (protected folders).
@@ -248,10 +246,6 @@ pub(crate) fn change_config<T>(state: &AppState, change: impl FnOnce(&mut Config
     Ok(out)
 }
 
-fn read_manifest(dir: &Path) -> Option<Manifest> {
-    serde_json::from_slice(&std::fs::read(dir.join(MANIFEST)).ok()?).ok()
-}
-
 /// Keychain text ↔ key (hex).
 fn file_key(state: &AppState) -> Option<Key> {
     let hex: String = state.store.load(KEY)?;
@@ -347,15 +341,8 @@ fn folder_round(app: &AppHandle) -> anyhow::Result<Merged> {
     let c = config(&state);
     let Some(folder) = c.folder else { return Ok(Merged::default()) };
     let dir = sync_dir(app, Path::new(&folder));
-    let manifest = read_manifest(&dir).ok_or_else(|| anyhow::anyhow!("The sync folder is gone (moved, or OneDrive is off)"))?;
-    // Told before any file is read or written: with another key than the folder's, every file would look damaged and
-    // nobody could read this PC's.
-    let key = match (manifest.protected, file_key(&state)) {
-        (true, Some(key)) if manifest.opens_with(&key) => Some(key),
-        (true, _) => anyhow::bail!("Enter the sync password on this PC"),
-        (false, Some(_)) => anyhow::bail!("This sync folder had a password and has none now: stop syncing here, then set it up again"),
-        (false, None) => None,
-    };
+    let manifest = Manifest::read(&dir)?.ok_or_else(|| anyhow::anyhow!("The sync folder is gone (moved, or OneDrive is off)"))?;
+    let key = manifest.round_key(file_key(&state))?;
     let mut read = Vec::new();
     let (total, unreadable) = sync.files().round(&dir, &c.device, key.as_ref(), now_ms(), |s| {
         // A file of another profile put here by hand: passed over, this profile's own round goes on.
@@ -383,13 +370,7 @@ fn folder_round(app: &AppHandle) -> anyhow::Result<Merged> {
     let h = hash(&stable_json(&mine));
     if written.is_none_or(|(_, last)| last != h) {
         let name = sm::device_file(&c.device).expect("checked id");
-        let tmp = dir.join(format!("{name}.tmp"));
-        let mut file = std::fs::File::create(&tmp)?;
-        file.write_all(&sm::encode(&mine, key.as_ref())?)?;
-        // On the disk before the rename: a power cut then leaves the last file, not an empty one.
-        file.sync_all()?;
-        drop(file);
-        std::fs::rename(&tmp, dir.join(name))?;
+        sm::replace_file(&dir.join(name), &sm::encode(&mine, key.as_ref())?)?;
     }
     sync.inner.lock().unwrap().written = Some((mark, h));
     Ok(total)
@@ -443,7 +424,8 @@ pub fn spawn(app: AppHandle) {
 #[tauri::command]
 pub async fn sync_status(state: State<'_, AppState>, sync: State<'_, SyncMode>) -> CmdResult<Status> {
     let c = config(&state);
-    let protected = c.folder.as_ref().and_then(|f| read_manifest(&sync_dir(&state.app, Path::new(f)))).is_some_and(|m| m.protected);
+    let manifest = c.folder.as_ref().and_then(|f| Manifest::read(&sync_dir(&state.app, Path::new(f))).ok().flatten());
+    let protected = manifest.as_ref().is_some_and(|m| m.protected);
     let onedrive = sm::onedrive_folders(|k| std::env::var(k).ok()).into_iter().filter(|p| p.is_dir()).map(|p| p.display().to_string()).collect();
     let inner = sync.inner.lock().unwrap();
     let mut devices: Vec<Device> = inner.devices.values().cloned().collect();
@@ -456,7 +438,7 @@ pub async fn sync_status(state: State<'_, AppState>, sync: State<'_, SyncMode>) 
 pub async fn sync_probe(state: State<'_, AppState>, folder: String) -> CmdResult<Probe> {
     let dir = sync_dir(&state.app, Path::new(&folder));
     let me = config(&state).device;
-    Ok(match read_manifest(&dir) {
+    Ok(match Manifest::read(&dir).map_err(err)? {
         Some(m) => Probe { exists: true, protected: m.protected, devices: sm::other_files(&dir, &me).len() },
         None => Probe { exists: false, protected: false, devices: 0 },
     })
@@ -472,7 +454,7 @@ pub async fn sync_setup(app: AppHandle, state: State<'_, AppState>, folder: Stri
     }
     let dir = sync_dir(&app, &root);
     let password = password.filter(|p| !p.is_empty());
-    let (key, first) = match read_manifest(&dir) {
+    let (key, first) = match Manifest::read(&dir).map_err(err)? {
         Some(m) if m.protected => {
             let pw = password.ok_or("This sync folder has a password: enter it")?;
             let key = tauri::async_runtime::spawn_blocking(move || m.unlock(&pw)).await.map_err(err)?.map_err(err)?;
@@ -488,7 +470,7 @@ pub async fn sync_setup(app: AppHandle, state: State<'_, AppState>, folder: Stri
                 }
                 None => (Manifest::plain(), None),
             };
-            std::fs::write(dir.join(MANIFEST), serde_json::to_vec_pretty(&manifest).map_err(err)?).map_err(err)?;
+            manifest.write(&dir).map_err(err)?;
             (key, true)
         }
     };

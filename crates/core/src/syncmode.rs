@@ -19,7 +19,7 @@ use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -1107,6 +1107,17 @@ fn open(key: &Key, sealed: &[u8]) -> Result<Vec<u8>> {
     cipher.decrypt(&Nonce::from(nonce), &sealed[12..]).map_err(|_| anyhow!("Wrong password, or a damaged file"))
 }
 
+/// Written beside, on the disk, then put in place: a power cut leaves the last file, never an empty or half one.
+pub fn replace_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut part = path.as_os_str().to_owned();
+    part.push(".tmp");
+    let mut file = std::fs::File::create(&part)?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    drop(file);
+    std::fs::rename(&part, path)
+}
+
 /// The sync folder's description (`sync.json`): protected or not; if so, the salt and a check to verify a password.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1122,10 +1133,37 @@ pub struct Manifest {
 /// What a protected folder's `check` seals to prove the password. A label inside folders already written (it cannot be
 /// resealed without the password), not shown anywhere: its old wording stays on purpose (2026-11-13).
 const CHECK: &[u8] = b"music-app-sync";
+const MANIFEST: &str = "sync.json";
 
 impl Manifest {
     pub fn plain() -> Self {
         Self { format: FORMAT, protected: false, salt: None, check: None }
+    }
+
+    /// The one in `folder`; None: nobody syncs there yet. One that is there but can't be read (still arriving, damaged) is
+    /// an error, never taken for none: a new one written over it would lock every other PC out.
+    pub fn read(folder: &Path) -> Result<Option<Self>> {
+        match std::fs::read(folder.join(MANIFEST)) {
+            Ok(bytes) => serde_json::from_slice(&bytes).map(Some).context("The sync folder's sync.json can't be read"),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error).context("The sync folder can't be read"),
+        }
+    }
+
+    pub fn write(&self, folder: &Path) -> Result<()> {
+        Ok(replace_file(&folder.join(MANIFEST), &serde_json::to_vec_pretty(self)?)?)
+    }
+
+    /// The key a round uses, from the one this PC keeps (None: a folder without a password). Any other pair stops the round
+    /// before a file is read or written: with another key every file would look damaged and nobody could read this PC's; and a
+    /// folder that lost its password may be someone else's doing, this PC's library must not go there in clear by itself.
+    pub fn round_key(&self, kept: Option<Key>) -> Result<Option<Key>> {
+        match (self.protected, kept) {
+            (true, Some(key)) if self.opens_with(&key) => Ok(Some(key)),
+            (true, _) => bail!("Enter the sync password on this PC"),
+            (false, Some(_)) => bail!("This sync folder had a password and has none now"),
+            (false, None) => Ok(None),
+        }
     }
 
     /// New protected folder: fresh salt, the key, and a check sealed with it.
@@ -2519,6 +2557,37 @@ mod tests {
         assert!(decode(&plain, Some(&key)).is_err());
         assert!(decode(b"MASYNC\x00garbage", None).is_err());
         assert_eq!(unpack(&pack(&s)?)?, s);
+        Ok(())
+    }
+
+    #[test]
+    fn a_round_stops_on_another_key_or_a_password_gone() -> Result<()> {
+        let (manifest, key) = Manifest::protected("correct horse")?;
+        assert_eq!(manifest.round_key(Some(key))?, Some(key));
+        assert!(manifest.round_key(Some([7; 32])).is_err(), "set up again with another password");
+        assert!(manifest.round_key(None).is_err());
+        assert!(Manifest::plain().round_key(Some(key)).is_err(), "set up again without a password");
+        assert_eq!(Manifest::plain().round_key(None)?, None);
+        Ok(())
+    }
+
+    #[test]
+    fn a_folder_description_half_arrived_is_not_an_empty_folder() -> Result<()> {
+        let folder = tempfile::tempdir()?;
+        assert_eq!(Manifest::read(folder.path())?, None);
+        let (manifest, _) = Manifest::protected("correct horse")?;
+        manifest.write(folder.path())?;
+        assert_eq!(Manifest::read(folder.path())?, Some(manifest));
+        let path = folder.path().join(MANIFEST);
+        let whole = std::fs::read(&path)?;
+        for part in [&whole[..whole.len() / 2], &[]] {
+            std::fs::write(&path, part)?;
+            assert!(Manifest::read(folder.path()).is_err(), "{} bytes", part.len());
+        }
+        // As versions before Dec 2026 wrote it.
+        std::fs::write(&path, r#"{ "format": 1, "protected": false }"#)?;
+        assert_eq!(Manifest::read(folder.path())?, Some(Manifest::plain()));
+        assert_eq!(std::fs::read_dir(folder.path())?.count(), 1, "nothing left beside");
         Ok(())
     }
 
