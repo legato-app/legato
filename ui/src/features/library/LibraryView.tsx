@@ -3,6 +3,7 @@ import { ArrangePart } from '../../app/ArrangePart'
 import { artistName } from '../../shared/artistName'
 import { useShallow } from 'zustand/react/shallow'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { EmptyState } from '../../shared/ui/EmptyState'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { usePageParts } from '../../shared/ui/usePageParts'
 import { useSettings } from '../../app/settings'
@@ -237,7 +238,7 @@ function FindVersions({ tracks }: { tracks: LibraryTrack[] }) {
     }
   }
   return (
-    <Button variant="ghost" className="ms-auto py-1! font-sans text-xs tracking-normal normal-case" disabled={busy} onClick={run}>
+    <Button variant="ghost" className="ms-auto py-1! text-xs!" disabled={busy} onClick={run}>
       <MagnifyingGlass size={13} /> {busy ? tr('Searching…') : tr('Find full versions ({n})', { n: formatCount(Math.min(tracks.length, 150)) })}
     </Button>
   )
@@ -490,7 +491,7 @@ export function AlbumsView() {
     toolbar: <GroupBar page="albumView" tracks={all} />,
     list:
       albums.length === 0 ? (
-        <p className="py-10 text-center text-ink-2">{all.length ? tr('No matching albums.') : tr('No albums yet.')}</p>
+        <EmptyState icon={VinylRecord} title={all.length ? tr('No matching albums.') : tr('No albums yet.')} />
       ) : (
         // Media/Card in a grid: the cards' padding is the gap, covers line up with the title.
         <VirtualGrid
@@ -527,7 +528,7 @@ export function AlbumsView() {
   }
   return (
     <>
-      <PageHeader kicker={tr('Library')} title={tr('Albums')} sub={trn(albums.length, '{n} album', '{n} albums')} />
+      <PageHeader title={tr('Albums')} sub={trn(albums.length, '{n} album', '{n} albums')} />
       {parts.map((part) => (
         <ArrangePart key={part} owner="albums" part={part}>
           {blocks[part]}
@@ -548,7 +549,7 @@ export function ArtistsView() {
     toolbar: <GroupBar page="artistView" tracks={all} />,
     list: (
       <>
-      {artists.length === 0 && <p className="py-10 text-center text-ink-2">{tr('No matching artists.')}</p>}
+      {artists.length === 0 && <EmptyState icon={MicrophoneStage} title={tr('No matching artists.')} />}
       <VirtualList items={artists} rowHeight={57} className="-mx-2 px-2 pb-6">
         {(a, i) => (
           <div role="listitem" key={a.artist} onContextMenu={onMenu(() => tracksMenu(a.tracks))} className="h-full">
@@ -569,7 +570,7 @@ export function ArtistsView() {
   }
   return (
     <>
-      <PageHeader kicker={tr('Library')} title={tr('Artists')} sub={trn(artists.length, '{n} artist', '{n} artists')} />
+      <PageHeader title={tr('Artists')} sub={trn(artists.length, '{n} artist', '{n} artists')} />
       {parts.map((part) => (
         <ArrangePart key={part} owner="artists" part={part}>
           {blocks[part]}
