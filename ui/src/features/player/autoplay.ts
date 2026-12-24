@@ -18,6 +18,9 @@ async function similarSongs(): Promise<boolean> {
   const { queue, at } = inPlayOrder(list, order, index)
   const more = await similarForQueue(queue, at, MORE)
   if (!more.length) return false
+  const now = usePlayer.getState()
+  // The queue changed while the answer came: the songs like a searched one, already there (playSong.ts), or another queue.
+  if (now.list !== list || now.index !== index) return now.list[0] === list[0]
   // The app's pick, not the user's: at the end, outside "added by you".
   enqueue(more, false, false)
   return true

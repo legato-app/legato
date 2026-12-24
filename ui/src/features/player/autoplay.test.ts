@@ -24,6 +24,16 @@ describe('what plays when Up next runs out has no switch any more', () => {
     expect(usePlayer.getState().now?.youtubeId).toBe('video902')
   })
 
+  it('songs that came another way during the ask (the ones like a searched song) are not put in twice', async () => {
+    const { similarForQueue } = await import('./radio')
+    vi.mocked(similarForQueue).mockImplementationOnce(async () => (usePlayer.getState().enqueue(more, false, false), more))
+    usePlayer.getState().playTracks([song(901)], 0)
+    usePlayer.getState().step(1)
+    await new Promise((r) => setTimeout(r))
+    expect(usePlayer.getState().list.map((t) => t.id)).toEqual([901, 902, 903])
+    expect(usePlayer.getState().now?.youtubeId).toBe('video902')
+  })
+
   it('with Shuffle on, the songs asked for follow what was heard, not the list', async () => {
     const { similarForQueue } = await import('./radio')
     vi.mocked(similarForQueue).mockClear()

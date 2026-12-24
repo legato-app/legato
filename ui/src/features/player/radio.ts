@@ -17,8 +17,18 @@ import { usePickWhy } from './pickWhyStore'
 import { session } from './listens'
 import { loadTaste, tasteFor, useTaste } from './taste'
 
+/** The radios asked and not answered yet, by video: Next pressed meanwhile waits for the same answer (the app's cache only holds answers). */
+const waiting = new Map<string, ReturnType<typeof api.ytmList>>()
+
 /** A song's YouTube Music radio, the songs you have as your own rows: a rating, a "Never" or a skip on them counts, and none comes twice. */
-const radioOf = async (video: string, library: LibraryTrack[]) => (await api.ytmList({ type: 'radio', videoId: video, playlistId: `RDAMVM${video}` })).map((t) => ownRow(remoteTrack(t), library))
+async function radioOf(video: string, library: LibraryTrack[]) {
+  let answer = waiting.get(video)
+  if (!answer) {
+    answer = api.ytmList({ type: 'radio', videoId: video, playlistId: `RDAMVM${video}` }).finally(() => waiting.delete(video))
+    waiting.set(video, answer)
+  }
+  return (await answer).map((t) => ownRow(remoteTrack(t), library))
+}
 
 /**
  * Your taste as every pick made here reads it. Its `never` is the one place where "Never in mixes" and the artists you never want

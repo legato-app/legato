@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '../../app/store'
 import type { LibraryTrack, Track, YtmHome } from '../../shared/api'
 import { startAutoDj } from './autoDj'
+import './autoplay'
 import { session } from './listens'
+import { playSong } from './playSong'
 import { similarForQueue, startDiscovery, startMix, startRadio, startRadioFrom } from './radio'
 import { redrawComing } from './shuffleRedraw'
 import { usePlayer } from './store'
@@ -58,6 +60,17 @@ describe('what comes after Up next', () => {
     for (const t of list.slice(3)) session.last.set(t.id, -1)
     await similarForQueue(list, 5, 15)
     expect(asked).toEqual(['mine3', 'mine2', 'mine1'])
+  })
+
+  it('Next before the songs like a searched one came: its radio asked once, none twice, the first of them plays', async () => {
+    const answered = playSong(library, 30, { text: 'title' })
+    usePlayer.getState().step(1)
+    await answered
+    await vi.waitFor(() => expect(usePlayer.getState().index).toBe(1))
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(asked).toEqual(['mine31'])
+    expect(queue()).toHaveLength(16)
+    expect(new Set(videos(queue())).size).toBe(16)
   })
 })
 
