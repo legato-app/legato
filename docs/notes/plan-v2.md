@@ -264,6 +264,8 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 - [ ] `S` **Settings labels**: read them in the app in every language, and the descriptions' length.
 - [ ] `S` LOW, **Arrow keys in radio groups**: only the recap's take them (`Segmented` with `arrows`). In living-room
   mode the arrows move between controls, so each place needs its own look first.
+- [ ] `M` **Counts in each language's own plural forms**: `trn` knows one and other only, so Arabic, Russian, Polish and
+  Ukrainian read wrong for some numbers (`Intl.PluralRules`, the other languages' texts unchanged).
 
 ## Website and reach
 
