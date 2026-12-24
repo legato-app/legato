@@ -64,6 +64,7 @@ describe('Back to the Search page', () => {
       ['https://youtu.be/dQw4w9WgXcQ', addLink],
     ] as const
     for (const [link, action] of links) {
+      action.mockClear()
       searchFor(link)
       showPage()
       showPage()
