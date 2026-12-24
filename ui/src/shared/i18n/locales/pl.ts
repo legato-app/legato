@@ -376,7 +376,6 @@ const pl: Record<string, string> = {
   'Add anyway': 'Dodaj mimo to',
   'Added to {name}: {songs}': 'Dodano do {name}: {songs}',
   'Removed from {name}: {songs}': 'Usunięto z {name}: {songs}',
-  'a song': 'utwór',
   // Track table
   'Sources': 'Źródła',
   'Duration': 'Czas trwania',

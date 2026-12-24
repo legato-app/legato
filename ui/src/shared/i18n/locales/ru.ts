@@ -376,7 +376,6 @@ const ru: Record<string, string> = {
   'Add anyway': 'Всё равно добавить',
   'Added to {name}: {songs}': 'Добавлено в «{name}»: {songs}',
   'Removed from {name}: {songs}': 'Удалено из «{name}»: {songs}',
-  'a song': 'песня',
   // Track table
   'Sources': 'Источники',
   'Duration': 'Длительность',

@@ -376,7 +376,6 @@ const sv: Record<string, string> = {
   'Add anyway': 'Lägg till ändå',
   'Added to {name}: {songs}': 'Tillagt i {name}: {songs}',
   'Removed from {name}: {songs}': 'Borttaget från {name}: {songs}',
-  'a song': 'en låt',
   // Track table
   'Sources': 'Källor',
   'Duration': 'Längd',

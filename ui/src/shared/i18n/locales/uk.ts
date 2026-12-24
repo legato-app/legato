@@ -376,7 +376,6 @@ const uk: Record<string, string> = {
   'Add anyway': 'Усе одно додати',
   'Added to {name}: {songs}': 'Додано до «{name}»: {songs}',
   'Removed from {name}: {songs}': 'Видалено з «{name}»: {songs}',
-  'a song': 'пісня',
   // Track table
   'Sources': 'Джерела',
   'Duration': 'Тривалість',

@@ -351,7 +351,6 @@ const he: Record<string, string> = {
   'Add anyway': 'הוספה בכל זאת',
   'Added to {name}: {songs}': 'נוסף אל {name}: {songs}',
   'Removed from {name}: {songs}': 'הוסר מ-{name}: {songs}',
-  'a song': 'שיר',
   'Sources': 'מקורות',
   'Duration': 'משך',
   'Sample': 'דוגמה',

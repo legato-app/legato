@@ -243,6 +243,10 @@ pub enum PlaylistEdit {
     Delete { id: i64 },
     Add { id: i64, track_ids: Vec<i64> },
     Remove { id: i64, position: usize },
+    /// Several rows at once.
+    RemoveMany { id: i64, positions: Vec<usize> },
+    /// Their Undo: each song back in its row, `(position, track_id)` in ascending order.
+    PutBack { id: i64, rows: Vec<(usize, i64)> },
     /// Every occurrence of a song (right-click › Remove from).
     RemoveTrack { id: i64, track_id: i64 },
     Move { id: i64, from: usize, to: usize },

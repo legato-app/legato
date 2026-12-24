@@ -376,7 +376,6 @@ const ko: Record<string, string> = {
   'Add anyway': '그래도 추가',
   'Added to {name}: {songs}': '{name}에 추가됨: {songs}',
   'Removed from {name}: {songs}': '{name}에서 삭제됨: {songs}',
-  'a song': '노래 한 곡',
   // Track table
   'Sources': '소스',
   'Duration': '재생 시간',

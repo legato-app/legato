@@ -376,7 +376,6 @@ const vi: Record<string, string> = {
   'Add anyway': 'Vẫn thêm',
   'Added to {name}: {songs}': 'Đã thêm vào {name}: {songs}',
   'Removed from {name}: {songs}': 'Đã xóa khỏi {name}: {songs}',
-  'a song': 'một bài hát',
   // Track table
   'Sources': 'Nguồn',
   'Duration': 'Thời lượng',

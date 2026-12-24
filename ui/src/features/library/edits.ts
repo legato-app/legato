@@ -1,5 +1,5 @@
 import { useStore } from '../../app/store'
-import { api } from '../../shared/api'
+import { api, type PlaylistEdit } from '../../shared/api'
 import { tr, trn } from '../../shared/i18n/i18n'
 import { notifyError } from '../../app/notifyError'
 
@@ -15,11 +15,20 @@ export function songs(ids: number[]) {
   return ids.length === 1 ? tr('“{title}”', { title: titleOf(ids[0]) }) : trn(ids.length, '{n} song', '{n} songs')
 }
 
-/** Edit through the store (it shows its own error); true when it went through. */
-async function edit(e: Parameters<ReturnType<typeof app>['editPlaylist']>[0]) {
-  await app().editPlaylist(e)
-  return !app().error
+/** True when it went through. A library read failing after it is said, and takes nothing back: its toast still offers Undo. */
+async function edit(e: PlaylistEdit) {
+  try {
+    await api.editPlaylist(e)
+  } catch (error) {
+    notifyError(error)
+    return false
+  }
+  await app().refreshChanged().catch(notifyError)
+  return true
 }
+
+const saidRemoved = (id: number, trackIds: number[], undo: PlaylistEdit) =>
+  app().notify(tr('Removed from {name}: {songs}', { name: nameOf(id), songs: songs(trackIds) }), { kind: 'removed', action: { label: tr('Undo'), run: () => void edit(undo) } })
 
 /** Add to one of your playlists. Already there: nothing added, toast offers to add them twice. */
 export async function addToPlaylist(id: number, trackIds: number[], force = false) {
@@ -38,45 +47,22 @@ export async function addToPlaylist(id: number, trackIds: number[], force = fals
 
 /** Every occurrence of a song out of one of your playlists (or added here to an imported one); Undo puts each back where it was. */
 export async function removeTrackFromPlaylist(id: number, trackId: number) {
-  const positions = (app().orders[id] ?? []).flatMap((t, i) => (t === trackId ? [i] : []))
+  const rows = (app().orders[id] ?? []).flatMap((t, row): [number, number][] => (t === trackId ? [[row, t]] : []))
   if (!(await edit({ type: 'removeTrack', id, trackId }))) return
-  const undo = async () => {
-    // Ascending: each one lands where it was.
-    for (const pos of positions) {
-      if (!(await edit({ type: 'add', id, trackIds: [trackId] }))) return
-      const last = (app().orders[id]?.length ?? 1) - 1
-      if (last !== pos && custom(id)) await edit({ type: 'move', id, from: last, to: pos })
-    }
-  }
-  app().notify(tr('Removed from {name}: {songs}', { name: nameOf(id), songs: songs([trackId]) }), { kind: 'removed', action: { label: tr('Undo'), run: () => void undo() } })
+  // An imported one takes it back at its newest end.
+  saidRemoved(id, [trackId], custom(id) ? { type: 'putBack', id, rows } : { type: 'add', id, trackIds: [trackId] })
 }
 
 /** Remove the song at `position`; Undo puts it back in the same place. */
-export async function removeFromPlaylist(id: number, position: number) {
-  const trackId = app().orders[id]?.[position]
-  if (!(await edit({ type: 'remove', id, position }))) return
-  const undo = async () => {
-    if (trackId === undefined || !(await edit({ type: 'add', id, trackIds: [trackId] }))) return
-    const last = (app().orders[id]?.length ?? 1) - 1
-    if (last !== position) await edit({ type: 'move', id, from: last, to: position })
-  }
-  app().notify(tr('Removed from {name}: {songs}', { name: nameOf(id), songs: trackId === undefined ? tr('a song') : songs([trackId]) }), { kind: 'removed', action: trackId === undefined ? undefined : { label: tr('Undo'), run: () => void undo() } })
-}
+export const removeFromPlaylist = (id: number, position: number) => removePositions(id, [position])
 
-/** Removes several songs (positions) at once: one toast, Undo puts each back in its place. */
+/** Removes several songs (positions) at once from one of your playlists: one edit, one toast, Undo puts each back in its place. */
 export async function removePositions(id: number, positions: number[]) {
   const order = app().orders[id] ?? []
-  const gone = [...new Set(positions)].sort((a, b) => a - b).flatMap((p) => (order[p] === undefined ? [] : [[p, order[p]] as const]))
-  // From the end: earlier positions stay valid.
-  for (const [p] of [...gone].reverse()) if (!(await edit({ type: 'remove', id, position: p }))) return
-  const undo = async () => {
-    for (const [p, trackId] of gone) {
-      if (!(await edit({ type: 'add', id, trackIds: [trackId] }))) return
-      const last = (app().orders[id]?.length ?? 1) - 1
-      if (last !== p) await edit({ type: 'move', id, from: last, to: p })
-    }
-  }
-  if (gone.length) app().notify(tr('Removed from {name}: {songs}', { name: nameOf(id), songs: songs(gone.map(([, t]) => t)) }), { kind: 'removed', action: { label: tr('Undo'), run: () => void undo() } })
+  const rows = [...new Set(positions)].sort((a, b) => a - b).flatMap((row): [number, number][] => (order[row] === undefined ? [] : [[row, order[row]]]))
+  if (!rows.length || !(await edit({ type: 'removeMany', id, positions: rows.map(([row]) => row) }))) return
+  const trackIds = rows.map(([, trackId]) => trackId)
+  saidRemoved(id, trackIds, { type: 'putBack', id, rows })
 }
 
 /**

@@ -376,7 +376,6 @@ const zh: Record<string, string> = {
   'Add anyway': '仍然添加',
   'Added to {name}: {songs}': '已添加到 {name}：{songs}',
   'Removed from {name}: {songs}': '已从 {name} 移除：{songs}',
-  'a song': '一首歌',
   // Track table
   'Sources': '来源',
   'Duration': '时长',

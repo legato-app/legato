@@ -376,7 +376,6 @@ const nl: Record<string, string> = {
   'Add anyway': 'Toch toevoegen',
   'Added to {name}: {songs}': 'Toegevoegd aan {name}: {songs}',
   'Removed from {name}: {songs}': 'Verwijderd uit {name}: {songs}',
-  'a song': 'een nummer',
   // Track table
   'Sources': 'Bronnen',
   'Duration': 'Duur',

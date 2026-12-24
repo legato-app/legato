@@ -204,6 +204,29 @@ fn imported_mirror_takes_tracks_custom_edit_still_refuses() -> Result<()> {
 }
 
 #[test]
+fn many_rows_leave_a_playlist_in_one_edit_and_come_back_where_they_were() -> Result<()> {
+    let lib = Library::in_memory()?;
+    let id = lib.edit_playlist(PlaylistEdit::Create { name: "Road".into() })?.unwrap();
+    let ids: Vec<i64> = (1..=4).map(|n| lib.upsert_track(&song(n))).collect::<Result<_>>()?;
+    let [a, b, c, d] = ids[..] else { unreachable!() };
+    // One song twice: only the row picked goes.
+    lib.edit_playlist(PlaylistEdit::Add { id, track_ids: vec![a, b, a, c, d] })?;
+    lib.edit_playlist(PlaylistEdit::RemoveMany { id, positions: vec![4, 0, 1] })?;
+    assert_eq!(lib.playlist_orders()?[&id], vec![a, c]);
+    lib.edit_playlist(PlaylistEdit::PutBack { id, rows: vec![(0, a), (1, b), (4, d)] })?;
+    assert_eq!(lib.playlist_orders()?[&id], vec![a, b, a, c, d]);
+    // Shorter since: at its end.
+    lib.edit_playlist(PlaylistEdit::RemoveMany { id, positions: vec![1, 2, 3, 4] })?;
+    lib.edit_playlist(PlaylistEdit::PutBack { id, rows: vec![(4, d)] })?;
+    assert_eq!(lib.playlist_orders()?[&id], vec![a, d]);
+    // A service's playlist: refused, as one row is.
+    let theirs = lib.save_playlist(Source::Youtube, "PL1", "Mix", &[song(1), song(2)])?;
+    assert!(lib.edit_playlist(PlaylistEdit::RemoveMany { id: theirs, positions: vec![0] }).is_err());
+    assert_eq!(lib.playlist_orders()?[&theirs].len(), 2);
+    Ok(())
+}
+
+#[test]
 fn a_song_the_service_already_has_is_never_marked_as_added_here() -> Result<()> {
     let lib = Library::in_memory()?;
     let pid = lib.save_playlist(Source::Spotify, "p1", "Road trip", &[song(1)])?;

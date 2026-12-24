@@ -203,6 +203,21 @@ impl Library {
                     })?;
                     None
                 }
+                PlaylistEdit::RemoveMany { id, positions } => {
+                    self.ensure_custom(id)?;
+                    let gone: BTreeSet<usize> = positions.into_iter().collect();
+                    self.rewrite(id, |ids| *ids = ids.iter().enumerate().filter(|(row, _)| !gone.contains(row)).map(|(_, track)| *track).collect())?;
+                    None
+                }
+                PlaylistEdit::PutBack { id, rows } => {
+                    self.ensure_custom(id)?;
+                    self.rewrite(id, |ids| {
+                        for (position, track_id) in rows {
+                            ids.insert(position.min(ids.len()), track_id);
+                        }
+                    })?;
+                    None
+                }
                 PlaylistEdit::RemoveTrack { id, track_id } => {
                     if !self.is_custom(id)? {
                         self.drop_added(id, Some(track_id))?;

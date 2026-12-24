@@ -376,7 +376,6 @@ const hi: Record<string, string> = {
   'Add anyway': 'फिर भी जोड़ें',
   'Added to {name}: {songs}': '{name} में जोड़ा गया: {songs}',
   'Removed from {name}: {songs}': '{name} से हटाया गया: {songs}',
-  'a song': 'एक गाना',
   // Track table
   'Sources': 'सोर्स',
   'Duration': 'अवधि',

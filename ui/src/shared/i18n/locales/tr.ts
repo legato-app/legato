@@ -376,7 +376,6 @@ const tr: Record<string, string> = {
   'Add anyway': 'Yine de ekle',
   'Added to {name}: {songs}': '{name} listesine eklendi: {songs}',
   'Removed from {name}: {songs}': '{name} listesinden kaldırıldı: {songs}',
-  'a song': 'bir şarkı',
   // Track table
   'Sources': 'Kaynaklar',
   'Duration': 'Süre',

@@ -376,7 +376,6 @@ const id: Record<string, string> = {
   'Add anyway': 'Tetap tambahkan',
   'Added to {name}: {songs}': 'Ditambahkan ke {name}: {songs}',
   'Removed from {name}: {songs}': 'Dihapus dari {name}: {songs}',
-  'a song': 'sebuah lagu',
   // Track table
   'Sources': 'Sumber',
   'Duration': 'Durasi',

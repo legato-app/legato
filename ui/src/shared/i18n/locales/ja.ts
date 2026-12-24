@@ -376,7 +376,6 @@ const ja: Record<string, string> = {
   'Add anyway': '追加する',
   'Added to {name}: {songs}': '{name}に追加しました：{songs}',
   'Removed from {name}: {songs}': '{name}から削除しました：{songs}',
-  'a song': '1曲',
   // Track table
   'Sources': 'ソース',
   'Duration': '再生時間',

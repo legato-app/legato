@@ -351,7 +351,6 @@ const ar: Record<string, string> = {
   'Add anyway': 'أضف على أي حال',
   'Added to {name}: {songs}': 'تمت الإضافة إلى {name}: {songs}',
   'Removed from {name}: {songs}': 'تمت الإزالة من {name}: {songs}',
-  'a song': 'أغنية',
   'Sources': 'المصادر',
   'Duration': 'المدة',
   'Sample': 'عيّنة',
