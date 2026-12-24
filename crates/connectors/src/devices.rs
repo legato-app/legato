@@ -17,7 +17,7 @@ use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpStream;
-use tokio::time::timeout;
+use tokio::time::{error::Elapsed, timeout};
 
 pub const SERVICE: &str = "_legato._tcp.local.";
 /// Listened on when free; another port else (mDNS and the QR code say which).
@@ -95,6 +95,13 @@ impl fmt::Display for Refused {
 impl std::error::Error for WrongCode {}
 impl std::error::Error for Refused {}
 
+/// A step with the other device over: out of time, or the connection gone (its app closed, its Wi-Fi off), is said in
+/// words, never the system's own ("unexpected end of file"), which stays as the cause.
+fn answered<T>(step: std::result::Result<Result<T>, Elapsed>) -> Result<T> {
+    const STOPPED: &str = "The other device stopped answering";
+    step.map_err(|_| anyhow!(STOPPED))?.map_err(|e| if e.is::<std::io::Error>() { e.context(STOPPED) } else { e })
+}
+
 /// A sealed session: one key, a counter nonce per direction.
 pub struct Session {
     s: TcpStream,
@@ -137,7 +144,7 @@ impl Session {
 
     /// Both snapshots swapped: the listener's first, then the other's, then the listener's ack.
     pub async fn swap(mut self, mine: &[u8]) -> Result<Vec<u8>> {
-        timeout(SWAP, async {
+        let done = timeout(SWAP, async {
             if self.server {
                 self.send(mine).await?;
                 let theirs = self.recv(SNAPSHOT_MAX).await?;
@@ -149,32 +156,29 @@ impl Session {
                 ensure!(self.s.read_u8().await? == GO, "No ack");
                 Ok(theirs)
             }
-        })
-        .await
-        .map_err(|_| anyhow!("The other device stopped answering"))?
+        });
+        answered(done.await)
     }
 
     /// Live, the side that made the change: its push, then the listener's ack.
     pub async fn push(mut self, change: &[u8]) -> Result<()> {
         ensure!(change.len() as u32 <= LIVE_MAX, "Too big for a live push");
-        timeout(STEP, async {
+        let done = timeout(STEP, async {
             self.send(change).await?;
             ensure!(self.s.read_u8().await? == GO, "No ack");
             Ok(())
-        })
-        .await
-        .map_err(|_| anyhow!("The other device stopped answering"))?
+        });
+        answered(done.await)
     }
 
     /// Live, the listener: the push, acked once read.
     pub async fn take(mut self) -> Result<Vec<u8>> {
-        timeout(STEP, async {
+        let done = timeout(STEP, async {
             let change = self.recv(LIVE_MAX).await?;
             self.s.write_u8(GO).await?;
             Ok(change)
-        })
-        .await
-        .map_err(|_| anyhow!("The other device stopped answering"))?
+        });
+        answered(done.await)
     }
 }
 
@@ -267,7 +271,7 @@ impl Incoming {
     pub async fn sync(mut self, me: &str, key: &[u8; 32], mine: &Intro) -> Result<(Session, Intro)> {
         let (Hello::Sync { from, .. } | Hello::Live { from, .. }) = &self.hello else { bail!("Not a sync") };
         let (from, id) = (from.clone(), sync_id(me, from));
-        timeout(STEP, async {
+        let done = timeout(STEP, async {
             self.s.write_u8(GO).await?;
             let k = spake(&mut self.s, key, &id).await?;
             let mut session = Session::new(self.s, &k, true)?;
@@ -275,9 +279,8 @@ impl Incoming {
             let theirs = checked(&session.recv(INTRO_MAX).await?)?;
             ensure!(theirs.card.id == from, "Another device");
             Ok((session, theirs))
-        })
-        .await
-        .map_err(|_| anyhow!("The other device stopped answering"))?
+        });
+        answered(done.await)
     }
 }
 
@@ -287,8 +290,12 @@ async fn open(addr: SocketAddr, hello: Hello) -> Result<TcpStream> {
 
 /// Says `hello` on a connection made by the caller (the file sync binds and limits its own socket) and reads the answer.
 pub(crate) async fn greet(mut s: TcpStream, hello: Hello) -> Result<TcpStream> {
-    write_frame(&mut s, &serde_json::to_vec(&Envelope { v: VERSION, hello })?).await?;
-    match timeout(STEP, s.read_u8()).await.map_err(|_| anyhow!("No answer"))?? {
+    let hello = serde_json::to_vec(&Envelope { v: VERSION, hello })?;
+    let word = timeout(STEP, async {
+        write_frame(&mut s, &hello).await?;
+        Ok(s.read_u8().await?)
+    });
+    match answered(word.await)? {
         GO => Ok(s),
         NO => Err(Refused.into()),
         _ => bail!("Another device answers there"),
@@ -297,15 +304,14 @@ pub(crate) async fn greet(mut s: TcpStream, hello: Hello) -> Result<TcpStream> {
 
 async fn pair_at(addr: SocketAddr, code: &str, mine: &Intro) -> Result<Paired> {
     let mut s = open(addr, Hello::Pair).await?;
-    timeout(STEP, async {
+    let done = timeout(STEP, async {
         let key = spake(&mut s, code.as_bytes(), PAIR_ID).await?;
         let mut session = Session::new(s, &key, false)?;
         let theirs = checked(&session.recv(INTRO_MAX).await?)?;
         session.send(&serde_json::to_vec(mine)?).await?;
         Ok(Paired { session, theirs, key: pair_key(&key) })
-    })
-    .await
-    .map_err(|_| anyhow!("The other device stopped answering"))?
+    });
+    answered(done.await)
 }
 
 /// Pairs with the device showing `code`, its addresses in turn. Stops at a wrong code: another address of the same
@@ -325,7 +331,7 @@ pub async fn pair(addrs: &[SocketAddr], code: &str, mine: &Intro) -> Result<Pair
 async fn sync_at(addr: SocketAddr, me: &str, peer: &str, key: &[u8; 32], mine: &Intro, live: bool) -> Result<(Session, Intro)> {
     let (from, to) = (me.into(), peer.into());
     let mut s = open(addr, if live { Hello::Live { from, to } } else { Hello::Sync { from, to } }).await?;
-    timeout(STEP, async {
+    let done = timeout(STEP, async {
         let k = spake(&mut s, key, &sync_id(me, peer)).await?;
         let mut session = Session::new(s, &k, false)?;
         // Its intro won't open: it kept another key (paired again elsewhere). As good as forgotten.
@@ -333,9 +339,8 @@ async fn sync_at(addr: SocketAddr, me: &str, peer: &str, key: &[u8; 32], mine: &
         ensure!(theirs.card.id == peer, "Another device");
         session.send(&serde_json::to_vec(mine)?).await?;
         Ok((session, theirs))
-    })
-    .await
-    .map_err(|_| anyhow!("The other device stopped answering"))?
+    });
+    answered(done.await)
 }
 
 /// Syncs with trusted `peer`, its addresses in turn. `Refused`: it forgot this device.
@@ -479,6 +484,19 @@ mod tests {
         let e = pair(&[addr], "042917", &intro(B, "Phone", true)).await.err().unwrap();
         assert!(e.is::<Refused>(), "{e}");
         server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_connection_gone_is_said_in_words() {
+        // Regression guard: the pairing dialog showed Rust's own "unexpected end of file" (Dec 2026, Linux).
+        let (addr, server) = listen(|inc| async move { drop(inc) }).await;
+        let e = pair(&[addr], "042917", &intro(B, "Phone", true)).await.err().unwrap();
+        assert_eq!(e.to_string(), "The other device stopped answering", "gone right after the hello");
+        server.await.unwrap();
+        let (addr, server) = listen(|inc| async move { drop(inc.pair("042917", &intro(A, "Tower", true)).await.unwrap()) }).await;
+        let p = pair(&[addr], "042917", &intro(B, "Phone", true)).await.unwrap();
+        server.await.unwrap();
+        assert_eq!(p.session.swap(b"phone snapshot").await.unwrap_err().to_string(), "The other device stopped answering", "gone before its snapshot");
     }
 
     #[tokio::test]
