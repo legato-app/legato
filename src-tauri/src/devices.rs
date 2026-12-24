@@ -60,6 +60,8 @@ struct Inner {
     offer: Option<Offer>,
     /// This device's stamp as announced.
     stamp: Option<String>,
+    /// The last stamp worked out, and the `syncmode::mark` it stands for: the same mark, no snapshot built.
+    stamped: Option<(u64, String)>,
     error: Option<String>,
     /// Failed automatic syncs, logged once each.
     failed: HashMap<String, String>,
@@ -814,7 +816,17 @@ async fn auto_round(app: &AppHandle) {
     let a = app.clone();
     let Ok(Ok(mine)) = tauri::async_runtime::spawn_blocking(move || {
         let state = a.state::<AppState>();
-        syncmode::snapshot(&state, &syncmode::config(&state).device, true).map(|s| stamp_of(&s))
+        let device = syncmode::config(&state).device;
+        // A stamp leaves the secrets out: not even read.
+        let mark = syncmode::mark(&state, &device, false)?;
+        if let Some((built, stamp)) = &dev(&a).inner.lock().unwrap().stamped
+            && *built == mark
+        {
+            return Ok(stamp.clone());
+        }
+        let stamp = stamp_of(&syncmode::snapshot(&state, &device, false)?);
+        dev(&a).inner.lock().unwrap().stamped = Some((mark, stamp.clone()));
+        anyhow::Ok(stamp)
     })
     .await
     else {

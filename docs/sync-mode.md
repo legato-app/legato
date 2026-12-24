@@ -47,7 +47,8 @@ notice at start: "OneDrive is on this PC: sync…?", then Settings › Sync Mode
 Layout: `<folder>\Legato Sync\sync.json` (protected or not, salt, check) and one `<pc id>.legatosync` per PC
 (gzip'd JSON, sealed or not). Each PC writes only its own file (temp file, then rename), so OneDrive never has to
 merge one and never makes "conflict copies". Every minute (and at start, and on "Sync now"): other PCs' files that
-changed are merged; this PC's file is written again only if its content changed (hash without its time), so two PCs
+changed are merged; this PC's file is written again only if its content changed (hash without its time; `Library::snapshot_mark`, a count of the rows written, says that nothing did
+without building it: the same for the network's stamp below), so two PCs
 never ping-pong. A file that can't be read (half arrived, damaged, a newer app's, sealed or not when the folder is the
 other way) keeps no other from syncing nor this PC's from being written (`sm::OtherFiles`): it is left as it is and tried
 again at each round, and after 2 min 30 unchanged (until then the cloud may still be writing it) a message names its PC

@@ -40,6 +40,8 @@ pub struct Versions {
     history: AtomicU64,
     /// Shared settings saved (their `sync_times` row written, `Library::set_setting`).
     settings: AtomicU64,
+    /// Rows written that no sync sends (`Library::snapshot_mark`): this device's own, the session.
+    unsent: AtomicU64,
     on_change: std::sync::Mutex<Option<OnChange>>,
 }
 
@@ -82,6 +84,14 @@ impl Versions {
     pub fn setting_written(&self) {
         self.settings.fetch_add(1, Ordering::Relaxed);
         self.told();
+    }
+
+    pub fn unsent_written(&self) {
+        self.unsent.fetch_add(1, Ordering::Relaxed);
+    }
+
+    pub fn unsent(&self) -> u64 {
+        self.unsent.load(Ordering::Relaxed)
     }
 
     /// Moves when anything the devices sync sends may have changed (a cheap look, no snapshot built).

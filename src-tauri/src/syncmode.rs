@@ -157,8 +157,9 @@ impl SyncMode {
 
 #[derive(Default)]
 struct Inner {
-    /// Last snapshot written (hash without its time): unchanged = not written again.
-    written: Option<u64>,
+    /// Last snapshot written: its `mark` (the same = not even built again) and its hash without its time (the same = not
+    /// written again).
+    written: Option<(u64, u64)>,
     devices: HashMap<String, Device>,
     last: Option<i64>,
     error: Option<String>,
@@ -261,12 +262,26 @@ fn file_key(state: &AppState) -> Option<Key> {
     bytes?.try_into().ok()
 }
 
-/// This PC's snapshot. Secrets only when `sealed` (protected file, or the network's code-keyed channel).
-/// Never from a sync command: `ytm::session` needs the main thread free.
-pub(crate) fn snapshot(state: &AppState, device: &str, sealed: bool) -> anyhow::Result<Snapshot> {
+/// What a snapshot says from outside the library. Secrets only when `sealed`.
+fn outside_library(state: &AppState, sealed: bool) -> (Accounts, Option<Secrets>) {
     // `spotify` and `spotify_client_id` stay in the format for older versions: there is no app key any more.
     let accounts = Accounts { spotify: false, youtube: ytm::session(&state.app).is_some() };
     let secrets = sealed.then(|| Secrets { spotify_client_id: None, audd_token: state.store.load(AUDD_TOKEN), servers: crate::servers::sealed() });
+    (accounts, secrets)
+}
+
+/// The same number as long as `snapshot` would say the same, without building it (an idle round). Taken before the snapshot
+/// it stands for: a change in between is then seen at the next round.
+pub(crate) fn mark(state: &AppState, device: &str, sealed: bool) -> anyhow::Result<u64> {
+    let outside = outside_library(state, sealed);
+    let library = state.lib().snapshot_mark()?;
+    Ok(hash(&serde_json::to_vec(&(library, outside, device, device_name(), crate::profile::uid(&state.app)))?))
+}
+
+/// This PC's snapshot. Secrets only when `sealed` (protected file, or the network's code-keyed channel).
+/// Never from a sync command: `ytm::session` needs the main thread free.
+pub(crate) fn snapshot(state: &AppState, device: &str, sealed: bool) -> anyhow::Result<Snapshot> {
+    let (accounts, secrets) = outside_library(state, sealed);
     let mut mine = state.lib().snapshot(device, &device_name(), accounts, secrets)?;
     let uid = crate::profile::uid(&state.app);
     if uid != music_core::profiles::MAIN_UID {
@@ -318,13 +333,13 @@ pub(crate) fn take(app: &AppHandle, s: &Snapshot) -> anyhow::Result<Merged> {
 /// A snapshot without its time and a playing song's position (saved every few seconds): what says it changed. Written
 /// again for a new song or a pause, not every minute of music.
 pub(crate) fn stable_json(s: &Snapshot) -> Vec<u8> {
-    let now = s.now.clone().map(|n| if n.paused { n } else { sm::NowSnap { position_ms: 0, at: 0, ..n } });
+    let now = s.now.clone().map(sm::NowSnap::settled);
     serde_json::to_vec(&Snapshot { at: 0, now, ..s.clone() }).unwrap_or_default()
 }
 
-fn hash(s: &Snapshot) -> u64 {
+fn hash(bytes: &[u8]) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    stable_json(s).hash(&mut h);
+    bytes.hash(&mut h);
     h.finish()
 }
 
@@ -362,15 +377,20 @@ fn folder_round(app: &AppHandle) -> anyhow::Result<Merged> {
         crate::diag::warn("syncmode", "a sync file can't be read", &unreadable.iter().map(|u| u.error.as_str()).collect::<Vec<_>>().join(", "));
         let _ = app.emit_to("main", "sync-unreadable", &fresh);
     }
+    let mark = mark(&state, &c.device, key.is_some())?;
+    let written = sync.inner.lock().unwrap().written;
+    if written.is_some_and(|(built, _)| built == mark) {
+        return Ok(total);
+    }
     let mine = snapshot(&state, &c.device, key.is_some())?;
-    let h = hash(&mine);
-    if sync.inner.lock().unwrap().written != Some(h) {
+    let h = hash(&stable_json(&mine));
+    if written.is_none_or(|(_, last)| last != h) {
         let name = sm::device_file(&c.device).expect("checked id");
         let tmp = dir.join(format!("{name}.tmp"));
         std::fs::write(&tmp, sm::encode(&mine, key.as_ref())?)?;
         std::fs::rename(&tmp, dir.join(name))?;
-        sync.inner.lock().unwrap().written = Some(h);
     }
+    sync.inner.lock().unwrap().written = Some((mark, h));
     Ok(total)
 }
 

@@ -89,6 +89,13 @@ pub struct NowSnap {
     pub paused: bool,
 }
 
+impl NowSnap {
+    /// Without what moves by itself while the song plays (saved every few seconds): no news for the other PCs.
+    pub fn settled(self) -> Self {
+        if self.paused { self } else { Self { position_ms: 0, at: 0, ..self } }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlaylistSnap {
@@ -466,6 +473,13 @@ impl Library {
             return Ok(None);
         }
         self.find(&t)
+    }
+
+    /// Quick to read, and the same as long as `snapshot` would say the same (its time and `NowSnap::settled` aside). It
+    /// counts every row written whatever its table, but the session's (read here instead) and this device's sync config: a
+    /// table a snapshot comes to read can't be forgotten.
+    pub fn snapshot_mark(&self) -> Result<(u64, Option<NowSnap>)> {
+        Ok((self.db.total_changes() - self.versions.unsent(), self.now_snap(&mut Refs::default())?.map(NowSnap::settled)))
     }
 
     /// Everything this PC holds that other PCs should get.
@@ -1454,6 +1468,55 @@ mod tests {
         let old = c.upsert_track(&Track { ids: BTreeMap::new(), ..song("Only there", "") })?;
         c.record_play(&Play { track_id: old, started_at: 10, listened_ms: 60_000, completed: true, from_kind: Some("album".into()), from_name: Some("Harbour".into()), ..Default::default() })?;
         assert!(!a.merge(&snap(&c))?.any());
+        Ok(())
+    }
+
+    #[test]
+    fn the_mark_moves_with_everything_a_snapshot_says_and_nothing_else() -> Result<()> {
+        let library = Library::in_memory()?;
+        let x = library.upsert_track(&song("X", "x1"))?;
+        let y = library.upsert_track(&song("Y", "y1"))?;
+        let list = library.edit_playlist(PlaylistEdit::Create { name: "Gym".into() })?.unwrap();
+        library.save_playlist(Source::Youtube, "PL1", "Imported", &[song("X", "x1")])?;
+        let imported = library.playlists()?.into_iter().find(|p| p.name == "Imported").unwrap().id;
+        let session = |index: usize, position: u64, paused: bool| library.set_setting("session", &serde_json::json!({ "ids": [x, y], "index": index, "positionMs": position, "at": 1_000 + position, "paused": paused }));
+        // What a round compares: the snapshot without its time.
+        let said = || {
+            let s = snap(&library);
+            serde_json::to_string(&Snapshot { at: 0, now: s.now.clone().map(NowSnap::settled), ..s }).unwrap()
+        };
+        session(0, 1_000, false)?;
+        let changes: [(&str, &dyn Fn() -> Result<()>); 15] = [
+            ("a rating", &|| library.set_rating(x, 8)),
+            ("a preference", &|| library.set_pref(x, Some(Pref::Less))),
+            ("a listen", &|| library.record_play(&Play { track_id: x, started_at: 1_000, listened_ms: 1, completed: true, ..Default::default() })),
+            ("a song in a playlist", &|| library.edit_playlist(PlaylistEdit::Add { id: list, track_ids: vec![x] }).map(drop)),
+            ("a song added to an imported playlist", &|| library.edit_playlist(PlaylistEdit::Add { id: imported, track_ids: vec![y] }).map(drop)),
+            ("a playlist deleted", &|| library.edit_playlist(PlaylistEdit::Delete { id: list }).map(drop)),
+            ("a Live Editor version", &|| library.save_edit(None, Some(&format!("t:{x}")), "Slow", "{}", 5).map(drop)),
+            ("a setting", &|| library.save_ui_settings(&serde_json::json!({ "theme": "dark" }), 1_000)),
+            ("a shared row without its time", &|| library.set_setting("ytm_accounts", &serde_json::json!(["a"]))),
+            ("a deletion alone", &|| library.gone("playlist", "youtube:PL9")),
+            ("a pause", &|| session(0, 2_000, true)),
+            ("a move while paused", &|| session(0, 3_000, true)),
+            ("the next song", &|| session(1, 0, false)),
+            ("history cleared", &|| library.clear_history()),
+            ("a song removed", &|| library.remove_track(x)),
+        ];
+        for (what, change) in changes {
+            let before = (library.snapshot_mark()?, said());
+            assert_eq!(library.snapshot_mark()?, before.0, "reading moves nothing");
+            change()?;
+            assert_ne!(said(), before.1, "{what} travels");
+            assert_ne!(library.snapshot_mark()?, before.0, "{what} is seen");
+        }
+        let before = (library.snapshot_mark()?, said());
+        for position in 1..5 {
+            session(1, position * 5_000, false)?;
+            library.set_setting("sync", &serde_json::json!({ "peers": [position] }))?;
+        }
+        assert!(!library.merge(&snap(&library))?.any());
+        assert_eq!((library.snapshot_mark()?, said()), before, "a song playing, a sync noted, a merge with nothing new");
         Ok(())
     }
 
