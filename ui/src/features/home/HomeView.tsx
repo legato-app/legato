@@ -35,6 +35,7 @@ import { WaysIn } from '../welcome/WaysIn'
 import { BASE_DIM, homeVeil, parseColor } from './homeVeil'
 import { jumpLists, useOpenedLists, type OpenedList } from './recentLists'
 import { weekOf } from './week'
+import { youtubeHome } from './youtubeHome'
 import { recapDue } from '../stats/recapOffer'
 import { phoneApp } from '../../shared/platform'
 import { notifyError } from '../../app/notifyError'
@@ -63,6 +64,13 @@ const MOODS: Record<string, string> = {
   Focus: msg('Focus'),
   Workout: msg('Workout'),
 }
+
+/** The action at the end of a quiet line (sign in, try again). */
+const QuietLink = ({ label, onClick }: { label: string; onClick: () => void }) => (
+  <button onClick={onClick} className="font-semibold text-ink-2 hover:text-ink hover:underline">
+    {label}
+  </button>
+)
 
 function PlayAll({ tracks }: { tracks: LibraryTrack[] }) {
   return (
@@ -308,23 +316,14 @@ export function YouTubeShelf({ shelf, menu }: { shelf: Shelf; menu?: () => MenuE
   )
 }
 
-/** YouTube Music's home (or a mood of it), once per mood while Home is open; its mood chips from the plain one. */
+/** YouTube Music's home (or a mood of it), and its mood chips from the plain one. */
 function useYtmHome(on: boolean, mood: string | null) {
-  const [homes, setHomes] = useState<Record<string, YtmHome>>({})
-  const [error, setError] = useState<string>()
-  const key = mood ?? ''
+  const [useAnswers] = useState(youtubeHome)
+  const { answers, ask } = useAnswers()
   useEffect(() => {
-    if (!on || homes[key]) return
-    let live = true
-    api.ytmHome(mood ?? undefined).then(
-      (h) => live && setHomes((x) => ({ ...x, [key]: h })),
-      (e) => live && setError(String(e)),
-    )
-    return () => {
-      live = false
-    }
-  }, [on, key])
-  return { home: homes[key], moods: homes['']?.moods ?? [], error }
+    if (on) ask(mood)
+  }, [on, mood, ask])
+  return { ...answers[mood ?? ''], moods: answers['']?.home?.moods ?? [], retry: () => ask(mood) }
 }
 
 /**
@@ -371,8 +370,14 @@ function useNewReleases(on: boolean) {
 }
 
 /** Recommendations of the connected services. Spotify closed its recommendations API to new apps (Nov 2024). */
-function ServiceShelves({ home, error, menu }: { home?: YtmHome; error?: string; menu: () => MenuEntry[] }) {
-  if (error) return <p className="text-xs text-ink-3">{tr('YouTube Music recommendations unavailable: {error}', { error })}</p>
+function ServiceShelves({ home, error, retry, menu }: { home?: YtmHome; error?: string; retry: () => void; menu: () => MenuEntry[] }) {
+  if (error)
+    return (
+      <p className="flex items-center gap-2 text-xs text-ink-3">
+        {tr('YouTube Music recommendations unavailable: {error}', { error })}
+        <QuietLink label={tr('Try again')} onClick={retry} />
+      </p>
+    )
   if (!home)
     return (
       <div className="flex flex-col gap-3 overflow-hidden" aria-busy>
@@ -601,7 +606,7 @@ export function HomeView() {
           )}
         </Section>
       ),
-    youtube: () => ytOn && <ServiceShelves home={yt.home} error={yt.error} menu={menuFor('youtube')} />,
+    youtube: () => ytOn && <ServiceShelves home={yt.home} error={yt.error} retry={yt.retry} menu={menuFor('youtube')} />,
     added: () =>
       added.length > 0 && (
         <Section title={tr('Recently added')} onAll={songsBy('added-new')} menu={menuFor('added')}>
@@ -660,9 +665,7 @@ export function HomeView() {
         {!ytOn && ytSection && filter === 'all' && (
           <p className="flex items-center gap-2 text-xs text-ink-3">
             <SourceIcon source="youtube" size={13} /> {tr('Sign in to YouTube Music to see its recommendations here too.')}
-            <button onClick={() => go({ name: 'settings', section: 'sources' })} className="font-semibold text-ink-2 hover:text-ink hover:underline">
-              {tr('Sign in')}
-            </button>
+            <QuietLink label={tr('Sign in')} onClick={() => go({ name: 'settings', section: 'sources' })} />
           </p>
         )}
       </div>
