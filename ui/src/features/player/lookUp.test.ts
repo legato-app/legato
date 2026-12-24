@@ -190,3 +190,22 @@ describe('the last song of the queue is not found and nothing follows', () => {
     expect(sentPlays()).toEqual([[FILE]])
   })
 })
+
+it('restored paused on a preview: it waits, paused', async () => {
+  p().resume({ list: [song(94, { apple: '94' })], index: 0, order: [0], shuffle: false, repeat: 'off', positionMs: 0, via: 'preview', paused: true })
+  await settle()
+  expect(vi.mocked(api.player).mock.calls.map(([command]) => command.type)).toEqual(['stop', 'toggle'])
+})
+
+it('a file clicked while a preview downloads plays as the file, not as its own preview', async () => {
+  let land: (page: string) => void = () => {}
+  vi.mocked(api.playPreview).mockReturnValueOnce(new Promise((resolve) => (land = resolve)))
+  vi.spyOn(api, 'localPrepare').mockReturnValue(new Promise(() => {}))
+  p().playTracks([song(95, { apple: '95' }), song(96, { local: FILE, apple: '96' })], 0, 'preview')
+  usePlayer.setState({ skipSilence: true })
+  void p().playAt(1)
+  usePlayer.setState({ skipSilence: false })
+  land('https://music.apple.com/x')
+  await settle()
+  expect(p().now).toMatchObject({ trackId: 96, via: 'local' })
+})

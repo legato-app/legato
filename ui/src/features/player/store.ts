@@ -1051,11 +1051,15 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     set({ now: base, durationMs: 30_000 })
     try {
       const page = await api.playPreview(t.ids.apple!, region())
-      if (mine === seq) return set({ now: { ...base, page } })
+      if (mine === seq) {
+        // Restored paused, and not played since: a preview starts as it lands.
+        if (get().hold) send({ type: 'toggle' })
+        return set({ now: { ...base, page } })
+      }
       // User moved on meanwhile: our preview replaced their choice in the engine, so replay it.
       const cur = get().now
       if (cur?.via === 'youtube' || lookingUp === seq) send({ type: 'stop' })
-      else if (cur?.trackId) void get().playAt(get().index, cur.via)
+      else if (cur?.trackId) void get().playAt(get().index, placeIn(get()).via)
       else if (cur?.path) get().playFiles([cur.path, ...get().upcoming])
     } catch (e) {
       if (mine !== seq) return
