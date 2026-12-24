@@ -10,8 +10,8 @@ import { Cover } from '../../shared/ui/Cover'
 import { Dialog } from '../../shared/ui/Dialog'
 import { canSave, formOf, numberOk, startOf, tagsToWrite, type TagField, type TagForm, type TagStart, withRelease } from './tagForm'
 import { notifyError } from '../../app/notifyError'
+import { FIELD } from '../../shared/ui/Field'
 
-const field = 'w-full rounded-md border border-line bg-bg px-3 py-2 text-sm outline-none focus:border-ink-3 aria-invalid:border-danger'
 
 /**
  * Tags written into the files themselves (other players see them too), for one song or several (an album, a selection).
@@ -96,14 +96,14 @@ export function EditInfo({ tracks, onClose }: { tracks: LibraryTrack[]; onClose:
           aria-invalid={numeric && !numberOk(form[f]) ? true : undefined}
           onChange={(e) => setForm({ ...form, [f]: e.target.value })}
           onKeyDown={(e) => e.key === 'Enter' && ok && !busy && void save()}
-          className={field}
+          className={FIELD}
         />
       </label>
     )
   return (
     <Dialog title={one ? tr('Edit song info') : trn(tracks.length, 'Edit info of {n} song', 'Edit info of {n} songs')} kicker={one ? first.ids.local?.split(/[\\/]/).pop() : undefined} onClose={onClose}>
-      <div className="flex gap-4">
-        <div className="flex w-28 shrink-0 flex-col gap-2">
+      <div className="flex gap-4 phone:flex-col">
+        <div className="flex w-28 shrink-0 flex-col gap-2 phone:w-full phone:flex-row phone:flex-wrap phone:items-center">
           <Cover title={(one ? form?.title : form?.album) || first.title} art={cover === undefined ? trackArt(first) : []} size={112} />
           {typeof cover === 'string' && <p className="truncate text-[0.6875rem] text-ink-2" title={cover}>{tr('New: {name}', { name: cover.split(/[\\/]/).pop() ?? '' })}</p>}
           <Button variant="ghost" onClick={() => void pick()}>
@@ -116,7 +116,7 @@ export function EditInfo({ tracks, onClose }: { tracks: LibraryTrack[]; onClose:
           )}
         </div>
         {form ? (
-          <div className="flex min-w-64 flex-1 flex-col gap-3">
+          <div className="flex min-w-64 flex-1 flex-col gap-3 phone:min-w-0">
             {one && input('title', tr('Title'))}
             {input('artist', tr('Artist'))}
             {input('album', tr('Album'))}
@@ -170,7 +170,7 @@ export function EditInfo({ tracks, onClose }: { tracks: LibraryTrack[]; onClose:
             </p>
           </div>
         ) : (
-          <p className="flex min-w-64 flex-1 items-center text-sm text-ink-2">{tr('Reading the files…')}</p>
+          <p className="flex min-w-64 flex-1 items-center text-sm text-ink-2 phone:min-w-0">{tr('Reading the files…')}</p>
         )}
       </div>
       <div className="flex justify-end gap-2">

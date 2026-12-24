@@ -14,4 +14,7 @@
     <string name="widget_sample_song_2">第二首歌</string>
     <string name="widget_sample_song_3">第三首歌</string>
     <string name="widget_sample_artist">艺术家名称</string>
+    <string name="shortcut_search">搜索</string>
+    <string name="shortcut_library">音乐库</string>
+    <string name="shortcut_resume">继续播放</string>
 </resources>

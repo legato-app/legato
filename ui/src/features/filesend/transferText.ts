@@ -2,8 +2,9 @@ import { formatBytes } from '../../shared/format'
 import { tr, trn } from '../../shared/i18n/i18n'
 import type { FileTransfer, SyncDeviceRow } from '../../shared/generated'
 
-/** Trusted devices, the ones that still know this one. */
-export const trustedDevices = (rows: SyncDeviceRow[]): SyncDeviceRow[] => rows.filter((row) => row.trusted && !row.refused && !row.here)
+/** Trusted devices, the ones that still know this one. Away ones too: `here` can miss a device a network keeps quiet about,
+ *  and sending to one that is really away says so (`files_send`). */
+export const trustedDevices = (rows: SyncDeviceRow[]): SyncDeviceRow[] => rows.filter((row) => row.trusted && !row.refused)
 
 export const songs = (n: number) => trn(n, '{n} song', '{n} songs')
 

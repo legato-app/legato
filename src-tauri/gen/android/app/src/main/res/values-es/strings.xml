@@ -14,4 +14,7 @@
     <string name="widget_sample_song_2">Segunda canción</string>
     <string name="widget_sample_song_3">Tercera canción</string>
     <string name="widget_sample_artist">Nombre del artista</string>
+    <string name="shortcut_search">Buscar</string>
+    <string name="shortcut_library">Biblioteca</string>
+    <string name="shortcut_resume">Reanudar</string>
 </resources>

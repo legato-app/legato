@@ -39,7 +39,7 @@ export function Group({ title, count, hint, bare, children }: { title: string; c
   if (def?.advanced || (phone && PHONE_FOLDED.has(title)))
     return (
       <details data-setting={title} data-fold style={{ order: 1000 + rank }} className="group/fold border-b border-line-soft">
-        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 text-[0.9375rem] font-medium [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
           <span className="min-w-0 flex-1 truncate">
             {tr(labelOf(title))}
             {count !== undefined && ` · ${count}`}
@@ -53,7 +53,7 @@ export function Group({ title, count, hint, bare, children }: { title: string; c
   return (
     <section data-setting={title} style={{ order: rank }} className="flex flex-col gap-2.5 rounded-lg">
       <div className="flex items-center justify-between">
-        <h2 className="kicker">
+        <h2 className="kicker group-title">
           {tr(labelOf(title))}
           {count !== undefined && ` · ${count}`}
         </h2>
@@ -95,7 +95,8 @@ export function Row({ label, sub, children, preview, setting, toggle }: RowProps
         </p>
         {sub && <p className="text-xs text-ink-2">{sub}</p>}
       </div>
-      {preview}
+      {/* The phone: no room for a picture, it sent the switch under the words. */}
+      {preview && <div className="contents phone:hidden">{preview}</div>}
       {toggle ? <SettingToggle setting={setting} label={label} /> : children}
     </div>
   )

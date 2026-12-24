@@ -14,4 +14,7 @@
     <string name="widget_sample_song_2">Вторая песня</string>
     <string name="widget_sample_song_3">Третья песня</string>
     <string name="widget_sample_artist">Имя исполнителя</string>
+    <string name="shortcut_search">Поиск</string>
+    <string name="shortcut_library">Медиатека</string>
+    <string name="shortcut_resume">Продолжить</string>
 </resources>

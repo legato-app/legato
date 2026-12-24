@@ -21,7 +21,7 @@
 //!   can pass a rule of its own.
 //!   Not here: `SO_BINDTODEVICE`, `IP_BOUND_IF`, Android's `Network.bindSocket`.
 
-use crate::devices::{GO, Hello, Incoming, greet, pair_id, spake};
+use crate::devices::{GO, Hello, Incoming, greet, pair_id, reached, spake};
 use anyhow::{Result, anyhow, bail, ensure};
 use music_core::filesync::link::{Interface, same_link};
 use ring::aead::{AES_256_GCM, Aad, Algorithm, CHACHA20_POLY1305, LessSafeKey, Nonce, UnboundKey};
@@ -548,7 +548,10 @@ fn token_of(bytes: &[u8]) -> Result<Token> {
 /// The dialer's side, from SPAKE2 on: the first exchange, then the data keys. `Some` token for a control.
 async fn dial_over<S: AsyncRead + AsyncWrite + Unpin>(mut io: S, trusted: &Trusted<'_>, request: Request, aes: bool) -> Result<(Channel<S>, Option<Token>)> {
     timeout(IDLE, async {
-        let secret = spake(&mut io, trusted.key, &pair_id(LABEL, trusted.me, trusted.peer)).await?;
+        let secret = spake(&mut io, trusted.key, &pair_id(LABEL, trusted.me, trusted.peer)).await.map_err(|error| match error.downcast::<io::Error>() {
+            Ok(error) => cut_or(error),
+            Err(error) => error,
+        })?;
         let mut first = Channel::keyed(io, Cipher::ChaCha, &derive(&secret, "hello", Cipher::ChaCha, true), &derive(&secret, "hello", Cipher::ChaCha, false));
         first.send(&say(aes, Some(request))).await?;
         let reply = first.recv().await?.ok_or_else(|| anyhow!(Cut))?;
@@ -622,7 +625,7 @@ async fn connect(addr: SocketAddr, local: SocketAddr) -> Result<TcpStream> {
     let socket = if addr.is_ipv4() { TcpSocket::new_v4()? } else { TcpSocket::new_v6()? };
     one_hop(SockRef::from(&socket), addr.is_ipv4())?;
     socket.bind(bind_address(local))?;
-    Ok(timeout(IDLE, socket.connect(addr)).await.map_err(|_| anyhow!("Unreachable"))??)
+    reached(timeout(IDLE, socket.connect(addr)).await)
 }
 
 async fn dial(addr: SocketAddr, local: SocketAddr, trusted: &Trusted<'_>, request: Request, aes: bool, on_link: OnLink<'_>) -> Result<(Channel<TcpStream>, Option<Token>)> {
@@ -1127,6 +1130,14 @@ mod tests {
         let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1, interfaces: &none };
         assert!(dial_over(x, &trusted, Request::Control, true).await.is_err());
         assert!(acceptor.await.unwrap().is_err());
+    }
+
+    #[tokio::test]
+    async fn a_connection_gone_as_the_session_opens_is_a_cut() {
+        let (x, y) = duplex(1 << 20);
+        drop(y);
+        let trusted = Trusted { me: A, peer: B, key: &KEY, files: 1, interfaces: &none };
+        assert!(dial_over(x, &trusted, Request::Control, true).await.err().unwrap().is::<Cut>(), "never the system's own words");
     }
 
     #[test]

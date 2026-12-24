@@ -1,9 +1,11 @@
 package app.legato.mobile
 
 import android.Manifest
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -22,11 +24,13 @@ import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import java.io.File
+import java.lang.ref.WeakReference
 import java.lang.reflect.Field
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.math.roundToInt
 import org.json.JSONArray
 
 class MainActivity : TauriActivity() {
@@ -58,6 +62,14 @@ class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     comeback = savedInstanceState != null
     keepCrashes()
+    keepLastExit()
+    shown = WeakReference(this)
+    // The page of an activity before this one is gone: a link waits for the new one.
+    Links.newPage()
+    // Not an activity built again, nor a return from Recents: Android gives those the first intent once more.
+    if (!comeback && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) Links.take(this, intent)
+    Links.forgetPicture(this)
+    Links.shortcuts(this)
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     // Edge to edge (forced from Android 15): the page keeps clear of the bars, the cutout and the keyboard.
@@ -73,28 +85,58 @@ class MainActivity : TauriActivity() {
     }
   }
 
-  // A Java crash (a plugin's or ours) never reaches the Rust log: its first frames go into the diagnostics file first,
-  // in the line format music_core::diag::parse_line reads, so Copy diagnostics shows them after the restart.
+  // Legato already runs (singleTask): a link opened or a text shared into it.
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    Links.take(this, intent)
+  }
+
+  // A line in the diagnostics file, in the format music_core::diag::parse_line reads: for what never reaches the Rust log.
+  private fun log(level: String, words: String, detail: String) {
+    try {
+      val time = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT)
+      time.timeZone = TimeZone.getTimeZone("UTC")
+      val line = detail.replace('\n', ' ').replace('\r', ' ').take(1600)
+      File(applicationInfo.dataDir, "diagnostics.log").appendText("${time.format(Date())} $level android $words | $line\n")
+    } catch (e: Throwable) {
+    }
+  }
+
+  // A Java crash (a plugin's or ours): its first frames, so Copy diagnostics shows them after the restart.
   private fun keepCrashes() {
     val previous = Thread.getDefaultUncaughtExceptionHandler()
-    val log = File(applicationInfo.dataDir, "diagnostics.log")
     Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-      try {
-        val time = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT)
-        time.timeZone = TimeZone.getTimeZone("UTC")
-        val lines = ArrayList<String>()
-        var cause: Throwable? = error
-        while (cause != null && lines.size < 30) {
-          lines.add(cause.toString())
-          for (frame in cause.stackTrace.take(8)) lines.add("at " + frame)
-          cause = cause.cause
-        }
-        val detail = lines.joinToString(" / ").replace('\n', ' ').replace('\r', ' ').take(1600)
-        log.appendText(time.format(Date()) + " ERROR android app crashed | " + detail + "\n")
-      } catch (e: Throwable) {
+      val lines = ArrayList<String>()
+      var cause: Throwable? = error
+      while (cause != null && lines.size < 30) {
+        lines.add(cause.toString())
+        for (frame in cause.stackTrace.take(8)) lines.add("at " + frame)
+        cause = cause.cause
       }
+      log("ERROR", "app crashed", lines.joinToString(" / "))
       previous?.uncaughtException(thread, error)
     }
+  }
+
+  // Why Android ended the process before this one (Android 11 on), once a process: its numbers are ApplicationExitInfo's
+  // (reason 3 = short of memory, 10 = the user's swipe or force stop).
+  private fun keepLastExit() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || exitKept) return
+    exitKept = true
+    val last = getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 1).firstOrNull() ?: return
+    log("INFO", "the last run ended", "reason ${last.reason}, importance ${last.importance}, ${Date(last.timestamp).toInstant()}, ${last.description ?: ""}")
+  }
+
+  // The page's process died (short of memory, or a crash), told by wry's client (.cargo/config.toml): unhandled, Android
+  // ends the app with it. The activity is built again with a new page, a comeback (docs/comeback.md). Again within a
+  // minute: Android's way, never a loop.
+  fun pageGone(crashed: Boolean): Boolean {
+    val now = android.os.SystemClock.elapsedRealtime()
+    val again = pageGoneAt != 0L && now - pageGoneAt < 60_000
+    pageGoneAt = now
+    log("ERROR", "the page's process is gone", (if (crashed) "crashed" else "ended by Android") + (if (again) ", again within a minute" else ""))
+    if (!again) recreate()
+    return !again
   }
 
   // wry puts its WebView on screen here, after onWebViewCreate: in a frame that keeps its window shown (KeepVisible).
@@ -107,6 +149,7 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
     web = webView
+    Links.newPage()
     wryWebView?.let {
       it.set(this, null)
       onBackPressedDispatcher.addCallback(this, PageBack())
@@ -121,6 +164,10 @@ class MainActivity : TauriActivity() {
       if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
         WebViewCompat.addWebMessageListener(webView, "LegatoMedia", APP) { _, message, _, _, reply ->
           message.data?.let { MediaState.fromPage(it, reply) }
+        }
+        // Links from other apps, given once the page is ready for them, and Android's share sheet.
+        WebViewCompat.addWebMessageListener(webView, "LegatoLinks", APP) { _, message, _, _, reply ->
+          message.data?.let { Links.fromPage(this, it, reply) }
         }
         // Music Detector: Android's microphone permission, asked as it first listens; Legato's app info for a refusal.
         WebViewCompat.addWebMessageListener(webView, "LegatoMic", APP) { _, message, _, _, reply ->
@@ -214,6 +261,15 @@ class MainActivity : TauriActivity() {
     screen()
   }
 
+  // Handled here (the manifest's configChanges), so the page and the song stay. Chromium reads the system's text size only
+  // as a WebView is made: given to it again. The status bar's icons follow light or dark, the shortcuts the language.
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    web?.settings?.textZoom = (newConfig.fontScale * 100).roundToInt()
+    enableEdgeToEdge()
+    Links.shortcuts(this)
+  }
+
   // Back: the app's own first (`window.legatoBack`, ui/src/app/androidBack.ts: a menu, a dialog, a full screen, Now
   // Playing, then the page before), then the page's history, then onBackPressed (wry's own way, its field emptied).
   private inner class PageBack : OnBackPressedCallback(true) {
@@ -254,6 +310,18 @@ class MainActivity : TauriActivity() {
     @Volatile var onScreen = false
     // When it left the screen (elapsedRealtime ms): the service lingers a while after (your devices' sync).
     @Volatile var leftAt = 0L
+    private var exitKept = false
+    // The activity there is now: the update's service only knows the application, which can't ask for a permission.
+    private var shown = WeakReference<MainActivity>(null)
+
+    // Android 13 on shows notifications only once allowed (a playing song's are exempt). From any thread.
+    fun askNotifications() {
+      val activity = shown.get() ?: return
+      if (Build.VERSION.SDK_INT < 33 || activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+      activity.runOnUiThread { if (!activity.isDestroyed) activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 41) }
+    }
+
+    private var pageGoneAt = 0L
     // A literal: the compile SDK's Manifest.permission may not have it yet.
     private const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
     private val APP = setOf("http://tauri.localhost", "https://tauri.localhost")

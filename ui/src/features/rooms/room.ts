@@ -20,12 +20,14 @@ export const useRoom = create<{
   own: boolean
   /** A listener's: the room's song is being looked for. */
   finding: boolean
-  /** An invite link Windows handed to the app, waiting in the room's view for a Join. */
+  /** An invite link the system handed to the app, waiting in the room's view for a Join. */
   invite: string
 }>(() => ({ status: null, open: false, floats: [], missing: null, own: false, finding: false, invite: '' }))
 
 export const openRoom = () => useRoom.setState({ open: true })
 export const ROOM_LINK = 'legato://room?'
+/** An invitation to a room on this network names an address; one over the internet none, and only a PC joins it (`room_join`). */
+export const onThisNetwork = (invite: string) => /[?&]h=/.test(invite)
 /** An opened invite: shown, never joined by itself (joining tells the relays this device's address). */
 export const openInvite = (invite: string) => useRoom.setState({ open: true, invite })
 export const closeRoom = () => useRoom.setState({ open: false })

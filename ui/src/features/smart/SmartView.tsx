@@ -15,6 +15,7 @@ import { PlayAll, ShuffleRound, totalTime } from '../library/LibraryView'
 import { TrackTable } from '../library/TrackTable'
 import { smartTracks } from './rules'
 import { saveSmart, smartMenu, useSmartList } from './actions'
+import { FIELD } from '../../shared/ui/Field'
 
 const FIELD_LABEL: Record<SmartField, string> = { artist: msg('Artist'), album: msg('Album'), title: msg('Title'), genre: msg('Genre'), year: msg('Year'), tempo: msg('Tempo (BPM)'), source: msg('Source'), plays: msg('Plays'), played: msg('Last played'), rating: msg('Rating'), added: msg('Added') }
 const OPS: Record<SmartField, { value: string; label: string }[]> = {
@@ -46,7 +47,6 @@ const DEFAULT_RULE: Record<SmartField, SmartRule> = {
   added: { field: 'added', op: 'last', value: '50' },
 }
 
-const field = 'h-8 rounded-md border border-line bg-bg px-2 text-[0.8125rem]'
 // Rating rule values: half a star to five.
 const STARS = Array.from({ length: 10 }, (_, i) => String((i + 1) / 2))
 
@@ -54,14 +54,14 @@ const STARS = Array.from({ length: 10 }, (_, i) => String((i + 1) / 2))
 function RuleRow({ rule, onChange, onRemove }: { rule: SmartRule; onChange: (r: SmartRule) => void; onRemove: () => void }) {
   return (
     <li className="flex flex-wrap items-center gap-2">
-      <select aria-label={tr('Field')} value={rule.field} onChange={(e) => onChange(DEFAULT_RULE[e.target.value as SmartField])} className={field}>
+      <select aria-label={tr('Field')} value={rule.field} onChange={(e) => onChange(DEFAULT_RULE[e.target.value as SmartField])} className={FIELD}>
         {SMART_FIELDS.map((f) => (
           <option key={f} value={f}>
             {tr(FIELD_LABEL[f])}
           </option>
         ))}
       </select>
-      <select aria-label={tr('Test')} value={rule.op} onChange={(e) => onChange({ ...rule, op: e.target.value })} className={field}>
+      <select aria-label={tr('Test')} value={rule.op} onChange={(e) => onChange({ ...rule, op: e.target.value })} className={FIELD}>
         {OPS[rule.field].map((o) => (
           <option key={o.value} value={o.value}>
             {tr(o.label)}
@@ -69,7 +69,7 @@ function RuleRow({ rule, onChange, onRemove }: { rule: SmartRule; onChange: (r: 
         ))}
       </select>
       {rule.field === 'source' ? (
-        <select aria-label={tr('Value')} value={rule.value} onChange={(e) => onChange({ ...rule, value: e.target.value })} className={field}>
+        <select aria-label={tr('Value')} value={rule.value} onChange={(e) => onChange({ ...rule, value: e.target.value })} className={FIELD}>
           {SOURCES.map((o) => (
             <option key={o.value} value={o.value}>
               {tr(o.label)}
@@ -78,7 +78,7 @@ function RuleRow({ rule, onChange, onRemove }: { rule: SmartRule; onChange: (r: 
         </select>
       ) : rule.field === 'rating' ? (
         rule.op !== 'none' && (
-          <select aria-label={tr('Value')} value={rule.value} onChange={(e) => onChange({ ...rule, value: e.target.value })} className={field}>
+          <select aria-label={tr('Value')} value={rule.value} onChange={(e) => onChange({ ...rule, value: e.target.value })} className={FIELD}>
             {STARS.map((v) => (
               <option key={v} value={v}>
                 {starsText(Number(v) * 2)}
@@ -87,7 +87,7 @@ function RuleRow({ rule, onChange, onRemove }: { rule: SmartRule; onChange: (r: 
           </select>
         )
       ) : (
-        <input aria-label={tr('Value')} value={rule.value} inputMode={['plays', 'played', 'added', 'year', 'tempo'].includes(rule.field) ? 'numeric' : undefined} onChange={(e) => onChange({ ...rule, value: e.target.value })} className={`${field} w-48`} />
+        <input aria-label={tr('Value')} value={rule.value} inputMode={['plays', 'played', 'added', 'year', 'tempo'].includes(rule.field) ? 'numeric' : undefined} onChange={(e) => onChange({ ...rule, value: e.target.value })} className={`${FIELD} w-48`} />
       )}
       <RoundButton label={tr('Remove this rule')} kind="plain" size="xs" onClick={onRemove}>
         <X size={13} />
@@ -102,7 +102,7 @@ function Editor({ list }: { list: SmartList }) {
     <div className="mb-5 flex flex-col gap-4 rounded-xl border border-line bg-raised p-4">
       <label className="flex flex-col gap-1.5">
         <span className="text-xs text-ink-2">{tr('Name')}</span>
-        <input value={list.name} onChange={(e) => set({ name: e.target.value })} className={`${field} w-80`} />
+        <input value={list.name} onChange={(e) => set({ name: e.target.value })} className={`${FIELD} w-80`} />
       </label>
       <div className="flex items-center gap-3 text-[0.8125rem]">
         <span>{tr('Songs that match')}</span>
@@ -118,7 +118,7 @@ function Editor({ list }: { list: SmartList }) {
       </Button>
       <div className="flex flex-wrap items-center gap-3 border-t border-line-soft pt-3 text-[0.8125rem]">
         <span>{tr('Sort by')}</span>
-        <select aria-label={tr('Sort by')} value={list.sort} onChange={(e) => set({ sort: e.target.value as SmartList['sort'] })} className={field}>
+        <select aria-label={tr('Sort by')} value={list.sort} onChange={(e) => set({ sort: e.target.value as SmartList['sort'] })} className={FIELD}>
           {(Object.keys(SORT_LABEL) as SmartList['sort'][]).map((s) => (
             <option key={s} value={s}>
               {tr(SORT_LABEL[s])}
@@ -126,7 +126,7 @@ function Editor({ list }: { list: SmartList }) {
           ))}
         </select>
         <span>{tr('Songs at most (0 = all)')}</span>
-        <input aria-label={tr('Songs at most (0 = all)')} inputMode="numeric" value={list.limit} onChange={(e) => set({ limit: Math.max(0, Math.min(10_000, Number(e.target.value.replace(/\D/g, '')) || 0)) })} className={`${field} w-20`} />
+        <input aria-label={tr('Songs at most (0 = all)')} inputMode="numeric" value={list.limit} onChange={(e) => set({ limit: Math.max(0, Math.min(10_000, Number(e.target.value.replace(/\D/g, '')) || 0)) })} className={`${FIELD} w-20`} />
       </div>
     </div>
   )
@@ -148,7 +148,7 @@ export function SmartView({ id }: { id: string }) {
         kicker={tr('Smart playlist')}
         title={
           <span className="flex items-center gap-3">
-            <Lightning size={26} weight="fill" className="text-accent-ink" /> {list.name || tr('Smart playlist')}
+            <Lightning size={26} weight="fill" /> {list.name || tr('Smart playlist')}
           </span>
         }
         sub={`${trn(songs.length, '{n} song', '{n} songs')} · ${totalTime(songs)} · ${tr('Updates by itself as you add and play songs')}`}

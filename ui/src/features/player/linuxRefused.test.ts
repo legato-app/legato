@@ -4,6 +4,14 @@ import { api, type LibraryTrack } from '../../shared/api'
 import { bindFrame, usePlayer } from './store'
 import { useWatch } from './watch'
 
+// What the player keeps between launches (Node has no localStorage), with a video an older version saved.
+const kept = vi.hoisted(() => {
+  const values = new Map([['embedBlocked', '["oldstuck001"]']])
+  vi.stubGlobal('localStorage', { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => void values.set(key, value), removeItem: (key: string) => void values.delete(key) })
+  return values
+})
+const remembered = () => [...kept.values()].join()
+
 // Linux: no watch page (shared/platform.ts).
 vi.mock('../../shared/platform', async (original) => ({ ...(await original<typeof import('../../shared/platform')>()), linuxApp: true }))
 
@@ -33,6 +41,8 @@ describe('a refused video where there is no watch page', () => {
     await settle()
     // The embed that failed is sent no pause.
     expect(pauses()).toBe(0)
+    // The embed's own refusal: remembered.
+    expect(remembered()).toContain('video1')
     // The log names the path and the player's code.
     expect(log.mock.calls.map(([, , message]) => message)).toContain('youtube: the embed refused the video (player error 150)')
     expect(watchPage).not.toHaveBeenCalled()
@@ -64,7 +74,43 @@ describe('a refused video where there is no watch page', () => {
     await vi.advanceTimersByTimeAsync(6_000)
     expect(usePlayer.getState().now?.youtubeId).toBe('upload00004')
     expect(pauses()).toBe(0)
+    // Regression guard: no error code, yet remembered as a refusal and skipped for good (Dec 2026).
+    expect(remembered()).not.toContain('video4')
     vi.useRealTimers()
+  })
+
+  it('goes straight to another upload the next time that video is played, until the app closes', () => {
+    const search = vi.spyOn(api, 'alternativeVideos').mockResolvedValue(['upload00004'])
+    // Stuck in the test above; another song, so its uploads aren't known.
+    usePlayer.getState().playTracks([{ ...song(6), ids: { youtube: 'video4' } }], 0)
+    expect(search).toHaveBeenCalledTimes(1)
+    expect(remembered()).not.toContain('video4')
+  })
+
+  it('is loaded again at the next play when the song has no other upload', async () => {
+    vi.useFakeTimers()
+    const search = vi.spyOn(api, 'alternativeVideos').mockResolvedValue([])
+    useStore.setState({ notify: vi.fn(() => 0) })
+    usePlayer.getState().playTracks([song(7)], 0)
+    await vi.advanceTimersByTimeAsync(6_000)
+    usePlayer.getState().onYoutube({ state: -1 })
+    await vi.advanceTimersByTimeAsync(6_000)
+    expect(search).toHaveBeenCalledTimes(1)
+    expect(usePlayer.getState().playing).toBe(false)
+    // Regression guard: skipped at once, at every play until the app closed.
+    usePlayer.getState().playTracks([song(7)], 0)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(usePlayer.getState()).toMatchObject({ playing: true, now: { youtubeId: 'video7' } })
+    expect(search).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+  })
+
+  it('tries again a video an older version saved: a refusal and a stall look the same there', () => {
+    const search = vi.spyOn(api, 'alternativeVideos').mockResolvedValue([])
+    usePlayer.getState().playTracks([{ ...song(5), ids: { youtube: 'oldstuck001' } }], 0)
+    expect(search).not.toHaveBeenCalled()
+    expect(usePlayer.getState()).toMatchObject({ playing: true, now: { youtubeId: 'oldstuck001' } })
+    expect(remembered()).not.toContain('oldstuck001')
   })
 
   it('asks for another upload at once for a video refused before', async () => {

@@ -5,6 +5,7 @@ import { Toggle, barFill } from '../../shared/ui/controls'
 import { locale, msg, tr } from '../../shared/i18n/i18n'
 import { nextAlarm } from '../player/alarmTime'
 import { Group, Row } from './SettingsRows'
+import { FIELD } from '../../shared/ui/Field'
 
 /** Monday first; 0 = Sunday, as Date.getDay(). */
 const WEEK = [1, 2, 3, 4, 5, 6, 0]
@@ -18,7 +19,6 @@ export function AlarmGroup() {
   const day = (d: number, weekday: 'short' | 'long') => new Intl.DateTimeFormat(locale(), { weekday }).format(new Date(2026, 10, 1 + d))
   const next = nextAlarm(Date.now(), a)
   const when = next === null ? undefined : new Intl.DateTimeFormat(locale(), { weekday: 'long', hour: '2-digit', minute: '2-digit' }).format(next)
-  const field = 'rounded-md border border-line bg-bg px-2 py-1.5 text-[0.8125rem]'
   return (
     <Group title={msg('Alarm')} hint={when && tr('Next: {when}', { when })}>
       <div className="rounded-xl border border-line bg-raised">
@@ -28,7 +28,7 @@ export function AlarmGroup() {
         {a.on && (
           <>
             <Row label={msg('Alarm time')}>
-              <input type="time" aria-label={tr('Alarm time')} value={a.time} onChange={(e) => e.target.value && set({ time: e.target.value })} className={field} />
+              <input type="time" aria-label={tr('Alarm time')} value={a.time} onChange={(e) => e.target.value && set({ time: e.target.value })} className={FIELD} />
             </Row>
             <Row label={msg('Alarm days')} sub={a.days.length ? undefined : tr('No day picked: it won’t ring')}>
               <div role="group" aria-label={tr('Alarm days')} className="flex w-fit max-w-full flex-wrap gap-0.5 rounded-full border border-line p-[3px]">
@@ -43,7 +43,7 @@ export function AlarmGroup() {
               </div>
             </Row>
             <Row label={msg('Alarm music')} sub={tr('A playlist from its first song, or all your songs shuffled')}>
-              <select aria-label={tr('Alarm music')} value={a.playlist ?? ''} onChange={(e) => set({ playlist: e.target.value ? Number(e.target.value) : null })} className={`${field} max-w-56`}>
+              <select aria-label={tr('Alarm music')} value={a.playlist ?? ''} onChange={(e) => set({ playlist: e.target.value ? Number(e.target.value) : null })} className={`${FIELD} max-w-56`}>
                 <option value="">{tr('All your songs, shuffled')}</option>
                 {playlists.map((p) => (
                   <option key={p.id} value={p.id}>

@@ -505,6 +505,20 @@ describe('a YouTube video that never starts', () => {
     log.mockRestore()
   })
 
+  it('counts a song restored paused from the press on Play', async () => {
+    const log = vi.spyOn(api, 'diagLog').mockResolvedValue(undefined)
+    usePlayer.setState({ list: [song(85)], order: [0], index: 0 })
+    await usePlayer.getState().playAt(0, undefined, { hold: true })
+    // Regression guard: "717340 ms", the time it had sat paused (Dec 2026).
+    await vi.advanceTimersByTimeAsync(600_000)
+    usePlayer.getState().toggle()
+    await vi.advanceTimersByTimeAsync(1_300)
+    usePlayer.getState().onYoutube({ state: 1, time: 0.3 })
+    const timed = log.mock.calls.filter(([, , m]) => String(m).startsWith('youtube: time to sound'))
+    expect(timed.map(([, , , detail]) => detail)).toEqual(['1300 ms'])
+    log.mockRestore()
+  })
+
   it('cues the next song in the other embed 5 s in, and Next swaps to it', () => {
     usePlayer.getState().playTracks([song(86), song(87)], 0)
     usePlayer.getState().onYoutube({ state: 1, time: 0.3 })

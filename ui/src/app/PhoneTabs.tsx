@@ -1,5 +1,6 @@
 import { Books, Disc, House, MagnifyingGlass, Radio } from '@phosphor-icons/react'
 import { tr } from '../shared/i18n/i18n'
+import { leaveLibrary, openSearch, showLibrary } from './places'
 import { useSettings } from './settings'
 import { activeTab, phoneTabs } from './tabLogic'
 import { useStore, type View } from './store'
@@ -11,14 +12,12 @@ export function PhoneTabs() {
   const go = useStore((s) => s.go)
   const wide = useSettings((s) => s.settings.libraryWide)
   const hidden = useSettings((s) => s.settings.hiddenNav)
-  const update = useSettings((s) => s.update)
   const lit = activeTab(view.name, wide)
-  const leave = () => wide && update({ libraryWide: false })
-  const page = (v: View) => () => (leave(), go(v))
+  const page = (v: View) => () => (leaveLibrary(), go(v))
   const tabs = [
     { id: 'home' as const, label: tr('Home'), icon: House, on: lit === 'home', onClick: page({ name: 'home' }) },
-    { id: 'search' as const, label: tr('Search'), icon: MagnifyingGlass, on: lit === 'search', onClick: () => (leave(), view.name !== 'search' && go({ name: 'search' }), document.querySelector<HTMLInputElement>('[data-search]')?.focus()) },
-    { id: 'library' as const, label: tr('Library'), icon: Books, on: lit === 'library', onClick: () => update({ libraryWide: !wide }) },
+    { id: 'search' as const, label: tr('Search'), icon: MagnifyingGlass, on: lit === 'search', onClick: openSearch },
+    { id: 'library' as const, label: tr('Library'), icon: Books, on: lit === 'library', onClick: () => showLibrary(!wide) },
     { id: 'mixes' as const, label: tr('Mixes'), icon: Disc, on: lit === 'mixes', onClick: page({ name: 'mixes' }) },
     { id: 'radio' as const, label: tr('Radio'), icon: Radio, on: lit === 'radio', onClick: page({ name: 'radio' }) },
   ]
