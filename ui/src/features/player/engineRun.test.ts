@@ -97,16 +97,16 @@ describe('what comes next changed while local songs play one after the other', (
     expect(heard()).toEqual([1, 2, 4])
   })
 
-  it('moved, dropped in, cleared', async () => {
+  it.each<[string, () => void, number[]]>([
+    ['moved with the keyboard', () => p().move(2, 1), [1, 3, 2]],
+    ['dragged', () => p().moveTo(2, 1), [1, 3, 2]],
+    ['dropped in from a page', () => p().enqueueAt([local(9)], 1), [1, 9, 2, 3]],
+    ['cleared', () => p().clearNext(), [1]],
+  ])('Up next %s: heard as shown, then a stop', async (_what, change, expected) => {
     await playing([1, 2, 3])
-    p().move(2, 1)
-    await songEnds()
-    p().enqueueAt([local(9)], 2)
-    await songEnds()
-    expect(heard()).toEqual([1, 3, 9])
-    p().clearNext()
-    await songEnds()
-    expect(heard()).toEqual([1, 3, 9])
+    change()
+    for (let n = 0; n < expected.length; n++) await songEnds()
+    expect(heard()).toEqual(expected)
     expect(p().playing).toBe(false)
   })
 
@@ -222,16 +222,23 @@ describe('the run given to the engine is Up next as it stands', () => {
     expect(engine.plays).toEqual([[1, 3].map(pathOf)])
   })
 
-  it('Repeat all goes round, one play each', async () => {
+  it('Repeat all goes round in the order shown, one play each', async () => {
     usePlayer.setState({ repeat: 'all' })
-    await playing([1, 2])
-    for (let n = 0; n < 3; n++) await songEnds()
-    expect(heard()).toEqual([1, 2, 1, 2])
+    await playing([1, 2, 3])
+    p().moveTo(2, 1)
+    for (let n = 0; n < 5; n++) await songEnds()
+    expect(heard()).toEqual([1, 3, 2, 1, 3, 2])
   })
 
   it('the same file twice in a row plays twice, not three times', async () => {
     await playing([1, 1, 2])
-    for (let n = 0; n < 4; n++) await songEnds()
+    const places = [p().index]
+    for (let n = 0; n < 2; n++) {
+      await songEnds()
+      places.push(p().index)
+    }
+    await songEnds()
+    expect(places).toEqual([0, 1, 2])
     expect(heard()).toEqual([1, 1, 2])
   })
 })
