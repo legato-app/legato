@@ -2537,6 +2537,7 @@ const tr: Record<string, string> = {
   'The translation service has had enough for today: try again later': 'Çeviri hizmeti bugünkü sınırına ulaştı: daha sonra tekrar dene',
   'The translation service refused this text': 'Çeviri hizmeti bu metni reddetti',
   'The translation came back misshapen: try again': 'Çeviri eksik döndü: tekrar dene',
+  'This playlist has just changed: nothing was removed, try again': 'Bu çalma listesi az önce değişti: hiçbir şey kaldırılmadı, tekrar dene',
   'Cast to speakers…': 'Hoparlörlere yayınla…',
   'Playing on {name}': '{name} üzerinde çalıyor',
   'Stop casting': 'Yayını durdur',

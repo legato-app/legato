@@ -2537,6 +2537,7 @@ const zh: Record<string, string> = {
   'The translation service has had enough for today: try again later': '翻译服务今天的额度已用完：请稍后再试',
   'The translation service refused this text': '翻译服务拒绝了这段文字',
   'The translation came back misshapen: try again': '翻译返回的内容不完整：请重试',
+  'This playlist has just changed: nothing was removed, try again': '此歌单刚刚发生变化：未移除任何内容，请重试',
   'Cast to speakers…': '投放到音箱…',
   'Playing on {name}': '正在 {name} 上播放',
   'Stop casting': '停止投放',

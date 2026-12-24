@@ -1,7 +1,8 @@
-import { useStore } from '../../app/store'
+import { openPlaylist, useStore } from '../../app/store'
 import { api, type PlaylistEdit } from '../../shared/api'
 import { tr, trn } from '../../shared/i18n/i18n'
 import { notifyError } from '../../app/notifyError'
+import { rowsHolding, type PlaylistRow } from './holding'
 
 // Playlist edits with a toast each: added (Open), already there (Add anyway), removed (Undo).
 const app = () => useStore.getState()
@@ -21,6 +22,8 @@ async function edit(e: PlaylistEdit) {
     await api.editPlaylist(e)
   } catch (error) {
     notifyError(error)
+    // Refused for a list that changed meanwhile: the one on screen follows, so the next try finds its rows.
+    await app().refreshChanged().catch(() => {})
     return false
   }
   await app().refreshChanged().catch(notifyError)
@@ -42,27 +45,22 @@ export async function addToPlaylist(id: number, trackIds: number[], force = fals
   }
   if (!(await edit({ type: 'add', id, trackIds: fresh }))) return
   const skipped = trackIds.length - fresh.length
-  app().notify(tr('Added to {name}: {songs}', { name, songs: songs(fresh) }) + (skipped ? ` · ${trn(skipped, '{n} already there', '{n} already there')}` : ''), { action: { label: tr('Open'), run: () => app().go({ name: 'playlist', id }) } })
+  app().notify(tr('Added to {name}: {songs}', { name, songs: songs(fresh) }) + (skipped ? ` · ${trn(skipped, '{n} already there', '{n} already there')}` : ''), { action: { label: tr('Open'), run: () => openPlaylist(id) } })
 }
 
 /** Every occurrence of a song out of one of your playlists (or added here to an imported one); Undo puts each back where it was. */
 export async function removeTrackFromPlaylist(id: number, trackId: number) {
-  const rows = (app().orders[id] ?? []).flatMap((t, row): [number, number][] => (t === trackId ? [[row, t]] : []))
+  const rows = rowsHolding(app().orders[id] ?? [], [trackId])
   if (!(await edit({ type: 'removeTrack', id, trackId }))) return
   // An imported one takes it back at its newest end.
   saidRemoved(id, [trackId], custom(id) ? { type: 'putBack', id, rows } : { type: 'add', id, trackIds: [trackId] })
 }
 
-/** Remove the song at `position`; Undo puts it back in the same place. */
-export const removeFromPlaylist = (id: number, position: number) => removePositions(id, [position])
-
-/** Removes several songs (positions) at once from one of your playlists: one edit, one toast, Undo puts each back in its place. */
-export async function removePositions(id: number, positions: number[]) {
-  const order = app().orders[id] ?? []
-  const rows = [...new Set(positions)].sort((a, b) => a - b).flatMap((row): [number, number][] => (order[row] === undefined ? [] : [[row, order[row]]]))
-  if (!rows.length || !(await edit({ type: 'removeMany', id, positions: rows.map(([row]) => row) }))) return
-  const trackIds = rows.map(([, trackId]) => trackId)
-  saidRemoved(id, trackIds, { type: 'putBack', id, rows })
+/** Rows out of one of your playlists, as the user saw them: one edit, one toast, Undo puts each back in its place. */
+export async function removeRows(id: number, picked: PlaylistRow[]) {
+  const rows = picked.toSorted(([a], [b]) => a - b)
+  if (!rows.length || !(await edit({ type: 'removeMany', id, rows }))) return
+  saidRemoved(id, rows.map(([, trackId]) => trackId), { type: 'putBack', id, rows })
 }
 
 /**

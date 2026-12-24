@@ -2475,6 +2475,7 @@ const he: Record<string, string> = {
   'The translation service has had enough for today: try again later': 'שירות התרגום הגיע למכסה להיום: נסו שוב מאוחר יותר',
   'The translation service refused this text': 'שירות התרגום דחה את הטקסט הזה',
   'The translation came back misshapen: try again': 'התרגום חזר משובש: נסו שוב',
+  'This playlist has just changed: nothing was removed, try again': 'הפלייליסט הזה השתנה הרגע: שום דבר לא הוסר, נסו שוב',
   'Cast to speakers…': 'שליחה לרמקולים…',
   'Playing on {name}': 'מתנגן על {name}',
   'Stop casting': 'הפסקת השליחה',

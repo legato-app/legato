@@ -2537,6 +2537,7 @@ const sv: Record<string, string> = {
   'The translation service has had enough for today: try again later': 'Översättningstjänsten har nått dagens gräns: försök igen senare',
   'The translation service refused this text': 'Översättningstjänsten avvisade den här texten',
   'The translation came back misshapen: try again': 'Översättningen kom tillbaka ofullständig: försök igen',
+  'This playlist has just changed: nothing was removed, try again': 'Den här spellistan har just ändrats: inget togs bort, försök igen',
   'Cast to speakers…': 'Casta till högtalare…',
   'Playing on {name}': 'Spelar på {name}',
   'Stop casting': 'Sluta casta',

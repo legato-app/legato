@@ -1,6 +1,7 @@
 import type { LibraryTrack } from '../../shared/api'
 import { fold } from '../../shared/format'
 import { primaryArtist } from './filter'
+import type { PlaylistRow } from './holding'
 
 /** Words that make another version, not a copy: a live take and the studio one both stay. */
 const VERSION = /\b(live|remix|mix|edit|acoustic|unplugged|instrumental|karaoke|cover|slowed|reverb|sped up|nightcore|demo|extended|version|remaster(?:ed)?|8d|bass boosted)\b/g
@@ -42,7 +43,7 @@ export function bestCopy(group: LibraryTrack[], stats: Record<number, [number, n
 }
 
 /** Later rows of a song already higher in the playlist. */
-export function repeatedRows(order: number[]): number[] {
+export function repeatedRows(order: number[]): PlaylistRow[] {
   const seen = new Set<number>()
-  return order.flatMap((id, i) => (seen.has(id) ? [i] : (seen.add(id), [])))
+  return order.flatMap((id, position): PlaylistRow[] => (seen.has(id) ? [[position, id]] : (seen.add(id), [])))
 }

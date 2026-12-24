@@ -2537,6 +2537,7 @@ const hi: Record<string, string> = {
   'The translation service has had enough for today: try again later': 'अनुवाद सेवा आज के लिए सीमा पर पहुँच गई: बाद में फिर कोशिश करें',
   'The translation service refused this text': 'अनुवाद सेवा ने इस पाठ को अस्वीकार कर दिया',
   'The translation came back misshapen: try again': 'अनुवाद अधूरा लौटा: फिर कोशिश करें',
+  'This playlist has just changed: nothing was removed, try again': 'यह प्लेलिस्ट अभी-अभी बदली है: कुछ नहीं हटाया गया, फिर कोशिश करें',
   'Cast to speakers…': 'स्पीकर पर कास्ट करें…',
   'Playing on {name}': '{name} पर चल रहा है',
   'Stop casting': 'कास्ट बंद करें',

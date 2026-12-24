@@ -1,3 +1,5 @@
+import type { PlaylistRow } from './holding'
+
 /**
  * Track list selection (TrackTable): rows picked by click, Ctrl+click, Shift+click and the keyboard. Pure: the table
  * keeps the state. Rows are indexes into the shown list; `ids` keeps them through a re-sort.
@@ -57,5 +59,5 @@ export function follow(sel: Selection, before: { id: number }[], now: { id: numb
 /** Picked tracks in list order. */
 export const picked = <T extends { id: number }>(sel: Selection, list: T[]): T[] => list.filter((t) => sel.ids.has(t.id))
 
-/** Picked rows (indexes), in list order. */
-export const pickedRows = (sel: Selection, list: { id: number }[]): number[] => list.flatMap((t, i) => (sel.ids.has(t.id) ? [i] : []))
+/** Picked rows, in list order. */
+export const pickedRows = (sel: Selection, list: { id: number }[]) => list.flatMap((t, position): PlaylistRow[] => (sel.ids.has(t.id) ? [[position, t.id]] : []))

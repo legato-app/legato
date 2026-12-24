@@ -53,6 +53,6 @@ describe('selection', () => {
     expect(ids(s)).toEqual([10, 11, 12, 13, 14])
     const some = pick(pick(NONE, list, 3, 'toggle'), list, 0, 'toggle')
     expect(picked(some, list).map((t) => t.id)).toEqual([10, 13])
-    expect(pickedRows(some, list)).toEqual([0, 3])
+    expect(pickedRows(some, list)).toEqual([[0, 10], [3, 13]])
   })
 })

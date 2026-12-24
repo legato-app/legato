@@ -2475,6 +2475,7 @@ const ar: Record<string, string> = {
   'The translation service has had enough for today: try again later': 'بلغت خدمة الترجمة حدّها لهذا اليوم: حاول لاحقًا',
   'The translation service refused this text': 'رفضت خدمة الترجمة هذا النص',
   'The translation came back misshapen: try again': 'عادت الترجمة بشكل مشوّه: حاول مرة أخرى',
+  'This playlist has just changed: nothing was removed, try again': 'تغيّرت قائمة التشغيل هذه للتو: لم تتم إزالة أي شيء، حاول مرة أخرى',
   'Cast to speakers…': 'البث إلى مكبّرات الصوت…',
   'Playing on {name}': 'يُشغَّل على {name}',
   'Stop casting': 'إيقاف البث',

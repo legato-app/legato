@@ -2537,6 +2537,7 @@ const id: Record<string, string> = {
   'The translation service has had enough for today: try again later': 'Layanan terjemahan sudah mencapai batas hari ini: coba lagi nanti',
   'The translation service refused this text': 'Layanan terjemahan menolak teks ini',
   'The translation came back misshapen: try again': 'Terjemahan kembali tidak utuh: coba lagi',
+  'This playlist has just changed: nothing was removed, try again': 'Playlist ini baru saja berubah: tidak ada yang dihapus, coba lagi',
   'Cast to speakers…': 'Cast ke speaker…',
   'Playing on {name}': 'Diputar di {name}',
   'Stop casting': 'Hentikan cast',

@@ -2537,6 +2537,7 @@ const ja: Record<string, string> = {
   'The translation service has had enough for today: try again later': '翻訳サービスは今日の上限に達しました。後でもう一度お試しください',
   'The translation service refused this text': '翻訳サービスがこのテキストを拒否しました',
   'The translation came back misshapen: try again': '翻訳が不完全な形で返ってきました。もう一度お試しください',
+  'This playlist has just changed: nothing was removed, try again': 'このプレイリストは変更されたばかりです。何も削除されていません。もう一度お試しください',
   'Cast to speakers…': 'スピーカーにキャスト…',
   'Playing on {name}': '{name} で再生中',
   'Stop casting': 'キャストを停止',

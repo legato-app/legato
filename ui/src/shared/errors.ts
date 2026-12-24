@@ -11,6 +11,8 @@ export interface Explained {
 // Network failures as Rust (reqwest, Windows sockets) and the webview word them. "Too Many Requests" is HTTP's own
 // casing: the explanation below says it in lowercase, so explaining twice changes nothing.
 const KINDS: [RegExp, string][] = [
+  // A playlist's rows picked, then moved by another edit or a sync (crates/core playlists.rs ROWS_MOVED).
+  [/^This playlist has just changed/, msg('This playlist has just changed: nothing was removed, try again')],
   // Cast to speakers and lyrics translation (connectors dlna.rs, translate.rs, src-tauri cast.rs).
   [/^Only songs from your files or your music server can be cast/, msg('Only songs from your files or your music server can be cast.')],
   [/^This kind of file cannot be cast/, msg('This kind of file cannot be cast to a speaker')],

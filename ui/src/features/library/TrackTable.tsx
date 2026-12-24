@@ -25,7 +25,7 @@ import { isFull } from '../player/sources'
 import { canPlay, usePlayer } from '../player/store'
 import { toggleLike, useLikedIds } from '../player/like'
 import { AddToPlaylist } from './AddToPlaylist'
-import { removeFromPlaylist, removePositions, removeTrackFromPlaylist } from './edits'
+import { removeRows, removeTrackFromPlaylist } from './edits'
 import { rowsHolding } from './holding'
 import { dragSource, landing, useDrag, useDropTarget } from '../../shared/ui/drag'
 import { all, follow, NONE, pick, picked, pickedRows, step, type Selection } from './selection'
@@ -142,8 +142,8 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
   const removable = useStore((s) => playlistId !== undefined && s.playlists.some((p) => p.id === playlistId && p.custom))
   // In the playlist's own order the rows picked; sorted or searched, every row holding a picked song.
   const removeChosen = () => {
-    if (editId !== undefined) return void removePositions(editId, pickedRows(sel, tracks)).then(() => choose(NONE))
-    if (removable) void removePositions(playlistId!, rowsHolding(useStore.getState().orders[playlistId!] ?? [], [...sel.ids])).then(() => choose(NONE))
+    if (editId !== undefined) return void removeRows(editId, pickedRows(sel, tracks)).then(() => choose(NONE))
+    if (removable) void removeRows(playlistId!, rowsHolding(useStore.getState().orders[playlistId!] ?? [], [...sel.ids])).then(() => choose(NONE))
   }
   const onKey = (e: React.KeyboardEvent) => {
     const at = sel.cursor ?? -1
@@ -367,7 +367,7 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
                           <RoundButton label={tr('Move down')} kind="plain" size="xs" disabled={v.index === tracks.length - 1} onClick={() => editPlaylist({ type: 'move', id: editId, from: v.index, to: v.index + 1 })}>
                             <ArrowDown size={13} />
                           </RoundButton>
-                          <RoundButton label={tr('Remove from playlist')} kind="plain" size="xs" onClick={() => void removeFromPlaylist(editId, v.index)}>
+                          <RoundButton label={tr('Remove from playlist')} kind="plain" size="xs" onClick={() => void removeRows(editId, [[v.index, t.id]])}>
                             <X size={13} />
                           </RoundButton>
                         </>
