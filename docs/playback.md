@@ -1,6 +1,7 @@
 # Audio playback: prototypes and plan
 
-Status on 2026-10-16. YouTube, local files and Apple Music previews: done and tested on Windows (WebView2). Spotify: playlists only (its remote control was removed on 2026-11-25).
+YouTube, local files, personal servers and Apple Music previews play on Windows (WebView2). Spotify: playlists only (its
+remote control was removed on 2026-11-25).
 
 ## One queue for every source (phase 4)
 
@@ -36,7 +37,7 @@ Status on 2026-10-16. YouTube, local files and Apple Music previews: done and te
 ## Media keys and the Windows media panel (2026-10-16)
 
 - `src-tauri/src/media.rs`: SystemMediaTransportControls of the main window (`ISystemMediaTransportControlsInterop`),
-  written on the `windows` crate already in use. One session for every source (YouTube, local, previews, Spotify).
+  written on the `windows` crate already in use. One session for every source (YouTube, local, servers, previews).
 - UI → `media_update` (`features/player/media.ts`, on track or play state change): title, artist, album, cover. Same
   track again = play state only. Cover bytes come from the art cache or the local file's tags, handed to Windows as an
   in-memory stream (Windows fetches nothing).
@@ -239,9 +240,9 @@ We still pin the policy on the iframe: a meta tag or header added later can't br
 **Open risks**
 - Linux: WebKitGTK sends no `Referer` from `tauri://localhost`, so every embed is refused (152 / 153). There the embed
   sits in a fixed page on `127.0.0.1` that passes the player's messages both ways (`src-tauri/src/embed_relay.rs`, the
-  Linux configurations' `frame-src`); the app keeps its own origin. Tried on a Debian VM, 2026-11-29: one
-  song played, about six before it failed, cause unknown (plan-v2, 2026-11-30): don't call it fixed. The watch page
-  doesn't run there: a video with embedding off gives way to another upload.
+  Linux configurations' `frame-src`); the app keeps its own origin. Tried on VMs from 2026-11-29 to 2026-12-16: some
+  songs play, others never leave state -1, cause unknown (plan-v2 › Linux): don't call it fixed. The watch page doesn't
+  run there: a video with embedding off gives way to another upload.
 - macOS (untested): the same origin, so probably the same need.
 - The `postMessage` protocol is undocumented, but it has been stable for years and players like vidstack rely on it.
   If it breaks: load `iframe_api` in an isolated iframe with no IPC access.
@@ -372,12 +373,13 @@ visualizer and the media panel apply.
   elsewhere a new `Range` request. A cut connection: a new request from where it stopped (backoff 250 ms doubling, 4
   tries without a byte). The decoder waits 20 s at most for bytes, then the song fails with words (`errors.ts`). A
   server that answers 200 to a `Range` plays from the start, and a seek reads again from 0 and skips.
-- Radio stations (2026-11-11, engine side only; no page yet): a path `server:radio:<stream address>` is an endless stream, not a
-  song: `http::Stream::open_live` (plain GET through `music_connectors::radio_browser::open`, no Range, no `Icy-MetaData`, so
-  no metadata inside the audio), no length, no seek (a seek outside the buffer is refused); a cut or ended connection
-  reconnects (same backoff and tries) and carries on with what comes next. No second try as a server MP3. AAC stations
-  play when they send AAC-LC in ADTS (symphonia's AAC codec is in already, through rodio's `mp4`; tested on made-up
-  silent frames). Not read: HE-AAC (SBR / PS: the core would play at half the rate) and LATM streams, which fail in words.
+- Radio stations (2026-11-11, the engine's side): a path `server:radio:<stream address>` is an endless stream, not a
+  song: `http::Stream::open_live` (plain GET through `music_connectors::radio_browser::open`, no Range, no
+  `Icy-MetaData`, so no metadata inside the audio), no length, no seek (a seek outside the buffer is refused); a cut or
+  ended connection reconnects (same backoff and tries) and carries on with what comes next. No second try as a server
+  MP3. AAC stations play when they send AAC-LC in ADTS (symphonia's AAC codec is in already, through rodio's `mp4`;
+  tested on made-up silent frames). Not read: HE-AAC (SBR / PS: the core would play at half the rate) and LATM streams,
+  which fail in words.
 - Raw stream first (`stream?format=raw`); a format the engine can't decode (opus, say) is asked again as the server's
   own MP3 at 320 kbps (`format=mp3&maxBitRate=320`), seekable by the server's byte ranges when it gives them.
 - Back to the server, when its direction sends (Both ways, Send only): a like stars the song, an unlike unstars it;
