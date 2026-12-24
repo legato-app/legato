@@ -24,9 +24,9 @@ pub enum Output {
 }
 
 impl Output {
-    /// The default output device; the silent one in the smoke test's build.
+    /// The default output device; the silent one in the smoke test's build and in this crate's tests.
     pub fn open(name: Option<&str>) -> Result<Self> {
-        if cfg!(feature = "null-output") {
+        if cfg!(any(feature = "null-output", test)) {
             return Ok(Self::Null(Null::open()));
         }
         // A named device that is gone (unplugged since): the default one, as before.
