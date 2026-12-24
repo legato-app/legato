@@ -15,7 +15,8 @@ automatic half (plan-v2 "Sync Mode carries every local file", everything, deleti
   `same_link` on both ends), `filemsg` and `filesxfer` (offer, the receiver's want list, up to 4 flows, resume from the
   kept offset, a hash per file, cancel). Tested in CI over in-memory pipes.
 - **The receiving disk**: `filesdisk::DiskSink` (a `.legato-part`, the final name made with `create_new`, never an
-  overwrite) and `DiskAsk` (what this folder already has is not asked for; no room = declined before the user is asked).
+  overwrite) and `DiskAsk` (what this folder already has is not asked for, a file deleted since is; no room =
+  declined before the user is asked).
 - **Linking**: the receiving folder is one of the library's folders, so its own scan links each file to the song already
   there (title, artist, length), as for any file the user adds.
 

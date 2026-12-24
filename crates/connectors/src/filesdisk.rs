@@ -10,8 +10,10 @@
 //!   that came since) the next free one is tried, never an overwrite. The size and time of the file are then read back from
 //!   the disk and kept in `filesync.db`, which also keeps where a part waits so that a restart goes on from it. The only
 //!   file it ever deletes is its own part.
-//! - The question to the user is `DiskAsk`: nothing already here is asked for, and an offer that does not fit in the free
-//!   space (and a margin) is declined as `space` before the user is bothered.
+//! - The question to the user is `DiskAsk`: nothing already here is asked for (remembered, and still on the disk), and an
+//!   offer that does not fit in the free space (and a margin) is declined as `space` before the user is bothered.
+//! - A file received, then deleted, and sent again goes back where it was. Its row stays in the state meanwhile: for the
+//!   sync to come, a file that went is a deletion.
 
 use crate::filemsg::{Entry, Why};
 use crate::filesxfer::{Ask, Begun, Decision, Offered, Opened, Sink, Source};
@@ -21,7 +23,7 @@ use music_core::filesync::census::{Census, MAX_LYRICS, hash_file, mtime_nanos, r
 use music_core::filesync::names::safe_relative;
 use music_core::filesync::place::{Names, final_of, is_part, part_for, tag_of};
 use music_core::filesync::state::State;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::SeekFrom;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -160,11 +162,22 @@ pub struct DiskSink {
     folder: i64,
     peer: String,
     names: Names,
+    /// Where files received or listed before were, by hash, now gone from the disk: one sent again goes back there. The
+    /// state keeps their rows: a deletion stays one for the sync to come.
+    left: HashMap<String, String>,
     pending: HashMap<String, Pending>,
 }
 
 fn locked(state: &Mutex<State>) -> std::sync::MutexGuard<'_, State> {
     state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// Is the file the state remembers at `path` still there? Only a disk that says "no such file", or another size, says no.
+fn still_here(path: &Path, size: u64) -> bool {
+    match std::fs::symlink_metadata(path) {
+        Ok(meta) => meta.len() == size,
+        Err(error) => error.kind() != std::io::ErrorKind::NotFound,
+    }
 }
 
 impl DiskSink {
@@ -181,7 +194,8 @@ impl DiskSink {
                 names.next(rel);
             }
         }
-        Ok(DiskSink { root, state, folder, peer: peer.to_string(), names, pending: HashMap::new() })
+        let left = known.into_iter().filter(|(rel, _)| std::fs::symlink_metadata(root.join(rel)).is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)).filter_map(|(rel, file)| Some((file.hash?, rel))).collect();
+        Ok(DiskSink { root, state, folder, peer: peer.to_string(), names, left, pending: HashMap::new() })
     }
 
     /// The part an earlier run left for `hash`, where the state says it is and when the file is still there: its place and
@@ -227,7 +241,7 @@ impl Sink for DiskSink {
             let (rel, part) = match self.resumed(&entry.hash)? {
                 Some(resumed) => resumed,
                 None => {
-                    let rel = self.names.next(&placed);
+                    let rel = self.left.remove(&entry.hash).unwrap_or_else(|| self.names.next(&placed));
                     let part = self.fresh_part(&rel, &entry.hash).await?;
                     (rel, part)
                 }
@@ -350,8 +364,10 @@ impl DiskAsk {
 #[async_trait]
 impl Ask for DiskAsk {
     async fn decide(&mut self, offered: &Offered) -> Decision {
-        let held = locked(&self.state).hashes(self.folder).unwrap_or_default();
-        let entries: Vec<Entry> = offered.entries.iter().filter(|entry| !held.contains(&entry.hash)).cloned().collect();
+        let known = locked(&self.state).known(self.folder).unwrap_or_default();
+        // Here: remembered, and still on the disk with that size. One deleted since is asked for again.
+        let held: HashSet<&str> = known.iter().filter(|(rel, file)| still_here(&self.root.join(rel), file.size)).filter_map(|(_, file)| file.hash.as_deref()).collect();
+        let entries: Vec<Entry> = offered.entries.iter().filter(|entry| !held.contains(entry.hash.as_str())).cloned().collect();
         let bytes: u64 = entries.iter().map(|entry| entry.size).sum();
         // The place cannot be measured: asked as if there were room, the disk will say if there is not (`StorageFull`).
         if let Ok(free) = (self.free)(&self.root)
@@ -745,12 +761,42 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_received_file_that_was_deleted_arrives_again_where_it_was_and_one_still_here_does_not() {
+        let (from, to, store) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        write(from.path(), "Kept.mp3", &content(1, 3000));
+        write(from.path(), "Song.mp3", &content(2, 4000));
+        let state = open_state(&store.path().join("filesync.db"));
+        let folder = locked(&state).folder(to.path().to_str().unwrap()).unwrap().id;
+        let send_both = || async {
+            let (picked, _) = pick(&[from.path().join("Kept.mp3"), from.path().join("Song.mp3")]);
+            let source = DiskSource::picked(picked);
+            let entries = source.entries();
+            let sink = async_sink(DiskSink::new(to.path().to_path_buf(), state.clone(), folder, PEER).unwrap());
+            let mut ask = roomy(to.path().to_path_buf(), state.clone(), folder);
+            transfer(Arc::new(source), entries, &mut ask, sink, fast()).await.1.got.len()
+        };
+        assert_eq!(send_both().await, 2);
+        assert_eq!(send_both().await, 0, "both are here");
+        std::fs::remove_file(to.path().join("Song.mp3")).unwrap();
+        // Gone from the disk, still in the state: a later sync has to see it as deleted, not as never received.
+        assert_eq!(locked(&state).known(folder).unwrap().len(), 2);
+        assert_eq!(send_both().await, 1, "sent again on purpose");
+        assert_eq!(std::fs::read(to.path().join("Song.mp3")).unwrap(), content(2, 4000));
+        assert_eq!(walk(to.path()).len(), 2);
+        // Another file under its name now: that one is not touched, the song takes the next name.
+        std::fs::write(to.path().join("Song.mp3"), b"another song").unwrap();
+        assert_eq!(send_both().await, 1);
+        assert_eq!(std::fs::read(to.path().join("Song.mp3")).unwrap(), b"another song");
+        assert_eq!(std::fs::read(to.path().join("Song (2).mp3")).unwrap(), content(2, 4000));
+    }
+
+    #[tokio::test]
     async fn the_question_is_not_asked_for_what_is_here_and_an_offer_that_does_not_fit_is_declined_as_space() {
         let (to, store) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
         let state = open_state(&store.path().join("filesync.db"));
         write(to.path(), "Album/here.mp3", b"already here");
         let (folder, _) = watched(&state, to.path());
-        let here = locked(&state).hashes(folder).unwrap().into_iter().next().unwrap();
+        let here = locked(&state).known(folder).unwrap()["Album/here.mp3"].hash.clone().unwrap();
         let new = |n: u8| Entry { hash: format!("s2:{}", format!("{n:02x}").repeat(32)), size: 1000, path: format!("{n}.mp3") };
         let offered = Offered { files: 3, bytes: 2012, entries: vec![Entry { hash: here, size: 12, path: "Album/here.mp3".into() }, new(1), new(2)] };
         let asked = Arc::new(AtomicUsize::new(0));
