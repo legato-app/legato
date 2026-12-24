@@ -37,7 +37,8 @@ const holdBox = (box: HTMLElement | null) => useExplained.setState({ box })
 
 export function SettingsView({ section }: { section: SettingsSection }) {
   const space = useSettingsSpace()
-  const focus = useStore((s) => (s.view.name === 'settings' ? s.view.focus : undefined))
+  const view = useStore((s) => s.view)
+  const focus = view.name === 'settings' ? view.focus : undefined
   const page = pageShown(section, focus)
   const content = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => scrollToTop(content.current), [page])
@@ -56,7 +57,7 @@ export function SettingsView({ section }: { section: SettingsSection }) {
   }, [])
   // Until a row is pointed at: the first one.
   useEffect(() => useExplained.setState({ row: firstRow([...(content.current?.querySelectorAll<HTMLElement>('[data-row]') ?? [])])?.dataset.row ?? null }), [page])
-  // Search result opened: bring the setting into view and flash it.
+  // Search result opened: bring the setting into view and flash it. `view`: the same one asked for again too.
   useEffect(() => {
     if (!focus) return
     const el = [...(content.current?.querySelectorAll<HTMLElement>('[data-setting]') ?? [])].find((x) => x.dataset.setting === focus)
@@ -66,10 +67,14 @@ export function SettingsView({ section }: { section: SettingsSection }) {
     // A whole group searched for: its first row.
     explainRowAt(el.querySelector('[data-row]') ?? el)
     el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    // The result pressed is gone: Tab goes on from the setting, and a screen reader says it. The flash is its ring.
+    el.tabIndex = -1
+    el.style.outline = 'none'
+    el.focus({ preventScroll: true })
     el.classList.remove('flash')
     void el.offsetWidth
     el.classList.add('flash')
-  }, [focus, page])
+  }, [focus, page, view])
   return (
     <>
       <PageHeader kicker={space ? undefined : tr('Settings')} title={sectionLabel(page)} />
