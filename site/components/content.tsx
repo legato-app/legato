@@ -7,6 +7,7 @@ import type { ReactNode } from 'react'
 
 export const GITHUB = 'https://github.com/legato-app/legato'
 // Absolute: the same from every language's page.
+export const INSTALL_GUIDE = 'https://legato-app.github.io/legato/docs/using/install/'
 export const PLUGINS_GUIDE = 'https://legato-app.github.io/legato/docs/developers/plugins/'
 
 export type IconName = 'Playlist' | 'Sparkle' | 'FolderSimple' | 'Devices' | 'PuzzlePiece' | 'Translate'
@@ -36,7 +37,7 @@ export type Copy = {
   playback: { title: string; intro: string; head: Row; rows: Row[] }
   /** english: said under the intro when PRIVACY isn't in the page's language. */
   privacy: { title: string; intro: string; head: Row; english: string; services: string; rows: Row[] }
-  /** lite, liteAbout: the second download's link and what it leaves out. */
+  /** lite, liteAbout: the second download's link and what it leaves out. linuxAbout's link: the install guide. */
   start: { title: string; intro: string; steps: Row[]; lite: string; liteAbout: string; linuxAbout: string }
   next: { title: string; intro: string; head: Row; rows: Row[] }
   /** href: where an answer's `[label]` leads. */
@@ -239,7 +240,7 @@ export const en: Copy = {
     ],
     lite: 'Download Legato Lite',
     liteAbout: 'For small PCs: Legato’s essentials, without the Live Editor, the visualizer, crossfade, song recognition, plugins, listening rooms, the phone remote, the streaming overlay, Discord, living-room mode, karaoke, the blind test, podcasts and audiobooks. It installs beside Legato, with its own library.',
-    linuxAbout: 'Linux, new and little tried (Ubuntu 22.04, Debian 12, Fedora 37 or newer, and others as recent; older ones take the .flatpak, which gets its GNOME runtime from Flathub): an AppImage updates itself, the others tell you when to download the next one.',
+    linuxAbout: 'New and little tried. An AppImage updates itself, the others tell you when to download the next one. Older distributions take the .flatpak. [Which file, and the command to install it].',
   },
   // Unlike every other list here, what isn't out yet: docs/notes/plan-v2.md › Roadmap, in its order, minus what shipped.
   next: {

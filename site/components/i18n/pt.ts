@@ -116,7 +116,7 @@ export const pt: Copy = {
     ],
     lite: 'Baixar o Legato Lite',
     liteAbout: 'Para PCs modestos: o essencial do Legato, sem o Live Editor, o visualizador, o crossfade, o reconhecimento de músicas, os plugins, as salas de escuta, o controle pelo celular, a sobreposição para streaming, o Discord, o modo sala de estar, o karaokê, o teste às cegas, os podcasts e os audiolivros. Instala-se ao lado do Legato, com biblioteca própria.',
-    linuxAbout: 'Linux, novo e pouco testado (Ubuntu 22.04, Debian 12, Fedora 37 ou mais recentes, e outras igualmente recentes; as mais antigas usam o .flatpak, que obtém o ambiente GNOME do Flathub): um AppImage atualiza-se sozinho, os outros avisam quando deve descarregar a versão seguinte.',
+    linuxAbout: 'Novo e pouco testado. Um AppImage se atualiza sozinho; os outros avisam quando baixar a próxima versão. Distribuições mais antigas usam o .flatpak. [Qual arquivo, e o comando para instalar].',
   },
   next: {
     title: 'O que vem por aí',

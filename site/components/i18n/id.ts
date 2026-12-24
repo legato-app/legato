@@ -116,7 +116,7 @@ export const id: Copy = {
     ],
     lite: 'Unduh Legato Lite',
     liteAbout: 'Untuk PC kecil: inti Legato, tanpa Live Editor, visualisasi, crossfade, pengenalan lagu, plugin, ruang dengar, remote ponsel, overlay streaming, Discord, mode ruang tamu, karaoke, tes buta, podcast, dan buku audio. Terpasang di samping Legato, dengan pustakanya sendiri.',
-    linuxAbout: 'Linux, baru dan belum banyak dicoba (Ubuntu 22.04, Debian 12, Fedora 37 atau lebih baru, dan distro lain yang sama barunya; yang lebih lama memakai .flatpak, yang mengambil runtime GNOME-nya dari Flathub): AppImage memperbarui dirinya sendiri, yang lain memberi tahu saat versi berikutnya bisa diunduh.',
+    linuxAbout: 'Baru dan belum banyak dicoba. AppImage memperbarui dirinya sendiri, yang lain memberi tahu saat versi berikutnya bisa diunduh. Distro yang lebih lama memakai .flatpak. [File yang mana, dan perintah untuk memasangnya].',
   },
   next: {
     title: 'Yang akan datang',

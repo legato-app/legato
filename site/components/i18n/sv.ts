@@ -116,7 +116,7 @@ export const sv: Copy = {
     ],
     lite: 'Ladda ned Legato Lite',
     liteAbout: 'För enklare datorer: det viktigaste i Legato, utan Live Editor, visualisering, övertoning, låtigenkänning, plugins, lyssningsrum, fjärrkontroll i mobilen, streamingöverlägg, Discord, vardagsrumsläge, karaoke, blindtest, poddar och ljudböcker. Installeras bredvid Legato, med ett eget bibliotek.',
-    linuxAbout: 'Linux, nytt och lite testat (Ubuntu 22.04, Debian 12, Fedora 37 eller nyare, och andra lika nya; äldre använder .flatpak, som hämtar sin GNOME-körmiljö från Flathub): en AppImage uppdaterar sig själv, de andra säger till när du ska hämta nästa version.',
+    linuxAbout: 'Nytt och lite testat. En AppImage uppdaterar sig själv, de andra säger till när du ska hämta nästa version. Äldre distributioner använder .flatpak. [Vilken fil, och kommandot för att installera den].',
   },
   next: {
     title: 'Det som kommer',

@@ -1,12 +1,14 @@
 'use client'
 
-import { AndroidLogo, ArrowRight, Check, Devices, FolderSimple, HardDrives, Key, LinuxLogo, Lock, Plus, PuzzlePiece, Playlist, ShieldCheck, Sparkle, Translate, WindowsLogo } from '@phosphor-icons/react'
+import { AndroidLogo, AppleLogo, ArrowRight, Check, Devices, FolderSimple, HardDrives, Key, LinuxLogo, Lock, Plus, PuzzlePiece, Playlist, ShieldCheck, Sparkle, Translate, WindowsLogo } from '@phosphor-icons/react'
 import { AnimatePresence, motion } from 'motion/react'
 import { siApplemusic, siGithub, siSpotify, siYoutubemusic } from 'simple-icons'
-import { useState, type ReactNode } from 'react'
-import { FEATURE_ICONS, GITHUB, linked, type IconName } from './content'
+import { Fragment, useState, type ReactNode } from 'react'
+import { FEATURE_ICONS, GITHUB, INSTALL_GUIDE, linked, type IconName } from './content'
 import { useCopy } from './copy'
-import { useAndroid, useLatest } from './latest'
+import { RELEASES, useAndroid, useLatest, type LinuxDownload } from './latest'
+import { useSystem } from './Download'
+import type { System as SystemName } from './system'
 import { EASE, group, inView, item, Reveal } from './motion'
 
 const ICONS: Record<IconName, typeof Playlist> = { Playlist, Sparkle, FolderSimple, Devices, PuzzlePiece, Translate }
@@ -213,87 +215,161 @@ export function Privacy({ rows, english }: { rows: [string, string][]; english?:
   )
 }
 
-/** Three steps, numbered in the playback blue, then the one way in. */
-/** A system's download: its logo and name, then what it offers. */
-function System({ icon: Icon, name, children }: { icon: typeof WindowsLogo; name: string; children: ReactNode }) {
+/** A system's downloads: its logo and name, then what it offers. `tall`: takes the room its column has left. */
+function System({ icon: Icon, name, tall, children }: { icon: typeof WindowsLogo; name: string; tall?: boolean; children: ReactNode }) {
   return (
-    <motion.div variants={item} className={`${card} flex flex-col gap-4 p-7`}>
+    <motion.li variants={item} className={`${card} ${tall ? 'grow' : ''} flex flex-col items-start gap-4 p-[clamp(20px,2.4vw,32px)]`}>
       <h3 className="flex items-center gap-2.5 text-lg font-bold">
         <Icon size={24} weight="fill" aria-hidden /> {name}
       </h3>
       {children}
-    </motion.div>
+    </motion.li>
   )
 }
 
 const mainButton = 'inline-flex w-fit items-center gap-2 rounded-full bg-ink px-6 py-3 text-[15px] font-semibold text-on-ink transition-transform hover:-translate-y-px motion-reduce:transition-none'
-const fileChip = 'rounded-full border border-line px-3 py-1 text-[13px] font-semibold text-ink transition-colors hover:border-ink'
+const fileChip = 'inline-block rounded-full border border-line px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap text-ink transition-colors hover:border-ink'
 const small = 'text-sm leading-relaxed text-ink-2'
+const footnote = `${small} mt-auto w-full border-t border-line-soft pt-4`
 
+/** Whose package each format is, for a visitor who knows their system but not its package's name. The whole list: the install guide. */
+const LINUX_FORMATS: [format: string, systems: string][] = [
+  ['.deb', 'Ubuntu, Debian, Linux Mint, Pop!_OS'],
+  ['.rpm', 'Fedora, openSUSE'],
+  ['AppImage', 'Arch, Manjaro…'],
+  ['.flatpak', 'Alpine, RHEL 9…'],
+]
+
+/** The release's Linux files, a row per format, a column per edition; each file by its processor. */
+function LinuxFiles({ editions }: { editions: { product: string; files: LinuxDownload[] }[] }) {
+  return (
+    <table className="w-full text-left text-sm">
+      <thead>
+        <tr>
+          <td />
+          {editions.map(({ product }) => (
+            <th key={product} scope="col" className="pb-2 pl-3 font-semibold">
+              {product}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {LINUX_FORMATS.filter(([format]) => editions.some(({ files }) => files.some((file) => file.name.startsWith(format)))).map(([format, systems]) => (
+          <tr key={format} className="border-t border-line-soft align-top">
+            <th scope="row" className="py-2.5 font-semibold">
+              {format}
+              <span className="block text-[13px] font-normal text-ink-2 max-sm:hidden">{systems}</span>
+            </th>
+            {editions.map(({ product, files }) => (
+              <td key={product} className="py-2.5 pl-3">
+                <span className="flex flex-wrap gap-1.5 sm:flex-nowrap">
+                  {files
+                    .filter((file) => file.name.startsWith(format))
+                    .map((file) => (
+                      <a key={file.name} href={file.href} aria-label={`${product} ${file.name}`} className={fileChip}>
+                        {file.name.slice(format.length + 1)}
+                      </a>
+                    ))}
+                </span>
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+/** Three steps, numbered in the playback blue, then one card per system, the visitor's own first. */
 export function Start() {
   const c = useCopy()
+  const system = useSystem()
   const { href, lite, linux } = useLatest()
   const android = useAndroid()
   const linuxEditions = [
     { product: 'Legato', files: linux.full },
     { product: 'Legato Lite', files: linux.lite },
   ].filter((edition) => edition.files.length > 0)
+  const cards: Partial<Record<SystemName, ReactNode>> = {
+    windows: (
+      <System icon={WindowsLogo} name="Windows" tall>
+        <a href={href} className={mainButton}>
+          <WindowsLogo size={18} weight="fill" aria-hidden /> {c.hero.download}
+        </a>
+        <p className={small}>{c.hero.free}</p>
+        {/* Only once the latest release carries it: no link without a file behind. */}
+        {lite && (
+          <p className={footnote}>
+            <a href={lite} className="font-semibold text-ink underline decoration-line underline-offset-4 hover:decoration-ink">
+              {c.start.lite}
+            </a>{' '}
+            · {c.start.liteAbout}
+          </p>
+        )}
+      </System>
+    ),
+    android: (
+      <System icon={AndroidLogo} name="Android">
+        <a href={android.href} className={mainButton}>
+          <AndroidLogo size={18} weight="fill" aria-hidden /> {c.story.android}
+        </a>
+        <p className={small}>
+          {c.hero.android} · APK{android.version ? ` · ${android.version}` : ''}
+        </p>
+      </System>
+    ),
+    linux: (
+      <System icon={LinuxLogo} name="Linux" tall>
+        {linuxEditions.length > 0 ? (
+          <LinuxFiles editions={linuxEditions} />
+        ) : (
+          // GitHub hasn't said which files there are: its own page has them.
+          <a href={RELEASES} className={mainButton}>
+            <LinuxLogo size={18} weight="fill" aria-hidden /> {c.hero.linux}
+          </a>
+        )}
+        <p className={footnote}>{linked(c.start.linuxAbout, INSTALL_GUIDE)}</p>
+      </System>
+    ),
+  }
+  // Two columns of about the same height, the visitor's own system opening the first, and Apple's line across.
+  const onApple = system === 'mac' || system === 'iphone'
+  const ownFirst = <T,>(list: T[], has: (entry: T) => boolean) => [...list.filter(has), ...list.filter((entry) => !has(entry))]
+  const pairs: SystemName[][] = [
+    ['windows', 'android'],
+    ['linux'],
+  ]
+  const columns = ownFirst(pairs, (names) => names.includes(system)).map((names) => ownFirst(names, (name) => name === system))
   return (
     <>
-      <motion.ol {...inView} variants={group} className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <motion.ol {...inView} variants={group} className="grid grid-cols-1 gap-x-10 gap-y-6 md:grid-cols-3">
         {c.start.steps.map(([title, text], i) => (
-          <motion.li key={title} variants={item} className={`${card} flex flex-col gap-3 p-7`}>
-            <span aria-hidden className="grid size-10 place-items-center rounded-full bg-accent text-base font-black text-on-accent">
+          <motion.li key={title} variants={item} className="flex gap-4">
+            <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-sm font-black text-on-accent">
               {i + 1}
             </span>
-            <h3 className="text-lg font-bold">{title}</h3>
-            <p className="text-[15px] leading-relaxed text-ink-2">{text}</p>
+            <div>
+              <h3 className="text-lg leading-8 font-bold">{title}</h3>
+              <p className="mt-1 text-[15px] leading-relaxed text-ink-2">{text}</p>
+            </div>
           </motion.li>
         ))}
       </motion.ol>
-      {/* One card per system (2026-12-16): the files used to be lines of links under the button, Android only in the footer. */}
-      <motion.div {...inView} variants={group} className={`mt-4 grid grid-cols-1 gap-4 ${linuxEditions.length > 0 ? 'lg:grid-cols-3' : 'md:grid-cols-2'}`}>
-        <System icon={WindowsLogo} name="Windows">
-          <a href={href} className={mainButton}>
-            <WindowsLogo size={18} weight="fill" aria-hidden /> {c.hero.download}
-          </a>
-          <p className={small}>{c.hero.free}</p>
-          {/* Only once the latest release carries it: no link without a file behind. */}
-          {lite && (
-            <p className={`${small} mt-auto border-t border-line-soft pt-4`}>
-              <a href={lite} className="font-semibold text-ink underline decoration-line underline-offset-4">
-                {c.start.lite}
-              </a>{' '}
-              · {c.start.liteAbout}
-            </p>
-          )}
-        </System>
-        {linuxEditions.length > 0 && (
-          <System icon={LinuxLogo} name="Linux">
-            {linuxEditions.map(({ product, files }) => (
-              <div key={product} className="flex flex-col gap-2">
-                <p className="text-sm font-semibold">{product}</p>
-                <p className="flex flex-wrap gap-2">
-                  {files.map((file) => (
-                    <a key={file.name} href={file.href} className={fileChip}>
-                      {file.name}
-                    </a>
-                  ))}
-                </p>
-              </div>
+      <div className="mt-[clamp(32px,4vw,48px)] grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {columns.map((names) => (
+          <motion.ul key={names.toSorted().join()} {...inView} variants={group} className="flex flex-col gap-4">
+            {names.map((name) => (
+              <Fragment key={name}>{cards[name]}</Fragment>
             ))}
-            <p className={`${small} mt-auto border-t border-line-soft pt-4`}>{c.start.linuxAbout}</p>
-          </System>
-        )}
-        <System icon={AndroidLogo} name="Android">
-          <a href={android.href} className={mainButton}>
-            <AndroidLogo size={18} weight="fill" aria-hidden /> {c.story.android}
-          </a>
-          <p className={small}>
-            {c.hero.android} · APK{android.version ? ` · ${android.version}` : ''}
-          </p>
-        </System>
-      </motion.div>
+          </motion.ul>
+        ))}
+        <p className={`${card} ${small} flex flex-wrap items-center gap-x-2.5 gap-y-1 px-[clamp(20px,2.4vw,32px)] py-4 lg:col-span-2 ${onApple ? '-order-1' : ''}`}>
+          <AppleLogo size={20} weight="fill" className="text-ink" aria-hidden />
+          <span>{c.hero.mac}.</span>
+          <span>{linked(c.story.iphone, '#faq')}</span>
+        </p>
+      </div>
     </>
   )
 }
