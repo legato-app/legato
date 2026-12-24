@@ -68,8 +68,8 @@ the choices:
 - A native reader's look at Arabic and Hebrew, and Hebrew on every surface.
 - A reverse-image and trademark look for the Tilted mark on the sites that need a person (not a legal opinion).
 - On a phone: the "back on screen" measure read in the log; a screenshot where the song list is barely visible.
-- Flathub: the owner's own submission, in person. winget: the pull request (microsoft/winget-pkgs#474341, 1.1.681) waits
-  for Microsoft. Apple signing for macOS.
+- Flathub: the owner's own submission, in person. winget: 1.1.681 is in (2026-12-24); say whether
+  1.3.113 is sent in place of the open 1.2.629 (#492425). Apple signing for macOS.
 - The two bench runs (`pnpm bench`, `pnpm bench --lite`), and the Spotify legal questions.
 
 ## Open LOWs

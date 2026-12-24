@@ -267,8 +267,9 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 
 ## Website and reach
 
-- [ ] `M` **Reach**: the first winget package (microsoft/winget-pkgs#474341) is still open on 2026-12-24 and names
-  1.1.681; then a manifest per Stable (`packaging/README.md`). No Scoop.
+- [ ] `M` **Reach**: Legato is in winget (`Clovis500c.Legato`), its first package (microsoft/winget-pkgs#474341, 1.1.681)
+  merged on 2026-12-24; 1.2.629 (#492425) still waits for a moderator. Left: 1.3.113 sent in its place, then a manifest per
+  Stable (`packaging/README.md`), and winget named on the website. No Scoop.
 - [ ] `S` **Community**: a showcase of themes on the website, once there are themes to show. Discussions are linked from
   Settings › About.
 - [ ] `L` **The website made beautiful, with developer docs** (the owner, 2026-11-13): three slices shipped
