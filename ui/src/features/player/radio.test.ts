@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '../../app/store'
-import type { LibraryTrack, Track } from '../../shared/api'
+import type { LibraryTrack, Track, YtmHome } from '../../shared/api'
+import { startAutoDj } from './autoDj'
 import { session } from './listens'
-import { similarForQueue, startMix, startRadio } from './radio'
+import { similarForQueue, startDiscovery, startMix, startRadio, startRadioFrom } from './radio'
+import { redrawComing } from './shuffleRedraw'
 import { usePlayer } from './store'
 import { useTaste } from './taste'
 
@@ -32,6 +34,10 @@ const withoutSeed = () => [...owned, ...found]
 
 const videos = (list: LibraryTrack[]) => list.map((t) => t.ids.youtube)
 const queue = () => usePlayer.getState().list
+
+/** In the radio, in the library, and the song played by hand. */
+const blocked = ['Found 1', 'Mine 2', 'Mine 11']
+const theirs = (list: LibraryTrack[]) => list.filter((t) => blocked.includes(t.artist)).map((t) => t.id)
 
 beforeEach(() => {
   asked.length = 0
@@ -78,5 +84,44 @@ describe('one song is one song', () => {
     const never = { id: 2, playsDecayed: 0, playsLong: 0, lastPlayed: 0, skipsRecent: 0, liked: false, less: false, never: true, hours: 0, replays: 0, near: [] }
     useTaste.setState({ signals: new Map([[2, never]]), loaded: true })
     for (let time = 0; time < 5; time++) expect(videos(await similarForQueue([library[30]], 0, 15))).not.toContain('mine2')
+  })
+})
+
+describe('an artist never played again stays out of everything the app picks; their song played by hand still plays', () => {
+  const byHand = library[30]
+  beforeEach(() => void (settings.blockedArtists = blocked))
+
+  it.each<[string, () => Promise<unknown>, number[]]>([
+    ['Start radio on a song', () => startRadio(byHand), [31]],
+    ['Start radio on several songs', () => startRadioFrom(library.slice(0, 12)), []],
+    ['a mix from a song', () => startMix(byHand), [31]],
+    ['what comes after Up next', async () => usePlayer.getState().playTracks(await similarForQueue([byHand], 0, 15), 0), []],
+    ['the Auto-DJ', async () => startAutoDj(library), []],
+    ['New for you', () => (useStore.setState({ stats: { 1: [3, 100] } }), startDiscovery({ shelves: [{ title: 'Shelf', items: found.map((song) => ({ track: song })) }] } as unknown as YtmHome)), []],
+  ])('%s', async (_, play, kept) => {
+    for (let time = 0; time < 5; time++) {
+      await play()
+      expect(queue().length).toBeGreaterThan(5)
+      expect(theirs(queue())).toEqual(kept)
+    }
+  })
+
+  it('Shuffle drawing the songs to come again', async () => {
+    usePlayer.getState().playTracks([library[30], library[20], library[21], library[22]], 0)
+    usePlayer.setState({ shuffle: true, fromKind: 'mix' })
+    await redrawComing()
+    const { order, list } = usePlayer.getState()
+    expect(order.length).toBeGreaterThan(1)
+    expect(theirs(order.map((i) => list[i]))).toEqual([31])
+  })
+
+  it('the library’s own picks, when no radio answers', async () => {
+    answer.radio = () => {
+      throw new Error('refused')
+    }
+    useStore.setState({ tracks: library.map((t) => ({ ...t, artist: t.id % 3 ? 'Mine 11' : 'Mine 11 feat. Other' })).concat(row(90, 'other', 'Mine 11, Guest')) })
+    usePlayer.getState().playTracks([row(99, 'before', 'Someone')], 0)
+    await startRadio(byHand)
+    expect(queue().map((t) => t.id)).toEqual([99])
   })
 })

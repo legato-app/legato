@@ -171,6 +171,10 @@ input and seed = same mixes).
 - The signals are cached in a small store (refreshed every 20 plays); Shuffle reads the cache, so toggling it stays instant.
 
 ## Never
+An artist never played again (`blockedArtists`) and a song "Never in mixes" stay out of everything the app picks: Start radio,
+after Up next, a mix from a song, Shuffle's redraw, New for you (`yourTaste().never`, `radio.ts`), the Auto-DJ and focus sessions
+(the artists: `withoutBlocked`), the Mixes page (Rust). A song you play yourself, or a list of yours, still plays them.
+
 No new network request, host or field sent: the website's privacy rows (`PRIVACY`, `SERVICES`) stay true; the only outside
 call is the YouTube Music radio the app already makes. No new data written beyond what plays and prefs already store. No
 audio is downloaded, recorded or analysed from a platform; only local files' tags and `crates/dsp` results are read.

@@ -4,7 +4,7 @@ import { api, type LibraryTrack, type YtmHome } from '../../shared/api'
 import { tr } from '../../shared/i18n/i18n'
 import { songsThatFit } from '../library/fit'
 import { radioName, radioQueue, radioSeeds, shuffled } from './radioMix'
-import { K } from './score'
+import { K, type Taste } from './score'
 import type { Candidate } from './similarRank'
 import { playPicks, remoteTrack, usePlayer } from './store'
 import { crowdOf, fansOf, keptSeeds } from './crowd'
@@ -15,10 +15,19 @@ import type { PickWhy } from './pickWhy'
 import { usePickWhy } from './pickWhyStore'
 import { session } from './listens'
 import { loadTaste, tasteFor, useTaste } from './taste'
-import { withoutBlocked } from './blockedArtists'
 
 /** A song's YouTube Music radio, the songs you have as your own rows: a rating, a "Never" or a skip on them counts, and none comes twice. */
 const radioOf = async (video: string, library: LibraryTrack[]) => (await api.ytmList({ type: 'radio', videoId: video, playlistId: `RDAMVM${video}` })).map((t) => ownRow(remoteTrack(t), library))
+
+/**
+ * Your taste as every pick made here reads it. Its `never` is the one place where "Never in mixes" and the artists you never want
+ * hold; the Auto-DJ and focus sessions, made without a taste, pass the artists through `withoutBlocked`, the Mixes page in Rust.
+ */
+async function yourTaste(): Promise<Taste> {
+  // The signals come from the taste store (loaded when idle; asked here only if it is still empty).
+  if (!useTaste.getState().loaded) await loadTaste()
+  return tasteFor(useStore.getState().stats, useTaste.getState().signals, useSettings.getState().settings.blockedArtists)
+}
 
 const keyOf = (t: LibraryTrack) => t.ids.youtube ?? `#${t.id}`
 
@@ -30,7 +39,8 @@ export async function similarTo(seed: LibraryTrack[], skip: Set<string>, max: nu
   const last = seed.at(-1)
   if (!last) return []
   const hide = useSettings.getState().settings.hideExplicit
-  const fresh = (t: LibraryTrack) => !skip.has(keyOf(t)) && !(hide && t.explicit)
+  const { never } = await yourTaste()
+  const fresh = (t: LibraryTrack) => !skip.has(keyOf(t)) && !(hide && t.explicit) && !never(t)
   const { status, tracks, stats } = useStore.getState()
   const video = last.ids.youtube
   if (status.youtube.connected && video) {
@@ -72,8 +82,8 @@ export async function startRadioFrom(songs: LibraryTrack[], name = radioName(son
   const more = await similarTo(seeds, new Set(songs.map(keyOf)), 30)
   if (!more.length) return notify(tr('No similar songs found'))
   // The song asked for leads, whoever sings it; what follows passes over blocked artists.
-  const { blockedArtists } = useSettings.getState().settings
-  playRadio(radioQueue(lead, withoutBlocked(more, blockedArtists), withoutBlocked(shuffled(songs.filter((t) => t !== lead)), blockedArtists)), name)
+  const { never } = await yourTaste()
+  playRadio(radioQueue(lead, more, shuffled(songs.filter((t) => t !== lead && !never(t)))), name)
 }
 
 /** The local hour for the time-of-day signal, only once there are enough plays of history to read it from. */
@@ -91,9 +101,7 @@ async function around(queue: LibraryTrack[], seeds: LibraryTrack[], extra: (t: L
   const extras = (await extra(seeds[0])).filter((c) => fresh(c.track))
   // The library last: of a song in both, the ranking keeps the first, the one with its place in the radio.
   const candidates: Candidate[] = [...radios, ...extras, ...tracks.filter(fresh).map((track) => ({ track }))]
-  // Never in mixes and recent skips come from the taste store (loaded when idle; asked here only if it is still empty).
-  if (!useTaste.getState().loaded) await loadTaste()
-  return { candidates, library: tracks, taste: tasteFor(stats, useTaste.getState().signals, useSettings.getState().settings.blockedArtists), variety: settings.similarVariety, hour: timeOfDay(stats) }
+  return { candidates, library: tracks, taste: await yourTaste(), variety: settings.similarVariety, hour: timeOfDay(stats) }
 }
 
 /**
@@ -143,10 +151,9 @@ export async function startDiscovery(home: YtmHome) {
   // The queue the picks are made against: the last songs you played, most recent last.
   const recent = tracks.filter((t) => (stats[t.id]?.[1] ?? 0) > 0).sort((a, b) => (stats[a.id]?.[1] ?? 0) - (stats[b.id]?.[1] ?? 0)).slice(-3)
   if (!candidates.length || !recent.length) return notify(tr('No similar songs found'))
-  if (!useTaste.getState().loaded) await loadTaste()
   const why = new Map<number, PickWhy>()
   const { pickSimilar } = await import('./similarRank')
-  const picks = pickSimilar(candidates, recent, recent.length - 1, tasteFor(stats, useTaste.getState().signals, useSettings.getState().settings.blockedArtists), settings.similarVariety, 20, Math.random, tracks, timeOfDay(stats), why)
+  const picks = pickSimilar(candidates, recent, recent.length - 1, await yourTaste(), settings.similarVariety, 20, Math.random, tracks, timeOfDay(stats), why)
   if (picks.length < 2) return notify(tr('No similar songs found'))
   playPicks(picks, why)
   if (usePlayer.getState().list === picks) usePlayer.setState({ from: tr('New for you'), fromKind: 'mix', fromId: undefined })
