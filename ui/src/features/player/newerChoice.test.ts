@@ -112,6 +112,21 @@ describe('a song picked, looked up on YouTube first', () => {
     expect(p()).toMatchObject({ index: 1, now: { trackId: 2, youtubeId: 'video2' } })
   })
 
+  it('not found while a later file of yours plays: the queue goes on from the picked song', async () => {
+    const file = (id: number): LibraryTrack => ({ ...song(id), ids: { local: `C:/music/${id}.flac` } })
+    const report = (id: number) => p().onLocal({ path: `C:/music/${id}.flac`, positionMs: 1000, durationMs: 200_000, paused: false, upcoming: [], error: null, ended: false, trimEndMs: null })
+    const lookup = held<boolean>()
+    vi.spyOn(api, 'findNow').mockReturnValue(lookup.promise)
+    p().playTracks([{ ...song(1), ids: { spotify: '1' } }, file(2), file(3), file(4)], 2)
+    await settle()
+    report(3)
+    void p().playAt(0)
+    report(3)
+    lookup.answer(false)
+    await settle()
+    expect(p().now?.trackId).toBe(2)
+  })
+
   it('the preview left for it arrives late: silenced, and the lookup goes on', async () => {
     const lookup = held<boolean>()
     const preview = held<string>()

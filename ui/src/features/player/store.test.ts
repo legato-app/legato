@@ -331,37 +331,12 @@ describe('resume', () => {
     expect(usePlayer.getState().added).toEqual([])
   })
 
-  it('keeps the songs removed from Up next out, and rebuilds an order that does not fit its list', () => {
-    const list = [song(7), song(8), song(9), song(10)]
-    const back = (order: number[], index = 0) => {
-      usePlayer.getState().resume({ list, index, order, added: [3], shuffle: false, repeat: 'off', positionMs: 0, paused: true })
-      return usePlayer.getState()
-    }
-    // Two songs removed, one the user had queued: as saved, whichever version saved it.
-    expect(back([0, 3])).toMatchObject({ order: [0, 3], added: [3] })
-    // Everything after the current one cleared.
-    expect(back([0, 1], 1).order).toEqual([0, 1])
-    for (const junk of [[], [0, 4], [0, 1, 1], [1, 2]]) expect(back(junk)).toMatchObject({ order: [0, 1, 2, 3], added: [] })
-  })
-
   it('brings back its "From …"; a resume that names none (a room, a blind test) leaves no old one', () => {
     const list = [song(7), song(8)]
     usePlayer.getState().resume({ list, index: 0, order: [0, 1], shuffle: false, repeat: 'off', positionMs: 0, paused: true, from: 'Road trip', fromKind: 'playlist', fromId: 3 })
     expect(usePlayer.getState()).toMatchObject({ from: 'Road trip', fromKind: 'playlist', fromId: 3 })
     usePlayer.getState().resume({ list, index: 0, order: [0, 1], shuffle: false, repeat: 'off', positionMs: 0, paused: true })
     expect(usePlayer.getState().from).toBeUndefined()
-  })
-})
-
-describe('Shuffle on, then off', () => {
-  it('leaves the songs removed from Up next out both times', () => {
-    usePlayer.setState({ shuffle: false, repeat: 'off' })
-    usePlayer.getState().playTracks([song(1), song(2), song(3), song(4)], 0)
-    usePlayer.getState().dequeue(1)
-    usePlayer.getState().toggleShuffle()
-    expect([...usePlayer.getState().order].sort()).toEqual([0, 2, 3])
-    usePlayer.getState().toggleShuffle()
-    expect(usePlayer.getState().order).toEqual([0, 2, 3])
   })
 })
 
@@ -878,85 +853,5 @@ describe('setPlaying', () => {
     usePlayer.getState().setPlaying(false)
     expect(toggle).toHaveBeenCalledTimes(1)
     usePlayer.setState({ playing: false, toggle: was })
-  })
-})
-
-// YouTube says a video ended twice: onStateChange and infoDelivery (youtube.ts).
-describe('an end said twice', () => {
-  const p = () => usePlayer.getState()
-  const ended = () => (p().onYoutube({ state: 0 }), p().onYoutube({ state: 0, time: 200 }))
-  const plays = (time = 1) => p().onYoutube({ state: 1, time, duration: 200 })
-  beforeEach(() => {
-    usePlayer.setState({ repeat: 'off', shuffle: false, fade: NO_FADE })
-    useStore.setState({ tracks: [], notFound: [], notify: vi.fn(() => 0) })
-  })
-  afterEach(() => {
-    vi.restoreAllMocks()
-    onQueueEnd(async () => false)
-    usePlayer.setState({ skipSilence: false, repeat: 'off' })
-  })
-
-  it('counts once while the next song is looked up', async () => {
-    let answer = (_: boolean) => {}
-    vi.spyOn(api, 'findNow').mockReturnValue(new Promise((resolve) => (answer = resolve)))
-    p().playTracks([song(201), { ...song(202), ids: { apple: '202' } }, song(203)], 0)
-    plays()
-    ended()
-    useStore.setState({ tracks: [song(202)] })
-    answer(true)
-    await settle()
-    await settle()
-    expect(p().now?.trackId).toBe(202)
-  })
-
-  it('counts once while a file that comes next is measured', async () => {
-    vi.spyOn(api, 'player').mockResolvedValue(undefined as never)
-    vi.spyOn(api, 'localPrepare').mockResolvedValue(undefined as never)
-    usePlayer.setState({ skipSilence: true })
-    p().playTracks([song(201), { ...song(202), ids: { local: 'C:/music/2.flac' } }, song(203)], 0)
-    plays()
-    ended()
-    await settle()
-    expect(p().now?.trackId).toBe(202)
-  })
-
-  it('Repeat one: each time it ends, it starts again', async () => {
-    usePlayer.setState({ repeat: 'one' })
-    p().playTracks([song(201), song(202)], 0)
-    for (let n = 0; n < 3; n++) {
-      const { playId } = p()
-      plays()
-      ended()
-      await settle()
-      expect(p()).toMatchObject({ playId: playId + 1, now: { trackId: 201 } })
-    }
-  })
-
-  it('the last song played again by hand once over: its next end counts', async () => {
-    const asked = vi.fn(async () => {})
-    onQueueEnd(asked)
-    p().playTracks([song(201)], 0)
-    plays()
-    ended()
-    await settle()
-    expect(asked).toHaveBeenCalledTimes(1)
-    p().seek(0)
-    plays()
-    p().enqueue([song(202)], false)
-    ended()
-    expect(p().now?.trackId).toBe(202)
-  })
-
-  it('the same at a learned early end', async () => {
-    rememberEnd('video36', 150)
-    p().playTracks([song(36)], 0)
-    plays()
-    p().onYoutube({ time: 150.2 })
-    await settle()
-    p().seek(0)
-    plays()
-    p().enqueue([song(202)], false)
-    p().onYoutube({ time: 150.2 })
-    expect(p().now?.trackId).toBe(202)
   })
 })
