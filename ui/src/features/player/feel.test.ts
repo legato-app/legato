@@ -213,7 +213,7 @@ describe('an early skip of a pick, shuffle off', () => {
   const skip = (t: LibraryTrack) => {
     const { list } = usePlayer.getState()
     usePlayer.setState({ index: list.findIndex((x) => x.id === t.id), now: { title: 't', artist: 'a', trackId: t.id, via: 'youtube' } as never })
-    startListen(t.id, 200_000)
+    startListen(t.id, 200_000, t.id < 0)
     progress(1000)
     progress(4000)
     endListen(false)
@@ -262,6 +262,22 @@ describe('an early skip of a pick, shuffle off', () => {
     markPicks(mix.slice(1).map((t) => t.id))
     skip(picks[0])
     expect(nextTen().some((t) => t.artist === 'Artist A')).toBe(false)
+  })
+
+  it('a song you don’t have, skipped early, steers like one of yours; with Shuffle on it moves nothing', () => {
+    const catalog = picks.map((t) => ({ ...t, id: -t.id }))
+    const play = (shuffle: boolean) => {
+      usePlayer.setState({ list: catalog, index: 0, order: catalog.map((_, i) => i), added: [], shuffle, smartShuffle: true })
+      markPicks([])
+      markPicks(catalog.map((t) => t.id))
+      const before = usePlayer.getState().order
+      skip(catalog[0])
+      return before
+    }
+    play(false)
+    expect(nextTen().filter((t) => t.artist === 'Artist A')).toEqual([])
+    const before = play(true)
+    expect(usePlayer.getState().order).toEqual(before)
   })
 
   it('a song that is not a pick moves nothing', () => {

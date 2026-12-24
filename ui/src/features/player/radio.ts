@@ -56,7 +56,8 @@ export async function similarTo(seed: LibraryTrack[], skip: Set<string>, max: nu
 
 /** The radio plays, endless (autoplay.ts goes on with songs like the last few). */
 function playRadio(list: LibraryTrack[], name: string | undefined) {
-  usePlayer.getState().playTracks(list, 0)
+  // Its songs after the first are the app's picks: an early skip steers the rest of its artist (store.ts).
+  playPicks(list, new Map(), 1)
   if (usePlayer.getState().list === list) nameRadio(name)
 }
 
