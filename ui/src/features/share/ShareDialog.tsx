@@ -4,6 +4,7 @@ import { api, type ShareCode } from '../../shared/api'
 import { artistName } from '../../shared/artistName'
 import { bigTrackArt } from '../../shared/art'
 import { tr } from '../../shared/i18n/i18n'
+import { canShareOut } from '../../shared/phoneShare'
 import { Button } from '../../shared/ui/Button'
 import { RoundButton, Segmented, Toggle } from '../../shared/ui/controls'
 import { Dialog } from '../../shared/ui/Dialog'
@@ -13,14 +14,14 @@ import { useNowLyrics } from '../player/LyricsPanel'
 import { positionNow } from '../player/Progress'
 import { useNowTrack, usePlayer } from '../player/store'
 import { drawCard, type CardLook } from './drawCard'
-import { copyPicture, savePictureAs } from './pictureOut'
+import { copyPicture, savePictureAs, sharePicture } from './pictureOut'
 import { closeShare } from './share'
 import { pickableLines } from './shareCard'
 
 /**
  * Share the song playing as a picture: the card (drawCard.ts) previewed, the cover's colors or the theme's, a lyric
- * line (the one playing when opened, ← → for another). Copied for a chat or a post, or saved as PNG / JPEG. Nothing is
- * sent anywhere.
+ * line (the one playing when opened, ← → for another). Copied for a chat or a post, saved as PNG / JPEG,
+ * or on the phone shared through Android. Nothing is sent anywhere by itself.
  */
 export function ShareDialog() {
   const now = usePlayer((s) => s.now)
@@ -108,10 +109,15 @@ export function ShareDialog() {
           </RoundButton>
         </div>
       )}
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button variant="ghost" onClick={() => void keep()}>
           {tr('Save picture…')}
         </Button>
+        {canShareOut() && (
+          <Button variant="ghost" onClick={() => void sharePicture(canvas.current!)}>
+            {tr('Share…')}
+          </Button>
+        )}
         <Button data-default onClick={() => void copy()}>
           {tr('Copy picture')}
         </Button>

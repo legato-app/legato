@@ -159,9 +159,9 @@ class MainActivity : TauriActivity() {
         WebViewCompat.addWebMessageListener(webView, "LegatoMedia", APP) { _, message, _, _, reply ->
           message.data?.let { MediaState.fromPage(it, reply) }
         }
-        // Links from other apps, given once the page is ready for them.
+        // Links from other apps, given once the page is ready for them, and Android's share sheet.
         WebViewCompat.addWebMessageListener(webView, "LegatoLinks", APP) { _, message, _, _, reply ->
-          message.data?.let { Links.fromPage(it, reply) }
+          message.data?.let { Links.fromPage(this, it, reply) }
         }
         // Music Detector: Android's microphone permission, asked as it first listens; Legato's app info for a refusal.
         WebViewCompat.addWebMessageListener(webView, "LegatoMic", APP) { _, message, _, _, reply ->

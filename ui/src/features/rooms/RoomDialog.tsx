@@ -4,6 +4,7 @@ import { useSettings } from '../../app/settings'
 import { api, type RoomHeard, type RoomReaction, type RoomStatus } from '../../shared/api'
 import { tr, trn } from '../../shared/i18n/i18n'
 import { isLocalNetworkRefused } from '../../shared/localNetwork'
+import { canShareOut, shareOut } from '../../shared/phoneShare'
 import { phoneApp } from '../../shared/platform'
 import { Button } from '../../shared/ui/Button'
 import { Dialog } from '../../shared/ui/Dialog'
@@ -105,6 +106,11 @@ function Invite({ link }: { link: string | null }) {
           <Button variant="ghost" onClick={() => void copyText(link, tr('Link copied'))}>
             {tr('Copy link')}
           </Button>
+          {canShareOut() && (
+            <Button variant="ghost" onClick={() => shareOut(link)}>
+              {tr('Share…')}
+            </Button>
+          )}
         </div>
       ) : (
         <Button variant="ghost" className="w-fit" disabled={busy} onClick={open}>

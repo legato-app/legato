@@ -73,7 +73,7 @@ src-tauri/              thin shell: commands, keychain, webview hooks, media pan
   keychain keys in `KNOWN_SECRET_KEYS` go, and `shared.json` with the last other profile.
 - `crates/plugins`: one QuickJS runtime each.
 - `ui/`: React 19 + Zustand + Tailwind v4.
-- Android: `src-tauri/gen/android` (`MainActivity.kt`, `PlaybackService.kt`; links to and from other apps: `Links.kt`).
+- Android: `src-tauri/gen/android` (`MainActivity.kt`, `PlaybackService.kt`; links from other apps, and Android's share sheet out: `Links.kt`).
 
 ## IPC types
 
