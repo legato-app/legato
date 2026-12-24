@@ -26,6 +26,10 @@ pub fn refused(error: &str) -> bool {
     error.contains("429 Too Many Requests") || (error.contains("403 Forbidden") && error.contains("Sorry"))
 }
 
+/// Between two requests of a long run on YouTube Music's web API (likes, an account's pages and playlists): a person's
+/// pace, the API being unofficial.
+pub const PERSON_PACE: Duration = Duration::from_millis(400);
+
 pub struct Pace {
     gap: Duration,
     /// When the last search started.

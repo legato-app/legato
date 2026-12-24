@@ -10,6 +10,7 @@ use music_core::library::is_made_up_mix;
 use music_core::matching::{is_count, primary_artist, same_song_upload};
 use music_core::model::{Connector, PlaylistRead, PlaylistRef, PlaylistsRead, Source, Track};
 use music_core::musicness::{Clues, VideoType, classify};
+use music_core::searchpace::PERSON_PACE;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -479,6 +480,10 @@ impl YouTubeMusic {
             }
             token = continuation(&next);
             out.push(next);
+            // The same page again and again: its songs once, the rest unread.
+            if token.as_ref() == Some(&t) {
+                break;
+            }
         }
         Ok((out, known_shape && token.is_none()))
     }
@@ -598,9 +603,9 @@ impl YouTubeMusic {
     pub async fn like(&self, video_ids: &[String]) -> Result<Liked> {
         let mut liked = Liked::default();
         for (n, v) in video_ids.iter().enumerate() {
-            // Hundreds at once from an import: a person's pace, its web API being unofficial.
+            // Hundreds at once from an import.
             if n > 0 {
-                tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+                tokio::time::sleep(PERSON_PACE).await;
             }
             let Err(e) = self.call("like/like", json!({ "target": { "videoId": v } })).await else {
                 liked.taken.push(v.clone());
@@ -638,6 +643,11 @@ impl YouTubeMusic {
             self.call("like/removelike", json!({ "target": { "videoId": v } })).await?;
         }
         Ok(())
+    }
+
+    /// Every page id a page of the account's library links to, made-up mixes included.
+    fn card_ids(page: &Value) -> impl Iterator<Item = String> {
+        all(page, "musicTwoRowItemRenderer").into_iter().filter_map(|item| item.pointer("/navigationEndpoint/browseEndpoint/browseId")?.as_str().map(String::from))
     }
 
     /// The playlists on a page of the account's library.
@@ -703,17 +713,24 @@ impl Connector for YouTubeMusic {
     async fn list_playlists(&self) -> Result<PlaylistsRead> {
         let mut page = self.call("browse", json!({ "browseId": "FEmusic_liked_playlists" })).await?;
         let mut read = PlaylistsRead { lists: self.playlist_refs(&page), cut: None };
+        let mut seen: HashSet<String> = Self::card_ids(&page).collect();
         for _ in 0..MAX_PAGES {
             let grid = all(&page, "gridRenderer").into_iter().chain(all(&page, "gridContinuation")).next();
             let Some(token) = continuation(grid.unwrap_or(&page)) else { return Ok(read) };
+            tokio::time::sleep(PERSON_PACE).await;
             page = match self.call("browse", json!({ "continuation": token })).await {
-                Ok(next) if all(&next, "musicTwoRowItemRenderer").is_empty() => return Ok(read),
                 Ok(next) => next,
                 Err(e) => {
                     read.cut = Some(e);
                     return Ok(read);
                 }
             };
+            // Empty, or a page already seen: nothing more to come, whatever its token says.
+            let known = seen.len();
+            seen.extend(Self::card_ids(&page));
+            if seen.len() == known {
+                return Ok(read);
+            }
             for list in self.playlist_refs(&page) {
                 if !read.lists.contains(&list) {
                     read.lists.push(list);
@@ -843,6 +860,26 @@ mod tests {
             assert_eq!(read.lists.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ids);
             assert_eq!(read.cut.is_some(), status != 200);
         }
+    }
+
+    #[tokio::test]
+    async fn a_page_token_that_comes_back_ends_the_read() {
+        let mut s = Server::new_async().await;
+        let next = json!([{ "nextContinuationData": { "continuation": "T2" } }]);
+        // Google's own page 2 names itself as the next one, for the lists and for a list's songs.
+        let card = |id: &str| json!({ "musicTwoRowItemRenderer": { "title": { "runs": [{ "text": id }] }, "navigationEndpoint": { "browseEndpoint": { "browseId": format!("VL{id}") } } } });
+        s.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "browseId": "FEmusic_liked_playlists" }))).with_body(json!({ "gridRenderer": { "items": [card("PL1")], "continuations": next } }).to_string()).create_async().await;
+        let again = s.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "continuation": "T2" }))).with_body(json!({ "gridContinuation": { "items": [card("PL2")], "continuations": next } }).to_string()).expect(2).create_async().await;
+        let yt = YouTubeMusic::with_api(&s.url(), COOKIE).unwrap();
+        assert_eq!(yt.list_playlists().await.unwrap().lists.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["PL1", "PL2"]);
+        again.assert_async().await;
+
+        let mut s = Server::new_async().await;
+        s.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "browseId": "VLPL1" }))).with_body(json!({ "musicPlaylistShelfRenderer": { "contents": [row("v1", "A", vec![run("X", None)], None)], "continuations": next } }).to_string()).create_async().await;
+        let again = s.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "continuation": "T2" }))).with_body(json!({ "items": [row("v2", "B", vec![run("Y", None)], None)], "continuations": next }).to_string()).expect(1).create_async().await;
+        let read = YouTubeMusic::with_api(&s.url(), COOKIE).unwrap().read_playlist("PL1").await.unwrap();
+        assert_eq!((read.tracks.iter().map(|t| t.title.as_str()).collect::<Vec<_>>(), read.complete), (vec!["A", "B"], false), "the rest is unknown: nothing is removed");
+        again.assert_async().await;
     }
 
     #[tokio::test]
