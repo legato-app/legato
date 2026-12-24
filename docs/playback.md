@@ -180,7 +180,8 @@ Songs started in the last 24 h (play stats) come after all the others, spread th
   still loading included), more on its way by itself (`awaitedId`: the network to come back, the next song looked up,
   similar songs asked for), a listening room followed, or a cast. Not wanted for a minute and hidden long enough: it
   sleeps. The diagnostics log says "the hidden page is put to sleep" and "is woken", with how long, and "time to sound"
-  adds "page hidden" when a song started in a page Chromium counts as hidden.
+  adds "page hidden" when a song started in a page Chromium counts as hidden. "The music has waited over a minute for"
+  the network, a video that is loading, or the next song with none loading: written by the page, so it was awake.
   The phone's twin (`PlaybackService.kt`, its rules in `ServiceRules.kt`): off screen, the service stays until there has
   been no music for 10 minutes (a pause, a call, a tunnel), and the CPU and Wi-Fi locks are held while music plays or is
   wanted, 10 minutes at most without a sound. A video loading shows as such on the lock screen (`STATE_BUFFERING`). The

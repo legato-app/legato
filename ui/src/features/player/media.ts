@@ -5,7 +5,8 @@ import { sizedArt, trackArt } from '../../shared/art'
 import { useRoom } from '../rooms/room'
 import { useCasting } from './castStore'
 import { tr } from '../../shared/i18n/i18n'
-import { note } from '../../shared/diag'
+import { note, report } from '../../shared/diag'
+import { offline } from '../../shared/online'
 import { nowTrack, type NowPlaying, usePlayer } from './store'
 import { sampling, useSample } from './sample'
 
@@ -24,6 +25,16 @@ export function musicWanted(): boolean {
   const { playing, awaitedId, playId } = usePlayer.getState()
   const { status, own } = useRoom.getState()
   return playing || awaitedId === playId || (status?.role === 'listener' && !own) || useCasting.getState().device !== null
+}
+
+/** Music on its way for this long is said in the diagnostics log, with what it waits for. */
+const LONG_WAIT_MS = 60_000
+
+/** What the music waits for, in the log's words; null: it plays, or none is on its way. */
+function waitsFor(): string | null {
+  const { playing, awaitedId, bufferingId, playId } = usePlayer.getState()
+  if (awaitedId === playId) return offline() ? 'the network' : 'the next song, and no song is loading'
+  return playing && bufferingId === playId ? 'a video that is loading' : null
 }
 
 /** Media keys and panel buttons; toggle comes from the tray menu. */
@@ -192,7 +203,18 @@ export function startMedia(): () => void {
       })
     }
   }
+  let longWait: ReturnType<typeof setTimeout> | undefined
+  const followWait = () => {
+    if (!waitsFor()) {
+      clearTimeout(longWait)
+      longWait = undefined
+    } else longWait ??= setTimeout(() => {
+      const what = waitsFor()
+      if (what) report('warn', 'playback', `the music has waited over a minute for ${what}`)
+    }, LONG_WAIT_MS)
+  }
   const unsub = usePlayer.subscribe((s, prev) => {
+    followWait()
     if (s.list !== prev.list || s.order !== prev.order || s.index !== prev.index) sendQueue()
     if (s.now !== prev.now || s.playing !== prev.playing || s.positionMs !== prev.positionMs || s.durationMs !== prev.durationMs || s.bufferingId !== prev.bufferingId || s.awaitedId !== prev.awaitedId) push()
   })
@@ -242,6 +264,7 @@ export function startMedia(): () => void {
   return () => {
     if (phone) phone.onmessage = null
     unsub()
+    clearTimeout(longWait)
     offBlind()
     offRoom()
     offCast()

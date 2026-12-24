@@ -117,6 +117,26 @@ describe('music is wanted', () => {
   })
 })
 
+it('a long wait is said in the log, once, with what it waits for', async () => {
+  const waits = () => api.diagLog.mock.calls.map(([, , message]) => message as string).filter((message) => message.includes('waited'))
+  playing(song(2, {}))
+  await wait(60_000)
+  expect(waits()).toEqual([])
+  // Looked up and never answered, or found yet with nothing to play: no video is loading.
+  api.findNow.mockReturnValue(new Promise(() => {}))
+  player().onYoutube({ state: 0 })
+  await wait(59_000)
+  expect(waits()).toEqual([])
+  await wait(60_000)
+  expect(waits()).toEqual(['the music has waited over a minute for the next song, and no song is loading'])
+  // Then a video that never gets its data.
+  playing()
+  await wait(60_000)
+  player().onYoutube({ state: 3, time: 61 })
+  await wait(60_000)
+  expect(waits().at(-1)).toBe('the music has waited over a minute for a video that is loading')
+})
+
 describe('music is not wanted', () => {
   it('once paused, here or by the player’s own button', () => {
     playing()
