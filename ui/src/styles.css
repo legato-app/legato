@@ -44,6 +44,8 @@
   --spacing-row: var(--row-h);
   /* Spacing in px: the root size is the text size (Settings › Appearance › Text size), boxes mustn't grow with it. */
   --spacing: 4px;
+  /* What floats over the page: menus, drop-downs, toasts. */
+  --shadow-pop: 0 12px 32px var(--shadow);
 }
 
 :root {
@@ -555,6 +557,11 @@ body:has([data-recap-story]) :is([data-toasts], [data-menu]) {
 /* Small label over a title or a value (Label style, Roboto only: docs/design.md). */
 .kicker {
   @apply text-xs font-medium text-ink-2;
+}
+
+/* A group's title in Settings, beside `kicker` (a theme's CSS for that one still reaches it). */
+.group-title {
+  @apply text-sm font-semibold text-ink;
 }
 
 /* Indicator light. data-on = lit. */

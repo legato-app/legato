@@ -380,7 +380,7 @@ export function ThemeStudio() {
   return (
     <section data-setting="Theme" className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <h2 className="kicker">
+        <h2 className="kicker group-title">
           {tr('Theme')} · {PRESETS.length + 1 + settings.customThemes.length}
         </h2>
         <span className="kicker">{tr('Applied: {name}', { name: current().name })}</span>
