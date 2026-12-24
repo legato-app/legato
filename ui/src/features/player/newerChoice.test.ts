@@ -106,10 +106,13 @@ describe('a song picked, looked up on YouTube first', () => {
     p().onYoutube({ state: 0 })
     expect(p().now?.trackId).toBe(1)
     const found = song(2)
-    useStore.setState({ tracks: [found], refresh: async () => {}, refreshChanged: async () => {} })
+    // Only what changed is read again, never the whole library as a song must start.
+    const refresh = vi.fn(async () => {})
+    useStore.setState({ refresh, refreshChanged: async () => useStore.setState({ tracks: [found] }) })
     lookup.answer(true)
     await settle()
     expect(p()).toMatchObject({ index: 1, now: { trackId: 2, youtubeId: 'video2' } })
+    expect(refresh).not.toHaveBeenCalled()
   })
 
   it('not found while a later file of yours plays: the queue goes on from the picked song', async () => {

@@ -512,14 +512,14 @@ function cueNext() {
   usePlayer.setState({ tail: { key: p.tail?.key ?? p.frameKey + 1, videoId: id, end: 0, done: true, cue: true } })
 }
 /** Asks Rust for a song's YouTube version (the imports' pace). True: found; false: not found; undefined: refused or
- *  failed (a refusal stops lookups a while). The library is read again either way. */
+ *  failed (a refusal stops lookups a while). What changed in the library is read either way. */
 async function findNow(t: LibraryTrack): Promise<boolean | undefined> {
   const found = await api.findNow(t.id).catch((e) => {
     if (/Too Many Requests/.test(String(e))) findOff = Date.now() + REFUSED_MS
     report('warn', 'playback', 'youtube: a song not found yet could not be looked up', String(e))
     return undefined
   })
-  await useStore.getState().refresh().catch(() => undefined)
+  await useStore.getState().refreshChanged().catch(() => undefined)
   return found
 }
 
