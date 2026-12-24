@@ -2,12 +2,12 @@
 //! (Google sign-in in the app window, like Pear Desktop / ytmusicapi). No keys, no Data API quota.
 //! Unofficial: response shapes change, so parsing walks the JSON for known renderers instead of fixed paths.
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use async_trait::async_trait;
 use music_core::lyrics::Line;
 use music_core::library::is_made_up_mix;
 use music_core::matching::{is_count, primary_artist, same_song_upload};
-use music_core::model::{Connector, PlaylistRead, PlaylistRef, Source, Track};
+use music_core::model::{Connector, PlaylistRead, PlaylistRef, PlaylistsRead, Source, Track};
 use music_core::musicness::{Clues, VideoType, classify};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -596,6 +596,33 @@ impl YouTubeMusic {
         Ok(())
     }
 
+    /// The playlists on a page of the account's library.
+    fn playlist_refs(&self, page: &Value) -> Vec<PlaylistRef> {
+        let mut out = Vec::new();
+        for item in all(page, "musicTwoRowItemRenderer") {
+            let Some(id) = item.pointer("/navigationEndpoint/browseEndpoint/browseId").and_then(Value::as_str).and_then(|b| b.strip_prefix("VL")) else { continue };
+            // SE = Episodes for Later (podcasts, not music). RD = a mix YouTube makes up again at each request (a radio,
+            // "My Supermix", a mood mix saved to the library): synced, it brought ~1,000 songs never chosen into Songs at
+            // every sync (2026-11-19). Opened from Home instead. RDCLAK = YouTube's own playlists: fixed, kept.
+            if is_made_up_mix(id) {
+                continue;
+            }
+            let mut name = item.get("title").and_then(text).unwrap_or_else(|| id.to_string());
+            // Every account's Liked Music is "LM": keep them apart in the library.
+            let id = match (&self.account, id) {
+                (Some(a), "LM") => {
+                    name = format!("{name} · {}", a.name);
+                    format!("LM~{}", a.key())
+                }
+                _ => id.to_string(),
+            };
+            if !out.iter().any(|p: &PlaylistRef| p.id == id) {
+                out.push(PlaylistRef { id, name });
+            }
+        }
+        out
+    }
+
     /// Account this client acts as ("0" = signed-in default), as in Liked Music ids (`LM~key`).
     pub fn account_key(&self) -> String {
         self.account.as_ref().map_or_else(|| "0".into(), Account::key)
@@ -628,32 +655,29 @@ impl Connector for YouTubeMusic {
         true
     }
 
-    /// Library playlists + Liked music.
-    async fn list_playlists(&self) -> Result<Vec<PlaylistRef>> {
-        let page = self.call("browse", json!({ "browseId": "FEmusic_liked_playlists" })).await?;
-        let mut out = Vec::new();
-        for item in all(&page, "musicTwoRowItemRenderer") {
-            let Some(id) = item.pointer("/navigationEndpoint/browseEndpoint/browseId").and_then(Value::as_str).and_then(|b| b.strip_prefix("VL")) else { continue };
-            // SE = Episodes for Later (podcasts, not music). RD = a mix YouTube makes up again at each request (a radio,
-            // "My Supermix", a mood mix saved to the library): synced, it brought ~1,000 songs never chosen into Songs at
-            // every sync (2026-11-19). Opened from Home instead. RDCLAK = YouTube's own playlists: fixed, kept.
-            if is_made_up_mix(id) {
-                continue;
-            }
-            let mut name = item.get("title").and_then(text).unwrap_or_else(|| id.to_string());
-            // Every account's Liked Music is "LM": keep them apart in the library.
-            let id = match (&self.account, id) {
-                (Some(a), "LM") => {
-                    name = format!("{name} · {}", a.name);
-                    format!("LM~{}", a.key())
+    /// Library playlists + Liked music, page after page.
+    async fn list_playlists(&self) -> Result<PlaylistsRead> {
+        let mut page = self.call("browse", json!({ "browseId": "FEmusic_liked_playlists" })).await?;
+        let mut read = PlaylistsRead { lists: self.playlist_refs(&page), cut: None };
+        for _ in 0..MAX_PAGES {
+            let grid = all(&page, "gridRenderer").into_iter().chain(all(&page, "gridContinuation")).next();
+            let Some(token) = continuation(grid.unwrap_or(&page)) else { return Ok(read) };
+            page = match self.call("browse", json!({ "continuation": token })).await {
+                Ok(next) if all(&next, "musicTwoRowItemRenderer").is_empty() => return Ok(read),
+                Ok(next) => next,
+                Err(e) => {
+                    read.cut = Some(e);
+                    return Ok(read);
                 }
-                _ => id.to_string(),
             };
-            if !out.iter().any(|p: &PlaylistRef| p.id == id) {
-                out.push(PlaylistRef { id, name });
+            for list in self.playlist_refs(&page) {
+                if !read.lists.contains(&list) {
+                    read.lists.push(list);
+                }
             }
         }
-        Ok(out)
+        read.cut = Some(anyhow!("YouTube Music didn't show all your playlists"));
+        Ok(read)
     }
 
     async fn playlist_tracks(&self, playlist_id: &str) -> Result<Vec<Track>> {
@@ -755,8 +779,26 @@ mod tests {
         let page = json!({ "contents": [card("PLmine1", "Mine"), card("RDATmix1", "Workout Mix"), card("RDTMAK5uy_x", "My Supermix"), card("RDCLAK5uy_y", "Chill hits"), card("SE", "Episodes")] });
         s.mock("POST", "/browse").match_query(Matcher::Any).with_body(page.to_string()).create_async().await;
         let yt = YouTubeMusic::with_api(&s.url(), COOKIE).unwrap();
-        let ids: Vec<String> = yt.list_playlists().await.unwrap().into_iter().map(|p| p.id).collect();
+        let ids: Vec<String> = yt.list_playlists().await.unwrap().lists.into_iter().map(|p| p.id).collect();
         assert_eq!(ids, ["PLmine1", "RDCLAK5uy_y"]);
+    }
+
+    #[tokio::test]
+    async fn the_library_lists_are_read_page_after_page_and_a_failed_page_is_said() {
+        let card = |id: &str| json!({ "musicTwoRowItemRenderer": { "title": { "runs": [{ "text": id }] }, "navigationEndpoint": { "browseEndpoint": { "browseId": format!("VL{id}") } } } });
+        let next = |token: &str| json!([{ "nextContinuationData": { "continuation": token } }]);
+        let first = json!({ "contents": { "gridRenderer": { "items": [card("PL1")], "continuations": next("T2") } } });
+        let second = json!({ "continuationContents": { "gridContinuation": { "items": [card("PL2"), card("RDATmix1")], "continuations": next("T3") } } });
+        let last = json!({ "continuationContents": { "gridContinuation": { "items": [card("PL3")] } } });
+        for (status, ids) in [(200, vec!["PL1", "PL2", "PL3"]), (404, vec!["PL1", "PL2"])] {
+            let mut s = Server::new_async().await;
+            s.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "browseId": "FEmusic_liked_playlists" }))).with_body(first.to_string()).create_async().await;
+            s.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "continuation": "T2" }))).with_body(second.to_string()).create_async().await;
+            s.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "continuation": "T3" }))).with_status(status).with_body(last.to_string()).create_async().await;
+            let read = YouTubeMusic::with_api(&s.url(), COOKIE).unwrap().list_playlists().await.unwrap();
+            assert_eq!(read.lists.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ids);
+            assert_eq!(read.cut.is_some(), status != 200);
+        }
     }
 
     #[tokio::test]

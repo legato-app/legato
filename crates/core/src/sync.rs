@@ -62,20 +62,26 @@ fn refused_line(source: Source) -> String {
 
 /// Import every playlist of connected services.
 /// Library lock held only for writes, never across network await. Google refusing an account: its other lists aren't
-/// asked for, every request would be refused too and keep the block going (never around it: `searchpace`).
+/// asked for, every request would be refused too and keep the block going (never around it: `searchpace`). A playlist
+/// the account's list doesn't show stays here: only the songs of a list read whole are ever taken out.
 pub async fn sync(lib: &Mutex<Library>, connectors: &[&dyn Connector]) -> SyncReport {
     let mut report = SyncReport::default();
     for c in connectors.iter().filter(|c| c.is_connected()) {
         let source = c.source();
-        let playlists = match c.list_playlists().await {
-            Ok(p) => p,
-            Err(e) => {
-                let said = format!("{e:#}");
-                report.refused |= refused(&said);
-                report.errors.push(if refused(&said) { refused_line(source) } else { format!("{}: {said}", source.as_str()) });
+        let (playlists, failure) = match c.list_playlists().await {
+            Ok(read) => (read.lists, read.cut),
+            Err(e) => (Vec::new(), Some(e)),
+        };
+        if let Some(e) = failure {
+            let said = format!("{e:#}");
+            if refused(&said) {
+                report.refused = true;
+                report.errors.push(refused_line(source));
                 continue;
             }
-        };
+            // Cut short: said, and the lists that were read still come in.
+            report.errors.push(format!("{}: {said}", source.as_str()));
+        }
         for p in playlists {
             let saved = match c.read_playlist(&p.id).await {
                 Ok(read) => lib.lock().unwrap().save_playlist_read(source, &p.id, &p.name, &read.tracks, read.complete),
@@ -98,7 +104,7 @@ pub async fn sync(lib: &Mutex<Library>, connectors: &[&dyn Connector]) -> SyncRe
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{PlaylistRef, Source, Track};
+    use crate::model::{PlaylistRef, PlaylistsRead, Source, Track};
     use anyhow::{Result, bail};
     use async_trait::async_trait;
     use std::collections::BTreeMap;
@@ -117,8 +123,12 @@ mod tests {
         fn is_connected(&self) -> bool {
             self.connected
         }
-        async fn list_playlists(&self) -> Result<Vec<PlaylistRef>> {
-            Ok(self.playlists.iter().map(|(id, _)| PlaylistRef { id: id.to_string(), name: format!("{} {id}", self.source.as_str()) }).collect())
+        /// A list named "cut": the ones after it are on a page that failed.
+        async fn list_playlists(&self) -> Result<PlaylistsRead> {
+            let read = self.playlists.iter().take_while(|(id, _)| *id != "cut");
+            let lists: Vec<_> = read.map(|(id, _)| PlaylistRef { id: id.to_string(), name: format!("{} {id}", self.source.as_str()) }).collect();
+            let cut = (lists.len() < self.playlists.len()).then(|| anyhow::anyhow!("500 on the second page"));
+            Ok(PlaylistsRead { lists, cut })
         }
         async fn playlist_tracks(&self, id: &str) -> Result<Vec<Track>> {
             if id == "broken" {
@@ -162,6 +172,23 @@ mod tests {
         assert_eq!(report.playlists, 1);
         assert_eq!(report.errors, vec!["youtube \"youtube broken\": 403"]);
         assert_eq!(lib.lock().unwrap().tracks().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn playlists_on_a_page_that_failed_are_not_removed_here() {
+        let lib = Mutex::new(Library::in_memory().unwrap());
+        let one = |id: &str| vec![track(id, "X", None, Source::Youtube, id)];
+        let account = |playlists| Fake { source: Source::Youtube, connected: true, playlists };
+        sync(&lib, &[&account(vec![("a", one("a1")), ("b", one("b1"))])]).await;
+        // Next sync: "a" changed, then the page holding "b" fails.
+        let report = sync(&lib, &[&account(vec![("a", one("a2")), ("cut", vec![]), ("b", one("b1"))])]).await;
+        assert_eq!((report.playlists, report.errors), (1, vec!["youtube: 500 on the second page".to_string()]));
+        let lib = lib.lock().unwrap();
+        let songs = |id: &str| {
+            let list = lib.playlists().unwrap().into_iter().find(|p| p.source_id == id).expect("still here").id;
+            lib.playlist_tracks(list).unwrap().into_iter().map(|t| t.track.title).collect::<Vec<_>>()
+        };
+        assert_eq!((songs("a"), songs("b")), (vec!["a2".to_string()], vec!["b1".to_string()]));
     }
 
     #[test]
