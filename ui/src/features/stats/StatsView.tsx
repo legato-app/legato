@@ -133,8 +133,9 @@ export function StatsView() {
       <div className={`grid gap-8 lg:grid-cols-2 ${s.topSongs.length ? '' : 'hidden'}`}>
         <Section className="min-w-0" title={tr('Top songs')}>
           <ol className="flex flex-col">
+            {/* relative: the hidden play button (sr-only) counts in its row, else the page gets a second, empty scroll. */}
             {s.topSongs.map((r, i) => (
-              <li key={r.item.id} onContextMenu={onMenu(() => trackMenu(r.item, { list: songs, index: i }))} onClick={() => single && play(songs, i)} onDoubleClick={() => !single && play(songs, i)} className="group flex min-h-13 items-center gap-3.5 rounded-md px-2 hover:bg-raised">
+              <li key={r.item.id} onContextMenu={onMenu(() => trackMenu(r.item, { list: songs, index: i }))} onClick={() => single && play(songs, i)} onDoubleClick={() => !single && play(songs, i)} className="group relative flex min-h-13 items-center gap-3.5 rounded-md px-2 hover:bg-raised">
                 <span className="w-5 shrink-0 text-end text-xs text-ink-3 tabular-nums">
                   <span className="group-focus-within:hidden group-hover:hidden">{i + 1}</span>
                   <button aria-label={tr('Play {title}', { title: r.item.title })} onClick={(e) => (e.stopPropagation(), play(songs, i))} className="sr-only text-ink group-hover:not-sr-only focus:not-sr-only">
