@@ -57,6 +57,10 @@ Status on 2026-10-16. YouTube, local files and Apple Music previews: done and te
 - A new default (picked by hand, or the speakers taking over) → engine `Command::Reopen`: the playing file reloaded
   on the new device at the same place, paused or not (nothing playing: the next play opens it). WebView2 follows the
   default on its own.
+- Elsewhere (2026-12-24) the engine follows its own stream (`Output::lost`): Android ends it each time the sound moves
+  (headphones, Bluetooth), and the engine then does what `Reopen` does. Windows keeps to `unplug.rs`: a device picked
+  in Legato that leaves is not followed there. On both, no output to be had is said once; the song keeps its place and
+  looks for one every second while it isn't paused.
 - Calls: the same thread registers for the default output's ducking notifications (`IAudioVolumeDuckNotification`,
   every session's: none of ours changes) and moves them with the default. A communications stream opening (Teams,
   Skype) → `audio-call` true, closing → false. Setting `pauseOnCall` (off by default: Windows already lowers the
@@ -239,10 +243,16 @@ We still pin the policy on the iframe: a meta tag or header added later can't br
 
 - rodio 0.23 (symphonia decoding): mp3, flac, wav, ogg/vorbis, m4a/m4b/aac.
 - The engine runs on a dedicated thread that owns the audio output (the cpal stream isn't `Send` on every platform).
-  It receives commands over a channel and checks for track ends every 100 ms.
+  It receives commands over a channel and checks for track ends every 100 ms while a song is loaded (asleep otherwise).
+- It never waits for a music server (2026-12-24): a server song is opened on a thread of its own, one at a time in the
+  queue's order, and put in the sink when it is ready. A skip, a stop, another song or a cut queue drops the receiver:
+  a late answer reaches nobody. Meanwhile the status already gives the new song, at 0 or where a seek asked it to start,
+  and a pause holds. A seek that waits for the server's bytes is left to the sound thread after half a second.
 - Gapless: as soon as a track starts, the next one is appended to the rodio `Player`, which chains sources with no gap.
   The decoder strips encoder padding (gapless option on by default). The queue logic (`Queue`) has unit tests.
-- An unreadable file is skipped and the error is shown.
+- An unreadable file is skipped and the error is shown once; the song playing before it goes on to its end.
+  A decoder that panics on a damaged file ends that song alone, at the opening (`contained`) or mid-song (`live::Guarded`,
+  on the sound thread); the panic hook logs it as any other. The scans (silences, loudness) read such a file as unreadable.
 - IPC: `player` (`play`, `toggle`, `seek`, `next`, `prev`, `volume`, `stop`) and `player_status`, polled 4 times a second by the PlayerBar.
 - Input: music folders (Settings › Accounts › Local files, watched: `src-tauri/src/folders.rs`), or audio files dropped on
   the window.
