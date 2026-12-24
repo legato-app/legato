@@ -1,15 +1,14 @@
 import { FolderSimple, Play, Plus, Shuffle, SlidersHorizontal } from '@phosphor-icons/react'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
-import { waitFailed } from '../../shared/loadTimes'
 import { ArrowLeft } from '../../shared/ui/directional'
 import { artistName } from '../../shared/artistName'
 import { useShallow } from 'zustand/react/shallow'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSettings } from '../../app/settings'
 import { playlistSongs, useStore, type VersionPick } from '../../app/store'
-import { api, type LibraryTrack, type LyricHit, type Origin, type SearchHit, type SearchResults, type Track } from '../../shared/api'
+import { api, type LibraryTrack, type LyricHit, type Origin, type SearchHit, type Track } from '../../shared/api'
 import { trackArt } from '../../shared/art'
-import { formatCount, formatDuration, region } from '../../shared/format'
+import { formatCount, formatDuration } from '../../shared/format'
 import { msg, tr, trn } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
 import { onMenu, openMenu } from '../../shared/ui/ContextMenu'
@@ -27,13 +26,11 @@ import { useExplicit } from '../library/useExplicit'
 import { PlaylistCover } from '../library/PlaylistCover'
 import { TrackTable } from '../library/TrackTable'
 import { hitMenu, playlistMenu, trackMenu, tracksMenu } from '../menus'
-import { dropOn, editable } from '../library/playlistDrop'
 import { remoteTrack, usePlayer } from '../player/store'
-import { isTextQuery, linkKind, songLink } from '../welcome/firstRun'
-import { addRecent } from './recent'
+import { isTextQuery } from '../welcome/firstRun'
 import { parseCriteria } from './criteria'
-import { countBy, errorOf, isSong, isVideo, libraryMatches, topOf, type Kind, type LibraryMatches, type Scope } from './results'
-import { lookUpSong } from './spotifySong'
+import { countBy, errorOf, isSong, isVideo, libraryMatches, topOf, type Kind, type LibraryMatches } from './results'
+import { answerRequest, lookIn, markAdded, markFoundAdded, useSearchPage, type From } from './searchPage'
 import { withoutBooks } from '../books/books'
 
 const order = ['youtube', 'apple', 'spotify', 'local'] as const
@@ -190,8 +187,6 @@ function VideoCard({ hit, onPlay, onAdded, onPick }: { hit: SearchHit; onPlay: (
 /** Titles of the views behind each section's Show all. */
 const KINDS: Record<Exclude<Kind, 'all'>, string> = { songs: msg('Songs'), videos: msg('Videos'), albums: msg('Albums'), artists: msg('Artists'), playlists: msg('Playlists') }
 
-/** Search page chips (mockup): everything, your library alone, or one catalog. */
-type From = 'all' | 'library' | Origin
 const NONE: LibraryMatches = { songs: [], artists: [], albums: [], playlists: [] }
 
 /**
@@ -206,99 +201,18 @@ export function SearchView() {
   const play = usePlayer((s) => s.playTracks)
   const rememberSearches = useSettings((s) => s.settings.rememberSearches)
   const q = request?.q ?? ''
-  const [scope, setScope] = useState<Scope>('everywhere')
-  const [kind, setKind] = useState<Kind>('all')
-  const [only, setOnly] = useState<Origin | null>(null)
-  const [hideCovers, setHideCovers] = useState(true)
+  const { scope, kind, only, hideCovers, results: res, busy, found, added, adding } = useSearchPage()
+  const setKind = (kind: Kind) => useSearchPage.setState({ kind })
+  const setHideCovers = (hideCovers: boolean) => useSearchPage.setState({ hideCovers })
   const phone = usePhone()
-  const [res, setRes] = useState<{ q: string; r: SearchResults }>()
-  const [busy, setBusy] = useState(false)
-  // Videos that clearly aren't music: their own fold, folded again on each search.
-  const [round, setRound] = useState(0)
   const everywhere = scope === 'everywhere'
 
-  // The song a pasted link brought: the one result for that text.
-  const [added, setAdded] = useState<{ q: string; id: number }>()
-  // The link still being added: "No results" would be early.
-  const [adding, setAdding] = useState<string>()
-  const addSong = async (link: string, into?: number) => {
-    setAdding(link)
-    const id = await useStore.getState().addLink(link.trim())
-    setAdding((current) => (current === link ? undefined : current))
-    if (id === undefined) return
-    setAdded({ q: link, id })
-    // Pasted while the bar searched a playlist the user can edit: into it too.
-    const playlist = useStore.getState().playlists.find((p) => p.id === into)
-    if (playlist && editable(playlist)) dropOn(playlist, [id])
-  }
-
-  // Latest search only: a slow answer for the previous text must not land.
-  const latest = useRef(0)
-  const run = async (text: string) => {
-    // Criteria (`in:`, `artist:`…) are for the library alone: the catalogs get the words left, none, no search.
-    const words = parseCriteria(text).words
-    if (!words) return
-    const mine = ++latest.current
-    setBusy(true)
-    try {
-      const r = await api.searchCatalogs(words, region())
-      if (mine !== latest.current) return
-      setRes({ q: text, r })
-      setRound((n) => n + 1)
-    } catch (err) {
-      waitFailed('search')
-      if (mine === latest.current) useStore.setState({ error: String(err) })
-    } finally {
-      if (mine === latest.current) setBusy(false)
-    }
-  }
-
-  // One song shown apart: Music Detector's (the matching catalog hit once the search for it is back, same ISRC or Apple id,
-  // else itself), or the one a pasted Spotify link led to.
-  const [found, setFound] = useState<SearchHit | null>(null)
-  // Added only on a click, unlike the other song links.
-  const lookUp = async (link: string) => {
-    const mine = ++latest.current
-    setScope('everywhere')
-    setBusy(true)
-    try {
-      const song = await lookUpSong(link)
-      if (mine !== latest.current) return
-      const own = useStore.getState().tracks.find((t) => t.ids.youtube === song.ids.youtube || t.ids.spotify === song.ids.spotify)
-      setFound({ ...song, libraryId: own?.id ?? null, from: [] })
-    } catch (err) {
-      waitFailed('search')
-      if (mine === latest.current) useStore.setState({ error: String(err) })
-    } finally {
-      if (mine === latest.current) setBusy(false)
-    }
-  }
-  useEffect(() => {
-    if (!request) return
-    setKind('all')
-    setOnly(null)
-    const t = request.found
-    const inLibrary = t && tracks.find((x) => (t.isrc && x.isrc === t.isrc) || (t.ids.apple && x.ids.apple === t.ids.apple))
-    setFound(t ? { ...t, libraryId: inLibrary?.id ?? null, musicness: 'music', from: [] } : null)
-    // A slower answer to the previous ask must not land on this one.
-    latest.current++
-    setBusy(false)
-    const link = linkKind(request.q)
-    if (link === 'spotify') return void useStore.getState().importSpotify(request.q.trim())
-    if (link === 'deezer' || link === 'apple') return void useStore.getState().importLink(request.q.trim(), link)
-    if (link === 'spotifySong') return void lookUp(request.q.trim())
-    // A song's link from any service but Spotify is added, like pasted anywhere (the phone has no Ctrl+V outside a field).
-    if (songLink(request.q)) return void addSong(request.q, request.into)
-    // A song named by the Music Detector isn't something you typed.
-    if (rememberSearches && !t) addRecent(request.q)
-    if (everywhere) void run(request.q)
+  // Before the paint: the last search's chips never show on a new one. The page stays as it was for a request already answered.
+  const arriving = useRef(true)
+  useLayoutEffect(() => {
+    if (request) answerRequest(request, { arriving: arriving.current, remember: rememberSearches })
+    arriving.current = false
   }, [request?.n]) // once per ask
-  // Back to Everywhere after Your library: the catalogs for this text, once.
-  const switched = useRef(false)
-  useEffect(() => {
-    if (!switched.current) return void (switched.current = true)
-    if (everywhere && q && res?.q !== q && isTextQuery(q)) void run(q)
-  }, [scope])
 
   const groups = useMemo(() => ({ artists: groupArtists(tracks), albums: groupAlbums(tracks) }), [tracks])
   const lib = useMemo(() => {
@@ -351,7 +265,7 @@ export function SearchView() {
   const identifiedIds = async () => {
     if (identified?.libraryId) return [identified.libraryId]
     const id = await api.addTrack(trackOf(identified!))
-    setFound((f) => f && { ...f, libraryId: id })
+    markFoundAdded(id)
     await useStore.getState().refreshChanged()
     return [id]
   }
@@ -382,7 +296,6 @@ export function SearchView() {
     )
   const pickHit = pick ? (h: SearchHit) => () => picked(pick, api.pickVersion(pick.id, trackOf(h))) : undefined
   const pickOwn = pick ? (t: LibraryTrack) => picked(pick, t.id === pick.id ? Promise.resolve() : api.mergeTracks(pick.id, [t.id])) : undefined
-  const markAdded = (h: SearchHit, libraryId: number) => setRes((r) => r && { ...r, r: { ...r.r, hits: r.r.hits.map((x) => (x === h ? { ...x, libraryId } : x)) } })
   const hitRows = (list: SearchHit[]) => list.map((h) => <HitRow key={Object.values(h.ids).join('|')} hit={h} onAdded={(id) => markAdded(h, id)} onPlay={() => void playHit(h, list)} onPick={pickHit?.(h)} />)
 
   // A catalog's chip shows that catalog alone: your library's matches step aside.
@@ -480,7 +393,7 @@ export function SearchView() {
       {identified && (
         <Section title={request?.found ? tr('Identified by AudD') : tr('Songs')}>
           <ul>
-            <HitRow hit={identified} onAdded={(id) => setFound((f) => f && { ...f, libraryId: id })} onPlay={() => void playOne(identified)} extra={<AddToPlaylist trackIds={identifiedIds} label={tr('Add {title} to a playlist', { title: identified.title })} />} />
+            <HitRow hit={identified} onAdded={markFoundAdded} onPlay={() => void playOne(identified)} extra={<AddToPlaylist trackIds={identifiedIds} label={tr('Add {title} to a playlist', { title: identified.title })} />} />
           </ul>
         </Section>
       )}
@@ -525,7 +438,7 @@ export function SearchView() {
         </Section>
       )}
       {everywhere && (
-        <HiddenFold key={round} count={others.length}>
+        <HiddenFold key={request?.n} count={others.length}>
           <ul>{hitRows(others)}</ul>
         </HiddenFold>
       )}
@@ -535,14 +448,10 @@ export function SearchView() {
   const grid = '-mx-3 flex flex-wrap'
   const shown = kind === 'videos' && !everywhere ? 'all' : kind
   const from: From = !everywhere ? 'library' : (only ?? 'all')
-  const pickFrom = (f: From) => {
-    setScope(f === 'library' ? 'library' : 'everywhere')
-    setOnly(f === 'all' || f === 'library' ? null : f)
-  }
   // A catalog's chip: its count, or why it's missing (tooltip).
   const chip = (o: Origin, name: string) => {
     const error = results && errorOf(results.errors, o)
-    return <LedChip key={o} on={from === o} label={name} title={error} count={error ? tr('Failed') : results ? formatCount(counts[o]) : busy ? '…' : undefined} onClick={() => pickFrom(o)} />
+    return <LedChip key={o} on={from === o} label={name} title={error} count={error ? tr('Failed') : results ? formatCount(counts[o]) : busy ? '…' : undefined} onClick={() => lookIn(o)} />
   }
 
   if (!request)
@@ -559,8 +468,8 @@ export function SearchView() {
       {/* The phone: the chips in one row scrolled sideways, the switch in a menu at its end (they took four rows). */}
       <div className="flex shrink-0 items-center justify-between gap-4 pb-4.5 phone:gap-1 phone:pb-3">
         <div role="tablist" aria-label={tr('Search in')} className="no-scrollbar flex flex-wrap items-center gap-2 phone:min-w-0 phone:flex-1 phone:flex-nowrap phone:overflow-x-auto">
-          <LedChip on={from === 'all'} label={tr('All')} onClick={() => pickFrom('all')} />
-          <LedChip on={from === 'library'} label={tr('Library')} count={formatCount(lib.songs.length)} onClick={() => pickFrom('library')} />
+          <LedChip on={from === 'all'} label={tr('All')} onClick={() => lookIn('all')} />
+          <LedChip on={from === 'library'} label={tr('Library')} count={formatCount(lib.songs.length)} onClick={() => lookIn('library')} />
           {/* Signed out too: YouTube Music's public catalog (search_catalogs). */}
           {chip('ytmusic', 'YouTube Music')}
           {chip('youtube', 'YouTube')}
@@ -608,7 +517,7 @@ export function SearchView() {
           {shown === 'songs' && (
             <div className="flex flex-col gap-6">
               {mine.songs.length > 0 && (
-                <Section title={tr('In your library')} onAll={mine.songs.length > 10 ? () => pickFrom('library') : undefined}>
+                <Section title={tr('In your library')} onAll={mine.songs.length > 10 ? () => lookIn('library') : undefined}>
                   <ul>
                     {mine.songs.slice(0, 10).map((t, i) => (
                       <LibraryRow key={t.id} list={mine.songs} i={i} onPick={pickOwn} />
@@ -631,7 +540,7 @@ export function SearchView() {
           {shown === 'videos' && (
             <>
               <ul>{hitRows(videos)}</ul>
-              <HiddenFold key={round} count={others.length} className="mt-3">
+              <HiddenFold key={request?.n} count={others.length} className="mt-3">
                 <ul>{hitRows(others)}</ul>
               </HiddenFold>
             </>
