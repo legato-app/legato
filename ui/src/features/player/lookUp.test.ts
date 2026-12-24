@@ -1,0 +1,124 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useStore } from '../../app/store'
+import { api, type LibraryTrack } from '../../shared/api'
+import { NO_FADE } from './fade'
+import { followMergedSongs } from './mergedSongs'
+import { onQueueEnd, usePlayer } from './store'
+
+vi.mock('@tauri-apps/api/core', () => ({ convertFileSrc: (p: string) => p, invoke: vi.fn(async () => undefined) }))
+
+const song = (id: number, ids: LibraryTrack['ids'] = { youtube: `video${id}` }): LibraryTrack => ({ id, added: 0, addedAt: null, title: `Song ${id}`, artist: `Artist ${id}`, album: null, durationMs: null, isrc: null, ids })
+const settle = () => new Promise((resolve) => setTimeout(resolve))
+const p = () => usePlayer.getState()
+const notify = vi.fn<(text: string) => number>(() => 0)
+const said = () => notify.mock.calls.map(([text]) => text).filter((text) => !text.startsWith('Looking for'))
+/** The library as it is once the lookup's answer was written. */
+const libraryThen = (tracks: LibraryTrack[], merged: [number, number][] = []) => useStore.setState({ refreshChanged: async () => (followMergedSongs(merged), useStore.setState({ tracks })) })
+
+beforeEach(() => {
+  vi.spyOn(api, 'player').mockResolvedValue(undefined as never)
+  vi.spyOn(api, 'playPreview').mockResolvedValue('https://music.apple.com/x')
+  vi.spyOn(api, 'findNow').mockResolvedValue(true)
+  notify.mockClear()
+  useStore.setState({ tracks: [], notFound: [], notify })
+  usePlayer.setState({ playing: false, now: undefined, repeat: 'off', shuffle: false, fade: NO_FADE, tail: null })
+  onQueueEnd(async () => {})
+})
+afterEach(() => vi.restoreAllMocks())
+
+// Song 1 plays, the song in the middle is looked up, then song 3 follows.
+// Ids from `first` on: a song looked up in vain isn't looked up again.
+const ways: [string, number, () => void][] = [
+  ['clicked', 100, () => void p().playAt(1)],
+  ['reached by the queue on its own', 200, () => p().onYoutube({ state: 0 })],
+]
+describe.each(ways)('a song YouTube has, but that its row did not get, %s', (_way, first, come) => {
+  async function lookedUp(middle: LibraryTrack) {
+    p().playTracks([song(1), middle, song(3)], 0)
+    p().onYoutube({ state: 1, time: 1, duration: 200 })
+    come()
+    await settle()
+    await settle()
+  }
+
+  it('its row was folded into one that already had the video: that one plays', async () => {
+    libraryThen([song(1), { ...song(20), ids: { youtube: 'kept' } }, song(3)], [[first, 20]])
+    await lookedUp(song(first, { spotify: 's' }))
+    expect(p()).toMatchObject({ index: 1, playing: true, now: { trackId: 20, youtubeId: 'kept' } })
+    expect(p().list.map((t) => t.id)).toEqual([1, 20, 3])
+  })
+
+  it('its row is gone: said, and the next song plays', async () => {
+    libraryThen([song(1), song(3)])
+    await lookedUp(song(first + 1, { spotify: 's' }))
+    expect(p()).toMatchObject({ index: 2, playing: true, now: { trackId: 3 } })
+    expect(said()).toEqual([`“Song ${first + 1}” wasn’t found on YouTube: skipped`])
+  })
+
+  it('the link was refused: its preview, else the next song', async () => {
+    const preview = song(first + 2, { apple: '44' })
+    libraryThen([song(1), preview, song(3)])
+    await lookedUp(preview)
+    expect(p()).toMatchObject({ index: 1, playing: true, now: { trackId: first + 2, via: 'preview' } })
+    const none = song(first + 3, { spotify: 's' })
+    libraryThen([song(1), none, song(3)])
+    await lookedUp(none)
+    expect(p()).toMatchObject({ index: 2, playing: true, now: { trackId: 3 } })
+  })
+
+  it('a queue of nothing else, on Repeat all: looked up once, then a stop', async () => {
+    const none = song(first + 4, { spotify: 's' })
+    libraryThen([none])
+    usePlayer.setState({ repeat: 'all' })
+    p().playTracks([none], 0)
+    for (let n = 0; n < 5; n++) await settle()
+    expect(api.findNow).toHaveBeenCalledTimes(1)
+    expect(p().playing).toBe(false)
+    expect(said()).toHaveLength(1)
+  })
+})
+
+describe('a song whose way to play is gone since it was queued', () => {
+  it('no source left: said, and the next song plays', async () => {
+    useStore.setState({ tracks: [song(1), song(52, {}), song(3)], notFound: [52] })
+    p().playTracks([song(1), song(52), song(3)], 0)
+    p().onYoutube({ state: 1, time: 1 })
+    p().onYoutube({ state: 0 })
+    await settle()
+    expect(p()).toMatchObject({ index: 2, playing: true, now: { trackId: 3 } })
+    expect(said()).toEqual(['“Song 52” wasn’t found on YouTube: skipped'])
+  })
+
+  it('a whole queue of them on Repeat all stops', async () => {
+    useStore.setState({ tracks: [song(53, {}), song(54, {})], notFound: [53, 54] })
+    usePlayer.setState({ repeat: 'all' })
+    p().playTracks([song(53), song(54)], 0)
+    await settle()
+    expect(p().playing).toBe(false)
+    expect(said()).toHaveLength(2)
+  })
+
+  it('the file it was resumed on is gone: its other source', async () => {
+    p().resume({ list: [song(55)], index: 0, order: [0], shuffle: false, repeat: 'off', positionMs: 9000, via: 'local' })
+    await settle()
+    expect(p()).toMatchObject({ playing: true, positionMs: 9000, now: { via: 'youtube' } })
+  })
+
+  it('restored paused: the next song waits too, nothing plays by itself', async () => {
+    useStore.setState({ tracks: [song(56, {}), song(3)], notFound: [56] })
+    p().resume({ list: [song(56), song(3)], index: 0, order: [0, 1], shuffle: false, repeat: 'off', positionMs: 9000, paused: true })
+    await settle()
+    expect(p()).toMatchObject({ index: 1, playing: false, hold: true, now: { trackId: 3 } })
+  })
+})
+
+it('files dropped while a preview downloads play again once it lands', async () => {
+  let land: (page: string) => void = () => {}
+  vi.mocked(api.playPreview).mockReturnValue(new Promise((resolve) => (land = resolve)))
+  p().playTracks([song(60, { apple: '60' })], 0, 'preview')
+  p().playFiles(['C:/music/a.mp3'])
+  vi.mocked(api.player).mockClear()
+  land('https://music.apple.com/x')
+  await settle()
+  expect(vi.mocked(api.player).mock.calls[0][0]).toEqual({ type: 'play', paths: ['C:/music/a.mp3'], start: 0 })
+})

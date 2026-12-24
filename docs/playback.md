@@ -18,6 +18,9 @@ remote control was removed on 2026-11-25).
 - A newer choice wins over a slow answer: similar songs asked for as Up next ran out, a song being looked up on YouTube and a
   preview being downloaded each note the store's `seq`, bumped by every play, and an answer to an older one is dropped. While a
   picked song is looked up, the end of the song still playing starts nothing else.
+- A song found on YouTube plays only if its own row got the video (`findNow`): it may have been folded into another row, which
+  plays instead (`keptId`), or the video belongs to another song. Then its preview, else a word and the next song
+  (`passUnplayable`); it isn't looked up again this session. A play asked for on a source that is gone takes the best one left.
 - A song's end counts once per play (`overId`): YouTube says it twice (`onStateChange`, `infoDelivery`). Played again by hand after
   its end, the next one counts. While a file is being measured before it starts, the video before it is no longer listened to.
 - A play replaces the queue. If songs still to come had been queued by hand, or the queue moved or trimmed by hand (`madeByHand`,

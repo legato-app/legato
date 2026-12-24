@@ -17,7 +17,8 @@ import { lowRated, type Variety } from './score'
 import { RECENT_S, shapedOrder, SHARP, shuffleWeight, smartOrder, steered } from './shuffle'
 import { primaryArtist } from '../library/filter'
 import { tasteFor, useTaste } from './taste'
-import { isNative, nativePath, SERVER_PATH, serverDown, toFind, vias, viaOfPath, type Via } from './sources'
+import { keptId } from './mergedSongs'
+import { isFull, isNative, nativePath, SERVER_PATH, serverDown, toFind, vias, viaOfPath, type Via } from './sources'
 import { sampling, useSample } from './sample'
 import { formatDuration } from '../../shared/format'
 import { endCut, isUndone, landed, rememberUndone, toSkip, useSponsor } from './sponsor'
@@ -254,15 +255,21 @@ function notFoundSet() {
   if (notFound !== nfOf) [nfOf, nfSet] = [notFound, new Set(notFound)]
   return nfSet
 }
-const findable = (t: LibraryTrack) => Date.now() >= findOff && toFind(t, notFoundSet())
+// Looked up this session with nothing to play in the end (not found, the video belongs to another song's row, its own row is
+// gone): not asked again and again.
+const foundNothing = new Set<number>()
+const findable = (t: LibraryTrack) => Date.now() >= findOff && !foundNothing.has(t.id) && toFind(t, notFoundSet())
 /** Plays here, or will once its YouTube version is looked up (Against Liner 13). */
 export const canPlay = (t: LibraryTrack) => vias(t).length > 0 || findable(t)
 // The queue passes over it: nothing to play it with, or longer than Skip long songs (known lengths only).
 export const passOver = (t: LibraryTrack, longMin: number) => !canPlay(t) || tooLong(t.durationMs, longMin)
 /** List index of what plays when the current song ends (`auto`), or on Next; null = nothing left. */
 export const nextUp = (p: Pick<PlayerState, 'list' | 'order' | 'index' | 'repeat' | 'skipLong'>, auto = true) => nextIndex(p.order, p.index, 1, p.repeat, auto, (j) => passOver(p.list[j], p.skipLong))
-// The library's row now: the queue's copy may predate a version found.
-const fresh = (t: LibraryTrack) => useStore.getState().tracks.find((x) => x.id === t.id) ?? t
+// The library's row now: the queue's copy may predate a version found, or name a row folded into another since.
+const fresh = (t: LibraryTrack) => {
+  const { tracks } = useStore.getState()
+  return tracks.find((x) => x.id === t.id) ?? tracks.find((x) => x.id === keptId(t.id)) ?? t
+}
 // List index i, next after the current song, carries on its album: no fades between them. The sleep timer's last song
 // still fades out.
 const albumGoesOnAt = (p: PlayerState, i: number | null) => p.gaplessAlbums && !stopAtEnd && i === p.index + 1 && albumGoesOn(p.list[p.index], p.list[i])
@@ -513,7 +520,7 @@ function cueNext() {
   if (!id || id === p.now.youtubeId) return
   usePlayer.setState({ tail: { key: p.tail?.key ?? p.frameKey + 1, videoId: id, end: 0, done: true, cue: true } })
 }
-/** Asks Rust for a song's YouTube version (the imports' pace). True: found; false: not found; undefined: refused or
+/** Asks Rust for a song's YouTube version (the imports' pace). True: found, its row plays; false: not found; undefined: refused or
  *  failed (a refusal stops lookups a while). What changed in the library is read either way. */
 async function findNow(t: LibraryTrack): Promise<boolean | undefined> {
   const found = await api.findNow(t.id).catch((e) => {
@@ -522,7 +529,10 @@ async function findNow(t: LibraryTrack): Promise<boolean | undefined> {
     return undefined
   })
   await useStore.getState().refreshChanged().catch(() => undefined)
-  return found
+  // Rust says a video was found, not that this song's row got it (tracks.rs, `links_another_song`).
+  const plays = isFull(fresh(t))
+  if (!plays && Date.now() >= findOff) foundNothing.add(t.id)
+  return found && plays
 }
 
 async function findAhead(t: LibraryTrack, playId: number) {
@@ -547,14 +557,24 @@ async function lookUp(index: number, t: LibraryTrack, opts: { auto?: boolean; fr
   if (mine !== seq) return
   lookingUp = -1
   const p = usePlayer.getState()
-  if (found) return void p.playAt(index, 'youtube', opts)
-  if (t.ids.apple) {
+  const row = fresh(t)
+  if (isFull(row)) return void p.playAt(index, vias(row)[0], opts)
+  if (row.ids.apple) {
     note('playback', `youtube: ${found === false ? 'not found' : 'not looked up'}, preview played`)
     return void p.playAt(index, 'preview', opts)
   }
-  if (found === false) notify(tr('“{title}” wasn’t found on YouTube: skipped', { title: t.title }), { kind: 'info' })
-  else if (Date.now() < findOff) notify(`YouTube: ${tr('Too many requests for now: wait a few minutes, then try again.')}`, { kind: 'error' })
-  p.step(1)
+  passUnplayable(t, opts.hold)
+}
+
+/** The queue's song `t` can't play from anywhere: said, then the queue moves on. Restored paused (`hold`): the next one waits, paused. */
+function passUnplayable(t: LibraryTrack, hold = false): void {
+  const { notify } = useStore.getState()
+  if (Date.now() < findOff && toFind(t, notFoundSet())) notify(`YouTube: ${tr('Too many requests for now: wait a few minutes, then try again.')}`, { kind: 'error' })
+  else notify(tr('“{title}” wasn’t found on YouTube: skipped', { title: t.title }), { kind: 'info' })
+  const p = usePlayer.getState()
+  if (!hold) return p.step(1)
+  const next = nextUp(p, false)
+  if (next !== null) void p.playAt(next, undefined, { hold })
 }
 // Length of the playing video, ms (0 = not known yet). YouTube sends it once, as the video loads: kept for the song.
 let videoMs = 0
@@ -896,12 +916,20 @@ export const usePlayer = create<PlayerState>((set, get) => ({
 
   async playAt(index, via, { auto = false, from = 0, hold = false } = {}) {
     const { list } = get()
+    // No such place in the queue: nothing was asked for, what plays goes on.
+    if (!list[index]) return
     // Fresh row: sources may have changed since the queue was built (Find versions).
-    const t = useStore.getState().tracks.find((x) => x.id === list[index]?.id) ?? list[index]
+    const t = fresh(list[index])
+    // The source asked for is gone (a file deleted since the last session): the best one left.
+    if (via && !vias(t).includes(via)) via = undefined
     // No way in full: YouTube is asked before settling for a preview.
-    if (t && !via && findable(t)) return lookUp(index, t, { auto, from, hold })
-    const how = via ?? (t && vias(t)[0])
-    if (!t || !how || !vias(t).includes(how)) return
+    if (!via && findable(t)) return lookUp(index, t, { auto, from, hold })
+    const how = via ?? vias(t)[0]
+    if (!how) {
+      // The queue's copy may still name a source: with the row as it is now, the queue passes over it from here on.
+      set({ index, list: list.map((x, j) => (j === index ? t : x)) })
+      return passUnplayable(t, hold)
+    }
     // It would have been looked up, but YouTube refused a lookup lately.
     if (!via && how === 'preview' && Date.now() < findOff && toFind(t, notFoundSet())) note('playback', 'youtube: lookups paused, preview played')
     const mine = ++seq
@@ -920,6 +948,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     // Preview: 30 s from Apple, no resume point.
     const start = how === 'preview' ? 0 : Math.max(from, part?.startMs ?? 0)
     const length = part ? (get().now?.youtubeId === t.ids.youtube ? get().durationMs : null) : t.durationMs
+    // Folded into another row since it was queued: the queue names that one from here on.
+    if (t.id !== list[index].id) set({ list: list.map((x, j) => (j === index ? t : x)) })
     set({ index, playId: get().playId + 1, playing: !hold, hold, positionMs: start, startAt: start, fadeFrom: 0, durationMs: length, upcoming: [], tail: how === 'youtube' ? stopTail(get().tail) : null, fadeIn: auto ? (albumGoesOnAt(get(), index) ? 0 : fadeInFor(get(), t)) : get().fade.skip ? Math.min(get().fade.in, PICK_IN_S) : 0 })
     sent = -1
     useSponsor.setState({ video: undefined, segs: [] })
@@ -995,7 +1025,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       // User moved on meanwhile: our preview replaced their choice in the engine, so replay it.
       const cur = get().now
       if (cur?.via === 'youtube' || lookingUp === seq) send({ type: 'stop' })
-      else if (cur) void get().playAt(get().index, cur.via)
+      else if (cur?.trackId) void get().playAt(get().index, cur.via)
+      else if (cur?.path) get().playFiles([cur.path, ...get().upcoming])
     } catch (e) {
       if (mine !== seq) return
       expect = []
@@ -1336,7 +1367,7 @@ function overlap() {
   const { now, list, index } = p
   if (p.tail?.done === false || !p.playing || ytFresh || stopAtEnd || lookingUp === seq || now?.via !== 'youtube' || !now.youtubeId || watching() || !overlapDue(p.positionMs, p.durationMs, songFade(p))) return
   const i = nextUp(p)
-  const next = i === null ? undefined : (useStore.getState().tracks.find((x) => x.id === list[i].id) ?? list[i])
+  const next = i === null ? undefined : fresh(list[i])
   if (i === null || i === index || !next || vias(next)[0] !== 'youtube' || next.ids.youtube === now.youtubeId) return
   if (beforeNext?.()) return
   endListen(true)

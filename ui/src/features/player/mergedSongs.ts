@@ -23,9 +23,15 @@ export function followMerged<Value>(map: Record<string, Value>, merged: Merged, 
   return out
 }
 
+// Songs folded into another since the app started or before, as the library said last: a queue still names the old ids.
+const kept = new Map<number, number>()
+/** The library id of a song now: the one it was folded into, else its own. */
+export const keptId = (id: number) => kept.get(id) ?? id
+
 /** The resume points and the books' speeds follow the songs that were merged, once: a point is the newer of the two, a speed the kept song's own first. */
 export function followMergedSongs(merged: Merged) {
   if (!merged.length) return
+  for (const [from, to] of merged) kept.set(from, to)
   const points = followMerged(readStored<Points>(RESUME_STORE, {}, isObject), merged, (kept, moved) => moved.at > kept.at)
   if (points) writeStored(RESUME_STORE, points)
   const speeds = followMerged(readStored<Speeds>(BOOK_SPEED_STORE, {}, isObject), merged, () => false)
