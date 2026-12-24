@@ -88,7 +88,7 @@ impl Tray {
         let text = label(now);
         self.icon.set_tooltip(Some(&text))?;
         self.now.set_text(if now.is_some() { text.as_str() } else { lang::tr("Nothing playing") })?;
-        self.toggle.set_text(if now.is_some_and(|n| n.playing) { lang::tr("Pause") } else { lang::tr("Play") })?;
+        self.toggle.set_text(if now.is_some_and(|n| n.asked) { lang::tr("Pause") } else { lang::tr("Play") })?;
         self.toggle.set_enabled(now.is_some())
     }
 
@@ -129,7 +129,7 @@ mod tests {
     use super::*;
 
     fn np(title: &str) -> NowPlaying {
-        NowPlaying { title: title.into(), artist: "Daft Punk".into(), album: None, playing: true, wanted: true, position_ms: 0, duration_ms: None, youtube: false }
+        NowPlaying { title: title.into(), artist: "Daft Punk".into(), album: None, playing: true, asked: true, position_ms: 0, duration_ms: None, youtube: false }
     }
 
     #[test]

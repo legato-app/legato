@@ -32,7 +32,7 @@ pub fn browser_args() -> String {
 
 /// Quit asked: the next close is real.
 static QUITTING: AtomicBool = AtomicBool::new(false);
-/// The user expects music (`MediaNow.wanted`), sound or not at this instant: never suspended then.
+/// The user expects music (media.ts `musicWanted`), sound or not at this instant: never suspended then.
 static WANTED: AtomicBool = AtomicBool::new(false);
 /// The last moment music was wanted, or the page woken for something. None: neither yet.
 static LAST_WANTED: Mutex<Option<Instant>> = Mutex::new(None);

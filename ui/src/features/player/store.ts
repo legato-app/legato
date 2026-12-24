@@ -109,6 +109,8 @@ interface PlayerState {
   /** The play (`playId`) stopped with more music on its way by itself: the network to come back, the next song looked up.
    *  Not `playing`, yet the page must stay awake for it (`media.ts` `musicWanted`). Another play's id = none. */
   awaitedId: number
+  /** The play (`playId`) paused for a call, played on when the call ends (`unplug.ts`). Another play's id = none. */
+  callId: number
   /** Restored paused (after an update): the first item loads without playing. */
   hold: boolean
   /**
@@ -170,6 +172,9 @@ interface PlayerState {
   onYoutube: (u: YtUpdate) => void
   onLocal: (s: PlayerStatus) => void
 }
+
+/** Sound comes out now: asked to play, and no video still loading. */
+export const sounding = ({ playing, playId, bufferingId }: Pick<PlayerState, 'playing' | 'playId' | 'bufferingId'>) => playing && bufferingId !== playId
 
 // Songs from recommendations play without joining the library: negative ids, one per video for the session.
 const remoteIds = new Map<string, number>()
@@ -538,8 +543,8 @@ const holdForNewVideo = () => void api.holdPage().catch(() => {})
 let offlineFor = -1
 function waitForNetwork(playId: number) {
   clearTimeout(stuckTimer)
-  // Paused by hand: nothing to wait for.
-  usePlayer.setState({ playing: false, awaitedId: pausedAt ? -1 : playId })
+  // Paused by hand: nothing to wait for. Paused mid-song for the same network (pauseIfOffline): still awaited.
+  usePlayer.setState((s) => ({ playing: false, awaitedId: pausedAt && s.awaitedId !== playId ? -1 : playId }))
   const first = offlineFor < 0
   offlineFor = playId
   if (!first) return
@@ -552,7 +557,8 @@ function waitForNetwork(playId: number) {
     offlineFor = -1
     const p = usePlayer.getState()
     // Moved on (another song, a local file) or paused by hand meanwhile: nothing to start again.
-    if (p.playId !== id || p.now?.via !== 'youtube' || pausedAt) return
+    if (p.playId !== id || p.now?.via !== 'youtube' || (!p.playing && p.awaitedId !== id)) return
+    pausedAt = 0
     // The embed born offline holds an error page: a new one (key), asked to play (playId arms the stuck check again).
     holdForNewVideo()
     usePlayer.setState((s) => ({ frameKey: Math.max(s.frameKey, s.tail?.key ?? 0) + 1, playId: s.playId + 1, positionMs: 0, playing: true }))
@@ -584,8 +590,8 @@ function pauseIfOffline(playId: number) {
   const back = () => {
     window.removeEventListener('online', back)
     const now = usePlayer.getState()
-    // Moved on, or played again by hand meanwhile: nothing to do.
-    if (now.playId !== playId || now.playing) return
+    // Moved on, played or paused by hand meanwhile: nothing to do.
+    if (now.playId !== playId || now.playing || now.awaitedId !== playId) return
     note('playback', 'network back: the song goes on')
     now.setPlaying(true)
   }
@@ -766,6 +772,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   playId: 0,
   bufferingId: -1,
   awaitedId: -1,
+  callId: -1,
   hold: false,
   tail: null,
   frameKey: 0,
@@ -969,7 +976,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       if (now.via === 'youtube') yt(playing ? 'pauseVideo' : 'playVideo')
       else send({ type: 'toggle' })
     }
-    set({ playing: !playing, awaitedId: -1, ...(playing && { tail: stopTail(get().tail) }) })
+    set({ playing: !playing, awaitedId: -1, callId: -1, ...(playing && { tail: stopTail(get().tail) }) })
     pausedAt = playing ? Date.now() : 0
     // Played before its video started (restored paused, paused as it loaded): watched again. Refused by Google
     // meanwhile: loaded again now, the press asks for it.
@@ -993,8 +1000,11 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   pauseNow() {
-    const { now, playing } = get()
-    if (!now || !playing) return
+    const { now, playing, awaitedId, playId } = get()
+    if (!now) return
+    // Music on its way (a lookup, similar songs, the network): called off, the late answer starts nothing.
+    if (awaitedId === playId) seq++
+    if (!playing) return set({ awaitedId: -1, callId: -1 })
     // A fade running (play's, the sleep timer's) stops here.
     clearInterval(rampTimer)
     gainNow = 1
@@ -1075,7 +1085,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       return void queueEnd().then(
         (added) => {
           done()
-          if (!added) return stopped()
+          // Called off meanwhile (pauseNow): the songs wait in Up next.
+          if (!added || (auto && get().awaitedId === -1 && !get().playing)) return stopped()
           again = true
           try {
             get().step(1, auto)

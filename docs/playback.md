@@ -177,15 +177,15 @@ Songs started in the last 24 h (play stats) come after all the others, spread th
   A stopped or cued embed that reports "playing" is stopped again (2026-11-27, `tailReport`): YouTube ignores a stop
   while a video starts. The watch page takes over mid-overlap: the tail finishes its fade out.
 - Asleep in the tray (`background.rs`): the page starts each next song, whatever plays it, so it is suspended only once
-  music is not wanted, never for a silence. `musicWanted` (`media.ts`, sent as `MediaNow.wanted`): asked to play (a video
+  music is not wanted, never for a silence. `musicWanted` (`media.ts`, sent with each `media_update`): asked to play (a video
   still loading included), more on its way by itself (`awaitedId`: the network to come back, the next song looked up,
-  similar songs asked for), a listening room followed, or a cast. Not wanted for a minute and hidden long enough: it
-  sleeps. The diagnostics log says "the hidden page is put to sleep" and "is woken", with how long, and "time to sound"
+  similar songs asked for), a call to end, a listening room followed, or a cast. Not wanted for a minute and hidden long enough: it
+  sleeps. An update waits for the same quiet (`updates.ts`). The diagnostics log says "the hidden page is put to sleep" and "is woken", with how long, and "time to sound"
   adds "page hidden" when a song started in a page Chromium counts as hidden. "The music has waited over a minute for"
   the network, a video that is loading, or the next song with none loading: written by the page, so it was awake.
   The phone's twin (`PlaybackService.kt`, its rules in `ServiceRules.kt`): off screen, the service stays until there has
   been no music for 10 minutes (a pause, a call, a tunnel), and the CPU and Wi-Fi locks are held while music plays or is
-  wanted, 10 minutes at most without a sound. A video loading shows as such on the lock screen (`STATE_BUFFERING`). The
+  wanted, 10 minutes at most without a sound. A video loading shows as playing at speed 0 on the lock screen. The
   log says when the service stopped, and whether music was still wanted.
 - Early endings (2026-10-28, Settings › Playback › Fades, on by default): videos that run on after their song
   (silence, a silent end screen). `live.js` listens (levels only when nothing else needs the sound: the element keeps

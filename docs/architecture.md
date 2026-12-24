@@ -228,7 +228,7 @@ more, a phone leaving and coming back, errors shown in its alert and a top-level
 
 `src-tauri/src/background.rs`: closing the window keeps the app in the notification area (Settings › General, on by
 default), music playing. Hidden, the WebView2 controller is set invisible (no painting, page `hidden`) and its memory
-target low; after 5 minutes hidden, and one with no music wanted (paused, the queue over: `MediaNow.wanted`, not the
+target low; after 5 minutes hidden, and one with no music wanted (paused, the queue over: `musicWanted`, not the
 silence between two songs), it is suspended, and woken before the tray, a global shortcut,
 a media key or showing the window reach it: the page is then held `visible` until the music moves (a hidden page
 stayed frozen after `Resume()`, the key was lost). A second launch shows the running one (single instance). Quit in

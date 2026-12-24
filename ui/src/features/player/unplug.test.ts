@@ -1,8 +1,40 @@
 import { expect, it, vi } from 'vitest'
 
+const listeners = vi.hoisted(() => new Map<string, (event: { payload: unknown }) => void>())
 const pauseOnUnplug = vi.hoisted(() => ({ on: true }))
-vi.mock('@tauri-apps/api/event', () => ({ listen: () => Promise.resolve(() => {}) }))
-vi.mock('../../app/settings', () => ({ useSettings: { getState: () => ({ settings: { pauseOnUnplug: pauseOnUnplug.on } }) } }))
+vi.mock('@tauri-apps/api/event', () => ({ listen: (name: string, heard: (event: { payload: unknown }) => void) => (listeners.set(name, heard), Promise.resolve(() => {})) }))
+vi.mock('../../app/settings', () => ({ useSettings: { getState: () => ({ settings: { pauseOnUnplug: pauseOnUnplug.on, pauseOnCall: true } }) } }))
+
+it('a call pauses the song and its end plays it on, unless it was played, paused or unplugged meanwhile', async () => {
+  vi.stubGlobal('window', {})
+  const { usePlayer } = await import('./store')
+  const { pauseUnplugged, startCallPause } = await import('./unplug')
+  const { useStore } = await import('../../app/store')
+  useStore.setState({ notify: vi.fn(() => 0) })
+  startCallPause()
+  const call = (on: boolean) => listeners.get('audio-call')!({ payload: on })
+  const now = { title: 'Song', artist: 'Artist', trackId: 1, via: 'youtube' as const, youtubeId: 'video1' }
+  const play = () => usePlayer.setState((s) => ({ now, playing: true, playId: s.playId + 1 }))
+  play()
+  call(true)
+  expect(usePlayer.getState().playing).toBe(false)
+  call(false)
+  expect(usePlayer.getState().playing).toBe(true)
+
+  // Played, then paused by hand, during the call.
+  call(true)
+  usePlayer.getState().toggle()
+  usePlayer.getState().toggle()
+  call(false)
+  expect(usePlayer.getState().playing).toBe(false)
+
+  play()
+  call(true)
+  pauseUnplugged()
+  call(false)
+  expect(usePlayer.getState().playing).toBe(false)
+  vi.unstubAllGlobals()
+})
 
 it('the phone’s headphones unplugged pause the song at once, unless the setting is off', async () => {
   const phone = { postMessage: vi.fn(), onmessage: null as ((e: { data: unknown }) => void) | null }

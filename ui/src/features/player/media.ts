@@ -7,24 +7,24 @@ import { useCasting } from './castStore'
 import { tr } from '../../shared/i18n/i18n'
 import { note, report } from '../../shared/diag'
 import { offline } from '../../shared/online'
-import { nowTrack, type NowPlaying, usePlayer } from './store'
+import { nowTrack, type NowPlaying, sounding, usePlayer } from './store'
 import { sampling, useSample } from './sample'
 
 /** Windows media panel / tray payload. Library row gives album and cover. */
-export function mediaNow(now: NowPlaying | undefined, playing: boolean, track?: LibraryTrack, positionMs = 0, durationMs: number | null = null, wanted = playing): MediaNow | null {
+export function mediaNow(now: NowPlaying | undefined, playing: boolean, track?: LibraryTrack, positionMs = 0, durationMs: number | null = null, asked = playing): MediaNow | null {
   if (!now) return null
-  return { title: now.title, artist: now.artist, album: track?.album ?? null, playing, wanted, positionMs: Math.max(0, Math.round(positionMs)), durationMs: durationMs && Math.round(durationMs), youtube: now.via === 'youtube' }
+  return { title: now.title, artist: now.artist, album: track?.album ?? null, playing, asked, positionMs: Math.max(0, Math.round(positionMs)), durationMs: durationMs && Math.round(durationMs), youtube: now.via === 'youtube' }
 }
 
 /**
  * The user expects music, whether or not there is sound at this instant: asked to play (a video still loading
- * included), more on its way by itself, a listening room's next song, or a speaker that follows the queue from here. The
+ * included), more on its way by itself, a call to end, a listening room's next song, or a speaker that follows the queue from here. The
  * page is what starts the next song, so the tray never suspends it then.
  */
 export function musicWanted(): boolean {
-  const { playing, awaitedId, playId } = usePlayer.getState()
+  const { playing, awaitedId, callId, playId } = usePlayer.getState()
   const { status, own } = useRoom.getState()
-  return playing || awaitedId === playId || (status?.role === 'listener' && !own) || useCasting.getState().device !== null
+  return playing || awaitedId === playId || callId === playId || (status?.role === 'listener' && !own) || useCasting.getState().device !== null
 }
 
 /** Music on its way for this long is said in the diagnostics log, with what it waits for. */
@@ -64,16 +64,16 @@ export interface Pushed {
 export function needsPush(last: Pushed | null, info: MediaNow | null, now: number): boolean {
   if (!last || !last.info || !info) return last?.info !== info
   const a = last.info
-  if (a.title !== info.title || a.artist !== info.artist || a.album !== info.album || a.playing !== info.playing || a.wanted !== info.wanted || a.durationMs !== info.durationMs || a.youtube !== info.youtube) return true
+  if (a.title !== info.title || a.artist !== info.artist || a.album !== info.album || a.playing !== info.playing || a.asked !== info.asked || a.durationMs !== info.durationMs || a.youtube !== info.youtube) return true
   const expected = a.positionMs + (a.playing ? now - last.at : 0)
   return Math.abs(info.positionMs - expected) > 2000 || (info.playing && now - last.at > 10_000)
 }
 
-/** The phone's notification and lock screen (Android's MediaSession, `MainActivity.kt`): what plays, as JSON. `loading`:
- *  asked to play, no sound yet; `liked`: its heart (its button named here, in the app's language). */
-export function phoneMessage(info: MediaNow | null, loading = false, liked = false): string {
-  if (!info) return '{}'
-  return JSON.stringify({ title: info.title, artist: info.artist, playing: info.playing, loading, wanted: info.wanted, liked, likeLabel: liked ? tr('Remove from Liked Music') : tr('Add to Liked Music'), positionMs: info.positionMs, durationMs: info.durationMs ?? -1 })
+/** The phone's notification and lock screen (Android's MediaSession, `MainActivity.kt`): what plays, as JSON. `wanted`:
+ *  `musicWanted`; `liked`: its heart (its button named here, in the app's language). */
+export function phoneMessage(info: MediaNow | null, wanted = false, liked = false): string {
+  if (!info) return JSON.stringify({ wanted })
+  return JSON.stringify({ title: info.title, artist: info.artist, playing: info.playing, loading: info.asked && !info.playing, wanted, liked, likeLabel: liked ? tr('Remove from Liked Music') : tr('Add to Liked Music'), positionMs: info.positionMs, durationMs: info.durationMs ?? -1 })
 }
 
 /** The queue for the phone's home-screen widget (`Widgets.kt`): the current song and what follows in play order, 30 rows at most, each with its index in the list (`play:<i>` plays it). */
@@ -150,8 +150,10 @@ export function startMedia(): () => void {
   const phone = (window as unknown as { LegatoMedia?: PhoneBridge }).LegatoMedia
   let last: Pushed | null = null
   let lastTrack: number | undefined
-  // What only the phone's notification shows: a video loading, the heart.
+  // Told beside the song: music wanted, and the phone's heart.
   let lastShown = ''
+  // Counts the updates sent: Rust drops one that a newer one overtook.
+  let turn = 0
   let isLiked: ((t: LibraryTrack) => boolean) | undefined
   // The widget's queue follows the list, its order and the song, not the position (a sample shows nothing).
   const askedThumbs = new Set<number>()
@@ -168,28 +170,29 @@ export function startMedia(): () => void {
     }
   }
   const push = () => {
-    const { playing: asked, positionMs, durationMs, playId, bufferingId } = usePlayer.getState()
+    const state = usePlayer.getState()
+    const { playing: asked, positionMs, durationMs } = state
     // A video waiting for data plays nothing: the phone's notification holds its bar still too.
-    const loading = asked && bufferingId === playId
-    const playing = asked && !loading
+    const playing = sounding(state)
     // A sample: Windows' media panel and the phone's notification would give a blind test's song away.
     const now = sampling() ? undefined : usePlayer.getState().now
     const track = now && nowTrack()
-    const info = mediaNow(now, playing, track, positionMs, durationMs, musicWanted())
+    const info = mediaNow(now, playing, track, positionMs, durationMs, asked)
     const at = Date.now()
     const fresh = now?.trackId !== lastTrack
     // New track: always (same title twice in a row is still a new item).
     const liked = !!track && !!isLiked?.(track)
-    const shown = phone ? `${loading} ${liked}` : ''
+    const wanted = musicWanted()
+    const shown = `${wanted} ${liked}`
     if (!fresh && shown === lastShown && !needsPush(last, info, at)) return
     lastShown = shown
     last = { info, at }
     lastTrack = now?.trackId
     if (!phone) {
-      void api.mediaUpdate(info, track?.ids.local ? track.id : null, track?.art ?? null).catch(() => {})
+      void api.mediaUpdate(info, track?.ids.local ? track.id : null, track?.art ?? null, wanted, ++turn).catch(() => {})
       return
     }
-    phone.postMessage(phoneMessage(info, loading, liked))
+    phone.postMessage(phoneMessage(info, wanted, liked))
     sendQueue()
     // Its cover follows, unless another song came first; then a bigger one for the disc widget (it draws at the widget's real size).
     if (fresh && info) {
@@ -216,7 +219,7 @@ export function startMedia(): () => void {
   const unsub = usePlayer.subscribe((s, prev) => {
     followWait()
     if (s.list !== prev.list || s.order !== prev.order || s.index !== prev.index) sendQueue()
-    if (s.now !== prev.now || s.playing !== prev.playing || s.positionMs !== prev.positionMs || s.durationMs !== prev.durationMs || s.bufferingId !== prev.bufferingId || s.awaitedId !== prev.awaitedId) push()
+    if (s.now !== prev.now || s.playing !== prev.playing || s.positionMs !== prev.positionMs || s.durationMs !== prev.durationMs || s.bufferingId !== prev.bufferingId || s.awaitedId !== prev.awaitedId || s.callId !== prev.callId) push()
   })
   const offBlind = useSample.subscribe(push)
   const offRoom = useRoom.subscribe(push)

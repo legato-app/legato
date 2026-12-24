@@ -64,7 +64,8 @@ class PlaybackService : Service() {
     if (ServiceRules.unanswered(action, MediaState.running, MediaState.pageThere)) {
       // The widgets still show the song of the app Android ended: drawn at rest, their next tap opens the app.
       Widgets.refresh(this)
-      stopSelf()
+      // This tap only: the app may be starting the service at the same moment.
+      stopSelf(startId)
       return START_NOT_STICKY
     }
     MediaState.running = true
@@ -141,9 +142,11 @@ class PlaybackService : Service() {
         }.build()
       )
       it.setPlaybackState(
+        // A video loading: playing at speed 0 (the bar holds still). As STATE_BUFFERING, Android 13 on may show a spinner
+        // in place of the pause button.
         PlaybackState.Builder()
           .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SEEK_TO)
-          .setState(if (title == null) PlaybackState.STATE_NONE else if (playing) PlaybackState.STATE_PLAYING else if (MediaState.loading) PlaybackState.STATE_BUFFERING else PlaybackState.STATE_PAUSED, position, if (playing) 1f else 0f)
+          .setState(if (title == null) PlaybackState.STATE_NONE else if (MediaState.asked) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, position, if (playing) 1f else 0f)
           // Android 13 on draws the buttons from here, older ones from the notification's actions.
           .apply { if (likeLabel != null) addCustomAction(PlaybackState.CustomAction.Builder("like", likeLabel, heart).build()) }
           .build()
@@ -172,7 +175,8 @@ class PlaybackService : Service() {
   }
 
   override fun onDestroy() {
-    tick.removeCallbacks(check)
+    // The check, and a refresh still to come (it would take the locks again).
+    tick.removeCallbacksAndMessages(null)
     hold(false)
     // Stopped: the widgets say nothing plays (their buttons would start nothing). The song stays: nulling it here lost
     // its cover once the page spoke again (a new title clears the cover, and the page sends it once per song).

@@ -232,7 +232,7 @@ mod imp {
                             }
                         }
                         if let Some(on) = heard.call {
-                            // Over: the music paused for it plays on, though a long call let the hidden page sleep.
+                            // Over: the music paused for it plays on, in a page Chromium counts as shown.
                             if !on {
                                 crate::background::wake(&app);
                             }

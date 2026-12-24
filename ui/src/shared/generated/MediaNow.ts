@@ -2,10 +2,9 @@
 
 export type MediaNow = { title: string, artist: string, album: string | null, playing: boolean, 
 /**
- * The user expects music, sound or not at this instant (between two songs, a video loading, the network gone): the
- * page that starts the next song is never suspended then (`background.rs`).
+ * Asked to play, sound or not yet (a video loading): what a play / pause button shows and does.
  */
-wanted: boolean, positionMs: number, 
+asked: boolean, positionMs: number, 
 /**
  * None = unknown yet: no seek bar.
  */
