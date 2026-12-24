@@ -1,4 +1,4 @@
-import { Play } from '@phosphor-icons/react'
+import { BookOpen, Play } from '@phosphor-icons/react'
 import { useMemo, useState } from 'react'
 import { useStore } from '../../app/store'
 import { remoteArt } from '../../shared/art'
@@ -15,6 +15,7 @@ import { setEffects } from '../editor/editor'
 import { songKey } from '../player/effects'
 import { pickBooks, progress } from './books'
 import { loadSpeeds, saveSpeeds, STEPS, withSpeed } from './speed'
+import { EmptyState } from '../../shared/ui/EmptyState'
 
 /** Audiobooks (Settings › General › Audiobooks, off by default): the books apart from music, with where each was left. Playing one picks it up there. */
 export function BooksView() {
@@ -68,7 +69,7 @@ export function BooksView() {
             })}
           </ul>
         ) : (
-          <p className="text-sm text-ink-2">{tr('No audiobook yet: an .m4b file, a long file tagged as an audiobook, a file of two hours and more or one in a folder you mark in Accounts shows here.')}</p>
+          <EmptyState icon={BookOpen} text={tr('No audiobook yet: an .m4b file, a long file tagged as an audiobook, a file of two hours and more or one in a folder you mark in Accounts shows here.')} />
         )}
       </div>
     </>

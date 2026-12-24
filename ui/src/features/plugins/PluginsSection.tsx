@@ -19,6 +19,7 @@ import { permissionText } from './permissions'
 import { pluginLinks } from './pluginLinks'
 import { PluginPanel } from './PluginPanel'
 import { notifyError } from '../../app/notifyError'
+import { EmptyState } from '../../shared/ui/EmptyState'
 
 
 function Permissions({ list, fresh }: { list: string[]; fresh?: string[] }) {
@@ -272,7 +273,7 @@ export function PluginsSection({ query }: { query: string }) {
           ))}
         </div>
       ) : (
-        <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-[0.8125rem] text-ink-3">{list.length ? tr('No plugin matches.') : tr('Plugins made by others add features. Each asks before it can do anything, and runs apart from the app. How to write one: docs/plugins.md.')}</p>
+        <EmptyState icon={PuzzlePiece} text={list.length ? tr('No plugin matches.') : tr('Plugins made by others add features. Each asks before it can do anything, and runs apart from the app. How to write one: docs/plugins.md.')} />
       )}
       {installing && <Approve folder={installing} onClose={() => setInstalling(null)} />}
       {details && <Details p={details} onClose={() => setDetailsId(null)} />}
