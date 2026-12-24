@@ -181,6 +181,8 @@ type Failed = Arc<Mutex<Option<String>>>;
 struct Opened {
     source: Box<dyn Source + Send>,
     failed: Failed,
+    /// A server song's bytes: they end with the song.
+    stream: Option<http::Closer>,
 }
 
 /// A song in the sink.
@@ -191,6 +193,7 @@ struct Loaded {
     /// Levelling multiplier, read by its source block by block.
     level: Arc<live::FileLevel>,
     failed: Failed,
+    _stream: Option<http::Closer>,
 }
 
 #[derive(Default)]
@@ -451,12 +454,12 @@ impl Engine {
                     Err(TryRecvError::Disconnected) => Err(anyhow::anyhow!("Your music server failed")),
                     Ok(opened) => opened,
                 },
-                (None, Some((label, bytes))) if *label == path => contained(|| Ok(Opened { source: Box::new(Decoder::try_from(Cursor::new(bytes.clone()))?), failed: Failed::default() })),
+                (None, Some((label, bytes))) if *label == path => contained(|| Ok(Opened { source: Box::new(Decoder::try_from(Cursor::new(bytes.clone()))?), failed: Failed::default(), stream: None })),
                 _ if http::is_remote(&path) => {
                     self.opening = Some(open_aside(self.remote.clone(), path));
                     return;
                 }
-                _ => contained(|| Ok(Opened { source: Box::new(Decoder::try_from(File::open(&path)?)?), failed: Failed::default() })),
+                _ => contained(|| Ok(Opened { source: Box::new(Decoder::try_from(File::open(&path)?)?), failed: Failed::default(), stream: None })),
             };
             self.opening = None;
             match opened {
@@ -468,7 +471,7 @@ impl Engine {
     }
 
     /// The song the queue wanted is open: into the sink.
-    fn land(&mut self, path: &Path, Opened { source, failed }: Opened) {
+    fn land(&mut self, path: &Path, Opened { source, failed, stream }: Opened) {
         let Some(p) = &self.player else { return };
         let first = self.loaded.is_empty();
         if first {
@@ -485,7 +488,7 @@ impl Engine {
                 s.stop()
             }
         }));
-        self.loaded.push_back(Loaded { duration_ms, stop, level, failed });
+        self.loaded.push_back(Loaded { duration_ms, stop, level, failed, _stream: stream });
         self.queue.added();
         if first {
             self.begin();
@@ -569,17 +572,19 @@ fn open_remote(remote: Option<http::Remote>, path: &Path) -> Result<Opened> {
     if key.starts_with(http::RADIO) {
         let failed = Failed::default();
         let (stream, info) = http::Stream::open_live(fetch, key, failed.clone())?;
+        let closer = stream.closer();
         let mut b = Decoder::builder().with_data(stream);
         if let Some(mime) = &info.mime {
             b = b.with_mime_type(mime);
         }
         let decoder = contained(|| Ok(b.build()?)).map_err(|e| said(&failed).unwrap_or_else(|| anyhow::anyhow!("This radio station sends a format Legato can't play ({e})")))?;
-        return Ok(Opened { source: Box::new(decoder), failed });
+        return Ok(Opened { source: Box::new(decoder), failed, stream: Some(closer) });
     }
     let open = |transcode: bool| -> Result<Opened> {
         // Its own for each try: what the one given up says later reaches nobody.
         let failed = Failed::default();
         let (stream, info) = http::Stream::open(fetch.clone(), key, transcode, failed.clone())?;
+        let closer = stream.closer();
         let mut b = Decoder::builder().with_data(stream).with_seekable(true);
         if let Some(len) = info.len {
             b = b.with_byte_len(len);
@@ -588,7 +593,7 @@ fn open_remote(remote: Option<http::Remote>, path: &Path) -> Result<Opened> {
             b = b.with_mime_type(mime);
         }
         let decoder = contained(|| Ok(b.build()?)).map_err(|e| said(&failed).unwrap_or_else(|| anyhow::anyhow!("Your music server sent a format Legato can't play ({e})")))?;
-        Ok(Opened { source: Box::new(decoder), failed })
+        Ok(Opened { source: Box::new(decoder), failed, stream: Some(closer) })
     };
     match open(false) {
         Err(e) if e.to_string().contains("format Legato can't play") => open(true),
@@ -1012,9 +1017,9 @@ mod tests {
         player.send(Command::Seek { ms: 390_000 });
         player.send(Command::Toggle);
         soon(&player, |s| s.paused);
-        // Another song asked wins there too.
+        // Another song asked wins there too, and is heard: the sound thread doesn't wait for the old one's bytes.
         player.send(Command::Play { paths: vec![song("b")], start: 0 });
-        soon(&player, |s| s.path == Some(song("b")) && !s.paused);
+        soon(&player, |s| s.path == Some(song("b")) && !s.paused && s.position_ms > 0);
     }
 
     #[test]
@@ -1118,7 +1123,7 @@ mod tests {
         let mut e = Engine { volume: 1.0, ..Default::default() };
         // The broken one lands as if it had just been opened.
         let (send, answer) = mpsc::channel();
-        send.send(Ok(Opened { source: Box::new(Breaks(0)), failed: Failed::default() })).unwrap();
+        send.send(Ok(Opened { source: Box::new(Breaks(0)), failed: Failed::default(), stream: None })).unwrap();
         e.handle(Command::Play { paths: vec![], start: 0 }).unwrap();
         e.queue = Queue::new(vec![PathBuf::from("broken.flac"), good.clone()], 0);
         e.opening = Some(answer);

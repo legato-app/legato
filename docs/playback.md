@@ -251,7 +251,9 @@ We still pin the policy on the iframe: a meta tag or header added later can't br
 - It never waits for a music server (2026-12-24): a server song is opened on a thread of its own, one at a time in the
   queue's order, and put in the sink when it is ready. A skip, a stop, another song or a cut queue drops the receiver:
   a late answer reaches nobody. Meanwhile the status already gives the new song, at 0 or where a seek asked it to start,
-  and a pause holds. A seek that waits for the server's bytes is left to the sound thread after half a second.
+  and a pause holds.
+- A seek that waits for the server's bytes is left to the sound thread after half a second. A song given up closes its
+  stream (`http::Closer`), so the sound thread never waits for a server on its behalf.
 - Gapless: as soon as a track starts, the next one is appended to the rodio `Player`, which chains sources with no gap.
   The decoder strips encoder padding (gapless option on by default). The queue logic (`Queue`) has unit tests.
 - An unreadable file is skipped and the error is shown once; the song playing before it goes on to its end.

@@ -176,12 +176,32 @@ impl Stream {
         std::thread::Builder::new().name("http-stream".into()).spawn(move || work(&worker, Some(first)))?;
         Ok((Self { shared, pos: 0 }, Info { len, mime, ranged }))
     }
+
+    pub fn closer(&self) -> Closer {
+        Closer(self.shared.clone())
+    }
 }
 
 impl Drop for Stream {
     fn drop(&mut self) {
-        self.shared.state.lock().unwrap().closed = true;
-        self.shared.moved.notify_all();
+        self.shared.close();
+    }
+}
+
+impl Shared {
+    fn close(&self) {
+        self.state.lock().unwrap().closed = true;
+        self.moved.notify_all();
+    }
+}
+
+/// Kept by the engine while the song is wanted. Dropped: a read that waits for the server ends at once, or the sound
+/// thread would wait (`STALL`) for a song nobody wants any more, the next one silent meanwhile.
+pub struct Closer(Arc<Shared>);
+
+impl Drop for Closer {
+    fn drop(&mut self) {
+        self.0.close();
     }
 }
 
@@ -196,6 +216,9 @@ impl Read for Stream {
         }
         let mut st = self.shared.state.lock().unwrap();
         loop {
+            if st.closed {
+                return Err(io::Error::new(io::ErrorKind::ConnectionAborted, "closed"));
+            }
             let end = st.start + st.buf.len() as u64;
             if self.pos >= st.start && self.pos < end {
                 let at = (self.pos - st.start) as usize;
