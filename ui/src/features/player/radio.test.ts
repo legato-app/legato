@@ -59,6 +59,31 @@ describe('what comes after Up next', () => {
   })
 })
 
+describe('Start radio signed out (every phone)', () => {
+  beforeEach(() => {
+    const { status } = useStore.getState()
+    useStore.setState({ status: { ...status, youtube: { ...status.youtube, connected: false } } })
+  })
+
+  it('is YouTube Music’s public radio, asked once', async () => {
+    await startRadio(library[30])
+    expect(asked).toEqual(['mine31'])
+    expect(new Set(queue().map((t) => t.artist)).size).toBeGreaterThan(10)
+    expect(usePlayer.getState()).toMatchObject({ fromKind: 'radio', from: 'Title mine31 radio' })
+  })
+
+  it.each<[string, () => unknown[]]>([
+    ['a refusal', () => { throw new Error('429') }],
+    ['an empty answer', () => []],
+  ])('%s: the library’s own picks, nothing asked again', async (_, radio) => {
+    answer.radio = radio
+    await startRadio(library[30])
+    expect(asked).toHaveLength(1)
+    // The two other songs of its artist: what the library has like it.
+    expect(queue().map((t) => t.id).sort()).toEqual([11, 31, 51])
+  })
+})
+
 describe('one song is one song', () => {
   it.each([['its seed first', withSeed], ['no seed in it', withoutSeed]])('a radio with %s: no video twice, none of the queue again', async (_, radio) => {
     answer.radio = radio

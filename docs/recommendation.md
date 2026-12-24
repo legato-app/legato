@@ -144,6 +144,10 @@ last 3 songs heard, in the order they were heard (Shuffle too), the ones skipped
 The Auto-DJ keeps its own picks.
 A queue the user ended on purpose (Stop, a one-song play with repeat off) is still a stop: only a run-out adds songs.
 
+## Start radio
+YouTube Music's radio of the song in its own order, the public one when signed out (2026-12-24): one request, on the press.
+Refused or empty: the library's songs that fit (`songsThatFit`), nothing asked again.
+
 ## A song played from a search
 Words typed (top bar, Search page, a page's own filter) and ONE song played: `playSong.ts` plays it at once, then puts 15 songs
 like it behind (`similarForQueue`, one radio asked). Criteria alone, Play all, Shuffle, a selection of several: the list plays.

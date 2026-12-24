@@ -32,8 +32,8 @@ async function yourTaste(): Promise<Taste> {
 const keyOf = (t: LibraryTrack) => t.ids.youtube ?? `#${t.id}`
 
 /**
- * Songs like `seed` (last first): YouTube Music's radio from the last one when signed in, else songs of your library
- * that fit (today's mixes, same artists). Songs in `skip` (YouTube id or #library id) left out.
+ * Songs like `seed` (last first): YouTube Music's radio from the last one (the public one signed out), one request; refused or
+ * empty, songs of your library that fit (today's mixes, same artists). Songs in `skip` (YouTube id or #library id) left out.
  */
 export async function similarTo(seed: LibraryTrack[], skip: Set<string>, max: number): Promise<LibraryTrack[]> {
   const last = seed.at(-1)
@@ -41,9 +41,9 @@ export async function similarTo(seed: LibraryTrack[], skip: Set<string>, max: nu
   const hide = useSettings.getState().settings.hideExplicit
   const { never } = await yourTaste()
   const fresh = (t: LibraryTrack) => !skip.has(keyOf(t)) && !(hide && t.explicit) && !never(t)
-  const { status, tracks, stats } = useStore.getState()
+  const { tracks, stats } = useStore.getState()
   const video = last.ids.youtube
-  if (status.youtube.connected && video) {
+  if (video) {
     const radio = (await radioOf(video, tracks).catch(() => [])).filter(fresh)
     if (radio.length) return radio.slice(0, max)
   }
