@@ -62,7 +62,7 @@ export function Fixes() {
   return (
     <motion.ul {...inView} variants={group} className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-6">
       {c.fixes.rows.map(([complaint, answer], i) => (
-        <motion.li key={complaint} variants={item} className={`${card} flex flex-col justify-between gap-5 p-7 ${i < 2 ? 'lg:col-span-3' : 'lg:col-span-2'}`}>
+        <motion.li key={complaint} variants={item} className={`${card} flex flex-col justify-between gap-5 p-7 max-sm:gap-3 max-sm:p-5 ${i < 2 ? 'lg:col-span-3' : 'lg:col-span-2'}`}>
           <p className="text-sm text-ink-3">
             <span className="sr-only">{c.fixes.head[0]}: </span>“{complaint}”
           </p>
@@ -131,11 +131,13 @@ export function Features() {
       {c.features.items.map(({ title, text }, i) => {
         const Icon = ICONS[FEATURE_ICONS[i]]
         return (
-          <motion.li key={title} variants={item} className={`${card} flex flex-col gap-4 p-7 ${BENTO[i]}`}>
-            <span aria-hidden className="grid size-11 place-items-center rounded-xl bg-accent/15 text-accent-ink">
-              <Icon size={22} weight="duotone" />
-            </span>
-            <h3 className="text-lg font-bold">{title}</h3>
+          <motion.li key={title} variants={item} className={`${card} flex flex-col gap-4 p-7 max-sm:gap-3 max-sm:p-5 ${BENTO[i]}`}>
+            <h3 className="flex flex-col gap-4 text-lg font-bold max-sm:flex-row max-sm:items-center max-sm:gap-3">
+              <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent-ink max-sm:size-9">
+                <Icon size={22} weight="duotone" />
+              </span>
+              {title}
+            </h3>
             <p className="max-w-[72ch] text-[15px] leading-relaxed text-ink-2">{text}</p>
           </motion.li>
         )
@@ -164,7 +166,7 @@ export function Sources() {
       {c.playback.connect.map(([name, connect], i) => {
         const [source, plays] = c.playback.rows[i] ?? [name]
         return (
-          <motion.li key={name} variants={item} className={`${card} flex flex-col gap-3 p-6 ${i === SERVER ? 'sm:col-span-2 lg:col-span-4' : 'lg:col-span-2'}`}>
+          <motion.li key={name} variants={item} className={`${card} flex flex-col gap-3 p-6 max-sm:p-5 ${i === SERVER ? 'sm:col-span-2 lg:col-span-4' : 'lg:col-span-2'}`}>
             <h3 className="flex items-center gap-3 font-bold">
               {SOURCE_MARKS[i]} {source}
             </h3>
@@ -199,9 +201,11 @@ export function Privacy({ rows, english }: { rows: [string, string][]; english?:
         {rows.slice(0, 3).map(([what, text], i) => {
           const Icon = pillars[i]
           return (
-            <motion.li key={what} variants={item} className={`${card} flex flex-col gap-3 p-7`}>
-              <Icon aria-hidden size={26} weight="duotone" className="text-accent-ink" />
-              <h3 className="text-lg font-bold">{what}</h3>
+            <motion.li key={what} variants={item} className={`${card} flex flex-col gap-3 p-7 max-sm:p-5`}>
+              <h3 className="flex flex-col gap-3 text-lg font-bold max-sm:flex-row max-sm:items-center">
+                <Icon aria-hidden size={26} weight="duotone" className="shrink-0 text-accent-ink" />
+                {what}
+              </h3>
               <p className="text-[15px] leading-relaxed text-ink-2">{text}</p>
             </motion.li>
           )
