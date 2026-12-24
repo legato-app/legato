@@ -53,7 +53,7 @@ function SettingsSearch({ onPick }: { onPick: (e: SettingEntry) => void }) {
     <>
       <SearchField className="mb-2 w-full shrink-0" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => (e.key === 'Enter' && hits[0] ? pick(hits[0]) : e.key === 'Escape' && setQ(''))} placeholder={tr('Search settings')} aria-label={tr('Search settings')} />
       {q.trim() && (
-        <div className="flex min-h-0 flex-col gap-px overflow-y-auto">
+        <div className="-m-1 flex min-h-0 flex-col gap-px overflow-y-auto p-1">
           {hits.length === 0 && <p className="px-2 py-2 text-xs text-ink-3">{tr('No setting matches.')}</p>}
           {hits.map((e) => (
             <button key={`${e.section}/${e.label}`} onClick={() => pick(e)} className="flex shrink-0 flex-col rounded-md px-2 py-1.5 text-start hover:bg-raised">
@@ -106,8 +106,8 @@ export function SettingsView({ section }: { section: SettingsSection }) {
           <SettingsSearch onPick={(e) => go({ name: 'settings', section: e.section, focus: e.label })} />
           {/* The phone and a small window: the sections in one row scrolled sideways, to the scroller's edges (they took four
               rows); a column that scrolls in a low window. The open one is brought into sight. Wider than its scroller (-mx-4) moved the whole page 8 px sideways.
-              no-scrollbar plain: not a utility, no variant. */}
-          <div className="no-scrollbar flex gap-1.5 overflow-x-auto phone:-mx-2 phone:w-[calc(100%+1rem)] phone:px-2 @xl:min-h-0 @xl:flex-col @xl:gap-px @xl:overflow-y-auto @xl:pb-8">
+              -m-1 p-1: room for the focus ring, which a scroller clips. no-scrollbar plain: not a utility, no variant. */}
+          <div className="no-scrollbar -m-1 flex gap-1.5 overflow-x-auto p-1 phone:-mx-2 phone:w-[calc(100%+1rem)] phone:px-2 @xl:min-h-0 @xl:flex-col @xl:gap-px @xl:overflow-y-auto @xl:pb-8">
             {sections.filter((s) => (!phoneApp || !DESKTOP_ONLY_SECTIONS.has(s.id)) && !isCutSection(s.id)).map((s) => (
               <button key={s.id} aria-current={s.id === page ? 'page' : undefined} onClick={() => go({ name: 'settings', section: s.id })} className={`flex shrink-0 items-center gap-3 rounded-lg px-3 py-2 text-start whitespace-nowrap phone:min-h-10 phone:gap-2 phone:rounded-full @xl:whitespace-normal ${s.id === (isCutSection(section) ? page : section) ? 'bg-raised font-semibold' : 'text-ink-2 hover:text-ink'}`}>
                 {s.icon} <span className="flex-1">{tr(s.label)}</span>
