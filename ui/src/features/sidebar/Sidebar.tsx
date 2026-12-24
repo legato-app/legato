@@ -21,6 +21,7 @@ import { arrangeParts, PART_GROUPS, type PartsChoice } from '../../shared/theme/
 import { byOpened, useOpenedLists } from '../home/recentLists'
 import { PlaylistCover } from '../library/PlaylistCover'
 import { folderMenu, navMenu, playlistMenu, playlistsMenu } from '../menusLater'
+import { newPlaylist } from '../library/newPlaylist'
 import { canDropOn, dropOn } from '../library/playlistDrop'
 import { arrange, type PlaylistRow } from './arrange'
 import { newFolder, toggleFolder } from './folderActions'
@@ -132,7 +133,7 @@ const dot = (a: string, b: string) => (b ? `${a} · ${b}` : a)
  * complain of first). Settings and Add-ons are in the top bar.
  */
 export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; fixedWidth?: number; choice?: PartsChoice }) {
-  const { view, go, tracks, playlists, editPlaylist } = useStore(useShallow((s) => ({ view: s.view, go: s.go, tracks: s.tracks, playlists: s.playlists, editPlaylist: s.editPlaylist })))
+  const { view, go, tracks, playlists } = useStore(useShallow((s) => ({ view: s.view, go: s.go, tracks: s.tracks, playlists: s.playlists })))
   const [kind, setKind] = useState<Kind | null>(null)
   const codeClasses = useCodeClasses('sidebar')
   const is = (name: View['name']) => view.name === name
@@ -151,10 +152,6 @@ export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; 
   const pinned = useSettings((s) => s.settings.pinnedPlaylists)
   const folders = useSettings((s) => s.settings.playlistFolders)
   const rows = useMemo(() => arrange(shown, playlistKey, pinned, order === 'name' ? [...folders].sort((a, b) => compareText(a.name, b.name)) : folders), [shown, pinned, folders, order])
-  const create = async () => {
-    const id = await editPlaylist({ type: 'create', name: tr('New playlist') })
-    if (id !== null) go({ name: 'playlist', id })
-  }
   const createSmart = () => {
     const list = newSmartList(tr('Smart playlist'))
     saveSmart(list)
@@ -257,7 +254,7 @@ export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; 
               <DotsThree size={18} weight="bold" />
             </RoundButton>
           )}
-          <RoundButton label={tr('New playlist')} kind="plain" size="sm" onClick={(e) => openMenu(e, [{ label: tr('New playlist'), icon: <Plus size={16} />, onSelect: () => void create() }, { label: tr('New smart playlist'), icon: <Lightning size={16} />, onSelect: createSmart }, { label: tr('Describe a playlist…'), icon: <MagnifyingGlass size={16} />, onSelect: () => void import('../smart/describeAction').then((m) => m.describeSmart()) }, { label: tr('New folder'), icon: <FolderSimplePlus size={16} />, onSelect: () => void newFolder() }])}>
+          <RoundButton label={tr('New playlist')} kind="plain" size="sm" onClick={(e) => openMenu(e, [{ label: tr('New playlist'), icon: <Plus size={16} />, onSelect: () => void newPlaylist() }, { label: tr('New smart playlist'), icon: <Lightning size={16} />, onSelect: createSmart }, { label: tr('Describe a playlist…'), icon: <MagnifyingGlass size={16} />, onSelect: () => void import('../smart/describeAction').then((m) => m.describeSmart()) }, { label: tr('New folder'), icon: <FolderSimplePlus size={16} />, onSelect: () => void newFolder() }])}>
             <Plus size={18} />
           </RoundButton>
         </div>

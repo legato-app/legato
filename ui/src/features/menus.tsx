@@ -25,6 +25,7 @@ import { layoutOf, setCoverLayout, useCoverLayouts, type CoverLayout } from './l
 import { shownMode } from './library/covers'
 import { addToPlaylist, markMusic, markNotExplicit, removeFromPlaylist, removePositions, removeTrackFromPlaylist, songs } from './library/edits'
 import { ownLiked, youtubeLiked } from './library/likedMusic'
+import { newPlaylist } from './library/newPlaylist'
 import { addsHere } from './library/addTo'
 import { editInfo, findDuplicates, openCast, showCredits } from './library/dialogs'
 import { repeatedRows } from './library/duplicates'
@@ -269,10 +270,7 @@ export function playlistsMenu(): MenuEntry[] {
     {
       label: tr('New playlist'),
       icon: <Plus size={16} />,
-      onSelect: async () => {
-        const id = await app().editPlaylist({ type: 'create', name: tr('New playlist') })
-        if (id !== null) app().go({ name: 'playlist', id })
-      },
+      onSelect: () => void newPlaylist(),
     },
     '-',
     {
@@ -1073,7 +1071,7 @@ function outputItem(): MenuEntry | false {
 }
 
 export function appMenu(): MenuEntry[] {
-  const { back, fwd, goBack, goForward, go, sync, editPlaylist, status } = app()
+  const { back, fwd, goBack, goForward, go, sync, status } = app()
   return shaped('app', [
     { id: 'back', label: tr('Back'), icon: <ArrowLeft size={16} />, disabled: !back.length, onSelect: goBack },
     { id: 'forward', label: tr('Forward'), icon: <ArrowRight size={16} />, disabled: !fwd.length, onSelect: goForward },
@@ -1088,10 +1086,7 @@ export function appMenu(): MenuEntry[] {
       id: 'newPlaylist',
       label: tr('New playlist'),
       icon: <Plus size={16} />,
-      onSelect: async () => {
-        const id = await editPlaylist({ type: 'create', name: tr('New playlist') })
-        if (id !== null) go({ name: 'playlist', id })
-      },
+      onSelect: () => void newPlaylist(),
     },
     '-',
     player().now && { id: 'nowPlaying', label: tr('Now playing'), icon: <ArrowsOutSimple size={16} />, onSelect: () => player().setFull(true) },
