@@ -6,6 +6,7 @@ import { songsThatFit } from '../library/fit'
 import { radioName, radioQueue, radioSeeds, shuffled } from './radioMix'
 import { K, type Taste } from './score'
 import type { Candidate } from './similarRank'
+import { playWhenReady } from './playWhenReady'
 import { playPicks, remoteTrack, usePlayer } from './store'
 import { crowdOf, fansOf, keptSeeds } from './crowd'
 import { discoveryCandidates } from './discovery'
@@ -65,10 +66,13 @@ function playRadio(list: LibraryTrack[], name: string | undefined) {
 export const nameRadio = (name: string | undefined) => usePlayer.setState({ radio: true, fromKind: 'radio', fromId: undefined, from: name ? tr('{name} radio', { name }) : tr('Radio') })
 
 /** Right-click › Start radio: the song, then songs like it. */
-export async function startRadio(t: LibraryTrack) {
-  const more = await similarTo([t], new Set([keyOf(t)]), 30)
-  if (!more.length) return useStore.getState().notify(tr('No similar songs found'))
-  playRadio([t, ...more], t.title)
+export const startRadio = (t: LibraryTrack) => playWhenReady(similarTo([t], new Set([keyOf(t)]), 30).then((more) => orNotice([t, ...more])), (list) => playRadio(list, t.title))
+
+/** The songs, or none and a notice when nothing goes with the first. */
+function orNotice(list: LibraryTrack[]): LibraryTrack[] {
+  if (list.length > 1) return list
+  useStore.getState().notify(tr('No similar songs found'))
+  return []
 }
 
 /**
@@ -76,15 +80,17 @@ export async function startRadio(t: LibraryTrack) {
  * most played ones, with its own songs mixed in, one in three.
  */
 export async function startRadioFrom(songs: LibraryTrack[], name = radioName(songs)) {
-  const { stats, notify } = useStore.getState()
+  const { stats } = useStore.getState()
   const seeds = radioSeeds(songs, (t) => stats[t.id]?.[0] ?? 0)
   const lead = seeds.at(-1)
   if (!lead) return
-  const more = await similarTo(seeds, new Set(songs.map(keyOf)), 30)
-  if (!more.length) return notify(tr('No similar songs found'))
-  // The song asked for leads, whoever sings it; what follows passes over blocked artists.
-  const { never } = await yourTaste()
-  playRadio(radioQueue(lead, more, shuffled(songs.filter((t) => t !== lead && !never(t)))), name)
+  const queue = async () => {
+    const more = await similarTo(seeds, new Set(songs.map(keyOf)), 30)
+    // The song asked for leads, whoever sings it; what follows passes over blocked artists.
+    const { never } = await yourTaste()
+    return orNotice(more.length ? radioQueue(lead, more, shuffled(songs.filter((t) => t !== lead && !never(t)))) : [])
+  }
+  await playWhenReady(queue(), (list) => playRadio(list, name))
 }
 
 /** The local hour for the time-of-day signal, only once there are enough plays of history to read it from. */
@@ -131,14 +137,17 @@ export async function startMix(seed: LibraryTrack) {
     // Their pages by channel id (the carousel's): the exact artist, never a namesake found by a search.
     return fansOf(page?.related ?? [], async (id) => ((await api.ytmChannel(id))?.songs ?? []).map((s) => ownRow(remoteTrack(s), useStore.getState().tracks)))
   }
-  const { candidates, library, taste, variety, hour } = await around([seed], [seed], fans)
-  const { mixFromSong } = await import('./songMix')
   const why = new Map<number, PickWhy>()
-  const list = mixFromSong({ seed, candidates, taste, variety, rand: Math.random, library, hour, why })
-  if (list.length < 2) return useStore.getState().notify(tr('No similar songs found'))
-  // Its songs after the seed are the app's picks: an early skip steers the rest of its artist (store.ts).
-  playPicks(list, why, 1)
-  if (usePlayer.getState().list === list) usePlayer.setState({ from: tr('{title} mix', { title: seed.title }), fromKind: 'mix', fromId: undefined })
+  const mix = async () => {
+    const { candidates, library, taste, variety, hour } = await around([seed], [seed], fans)
+    const { mixFromSong } = await import('./songMix')
+    return orNotice(mixFromSong({ seed, candidates, taste, variety, rand: Math.random, library, hour, why }))
+  }
+  await playWhenReady(mix(), (list) => {
+    // Its songs after the seed are the app's picks: an early skip steers the rest of its artist (store.ts).
+    playPicks(list, why, 1)
+    if (usePlayer.getState().list === list) usePlayer.setState({ from: tr('{title} mix', { title: seed.title }), fromKind: 'mix', fromId: undefined })
+  })
 }
 
 /**

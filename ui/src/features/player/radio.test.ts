@@ -61,6 +61,18 @@ describe('what comes after Up next', () => {
   })
 })
 
+it.each<[string, () => Promise<unknown>]>([
+  ['Start radio', () => startRadio(library[30])],
+  ['Start radio on several songs', () => startRadioFrom(library.slice(0, 5))],
+  ['a mix from a song', () => startMix(library[30])],
+])('%s, answered late: the song played since goes on', async (_, start) => {
+  const answered = start()
+  const since = [row(70, 'since', 'Since')]
+  usePlayer.getState().playTracks(since, 0)
+  await answered
+  expect(queue()).toBe(since)
+})
+
 describe('Start radio signed out (every phone)', () => {
   beforeEach(() => {
     const { status } = useStore.getState()
