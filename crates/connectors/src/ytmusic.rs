@@ -76,6 +76,7 @@ pub struct YouTubeMusic {
     /// Set for extra accounts: their Liked Music gets its own id and name.
     account: Option<Account>,
     http: reqwest::Client,
+    refusals: crate::google::Refusals,
 }
 
 pub(crate) fn cookie_value<'a>(cookie: &'a str, name: &str) -> Option<&'a str> {
@@ -339,7 +340,7 @@ impl YouTubeMusic {
 
     pub fn with_api(api: &str, cookie: &str) -> Result<Self> {
         let sapisid = cookie_value(cookie, "SAPISID").or_else(|| cookie_value(cookie, "__Secure-3PAPISID")).context("Not signed in to YouTube Music")?.to_string();
-        Ok(Self { api: api.into(), cookie: cookie.into(), sapisid: Some(sapisid), authuser: 0, page_id: None, account: None, http: crate::http() })
+        Ok(Self { api: api.into(), cookie: cookie.into(), sapisid: Some(sapisid), authuser: 0, page_id: None, account: None, http: crate::http(), refusals: crate::google::refusals(api) })
     }
 
     /// Signed out: public pages (artists, albums, playlists) without account headers.
@@ -348,7 +349,7 @@ impl YouTubeMusic {
     }
 
     pub fn anonymous_with_api(api: &str) -> Self {
-        Self { api: api.into(), cookie: String::new(), sapisid: None, authuser: 0, page_id: None, account: None, http: crate::http() }
+        Self { api: api.into(), cookie: String::new(), sapisid: None, authuser: 0, page_id: None, account: None, http: crate::http(), refusals: crate::google::refusals(api) }
     }
 
     /// Same session, acting as `account`.
@@ -385,20 +386,10 @@ impl YouTubeMusic {
         if let Some(p) = &self.page_id {
             req = req.header("x-goog-pageid", p);
         }
-        let mut res = req.try_clone().context("request not retryable")?.send().await?;
-        // Unofficial backend: brief 5xx blips happen. One retry.
-        if res.status().is_server_error() {
-            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
-            res = req.send().await?;
+        match crate::google::ask(&self.refusals, &format!("YouTube Music {endpoint}"), req).await {
+            Err(e) if e.to_string().contains("→ 401") => bail!("{SIGNED_OUT} ({endpoint} → 401 Unauthorized): sign in again in Settings › Accounts"),
+            answer => Ok(answer?.json().await?),
         }
-        let status = res.status();
-        if status == reqwest::StatusCode::UNAUTHORIZED {
-            bail!("{SIGNED_OUT} ({endpoint} → {status}): sign in again in Settings › Accounts");
-        }
-        if !status.is_success() {
-            bail!("YouTube Music {endpoint} → {status} {}", res.text().await.unwrap_or_default().chars().take(300).collect::<String>());
-        }
-        Ok(res.json().await?)
     }
 
     /// Google accounts and channels signed in to this session.
@@ -427,9 +418,12 @@ impl YouTubeMusic {
     }
 
     /// Other uploads of a song whose video won't play, at most 5 video ids, the official song first. Never one of
-    /// `exclude`. Empty: nothing else plays it (a failed search too).
-    pub async fn other_uploads(&self, song: &Track, exclude: &[String]) -> Vec<String> {
-        let songs = self.search_songs(&format!("{} {}", song.artist, song.title)).await.unwrap_or_default();
+    /// `exclude`. Empty: nothing else plays it (a failed search too). An error: Google refused the search.
+    pub async fn other_uploads(&self, song: &Track, exclude: &[String]) -> Result<Vec<String>> {
+        let songs = match self.search_songs(&format!("{} {}", song.artist, song.title)).await {
+            Err(e) if crate::refused(&e.to_string()) => return Err(e),
+            found => found.unwrap_or_default(),
+        };
         let videos = self.search_videos(&song.title).await.unwrap_or_default();
         let mut uploads: Vec<String> = Vec::new();
         for found in songs.iter().chain(&videos) {
@@ -439,7 +433,7 @@ impl YouTubeMusic {
             }
         }
         uploads.truncate(5);
-        uploads
+        Ok(uploads)
     }
 
     /// Playlist page + continuations: the playlist shelf of the first page (no suggestions), then each continuation.
@@ -986,8 +980,23 @@ mod tests {
             s.mock("POST", "/search").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "params": params }))).with_body(page.to_string()).create_async().await;
         }
         let song = Track { title: "Paper Lanterns".into(), artist: "Glass Harbour".into(), duration_ms: Some(201_000), ..Default::default() };
-        let uploads = YouTubeMusic::anonymous_with_api(&s.url()).other_uploads(&song, &["blocked".into()]).await;
+        let uploads = YouTubeMusic::anonymous_with_api(&s.url()).other_uploads(&song, &["blocked".into()]).await.unwrap();
         assert_eq!(uploads, ["official", "reupload"]);
+    }
+
+    #[tokio::test]
+    async fn after_a_refusal_nothing_more_is_asked() {
+        let mut s = Server::new_async().await;
+        let search = s.mock("POST", "/search").match_query(Matcher::Any).with_status(429).with_body("Sorry").expect(1).create_async().await;
+        let edits = s.mock("POST", "/browse/edit_playlist").match_query(Matcher::Any).expect(0).create_async().await;
+        let yt = YouTubeMusic::with_api(&s.url(), COOKIE).unwrap();
+        let song = Track { title: "Paper Lanterns".into(), artist: "Glass Harbour".into(), ..Default::default() };
+        assert!(yt.other_uploads(&song, &[]).await.is_err());
+        // The next line of a pasted list, then a change to a playlist: no request, the same refusal said.
+        assert!(crate::refused(&yt.search_songs("Tidewater").await.unwrap_err().to_string()));
+        assert!(crate::refused(&yt.add_videos("PL", &["a".into()]).await.unwrap_err().to_string()));
+        search.assert_async().await;
+        edits.assert_async().await;
     }
 
     #[tokio::test]

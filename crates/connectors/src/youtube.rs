@@ -1,6 +1,7 @@
 //! Keyless YouTube helpers: video links, oEmbed metadata, artist/title from video titles.
 //! Account features (library, search, export) live in `ytmusic` (Google sign-in).
 
+use crate::google::{ask, refusals};
 use anyhow::Result;
 use music_core::matching::{only_tags, read_credit};
 use music_core::model::{Source, Track};
@@ -58,7 +59,7 @@ pub async fn track_from_link(link: &str, oembed: &str, known: impl Fn(&str) -> b
     let id = video_id(link).ok_or_else(|| anyhow::anyhow!("YouTube link not recognized"))?;
     let watch = format!("https://www.youtube.com/watch?v={id}");
     let url = Url::parse_with_params(oembed, &[("url", watch.as_str()), ("format", "json")])?;
-    let o: OEmbed = crate::http().get(url).send().await?.error_for_status()?.json().await?;
+    let o: OEmbed = ask(&refusals(oembed), "YouTube link", crate::http().get(url)).await?.json().await?;
     let (artist, title) = parse_video(&o.title, &o.author_name);
     let mut track = Track { title, artist, art: Some(music_core::model::youtube_art(&id)), ids: BTreeMap::from([(Source::Youtube, id)]), ..Default::default() };
     turn_round(&mut track, &o.title, &o.author_name, known);
@@ -66,11 +67,15 @@ pub async fn track_from_link(link: &str, oembed: &str, known: impl Fn(&str) -> b
 }
 
 /// May this video play in an embed? oEmbed answers 401 when its owner turned embedding off (or it's private): false.
-/// Anything else (fine, removed, network trouble) = true: the embed itself says the rest.
+/// Any other answer about the video (fine, removed) = true: the embed itself says the rest. An error: not known.
 pub async fn embeddable(id: &str, oembed: &str) -> Result<bool> {
     let watch = format!("https://www.youtube.com/watch?v={id}");
     let url = Url::parse_with_params(oembed, &[("url", watch.as_str()), ("format", "json")])?;
-    Ok(crate::http().get(url).send().await?.status() != reqwest::StatusCode::UNAUTHORIZED)
+    match ask(&refusals(oembed), "YouTube link", crate::http().get(url)).await {
+        Err(e) if e.to_string().contains("→ 401") => Ok(false),
+        Err(e) if e.to_string().contains("→ 4") && !crate::refused(&e.to_string()) => Ok(true),
+        answer => answer.map(|_| true),
+    }
 }
 
 #[cfg(test)]

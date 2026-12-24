@@ -160,7 +160,8 @@ one. Google sets the speed of those unofficial searches: the library is asked fi
 search, `music_core::searchpace` paces the rest, and a song truly missing goes in `not_found` instead of being searched
 at every import. A song still waiting plays all the same: the player asks for it (`links::find_now`), the running
 import searches it next at the same pace (else one search at the rooms' pace), and the song after the one playing is
-asked 5 s in. Not found: skipped. Details: [playback.md](playback.md).
+asked 5 s in. Not found: skipped. Every request to YouTube, from any feature, goes through `google::ask` in the
+connectors: once Google refuses one, none is sent for 5 minutes (longer if it refuses again). Details: [playback.md](playback.md).
 
 ## Updates
 

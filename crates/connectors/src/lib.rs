@@ -11,6 +11,7 @@ pub mod files;
 pub mod filesnet;
 pub mod filesxfer;
 pub mod freespace;
+mod google;
 pub mod discord;
 pub mod discord_file;
 pub mod discord_login;
