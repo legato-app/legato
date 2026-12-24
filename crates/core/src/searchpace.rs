@@ -88,6 +88,12 @@ impl Pace {
         self.wait = (self.wait * 2).min(GIVE_UP);
     }
 
+    /// Refused in an earlier run of the app: what was `left` of its wait goes on. A clock set back since: bounded.
+    pub fn go_on(&mut self, now: Instant, left: Duration) {
+        self.refused(now);
+        self.resume = Some(now + left.min(GIVE_UP));
+    }
+
     pub fn gave_up(&self, now: Instant) -> bool {
         self.since.is_some_and(|at| now.duration_since(at) >= GIVE_UP)
     }
@@ -467,6 +473,18 @@ mod tests {
         pace.refused(later);
         assert!(!pace.gave_up(later + GIVE_UP - SECOND));
         assert!(pace.ready(later + FIRST_WAIT), "back to the first wait");
+    }
+
+    #[test]
+    fn a_wait_goes_on_after_a_restart_and_the_next_one_is_longer() {
+        let (mut pace, now) = (Pace::default(), Instant::now());
+        pace.go_on(now, 90 * SECOND);
+        assert_eq!(pace.wait_left(now), 90 * SECOND);
+        pace.refused(now + 90 * SECOND);
+        assert_eq!(pace.wait_left(now + 90 * SECOND), FIRST_WAIT * 2);
+        let mut clock_set_back = Pace::default();
+        clock_set_back.go_on(now, Duration::from_secs(86_400));
+        assert_eq!(clock_set_back.wait_left(now), GIVE_UP);
     }
 
     #[test]

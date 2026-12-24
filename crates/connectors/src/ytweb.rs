@@ -158,7 +158,7 @@ impl YouTubeWeb {
 pub async fn suggestions(base: &str, query: &str, hl: &str, gl: &str) -> Result<Vec<String>> {
     let params = [("client", "firefox"), ("ds", "yt"), ("ie", "utf-8"), ("oe", "utf-8"), ("hl", hl), ("gl", gl), ("q", query)];
     let url = url::Url::parse_with_params(base, &params)?;
-    let res = crate::google::ask(&crate::google::refusals(base), "YouTube suggestions", crate::http().get(url).header("user-agent", UA)).await?;
+    let res = crate::google::ask_aside(&crate::google::refusals(base), "YouTube suggestions", crate::http().get(url).header("user-agent", UA)).await?;
     Ok(parse_suggestions(&res.json().await?))
 }
 

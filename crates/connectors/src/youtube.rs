@@ -1,7 +1,7 @@
 //! Keyless YouTube helpers: video links, oEmbed metadata, artist/title from video titles.
 //! Account features (library, search, export) live in `ytmusic` (Google sign-in).
 
-use crate::google::{ask, refusals};
+use crate::google::{ask_aside, refusals};
 use anyhow::Result;
 use music_core::matching::{only_tags, read_credit};
 use music_core::model::{Source, Track};
@@ -70,7 +70,7 @@ pub async fn track_from_link(link: &str, oembed: &str, known: impl Fn(&str) -> b
     let id = video_id(link).ok_or_else(|| anyhow::anyhow!("YouTube link not recognized"))?;
     let watch = format!("https://www.youtube.com/watch?v={id}");
     let url = Url::parse_with_params(oembed, &[("url", watch.as_str()), ("format", "json")])?;
-    let o: OEmbed = ask(&refusals(oembed), "YouTube link", crate::http().get(url)).await?.json().await?;
+    let o: OEmbed = ask_aside(&refusals(oembed), "YouTube link", crate::http().get(url)).await?.json().await?;
     let (artist, title) = parse_video(&o.title, &o.author_name);
     let mut track = Track { title, artist, art: Some(music_core::model::youtube_art(&id)), ids: BTreeMap::from([(Source::Youtube, id)]), ..Default::default() };
     turn_round(&mut track, &o.title, &o.author_name, known);
@@ -82,7 +82,7 @@ pub async fn track_from_link(link: &str, oembed: &str, known: impl Fn(&str) -> b
 pub async fn embeddable(id: &str, oembed: &str) -> Result<bool> {
     let watch = format!("https://www.youtube.com/watch?v={id}");
     let url = Url::parse_with_params(oembed, &[("url", watch.as_str()), ("format", "json")])?;
-    match ask(&refusals(oembed), "YouTube link", crate::http().get(url)).await {
+    match ask_aside(&refusals(oembed), "YouTube link", crate::http().get(url)).await {
         Err(e) if e.to_string().contains("→ 401") => Ok(false),
         Err(e) if e.to_string().contains("→ 4") && !crate::refused(&e.to_string()) => Ok(true),
         answer => answer.map(|_| true),
