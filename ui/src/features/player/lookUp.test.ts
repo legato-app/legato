@@ -3,6 +3,7 @@ import { useStore } from '../../app/store'
 import { api, type LibraryTrack } from '../../shared/api'
 import { NO_FADE } from './fade'
 import { followMergedSongs } from './mergedSongs'
+import { shufflePlay } from './shufflePlay'
 import { bindFrame, onQueueEnd, usePlayer } from './store'
 
 vi.mock('@tauri-apps/api/core', () => ({ convertFileSrc: (p: string) => p, invoke: vi.fn(async () => undefined) }))
@@ -252,4 +253,11 @@ it('a file that plays is still followed while a song is looked up, another file 
   p().onLocal({ ...status, positionMs: 30_000 })
   expect(p().positionMs).toBe(30_000)
   expect(vi.mocked(api.player).mock.calls[0][0]).toEqual({ type: 'truncate' })
+})
+
+it('Shuffle play starts on a song that can play', () => {
+  useStore.setState({ notFound: [102] })
+  vi.spyOn(Math, 'random').mockReturnValue(0.99)
+  shufflePlay([song(101), song(102, {})])
+  expect(p()).toMatchObject({ playing: true, shuffle: true, now: { trackId: 101 } })
 })
