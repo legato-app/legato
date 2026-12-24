@@ -135,7 +135,7 @@ impl RadioBrowser {
 /// into the audio), http or https only. The caller bounds the wait for the answer; the body then runs on, endless.
 pub async fn open(stream: &str) -> Result<crate::servers::Streamed> {
     let url = url::Url::parse(stream).ok().filter(|u| matches!(u.scheme(), "http" | "https")).ok_or_else(|| anyhow::anyhow!("This radio station's address isn't right"))?;
-    let res = crate::http().get(url).header(reqwest::header::USER_AGENT, AGENT).send().await.map_err(|_| anyhow::anyhow!("This radio station doesn't answer"))?;
+    let res = crate::streams().get(url).header(reqwest::header::USER_AGENT, AGENT).send().await.map_err(|_| anyhow::anyhow!("This radio station doesn't answer"))?;
     Ok(crate::servers::Streamed::of(res))
 }
 
