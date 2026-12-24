@@ -28,10 +28,10 @@ import { ytPost, type YtUpdate } from './youtube'
 import { tr } from '../../shared/i18n/i18n'
 import { offline } from '../../shared/online'
 import { note, report } from '../../shared/diag'
-import { phoneApp } from '../../shared/platform'
+import { linuxApp, phoneApp } from '../../shared/platform'
 import type { PickWhy } from './pickWhy'
 import { usePickWhy } from './pickWhyStore'
-import { readStored, writeStored } from '../../shared/stored'
+import { readStored, removeStored, writeStored } from '../../shared/stored'
 
 /** via youtube = embed plays it, else Rust engine (local file, or Apple preview held in memory). */
 export interface NowPlaying {
@@ -382,7 +382,10 @@ function ramp(gain: (t: number) => number, ms: number, done?: () => void) {
 
 // Videos the embed refuses (they play from their watch page; kept between launches, newest 500), videos that can't
 // play at all here, and the other uploads still to try for the current track.
-const BLOCKED = 'embedBlocked'
+// Linux: the list kept before Dec 2026 mixed stalls with refusals, ids only, so it is dropped once: a video really refused
+// is found out again at its next play (the embed check, the player's error code).
+const BLOCKED = linuxApp ? 'embedRefused' : 'embedBlocked'
+if (linuxApp) removeStored('embedBlocked')
 const blocked = new Set(readStored<unknown[]>(BLOCKED, [], Array.isArray).filter((x): x is string => typeof x === 'string' && x.length === 11))
 function block(video: string) {
   blocked.delete(video)
@@ -610,8 +613,9 @@ function watchForStuck(playId: number, wait = 6_000) {
       // Google limits this network: the video isn't to blame, and its watch page is Google's too.
       if (refusedPlay === playId) return tooMany()
       // A phone has no watch page to try it in, and its stalls (an app sent to the background as the video loads) look
-      // like this: blocked there, the song was skipped for good (Dec 2026 log). Another upload this time only.
-      if (!phoneApp) block(id)
+      // like this: blocked there, the song was skipped for good (Dec 2026 log). Another upload this time only. The same on
+      // Linux: WebKitGTK leaves some videos unstarted that the embed plays elsewhere (why: not known yet).
+      if (!phoneApp && !linuxApp) block(id)
       return playOnWatchPage(id, 0, `stuck after a reload, ${ytState === undefined ? 'no state' : `state ${ytState}`}`)
     }
     void tryOtherUpload(id, tr('This video can’t play in apps'), 'the watch page never started')
