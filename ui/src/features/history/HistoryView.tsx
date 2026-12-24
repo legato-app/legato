@@ -3,7 +3,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
-import { api, type LibraryTrack, type Play } from '../../shared/api'
+import { api, type LibraryTrack } from '../../shared/api'
 import { trackArt } from '../../shared/art'
 import { artistName } from '../../shared/artistName'
 import { tr, trn, dateLocale } from '../../shared/i18n/i18n'
@@ -23,7 +23,7 @@ import { FromLine } from '../player/FromTag'
 import { PlayingMark } from '../player/PlayingMark'
 import { usePlayer } from '../player/store'
 import { historyRows, type HistoryRow } from './days'
-import { latestOnly, withNewest } from './loading'
+import { answered, latestOnly, type Loaded, wantsOlder } from './loading'
 import { ResetHistory } from './ResetHistory'
 
 /** Plays asked for at a time. */
@@ -41,10 +41,8 @@ export function HistoryView() {
   const single = useSettings((s) => s.settings.clickToPlay === 'single') || phone
   // Rows are laid out in px: they grow with a text made larger from outside, as the song lists' do.
   const zoom = useTextZoom(TEXT_SCALES[useSettings((s) => s.settings.textSize)])
-  const [plays, setPlays] = useState<Play[] | null>(null)
-  // The newest page couldn't be read: said in the page's place while it has nothing to show.
-  const [failed, setFailed] = useState(false)
-  const [more, setMore] = useState(true)
+  const [loaded, setLoaded] = useState<Loaded>({ plays: null, more: true, failed: null })
+  const { plays, more, failed } = loaded
   const [ask] = useState(latestOnly)
   const paging = useRef(false)
   // Counts answers: a page dropped for a later request is asked for again if the end still shows.
@@ -56,26 +54,17 @@ export function HistoryView() {
       if (before !== null && paging.current) return
       if (before !== null) paging.current = true
       const wanted = ask()
+      const asked = before === null ? 'newest' : 'older'
       api
         .historyPage(before, PAGE)
         .then(
           (page) => {
-            if (!wanted()) return
-            setFailed(false)
-            const full = page.length >= PAGE
-            if (before !== null) {
-              setMore(full)
-              setPlays((shown) => [...(shown ?? []), ...page])
-            } else {
-              setMore((was) => full && was)
-              setPlays((shown) => withNewest(shown ?? [], page, PAGE))
-            }
+            if (wanted()) setLoaded((was) => answered(was, asked, page, PAGE))
           },
           (e: unknown) => {
             if (!wanted()) return
             waitFailed('history')
-            if (before === null) setFailed(true)
-            else setMore(false)
+            setLoaded((was) => answered(was, asked, null, PAGE))
             useStore.setState({ error: String(e) })
           },
         )
@@ -107,7 +96,7 @@ export function HistoryView() {
   const virtual = useVirtualizer({ count: rows.length, getScrollElement: () => scroller.current, estimateSize: (i) => Math.round(zoom * (rows[i].kind === 'day' ? DAY_HEIGHT : PLAY_HEIGHT)), getItemKey: (i) => keyOf(rows[i]), overscan: 10 })
   useEffect(() => virtual.measure(), [zoom, virtual])
   const visible = virtual.getVirtualItems()
-  const atEnd = !!plays?.length && more && (visible.at(-1)?.index ?? 0) >= rows.length - 1
+  const atEnd = wantsOlder(loaded) && (visible.at(-1)?.index ?? 0) >= rows.length - 1
   const oldest = plays?.at(-1)?.startedAt ?? null
   useEffect(() => {
     if (atEnd) load(oldest)
@@ -127,11 +116,12 @@ export function HistoryView() {
       onContextMenu={onMenu(() => navMenu({ name: 'history' }))}
     />
   )
-  if (!plays)
+  // Nothing to show, and not because nothing was played (a first page of songs since removed counts too).
+  if (!plays || (!rows.length && failed === 'older'))
     return (
       <>
         {header}
-        {failed ? <LoadFailed onRetry={() => (setFailed(false), load(null))} /> : <LoadingMark kind="history" />}
+        {failed ? <LoadFailed onRetry={() => (setLoaded((was) => ({ ...was, failed: null })), load(null))} /> : <LoadingMark kind="history" />}
       </>
     )
   return (
