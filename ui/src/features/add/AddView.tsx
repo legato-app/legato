@@ -141,7 +141,7 @@ function ImportList() {
   return (
     <Card icon={ListPlus} title={tr('Import a list of songs')}>
       <span className="mt-auto flex flex-wrap gap-2">
-        <Button disabled={busy} onClick={() => setShown(true)}>
+        <Button variant="ghost" disabled={busy} onClick={() => setShown(true)}>
           {busy ? tr('Importing…') : tr('Paste a list')}
         </Button>
         <Button variant="ghost" disabled={busy} onClick={() => void openFile()}>
@@ -177,7 +177,7 @@ export function FromPc({ onLeave }: { onLeave?: () => void }) {
   const go = useStore((s) => s.go)
   return (
     <Card icon={Desktop} title={tr('From your PC')} sub={tr('Sign in to YouTube Music, Spotify or Apple Music in Legato on your PC: your playlists come to this phone when your devices sync.')}>
-      <Button onClick={() => (onLeave?.(), go({ name: 'settings', section: 'sync' }))} className="mt-auto self-start">
+      <Button variant="ghost" onClick={() => (onLeave?.(), go({ name: 'settings', section: 'sync' }))} className="mt-auto self-start">
         <Plus size={14} /> {tr('Add a device')}
       </Button>
     </Card>
@@ -200,7 +200,7 @@ export function AddFolder() {
         </p>
       )}
       <FoundFolders watched={folders} busy={busy} onAdd={(added) => void watch(added)} />
-      <Button disabled={busy} onClick={() => void add()} className="mt-auto self-start">
+      <Button variant="ghost" disabled={busy} onClick={() => void add()} className="mt-auto self-start">
         {busy ? tr('Scanning…') : tr('Add folder')}
       </Button>
     </Card>
