@@ -7,7 +7,7 @@
 use crate::spotify_web::{SpotifyLibraryImport, SpotifyProgress, SpotifySong};
 use crate::versions::REFUSED;
 use crate::ytm_browse::LISTS_QUIET;
-use crate::{AppState, CmdResult, err, hosts, library_rows, youtube_version};
+use crate::{AppState, CmdResult, err, hosts, library_rows, with_ytm, youtube_version};
 use music_connectors::{deezer, itunes, linklist::LinkList, song_page, soundcloud, spotify_embed, youtube, ytmusic::quietly};
 use music_core::library::PlaylistEdit;
 use music_core::matching::{merge_tracks, same_track};
@@ -51,11 +51,12 @@ async fn read(url: &str) -> anyhow::Result<LinkList> {
     }
 }
 
-/// A pasted YouTube playlist link: read with your session if there is one (your private lists), as a visitor otherwise
-/// or once it has gone stale. Quiet after a refusal, like every list.
+/// A pasted YouTube playlist link: read with your session if there is one (your private lists), refreshed once when it
+/// has gone stale, as a visitor otherwise or if it doesn't come back. Quiet after a refusal, like every list.
 async fn read_youtube(state: &AppState, id: &str) -> anyhow::Result<LinkList> {
     let read = async {
-        match state.ytm_or_public().playlist(id).await {
+        let asked = with_ytm(state, |accounts| async move { accounts.into_iter().next().unwrap_or_else(crate::public_ytm).playlist(id).await });
+        match asked.await {
             Err(e) if crate::signed_out(&e) => crate::public_ytm().playlist(id).await,
             read => read,
         }
