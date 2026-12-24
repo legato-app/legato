@@ -182,6 +182,8 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 
 ## Sync, devices and sharing
 
+- [ ] `M` **Paired devices found in seconds, in the background too** (the owner, 2026-12-25): listening starts 20 s after
+  launch, a device not heard is tried again after 10 minutes, and nothing reacts to a new network or a PC waking up.
 - [ ] `S` **bug, "Send to a device" never shows for a device that is here.** `trustedDevices`
   (`features/filesend/transferText.ts:6`) keeps `!row.here`, and `here` means "on this network now": the entry shows
   only for a paired device that is away, and its test locks that in. Keep `trusted && !refused`, with `here` if the
