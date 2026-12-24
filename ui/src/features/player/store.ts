@@ -962,6 +962,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (!now) return
     // Stopped on a server that didn't answer: the engine holds nothing, so Play asks the server again.
     if (!playing && stalledOn === get().playId && now.via === 'server') return void get().playAt(get().index, 'server', { from: get().positionMs })
+    // Timed from this press, not from when it was loaded paused (a song restored at launch).
+    if (!playing) soundFrom = null
     set({ hold: false })
     const pause = () => {
       if (now.via === 'youtube') yt(playing ? 'pauseVideo' : 'playVideo')
