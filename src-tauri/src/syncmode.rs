@@ -10,6 +10,7 @@ use music_core::syncmode::{self as sm, Accounts, Key, Manifest, Merged, Secrets,
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::hash::{Hash, Hasher};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -383,7 +384,11 @@ fn folder_round(app: &AppHandle) -> anyhow::Result<Merged> {
     if written.is_none_or(|(_, last)| last != h) {
         let name = sm::device_file(&c.device).expect("checked id");
         let tmp = dir.join(format!("{name}.tmp"));
-        std::fs::write(&tmp, sm::encode(&mine, key.as_ref())?)?;
+        let mut file = std::fs::File::create(&tmp)?;
+        file.write_all(&sm::encode(&mine, key.as_ref())?)?;
+        // On the disk before the rename: a power cut then leaves the last file, not an empty one.
+        file.sync_all()?;
+        drop(file);
         std::fs::rename(&tmp, dir.join(name))?;
     }
     sync.inner.lock().unwrap().written = Some((mark, h));
