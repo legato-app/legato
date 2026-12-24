@@ -8,7 +8,7 @@ import { endListen, onListenEnd, progress, session, SKIP_MS, startListen } from 
 import { albumGoesOn, demoGain, demoLength, fadeGain, NO_FADE, overlapDue, PICK_IN_S, type Fade } from './fade'
 import { sweetFade } from './sweet'
 import { endsOf } from './sweetData'
-import { insertAt, keepQueued, moveAfter, moveInOrder, nextIndex, playOrder, queued, tooLong, type Repeat } from './queue'
+import { fitsList, insertAt, keepQueued, moveAfter, moveInOrder, nextIndex, playOrder, queued, tooLong, type Repeat } from './queue'
 import { moveToSlot } from '../../shared/order'
 import { offered } from '../../shared/liteCuts'
 import { keepParts, partIn, partOf, partRows } from './videoParts'
@@ -177,7 +177,9 @@ let queueEnd: (() => Promise<boolean>) | null = null
 export const onQueueEnd = (fn: () => Promise<boolean>) => void (queueEnd = fn)
 /** Called after the user turned Shuffle on or off, with the play order from before (shuffleRedraw.ts). */
 let shuffleToggled: ((before: { order: number[]; index: number }) => void) | null = null
-export const onShuffleToggle = (fn: (before: { order: number[]; index: number }) => void) => void (shuffleToggled = fn)
+/** The songs a redraw took out of the play order for its own: not removed by the user, they come back with Shuffle off. */
+let setAside: () => readonly number[] = () => []
+export const onShuffleToggle = (fn: (before: { order: number[]; index: number }) => void, aside: () => readonly number[]) => void ([shuffleToggled, setAside] = [fn, aside])
 /** A run-out's ask in flight; the step right after its answer (that one never asks again). */
 let asking = false
 let again = false
@@ -844,7 +846,10 @@ export const usePlayer = create<PlayerState>((set, get) => ({
 
   toggleShuffle() {
     const { shuffle, list, index, order, added } = get()
-    set({ shuffle: !shuffle, order: keepQueued(shuffleOrder(get(), list, index, !shuffle), order, index, added) })
+    // Songs removed from Up next stay out.
+    const inQueue = new Set([...order, ...setAside()])
+    const redone = shuffleOrder(get(), list, index, !shuffle).filter((i) => inQueue.has(i))
+    set({ shuffle: !shuffle, order: keepQueued(redone, order, index, added) })
     shuffleToggled?.({ order, index })
   },
 
@@ -854,7 +859,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   resume({ list, index, order, added = [], shuffle, repeat, positionMs, via, paused = false, from, fromKind, fromId }) {
-    const valid = order.length === list.length && order.includes(index)
+    const valid = fitsList(order, index, list.length)
     // Queued songs come back with their order (session.ts); a rebuilt order makes them part of the list again.
     set({ list, shuffle, repeat, order: valid ? order : shuffleOrder(get(), list, index, shuffle), added: valid ? added : [], from, fromKind, fromId })
     void get().playAt(index, via, { from: positionMs, hold: paused })

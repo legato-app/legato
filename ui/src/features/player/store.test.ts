@@ -331,12 +331,37 @@ describe('resume', () => {
     expect(usePlayer.getState().added).toEqual([])
   })
 
+  it('keeps the songs removed from Up next out, and rebuilds an order that does not fit its list', () => {
+    const list = [song(7), song(8), song(9), song(10)]
+    const back = (order: number[], index = 0) => {
+      usePlayer.getState().resume({ list, index, order, added: [3], shuffle: false, repeat: 'off', positionMs: 0, paused: true })
+      return usePlayer.getState()
+    }
+    // Two songs removed, one the user had queued: as saved, whichever version saved it.
+    expect(back([0, 3])).toMatchObject({ order: [0, 3], added: [3] })
+    // Everything after the current one cleared.
+    expect(back([0, 1], 1).order).toEqual([0, 1])
+    for (const junk of [[], [0, 4], [0, 1, 1], [1, 2]]) expect(back(junk)).toMatchObject({ order: [0, 1, 2, 3], added: [] })
+  })
+
   it('brings back its "From …"; a resume that names none (a room, a blind test) leaves no old one', () => {
     const list = [song(7), song(8)]
     usePlayer.getState().resume({ list, index: 0, order: [0, 1], shuffle: false, repeat: 'off', positionMs: 0, paused: true, from: 'Road trip', fromKind: 'playlist', fromId: 3 })
     expect(usePlayer.getState()).toMatchObject({ from: 'Road trip', fromKind: 'playlist', fromId: 3 })
     usePlayer.getState().resume({ list, index: 0, order: [0, 1], shuffle: false, repeat: 'off', positionMs: 0, paused: true })
     expect(usePlayer.getState().from).toBeUndefined()
+  })
+})
+
+describe('Shuffle on, then off', () => {
+  it('leaves the songs removed from Up next out both times', () => {
+    usePlayer.setState({ shuffle: false, repeat: 'off' })
+    usePlayer.getState().playTracks([song(1), song(2), song(3), song(4)], 0)
+    usePlayer.getState().dequeue(1)
+    usePlayer.getState().toggleShuffle()
+    expect([...usePlayer.getState().order].sort()).toEqual([0, 2, 3])
+    usePlayer.getState().toggleShuffle()
+    expect(usePlayer.getState().order).toEqual([0, 2, 3])
   })
 })
 

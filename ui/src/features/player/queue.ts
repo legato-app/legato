@@ -13,6 +13,9 @@ export function playOrder(n: number, current: number, shuffle: boolean, rand = M
   return current >= 0 && current < n ? [current, ...rest] : rest
 }
 
+/** A saved play order that still holds: the current song, each song once, all in a list of `length`. Shorter: songs were removed. */
+export const fitsList = (order: readonly number[], index: number, length: number) => order.includes(index) && new Set(order).size === order.length && order.every((i) => i >= 0 && i < length)
+
 /**
  * Order with `added` list indexes after the current track (play next), or after the songs the user already queued
  * there (`mine`: they play before the rest of the list, what listeners ask, docs/design.md). No `mine` (similar songs
