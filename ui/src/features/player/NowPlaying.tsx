@@ -378,7 +378,7 @@ export function NowPlaying() {
     </PageBoundary>
   ) : panel === 'lyrics' ? (
     // No card here: the lines on the backdrop, as the title is (the owner's ask 2026-11-07: a box read as a menu).
-    <LyricsPanel className="py-1" onHide={() => update({ lyrics: false })} onUpNext={() => update({ lyrics: false, upNext: true })} />
+    <LyricsPanel className="py-1" onHide={() => update({ lyrics: false })} />
   ) : panel === 'upNext' ? (
     <UpNext bare onHide={() => update({ upNext: false })} />
   ) : (

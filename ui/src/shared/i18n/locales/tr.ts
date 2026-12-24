@@ -197,7 +197,6 @@ const tr: Record<string, string> = {
   'Hide up next': 'Sıradakini gizle',
   'Nothing after this track.': 'Bu şarkıdan sonra bir şey yok.',
   // Lyrics
-  'Show Up next instead': 'Bunun yerine sıradakini göster',
   'Looking for lyrics…': 'Şarkı sözleri aranıyor…',
   'Lyrics can’t be loaded right now.': 'Şarkı sözleri şu anda yüklenemiyor.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'Bu şarkı için söz bulunamadı (LRCLIB ve YouTube Music’te arandı).',

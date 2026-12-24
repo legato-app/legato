@@ -178,7 +178,6 @@ const he: Record<string, string> = {
   'Clear what’s next': 'ניקוי מה שבא אחר כך',
   'Hide up next': 'הסתרת ״הבא בתור״',
   'Nothing after this track.': 'אין שום דבר אחרי הרצועה הזו.',
-  'Show Up next instead': 'הצגת ״הבא בתור״ במקום',
   'Looking for lyrics…': 'מחפש מילים…',
   'Lyrics can’t be loaded right now.': 'לא ניתן לטעון את המילים כרגע.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'לא נמצאו מילים לשיר הזה (חיפשנו ב-LRCLIB וב-YouTube Music).',

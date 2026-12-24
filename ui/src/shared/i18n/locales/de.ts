@@ -197,7 +197,6 @@ const de: Record<string, string> = {
   'Hide up next': 'Warteschlange ausblenden',
   'Nothing after this track.': 'Nach diesem Titel kommt nichts mehr.',
   // Lyrics
-  'Show Up next instead': 'Stattdessen „Als Nächstes“ anzeigen',
   'Looking for lyrics…': 'Songtext wird gesucht …',
   'Lyrics can’t be loaded right now.': 'Der Songtext kann gerade nicht geladen werden.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'Kein Songtext für diesen Song gefunden (LRCLIB und YouTube Music durchsucht).',

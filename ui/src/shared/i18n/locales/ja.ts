@@ -197,7 +197,6 @@ const ja: Record<string, string> = {
   'Hide up next': '次に再生を隠す',
   'Nothing after this track.': 'この曲の後には何もありません。',
   // Lyrics
-  'Show Up next instead': '代わりに次に再生を表示',
   'Looking for lyrics…': '歌詞を検索中…',
   'Lyrics can’t be loaded right now.': '現在、歌詞を読み込めません。',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'この曲の歌詞は見つかりませんでした（LRCLIBとYouTube Musicを検索しました）。',

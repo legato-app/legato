@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, CaretLeft, CaretRight, MicrophoneStage, MusicNotesSimple, PencilSimple, Queue, Timer } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, CaretLeft, CaretRight, DotsThreeVertical, MicrophoneStage, MusicNotesSimple, PencilSimple } from '@phosphor-icons/react'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { waitFailed } from '../../shared/loadTimes'
 import { CaretRight as HideCaret } from '../../shared/ui/directional'
@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
 import { api, type Lyrics } from '../../shared/api'
-import { openMenuAt } from '../../shared/ui/ContextMenu'
+import { openMenu, openMenuAt, type MenuEntry } from '../../shared/ui/ContextMenu'
 import { Button } from '../../shared/ui/Button'
 import { RoundButton } from '../../shared/ui/controls'
 import { Dialog } from '../../shared/ui/Dialog'
@@ -259,9 +259,9 @@ function LyricsEditor({ text: first, onSave, onClose }: { text: string; onSave: 
 /**
  * Now Playing › Lyrics, beside the cover. LRCLIB first (synced when it can be, stretched for slowed /
  * sped up versions), YouTube Music's own when signed in (src-tauri lyrics), cached on disk. heading = what heads the
- * panel instead of "Lyrics" (the main window's tabs, which also reach Up next).
+ * panel instead of "Lyrics" (the main window's tabs).
  */
-export function LyricsPanel({ onHide, onUpNext, className = CARD, heading }: { onHide: () => void; onUpNext: () => void; className?: string; heading?: ReactNode }) {
+export function LyricsPanel({ onHide, className = CARD, heading }: { onHide: () => void; className?: string; heading?: ReactNode }) {
   const now = usePlayer((s) => s.now)
   const signedIn = useStore((s) => s.status.youtube.connected)
   const { mine, key, durationMs, ask, retry } = useNowLyrics()
@@ -336,50 +336,27 @@ export function LyricsPanel({ onHide, onUpNext, className = CARD, heading }: { o
   }
 
   const l = mine?.lyrics
+  // One More beside the panel's name, as Up next has.
+  const more: MenuEntry[] = [
+    fileId !== null && l && { label: tr('Edit lyrics'), icon: <PencilSimple size={16} />, onSelect: () => setEditing({ id: fileId, song, text: shown(l) }) },
+    fileId !== null && l && !l.lines.length && !!l.plain && { label: tr('Time them by tapping along'), checked: !!timing, onSelect: () => setTiming(timing ? null : { id: fileId, song }) },
+    !!l?.lines.length && song && {
+      label: tr('Fix the timing'),
+      checked: tuning,
+      onSelect: () => {
+        taps.current = []
+        setTuning(!tuning)
+      },
+    },
+    offered('karaoke') && { label: tr('Karaoke'), icon: <MicrophoneStage size={16} />, onSelect: toggleKaraoke },
+  ]
   return (
     <aside data-waits="" aria-label={tr('Lyrics')} className={`flex min-h-0 flex-col gap-2 ${className}`}>
-      <div className="flex items-center gap-2 px-1">
+      <div className="flex items-center gap-1 px-1">
         <span className="flex min-w-0 flex-1 items-center text-[0.8125rem] font-semibold">{heading ?? tr('Lyrics')}</span>
-        {fileId !== null && l && (
-          <RoundButton label={tr('Edit lyrics')} kind="plain" size="sm" onClick={() => setEditing({ id: fileId, song, text: shown(l) })}>
-            <PencilSimple size={14} />
-          </RoundButton>
-        )}
-        {fileId !== null && l && !l.lines.length && !!l.plain && (
-          <RoundButton
-            label={tr('Time them by tapping along')}
-            kind="plain"
-            size="sm"
-            aria-pressed={!!timing}
-            className={timing ? 'bg-ink! text-bg!' : ''}
-            onClick={() => setTiming(timing ? null : { id: fileId, song })}
-          >
-            <Timer size={14} />
-          </RoundButton>
-        )}
-        {!!l?.lines.length && song && (
-          <RoundButton
-            label={tr('Fix the timing')}
-            kind="plain"
-            size="sm"
-            aria-pressed={tuning}
-            className={tuning ? 'bg-ink! text-bg!' : ''}
-            onClick={() => {
-              taps.current = []
-              setTuning(!tuning)
-            }}
-          >
-            <Timer size={14} />
-          </RoundButton>
-        )}
-        {offered('karaoke') && (
-          <RoundButton label={tr('Karaoke')} kind="plain" size="sm" onClick={toggleKaraoke}>
-            <MicrophoneStage size={14} />
-          </RoundButton>
-        )}
-        {!heading && (
-          <RoundButton label={tr('Show Up next instead')} kind="plain" size="sm" onClick={onUpNext}>
-            <Queue size={14} />
+        {more.some(Boolean) && (
+          <RoundButton label={tr('More')} kind="plain" size="sm" onClick={(e) => openMenu(e, more)}>
+            <DotsThreeVertical size={14} weight="bold" />
           </RoundButton>
         )}
         <RoundButton label={tr('Hide lyrics')} kind="plain" size="sm" onClick={onHide}>

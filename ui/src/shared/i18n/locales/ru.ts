@@ -197,7 +197,6 @@ const ru: Record<string, string> = {
   'Hide up next': 'Скрыть очередь',
   'Nothing after this track.': 'После этого трека ничего нет.',
   // Lyrics
-  'Show Up next instead': 'Показать очередь',
   'Looking for lyrics…': 'Ищем текст…',
   'Lyrics can’t be loaded right now.': 'Сейчас не удаётся загрузить текст.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'Текст этой песни не найден (искали в LRCLIB и YouTube Music).',
