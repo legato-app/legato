@@ -1,3 +1,4 @@
+import { ClockCounterClockwise } from '@phosphor-icons/react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSettings } from '../../app/settings'
@@ -7,8 +8,12 @@ import { trackArt } from '../../shared/art'
 import { artistName } from '../../shared/artistName'
 import { tr, trn, dateLocale } from '../../shared/i18n/i18n'
 import { usePhone } from '../../shared/phone'
+import { useTextZoom } from '../../shared/textZoom'
+import { TEXT_SCALES } from '../../shared/theme/theme'
 import { onMenu } from '../../shared/ui/ContextMenu'
 import { Cover } from '../../shared/ui/Cover'
+import { EmptyState } from '../../shared/ui/EmptyState'
+import { LoadFailed } from '../../shared/ui/LoadFailed'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { waitFailed } from '../../shared/loadTimes'
 import { PageHeader } from '../../shared/ui/PageHeader'
@@ -34,7 +39,11 @@ export function HistoryView() {
   const playingId = usePlayer((s) => s.now?.trackId)
   const phone = usePhone()
   const single = useSettings((s) => s.settings.clickToPlay === 'single') || phone
+  // Rows are laid out in px: they grow with a text made larger from outside, as the song lists' do.
+  const zoom = useTextZoom(TEXT_SCALES[useSettings((s) => s.settings.textSize)])
   const [plays, setPlays] = useState<Play[] | null>(null)
+  // The newest page couldn't be read: said in the page's place while it has nothing to show.
+  const [failed, setFailed] = useState(false)
   const [more, setMore] = useState(true)
   const [ask] = useState(latestOnly)
   const paging = useRef(false)
@@ -52,6 +61,7 @@ export function HistoryView() {
         .then(
           (page) => {
             if (!wanted()) return
+            setFailed(false)
             const full = page.length >= PAGE
             if (before !== null) {
               setMore(full)
@@ -64,7 +74,8 @@ export function HistoryView() {
           (e: unknown) => {
             if (!wanted()) return
             waitFailed('history')
-            setMore(false)
+            if (before === null) setFailed(true)
+            else setMore(false)
             useStore.setState({ error: String(e) })
           },
         )
@@ -93,7 +104,8 @@ export function HistoryView() {
   }, [plays, tracks])
 
   const scroller = useRef<HTMLDivElement>(null)
-  const virtual = useVirtualizer({ count: rows.length, getScrollElement: () => scroller.current, estimateSize: (i) => (rows[i].kind === 'day' ? DAY_HEIGHT : PLAY_HEIGHT), getItemKey: (i) => keyOf(rows[i]), overscan: 10 })
+  const virtual = useVirtualizer({ count: rows.length, getScrollElement: () => scroller.current, estimateSize: (i) => Math.round(zoom * (rows[i].kind === 'day' ? DAY_HEIGHT : PLAY_HEIGHT)), getItemKey: (i) => keyOf(rows[i]), overscan: 10 })
+  useEffect(() => virtual.measure(), [zoom, virtual])
   const visible = virtual.getVirtualItems()
   const atEnd = !!plays?.length && more && (visible.at(-1)?.index ?? 0) >= rows.length - 1
   const oldest = plays?.at(-1)?.startedAt ?? null
@@ -115,18 +127,17 @@ export function HistoryView() {
       onContextMenu={onMenu(() => navMenu({ name: 'history' }))}
     />
   )
-  // No page yet, and one still to come: a failed read leaves `more` false.
-  if (!plays && more)
+  if (!plays)
     return (
       <>
         {header}
-        <LoadingMark kind="history" />
+        {failed ? <LoadFailed onRetry={() => (setFailed(false), load(null))} /> : <LoadingMark kind="history" />}
       </>
     )
   return (
     <>
       {header}
-      {plays && !rows.length && !more && <p className="py-16 text-center text-ink-3">{tr('Nothing played yet. What you listen to shows up here.')}</p>}
+      {!rows.length && !more && <EmptyState icon={ClockCounterClockwise} text={tr('Nothing played yet. What you listen to shows up here.')} />}
       <div ref={scroller} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 pb-8">
         <div role="list" className="relative" style={{ height: virtual.getTotalSize() }}>
           {visible.map((item) => {
@@ -134,7 +145,7 @@ export function HistoryView() {
             const place = { height: item.size, transform: `translateY(${item.start}px)` }
             if (row.kind === 'day')
               return (
-                <h2 key={item.key} className="kicker absolute inset-x-0 flex items-end px-2 pb-2" style={place}>
+                <h2 key={item.key} className="kicker group-title absolute inset-x-0 flex items-end px-2 pb-2" style={place}>
                   {dayName(row)}
                 </h2>
               )
@@ -155,7 +166,7 @@ export function HistoryView() {
                     <span className="truncate text-sm font-medium">{song.title}</span>
                     <span className="truncate text-[0.8125rem] text-ink-2">{artistName(song.artist)}</span>
                   </span>
-                  {context && <FromLine as="span" {...context} className="max-w-[35%] shrink" />}
+                  {context && <FromLine as="span" {...context} className="max-w-[35%] shrink phone:hidden" />}
                   {song.id === playingId && <PlayingMark />}
                   {row.count > 1 && <span className="shrink-0 text-xs text-ink-3">{trn(row.count, 'Played {n} time', 'Played {n} times')}</span>}
                   {row.skipped && <span className="shrink-0 text-xs text-ink-3">{tr('Skipped')}</span>}
