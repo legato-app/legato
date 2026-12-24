@@ -8,8 +8,18 @@ changes; older versions are in git. Updated 2026-12-24.
 
 ## Where things stand
 
-- **Stable v1.3.113** (2026-12-21) is `master` (`86a82ea4`), first a Beta, then promoted. `platforms` is one commit
-  ahead, the handoff. Points for the next Beta and the next Stable count from it.
+- **Stable v1.3.113** (2026-12-21) is `master` (`86a82ea4`), first a Beta, then promoted. Points for the next Beta and
+  the next Stable count from it.
+- **A big push is under way** (2026-12-24), YouTube Music first. Reviewed and merged into `platforms`: the plan and the
+  README, Home and Search, the website, Android's share-in links, share sheet and shortcuts, the shared interface
+  components. Don't deploy the website before `work/reco` is merged: its words on radios without an account need it.
+- **Being finished on `work/<name>` branches** (worktrees in `.claude/worktrees/`), in the order to merge them: `fixes`
+  (noted bugs), `shell` (library, selection), `background` (the next song that didn't start with the window closed),
+  `queue` (Up next, Undo), `net` (refusals, every playlist of the account), `reco` (recommendations, a song played from
+  a search starts a radio), `localfiles`, `sync`, `engine`, then `ytm` (the foundation six slices build on). `proto`
+  holds five interface prototypes, accepted, to be rewritten and never merged as they are.
+- `queue` and `background` conflict in `step` (`player/store.ts`): keep queue's `goOn` and background's
+  `if (auto) set({ awaitedId: get().playId })` before `queueEnd()`.
 - **Shipped untried on purpose** (the owner's call): most of what landed since v1.2.629 was tested in code and CI only,
   never run in the app or on a phone. The list to go through: [plan-v2](plan-v2.md) › To try in the real app.
 - **The plan was cleaned** (2026-12-24): open work only, by theme. The old one, with every shipped line:
@@ -26,12 +36,18 @@ changes; older versions are in git. Updated 2026-12-24.
 
 ## Next, in order
 
-1. **The owner tries the app**: the "To try" list, its first group before the rest.
-2. **The bugs** marked "bug" in the plan, then its "Next" section.
-3. **The next Beta**: `platforms` to `master` on the owner's word only (`release-check` skill first; workflow.md, Push).
-4. **The phone**: the automatic file sync's Android half (MediaStore, service, switch, texts, privacy row) and every
+1. **Merge what is ready**, each branch reviewed first, and read GitHub's checks on `platforms`.
+2. **YouTube Music**: the foundation, then a page for every album and playlist, a search that finds artists, albums and
+   playlists, the full artist page, the account's library, Explore, Related.
+3. **The five accepted designs**: one header for every list, Now Playing that doesn't move, Home that resumes, Settings
+   with the explanation beside, Add music as one field.
+4. Accepted too: remember on the device the songs played without being in the library (Clear history empties it; the next
+   schema migration), and offer the even volume once.
+5. **The owner tries the app**: the "To try" list, the music in the background first.
+6. **The next Beta**: `platforms` to `master` on the owner's word only (`release-check` skill first; workflow.md, Push).
+7. **The phone**: the automatic file sync's Android half (MediaStore, service, switch, texts, privacy row) and every
    phone line wait for the owner's phone.
-5. **macOS**: the trial `.dmg` opened on a Mac; signing waits for an Apple Developer account.
+8. **macOS**: the trial `.dmg` opened on a Mac; signing waits for an Apple Developer account.
 
 The code-quality line of plan-v2 stays open as the owner's standing ask: audit again after the next big feature.
 
@@ -73,6 +89,14 @@ the choices:
 ## Traps
 - Light local checks: vitest per file with `--maxWorkers=1`; one cargo command at a time with `CARGO_BUILD_JOBS=2`.
   No bench, no `pnpm build`, no e2e while the machine is in use.
+- **Worktrees sharing one target folder give wrong Rust results**, green or red: cargo names their crates alike and
+  trusts file times, so it can reuse a crate built from another branch. One cargo at a time, and touch
+  `crates/*/src/lib.rs`, `src-tauri/src/lib.rs`, `main.rs` and `build.rs` of the worktree right before it, under one
+  lock. A push to `platforms` checks everything without the PC.
+- A push to `platforms` cancels the check that runs: an Android change cancelled that way is not compiled by the next
+  one. Let it finish.
+- Two branches that add the same schema number, or the same `DEFAULTS_VERSION`, merge cleanly and break libraries: one
+  owner at a time.
 - `git rev-parse <a> <b>` fails: one call per revision.
 - Google refuses lists, radios and artist pages for 15 minutes after a refusal (`searchpace::Quiet`): never retry in
   a loop.
