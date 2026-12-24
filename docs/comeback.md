@@ -11,13 +11,15 @@ everything back. The measure slice (2026-11-30) logs which case happened ("back 
 - Not the scroll (memory only, `app/scrollMemory.ts`), not the Search page (not in the restorable views).
 
 ## Decided alone (2026-12-16, the owner asleep; easiest undo: revert the slice)
-- **A comeback is not a launch.** Two cases count as one:
+- **A comeback is not a launch.** Three cases count as one:
   1. Android ended the process and the user came back through Recents: Android recreates the activity with its saved
      state (`savedInstanceState != null` in `MainActivity.onCreate`). The activity then sets `window.legatoComeback`
      before the app's page runs (a document-start script, app origin only). Opened from the launcher after a swipe out
      of Recents, Android gives no saved state: a normal launch.
   2. The page loaded again in a process that lived on (a WebView that reloaded its page, a reload on the desktop): the
      page finds its own `sessionStorage` mark, which lives as long as the WebView's tab and no longer.
+  3. The page's own process died (a phone short of memory): the app used to go down with it. `MainActivity.pageGone` builds
+     the activity again, the first case then applies.
 - **A comeback restores exactly, whatever the launch settings** ("Reopen where you left off", "Resume playback", "Open
   on"), as the first launch after an update already does: those settings say how a *launch* starts, and the user never
   launched anything.

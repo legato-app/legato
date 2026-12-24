@@ -32,3 +32,10 @@ it('no change of the phone’s settings rebuilds the activity, which would stop 
   const changes = ['assetsPaths', 'colorMode', 'density', 'fontScale', 'fontWeightAdjustment', 'grammaticalGender', 'keyboard', 'keyboardHidden', 'layoutDirection', 'locale', 'navigation', 'orientation', 'screenLayout', 'screenSize', 'smallestScreenSize', 'touchscreen', 'uiMode']
   expect(handled?.toSorted()).toEqual(changes)
 })
+
+it('a dead page process reaches the activity, which wry’s own client does not do', () => {
+  const added = /^WRY_RUSTWEBVIEWCLIENT_CLASS_EXTENSION = "(.*)"$/m.exec(read('../.cargo/config.toml'))?.[1]
+  expect(added).toContain('override fun onRenderProcessGone(')
+  expect(added).toContain('MainActivity)?.pageGone(detail.didCrash())')
+  expect(read('gen/android/app/src/main/java/app/legato/mobile/MainActivity.kt')).toContain('fun pageGone(crashed: Boolean): Boolean')
+})

@@ -1,6 +1,7 @@
 package app.legato.mobile
 
 import android.Manifest
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -60,6 +61,7 @@ class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     comeback = savedInstanceState != null
     keepCrashes()
+    keepLastExit()
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     // Edge to edge (forced from Android 15): the page keeps clear of the bars, the cutout and the keyboard.
@@ -75,28 +77,52 @@ class MainActivity : TauriActivity() {
     }
   }
 
-  // A Java crash (a plugin's or ours) never reaches the Rust log: its first frames go into the diagnostics file first,
-  // in the line format music_core::diag::parse_line reads, so Copy diagnostics shows them after the restart.
+  // A line in the diagnostics file, in the format music_core::diag::parse_line reads: for what never reaches the Rust log.
+  private fun log(level: String, words: String, detail: String) {
+    try {
+      val time = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT)
+      time.timeZone = TimeZone.getTimeZone("UTC")
+      val line = detail.replace('\n', ' ').replace('\r', ' ').take(1600)
+      File(applicationInfo.dataDir, "diagnostics.log").appendText("${time.format(Date())} $level android $words | $line\n")
+    } catch (e: Throwable) {
+    }
+  }
+
+  // A Java crash (a plugin's or ours): its first frames, so Copy diagnostics shows them after the restart.
   private fun keepCrashes() {
     val previous = Thread.getDefaultUncaughtExceptionHandler()
-    val log = File(applicationInfo.dataDir, "diagnostics.log")
     Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-      try {
-        val time = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT)
-        time.timeZone = TimeZone.getTimeZone("UTC")
-        val lines = ArrayList<String>()
-        var cause: Throwable? = error
-        while (cause != null && lines.size < 30) {
-          lines.add(cause.toString())
-          for (frame in cause.stackTrace.take(8)) lines.add("at " + frame)
-          cause = cause.cause
-        }
-        val detail = lines.joinToString(" / ").replace('\n', ' ').replace('\r', ' ').take(1600)
-        log.appendText(time.format(Date()) + " ERROR android app crashed | " + detail + "\n")
-      } catch (e: Throwable) {
+      val lines = ArrayList<String>()
+      var cause: Throwable? = error
+      while (cause != null && lines.size < 30) {
+        lines.add(cause.toString())
+        for (frame in cause.stackTrace.take(8)) lines.add("at " + frame)
+        cause = cause.cause
       }
+      log("ERROR", "app crashed", lines.joinToString(" / "))
       previous?.uncaughtException(thread, error)
     }
+  }
+
+  // Why Android ended the process before this one (Android 11 on), once a process: its numbers are ApplicationExitInfo's
+  // (reason 3 = short of memory, 10 = the user's swipe or force stop).
+  private fun keepLastExit() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || exitKept) return
+    exitKept = true
+    val last = getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 1).firstOrNull() ?: return
+    log("INFO", "the last run ended", "reason ${last.reason}, importance ${last.importance}, ${Date(last.timestamp).toInstant()}, ${last.description ?: ""}")
+  }
+
+  // The page's process died (short of memory, or a crash), told by wry's client (.cargo/config.toml): unhandled, Android
+  // ends the app with it. The activity is built again with a new page, a comeback (docs/comeback.md). Again within a
+  // minute: Android's way, never a loop.
+  fun pageGone(crashed: Boolean): Boolean {
+    val now = android.os.SystemClock.elapsedRealtime()
+    val again = pageGoneAt != 0L && now - pageGoneAt < 60_000
+    pageGoneAt = now
+    log("ERROR", "the page's process is gone", (if (crashed) "crashed" else "ended by Android") + (if (again) ", again within a minute" else ""))
+    if (!again) recreate()
+    return !again
   }
 
   // wry puts its WebView on screen here, after onWebViewCreate: in a frame that keeps its window shown (KeepVisible).
@@ -263,6 +289,8 @@ class MainActivity : TauriActivity() {
     @Volatile var onScreen = false
     // When it left the screen (elapsedRealtime ms): the service lingers a while after (your devices' sync).
     @Volatile var leftAt = 0L
+    private var exitKept = false
+    private var pageGoneAt = 0L
     // A literal: the compile SDK's Manifest.permission may not have it yet.
     private const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
     private val APP = setOf("http://tauri.localhost", "https://tauri.localhost")

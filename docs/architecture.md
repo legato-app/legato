@@ -213,6 +213,9 @@ push a real crash out of the report's 20 latest problems). Plain facts are INFO 
 size), a sync that merged something (the counts), a change of audio output (never its name), an export done.
 `src-tauri/src/webview_watch.rs` logs a WebView2 process that dies: a dead renderer reloads the page, a dead browser
 process restarts the app once (no webview survives it; an env mark stops a second restart, so a broken WebView2 never loops).
+On Android a dead page process builds the activity again (`MainActivity.pageGone`, hooked into wry's client from
+`.cargo/config.toml`), a second within a minute ends the app as Android would; `MainActivity.kt` writes those lines itself,
+with a Java crash's and why Android ended the last run.
 
 A line is a message and an optional detail. The message is our own words in English (a service, a kind of failure: no
 song title, account name or path); the detail is what the error said, and is copied out only with "Include details".
