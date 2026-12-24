@@ -3,7 +3,7 @@ import { ArrangePart } from '../../app/ArrangePart'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { waitFailed } from '../../shared/loadTimes'
 import { CaretLeft } from '../../shared/ui/directional'
-import { PlayingBars, PlayingMark } from '../player/PlayingMark'
+import { PlayingMark } from '../player/PlayingMark'
 import { artistName } from '../../shared/artistName'
 import { useShallow } from 'zustand/react/shallow'
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -147,7 +147,7 @@ function SongRow({ list, i, cover, extra, sub, number }: { list: LibraryTrack[];
   return (
     <li onContextMenu={onMenu(() => trackMenu(t, { list, index: i }))} onClick={() => phone && playable && play(list, i)} onDoubleClick={() => playable && play(list, i)} className="group flex h-13 items-center gap-4 rounded-md px-3 hover:bg-raised phone:gap-3 phone:px-0">
       <span className="flex w-6 shrink-0 justify-end text-xs text-ink-3 tabular-nums">
-        <span className={playable ? 'group-hover:hidden group-focus-within:hidden' : ''}>{on ? <PlayingBars className="text-accent-ink" /> : (number ?? i + 1)}</span>
+        <span className={playable ? 'group-hover:hidden group-focus-within:hidden' : ''}>{on ? <PlayingMark /> : (number ?? i + 1)}</span>
         {playable && (
           <button aria-label={tr('Play {title}', { title: t.title })} onClick={() => play(list, i)} className="sr-only text-ink group-hover:not-sr-only group-focus-within:not-sr-only">
             <Play size={13} weight="fill" />
@@ -156,7 +156,7 @@ function SongRow({ list, i, cover, extra, sub, number }: { list: LibraryTrack[];
       </span>
       {cover && <Cover title={t.album ?? t.title} art={trackArt(t)} size={40} />}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className={`truncate text-[0.8125rem] font-semibold ${on ? 'text-accent-ink' : ''}`}>{t.title}</span>
+        <span className="truncate text-[0.8125rem] font-semibold">{t.title}</span>
         {sub && <span className="truncate text-xs text-ink-2">{sub}</span>}
       </span>
       {extra}
@@ -240,14 +240,14 @@ export function AlbumView({ album, artist }: { album: string; artist: string }) 
             <ul className="flex flex-col">
               {page.rows.map((r, k) => (
                 <Fragment key={k}>
-                  {page.discs > 1 && (k === 0 || page.rows[k - 1].disc !== r.disc) && <li className="kicker px-2 pt-4 pb-1">{tr('Disc {n}', { n: r.disc })}</li>}
+                  {page.discs > 1 && (k === 0 || page.rows[k - 1].disc !== r.disc) && <li className="kicker group-title px-2 pt-4 pb-1">{tr('Disc {n}', { n: r.disc })}</li>}
                   {'mine' in r ? <AlbumRow list={ordered} i={ordered.indexOf(r.mine)} number={r.number} /> : <MissingRow track={r.missing} number={r.number} />}
                 </Fragment>
               ))}
             </ul>
             {page.extras.length > 0 && (
               <div className="pt-6">
-                <h2 className="kicker px-2 pb-1">{tr('Also in your library')}</h2>
+                <h2 className="kicker group-title px-2 pb-1">{tr('Also in your library')}</h2>
                 <ul className="flex flex-col">
                   {page.extras.map((t) => (
                     <AlbumRow key={t.id} list={ordered} i={ordered.indexOf(t)} />
