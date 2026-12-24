@@ -36,7 +36,7 @@ export function Toasts() {
       {toasts.map((t) => {
         const { Icon, color } = icons[t.kind]
         return (
-          <div key={t.id} data-brand={t.guarded || undefined} role={t.kind === 'error' ? 'alert' : 'status'} className="toast pointer-events-auto flex max-w-[min(560px,100%)] items-center gap-3 rounded-lg border border-line bg-raised py-2 pe-2 ps-3.5 text-[0.8125rem] text-ink shadow-[0_12px_32px_var(--shadow)]">
+          <div key={t.id} data-brand={t.guarded || undefined} role={t.kind === 'error' ? 'alert' : 'status'} className="toast pointer-events-auto flex max-w-[min(560px,100%)] items-center gap-3 rounded-lg border border-line bg-raised py-2 pe-2 ps-3.5 text-[0.8125rem] text-ink shadow-pop">
             <Icon size={18} weight="fill" style={{ color }} className="shrink-0" />
             <span className="min-w-0 flex-1 py-0.5">{t.text}</span>
             {t.action && (

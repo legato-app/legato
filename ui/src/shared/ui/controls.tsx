@@ -6,14 +6,14 @@ import { isTabStop, radioArrows } from './radio'
 const kinds = {
   primary: 'glow bg-accent text-on-accent hover:brightness-105',
   ink: 'bg-ink text-bg hover:opacity-85',
-  ghost: 'border border-line text-ink hover:bg-raised',
+  ghost: 'border border-edge text-ink hover:bg-raised',
   soft: 'border border-line bg-raised text-ink shadow-[0_1px_2px_var(--shadow)] hover:bg-bg',
   plain: 'text-ink-2 hover:bg-raised hover:text-ink',
 }
 const sizes = { xs: 'size-7', sm: 'size-8', md: 'size-10', lg: 'size-13', xl: 'size-[72px]' }
 
 /** The phone: 8 px of invisible touch area around the button (a 28 px one takes a 44 px tap), its drawn size kept. */
-const TOUCH = "phone:before:absolute phone:before:-inset-2 phone:before:content-['']"
+export const TOUCH = "phone:before:absolute phone:before:-inset-2 phone:before:content-['']"
 
 /** Icon-only round button. label = tooltip + accessible name. */
 export function RoundButton({ label, kind = 'ghost', size = 'md', className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; kind?: keyof typeof kinds; size?: keyof typeof sizes }) {
@@ -34,10 +34,12 @@ export function LedChip({ on, label, count, title, onClick }: { on: boolean; lab
   )
 }
 
+/** Off is an outline with a smaller knob: a filled grey one was the card's own colour, nearly unseen (1.1:1). The phone: a 44 px
+ *  touch area around it, as TOUCH. */
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} className={`flex h-5 w-[34px] shrink-0 items-center rounded-full p-0.5 transition ${checked ? 'glow-on bg-ink' : 'bg-line'}`}>
-      <span className={`size-4 rounded-full bg-raised shadow-[0_1px_2px_var(--shadow)] transition-transform duration-200 ${checked ? 'translate-x-3.5 rtl:-translate-x-3.5' : ''}`} />
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} className={`relative flex h-5 w-[34px] shrink-0 items-center phone:before:absolute phone:before:-inset-x-2 phone:before:-inset-y-3.25 phone:before:content-[''] rounded-full border p-px transition ${checked ? 'glow-on border-ink bg-ink' : 'border-ink-3'}`}>
+      <span className={`size-4 rounded-full transition duration-200 ${checked ? 'translate-x-3.5 bg-raised rtl:-translate-x-3.5' : 'scale-75 bg-ink-3'}`} />
     </button>
   )
 }

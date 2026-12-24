@@ -14,4 +14,7 @@
     <string name="widget_sample_song_2">Andra låten</string>
     <string name="widget_sample_song_3">Tredje låten</string>
     <string name="widget_sample_artist">Artistens namn</string>
+    <string name="shortcut_search">Sök</string>
+    <string name="shortcut_library">Bibliotek</string>
+    <string name="shortcut_resume">Återuppta</string>
 </resources>

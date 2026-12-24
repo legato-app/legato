@@ -22,7 +22,8 @@ packages add `--config src-tauri/tauri.lite-linux.conf.json` after its own confi
 the two packages can sit side by side).
 
 Windows is the app's platform. In CI, macOS builds the whole app and passes every check; Linux checks the Rust crates,
-and on a Rust change runs clippy on the app shell, full and Lite (`check.yml`). Linux has its own pieces: the MPRIS
+and on a Rust change runs clippy on the app shell, full and Lite (`check.yml`). Android's Rust is checked on every push, its
+Kotlin compiled and its JVM tests run (`app/src/test`) when a push touches it. Linux has its own pieces: the MPRIS
 media panel and media keys, open at startup through the desktop's autostart folder, `legato://` links from the .deb or
 AppImage (with both .deb installed, the full app takes the link from Lite when it starts), the ad blocker as a WebKit
 content filter (its blocked count is not shown), and the sound mixer names Legato. It was driven in VMs only (Debian,

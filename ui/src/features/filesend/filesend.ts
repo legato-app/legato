@@ -30,9 +30,18 @@ async function answerOffer(offer: FileOffer) {
   await api.filesAnswer(yes).catch(notifyError)
 }
 
+/** Devices being connected to: one that is off takes a while to say so (10 s an address), a second click waits for it. */
+const connecting = new Set<string>()
+
 /** Sends the local files of `tracks` to `device`; the rest is told by toasts. */
-export function sendTo(device: SyncDeviceRow, trackIds: number[]) {
-  void api.filesSend(device.id, trackIds).catch(notifyError)
+export async function sendTo(device: SyncDeviceRow, trackIds: number[]) {
+  if (connecting.has(device.id)) return
+  connecting.add(device.id)
+  const { notify, dismissToast } = useStore.getState()
+  const shown = notify(tr('Connecting to {device}…', { device: device.name }), { kind: 'info', sticky: true })
+  await api.filesSend(device.id, trackIds).catch(notifyError)
+  connecting.delete(device.id)
+  dismissToast(shown)
 }
 
 /** Listens for offers and transfers, and keeps the paired devices for the menus. Returns cleanup. */

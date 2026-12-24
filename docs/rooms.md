@@ -74,7 +74,8 @@ Reactions are a fixed set of six (heart, fire, laugh, clap, party, wow); no free
 ## Over the internet (never tried across two networks)
 
 Desktop only: the host presses Invite over the internet and sends the link (`legato://room?c=…&r=…`, no address), the
-guest pastes or opens it, then Join. The listener and the host meet once through public Nostr relays (relay.damus.io,
+guest pastes or opens it, then Join (opened on a phone, Legato says it needs a computer; the QR code's link, on this
+network, joins there too). The listener and the host meet once through public Nostr relays (relay.damus.io,
 nos.lol), then talk directly over a WebRTC data channel (`str0m`, in Rust: never the WebView's), each side's public
 address learned from Cloudflare's STUN; no TURN, so two strict NATs can't meet. Inside the channel the room's own wire
 runs unchanged (the version, SPAKE2 on the code, sealed frames, tries counted).

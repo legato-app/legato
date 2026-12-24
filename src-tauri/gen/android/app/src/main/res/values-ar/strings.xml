@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_search">بحث</string>
+    <string name="shortcut_library">المكتبة</string>
+    <string name="shortcut_resume">استئناف</string>
+</resources>
