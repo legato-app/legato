@@ -1,5 +1,5 @@
 //! Like Discord: closing the window keeps the app in the notification area, music playing. Hidden, the webview is told
-//! so (no painting, throttled timers) and asked to free memory; after a while with nothing playing it is suspended
+//! so (no painting, throttled timers) and asked to free memory; after a while with no music wanted it is suspended
 //! (scripts stop) and woken before anything reaches it again: show, tray, global shortcut, media key. Quit (tray) is the
 //! only real exit. Legato Lite lets the hidden page take a background priority and suspends it sooner (`SleepRule`).
 
@@ -32,11 +32,12 @@ pub fn browser_args() -> String {
 
 /// Quit asked: the next close is real.
 static QUITTING: AtomicBool = AtomicBool::new(false);
-/// Something plays (media panel updates): never suspended then.
-static PLAYING: AtomicBool = AtomicBool::new(false);
-/// The last moment something was playing. None: nothing yet.
-static LAST_HEARD: Mutex<Option<Instant>> = Mutex::new(None);
-static SUSPENDED: AtomicBool = AtomicBool::new(false);
+/// The user expects music (`MediaNow.wanted`), sound or not at this instant: never suspended then.
+static WANTED: AtomicBool = AtomicBool::new(false);
+/// The last moment music was wanted, or the page woken for something. None: neither yet.
+static LAST_WANTED: Mutex<Option<Instant>> = Mutex::new(None);
+/// Since when the page is suspended.
+static ASLEEP: Mutex<Option<Instant>> = Mutex::new(None);
 /// Hidden window, page `visible` until the music moves (first position seen while playing).
 static HELD: Mutex<Option<Option<u64>>> = Mutex::new(None);
 /// Since when the window is hidden.
@@ -46,16 +47,16 @@ pub fn quitting() -> bool {
     QUITTING.load(Ordering::Relaxed)
 }
 
-pub fn set_playing(playing: bool) {
-    // While it plays, and the moment it stops.
-    if PLAYING.swap(playing, Ordering::Relaxed) || playing {
-        *LAST_HEARD.lock().unwrap() = Some(Instant::now());
+pub fn set_wanted(wanted: bool) {
+    // While it is, and the moment it stops.
+    if WANTED.swap(wanted, Ordering::Relaxed) || wanted {
+        *LAST_WANTED.lock().unwrap() = Some(Instant::now());
     }
 }
 
-/// How long nothing has played. None: something does.
+/// How long no music has been wanted. None: some is.
 fn quiet_for() -> Option<Duration> {
-    (!PLAYING.load(Ordering::Relaxed)).then(|| LAST_HEARD.lock().unwrap().map_or(Duration::MAX, |heard| heard.elapsed()))
+    (!WANTED.load(Ordering::Relaxed)).then(|| LAST_WANTED.lock().unwrap().map_or(Duration::MAX, |last| last.elapsed()))
 }
 
 /// Music really moved: playing, over a second past the first position seen.
@@ -99,14 +100,13 @@ pub fn played(app: &AppHandle, playing: bool, position_ms: u64) {
 struct SleepRule {
     /// Hidden at least this long.
     hidden: Duration,
-    /// Nothing playing for at least this long: a song change says "not playing" for a moment, and a page suspended
-    /// then would never start the next song.
+    /// No music wanted for at least this long: a page just woken by a key gets the time to ask for some.
     quiet: Duration,
     /// Looked at this often.
     check: Duration,
 }
 
-const FULL_SLEEP: SleepRule = SleepRule { hidden: Duration::from_secs(5 * 60), quiet: Duration::ZERO, check: Duration::from_secs(60) };
+const FULL_SLEEP: SleepRule = SleepRule { hidden: Duration::from_secs(5 * 60), quiet: Duration::from_secs(60), check: Duration::from_secs(60) };
 const LITE_SLEEP: SleepRule = SleepRule { hidden: Duration::from_secs(60), quiet: Duration::from_secs(60), check: Duration::from_secs(15) };
 const SLEEP: SleepRule = if cfg!(feature = "lite") { LITE_SLEEP } else { FULL_SLEEP };
 
@@ -160,9 +160,9 @@ pub fn quit(app: &AppHandle) {
 /// alone left a hidden page frozen: the key was lost, nothing played until the window opened (2026-10-28).
 pub fn wake(app: &AppHandle) {
     hold(app);
-    if !SUSPENDED.swap(false, Ordering::Relaxed) {
-        return;
-    }
+    *LAST_WANTED.lock().unwrap() = Some(Instant::now());
+    let Some(since) = ASLEEP.lock().unwrap().take() else { return };
+    crate::diag::info("background", "the hidden page is woken", &format!("asleep for {} s", since.elapsed().as_secs()));
     #[cfg(windows)]
     if let Some(wv) = app.get_webview("main") {
         let _ = wv.with_webview(|pw| unsafe {
@@ -196,7 +196,17 @@ fn set_visible(app: &AppHandle, visible: bool) {
     let _ = (app, visible);
 }
 
-/// Looks now and then: hidden and silent long enough (`SleepRule`) = suspended.
+/// For the diagnostics log: why the page went to sleep.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn sleep_detail(hidden_for: Option<Duration>, quiet_for: Option<Duration>) -> String {
+    let quiet = match quiet_for {
+        Some(Duration::MAX) => "no music asked for yet".to_string(),
+        quiet => format!("no music asked for since {} s", quiet.unwrap_or_default().as_secs()),
+    };
+    format!("hidden for {} s, {quiet}", hidden_for.unwrap_or_default().as_secs())
+}
+
+/// Looks now and then: hidden and no music wanted for long enough (`SleepRule`) = suspended.
 pub fn spawn_sleeper(app: AppHandle) {
     // Suspending the webview is WebView2's: elsewhere the app is only checked on.
     #[cfg(not(windows))]
@@ -205,23 +215,27 @@ pub fn spawn_sleeper(app: AppHandle) {
         loop {
             std::thread::sleep(SLEEP.check);
             let hidden_for = HIDDEN.lock().unwrap().map(|t| t.elapsed());
-            if !should_sleep(&SLEEP, hidden_for, quiet_for(), SUSPENDED.load(Ordering::Relaxed)) {
+            let quiet_for = quiet_for();
+            if !should_sleep(&SLEEP, hidden_for, quiet_for, ASLEEP.lock().unwrap().is_some()) {
                 continue;
             }
+            #[cfg(windows)]
+            let detail = sleep_detail(hidden_for, quiet_for);
             // Held for a key that started nothing: hidden again (WebView2 only suspends hidden pages).
             if HELD.lock().unwrap().take().is_some() {
                 set_visible(&app, false);
             }
             #[cfg(windows)]
             if let Some(wv) = app.get_webview("main") {
-                let _ = wv.with_webview(|pw| unsafe {
+                let _ = wv.with_webview(move |pw| unsafe {
                     use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_3;
                     use webview2_com::TrySuspendCompletedHandler;
                     use windows::core::Interface;
                     let Ok(core) = pw.controller().CoreWebView2().and_then(|c| c.cast::<ICoreWebView2_3>()) else { return };
-                    let handler = TrySuspendCompletedHandler::create(Box::new(|result, done| {
+                    let handler = TrySuspendCompletedHandler::create(Box::new(move |result, done| {
                         if result.is_ok() && done {
-                            SUSPENDED.store(true, Ordering::Relaxed);
+                            *ASLEEP.lock().unwrap() = Some(Instant::now());
+                            crate::diag::info("background", "the hidden page is put to sleep", &detail);
                         }
                         Ok(())
                     }));
@@ -235,6 +249,9 @@ pub fn spawn_sleeper(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The tests of the shared state, one at a time.
+    static STATE: Mutex<()> = Mutex::new(());
 
     #[test]
     fn tray_launch_hold_ends_once_the_music_moves() {
@@ -256,32 +273,43 @@ mod tests {
             assert!(!should_sleep(rule, None, silent, false), "on screen");
             assert!(!should_sleep(rule, Some(Duration::from_secs(30)), silent, false), "just hidden");
         }
-        // The full app: five minutes hidden, silent at the moment it looks.
         assert!(!should_sleep(&FULL_SLEEP, Some(Duration::from_secs(299)), Some(Duration::MAX), false));
-        assert!(should_sleep(&FULL_SLEEP, Some(Duration::from_secs(300)), Some(Duration::ZERO), false));
+        assert!(should_sleep(&FULL_SLEEP, Some(Duration::from_secs(300)), Some(Duration::MAX), false), "opened in the tray, never played");
     }
 
-    /// Three songs from the tray, hidden for long: "not playing" between two of them never suspends Lite's page.
+    /// Hidden for hours, the next song on its way: however long it takes, neither edition sleeps. Paused: both do.
     #[test]
-    fn lite_never_sleeps_between_two_songs() {
-        let hidden = Some(Duration::from_secs(600));
-        for gap in [0, 1, 5, 20, 59] {
-            assert!(!should_sleep(&LITE_SLEEP, hidden, Some(Duration::from_secs(gap)), false), "{gap} s between two songs");
+    fn never_sleeps_while_music_is_wanted() {
+        let _one = STATE.lock().unwrap();
+        let hidden = Some(Duration::from_secs(3 * 3600));
+        for rule in [&FULL_SLEEP, &LITE_SLEEP] {
+            set_wanted(true);
+            *LAST_WANTED.lock().unwrap() = Instant::now().checked_sub(Duration::from_secs(1000));
+            assert!(!should_sleep(rule, hidden, quiet_for(), false), "a stall of 1000 s");
+            set_wanted(false);
+            assert!(!should_sleep(rule, hidden, quiet_for(), false), "paused just now");
+            assert!(should_sleep(rule, hidden, Some(Duration::from_secs(60)), false), "paused for a minute");
         }
-        assert!(should_sleep(&LITE_SLEEP, hidden, Some(Duration::from_secs(60)), false), "paused for a minute");
-        assert!(should_sleep(&LITE_SLEEP, hidden, Some(Duration::MAX), false), "opened in the tray, never played");
+    }
+
+    #[test]
+    fn the_log_says_why_the_page_sleeps() {
+        let hidden = Some(Duration::from_secs(400));
+        assert_eq!(sleep_detail(hidden, Some(Duration::from_secs(75))), "hidden for 400 s, no music asked for since 75 s");
+        assert_eq!(sleep_detail(hidden, Some(Duration::MAX)), "hidden for 400 s, no music asked for yet");
     }
 
     #[test]
     fn music_stopped_counts_from_its_last_moment() {
-        // The one test of the shared state.
-        set_playing(false);
-        assert_eq!(quiet_for(), Some(Duration::MAX), "nothing played yet");
-        set_playing(true);
+        let _one = STATE.lock().unwrap();
+        *LAST_WANTED.lock().unwrap() = None;
+        set_wanted(false);
+        assert_eq!(quiet_for(), Some(Duration::MAX), "nothing asked yet");
+        set_wanted(true);
         assert_eq!(quiet_for(), None);
-        set_playing(false);
+        set_wanted(false);
         let first = quiet_for().expect("silent");
-        set_playing(false);
+        set_wanted(false);
         assert!(first < Duration::from_secs(5) && quiet_for().is_some_and(|again| again >= first), "a silent report restarts nothing");
     }
 

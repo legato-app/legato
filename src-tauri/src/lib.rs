@@ -621,7 +621,7 @@ async fn media_update(app: tauri::AppHandle, state: State<'_, AppState>, now: Op
         discord::fill_picture(&app);
     }
     let playing = now.as_ref().is_some_and(|n| n.playing);
-    background::set_playing(playing);
+    background::set_wanted(now.as_ref().is_some_and(|n| n.wanted));
     background::played(&app, playing, now.as_ref().map_or(0, |n| n.position_ms));
     thumbbar::set_playing(playing);
     if let Some(tray) = &state.tray {

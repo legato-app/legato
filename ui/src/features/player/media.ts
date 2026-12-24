@@ -1,13 +1,26 @@
 import { listen } from '@tauri-apps/api/event'
 import { api, type LibraryTrack, type MediaNow } from '../../shared/api'
 import { sizedArt, trackArt } from '../../shared/art'
+import { useRoom } from '../rooms/room'
+import { useCasting } from './castStore'
 import { nowTrack, type NowPlaying, usePlayer } from './store'
 import { sampling, useSample } from './sample'
 
 /** Windows media panel / tray payload. Library row gives album and cover. */
-export function mediaNow(now: NowPlaying | undefined, playing: boolean, track?: LibraryTrack, positionMs = 0, durationMs: number | null = null): MediaNow | null {
+export function mediaNow(now: NowPlaying | undefined, playing: boolean, track?: LibraryTrack, positionMs = 0, durationMs: number | null = null, wanted = playing): MediaNow | null {
   if (!now) return null
-  return { title: now.title, artist: now.artist, album: track?.album ?? null, playing, positionMs: Math.max(0, Math.round(positionMs)), durationMs: durationMs && Math.round(durationMs), youtube: now.via === 'youtube' }
+  return { title: now.title, artist: now.artist, album: track?.album ?? null, playing, wanted, positionMs: Math.max(0, Math.round(positionMs)), durationMs: durationMs && Math.round(durationMs), youtube: now.via === 'youtube' }
+}
+
+/**
+ * The user expects music, whether or not there is sound at this instant: asked to play (a video still loading
+ * included), more on its way by itself, a listening room's next song, or a speaker that follows the queue from here. The
+ * page is what starts the next song, so the tray never suspends it then.
+ */
+export function musicWanted(): boolean {
+  const { playing, awaitedId, playId } = usePlayer.getState()
+  const { status, own } = useRoom.getState()
+  return playing || awaitedId === playId || (status?.role === 'listener' && !own) || useCasting.getState().device !== null
 }
 
 /** Media keys and panel buttons; toggle comes from the tray menu. */
@@ -37,7 +50,7 @@ export interface Pushed {
 export function needsPush(last: Pushed | null, info: MediaNow | null, now: number): boolean {
   if (!last || !last.info || !info) return last?.info !== info
   const a = last.info
-  if (a.title !== info.title || a.artist !== info.artist || a.album !== info.album || a.playing !== info.playing || a.durationMs !== info.durationMs || a.youtube !== info.youtube) return true
+  if (a.title !== info.title || a.artist !== info.artist || a.album !== info.album || a.playing !== info.playing || a.wanted !== info.wanted || a.durationMs !== info.durationMs || a.youtube !== info.youtube) return true
   const expected = a.positionMs + (a.playing ? now - last.at : 0)
   return Math.abs(info.positionMs - expected) > 2000 || (info.playing && now - last.at > 10_000)
 }
@@ -143,7 +156,7 @@ export function startMedia(): () => void {
     // A sample: Windows' media panel and the phone's notification would give a blind test's song away.
     const now = sampling() ? undefined : usePlayer.getState().now
     const track = now && nowTrack()
-    const info = mediaNow(now, playing, track, positionMs, durationMs)
+    const info = mediaNow(now, playing, track, positionMs, durationMs, musicWanted())
     const at = Date.now()
     const fresh = now?.trackId !== lastTrack
     // New track: always (same title twice in a row is still a new item).
@@ -170,9 +183,11 @@ export function startMedia(): () => void {
   }
   const unsub = usePlayer.subscribe((s, prev) => {
     if (s.list !== prev.list || s.order !== prev.order || s.index !== prev.index) sendQueue()
-    if (s.now !== prev.now || s.playing !== prev.playing || s.positionMs !== prev.positionMs || s.durationMs !== prev.durationMs || s.bufferingId !== prev.bufferingId) push()
+    if (s.now !== prev.now || s.playing !== prev.playing || s.positionMs !== prev.positionMs || s.durationMs !== prev.durationMs || s.bufferingId !== prev.bufferingId || s.awaitedId !== prev.awaitedId) push()
   })
   const offBlind = useSample.subscribe(push)
+  const offRoom = useRoom.subscribe(push)
+  const offCast = useCasting.subscribe(push)
   const run = (action: ReturnType<typeof keyAction>) => {
     const p = usePlayer.getState()
     if (action === 'like') {
@@ -209,6 +224,8 @@ export function startMedia(): () => void {
     if (phone) phone.onmessage = null
     unsub()
     offBlind()
+    offRoom()
+    offCast()
     void offKey.then((f) => f())
     void offSeek.then((f) => f())
   }

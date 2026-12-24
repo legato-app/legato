@@ -12,6 +12,10 @@ pub struct NowPlaying {
     pub artist: String,
     pub album: Option<String>,
     pub playing: bool,
+    /// The user expects music, sound or not at this instant (between two songs, a video loading, the network gone): the
+    /// page that starts the next song is never suspended then (`background.rs`).
+    #[serde(default)]
+    pub wanted: bool,
     pub position_ms: u64,
     /// None = unknown yet: no seek bar.
     pub duration_ms: Option<u64>,
@@ -246,7 +250,7 @@ mod tests {
     use super::*;
 
     fn song(playing: bool, position_ms: u64, duration_ms: Option<u64>) -> NowPlaying {
-        NowPlaying { title: "One More Time".into(), artist: "Daft Punk".into(), album: None, playing, position_ms, duration_ms, youtube: false }
+        NowPlaying { title: "One More Time".into(), artist: "Daft Punk".into(), album: None, playing, wanted: playing, position_ms, duration_ms, youtube: false }
     }
 
     #[test]

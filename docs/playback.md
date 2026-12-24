@@ -174,6 +174,12 @@ Songs started in the last 24 h (play stats) come after all the others, spread th
   Chromium never starts its video: the page is held `visible` until the music moves (`hold_page`).
   A stopped or cued embed that reports "playing" is stopped again (2026-11-27, `tailReport`): YouTube ignores a stop
   while a video starts. The watch page takes over mid-overlap: the tail finishes its fade out.
+- Asleep in the tray (`background.rs`): the page starts each next song, whatever plays it, so it is suspended only once
+  music is not wanted, never for a silence. `musicWanted` (`media.ts`, sent as `MediaNow.wanted`): asked to play (a video
+  still loading included), more on its way by itself (`awaitedId`: the network to come back, the next song looked up,
+  similar songs asked for), a listening room followed, or a cast. Not wanted for a minute and hidden long enough: it
+  sleeps. The diagnostics log says "the hidden page is put to sleep" and "is woken", with how long, and "time to sound"
+  adds "page hidden" when a song started in a page Chromium counts as hidden.
 - Early endings (2026-10-28, Settings › Playback › Fades, on by default): videos that run on after their song
   (silence, a silent end screen). `live.js` listens (levels only when nothing else needs the sound: the element keeps
   its own sound) and reports `end` once the sound stayed under −50 LUFS for 2 s within the video's last 25 s. The
