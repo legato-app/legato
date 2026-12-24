@@ -23,6 +23,8 @@ remote control was removed on 2026-11-25).
   (`passUnplayable`); it isn't looked up again this session. A play asked for on a source that is gone takes the best one left.
 - A song's end counts once per play (`overId`): YouTube says it twice (`onStateChange`, `infoDelivery`). Played again by hand after
   its end, the next one counts. While a file is being measured before it starts, the video before it is no longer listened to.
+- Once the engine's run has ended (the sleep timer, the end of the queue, a server that didn't answer), it holds nothing: Play gives
+  it the song again (`endedOn`), from its start if it had ended.
 - A play replaces the queue. If songs still to come had been queued by hand, or the queue moved or trimmed by hand (`madeByHand`,
   kept in the session as `added` and `arranged`), a toast's Undo gives it back: order, Shuffle, song and place (`offerQueueBack`, one level, gone once
   that new queue is itself replaced).

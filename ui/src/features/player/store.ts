@@ -1071,8 +1071,13 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   toggle() {
     const { now, playing, fade } = get()
     if (!now) return
-    // Stopped on a server that didn't answer: the engine holds nothing, so Play asks the server again.
-    if (!playing && stalledOn === get().playId && now.via === 'server') return void get().playAt(get().index, 'server', { from: get().positionMs })
+    // The engine's run is over (the sleep timer, the end of the queue, a server that didn't answer): it holds nothing, so
+    // Play gives it the song again, from its start if it had ended.
+    if (!playing && endedOn === get().playId) {
+      if (!now.trackId) return get().playFiles([now.path!])
+      const { positionMs, durationMs } = get()
+      return void get().playAt(get().index, now.via, { from: durationMs && positionMs > durationMs - 1000 ? 0 : positionMs })
+    }
     // Timed from this press, not from when it was loaded paused (a song restored at launch).
     if (!playing) soundFrom = null
     set({ hold: false })
@@ -1154,7 +1159,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     }
     if (auto && delta > 0 && beforeNext?.()) return
     const { now, list, index, order, repeat } = get()
-    if (now && !now.trackId) return void send({ type: delta > 0 ? 'next' : 'prev' })
+    // Dropped files: their run is all there is.
+    if (now && !now.trackId) return auto ? set({ playing: false }) : void send({ type: delta > 0 ? 'next' : 'prev' })
     const i = nextIndex(order, index, delta, repeat, auto, (j) => passOver(list[j], get().skipLong))
     const { tail, frameKey } = get()
     // Next to the song cued in the other embed (cueNext): that one takes over, its video loaded; this one waits.
@@ -1324,12 +1330,12 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     }
     if (s.ended) {
       expect = []
+      endedOn = get().playId
       endListen(true)
       // Your music server off or refusing (the engine ended the run on it, said once): stopped here, not each next
       // song tried in turn. Play tries this one again.
       if (via === 'server' && Date.now() - serverDownAt < SERVER_DOWN_MS) {
         serverDownAt = 0
-        stalledOn = get().playId
         return set({ playing: false })
       }
       return get().step(1, true)
@@ -1477,10 +1483,10 @@ function skipPart(time: number, own = false) {
 
 // The engine's own pause state, from its last status (songOver pauses what plays on; the store's `playing` is already false then).
 let enginePaused = false
-// Your music server off or refusing: when the engine said so (its run ends a report or two later), and the play
-// stopped on it (Play asks again).
+// Your music server off or refusing: when the engine said so (its run ends a report or two later).
 let serverDownAt = 0
-let stalledOn = -1
+// Play whose run the engine ended: it holds nothing any more.
+let endedOn = -1
 const SERVER_DOWN_MS = 5_000
 const sameList = (a: readonly string[], b: readonly string[]) => a === b || (a.length === b.length && a.every((x, k) => x === b[k]))
 // Play (playId) whose silent start was skipped: one seek per play, never a loop.

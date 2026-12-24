@@ -146,6 +146,36 @@ describe('what comes next changed while local songs play one after the other', (
     expect(p().playing).toBe(false)
   })
 
+  it('Play after the sleep timer stopped it: the song starts again', async () => {
+    await playing([1, 2])
+    startSleep('song')
+    await songEnds()
+    p().toggle()
+    await settle()
+    report()
+    expect(heard()).toEqual([1, 1])
+    expect(p()).toMatchObject({ playing: true, positionMs: 0, now: { trackId: 1, via: 'local' } })
+    // The pause after it is a plain one.
+    p().toggle()
+    p().toggle()
+    await settle()
+    expect(heard()).toEqual([1, 1])
+  })
+
+  it('Play at the end of the queue, and after a dropped file', async () => {
+    await playing([1])
+    await songEnds()
+    p().toggle()
+    await settle()
+    expect(heard()).toEqual([1, 1])
+    p().playFiles([pathOf(5)])
+    report()
+    await songEnds()
+    expect(p().playing).toBe(false)
+    p().toggle()
+    expect(heard()).toEqual([1, 1, 5, 5])
+  })
+
   it('a change just after the engine moved on, before the store knows: the song that plays is the one shown', async () => {
     await playing([1, 2, 3])
     await songEnds(false)
