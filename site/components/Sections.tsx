@@ -171,7 +171,7 @@ export function Sources() {
               {SOURCE_MARKS[i]} {source}
             </h3>
             <p className="text-sm leading-relaxed text-ink-2">{connect}</p>
-            {plays && <p className="border-t border-line-soft pt-3 text-sm leading-relaxed text-ink-2">{plays}</p>}
+            {plays && <p className="border-t border-line pt-3 text-sm leading-relaxed text-ink-2">{plays}</p>}
           </motion.li>
         )
       })}
