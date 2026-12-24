@@ -1,6 +1,7 @@
 import { djMore } from './autoDj'
 import { inPlayOrder } from './crowd'
 import './shuffleRedraw'
+import { endListen } from './listens'
 import { similarForQueue } from './radio'
 import { onQueueEnd, usePlayer } from './store'
 
@@ -14,6 +15,8 @@ const MORE = 15
  */
 async function similarSongs(): Promise<boolean> {
   if (usePlayer.getState().dj) return djMore()
+  // Next on the last song: its listen is over, and skipped early it asks for nothing like it.
+  endListen(false)
   const { list, order, index, enqueue } = usePlayer.getState()
   const { queue, at } = inPlayOrder(list, order, index)
   const more = await similarForQueue(queue, at, MORE)

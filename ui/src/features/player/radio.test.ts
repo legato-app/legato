@@ -3,7 +3,7 @@ import { useStore } from '../../app/store'
 import type { LibraryTrack, Track, YtmHome } from '../../shared/api'
 import { startAutoDj } from './autoDj'
 import './autoplay'
-import { session } from './listens'
+import { progress, session } from './listens'
 import { playSong } from './playSong'
 import { similarForQueue, startDiscovery, startMix, startRadio, startRadioFrom } from './radio'
 import { redrawComing } from './shuffleRedraw'
@@ -60,6 +60,14 @@ describe('what comes after Up next', () => {
     for (const t of list.slice(3)) session.last.set(t.id, -1)
     await similarForQueue(list, 5, 15)
     expect(asked).toEqual(['mine3', 'mine2', 'mine1'])
+  })
+
+  it('Next on the last song, a few seconds in: that skip counts too', async () => {
+    usePlayer.getState().playTracks(library.slice(0, 6), 5)
+    for (const at of [3000, 6000]) progress(at)
+    usePlayer.getState().step(1)
+    await vi.waitFor(() => expect(queue()).toHaveLength(21))
+    expect(asked).toEqual(['mine5', 'mine4', 'mine3'])
   })
 
   it('Next before the songs like a searched one came: its radio asked once, none twice, the first of them plays', async () => {
