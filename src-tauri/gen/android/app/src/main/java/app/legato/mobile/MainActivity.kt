@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -27,6 +28,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.math.roundToInt
 import org.json.JSONArray
 
 class MainActivity : TauriActivity() {
@@ -212,6 +214,13 @@ class MainActivity : TauriActivity() {
     leftAt = android.os.SystemClock.elapsedRealtime()
     if (wryWebView == null) web?.onResume()
     screen()
+  }
+
+  // Handled here (the manifest's configChanges), so the page and the song stay. Chromium reads the system's text size only
+  // as a WebView is made: given to it again.
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    web?.settings?.textZoom = (newConfig.fontScale * 100).roundToInt()
   }
 
   // Back: the app's own first (`window.legatoBack`, ui/src/app/androidBack.ts: a menu, a dialog, a full screen, Now

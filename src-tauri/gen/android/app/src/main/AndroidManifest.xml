@@ -43,8 +43,10 @@
         android:label="@string/app_name"
         android:theme="@style/Theme.legato"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
+        <!-- The changes made under a running app (text or display size, a gamepad, a new wallpaper's colors): one missing
+             rebuilds the activity, so its WebView, and the song stops (androidShell.test.ts). -->
         <activity
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|layoutDirection|smallestScreenSize|screenLayout|uiMode|density|fontScale|fontWeightAdjustment|navigation|touchscreen|colorMode|grammaticalGender|assetsPaths"
             android:launchMode="singleTask"
             android:label="@string/main_activity_title"
             android:name=".MainActivity"

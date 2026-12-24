@@ -31,6 +31,12 @@ everything back. The measure slice (2026-11-30) logs which case happened ("back 
 - Not restored: a dialog or menu that was open, a half-typed text field, a page's own filter or tab. Each would need
   its page's own saving; none was asked.
 
+## What no longer needs a comeback
+Changing the phone's text size, display size, wallpaper colors or a connected gamepad used to rebuild the activity, so the
+page, and stop the song. The activity now handles every such change itself (the manifest's `configChanges`, whole list
+checked by `ui/src/shared/androidShell.test.ts`); `MainActivity.onConfigurationChanged` passes the new text size to the
+page.
+
 ## Slices
 1. `S` Comeback detected (`app/comeback.ts`, the Kotlin flag), exact restore with the queue paused, the scroll saved and
    put back. Tests: `comeback.test.ts`, `screen.test.ts`, `scrollMemory.test.ts`.

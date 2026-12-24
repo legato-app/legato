@@ -25,3 +25,10 @@ describe('the optimised release', () => {
     expect(called.filter((name) => !kept.has(name))).toEqual([])
   })
 })
+
+it('no change of the phone’s settings rebuilds the activity, which would stop the song', () => {
+  const handled = /android:configChanges="([^"]*)"/.exec(read('gen/android/app/src/main/AndroidManifest.xml'))?.[1].split('|')
+  // Not here: mcc and mnc, which never rebuild it since Android 8.
+  const changes = ['assetsPaths', 'colorMode', 'density', 'fontScale', 'fontWeightAdjustment', 'grammaticalGender', 'keyboard', 'keyboardHidden', 'layoutDirection', 'locale', 'navigation', 'orientation', 'screenLayout', 'screenSize', 'smallestScreenSize', 'touchscreen', 'uiMode']
+  expect(handled?.toSorted()).toEqual(changes)
+})
