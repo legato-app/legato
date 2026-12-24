@@ -103,6 +103,8 @@ pub struct HomeItem {
     pub list: Option<ListRef>,
     /// Artist: their channel (`UC…`), `track` and `list` both None.
     pub channel: Option<String>,
+    /// The artists its line links (an album's, a song's); empty when it links none.
+    pub by: Vec<ArtistLink>,
 }
 
 /// An artist's page: top songs (every song behind `all_songs`, a playlist), then its shelves (albums, singles, videos,
@@ -153,14 +155,25 @@ impl ListRef {
 
 const LABELS: [&str; 11] = ["Song", "Video", "Single", "Album", "EP", "Playlist", "Episode", " • ", " & ", ", ", " and "];
 
+/// The artists a subtitle or byline links, with their channels.
+pub(super) fn artist_links(line: Option<&Value>) -> Vec<ArtistLink> {
+    let runs = line.and_then(|line| line.get("runs")?.as_array()).into_iter().flatten();
+    runs.filter(|run| matches!(page_type(run), "MUSIC_PAGE_TYPE_ARTIST" | "MUSIC_PAGE_TYPE_USER_CHANNEL"))
+        .filter_map(|run| {
+            let channel = run.pointer("/navigationEndpoint/browseEndpoint/browseId").and_then(Value::as_str).filter(|id| valid_channel(id)).map(String::from);
+            Some(ArtistLink { name: run.get("text")?.as_str()?.into(), channel })
+        })
+        .collect()
+}
+
 /// Artist in a subtitle or byline ("Song • Artist • Album", "Artist • 2M views"): linked artists, else the first plain
 /// run that isn't a label, a count, a length or a bare number (an album's year).
-pub(super) fn artist_of(runs: Option<&Value>) -> String {
-    let runs: Vec<&Value> = runs.and_then(|s| s.get("runs")?.as_array()).map(|r| r.iter().collect()).unwrap_or_default();
+pub(super) fn artist_of(line: Option<&Value>) -> String {
+    let runs: Vec<&Value> = line.and_then(|s| s.get("runs")?.as_array()).map(|r| r.iter().collect()).unwrap_or_default();
     note_artists(runs.iter().copied());
-    let linked: Vec<&str> = runs.iter().filter(|r| matches!(page_type(r), "MUSIC_PAGE_TYPE_ARTIST" | "MUSIC_PAGE_TYPE_USER_CHANNEL")).filter_map(|r| r.get("text")?.as_str()).collect();
+    let linked = artist_links(line);
     if !linked.is_empty() {
-        return linked.join(", ");
+        return linked.into_iter().map(|artist| artist.name).collect::<Vec<_>>().join(", ");
     }
     runs.iter().filter_map(|r| r.get("text")?.as_str()).find(|t| !LABELS.contains(t) && !is_count(t) && parse_duration(t).is_none() && t.parse::<u32>().is_err()).unwrap_or("").to_string()
 }
@@ -173,35 +186,49 @@ pub(super) fn last_thumb(v: Option<&Value>) -> Option<String> {
     all(v?, "thumbnails").into_iter().filter_map(Value::as_array).flatten().last().and_then(|t| t.get("url")?.as_str()).map(big_thumb)
 }
 
-/// Card in a shelf: song or video to play, playlist / album / radio to open, artist to go to.
-pub(super) fn card(item: &Value) -> Option<HomeItem> {
-    let title = item.get("title").and_then(text)?;
-    let subtitle = item.get("subtitle").and_then(text).unwrap_or_default();
-    let art = last_thumb(item.get("thumbnailRenderer"));
-    let nav = item.get("navigationEndpoint")?;
+/// `item` with what the page `id` is: an artist, an album or a playlist. None: a page the app can't show.
+fn opening(item: HomeItem, id: &str) -> Option<HomeItem> {
+    if valid_channel(id) {
+        return (!item.title.trim().is_empty()).then(|| HomeItem { channel: Some(id.into()), ..item });
+    }
+    let list = ListRef::Browse { id: id.into() };
+    list.valid().then(|| HomeItem { list: Some(list), ..item })
+}
+
+/// Card in a shelf or a grid: song or video to play, playlist / album / radio to open, artist to go to.
+fn card(card: &Value) -> Option<HomeItem> {
+    let line = card.get("subtitle");
+    let item = HomeItem { title: card.get("title").and_then(text)?, subtitle: line.and_then(text).unwrap_or_default(), art: last_thumb(card.get("thumbnailRenderer")), track: None, list: None, channel: None, by: artist_links(line) };
+    let nav = card.get("navigationEndpoint")?;
     if let Some(w) = nav.get("watchEndpoint") {
         let video = w.get("videoId").and_then(Value::as_str).map(String::from);
         if let Some(pl) = w.get("playlistId").and_then(Value::as_str).filter(|p| p.starts_with("RD")) {
-            return Some(HomeItem { title, subtitle, art, track: None, list: Some(ListRef::Radio { video_id: video, playlist_id: pl.into() }), channel: None });
+            return Some(HomeItem { list: Some(ListRef::Radio { video_id: video, playlist_id: pl.into() }), ..item });
         }
-        let artist = artist_of(item.get("subtitle"));
-        let track = Track { title: title.clone(), artist, album: album_of(item.get("subtitle")), duration_ms: None, isrc: None, ids: BTreeMap::from([(Source::Youtube, video?)]), art: art.clone(), musicness: None, explicit: explicit_badge(item) };
-        return Some(HomeItem { title, subtitle, art, track: Some(track), list: None, channel: None });
+        let track = Track { title: item.title.clone(), artist: artist_of(line), album: album_of(line), duration_ms: None, isrc: None, ids: BTreeMap::from([(Source::Youtube, video?)]), art: item.art.clone(), musicness: None, explicit: explicit_badge(card) };
+        return Some(HomeItem { track: Some(track), ..item });
     }
     if let Some(pl) = nav.pointer("/watchPlaylistEndpoint/playlistId").and_then(Value::as_str) {
-        return Some(HomeItem { title, subtitle, art, track: None, list: Some(ListRef::Radio { video_id: None, playlist_id: pl.into() }), channel: None });
+        return Some(HomeItem { list: Some(ListRef::Radio { video_id: None, playlist_id: pl.into() }), ..item });
     }
-    let id = nav.pointer("/browseEndpoint/browseId")?.as_str()?;
-    if valid_channel(id) {
-        return (!title.trim().is_empty()).then(|| HomeItem { title, subtitle, art, track: None, list: None, channel: Some(id.into()) });
-    }
-    (id.starts_with("VL") || id.starts_with("MPRE")).then(|| HomeItem { title, subtitle, art, track: None, list: Some(ListRef::Browse { id: id.into() }), channel: None })
+    opening(item, nav.pointer("/browseEndpoint/browseId")?.as_str()?)
 }
 
-/// Row in a shelf (Quick picks): a song.
+/// Row in a shelf or a list (Quick picks, a chart, a search): a song, or the artist, album or playlist it opens.
 fn row_card(row: &Value) -> Option<HomeItem> {
+    let column = |at: usize| row.get("flexColumns")?.get(at)?.pointer("/musicResponsiveListItemFlexColumnRenderer/text");
+    let line = column(1);
+    if let Some(id) = row.pointer("/navigationEndpoint/browseEndpoint/browseId").and_then(Value::as_str) {
+        let item = HomeItem { title: column(0).and_then(text)?, subtitle: line.and_then(text).unwrap_or_default(), art: last_thumb(row.get("thumbnail")), track: None, list: None, channel: None, by: artist_links(line) };
+        return opening(item, id);
+    }
     let t = row_track(row)?;
-    Some(HomeItem { title: t.title.clone(), subtitle: t.artist.clone(), art: t.art.clone(), track: Some(t), list: None, channel: None })
+    Some(HomeItem { title: t.title.clone(), subtitle: t.artist.clone(), art: t.art.clone(), track: Some(t), list: None, channel: None, by: artist_links(line) })
+}
+
+/// The cards and rows of a shelf, a grid or a list, in its order; what the app can't play or open is left out.
+pub(super) fn items(contents: &Value) -> Vec<HomeItem> {
+    contents.as_array().into_iter().flatten().filter_map(|c| c.get("musicTwoRowItemRenderer").and_then(card).or_else(|| c.get("musicResponsiveListItemRenderer").and_then(row_card))).collect()
 }
 
 pub(super) fn shelves(v: &Value) -> Vec<Shelf> {
@@ -210,7 +237,7 @@ pub(super) fn shelves(v: &Value) -> Vec<Shelf> {
         .filter_map(|s| {
             let header = s.pointer("/header/musicCarouselShelfBasicHeaderRenderer")?;
             let title = header.get("title").and_then(text)?;
-            let items: Vec<HomeItem> = s.get("contents")?.as_array()?.iter().filter_map(|c| c.get("musicTwoRowItemRenderer").and_then(card).or_else(|| c.get("musicResponsiveListItemRenderer").and_then(row_card))).collect();
+            let items = items(s.get("contents")?);
             (!items.is_empty()).then(|| Shelf { title, items, more: more_link(header) })
         })
         .collect()
@@ -562,7 +589,24 @@ mod tests {
         assert_eq!(again[1].list, Some(ListRef::Browse { id: "VLRDCLAK1".into() }));
         assert_eq!(again[3].list, Some(ListRef::Radio { video_id: None, playlist_id: "RDTMAK1".into() }));
         assert_eq!(s[1].items[0].track.as_ref().unwrap().artist, "The xx");
+        assert_eq!(again[0].by, [ArtistLink { name: "Daft Punk".into(), channel: Some("UC1".into()) }]);
+        assert!(again[1].by.is_empty());
         assert_eq!(more(&page).as_deref(), Some("NEXT"));
+    }
+
+    #[test]
+    fn a_row_opens_an_artist_an_album_or_a_playlist() {
+        let row = |title: &str, line: Vec<Value>, id: &str| {
+            let column = |runs: Value| json!({ "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": runs } } });
+            json!({ "musicResponsiveListItemRenderer": { "thumbnail": thumb("https://lh3.googleusercontent.com/r=w120-h120"), "navigationEndpoint": { "browseEndpoint": { "browseId": id } }, "flexColumns": [column(json!([{ "text": title }])), column(json!(line))] } })
+        };
+        let album = row("Night Tide", vec![run("Album", None), run(" • ", None), run("Glass Harbour", Some(("MUSIC_PAGE_TYPE_ARTIST", "UC1"))), run(" • ", None), run("2020", None)], "MPREb_1");
+        let found = items(&json!([album, row("Glass Harbour", vec![run("Artist", None)], "UC1"), row("Road trip", vec![run("Playlist", None)], "VLPL1"), row("A show", vec![], "MPSPPL1"), { "continuationItemRenderer": {} }, 4]));
+        assert_eq!(found.iter().map(|item| item.title.as_str()).collect::<Vec<_>>(), ["Night Tide", "Glass Harbour", "Road trip"], "a podcast can't be opened");
+        assert_eq!((found[0].subtitle.as_str(), &found[0].list, found[0].art.is_some()), ("Album • Glass Harbour • 2020", &Some(ListRef::Browse { id: "MPREb_1".into() }), true));
+        assert_eq!(found[0].by, [ArtistLink { name: "Glass Harbour".into(), channel: Some("UC1".into()) }]);
+        assert_eq!((found[1].channel.as_deref(), &found[1].list), (Some("UC1"), &None));
+        assert!(items(&json!({})).is_empty());
     }
 
     #[test]

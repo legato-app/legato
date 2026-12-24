@@ -223,6 +223,14 @@ fn refusal(v: &Value) -> Option<String> {
     dialog.chain(toast).map(|t| t.trim().to_string()).find(|t| !t.is_empty()).map(|t| format!("YouTube Music: {t}"))
 }
 
+/// A change's answer: HTTP 200 can still carry a refusal, in its `status`. `failed`: said when YouTube gives no words.
+fn accepted(answer: &Value, failed: &str) -> Result<()> {
+    match answer.get("status").and_then(Value::as_str) {
+        None | Some("STATUS_SUCCEEDED") => Ok(()),
+        Some(status) => bail!(refusal(answer).unwrap_or_else(|| format!("{failed} ({status})"))),
+    }
+}
+
 fn page_type(run: &Value) -> &str {
     run.pointer("/navigationEndpoint/browseEndpoint/browseEndpointContextSupportedConfigs/browseEndpointContextMusicConfig/pageType").and_then(Value::as_str).unwrap_or("")
 }
@@ -496,10 +504,7 @@ impl YouTubeMusic {
         }
         let actions: Vec<Value> = items.iter().map(|(v, s)| json!({ "action": "ACTION_REMOVE_VIDEO", "removedVideoId": v, "setVideoId": s })).collect();
         let v = self.call("browse/edit_playlist", json!({ "playlistId": playlist_id, "actions": actions })).await?;
-        match v.get("status").and_then(Value::as_str) {
-            None | Some("STATUS_SUCCEEDED") => Ok(items.len()),
-            Some(status) => bail!(refusal(&v).unwrap_or_else(|| format!("YouTube Music refused to remove the song ({status})"))),
-        }
+        accepted(&v, "YouTube Music refused to remove the song").map(|()| items.len())
     }
 
     /// Video ids of a playlist (export resume).
