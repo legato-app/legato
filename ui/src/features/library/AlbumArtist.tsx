@@ -112,7 +112,7 @@ function AlbumRow({ list, i, number }: { list: LibraryTrack[]; i: number; number
           )}
         </span>
         {playable && (
-          <RoundButton label={tr('Play {title}', { title: t.title })} kind="plain" size="xs" className="-my-1 -me-1.5 sr-only text-ink! group-hover:not-sr-only group-hover:grid group-focus-within:not-sr-only group-focus-within:grid" onClick={() => play(list, i)}>
+          <RoundButton label={tr('Play {title}', { title: t.title })} kind="plain" size="xs" className="absolute -my-1 -me-1.5 sr-only text-ink! group-hover:not-sr-only group-hover:grid group-focus-within:not-sr-only group-focus-within:grid" onClick={() => play(list, i)}>
             <Play weight="fill" size={12} />
           </RoundButton>
         )}
@@ -185,7 +185,7 @@ function MissingRow({ track, number }: { track: Track; number: number }) {
     <li onClick={() => phone && void play()} onDoubleClick={() => void play()} className={`group grid h-10 items-center gap-4 rounded-md px-2 text-ink-3 hover:bg-raised ${PHONE_GRID}`} style={ALBUM_GRID}>
       <span className="flex justify-end text-[0.8125rem] tabular-nums">
         <span className="group-hover:hidden group-focus-within:hidden">{number}</span>
-        <RoundButton label={tr('Play {title}', { title: track.title })} kind="plain" size="xs" className="-my-1 -me-1.5 sr-only text-ink! group-hover:not-sr-only group-hover:grid group-focus-within:not-sr-only group-focus-within:grid" onClick={() => void play()}>
+        <RoundButton label={tr('Play {title}', { title: track.title })} kind="plain" size="xs" className="absolute -my-1 -me-1.5 sr-only text-ink! group-hover:not-sr-only group-hover:grid group-focus-within:not-sr-only group-focus-within:grid" onClick={() => void play()}>
           <Play weight="fill" size={12} />
         </RoundButton>
       </span>
