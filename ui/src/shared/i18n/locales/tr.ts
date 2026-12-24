@@ -25,6 +25,8 @@ const tr: Record<string, string> = {
   'Close': 'Kapat',
   '{n} error during sync': 'Eşitleme sırasında {n} hata',
   '{n} errors during sync': 'Eşitleme sırasında {n} hata',
+  'YouTube Music won’t take {n} like: the song stays in your Liked Music here': 'YouTube Music {n} beğeniyi kabul etmiyor: şarkı burada, Liked Music listende kalıyor',
+  'YouTube Music won’t take {n} likes: the songs stay in your Liked Music here': 'YouTube Music {n} beğeniyi kabul etmiyor: şarkılar burada, Liked Music listende kalıyor',
   'Dismiss': 'Kapat',
   'Version {version} installed': '{version} sürümü yüklendi',
   'What’s new': 'Yenilikler',

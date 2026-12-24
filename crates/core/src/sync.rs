@@ -47,12 +47,15 @@ pub fn with_direction(saved: Option<&Value>, key: &str, d: Direction) -> Value {
 }
 
 #[derive(Debug, Default, PartialEq, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct SyncReport {
     pub playlists: usize,
     pub errors: Vec<String>,
     /// Google refused an account's requests: an automatic sync waits longer before the next one.
     pub refused: bool,
+    /// Likes YouTube Music refused once too often: not sent any more, said at that sync only.
+    pub likes_given_up: usize,
 }
 
 /// Google refused this address (`searchpace::refused`): one line for the account, in words, not its HTML page.

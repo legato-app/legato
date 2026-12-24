@@ -75,7 +75,7 @@ pub async fn sync_all(state: State<'_, AppState>) -> CmdResult<SyncReport> {
     report.errors.extend(errors);
     // Google just refused, and it was said: the likes wait for the next sync.
     if !report.refused
-        && let Err(e) = push_own_likes(&state).await
+        && let Err(e) = push_own_likes(&state, &mut report).await
     {
         let said = format!("Liked Music: {e:#}");
         report.refused = music_connectors::refused(&said);
@@ -106,7 +106,7 @@ pub async fn sync_once(state: &AppState) -> SyncReport {
 /// Likes made here while YouTube Music was out of reach wait in your own "Liked Music" (like.ts): liked on the account,
 /// then moved into its Liked Music. Nothing dropped on either side (user's choice 2026-10-28). One YouTube Music refuses
 /// stays in your list and is tried at a few more syncs (`pending_push`), without holding back the others.
-pub async fn push_own_likes(state: &AppState) -> anyhow::Result<()> {
+async fn push_own_likes(state: &AppState, report: &mut SyncReport) -> anyhow::Result<()> {
     // Account set not to take changes: likes stay in your own list.
     if !state.direction("youtube:0").pushes() {
         return Ok(());
@@ -131,7 +131,7 @@ pub async fn push_own_likes(state: &AppState) -> anyhow::Result<()> {
     let videos: Vec<String> = waiting.iter().map(|(_, v)| v.clone()).collect();
     let videos = &videos;
     let answer = with_ytm(state, |accounts| async move { accounts.into_iter().find(|y| y.account_key() == "0").context("Sign in to YouTube Music first (Settings › Accounts)")?.like(videos).await }).await?;
-    settle_likes(&state.lib(), own, liked, &waiting, &answer)?;
+    report.likes_given_up = settle_likes(&state.lib(), own, liked, &waiting, &answer)?;
     answer.stopped.map_or(Ok(()), Err)
 }
 
@@ -144,13 +144,12 @@ fn still_tried(lib: &Library, own: i64, mut likes: Vec<(i64, String)>) -> anyhow
 }
 
 /// Likes taken: out of your list `own`, into the account's `liked`. Refused: still in yours, one more try counted. Not
-/// sent: as they were.
-fn settle_likes(lib: &Library, own: i64, liked: i64, sent: &[(i64, String)], answer: &Liked) -> anyhow::Result<()> {
+/// sent: as they were. Returns how many had their last try.
+fn settle_likes(lib: &Library, own: i64, liked: i64, sent: &[(i64, String)], answer: &Liked) -> anyhow::Result<usize> {
     let taken: Vec<i64> = sent.iter().filter(|(_, video)| answer.taken.contains(video)).map(|(id, _)| *id).collect();
     lib.append_to_imported(liked, &taken)?;
     for id in taken {
         lib.edit_playlist(PlaylistEdit::RemoveTrack { id: own, track_id: id })?;
-        lib.clear_pending_push(own, id)?;
     }
     for (video, said) in &answer.refused {
         diag::warn("push", "YouTube Music refused a like", said);
@@ -158,7 +157,8 @@ fn settle_likes(lib: &Library, own: i64, liked: i64, sent: &[(i64, String)], ans
             push::keep_for_later(lib, own, &[*id], said);
         }
     }
-    Ok(())
+    let tried = lib.pending_pushes()?;
+    Ok(sent.iter().filter(|(id, video)| answer.refused.iter().any(|(refused, _)| refused == video) && !tried.contains(&(own, *id))).count())
 }
 
 #[cfg(test)]
@@ -192,18 +192,25 @@ mod tests {
         let refused = vec![("gone".to_string(), "YouTube Music like/like → 400 Bad Request {}".to_string())];
         // c wasn't reached: it waits, no try counted.
         let first = Liked { taken: vec!["a".into()], refused: refused.clone(), stopped: None };
-        settle_likes(&lib, own, liked, &still_tried(&lib, own, likes()).unwrap(), &first).unwrap();
+        assert_eq!(settle_likes(&lib, own, liked, &still_tried(&lib, own, likes()).unwrap(), &first).unwrap(), 0);
         assert_eq!((ids(own), ids(liked)), (HashSet::from([gone, c]), HashSet::from([a])));
 
         let again = Liked { refused, ..Liked::default() };
-        let mut syncs = 1;
+        let mut given_up = Vec::new();
         while still_tried(&lib, own, likes()).unwrap().iter().any(|(id, _)| *id == gone) {
-            settle_likes(&lib, own, liked, &still_tried(&lib, own, likes()).unwrap(), &again).unwrap();
-            syncs += 1;
-            assert!(syncs < 20, "sent for ever");
+            given_up.push(settle_likes(&lib, own, liked, &still_tried(&lib, own, likes()).unwrap(), &again).unwrap());
+            assert!(given_up.len() < 20, "sent for ever");
         }
+        // Said at the last try, once.
+        given_up.push(settle_likes(&lib, own, liked, &still_tried(&lib, own, likes()).unwrap(), &again).unwrap());
+        assert_eq!(given_up.iter().sum::<usize>(), 1);
+        assert_eq!(given_up[given_up.len() - 2], 1);
         assert_eq!(still_tried(&lib, own, likes()).unwrap(), [(c, "c".to_string())]);
         assert_eq!(ids(own), HashSet::from([gone, c]), "the like itself is kept here");
+        // Taken back, then liked again: tried again.
+        lib.edit_playlist(PlaylistEdit::RemoveTrack { id: own, track_id: gone }).unwrap();
+        lib.keep_in_own_likes(&[gone]).unwrap();
+        assert!(still_tried(&lib, own, likes()).unwrap().iter().any(|(id, _)| *id == gone));
     }
 
     #[test]

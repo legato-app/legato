@@ -24,6 +24,8 @@ pub use home::{Artist, Home, HomeItem, ListRef, Mood, Shelf, quietly, valid_chan
 pub const API: &str = "https://music.youtube.com/youtubei/v1";
 /// Start of the error when Google refuses the session as signed out (401): its cookies went stale (src-tauri ytm.rs).
 pub const SIGNED_OUT: &str = "YouTube Music signed you out";
+/// Start of the error when it takes no like at all: about the account, never a try for the videos sent.
+pub const NO_LIKES: &str = "YouTube Music takes no likes right now";
 const ORIGIN: &str = "https://music.youtube.com";
 const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
 /// YouTube Music's Android app as client: the only one given timed lyrics (ytmusicapi `as_mobile`, checked 2026-10-24).
@@ -608,12 +610,22 @@ impl YouTubeMusic {
             if said.starts_with(SIGNED_OUT) {
                 return Err(e);
             }
-            let about_the_video = said.contains("→ 4") && !crate::refused(&said);
-            if about_the_video {
+            let service_said_no = said.contains("→ 4") && !crate::refused(&said);
+            if !service_said_no {
+                liked.stopped = Some(e);
+                break;
+            }
+            let forbidden = said.contains("→ 403");
+            if !forbidden {
                 liked.refused.push((v.clone(), said));
             }
-            if !about_the_video || (liked.taken.is_empty() && liked.refused.len() == LIKES_REFUSED_IN_A_ROW) {
-                liked.stopped = Some(e);
+            // shortcut: five dead videos at the head of the list look the same and hold back the rest; send one from the
+            // other end before stopping if that ever shows.
+            if forbidden || (liked.taken.is_empty() && liked.refused.len() == LIKES_REFUSED_IN_A_ROW) {
+                if liked.taken.is_empty() {
+                    liked.refused.clear();
+                }
+                liked.stopped = Some(e.context(NO_LIKES));
                 break;
             }
         }
@@ -927,8 +939,13 @@ mod tests {
         assert!(crate::refused(&liked.stopped.unwrap().to_string()));
         // Signed out: an error, for the session to be refreshed.
         assert!(likes(&[("a", 200), ("b", 401)]).await.unwrap_err().to_string().starts_with(SIGNED_OUT));
+        // The account's fault, not the videos': none is named, so none loses a try.
         let all = likes(&[("a", 400), ("b", 400), ("c", 400), ("d", 400), ("e", 400), ("f", 200)]).await.unwrap();
-        assert_eq!((all.taken.len(), all.refused.len(), all.stopped.is_some()), (0, 5, true));
+        assert_eq!((all.taken.len(), all.refused.len()), (0, 0));
+        assert!(all.stopped.unwrap().to_string().starts_with(NO_LIKES));
+        let forbidden = likes(&[("a", 200), ("gone", 400), ("c", 403), ("d", 200)]).await.unwrap();
+        assert_eq!((forbidden.taken, forbidden.refused.len()), (vec!["a".to_string()], 1), "c isn't blamed, d isn't sent");
+        assert!(forbidden.stopped.unwrap().to_string().starts_with(NO_LIKES));
     }
 
     #[test]

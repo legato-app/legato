@@ -25,6 +25,8 @@ const uk: Record<string, string> = {
   'Close': 'Закрити',
   '{n} error during sync': '{n} помилка під час синхронізації',
   '{n} errors during sync': 'Помилок під час синхронізації: {n}',
+  'YouTube Music won’t take {n} like: the song stays in your Liked Music here': 'YouTube Music не приймає {n} вподобання: пісня лишається тут, у вашій Liked Music',
+  'YouTube Music won’t take {n} likes: the songs stay in your Liked Music here': 'Вподобань, які YouTube Music не приймає: {n}. Пісні лишаються тут, у вашій Liked Music',
   'Dismiss': 'Закрити',
   'Version {version} installed': 'Встановлено версію {version}',
   'What’s new': 'Що нового',

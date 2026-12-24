@@ -24,6 +24,8 @@ const ar: Record<string, string> = {
   'Close': 'إغلاق',
   '{n} error during sync': '{n} خطأ أثناء المزامنة',
   '{n} errors during sync': '{n} أخطاء أثناء المزامنة',
+  'YouTube Music won’t take {n} like: the song stays in your Liked Music here': 'لا يقبل YouTube Music {n} إعجاب: تبقى الأغنية هنا في موسيقاك المفضّلة',
+  'YouTube Music won’t take {n} likes: the songs stay in your Liked Music here': 'لا يقبل YouTube Music {n} إعجابات: تبقى الأغاني هنا في موسيقاك المفضّلة',
   'Dismiss': 'تجاهل',
   'Version {version} installed': 'تم تثبيت الإصدار {version}',
   'What’s new': 'ما الجديد',

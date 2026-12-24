@@ -25,6 +25,8 @@ const pt: Record<string, string> = {
   'Close': 'Fechar',
   '{n} error during sync': '{n} erro durante a sincronização',
   '{n} errors during sync': '{n} erros durante a sincronização',
+  'YouTube Music won’t take {n} like: the song stays in your Liked Music here': 'O YouTube Music não aceita {n} “gosto”: a música fica aqui, na tua Liked Music',
+  'YouTube Music won’t take {n} likes: the songs stay in your Liked Music here': 'O YouTube Music não aceita {n} “gostos”: as músicas ficam aqui, na tua Liked Music',
   'Dismiss': 'Dispensar',
   'Version {version} installed': 'Versão {version} instalada',
   'What’s new': 'Novidades',

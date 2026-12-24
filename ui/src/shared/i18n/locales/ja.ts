@@ -25,6 +25,8 @@ const ja: Record<string, string> = {
   'Close': '閉じる',
   '{n} error during sync': '同期中に{n}件のエラー',
   '{n} errors during sync': '同期中に{n}件のエラー',
+  'YouTube Music won’t take {n} like: the song stays in your Liked Music here': 'YouTube Music が{n}件の高評価を受け付けません：曲はここの Liked Music に残ります',
+  'YouTube Music won’t take {n} likes: the songs stay in your Liked Music here': 'YouTube Music が{n}件の高評価を受け付けません：曲はここの Liked Music に残ります',
   'Dismiss': '閉じる',
   'Version {version} installed': 'バージョン{version}をインストールしました',
   'What’s new': '新機能',

@@ -25,6 +25,8 @@ const hi: Record<string, string> = {
   'Close': 'बंद करें',
   '{n} error during sync': 'सिंक के दौरान {n} त्रुटि',
   '{n} errors during sync': 'सिंक के दौरान {n} त्रुटियां',
+  'YouTube Music won’t take {n} like: the song stays in your Liked Music here': 'YouTube Music {n} पसंद नहीं ले रहा: गाना यहां आपकी Liked Music में रहेगा',
+  'YouTube Music won’t take {n} likes: the songs stay in your Liked Music here': 'YouTube Music {n} पसंद नहीं ले रहा: गाने यहां आपकी Liked Music में रहेंगे',
   'Dismiss': 'हटाएं',
   'Version {version} installed': 'वर्शन {version} इंस्टॉल हो गया',
   'What’s new': 'नया क्या है',

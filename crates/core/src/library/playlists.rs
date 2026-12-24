@@ -207,6 +207,7 @@ impl Library {
                     if !self.is_custom(id)? {
                         self.drop_added(id, Some(track_id))?;
                     }
+                    self.clear_pending_push(id, track_id)?;
                     self.rewrite(id, |ids| ids.retain(|t| *t != track_id))?;
                     None
                 }

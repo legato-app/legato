@@ -25,6 +25,8 @@ const nl: Record<string, string> = {
   'Close': 'Sluiten',
   '{n} error during sync': '{n} fout tijdens synchronisatie',
   '{n} errors during sync': '{n} fouten tijdens synchronisatie',
+  'YouTube Music won’t take {n} like: the song stays in your Liked Music here': 'YouTube Music neemt {n} like niet aan: het nummer blijft hier in je Liked Music',
+  'YouTube Music won’t take {n} likes: the songs stay in your Liked Music here': 'YouTube Music neemt {n} likes niet aan: de nummers blijven hier in je Liked Music',
   'Dismiss': 'Negeren',
   'Version {version} installed': 'Versie {version} geïnstalleerd',
   'What’s new': 'Wat is er nieuw',

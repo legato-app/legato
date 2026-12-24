@@ -25,6 +25,8 @@ const zh: Record<string, string> = {
   'Close': '关闭',
   '{n} error during sync': '同步时出现 {n} 个错误',
   '{n} errors during sync': '同步时出现 {n} 个错误',
+  'YouTube Music won’t take {n} like: the song stays in your Liked Music here': 'YouTube Music 不接受 {n} 个点赞：歌曲仍保留在这里的 Liked Music 中',
+  'YouTube Music won’t take {n} likes: the songs stay in your Liked Music here': 'YouTube Music 不接受 {n} 个点赞：歌曲仍保留在这里的 Liked Music 中',
   'Dismiss': '关闭',
   'Version {version} installed': '已安装版本 {version}',
   'What’s new': '新功能',

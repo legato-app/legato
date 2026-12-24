@@ -24,6 +24,8 @@ const he: Record<string, string> = {
   'Close': 'סגירה',
   '{n} error during sync': '{n} שגיאה במהלך הסנכרון',
   '{n} errors during sync': '{n} שגיאות במהלך הסנכרון',
+  'YouTube Music won’t take {n} like: the song stays in your Liked Music here': 'YouTube Music לא מקבל {n} לייק: השיר נשאר כאן, ב-Liked Music שלכם',
+  'YouTube Music won’t take {n} likes: the songs stay in your Liked Music here': 'YouTube Music לא מקבל {n} לייקים: השירים נשארים כאן, ב-Liked Music שלכם',
   'Dismiss': 'התעלמות',
   'Version {version} installed': 'גרסה {version} הותקנה',
   'What’s new': 'מה חדש',

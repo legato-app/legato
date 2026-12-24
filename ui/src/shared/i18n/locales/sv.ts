@@ -25,6 +25,8 @@ const sv: Record<string, string> = {
   'Close': 'Stäng',
   '{n} error during sync': '{n} fel vid synkningen',
   '{n} errors during sync': '{n} fel vid synkningen',
+  'YouTube Music won’t take {n} like: the song stays in your Liked Music here': 'YouTube Music tar inte emot {n} gillning: låten stannar här i din Liked Music',
+  'YouTube Music won’t take {n} likes: the songs stay in your Liked Music here': 'YouTube Music tar inte emot {n} gillningar: låtarna stannar här i din Liked Music',
   'Dismiss': 'Stäng',
   'Version {version} installed': 'Version {version} installerad',
   'What’s new': 'Nyheter',

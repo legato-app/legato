@@ -25,6 +25,8 @@ const id: Record<string, string> = {
   'Close': 'Tutup',
   '{n} error during sync': '{n} kesalahan saat sinkronisasi',
   '{n} errors during sync': '{n} kesalahan saat sinkronisasi',
+  'YouTube Music won’t take {n} like: the song stays in your Liked Music here': 'YouTube Music tidak menerima {n} suka: lagunya tetap di Liked Music Anda di sini',
+  'YouTube Music won’t take {n} likes: the songs stay in your Liked Music here': 'YouTube Music tidak menerima {n} suka: lagu-lagunya tetap di Liked Music Anda di sini',
   'Dismiss': 'Tutup',
   'Version {version} installed': 'Versi {version} terpasang',
   'What’s new': 'Yang baru',

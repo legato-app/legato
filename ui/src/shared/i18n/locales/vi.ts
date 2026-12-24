@@ -25,6 +25,8 @@ const vi: Record<string, string> = {
   'Close': 'Đóng',
   '{n} error during sync': '{n} lỗi khi đồng bộ',
   '{n} errors during sync': '{n} lỗi khi đồng bộ',
+  'YouTube Music won’t take {n} like: the song stays in your Liked Music here': 'YouTube Music không nhận {n} lượt thích: bài hát vẫn ở đây, trong Liked Music của bạn',
+  'YouTube Music won’t take {n} likes: the songs stay in your Liked Music here': 'YouTube Music không nhận {n} lượt thích: các bài hát vẫn ở đây, trong Liked Music của bạn',
   'Dismiss': 'Bỏ qua',
   'Version {version} installed': 'Đã cài đặt phiên bản {version}',
   'What’s new': 'Có gì mới',

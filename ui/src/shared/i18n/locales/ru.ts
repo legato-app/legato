@@ -25,6 +25,8 @@ const ru: Record<string, string> = {
   'Close': 'Закрыть',
   '{n} error during sync': '{n} ошибка при синхронизации',
   '{n} errors during sync': 'Ошибок при синхронизации: {n}',
+  'YouTube Music won’t take {n} like: the song stays in your Liked Music here': 'YouTube Music не принимает {n} лайк: песня остаётся здесь, в вашей Liked Music',
+  'YouTube Music won’t take {n} likes: the songs stay in your Liked Music here': 'Лайков, которые YouTube Music не принимает: {n}. Песни остаются здесь, в вашей Liked Music',
   'Dismiss': 'Закрыть',
   'Version {version} installed': 'Установлена версия {version}',
   'What’s new': 'Что нового',

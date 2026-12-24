@@ -25,6 +25,8 @@ const ko: Record<string, string> = {
   'Close': '닫기',
   '{n} error during sync': '동기화 중 오류 {n}개',
   '{n} errors during sync': '동기화 중 오류 {n}개',
+  'YouTube Music won’t take {n} like: the song stays in your Liked Music here': 'YouTube Music이 좋아요 {n}개를 받지 않음: 곡은 여기 내 Liked Music에 남습니다',
+  'YouTube Music won’t take {n} likes: the songs stay in your Liked Music here': 'YouTube Music이 좋아요 {n}개를 받지 않음: 곡은 여기 내 Liked Music에 남습니다',
   'Dismiss': '닫기',
   'Version {version} installed': '버전 {version} 설치됨',
   'What’s new': '새로운 기능',
