@@ -110,6 +110,8 @@ pub struct Status {
     onedrive: Vec<String>,
     folder: Option<String>,
     protected: bool,
+    /// The folder had a password and has none now: nothing syncs until the user joins it again (`Manifest::round_key`).
+    password_gone: bool,
     asked: bool,
     device_name: String,
     /// Other PCs met (through the folder or the network).
@@ -426,11 +428,12 @@ pub async fn sync_status(state: State<'_, AppState>, sync: State<'_, SyncMode>) 
     let c = config(&state);
     let manifest = c.folder.as_ref().and_then(|f| Manifest::read(&sync_dir(&state.app, Path::new(f))).ok().flatten());
     let protected = manifest.as_ref().is_some_and(|m| m.protected);
+    let password_gone = manifest.is_some_and(|m| !m.protected) && file_key(&state).is_some();
     let onedrive = sm::onedrive_folders(|k| std::env::var(k).ok()).into_iter().filter(|p| p.is_dir()).map(|p| p.display().to_string()).collect();
     let inner = sync.inner.lock().unwrap();
     let mut devices: Vec<Device> = inner.devices.values().cloned().collect();
     devices.sort_by_key(|d| std::cmp::Reverse(d.at));
-    Ok(Status { onedrive, folder: c.folder, protected, asked: c.asked, device_name: device_name(), devices, last: inner.last, error: inner.error.clone(), unreadable: inner.unreadable.clone() })
+    Ok(Status { onedrive, folder: c.folder, protected, password_gone, asked: c.asked, device_name: device_name(), devices, last: inner.last, error: inner.error.clone(), unreadable: inner.unreadable.clone() })
 }
 
 /// Before setting up `folder`: does another PC sync there already, with a password?

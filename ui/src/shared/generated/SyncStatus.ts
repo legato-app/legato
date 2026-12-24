@@ -8,7 +8,11 @@ export type SyncStatus = {
 /**
  * OneDrive folders found on this PC.
  */
-onedrive: Array<string>, folder: string | null, protected: boolean, asked: boolean, deviceName: string, 
+onedrive: Array<string>, folder: string | null, protected: boolean, 
+/**
+ * The folder had a password and has none now: nothing syncs until the user joins it again (`Manifest::round_key`).
+ */
+passwordGone: boolean, asked: boolean, deviceName: string, 
 /**
  * Other PCs met (through the folder or the network).
  */

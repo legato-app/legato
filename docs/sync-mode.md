@@ -54,7 +54,8 @@ other way) keeps no other from syncing nor this PC's from being written (`sm::Ot
 again at each round, and after 2 min 30 unchanged (until then the cloud may still be writing it) a message names its PC
 once (`sync-unreadable`; the config row remembers PCs' names and that it was said), Settings › Sync Mode as long as it
 lasts. A key that isn't the folder's, or a folder that lost its password, stops the round before anything is read or
-written. "Another folder…" takes any folder the PCs share (another cloud folder, a NAS, a USB stick).
+written (`Manifest::round_key`), until the user enters the password or joins again from Settings (the library never goes there
+in clear by itself). A `sync.json` that can't be read is never taken for a new folder (`Manifest::read`). "Another folder…" takes any folder the PCs share (another cloud folder, a NAS, a USB stick).
 
 ## Two PCs on the same network (the other way asked for)
 

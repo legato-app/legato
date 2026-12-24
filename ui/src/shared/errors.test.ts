@@ -61,7 +61,7 @@ describe('pairing two devices, sending files to one', () => {
       ['crates/connectors/src/devices.rs', ['Wrong code', 'The other device said no', 'The other device stopped answering', 'Unreachable', 'Another device answers there', 'Another device', 'No device is showing a code on this network', 'Not on this network', "Can't use the local network", 'Bad intro', 'No ack', 'Handshake failed']],
       ['crates/connectors/src/nearby.rs', ['Frame too big']],
       ['crates/connectors/src/files.rs', ['The connection was cut', 'Not on the same local link', 'Bad frame', 'Bad reply', 'Bad first message']],
-      ['crates/core/src/syncmode.rs', ['This device syncs another profile: nothing was merged', 'Sync file from a newer version of the app: update this PC', 'Damaged sync data']],
+      ['crates/core/src/syncmode.rs', ['This device syncs another profile: nothing was merged', 'Sync file from a newer version of the app: update this PC', 'Damaged sync data', 'Enter the sync password on this PC', 'This sync folder had a password', "The sync folder's sync.json can't be read"]],
       ['src-tauri/src/syncmode.rs', ['Only the first profile pairs with other devices for now']],
     ]
     for (const [file, said] of texts) expect(said.filter((text) => !rust(file).includes(`"${text}`))).toEqual([])

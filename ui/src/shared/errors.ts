@@ -30,6 +30,10 @@ const KINDS: [RegExp, string][] = [
   [/^That device no longer knows this one/, msg('It forgot this device: pair again')],
   [/^Pair this device (first|again)|^This device isn't paired/, msg('This device is no longer paired with that one: pair them again')],
   [/^Sync file from a newer version/, msg('The other device runs a newer Legato: update this one')],
+  // The shared folder (core syncmode.rs `Manifest`).
+  [/^Enter the sync password on this PC/, msg('This PC doesn’t have this sync folder’s password: enter it to sync again')],
+  [/^This sync folder had a password/, msg('This sync folder had a password and has none any more: nothing is read or written here until you join it again. Join only if one of your PCs was set up that way.')],
+  [/^The sync folder's sync\.json can't be read/, msg('The sync folder’s file sync.json can’t be read. Give the folder time to finish syncing. If it stays this way, delete that file, then stop syncing and set it up again on each PC.')],
   [/^(Handshake failed|Frame too big|Bad (intro|frame|reply|first message)|No ack|Damaged sync data)/, msg('The two devices didn’t understand each other: update Legato on both, then pair them again')],
   [/^That device said no: it forgot this one/, msg('The other device said no: pair the two again, or check that it can receive files')],
   [/^That device can't receive files/, msg('That device can’t receive files: update Legato on it (a phone needs Android 11 or newer)')],

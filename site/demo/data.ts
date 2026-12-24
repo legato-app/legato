@@ -295,7 +295,7 @@ const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   edit_draft: () => null,
   // Settings: nothing set up.
   ytm_accounts: () => ({ signedIn: false, accounts: [], picked: [] }),
-  sync_status: () => ({ onedrive: [], folder: null, protected: false, asked: false, deviceName: 'This PC', devices: [], last: null, error: null, unreadable: [] }),
+  sync_status: () => ({ onedrive: [], folder: null, protected: false, passwordGone: false, asked: false, deviceName: 'This PC', devices: [], last: null, error: null, unreadable: [] }),
   sync_directions: () => ({}),
   // Sync Mode › Your devices: two invented ones, one here (an empty answer broke the page).
   devices_status: () => ({
