@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react'
 import { GITHUB } from './content'
 
-const RELEASES = `${GITHUB}/releases/latest`
+/** The latest Stable's page: every file, when GitHub's list doesn't answer. */
+export const RELEASES = `${GITHUB}/releases/latest`
 /** `lite`: Legato Lite's installer, null while the latest release has none. `linux`: empty while it has no Linux file. */
 type Latest = { href: string; lite: string | null; version: string | null; linux: { full: LinuxDownload[]; lite: LinuxDownload[] } }
 type Asset = { name: string; browser_download_url: string }
