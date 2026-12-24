@@ -872,7 +872,8 @@ impl Library {
         let cleared = self.gone_at("history", "")?;
         // Older than all this PC keeps: dropped here once, it must not come back at each merge to be dropped again.
         let oldest = self.oldest_play_kept()?.unwrap_or(i64::MIN);
-        let left_out = |started: i64| started < oldest || started * 1000 < cleared;
+        // Nor one dated beyond any clock: a damaged file.
+        let left_out = |started: i64| started < oldest || started.checked_mul(1000).is_none_or(|at| at < cleared);
         for (i, started, listened, completed) in &s.plays {
             if left_out(*started) {
                 continue;
@@ -906,7 +907,8 @@ impl Library {
 
         // 7. Live Editor versions and presets.
         for e in &s.edits {
-            if e.updated * 1000 <= self.gone_at("edit", &e.uid)? {
+            let gone = self.gone_at("edit", &e.uid)?;
+            if e.updated.checked_mul(1000).is_none_or(|at| at <= gone) {
                 continue;
             }
             let song = match e.song.as_deref().and_then(|s| s.strip_prefix("t#")).map(str::parse::<u32>) {
@@ -2078,6 +2080,23 @@ mod tests {
         a.clear_history()?;
         b.merge(&snap(&a))?;
         assert!(b.plays()?.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn dates_beyond_any_clock_are_left_out_the_rest_comes() -> Result<()> {
+        let (a, b) = (Library::in_memory()?, Library::in_memory()?);
+        let x = a.upsert_track(&song("X", "x1"))?;
+        a.record_play(&Play { track_id: x, started_at: 1_000, listened_ms: 1, completed: true, ..Default::default() })?;
+        a.save_edit(None, None, "Slow", "{}", 5)?;
+        let mut sent = snap(&a);
+        for started in [i64::MAX, i64::MIN] {
+            sent.plays.push((0, started, 1, true));
+            sent.play_from.push((0, started, "album".into(), None));
+            sent.edits.push(EditSnap { uid: format!("far{started}"), updated: started, ..sent.edits[0].clone() });
+        }
+        let merged = b.merge(&sent)?;
+        assert_eq!((merged.plays, merged.edits), (1, 1));
         Ok(())
     }
 
