@@ -8,7 +8,7 @@ import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { usePageParts } from '../../shared/ui/usePageParts'
 import { useSettings } from '../../app/settings'
 import { pageQuery, useStore } from '../../app/store'
-import { api, playlistKey, type LibraryTrack } from '../../shared/api'
+import { api, playlistKey, type LibraryTrack, type YtmLibraryPart } from '../../shared/api'
 import { formatCount } from '../../shared/format'
 import { Button } from '../../shared/ui/Button'
 import { Led, LedChip, RoundButton, Segmented, TOUCH } from '../../shared/ui/controls'
@@ -482,6 +482,12 @@ export function PlaylistView({ id }: { id: number }) {
   )
 }
 
+/** The account's own albums or artists on YouTube Music. */
+function SavedOnYouTube({ part }: { part: YtmLibraryPart }) {
+  const signedIn = useStore((s) => s.status.youtube.connected)
+  return signedIn && <Button variant="ghost" onClick={() => useStore.getState().go({ name: 'ytmLibrary', part })}>{tr('Saved on YouTube Music')}</Button>
+}
+
 export function AlbumsView() {
   const { tracks, go, albumView: v, stats, seed } = useStore(useShallow(({ tracks, go, albumView, stats, seed }) => ({ tracks, go, albumView, stats, seed })))
   const query = useStore(pageQuery)
@@ -531,7 +537,7 @@ export function AlbumsView() {
   }
   return (
     <>
-      <PageHeader title={tr('Albums')} sub={trn(albums.length, '{n} album', '{n} albums')} />
+      <PageHeader title={tr('Albums')} sub={trn(albums.length, '{n} album', '{n} albums')} actions={<SavedOnYouTube part="albums" />} />
       {parts.map((part) => (
         <ArrangePart key={part} owner="albums" part={part}>
           {blocks[part]}
@@ -573,7 +579,7 @@ export function ArtistsView() {
   }
   return (
     <>
-      <PageHeader title={tr('Artists')} sub={trn(artists.length, '{n} artist', '{n} artists')} />
+      <PageHeader title={tr('Artists')} sub={trn(artists.length, '{n} artist', '{n} artists')} actions={<SavedOnYouTube part="artists" />} />
       {parts.map((part) => (
         <ArrangePart key={part} owner="artists" part={part}>
           {blocks[part]}
