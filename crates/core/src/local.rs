@@ -94,7 +94,8 @@ pub fn mirror(library: &Mutex<Library>, roots: &dyn Fn(&Library) -> Vec<PathBuf>
 }
 
 /// `mirror`, only when a file came, went or changed since the last scan written (names, sizes and dates: no tag is read and
-/// the library is not written otherwise). None = nothing to do. What does not read (a drive not there yet) is no change.
+/// the library is not written otherwise). None = nothing to do. What does not read (a drive not there yet) is no change, nor
+/// is an empty list: one the user emptied was scanned as it was saved, so this one did not read.
 pub fn mirror_changed(library: &Mutex<Library>, roots: &dyn Fn(&Library) -> Vec<PathBuf>, progress: &(dyn Fn(usize, usize) + Sync)) -> anyhow::Result<Option<usize>> {
     follow(library, roots, true, progress)
 }
@@ -106,6 +107,9 @@ fn follow(library: &Mutex<Library>, roots: &dyn Fn(&Library) -> Vec<PathBuf>, on
             let library = held(library);
             (roots(&library), library.setting_as::<BTreeMap<String, String>>(PRINTS).unwrap_or_default())
         };
+        if only_changed && wanted.is_empty() {
+            return Ok(None);
+        }
         let listed = list(&wanted);
         let mut prints = listed.prints.clone();
         for root in listed.unread.iter().map(|folder| folder.to_string_lossy().into_owned()) {
@@ -1097,6 +1101,21 @@ pub(crate) mod tests {
         std::fs::rename(&away, &folders[1]).unwrap();
         assert_eq!(launch(), Some(3));
         assert_eq!(titles_in(&library), ["Alpha", "New", "Other"]);
+    }
+
+    #[test]
+    fn a_launch_with_no_folder_to_read_empties_nothing() {
+        let (_dir, folders) = music_folders(&["Alpha"]);
+        let library = library_of(&[&folders[0]]);
+        let launch = || mirror_changed(&library, &watched, &|_, _| {}).unwrap();
+        assert_eq!(launch(), Some(1));
+        // A list that does not read, not one the user emptied: that one is scanned as it is saved.
+        held(&library).set_setting("folders", &serde_json::json!("unreadable")).unwrap();
+        assert_eq!(launch(), None);
+        assert_eq!(titles_in(&library), ["Alpha"]);
+        held(&library).set_setting_as("folders", &[""; 0]).unwrap();
+        assert_eq!(mirror(&library, &watched, &|_, _| {}).unwrap(), 0);
+        assert!(titles_in(&library).is_empty());
     }
 
     #[test]
