@@ -8,13 +8,16 @@ changes; older versions are in git. Updated 2026-12-25.
 
 ## Where things stand
 
-- **Stable v1.3.113** (2026-12-21) is what most people have. Points for the next Beta and the next Stable count from it.
-- **The push of 2026-12-24 is merged into `platforms`**, each branch reviewed by another session: YouTube Music (a page for
+- **Stable v1.3.113** (2026-12-21) is what most people have; points for the next Stable count from it. **Beta v1.3.646**
+  (2026-12-25, af9a3a14) carries the push below; points for the next Beta count from it.
+- **The push of 2026-12-24 is in the Beta**, each branch reviewed by another session: YouTube Music (a page for
   every album, playlist and artist, Explore, Related, the account's playlists made and edited from here, the first
   import), a new search page, Home, Settings, Add music, Now Playing and one header for every list, Volume normalisation in
   place of the two old settings, paired devices found in seconds, music in the background, a large text, a lighter launch.
-- **Not merged, on purpose**: `work/site2` (a new website, for the owner's eyes first) and `work/deps` (Vite, Next.js,
-  the release action: right after the Beta, never just before one, since it changes the tool that publishes).
+- **In `platforms` since the Beta**: the YouTube Music account's history and its lighter sync, small faults, each
+  language's plural forms, Russian and Ukrainian that say "вы", code said twice, and the dependencies (Vite, Next.js, the
+  release action: the next Beta is that action's first real run, watch it).
+- **Not merged, on purpose**: `work/site2` (a new website, for the owner's eyes first).
   `work/proto` and `work/search-design` hold prototypes, rewritten since: never merge them.
 - **Shipped untried on purpose** (the owner's call): all of it was tested in code, in the demo and on GitHub, never on real
   accounts or a phone. The list to go through: [plan-v2](plan-v2.md) › To try in the real app, "New since v1.3.113" first.
@@ -23,16 +26,16 @@ changes; older versions are in git. Updated 2026-12-25.
 - **Linux playback**: some YouTube songs stay at state -1; they are tried again on another upload, no longer skipped for
   good. Next suspect: third-party cookies refused by WebKitGTK. Accepted as a known problem for Betas (the owner,
   2026-12-01).
-- **Dependencies**: Dependabot's #99 to #102 are open; `work/deps` answers most of them. The Tauri npm packages stay on
+- **Dependencies**: Dependabot's #99 to #102 are open; `platforms` answers most of them. The Tauri npm packages stay on
   2.12, the minor of the Rust crate (`package.json`). zbus (5) and windows (0.62) move by hand.
 
 ## Next, in order
 
-1. **The Beta** of this push, then `work/deps`, then its Rust updates one by one.
+1. **The Rust updates that need code**, one by one (rusqlite, lofty, rustls, serde-saphyr, zbus).
 2. **The owner tries the app**: "New since v1.3.113" first, the music in the background before all.
 3. **The website**: the owner looks at `work/site2`, then it is merged.
-4. **Being built for the next Beta**: `work/small` (small faults), `work/plurals` (each language's plural forms),
-   `work/structure` (code said twice). Already merged for it: the YouTube Music account's history, its lighter sync.
+4. **Being built for the next Beta**: `work/received` (lists, accounts and files that come from elsewhere),
+   `work/readers` (playlist files, own servers, listening rooms), `work/leftovers` (small faults).
 5. The next schema migration (29) carries what waits for one: songs played without being in the library remembered on the
    device (Clear history empties it).
 6. **A Stable**, once the owner tried the Beta (`release-check` › Stable gate), then winget.
@@ -118,5 +121,5 @@ builder's work is reviewed by the other model before a push.
 ## History
 
 Rename to Legato (2026-10-29); Stable 1.2.10 (2026-11-14); organization moved to `legato-app` (2026-11-25); Stable
-v1.2.629 (2026-11-29); Beta v1.2.963 (2026-12-05); Stable v1.3.113 (2026-12-21). The rest is in the release notes and
-`git log`.
+v1.2.629 (2026-11-29); Beta v1.2.963 (2026-12-05); Stable v1.3.113 (2026-12-21); Beta v1.3.646 (2026-12-25). The rest
+is in the release notes and `git log`.
