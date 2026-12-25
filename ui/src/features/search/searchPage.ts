@@ -113,6 +113,10 @@ async function searchYouTubeMusic(q: string, words: string) {
   }
 }
 
+/** The cards of one kind: a few, and once it is the one `shown`, every page read. */
+export const cardsOf = (found: YouTubeMusicFound | undefined, kind: 'artists' | 'albums' | 'playlists', shown: Kind) =>
+  once([...(found?.mixed?.sections.find((section) => section.scope === kind)?.items ?? []), ...(shown === kind ? (found?.lists[kind]?.items ?? []) : [])])
+
 /** Whether what is looked in holds YouTube Music's own results. */
 export const inYouTubeMusic = ({ scope, only }: Pick<SearchPage, 'scope' | 'only'>) => scope === 'everywhere' && (!only || only === 'ytmusic')
 

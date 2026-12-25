@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '../../app/store'
 import { api, type HomeItem, type SearchHit, type SearchResults, type YtmSearch } from '../../shared/api'
-import { answerRequest, foundNothing, lookIn, markAdded, openKind, readMore, TOP_WAITS, useSearchPage } from './searchPage'
+import type { Kind } from './results'
+import { answerRequest, cardsOf, foundNothing, lookIn, markAdded, openKind, readMore, TOP_WAITS, useSearchPage } from './searchPage'
 
 const settle = () => new Promise((done) => setTimeout(done))
 const hit = (title: string): SearchHit => ({ title, artist: 'Artist', album: null, durationMs: null, isrc: null, ids: { youtube: title }, libraryId: null, from: ['youtube'] })
@@ -226,6 +227,19 @@ describe('YouTube Music’s own results', () => {
     await readMore('albums')
     expect(kinds()).toEqual([['albums', undefined], ['albums', 'p2'], ['albums', 'p3']])
     expect(shownAlbums()).toEqual(['a', 'b', 'c'])
+  })
+
+  it('show the pages of the kind opened there only: the row above Show all stays a few cards', async () => {
+    vi.spyOn(api, 'searchCatalogs').mockResolvedValue(answer('night'))
+    vi.mocked(api.ytmSearch).mockResolvedValueOnce(albums(['a', 'b'])).mockResolvedValueOnce(albums(['b', 'c', 'd']))
+    searchFor('night')
+    showPage()
+    await settle()
+    openKind('albums')
+    await settle()
+    const titles = (shown: Kind) => cardsOf(useSearchPage.getState().youtubeMusic, 'albums', shown).map((item) => item.title)
+    expect(titles('albums')).toEqual(['a', 'b', 'c', 'd'])
+    expect(titles('all')).toEqual(['a', 'b'])
   })
 
   it('refused midway wait for a press, the pages read kept', async () => {

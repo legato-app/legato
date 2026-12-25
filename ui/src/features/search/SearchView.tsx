@@ -35,8 +35,8 @@ import { NoAnswer } from '../ytm/answer'
 import { pageOf, songsOf, YouTubeCard } from '../ytm/YouTubeCard'
 import { parseCriteria } from './criteria'
 import { EndlessGrid } from './EndlessGrid'
-import { allFailed, beyondLibrary, countBy, errorOf, isSong, isVideo, itemKey, libraryMatches, once, topOf, type Kind, type LibraryMatches } from './results'
-import { answerRequest, foundNothing, inYouTubeMusic, lookIn, markAdded, markFoundAdded, openKind, readMore, useSearchPage, type From } from './searchPage'
+import { allFailed, beyondLibrary, countBy, errorOf, isSong, isVideo, itemKey, libraryMatches, topOf, type Kind, type LibraryMatches } from './results'
+import { answerRequest, cardsOf, foundNothing, inYouTubeMusic, lookIn, markAdded, markFoundAdded, openKind, readMore, useSearchPage, type From } from './searchPage'
 import { Correction, KindEnd, YouTubeMusicRow } from './YouTubeMusicResults'
 import { withoutBooks } from '../books/books'
 
@@ -331,12 +331,8 @@ export function SearchView() {
   // Held until the catalogs have answered: their songs and videos stand above, and would push these down.
   const settled = !busy || !!results
   const [beyondArtists, beyondAlbums, beyondPlaylists] = useMemo(
-    () =>
-      (['artists', 'albums', 'playlists'] as const).map((of) => {
-        const few = beyond?.mixed?.sections.find((section) => section.scope === of)?.items ?? []
-        return settled ? beyondLibrary(once([...few, ...(beyond?.lists[of]?.items ?? [])]), mine) : []
-      }),
-    [beyond, mine, settled],
+    () => (['artists', 'albums', 'playlists'] as const).map((of) => (settled ? beyondLibrary(cardsOf(beyond, of, kind), mine) : [])),
+    [beyond, kind, mine, settled],
   )
   // Library page filtered by the same text (its own token on).
   const openPage = (name: 'songs' | 'albums' | 'artists') => {
