@@ -74,7 +74,8 @@ pairs with the device that shows it, and no setting here gives way before that.
   port when taken) and lists the other Legato devices it hears. Off: nothing announced, nothing listening.
 - **Pairing**: one device shows a 6-digit code and its QR code (`legato://pair?c=<code>&h=<ip:port>,…&i=<id>`); the
   other types the code (offers found by mDNS, flag `c=1`) or scans the QR (a phone: no mDNS needed, the addresses are
-  in it). SPAKE2 from the code as before: 5 wrong codes or 10 minutes and the offer closes. Each side says whether it
+  in it). SPAKE2 from the code as before: an address has 5 wrong codes, the offer closes after 20 in all or 10 minutes.
+  The typing side asks each device showing a code, 5 wrong answers at most, one per computer before a second. Each side says whether it
   trusts the other ("Trust this device", on by default); when both do, both keep a pair key (SHA-256 of a label and the
   session key: 256 bits) in the keychain (`sync_peer_<id>`). Then the snapshots are swapped, secrets included (the
   channel is sealed).
