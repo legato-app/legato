@@ -34,12 +34,12 @@ export function LedChip({ on, label, count, title, onClick }: { on: boolean; lab
   )
 }
 
-/** Off is an outline with a smaller knob: a filled grey one was the card's own colour, nearly unseen (1.1:1). The phone: a 44 px
- *  touch area around it, as TOUCH. */
+/** Off is an outline with a smaller knob: a filled grey one was the card's own colour, nearly unseen (1.1:1). On, the knob is the
+ *  page's solid colour: `raised` is see-through in Now Playing, ink on ink. The phone: a 44 px touch area around it, as TOUCH. */
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} className={`relative flex h-5 w-[34px] shrink-0 items-center phone:before:absolute phone:before:-inset-x-2 phone:before:-inset-y-3.25 phone:before:content-[''] rounded-full border p-px transition ${checked ? 'glow-on border-ink bg-ink' : 'border-ink-3'}`}>
-      <span className={`size-4 rounded-full transition duration-200 ${checked ? 'translate-x-3.5 bg-raised rtl:-translate-x-3.5' : 'scale-75 bg-ink-3'}`} />
+      <span className={`size-4 rounded-full transition duration-200 ${checked ? 'translate-x-3.5 bg-[var(--bg-solid,var(--bg))] rtl:-translate-x-3.5' : 'scale-75 bg-ink-3'}`} />
     </button>
   )
 }
