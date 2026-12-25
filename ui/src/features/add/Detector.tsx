@@ -9,7 +9,7 @@ import { region } from '../../shared/format'
 import { Button } from '../../shared/ui/Button'
 import { Segmented } from '../../shared/ui/controls'
 import { Dialog } from '../../shared/ui/Dialog'
-import { usePlayer } from '../player/store'
+import { playOnLater, usePlayer } from '../player/store'
 import { Card } from './Card'
 import { msg, tr } from '../../shared/i18n/i18n'
 import { linuxApp, phoneApp } from '../../shared/platform'
@@ -125,8 +125,9 @@ export function Detector({ onFound }: { onFound: (t: Track) => void }) {
       return setPhase({ name: 'note', text: tr(PHONE_BLOCKED), mic: true })
     }
     // Our own music would be what it hears.
-    const resume = usePlayer.getState().playing
-    if (resume) usePlayer.getState().toggle()
+    const { playing, toggle } = usePlayer.getState()
+    if (playing) toggle()
+    const playOn = playing ? playOnLater() : undefined
     setPhase({ name: 'listening', seconds: 0, level: 0 })
     const off = await api.onDetect((seconds, level) => setPhase((p) => (p.name === 'listening' ? { name: 'listening', seconds, level } : p)))
     try {
@@ -146,7 +147,7 @@ export function Detector({ onFound }: { onFound: (t: Track) => void }) {
     } finally {
       off()
       busy.current = false
-      if (resume) usePlayer.getState().setPlaying(true)
+      playOn?.()
     }
   }
 

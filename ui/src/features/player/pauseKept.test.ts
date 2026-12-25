@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '../../app/store'
 import { api, type LibraryTrack, type PlayerStatus } from '../../shared/api'
+import { countInPlay } from './countIn'
 import { NO_FADE } from './fade'
 import { startMedia } from './media'
 import { startSleep, stopSleep } from './sleep'
@@ -10,6 +11,7 @@ import { pauseUnplugged, startCallPause } from './unplug'
 // A pause holds until Play is pressed, whatever YouTube or the queue does meanwhile; a Play is never lost either.
 const heard = vi.hoisted(() => new Map<string, (event: { payload: unknown }) => void>())
 vi.mock('@tauri-apps/api/event', () => ({ listen: (name: string, told: (event: { payload: unknown }) => void) => (heard.set(name, told), Promise.resolve(() => {})) }))
+vi.mock('./metronome', async (real) => ({ ...(await real<object>()), clickAt: () => {} }))
 vi.mock('../../app/settings', () => ({ useSettings: { getState: () => ({ settings: { pauseOnCall: true, pauseOnUnplug: true } }) } }))
 
 const song = (id: number, ids: LibraryTrack['ids'] = { youtube: `video${id}` }): LibraryTrack => ({ id, added: 0, addedAt: null, title: `Song ${id}`, artist: 'Artist', album: null, durationMs: null, isrc: null, ids })
@@ -260,5 +262,15 @@ describe('a pause of the app’s own, its end awaited', () => {
     pressed()
     heard.get('audio-call')!({ payload: false })
     expect(player().playing).toBe(false)
+  })
+
+  it.each([...calledOff, ['nothing pressed', () => {}] as const])('a count-in: %s', async (way, pressed) => {
+    vi.stubGlobal('AudioContext', class { currentTime = 0; resume = async () => {}; close = async () => {} })
+    playing()
+    await countInPlay(120)
+    expect(player().playing).toBe(false)
+    pressed()
+    await wait(3_000)
+    expect(player().playing).toBe(way === 'nothing pressed')
   })
 })

@@ -666,6 +666,16 @@ export function onItsWay(): (() => void) | undefined {
   if (asking === seq) return () => step(1, true)
 }
 
+/** The pause just made is the app's own (a call, a count-in, the Music Detector): what comes back plays the music on, unless
+ *  it was played, paused, unplugged or changed meanwhile (`callId`). `start`: instead of Play. */
+export function playOnLater(start?: () => void): () => void {
+  usePlayer.setState((s) => ({ callId: s.playId }))
+  return () => {
+    const p = usePlayer.getState()
+    if (!p.playing && p.callId === p.playId) (start ?? p.toggle)()
+  }
+}
+
 /** Nothing plays from the queue's place: it goes back to the song in the bar, the one Play starts again. */
 function placeBack() {
   const { now, list, order, index } = usePlayer.getState()
