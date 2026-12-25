@@ -217,7 +217,7 @@ struct Engine {
     output_tried: Option<Instant>,
     /// Whether the output still asks `player` for sound.
     pulse: Option<Pulse>,
-    /// Outputs opened again in a row because the one before asked for nothing (`revive`).
+    /// Outputs opened again in a row because the one before went still (`revive`).
     revived: u32,
     /// The output device the user picked (None: the system's default).
     device_name: Option<String>,
@@ -360,9 +360,12 @@ impl Engine {
         Ok(())
     }
 
-    /// Song time of the current song; one still being opened is where it will start.
+    /// Song time of the current song; one still being opened is where it will start, one whose output has not gone to
+    /// the place asked yet (stuck, just opened) is at that place.
     fn position_ms(&self) -> u64 {
-        if self.loaded.is_empty() { self.seek_to.unwrap_or(0) } else { self.control.position_ms() }
+        let Some(song) = self.loaded.front() else { return self.seek_to.unwrap_or(0) };
+        let asked = song.seek.lock().unwrap().as_ref().map(|(at, _)| at.as_millis() as u64);
+        asked.unwrap_or_else(|| self.control.position_ms())
     }
 
     /// The output goes (its player and stream first: one stream at a time). What was playing keeps its place, paused or
@@ -370,9 +373,7 @@ impl Engine {
     fn strand(&mut self) {
         if self.player.is_some() && self.queue.current().is_some() {
             self.stranded = Some(self.paused.load(Ordering::Relaxed));
-            // A seek the output left without taking says where, else the song's own time.
-            let asked = self.loaded.front().and_then(|song| song.seek.lock().unwrap().take()).map(|(at, _)| at.as_millis() as u64);
-            self.seek_to = Some(asked.unwrap_or_else(|| self.position_ms())).filter(|ms| *ms > 0);
+            self.seek_to = Some(self.position_ms()).filter(|ms| *ms > 0);
             self.player = None;
             self.loaded.clear();
             self.opening = None;
@@ -388,12 +389,13 @@ impl Engine {
     }
 
     /// An output that went still without a word (`Pulse`): opened again, the song where it was. One that never asks
-    /// for a sound either: said once, then tried less and less often.
+    /// for more than its buffer either: said once, then tried less and less often.
     fn revive(&mut self, now: Instant) -> Result<()> {
-        let (Some(pulse), Some(_)) = (&mut self.pulse, &self.player) else { return Ok(()) };
+        let (Some(pulse), Some(_), Some(output)) = (&mut self.pulse, &self.player, &self.device) else { return Ok(()) };
         let still = pulse.still(now);
-        let never = pulse.never();
-        if !never {
+        // A stuck one can still fill its buffer as it opens: well again once it took as much sound as it is waited for.
+        let (channels, rate) = output.format();
+        if pulse.asked() >= STILL.as_secs() * u64::from(rate.get()) * u64::from(channels.get()) {
             self.revived = 0;
         }
         // Windows: headphones picked here that leave never hand their song to the speakers (`Output::lost`).
@@ -856,7 +858,7 @@ mod tests {
         e.tick();
         let on = e.status();
         assert!(!on.paused && (1_900..3_500).contains(&on.position_ms), "{on:?}");
-        assert!(!e.pulse.as_ref().unwrap().never(), "the new output plays");
+        assert!(e.pulse.as_ref().unwrap().asked() > 0, "the new output plays");
 
         // Paused, it stays as it is; Play opens another.
         let mut e = stuck(&path, 1_000);
@@ -867,10 +869,31 @@ mod tests {
         rounds(&mut e, now + Duration::from_secs(30), 1);
         assert!(!on_the_stuck_one(&e));
 
-        // The second in a row that never asks: said, once.
+        // The second in a row: said, once.
         let mut e = stuck(&path, 0);
         e.revived = 1;
         assert_eq!(rounds(&mut e, now, 12), ["The sound output doesn't answer"]);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn an_output_that_fills_its_buffer_then_goes_still_again_is_no_better() {
+        let path = wav("buffer", 0, 8, 0);
+        let now = Instant::now();
+        let mut e = stuck(&path, STUCK_RATE as usize / 5 * 2);
+        e.revived = 1;
+        assert!(rounds(&mut e, now, 9).is_empty());
+        assert!(on_the_stuck_one(&e), "tried less often");
+        assert_eq!(rounds(&mut e, now + Duration::from_secs(9), 3), ["The sound output doesn't answer"]);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn a_place_the_output_has_not_gone_to_yet_is_the_song_s() {
+        let path = wav("place", 0, 8, 0);
+        let mut e = stuck(&path, 1_000);
+        e.handle(Command::Seek { ms: 3_000 }).unwrap();
+        assert_eq!(e.status().position_ms, 3_000);
         let _ = std::fs::remove_file(path);
     }
 

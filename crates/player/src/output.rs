@@ -142,9 +142,9 @@ impl Pulse {
         Asked { sound, count: self.count.clone() }
     }
 
-    /// Never asked for a sample since it was opened.
-    pub fn never(&self) -> bool {
-        self.count.load(Ordering::Relaxed) == 0
+    /// Samples asked since it was opened.
+    pub fn asked(&self) -> u64 {
+        self.count.load(Ordering::Relaxed) / 2
     }
 
     /// For how long nothing was asked, as far as the engine saw.
@@ -261,13 +261,13 @@ pub(crate) mod tests {
         let at = |tenths: u32| start + Duration::from_millis(100) * tenths;
         let mut pulse = Pulse::new(start);
         let mut sound = pulse.of(SamplesBuffer::new(CHANNELS, RATE, vec![0.0; 100]));
-        assert!(pulse.never());
+        assert_eq!(pulse.asked(), 0);
         // It asks.
         for tenth in 1..30 {
             sound.next();
             assert_eq!(pulse.still(at(tenth)), Duration::ZERO);
         }
-        assert!(!pulse.never());
+        assert_eq!(pulse.asked(), 29);
         // It no longer does.
         for tenth in 30..60 {
             pulse.still(at(tenth));

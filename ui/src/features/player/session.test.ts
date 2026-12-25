@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { useStore } from '../../app/store'
 import { api, type LibraryTrack } from '../../shared/api'
-import { playLastSession, queueBack, restore, resumeAs, snapshot } from './session'
+import { playLastSession, queueBack, restore, resumeAs, resumeSession, snapshot } from './session'
 import { usePlayer } from './store'
 
 const t = (id: number): LibraryTrack => ({ id, added: id, addedAt: null, title: `T${id}`, artist: 'A', album: null, durationMs: null, isrc: null, ids: { youtube: `v${id}` } })
@@ -121,5 +121,21 @@ it('Resume from the icon plays what is loaded, else the last queue even if it wa
   vi.spyOn(api, 'loadSession').mockResolvedValue(snapshot({ ...player, playing: false }) as never)
   await playLastSession()
   expect(resume).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ index: 2, positionMs: 61_235, paused: false }))
+  vi.restoreAllMocks()
+})
+
+it('the page loaded again while the engine plays on: stopped, whatever comes back of the queue', async () => {
+  const sent = vi.spyOn(api, 'player').mockResolvedValue(undefined as never)
+  // Files opened from outside the library: nothing was saved.
+  vi.spyOn(api, 'loadSession').mockResolvedValue(null)
+  usePlayer.setState({ now: undefined })
+  await resumeSession(true, 'comeback')
+  expect(sent.mock.calls).toEqual([[{ type: 'stop' }]])
+
+  // Asked for meanwhile: left alone.
+  sent.mockClear()
+  usePlayer.setState({ now: { title: 'T', artist: 'A', trackId: 1, via: 'local' } })
+  await resumeSession(true, 'comeback')
+  expect(sent).not.toHaveBeenCalled()
   vi.restoreAllMocks()
 })
