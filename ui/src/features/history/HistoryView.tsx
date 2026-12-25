@@ -9,7 +9,6 @@ import { artistName } from '../../shared/artistName'
 import { tr, trn, dateLocale } from '../../shared/i18n/i18n'
 import { usePhone } from '../../shared/phone'
 import { useTextZoom } from '../../shared/textZoom'
-import { TEXT_SCALES } from '../../shared/theme/theme'
 import { onMenu } from '../../shared/ui/ContextMenu'
 import { Cover } from '../../shared/ui/Cover'
 import { EmptyState } from '../../shared/ui/EmptyState'
@@ -40,7 +39,7 @@ export function HistoryView() {
   const phone = usePhone()
   const single = useSettings((s) => s.settings.clickToPlay === 'single') || phone
   // Rows are laid out in px: they grow with a text made larger from outside, as the song lists' do.
-  const zoom = useTextZoom(TEXT_SCALES[useSettings((s) => s.settings.textSize)])
+  const zoom = useTextZoom()
   const [loaded, setLoaded] = useState<Loaded>({ plays: null, more: true, failed: null })
   const { plays, more, failed } = loaded
   const [ask] = useState(latestOnly)
