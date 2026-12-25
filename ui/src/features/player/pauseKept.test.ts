@@ -383,6 +383,26 @@ it('the sleep timer stops the music at its end, even paused and played again as 
   expect(player().playing).toBe(false)
 })
 
+it.each<[string, () => void]>([
+  ['a pause key', () => press('pause')],
+  ['headphones unplugged', () => pauseUnplugged()],
+])('%s as a call’s pause still fades: the song stays paused after the call', async (_way, pause) => {
+  usePlayer.setState({ fade: { ...NO_FADE, pause: 500 } })
+  startCallPause()
+  const call = (on: boolean) => heard.get('audio-call')!({ payload: on })
+  player().playTracks([file(1)], 0)
+  await wait(1_000)
+  engineSays()
+  call(true)
+  await wait(100)
+  pause()
+  await wait(1_000)
+  call(false)
+  await wait(1_000)
+  expect(player().playing).toBe(false)
+  expect(engine.paused).toBe(true)
+})
+
 describe('a pause of the app’s own, its end awaited', () => {
   const calledOff: [string, () => void][] = [
     ['Stop or a pause key', () => press('stop')],
