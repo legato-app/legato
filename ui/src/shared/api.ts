@@ -204,8 +204,8 @@ export const api = {
   ytmChannel: (id: string) => invoke<YtmArtist | null>('ytm_channel', { id }),
   /** An album's or a playlist's page (never a radio's). Works signed out. */
   ytmPage: (list: ListRef) => invoke<YtmListPage>('ytm_page', { list }),
-  /** Into the account's library, or out of it; `saveId`: the page's. */
-  ytmSave: (list: ListRef, saveId: string, on: boolean) => invoke<void>('ytm_save', { list, saveId, on }),
+  /** Into the account's library, or out of it; `saveId`, `account`: the page's. */
+  ytmSave: (list: ListRef, saveId: string, account: string, on: boolean) => invoke<void>('ytm_save', { list, saveId, account, on }),
   /** YouTube Music's search over every kind; `next`: the last page's token, for one kind only. Works signed out. */
   ytmSearch: (query: string, scope: YtmSearchScope, next: string | null = null) => invoke<YtmSearch>('ytm_search', { query, scope, next }),
   ytmExplore: () => invoke<YtmExplore>('ytm_explore'),

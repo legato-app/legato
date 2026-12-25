@@ -25,6 +25,10 @@ saveId: string | null,
  */
 saved: boolean | null, 
 /**
+ * The account it was read with (`account_key`), the one Save writes to; None when signed out.
+ */
+account: string | null, 
+/**
  * Other versions, related lists.
  */
 shelves: Array<Shelf>, };
