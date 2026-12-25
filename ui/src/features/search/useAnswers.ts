@@ -11,7 +11,7 @@ import { useExplicit } from '../library/useExplicit'
 import { isTextQuery } from '../welcome/firstRun'
 import { parseCriteria } from './criteria'
 import { certainTop, keepOrder, newIn, obviousSongs, rankSongs, same, sameCard, topOfAll, type Card, type Found, type Sung } from './rank'
-import { allFailed, beyondLibrary, errorOf, isSong, isVideo, libraryMatches, type LibraryMatches } from './results'
+import { allFailed, beyondLibrary, errorOf, hitOf, isSong, isVideo, libraryMatches, type LibraryMatches } from './results'
 import { cardsOf, foundNothing, inYouTubeMusic, keepDecision, useSearchPage, type Decision } from './searchPage'
 
 /** How long the page waits for YouTube Music's artists, albums and top result once the songs are in, ms: shown together, nothing moves. */
@@ -27,7 +27,7 @@ export interface CardList {
 /** Your music that matches; its songs whose cached lyrics hold the text, none said while they are read. All of it local. */
 function useLibrarySide(q: string) {
   const { tracks: every, playlists, orders, stats, pick } = useStore(useShallow(({ tracks, playlists, orders, stats, search }) => ({ tracks, playlists, orders, stats, pick: search?.pick })))
-  const added = useSearchPage((page) => page.added)
+  const { added, lyrics: read } = useSearchPage()
   const clean = useExplicit(every)
   const tracks = useMemo(() => withoutBooks(clean.kept), [clean])
   const groups = useMemo(() => ({ artists: groupArtists(tracks), albums: groupAlbums(tracks) }), [tracks])
@@ -41,11 +41,10 @@ function useLibrarySide(q: string) {
 
   // Lyrics know nothing of a song's playlist or year: with criteria typed, they are left out.
   const asked = !!q.trim() && isTextQuery(q) && !parseCriteria(q).found
-  const [read, setRead] = useState<{ q: string; hits: LyricHit[] }>()
   useEffect(() => {
     if (!asked) return
     let live = true
-    const land = (hits: LyricHit[]) => live && setRead({ q, hits })
+    const land = (hits: LyricHit[]) => live && useSearchPage.setState({ lyrics: { q, hits } })
     api.searchLyrics(q).then(land, () => land([]))
     return () => void (live = false)
   }, [q, asked])
@@ -125,7 +124,8 @@ export function useAnswers() {
   // The clips asked for before the karaoke ones, as the songs.
   const clips = useMemo(() => rankSongs(q, NONE, music.filter((hit) => !isSong(hit))), [q, music])
 
-  const certain = useMemo(() => certainTop(q, mine), [q, mine])
+  // A song named apart is the answer: no top result beside it, nor the same song again under it.
+  const certain = useMemo(() => (found ? undefined : certainTop(q, mine)), [found, q, mine])
   const obvious = useMemo(() => (everywhere ? obviousSongs(q, mine) : []), [everywhere, q, mine])
   const key = [request?.n, scope, only, hideCovers, added?.id].join(' ')
   const kept = last?.key === key ? last : undefined
@@ -136,7 +136,7 @@ export function useAnswers() {
     if (guessed) setEarly(key)
   }, [guessed, key])
   const decide = (): Decision => {
-    const top = topOfAll(q, mine, { sung: only ? [] : (sung ?? []), songs: ranked, videos: clips, remoteTop: mixed?.top })
+    const top = found ? undefined : topOfAll(q, mine, { sung: only ? [] : (sung ?? []), songs: ranked, videos: clips, remoteTop: mixed?.top })
     return { key, top, songs: ranked, mine, late: !complete, repeated: early === key }
   }
   const decision = kept ?? (ready ? decide() : undefined)
@@ -153,7 +153,8 @@ export function useAnswers() {
   }, [decision, certain, songs, clips])
   const topSong = top && 'song' in top ? top.song : undefined
   // The top result isn't said twice, unless its row was there first.
-  const listed = topSong && !decision?.repeated ? songs.filter((found) => !same(found, topSong)) : songs
+  const above = found ? { hit: hitOf(found, results?.hits) ?? found } : decision?.repeated ? undefined : topSong
+  const listed = above ? songs.filter((song) => !same(song, above)) : songs
   const lines = useMemo(() => {
     const named = new Set(songs.map((found) => found.own?.id))
     return only ? [] : (sung ?? []).filter(({ own }) => !named.has(own.id))
@@ -161,7 +162,7 @@ export function useAnswers() {
 
   // Decided with the rest: an artist who joins the library with a song added here doesn't push the page down.
   const library = decision?.mine ?? mine
-  const theirsOf = (of: CardKind) => (everywhere && ready ? beyondLibrary(cardsOf(beyond, of, kind), library).map((item): Card => ({ item })) : [])
+  const theirsOf = (of: CardKind) => (everywhere && decision ? beyondLibrary(cardsOf(beyond, of, kind), library).map((item): Card => ({ item })) : [])
   const cards = {
     artists: { yours: library.artists.map((artist): Card => ({ artist })), theirs: theirsOf('artists') },
     albums: { yours: library.albums.map((album): Card => ({ album })), theirs: theirsOf('albums') },
@@ -199,6 +200,8 @@ export function useAnswers() {
     hiddenExplicit: hidden,
     library: matches,
     ready,
+    /** The order is known: until then, what is at hand may still move. */
+    decided: !!decision,
     /** Places are kept for what is on its way. */
     waiting: everywhere && !decision && text,
     /** YouTube Music's artists, albums and playlists came after the rest was shown. */

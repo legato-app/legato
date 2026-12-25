@@ -152,7 +152,8 @@ export function SearchView() {
         >
           <div className="@container/results">
             {answers.nothing && (answers.failure ? <NoAnswer error={answers.failure} retry={again} /> : <NothingFound q={q} everywhere={everywhere} />)}
-            {shown === 'all' && !answers.nothing && (
+            {/* Your library alone is read in a blink: shown whole, it needs no places kept. */}
+            {shown === 'all' && !answers.nothing && (everywhere || answers.decided) && (
               <AllResults
                 answers={answers}
                 acts={acts}

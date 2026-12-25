@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { HomeItem, LibraryPlaylist, LibraryTrack, SearchHit } from '../../shared/api'
 import { groupAlbums, groupArtists, type PlayStats } from '../library/filter'
 import { MAX_RECENT, remember } from './recent'
-import { allFailed, beyondLibrary, errorOf, isSong, isVideo, libraryMatches, lineOf, once } from './results'
+import { allFailed, beyondLibrary, errorOf, hitOf, isSong, isVideo, libraryMatches, lineOf, once } from './results'
 
 const t = (id: number, title: string, artist: string, album: string | null): LibraryTrack => ({ id, added: id, addedAt: null, title, artist, album, durationMs: null, isrc: null, ids: { youtube: `y${id}` } })
 const tracks = [t(1, 'Get Lucky', 'Daft Punk', 'Random Access Memories'), t(2, 'Instant Crush', 'Daft Punk', 'Random Access Memories'), t(3, 'Punk Rock Song', 'Bad Religion', 'The Gray Race'), t(4, 'Nightcall', 'Kavinsky', 'OutRun')]
@@ -70,6 +70,12 @@ describe('catalog hits', () => {
     expect([isSong(hit(['youtube'])), isVideo(hit(['youtube']))]).toEqual([false, true])
     expect([isSong(hit(['youtube', 'ytmusic'])), isVideo(hit(['youtube', 'ytmusic']))]).toEqual([true, true])
     expect(isSong(hit(['apple']))).toBe(true)
+  })
+  it('finds the song named apart by its recording or its Apple Music id, never by a missing one', () => {
+    const [byRecording, byId, other] = [{ ...hit([]), isrc: 'X1' }, { ...hit([]), ids: { apple: '7' } }, hit([])]
+    expect(hitOf({ ...hit([]), isrc: 'X1' }, [other, byId, byRecording])).toBe(byRecording)
+    expect(hitOf({ ...hit([]), ids: { apple: '7' } }, [other, byRecording, byId])).toBe(byId)
+    expect(hitOf(hit([]), [other])).toBeUndefined()
   })
   it('finds each source error', () => {
     const errors = ['YouTube Music: 401 Unauthorized', 'YouTube: timed out']

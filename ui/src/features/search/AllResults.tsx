@@ -9,6 +9,7 @@ import { AddToPlaylist } from '../library/AddToPlaylist'
 import { OneRow } from './OneRow'
 import { cardKey, keyOf, type Found, type Sung } from './rank'
 import { CARD, ResultCard, VIDEO, VideoCard } from './ResultCard'
+import { hitOf } from './results'
 import { markFoundAdded, openKind, trackOf } from './searchPage'
 import { PickButton, SongRow, WaitingRow } from './SongRow'
 import { TopResult, WaitingTop } from './TopResult'
@@ -33,7 +34,7 @@ export const videoCard = ({ play, pick }: Acts, found: Found) => found.hit && <V
 
 /** The song Music Detector named, or the one a pasted link led to: first, whatever else the search finds. */
 export function IdentifiedSong({ found, results, title, onPlay }: { found: SearchHit; results?: SearchHit[]; title: string; onPlay: (found: Found) => void }) {
-  const hit = results?.find((h) => (found.isrc && h.isrc === found.isrc) || (found.ids.apple && h.ids.apple === found.ids.apple))
+  const hit = hitOf(found, results)
   const song = hit ? { ...hit, libraryId: hit.libraryId ?? found.libraryId } : found
   // Its row in the library, made on the way when it has none (Add to playlist).
   const rows = async () => {

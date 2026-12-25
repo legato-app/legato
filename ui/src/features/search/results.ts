@@ -23,6 +23,9 @@ export const errorOf = (errors: string[], o: Origin) => errors.find((e) => e.sta
 /** Whether every catalog looked in (`only`: that one) failed: nothing found is then no answer. */
 export const allFailed = (errors: string[], only: Origin | null) => (only ? [only] : (Object.keys(PREFIX) as Origin[])).every((o) => errorOf(errors, o) !== undefined)
 
+/** The song named apart (`found`: Music Detector's, or a pasted link's) as the catalogs have it. */
+export const hitOf = (found: SearchHit, hits: SearchHit[] = []) => hits.find((h) => (found.isrc && h.isrc === found.isrc) || (found.ids.apple && h.ids.apple === found.ids.apple))
+
 export interface LibraryMatches {
   songs: LibraryTrack[]
   artists: ArtistGroup[]

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { notifyError } from '../../app/notifyError'
 import { useStore } from '../../app/store'
-import { api, type HomeItem, type Origin, type SearchHit, type SearchResults, type Track, type YtmSearch } from '../../shared/api'
+import { api, type HomeItem, type LyricHit, type Origin, type SearchHit, type SearchResults, type Track, type YtmSearch } from '../../shared/api'
 import { explain } from '../../shared/errors'
 import { region } from '../../shared/format'
 import { waitFailed } from '../../shared/loadTimes'
@@ -70,6 +70,8 @@ interface SearchPage {
   /** The link still being added: "No results" would be early. */
   adding?: string
   decision?: Decision
+  /** The lines of your lyrics that hold the text: kept with the rest, so that Back finds the page whole. */
+  lyrics?: { q: string; hits: LyricHit[] }
   /** A new search, whose top result has yet to take the focus. */
   toFocus?: boolean
 }
