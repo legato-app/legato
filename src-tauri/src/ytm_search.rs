@@ -4,6 +4,14 @@ use super::ytm_browse::ask_quietly;
 use super::*;
 use ytmusic::{SearchScope, YtmSearch, valid_token};
 
+/// Kept for the next time these words are asked; nothing found, or a shape nobody knows, is asked again.
+fn kept(searches: &Ttl<YtmSearch>, key: &str, found: YtmSearch) -> YtmSearch {
+    if found.top.is_none() && found.sections.is_empty() {
+        return found;
+    }
+    (*searches.put(key, found)).clone()
+}
+
 /// `next`: the last page's token, of one kind only. Signed out: the public catalog.
 #[tauri::command]
 pub async fn ytm_search(state: State<'_, AppState>, query: String, scope: SearchScope, next: Option<String>) -> CmdResult<YtmSearch> {
@@ -21,9 +29,22 @@ pub async fn ytm_search(state: State<'_, AppState>, query: String, scope: Search
         SearchScope::All => ask_quietly(ytm.search_all(query)).await?,
         _ => ask_quietly(ytm.search_scope(query, scope, next.as_deref())).await?,
     };
-    // Nothing, or a shape nobody knows: asked again by the next search.
-    if found.top.is_none() && found.sections.is_empty() {
-        return Ok(found);
+    Ok(kept(&state.cache.ytm_searches, &key, found))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ytmusic::SearchSection;
+
+    #[test]
+    fn an_empty_search_is_asked_again_and_a_found_one_kept() {
+        let searches = Ttl::new(Duration::from_secs(60), 4);
+        let empty = YtmSearch { top: None, sections: vec![], corrected: None, next: None };
+        assert_eq!(kept(&searches, "all//harbour", empty.clone()), empty);
+        assert!(searches.get("all//harbour").is_none());
+        let found = YtmSearch { sections: vec![SearchSection { scope: SearchScope::Albums, items: vec![] }], ..empty };
+        assert_eq!(kept(&searches, "all//harbour", found.clone()), found);
+        assert_eq!(searches.get("all//harbour").as_deref(), Some(&found));
     }
-    Ok((*state.cache.ytm_searches.put(&key, found)).clone())
 }
