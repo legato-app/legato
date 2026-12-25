@@ -83,6 +83,13 @@ pub(crate) async fn ask_quietly<T>(ask: impl Future<Output = anyhow::Result<T>>)
     Ok(answer)
 }
 
+/// Asked just before a change goes out, a session refreshed in between included. `session`: `ACCOUNT_CHANGES` when the
+/// account was looked at.
+pub(crate) fn same_account(session: u64) -> anyhow::Result<()> {
+    anyhow::ensure!(ACCOUNT_CHANGES.load(Ordering::Relaxed) == session, "The YouTube Music account changed: try again");
+    Ok(())
+}
+
 const SIGN_IN: &str = "Sign in to YouTube Music first (Settings › Accounts)";
 
 /// `ask_quietly` with the first picked account, its session refreshed once when it went stale. Signed out: an error.
@@ -112,10 +119,15 @@ where
     F: Fn(YouTubeMusic) -> Fut,
     Fut: Future<Output = anyhow::Result<T>>,
 {
+    let session = ACCOUNT_CHANGES.load(Ordering::Relaxed);
     let account = state.ytm().ok_or(SIGN_IN)?;
     if !state.direction(&ytm_key(&account)).pushes() {
         return Err(NOT_SENT.into());
     }
+    let change = |account| {
+        let sent = same_account(session).map(|()| change(account));
+        async move { sent?.await }
+    };
     music_connectors::ytmusic::quietly(&LISTS_QUIET, as_first(state, change)).await.map_err(err)
 }
 

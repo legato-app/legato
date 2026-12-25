@@ -60,7 +60,15 @@ fn may_ask(refusals: &Refusals, what: &str) -> Result<()> {
 /// The answer to `request`, one of YouTube's web API ("InnerTube"), or "`what` → status, start of the body". Any answer
 /// but a refusal says the block is over.
 pub(crate) async fn ask(refusals: &Refusals, what: &str, request: reqwest::RequestBuilder) -> Result<reqwest::Response> {
-    let answer = send(refusals, what, request).await?;
+    noted(refusals, send(refusals, what, request, true).await?)
+}
+
+/// `ask` for what makes something: no second try after a 5xx, the first may have made it.
+pub(crate) async fn ask_once(refusals: &Refusals, what: &str, request: reqwest::RequestBuilder) -> Result<reqwest::Response> {
+    noted(refusals, send(refusals, what, request, false).await?)
+}
+
+fn noted(refusals: &Refusals, answer: Result<reqwest::Response>) -> Result<reqwest::Response> {
     if !answer.as_ref().is_err_and(|e| refused(&e.to_string())) {
         refusals.lock().unwrap().answered(Instant::now());
     }
@@ -70,15 +78,15 @@ pub(crate) async fn ask(refusals: &Refusals, what: &str, request: reqwest::Reque
 /// The same for Google's lighter services (oEmbed, search suggestions): held by the block too, but they answer while the
 /// web API still refuses, so their answer ends nothing.
 pub(crate) async fn ask_aside(refusals: &Refusals, what: &str, request: reqwest::RequestBuilder) -> Result<reqwest::Response> {
-    send(refusals, what, request).await?
+    send(refusals, what, request, true).await?
 }
 
 /// What Google said, yes or no. The outer error: nothing was sent, or nothing came back.
-async fn send(refusals: &Refusals, what: &str, request: reqwest::RequestBuilder) -> Result<Result<reqwest::Response>> {
+async fn send(refusals: &Refusals, what: &str, request: reqwest::RequestBuilder, again: bool) -> Result<Result<reqwest::Response>> {
     may_ask(refusals, what)?;
     let mut res = request.try_clone().context("request not retryable")?.send().await?;
     // Unofficial backend: brief 5xx blips happen. One retry.
-    if res.status().is_server_error() {
+    if again && res.status().is_server_error() {
         tokio::time::sleep(Duration::from_secs(1)).await;
         may_ask(refusals, what)?;
         res = request.send().await?;

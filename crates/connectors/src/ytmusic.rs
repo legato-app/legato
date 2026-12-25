@@ -34,7 +34,7 @@ pub use history::HistoryDay;
 pub use home::{Artist, ArtistLink, Home, HomeItem, ListRef, Mood, More, Shelf, quietly, valid_channel, valid_id, valid_mood, valid_token};
 pub use library::{LibraryPage, LibraryPart};
 pub use page::ListPage;
-pub use playlist_edit::{Created, PlaylistChange, PlaylistDetails, Privacy};
+pub use playlist_edit::{Created, PlaylistChange, PlaylistDetails, Privacy, details_of_owner};
 pub use search::{Corrected, SearchScope, SearchSection, YtmSearch};
 
 pub const API: &str = "https://music.youtube.com/youtubei/v1";
@@ -242,6 +242,14 @@ fn refusal(v: &Value) -> Option<String> {
     dialog.chain(toast).map(|t| t.trim().to_string()).find(|t| !t.is_empty()).map(|t| format!("YouTube Music: {t}"))
 }
 
+/// `create_playlist` without a clear answer: a second one could make two.
+pub const MAYBE_MADE: &str = "YouTube Music gave no clear answer: the playlist may have been made";
+
+/// The request went out and what came of it isn't known: a 5xx, an answer cut or never come. Offline, nothing went out.
+fn lost_answer(e: &anyhow::Error) -> bool {
+    e.downcast_ref::<reqwest::Error>().map_or_else(|| e.to_string().contains("→ 5"), |e| !e.is_connect())
+}
+
 /// A change's answer: HTTP 200 can still carry a refusal, in its `status`. `failed`: said when YouTube gives no words.
 fn accepted(answer: &Value, failed: &str) -> Result<()> {
     match answer.get("status").and_then(Value::as_str) {
@@ -432,7 +440,10 @@ impl YouTubeMusic {
         if let Some(p) = &self.page_id {
             req = req.header("x-goog-pageid", p);
         }
-        match crate::google::ask(&self.refusals, &format!("YouTube Music {endpoint}"), req).await {
+        let what = format!("YouTube Music {endpoint}");
+        // A creation that failed may have made it all the same: never sent twice.
+        let answer = if endpoint == "playlist/create" { crate::google::ask_once(&self.refusals, &what, req).await } else { crate::google::ask(&self.refusals, &what, req).await };
+        match answer {
             Err(e) if e.to_string().contains("→ 401") => bail!("{SIGNED_OUT} ({endpoint} → 401 Unauthorized): sign in again in Settings › Accounts"),
             answer => Ok(answer?.json().await?),
         }
@@ -562,10 +573,14 @@ impl YouTubeMusic {
         Ok(self.browse_rows(&format!("VL{playlist_id}")).await?.into_iter().filter_map(|t| t.ids.get(&Source::Youtube).cloned()).collect())
     }
 
-    /// Private playlist with these videos. Returns its id.
+    /// Private playlist with these videos. Returns its id. `MAYBE_MADE`: the answer was lost, or says neither yes nor no.
     pub async fn create_playlist(&self, title: &str, video_ids: &[String]) -> Result<String> {
-        let v = self.call("playlist/create", json!({ "title": title, "description": "Exported from Legato", "privacyStatus": "PRIVATE", "videoIds": video_ids })).await?;
-        v.get("playlistId").and_then(Value::as_str).map(String::from).context("YouTube Music didn't return the playlist")
+        const REFUSED: &str = "YouTube Music refused to make the playlist";
+        let asked = self.call("playlist/create", json!({ "title": title, "privacyStatus": "PRIVATE", "videoIds": video_ids })).await;
+        let v = asked.map_err(|e| if lost_answer(&e) { e.context(MAYBE_MADE) } else { e })?;
+        accepted(&v, REFUSED)?;
+        let id = v.get("playlistId").and_then(Value::as_str).filter(|id| valid_id(id)).map(String::from);
+        id.with_context(|| refusal(&v).unwrap_or_else(|| MAYBE_MADE.into()))
     }
 
     /// Append videos. No dedupeOption: "DEDUPE_OPTION_SKIP" would skip YouTube's duplicate check (= allow duplicates).

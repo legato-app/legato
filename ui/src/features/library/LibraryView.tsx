@@ -1,4 +1,4 @@
-import { CaretDown, DotsThree, Info, MagnifyingGlass, MicrophoneStage, MusicNotes, Play, Plus, ShareNetwork, Shuffle, SlidersHorizontal, SortAscending, VinylRecord } from '@phosphor-icons/react'
+import { CaretDown, DotsThree, Info, MagnifyingGlass, MicrophoneStage, MusicNotes, PencilSimple, Play, Plus, ShareNetwork, Shuffle, SlidersHorizontal, SortAscending, VinylRecord } from '@phosphor-icons/react'
 import { ArrangePart } from '../../app/ArrangePart'
 import { artistName } from '../../shared/artistName'
 import { useShallow } from 'zustand/react/shallow'
@@ -33,6 +33,8 @@ import { FIT_FIELD, SongsThatFit } from './SongsThatFit'
 import { PlaylistCover } from './PlaylistCover'
 import { albumKeyOf, artistKeyOf, countGroups, filterTracks, groupAlbums, groupArtists, groupStats, libraryStats, musicOnly, playlistShownCount, readsPlays, sortGroups as orderGroups, sortTracks, type Filter, type GroupSort, type Sort } from './filter'
 import { DuplicatesButton } from './DuplicatesButton'
+import { editPlaylistDetails } from './dialogs'
+import { hasDetails } from '../ytm/playlistChange'
 import { HiddenExplicit, HiddenVideos } from './HiddenVideos'
 import { useScan } from './scanProgress'
 import { useExplicit } from './useExplicit'
@@ -407,6 +409,7 @@ export function PlaylistView({ id }: { id: number }) {
   const stats = readsPlays(playlistSort) ? allPlays : undefined
   const query = useStore(pageQuery)
   const playlist = playlists.find((p) => p.id === id)
+  const ytOn = useStore((s) => s.status.youtube.connected)
   const newestFirst = playlist?.newestFirst ?? false
   // Your own playlists show what you put in them (their rows are edited by position); imports set non-music aside,
   // and explicit songs when asked.
@@ -461,6 +464,12 @@ export function PlaylistView({ id }: { id: number }) {
             <RoundButton label={tr('Share playlist')} kind="plain" onClick={() => useStore.setState({ sharing: id })} disabled={!playlistTracks.length}>
               <ShareNetwork size={17} />
             </RoundButton>
+            {/* The phone: in the menu alone, the row is full. */}
+            {ytOn && hasDetails(playlist) && (
+              <RoundButton label={tr('Edit on YouTube Music…')} kind="plain" className="phone:hidden" onClick={() => editPlaylistDetails(id)}>
+                <PencilSimple size={17} />
+              </RoundButton>
+            )}
             {/* Export, duplicate, rename, delete: the playlist's own menu, as on a right-click. */}
             <RoundButton label={tr('More')} kind="plain" onClick={(e) => openMenu(e, playlistMenu(playlist))}>
               <DotsThree size={20} weight="bold" />

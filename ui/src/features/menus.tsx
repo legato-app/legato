@@ -26,10 +26,11 @@ import { layoutOf, setCoverLayout, useCoverLayouts, type CoverLayout } from './l
 import { shownMode } from './library/covers'
 import { addToPlaylist, addToYoutubePlaylist, markMusic, markNotExplicit, removeRows, removeTrackFromPlaylist, songs } from './library/edits'
 import { ownLiked, youtubeLiked } from './library/likedMusic'
-import { newPlaylist } from './library/newPlaylist'
+import { newPlaylist, newYoutubePlaylist } from './library/newPlaylist'
 import { libraryRows } from './library/libraryRows'
 import { addsHere } from './library/addTo'
-import { editInfo, findDuplicates, openCast, showCredits } from './library/dialogs'
+import { editInfo, editPlaylistDetails, findDuplicates, openCast, showCredits } from './library/dialogs'
+import { hasDetails } from './ytm/playlistChange'
 import { repeatedRows } from './library/duplicates'
 import { PlaylistCover as PlaylistIcon } from './library/PlaylistCover'
 import { primaryArtist } from './library/filter'
@@ -73,6 +74,7 @@ import { sendableDevices } from './filesend/sendable'
 import { copyText } from '../app/copyText'
 import { canShareOut, shareOut } from '../shared/phoneShare'
 import { shufflePlay } from './player/shufflePlay'
+import { fromPlaylist } from './player/fromLabel'
 import { ownRow } from './library/ownRow'
 import { writable } from './library/playlistDrop'
 
@@ -174,6 +176,9 @@ function listTools(tracks: LibraryTrack[], scope: { name?: string; playlistId?: 
   ]
 }
 
+/** A new playlist that lives on the account, with these songs: absent signed out. */
+const onYoutube = (songs?: () => number[] | Promise<number[]>): MenuEntry => app().status.youtube.connected && { label: tr('New playlist on YouTube Music…'), icon: <SourceIcon source="youtube" size={14} />, onSelect: () => void newYoutubePlaylist(songs) }
+
 const hidden = () => new Set(useSettings.getState().settings.hiddenPlaylists)
 const setHidden = (key: string, hide: boolean) => {
   const keys = useSettings.getState().settings.hiddenPlaylists.filter((k) => k !== key)
@@ -205,6 +210,7 @@ export function addToItems(ids: () => number[] | Promise<number[]>, only?: Libra
           if (id !== null) await add(id)
         },
       },
+      onYoutube(ids),
       '-',
       // One song: a playlist already holding it is checked, and a click takes it out.
       ...shown.filter((p) => p.custom).map((p) => {
@@ -290,6 +296,7 @@ export function playlistsMenu(): MenuEntry[] {
       icon: <Plus size={16} />,
       onSelect: () => void newPlaylist(),
     },
+    onYoutube(),
     '-',
     {
       label: tr('Hidden playlists') + (gone.length ? ` · ${gone.length}` : ''),
@@ -666,8 +673,8 @@ export function playlistMenu(p: LibraryPlaylist): MenuEntry[] {
   const pinned = pinnedPlaylists.includes(key)
   const remote = ytImport && `https://music.youtube.com/playlist?list=${p.sourceId.split('~')[0]}`
   return shaped('playlist', [
-    { id: 'play', label: tr('Play'), icon: <Play size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then((t) => player().playTracks(t, 0), notifyError) },
-    { id: 'shuffle', label: tr('Shuffle play'), icon: <Shuffle size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then(shufflePlay, notifyError) },
+    { id: 'play', label: tr('Play'), icon: <Play size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then((t) => player().playTracks(t, 0, undefined, undefined, fromPlaylist(p)), notifyError) },
+    { id: 'shuffle', label: tr('Shuffle play'), icon: <Shuffle size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then((t) => shufflePlay(t, fromPlaylist(p)), notifyError) },
     { id: 'playNext', label: tr('Play next'), icon: <Queue size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then((t) => player().enqueue(t, true), notifyError) },
     { id: 'addToQueue', label: tr('Add to queue'), icon: <ListPlus size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then((t) => player().enqueue(t, false), notifyError) },
     { id: 'startRadio', label: tr('Start radio'), icon: <Radio size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then((t) => startRadioFrom(t, p.name), notifyError) },
@@ -718,6 +725,8 @@ export function playlistMenu(p: LibraryPlaylist): MenuEntry[] {
         else void api.serverPlaylistRename(p.id, name).then(() => app().refreshChanged(), notifyError)
       },
     },
+    // Greyed out signed out, as the export.
+    hasDetails(p) && { id: 'editYtm', label: tr('Edit on YouTube Music…'), icon: <PencilSimple size={16} />, disabled: !status.youtube.connected, onSelect: () => editPlaylistDetails(p.id) },
     {
       id: 'duplicate',
       label: p.custom ? tr('Duplicate') : tr('Duplicate as custom playlist'),

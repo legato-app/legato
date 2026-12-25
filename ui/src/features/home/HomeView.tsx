@@ -29,7 +29,7 @@ import { useMixes } from '../mixes/useMixes'
 import { mixTitle } from '../mixes/words'
 import { averageColor } from '../player/ambient'
 import { discoveryCandidates } from '../player/discovery'
-import { FROM_PLAYLIST } from '../player/fromLabel'
+import { fromPlaylist } from '../player/fromLabel'
 import { Backdrop } from '../player/Backdrop'
 import { useBackdrop } from '../player/immersive'
 import { playWhenReady } from '../player/playWhenReady'
@@ -80,9 +80,9 @@ function JumpTile({ art, title, onOpen, onPlay, menu }: { art: ReactNode; title:
   )
 }
 
-/** From its first song, as if from its page: the player and the history know which list it is. */
+/** From its first song, as if from its page. */
 const playPlaylist = (p: LibraryPlaylist) =>
-  void playWhenReady(playlistSongs(p.id), (songs) => usePlayer.getState().playTracks(songs, 0, undefined, undefined, { source: { from: p.name, fromKind: FROM_PLAYLIST, fromId: p.id } }))
+  void playWhenReady(playlistSongs(p.id), (songs) => usePlayer.getState().playTracks(songs, 0, undefined, undefined, fromPlaylist(p)))
 
 const everPlayed = (stats: Record<number, [number, number, number?]>) => Object.values(stats).some(([, last]) => last > 0)
 

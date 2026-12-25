@@ -34,7 +34,7 @@ pub struct ListPage {
 }
 
 /// The page `id` without its songs. The header: today's, else the older one; your own playlist's sits in an editable one.
-fn header(page: &Value, id: &str) -> ListPage {
+pub(super) fn header(page: &Value, id: &str) -> ListPage {
     let mut read = ListPage { shelves: shelves(page), ..Default::default() };
     let Some(header) = ["musicResponsiveHeaderRenderer", "musicDetailHeaderRenderer"].iter().find_map(|kind| all(page, kind).into_iter().next()) else { return read };
     let line = header.get("subtitle");

@@ -39,6 +39,15 @@ describe('explain', () => {
     expect(explain("This Spotify album is private or doesn't exist").text).toBe("This Spotify album was removed, or isn't available in your country")
   })
 
+  it('has words for what a change on a YouTube Music account can answer', () => {
+    // As Rust says it: whether the playlist was made is unknown, whatever the network's own words after it.
+    expect(explain('YouTube Music gave no clear answer: the playlist may have been made: YouTube Music playlist/create → 503 Service Unavailable').text).toBe('YouTube Music: No clear answer: the playlist may have been made. Look there, or sync, before trying again.')
+    const rust = ['crates/connectors/src/ytmusic.rs', 'crates/connectors/src/ytmusic/playlist_edit.rs', 'crates/connectors/src/ytmusic/follow.rs', 'src-tauri/src/ytm_accounts.rs', 'src-tauri/src/ytm_browse.rs', 'src-tauri/src/ytm_playlist.rs', 'src-tauri/src/ytm_follow.rs'].map((file) => readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8').split('#[cfg(test)]')[0]).join('')
+    const said = [...rust.matchAll(/"((?:YouTube Music (?:gave no|refused to (?:make|change)|doesn't show|didn't say)|The YouTube Music account changed|That Google account|Changes made here|Done on YouTube|A YouTube Music playlist holds)[^"]*)"/g)].map((match) => match[1])
+    expect(new Set(said).size).toBeGreaterThanOrEqual(11)
+    expect(said.filter((text) => explain(text).detail === undefined)).toEqual([])
+  })
+
   it('changes nothing the second time', () => {
     for (const raw of ['dns error', 'timed out', '429 Too Many Requests', 'YouTube → 502 Bad Gateway']) {
       const once = explain(raw).text

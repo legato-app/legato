@@ -15,5 +15,9 @@ pub async fn ytm_related(state: State<'_, AppState>, video: String) -> CmdResult
         return Ok((*hit).clone());
     }
     let shelves = ask_quietly(state.ytm_or_public().related_to(&video)).await?;
+    // Nothing, or a shape nobody knows: asked again next time.
+    if shelves.is_empty() {
+        return Ok(shelves);
+    }
     Ok((*state.cache.ytm_related.put(&video, shelves)).clone())
 }

@@ -1,9 +1,10 @@
-import { ArrowSquareOut, CaretDown, DotsThree, EyeSlash, Heart, ImageSquare, MagicWand, MonitorPlay, Queue, Quotes, SlidersHorizontal, ThumbsDown } from '@phosphor-icons/react'
+import { ArrowSquareOut, CaretDown, DotsThree, EyeSlash, Graph, Heart, ImageSquare, MagicWand, MonitorPlay, Queue, Quotes, SlidersHorizontal, ThumbsDown } from '@phosphor-icons/react'
 import { ArrangePart } from '../../app/ArrangePart'
 import { artistName } from '../../shared/artistName'
 import { pop } from '../../shared/motion'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
@@ -32,6 +33,7 @@ import { useStill } from './still'
 import { flipped, showsCover, stageShow, type Show, type SongPick } from './stageShow'
 import { ArtistLine } from './ArtistLine'
 import { FitTitle } from '../../shared/ui/FitTitle'
+import { useNowVideo } from './relatedSong'
 import { isRemote, nextUp, useNowTrack, usePlayer, useVideoSlot } from './store'
 import { volumeWheelRef } from './volume'
 import { Transport } from './Transport'
@@ -42,7 +44,7 @@ import { songKey } from './effects'
 import { titleLines } from './titleParts'
 import { PageBoundary } from '../../app/PageBoundary'
 import { usePageParts } from '../../shared/ui/usePageParts'
-import { EditorPanel } from '../../app/pages'
+import { EditorPanel, RelatedPanel } from '../../app/pages'
 import { useVideoBox } from './videoBox'
 import { VideoSlot } from './VideoSlot'
 import { usePulse } from './pulse'
@@ -172,7 +174,10 @@ function Tuner() {
 }
 
 
-type PanelId = 'upNext' | 'lyrics' | 'editor'
+type PanelId = 'upNext' | 'lyrics' | 'editor' | 'related'
+
+/** Related is open: for this run only, the others are settings. It sends each song's id: never before it is asked for. */
+const useRelated = create(() => ({ open: false }))
 
 /** Opens one, closing the others; null closes them all. */
 function showPanel(id: PanelId | null) {
@@ -181,6 +186,7 @@ function showPanel(id: PanelId | null) {
   const openTab = () => document.querySelector<HTMLElement>('[data-now-playing] [role=tab][aria-selected=true]')
   const closing = openTab()
   useSettings.getState().update({ upNext: id === 'upNext', lyrics: id === 'lyrics', editor: id === 'editor' })
+  useRelated.setState({ open: id === 'related' })
   // What was pressed may go away with it (a panel's Hide, the next song's line): the keyboard goes on from the tab.
   if (byKeyboard) requestAnimationFrame(() => pressed?.isConnected || (openTab() ?? closing)?.focus())
 }
@@ -191,13 +197,17 @@ const PANELS: Record<string, { id: PanelId; label: string; icon: typeof Queue }>
   lyrics: { id: 'lyrics', label: msg('Lyrics'), icon: Quotes },
   upNext: { id: 'upNext', label: msg('Up next'), icon: Queue },
   sound: { id: 'editor', label: msg('Sound'), icon: SlidersHorizontal },
+  related: { id: 'related', label: msg('Related'), icon: Graph },
 }
 const partOf = (panel: PanelId) => (panel === 'editor' ? 'sound' : panel)
 const offeredPanel = (part: string) => part in PANELS && (part !== 'sound' || offered('liveEditor'))
+/** Only a song YouTube has gets the Related tab; open, it stays from one song to the next. */
+const useRelatedOffered = (active: PanelId | null) => !!useNowVideo() || active === 'related'
 
 /** The phone, under the thumb: an icon each, Fill when its panel is open in the cover's place; again closes it. */
 function PanelToggles({ active }: { active: PanelId | null }) {
-  return Object.keys(PANELS).filter(offeredPanel).map((part) => {
+  const related = useRelatedOffered(active)
+  return Object.keys(PANELS).filter((part) => offeredPanel(part) && (part !== 'related' || related)).map((part) => {
     const { id, label, icon: Icon } = PANELS[part]
     const on = active === id
     return (
@@ -211,8 +221,9 @@ function PanelToggles({ active }: { active: PanelId | null }) {
 /** The PC, under the song's name: a chip each, its panel opening below; again closes it. */
 function PanelTabs({ active }: { active: PanelId | null }) {
   const parts = usePageParts('nowPlayingControls').filter(offeredPanel)
+  const related = useRelatedOffered(active)
   return (
-    <span role="tablist" aria-label={tr('Show')} className={`no-scrollbar z-1 col-start-1 row-start-1 -m-2 flex gap-1.5 justify-self-start overflow-x-auto p-2 ${active === 'upNext' || active === 'lyrics' ? 'max-w-[calc(100%-4.5rem)]' : 'max-w-[calc(100%+1rem)]'}`}>
+    <span role="tablist" aria-label={tr('Show')} className={`no-scrollbar z-1 col-start-1 row-start-1 -m-2 flex gap-1.5 justify-self-start overflow-x-auto p-2 ${active && active !== 'editor' ? 'max-w-[calc(100%-4.5rem)]' : 'max-w-[calc(100%+1rem)]'}`}>
       {parts.map((part) => {
         const { id, label } = PANELS[part]
         return (
@@ -221,6 +232,8 @@ function PanelTabs({ active }: { active: PanelId | null }) {
           </ArrangePart>
         )
       })}
+      {/* No part of the themes' layouts yet: always last. */}
+      {related && <LedChip on={active === 'related'} label={tr(PANELS.related.label)} onClick={() => showPanel(active === 'related' ? null : 'related')} />}
     </span>
   )
 }
@@ -275,7 +288,7 @@ function AlbumName({ track, album }: { track: LibraryTrack; album: string }) {
 
 /**
  * Whole window (docs/design.md): the cover's flat tint, cover or video on the left, the title big on the right, controls
- * across the bottom. Up next, the lyrics or the Live Editor open under the title (the phone: in the cover's place), and
+ * across the bottom. Up next, the lyrics, the Live Editor or Related open under the title (the phone: in the cover's place), and
  * nothing else moves.
  */
 export function NowPlaying() {
@@ -291,6 +304,7 @@ export function NowPlaying() {
   // Saved on by the full app, Lite leaves them as they are and draws nothing.
   const showVisualizer = visualizer && offered('visualizer')
   const showEditor = editor && offered('liveEditor')
+  const related = useRelated((s) => s.open)
   const look = useSettings((s) => s.settings.visualizerStyle)
   const vizBackdrop = useSettings((s) => s.settings.visualizerBackdrop)
   // The Radial look's ring is around the cover (Stage): then the strip under it stays away.
@@ -325,7 +339,7 @@ export function NowPlaying() {
   const video = now.via === 'youtube'
   // A file, a preview: its YouTube version, if it has one, can show the video.
   const ytVersion = !video && !!track?.ids.youtube
-  const panel: PanelId | null = showEditor ? 'editor' : lyrics ? 'lyrics' : upNext ? 'upNext' : null
+  const panel: PanelId | null = showEditor ? 'editor' : lyrics ? 'lyrics' : upNext ? 'upNext' : related ? 'related' : null
   const song = songKey(now)
   // Every song (user's pick 2026-10-23): Video on a file or a preview switches to its YouTube version, same spot.
   const show = stageShow({ phone, saved: stage, pick: songPick, song, video })
@@ -428,6 +442,10 @@ export function NowPlaying() {
       <LyricsPanel className={phone ? 'py-1' : 'flex-1'} heading={panelHeading} onHide={hidePanel} />
     ) : panel === 'upNext' ? (
       <UpNext bare heading={panelHeading} onHide={hidePanel} />
+    ) : panel === 'related' ? (
+      <PageBoundary>
+        <RelatedPanel className={phone ? 'py-1' : 'flex-1'} heading={panelHeading} onHide={hidePanel} />
+      </PageBoundary>
     ) : null
   const wordsColumn = (
     // Display XL (docs/design.md), smaller in a small window or for a long video title (`FitTitle`).
