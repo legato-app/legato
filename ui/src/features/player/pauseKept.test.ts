@@ -112,6 +112,16 @@ describe('a video that plays later than its pause, however late, is paused again
     expect(asked()).toEqual(['pauseVideo'])
   })
 
+  it('paused on the video itself during an overlap: the song that fades out stops too', () => {
+    usePlayer.setState({ fade: { ...NO_FADE, out: 8, in: 8 } })
+    player().playTracks([song(1), song(2)], 0)
+    says({ state: 1, time: 1, duration: 200 })
+    says({ time: 193 })
+    says({ state: 1, time: 0 })
+    says({ state: 2, time: 1 })
+    expect(player()).toMatchObject({ playing: false, tail: { videoId: 'video1', done: true } })
+  })
+
   it('once YouTube said it is paused, a play from its own controls counts', async () => {
     playing()
     player().toggle()

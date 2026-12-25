@@ -1493,8 +1493,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       ...((u.state === 0 || u.state === 1 || u.state === 2) && { playing: u.state === 1 }),
       // Nothing is waited for any more, a pause there is a pause. Not a late word of a video that is over.
       ...(played && { hold: false, callId: -1, ...(overId !== get().playId && { awaitedId: -1 }) }),
-      // Paused on the video itself (not the silence after a song that is over, `songOver`): what is on its way is too.
-      ...(u.state === 2 && get().playing && overId !== get().playId && { awaitedId: -1 }),
+      // Paused on the video itself (not the silence after a song that is over, `songOver`): what is on its way is too, and the song still fading out.
+      ...(u.state === 2 && get().playing && overId !== get().playId && { awaitedId: -1, tail: stopTail(get().tail) }),
       ...(u.time !== undefined && { positionMs: u.time * 1000 }),
       ...((u.duration || cut) && { durationMs: songMs }),
     })
