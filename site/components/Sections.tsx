@@ -1,6 +1,6 @@
 'use client'
 
-import { AndroidLogo, AppleLogo, ArrowRight, Check, Devices, FolderSimple, HardDrives, Key, LinuxLogo, Lock, Plus, PuzzlePiece, Playlist, ShieldCheck, Sparkle, Translate, WindowsLogo } from '@phosphor-icons/react'
+import { AndroidLogo, AppleLogo, ArrowRight, Check, Devices, FolderSimple, HardDrives, Key, LinkSimple, LinuxLogo, Lock, Plus, PuzzlePiece, Playlist, ShieldCheck, Sparkle, Translate, WindowsLogo } from '@phosphor-icons/react'
 import { motion } from 'motion/react'
 import { siApplemusic, siGithub, siSpotify, siYoutubemusic } from 'simple-icons'
 import { Fragment, type ReactNode } from 'react'
@@ -14,7 +14,7 @@ import { group, inView, item, Reveal } from './motion'
 const ICONS: Record<IconName, typeof Playlist> = { Playlist, Sparkle, FolderSimple, Devices, PuzzlePiece, Translate }
 
 const h2 = 'text-[clamp(30px,3.4vw,46px)] leading-[1.05] font-black tracking-[-0.025em] text-balance'
-const section = 'mx-auto max-w-[1440px] px-(--pad) py-[clamp(48px,6.5vw,96px)]'
+const section = 'mx-auto max-w-[1440px] px-(--pad) py-[clamp(32px,4.4vw,64px)]'
 /** A surface of the page: the app's raised panels, a hairline, soft corners. */
 export const card = 'rounded-2xl border border-line-soft bg-panel'
 
@@ -37,7 +37,7 @@ function Eyebrow({ children }: { children: ReactNode }) {
 /** Title above, a line under it. */
 function Head({ eyebrow, title, intro, wide = false }: { eyebrow?: string; title: string; intro: ReactNode; wide?: boolean }) {
   return (
-    <Reveal className={`mb-[clamp(32px,4vw,56px)] ${wide ? 'grid items-end gap-x-16 gap-y-4 min-[901px]:grid-cols-2' : 'max-w-[760px]'}`}>
+    <Reveal className={`mb-[clamp(24px,3vw,40px)] ${wide ? 'grid items-end gap-x-16 gap-y-4 min-[901px]:grid-cols-2' : 'max-w-[760px]'}`}>
       <div>
         {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
         <h2 className={h2}>{title}</h2>
@@ -62,7 +62,7 @@ export function Fixes() {
   return (
     <motion.ul {...inView} variants={group} className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-6">
       {c.fixes.rows.map(([complaint, answer], i) => (
-        <motion.li key={complaint} variants={item} className={`${card} flex flex-col justify-between gap-5 p-7 ${i < 2 ? 'lg:col-span-3' : 'lg:col-span-2'}`}>
+        <motion.li key={complaint} variants={item} className={`${card} flex flex-col justify-between gap-5 p-7 max-sm:gap-3 max-sm:p-5 ${i < 2 ? 'lg:col-span-3' : 'lg:col-span-2'}`}>
           <p className="text-sm text-ink-3">
             <span className="sr-only">{c.fixes.head[0]}: </span>“{complaint}”
           </p>
@@ -131,11 +131,13 @@ export function Features() {
       {c.features.items.map(({ title, text }, i) => {
         const Icon = ICONS[FEATURE_ICONS[i]]
         return (
-          <motion.li key={title} variants={item} className={`${card} flex flex-col gap-4 p-7 ${BENTO[i]}`}>
-            <span aria-hidden className="grid size-11 place-items-center rounded-xl bg-accent/15 text-accent-ink">
-              <Icon size={22} weight="duotone" />
-            </span>
-            <h3 className="text-lg font-bold">{title}</h3>
+          <motion.li key={title} variants={item} className={`${card} flex flex-col gap-4 p-7 max-sm:gap-3 max-sm:p-5 ${BENTO[i]}`}>
+            <h3 className="flex flex-col gap-4 text-lg font-bold max-sm:flex-row max-sm:items-center max-sm:gap-3">
+              <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent-ink max-sm:size-9">
+                <Icon size={22} weight="duotone" />
+              </span>
+              {title}
+            </h3>
             <p className="max-w-[72ch] text-[15px] leading-relaxed text-ink-2">{text}</p>
           </motion.li>
         )
@@ -144,26 +146,35 @@ export function Features() {
   )
 }
 
-/** One card per source, its mark on top: how each one plays. Rows in content.tsx's order, the last with the longest text and a wide card. */
+/** One card per source, its mark on top: how to bring it in, then how it plays (a pasted link's songs: said in the same line). In `connect`'s order, the server with the longest text and a wide card. */
 const SOURCE_MARKS: ReactNode[] = [
   <Brand key="y" path={siYoutubemusic.path} className="size-6" />,
   <Brand key="s" path={siSpotify.path} className="size-6" />,
   <Brand key="a" path={siApplemusic.path} className="size-6" />,
   <FolderSimple key="f" size={24} weight="duotone" />,
   <HardDrives key="h" size={24} weight="duotone" />,
+  <LinkSimple key="d" size={24} weight="duotone" />,
+  <LinkSimple key="c" size={24} weight="duotone" />,
+  <Playlist key="o" size={24} weight="duotone" />,
 ]
+const SERVER = 4
 
 export function Sources() {
   const c = useCopy()
   return (
     <motion.ul {...inView} variants={group} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6">
-      {c.playback.rows.map(([source, how], i) => (
-        <motion.li key={source} variants={item} className={`${card} flex flex-col gap-3 p-6 ${i === SOURCE_MARKS.length - 1 ? 'sm:col-span-2 lg:col-span-4' : 'lg:col-span-2'}`}>
-          <span className="text-ink">{SOURCE_MARKS[i]}</span>
-          <h3 className="font-bold">{source}</h3>
-          <p className="text-sm leading-relaxed text-ink-2">{how}</p>
-        </motion.li>
-      ))}
+      {c.playback.connect.map(([name, connect], i) => {
+        const [source, plays] = c.playback.rows[i] ?? [name]
+        return (
+          <motion.li key={name} variants={item} className={`${card} flex flex-col gap-3 p-6 max-sm:p-5 ${i === SERVER ? 'sm:col-span-2 lg:col-span-4' : 'lg:col-span-2'}`}>
+            <h3 className="flex items-center gap-3 font-bold">
+              {SOURCE_MARKS[i]} {source}
+            </h3>
+            <p className="text-sm leading-relaxed text-ink-2">{connect}</p>
+            {plays && <p className="border-t border-line pt-3 text-sm leading-relaxed text-ink-2">{plays}</p>}
+          </motion.li>
+        )
+      })}
     </motion.ul>
   )
 }
@@ -172,7 +183,7 @@ export function Sources() {
 function Fold({ title, group: name, children }: { title: ReactNode; group?: string; children: ReactNode }) {
   return (
     <details name={name} className="fold group border-b border-line">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-medium [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-3 font-medium [&::-webkit-details-marker]:hidden">
         {title}
         <Plus aria-hidden size={16} className="shrink-0 text-ink-2 transition-transform duration-200 group-open:rotate-45 motion-reduce:transition-none" />
       </summary>
@@ -181,9 +192,8 @@ function Fold({ title, group: name, children }: { title: ReactNode; group?: stri
   )
 }
 
-/** The promise in three cards, the services you may connect, then every line of what leaves the PC, each one opening in place. */
+/** The promise in three cards, then every line of what leaves the PC, each one opening in place. */
 export function Privacy({ rows, english }: { rows: [string, string][]; english?: string }) {
-  const c = useCopy()
   const pillars = [Lock, Key, ShieldCheck]
   return (
     <>
@@ -191,28 +201,19 @@ export function Privacy({ rows, english }: { rows: [string, string][]; english?:
         {rows.slice(0, 3).map(([what, text], i) => {
           const Icon = pillars[i]
           return (
-            <motion.li key={what} variants={item} className={`${card} flex flex-col gap-3 p-7`}>
-              <Icon aria-hidden size={26} weight="duotone" className="text-accent-ink" />
-              <h3 className="text-lg font-bold">{what}</h3>
+            <motion.li key={what} variants={item} className={`${card} flex flex-col gap-3 p-7 max-sm:p-5`}>
+              <h3 className="flex flex-col gap-3 text-lg font-bold max-sm:flex-row max-sm:items-center">
+                <Icon aria-hidden size={26} weight="duotone" className="shrink-0 text-accent-ink" />
+                {what}
+              </h3>
               <p className="text-[15px] leading-relaxed text-ink-2">{text}</p>
             </motion.li>
           )
         })}
       </motion.ul>
-      <Reveal className="mt-[clamp(40px,5vw,72px)]">
-        <h3 className="mb-5 text-xl font-bold">{c.privacy.services}</h3>
-        <ul className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
-          {c.privacy.rows.map(([service, how]) => (
-            <li key={service} className="border-t border-line pt-4">
-              <p className="font-semibold">{service}</p>
-              <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{how}</p>
-            </li>
-          ))}
-        </ul>
-      </Reveal>
-      <Reveal className="mt-[clamp(40px,5vw,72px)]">
+      <Reveal className="mt-[clamp(28px,3.4vw,48px)]">
         {english && <p className="mb-5 text-sm text-ink-2">{english}</p>}
-        <div className="grid grid-cols-1 gap-x-8 border-t border-line lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-8 border-t border-line lg:grid-cols-2 xl:grid-cols-3">
           {rows.slice(3).map(([what, text]) => (
             <Fold key={what} title={what}>
               <p className="pb-5 text-sm leading-relaxed text-ink-2">{text}</p>
@@ -404,7 +405,7 @@ export function Next() {
 export function Faq() {
   const c = useCopy()
   return (
-    <Reveal className="max-w-[920px] border-t border-line">
+    <Reveal className="border-t border-line">
       {c.faq.items.map(({ q, a, href }) => (
         <Fold key={q} group="faq" title={<h3 className="text-[17px] font-semibold">{q}</h3>}>
           <p className="max-w-[760px] pb-6 text-[15px] leading-relaxed text-ink-2">{href ? linked(a, href) : a}</p>
@@ -414,24 +415,21 @@ export function Faq() {
   )
 }
 
-/** GitHub Discussions, on one wide card with the playback blue's glow. */
+/** GitHub Discussions, on a card beside the questions (under them on a narrow screen), with the playback blue's glow. */
 export function Community() {
   const c = useCopy()
   return (
-    <section id="community" className="mx-auto max-w-[1440px] px-(--pad) pt-[clamp(16px,2vw,32px)] pb-[clamp(56px,7vw,104px)]">
-      <Reveal className={`${card} relative overflow-hidden px-[clamp(24px,5vw,72px)] py-[clamp(40px,6vw,88px)]`}>
-        <div aria-hidden className="pointer-events-none absolute -top-1/2 -right-1/4 size-[640px] rounded-full bg-accent/25 blur-[120px]" />
-        <div className="relative flex flex-col items-start gap-5">
-          <Eyebrow>GitHub</Eyebrow>
-          <h2 className={h2}>{c.community.title}</h2>
-          <p className="max-w-[560px] text-[clamp(15px,1.2vw,17px)] leading-relaxed text-ink-2">{c.community.text}</p>
-          <p className="mt-2 flex flex-wrap gap-3 text-[15px] font-semibold">
-            <a href={`${GITHUB}/discussions`} className="inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3 text-on-ink">
-              <Brand path={siGithub.path} /> {c.community.discussions} <ArrowRight size={16} aria-hidden />
-            </a>
-          </p>
-        </div>
-      </Reveal>
-    </section>
+    <Reveal className={`${card} relative overflow-hidden p-7 max-sm:p-5`}>
+      <div aria-hidden className="pointer-events-none absolute -top-1/2 -right-1/2 size-[420px] rounded-full bg-accent/25 blur-[100px]" />
+      <section id="community" aria-labelledby="community-title" className="relative flex flex-col items-start gap-4">
+        <h3 id="community-title" className="text-2xl leading-tight font-black tracking-[-0.02em] text-balance">
+          {c.community.title}
+        </h3>
+        <p className="text-[15px] leading-relaxed text-ink-2">{c.community.text}</p>
+        <a href={`${GITHUB}/discussions`} className="mt-2 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-3 text-[15px] font-semibold text-on-ink">
+          <Brand path={siGithub.path} /> {c.community.discussions} <ArrowRight size={16} aria-hidden />
+        </a>
+      </section>
+    </Reveal>
   )
 }

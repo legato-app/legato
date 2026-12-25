@@ -226,7 +226,7 @@ export function SyncSection() {
   }
   if (!s) return null
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex max-w-190 flex-col gap-4">
       <p className="text-sm text-ink-2">{tr('Your playlists, songs, listening history, Live Editor versions and settings on all your devices, without an account or a server.')}</p>
       <Devices />
       {/* A shared folder (OneDrive) is a PC's way; phones sync over Wi-Fi above. */}

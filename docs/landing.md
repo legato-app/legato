@@ -33,6 +33,10 @@ so the renders can be made again at any time.
   - Each object is rendered alone (transparent), embedded as a WebP data URI, and floats by CSS `@keyframes`.
   - GitHub shows an SVG inside `<img>`: its CSS animation plays there, scripts and outside files don't.
   - About 80 KB a theme.
+- **The picture of a shared link** (`site/assets/og.jpg`, 1200×630): the name above the real interface, the website's
+  demo at its Songs page. No Blender: `node scripts/demo.mjs` from `site/`, then
+  `BROWSER=<a Chromium browser> node scripts/landing/social.mjs`. Its alternative text is the first chapter's, in the
+  page's language.
 
 ## Making them again
 
