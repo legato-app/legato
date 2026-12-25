@@ -52,6 +52,7 @@ const MAX_PRESET: u64 = 256 * 1024;
 /// MilkDrop's files are often Windows-1252: a byte that isn't UTF-8 becomes a replacement character (in comments, mostly).
 #[tauri::command]
 pub async fn read_preset(path: String) -> CmdResult<String> {
+    let path = crate::picked::expected_file(&path, &["milk", "json"])?;
     if std::fs::metadata(&path).map_err(err)?.len() > MAX_PRESET {
         return Err("File too big for a preset".into());
     }
