@@ -1,0 +1,492 @@
+//! A damaged file can say that a tag or a table is longer than the file itself, and the decoder sets that much memory
+//! aside before it reads it. Those lengths are read here first, the way the decoder reads them, jumping over what they
+//! hold. Anything else wrong in a file is left for the decoder to say.
+
+use anyhow::{Result, ensure};
+use std::collections::{HashMap, VecDeque};
+use std::io::{BufReader, Error, ErrorKind, Read, Result as Io, Seek};
+
+/// How far the decoder looks for the start of the sound.
+const SEARCHED: u64 = 1 << 20;
+/// The longest Ogg packet the decoder takes.
+const PACKET: u64 = 16 << 20;
+/// The most values a Vorbis song's codebooks unfold to: the reference decoder stops there for a single one.
+const CODEBOOKS: u64 = 1 << 24;
+/// What the decoder may set aside for nothing: it plays on past some lengths that are wrong.
+const SPARE: u64 = 64 << 20;
+
+/// `file` back at its start, once no length in it goes past what it holds.
+pub(crate) fn checked<R: Read + Seek>(mut file: R) -> Result<R> {
+    let size = file.seek(std::io::SeekFrom::End(0))?;
+    file.rewind()?;
+    let read = check(&mut Bytes { file: BufReader::with_capacity(4096, &mut file), at: 0, size });
+    ensure!(!read.is_err_and(|e| e.kind() == ErrorKind::InvalidData), crate::DAMAGED);
+    file.rewind()?;
+    Ok(file)
+}
+
+/// `length`, unless it goes past `most`.
+fn within(length: u32, most: u64) -> Io<u64> {
+    let length = u64::from(length);
+    if length > most { Err(ErrorKind::InvalidData.into()) } else { Ok(length) }
+}
+
+/// Nothing more to follow: the decoder stops there too.
+fn end() -> Error {
+    ErrorKind::UnexpectedEof.into()
+}
+
+/// The file, and where it is read.
+struct Bytes<R> {
+    file: BufReader<R>,
+    at: u64,
+    size: u64,
+}
+
+impl<R: Read + Seek> Bytes<R> {
+    fn left(&self) -> u64 {
+        self.size - self.at
+    }
+
+    /// The longest that a length the decoder plays past can be.
+    fn longest(&self) -> u64 {
+        self.size.max(SPARE)
+    }
+
+    fn go(&mut self, to: u64) -> Io<()> {
+        if to > self.size {
+            return Err(end());
+        }
+        self.file.seek_relative(to as i64 - self.at as i64)?;
+        self.at = to;
+        Ok(())
+    }
+
+    fn fill(&mut self, out: &mut [u8]) -> Io<()> {
+        if out.len() as u64 > self.left() {
+            return Err(end());
+        }
+        self.file.read_exact(out)?;
+        self.at += out.len() as u64;
+        Ok(())
+    }
+
+    fn read<const N: usize>(&mut self) -> Io<[u8; N]> {
+        let mut out = [0; N];
+        self.fill(&mut out)?;
+        Ok(out)
+    }
+}
+
+fn check<R: Read + Seek>(bytes: &mut Bytes<R>) -> Io<()> {
+    let from = bytes.at;
+    let mut window: [u8; 4] = bytes.read()?;
+    while bytes.at - from <= SEARCHED {
+        match &window {
+            b"OggS" => {
+                bytes.go(bytes.at - 4)?;
+                return ogg(bytes);
+            }
+            // MP3 or AAC frames: no length there is long.
+            [0xff, second, ..] if second & 0xe0 == 0xe0 && second & 0x18 != 0x08 && (second & 6 != 0 || *second == 0xf1) => return Ok(()),
+            _ => {}
+        }
+        let [next] = bytes.read()?;
+        window = [window[1], window[2], window[3], next];
+    }
+    Ok(())
+}
+
+/// What a packet holds, wherever its pieces are in the file.
+#[derive(Clone, Default)]
+struct Packet {
+    pieces: VecDeque<(u64, u64)>,
+    left: u64,
+}
+
+impl Packet {
+    fn push(&mut self, at: u64, length: u64) {
+        self.left += length;
+        match self.pieces.back_mut() {
+            Some((start, held)) if *start + *held == at => *held += length,
+            _ => self.pieces.push_back((at, length)),
+        }
+    }
+
+    /// The next piece, `most` bytes of it at most, taken off.
+    fn take(&mut self, most: u64) -> Io<(u64, u64)> {
+        let (at, length) = self.pieces.pop_front().ok_or_else(end)?;
+        let taken = length.min(most);
+        if taken < length {
+            self.pieces.push_front((at + taken, length - taken));
+        }
+        self.left -= taken;
+        Ok((at, taken))
+    }
+
+    fn skip(&mut self, mut length: u64) -> Io<()> {
+        while length > 0 {
+            length -= self.take(length)?.1;
+        }
+        Ok(())
+    }
+
+    fn fill<R: Read + Seek>(&mut self, bytes: &mut Bytes<R>, mut out: &mut [u8]) -> Io<()> {
+        while !out.is_empty() {
+            let (at, length) = self.take(out.len() as u64)?;
+            let (piece, rest) = out.split_at_mut(length as usize);
+            bytes.go(at)?;
+            bytes.fill(piece)?;
+            out = rest;
+        }
+        Ok(())
+    }
+
+    fn read<const N: usize, R: Read + Seek>(&mut self, bytes: &mut Bytes<R>) -> Io<[u8; N]> {
+        let mut out = [0; N];
+        self.fill(bytes, &mut out)?;
+        Ok(out)
+    }
+
+    /// `N` bytes further on, nothing taken off.
+    fn peek<const N: usize, R: Read + Seek>(&self, bytes: &mut Bytes<R>, further: u64) -> Io<[u8; N]> {
+        let mut ahead = self.clone();
+        ahead.skip(further)?;
+        ahead.read(bytes)
+    }
+}
+
+/// The packets before the sound: comments and codebooks.
+fn ogg<R: Read + Seek>(bytes: &mut Bytes<R>) -> Io<()> {
+    // The streams of music, and whether each is FLAC.
+    let mut music: HashMap<u32, bool> = HashMap::new();
+    let mut open: HashMap<u32, Packet> = HashMap::new();
+    loop {
+        let head: [u8; 27] = bytes.read()?;
+        if !head.starts_with(b"OggS") {
+            return Ok(());
+        }
+        let serial = u32::from_le_bytes([head[14], head[15], head[16], head[17]]);
+        let mut table = [0; 255];
+        let segments = &mut table[..usize::from(head[26])];
+        bytes.fill(segments)?;
+        let mut at = bytes.at;
+        for &segment in &*segments {
+            let packet = open.entry(serial).or_default();
+            packet.push(at, u64::from(segment));
+            at += u64::from(segment);
+            if packet.left > PACKET {
+                return Ok(());
+            }
+            if segment == 255 {
+                continue;
+            }
+            let packet = std::mem::take(packet);
+            let start: [u8; 8] = packet.peek(bytes, 0).unwrap_or_default();
+            let read = match (&start, music.get(&serial).copied()) {
+                ([1, b'v', b'o', b'r', b'b', b'i', b's', _] | b"OpusHead", None) => {
+                    music.insert(serial, false);
+                    continue;
+                }
+                ([0x7f, b'F', b'L', b'A', b'C', ..], None) => {
+                    music.insert(serial, true);
+                    continue;
+                }
+                ([3, b'v', b'o', b'r', b'b', b'i', b's', _], Some(false)) => comments(bytes, packet, 7),
+                ([5, b'v', b'o', b'r', b'b', b'i', b's', _], Some(false)) => codebooks(bytes, packet),
+                (b"OpusTags", Some(false)) => comments(bytes, packet, 8),
+                ([kind, ..], Some(true)) if *kind != 0xff => flac_block(bytes, kind & 0x7f, packet),
+                // The sound.
+                (_, Some(_)) => return Ok(()),
+                // Another kind of stream, a video's.
+                (_, None) => continue,
+            };
+            unless_cut(read)?;
+        }
+        bytes.go(at)?;
+    }
+}
+
+/// The decoder plays on past what is only cut short.
+fn unless_cut(read: Io<()>) -> Io<()> {
+    read.or_else(|e| if e.kind() == ErrorKind::InvalidData { Err(e) } else { Ok(()) })
+}
+
+/// One of FLAC's blocks, its four first bytes included.
+fn flac_block<R: Read + Seek>(bytes: &mut Bytes<R>, kind: u8, block: Packet) -> Io<()> {
+    match kind {
+        4 => comments(bytes, block, 4),
+        6 => picture(bytes.longest(), |at| block.peek(bytes, 4 + at).map(u32::from_be_bytes)),
+        _ => Ok(()),
+    }
+}
+
+/// Vorbis comments, the same in Ogg and FLAC, after the `before` first bytes of their packet.
+fn comments<R: Read + Seek>(bytes: &mut Bytes<R>, mut packet: Packet, before: u64) -> Io<()> {
+    const PICTURE: &[u8; 23] = b"metadata_block_picture=";
+    packet.skip(before)?;
+    let maker = u32::from_le_bytes(packet.read(bytes)?);
+    packet.skip(u64::from(maker))?;
+    for _ in 0..u32::from_le_bytes(packet.read(bytes)?) {
+        let length = within(u32::from_le_bytes(packet.read(bytes)?), bytes.longest())?;
+        if length > PICTURE.len() as u64 && packet.peek::<23, R>(bytes, 0)?.eq_ignore_ascii_case(PICTURE) {
+            let read = picture(bytes.longest(), |at| {
+                let group: [u8; 8] = packet.peek(bytes, PICTURE.len() as u64 + at / 3 * 4)?;
+                from_base64(group).map(|six| u32::from_be_bytes([0, 1, 2, 3].map(|i| six[(at % 3) as usize + i])))
+            });
+            unless_cut(read)?;
+        }
+        packet.skip(length)?;
+    }
+    Ok(())
+}
+
+/// A cover's three lengths: its type's name, its description, its picture.
+fn picture(most: u64, mut number_at: impl FnMut(u64) -> Io<u32>) -> Io<()> {
+    let mut at = 4;
+    // Before the last: width, height, depth and colours.
+    for before in [0, 0, 16] {
+        at += before;
+        at += 4 + within(number_at(at)?, most)?;
+    }
+    Ok(())
+}
+
+fn from_base64(letters: [u8; 8]) -> Io<[u8; 6]> {
+    let mut value = 0u64;
+    for letter in letters {
+        let six = match letter {
+            b'A'..=b'Z' => letter - b'A',
+            b'a'..=b'z' => letter - b'a' + 26,
+            b'0'..=b'9' => letter - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return Err(end()),
+        };
+        value = value << 6 | u64::from(six);
+    }
+    let [_, _, six @ ..] = value.to_be_bytes();
+    Ok(six)
+}
+
+/// Bits, the lowest of each byte first.
+struct Bits {
+    bytes: Vec<u8>,
+    at: u64,
+}
+
+impl Bits {
+    fn take(&mut self, count: u32) -> Io<u32> {
+        let mut value = 0;
+        for i in 0..count {
+            let byte = self.bytes.get((self.at / 8) as usize).ok_or_else(end)?;
+            value |= u32::from(byte >> (self.at % 8) & 1) << i;
+            self.at += 1;
+        }
+        Ok(value)
+    }
+}
+
+/// Vorbis' codebooks (Vorbis I, 3.2.1): a few bits can stand for millions of values.
+fn codebooks<R: Read + Seek>(bytes: &mut Bytes<R>, mut packet: Packet) -> Io<()> {
+    packet.skip(7)?;
+    let mut held = vec![0; packet.left as usize];
+    packet.fill(bytes, &mut held)?;
+    let mut bits = Bits { bytes: held, at: 0 };
+    let mut values = 0;
+    for _ in 0..=bits.take(8)? {
+        if bits.take(24)? != 0x56_4342 {
+            return Ok(());
+        }
+        let (dimensions, entries) = (bits.take(16)?, bits.take(24)?);
+        values += u64::from(entries) * u64::from(dimensions.max(1));
+        if values > CODEBOOKS {
+            return Err(ErrorKind::InvalidData.into());
+        }
+        if bits.take(1)? == 1 {
+            // Ordered: how many entries of each length.
+            bits.take(5)?;
+            let mut left = entries;
+            while left > 0 {
+                left = left.checked_sub(bits.take(32 - left.leading_zeros())?).ok_or_else(end)?;
+            }
+        } else if bits.take(1)? == 1 {
+            for _ in 0..entries {
+                if bits.take(1)? == 1 {
+                    bits.at += 5;
+                }
+            }
+        } else {
+            bits.at += 5 * u64::from(entries);
+        }
+        let numbers = match bits.take(4)? {
+            0 => continue,
+            1 => root(entries, dimensions),
+            2 => u64::from(entries) * u64::from(dimensions),
+            _ => return Ok(()),
+        };
+        bits.at += 64;
+        let width = u64::from(bits.take(4)? + 1);
+        bits.at += 1 + width * numbers;
+    }
+    Ok(())
+}
+
+/// The largest number that, to the power of `dimensions`, is not over `entries`.
+fn root(entries: u32, dimensions: u32) -> u64 {
+    let mut found = f64::from(entries).powf(1.0 / f64::from(dimensions.max(1))).round() as u64;
+    while found.saturating_pow(dimensions) > u64::from(entries) {
+        found -= 1;
+    }
+    found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rodio::Decoder;
+    use std::io::Cursor;
+
+    const VORBIS: &[u8] = include_bytes!("../fixtures/vorbis.ogg");
+    /// Where its second page is, the packets of that page and the sound.
+    const HEADERS: usize = 58;
+    const COMMENTS: usize = 96;
+    const CODEBOOKS: usize = 158;
+    const SOUND_PAGE: usize = 2634;
+    /// More than any file here holds, and little enough for a test that fails.
+    const TOO_LONG: u32 = 80 << 20;
+
+    fn opened(bytes: &[u8]) -> Result<usize> {
+        let song = Decoder::builder().with_data(checked(Cursor::new(bytes.to_vec()))?).with_byte_len(bytes.len() as u64).with_seekable(true);
+        Ok(song.build()?.count())
+    }
+
+    fn refused(bytes: &[u8]) {
+        assert_eq!(opened(bytes).unwrap_err().to_string(), crate::DAMAGED);
+    }
+
+    /// `song` with other bytes at `at`.
+    fn with(song: &[u8], at: usize, bytes: &[u8]) -> Vec<u8> {
+        [&song[..at], bytes, &song[at + bytes.len()..]].concat()
+    }
+
+    /// The only page of `page` with its checksum right again.
+    fn sealed(mut page: Vec<u8>) -> Vec<u8> {
+        page[22..26].fill(0);
+        let sum = page.iter().fold(0u32, |sum, &byte| (0..8).fold(sum ^ u32::from(byte) << 24, |sum, _| sum << 1 ^ if sum >> 31 == 1 { 0x04c1_1db7 } else { 0 }));
+        page[22..26].copy_from_slice(&sum.to_le_bytes());
+        page
+    }
+
+    /// The Vorbis song with other bytes at `at` in its headers.
+    fn vorbis(at: usize, bytes: &[u8]) -> Vec<u8> {
+        let page = sealed(with(&VORBIS[HEADERS..SOUND_PAGE], at - HEADERS, bytes));
+        [&VORBIS[..HEADERS], &page, &VORBIS[SOUND_PAGE..]].concat()
+    }
+
+    /// The Vorbis song with these comments, each in the file's own pages.
+    fn commented(comments: &[Vec<u8>]) -> Vec<u8> {
+        let mut packet = b"\x03vorbis\0\0\0\0".to_vec();
+        packet.extend((comments.len() as u32).to_le_bytes());
+        for comment in comments {
+            packet.extend((comment.len() as u32).to_le_bytes());
+            packet.extend(comment);
+        }
+        packet.push(1);
+        let mut pieces: Vec<&[u8]> = Vec::new();
+        for packet in [&packet, &VORBIS[CODEBOOKS..SOUND_PAGE]] {
+            pieces.extend(packet.chunks(255));
+            if packet.len() % 255 == 0 {
+                pieces.push(&[]);
+            }
+        }
+        let mut song = VORBIS[..HEADERS].to_vec();
+        let mut number = 0u32;
+        for page in pieces.chunks(255) {
+            number += 1;
+            let mut bytes = VORBIS[HEADERS..HEADERS + 27].to_vec();
+            bytes[5] = 0;
+            bytes[18..22].copy_from_slice(&number.to_le_bytes());
+            bytes[26] = page.len() as u8;
+            bytes.extend(page.iter().map(|piece| piece.len() as u8));
+            bytes.extend(page.concat());
+            song.extend(sealed(bytes));
+        }
+        let mut sound = VORBIS[SOUND_PAGE..].to_vec();
+        sound[18..22].copy_from_slice(&(number + 1).to_le_bytes());
+        song.extend(sealed(sound));
+        song
+    }
+
+    /// How many bytes the lengths of `song` take to read.
+    fn cost(song: &[u8]) -> u64 {
+        struct Counted<'a>(Cursor<&'a [u8]>, &'a std::cell::Cell<u64>);
+        impl Read for Counted<'_> {
+            fn read(&mut self, out: &mut [u8]) -> Io<usize> {
+                let read = self.0.read(out)?;
+                self.1.set(self.1.get() + read as u64);
+                Ok(read)
+            }
+        }
+        impl Seek for Counted<'_> {
+            fn seek(&mut self, to: std::io::SeekFrom) -> Io<u64> {
+                self.0.seek(to)
+            }
+        }
+        let read = std::cell::Cell::new(0);
+        checked(Counted(Cursor::new(song), &read)).unwrap();
+        read.get()
+    }
+
+    #[test]
+    fn a_vorbis_comment_longer_than_the_song_is_refused() {
+        assert!(opened(VORBIS).unwrap() > 2_000);
+        // The comments: their name (7), the maker's (4 + 6), how many (4).
+        refused(&vorbis(COMMENTS + 21, &TOO_LONG.to_le_bytes()));
+        refused(&vorbis(COMMENTS + 21, &u32::MAX.to_le_bytes()));
+        // After bytes that are no sound.
+        refused(&[&b"no sound here"[..], &vorbis(COMMENTS + 21, &TOO_LONG.to_le_bytes())].concat());
+    }
+
+    #[test]
+    fn a_damaged_song_is_refused_wherever_it_is_opened() {
+        let song = vorbis(COMMENTS + 21, &TOO_LONG.to_le_bytes());
+        let path = std::env::temp_dir().join(format!("legato-lengths-{}.ogg", std::process::id()));
+        std::fs::write(&path, &song).unwrap();
+        let [played, measured] = [crate::open_file(&path).map(drop), crate::level::analyse(&path).map(drop)].map(|opened| opened.unwrap_err().to_string());
+        let _ = std::fs::remove_file(&path);
+        assert_eq!([&played, &measured], [crate::DAMAGED; 2]);
+        assert_eq!(crate::level::loudness_of(song.into()).unwrap_err().to_string(), crate::DAMAGED);
+    }
+
+    #[test]
+    fn a_vorbis_songs_codebooks_too_big_for_any_player_are_refused() {
+        // The first one: its name (3 bytes), its dimensions (2), its entries (3).
+        refused(&vorbis(CODEBOOKS + 11, &[0xff, 0x0f, 0xff, 0x1f, 0]));
+        refused(&vorbis(CODEBOOKS + 11, &[0xff; 5]));
+    }
+
+    #[test]
+    fn a_cover_in_the_comments_plays_unless_its_length_goes_past_the_song() {
+        let cover = |length: u32| {
+            // A front cover: "image/png", no description, its size and colours; its base64 is all zeros after them.
+            let mut block = [&[0, 0, 0, 3, 0, 0, 0, 9][..], b"image/png", &[0; 20], &length.to_be_bytes()].concat();
+            block.push(0);
+            let letters = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            let mut comment = b"METADATA_BLOCK_PICTURE=".to_vec();
+            for three in block.chunks(3) {
+                let value = three.iter().fold(0, |value, &byte| value << 8 | usize::from(byte)) << (8 * (3 - three.len()));
+                comment.extend([18, 12, 6, 0].map(|shift| letters[value >> shift & 63]));
+            }
+            comment.resize(comment.len() + 1_000_000, b'A');
+            comment
+        };
+        let usual = commented(&[b"title=Tone".to_vec(), cover(750_000)]);
+        assert!(opened(&usual).unwrap() > 2_000);
+        assert!(cost(&usual) < 100_000, "{} bytes read", cost(&usual));
+        // Cut short, or a comment past the others: left out, the song plays.
+        assert!(opened(&vorbis(COMMENTS + 21, &1_000u32.to_le_bytes())).unwrap() > 2_000);
+        assert!(opened(&commented(&[cover(800_000)])).unwrap() > 2_000);
+        refused(&commented(&[cover(TOO_LONG)]));
+    }
+}
