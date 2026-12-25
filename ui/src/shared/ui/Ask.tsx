@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { create } from 'zustand'
 import { tr } from '../i18n/i18n'
 import { Button } from './Button'
-import { Dialog } from './Dialog'
+import { Dialog, DialogFoot } from './Dialog'
 import { FIELD } from './Field'
 
 /**
@@ -90,7 +90,7 @@ function Question({ r }: { r: Request }) {
           {wrong}
         </p>
       )}
-      <div className="flex justify-end gap-2">
+      <DialogFoot>
         <Button variant="ghost" data-default={r.cancel ? true : undefined} onClick={cancel}>
           {r.cancel ?? tr('Cancel')}
         </Button>
@@ -102,7 +102,7 @@ function Question({ r }: { r: Request }) {
         <Button data-default={r.cancel ? undefined : true} onClick={ok} disabled={!!wrong || (r.text !== undefined && !text.trim())}>
           {r.ok}
         </Button>
-      </div>
+      </DialogFoot>
     </Dialog>
   )
 }

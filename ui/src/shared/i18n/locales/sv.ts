@@ -321,6 +321,8 @@ const sv: Record<string, string> = {
   'Import this playlist or album?': 'Importera den här spellistan eller det här albumet?',
   'Add this song to your library?': 'Lägga till låten i ditt bibliotek?',
   'There is no link here that Legato can open': 'Här finns ingen länk som Legato kan öppna',
+  'This link brought nothing': 'Den här länken gav ingenting',
+  'Check that it’s complete and that its page is public, then try again. Or search for the song by its title and artist.': 'Kontrollera att den är fullständig och att sidan är offentlig, och försök igen. Eller sök efter låten på titel och artist.',
   'Link copied': 'Länken kopierad',
   'Copy title and artist': 'Kopiera titel och artist',
   'Title and artist copied': 'Titel och artist kopierade',

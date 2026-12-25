@@ -6,7 +6,7 @@ import { useStore } from '../../app/store'
 import { api, type ListRef } from '../../shared/api'
 import { remoteArt } from '../../shared/art'
 import { msg, tr, trn } from '../../shared/i18n/i18n'
-import { onMenu, openMenu, type MenuEntry } from '../../shared/ui/ContextMenu'
+import { onMenu, openMenu } from '../../shared/ui/ContextMenu'
 import { RoundButton } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
@@ -38,10 +38,12 @@ export function ListView({ list, title, art }: { list: ListRef; title: string; a
   const tint = useCoverTint(covers[0])
   const name = page?.title || title
   const kind = page?.kind ?? (isAlbum(list) ? 'Album' : 'Playlist')
+  // A playlist's owner is no artist.
+  const albumArtist = isAlbum(list) ? page?.by.find(({ channel }) => channel) : undefined
   const menu = () =>
     tracksMenu(kept, [
       addToLibraryItem(kept),
-      ...(page?.by ?? []).flatMap(({ name: artist, channel }): MenuEntry[] => (channel && isAlbum(list) ? [{ label: artist, icon: <MicrophoneStage size={16} />, onSelect: () => go({ name: 'artist', artist, channel }) }] : [])),
+      albumArtist && { id: 'goToArtist', label: tr('Go to artist'), icon: <MicrophoneStage size={16} />, onSelect: () => go({ name: 'artist', artist: albumArtist.name, channel: albumArtist.channel! }) },
       { label: tr('Open in YouTube Music'), icon: <ArrowSquareOut size={16} />, onSelect: () => void openUrl(listUrl(list)).catch(notifyError) },
     ])
   const details = page && [page.year, trn(kept.length, '{n} song', '{n} songs'), totalTime(kept), hidden.length > 0 && trn(hidden.length, '{n} explicit song hidden', '{n} explicit songs hidden')].filter(Boolean).join(' · ')

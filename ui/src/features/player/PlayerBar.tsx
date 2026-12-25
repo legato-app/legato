@@ -279,7 +279,7 @@ function YouTubeFrame({ relay, frameKey, videoId, tail = false, idle = false, cu
       // Hidden (cover shown instead): YouTube's minimum size, so it streams a low resolution nobody sees.
       style={tail ? undefined : (crop ?? (rect ? { left: rect.left, top: rect.top, width: hidden ? 200 : rect.width, height: hidden ? 200 : rect.height } : undefined))}
       // Bare video: no pointer on it, so YouTube's hover overlay never shows; our controls drive it.
-      className={`fixed bg-black ${pip ? 'z-[41]' : 'z-30'} ${crop || pip ? '' : 'rounded-lg border border-line'} ${src.controls && !hidden && !watch && !tail ? '' : 'pointer-events-none'} ${hidden || watch || tail ? 'opacity-0' : ''} ${rect && !tail ? '' : 'right-6 bottom-[100px] h-50 w-89 shadow-[0_12px_32px_var(--shadow)] phone:right-2 phone:bottom-[136px] phone:w-[calc(100vw-1rem)]'}`}
+      className={`fixed bg-black ${pip ? 'z-[41]' : 'z-30'} ${crop || pip ? '' : 'rounded-lg border border-line'} ${src.controls && !hidden && !watch && !tail ? '' : 'pointer-events-none'} ${hidden || watch || tail ? 'opacity-0' : ''} ${rect && !tail ? '' : 'right-6 bottom-[100px] h-50 w-89 shadow-pop phone:right-2 phone:bottom-[136px] phone:w-[calc(100vw-1rem)]'}`}
     />
     </>
   )
@@ -464,14 +464,14 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
           </button>
           {now ? (
             // Mockup: artist · where it plays from (setting readout), details in the tooltip. The phone, and a bar too narrow
-            // for its text, keep the artist whole: Now Playing says the source.
+            // for its text, keep the artist whole: the source's icon alone, then nothing (Now Playing says it).
             <span className="flex max-w-full min-w-0 items-center gap-1 text-[0.8125rem] text-ink-2">
               {phone ? <span className="min-w-0 truncate">{artistName(now.artist)}</span> : <ArtistLink now={now} className="min-w-0 truncate" />}
               {readout && !phone && (
-                <span title={viaTitle(now.via, now.path)} className="flex shrink-0 items-center gap-1 @max-[10rem]/song:hidden">
+                <span title={viaTitle(now.via, now.path)} className="flex shrink-0 items-center gap-1 @max-[14rem]/song:hidden">
                   {now.artist && '· '}
                   <SourceIcon source={viaSource[now.via]} size={12} />
-                  {now.via === 'local' ? tr('Local file') : sourceLabel[viaSource[now.via]]}
+                  <span className="@max-[17rem]/song:sr-only">{now.via === 'local' ? tr('Local file') : sourceLabel[viaSource[now.via]]}</span>
                 </span>
               )}
             </span>
@@ -481,7 +481,7 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
               {tr('Resume “{title}” from {device}', { title: offer.track.title, device: offer.deviceName })}
             </button>
           ) : (
-            <span className="truncate text-[0.8125rem] text-ink-2">{phoneApp ? tr('Search for a song to play') : tr('Play a YouTube track or drop audio files here')}</span>
+            <span className="max-w-full truncate text-[0.8125rem] text-ink-2">{phoneApp ? tr('Search for a song to play') : tr('Play a YouTube track or drop audio files here')}</span>
           )}
         </span>
         <LikeButton />

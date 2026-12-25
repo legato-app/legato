@@ -59,7 +59,7 @@ export function YourWeek({ plays }: { plays: Play[] }) {
         {week.days.map((ms, i) => (
           <li key={i} title={`${long.format(week.starts[i])} · ${hours(ms)}`} className="group flex h-full flex-col items-center justify-end gap-1.5">
             <span className={`w-7 rounded-md transition-colors ${i === 6 ? 'bg-ink' : 'bg-line group-hover:bg-ink-3'}`} style={{ height: Math.max(ms ? 4 : 2, Math.round((ms / max) * 72)) }} />
-            <span className={`text-[0.625rem] uppercase ${i === 6 ? 'font-semibold text-ink' : 'text-ink-3'}`}>{narrow.format(week.starts[i])}</span>
+            <span className={`text-[0.6875rem] uppercase ${i === 6 ? 'font-semibold text-ink' : 'text-ink-3'}`}>{narrow.format(week.starts[i])}</span>
           </li>
         ))}
       </ul>

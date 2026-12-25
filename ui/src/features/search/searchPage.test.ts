@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '../../app/store'
 import { api, type HomeItem, type SearchHit, type SearchResults, type YtmSearch } from '../../shared/api'
+import { waitFailed } from '../../shared/loadTimes'
 import type { Kind } from './results'
-import { answerRequest, cardsOf, foundNothing, lookIn, markAdded, openKind, readMore, setHideCovers, takeFocus, useSearchPage } from './searchPage'
+import { again, answerRequest, cardsOf, foundNothing, lookIn, markAdded, openKind, readMore, setHideCovers, takeFocus, useSearchPage } from './searchPage'
+
+vi.mock('../../shared/loadTimes', async (real) => ({ ...(await real<typeof import('../../shared/loadTimes')>()), waitFailed: vi.fn() }))
 
 const settle = () => new Promise((done) => setTimeout(done))
 const hit = (title: string): SearchHit => ({ title, artist: 'Artist', album: null, durationMs: null, isrc: null, ids: { youtube: title }, libraryId: null, from: ['youtube'] })
@@ -11,9 +14,9 @@ const album = (id: string): HomeItem => ({ title: id, subtitle: 'Album', art: nu
 const albums = (ids: string[], next: string | null = null): YtmSearch => ({ top: null, sections: [{ scope: 'albums', items: ids.map(album) }], corrected: null, next })
 const SPOTIFY_LIST = 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'
 
-const importSpotify = vi.fn(async () => {})
-const importLink = vi.fn(async () => {})
-const addLink = vi.fn(async () => 7)
+const importSpotify = vi.fn(async () => true)
+const importLink = vi.fn(async () => true)
+const addLink = vi.fn(async (): Promise<number | undefined> => 7)
 const start = useSearchPage.getState()
 const searchFor = (q: string) => useStore.getState().searchFor(q)
 /** The page put on screen: by a search from elsewhere, or by Back. */
@@ -25,7 +28,7 @@ const searchAgain = (q: string) => {
 }
 
 beforeEach(() => {
-  useSearchPage.setState({ ...start, results: undefined, youtubeMusic: undefined, added: undefined, adding: undefined }, true)
+  useSearchPage.setState({ ...start, results: undefined, youtubeMusic: undefined, added: undefined, adding: undefined, failed: undefined }, true)
   useStore.setState({ search: null, error: undefined, importSpotify, importLink, addLink })
   vi.spyOn(api, 'ytmSearch').mockResolvedValue(albums([]))
 })
@@ -78,6 +81,49 @@ describe('Back to the Search page', () => {
       searchAgain(link)
       expect(action, link).toHaveBeenCalledTimes(2)
     }
+  })
+
+  it('knows a pasted link that brought nothing, whatever it led to, until it is asked again', async () => {
+    const SONG = 'https://youtu.be/dQw4w9WgXcQ'
+    const SPOTIFY_SONG = 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC'
+    importSpotify.mockResolvedValueOnce(false)
+    importLink.mockResolvedValueOnce(false)
+    addLink.mockResolvedValueOnce(undefined)
+    vi.spyOn(api, 'spotifySong').mockRejectedValue('offline')
+    for (const link of [SPOTIFY_LIST, 'https://www.deezer.com/playlist/1234567', `${SONG} `, SPOTIFY_SONG]) {
+      searchFor(link)
+      showPage()
+      expect(useSearchPage.getState().failed, link).toBeUndefined()
+      await settle()
+      expect(useSearchPage.getState(), link).toMatchObject({ failed: useStore.getState().search!.q, adding: undefined, busy: false })
+    }
+    searchAgain(SONG)
+    await settle()
+    expect(useSearchPage.getState()).toMatchObject({ failed: undefined, added: { q: SONG, id: 7 } })
+  })
+
+  it('asks again for the playlist the link was pasted in, and doesn’t learn a failed wait', async () => {
+    useStore.setState({ view: { name: 'playlist', id: 3 }, scoped: true, go: (view) => useStore.setState({ view }) })
+    addLink.mockResolvedValueOnce(undefined)
+    searchFor('https://youtu.be/dQw4w9WgXcQ')
+    showPage()
+    await settle()
+    expect(waitFailed).toHaveBeenLastCalledWith('link')
+    again()
+    expect(useStore.getState().search).toMatchObject({ n: 2, into: 3 })
+  })
+
+  it('waits for the last ask of a link pasted twice, whatever the first one brought', async () => {
+    let end: (came: boolean) => void = () => {}
+    importSpotify.mockResolvedValueOnce(false).mockImplementationOnce(() => new Promise((came) => (end = came)))
+    searchFor(SPOTIFY_LIST)
+    showPage()
+    searchAgain(SPOTIFY_LIST)
+    await settle()
+    expect(useSearchPage.getState()).toMatchObject({ adding: SPOTIFY_LIST, failed: undefined })
+    end(true)
+    await settle()
+    expect(useSearchPage.getState()).toMatchObject({ adding: undefined, failed: undefined })
   })
 
   it('looks everywhere again for a new search from another page, keeps the place for one made on the page', () => {

@@ -156,7 +156,7 @@ export function MiniPlayer() {
       onPointerUp={up}
       onPointerCancel={up}
       style={{ left: pos.x, top: pos.y, width: w }}
-      className={`fixed z-20 flex touch-none flex-col overflow-hidden rounded-xl border border-line bg-panel shadow-[0_12px_32px_var(--shadow)] select-none ${drag ? 'cursor-grabbing' : 'cursor-grab'} ${glide}`}
+      className={`fixed z-20 flex touch-none flex-col overflow-hidden rounded-xl border border-line bg-panel shadow-pop select-none ${drag ? 'cursor-grabbing' : 'cursor-grab'} ${glide}`}
     >
       {video && <VideoSlot live={live} className="aspect-video w-full rounded-none" />}
       <div className="flex items-center gap-3 p-3">

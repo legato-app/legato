@@ -330,6 +330,8 @@ const uk: Record<string, string> = {
   'Import this playlist or album?': 'Імпортувати цей плейлист або альбом?',
   'Add this song to your library?': 'Додати цю пісню до медіатеки?',
   'There is no link here that Legato can open': 'Тут немає посилання, яке Legato може відкрити',
+  'This link brought nothing': 'Це посилання нічого не дало',
+  'Check that it’s complete and that its page is public, then try again. Or search for the song by its title and artist.': 'Перевірте, що воно повне, а його сторінка відкрита для всіх, і спробуйте ще раз. Або знайдіть пісню за назвою та виконавцем.',
   'Link copied': 'Посилання скопійовано',
   'Copy title and artist': 'Копіювати назву й виконавця',
   'Title and artist copied': 'Назву й виконавця скопійовано',

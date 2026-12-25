@@ -7,7 +7,7 @@ import { tr } from '../../shared/i18n/i18n'
 import { canShareOut } from '../../shared/phoneShare'
 import { Button } from '../../shared/ui/Button'
 import { RoundButton, Segmented, Toggle } from '../../shared/ui/controls'
-import { Dialog } from '../../shared/ui/Dialog'
+import { Dialog, DialogFoot } from '../../shared/ui/Dialog'
 import { songKey } from '../player/effects'
 import { lineAt } from '../player/lyricsAt'
 import { useNowLyrics } from '../player/LyricsPanel'
@@ -109,7 +109,7 @@ export function ShareDialog() {
           </RoundButton>
         </div>
       )}
-      <div className="flex flex-wrap justify-end gap-2">
+      <DialogFoot className="flex-wrap justify-end gap-2">
         <Button variant="ghost" onClick={() => void keep()}>
           {tr('Save picture…')}
         </Button>
@@ -121,7 +121,7 @@ export function ShareDialog() {
         <Button data-default onClick={() => void copy()}>
           {tr('Copy picture')}
         </Button>
-      </div>
+      </DialogFoot>
     </Dialog>
   )
 }

@@ -6,7 +6,7 @@ import { api, type SyncProbe, type SyncStatus } from '../../shared/api'
 import { timeAgo } from '../../shared/format'
 import { tr } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
-import { Dialog } from '../../shared/ui/Dialog'
+import { Dialog, DialogFoot } from '../../shared/ui/Dialog'
 import { Devices } from './Devices'
 import { syncedText, unreadableText } from './merged'
 import { passphrase, strength, type Hint } from './strength'
@@ -180,14 +180,14 @@ function Setup({ folder, onClose, onDone }: { folder: string; onClose: () => voi
         </div>
       )}
       {error && <p className="text-sm text-[#F23F43]">{error}</p>}
-      <div className="flex justify-end gap-2">
+      <DialogFoot>
         <Button variant="ghost" onClick={onClose}>
           {tr('Cancel')}
         </Button>
         <Button disabled={!probe || !ready || busy} onClick={() => void start()}>
           {busy ? tr('Syncing…') : joining ? tr('Join') : tr('Start syncing')}
         </Button>
-      </div>
+      </DialogFoot>
     </Dialog>
   )
 }

@@ -246,7 +246,8 @@ export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; 
     ),
     // The mini player stays put at the bottom; only the list scrolls.
     library: (
-      <section aria-label={tr('Library')} className="group/lib flex min-h-0 flex-1 flex-col rounded-lg bg-panel">
+      // Cut at its foot: in the lowest window its tabs came out over the player bar.
+      <section aria-label={tr('Library')} className="group/lib flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-panel">
         <div onContextMenu={onMenu(playlistsMenu)} className="flex shrink-0 items-center gap-1 pt-3 pe-2 ps-4">
           {/* A large text or a long word is cut, never the buttons pushed out over the page. */}
           <h2 className="min-w-0 flex-1 truncate text-base font-medium">{tr('Library')}</h2>

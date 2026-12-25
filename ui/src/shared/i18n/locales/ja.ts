@@ -321,6 +321,8 @@ const ja: Record<string, string> = {
   'Import this playlist or album?': 'このプレイリストまたはアルバムをインポートしますか？',
   'Add this song to your library?': 'この曲をライブラリに追加しますか？',
   'There is no link here that Legato can open': 'Legato で開けるリンクがありません',
+  'This link brought nothing': 'このリンクからは何も見つかりませんでした',
+  'Check that it’s complete and that its page is public, then try again. Or search for the song by its title and artist.': 'リンクが完全で、ページが公開されていることを確認して、もう一度お試しください。または曲名とアーティスト名で検索してください。',
   'Link copied': 'リンクをコピーしました',
   'Copy title and artist': 'タイトルとアーティストをコピー',
   'Title and artist copied': 'タイトルとアーティストをコピーしました',
