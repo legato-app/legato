@@ -204,7 +204,7 @@ function Side({ side, fade, set }: { side: 'out' | 'in'; fade: FadeSettings; set
         step={0.5}
         value={secs}
         onChange={(e) => set(side === 'out' ? { out: +e.target.value } : { in: +e.target.value })}
-        className="bar w-full"
+        className="bar handle w-full"
         style={barFill((secs / MAX) * 100)}
       />
       <div role="radiogroup" aria-label={side === 'out' ? tr('Fade out shape') : tr('Fade in shape')} className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-1">

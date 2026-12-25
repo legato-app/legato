@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { pageSource } from './pageSource'
 import { ROW, ROW_TEXT } from './rowStyle'
@@ -18,4 +18,10 @@ it('every settings page draws its rows with the shared style, so none is squeeze
     expect(read(f), f).toContain('ROW')
   }
   expect(pageSource()).not.toMatch(/className="flex items-center gap-4 border-b border-line-soft px-4 py-3/)
+})
+
+it('every slider shows its thumb, so one at zero (Skip long songs) reads as a slider', () => {
+  const sliders = readdirSync(new URL('.', import.meta.url)).filter((f) => f.endsWith('.tsx')).flatMap((f) => read(f).match(/className="bar\b[^"]*"/g) ?? [])
+  expect(sliders.length).toBeGreaterThan(5)
+  for (const slider of sliders) expect(slider).toContain('bar handle')
 })
