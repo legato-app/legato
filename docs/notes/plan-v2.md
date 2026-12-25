@@ -12,7 +12,7 @@ app", "Against Liner › U2"…) mean that version. The longer specs are in [ide
 ## Next
 
 1. The Beta that ends the push of 2026-12-24, then the owner's trials ("To try in the real app").
-2. YouTube Music: the account's history and a lighter sync are built on `work/ytm-history`, in review.
+2. The next Beta: small faults, plural forms, code said twice, then the dependencies.
 3. What waits for the next library migration: songs played without being in the library remembered on the device.
 4. The bugs marked "bug" below, then each theme from its top.
 
@@ -322,7 +322,8 @@ line when it was seen working; a failure becomes a line above. What only a perso
   asleep three minutes then woken; a phone left fifteen minutes; Wi-Fi off and on.
 - [ ] **Your own queue**: a list played over it, then Undo; songs added by hand kept.
 - [ ] **YouTube Music**, on an account: an album's and a playlist's page, Save; an artist's page, Follow; one search that
-  finds artists, albums and playlists.
+  finds artists, albums and playlists; History › YouTube Music; a playlist changed on the phone reaches Legato within
+  15 minutes, a song swapped for another within a day.
 - [ ] **Home, Settings, Add music and Now Playing** as redesigned, on the PC and the phone.
 - [ ] **A large text** (Android's text size at its maximum): no line runs into another.
 - [ ] **On a phone**: a link shared into Legato, a song shared out of it, the icon's shortcuts, the heart on the lock screen.
