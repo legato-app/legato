@@ -11,6 +11,17 @@ export interface Explained {
 // Network failures as Rust (reqwest, Windows sockets) and the webview word them. "Too Many Requests" is HTTP's own
 // casing: the explanation below says it in lowercase, so explaining twice changes nothing.
 const KINDS: [RegExp, string][] = [
+  // Changes sent to a YouTube Music account (connectors ytmusic/, src-tauri ytm_*.rs): before the network's words, which
+  // may follow. The service's name goes in front (`SERVICE`) when Rust starts with it.
+  [/^YouTube Music gave no clear answer/, msg('No clear answer: the playlist may have been made. Look there, or sync, before trying again.')],
+  [/^YouTube Music refused to (make|change)/, msg('This change was refused')],
+  [/^YouTube Music doesn't show this playlist/, msg('This playlist was deleted, or belongs to an account you don’t sync')],
+  [/^YouTube Music didn't say who sees/, msg('The service is having trouble right now: try again later.')],
+  [/^The YouTube Music account changed/, msg('The YouTube Music account changed in the meantime: open this again')],
+  [/^That Google account isn't synced/, msg('That Google account isn’t synced any more')],
+  [/^Changes made here aren't sent/, msg('Changes made here aren’t sent to this YouTube Music account (Settings › Accounts)')],
+  [/^Done on YouTube Music, not here/, msg('Done on YouTube Music, but not here: the next sync brings it')],
+  [/^A YouTube Music playlist holds/, msg('A YouTube Music playlist holds 5000 songs at most')],
   // A playlist's rows picked, then moved by another edit or a sync (crates/core playlists.rs ROWS_MOVED).
   [/^This playlist has just changed/, msg('This playlist has just changed: nothing was removed, try again')],
   // Pairing two devices, syncing with one and sending files to it (connectors devices.rs, files.rs, core syncmode.rs,
