@@ -1,4 +1,4 @@
-import { BookmarkSimple, SignIn } from '@phosphor-icons/react'
+import { BookmarkSimple } from '@phosphor-icons/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { notifyError } from '../../app/notifyError'
 import { useStore } from '../../app/store'
@@ -10,7 +10,7 @@ import { EmptyState } from '../../shared/ui/EmptyState'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { EndlessGrid } from '../search/EndlessGrid'
-import { NoAnswer, useAnswer } from './answer'
+import { NoAnswer, SignInFirst, useAnswer } from './answer'
 import { YouTubeCard } from './YouTubeCard'
 
 // Uploads: read by Rust, no chip before one has been heard playing in YouTube's player.
@@ -97,9 +97,7 @@ export function AccountLibrary({ part = 'albums' }: { part?: YtmLibraryPart }) {
           <Saved key={part} part={part} />
         </>
       ) : (
-        <EmptyState icon={SignIn} title={tr('Sign in to YouTube Music')}>
-          <Button onClick={() => go({ name: 'settings', section: 'sources' })}>{tr('Sign in')}</Button>
-        </EmptyState>
+        <SignInFirst />
       )}
     </>
   )

@@ -83,6 +83,8 @@ pub fn youtube_art(video_id: &str) -> String {
 pub struct PlaylistRef {
     pub id: String,
     pub name: String,
+    /// How many songs its service says it holds. None: not said.
+    pub songs: Option<u32>,
 }
 
 /// An account's playlists as read from its service. `cut`: why the rest couldn't be read, so the lists missing from it

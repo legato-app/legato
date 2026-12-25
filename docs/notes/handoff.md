@@ -25,15 +25,14 @@ changes; older versions are in git. Updated 2026-12-25.
   2026-12-01).
 - **Dependencies**: Dependabot's #99 to #102 are open; `work/deps` answers most of them. The Tauri npm packages stay on
   2.12, the minor of the Rust crate (`package.json`). zbus (5) and windows (0.62) move by hand.
-- **Unbuilt on purpose**: `ytm_history` (the account's history) answers "Not built yet" and nothing in the interface
-  calls it.
 
 ## Next, in order
 
 1. **The Beta** of this push, then `work/deps`, then its Rust updates one by one.
 2. **The owner tries the app**: "New since v1.3.113" first, the music in the background before all.
 3. **The website**: the owner looks at `work/site2`, then it is merged.
-4. **YouTube Music**: the account's history in Legato's, a lighter sync of the account.
+4. **Being built for the next Beta**: `work/small` (small faults), `work/plurals` (each language's plural forms),
+   `work/structure` (code said twice). Already merged for it: the YouTube Music account's history, its lighter sync.
 5. The next schema migration (29) carries what waits for one: songs played without being in the library remembered on the
    device (Clear history empties it).
 6. **A Stable**, once the owner tried the Beta (`release-check` › Stable gate), then winget.

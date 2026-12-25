@@ -358,6 +358,11 @@ impl Library {
         Ok(())
     }
 
+    /// A song sent to this playlist's service and seen there was missing from the last read (`settle_sent`).
+    pub(crate) fn lacks_sent(&self, id: i64) -> Result<bool> {
+        Ok(self.db.query_row("SELECT EXISTS (SELECT 1 FROM playlist_added WHERE playlist_id = ?1 AND sent = 3)", [id], |row| row.get(0))?)
+    }
+
     /// Out of the library: out of every playlist here (custom ones, and imported mirrors: the services keep their own
     /// copies), history and marks gone, and remembered as removed so syncs and folder rescans leave it out.
     /// Files on disk are never touched.
@@ -391,6 +396,8 @@ impl Library {
         for (s, id) in &t.ids {
             if stmt.execute(params![s.as_str(), id])? > 0 {
                 self.gone("removed", &format!("{}:{id}", s.as_str()))?;
+                // The imported playlists that hold it left it out.
+                crate::sync::read_again(self, None)?;
             }
         }
         Ok(())
