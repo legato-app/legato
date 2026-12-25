@@ -115,9 +115,12 @@ object Links {
   // An address of its own each time: an app given one picture never reads the next.
   fun pictureIn(folder: File) = File(folder, "${UUID.randomUUID()}/legato.png")
 
-  // At each start: the pictures shared last time, which their apps have read by now.
-  fun forgetPicture(context: Context) {
-    pictures(context).deleteRecursively()
+  // At each start: the pictures shared more than a day ago. A newer one may be waiting in the app it was given to, while
+  // Android builds this activity again.
+  fun forgetPictures(context: Context) = forgetPictures(pictures(context), System.currentTimeMillis())
+
+  fun forgetPictures(folder: File, now: Long) {
+    folder.listFiles()?.filter { it.lastModified() < now - 24 * 60 * 60 * 1000L }?.forEach { it.deleteRecursively() }
   }
 
   // Android's share sheet, without Legato in it: it takes shared texts too.
