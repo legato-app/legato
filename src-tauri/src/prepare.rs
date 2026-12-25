@@ -139,7 +139,7 @@ pub async fn local_prepare(state: State<'_, AppState>, paths: Vec<String>, silen
         let (near, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut run.unmeasured).into_iter().partition(|(path, _)| run.near.contains(path));
         let quiet_too = untrimmed.iter().filter(|file| !near.contains(file)).cloned().collect::<Vec<_>>();
         for (path, modified) in near.into_iter().chain(quiet_too) {
-            let Some((trim, loud, _)) = measure(&app, &path, modified) else { continue };
+            let Some((trim, loud, _)) = measure(&app, &path, modified, false) else { continue };
             if untrimmed.iter().any(|(p, _)| *p == path) {
                 state.player.send(Command::Trims { list: vec![(path.clone(), trim)] });
             }
@@ -149,13 +149,12 @@ pub async fn local_prepare(state: State<'_, AppState>, paths: Vec<String>, silen
             }
         }
         // The rest of the album: its loudness is there for its next song.
-        let _quiet = quiet::Quiet::start();
         let mut more = false;
         for (path, modified) in rest {
             if CALLS.load(Ordering::Relaxed) != call {
                 return;
             }
-            if let Some(found) = on_disk(&path).then(|| measure(&app, &path, modified)).flatten().and_then(|(_, loud, _)| SongLoudness::measured(loud)) {
+            if let Some(found) = on_disk(&path).then(|| measure(&app, &path, modified, true)).flatten().and_then(|(_, loud, _)| SongLoudness::measured(loud)) {
                 run.known.insert(path, found);
                 more = true;
             }
@@ -206,12 +205,11 @@ pub async fn loudness_scan(state: State<'_, AppState>, limit: usize) -> Result<u
     let files = state.lib().unmeasured_local(limit * 10).map_err(|e| e.to_string())?;
     let app = state.app.clone();
     let measured = tauri::async_runtime::spawn_blocking(move || {
-        let _quiet = quiet::Quiet::start();
         let there = files.into_iter().map(PathBuf::from).filter(|path| on_disk(path)).filter_map(|path| modified(&path).map(|m| (path, m)));
         there
             .take(limit)
             .filter(|(path, modified)| {
-                let measured = measure(&app, path, *modified).is_some();
+                let measured = measure(&app, path, *modified, true).is_some();
                 // Can't be decoded: kept as silent, or it would come back for ever.
                 let broken = !measured && opens(path);
                 if broken {
@@ -265,8 +263,9 @@ fn busy() -> std::sync::MutexGuard<'static, Option<HashSet<PathBuf>>> {
 }
 
 /// One full decode of a local file, its answers kept (silences, loudness, shape); the same file being decoded by another
-/// call: that one's answers, once it is done. None when the file can't be read.
-fn measure(app: &AppHandle, path: &Path, modified: i64) -> Option<(Trim, Loudness, Vec<u8>)> {
+/// call: that one's answers, once it is done. None when the file can't be read. `quiet`: the decode stays out of the way; what
+/// follows doesn't, or the library would stay locked for as long as the slowest disk priority takes to write.
+fn measure(app: &AppHandle, path: &Path, modified: i64, quiet: bool) -> Option<(Trim, Loudness, Vec<u8>)> {
     let key = path.to_string_lossy().into_owned();
     let state = app.state::<AppState>();
     if !busy().get_or_insert_default().insert(path.to_path_buf()) {
@@ -280,7 +279,10 @@ fn measure(app: &AppHandle, path: &Path, modified: i64) -> Option<(Trim, Loudnes
         let shape = lib.cached_waveform(&key, modified).ok().flatten().unwrap_or_default();
         return Some((Trim { start_ms, end_ms, total_ms }, Loudness { lufs, peak }, shape));
     }
-    let found = analyse(path).ok();
+    let found = {
+        let _quiet = quiet.then(quiet::Quiet::start);
+        analyse(path).ok()
+    };
     if let Some((t, loud, shape)) = &found {
         let lib = state.lib();
         let _ = lib.save_silence(&key, modified, t.start_ms, t.end_ms, t.total_ms);
@@ -304,7 +306,7 @@ pub async fn local_waveform(state: State<'_, AppState>, path: String) -> Result<
         return Ok(Some(shape));
     }
     let app = state.app.clone();
-    let found = tauri::async_runtime::spawn_blocking(move || measure(&app, &path, m)).await.map_err(|e| e.to_string())?;
+    let found = tauri::async_runtime::spawn_blocking(move || measure(&app, &path, m, false)).await.map_err(|e| e.to_string())?;
     Ok(found.map(|(_, _, shape)| shape).filter(|s| !s.is_empty()))
 }
 
