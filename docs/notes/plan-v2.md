@@ -106,6 +106,9 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 
 ## Personal servers
 
+- [ ] `S` **What the last look of 2026-12-25 left**: signing out removes the plays and ratings of songs that were only on the
+  server, and its question speaks of songs and playlists only; a server that always announces one song too many keeps
+  its deleted songs here, with no word of it.
 - [ ] `L` **Keep offline from the user's own Subsonic or Jellyfin server** (the owner, 2026-12-05). Built on every
   platform and in Lite; the copy is the server's original file, and a phone waits for Wi-Fi unless "Copy over mobile
   data" is on. Left: a try on a real server and a phone.
@@ -321,6 +324,12 @@ line when it was seen working; a failure becomes a line above. What only a perso
   15 minutes, a song swapped for another within a day.
 - [ ] **Home, Settings, Add music and Now Playing** as redesigned, on the PC and the phone.
 - [ ] **A large text** (Android's text size at its maximum): no line runs into another.
+- [ ] **Likes and lists**: a like made signed out goes out once after signing in; a shared playlist named Liked Music stays
+  a playlist of its own.
+- [ ] **Files from elsewhere**: an old `.m3u` with accents; a Russian or Japanese one in an old encoding is refused with
+  what to do; a playlist of more than 2,000 songs comes in whole.
+- [ ] **The user's own server**, a test one: emptied or its drive away, the songs stay and Settings › Accounts says so.
+- [ ] **Links and questions**: a playlist link canceled, tried again, then Back; a double click on a delete button.
 - [ ] **On a phone**: a link shared into Legato, a song shared out of it, the icon's shortcuts, the heart on the lock screen.
 
 ### On a PC: first, what changed most

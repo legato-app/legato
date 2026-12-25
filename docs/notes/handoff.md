@@ -15,8 +15,9 @@ changes; older versions are in git. Updated 2026-12-25.
   import), a new search page, Home, Settings, Add music, Now Playing and one header for every list, Volume normalisation in
   place of the two old settings, paired devices found in seconds, music in the background, a large text, a lighter launch.
 - **In `platforms` since the Beta**: the YouTube Music account's history and its lighter sync, small faults, each
-  language's plural forms, Russian and Ukrainian that say "вы", code said twice, and the dependencies (Vite, Next.js, the
-  release action: the next Beta is that action's first real run, watch it).
+  language's plural forms, Russian and Ukrainian that say "вы", code said twice, lists, accounts and files that come from
+  elsewhere, the user's own servers, and the dependencies (Vite, Next.js, the release action: the next Beta is that
+  action's first real run, watch it).
 - **Not merged, on purpose**: `work/site2` (a new website, for the owner's eyes first).
   `work/proto` and `work/search-design` hold prototypes, rewritten since: never merge them.
 - **Shipped untried on purpose** (the owner's call): all of it was tested in code, in the demo and on GitHub, never on real
@@ -34,14 +35,13 @@ changes; older versions are in git. Updated 2026-12-25.
 1. **The Rust updates that need code**, one by one (rusqlite, lofty, rustls, serde-saphyr, zbus).
 2. **The owner tries the app**: "New since v1.3.113" first, the music in the background before all.
 3. **The website**: the owner looks at `work/site2`, then it is merged.
-4. **Being built for the next Beta**: `work/received` (lists, accounts and files that come from elsewhere),
-   `work/readers` (playlist files, own servers, listening rooms), `work/leftovers` (small faults).
-5. The next schema migration (29) carries what waits for one: songs played without being in the library remembered on the
-   device (Clear history empties it).
-6. **A Stable**, once the owner tried the Beta (`release-check` › Stable gate), then winget.
-7. **The phone**: the automatic file sync's Android half (MediaStore, service, switch, texts, privacy row) and every
+4. **Next to merge**: `work/heard` (songs played outside the library count for what comes next; **schema 29**, in
+   review), after the owner tried a Beta without it: a library's migration can't be taken back. `work/refused` (a video
+   that only plays on its own page, raw words in the interface, settings labels).
+5. **A Stable**, once the owner tried the Beta (`release-check` › Stable gate), then winget.
+6. **The phone**: the automatic file sync's Android half (MediaStore, service, switch, texts, privacy row) and every
    phone line wait for the owner's phone.
-8. **macOS**: the trial `.dmg` opened on a Mac; signing waits for an Apple Developer account.
+7. **macOS**: the trial `.dmg` opened on a Mac; signing waits for an Apple Developer account.
 
 The code-quality line of plan-v2 stays open as the owner's standing ask: an audit is due after this push.
 
