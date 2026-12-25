@@ -48,7 +48,7 @@ function Section({ title, side, children }: { title: ReactNode; side?: ReactNode
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-end justify-between gap-4">
-        <h2 className="flex items-center gap-4 text-[1.375rem] leading-7 font-bold">{title}</h2>
+        <h2 className="flex items-center gap-4 text-[1.375rem] leading-tight font-bold">{title}</h2>
         {side}
       </div>
       {children}
@@ -145,7 +145,7 @@ function SongRow({ list, i, cover, extra, sub, number }: { list: LibraryTrack[];
   const playable = canPlay(t)
   const phone = usePhone()
   return (
-    <li onContextMenu={onMenu(() => trackMenu(t, { list, index: i }))} onClick={() => phone && playable && play(list, i)} onDoubleClick={() => playable && play(list, i)} className="group flex h-13 items-center gap-4 rounded-md px-3 hover:bg-raised phone:gap-3 phone:px-0">
+    <li onContextMenu={onMenu(() => trackMenu(t, { list, index: i }))} onClick={() => phone && playable && play(list, i)} onDoubleClick={() => playable && play(list, i)} className="group flex min-h-13 items-center gap-4 rounded-md px-3 hover:bg-raised phone:gap-3 phone:px-0">
       <span className="flex w-6 shrink-0 justify-end text-xs text-ink-3 tabular-nums">
         <span className={playable ? 'group-hover:hidden group-focus-within:hidden' : ''}>{on ? <PlayingMark /> : (number ?? i + 1)}</span>
         {playable && (
@@ -290,11 +290,15 @@ export function AlbumView({ album, artist }: { album: string; artist: string }) 
         sub={
           <span className="flex flex-col gap-1.5">
             <span className="flex min-w-0 items-center gap-1.5 phone:flex-wrap phone:gap-y-0.5">
-              <button onClick={toArtist} className="min-w-0 truncate font-semibold text-ink hover:underline">
-                {artistName(artist)}
-              </button>
+              {/* The dot stays with the name: never first on a phone's second line. */}
+              <span className="flex min-w-0 gap-1">
+                <button onClick={toArtist} className="min-w-0 truncate font-semibold text-ink hover:underline">
+                  {artistName(artist)}
+                </button>
+                ·
+              </span>
               <span className="shrink-0">
-                {info?.year && <>· {info.year} </>}· {missing ? tr('{n} of {total} songs', { n: shown.length, total: shown.length + missing }) : trn(shown.length, '{n} song', '{n} songs')} · {totalTime(shown)}
+                {info?.year && <>{info.year} · </>}{missing ? tr('{n} of {total} songs', { n: shown.length, total: shown.length + missing }) : trn(shown.length, '{n} song', '{n} songs')} · {totalTime(shown)}
               </span>
               {/* The phone: one line of detail; the sources are on each row's menu. */}
               <span className="ms-1 flex shrink-0 items-center gap-1.5 phone:hidden">
