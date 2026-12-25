@@ -210,8 +210,11 @@ const importText = (p: SpotifyProgress | undefined, kind: ImportKind) => {
 export const pageQuery = (s: State) => (s.scoped ? s.query : '')
 
 export const useStore = create<State>((set, get) => {
+  // Actions at work: a short one ending during a sync of minutes must not say the sync is over, or another one starts.
+  let running = 0
   /** Run action: busy flag, error capture, reload (whole, or what changed). Returns success. */
   async function run(fn: () => Promise<unknown>, whole = true): Promise<boolean> {
+    running++
     set({ busy: true, error: undefined })
     try {
       await fn()
@@ -222,7 +225,8 @@ export const useStore = create<State>((set, get) => {
     } finally {
       // The read after it failed: the action went through or not all the same, and its own error comes first.
       await (whole ? get().refresh() : get().refreshChanged()).catch((e) => set({ error: get().error ?? String(e) }))
-      set({ busy: false })
+      running--
+      set({ busy: running > 0 })
     }
   }
 
