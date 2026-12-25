@@ -252,12 +252,17 @@ export const rawOf = (error: unknown) => (error instanceof Error ? error.message
 // A local file named first ("C:\\Music\\song.flac: …", player lib.rs): its name stays, its folders go.
 const FILE = /^(?:[A-Za-z]:)?[\\/](?:[^:\n]*[\\/])?([^\\/:\n]+\.\w{2,5}): /
 
+/** Its song named first (the player's store): the title is no part of the error. */
+const SONG = /^“(.+?)”: (?=Your music server)/
+
 // Your music server's own words (connectors subsonic.rs, servers.rs), its code left out: they alone say what went wrong.
 const SERVER_SAID = /^Your music server said: ([^]+?)(?: \(code -?\d+\))?$/
 
 /** A raw error, or the same text when it's already in plain words (most of the app's own errors are). */
 export function explain(error: unknown): Explained {
   const raw = rawOf(error)
+  const song = SONG.exec(raw)
+  if (song) return { text: `${tr('“{title}”', { title: song[1] })}: ${explain(raw.slice(song[0].length)).text}`, detail: raw }
   const words = SERVER_SAID.exec(raw)?.[1]
   if (words) return { text: tr('Your music server answered: “{words}”', { words }), detail: raw }
   const known = KINDS.find(([re]) => re.test(raw))?.[1] ?? (TECHNICAL.test(raw) ? UNEXPLAINED : undefined)
@@ -269,7 +274,7 @@ export function explain(error: unknown): Explained {
 /** A known failure in plain English, service first ("Spotify: No internet connection…"); undefined for any other text. Never
  * translated: the diagnostics log is read by whoever fixes the bug, whatever the interface's language. */
 export function plainKind(error: unknown): string | undefined {
-  const raw = rawOf(error)
+  const raw = rawOf(error).replace(SONG, '')
   const kind = KINDS.find(([re]) => re.test(raw))
   if (!kind) return undefined
   const service = SERVICE.exec(raw)?.[1]

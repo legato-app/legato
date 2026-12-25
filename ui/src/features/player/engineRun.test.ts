@@ -315,7 +315,7 @@ describe('a file that can’t be played', () => {
     expect(said()).toEqual([])
     expect(useStore.getState().error).toBeUndefined()
     await songEnds()
-    expect(said()).toEqual([[lacks, { kind: 'error' }]])
+    expect(said()).toEqual([[`“Song 2”: ${lacks}`, { kind: 'error' }]])
     expect(p().now?.trackId).toBe(3)
   })
 
@@ -330,7 +330,7 @@ describe('a file that can’t be played', () => {
     engine.items = engine.items.filter((item) => item !== path)
     report([{ path, why: 'Your music server cut the connection' }])
     expect(recorded.mock.calls).toMatchObject([[{ trackId: 2, completed: false }]])
-    expect(useStore.getState().error).toBe('Your music server cut the connection')
+    expect(useStore.getState().error).toBe('“Song 2”: Your music server cut the connection')
     expect(p().now?.trackId).toBe(3)
     useStore.setState({ error: undefined })
   })
