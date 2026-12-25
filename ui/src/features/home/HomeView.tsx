@@ -5,9 +5,10 @@ import { artistName } from '../../shared/artistName'
 import { useShallow } from 'zustand/react/shallow'
 import { Fragment, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { usePageParts } from '../../shared/ui/usePageParts'
+import { useSeen } from '../../shared/ui/useSeen'
 import { useSettings } from '../../app/settings'
 import { playlistSongs, useStore } from '../../app/store'
-import { api, playlistKey, type LibraryTrack, type Mix, type NewRelease, type Play as PlayRow, type YtmHome } from '../../shared/api'
+import { api, playlistKey, type LibraryTrack, type Mix, type NewRelease, type Play as PlayRow, type Shelf, type YtmHome } from '../../shared/api'
 import { remoteArt, trackArt } from '../../shared/art'
 import { releaseCover } from './releaseCover'
 import { locale, msg, tr, trn, dateLocale } from '../../shared/i18n/i18n'
@@ -41,6 +42,7 @@ import { recapDue } from '../stats/recapOffer'
 import { phoneApp } from '../../shared/platform'
 import { withoutBooks } from '../books/books'
 import { YouTubeShelf } from '../ytm/YouTubeShelf'
+import { moodName, NEW_ALBUMS } from '../ytm/words'
 
 const ROW = 12
 
@@ -51,20 +53,6 @@ const HomeRecap = lazy(() => import('../stats/HomeRecap'))
 
 /** Over the flowing background the list does not end in a hard line under the chips or at the bottom: it fades out over 20 px (a static mask, nothing redrawn), with the room above it that the fade needs. */
 const FADE_EDGES = 'pt-5 [mask-image:linear-gradient(to_bottom,transparent,#000_20px,#000_calc(100%-24px),transparent)]'
-
-/** YouTube Music's mood chips come in English (requests use hl=en): the interface's language here. */
-const MOODS: Record<string, string> = {
-  Relax: msg('Relax'),
-  Sleep: msg('Sleep'),
-  Sad: msg('Sad'),
-  Energize: msg('Energize'),
-  'Feel good': msg('Feel good'),
-  Party: msg('Party'),
-  Commute: msg('Commute'),
-  Romance: msg('Romance'),
-  Focus: msg('Focus'),
-  Workout: msg('Workout'),
-}
 
 /** The action at the end of a quiet line (sign in, try again). */
 const QuietLink = ({ label, onClick }: { label: string; onClick: () => void }) => (
@@ -314,6 +302,19 @@ function NewForYou({ home }: { home: YtmHome }) {
   )
 }
 
+/** Signed out: YouTube Music's new albums, asked once this end of Home is in view. No answer: nothing. */
+function NewAlbums() {
+  const { place, seen } = useSeen()
+  const [shelf, setShelf] = useState<Shelf>()
+  useEffect(() => {
+    if (!seen) return
+    let live = true
+    api.ytmExplore().then((explore) => live && setShelf(explore.shelves.find(({ more }) => more?.id === NEW_ALBUMS)), () => {})
+    return () => void (live = false)
+  }, [seen])
+  return <div ref={place}>{shelf && <YouTubeShelf shelf={shelf} />}</div>
+}
+
 const sectionLabels: Record<HomeSectionId, string> = {
   quick: msg('Jump back in'),
   week: msg('Your week'),
@@ -529,7 +530,7 @@ export function HomeView() {
           {ytOn && ytSection && <LedChip on={!mood && filter === 'youtube'} label="YouTube Music" onClick={() => pick('youtube')} />}
           {moods.length > 0 && <span aria-hidden className="mx-1 h-5 w-px bg-line" />}
           {moods.map((m) => (
-            <LedChip key={m.params} on={mood === m.params} label={tr(MOODS[m.title] ?? m.title)} onClick={() => setMood(mood === m.params ? null : m.params)} />
+            <LedChip key={m.params} on={mood === m.params} label={moodName(m.title)} onClick={() => setMood(mood === m.params ? null : m.params)} />
           ))}
         </div>
         <RoundButton label={tr('Customize Home')} kind="plain" size="sm" onClick={() => setCustomizing(true)}>
@@ -564,12 +565,15 @@ export function HomeView() {
             </button>
           </p>
         )}
-        {/* Signed out: one quiet line at the bottom, not a card in the middle. */}
+        {/* Signed out: what is new for everyone, then one quiet line at the bottom, not a card in the middle. */}
         {!ytOn && ytSection && filter === 'all' && (
-          <p className="flex items-center gap-2 text-xs text-ink-3">
-            <SourceIcon source="youtube" size={13} /> {tr('Sign in to YouTube Music to see its recommendations here too.')}
-            <QuietLink label={tr('Sign in')} onClick={() => go({ name: 'settings', section: 'sources' })} />
-          </p>
+          <>
+            <NewAlbums />
+            <p className="flex items-center gap-2 text-xs text-ink-3">
+              <SourceIcon source="youtube" size={13} /> {tr('Sign in to YouTube Music to see its recommendations here too.')}
+              <QuietLink label={tr('Sign in')} onClick={() => go({ name: 'settings', section: 'sources' })} />
+            </p>
+          </>
         )}
       </div>
     ),

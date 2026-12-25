@@ -496,7 +496,7 @@ function ArtistPage({ artist, channel }: { artist: string; channel?: string }) {
       </Section>
     ),
     links: <ArtistLinks artist={artist} />,
-    shelves: <PageBoundary fallback={null}>{yt?.shelves.map((s) => <YouTubeShelf key={s.title} shelf={s} />)}</PageBoundary>,
+    shelves: <PageBoundary fallback={null}>{yt?.shelves.map((s) => <YouTubeShelf key={s.title} shelf={s} of={artistName(artist)} />)}</PageBoundary>,
     fans: yt && yt.fans.length > 0 && (
       <PageBoundary fallback={null}>
         <YouTubeShelf shelf={{ title: tr('Fans might also like'), items: yt.fans, more: null }} />

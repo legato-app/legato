@@ -29,7 +29,7 @@ Each rule below answers one of these.
 ## Layout
 
 - Layered panels on a window background (8 px gaps, 8 px corners): sidebar, main pane, Up next, player bar.
-- Sidebar: Home, Mixes, Stats; then the library with kind chips (Playlists, Albums, Artists) and items with cover,
+- Sidebar: Home, Explore, Mixes, Radio, Stats, History, Add music; then the library with kind chips (Playlists, Albums, Artists) and items with cover,
   kind and count. Resizable, with a button to open the library full width.
 - Song lists default to Compact: 40 px rows with a small cover, Title, Artist, Album, Source, heart, Time as columns.
   Comfortable (56 px, bigger covers) is one click away. Columns are chosen from the list header. The mockups' compact
@@ -117,7 +117,7 @@ arranged for a thumb). Liner's calm is the spirit, never its look. The rules:
   the title, the heart and the controls stay where they are.
   More holds the rest: Show (Auto, Video, Cover), Less like this, Karaoke, Cover display, share, the Live Editor,
   sleep timer, playlists, rating, bookmarks, go to album or artist.
-- **Library tab:** Stats and Add music side by side (Home and Mixes are tabs), then the library list.
+- **Library tab:** Explore, Stats, History and Add music two by two (Home, Mixes and Radio are tabs), then the library list.
 - **Settings:** the sections as one row of chips under the settings search; in each section the common groups first,
   the rare ones folded under "Advanced" at the foot (`settings/phoneFold.ts`), a search result opening its fold.
 - **List rows:** 56 px at least, two lines (title; artist or one detail), the menu's ⋯ at the end, a tap plays.
