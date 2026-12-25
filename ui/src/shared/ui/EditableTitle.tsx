@@ -16,5 +16,5 @@ export function EditableTitle({ name, onRename }: { name: string; onRename: (nam
     if (typed && typed !== name) onRename(typed)
     setDraft(null)
   }
-  return <input autoFocus value={draft} maxLength={100} aria-label={tr('Playlist name')} onChange={(e) => setDraft(e.target.value)} onBlur={(e) => save(e.target.value)} onKeyDown={(e) => leaveOnKey(e, name)} className="w-full bg-transparent outline-none" />
+  return <input autoFocus value={draft} maxLength={100} aria-label={tr('Playlist name')} onChange={(e) => setDraft(e.target.value)} onBlur={(e) => save(e.target.value)} onKeyDown={leaveOnKey} className="w-full bg-transparent outline-none" />
 }
