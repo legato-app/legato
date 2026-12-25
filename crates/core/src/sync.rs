@@ -235,6 +235,19 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_playlist_the_account_no_longer_shows_stays_here_with_its_songs() {
+        let lib = Mutex::new(Library::in_memory().unwrap());
+        sync(&lib, &[&account(vec![("a", one("a1")), ("b", one("b1"))])]).await;
+        // Read whole, no failure: "b" isn't in it any more; then nothing is.
+        for shown in [vec![("a", one("a1"))], vec![]] {
+            assert_eq!(sync(&lib, &[&account(shown)]).await.errors, [""; 0]);
+            let lists: Vec<String> = lib.lock().unwrap().playlists().unwrap().into_iter().map(|list| list.source_id).collect();
+            assert!(["a", "b"].iter().all(|id| lists.contains(&id.to_string())), "removed here: only {lists:?} left");
+            assert_eq!(songs(&lib.lock().unwrap(), "b"), ["b1"]);
+        }
+    }
+
+    #[tokio::test]
     async fn songs_a_cut_read_does_not_show_are_not_removed_here() {
         let lib = Mutex::new(Library::in_memory().unwrap());
         sync(&lib, &[&account(vec![("half", [one("s1"), one("s2")].concat())])]).await;
