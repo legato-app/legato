@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { recapOf, recapSpans } from '../../ui/src/features/stats/recap'
 import { recapSlides } from '../../ui/src/features/stats/recapCards'
-import type { LibraryTrack, Play } from '../../ui/src/shared/api'
+import type { HomeItem, LibraryTrack, Play, Shelf, YtmListPage, YtmMoodGroup } from '../../ui/src/shared/api'
 
 const ALL = ['opening', 'time', 'day', 'artist', 'songs', 'album', 'months', 'habits', 'discoveries', 'personality', 'profile']
 
@@ -36,4 +36,20 @@ describe('the demo’s listening', () => {
   it('leaves only the months out in January', async () => {
     expect(await slidesOn(new Date(2027, 0, 20, 12))).toEqual(ALL.filter((id) => id !== 'months'))
   })
+})
+
+it('has something in Explore, and behind each of its cards, moods and Show all', async () => {
+  vi.stubGlobal('window', {})
+  vi.stubGlobal('location', { search: '' })
+  const { answer } = await import('./data')
+  const shelvesOf = (cmd: string, args = {}) => (answer(cmd, args) as { shelves: Shelf[] }).shelves
+  const shelves = [...shelvesOf('ytm_explore'), ...shelvesOf('ytm_charts', { country: 'FR' })]
+  const moods = (answer('ytm_moods', {}) as YtmMoodGroup[]).flatMap((group) => group.moods)
+  expect([shelves.length > 1, moods.length > 0]).toEqual([true, true])
+  const behind = [...shelves.flatMap(({ more }) => more ?? []), ...moods.map(({ params }) => ({ id: 'FEmusic_moods_and_genres_category', params }))].flatMap((more) => shelvesOf('ytm_more', { more }))
+  const items: HomeItem[] = [...shelves, ...behind].flatMap((shelf) => shelf.items)
+  for (const { title, track, list } of items) {
+    if (!track) expect(answer('ytm_page', { list }) as YtmListPage, title).toMatchObject({ title, tracks: expect.arrayContaining([expect.anything()]) })
+  }
+  vi.unstubAllGlobals()
 })

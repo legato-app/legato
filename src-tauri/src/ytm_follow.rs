@@ -27,7 +27,7 @@ fn after(mut kept: Vec<ArtistLink>, channel: &str, on: bool) -> Option<Vec<Artis
 }
 
 /// The account whose artists these are: another one's list is never taken for its own.
-fn account_key(state: &AppState) -> String {
+pub(crate) fn account_key(state: &AppState) -> String {
     state.ytm().map(|account| ytm_key(&account)).unwrap_or_default()
 }
 
@@ -58,8 +58,13 @@ pub async fn ytm_follow(state: State<'_, AppState>, channel: String, on: bool) -
 
 #[tauri::command]
 pub async fn ytm_followed(state: State<'_, AppState>) -> CmdResult<Vec<ArtistLink>> {
+    followed(&state).await
+}
+
+/// Signed out: an error, nothing asked.
+pub(crate) async fn followed(state: &AppState) -> CmdResult<Vec<ArtistLink>> {
     let mut turn = TURN.lock().await;
-    let key = account_key(&state);
+    let key = account_key(state);
     if turn.account != key {
         *turn = Told { account: key.clone(), too_many: false };
     }
@@ -69,7 +74,7 @@ pub async fn ytm_followed(state: State<'_, AppState>) -> CmdResult<Vec<ArtistLin
     if let Some(hit) = state.cache.ytm_followed.get(&key) {
         return Ok((*hit).clone());
     }
-    let artists = ask_account(&state, |account| async move { account.followed().await }).await;
+    let artists = ask_account(state, |account| async move { account.followed().await }).await;
     turn.too_many = artists.as_ref().is_err_and(|e| e.contains(TOO_MANY_FOLLOWED));
     let artists = artists?;
     Ok((*state.cache.ytm_followed.put(&key, artists)).clone())

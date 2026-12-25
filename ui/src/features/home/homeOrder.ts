@@ -10,7 +10,7 @@ const asDefault = (sections: HomeSection[]) => sections.every((section, i) => se
 export function homeOrder(sections: HomeSection[], { plays, signedIn }: { plays: boolean; signedIn: boolean }): HomeSection[] {
   if (plays || !asDefault(sections)) return sections
   const rest = sections.filter((section) => section.id !== 'week')
-  // Signed out: YouTube Music's public new releases take this place once Explore reads them.
+  // Signed out: YouTube Music's public new releases take this place (HomeView's NewAlbums).
   if (!signedIn) return rest
   return [...rest.filter((section) => section.id === 'youtube'), ...rest.filter((section) => section.id !== 'youtube')]
 }
