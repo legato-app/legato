@@ -242,6 +242,24 @@ describe('two presses in a row, on a file', () => {
     usePlayer.setState({ skipSilence: false })
     expect(engine.paused).toBe(true)
   })
+
+  it('dropped files, Next while the pause fades or after it: the next one plays', async () => {
+    usePlayer.setState({ fade: { ...NO_FADE, pause: 500 } })
+    const next = vi.mocked(api.player).getMockImplementation()!
+    vi.mocked(api.player).mockImplementation((command) => (command.type === 'next' && Object.assign(engine, { path: 'C:/b.flac', paused: false }), next(command)))
+    for (const pause of [200, 2_000]) {
+      player().playFiles(['C:/a.flac', 'C:/b.flac'])
+      engineSays()
+      usePlayer.setState({ upcoming: ['C:/b.flac'] })
+      player().toggle()
+      await wait(pause)
+      player().step(1)
+      await wait(1_000)
+      engineSays()
+      expect(engine.paused).toBe(false)
+      expect(player()).toMatchObject({ playing: true, now: { path: 'C:/b.flac' } })
+    }
+  })
 })
 
 describe('a song that ends as it is paused', () => {

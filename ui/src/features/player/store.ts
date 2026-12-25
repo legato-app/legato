@@ -1355,7 +1355,15 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (auto && delta > 0 && beforeNext?.()) return
     const { now, list, index, order, repeat } = get()
     // Dropped files: their run is all there is.
-    if (now && !now.trackId) return auto ? set({ playing: false }) : void send({ type: delta > 0 ? 'next' : 'prev' })
+    if (now && !now.trackId) {
+      if (auto) return set({ playing: false })
+      // The engine plays the file it goes to, paused before or not.
+      if (delta < 0 || get().upcoming.length) {
+        pausedAt = 0
+        if (pauseFading) stopRamp()
+      }
+      return void send({ type: delta > 0 ? 'next' : 'prev' })
+    }
     const i = nextIndex(order, index, delta, repeat, auto, (j) => passOver(list[j], get().skipLong))
     const { tail, frameKey } = get()
     // Next to the song cued in the other embed (cueNext): that one takes over, its video loaded; this one waits.
