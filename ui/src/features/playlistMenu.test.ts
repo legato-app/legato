@@ -5,6 +5,7 @@ import type { MenuItem } from '../shared/ui/ContextMenu'
 vi.stubGlobal('window', Object.assign(new EventTarget(), { matchMedia: () => new EventTarget() }))
 vi.mock('../app/settings', () => import('../app/settingsForTests'))
 const { api } = await import('../shared/api')
+const { useSettings } = await import('../app/settings')
 const { useStore } = await import('../app/store')
 const { usePlayer } = await import('./player/store')
 const { playlistMenu, playlistsMenu } = await import('./menus')
@@ -37,4 +38,14 @@ it('offers the account’s changes only where the account takes them', () => {
   expect(labels(playlistsMenu())).toContain('New playlist on YouTube Music…')
   connected(false)
   expect(labels(playlistsMenu())).not.toContain('New playlist on YouTube Music…')
+})
+
+// Dec 2026: the phone has no sidebar, where hidden playlists are brought back.
+it('a hidden playlist’s own menu shows it again', () => {
+  useSettings.setState({ update: (change) => useSettings.setState((s) => ({ settings: { ...s.settings, ...change } })) } as Partial<ReturnType<typeof useSettings.getState>>)
+  press('Hide playlist', playlistMenu(playlist()))
+  expect(useSettings.getState().settings.hiddenPlaylists).toHaveLength(1)
+  expect(labels(playlistMenu(playlist()))).not.toContain('Hide playlist')
+  press('Show playlist', playlistMenu(playlist()))
+  expect(useSettings.getState().settings.hiddenPlaylists).toEqual([])
 })
