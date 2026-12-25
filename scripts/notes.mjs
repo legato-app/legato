@@ -278,6 +278,18 @@ const INTERNAL_SUBJECTS = new Set([
   "a song that plays on YouTube's own page starts once the network is back, instead of another version of it",
   "a song restored paused on YouTube's own page makes no sound before you press Play",
   'the fades that follow the tempo sit with the other fades, no longer under Clicks',
+  'the mini player no longer covers the last row of the TV home',
+  'an album on a slow disk or a network share plays within a second, and its rows no longer move once shown',
+  'Ctrl+, opens Settings with Caps Lock on, on AZERTY, and a shortcut saved on a key of its own still works',
+  "a shortcut for everywhere can be made of Shift and a mark again, and of AZERTY's comma",
+  'Play tries a preview again when it could not be loaded, instead of showing it playing in silence',
+  'a song left midway whose file is gone since is not counted as listened to when you come back to it',
+  "each song that can't be played is said at its own turn, one of your music server too",
+  'a sound output that goes still again and again is said, no more opened again every 5 seconds for ever',
+  "the song's place no longer shows 0:00 while a stuck sound output is opened again",
+  'no heading left over nothing on Linux',
+  'French says vous everywhere',
+  "Next on the last song, as it is still being measured, leaves the queue's place on it",
 ])
 /** Subjects already in the history worth telling, in a developer's words: said in the reader's. */
 const REWORDED = new Map([
@@ -352,6 +364,13 @@ const REWORDED = new Map([
   ['a song YouTube only plays on its own page keeps its video when it is the first one played', 'a song YouTube only plays on its own page keeps its own video, and waits for the network instead of changing to another version'],
   ["a pause while the room's next song is looked for holds, yours until Catch up and the host's until they play", "a pause in a listening room holds, even while the room's next song is looked for"],
   ['music stopped during a count-in, or while the Music Detector listens, no longer starts by itself after it', 'music stopped during a count-in, or while the Music Detector listens, no longer starts again by itself'],
+  ["a sound output that fails without a pause no longer fills the system's log", "on Linux, a sound output that fails no longer fills the system's log"],
+  ["the music stops when the window's page loads again, instead of playing on with nothing to pause it", "when Legato's window has to load again, your queue comes back paused, instead of the music playing on under an empty bar"],
+  ['a file that can’t be played is said in a word when its turn comes, no more in a banner while another song plays', "a song that can't be played, from your files or your music server, is said in a word when its turn comes, no more in a banner while another song plays"],
+  ['the next song plays at its own pitch and length, whatever its sample rate', 'a song no longer plays too fast, too slow or off pitch after one of another sample rate'],
+  ['a place picked in a song just clicked is kept while its loudness is measured', 'a place picked in a song you just clicked is kept'],
+  ['the keys shown in Settings are the keys that work, on AZERTY and every other keyboard', 'the shortcuts shown in Settings are the ones that work, on AZERTY and every other keyboard'],
+  ["the hover buttons no longer take the title's room in a narrow list", "a song's buttons no longer cover its title in a narrow list"],
 ])
 /** A commit's line, when listeners should read it: feat, fix and perf, minus what only the code's readers care about. */
 function itemOf({ subject, login }) {
