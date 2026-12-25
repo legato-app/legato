@@ -714,7 +714,10 @@ function songEnded() {
   // The pause called off what was on its way.
   if (lookingUp === seq || asking === seq) return
   const next = nextUp(p)
-  if (next !== null) void p.playAt(next, undefined, { auto: true, hold: true })
+  if (next === null) return
+  void p.playAt(next, undefined, { auto: true, hold: true })
+  // Paused for a call: its end plays this one.
+  if (p.callId === p.playId) usePlayer.setState((s) => ({ callId: s.playId }))
 }
 // Length of the playing video, ms (0 = not known yet). YouTube sends it once, as the video loads: kept for the song.
 let videoMs = 0

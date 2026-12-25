@@ -286,6 +286,16 @@ describe('a pause of the app’s own, its end awaited', () => {
     expect(player().playing).toBe(false)
   })
 
+  it('a call as the song ends: the next one plays once it is over', () => {
+    startCallPause()
+    playing()
+    heard.get('audio-call')!({ payload: true })
+    says({ state: 0 })
+    expect(player()).toMatchObject({ playing: false, now: { youtubeId: 'video2' } })
+    heard.get('audio-call')!({ payload: false })
+    expect(player().playing).toBe(true)
+  })
+
   it.each([...calledOff, ['nothing pressed', () => {}] as const])('a count-in: %s', async (way, pressed) => {
     vi.stubGlobal('AudioContext', class { currentTime = 0; resume = async () => {}; close = async () => {} })
     playing()
