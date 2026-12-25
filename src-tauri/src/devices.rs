@@ -670,10 +670,10 @@ async fn pair(app: AppHandle, state: &AppState, code: String, link: Option<Strin
     syncmode::network_profile(&app)?;
     let was_on = !dev(&app).tasks.lock().unwrap().is_empty();
     on(&app).await?;
-    let (code, addrs) = match link.as_deref() {
+    let (code, showing) = match link.as_deref() {
         Some(text) => {
             let l = PairLink::parse(text).ok_or("This isn't a Legato pairing code")?;
-            (l.code, l.hosts.into_iter().map(SocketAddr::V4).collect::<Vec<_>>())
+            (l.code, vec![l.hosts.into_iter().map(SocketAddr::V4).collect()])
         }
         None => {
             let code = code.trim().to_string();
@@ -684,13 +684,13 @@ async fn pair(app: AppHandle, state: &AppState, code: String, link: Option<Strin
                 tokio::time::sleep(HEAR).await;
             }
             let inner = dev(&app).inner.lock().unwrap();
-            let addrs: Vec<SocketAddr> = inner.heard.values().filter(|(h, _)| h.offering).flat_map(|(_, a)| a.clone()).collect();
-            (code, addrs)
+            let showing: Vec<Vec<SocketAddr>> = inner.heard.values().filter(|(h, _)| h.offering).map(|(_, a)| a.clone()).collect();
+            (code, showing)
         }
     };
     let card = me(state);
     let port = dev(&app).inner.lock().unwrap().port;
-    let p = wire::pair(&addrs, &code, &Intro { card, port, trust, files: crate::filesend::files_word() }).await.map_err(err)?;
+    let p = wire::pair(&showing, &code, &Intro { card, port, trust, files: crate::filesend::files_word() }).await.map_err(err)?;
     // This device joins the one showing the code: that one's settings win, unless this one syncs or did
     // (`settings_by_code`).
     let config = syncmode::config(state);

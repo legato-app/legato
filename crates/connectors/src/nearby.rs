@@ -2,13 +2,14 @@
 //! ChaCha20-Poly1305 seals the payload. Wrong code = receiver can't decrypt; sender gives up after a few tries.
 //! A playlist, one way. Devices that sync have their own wire (`devices.rs`).
 
-use crate::devices::WrongCode;
+use crate::devices::{WrongCode, right_one};
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce};
 use mdns_sd::{ServiceDaemon, ServiceEvent, ServiceInfo};
 use music_core::remote::private;
 use spake2::{Ed25519Group, Identity, Password, Spake2};
+use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
@@ -18,7 +19,7 @@ use tokio::time::timeout;
 pub const SERVICE: &str = "_legato._tcp.local.";
 const ID: &[u8] = b"legato-nearby-v1";
 /// Wrong codes allowed, per offer and per code typed: 5 guesses in 1,000,000.
-const MAX_TRIES: usize = 5;
+pub(crate) const MAX_TRIES: usize = 5;
 const OFFER_TTL: Duration = Duration::from_secs(600);
 const STEP: Duration = Duration::from_secs(10);
 const MAX_FRAME: u32 = 4 << 20;
@@ -102,50 +103,48 @@ pub async fn serve(code: &str, payload: &[u8]) -> Result<()> {
     serve_on(listener, code, payload, OFFER_TTL).await
 }
 
-async fn receive_from(peers: &[SocketAddr], code: &str) -> Result<Vec<u8>> {
-    let mut wrong = 0;
-    for addr in peers {
-        let Ok(Ok(mut s)) = timeout(STEP, TcpStream::connect(addr)).await else { continue };
-        match timeout(STEP, receive_over(&mut s, code)).await {
-            Ok(Ok(data)) => return Ok(data),
-            Ok(Err(e)) if e.is::<WrongCode>() => wrong += 1,
-            _ => {}
-        }
-        if wrong == MAX_TRIES {
-            break;
-        }
-    }
-    bail!("Wrong code, or the sender stopped sharing")
+async fn receive_from(senders: &[Vec<SocketAddr>], code: &str) -> Result<Vec<u8>> {
+    let ask = |addr| async move {
+        let mut s = timeout(STEP, TcpStream::connect(addr)).await??;
+        timeout(STEP, receive_over(&mut s, code)).await?
+    };
+    right_one(senders, ask).await.map_err(|_| anyhow!("Wrong code, or the sender stopped sharing"))
 }
 
 /// Find senders on the network (3 s) and fetch the payload with `code`.
 pub async fn receive(code: &str) -> Result<Vec<u8>> {
     ensure!(code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit()), "The code has 6 digits");
-    let peers = browse().await?;
-    ensure!(!peers.is_empty(), "No PC with Legato is sharing on this network");
-    receive_from(&peers, code).await
+    let senders = browse().await?;
+    ensure!(!senders.is_empty(), "No PC with Legato is sharing on this network");
+    receive_from(&senders, code).await
 }
 
-/// Offers on the network (3 s of mDNS), private addresses only.
-async fn browse() -> Result<Vec<SocketAddr>> {
+/// Offers on the network (3 s of mDNS), each with its private addresses.
+async fn browse() -> Result<Vec<Vec<SocketAddr>>> {
     let mdns = Advert(ServiceDaemon::new()?);
     let events = mdns.0.browse(SERVICE)?;
-    let peers = tokio::task::spawn_blocking(move || {
+    let senders = tokio::task::spawn_blocking(move || {
         let end = std::time::Instant::now() + Duration::from_secs(3);
-        let mut peers = Vec::new();
+        // By name: a sender is heard again as its addresses come in.
+        let mut senders = HashMap::new();
         while let Some(left) = end.checked_duration_since(std::time::Instant::now()) {
             match events.recv_timeout(left) {
-                Ok(ServiceEvent::ServiceResolved(info)) => peers.extend(info.get_addresses_v4().into_iter().filter(|ip| private(IpAddr::V4(*ip))).map(|ip| SocketAddr::from((ip, info.get_port())))),
+                Ok(ServiceEvent::ServiceResolved(info)) => {
+                    let addrs: Vec<SocketAddr> = info.get_addresses_v4().into_iter().filter(|ip| private(IpAddr::V4(*ip))).map(|ip| SocketAddr::from((ip, info.get_port()))).collect();
+                    if !addrs.is_empty() {
+                        senders.insert(info.get_fullname().to_string(), addrs);
+                    }
+                }
                 Ok(_) => {}
                 Err(_) => break,
             }
         }
-        peers
+        senders.into_values().collect()
     })
     .await
     .context("mDNS browse failed")?;
     drop(mdns);
-    Ok(peers)
+    Ok(senders)
 }
 
 #[cfg(test)]
@@ -161,7 +160,7 @@ mod tests {
     #[tokio::test]
     async fn right_code_gets_payload() {
         let (addr, server) = offer("123456", OFFER_TTL).await;
-        assert_eq!(receive_from(&[addr], "123456").await.unwrap(), b"playlist bytes");
+        assert_eq!(receive_from(&[vec![addr]], "123456").await.unwrap(), b"playlist bytes");
         server.await.unwrap().unwrap();
     }
 
@@ -169,7 +168,7 @@ mod tests {
     async fn wrong_codes_fail_then_offer_closes() {
         let (addr, server) = offer("123456", OFFER_TTL).await;
         for _ in 0..MAX_TRIES {
-            assert!(receive_from(&[addr], "654321").await.is_err());
+            assert!(receive_from(&[vec![addr]], "654321").await.is_err());
         }
         assert!(server.await.unwrap().unwrap_err().to_string().contains("Too many"));
     }
@@ -178,13 +177,20 @@ mod tests {
     async fn a_typed_code_stops_after_five_wrong_answers() {
         let mut addrs = Vec::new();
         for _ in 0..MAX_TRIES {
-            addrs.push(offer("654321", OFFER_TTL).await.0);
+            addrs.push(vec![offer("654321", OFFER_TTL).await.0]);
         }
         let (last, server) = offer("123456", OFFER_TTL).await;
-        addrs.push(last);
+        addrs.push(vec![last]);
         assert!(receive_from(&addrs, "123456").await.is_err());
         assert!(!server.is_finished(), "never reached");
         assert_eq!(receive_from(&addrs[1..], "123456").await.unwrap(), b"playlist bytes", "one wrong code fewer");
+    }
+
+    #[tokio::test]
+    async fn a_sender_on_several_adapters_is_one_wrong_answer() {
+        let (other, _server) = offer("654321", OFFER_TTL).await;
+        let (addr, _) = offer("123456", OFFER_TTL).await;
+        assert_eq!(receive_from(&[vec![other; MAX_TRIES], vec![addr]], "123456").await.unwrap(), b"playlist bytes");
     }
 
     #[tokio::test]
