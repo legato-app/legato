@@ -220,7 +220,7 @@ Songs started in the last 24 h (play stats) come after all the others, spread th
   its own sound) and reports `end` once the sound stayed under −50 LUFS for 2 s within the video's last 25 s. The
   playing song is over there (paused if nothing follows, so the silence never ends it twice); the overlap's tail is
   stopped. The end is kept per video (`player/ends.ts`, localStorage like `still.ts`, 3000 videos) and becomes the
-  song's length on later plays: fades, overlap, Adaptive Sound's hold, times shown. Limit: 2 s of silence then a final
+  song's length on later plays: fades, overlap, Volume normalisation's hold, times shown. Limit: 2 s of silence then a final
   part within the last 25 s ends at the silence. Local files: see Skip silence below.
 - Skip non-music parts (2026-10-31, Settings › Playback, off by default: a new third party, so the user opts in).
   SponsorBlock's community segments, category `music_offtopic`, action `skip` only. `crates/connectors/src/sponsorblock.rs`:
@@ -313,21 +313,7 @@ We still pin the policy on the iframe: a meta tag or header added later can't br
   measured (failed, not yet): the song plays as it is. YouTube: `live.js` reports `lead` when the music began after 2 s
   or more of silence from the video's very start; kept per video (`ends.ts` `song-starts`), the next play seeks there
   once (never a loop). The first play of a video can't know.
-- Volume levelling (2026-11-01, Settings › Playback › Sound processing: Off / Song / Album, off by default: it changes
-  how the files sound). Each local file gets a gain to -14 LUFS, the level Spotify, YouTube and Tidal play at, so a
-  file sits with the streamed songs around it (ReplayGain's own -18 would leave it 4 dB quieter). From its ReplayGain
-  tags when a scanner wrote them (`music_core::local::replay_gain`: ID3 TXXX in any case, Vorbis, MP4 freeform, APE;
-  tag gain + 4 dB), else from its loudness measured once: `music_dsp::loudness` (BS.1770-4 integrated loudness with the
-  standard's own K-weighting, 400 ms blocks every 100 ms, gates at -70 LUFS and 10 LU under; mono counts as both
-  speakers), run in the same background decode as the silence scan (`music_player::level::analyse`), cached in SQLite
-  `loudness` by path and modified time. Album: the album gain of the tags, else the song's own (a measure has no album).
-  A boost stops before the peak passes -1 dBFS (never turned into a cut) and at +12 dB. `local_prepare` gets both jobs:
-  tags and caches answer before the song starts (play waits 400 ms at most), the rest after the background decode.
-  The engine (`Command::Level`, `Command::Gains`) gives each loaded file an atomic multiplier that `live.rs` applies
-  to decoded samples, before the live chain (its limiter sees the result): a song starts at its gain; a change glides
-  (0.15 s time constant). A gain that comes for the playing song after its first 3 s waits for the next play, unless
-  the setting moved in the last 5 s (so a first, untagged play is levelled only if its measure is quick). Unseen: real
-  tagged files from foobar2000 or MusicBee, a long file's measure time, how it sits next to YouTube by ear.
+- How loud each file is: measured in the same decode, for Volume normalisation (below).
 - **Bookmarks inside a song** (2026-11-05, right-click the player › Bookmarks): Bookmark this moment, or with a note
   (the moment taken before the dialog opens); the song's bookmarks in that submenu go back there, Remove a bookmark takes
   one off. Small grey ticks above the seek bar (`Progress.tsx` `BookmarkMarks`). SQLite `bookmarks` (schema 18), 50 a
@@ -470,32 +456,24 @@ visualizer and the media panel apply.
   a format the engine can't read is asked again as the server's MP3 (`music/:/transcode/universal/start.mp3`, 320 kbit/s,
   not ranged: a seek reads again from 0 and skips). Covers: `photo/:/transcode` at 1200 px.
   The row says when only the relay answered.
-- Volume levelling (2026-11-11): a Subsonic server's own ReplayGain (OpenSubsonic's `replayGain` on `getSong`, the
-  tags its scanner read), asked once per song as it is about to play (`servers::gains`, with `local_prepare`) and
-  used like a file's tags. Jellyfin (2026-11-19): the item's `NormalizationGain` / `AlbumNormalizationGain`, taken as
-  gains to -18 LUFS. Plex (2026-11-27): the audio stream's `loudness` (taken as integrated LUFS) and `peak`, the gain
-  worked out to -18 LUFS; its own `gain` / `albumGain` are not used (their reference isn't documented), so no album
-  gain. A server or a song without any plays as it is. Untried on a real server.
-- Volume levelling across sources (2026-11-11): a YouTube song's integrated loudness as heard (live.js' levels, before
-  the gain and the element's volume) is measured on every play of 30 s or more (`ytLevel.ts`, vizLoud's BS.1770
-  count) and kept per video (localStorage `song-loudness`, this PC only); its later plays get `level` = -14 minus it,
-  boosts only (0..+9 dB, the limiter on): YouTube's own normalisation already turns loud videos down through the
-  element's volume, which comes after the measure. Levelling on puts YouTube's sound through processing (needs
-  "Process YouTube's sound"); Adaptive Sound, when on, levels instead (`level` ignored).
+- How loud its songs are, for Volume normalisation: Subsonic's ReplayGain (OpenSubsonic's `replayGain` on `getSong`), Jellyfin's
+  `NormalizationGain` / `AlbumNormalizationGain` (taken as gains to -18 LUFS), Plex's `loudness` and `peak` of the audio
+  stream (its own `gain` / `albumGain` are not used: their reference isn't documented), asked once per song as it is about to
+  play (`servers::ask_loudness`). Untried on a real server.
 - Not yet: the server's own search in the app's search (each connector has it: `Conn::search`), playlist edits sent
   back to Jellyfin and Plex (a Subsonic server takes adds and removals since 2026-11-11: `server_playlist_add`,
   `server_playlist_remove`, `updatePlaylist` in the background like YouTube Music's, undone here when refused). Tested with a local HTTP server in the
   tests (play, seek by range, a server without ranges, a dropped connection, transcoding asked again); never against a
   real Navidrome, Jellyfin or Plex.
 
-## Live processing (Adaptive Sound, moving cover; 2026-10-21)
+## Live processing (Volume normalisation, moving cover; 2026-10-21)
 
 Rule changed by the user (2026-10-20): the app may process **its own output, live**, for listening features. Still
 never: downloading, extracting, recording or exporting a platform's audio, or touching DRM.
 
 - **Local files and previews**: `crates/dsp` (`music-dsp`, pure Rust) in the native engine. `crates/player` `live.rs`
   wraps every decoded file in a rodio `Source` that runs blocks of 256 frames through the `Processor`: BS.1770 meter
-  (K-weighting, momentary 400 ms, short-term 3 s, true peak; the song's gated loudness), Adaptive Sound gain, peak limiter. Settings and levels go
+  (K-weighting, momentary 400 ms, short-term 3 s, true peak; the song's gated loudness), Volume normalisation's gain, peak limiter. Settings and levels go
   through one shared `Control` (mutex + version, `try_lock` on the audio thread: it never waits). IPC `player_live`,
   `player_levels`.
 - **YouTube**: `crates/shield` `live.js`, injected into the embed and the watch page. The video's sound is taken with
@@ -503,39 +481,40 @@ never: downloading, extracting, recording or exporting a platform's audio, or to
   analysis branch. Same formulas as the native chain. The page keeps its own mute (an instance `muted` property),
   the element's volume (the app's volume and fades) is applied in the gain. Any failure (sound blocked before a
   click, nothing captured yet) leaves the element its own sound: it is muted only once captured sound proves the capture works, and gets its sound back after 2 s of lost capture. Levels only (moving
-  cover, early endings, no Adaptive Sound or edits): `listen`, analysers alone (Chromium pulls them unconnected), the
+  cover, early endings, no normalisation or edits): `listen`, analysers alone (Chromium pulls them unconnected), the
   element never muted, its sound untouched. Switching modes attaches again. Messages: embed
   `postMessage` to the app's origin only; watch page `legato-live:` strings checked in Rust (`ytwatch.rs`).
 - **Volume mixer** (2026-10-23): YouTube's sound plays in WebView2's own processes, so Windows listed it as "Microsoft
   Edge WebView2". `src-tauri/src/mixer.rs` gives our WebView2 audio sessions (only processes this app started) Music
   App's name, icon and grouping every 3 s. Label only: the sound is never taken out of the player (no extraction).
-- **Adaptive Sound** (one steady gain per song since 2026-11-19; before, it followed the short-term loudness and
-  flattened a song: quiet verses up, choruses down; the owner wanted "the song as it is, only its volume steadied"):
-  gain = `target − the song's loudness so far`, integrated and gated as BS.1770 (every 100 ms the momentary loudness
-  counts if over −70 LUFS and over the loudness so far − 10 dB: silence, fade-outs and quiet passages don't), clamped
-  −12..+9 dB, 0.6 s glide for the first 3 s then 2.5 s. An average over the whole song barely moves once it has started
-  (test: a song whose verses are 12 dB under its choruses keeps those 12 dB; the gain moves under 1.5 dB after 24 s).
-  No compression, no EQ. Held while the app fades the song out (`ending`) and before anything was heard. A new song
-  starts from the last one's gain; a YouTube song heard before (its loudness kept by `ytLevel.ts`, measured while
-  levelling or Adaptive Sound is on) starts at its own (`gain`, used once by the next track; across the two embeds of
-  an overlap the app sends it). Limiter (ceiling 0.97) only while boosting: off, the sound is bit-identical (test).
-  Targets: Quiet −20, Normal −14, Loud −11 LUFS. With Volume levelling: local files come in levelled (the engine's gain
-  before the processor), Adaptive Sound measures that and lands on its target all the same; YouTube's `level` is
-  ignored while it is on. Settings › Sound processing: one switch and the level (the player bar's switch and line went,
-  2026-11-19).
-- **Adaptive Sound's head start** (2026-12-16; the owner asked for "no big highs or lows"). Measured from nothing, a
-  song's first seconds set its gain: a quiet intro was brought up, then turned down 6 dB and more once the song came in
-  (test `a_known_song_keeps_its_quiet_intro_quiet`). Now a loudness known before the song plays counts as 20 s of it
-  already heard (`PRIOR_S`, twins in `processor.rs` and `live.js`), and the gain starts on it instead of the last song's.
-  Taken in the song's first 3 s only. Where it comes from: a local or server file, its levelling gain (ReplayGain tags,
-  else its measure, the same cache; asked for while Adaptive Sound is on, levelling off or not), as it comes out
-  levelled (`FileLevel`); a YouTube video, its loudness from an earlier play (`ytLevel.ts`), else the figure YouTube's
-  own player gives for it (`playerConfig.audioConfig`, read in the page by `live.js`: no request of ours). Unknown: as
-  before, from the last song's gain.
+- **Volume normalisation** (2026-12-25; it took the place of Volume levelling and Adaptive Sound; the design and its reasons:
+  `docs/notes/ideas/volume.md`). Off by default; levels Quiet −20, Normal −14, Loud −11 LUFS. Every song gets one gain, `level −
+  its loudness`, from its first sample to its last: no compression, no EQ, nothing inside a song moves. `processor.rs` and the
+  `lv:` block of `live.js` are twins, constants included.
+  - *Known before it plays*: the gain is fixed (`Processor::expect`, live.js `learn`; the first figure stays). A file: its ReplayGain
+    tags, else its own measure (`music_dsp::loudness`, BS.1770-4 over the whole file, table `loudness` by path and modified time).
+    A server's song: its server's figure, else a play heard through (same table, modified 0). A YouTube video: the figure kept
+    for it (`loudness.ts`, localStorage `song-loudness`, this PC only), else the one YouTube's own player holds
+    (`playerConfig.audioConfig`, read in the page: no request of ours), else a play heard through (30 s and half the song at least).
+    A preview: measured from its bytes before it plays.
+  - *Not known*: measured as it plays. A usual master (−11 LUFS) counts as 5 s already heard (1 s once the song is heard louder), so a quiet intro isn't
+    brought up; 0.6 s glide during the first 3 s of music, then 0.2 dB a second up and 0.5 down at most. Held while the app fades the song out.
+  - *Ahead*: `local_prepare` gets the next four songs of the queue, also behind a video; then the rest of the album playing; then
+    `loudness_scan`, the library, 3 files every 15 s in Windows' background mode, on mains only, never on the phone, never a file
+    kept online only (it would download it).
+  - *Albums*: neighbours of one album in Up next, shuffle off (`albumRun`, the rule of "No fade within an album"), share one
+    loudness: the tags' album gain, else the mean energy of its songs once all are known (`level::to_play`). Who had picked Album in
+    Volume levelling keeps the tags' album gain everywhere.
+  - *Peaks*: a boost stops 6 dB over full scale at the song's highest peak and at +12 dB (peak unknown, YouTube: +9); the limiter
+    (ceiling 0.97, only while boosting) takes that peak down. Off: bit-identical (test).
+  - *YouTube's own cut*: YouTube turns loud videos down through the element's volume. While normalising, live.js takes the app's volume
+    from the player (`getVolume()`) instead, or a loud video would be turned down twice. It never writes the element's volume.
+  - *Settings*: no new key. `shared/theme/normalisation.ts` reads `adaptiveSound`, `adaptiveLevel` and `levelling`, so an older
+    version on another PC or profile keeps working both ways.
 - **CPU** (2026-10-28): every recursive state (filters, reverb, echo, compressor, meter) puts values under −400 dB
   to 0. Decaying into denormal floats once the music stopped, the meter cost 1.4 s of CPU per minute of silence
   (21 ms from a clean start) and the reverb 3.3 s (77 ms); now ~35 and ~100 ms. Biquads clear both states together
-  (one alone made the pair grow back). Adaptive Sound's target is worked out once per 256 frames, the gain still
+  (one alone made the pair grow back). Volume normalisation's gain is worked out once per 256 frames, and
   glides per frame: 600 s of music 1.43 s → 0.49 s of CPU.
 - **Moving cover**: scale from the momentary loudness, up fast and down slow (`player/pulse.ts`), transform only,
   none with reduced motion or Animations off.
@@ -646,8 +625,8 @@ never: downloading, extracting, recording or exporting a platform's audio, or to
   - **Curve** (a look, 2026-11-04): left and right as two smooth lines (`wavePath`) with a soft glow (`shadowBlur`,
     none with reduced motion) and faint areas, left in the visualizer's colour, right in the accent (the text colour
     when the visualizer is the accent: `ink2`, `secondOf` in `VizCanvas.tsx`); each side its own scene (`sceneR`).
-  - **Loudness meter** (a look, 2026-11-04): EBU R128 numbers of the song as heard, from the levels Adaptive Sound
-    already measures, not the frames: the song's own loudness after the Live Editor, before Adaptive Sound's gain and
+  - **Loudness meter** (a look, 2026-11-04): EBU R128 numbers of the song as heard, from the levels Volume normalisation
+    already measures, not the frames: the song's own loudness after the Live Editor, before the normalisation's gain and
     the volume. `loudFeed.ts` subscribes to `useLive` while a meter is drawn and the song plays (its count asks
     `liveSync.ts` for the levels: the native poll, or YouTube's frame listening), one count per song whichever view
     shows it, started over at a new song. `vizLoud.ts` (pure, tested) takes one momentary value per 100 ms of play
@@ -813,9 +792,9 @@ never: downloading, extracting, recording or exporting a platform's audio, or to
 Edit the playing song live; written from scratch, Audacity's ideas as inspiration only (no code read or copied).
 
 - **Order**: speed / tempo / pitch → EQ (bass shelf 100 Hz, 10 bands an octave apart: 32 Hz shelf, 64 Hz to 8k peaks, 16k shelf; older 5-band edits read onto them) →
-  distortion → compressor → stereo width (M/S) → echo → reverb → 3D → balance → Adaptive Sound → limiter. Native: `crates/dsp`
+  distortion → compressor → stereo width (M/S) → echo → reverb → 3D → balance → Volume normalisation → limiter. Native: `crates/dsp`
   `chain.rs` + `stretch.rs`, run by `crates/player` `live.rs`. YouTube: the same graph in `live.js` from Chromium's
-  nodes, built on the first edit (2026-10-28: Adaptive Sound alone ran its 144 nodes, two reverbs and an HRTF panner
+  nodes, built on the first edit (2026-10-28: normalising alone ran its 144 nodes, two reverbs and an HRTF panner
   included, now 15 nodes), faded in over a direct path that then stays silent.
 - **Speed** moves time and pitch together (slowed, nightcore), **tempo** only time, **pitch** only pitch.
   Native: WSOLA time stretch (Hann windows, 50 % overlap, normalized cross-correlation search) then a Catmull-Rom
@@ -827,7 +806,7 @@ Edit the playing song live; written from scratch, Audacity's ideas as inspiratio
   −6..−30 dB, ratio 1..8, make-up gain).
 - **3D sound**: Woodworth interaural delay, Brown–Duda head shadow, elevation tilt, distance (level and a small room).
   Turning (period 2–30 s) makes an "8D" song. YouTube: Chromium's HRTF panner. For headphones.
-- **Limiter**: on whenever effects are on (a bass boost can clip with no gain from Adaptive Sound); untouched songs
+- **Limiter**: on whenever effects are on (a bass boost can clip with no gain from Volume normalisation); untouched songs
   still pass bit for bit.
 - **Saved**: numbers only (`edits` table, SQLite v9), never audio. Per song: `t:<track id>` (library), `yt:<video>`
   (recommendations), `f:<path>` (files opened outside the library). Several versions per song, one active (plays

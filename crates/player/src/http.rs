@@ -1,5 +1,5 @@
 //! Songs over HTTP (personal servers): a seekable reader for symphonia over range requests, so the native chain
-//! (Live Editor, fades, gapless, levelling, visualizer) applies as for local files.
+//! (Live Editor, fades, gapless, Volume normalisation, visualizer) applies as for local files.
 //!
 //! A worker thread reads ahead into a bounded buffer; the decoder reads from it (in the audio thread: never a
 //! network wait there unless the buffer ran dry). Seek inside the buffer = free, elsewhere = a new range request.

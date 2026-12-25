@@ -167,7 +167,7 @@ function YouTubeFrame({ relay, frameKey, videoId, tail = false, idle = false, cu
         usePlayer.getState().applyVolume(true)
         // Commands sent before the page's script ran are lost: paused in the app = paused there too.
         if (!usePlayer.getState().playing) sendWatch('pauseVideo', [])
-        sendLive(undefined, true)
+        sendLive()
       }
       const box = useVideoSlot.getState().box
       if (box && !r.cropped && !useVideoSlot.getState().hidden) cropWatch(box)
@@ -227,7 +227,7 @@ function YouTubeFrame({ relay, frameKey, videoId, tail = false, idle = false, cu
     if (!ready.current || tail || (shown.current === videoId && !failed.current)) return
     shown.current = videoId
     usePlayer.getState().applyVolume(true)
-    sendLive(undefined, true)
+    sendLive()
     // Restored paused (hold): cued, as the first video of a new embed is.
     const { hold, startAt } = usePlayer.getState()
     const next = { start: startAt / 1000, autoplay: embedStarts(videoId, hold) }
@@ -274,7 +274,7 @@ function YouTubeFrame({ relay, frameKey, videoId, tail = false, idle = false, cu
           loadVideo(e.currentTarget, videoId, { start: startAt / 1000, autoplay: embedStarts(videoId, hold) })
         }
         usePlayer.getState().applyVolume(true)
-        sendLive(undefined, true)
+        sendLive()
       }}
       // Hidden (cover shown instead): YouTube's minimum size, so it streams a low resolution nobody sees.
       style={tail ? undefined : (crop ?? (rect ? { left: rect.left, top: rect.top, width: hidden ? 200 : rect.width, height: hidden ? 200 : rect.height } : undefined))}

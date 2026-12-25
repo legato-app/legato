@@ -30,7 +30,7 @@ have it.
 - **Brings your playlists together.** Sign in to YouTube Music, take in your Spotify and Apple Music playlists, paste a
   Deezer link, add your folders, connect Jellyfin, Plex or a Subsonic server such as Navidrome. What Spotify, Apple
   Music and Deezer list plays from YouTube, or from your own file when you have it.
-- **Plays it all in one queue**, with gapless albums, crossfade, volume levelling, an equalizer and a sleep timer.
+- **Plays it all in one queue**, with gapless albums, crossfade, volume normalisation, an equalizer and a sleep timer.
 - **Finds things fast.** One search over your library and the catalogs, a typo forgiven. Ctrl+K reaches every page,
   action and setting.
 - **Shows the music.** Timed lyrics in a panel or as full-screen karaoke (K), and a full-screen visualizer (V).

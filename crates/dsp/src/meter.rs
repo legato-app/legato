@@ -1,6 +1,6 @@
 //! Loudness and levels as listeners hear them: K-weighting (ITU-R BS.1770: a high shelf around 1.5 kHz, then a high-pass
-//! around 38 Hz), mean square over sliding windows, true peak. Short-term loudness (3 s) drives Adaptive Sound; momentary
-//! (400 ms), fast (50 ms) and peak drive the cover animation and the meters. Until a window is full (start, seek), its
+//! around 38 Hz), mean square over sliding windows, true peak. Momentary loudness
+//! (400 ms) drives Volume normalisation; it, fast (50 ms) and peak drive the cover animation and the meters. Until a window is full (start, seek), its
 //! mean covers what was heard so far instead of rising from silence: the first seconds read right.
 
 use crate::{Biquad, flush};
@@ -104,11 +104,6 @@ impl Meter {
 
     pub fn fast_lufs(&self) -> f32 {
         lufs(self.fast)
-    }
-
-    /// Seconds heard since the start or the last reset.
-    pub fn heard_s(&self) -> f32 {
-        self.n as f32 / self.rate
     }
 
     pub fn momentary_lufs(&self) -> f32 {

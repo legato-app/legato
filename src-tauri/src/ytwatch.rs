@@ -95,6 +95,9 @@ pub struct LiveReport {
     /// The music began here (s of the video), after silence from the start: a late start.
     #[serde(default)]
     pub lead: Option<f64>,
+    /// How loud this video's song is, by the page's own figure (Volume normalisation).
+    #[serde(default)]
+    pub loudness: Option<VideoLoudness>,
     /// Visualizer frame (`music_dsp::viz::Frame::pack`, base64), 60 per second while it listens.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub viz: Option<String>,
@@ -110,6 +113,20 @@ pub struct LiveLevels {
     pub gain: f64,
 }
 
+/// How loud a video's song is, LUFS before YouTube's own turning-down.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ts_rs::TS)]
+#[ts(export)]
+pub struct VideoLoudness {
+    pub video: String,
+    pub lufs: f64,
+}
+
+impl VideoLoudness {
+    fn plausible(&self) -> bool {
+        video_id(&self.video) && self.lufs.is_finite() && (-70.0..=10.0).contains(&self.lufs)
+    }
+}
+
 /// Trust boundary, like `parse_report`: "legato-live:" + JSON, finite numbers in range, short error text.
 pub fn parse_live(source: &str, message: &str) -> Option<LiveReport> {
     if !source.starts_with("https://www.youtube.com/") || message.len() > 3300 {
@@ -120,18 +137,21 @@ pub fn parse_live(source: &str, message: &str) -> Option<LiveReport> {
     let ok_end = [r.end, r.lead].iter().flatten().all(|e| e.is_finite() && (0.0..=86_400.0).contains(e));
     // A frame is 130 bytes (250 in twelfths, 2 KB more with the wave blocks): 176 characters of base64 (3064 at most).
     let ok_viz = r.viz.as_ref().is_none_or(|v| v.len() <= 3100 && v.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=')));
-    (ok_levels && ok_end && ok_viz && r.error.as_ref().is_none_or(|e| e.chars().count() <= 200)).then_some(r)
+    (ok_levels && ok_end && ok_viz && r.loudness.as_ref().is_none_or(VideoLoudness::plausible) && r.error.as_ref().is_none_or(|e| e.chars().count() <= 200)).then_some(r)
+}
+
+fn video_id(id: &str) -> bool {
+    id.len() == 11 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
 /// Trust boundary: video id from the UI.
 pub fn watch_url(video: &str, start_s: f64) -> Option<Url> {
-    let id_ok = video.len() == 11 && video.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
     let start = if start_s.is_finite() && start_s > 0.0 { start_s as u64 } else { 0 };
-    id_ok.then(|| Url::parse(&format!("https://www.youtube.com/watch?v={video}&t={start}s")).ok()).flatten()
+    video_id(video).then(|| Url::parse(&format!("https://www.youtube.com/watch?v={video}&t={start}s")).ok()).flatten()
 }
 
 /// Player commands the UI may send. Built into a script from fixed names and numbers only.
-#[derive(Debug, Clone, Copy, Deserialize, ts_rs::TS)]
+#[derive(Debug, Clone, Deserialize, ts_rs::TS)]
 #[serde(tag = "type", rename_all = "camelCase")]
 #[ts(export, rename = "WatchCmd")]
 pub enum Cmd {
@@ -150,7 +170,7 @@ pub enum Cmd {
         listen: bool,
         adaptive: bool,
         target_lufs: f64,
-        /// The app fades the song out: Adaptive Sound holds.
+        /// The app fades the song out: a normalisation gain still settling holds.
         #[serde(default)]
         ending: bool,
         /// The 60 Hz visualizer frames wanted (`LiveReport::viz`).
@@ -162,12 +182,9 @@ pub enum Cmd {
         /// Those frames with the wave blocks (the Oscilloscope look).
         #[serde(default)]
         wave: bool,
-        /// Adaptive Sound gain a new song starts from, dB (the last song's).
+        /// How loud the song is, when known before it plays (loudness.ts).
         #[serde(default)]
-        gain: Option<f64>,
-        /// Volume levelling's gain for this song, dB (ytLevel.ts); ignored while Adaptive Sound is on.
-        #[serde(default)]
-        level: f64,
+        known: Option<VideoLoudness>,
         /// Live Editor settings; absent = unchanged.
         #[serde(default)]
         #[ts(optional)]
@@ -182,13 +199,13 @@ pub fn script(cmd: Cmd) -> String {
         Cmd::Pause => call("pause", 0.0),
         Cmd::Seek { seconds } => call("seek", if seconds.is_finite() { seconds.max(0.0) } else { 0.0 }),
         Cmd::Volume { percent } => call("volume", if percent.is_finite() { percent.clamp(0.0, 100.0).round() } else { 100.0 }),
-        Cmd::Live { on, listen, adaptive, target_lufs, ending, viz, fine, wave, gain, level, effects } => {
+        Cmd::Live { on, listen, adaptive, target_lufs, ending, viz, fine, wave, known, effects } => {
             let t = if target_lufs.is_finite() { target_lufs.clamp(-30.0, -6.0) } else { -14.0 };
-            let gain = gain.filter(|g| g.is_finite()).map_or_else(|| "null".into(), |g| g.clamp(-12.0, 9.0).to_string());
-            let level = if level.is_finite() { level.clamp(-12.0, 9.0) } else { 0.0 };
+            // An id in YouTube's alphabet and a number: nothing to inject either.
+            let known = known.filter(VideoLoudness::plausible).map_or_else(|| "null".into(), |k| format!("{{ video: '{}', lufs: {} }}", k.video, k.lufs));
             // Clamped, then JSON of numbers and booleans only: nothing to inject.
             let fx = effects.map(|e| serde_json::to_string(&e.clamped()).unwrap_or_else(|_| "undefined".into())).unwrap_or_else(|| "undefined".into());
-            format!("window.__legatoLive && window.__legatoLive.set({{ on: {on}, listen: {listen}, adaptive: {adaptive}, targetLufs: {t}, ending: {ending}, viz: {viz}, fine: {fine}, wave: {wave}, gain: {gain}, level: {level} }}, {fx})")
+            format!("window.__legatoLive && window.__legatoLive.set({{ on: {on}, listen: {listen}, adaptive: {adaptive}, targetLufs: {t}, ending: {ending}, viz: {viz}, fine: {fine}, wave: {wave}, known: {known} }}, {fx})")
         }
         Cmd::Crop { x, y, w, h } => {
             let f = |v: f64, lo: f64| if v.is_finite() { v.clamp(lo, 1.0) } else { lo };
@@ -395,16 +412,22 @@ mod tests {
         assert!(parse_live(YT, r#"legato-live:{"end":-1}"#).is_none());
         assert_eq!(parse_live(YT, r#"legato-live:{"lead":5.2}"#).unwrap().lead, Some(5.2));
         assert!(parse_live(YT, r#"legato-live:{"lead":1e9}"#).is_none());
-        assert_eq!(script(Cmd::Live { on: true, listen: false, adaptive: false, target_lufs: -99.0, ending: false, viz: false, fine: false, wave: false, gain: None, level: 99.0, effects: None }), "window.__legatoLive && window.__legatoLive.set({ on: true, listen: false, adaptive: false, targetLufs: -30, ending: false, viz: false, fine: false, wave: false, gain: null, level: 9 }, undefined)");
-        assert!(script(Cmd::Live { on: true, listen: false, adaptive: true, target_lufs: -14.0, ending: true, viz: false, fine: false, wave: false, gain: Some(40.0), level: 2.5, effects: None }).contains("ending: true, viz: false, fine: false, wave: false, gain: 9, level: 2.5 }"));
-        assert!(script(Cmd::Live { on: true, listen: false, adaptive: true, target_lufs: -14.0, ending: false, viz: false, fine: false, wave: false, gain: Some(f64::NAN), level: f64::NAN, effects: None }).contains("gain: null, level: 0 }"));
-        let with = script(Cmd::Live { on: true, listen: true, adaptive: false, target_lufs: -14.0, ending: false, viz: false, fine: false, wave: false, gain: None, level: 0.0, effects: Some(music_player::Effects { speed: 9.0, ..Default::default() }) });
-        assert!(with.contains("\"speed\":2.5") && with.contains("listen: true") && with.ends_with("})"), "{with}");
+        assert_eq!(parse_live(YT, r#"legato-live:{"loudness":{"video":"abcdefghijk","lufs":-8.5}}"#).unwrap().loudness, Some(VideoLoudness { video: "abcdefghijk".into(), lufs: -8.5 }));
+        assert!(parse_live(YT, r#"legato-live:{"loudness":{"video":"abcdefghijk","lufs":99}}"#).is_none());
+        assert!(parse_live(YT, r#"legato-live:{"loudness":{"video":"');alert(1)","lufs":-8}}"#).is_none());
+        let live = |known: Option<(&str, f64)>, effects| Cmd::Live { on: true, listen: true, adaptive: true, target_lufs: -99.0, ending: false, viz: false, fine: false, wave: false, known: known.map(|(video, lufs)| VideoLoudness { video: video.into(), lufs }), effects };
+        assert_eq!(script(live(Some(("abcdefghijk", -8.5)), None)), "window.__legatoLive && window.__legatoLive.set({ on: true, listen: true, adaptive: true, targetLufs: -30, ending: false, viz: false, fine: false, wave: false, known: { video: 'abcdefghijk', lufs: -8.5 } }, undefined)");
+        // Anything else than an id and a loudness is not passed on.
+        for odd in [("');alert(1)", -8.0), ("abcdefghijk", f64::NAN), ("abcdefghijk", 40.0)] {
+            assert!(script(live(Some(odd), None)).contains("known: null }"));
+        }
+        let with = script(live(None, Some(music_player::Effects { speed: 9.0, ..Default::default() })));
+        assert!(with.contains("\"speed\":2.5") && with.contains("known: null") && with.ends_with("})"), "{with}");
         // The UI's shape (api.ts WatchCmd).
         let cmd: Cmd = serde_json::from_str(r#"{"type":"live","on":true,"adaptive":true,"targetLufs":-16}"#).unwrap();
-        assert!(matches!(cmd, Cmd::Live { on: true, listen: false, adaptive: true, target_lufs, ending: false, viz: false, fine: false, wave: false, gain: None, level, effects: None } if target_lufs == -16.0 && level == 0.0));
-        let cmd: Cmd = serde_json::from_str(r#"{"type":"live","on":true,"adaptive":true,"targetLufs":-16,"ending":true,"gain":-3.5}"#).unwrap();
-        assert!(matches!(cmd, Cmd::Live { ending: true, gain: Some(g), .. } if g == -3.5));
+        assert!(matches!(cmd, Cmd::Live { on: true, listen: false, adaptive: true, target_lufs: -16.0, ending: false, viz: false, fine: false, wave: false, known: None, effects: None }));
+        let cmd: Cmd = serde_json::from_str(r#"{"type":"live","on":true,"adaptive":true,"targetLufs":-16,"ending":true,"known":{"video":"abcdefghijk","lufs":-3.5}}"#).unwrap();
+        assert!(matches!(cmd, Cmd::Live { ending: true, known: Some(k), .. } if k.lufs == -3.5));
     }
 
     #[test]

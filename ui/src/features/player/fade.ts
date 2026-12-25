@@ -83,6 +83,19 @@ export function albumGoesOn(a: Pick<Track, 'album' | 'artist'> | undefined, b: P
   return fold(a.album.trim()) === fold(b.album.trim()) && fold(primaryArtist(a.artist)) === fold(primaryArtist(b.artist))
 }
 
+/**
+ * List indexes of the album played in order around song `at` (the current one unless told), itself included: its
+ * neighbours in Up next as long as each carries on the album. Empty when shuffled, or alone.
+ */
+export function albumRun({ list, order, index, shuffle }: { list: Track[]; order: number[]; index: number; shuffle: boolean }, at = index): number[] {
+  const place = order.indexOf(at)
+  if (shuffle || place < 0) return []
+  let [first, last] = [place, place]
+  while (first > 0 && albumGoesOn(list[order[first - 1]], list[order[first]])) first--
+  while (last < order.length - 1 && albumGoesOn(list[order[last]], list[order[last + 1]])) last++
+  return first === last ? [] : order.slice(first, last + 1)
+}
+
 /** Songs overlap (X shape): the next one starts as this one's fade out begins. */
 export const overlapDue = (positionMs: number, durationMs: number | null, f: Fade) => fadesOut(durationMs, f) && positionMs >= durationMs! - f.out * 1000
 

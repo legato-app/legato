@@ -21,7 +21,7 @@ CPU and disk priority), on mains power only, on a PC only. A file kept online on
 would download it. It stops at the number of rows the cache keeps. A server's songs are never fetched to be measured.
 
 **Unknown**: the gain starts where a usual master (-11 LUFS, `USUAL`) would sit, and that guess counts as 5 s of sound already heard
-(BS.1770 gates, on what was heard alone): a quiet intro doesn't pull the gain up. It settles during the first 3 s; then
+(BS.1770 gates, on what was heard alone): a quiet intro doesn't pull the gain up. Heard louder than that guess, the guess counts as 1 s only: a loud song is turned down at once. It settles during the first 3 s; then
 it may move 0.2 dB a second up and 0.5 down at most, too slow to be heard as a move. A loudness that arrives late is reached the same way.
 
 ## The limiter

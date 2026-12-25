@@ -13,8 +13,9 @@ import { useLoudListeners } from './loudFeed'
 import { claimViz, useVizListeners, viz as frames } from './vizFrames'
 import { wantsWave } from './vizLooks'
 import { songFade, usePlayer } from './store'
-import { startLevelling } from './ytLevel'
+import { startLoudness } from './loudness'
 import { offered } from '../../shared/liteCuts'
+import { normalisation } from '../../shared/theme/normalisation'
 
 // Who plays now, for levels: the native engine (local files, server songs, previews) or YouTube. Spotify: its own app, none.
 const playing = () => {
@@ -24,8 +25,8 @@ const playing = () => {
 
 /** Live processing follows the settings (Settings › Advanced › Sound) and the Live Editor. Mounted once, by the player bar. */
 export function useLiveSync() {
-  const { adaptiveSound, adaptiveLevel, coverPulse: pulseAsked, earlyEnds, skipSilence, liveYoutube, fine, wave, levelling } = useSettings(
-    useShallow(({ settings: s }) => ({ levelling: s.levelling, adaptiveSound: s.adaptiveSound, adaptiveLevel: s.adaptiveLevel, coverPulse: s.coverPulse, earlyEnds: s.earlyEnds, skipSilence: s.skipSilence, liveYoutube: s.liveYoutube, fine: s.visualizerBands === 'twelfth', wave: wantsWave(s.visualizerStyle) })),
+  const { adaptive, targetLufs, coverPulse: pulseAsked, earlyEnds, skipSilence, liveYoutube, fine, wave } = useSettings(
+    useShallow(({ settings: s }) => ({ adaptive: normalisation(s).on, targetLufs: normalisation(s).level, coverPulse: s.coverPulse, earlyEnds: s.earlyEnds, skipSilence: s.skipSilence, liveYoutube: s.liveYoutube, fine: s.visualizerBands === 'twelfth', wave: wantsWave(s.visualizerStyle) })),
   )
   // The 60 Hz frames (Visualizer v2): YouTube's side makes them only while a view listens.
   const vizAsked = useVizListeners((s) => s.n > 0)
@@ -53,15 +54,15 @@ export function useLiveSync() {
   useEffect(() => startLive(playing), [])
   // Lite has no Live Editor: a song's saved edit stays in the library and isn't applied.
   useEffect(() => (offered('liveEditor') ? startEditor() : undefined), [])
-  // Volume levelling: YouTube songs measured as they play, levelled from their second play on.
-  // Adaptive Sound measures them too: a song heard before starts at its gain.
-  useEffect(() => startLevelling(() => levelling, () => levelling !== 'off' || adaptiveSound), [levelling, adaptiveSound])
-  // Fade out under way: Adaptive Sound holds. Synchronous with the position, so the playing frame hears it before an
+  // Volume normalisation: how loud songs are, told and learned. An edit changes that: nothing is learned from an edited play.
+  const untouched = neutral({ ...effects, on: true })
+  useEffect(() => (adaptive ? startLoudness(() => untouched) : undefined), [adaptive, untouched])
+  // Fade out under way: a normalisation gain still settling holds. Synchronous with the position, so the playing frame hears it before an
   // overlap hands the live link to the next song's embed.
   useEffect(() => usePlayer.subscribe((s) => setEnding(overlapDue(s.positionMs, s.durationMs, songFade(s)))), [])
   useEffect(() => {
     // Bypassed edits keep processing attached: A / B switches at once. Levels alone (moving cover, early ends) only listen.
-    const process = adaptiveSound || levelling !== 'off' || !neutral({ ...effects, on: true })
-    sendLive({ on: process || coverPulse || viz || meter, levels: process || coverPulse || meter, ends: earlyEnds || skipSilence, listen: !process, adaptive: adaptiveSound, targetLufs: adaptiveLevel, viz, fine, wave, youtube: liveYoutube && offered('youtubeSound'), effects })
-  }, [levelling, adaptiveSound, adaptiveLevel, coverPulse, earlyEnds, skipSilence, liveYoutube, effects, viz, meter, fine, wave])
+    const process = adaptive || !untouched
+    sendLive({ on: process || coverPulse || viz || meter, levels: process || coverPulse || meter, ends: earlyEnds || skipSilence, listen: !process, adaptive, targetLufs, viz, fine, wave, youtube: liveYoutube && offered('youtubeSound'), effects })
+  }, [adaptive, targetLufs, untouched, coverPulse, earlyEnds, skipSilence, liveYoutube, effects, viz, meter, fine, wave])
 }

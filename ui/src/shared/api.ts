@@ -102,7 +102,8 @@ export const api = {
   /** Real covers for Apple tracks (1 batched lookup). Returns tracks updated. */
   backfillArt: (country: string) => invoke<number>('backfill_art', { country }),
   /** Apple 30 s preview into the local engine. Returns the Apple Music page. */
-  playPreview: (id: string, country: string) => invoke<string>('play_preview', { id, country }),
+  /** loudness: the preview measured first, for Volume normalisation. */
+  playPreview: (id: string, country: string, loudness: boolean) => invoke<string>('play_preview', { id, country, loudness }),
   /** With a password: a link sealed with it, and no QR code. */
   sharePlaylist: (id: number, password?: string) => invoke<ShareCode>('share_playlist', { id, password: password ?? null }),
   /** A one-song share for the share card: its link and the QR modules drawn in the card's corner. */
@@ -276,8 +277,13 @@ export const api = {
   playerStatus: () => invoke<PlayerStatus>('player_status'),
   /** Live processing of local files (crates/dsp): applies from the next block, nothing restarts. */
   sponsorSegments: (video: string) => invoke<SponsorSegment[]>('sponsor_segments', { video }),
-  /** Local files about to play: their silences (`silence`) and levelling gains (`level`) go to the engine. */
-  localPrepare: (paths: string[], silence: boolean, level: boolean) => invoke<void>('local_prepare', { paths, silence, level }),
+  /** Local and server songs about to play: their silences (`silence`) and how loud they are (`loudness`) go to the engine.
+   *  `albums`: the files of each album they play in order. `albumGain`: a file's album gain even outside of one. */
+  localPrepare: (paths: string[], silence: boolean, loudness: boolean, albums: string[][], albumGain: boolean) => invoke<void>('local_prepare', { paths, silence, loudness, albums, albumGain }),
+  /** A server song heard through: how loud it was (LUFS, true peak), for its next plays. */
+  keepLoudness: (path: string, lufs: number, peak: number) => invoke<void>('keep_loudness', { path, lufs, peak }),
+  /** Volume normalisation: up to `limit` library files never measured are, quietly. Returns how many were (0: none left, or not now). */
+  loudnessScan: (limit: number) => invoke<number>('loudness_scan', { limit }),
   /** A local file's shape for the seek bar (0 to 255 along the song), measured once and kept; null when unreadable. */
   localWaveform: (path: string) => invoke<number[] | null>('local_waveform', { path }),
   playerLive: (settings: LiveSettings) => invoke<void>('player_live', { settings }),

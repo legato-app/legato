@@ -12,7 +12,7 @@ use music_core::library::LibraryPlaylist;
 use music_core::model::{PlaylistRead, Source};
 use music_core::server::{self, Account, Exposure, Kind};
 use music_player::http::{Fetch as PlayerFetch, PREFIX, Remote, Reply};
-use music_player::{Command, Gain};
+use music_player::SongLoudness;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{self, Read};
@@ -617,37 +617,40 @@ pub async fn server_playlist_rename(state: State<'_, AppState>, id: i64, name: S
     Ok(())
 }
 
-/// Songs' levelling gains as their servers gave them, by library id (None: it has none). Asked once per run of the app.
-static GAINS: Mutex<Option<HashMap<String, Option<Gain>>>> = Mutex::new(None);
+/// How loud songs are as their servers say, by library id (None: it doesn't say). Asked once per run of the app.
+static LOUDNESS: Mutex<Option<HashMap<String, Option<SongLoudness>>>> = Mutex::new(None);
 
-/// Volume levelling for server songs about to play (`paths`: the engine's): the gain their server gives (from the
-/// files' tags or its own measure), told to the engine. A server that gives none, or doesn't answer: the song plays
-/// as it is.
-pub async fn gains(state: &AppState, paths: Vec<PathBuf>) {
-    let known = |id: &str| GAINS.lock().unwrap_or_else(PoisonError::into_inner).get_or_insert_default().get(id).copied();
-    let mut list = Vec::new();
-    for path in paths {
-        let Some(id) = path.to_str().and_then(|p| p.strip_prefix(PREFIX)).map(str::to_string) else { continue };
-        let gain = match known(&id) {
-            Some(g) => g,
-            None => {
-                let Ok((a, item)) = item(&id) else { continue };
-                let Ok(rg) = Conn::from_account(&a).replay_gain(&item).await else { continue };
-                let g = rg.map(|rg| Gain::tagged(rg.track_db, rg.track_peak, rg.album));
-                let mut all = GAINS.lock().unwrap_or_else(PoisonError::into_inner);
-                let all = all.get_or_insert_default();
-                if all.len() > 2000 {
-                    all.clear();
-                }
-                all.insert(id, g);
-                g
-            }
-        };
-        list.extend(gain.map(|g| (path, g)));
+/// The library id in the engine's path of a server song.
+fn id_in(path: &std::path::Path) -> Option<&str> {
+    path.to_str()?.strip_prefix(PREFIX)
+}
+
+fn asked(id: &str) -> Option<Option<SongLoudness>> {
+    LOUDNESS.lock().unwrap_or_else(PoisonError::into_inner).as_ref()?.get(id).copied()
+}
+
+/// What its server said of a song's loudness, if it was asked.
+pub fn known_loudness(path: &std::path::Path) -> Option<SongLoudness> {
+    asked(id_in(path)?)?
+}
+
+/// Volume normalisation for server songs about to play (`paths`: the engine's): asks their servers how loud they are (the
+/// files' tags or the server's own measure). True: something new is known.
+pub async fn ask_loudness(paths: &[PathBuf]) -> bool {
+    let mut news = false;
+    for id in paths.iter().filter_map(|path| id_in(path)).filter(|id| asked(id).is_none()) {
+        let Ok((a, item)) = item(id) else { continue };
+        let Ok(rg) = Conn::from_account(&a).replay_gain(&item).await else { continue };
+        let loudness = rg.map(|rg| SongLoudness::tagged(rg.track_db, rg.track_peak, rg.album));
+        news |= loudness.is_some();
+        let mut all = LOUDNESS.lock().unwrap_or_else(PoisonError::into_inner);
+        let all = all.get_or_insert_default();
+        if all.len() > 2000 {
+            all.clear();
+        }
+        all.insert(id.to_string(), loudness);
     }
-    if !list.is_empty() {
-        state.player.send(Command::Gains { list });
-    }
+    news
 }
 
 /// The engine's way to server songs: the request built here with fresh auth, run on the app's async runtime, the

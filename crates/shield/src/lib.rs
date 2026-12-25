@@ -32,7 +32,7 @@ pub const SPOTIFY_SCRIPT: &str = include_str!("spotify.js");
 pub const APPLE_SCRIPT: &str = include_str!("apple.js");
 /// Presses Exportify's own buttons, in its window only.
 pub const EXPORTIFY_SCRIPT: &str = include_str!("exportify.js");
-/// Live processing of YouTube's sound (Adaptive Sound, cover animation, Live Editor). Embed and watch page; idle until
+/// Live processing of YouTube's sound (Volume normalisation, cover animation, Live Editor). Embed and watch page; idle until
 /// the app asks.
 pub const LIVE_SCRIPT: &str = include_str!("live.js");
 const MAX_AGE: Duration = Duration::from_secs(4 * 24 * 3600);
