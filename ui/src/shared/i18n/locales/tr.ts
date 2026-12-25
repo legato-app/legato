@@ -2824,6 +2824,7 @@ const tr: Record<string, string> = {
   'Share this song with its audio?': 'Bu şarkı sesiyle birlikte paylaşılsın mı?',
   'The file carries the song itself. Share only music that is yours or that you may share: that’s your responsibility.': 'Dosya şarkının kendisini taşır. Yalnızca size ait olan ya da paylaşma hakkınız olan müziği paylaşın: bu sizin sorumluluğunuzdadır.',
   'Legato remix': 'Legato remiksi',
+  'Legato theme': 'Legato teması',
   'Share this mix as a file…': 'Bu miksi dosya olarak paylaş…',
   'Forget this station': 'Bu istasyonu unut',
   'Keep this station': 'Bu istasyonu sakla',

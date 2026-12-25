@@ -2936,6 +2936,7 @@ const ar: Record<string, string> = {
   'Share this song with its audio?': 'مشاركة هذه الأغنية مع صوتها؟',
   'The file carries the song itself. Share only music that is yours or that you may share: that’s your responsibility.': 'يحمل الملف الأغنية نفسها. شارك فقط موسيقى تملكها أو يحق لك مشاركتها: هذه مسؤوليتك.',
   'Legato remix': 'ريمكس Legato',
+  'Legato theme': 'سمة Legato',
   'Share this mix as a file…': 'مشاركة هذا المزيج كملف…',
   'Forget this station': 'نسيان هذه المحطة',
   'Keep this station': 'الاحتفاظ بهذه المحطة',

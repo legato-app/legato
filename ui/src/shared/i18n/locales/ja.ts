@@ -2824,6 +2824,7 @@ const ja: Record<string, string> = {
   'Share this song with its audio?': 'この曲を音声ごと共有しますか？',
   'The file carries the song itself. Share only music that is yours or that you may share: that’s your responsibility.': 'ファイルには曲そのものが含まれます。自分の音楽か、共有してよい音楽だけを共有してください。その責任はあなたにあります。',
   'Legato remix': 'Legato リミックス',
+  'Legato theme': 'Legatoのテーマ',
   'Share this mix as a file…': 'このミックスをファイルとして共有…',
   'Forget this station': 'この局を削除',
   'Keep this station': 'この局を保存',

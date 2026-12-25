@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { pickerFilters } from './files'
+import type { OpenDialogOptions } from '@tauri-apps/plugin-dialog'
+import { pickerFilters, titled } from './files'
 
 const PICTURES = [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }]
 const LISTS = [{ name: 'Song lists', extensions: ['txt', 'csv', 'tsv', 'm3u', 'm3u8', 'xspf'] }]
+
+it('names a Linux dialog after what it takes, when it has no title', () => {
+  expect(titled<OpenDialogOptions>({ filters: LISTS }, true).title).toBe('Song lists')
+  expect(titled({ filters: LISTS, title: 'Your lists' }, true).title).toBe('Your lists')
+  expect(titled({ filters: LISTS }, false)).toEqual({ filters: LISTS })
+})
 
 describe('pickerFilters', () => {
   it('leaves a desktop dialog as it is', () => {

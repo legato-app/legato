@@ -17,7 +17,7 @@ const fail = (error: unknown) => void notifyError(error)
 export async function importPreset() {
   const { settings, update } = useSettings.getState()
   if (settings.visualizerPresets.length >= MAX_SAVED_PRESETS) return fail(tr('{n} presets at most: remove one first.', { n: MAX_SAVED_PRESETS }))
-  const file = await pickFile({ filters: [{ name: 'Visualizer preset', extensions: ['milk', 'json'] }] }).catch(fail)
+  const file = await pickFile({ filters: [{ name: tr('Visualizer preset'), extensions: ['milk', 'json'] }] }).catch(fail)
   if (!file) return
   try {
     const data = presetFromFile(await api.readPreset(file), file)
@@ -37,7 +37,7 @@ export async function exportPreset() {
   const data = presetOf(id, saved)
   const name = saved.some((p) => p.id === id) ? data.name : tr(data.name)
   try {
-    await saveFile({ defaultPath: `${name.replace(/[\\/:*?"<>|]/g, ' ').trim() || 'preset'}.json`, filters: [{ name: 'Visualizer preset', extensions: ['json'] }] }, (path) => api.writePreset(path, presetJson({ ...data, name })))
+    await saveFile({ defaultPath: `${name.replace(/[\\/:*?"<>|]/g, ' ').trim() || 'preset'}.json`, filters: [{ name: tr('Visualizer preset'), extensions: ['json'] }] }, (path) => api.writePreset(path, presetJson({ ...data, name })))
   } catch (e) {
     fail(e)
   }

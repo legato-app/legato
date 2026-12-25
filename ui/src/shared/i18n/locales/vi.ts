@@ -2824,6 +2824,7 @@ const vi: Record<string, string> = {
   'Share this song with its audio?': 'Chia sẻ bài hát này kèm âm thanh?',
   'The file carries the song itself. Share only music that is yours or that you may share: that’s your responsibility.': 'Tệp chứa chính bài hát. Chỉ chia sẻ nhạc của bạn hoặc nhạc bạn được phép chia sẻ: đó là trách nhiệm của bạn.',
   'Legato remix': 'Bản phối Legato',
+  'Legato theme': 'Chủ đề Legato',
   'Share this mix as a file…': 'Chia sẻ bản mix này dưới dạng tệp…',
   'Forget this station': 'Quên đài này',
   'Keep this station': 'Giữ đài này',

@@ -2824,6 +2824,7 @@ const zh: Record<string, string> = {
   'Share this song with its audio?': '要连同音频一起分享这首歌吗？',
   'The file carries the song itself. Share only music that is yours or that you may share: that’s your responsibility.': '文件包含歌曲本身。只分享属于你或你有权分享的音乐：这是你的责任。',
   'Legato remix': 'Legato 混音',
+  'Legato theme': 'Legato 主题',
   'Share this mix as a file…': '将此混音分享为文件…',
   'Forget this station': '忘记此电台',
   'Keep this station': '保留此电台',

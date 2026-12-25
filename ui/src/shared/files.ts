@@ -1,6 +1,6 @@
 import { open, save, type DialogFilter, type OpenDialogOptions, type SaveDialogOptions } from '@tauri-apps/plugin-dialog'
 import { api } from './api'
-import { phoneApp } from './platform'
+import { linuxApp, phoneApp } from './platform'
 
 /**
  * Files through the system's own dialogs (src-tauri/src/picked.rs). Android's picker gives content:// addresses that no
@@ -26,9 +26,12 @@ export function pickerFilters(filters: DialogFilter[] | undefined, phone: boolea
   return [{ name: first.name, extensions: [media && first.extensions[0] ? first.extensions[0] : 'application/octet-stream'] }]
 }
 
+/** GTK calls a dialog without a title "Open File", in English; Windows and macOS name theirs in the user's language. */
+export const titled = <T extends OpenDialogOptions | SaveDialogOptions>(options: T, linux = linuxApp): T => (linux ? { ...options, title: options.title ?? options.filters?.[0]?.name } : options)
+
 /** A file the user picked, as a path the commands open; null when cancelled. */
 export async function pickFile(options: Omit<OpenDialogOptions, 'multiple' | 'directory'>): Promise<string | null> {
-  const picked = await open({ ...options, filters: pickerFilters(options.filters, phoneApp, false) })
+  const picked = await open({ ...titled(options), filters: pickerFilters(options.filters, phoneApp, false) })
   if (typeof picked !== 'string') return null
   return isAddress(picked) ? api.pickedIn(picked) : picked
 }
@@ -38,7 +41,7 @@ export async function pickFile(options: Omit<OpenDialogOptions, 'multiple' | 'di
  * may answer the path it really wrote. The file's name there; null when cancelled.
  */
 export async function saveFile(options: SaveDialogOptions, write: (path: string) => Promise<string | void>): Promise<string | null> {
-  const target = await save({ ...options, filters: pickerFilters(options.filters, phoneApp, true) })
+  const target = await save({ ...titled(options), filters: pickerFilters(options.filters, phoneApp, true) })
   if (!target) return null
   if (!isAddress(target)) return baseName((await write(target)) || target)
   const temp = await api.pickedTemp(baseName(options.defaultPath ?? 'file'))

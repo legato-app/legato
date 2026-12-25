@@ -2824,6 +2824,7 @@ const pt: Record<string, string> = {
   'Share this song with its audio?': 'Partilhar esta música com o áudio?',
   'The file carries the song itself. Share only music that is yours or that you may share: that’s your responsibility.': 'O ficheiro leva a própria música. Partilhe só música sua ou que possa partilhar: a responsabilidade é sua.',
   'Legato remix': 'Remix do Legato',
+  'Legato theme': 'Tema do Legato',
   'Share this mix as a file…': 'Partilhar este mix como ficheiro…',
   'Forget this station': 'Esquecer esta estação',
   'Keep this station': 'Guardar esta estação',

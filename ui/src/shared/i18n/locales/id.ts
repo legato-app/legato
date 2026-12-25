@@ -2824,6 +2824,7 @@ const id: Record<string, string> = {
   'Share this song with its audio?': 'Bagikan lagu ini beserta audionya?',
   'The file carries the song itself. Share only music that is yours or that you may share: that’s your responsibility.': 'File ini memuat lagunya sendiri. Bagikan hanya musik milik Anda atau yang boleh Anda bagikan: itu tanggung jawab Anda.',
   'Legato remix': 'Remix Legato',
+  'Legato theme': 'Tema Legato',
   'Share this mix as a file…': 'Bagikan mix ini sebagai berkas…',
   'Forget this station': 'Lupakan stasiun ini',
   'Keep this station': 'Simpan stasiun ini',

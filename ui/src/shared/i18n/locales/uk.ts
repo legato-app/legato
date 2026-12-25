@@ -2880,6 +2880,7 @@ const uk: Record<string, string> = {
   'Share this song with its audio?': 'Поділитися цією піснею разом зі звуком?',
   'The file carries the song itself. Share only music that is yours or that you may share: that’s your responsibility.': 'Файл містить саму пісню. Діліться лише своєю музикою або тією, якою вам можна ділитися: це ваша відповідальність.',
   'Legato remix': 'Ремікс Legato',
+  'Legato theme': 'Тема Legato',
   'Share this mix as a file…': 'Поділитися цим міксом як файлом…',
   'Forget this station': 'Забути цю станцію',
   'Keep this station': 'Зберегти цю станцію',

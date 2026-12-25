@@ -2824,6 +2824,7 @@ const hi: Record<string, string> = {
   'Share this song with its audio?': 'इस गाने को उसकी ऑडियो के साथ साझा करें?',
   'The file carries the song itself. Share only music that is yours or that you may share: that’s your responsibility.': 'फ़ाइल में गाना ख़ुद होता है। केवल वही संगीत साझा करें जो आपका है या जिसे साझा करने का आपको अधिकार है: यह आपकी ज़िम्मेदारी है।',
   'Legato remix': 'Legato रीमिक्स',
+  'Legato theme': 'Legato थीम',
   'Share this mix as a file…': 'इस मिक्स को फ़ाइल के रूप में साझा करें…',
   'Forget this station': 'इस स्टेशन को भूलें',
   'Keep this station': 'इस स्टेशन को रखें',

@@ -2824,6 +2824,7 @@ const ko: Record<string, string> = {
   'Share this song with its audio?': '이 곡을 오디오와 함께 공유할까요?',
   'The file carries the song itself. Share only music that is yours or that you may share: that’s your responsibility.': '파일에 곡 자체가 들어 있습니다. 본인의 음악이나 공유해도 되는 음악만 공유하세요. 그 책임은 본인에게 있습니다.',
   'Legato remix': 'Legato 리믹스',
+  'Legato theme': 'Legato 테마',
   'Share this mix as a file…': '이 믹스를 파일로 공유…',
   'Forget this station': '이 방송국 잊기',
   'Keep this station': '이 방송국 보관',

@@ -2824,6 +2824,7 @@ const sv: Record<string, string> = {
   'Share this song with its audio?': 'Dela den här låten med ljudet?',
   'The file carries the song itself. Share only music that is yours or that you may share: that’s your responsibility.': 'Filen innehåller själva låten. Dela bara musik som är din eller som du får dela: det är ditt ansvar.',
   'Legato remix': 'Legato-remix',
+  'Legato theme': 'Legato-tema',
   'Share this mix as a file…': 'Dela den här mixen som fil …',
   'Forget this station': 'Glöm den här stationen',
   'Keep this station': 'Behåll den här stationen',
