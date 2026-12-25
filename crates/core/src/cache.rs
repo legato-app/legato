@@ -288,6 +288,11 @@ impl<V> Ttl<V> {
         value
     }
 
+    /// `put`, only when `value` says something: nothing found, or a shape nobody knows, is asked again next time.
+    pub fn put_unless(&self, empty: bool, key: &str, value: V) -> Arc<V> {
+        if empty { Arc::new(value) } else { self.put(key, value) }
+    }
+
     pub fn clear(&self) {
         self.inner.lock().unwrap().clear();
     }
@@ -382,6 +387,8 @@ mod tests {
         t.put("b", 2);
         t.put("c", 3);
         assert_eq!((t.get("a"), t.get("c").as_deref()), (None, Some(&3)));
+        assert_eq!((*t.put_unless(true, "d", 0), t.get("d")), (0, None), "nothing found: asked again");
+        assert_eq!((*t.put_unless(false, "d", 4), t.get("d").as_deref()), (4, Some(&4)));
         let gone: Ttl<u8> = Ttl::new(Duration::ZERO, 2);
         gone.put("a", 1);
         assert!(gone.get("a").is_none());

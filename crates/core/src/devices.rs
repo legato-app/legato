@@ -156,7 +156,7 @@ impl Heard {
 pub fn round_now(now: i64, last: i64, changed: Option<i64>, woke: bool, gap: i64) -> bool {
     let since = now.saturating_sub(last);
     // Negative: the clock was set back.
-    since < 0 || since >= ROUND_EVERY || (since >= ROUND_SOON && woke) || (since >= gap && changed.is_some_and(|at| now - at >= SETTLE))
+    !(0..ROUND_EVERY).contains(&since) || (since >= ROUND_SOON && woke) || (since >= gap && changed.is_some_and(|at| now - at >= SETTLE))
 }
 
 /// The wait before a round a change here wakes, once a new change is seen `quiet` ms after the one before: back to

@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, ChartBar, ClockCounterClockwise, Disc, DotsThree, FolderSimple, FolderSimpleDashed, FolderSimplePlus, House, Lightning, MagnifyingGlass, MusicNotes, Plus, PlusCircle, PushPin, Radio, SortAscending } from '@phosphor-icons/react'
+import { ArrowDownLeft, ArrowUpRight, ChartBar, ClockCounterClockwise, Compass, Disc, DotsThree, FolderSimple, FolderSimpleDashed, FolderSimplePlus, House, Lightning, MagnifyingGlass, MusicNotes, Plus, PlusCircle, PushPin, Radio, SortAscending } from '@phosphor-icons/react'
 import { useCodeClasses } from '../../app/themeCodeOutput'
 import { ArrangePart } from '../../app/ArrangePart'
 import { useArrangeDraft } from '../../app/arrangeDraft'
@@ -224,6 +224,7 @@ export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; 
   const navEntry = (item: Settings['hiddenNav'][number], label: string, icon: ReactNode): MenuEntry | false => !navOff.includes(item) && { label, icon, onSelect: () => go({ name: item }) }
   const hiddenNavEntries = (): MenuEntry[] => [
     navEntry('home', tr('Home'), <House size={16} />),
+    navEntry('explore', tr('Explore'), <Compass size={16} />),
     navEntry('mixes', tr('Mixes'), <Disc size={16} />),
     navEntry('radio', tr('Radio'), <Radio size={16} />),
     navEntry('stats', tr('Stats'), <ChartBar size={16} />),
@@ -231,10 +232,11 @@ export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; 
     navEntry('add', tr('Add music'), <PlusCircle size={16} />),
   ]
   const blocks: Record<string, ReactNode> = {
-    // The phone: Home and Mixes are tabs; Stats and Add music side by side.
+    // The phone: Home, Mixes and Radio are tabs; the others two by two.
     nav: (
       <nav className="flex shrink-0 flex-col rounded-lg bg-panel p-2 phone:grid phone:grid-cols-2 phone:gap-1">
         {!phone && !navOff.includes('home') && <NavItem on={is('home')} icon={House} label={tr('Home')} onClick={() => go({ name: 'home' })} onContextMenu={onMenu(() => navMenu({ name: 'home' }))} />}
+        {!navOff.includes('explore') && <NavItem on={is('explore')} icon={Compass} label={tr('Explore')} onClick={() => go({ name: 'explore' })} onContextMenu={onMenu(() => navMenu({ name: 'explore' }))} />}
         {!phone && !navOff.includes('mixes') && <NavItem on={is('mixes') || is('mix')} icon={Disc} label={tr('Mixes')} onClick={() => go({ name: 'mixes' })} onContextMenu={onMenu(() => navMenu({ name: 'mixes' }))} />}
         {!phone && !navOff.includes('radio') && <NavItem on={is('radio')} icon={Radio} label={tr('Radio')} onClick={() => go({ name: 'radio' })} onContextMenu={onMenu(() => navMenu({ name: 'radio' }))} />}
         {!navOff.includes('stats') && <NavItem on={is('stats')} icon={ChartBar} label={tr('Stats')} onClick={() => go({ name: 'stats' })} onContextMenu={onMenu(() => navMenu({ name: 'stats' }))} />}
