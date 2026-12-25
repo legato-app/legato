@@ -79,7 +79,7 @@ impl<R: Read + Seek> Bytes<R> {
 }
 
 fn check<R: Read + Seek>(bytes: &mut Bytes<R>) -> Io<()> {
-    let from = bytes.at;
+    let mut from = bytes.at;
     let mut window: [u8; 4] = bytes.read()?;
     while bytes.at - from <= SEARCHED {
         match &window {
@@ -88,6 +88,13 @@ fn check<R: Read + Seek>(bytes: &mut Bytes<R>) -> Io<()> {
                 return ogg(bytes);
             }
             b"fLaC" => return flac(bytes),
+            [b'I', b'D', b'3', _] => {
+                bytes.go(bytes.at - 1)?;
+                id3(bytes)?;
+                from = bytes.at;
+                window = bytes.read()?;
+                continue;
+            }
             // MP3 or AAC frames: no length there is long.
             [0xff, second, ..] if second & 0xe0 == 0xe0 && second & 0x18 != 0x08 && (second & 6 != 0 || *second == 0xf1) => return Ok(()),
             _ => {}
@@ -358,6 +365,81 @@ fn flac<R: Read + Seek>(bytes: &mut Bytes<R>) -> Io<()> {
     }
 }
 
+/// An ID3v2 tag's bytes. `padded` (its unsynchronisation, before 2.4): each zero that follows a 255 is not one of them.
+struct Tag<'a, R> {
+    bytes: &'a mut Bytes<R>,
+    end: u64,
+    padded: bool,
+    last: u8,
+}
+
+impl<R: Read + Seek> Tag<'_, R> {
+    fn left(&self) -> u64 {
+        self.end.saturating_sub(self.bytes.at)
+    }
+
+    fn byte(&mut self) -> Io<u8> {
+        let [mut byte] = self.bytes.read()?;
+        if self.padded && self.last == 0xff && byte == 0 {
+            [byte] = self.bytes.read()?;
+        }
+        self.last = byte;
+        Ok(byte)
+    }
+
+    fn number<const N: usize>(&mut self, bits_each: u32) -> Io<u32> {
+        let mut value = 0;
+        for _ in 0..N {
+            value = value << bits_each | u32::from(self.byte()?) & ((1 << bits_each) - 1);
+        }
+        Ok(value)
+    }
+
+    fn skip(&mut self, length: u64) -> Io<()> {
+        if self.padded { (0..length).try_for_each(|_| self.byte().map(drop)) } else { self.bytes.go(self.bytes.at + length) }
+    }
+}
+
+/// An ID3v2 tag, from after its "ID3" to its end.
+fn id3<R: Read + Seek>(bytes: &mut Bytes<R>) -> Io<()> {
+    let [version, _, flags, a, b, c, d]: [u8; 7] = bytes.read()?;
+    let end = bytes.at + [a, b, c, d].iter().fold(0, |size, &seven| size << 7 | u64::from(seven & 0x7f));
+    let mut tag = Tag { end: end.min(bytes.size), padded: flags & 0x80 != 0 && version < 4, last: 0, bytes };
+    if flags & 0x40 != 0 {
+        match version {
+            3 => {
+                let length = tag.number::<4>(8)?;
+                let has_checksum = tag.number::<2>(8)? & 0x8000 != 0;
+                tag.skip(if length == 10 && has_checksum { 8 } else { 4 })?;
+            }
+            _ => {
+                tag.skip(5)?;
+                let extra = tag.byte()?;
+                tag.skip([(0x40, 1), (0x20, 6), (0x10, 2)].iter().filter(|(flag, _)| extra & flag != 0).map(|(_, length)| length).sum())?;
+            }
+        }
+    }
+    let name = if version == 2 { 3 } else { 4 };
+    while tag.left() >= if version == 2 { 6 } else { 10 } {
+        for _ in 0..name {
+            if !matches!(tag.byte()?, b'0'..=b'9' | b'A'..=b'Z') {
+                // The empty room after the last one.
+                return bytes.go(end);
+            }
+        }
+        let length = match version {
+            2 => tag.number::<3>(8)?,
+            3 => tag.number::<4>(8)?,
+            _ => tag.number::<4>(7)?,
+        };
+        if version > 2 {
+            tag.skip(2)?;
+        }
+        tag.skip(within(length, tag.left())?)?;
+    }
+    bytes.go(end)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -531,5 +613,36 @@ mod tests {
         refused(&covered([TOO_LONG, 5, 1_000], 1_000));
         refused(&covered([9, TOO_LONG, 1_000], 1_000));
         refused(&covered([9, 5, TOO_LONG], 1_000));
+    }
+
+    /// A tag of this version and flags before the song: the frame's length as it is said, and what it holds.
+    fn tagged([version, flags]: [u8; 2], name: &[u8], length: &[u8], held: &[u8]) -> Vec<u8> {
+        let flags_of_its_own: &[u8] = if version == 2 { &[] } else { &[0, 0] };
+        let frame = [name, length, flags_of_its_own, held, &[0; 64]].concat();
+        let size = [21, 14, 7, 0].map(|shift| (frame.len() >> shift & 0x7f) as u8);
+        [&b"ID3"[..], &[version, 0, flags], &size, &frame, FLAC].concat()
+    }
+
+    #[test]
+    fn an_id3_frame_longer_than_the_song_is_refused() {
+        let text = b"\0Tone";
+        assert!(opened(&tagged([2, 0], b"TT2", &[0, 0, 5], text)).unwrap() > 700);
+        assert!(opened(&tagged([3, 0], b"TIT2", &[0, 0, 0, 5], text)).unwrap() > 700);
+        assert!(opened(&tagged([4, 0], b"TIT2", &[0, 0, 0, 5], text)).unwrap() > 700);
+        refused(&tagged([2, 0], b"TT2", &[0xff, 0, 0], text));
+        refused(&tagged([3, 0], b"TIT2", &TOO_LONG.to_be_bytes(), text));
+        refused(&tagged([4, 0], b"TIT2", &[0x20, 0, 0, 0], text));
+        // A length written with a zero after each 255.
+        assert!(opened(&tagged([3, 0x80], b"TIT2", &[0, 0, 0, 5], b"\0\xff\0one")).unwrap() > 700);
+        refused(&tagged([3, 0x80], b"TIT2", &[0, 0xff, 0, 0xff, 0, 0xff, 0], text));
+    }
+
+    #[test]
+    fn a_30_mb_cover_plays_and_is_jumped_over() {
+        let mut picture = b"\0image/png\0\x03\0".to_vec();
+        picture.resize(30_000_000, 7);
+        let song = tagged([3, 0], b"APIC", &30_000_000u32.to_be_bytes(), &picture);
+        assert!(opened(&song).unwrap() > 700);
+        assert!(cost(&song) < 20_000, "{} bytes read", cost(&song));
     }
 }
