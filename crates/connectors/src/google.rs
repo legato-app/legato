@@ -17,11 +17,19 @@ static KEEP: OnceLock<Box<dyn Fn(i64) + Send + Sync>> = OnceLock::new();
 
 /// At the app's start: the wait the last run was in goes on (its end as `keep` wrote it, 0: none).
 pub fn go_on_waiting(until: i64, keep: impl Fn(i64) + Send + Sync + 'static) {
-    let _ = KEEP.set(Box::new(keep));
     let left = Duration::from_millis(until.saturating_sub(now_ms()).max(0) as u64);
     if !left.is_zero() {
-        GOOGLE.lock().unwrap().go_on(Instant::now(), left);
+        let bounded = {
+            let (mut pace, now) = (GOOGLE.lock().unwrap(), Instant::now());
+            pace.go_on(now, left);
+            pace.wait_left(now)
+        };
+        // Written under a clock set back since: its real end from now on, or every start would wait again.
+        if bounded < left {
+            keep(now_ms() + bounded.as_millis() as i64);
+        }
     }
+    let _ = KEEP.set(Box::new(keep));
 }
 
 fn note_refusal(refusals: &Refusals) {
@@ -127,6 +135,10 @@ mod tests {
     #[test]
     fn a_wait_is_written_down_and_goes_on_at_the_next_start() {
         static WRITTEN: Mutex<Vec<i64>> = Mutex::new(Vec::new());
+        // Saved for next year by a clock since set right: one wait of 15 minutes, not one at each start.
+        go_on_waiting(now_ms() + 365 * 86_400_000, |until| WRITTEN.lock().unwrap().push(until));
+        assert!(WRITTEN.lock().unwrap().drain(..).next().expect("written again").abs_diff(now_ms() + 15 * 60_000) < 5_000);
+        *GOOGLE.lock().unwrap() = Pace::default();
         let until = now_ms() + 60_000;
         go_on_waiting(until, |until| WRITTEN.lock().unwrap().push(until));
         let google = refusals(crate::ytmusic::API);
