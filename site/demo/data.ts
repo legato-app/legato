@@ -60,6 +60,8 @@ export const TRACKS: LibraryTrack[] = ALBUMS.flatMap((a, n) => a.songs.map((titl
   ...(SOURCES[i % SOURCES.length].includes('local') ? { genre: TAGS[n % TAGS.length][0], year: TAGS[n % TAGS.length][1] } : {}),
 }))
 
+const ON_YOUTUBE = TRACKS.filter((t) => t.ids.youtube)
+
 const PLAYLISTS: LibraryPlaylist[] = LISTS.map((name, i) => ({ id: i + 1, source: i % 2 ? 'spotify' : 'youtube', sourceId: `demo-${i + 1}`, name, trackCount: 9 + i, custom: false, newestFirst: false, orderManual: false }))
 const inList = (id: number) => [...TRACKS.slice(id * 11), ...TRACKS].filter((t) => t.id % 3 !== id % 3).slice(0, 8 + id)
 
@@ -327,6 +329,7 @@ const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   ytm_charts: chart,
   ytm_more: morePage,
   ytm_library: () => ({ items: [], next: null }),
+  ytm_history: () => [{ title: 'Today', tracks: ON_YOUTUBE.slice(4, 10) }, { title: 'Yesterday', tracks: ON_YOUTUBE.slice(0, 7) }, { title: 'Last week', tracks: ON_YOUTUBE.slice(8, 20) }],
   ytm_playlist_details: () => ({ name: '', description: '', privacy: 'private', owned: false }),
   shield_status: () => ({ enabled: false, blocked: 0 }),
   edit_draft: () => null,

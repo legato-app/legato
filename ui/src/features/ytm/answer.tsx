@@ -1,5 +1,6 @@
-import { ArrowCounterClockwise, CloudSlash } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, CloudSlash, SignIn } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
+import { useStore } from '../../app/store'
 import { explain } from '../../shared/errors'
 import { tr } from '../../shared/i18n/i18n'
 import { waitFailed } from '../../shared/loadTimes'
@@ -33,6 +34,15 @@ export function NoAnswer({ error, retry }: { error: string; retry: () => void })
       <Button variant="ghost" onClick={retry}>
         <ArrowCounterClockwise size={14} /> {tr('Try again')}
       </Button>
+    </EmptyState>
+  )
+}
+
+/** A page of the account, signed out of it. */
+export function SignInFirst() {
+  return (
+    <EmptyState icon={SignIn} title={tr('Sign in to YouTube Music')}>
+      <Button onClick={() => useStore.getState().go({ name: 'settings', section: 'sources' })}>{tr('Sign in')}</Button>
     </EmptyState>
   )
 }

@@ -40,3 +40,13 @@ const SHELVES: Record<string, string> = {
 
 /** The title of a shelf or a group of moods; by the page it leads to first, as YouTube Music renames them. */
 export const shelfName = ({ title, more }: Pick<Shelf, 'title'> & Partial<Pick<Shelf, 'more'>>) => tr(PAGES[more?.id ?? ''] ?? SHELVES[title.toLowerCase()] ?? title)
+
+const DAYS: Record<string, string> = {
+  today: msg('Today'),
+  yesterday: msg('Yesterday'),
+  'this week': msg('This week'),
+  'last week': msg('Last week'),
+}
+
+/** A day, or a longer while, of the account's history. */
+export const dayName = (title: string) => tr(DAYS[title.toLowerCase()] ?? title)
