@@ -459,10 +459,13 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
           <Cover key={now?.trackId ?? now?.title} className="fade-in" title={now?.title ?? ''} art={track && trackArt(track)} size={phone ? 44 : 56} />
           <RoomFloats />
         </button>
-        <span key={now?.trackId ?? now?.title} className="swap-in flex min-w-0 flex-col items-start gap-1">
-          <button disabled={!now} onClick={() => setFull(true)} title={now ? tr('Open Now Playing') : tr('Nothing playing')} className="max-w-full truncate text-left text-sm font-medium" dir="auto">
-            {now?.title ?? tr('Nothing playing')}
-          </button>
+        <span key={now?.trackId ?? now?.title} className="swap-in flex min-h-[2.75rem] min-w-0 flex-col items-start justify-center gap-1">
+          {/* Nothing played yet: the hint alone, on the song's two lines, so that the bar keeps its height when a song starts. */}
+          {(now || offer) && (
+            <button disabled={!now} onClick={() => setFull(true)} title={now ? tr('Open Now Playing') : tr('Nothing playing')} className="max-w-full truncate text-left text-sm font-medium" dir="auto">
+              {now?.title ?? tr('Nothing playing')}
+            </button>
+          )}
           {now ? (
             // Mockup: artist · where it plays from (setting readout), details in the tooltip. The phone, and a bar too narrow
             // for its text, keep the artist whole: the source's icon alone, then nothing (Now Playing says it).
