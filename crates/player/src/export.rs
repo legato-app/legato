@@ -4,7 +4,7 @@
 
 use crate::live::Live;
 use music_dsp::{Control, Effects};
-use rodio::{Decoder, Source};
+use rodio::Source;
 use std::fs::{self, File};
 use std::io::{BufWriter, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -56,7 +56,7 @@ pub fn export(input: &Path, output: &Path, effects: Effects, cancel: &AtomicBool
     if !wav || same_file(input, output) {
         return Err(ExportError::BadTarget);
     }
-    let decoder = File::open(input).ok().and_then(|f| Decoder::try_from(f).ok()).ok_or(ExportError::Unreadable)?;
+    let decoder = crate::open_file(input).map_err(|_| ExportError::Unreadable)?;
     let total_ms = decoder.total_duration().map(|d| d.as_millis() as u64).filter(|ms| *ms > 0);
     let (channels, rate) = (decoder.channels().get(), decoder.sample_rate().get());
     let control = Arc::new(Control::default());

@@ -3,6 +3,7 @@
 pub mod export;
 pub mod http;
 pub mod key;
+mod lengths;
 pub mod level;
 mod live;
 #[cfg(feature = "detector")]
@@ -557,7 +558,7 @@ impl Engine {
                     Err(TryRecvError::Disconnected) => Err(anyhow::anyhow!("Your music server failed")),
                     Ok(opened) => opened,
                 },
-                (None, Some((label, bytes))) if *label == path => contained(|| Ok(Opened { source: Box::new(Decoder::try_from(Cursor::new(bytes.clone()))?), failed: Failed::default(), stream: None })),
+                (None, Some((label, bytes))) if *label == path => contained(|| Ok(Opened { source: Box::new(open_bytes(bytes.clone())?), failed: Failed::default(), stream: None })),
                 _ if http::is_remote(&path) => {
                     // Too many still waiting for a server: a later round, once one has given up or no skip came.
                     if Arc::strong_count(&self.openings) <= OPENINGS || self.asked.is_some_and(|at| at.elapsed() >= OPENING_WAIT) {
@@ -565,7 +566,7 @@ impl Engine {
                     }
                     return;
                 }
-                _ => contained(|| Ok(Opened { source: Box::new(Decoder::try_from(File::open(&path)?)?), failed: Failed::default(), stream: None })),
+                _ => contained(|| Ok(Opened { source: Box::new(open_file(&path)?), failed: Failed::default(), stream: None })),
             };
             self.opening = None;
             match opened {
@@ -777,9 +778,19 @@ pub(crate) fn measure_whole<T, R: Read + Seek>(mut src: Decoder<R>, read: impl F
     whole(&mut src, most_samples(channels, rate), |samples| read(samples, channels, rate))
 }
 
+/// A local file's decoder.
+pub(crate) fn open_file(path: &Path) -> Result<Decoder<std::io::BufReader<File>>> {
+    Ok(Decoder::try_from(lengths::checked(File::open(path)?)?)?)
+}
+
+/// The decoder of a song held in memory.
+pub(crate) fn open_bytes(bytes: Arc<[u8]>) -> Result<Decoder<Cursor<Arc<[u8]>>>> {
+    Ok(Decoder::try_from(lengths::checked(Cursor::new(bytes))?)?)
+}
+
 /// A local file decoded from its start, with its channel count and sample rate: what the scans of its first part read.
 pub(crate) fn decode_file(path: &std::path::Path) -> Result<(Decoder<std::io::BufReader<File>>, usize, u32)> {
-    let src = Decoder::try_from(File::open(path)?)?;
+    let src = open_file(path)?;
     let (channels, rate) = format_of(&src)?;
     Ok((src, channels, rate))
 }

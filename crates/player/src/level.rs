@@ -6,11 +6,9 @@ use crate::shape::{self, Shape};
 use crate::silence::{self, Trim};
 use anyhow::Result;
 use music_dsp::loudness::Integrated;
-use rodio::Decoder;
 pub use music_dsp::Known;
 pub use music_dsp::loudness::Loudness;
 use std::collections::HashMap;
-use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -60,7 +58,7 @@ pub fn to_play(paths: &[PathBuf], albums: &[Vec<PathBuf>], album_gain: bool, fou
 /// How loud a preview held in memory is.
 pub fn loudness_of(bytes: Arc<[u8]>) -> Result<Loudness> {
     crate::contained(|| {
-        crate::measure_whole(Decoder::try_from(Cursor::new(bytes))?, |samples, channels, rate| {
+        crate::measure_whole(crate::open_bytes(bytes)?, |samples, channels, rate| {
             let mut meter = Integrated::new(rate, channels);
             samples.for_each(|x| meter.push(x));
             meter.result()
