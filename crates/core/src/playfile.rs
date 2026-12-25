@@ -102,8 +102,8 @@ fn m3u(text: &str) -> Option<Vec<Entry>> {
     Some(out)
 }
 
-/// "&amp;" → "&", numeric references too.
-pub(crate) fn unescape(s: &str) -> String {
+/// "&amp;" → "&", numeric references too. Once, left to right: `&amp;lt;` reads `&lt;`.
+pub fn unescape(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut rest = s;
     while let Some(at) = rest.find('&') {
@@ -116,7 +116,7 @@ pub(crate) fn unescape(s: &str) -> String {
             "gt" => Some('>'),
             "quot" => Some('"'),
             "apos" => Some('\''),
-            n => n.strip_prefix("#x").map_or_else(|| n.strip_prefix('#').and_then(|d| d.parse().ok()), |h| u32::from_str_radix(h, 16).ok()).and_then(char::from_u32),
+            n => n.strip_prefix("#x").or_else(|| n.strip_prefix("#X")).map_or_else(|| n.strip_prefix('#').and_then(|d| d.parse().ok()), |h| u32::from_str_radix(h, 16).ok()).and_then(char::from_u32),
         });
         match (named, end) {
             (Some(c), Some(e)) => {
@@ -403,6 +403,12 @@ mod tests {
         assert_eq!(got[0], Entry { artist: "Daft Punk".into(), title: "One More Time".into(), secs: Some(320), location: Some("C:\\Music\\one.mp3".into()) });
         assert_eq!((got[1].artist.as_str(), got[1].title.as_str(), got[1].secs), ("", "Just A Title", None));
         assert_eq!((got[2].title.as_str(), got[2].location.as_deref()), ("", Some("relative/two.flac")));
+    }
+
+    #[test]
+    fn entities_are_decoded_once() {
+        assert_eq!(unescape("Don&#39;t &amp; won&apos;t &quot;go&quot; &lt;3 &#x41;&#X42;&#67;"), "Don't & won't \"go\" <3 ABC");
+        assert_eq!(unescape("&amp;lt; &unknown; &#99999999; a & b &"), "&lt; &unknown; &#99999999; a & b &");
     }
 
     #[test]
