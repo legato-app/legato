@@ -6,7 +6,6 @@ import { AddonsView, AddView, AlbumsView, AlbumView, ArtistsView, ArtistView, Bl
 // Up next running out: similar songs (registers itself with the player).
 import '../features/player/autoplay'
 import { appMenu, navMenu } from '../features/menusLater'
-import { startUpdates } from '../features/update/updates'
 import { startDeferred } from './deferred'
 import { PageBoundary } from './PageBoundary'
 import { LoadingMark } from '../shared/ui/LoadingMark'
@@ -46,7 +45,6 @@ import { region } from '../shared/format'
 import { ContextMenuHost, onMenu, openMenu, type MenuEntry } from '../shared/ui/ContextMenu'
 import { CastHost, CreditsHost, DuplicatesHost, EditInfoHost } from '../features/library/dialogs'
 import { shouldWelcome } from '../features/welcome/firstRun'
-import { openLink } from '../features/share/openLink'
 import { Logo } from '../shared/ui/Logo'
 import { searchShift } from './searchShift'
 import { useSettings } from './settings'
@@ -60,6 +58,7 @@ import { restoreScreen, startClosingPlayerOnNavigate, startScreenSaving } from '
 import { comeback } from './comeback'
 import { startShortcuts } from './shortcuts'
 import { useStore, type View } from './store'
+import { notifyError } from './notifyError'
 import { pushNotice } from './pushNotice'
 import { Toasts } from './Toasts'
 import { PhoneTabs } from './PhoneTabs'
@@ -333,7 +332,6 @@ export function App() {
   useEffect(() => installLocalNetworkNotice(), [])
   useEffect(() => watchMinimize(), [])
   useEffect(() => startShortcuts(), [])
-  useEffect(() => startUpdates(), [])
   // Watched local folders changed: the library shows it.
   useEffect(() => {
     const off = api.onLocalChanged(() => void useStore.getState().refreshChanged())
@@ -362,7 +360,8 @@ export function App() {
     const onPaste = (e: ClipboardEvent) => {
       // Target may be document itself (nothing focused): not an Element.
       if (e.target instanceof Element && e.target.closest('input, textarea, [contenteditable]')) return
-      openLink(e.clipboardData?.getData('text').trim() ?? '')
+      const text = e.clipboardData?.getData('text').trim()
+      if (text) void import('../features/share/openLink').then((m) => m.openLink(text)).catch(notifyError)
     }
     document.addEventListener('paste', onPaste)
     return () => document.removeEventListener('paste', onPaste)

@@ -20,7 +20,7 @@ describe('the taste store', () => {
   })
 
   it('loads again every 20 listens, not before', async () => {
-    const { startTaste, RELOAD_EVERY } = await import('./taste')
+    const { startTaste, RELOAD_EVERY } = await import('./tasteLoad')
     const { startListen, endListen } = await import('./listens')
     const ask = vi.fn(async () => [signal(1)])
     const stop = startTaste(ask)
@@ -83,7 +83,8 @@ describe('explore picks heard or skipped (slice 6)', () => {
   beforeEach(() => vi.resetModules())
 
   it('an explore pick heard to the end is a hit, one skipped early a miss; other picks count nothing', async () => {
-    const { startTaste, tasteFor } = await import('./taste')
+    const { tasteFor } = await import('./taste')
+    const { startTaste } = await import('./tasteLoad')
     const { startListen, endListen, progress } = await import('./listens')
     const { usePickWhy } = await import('./pickWhyStore')
     usePickWhy.setState({ 1: { kind: 'new' }, 2: { kind: 'new' }, 3: { kind: 'style' } })
