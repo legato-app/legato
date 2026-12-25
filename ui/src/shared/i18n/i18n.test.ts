@@ -134,7 +134,8 @@ describe('i18n', () => {
     expect(await counts('ru', [0, 1, 2, 5, 11, 21, 22, 101])).toEqual(['0 песен', '1 песня', '2 песни', '5 песен', '11 песен', '21 песня', '22 песни', '101 песня'])
     expect(await counts('uk', [1, 3, 11, 21])).toEqual(['1 пісня', '3 пісні', '11 пісень', '21 пісня'])
     expect(await counts('pl', [1, 2, 5, 21, 22])).toEqual(['1 utwór', '2 utwory', '5 utworów', '21 utworów', '22 utwory'])
-    const digits = (n: number) => n.toLocaleString('ar')
+    // The mark keeps the number beside its word after a Latin name.
+    const digits = (n: number) => `\u200f${n.toLocaleString('ar')}`
     expect(await counts('ar', [0, 1, 2, 3, 11, 100, 103])).toEqual([`${digits(0)} أغنية`, 'أغنية واحدة', 'أغنيتان', `${digits(3)} أغانٍ`, `${digits(11)} أغنية`, `${digits(100)} أغنية`, `${digits(103)} أغانٍ`])
     // Halves, the only fractions: "4.5 stars".
     await counts('ru', [])

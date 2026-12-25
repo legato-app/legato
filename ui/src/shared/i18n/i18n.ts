@@ -90,13 +90,14 @@ export function tr(text: string, params?: Record<string, string | number>): stri
 /**
  * Count-dependent text, the language's plural rules: trn(n, '{n} song', '{n} songs'). `{n}` is the formatted count.
  * A language with more forms (Russian 2 песни, 5 песен) adds them to its table, named by `Intl.PluralRules`:
- * `'{n} songs_few'`. A form it doesn't have reads as `other`.
+ * `'{n} songs_few'`. A form it doesn't have reads as `other`. Right to left, a number after a Latin name would take its
+ * side, away from its word: the invisible mark (RLM) keeps the two together.
  */
 export function trn(n: number, one: string, other: string, params?: Record<string, string | number>): string {
   const l = lang()
   const form = new Intl.PluralRules(l).select(n)
   const own = `${other}_${form}`
-  return tr(form === 'one' ? one : TABLES[l]?.[own] ? own : other, { n: n.toLocaleString(l), ...params })
+  return tr(form === 'one' ? one : TABLES[l]?.[own] ? own : other, { n: (isRtl(l) ? '\u200f' : '') + n.toLocaleString(l), ...params })
 }
 
 /** Marks text in tables and constants, translated where it's shown (`tr(x)`). */
