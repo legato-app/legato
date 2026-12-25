@@ -8,10 +8,11 @@ import { tr } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
 import { Dialog } from '../../shared/ui/Dialog'
 import { Devices } from './Devices'
-import { syncedText } from './merged'
+import { syncedText, unreadableText } from './merged'
 import { passphrase, strength, type Hint } from './strength'
 import { phoneApp } from '../../shared/platform'
 import { notifyError } from '../../app/notifyError'
+import { explain } from '../../shared/errors'
 import { copyText } from '../../app/copyText'
 import { FIELD } from '../../shared/ui/Field'
 
@@ -90,7 +91,7 @@ function Setup({ folder, onClose, onDone }: { folder: string; onClose: () => voi
     api
       .syncProbe(folder)
       .then(setProbe)
-      .catch((e) => setError(String(e)))
+      .catch((e) => setError(explain(e).text))
   }, [folder])
   const joining = !!probe?.exists
   const needs = joining ? probe.protected : protect
@@ -102,7 +103,7 @@ function Setup({ folder, onClose, onDone }: { folder: string; onClose: () => voi
       done(await api.syncSetup(folder, needs ? password : null))
       onDone()
     } catch (e) {
-      setError(String(e))
+      setError(explain(e).text)
     } finally {
       setBusy(false)
     }
@@ -239,7 +240,12 @@ export function SyncSection() {
                 {s.protected ? <LockSimple size={11} /> : <LockSimpleOpen size={11} />} {s.protected ? tr('Password') : tr('No password')}
               </span>
             </p>
-            {s.error ? <p className="text-xs text-[#F23F43]">{s.error}</p> : note(s.last ? tr('Last checked {when}. Changes go out within a minute.', { when: timeAgo(s.last) }) : tr('First sync…'))}
+            {s.error ? <p className="text-xs text-[#F23F43]">{explain(s.error).text}</p> : note(s.last ? tr('Last checked {when}. Changes go out within a minute.', { when: timeAgo(s.last) }) : tr('First sync…'))}
+            {s.unreadable.map((name) => (
+              <p key={name} className="text-xs text-[#F23F43]">
+                {unreadableText(name)}
+              </p>
+            ))}
             <div className="flex gap-2">
               <Button variant="ghost" disabled={busy} onClick={() => void now()}>
                 <ArrowsClockwise size={14} className={busy ? 'animate-spin' : ''} /> {tr('Sync now')}
@@ -247,6 +253,11 @@ export function SyncSection() {
               {s.error && s.protected && (
                 <Button variant="ghost" onClick={() => setSetup(s.folder)}>
                   {tr('Enter the password')}
+                </Button>
+              )}
+              {s.passwordGone && (
+                <Button variant="ghost" onClick={() => setSetup(s.folder)}>
+                  {tr('Join your other PCs')}
                 </Button>
               )}
               <Button variant="ghost" onClick={() => void api.syncStop().then(refresh)}>

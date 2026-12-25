@@ -620,6 +620,9 @@ impl Library {
         if key == crate::syncmode::TIMES {
             self.versions.setting_written();
         }
+        if matches!(key, "session" | "sync") {
+            self.versions.unsent_written();
+        }
         // Audiobooks turned on or off, a folder marked: here or merged from another PC.
         if let Some(before) = books_before
             && before != self.book_rule()?
