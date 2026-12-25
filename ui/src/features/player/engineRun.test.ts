@@ -228,6 +228,19 @@ describe('a song clicked while another one of the list plays', () => {
   })
 })
 
+it('the engine pauses by itself, its output stopped: shown paused, Play goes on from there', async () => {
+  await playing([1, 2])
+  engine.position = 40_000
+  p().onLocal({ run: lastRun(), path: pathOf(1), positionMs: 40_000, durationMs: 200_000, paused: true, upcoming: [], error: null, refused: [], ended: false, trimEndMs: null })
+  expect(p()).toMatchObject({ playing: false, positionMs: 40_000, now: { trackId: 1 } })
+  vi.mocked(api.player).mockClear()
+  p().toggle()
+  expect(vi.mocked(api.player).mock.calls.map(([cmd]) => cmd.type)).toContain('toggle')
+  report()
+  expect(p()).toMatchObject({ playing: true, positionMs: 40_000 })
+  expect(engine.plays).toHaveLength(1)
+})
+
 describe('a file that can’t be played', () => {
   const why = 'The format of the data has not been recognized.'
   const said = () => vi.mocked(useStore.getState().notify).mock.calls
