@@ -140,3 +140,25 @@ describe('an import that ends', () => {
     expect(useStore.getState()).toMatchObject({ back: [{ name: 'albums' }, { name: 'search' }], search: { q: 'daft punk' } })
   })
 })
+
+describe('an import the user cancels', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    useStore.setState({ toasts: [] })
+  })
+
+  it('stays canceled when the request still on its way fails after it', async () => {
+    let fail: (why: string) => void = () => {}
+    vi.spyOn(api, 'importLink').mockReturnValue(new Promise((_, failed) => (fail = failed)))
+    vi.spyOn(api, 'importLinkStop').mockResolvedValue()
+    vi.spyOn(api, 'onImportProgress').mockResolvedValue(() => {})
+    vi.spyOn(api, 'libraryChanges').mockRejectedValue('not read here')
+    useStore.setState({ toasts: [], error: undefined })
+    const ended = useStore.getState().importLink('https://www.deezer.com/playlist/1234567', 'deezer')
+    useStore.getState().toasts.at(-1)!.action!.run()
+    fail('error sending request')
+    expect(await ended).toBe('canceled')
+    expect(useStore.getState().toasts.at(-1)).toMatchObject({ text: 'Import canceled' })
+    expect(useStore.getState().error).not.toBe('error sending request')
+  })
+})

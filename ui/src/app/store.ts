@@ -447,28 +447,29 @@ export const useStore = create<State>((set, get) => {
     async importLink(url, from) {
       const waited = samePlace()
       const service = from === 'deezer' ? 'Deezer' : 'Apple Music'
+      let canceled = false
       // Up to 3000 searches: a toast that counts them, with a way out.
-      const cancel = { label: tr('Cancel'), run: () => void api.importLinkStop() }
+      const cancel = { label: tr('Cancel'), run: () => ((canceled = true), void api.importLinkStop()) }
       // A YouTube playlist's songs are there already: nothing to find.
       const shown = get().notify(from === 'youtubeList' ? tr('Importing…') : tr('Importing from {service}… (finding each song on YouTube)', { service }), { sticky: true, action: cancel })
       const off = api.onImportProgress((done, total) => from !== 'youtubeList' && get().notify(tr('Importing from {service}… {done} of {total}', { service, done, total }), { sticky: true, id: shown }))
       let r: Awaited<ReturnType<typeof api.importLink>> | undefined
-      let canceled = false
       let single = false
       const ok = await run(async () => {
         try {
           r = await api.importLink(url)
         } catch (e) {
+          // Canceled, whatever the request still on its way then fails with.
+          if (canceled || String(e) === 'canceled') return void (canceled = true)
           // A short link that leads to one song: that song is added instead.
           if (String(e).startsWith(SINGLE_SONG)) return void (single = true)
-          if (String(e) !== 'canceled') throw e
-          canceled = true
+          throw e
         }
       })
       void off.then((f) => f())
       get().dismissToast(shown)
       if (single) return (await get().addLink(url)) === undefined ? 'lost' : 'came'
-      if (canceled) {
+      if (canceled && !r) {
         get().notify(tr('Import canceled'), { kind: 'info' })
         return 'canceled'
       }
