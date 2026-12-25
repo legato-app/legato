@@ -90,8 +90,8 @@ export const vi: Copy = {
     ],
     connect: [
       ['YouTube Music', 'Đăng nhập bằng Google, trên trang của chính Google. Nhiều tài khoản.'],
-      ['Spotify', 'Thêm nhạc › Kết nối Spotify, hoặc bản xuất dữ liệu của chính Spotify, hoặc dán liên kết playlist công khai.'],
-      ['Apple Music', 'Tìm trong danh mục, đoạn nghe thử 30 giây và liên kết playlist hoặc album công khai, không cần tài khoản. Với playlist của riêng bạn: Thêm nhạc › Kết nối Apple Music.'],
+      ['Spotify', 'Thêm nhạc › Spotify, hoặc bản xuất dữ liệu của chính Spotify, hoặc dán liên kết playlist công khai.'],
+      ['Apple Music', 'Tìm trong danh mục, đoạn nghe thử 30 giây và liên kết playlist hoặc album công khai, không cần tài khoản. Với playlist của riêng bạn: Thêm nhạc › Apple Music.'],
       ['Tệp của bạn', 'Thêm thư mục nhạc, hoặc kéo thư mục và bài hát từ File Explorer thả vào cửa sổ; thay đổi trong đó hiện ra ngay.'],
       ['Máy chủ nhạc của bạn', 'Jellyfin, Plex, hoặc Navidrome, Airsonic, Gonic, Ampache và các máy chủ tương thích Subsonic khác, trong Cài đặt › Tài khoản: địa chỉ máy chủ Subsonic hoặc Jellyfin, tên người dùng và mật khẩu của bạn; Plex với Đăng nhập bằng Plex, trên trang của chính Plex. Bài hát, album và playlist của nó vào thư viện của bạn và phát trong ứng dụng.'],
       ['Deezer', 'Dán liên kết playlist hoặc album công khai: bài hát được đưa vào và phát từ YouTube. Không cần tài khoản.'],

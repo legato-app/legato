@@ -221,9 +221,9 @@ const rowWith = (text) => `(() => {
   return { x, y, free: !!top && el.contains(top) }
 })()`
 
-/** The search box of the Add music page (its page has a section; the top bar has not). */
+/** The field of the Add music page, the only text box there. */
 const ADD_BOX = `(() => {
-  const el = [...document.querySelectorAll('input[aria-label=Search]')].find((e) => e.closest('section'))
+  const el = document.querySelector('main textarea')
   if (!el) return null
   const r = el.getBoundingClientRect()
   return r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null
@@ -699,9 +699,9 @@ async function walk(o, dataDirs) {
 
     await step('links', async () => {
       const waitText = (text) => page.waitText(text, 20000)
-      // A Deezer playlist link typed in Add music's box: two songs read, one of them on YouTube.
+      // A Deezer playlist link typed in Add music's field: two songs read, one of them on YouTube.
       await page.press('Add music')
-      await page.clickAt(ADD_BOX, 'Add music search box')
+      await page.clickAt(ADD_BOX, 'Add music field')
       await app.cdp.send('Input.insertText', { text: DEEZER_LINK })
       await app.cdp.enter()
       await waitText('Importing from Deezer… 0 of 2')

@@ -90,8 +90,8 @@ export const id: Copy = {
     ],
     connect: [
       ['YouTube Music', 'Masuk dengan Google, di halaman Google sendiri. Beberapa akun.'],
-      ['Spotify', 'Tambah musik › Hubungkan Spotify, atau ekspor data Spotify sendiri, atau tempel tautan playlist publik.'],
-      ['Apple Music', 'Pencarian katalog, cuplikan 30 detik, dan tautan playlist atau album publik, tanpa akun. Untuk playlist-mu sendiri: Tambah musik › Hubungkan Apple Music.'],
+      ['Spotify', 'Tambah musik › Spotify, atau ekspor data Spotify sendiri, atau tempel tautan playlist publik.'],
+      ['Apple Music', 'Pencarian katalog, cuplikan 30 detik, dan tautan playlist atau album publik, tanpa akun. Untuk playlist-mu sendiri: Tambah musik › Apple Music.'],
       ['File-mu', 'Tambahkan folder musikmu, atau seret folder dan lagu dari File Explorer ke jendela; perubahan di dalamnya langsung muncul.'],
       ['Server musikmu', 'Jellyfin, Plex, atau Navidrome, Airsonic, Gonic, Ampache, dan server lain yang kompatibel dengan Subsonic, di Pengaturan › Akun: alamat server Subsonic atau Jellyfin, nama pengguna dan kata sandimu; Plex dengan Login dengan Plex, di halaman Plex sendiri. Lagu, album, dan playlist-nya bergabung ke koleksimu dan diputar di aplikasi.'],
       ['Deezer', 'Tempel tautan playlist atau album publik: lagunya masuk dan diputar dari YouTube. Tanpa akun.'],

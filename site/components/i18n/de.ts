@@ -90,8 +90,8 @@ export const de: Copy = {
     ],
     connect: [
       ['YouTube Music', 'Anmeldung mit Google, auf Googles eigener Seite. Mehrere Konten.'],
-      ['Spotify', 'Musik hinzufügen › Spotify verbinden oder Spotifys eigener Datenexport, oder füge Links zu öffentlichen Playlists ein.'],
-      ['Apple Music', 'Katalogsuche, 30-Sekunden-Hörproben und Links zu öffentlichen Playlists oder Alben, ohne Konto. Für deine eigenen Playlists: Musik hinzufügen › Apple Music verbinden.'],
+      ['Spotify', 'Musik hinzufügen › Spotify oder Spotifys eigener Datenexport, oder füge Links zu öffentlichen Playlists ein.'],
+      ['Apple Music', 'Katalogsuche, 30-Sekunden-Hörproben und Links zu öffentlichen Playlists oder Alben, ohne Konto. Für deine eigenen Playlists: Musik hinzufügen › Apple Music.'],
       ['Deine Dateien', 'Füge deine Musikordner hinzu, oder zieh Ordner und Songs aus dem Explorer auf das Fenster; Änderungen darin erscheinen sofort.'],
       ['Dein Musikserver', 'Jellyfin, Plex oder Navidrome, Airsonic, Gonic, Ampache und andere Subsonic-kompatible Server, unter Einstellungen › Konten: die Adresse eines Subsonic- oder Jellyfin-Servers, dein Benutzername und dein Passwort; Plex mit Mit Plex anmelden, auf Plex’ eigener Seite. Seine Songs, Alben und Playlists kommen in deine Bibliothek und laufen in der App.'],
       ['Deezer', 'Füge den Link einer öffentlichen Playlist oder eines Albums ein: Die Songs kommen herein und laufen über YouTube. Ohne Konto.'],
