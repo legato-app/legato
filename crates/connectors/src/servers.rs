@@ -193,7 +193,7 @@ impl Pages {
         self.all.extend(page);
         let all_came = total.map(|total| self.all.len() as u64 >= total);
         // A server (or a proxy) may page less than asked: the total decides when it says one.
-        (got == 0 || all_came.unwrap_or(got < asked)).then(|| !self.changed && all_came.unwrap_or(true))
+        (got == 0 || all_came.unwrap_or(got < asked)).then_some(!self.changed && all_came.unwrap_or(true))
     }
 }
 
