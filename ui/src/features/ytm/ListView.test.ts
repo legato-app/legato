@@ -9,6 +9,7 @@ vi.mock('../../app/settings', async () => {
   const { DEFAULTS } = await import('../../shared/theme/theme')
   return { useSettings: create(() => ({ settings: DEFAULTS, update: () => {}, current: () => DEFAULTS })) }
 })
+vi.mock('../../shared/phone', async (real) => ({ ...(await real<typeof import('../../shared/phone')>()), usePhone: () => false, useLow: () => false }))
 vi.mock('../library/TrackTable', () => ({ TrackTable: () => null }))
 let page: YtmListPage
 vi.mock('./answer', () => ({ NoAnswer: () => null, useAnswer: () => ({ answer: page, retry: () => {} }) }))
