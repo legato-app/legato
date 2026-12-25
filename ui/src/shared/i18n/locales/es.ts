@@ -1867,6 +1867,7 @@ const es: Record<string, string> = {
   '{size} on this PC now. Playlist pictures and theme backgrounds stay': '{size} en este PC ahora. Las imágenes de listas y los fondos de tema se conservan',
   '{n} GB': '{n} GB',
   'covers pictures images artwork cache disk space storage size limit clear delete empty free': 'carátulas portadas imágenes caché disco espacio almacenamiento tamaño límite vaciar borrar liberar',
+  'Some of its songs couldn’t be read.': 'No se pudieron leer algunas de sus canciones.',
   'Couldn’t load this page.': 'No se pudo cargar esta página.',
   'Skip silence': 'Omitir silencios',
   'Songs start on the music and end where it ends, when they open or close with more than a moment of silence. Off by default: some silences are meant (hidden tracks, gapless albums)': 'Las canciones empiezan en la música y terminan donde ella acaba, si abren o cierran con más que un instante de silencio. Desactivado por defecto: algunos silencios son intencionados (pistas ocultas, álbumes sin pausas)',

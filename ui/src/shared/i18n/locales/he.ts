@@ -1809,6 +1809,7 @@ const he: Record<string, string> = {
   '{size} on this PC now. Playlist pictures and theme backgrounds stay': '{size} במחשב הזה עכשיו. תמונות של רשימות השמעה ורקעים של ערכות נושא נשארים',
   '{n} GB': '{n} GB',
   'covers pictures images artwork cache disk space storage size limit clear delete empty free': 'עטיפות תמונות מטמון שטח דיסק גודל אחסון מגבלה ניקוי מחיקה ריקון שחרור',
+  'Some of its songs couldn’t be read.': 'חלק מהשירים שלה לא נקראו.',
   'Couldn’t load this page.': 'לא ניתן לטעון את הדף הזה.',
   'Skip silence': 'דילוג על שקט',
   'Songs start on the music and end where it ends, when they open or close with more than a moment of silence. Off by default: some silences are meant (hidden tracks, gapless albums)': 'שירים מתחילים במוזיקה ומסתיימים איפה שהיא נגמרת, כשהם נפתחים או נסגרים ביותר מרגע של שקט. כבוי כברירת מחדל: חלק מהשקטים מכוונים (רצועות נסתרות, אלבומים ללא הפסקות)',
