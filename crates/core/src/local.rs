@@ -769,6 +769,9 @@ fn rewrite(path: &Path, mut changes: Changes) -> anyhow::Result<()> {
     let _alone = held(&WRITING);
     let unedited = stamp(&std::fs::metadata(path)?);
     let file = recognised(path)?;
+    // MP3 and AAC are only guessed, from two bytes: what bears another format's name is that one, damaged.
+    let guessed = |kind| matches!(kind, FileType::Mpeg | FileType::Aac);
+    anyhow::ensure!(!guessed(file.file_type()) || FileType::from_path(path).is_none_or(guessed), crate::filetags::DAMAGED);
     let shown = fields_of(&file);
     changes.fields.retain(|asked| !shown.contains(asked));
     if changes.fields.is_empty() && changes.cover.is_none() {

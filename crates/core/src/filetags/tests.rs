@@ -450,6 +450,16 @@ fn a_file_that_is_no_mp3_or_has_two_tags_gets_no_tag_put_first() {
     assert_same("two.mp3", &path, &two);
 }
 
+/// Its first letters lost, the reader finds an MP3 in its sound.
+#[test]
+fn a_flac_whose_opening_is_damaged_is_not_taken_for_an_mp3() {
+    let folder = tempfile::tempdir().unwrap();
+    let bytes = [b"xLaC", &mp3(4, OLD)[id3_tag(4, OLD, 200).len()..]].concat();
+    let path = written(folder.path(), "a.flac", &bytes);
+    assert!(write_tags(&path, &TagEdit { title: Some("New".into()), ..Default::default() }).is_err());
+    assert_same("a.flac", &path, &bytes);
+}
+
 /// Boxes in boxes without end would fill the stack; zeros in the middle of a list would hide the places after them.
 #[test]
 fn an_m4a_whose_boxes_lie_does_not_bring_the_app_down() {
