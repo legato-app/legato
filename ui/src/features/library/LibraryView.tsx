@@ -1,8 +1,9 @@
-import { CaretDown, DotsThree, Info, MagnifyingGlass, MicrophoneStage, Play, Plus, ShareNetwork, Shuffle, SlidersHorizontal, SortAscending, VinylRecord } from '@phosphor-icons/react'
+import { CaretDown, DotsThree, Info, MagnifyingGlass, MicrophoneStage, MusicNotes, Play, Plus, ShareNetwork, Shuffle, SlidersHorizontal, SortAscending, VinylRecord } from '@phosphor-icons/react'
 import { ArrangePart } from '../../app/ArrangePart'
 import { artistName } from '../../shared/artistName'
 import { useShallow } from 'zustand/react/shallow'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { EmptyState } from '../../shared/ui/EmptyState'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { usePageParts } from '../../shared/ui/usePageParts'
 import { useSettings } from '../../app/settings'
@@ -10,9 +11,10 @@ import { pageQuery, useStore } from '../../app/store'
 import { api, playlistKey, type LibraryTrack } from '../../shared/api'
 import { formatCount } from '../../shared/format'
 import { Button } from '../../shared/ui/Button'
-import { Led, LedChip, RoundButton, Segmented } from '../../shared/ui/controls'
+import { Led, LedChip, RoundButton, Segmented, TOUCH } from '../../shared/ui/controls'
 import { VirtualGrid } from '../../shared/ui/VirtualGrid'
 import { VirtualList } from '../../shared/ui/VirtualList'
+import { usePhone } from '../../shared/phone'
 import { firstArt, trackArt } from '../../shared/art'
 import { useCoverTint } from '../player/coverTint'
 import { onMenu, openMenu, type MenuEntry } from '../../shared/ui/ContextMenu'
@@ -106,7 +108,7 @@ function AutoDjRound({ tracks }: { tracks: LibraryTrack[] }) {
 function ColumnsButton({ extra }: { extra?: () => MenuEntry[] }) {
   return (
     <RoundButton label={tr('Display options')} kind="plain" size="sm" onClick={(e) => openMenu(e, columnsMenu(extra?.()), { place: 'below' })}>
-      <SlidersHorizontal size={16} />
+      <SlidersHorizontal size={18} className="phone:size-5" />
     </RoundButton>
   )
 }
@@ -125,6 +127,7 @@ export function PlayAll({ tracks }: { tracks: LibraryTrack[] }) {
 
 /** Dropdown like YouTube's: current sort on the button, list opens under it. */
 function SortButton<T extends string>({ groups, value, onPick }: { groups: { id: T; label: string }[][]; value: T; onPick: (v: T) => void }) {
+  const label = tr(groups.flat().find((x) => x.id === value)?.label ?? groups[0][0].label)
   const items: MenuEntry[] = groups.flatMap((g, i) => [i > 0 && '-', ...g.map((s) => ({ label: tr(s.label), checked: value === s.id, onSelect: () => onPick(s.id) }))])
   return (
     <button
@@ -132,10 +135,12 @@ function SortButton<T extends string>({ groups, value, onPick }: { groups: { id:
         const r = e.currentTarget.getBoundingClientRect()
         openMenu({ clientX: r.left, clientY: r.bottom + 6, target: e.currentTarget, preventDefault() {}, stopPropagation() {} } as unknown as MouseEvent, items)
       }}
-      // The phone: the icon alone, a finger's size; the menu says which sort is on.
-      className="flex shrink-0 items-center gap-2 rounded-full border border-line px-3 py-1.5 text-[0.8125rem] font-medium whitespace-nowrap hover:bg-raised phone:size-11 phone:justify-center phone:border-0 phone:p-0"
+      aria-haspopup="menu"
+      title={label}
+      // The phone (a finger's size) and a band without the room: the icon alone; the menu says which sort is on.
+      className="flex h-8 shrink-0 items-center gap-2 rounded-full px-3 text-[0.8125rem] font-medium whitespace-nowrap text-ink-2 hover:bg-raised hover:text-ink phone:size-11 phone:justify-center phone:p-0 @max-4xl/band:w-8 @max-4xl/band:justify-center @max-4xl/band:p-0 phone:@max-4xl/band:w-11"
     >
-      <SortAscending size={15} className="text-ink-3 phone:size-5 phone:text-ink-2" /> <span className="phone:sr-only">{tr(groups.flat().find((x) => x.id === value)?.label ?? groups[0][0].label)}</span> <CaretDown size={12} className="text-ink-3 phone:hidden" />
+      <SortAscending size={18} className="phone:size-5" /> <span className="phone:sr-only @max-4xl/band:sr-only">{label}</span> <CaretDown size={12} className="text-ink-3 phone:hidden @max-4xl/band:hidden" />
     </button>
   )
 }
@@ -182,8 +187,8 @@ function SourceChips({ tracks, value, onChange, keyOf }: { tracks: LibraryTrack[
     ...(stats.sources > 1 && stats.unlinked ? [{ id: 'unlinked' as const, label: msg('Unlinked'), count: count('unlinked', stats.unlinked) }] : []),
   ]
   return (
-    // The phone: one row scrolled sideways, edge to edge (they took three rows).
-    <div role="tablist" aria-label={tr('Filter by source')} className="no-scrollbar flex flex-wrap gap-2 phone:order-2 phone:-mx-4 phone:w-[calc(100%+2rem)] phone:flex-nowrap phone:overflow-x-auto phone:px-4">
+    // One row scrolled sideways, edge to edge (they took three rows), with room for a picked chip's glow.
+    <div role="tablist" aria-label={tr('Filter by source')} className="no-scrollbar -mx-6 -my-2 flex min-w-0 shrink-0 gap-2 overflow-x-auto px-6 py-2 phone:-mx-4 phone:px-4">
       {chips.map((c) => (
         <LedChip key={c.id} on={value === c.id} label={tr(c.label)} count={formatCount(c.count)} onClick={() => onChange(c.id)} />
       ))}
@@ -233,14 +238,14 @@ function FindVersions({ tracks }: { tracks: LibraryTrack[] }) {
     }
   }
   return (
-    <Button variant="ghost" className="ms-auto py-1! font-sans text-xs tracking-normal normal-case" disabled={busy} onClick={run}>
-      <MagnifyingGlass size={13} /> {busy ? tr('Searching…') : tr('Find full versions ({n})', { n: formatCount(Math.min(tracks.length, 150)) })}
+    <Button variant="ghost" className="ms-auto py-1! text-xs!" disabled={busy} onClick={run}>
+      <MagnifyingGlass size={13} className="shrink-0" /> {busy ? tr('Searching…') : tr('Find full versions ({n})', { n: formatCount(Math.min(tracks.length, 150)) })}
     </Button>
   )
 }
 
-/** What plays in full, what only previews, what can't play: a pill in the toolbar, the detail on click. */
-function Playability({ tracks }: { tracks: LibraryTrack[] }) {
+/** What plays in full, what only previews, what can't play: a pill after the facts, the detail on click. */
+function Playability({ tracks, note }: { tracks: LibraryTrack[]; note?: string }) {
   const [open, setOpen] = useState(false)
   // Android's Back closes it first (app/androidBack.ts).
   useEffect(() => (open ? holdLayer(() => setOpen(false)) : undefined), [open])
@@ -253,10 +258,10 @@ function Playability({ tracks }: { tracks: LibraryTrack[] }) {
   if (!tracks.length) return null
   const parts = [trn(full, '{n} song playable in full', '{n} songs playable in full'), preview > 0 && trn(preview, '{n} as 30 s preview', '{n} as 30 s preview'), missing.length > preview && trn(missing.length - preview, '{n} with no playable source', '{n} with no playable source'), waiting.length > 0 && trn(waiting.length, '{n} not searched on YouTube yet', '{n} not searched on YouTube yet')].filter((x): x is string => !!x)
   return (
-    <span className="relative min-w-0">
-      {/* The LED and the i only (the phone since U1, the PC too since U2: a calmer toolbar); the words in its tooltip and
+    <>
+      {/* The LED and the i only (the phone since U1, the PC too since U2: calmer); the words in its tooltip and
           in the box it opens. */}
-      <button aria-expanded={open} title={parts.join(' · ')} onClick={() => setOpen(!open)} className="flex max-w-full items-center gap-2 rounded-full bg-raised px-3 py-1.5 text-xs text-ink-2 hover:text-ink phone:h-11 phone:px-3.5">
+      <button aria-expanded={open} title={parts.join(' · ')} onClick={() => setOpen(!open)} className={`relative flex shrink-0 items-center gap-1.5 rounded-full bg-raised px-2 py-1 text-xs text-ink-2 hover:text-ink ${TOUCH}`}>
         <Led on={missing.length === 0} />
         <span className="sr-only">
           {parts[0]}
@@ -267,17 +272,29 @@ function Playability({ tracks }: { tracks: LibraryTrack[] }) {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute top-[calc(100%+6px)] end-0 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-xl border border-line bg-panel p-3.5 text-xs shadow-[0_12px_32px_var(--shadow)]">
+          <div className="absolute start-0 top-[calc(100%+6px)] z-50 flex w-80 max-w-full flex-col gap-2 rounded-xl border border-line bg-panel p-3.5 text-xs shadow-pop">
             {parts.map((p, i) => (
               <span key={p} className="flex items-center gap-2">
                 <Led on={i === 0} /> {p}
               </span>
             ))}
             <span className="text-ink-2">{tr('Local file first, then the official YouTube player, then the Apple Music preview.')}</span>
+            {note && <span className="text-ink-2">{note}</span>}
             <FindVersions tracks={waiting} />
           </div>
         </>
       )}
+    </>
+  )
+}
+
+/** A band's line of facts, then what plays in full of `tracks`; its detail opens under the line, as wide at most.
+ *  `note`: what else the page has to say of the list, in the detail (a phone has no tooltip). */
+export function Facts({ tracks, note, children }: { tracks: LibraryTrack[]; note?: string; children: ReactNode }) {
+  return (
+    <span className="relative flex min-w-0 items-center gap-2.5">
+      <span className="min-w-0 truncate phone:whitespace-normal">{children}</span>
+      <Playability tracks={tracks} note={note} />
     </span>
   )
 }
@@ -306,21 +323,9 @@ export function SongsView() {
   const playSorted = useCallback((list: LibraryTrack[]) => usePlayer.getState().playTracks(sortTracks(list, sort, { stats: plays, seed }), 0), [sort, plays, seed])
 
   const blocks: Record<string, ReactNode> = {
-    // Mockup: the round play and shuffle first, then the chips. The phone: play and the tools on one row, the chips under it.
     toolbar: (
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-3 phone:gap-x-3">
-        <div className="flex flex-wrap items-center gap-3 phone:contents">
-          <PlayAll tracks={shown} />
-          <ShuffleRound tracks={shown} />
-          <AutoDjRound tracks={shown} />
-          <SourceChips tracks={tracks} value={filter} onChange={setFilter} />
-        </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2 phone:order-1 phone:ms-auto phone:gap-1">
-          <DuplicatesButton />
-          <Playability tracks={shown} />
-          <SortMenu />
-          <ColumnsButton extra={() => [browserEntry()]} />
-        </div>
+      <div className="flex shrink-0 flex-col pb-3">
+        <SourceChips tracks={tracks} value={filter} onChange={setFilter} />
       </div>
     ),
     browser: browsed && <ColumnBrowser b={browsed} play={playSorted} />,
@@ -352,7 +357,42 @@ export function SongsView() {
 
   return (
     <>
-      <PageHeader title={tr('Songs')} sub={reading ? tr('Reading your files… {done} of {total}', { done: formatCount(reading[0]), total: formatCount(reading[1]) }) : `${trn(shown.length, '{n} song', '{n} songs')} · ${totalTime(shown)}${stats.sources > 1 ? ` · ${tr('{pct}% linked', { pct: stats.linkedPct })}` : ''}`} />
+      <PageHeader
+        // The sidebar's tile, at the band's size.
+        art={(size) => (
+          <span aria-hidden className="grid place-items-center rounded-cover bg-ink text-bg" style={{ width: size, height: size }}>
+            <MusicNotes weight="fill" size={size * 0.4} />
+          </span>
+        )}
+        kicker={tr('Library')}
+        title={tr('Songs')}
+        sub={
+          <Facts tracks={shown}>
+            {reading ? (
+              tr('Reading your files… {done} of {total}', { done: formatCount(reading[0]), total: formatCount(reading[1]) })
+            ) : (
+              <>
+                {trn(shown.length, '{n} song', '{n} songs')} · {totalTime(shown)}
+                {stats.sources > 1 && <span className="phone:hidden"> · {tr('{pct}% linked', { pct: stats.linkedPct })}</span>}
+              </>
+            )}
+          </Facts>
+        }
+        actions={
+          <>
+            <PlayAll tracks={shown} />
+            <ShuffleRound tracks={shown} />
+            <AutoDjRound tracks={shown} />
+            <DuplicatesButton />
+          </>
+        }
+        side={
+          <>
+            <SortMenu />
+            <ColumnsButton extra={() => [browserEntry()]} />
+          </>
+        }
+      />
       {parts.map((part) => (
         <ArrangePart key={part} owner="songs" part={part}>
           {blocks[part]}
@@ -362,25 +402,8 @@ export function SongsView() {
   )
 }
 
-/** Click to rename (custom playlists). Saves on Enter / blur, Escape cancels. */
-function EditableTitle({ id, name }: { id: number; name: string }) {
-  const editPlaylist = useStore((s) => s.editPlaylist)
-  const [draft, setDraft] = useState<string | null>(null)
-  if (draft === null)
-    return (
-      <button onClick={() => setDraft(name)} title={tr('Rename')} className="truncate text-start hover:underline hover:decoration-line">
-        {name}
-      </button>
-    )
-  const save = () => {
-    if (draft.trim() && draft.trim() !== name) void editPlaylist({ type: 'rename', id, name: draft })
-    setDraft(null)
-  }
-  return <input autoFocus value={draft} maxLength={100} aria-label={tr('Playlist name')} onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => (e.key === 'Enter' ? save() : e.key === 'Escape' && setDraft(null))} className="w-full bg-transparent outline-none" />
-}
-
 export function PlaylistView({ id }: { id: number }) {
-  const { playlists, playlistTracks, playlistReading, playlistSort, setPlaylistSort, stats: allPlays, seed } = useStore(useShallow(({ playlists, playlistTracks, playlistReading, playlistSort, setPlaylistSort, stats, seed }) => ({ playlists, playlistTracks, playlistReading, playlistSort, setPlaylistSort, stats, seed })))
+  const { playlists, playlistTracks, playlistReading, playlistSort, setPlaylistSort, editPlaylist, stats: allPlays, seed } = useStore(useShallow(({ playlists, playlistTracks, playlistReading, playlistSort, setPlaylistSort, editPlaylist, stats, seed }) => ({ playlists, playlistTracks, playlistReading, playlistSort, setPlaylistSort, editPlaylist, stats, seed })))
   const stats = readsPlays(playlistSort) ? allPlays : undefined
   const query = useStore(pageQuery)
   const playlist = playlists.find((p) => p.id === id)
@@ -406,7 +429,7 @@ export function PlaylistView({ id }: { id: number }) {
     <>
       <PageHeader
         onContextMenu={onMenu(() => playlistMenu(playlist))}
-        art={<PlaylistCover p={playlist} size={184} big />}
+        art={(size) => <PlaylistCover p={playlist} size={size} big />}
         tint={tint}
         backdrop={
           <Suspense fallback={null}>
@@ -414,10 +437,11 @@ export function PlaylistView({ id }: { id: number }) {
           </Suspense>
         }
         kicker={playlist.custom ? tr('Your playlist') : tr('Playlist · {source} · imported', { source: tr(sourceLabel[playlist.source]) })}
-        title={playlist.custom ? <EditableTitle key={playlist.name} id={id} name={playlist.name} /> : playlist.name}
+        title={playlist.name}
+        onRename={playlist.custom ? (name) => void editPlaylist({ type: 'rename', id, name }) : undefined}
         sub={
           <span className="flex flex-col gap-1">
-            <span>{`${trn(playlistShownCount(playlist.trackCount, playlistTracks.length, music.kept.length), '{n} song', '{n} songs')} · ${totalTime(music.kept)}`}</span>
+            <Facts tracks={playlistTracks}>{`${trn(playlistShownCount(playlist.trackCount, playlistTracks.length, music.kept.length), '{n} song', '{n} songs')} · ${totalTime(music.kept)}`}</Facts>
             <KeptProgress target={{ playlist: playlistKey(playlist) }} />
           </span>
         }
@@ -428,8 +452,9 @@ export function PlaylistView({ id }: { id: number }) {
             <PlayAll tracks={shown} />
             <ShuffleRound tracks={shown} />
             {playlist.custom && (
-              <Button variant="ghost" onClick={addSongs}>
-                <Plus size={15} /> {tr('Add songs')}
+              // The phone, or a narrow band with Keep offline after it: the icon alone, so the row holds on one line.
+              <Button variant="ghost" title={tr('Add songs')} className="phone:border-transparent! phone:px-2! phone:text-ink-2 @max-3xl/band:has-[+[aria-pressed]]:border-transparent! @max-3xl/band:has-[+[aria-pressed]]:px-2!" onClick={addSongs}>
+                <Plus size={15} className="phone:size-5.5 @max-3xl/band:in-[:has(+[aria-pressed])]:size-5.5" /> <span className="phone:sr-only @max-3xl/band:in-[:has(+[aria-pressed])]:sr-only">{tr('Add songs')}</span>
               </Button>
             )}
             <KeepButton target={{ playlist: playlistKey(playlist) }} name={playlist.name} />
@@ -444,7 +469,6 @@ export function PlaylistView({ id }: { id: number }) {
         }
         side={
           <>
-            <Playability tracks={playlistTracks} />
             <SortMenu playlist />
             <ColumnsButton />
           </>
@@ -465,17 +489,19 @@ export function AlbumsView() {
   const plays = readsPlays(v.sort) ? stats : undefined
   const albums = useMemo(() => orderGroups(groupAlbums(filterTracks(all, query, v.filter)).map((g) => ({ ...g, name: g.album })), v.sort, { size: v.size, stats: plays, seed }), [all, query, v, plays, seed])
   const parts = usePageParts('albums')
+  const phone = usePhone()
   const blocks: Record<string, ReactNode> = {
     toolbar: <GroupBar page="albumView" tracks={all} />,
     list:
       albums.length === 0 ? (
-        <p className="py-10 text-center text-ink-2">{all.length ? tr('No matching albums.') : tr('No albums yet.')}</p>
+        <EmptyState icon={VinylRecord} title={all.length ? tr('No matching albums.') : tr('No albums yet.')} />
       ) : (
         // Media/Card in a grid: the cards' padding is the gap, covers line up with the title.
         <VirtualGrid
           items={albums}
           itemKey={(a) => `${a.album}\u0000${a.artist}`}
-          min={200}
+          // The phone: two columns, not one cover a screen wide.
+          min={phone ? 160 : 200}
           gapX={0}
           gapY={0}
           className="-mx-3 pb-6"
@@ -505,7 +531,7 @@ export function AlbumsView() {
   }
   return (
     <>
-      <PageHeader kicker={tr('Library')} title={tr('Albums')} sub={trn(albums.length, '{n} album', '{n} albums')} />
+      <PageHeader title={tr('Albums')} sub={trn(albums.length, '{n} album', '{n} albums')} />
       {parts.map((part) => (
         <ArrangePart key={part} owner="albums" part={part}>
           {blocks[part]}
@@ -526,7 +552,7 @@ export function ArtistsView() {
     toolbar: <GroupBar page="artistView" tracks={all} />,
     list: (
       <>
-      {artists.length === 0 && <p className="py-10 text-center text-ink-2">{tr('No matching artists.')}</p>}
+      {artists.length === 0 && <EmptyState icon={MicrophoneStage} title={tr('No matching artists.')} />}
       <VirtualList items={artists} rowHeight={57} className="-mx-2 px-2 pb-6">
         {(a, i) => (
           <div role="listitem" key={a.artist} onContextMenu={onMenu(() => tracksMenu(a.tracks))} className="h-full">
@@ -547,7 +573,7 @@ export function ArtistsView() {
   }
   return (
     <>
-      <PageHeader kicker={tr('Library')} title={tr('Artists')} sub={trn(artists.length, '{n} artist', '{n} artists')} />
+      <PageHeader title={tr('Artists')} sub={trn(artists.length, '{n} artist', '{n} artists')} />
       {parts.map((part) => (
         <ArrangePart key={part} owner="artists" part={part}>
           {blocks[part]}

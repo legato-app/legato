@@ -119,7 +119,7 @@ pub async fn local(app: &tauri::AppHandle, track_id: i64) -> Option<(Vec<u8>, St
     tauri::async_runtime::spawn_blocking(move || music_core::local::picture(std::path::Path::new(&file))).await.ok()?
 }
 
-/// Cover embedded in a local file, as a thumbnail (kept in memory, per cover version).
+/// Cover embedded in a local file, as a thumbnail (kept in memory per cover version, on disk per picture).
 async fn local_sized(app: &tauri::AppHandle, track_id: i64, size: u32, id: &str) -> Option<(Vec<u8>, String)> {
     let state = app.try_state::<AppState>()?;
     let app = app.clone();

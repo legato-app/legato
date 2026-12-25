@@ -68,14 +68,15 @@ const headSorts: Partial<Record<Column | 'title', [Sort, Sort]>> = { title: ['ti
 
 /**
  * Virtualized: only visible rows hit the DOM, so 50k tracks stay smooth. editId = custom playlist shown unfiltered
- * (positions = indexes); playlistId = the playlist shown however it is sorted (removing songs from it, by song then). rowActions = extra hover buttons.
+ * (positions = indexes); playlistId = the playlist shown however it is sorted (removing songs from it, by song then). rowActions = extra hover buttons;
+ * rowActionCount = the most of them a row has when they are icons: a column as wide on every row and on the header.
  * Like a file list: Ctrl+click / Shift+click pick several songs (a bar offers what to do with them), the list is one
  * tab stop (↑ ↓ Home End Page↑ Page↓ move, Shift extends, Enter plays, Ctrl+A all, Esc clears, Delete removes from a
  * custom playlist). Songs drag to a playlist in the sidebar, or to another row of the custom playlist shown.
  * askedFor = what the user asked the page to list (text, filter, sort…), as one string: while it stays the same, a
  * refreshed list keeps its selection. Without it, any new list starts with none.
  */
-export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActions, sort, onSort, askedFor, footer }: { tracks: LibraryTrack[]; empty: React.ReactNode; editId?: number; playlistId?: number; rowActions?: (t: LibraryTrack) => React.ReactNode; sort?: Sort; onSort?: (s: Sort) => void; askedFor?: string; footer?: React.ReactNode }) {
+export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActions, rowActionCount = 0, sort, onSort, askedFor, footer }: { tracks: LibraryTrack[]; empty: React.ReactNode; editId?: number; playlistId?: number; rowActions?: (t: LibraryTrack) => React.ReactNode; rowActionCount?: number; sort?: Sort; onSort?: (s: Sort) => void; askedFor?: string; footer?: React.ReactNode }) {
   const scroller = useRef<HTMLDivElement>(null)
   const { density, columns, listCovers, clickToPlay, textSize } = useSettings(useShallow((s) => ({ density: s.settings.density, columns: s.settings.columns, listCovers: s.settings.listCovers, clickToPlay: s.settings.clickToPlay, textSize: s.settings.textSize })))
   // Rows are laid out in px: they grow with a text made larger from outside (the system's), or its lines would run into the next row.
@@ -102,7 +103,8 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
     return () => seen.disconnect()
   }, [])
   // Rows' own padding (px-2) off; edit mode's buttons take more room.
-  const fit = fitColumns(columns, density === 'compact', listWidth && listWidth - 16, editId ? 188 : 96)
+  const actionsWidth = editId ? 188 : 96 + 30 * rowActionCount
+  const fit = fitColumns(columns, density === 'compact', listWidth && listWidth - 16, actionsWidth)
   // Compact: artist in its own column (what listeners ask, docs/design.md); taller rows keep it under the title.
   const artistCol = fit.artistCol && !phone
   // A finger's row on the phone: two lines with room between songs, whatever the density. Compact with the artist under
@@ -167,8 +169,9 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
   const ordered = orderColumns(useContext(PageLayout).lists?.columns, fit.columns)
   const lead = phone ? [] : ordered.filter((c) => c !== 'duration')
   const tail = !phone && ordered.includes('duration') ? (['duration'] as const) : []
-  const grid = { gridTemplateColumns: phone ? '24px minmax(0,1fr) max-content' : ['32px', 'minmax(0,2fr)', ...(artistCol ? ['minmax(0,1fr)'] : []), ...lead.map((c) => width[c]), editId ? '188px' : rowActions ? 'max-content' : '96px', ...tail.map((c) => width[c])].join(' ') }
-  const cover = density === 'compact' ? 28 : density === 'comfort' ? 36 : 46
+  const grid = { gridTemplateColumns: phone ? '24px minmax(0,1fr) max-content' : ['32px', 'minmax(0,2fr)', ...(artistCol ? ['minmax(0,1fr)'] : []), ...lead.map((c) => width[c]), rowActions && !rowActionCount ? 'max-content' : `${actionsWidth}px`, ...tail.map((c) => width[c])].join(' ') }
+  // A compact row grown to two lines takes comfort's cover with its height.
+  const cover = density === 'compact' && artistCol ? 28 : density === 'airy' ? 46 : 36
   const cell = (t: LibraryTrack, c: Column) =>
     c === 'album' ? (
       <span key={c} role="gridcell" className="truncate text-sm text-ink-2">
