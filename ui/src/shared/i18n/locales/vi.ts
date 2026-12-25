@@ -1857,6 +1857,7 @@ const vi: Record<string, string> = {
   'The service took too long to answer: try again in a moment.': 'Dịch vụ phản hồi quá lâu: hãy thử lại sau giây lát.',
   'Too many requests for now: wait a few minutes, then try again.': 'Quá nhiều yêu cầu lúc này: hãy đợi vài phút rồi thử lại.',
   'The service is having trouble right now: try again later.': 'Dịch vụ đang gặp sự cố: hãy thử lại sau.',
+  'Your music server answered: “{words}”': 'Máy chủ nhạc của bạn trả lời: “{words}”',
   'Details': 'Chi tiết',
   'Offline': 'Ngoại tuyến',
   'No internet connection: your own files still play. Searches and YouTube come back with the connection.': 'Không có kết nối internet: tệp của riêng bạn vẫn phát được. Tìm kiếm và YouTube sẽ trở lại khi có kết nối.',

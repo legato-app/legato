@@ -1857,6 +1857,7 @@ const sv: Record<string, string> = {
   'The service took too long to answer: try again in a moment.': 'Tjänsten tog för lång tid att svara: försök igen om en stund.',
   'Too many requests for now: wait a few minutes, then try again.': 'För många förfrågningar just nu: vänta några minuter och försök igen.',
   'The service is having trouble right now: try again later.': 'Tjänsten har problem just nu: försök igen senare.',
+  'Your music server answered: “{words}”': 'Din musikserver svarade: ”{words}”',
   'Details': 'Detaljer',
   'Offline': 'Offline',
   'No internet connection: your own files still play. Searches and YouTube come back with the connection.': 'Ingen internetanslutning: dina egna filer spelas fortfarande. Sökning och YouTube kommer tillbaka med anslutningen.',

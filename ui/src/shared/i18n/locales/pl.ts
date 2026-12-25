@@ -1895,6 +1895,7 @@ const pl: Record<string, string> = {
   'The service took too long to answer: try again in a moment.': 'Usługa odpowiadała zbyt długo: spróbuj ponownie za chwilę.',
   'Too many requests for now: wait a few minutes, then try again.': 'Zbyt wiele żądań na teraz: odczekaj kilka minut i spróbuj ponownie.',
   'The service is having trouble right now: try again later.': 'Usługa ma teraz problemy: spróbuj ponownie później.',
+  'Your music server answered: “{words}”': 'Twój serwer muzyki odpowiedział: „{words}”',
   'Details': 'Szczegóły',
   'Offline': 'Offline',
   'No internet connection: your own files still play. Searches and YouTube come back with the connection.': 'Brak połączenia z internetem: twoje własne pliki nadal grają. Wyszukiwanie i YouTube wrócą razem z połączeniem.',

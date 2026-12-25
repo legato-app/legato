@@ -1857,6 +1857,7 @@ const hi: Record<string, string> = {
   'The service took too long to answer: try again in a moment.': 'सेवा ने जवाब देने में बहुत देर लगाई: थोड़ी देर में दोबारा कोशिश करें।',
   'Too many requests for now: wait a few minutes, then try again.': 'अभी बहुत ज़्यादा अनुरोध हैं: कुछ मिनट रुकें, फिर दोबारा कोशिश करें।',
   'The service is having trouble right now: try again later.': 'सेवा में अभी समस्या है: बाद में दोबारा कोशिश करें।',
+  'Your music server answered: “{words}”': 'आपके म्यूज़िक सर्वर ने जवाब दिया: “{words}”',
   'Details': 'विवरण',
   'Offline': 'ऑफ़लाइन',
   'No internet connection: your own files still play. Searches and YouTube come back with the connection.': 'इंटरनेट कनेक्शन नहीं है: आपकी अपनी फ़ाइलें चलती रहेंगी। कनेक्शन लौटने पर खोज और YouTube भी लौट आएँगे।',

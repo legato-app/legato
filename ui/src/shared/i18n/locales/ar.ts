@@ -1911,6 +1911,7 @@ const ar: Record<string, string> = {
   'The service took too long to answer: try again in a moment.': 'استغرقت الخدمة وقتًا طويلًا في الرد: حاول مجددًا بعد لحظة.',
   'Too many requests for now: wait a few minutes, then try again.': 'طلبات كثيرة حاليًا: انتظر بضع دقائق ثم حاول مرة أخرى.',
   'The service is having trouble right now: try again later.': 'تواجه الخدمة مشكلة حاليًا: حاول لاحقًا.',
+  'Your music server answered: “{words}”': 'ردّ خادم الموسيقى لديك: «{words}»',
   'Details': 'التفاصيل',
   'Offline': 'غير متصل',
   'No internet connection: your own files still play. Searches and YouTube come back with the connection.': 'لا يوجد اتصال بالإنترنت: تبقى ملفاتك تعمل. تعود عمليات البحث وYouTube مع الاتصال.',

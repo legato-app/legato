@@ -248,9 +248,14 @@ export const rawOf = (error: unknown) => (error instanceof Error ? error.message
 // A local file named first ("C:\\Music\\song.flac: …", player lib.rs): its name stays, its folders go.
 const FILE = /^(?:[A-Za-z]:)?[\\/](?:[^:\n]*[\\/])?([^\\/:\n]+\.\w{2,5}): /
 
+// Your music server's own words (connectors subsonic.rs, servers.rs), its code left out: they alone say what went wrong.
+const SERVER_SAID = /^Your music server said: ([^]+?)(?: \(code -?\d+\))?$/
+
 /** A raw error, or the same text when it's already in plain words (most of the app's own errors are). */
 export function explain(error: unknown): Explained {
   const raw = rawOf(error)
+  const words = SERVER_SAID.exec(raw)?.[1]
+  if (words) return { text: tr('Your music server answered: “{words}”', { words }), detail: raw }
   const known = KINDS.find(([re]) => re.test(raw))?.[1] ?? (TECHNICAL.test(raw) ? UNEXPLAINED : undefined)
   if (!known) return { text: raw }
   const named = [SERVICE, FILE].map((re) => re.exec(raw)?.[1]).find((name) => name && !known.startsWith(name))

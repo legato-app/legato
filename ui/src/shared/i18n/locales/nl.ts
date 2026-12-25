@@ -1857,6 +1857,7 @@ const nl: Record<string, string> = {
   'The service took too long to answer: try again in a moment.': 'De dienst deed te lang over een antwoord: probeer het zo opnieuw.',
   'Too many requests for now: wait a few minutes, then try again.': 'Even te veel verzoeken: wacht een paar minuten en probeer het dan opnieuw.',
   'The service is having trouble right now: try again later.': 'De dienst heeft nu problemen: probeer het later opnieuw.',
+  'Your music server answered: “{words}”': 'Je muziekserver antwoordde: “{words}”',
   'Details': 'Details',
   'Offline': 'Offline',
   'No internet connection: your own files still play. Searches and YouTube come back with the connection.': 'Geen internetverbinding: je eigen bestanden spelen gewoon. Zoeken en YouTube komen terug met de verbinding.',

@@ -1857,6 +1857,7 @@ const ja: Record<string, string> = {
   'The service took too long to answer: try again in a moment.': 'サービスの応答に時間がかかりすぎました：少し待ってからもう一度お試しください。',
   'Too many requests for now: wait a few minutes, then try again.': '現在リクエストが多すぎます：数分待ってから、もう一度お試しください。',
   'The service is having trouble right now: try again later.': 'サービスに問題が発生しています：後でもう一度お試しください。',
+  'Your music server answered: “{words}”': '音楽サーバーからの返答：「{words}」',
   'Details': '詳細',
   'Offline': 'オフライン',
   'No internet connection: your own files still play. Searches and YouTube come back with the connection.': 'インターネットに接続されていません：自分のファイルは引き続き再生できます。検索とYouTubeは接続が戻ると使えます。',

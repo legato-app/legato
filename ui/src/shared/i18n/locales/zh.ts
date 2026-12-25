@@ -1857,6 +1857,7 @@ const zh: Record<string, string> = {
   'The service took too long to answer: try again in a moment.': '服务响应时间过长：请稍后重试。',
   'Too many requests for now: wait a few minutes, then try again.': '当前请求过多：请等几分钟后重试。',
   'The service is having trouble right now: try again later.': '服务暂时出现问题：请稍后再试。',
+  'Your music server answered: “{words}”': '你的音乐服务器回复：“{words}”',
   'Details': '详细信息',
   'Offline': '离线',
   'No internet connection: your own files still play. Searches and YouTube come back with the connection.': '没有网络连接：你自己的文件照常播放。搜索和 YouTube 会在恢复连接后回来。',

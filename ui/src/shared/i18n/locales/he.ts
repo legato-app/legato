@@ -1804,6 +1804,7 @@ const he: Record<string, string> = {
   'The service took too long to answer: try again in a moment.': 'השירות לקח יותר מדי זמן לענות: נסו שוב בעוד רגע.',
   'Too many requests for now: wait a few minutes, then try again.': 'יותר מדי בקשות כרגע: המתינו כמה דקות ואז נסו שוב.',
   'The service is having trouble right now: try again later.': 'לשירות יש בעיה כרגע: נסו שוב מאוחר יותר.',
+  'Your music server answered: “{words}”': 'שרת המוזיקה שלכם השיב: ״{words}״',
   'Details': 'פרטים',
   'Offline': 'לא מקוון',
   'No internet connection: your own files still play. Searches and YouTube come back with the connection.': 'אין חיבור לאינטרנט: הקבצים שלכם עדיין מתנגנים. חיפושים ו-YouTube חוזרים עם החיבור.',

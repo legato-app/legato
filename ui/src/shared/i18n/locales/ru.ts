@@ -1896,6 +1896,7 @@ const ru: Record<string, string> = {
   'The service took too long to answer: try again in a moment.': 'Сервис слишком долго отвечал: попробуйте ещё раз через минуту.',
   'Too many requests for now: wait a few minutes, then try again.': 'Слишком много запросов: подождите несколько минут и попробуйте ещё раз.',
   'The service is having trouble right now: try again later.': 'У сервиса сейчас проблемы: попробуйте позже.',
+  'Your music server answered: “{words}”': 'Ваш музыкальный сервер ответил: «{words}»',
   'Details': 'Подробности',
   'Offline': 'Нет сети',
   'No internet connection: your own files still play. Searches and YouTube come back with the connection.': 'Нет подключения к интернету: ваши собственные файлы по-прежнему играют. Поиск и YouTube вернутся вместе с подключением.',

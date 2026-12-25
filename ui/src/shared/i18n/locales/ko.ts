@@ -1857,6 +1857,7 @@ const ko: Record<string, string> = {
   'The service took too long to answer: try again in a moment.': '서비스 응답이 너무 오래 걸렸습니다. 잠시 후 다시 시도하세요.',
   'Too many requests for now: wait a few minutes, then try again.': '지금은 요청이 너무 많습니다. 몇 분 기다린 후 다시 시도하세요.',
   'The service is having trouble right now: try again later.': '지금 서비스에 문제가 있습니다. 나중에 다시 시도하세요.',
+  'Your music server answered: “{words}”': '음악 서버의 응답: “{words}”',
   'Details': '자세히',
   'Offline': '오프라인',
   'No internet connection: your own files still play. Searches and YouTube come back with the connection.': '인터넷 연결이 없습니다. 내 파일은 계속 재생됩니다. 검색과 YouTube는 연결되면 다시 사용할 수 있습니다.',

@@ -1857,6 +1857,7 @@ const tr: Record<string, string> = {
   'The service took too long to answer: try again in a moment.': 'Hizmet yanıt vermekte çok gecikti: birazdan tekrar dene.',
   'Too many requests for now: wait a few minutes, then try again.': 'Şu an çok fazla istek var: birkaç dakika bekle, sonra tekrar dene.',
   'The service is having trouble right now: try again later.': 'Hizmette şu anda bir sorun var: daha sonra tekrar dene.',
+  'Your music server answered: “{words}”': 'Müzik sunucun şöyle yanıtladı: “{words}”',
   'Details': 'Ayrıntılar',
   'Offline': 'Çevrimdışı',
   'No internet connection: your own files still play. Searches and YouTube come back with the connection.': 'İnternet bağlantısı yok: kendi dosyaların çalmaya devam eder. Aramalar ve YouTube bağlantıyla geri gelir.',

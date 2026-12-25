@@ -152,6 +152,15 @@ describe('words no listener can read', () => {
     expect(plainKind(raw)).toMatch(/^This file can’t be played/)
   })
 
+  it('keeps what your music server says: only its own words tell what to do', () => {
+    const raw = 'Your music server said: Artist not found (code 0)'
+    expect(explain(raw)).toEqual({ text: 'Your music server answered: “Artist not found”', detail: raw })
+    expect(explain('Your music server said: HTTP 404').text).toBe('Your music server answered: “HTTP 404”')
+    expect(explain(explain(raw).text).text).toBe(explain(raw).text)
+    // Not in the log's own words.
+    expect(plainKind(raw)).not.toContain('Artist')
+  })
+
   it('never explains its own words again', () => {
     const texts = [...readFileSync(new URL('./errors.ts', import.meta.url), 'utf8').matchAll(/msg\((['"])(.*?)\1\)/g)].map((match) => match[2])
     expect(texts.length).toBeGreaterThan(130)

@@ -1857,6 +1857,7 @@ const id: Record<string, string> = {
   'The service took too long to answer: try again in a moment.': 'Layanan terlalu lama menjawab: coba lagi sebentar lagi.',
   'Too many requests for now: wait a few minutes, then try again.': 'Terlalu banyak permintaan untuk saat ini: tunggu beberapa menit, lalu coba lagi.',
   'The service is having trouble right now: try again later.': 'Layanan sedang bermasalah: coba lagi nanti.',
+  'Your music server answered: “{words}”': 'Server musikmu menjawab: “{words}”',
   'Details': 'Detail',
   'Offline': 'Offline',
   'No internet connection: your own files still play. Searches and YouTube come back with the connection.': 'Tidak ada koneksi internet: file milikmu tetap bisa diputar. Pencarian dan YouTube kembali saat koneksi kembali.',
