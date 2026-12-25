@@ -321,6 +321,8 @@ const vi: Record<string, string> = {
   'Import this playlist or album?': 'Nhập danh sách phát hoặc album này?',
   'Add this song to your library?': 'Thêm bài hát này vào thư viện của bạn?',
   'There is no link here that Legato can open': 'Không có liên kết nào ở đây mà Legato mở được',
+  'This link brought nothing': 'Liên kết này không mang lại gì',
+  'Check that it’s complete and that its page is public, then try again. Or search for the song by its title and artist.': 'Kiểm tra xem liên kết có đầy đủ và trang của nó có công khai không, rồi thử lại. Hoặc tìm bài hát theo tên và nghệ sĩ.',
   'Link copied': 'Đã sao chép liên kết',
   'Copy title and artist': 'Sao chép tiêu đề và nghệ sĩ',
   'Title and artist copied': 'Đã sao chép tiêu đề và nghệ sĩ',

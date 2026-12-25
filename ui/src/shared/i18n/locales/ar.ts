@@ -299,6 +299,8 @@ const ar: Record<string, string> = {
   'Import this playlist or album?': 'هل تريد استيراد قائمة التشغيل هذه أو هذا الألبوم؟',
   'Add this song to your library?': 'هل تريد إضافة هذه الأغنية إلى مكتبتك؟',
   'There is no link here that Legato can open': 'لا يوجد هنا رابط يمكن لـ Legato فتحه',
+  'This link brought nothing': 'لم يأتِ هذا الرابط بشيء',
+  'Check that it’s complete and that its page is public, then try again. Or search for the song by its title and artist.': 'تأكّد من أن الرابط كامل وأن صفحته عامة، ثم أعد المحاولة. أو ابحث عن الأغنية بعنوانها وفنانها.',
   'Link copied': 'تم نسخ الرابط',
   'Copy title and artist': 'نسخ العنوان والفنان',
   'Title and artist copied': 'تم نسخ العنوان والفنان',

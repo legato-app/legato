@@ -321,6 +321,8 @@ const tr: Record<string, string> = {
   'Import this playlist or album?': 'Bu çalma listesi veya albüm içe aktarılsın mı?',
   'Add this song to your library?': 'Bu şarkı kitaplığına eklensin mi?',
   'There is no link here that Legato can open': 'Burada Legato’nun açabileceği bir bağlantı yok',
+  'This link brought nothing': 'Bu bağlantıdan bir şey çıkmadı',
+  'Check that it’s complete and that its page is public, then try again. Or search for the song by its title and artist.': 'Bağlantının tam ve sayfasının herkese açık olduğunu kontrol edip yeniden deneyin. Ya da şarkıyı adı ve sanatçısıyla arayın.',
   'Link copied': 'Bağlantı kopyalandı',
   'Copy title and artist': 'Başlığı ve sanatçıyı kopyala',
   'Title and artist copied': 'Başlık ve sanatçı kopyalandı',

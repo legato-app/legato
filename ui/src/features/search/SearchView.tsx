@@ -1,4 +1,4 @@
-import { MagnifyingGlass } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, LinkBreak, MagnifyingGlass } from '@phosphor-icons/react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useSettings } from '../../app/settings'
 import { useStore, type VersionPick } from '../../app/store'
@@ -77,6 +77,17 @@ function NothingFound({ q, everywhere }: { q: string; everywhere: boolean }) {
   )
 }
 
+/** The reason is said over the page (App's Alerts) or in a notice: here, what to do. */
+function LinkLost({ retry }: { retry: () => void }) {
+  return (
+    <EmptyState icon={LinkBreak} title={tr('This link brought nothing')} text={tr('Check that it’s complete and that its page is public, then try again. Or search for the song by its title and artist.')}>
+      <Button variant="ghost" onClick={retry}>
+        <ArrowCounterClockwise size={14} /> {tr('Try again')}
+      </Button>
+    </EmptyState>
+  )
+}
+
 /** Results of the top bar's search (the only search field): your library and the catalogs as one list a kind, the answer first. Your library alone = no network. */
 export function SearchView() {
   const request = useStore((s) => s.search)
@@ -143,7 +154,7 @@ export function SearchView() {
       {!everywhere && shown === 'songs' && !answers.nothing ? (
         <TrackTable tracks={answers.library.songs} empty={tr('No results.')} />
       ) : answers.loading ? (
-        <LoadingMark kind="search" />
+        <LoadingMark kind="link" />
       ) : (
         <div
           key={`${shown} ${request.n}`}
@@ -153,7 +164,7 @@ export function SearchView() {
           className="-mx-3 min-h-0 flex-1 overflow-y-auto px-3 pb-8"
         >
           <div className="@container/results">
-            {answers.nothing && (answers.failure ? <NoAnswer error={answers.failure} retry={again} /> : <NothingFound q={q} everywhere={everywhere} />)}
+            {answers.nothing && (answers.lost ? <LinkLost retry={again} /> : answers.failure ? <NoAnswer error={answers.failure} retry={again} /> : <NothingFound q={q} everywhere={everywhere} />)}
             {/* Your library alone is read in a blink: shown whole, it needs no places kept. */}
             {shown === 'all' && !answers.nothing && (everywhere || answers.decided) && (
               <AllResults

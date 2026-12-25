@@ -67,8 +67,10 @@ interface SearchPage {
   found: SearchHit | null
   /** The song a pasted link brought: the one result for that text. */
   added?: { q: string; id: number }
-  /** The link still being added: "No results" would be early. */
+  /** The link still being added or imported: "No results" would be early. */
   adding?: string
+  /** The link that brought nothing: the page says so. */
+  failed?: string
   decision?: Decision
   /** The lines of your lyrics that hold the text: kept with the rest, so that Back finds the page whole. */
   lyrics?: { q: string; hits: LyricHit[] }
@@ -166,23 +168,33 @@ export function openKind(kind: Kind) {
 const libraryIdOf = (same: (ids: Track['ids'], isrc: string | null) => unknown) => useStore.getState().tracks.find((t) => same(t.ids, t.isrc))?.id ?? null
 
 /** A Spotify song's link: shown, added only on a click, unlike the other song links. */
-function lookUp(link: string) {
+function lookUp(q: string) {
   show({ scope: 'everywhere' })
   void ask(
-    () => lookUpSong(link),
+    () =>
+      lookUpSong(q.trim()).catch((error) => {
+        show({ failed: q })
+        throw error
+      }),
     (song) => show({ found: { ...song, libraryId: libraryIdOf((ids) => ids.youtube === song.ids.youtube || ids.spotify === song.ids.spotify), from: [] } }),
   )
 }
 
-async function addSong(link: string, into?: number) {
+/** Runs what a pasted link asks for; the page waits, then says when nothing came. */
+async function bring(link: string, job: Promise<boolean>) {
   show({ adding: link })
+  const came = await job
+  if (page().adding === link) show({ adding: undefined, failed: came ? undefined : link })
+}
+
+async function addSong(link: string, into?: number) {
   const id = await useStore.getState().addLink(link.trim())
-  if (page().adding === link) show({ adding: undefined })
-  if (id === undefined) return
+  if (id === undefined) return false
   show({ added: { q: link, id } })
   // Pasted while the bar searched a playlist the user can edit: into it too.
   const playlist = useStore.getState().playlists.find((p) => p.id === into)
   if (playlist && editable(playlist)) dropOn(playlist, [id])
+  return true
 }
 
 /** Results kept while another page was open: a song deleted from the library there can be added again. */
@@ -208,15 +220,17 @@ export function answerRequest({ n, q, found, into }: SearchRequest, { arriving, 
     kind: 'all',
     only: null,
     busy: false,
+    adding: undefined,
+    failed: undefined,
     found: found ? { ...found, libraryId: libraryIdOf((ids, isrc) => (found.isrc && isrc === found.isrc) || (found.ids.apple && ids.apple === found.ids.apple)), musicness: 'music', from: [] } : null,
     ...(arriving && { scope: 'everywhere' }),
   })
   const link = linkKind(q)
-  if (link === 'spotify') return void useStore.getState().importSpotify(q.trim())
-  if (link === 'deezer' || link === 'apple' || link === 'youtubeList') return void useStore.getState().importLink(q.trim(), link)
-  if (link === 'spotifySong') return lookUp(q.trim())
+  if (link === 'spotify') return void bring(q, useStore.getState().importSpotify(q.trim()))
+  if (link === 'deezer' || link === 'apple' || link === 'youtubeList') return void bring(q, useStore.getState().importLink(q.trim(), link))
+  if (link === 'spotifySong') return lookUp(q)
   // A song's link from any service but Spotify is added, like pasted anywhere (the phone has no Ctrl+V outside a field).
-  if (songLink(q)) return void addSong(q, into)
+  if (songLink(q)) return void bring(q, addSong(q, into))
   // A song named by the Music Detector isn't something you typed.
   if (remember && !found) addRecent(q)
   if (page().scope === 'everywhere') searchCatalogs(q)

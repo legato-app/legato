@@ -321,6 +321,8 @@ const id: Record<string, string> = {
   'Import this playlist or album?': 'Impor playlist atau album ini?',
   'Add this song to your library?': 'Tambahkan lagu ini ke koleksi?',
   'There is no link here that Legato can open': 'Tidak ada link di sini yang bisa dibuka Legato',
+  'This link brought nothing': 'Tautan ini tidak menghasilkan apa pun',
+  'Check that it’s complete and that its page is public, then try again. Or search for the song by its title and artist.': 'Pastikan tautannya lengkap dan halamannya publik, lalu coba lagi. Atau cari lagunya lewat judul dan artisnya.',
   'Link copied': 'Link disalin',
   'Copy title and artist': 'Salin judul dan artis',
   'Title and artist copied': 'Judul dan artis disalin',

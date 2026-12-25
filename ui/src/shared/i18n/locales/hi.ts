@@ -321,6 +321,8 @@ const hi: Record<string, string> = {
   'Import this playlist or album?': 'यह प्लेलिस्ट या एल्बम इंपोर्ट करें?',
   'Add this song to your library?': 'यह गाना अपनी लाइब्रेरी में जोड़ें?',
   'There is no link here that Legato can open': 'यहाँ ऐसा कोई लिंक नहीं है जिसे Legato खोल सके',
+  'This link brought nothing': 'इस लिंक से कुछ नहीं मिला',
+  'Check that it’s complete and that its page is public, then try again. Or search for the song by its title and artist.': 'देखें कि लिंक पूरा है और उसका पेज सार्वजनिक है, फिर दोबारा कोशिश करें। या गाने को उसके नाम और कलाकार से खोजें।',
   'Link copied': 'लिंक कॉपी हो गया',
   'Copy title and artist': 'टाइटल और कलाकार कॉपी करें',
   'Title and artist copied': 'टाइटल और कलाकार कॉपी हो गए',

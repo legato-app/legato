@@ -321,6 +321,8 @@ const ru: Record<string, string> = {
   'Import this playlist or album?': 'Импортировать этот плейлист или альбом?',
   'Add this song to your library?': 'Добавить эту песню в медиатеку?',
   'There is no link here that Legato can open': 'Здесь нет ссылки, которую Legato может открыть',
+  'This link brought nothing': 'По этой ссылке ничего не нашлось',
+  'Check that it’s complete and that its page is public, then try again. Or search for the song by its title and artist.': 'Проверьте, что ссылка полная, а её страница открыта для всех, и попробуйте снова. Или найдите песню по названию и исполнителю.',
   'Link copied': 'Ссылка скопирована',
   'Copy title and artist': 'Копировать название и исполнителя',
   'Title and artist copied': 'Название и исполнитель скопированы',

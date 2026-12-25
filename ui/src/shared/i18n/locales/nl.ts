@@ -321,6 +321,8 @@ const nl: Record<string, string> = {
   'Import this playlist or album?': 'Deze playlist of dit album importeren?',
   'Add this song to your library?': 'Dit nummer aan je bibliotheek toevoegen?',
   'There is no link here that Legato can open': 'Hier staat geen link die Legato kan openen',
+  'This link brought nothing': 'Deze link leverde niets op',
+  'Check that it’s complete and that its page is public, then try again. Or search for the song by its title and artist.': 'Controleer of de link volledig is en de pagina openbaar, en probeer het opnieuw. Of zoek het nummer op titel en artiest.',
   'Link copied': 'Link gekopieerd',
   'Copy title and artist': 'Titel en artiest kopiëren',
   'Title and artist copied': 'Titel en artiest gekopieerd',
