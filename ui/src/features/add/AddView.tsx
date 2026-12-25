@@ -47,7 +47,7 @@ function ScanCode() {
   const scan = async () => {
     const { settings, update } = useSettings.getState()
     if (!settings.webcamScan) {
-      const body = tr('Adds a Scan with the webcam button to Add a device and Listening rooms. The camera is asked for only when you press it; nothing is recorded and no picture leaves this PC.')
+      const body = tr('Adds a Scan with the webcam button to Add a device and Listening rooms, and lets Add music scan a friend’s QR code. The camera is asked for only when you press it; nothing is recorded and no picture leaves this PC.')
       if (!(await ask({ title: tr('Scan QR codes with the webcam'), body, ok: tr('Turn on') }))) return
       update({ webcamScan: true })
     }

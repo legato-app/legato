@@ -2737,7 +2737,7 @@ const he: Record<string, string> = {
   'This device doesn’t trust your server’s certificate (a self-signed one?). Trust it only if this SHA-256 fingerprint is the one your server shows:': 'המכשיר הזה לא סומך על התעודה של השרת שלכם (חתומה עצמית?). סמכו עליה רק אם טביעת האצבע SHA-256 הזו היא זו שהשרת שלכם מציג:',
   'Trust this certificate and sign in': 'אמון בתעודה הזו והתחברות',
   'Scan QR codes with the webcam': 'סריקת קודי QR במצלמת הרשת',
-  'Adds a Scan with the webcam button to Add a device and Listening rooms. The camera is asked for only when you press it; nothing is recorded and no picture leaves this PC.': 'מוסיף כפתור סריקה במצלמת הרשת אל הוספת מכשיר וחדרי האזנה. המצלמה מתבקשת רק בלחיצה; שום דבר לא מוקלט ושום תמונה לא יוצאת מהמחשב הזה.',
+  'Adds a Scan with the webcam button to Add a device and Listening rooms, and lets Add music scan a friend’s QR code. The camera is asked for only when you press it; nothing is recorded and no picture leaves this PC.': 'מוסיף כפתור סריקה במצלמת הרשת אל הוספת מכשיר וחדרי האזנה, ומאפשר לסרוק בהוספת מוזיקה קוד QR של חבר. המצלמה מתבקשת רק בלחיצה; שום דבר לא מוקלט ושום תמונה לא יוצאת מהמחשב הזה.',
   'webcam camera qr scan code pair room': 'מצלמת רשת מצלמה qr סריקה קוד התאמה חדר',
   'Scan with the webcam': 'סריקה במצלמת הרשת',
   'Hold the other device’s QR code in front of the camera. Nothing is recorded or sent anywhere.': 'החזיקו את קוד ה-QR של המכשיר השני מול המצלמה. שום דבר לא מוקלט או נשלח.',

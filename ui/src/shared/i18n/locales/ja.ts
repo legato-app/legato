@@ -2560,7 +2560,7 @@ const ja: Record<string, string> = {
   'Optional. Your name and picture, and the playlists and songs you share say who shared them. Never your e-mail or your servers.': '任意。あなたの名前と写真、そして共有するプレイリストや曲に、共有した人が表示されます。メールアドレスやサーバーは一切使いません。',
   'Optional. Turns on Discord in Accounts: sign in with your name, picture and id only, no e-mail, and the playlists and songs you share say who shared them, unverified; only Discord is asked, with the sign-in kept in the system keychain': '任意。アカウントで Discord を有効にします。名前・写真・ID だけでログインし（メールアドレスなし）、共有するプレイリストや曲に共有した人が未確認として表示されます。問い合わせ先は Discord だけで、ログイン情報はシステムのキーチェーンに保管されます',
   'Scan QR codes with the webcam': 'Web カメラで QR コードを読み取る',
-  'Adds a Scan with the webcam button to Add a device and Listening rooms. The camera is asked for only when you press it; nothing is recorded and no picture leaves this PC.': '「デバイスを追加」と「リスニングルーム」に Web カメラで読み取るボタンを追加します。カメラはボタンを押したときだけ要求され、何も録画されず、画像がこの PC の外に出ることもありません。',
+  'Adds a Scan with the webcam button to Add a device and Listening rooms, and lets Add music scan a friend’s QR code. The camera is asked for only when you press it; nothing is recorded and no picture leaves this PC.': '「デバイスを追加」と「リスニングルーム」に Web カメラで読み取るボタンを追加し、「音楽を追加」で友だちの QR コードを読み取れるようにします。カメラはボタンを押したときだけ要求され、何も録画されず、画像がこの PC の外に出ることもありません。',
   'webcam camera qr scan code pair room': 'webカメラ カメラ qr 読み取り コード ペアリング ルーム',
   'Equalizer for this output': 'この出力のイコライザー',
   'Equalizer per output device': '出力ごとのイコライザー',

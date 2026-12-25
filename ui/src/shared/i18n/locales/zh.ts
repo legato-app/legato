@@ -2560,7 +2560,7 @@ const zh: Record<string, string> = {
   'Optional. Your name and picture, and the playlists and songs you share say who shared them. Never your e-mail or your servers.': '可选。你的名字和头像，以及你分享的播放列表和歌曲会注明是谁分享的。绝不涉及你的电子邮件或服务器。',
   'Optional. Turns on Discord in Accounts: sign in with your name, picture and id only, no e-mail, and the playlists and songs you share say who shared them, unverified; only Discord is asked, with the sign-in kept in the system keychain': '可选。在“账户”中启用 Discord：只用名字、头像和 ID 登录，不含电子邮件，你分享的播放列表和歌曲会注明分享者（未经验证）；只询问 Discord，登录信息保存在系统钥匙串中',
   'Scan QR codes with the webcam': '用网络摄像头扫描二维码',
-  'Adds a Scan with the webcam button to Add a device and Listening rooms. The camera is asked for only when you press it; nothing is recorded and no picture leaves this PC.': '在“添加设备”和听歌房间里加入“用网络摄像头扫描”按钮。只有按下时才会请求摄像头；不录制任何内容，也没有图像离开这台电脑。',
+  'Adds a Scan with the webcam button to Add a device and Listening rooms, and lets Add music scan a friend’s QR code. The camera is asked for only when you press it; nothing is recorded and no picture leaves this PC.': '在“添加设备”和听歌房间里加入“用网络摄像头扫描”按钮，并可在“添加音乐”中扫描朋友的二维码。只有按下时才会请求摄像头；不录制任何内容，也没有图像离开这台电脑。',
   'webcam camera qr scan code pair room': '网络摄像头 摄像头 二维码 扫描 代码 配对 房间',
   'Equalizer for this output': '此输出的均衡器',
   'Equalizer per output device': '按输出设备设置均衡器',

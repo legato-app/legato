@@ -464,7 +464,7 @@ export interface Settings {
   detectorAcoustid: boolean
   /** Music Detector on "This PC": asks the OS media session (what the playing apps say) before listening. Off by default. */
   detectorSession: boolean
-  /** Adds a Scan with the webcam button to Add a device and Listening rooms (off: no button, the camera is never asked for; on: asked for only at the press). */
+  /** Adds a Scan with the webcam button to Add a device and Listening rooms, and lets Add music scan (off: no button, the camera is never asked for; on: asked for only at the press). */
   webcamScan: boolean
   /** Adds Equalizer for this output to the player's menu: one preset per output device, added to the song's own edit while that device is in use (off: no menu entry, nothing added). */
   eqPerDevice: boolean

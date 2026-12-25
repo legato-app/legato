@@ -2560,7 +2560,7 @@ const ko: Record<string, string> = {
   'Optional. Your name and picture, and the playlists and songs you share say who shared them. Never your e-mail or your servers.': '선택 사항. 이름과 사진, 그리고 공유하는 재생목록과 곡에 공유한 사람이 표시됩니다. 이메일이나 서버는 절대 사용하지 않습니다.',
   'Optional. Turns on Discord in Accounts: sign in with your name, picture and id only, no e-mail, and the playlists and songs you share say who shared them, unverified; only Discord is asked, with the sign-in kept in the system keychain': '선택 사항. 계정에서 Discord를 켭니다. 이름, 사진, ID만으로 로그인하고(이메일 없음), 공유하는 재생목록과 곡에 공유한 사람이 확인되지 않은 상태로 표시됩니다. Discord에만 요청하며 로그인 정보는 시스템 키체인에 보관됩니다',
   'Scan QR codes with the webcam': '웹캠으로 QR 코드 스캔',
-  'Adds a Scan with the webcam button to Add a device and Listening rooms. The camera is asked for only when you press it; nothing is recorded and no picture leaves this PC.': '기기 추가와 청취방에 웹캠으로 스캔하는 버튼을 추가합니다. 카메라는 버튼을 누를 때만 요청되며, 아무것도 녹화되지 않고 이 PC 밖으로 나가는 이미지도 없습니다.',
+  'Adds a Scan with the webcam button to Add a device and Listening rooms, and lets Add music scan a friend’s QR code. The camera is asked for only when you press it; nothing is recorded and no picture leaves this PC.': '기기 추가와 청취방에 웹캠으로 스캔하는 버튼을 추가하고, 음악 추가에서 친구의 QR 코드를 스캔할 수 있게 합니다. 카메라는 버튼을 누를 때만 요청되며, 아무것도 녹화되지 않고 이 PC 밖으로 나가는 이미지도 없습니다.',
   'webcam camera qr scan code pair room': '웹캠 카메라 qr 스캔 코드 페어링 방',
   'Equalizer for this output': '이 출력의 이퀄라이저',
   'Equalizer per output device': '출력별 이퀄라이저',
