@@ -26,6 +26,7 @@ import { shownMode } from './library/covers'
 import { addToPlaylist, markMusic, markNotExplicit, removeRows, removeTrackFromPlaylist, songs } from './library/edits'
 import { ownLiked, youtubeLiked } from './library/likedMusic'
 import { newPlaylist } from './library/newPlaylist'
+import { libraryRows, ownRows } from './library/libraryRows'
 import { addsHere } from './library/addTo'
 import { editInfo, findDuplicates, openCast, showCredits } from './library/dialogs'
 import { repeatedRows } from './library/duplicates'
@@ -162,8 +163,10 @@ const copyList = (tracks: LibraryTrack[]) => copyText(tracks.map((t) => `${t.art
 /** Finder and copy for any list of songs (user's request 2026-10-23: duplicate finder from every right-click). */
 function listTools(tracks: LibraryTrack[], scope: { name?: string; playlistId?: number } = {}): MenuEntry[] {
   if (tracks.length < 2) return []
+  // The finder merges library rows: a recommendation has none.
+  const own = tracks.filter((t) => !isRemote(t))
   return [
-    { id: 'findDuplicates', label: tr('Find duplicates'), icon: <CopySimple size={16} />, onSelect: () => findDuplicates({ ...scope, ids: tracks.map((t) => t.id) }) },
+    own.length > 1 && { id: 'findDuplicates', label: tr('Find duplicates'), icon: <CopySimple size={16} />, onSelect: () => findDuplicates({ ...scope, ids: own.map((t) => t.id) }) },
     { id: 'copyList', label: tr('Copy song list'), icon: <ClipboardText size={16} />, onSelect: () => copyList(tracks) },
   ]
 }
@@ -180,8 +183,10 @@ const setHidden = (key: string, hide: boolean) => {
  * menus; the row and Now Playing buttons open it alone.
  */
 export function addToItems(ids: () => number[] | Promise<number[]>, only?: LibraryTrack): MenuEntry[] {
-  const add = async (id: number) => addToPlaylist(id, await ids())
-  const addYoutube = async (p: LibraryPlaylist) => addToYoutubePlaylist(p, await ids())
+  // The songs may have to be looked up or added first: a failure there is said too.
+  const put = (send: (ids: number[]) => Promise<void>) => Promise.resolve().then(ids).then(send).catch(notifyError)
+  const add = (id: number) => put((rows) => addToPlaylist(id, rows))
+  const addYoutube = (p: LibraryPlaylist) => put((rows) => addToYoutubePlaylist(p, rows))
   const off = hidden()
   const shown = app().playlists.filter((p) => !off.has(playlistKey(p)))
   const youtube = shown.filter(writable)
@@ -301,30 +306,22 @@ function playVia(t: LibraryTrack, list: LibraryTrack[], index: number): MenuEntr
   return ways.length > 1 && { label: tr('Play via'), icon: <SpeakerHigh size={16} />, items: ways.map((v) => ({ label: tr(viaLabel[v]), onSelect: () => player().playTracks(list, index, v) })) }
 }
 
-/** Library row of a recommendation once added (same YouTube, Apple or Spotify id), else the song itself. */
-function ownOf(t: LibraryTrack): LibraryTrack {
-  if (!isRemote(t)) return t
-  const same = (x: LibraryTrack) => (['youtube', 'apple', 'spotify'] as const).some((s) => t.ids[s] && x.ids[s] === t.ids[s])
-  return app().tracks.find(same) ?? t
-}
+const ownOf = (t: LibraryTrack) => ownRows([t])[0]
 
-/** The library rows of these songs, a recommendation added to the library first: a playlist holds library rows. */
-async function libraryRows(tracks: LibraryTrack[]): Promise<number[]> {
-  const ids: number[] = []
-  for (const t of tracks.map(ownOf)) ids.push(isRemote(t) ? await api.addTrack(t) : t.id)
-  if (tracks.some(isRemote)) await app().refreshChanged()
-  return ids
+/** Recommendations → library (then they can go in playlists); none left to add: absent. */
+export function addToLibraryItem(tracks: LibraryTrack[]): MenuEntry {
+  const fresh = ownRows(tracks).filter(isRemote)
+  return (
+    fresh.length > 0 && {
+      label: tr('Add to library'),
+      icon: <Plus size={16} />,
+      onSelect: () =>
+        libraryRows(fresh)
+          .then(() => app().notify(fresh.length === 1 ? tr('Added “{title}” to your library', { title: fresh[0].title }) : trn(fresh.length, 'Added {n} song', 'Added {n} songs')))
+          .catch(notifyError),
+    }
+  )
 }
-
-/** Recommendations → library (then they can go in playlists). */
-export const addToLibraryItem = (tracks: LibraryTrack[]): MenuEntry => ({
-  label: tr('Add to library'),
-  icon: <Plus size={16} />,
-  onSelect: () =>
-    libraryRows(tracks)
-      .then(() => app().notify(tracks.length === 1 ? tr('Added “{title}” to your library', { title: tracks[0].title }) : trn(tracks.length, 'Added {n} song', 'Added {n} songs')))
-      .catch(notifyError),
-})
 
 /**
  * "Add to playlist ›" for a song that isn't in the library yet (a recommendation, a YouTube result playing): a playlist

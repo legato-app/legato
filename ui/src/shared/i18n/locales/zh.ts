@@ -1867,6 +1867,7 @@ const zh: Record<string, string> = {
   '{size} on this PC now. Playlist pictures and theme backgrounds stay': '这台电脑上目前有 {size}。播放列表图片和主题背景会保留',
   '{n} GB': '{n} GB',
   'covers pictures images artwork cache disk space storage size limit clear delete empty free': '封面 图片 专辑图 缓存 磁盘 空间 存储 大小 上限 清除 删除 释放',
+  'Some of its songs couldn’t be read.': '其中一些歌曲无法读取。',
   'Couldn’t load this page.': '无法加载此页面。',
   'Skip silence': '跳过静音',
   'Songs start on the music and end where it ends, when they open or close with more than a moment of silence. Off by default: some silences are meant (hidden tracks, gapless albums)': '歌曲开头或结尾有超过片刻的静音时，从音乐开始处播放，在音乐结束处结束。默认关闭：有些静音是有意为之（隐藏曲目、无缝专辑）',

@@ -1867,6 +1867,7 @@ const sv: Record<string, string> = {
   '{size} on this PC now. Playlist pictures and theme backgrounds stay': '{size} på den här datorn nu. Spellistebilder och temabakgrunder finns kvar',
   '{n} GB': '{n} GB',
   'covers pictures images artwork cache disk space storage size limit clear delete empty free': 'omslag bilder konstverk cache disk utrymme lagring storlek gräns rensa ta bort frigör',
+  'Some of its songs couldn’t be read.': 'Några av låtarna kunde inte läsas.',
   'Couldn’t load this page.': 'Sidan kunde inte läsas in.',
   'Skip silence': 'Hoppa över tystnad',
   'Songs start on the music and end where it ends, when they open or close with more than a moment of silence. Off by default: some silences are meant (hidden tracks, gapless albums)': 'Låtar börjar där musiken börjar och slutar där den slutar, när de inleds eller avslutas med mer än en stunds tystnad. Av som standard: viss tystnad är avsiktlig (dolda spår, album utan luckor)',

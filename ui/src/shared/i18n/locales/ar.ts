@@ -1809,6 +1809,7 @@ const ar: Record<string, string> = {
   '{size} on this PC now. Playlist pictures and theme backgrounds stay': '{size} على هذا الحاسوب الآن. تبقى صور قوائم التشغيل وخلفيات السمات',
   '{n} GB': '{n} غيغابايت',
   'covers pictures images artwork cache disk space storage size limit clear delete empty free': 'أغلفة صور ذاكرة مؤقتة مساحة القرص حجم التخزين حد مسح حذف إفراغ تحرير',
+  'Some of its songs couldn’t be read.': 'تعذّرت قراءة بعض أغانيها.',
   'Couldn’t load this page.': 'تعذّر تحميل هذه الصفحة.',
   'Skip silence': 'تخطي الصمت',
   'Songs start on the music and end where it ends, when they open or close with more than a moment of silence. Off by default: some silences are meant (hidden tracks, gapless albums)': 'تبدأ الأغاني عند الموسيقى وتنتهي حيث تنتهي، حين تفتتح أو تُختتم بأكثر من لحظة صمت. متوقف افتراضيًا: بعض حالات الصمت مقصودة (مقاطع مخفية، ألبومات بلا فواصل)',

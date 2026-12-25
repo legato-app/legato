@@ -58,7 +58,7 @@ export function ListView({ list, title, art }: { list: ListRef; title: string; a
   const kind = page?.kind ?? (isAlbum(list) ? 'Album' : 'Playlist')
   const menu = () =>
     tracksMenu(kept, [
-      kept.length > 0 && addToLibraryItem(kept),
+      addToLibraryItem(kept),
       ...(page?.by ?? []).flatMap(({ name: artist, channel }): MenuEntry[] => (channel && isAlbum(list) ? [{ label: artist, icon: <MicrophoneStage size={16} />, onSelect: () => go({ name: 'artist', artist, channel }) }] : [])),
       { label: tr('Open in YouTube Music'), icon: <ArrowSquareOut size={16} />, onSelect: () => void openUrl(listUrl(list)).catch(notifyError) },
     ])
@@ -89,6 +89,16 @@ export function ListView({ list, title, art }: { list: ListRef; title: string; a
               ))}
               {details}
             </span>
+          )
+        }
+        notice={
+          page && !page.complete && (
+            <p className="mt-1">
+              {tr('Some of its songs couldn’t be read.')}{' '}
+              <button onClick={retry} className="font-semibold text-ink hover:underline">
+                {tr('Try again')}
+              </button>
+            </p>
           )
         }
         actions={
