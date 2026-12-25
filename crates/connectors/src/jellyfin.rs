@@ -7,7 +7,7 @@
 
 use crate::art::Signed;
 use crate::linklist::REQUEST_TIMEOUT;
-use crate::servers::{COVER_SIZE, LIST_TIMEOUT, Read, Streamed, base_of, file_to_keep, http, note, random_id, reach, refusal, safe_id};
+use crate::servers::{COVER_SIZE, LIST_TIMEOUT, Read, Streamed, base_of, file_to_keep, http, note, random_id, reach, refusal, safe_id, url};
 use anyhow::{Result, anyhow, bail};
 use music_core::local::ReplayGain;
 use music_core::lyrics::{self, Record};
@@ -160,12 +160,7 @@ impl Jellyfin {
     }
 
     fn url(&self, path: &str, query: &[(&str, &str)]) -> Result<Url> {
-        note(&self.base);
-        let mut u = Url::parse(&format!("{}{path}", self.base)).map_err(|_| anyhow!("Your music server's address isn't right"))?;
-        if !query.is_empty() {
-            u.query_pairs_mut().extend_pairs(query);
-        }
-        Ok(u)
+        url(&self.base, path, query)
     }
 
     async fn send(&self, method: Method, path: &str, query: &[(&str, &str)], body: Option<Value>, timeout: Duration) -> Result<reqwest::Response> {

@@ -10,7 +10,7 @@
 
 use crate::art::Signed;
 use crate::linklist::REQUEST_TIMEOUT;
-use crate::servers::{COVER_SIZE, LIST_TIMEOUT, Read, Streamed, base_of, http, note, random_id, reach, refusal, safe_id};
+use crate::servers::{COVER_SIZE, LIST_TIMEOUT, Read, Streamed, base_of, http, note, random_id, reach, refusal, safe_id, text, url};
 use anyhow::{Result, anyhow, bail};
 use music_core::local::ReplayGain;
 use music_core::model::{PlaylistRef, Source, Track};
@@ -67,14 +67,6 @@ fn about(req: reqwest::RequestBuilder, client: &str) -> reqwest::RequestBuilder 
         .header("X-Plex-Client-Identifier", client)
         .header("X-Plex-Platform", platform())
         .header("X-Plex-Device-Name", PRODUCT)
-}
-
-fn text(v: &Value, k: &str) -> Option<String> {
-    match v.get(k)? {
-        Value::String(s) if !s.trim().is_empty() => Some(s.trim().to_string()),
-        Value::Number(n) => Some(n.to_string()),
-        _ => None,
-    }
 }
 
 /// plex.tv's failures in words.
@@ -334,12 +326,7 @@ impl Plex {
     }
 
     fn url(&self, path: &str, query: &[(&str, &str)]) -> Result<Url> {
-        note(&self.base);
-        let mut u = Url::parse(&format!("{}{path}", self.base)).map_err(|_| anyhow!("Your music server's address isn't right"))?;
-        if !query.is_empty() {
-            u.query_pairs_mut().extend_pairs(query);
-        }
-        Ok(u)
+        url(&self.base, path, query)
     }
 
     fn request(&self, method: Method, url: Url) -> reqwest::RequestBuilder {

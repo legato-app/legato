@@ -9,6 +9,7 @@ use crate::subsonic::Subsonic;
 use anyhow::{Result, anyhow, ensure};
 use music_core::model::{PlaylistRead, PlaylistRef, Track};
 use music_core::server::{self, Account, Kind};
+use serde_json::Value;
 use std::time::Duration;
 use url::Url;
 
@@ -128,6 +129,25 @@ pub(crate) fn note(base: &str) {
 pub(crate) fn base_of(address: &str) -> String {
     let typed = address.trim_end_matches('/');
     Url::parse(typed).map(|u| u.to_string().trim_end_matches('/').to_string()).unwrap_or_else(|_| typed.to_string())
+}
+
+/// `path` on the server at `base`, noted (`note`).
+pub(crate) fn url(base: &str, path: &str, query: &[(&str, &str)]) -> Result<Url> {
+    note(base);
+    let mut u = Url::parse(&format!("{base}{path}")).map_err(|_| anyhow!("Your music server's address isn't right"))?;
+    if !query.is_empty() {
+        u.query_pairs_mut().extend_pairs(query);
+    }
+    Ok(u)
+}
+
+/// A field that says something, a number as text too.
+pub(crate) fn text(v: &Value, k: &str) -> Option<String> {
+    match v.get(k)? {
+        Value::String(s) if !s.trim().is_empty() => Some(s.trim().to_string()),
+        Value::Number(n) => Some(n.to_string()),
+        _ => None,
+    }
 }
 
 /// An address `server::normalize` let through that URLs can be built on ("http://nas:99999" isn't one).
