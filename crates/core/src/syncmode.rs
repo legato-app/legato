@@ -9,6 +9,7 @@
 use crate::library::{Library, is_made_up_mix, now_ms, copy_to, open_backup};
 use crate::model::{Source, Track};
 use crate::profiles::MAIN_UID;
+use crate::ytm_accounts;
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce};
@@ -40,7 +41,7 @@ pub const LOCAL_SETTINGS: [&str; 36] = [
 /// Library settings row holding when each interface setting last changed (unix ms).
 pub(crate) const TIMES: &str = "sync_times";
 /// Other library settings rows that travel (key → its stamp in TIMES).
-const SHARED_ROWS: [&str; 3] = ["ytm_accounts", crate::sync::DIRECTIONS, crate::cover_layouts::ROW];
+const SHARED_ROWS: [&str; 3] = [ytm_accounts::ROW, crate::sync::DIRECTIONS, crate::cover_layouts::ROW];
 /// Unpacked snapshot limit: a hostile file can't fill memory.
 const MAX_SNAPSHOT: u64 = 64 << 20;
 const MAGIC: &[u8; 6] = b"MASYNC";
@@ -263,6 +264,10 @@ pub struct Snapshot {
     /// Absent from older apps' files, and from a session saved without its time.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub now: Option<NowSnap>,
+    /// Which of `playlists` holds that PC's waiting likes, by the id in its key. A sealed file's word or a paired device's only
+    /// (`decode`); absent from older apps' files, and with no such list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own_likes: Option<String>,
     /// The profile it is of, when not the first (`profiles::MAIN_UID`): older apps' files name none and are the first's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile: Option<String>,
@@ -448,6 +453,11 @@ impl Library {
         self.set_setting(TIMES, &Value::Object(times))
     }
 
+    /// When a shared settings row was last changed, here or on another PC (unix ms, 0 = never).
+    pub(crate) fn shared_setting_time(&self, key: &str) -> Result<i64> {
+        Ok(self.times()?.get(key).and_then(Value::as_i64).unwrap_or(0))
+    }
+
     /// This PC joins others' sync: its settings count as never changed (no time, so 0 when they travel) and theirs win. The
     /// values stay until theirs arrive; what changes here afterwards travels as usual.
     pub fn take_others_settings(&self) -> Result<()> {
@@ -623,6 +633,7 @@ impl Library {
             settings,
             accounts,
             secrets,
+            own_likes: self.own_likes_key()?,
             // The first profile's, unless the caller names another.
             profile: None,
         })
@@ -687,6 +698,7 @@ impl Library {
         added.gone.clear();
         added.removed.clear();
         added.now = None;
+        added.own_likes = None;
         for list in &mut added.playlists {
             let Some((kind, id)) = list.key.split_once(':') else { continue };
             let here: Option<i64> = self.db.query_row("SELECT updated FROM playlists WHERE source = ?1 AND source_id = ?2", params![kind, id], |r| r.get(0)).optional()?;
@@ -867,6 +879,16 @@ impl Library {
             self.settle_added(id, &p.key)?;
         }
 
+        // That PC's waiting likes go on waiting here, when this one has no such list of its own. Any other list is one more
+        // list, whatever its name.
+        if let Some(likes) = &s.own_likes
+            && self.own_likes()?.is_none()
+            // Written as it is: the interface reads the row again.
+            && self.db.execute("UPDATE playlists SET custom = 1 WHERE custom = 1 AND source_id = ?1", [likes])? > 0
+        {
+            self.set_own_likes(Some(likes))?;
+        }
+
         // 5. Mix preferences.
         for (i, pref, at) in &s.prefs {
             if !matches!(pref.as_str(), "less" | "never" | "normal") {
@@ -964,6 +986,7 @@ impl Library {
         let here_keys: HashMap<String, String> = self.playlist_keys()?.into_iter().map(|(id, key)| (key, format!("custom:{id}"))).collect();
         let mut ui_changed = false;
         let mut times_changed = false;
+        let mut received_accounts = None;
         for (k, st) in &s.settings {
             let mine = times.get(k).and_then(Value::as_i64).unwrap_or(0);
             if st.at <= mine {
@@ -978,8 +1001,18 @@ impl Library {
                 let differs = ui.insert(name.to_string(), value.clone()) != Some(value);
                 ui_changed |= differs;
                 differs
+            } else if k == ytm_accounts::ROW {
+                // After the loop: it saves its own time, once its accounts are found here.
+                received_accounts = Some(st);
+                continue;
             } else if SHARED_ROWS.contains(&k.as_str()) {
-                let value = if PLAYLIST_KEYED.contains(&k.as_str()) { swap_playlist_keys(&st.value, &here_keys) } else { st.value.clone() };
+                let value = if PLAYLIST_KEYED.contains(&k.as_str()) {
+                    swap_playlist_keys(&st.value, &here_keys)
+                } else if k == crate::sync::DIRECTIONS {
+                    self.directions_from(s, &st.value)?
+                } else {
+                    st.value.clone()
+                };
                 let differs = self.setting(k)?.as_ref() != Some(&value);
                 if differs {
                     self.set_setting(k, &value)?;
@@ -999,6 +1032,9 @@ impl Library {
         }
         if times_changed {
             self.set_setting(TIMES, &Value::Object(times))?;
+        }
+        if let Some(row) = received_accounts {
+            m.settings += usize::from(self.receive_accounts(s, row, self.shared_setting_time(crate::sync::DIRECTIONS)?)?);
         }
         // Last: what this file brought of the user's (plays, ratings, lists) holds its songs.
         m.deleted += self.drop_left_imports()?;
@@ -1070,8 +1106,10 @@ pub fn decode(bytes: &[u8], key: Option<&Key>) -> Result<Snapshot> {
     ensure!(json.len() as u64 <= MAX_SNAPSHOT, "Sync file too big");
     let mut s: Snapshot = serde_json::from_slice(&json).context("Damaged sync file")?;
     // Secrets travel sealed only (ours never writes them in a plain file): any in one are someone else's, ignored.
+    // Nor does an open file say which list holds the user's likes.
     if !sealed {
         s.secrets = None;
+        s.own_likes = None;
     }
     Ok(s)
 }
@@ -1263,6 +1301,7 @@ pub fn changes_since(s: &Snapshot, since: i64) -> Snapshot {
             EditSnap { song, ..e.clone() }
         })
         .collect();
+    let directions_moved = s.settings.get(crate::sync::DIRECTIONS).is_some_and(|st| st.at > since);
     Snapshot {
         format: s.format,
         device: s.device.clone(),
@@ -1277,10 +1316,12 @@ pub fn changes_since(s: &Snapshot, since: i64) -> Snapshot {
         plays,
         play_from,
         edits,
-        settings: s.settings.iter().filter(|(_, st)| st.at > since).map(|(k, st)| (k.clone(), st.clone())).collect(),
+        // The accounts go with the directions: those are by this PC's numbers.
+        settings: s.settings.iter().filter(|(k, st)| st.at > since || (directions_moved && *k == ytm_accounts::ROW)).map(|(k, st)| (k.clone(), st.clone())).collect(),
         accounts: s.accounts.clone(),
         secrets: None,
         now: None,
+        own_likes: s.own_likes.clone(),
         profile: s.profile.clone(),
         // Last: `keep` above has seen every index.
         // A bad index of our own: no songs, so the merge refuses it rather than shift them.
@@ -1824,6 +1865,99 @@ mod tests {
         assert_eq!(library.turn_backwards_titles()?, 1);
         assert_eq!(artist_and_title(&library, &backwards)?, ("doja cat".to_string(), "like that *slowed*".to_string()));
         assert_eq!(library.turn_backwards_titles()?, 0);
+        Ok(())
+    }
+
+    /// `from`'s snapshot as it arrives on `to`: through a folder without a password, or sealed (a password, a paired device).
+    fn arrives(from: &Library, to: &Library, sealed: bool) -> Result<()> {
+        let key = sealed.then_some([7; 32]);
+        to.merge(&decode(&encode(&snap(from), key.as_ref())?, key.as_ref())?)?;
+        Ok(())
+    }
+
+    #[test]
+    fn waiting_likes_travel_and_a_list_of_the_same_name_stays_a_list() -> Result<()> {
+        let titles_in = |lib: &Library, list: i64| -> Result<Vec<String>> { Ok(lib.playlist_tracks(list)?.into_iter().map(|song| song.track.title).collect()) };
+        let like = |lib: &Library, title: &str| lib.keep_in_own_likes(&[lib.upsert_track(&song(title, title))?]);
+        // A list the other PC got from someone: a list here too, sealed or not.
+        for sealed in [false, true] {
+            let (a, b) = (Library::in_memory()?, Library::in_memory()?);
+            a.playlist_with("Liked Music", [a.upsert_track(&song("Theirs", "t"))].into_iter())?;
+            arrives(&a, &b, sealed)?;
+            assert_eq!((names(&b), b.own_likes()?), (vec!["Liked Music".to_string()], None));
+            // The likes made here have their own.
+            let own = like(&b, "Mine")?;
+            assert_eq!((titles_in(&b, own)?, b.playlists()?.len()), (vec!["Mine".to_string()], 2));
+        }
+
+        // Its waiting likes, sealed: this PC, with none, goes on with them, and both keep one list.
+        let (a, b) = (Library::in_memory()?, Library::in_memory()?);
+        like(&a, "One")?;
+        arrives(&a, &b, true)?;
+        let own = b.own_likes()?.unwrap();
+        assert_eq!(titles_in(&b, own)?, ["One"]);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        // Sent from here: gone there too.
+        b.edit_playlist(PlaylistEdit::RemoveTrack { id: own, track_id: b.playlist_track_ids(own)?[0] })?;
+        arrives(&b, &a, true)?;
+        assert!(titles_in(&a, a.own_likes()?.unwrap())?.is_empty());
+
+        // Through an open folder nothing proves whose list it is: it comes as a list.
+        let c = Library::in_memory()?;
+        like(&a, "Two")?;
+        arrives(&a, &c, false)?;
+        assert_eq!((names(&c).len(), c.own_likes()?), (1, None));
+        // Nor is a list here replaced as the likes by another's.
+        let d = Library::in_memory()?;
+        let own = like(&d, "Here")?;
+        arrives(&a, &d, true)?;
+        assert_eq!((d.own_likes()?, titles_in(&d, own)?), (Some(own), vec!["Here".to_string()]));
+        Ok(())
+    }
+
+    #[test]
+    fn a_shared_list_of_likes_goes_on_through_an_open_folder_each_like_once() -> Result<()> {
+        let (a, b) = (Library::in_memory()?, Library::in_memory()?);
+        let like = |lib: &Library, title: &str| lib.keep_in_own_likes(&[lib.upsert_track(&song(title, title))?]);
+        let pause = || std::thread::sleep(std::time::Duration::from_millis(5));
+        like(&a, "One")?;
+        // Shared by an earlier version, which both PCs found in their library since.
+        arrives(&a, &b, true)?;
+        pause();
+        like(&a, "Two")?;
+        arrives(&a, &b, false)?;
+        let own = b.own_likes()?.unwrap();
+        let waiting = b.playlist_track_ids(own)?;
+        assert_eq!(waiting.len(), 2);
+        pause();
+        // Sent from there.
+        for track_id in waiting {
+            b.edit_playlist(PlaylistEdit::RemoveTrack { id: own, track_id })?;
+        }
+        arrives(&b, &a, false)?;
+        arrives(&a, &b, false)?;
+        for pc in [&a, &b] {
+            assert_eq!((pc.playlists()?.len(), pc.playlist_track_ids(pc.own_likes()?.unwrap())?.len()), (1, 0));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_shared_list_of_likes_goes_on_with_a_pc_on_an_older_version() -> Result<()> {
+        let (a, b) = (Library::in_memory()?, Library::in_memory()?);
+        a.keep_in_own_likes(&[a.upsert_track(&song("One", "1"))?])?;
+        arrives(&a, &b, true)?;
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        a.keep_in_own_likes(&[a.upsert_track(&song("Two", "2"))?])?;
+        // An older version's file says nothing of it, and reads ours without the word.
+        let mut older = serde_json::to_value(snap(&a))?;
+        older.as_object_mut().unwrap().remove("ownLikes").expect("said by this version");
+        b.merge(&serde_json::from_value(older)?)?;
+        assert_eq!(b.playlist_track_ids(b.own_likes()?.unwrap())?.len(), 2);
+        // The same file on a PC with no list of likes: it can't tell, the list comes as a list.
+        let c = Library::in_memory()?;
+        c.merge(&Snapshot { own_likes: None, ..snap(&a) })?;
+        assert_eq!((names(&c).len(), c.own_likes()?), (1, None));
         Ok(())
     }
 

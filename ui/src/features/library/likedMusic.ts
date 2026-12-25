@@ -6,7 +6,8 @@ import type { LibraryPlaylist } from '../../shared/api'
 export const LIKED = 'Liked Music'
 
 export const youtubeLiked = (playlists: LibraryPlaylist[]) => playlists.find((p) => p.source === 'youtube' && !p.custom && p.sourceId === 'LM')
-export const ownLiked = (playlists: LibraryPlaylist[]) => playlists.find((p) => p.custom && p.name === LIKED)
+/** Known by its id in Rust (`Library::own_likes`): another list of the same name is a list like any other. */
+export const ownLiked = (playlists: LibraryPlaylist[]) => playlists.find((p) => p.likes)
 
 /** Yours on top, newest addition first (its list grows at the bottom), then the account's without them. */
 export function fold<T>(own: T[], account: T[], id: (t: T) => number): T[] {

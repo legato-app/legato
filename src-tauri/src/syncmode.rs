@@ -302,6 +302,7 @@ pub(crate) fn take(app: &AppHandle, s: &Snapshot, joins: bool) -> anyhow::Result
         if merged.settings > 0 {
             crate::profile::give_shared(app, &state.lib());
         }
+        crate::ytm_accounts::find_received(app);
         merged
     } else {
         let mut own = s.clone();

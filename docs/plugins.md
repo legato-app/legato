@@ -132,7 +132,7 @@ await app.library.tracks()      // [{ id, title, artist, album, durationMs, sour
 await app.library.playlists()   // [{ id, name, custom, source, trackCount }]
 await app.library.playlist(id)  // { id, name, custom, tracks: […] }
 await app.playlists.create(name)      // new playlist id
-await app.playlists.add(id, [trackId, …])
+await app.playlists.add(id, [trackId, …])   // not to the user's own Liked Music
 
 // ui
 await app.ui.notify('Done')

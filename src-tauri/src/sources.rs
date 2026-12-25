@@ -183,7 +183,7 @@ async fn sync_once(state: &AppState, changed_only: bool, on_list: &(dyn Fn(ListR
     sync(&state.lib, &all, changed_only, on_list).await
 }
 
-/// Likes made here while YouTube Music was out of reach wait in your own "Liked Music" (like.ts): liked on the account,
+/// Likes made here while YouTube Music was out of reach wait in your own list of them (`Library::own_likes`): liked on the account,
 /// then moved into its Liked Music. Nothing dropped on either side (user's choice 2026-10-28). One YouTube Music refuses
 /// stays in your list and is tried at a few more syncs (`pending_push`), without holding back the others.
 async fn push_own_likes(state: &AppState, report: &mut SyncReport) -> anyhow::Result<()> {
@@ -191,20 +191,7 @@ async fn push_own_likes(state: &AppState, report: &mut SyncReport) -> anyhow::Re
     if !state.direction("youtube:0").pushes() {
         return Ok(());
     }
-    let (own, liked, waiting) = {
-        let lib = state.lib();
-        let playlists = lib.playlists()?;
-        let own = playlists.iter().find(|p| p.custom && p.name == "Liked Music");
-        let liked = playlists.iter().find(|p| p.source == Source::Youtube && !p.custom && p.source_id == "LM");
-        let (Some(own), Some(liked)) = (own, liked) else { return Ok(()) };
-        let there: HashSet<i64> = lib.playlist_tracks(liked.id)?.into_iter().map(|t| t.id).collect();
-        // Already liked there: only out of your list. No YouTube version: stays.
-        let (already, new): (Vec<_>, Vec<_>) = lib.playlist_tracks(own.id)?.into_iter().filter_map(|t| Some((t.id, t.track.ids.get(&Source::Youtube)?.clone()))).partition(|(id, _)| there.contains(id));
-        for (id, _) in already {
-            lib.edit_playlist(PlaylistEdit::RemoveTrack { id: own.id, track_id: id })?;
-        }
-        (own.id, liked.id, still_tried(&lib, own.id, new)?)
-    };
+    let Some((own, liked, waiting)) = waiting_likes(&state.lib())? else { return Ok(()) };
     if waiting.is_empty() {
         return Ok(());
     }
@@ -227,6 +214,24 @@ async fn push_own_likes(state: &AppState, report: &mut SyncReport) -> anyhow::Re
         });
     }
     answer.stopped.map_or(Ok(()), Err)
+}
+
+/// The list that holds your likes, the account's, and the likes to send from the first to the second (song, video).
+type WaitingLikes = (i64, i64, Vec<(i64, String)>);
+
+/// None: one of the two lists isn't there.
+fn waiting_likes(lib: &Library) -> anyhow::Result<Option<WaitingLikes>> {
+    let playlists = lib.playlists()?;
+    let own = playlists.iter().find(|p| p.likes);
+    let liked = playlists.iter().find(|p| p.source == Source::Youtube && !p.custom && p.source_id == "LM");
+    let (Some(own), Some(liked)) = (own, liked) else { return Ok(None) };
+    let there: HashSet<i64> = lib.playlist_tracks(liked.id)?.into_iter().map(|t| t.id).collect();
+    // Already liked there: only out of your list. No YouTube version: stays.
+    let (already, new): (Vec<_>, Vec<_>) = lib.playlist_tracks(own.id)?.into_iter().filter_map(|t| Some((t.id, t.track.ids.get(&Source::Youtube)?.clone()))).partition(|(id, _)| there.contains(id));
+    for (id, _) in already {
+        lib.edit_playlist(PlaylistEdit::RemoveTrack { id: own.id, track_id: id })?;
+    }
+    Ok(Some((own.id, liked.id, still_tried(lib, own.id, new)?)))
 }
 
 /// The likes of your list `own` still worth sending: YouTube Music hasn't refused them at too many syncs.
@@ -355,6 +360,29 @@ mod tests {
         lib.edit_playlist(PlaylistEdit::RemoveMany { id: own, rows: vec![(row, gone)] }).unwrap();
         lib.keep_in_own_likes(&[gone]).unwrap();
         assert!(still_tried(&lib, own, likes()).unwrap().iter().any(|(id, _)| *id == gone));
+    }
+
+    #[test]
+    fn only_the_list_of_likes_is_sent_as_likes_whatever_another_is_called() {
+        let lib = Library::in_memory().unwrap();
+        let song = |video: &str| lib.upsert_track(&Track { title: video.into(), artist: "Artist".into(), ids: BTreeMap::from([(Source::Youtube, video.into())]), ..Default::default() }).unwrap();
+        let liked = lib.save_playlist(Source::Youtube, "LM", "Liked Music", &[]).unwrap();
+        let to_send = || waiting_likes(&lib).unwrap().map(|(_, _, waiting)| waiting.into_iter().map(|(_, video)| video).collect::<Vec<_>>());
+        // A shared list, a file, a playlist's link; then "New playlist", a plugin.
+        let imported = lib.playlist_with("Liked Music", [Ok(song("theirs"))].into_iter()).unwrap();
+        let made = lib.edit_playlist(PlaylistEdit::Create { name: "Liked Music".into() }).unwrap().unwrap();
+        lib.edit_playlist(PlaylistEdit::Add { id: made, track_ids: vec![song("picked")] }).unwrap();
+        assert_eq!(to_send(), None);
+
+        let own = lib.edit_playlist(PlaylistEdit::Like { track_ids: vec![song("mine")] }).unwrap().unwrap();
+        assert_eq!(to_send(), Some(vec!["mine".to_string()]));
+        // Once.
+        let (_, _, waiting) = waiting_likes(&lib).unwrap().unwrap();
+        settle_likes(&lib, own, liked, &waiting, &Liked { taken: vec!["mine".into()], ..Liked::default() }).unwrap();
+        assert_eq!(to_send(), Some(Vec::new()));
+        for (list, video) in [(imported, "theirs"), (made, "picked")] {
+            assert_eq!(lib.playlist_tracks(list).unwrap()[0].track.title, video, "kept as it came");
+        }
     }
 
     #[test]

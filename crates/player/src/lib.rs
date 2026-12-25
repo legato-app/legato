@@ -26,7 +26,7 @@ use rodio::{Decoder, Source};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 use std::fs::File;
-use std::io::Cursor;
+use std::io::{Cursor, Read, Seek};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -625,10 +625,40 @@ fn said(failed: &Failed) -> Option<anyhow::Error> {
     failed.lock().unwrap().take().map(anyhow::Error::msg)
 }
 
-/// A local file decoded from its start, with its channel count and sample rate: what the scans read.
+/// The sample rates music comes in, with room on both sides (a telephone's 8 kHz, a studio's 384 kHz).
+const RATES: std::ops::RangeInclusive<u32> = 4_000..=768_000;
+/// The longest a measure listens, hours: past any audiobook.
+const LONGEST_H: u64 = 100;
+
+/// A decoder's channel count and sample rate, when a song can have them: what the measures size their windows by.
+fn format_of<R: Read + Seek>(src: &Decoder<R>) -> Result<(usize, u32)> {
+    let (channels, rate) = (src.channels().get() as usize, src.sample_rate().get());
+    anyhow::ensure!(RATES.contains(&rate), "not a song's sample rate ({rate} Hz)");
+    Ok((channels, rate))
+}
+
+/// The most samples a measure takes: `LONGEST_H` as they are, less of a file past CD quality (as many to decode).
+fn most_samples(channels: usize, rate: u32) -> usize {
+    usize::try_from(LONGEST_H * 3_600 * u64::from(rate.min(48_000)) * channels.min(2) as u64).unwrap_or(usize::MAX)
+}
+
+/// `read` given `samples` up to `most`; an error when there were more.
+fn whole<T, S: Iterator<Item = f32>>(samples: &mut S, most: usize, read: impl FnOnce(std::iter::Take<&mut S>) -> T) -> Result<T> {
+    let found = read(samples.by_ref().take(most));
+    anyhow::ensure!(samples.next().is_none(), "too long to measure");
+    Ok(found)
+}
+
+/// A whole song measured: `read` is given every sample, the channel count and the sample rate.
+pub(crate) fn measure_whole<T, R: Read + Seek>(mut src: Decoder<R>, read: impl FnOnce(std::iter::Take<&mut Decoder<R>>, usize, u32) -> T) -> Result<T> {
+    let (channels, rate) = format_of(&src)?;
+    whole(&mut src, most_samples(channels, rate), |samples| read(samples, channels, rate))
+}
+
+/// A local file decoded from its start, with its channel count and sample rate: what the scans of its first part read.
 pub(crate) fn decode_file(path: &std::path::Path) -> Result<(Decoder<std::io::BufReader<File>>, usize, u32)> {
     let src = Decoder::try_from(File::open(path)?)?;
-    let (channels, rate) = (src.channels().get() as usize, src.sample_rate().get());
+    let (channels, rate) = format_of(&src)?;
     Ok((src, channels, rate))
 }
 
@@ -656,6 +686,45 @@ mod tests {
         let path = std::env::temp_dir().join(format!("legato-silence-{}-{name}.wav", std::process::id()));
         std::fs::write(&path, b).unwrap();
         path
+    }
+
+    /// The WAV at `path` says it is `rate` samples a second.
+    fn with_rate(path: &Path, rate: u32) {
+        let mut bytes = std::fs::read(path).unwrap();
+        bytes[24..28].copy_from_slice(&rate.to_le_bytes());
+        std::fs::write(path, bytes).unwrap();
+    }
+
+    #[test]
+    fn a_file_with_a_sample_rate_no_song_has_is_not_measured() {
+        let path = wav("rates", 0, 1, 0);
+        assert!(level::analyse(&path).is_ok());
+        for rate in [1, 3_999, 768_001, 4_000_000_000] {
+            with_rate(&path, rate);
+            assert!(level::analyse(&path).is_err(), "{rate}");
+            assert!(level::loudness_of(std::fs::read(&path).unwrap().into()).is_err(), "{rate}");
+            assert!(silence::measure(&path).is_err() && silence::leading(&path).is_err(), "{rate}");
+            assert!(tempo::detect(&path).is_err() && key::detect(&path).is_err(), "{rate}");
+        }
+        for rate in [8_000, 44_100, 384_000] {
+            with_rate(&path, rate);
+            assert!(level::analyse(&path).is_ok(), "{rate}");
+        }
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn a_measure_ends_after_so_many_samples() {
+        let read = |length: usize| {
+            let mut taken = 0;
+            let found = whole(&mut (0..length).map(|_| 0.0), 1_000, |samples| taken = samples.count());
+            (taken, found.is_ok())
+        };
+        assert_eq!((read(1_000), read(1_001), read(usize::MAX)), ((1_000, true), (1_000, false), (1_000, false)));
+        // A hundred hours of a mono audiobook, or of a CD; no more samples than those of a finer one.
+        assert_eq!(most_samples(1, 22_050), 100 * 3_600 * 22_050);
+        assert_eq!(most_samples(2, 48_000), 100 * 3_600 * 96_000);
+        assert_eq!(most_samples(8, 768_000), most_samples(2, 48_000));
     }
 
     /// An engine on the silent output: plays for `wait` ms of wall time, then says where it is.

@@ -55,9 +55,56 @@ pub(crate) fn expected_file(path: &str, extensions: &[&str]) -> CmdResult<PathBu
     if file.is_absolute() && ends_well { Ok(file) } else { Err(format!("A .{} file expected", extensions[0])) }
 }
 
+/// A new file as the dialog gave it, `.extension` added to a name typed without (Linux's dialogs leave it out).
+pub(crate) fn file_to_write(path: &str, extension: &str) -> CmdResult<PathBuf> {
+    if let Ok(file) = expected_file(path, &[extension]) {
+        return Ok(file);
+    }
+    let named = expected_file(&format!("{path}.{extension}"), &[extension])?;
+    // The dialog asked before replacing the name as typed, not this one.
+    if named.exists() { Err(format!("A .{extension} file with this name is already there")) } else { Ok(named) }
+}
+
+/// A file to read: `expected_file`, or on a phone the copy just picked, whatever its provider calls it.
+pub(crate) fn file_to_read(app: &AppHandle, path: &str, extensions: &[&str]) -> CmdResult<PathBuf> {
+    if cfg!(mobile) && in_folder(path, &app.path().app_cache_dir().map_err(err)?.join(IN)) {
+        return Ok(path.into());
+    }
+    expected_file(path, extensions)
+}
+
+fn in_folder(path: &str, folder: &Path) -> bool {
+    let path = Path::new(path);
+    path.file_name().is_some() && path.parent() == Some(folder)
+}
+
 #[cfg(test)]
 mod expected_file_tests {
-    use super::expected_file;
+    use super::{expected_file, file_to_write, in_folder};
+
+    #[test]
+    fn a_name_typed_without_its_extension_gets_it() {
+        let dir = std::env::temp_dir().join(format!("legato-file-to-write-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let asked = |name: &str| file_to_write(&dir.join(name).to_string_lossy(), "legato");
+        assert_eq!(asked("Mine.LEGATO").unwrap(), dir.join("Mine.LEGATO"));
+        assert_eq!(asked("Mine").unwrap(), dir.join("Mine.legato"));
+        assert_eq!(asked("Mine 25.12").unwrap(), dir.join("Mine 25.12.legato"));
+        // Never over a file the dialog didn't ask about.
+        std::fs::write(dir.join("Mine.legato"), "kept").unwrap();
+        assert!(asked("Mine").is_err() && asked("Mine.legato").is_ok());
+        assert!(file_to_write("Mine", "legato").is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_picked_copy_is_right_in_its_folder() {
+        let folder = std::env::temp_dir().join("picked");
+        assert!(in_folder(&folder.join("preset").to_string_lossy(), &folder));
+        for other in [folder.join("..").join("preset"), folder.join("in").join("preset"), folder.join(".."), folder.clone()] {
+            assert!(!in_folder(&other.to_string_lossy(), &folder), "{other:?}");
+        }
+    }
 
     #[test]
     fn takes_a_whole_path_of_the_right_kind_only() {
