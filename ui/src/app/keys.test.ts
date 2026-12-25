@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accelerator, ACTIONS, actionOf, bindings, canBeGlobal, comboLabel, comboOf, conflicts, hasModifier, validCombo, type Keys } from './keys'
+import { accelerator, ACTIONS, actionOf, bindings, comboLabel, comboOf, conflicts, globalCombo, hasModifier, validCombo, type Keys } from './keys'
 
 const press = (code: string, mods: Partial<Keys> = {}): Keys => ({ code, key: '', ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...mods })
 
@@ -43,12 +43,25 @@ describe('combos', () => {
     expect(actionOf(press('Comma', { key: '<', ctrlKey: true, shiftKey: true }), bound)).toBe('stop')
   })
 
+  it('Caps Lock on AZERTY types the comma’s "?": Settings opens all the same', () => {
+    const bound = new Map([['Ctrl+Comma', 'settings'], ['Ctrl+IntlBackslash', 'mute']] as const)
+    expect(actionOf(press('KeyM', { key: '?', ctrlKey: true, keyCode: 188 }), bound)).toBe('settings')
+    // UK's extra key, saved by its place, types a mark another key has on a US keyboard.
+    expect(actionOf(press('IntlBackslash', { key: '\\', ctrlKey: true, keyCode: 220 }), bound)).toBe('mute')
+  })
+
   it('a global one is a key the system holds under the same name', () => {
-    expect(canBeGlobal(press('Semicolon', { key: 'm' }))).toBe(true)
-    expect(canBeGlobal(press('F9', { key: 'F9' }))).toBe(true)
-    expect(canBeGlobal(press('Comma', { key: ',' }))).toBe(true)
-    expect(canBeGlobal(press('Comma', { key: ';' }))).toBe(false)
-    expect(canBeGlobal(press('Period', { key: ':' }))).toBe(false)
+    const held = (code: string, key: string, keyCode: number, mods: Partial<Keys> = {}) => globalCombo(press(code, { key, keyCode, ctrlKey: true, ...mods }))
+    expect(held('Semicolon', 'm', 77)).toBe('Ctrl+KeyM')
+    expect(held('F9', 'F9', 120)).toBe('Ctrl+F9')
+    expect(held('Digit1', '&', 49)).toBe('Ctrl+Digit1')
+    expect(held('Comma', ',', 188)).toBe('Ctrl+Comma')
+    // With Shift the key types another mark: it is the same key to the system.
+    expect(held('Comma', '<', 188, { shiftKey: true })).toBe('Ctrl+Shift+Comma')
+    expect(held('Slash', '?', 191, { shiftKey: true })).toBe('Ctrl+Shift+Slash')
+    // AZERTY: its comma is the one the system knows, its ";" and ":" are not, nor its dead "^".
+    expect(held('KeyM', ',', 188)).toBe('Ctrl+Comma')
+    expect([held('Comma', ';', 190), held('Period', ':', 191), held('BracketLeft', 'Dead', 221)]).toEqual([null, null, null])
   })
 
   it('never a lone modifier or a media key', () => {

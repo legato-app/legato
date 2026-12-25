@@ -117,12 +117,12 @@ function ColumnsButton({ extra }: { extra?: () => MenuEntry[] }) {
 }
 
 /** Round play button: starts first playable track of the list. Absent if none. */
-export function PlayAll({ tracks }: { tracks: LibraryTrack[] }) {
-  const play = usePlayer((s) => s.playTracks)
+export function PlayAll({ tracks, play }: { tracks: LibraryTrack[]; play?: (tracks: LibraryTrack[]) => void }) {
+  const playTracks = usePlayer((s) => s.playTracks)
   const first = tracks.findIndex((t) => canPlay(t))
   if (first < 0) return null
   return (
-    <RoundButton label={tr('Play all')} kind="primary" size="lg" onClick={() => play(tracks, first)}>
+    <RoundButton label={tr('Play all')} kind="primary" size="lg" onClick={() => (play ? play(tracks) : playTracks(tracks, first))}>
       <Play weight="fill" size={20} />
     </RoundButton>
   )

@@ -1,3 +1,5 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FileTags, LibraryTrack } from '../../shared/api'
 
@@ -7,7 +9,7 @@ vi.mock('../../shared/api', async (actual) => {
   const real = await actual<typeof import('../../shared/api')>()
   return { ...real, api: { ...real.api, readTags } }
 })
-const { byPlace, inAlbumOrder, placedRows } = await import('./albumOrder')
+const { byPlace, inAlbumOrder, placedRows, useAlbumPlaces } = await import('./albumOrder')
 
 const song = (id: number, ids: LibraryTrack['ids'] = { local: `C:/m/${id}.flac` }): LibraryTrack => ({ id, title: `Song ${id}`, artist: 'Band', album: 'Seasons', durationMs: null, isrc: null, ids, added: id, addedAt: null })
 const tags = (track: number | null, disc: number | null = null) => ({ track, disc }) as FileTags
@@ -30,6 +32,24 @@ describe('an album of local files', () => {
     readTags.mockImplementation(async () => { throw new Error('gone') })
     const files = [song(2), song(1)]
     expect(await inAlbumOrder(files)).toBe(files)
+  })
+
+  it('a slow disk or a network share: the songs are not waited for long, in the library’s order', async () => {
+    vi.useFakeTimers()
+    readTags.mockReturnValue(new Promise(() => {}))
+    const files = [song(2), song(1)]
+    let played: LibraryTrack[] | undefined
+    void inAlbumOrder(files).then((songs) => (played = songs))
+    await vi.advanceTimersByTimeAsync(1_000)
+    vi.useRealTimers()
+    expect(played).toBe(files)
+  })
+
+  it('its page shows no row before the files are read, those that need no reading at once', () => {
+    const Page = ({ tracks }: { tracks: LibraryTrack[] }) => createElement('p', null, useAlbumPlaces(tracks) ? 'rows' : 'none yet')
+    const shown = (tracks: LibraryTrack[]) => renderToStaticMarkup(createElement(Page, { tracks }))
+    expect(shown([song(1), song(2)])).toBe('<p>none yet</p>')
+    expect([shown([song(1)]), shown([song(1, { youtube: 'a' }), song(2, { youtube: 'b' })])]).toEqual(['<p>rows</p>', '<p>rows</p>'])
   })
 
   it('shows the files’ own numbers once every song has one', () => {

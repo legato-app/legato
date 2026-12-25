@@ -13,15 +13,21 @@ type Places = Map<number, Place>
 
 const NOWHERE: Places = new Map()
 
+/** A slow disk or a network share: past this the songs keep the library's order. Play is heard, and no row moves under the pointer later. */
+const READ_WAIT_MS = 1000
+
+const ownFiles = (tracks: LibraryTrack[]) => (tracks.length < 2 ? [] : tracks.filter((t) => t.ids.local))
+
 /** Counts the edits of song info: a number alone changes nothing in the library's rows, the open album page reads again. */
 export const useTagEdits = create(() => ({ edits: 0 }))
 
 /** Read from the files when an album is opened or played: the library keeps no track number. */
 async function placesOf(tracks: LibraryTrack[]): Promise<Places> {
-  const own = tracks.filter((t) => t.ids.local)
-  if (tracks.length < 2 || !own.length) return NOWHERE
+  const own = ownFiles(tracks)
+  if (!own.length) return NOWHERE
   try {
-    const tags = await api.readTags(own.map((t) => t.id))
+    const tags = await Promise.race([api.readTags(own.map((t) => t.id)), new Promise<null>((late) => setTimeout(() => late(null), READ_WAIT_MS))])
+    if (!tags) return NOWHERE
     return new Map(own.flatMap((t, i) => (tags[i].track ? [[t.id, { disc: tags[i].disc ?? 1, number: tags[i].track }] as const] : [])))
   } catch {
     // The library's own order.
@@ -52,14 +58,16 @@ export const inAlbumOrder = async (tracks: LibraryTrack[]) => byPlace(tracks, aw
 
 export const playAlbum = (tracks: LibraryTrack[], play?: (tracks: LibraryTrack[]) => void) => void playWhenReady(inAlbumOrder(tracks), play)
 
-/** The places of an album page's songs, read again when they change. */
-export function useAlbumPlaces(tracks: LibraryTrack[]): Places {
+/** The places of an album page's songs, read again when other songs are in it (not at each change of the library: the files
+ *  are opened one by one). Undefined until first read: rows shown before would move. */
+export function useAlbumPlaces(tracks: LibraryTrack[]): Places | undefined {
   const edits = useTagEdits((s) => s.edits)
-  const [places, setPlaces] = useState(NOWHERE)
+  const key = ownFiles(tracks).map((t) => t.id).join()
+  const [places, setPlaces] = useState(key ? undefined : NOWHERE)
   useEffect(() => {
     let live = true
     void placesOf(tracks).then((found) => live && setPlaces(found))
     return () => void (live = false)
-  }, [tracks, edits])
+  }, [key, edits]) // key = tracks
   return places
 }

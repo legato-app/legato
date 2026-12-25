@@ -246,14 +246,15 @@ export function AlbumView({ album, artist }: { album: string; artist: string }) 
   const tracks = clean.kept
   const mine = useMemo(() => tracks.filter((t) => albumKeyOf(t) === albumKey(album, artist)), [tracks, album, artist])
   const places = useAlbumPlaces(mine)
-  const shown = useMemo(() => byPlace(mine, places), [mine, places])
+  const shown = useMemo(() => byPlace(mine, places ?? new Map()), [mine, places])
   const hiddenHere = useMemo(() => clean.hidden.filter((t) => albumKeyOf(t) === albumKey(album, artist)), [clean, album, artist])
   const more = useMemo(() => groupAlbums(tracks.filter((t) => fold(primaryArtist(t.artist)) === fold(artist) && !(t.album && fold(t.album) === fold(album)))).slice(0, 6), [tracks, album, artist])
   const toArtist = () => go({ name: 'artist', artist })
-  const menu = () => tracksMenu(ordered, [keepItem({ album, artist }, album), '-', { id: 'goToArtist', label: tr('Go to artist'), icon: <MicrophoneStage size={16} />, onSelect: toArtist }])
+  // Asked for before the files are read: in the album's order all the same.
+  const menu = () => (places ? tracksMenu : albumMenu)(ordered, [keepItem({ album, artist }, album), '-', { id: 'goToArtist', label: tr('Go to artist'), icon: <MicrophoneStage size={16} />, onSelect: toArtist }])
   const info = useAlbumInfo(album, artist, mine.map((t) => t.id))
   // The catalog's list, else the files' own numbers.
-  const page = useMemo(() => (info?.slots.length ? albumRows(info, shown) : placedRows(shown, places)), [info, shown, places])
+  const page = useMemo(() => (info?.slots.length ? albumRows(info, shown) : placedRows(shown, places ?? new Map())), [info, shown, places])
   const missing = page ? page.rows.filter((r) => 'missing' in r).length : 0
   const ordered = page?.ordered ?? shown
   // Where its songs come from (the mockup's line under the title).
@@ -265,7 +266,7 @@ export function AlbumView({ album, artist }: { album: string; artist: string }) 
       <>
         <AlbumHead />
         <HiddenExplicit tracks={hiddenHere} />
-        {page ? (
+        {!places ? null : page ? (
           <>
             <ul className="flex flex-col">
               {page.rows.map((r, k) => (
@@ -343,7 +344,7 @@ export function AlbumView({ album, artist }: { album: string; artist: string }) 
         }
         actions={
           <>
-            <PlayAll tracks={ordered} />
+            <PlayAll tracks={ordered} play={places ? undefined : playAlbum} />
             <ShuffleRound tracks={ordered} />
             <AddToPlaylist trackIds={ordered.map((t) => t.id)} label={tr('Add {n} songs to a playlist', { n: shown.length })} size="md" />
             <KeepButton target={{ album, artist }} name={album} />
