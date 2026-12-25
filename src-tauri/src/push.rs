@@ -91,7 +91,7 @@ pub fn waiting(lib: &Library, source: Source) -> anyhow::Result<Vec<(LibraryPlay
 fn counts_as_try(reason: &str) -> bool {
     const REFUSALS: [&str; 5] = ["YouTube Music: ", "YouTube Music refused", "Your music server said:", "Your music server doesn't let this user", "Your music server doesn't have this item"];
     let answered_no = REFUSALS.iter().any(|words| reason.starts_with(words)) || reason.contains("→ 4");
-    answered_no && !signed_out(reason) && !music_core::searchpace::refused(reason)
+    answered_no && !reason.starts_with(music_connectors::ytmusic::NO_LIKES) && !signed_out(reason) && !music_core::searchpace::refused(reason)
 }
 
 /// Songs a service didn't take into a playlist: they wait for a later sync. Only a real refusal counts as a try.
@@ -132,6 +132,7 @@ mod tests {
             "YouTube Music browse/edit_playlist → 503 Service Unavailable",
             "YouTube Music browse/edit_playlist → 429 Too Many Requests",
             "YouTube Music browse/edit_playlist → 403 Forbidden Sorry...",
+            "YouTube Music takes no likes right now: YouTube Music like/like → 403 Forbidden {}",
             "Your music server doesn't answer",
             "Your music server failed (HTTP 502): not JSON",
         ] {

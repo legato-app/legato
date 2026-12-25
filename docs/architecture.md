@@ -143,8 +143,10 @@ differs from the commit.
 - YouTube plays in one persistent embedded player that switches videos instead of reloading.
 - Playback state is saved and restored on launch (`session.ts`), as is the last screen (`app/screen.ts`).
 - Launch order: window background (`window_bg.rs`), library (opened in `setup`: the window's colour and the shield switch
-  come from its settings), UI, then the UI's `app_ready` (`src-tauri/src/deferred.rs`), then the plugins and the update and
-  Sync Mode rounds; in the page, Discord, Last.fm, ListenBrainz, Sync Mode's messages and the plugin host (`app/deferred.ts`), then
+  come from its settings), UI, then the UI's `app_ready` (`src-tauri/src/deferred.rs`), then the plugins, the update and
+  Sync Mode rounds and, on a computer, the local folders' changes since the last run (a file or album folder that is gone
+  leaves the library; one under a folder that doesn't read stays, and under one that holds nothing at all, maybe an absent
+  drive's, until the user's Rescan); in the page, Discord, Last.fm, ListenBrainz, Sync Mode's messages and the plugin host (`app/deferred.ts`), then
   the other pages preloaded when idle. A timer starts the Rust side after 8 s anyway (a hidden start at login does
   not paint, a broken build never says ready: an update must still be able to repair it); a gate lets it run once, a
   page reload included. The shield's lists load right away, in their own task: the first YouTube request, a resumed
@@ -160,7 +162,8 @@ one. Google sets the speed of those unofficial searches: the library is asked fi
 search, `music_core::searchpace` paces the rest, and a song truly missing goes in `not_found` instead of being searched
 at every import. A song still waiting plays all the same: the player asks for it (`links::find_now`), the running
 import searches it next at the same pace (else one search at the rooms' pace), and the song after the one playing is
-asked 5 s in. Not found: skipped. Details: [playback.md](playback.md).
+asked 5 s in. Not found: skipped. Every request to YouTube, from any feature, goes through `google::ask` in the
+connectors: once Google refuses one, none is sent for 5 minutes (longer if it refuses again), a restart of the app included. Details: [playback.md](playback.md).
 
 ## Updates
 

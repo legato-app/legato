@@ -1,6 +1,7 @@
-//! Work that waits for the first screen: plugins, the update rounds, Sync Mode's rounds, the cover cache's first prune. Order at launch: window
-//! background, library, UI, then the UI's "ready" (`app_ready`), then these. The shield's lists are not here: the first
-//! YouTube request must meet them (`lib.rs`, own task). The updater's guard (`identity::installed()`) is untouched.
+//! Work that waits for the first screen: plugins, the update rounds, Sync Mode's rounds, the cover cache's first prune, the
+//! local folders' changes. Order at launch: window background, library, UI, then the UI's "ready" (`app_ready`), then
+//! these. The shield's lists are not here: the first YouTube request must meet them (`lib.rs`, own task). The updater's
+//! guard (`identity::installed()`) is untouched.
 //! Never depends on the page: a hidden start (login, tray) does not paint, a broken build never says ready, so a
 //! timer starts the same work after `FALLBACK` and an update can still repair it.
 
@@ -61,6 +62,22 @@ fn start(app: &AppHandle, cause: Cause) {
             crate::backup::turn_backwards_titles(&app);
             crate::backup::drop_old_cleanup_backups(&app);
             crate::profile::drop_old_removed(&app);
+        });
+    }
+    // Songs added or removed while Legato was closed. A phone asks Android first (`phoneMusic.ts`): a folder it may not
+    // read can look empty there.
+    #[cfg(desktop)]
+    {
+        use tauri::Emitter;
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            match crate::library_cmd::rescan_changed(&app).await {
+                Ok(Some(count)) => {
+                    let _ = app.emit_to("main", "local-changed", count);
+                }
+                Ok(None) => {}
+                Err(error) => crate::diag::warn("library", "The scan of the local folders at launch failed", &error),
+            }
         });
     }
     // Each plugin opens a QuickJS runtime and a thread: off the async workers' way.

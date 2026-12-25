@@ -67,7 +67,7 @@ export function ListView({ list, title, art }: { list: ListRef; title: string; a
     <>
       <PageHeader
         onContextMenu={onMenu(menu)}
-        art={<Cover title={name} art={covers} size={200} eager className="border-0" />}
+        art={(size) => <Cover title={name} art={covers} size={size} eager className="border-0" />}
         tint={tint}
         kicker={KINDS[kind] ? tr(KINDS[kind]) : kind}
         title={name}

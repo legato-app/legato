@@ -4,4 +4,8 @@ export type SyncReport = { playlists: number, errors: Array<string>,
 /**
  * Google refused an account's requests: an automatic sync waits longer before the next one.
  */
-refused: boolean, };
+refused: boolean, 
+/**
+ * Likes YouTube Music refused once too often: not sent any more, said at that sync only.
+ */
+likesGivenUp: number, };

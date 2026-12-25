@@ -17,8 +17,11 @@ export async function takeLink(text: string) {
   }
 }
 
+/** A link to a file on Discord's servers. */
+export const isDiscordLink = (text: string) => /^\s*https?:\/\/[^\s/]*discordapp\./i.test(text)
+
 /** The text a paste or a drop carries, when it names Discord's file servers (the page asks Rust only for those). */
 export function discordText(data: DataTransfer | null): string | null {
   const text = data?.getData('text/uri-list') || data?.getData('text/plain') || ''
-  return /^\s*https?:\/\/[^\s/]*discordapp\./i.test(text) ? text : null
+  return isDiscordLink(text) ? text : null
 }

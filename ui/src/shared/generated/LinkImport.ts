@@ -20,4 +20,8 @@ total: number,
 /**
  * The first songs not found ("Artist – Title"), to show.
  */
-missing: Array<string>, };
+missing: Array<string>, 
+/**
+ * Of those not found, the ones Google's refusals left unsearched.
+ */
+unsearched: number, };

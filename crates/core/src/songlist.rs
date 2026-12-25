@@ -1,4 +1,4 @@
-//! A list of songs typed, pasted or saved as text (Add › Import a list of songs): one song per line ("Artist - Title",
+//! A list of songs typed, pasted or saved as text (Add music): one song per line ("Artist - Title",
 //! "Title by Artist", numbered or not, durations and counts around), or a CSV / TSV with a title column and an artist
 //! column (exports from other services). Nothing is looked up here: the shell finds each one on YouTube, `pick` says
 //! which result is it.

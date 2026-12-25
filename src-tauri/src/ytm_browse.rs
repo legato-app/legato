@@ -54,7 +54,7 @@ pub async fn album_info(state: State<'_, AppState>, artist: String, album: Strin
         None => state.cache.albums.put(&key, itunes::album(hosts::get().itunes, hosts::get().itunes_lookup, &artist, &album, &country).await.map_err(err)?),
     };
     let Some(a) = found.as_ref() else { return Ok(None) };
-    let mine: Vec<_> = state.lib().tracks().map_err(err)?.into_iter().filter(|t| track_ids.contains(&t.id)).collect();
+    let mine = library_rows(&state.lib(), &track_ids)?;
     let catalog: Vec<Track> = a.songs.iter().map(|s| s.track.clone()).collect();
     let copies: Vec<Track> = mine.iter().map(|t| t.track.clone()).collect();
     let slots = music_core::matching::album_slots(&catalog, &copies);

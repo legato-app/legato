@@ -45,6 +45,25 @@ describe('an action whose library read fails', () => {
   })
 })
 
+describe('a sync of several minutes', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('still counts as running once a shorter action ends', async () => {
+    let end: (report: Awaited<ReturnType<typeof api.sync>>) => void = () => {}
+    vi.spyOn(api, 'sync').mockReturnValue(new Promise((done) => (end = done)))
+    vi.spyOn(api, 'editPlaylist').mockResolvedValue(7)
+    vi.spyOn(api, 'libraryChanges').mockRejectedValue('not read here')
+    vi.spyOn(api, 'library').mockRejectedValue('not read here')
+    vi.spyOn(api, 'sourcesStatus').mockRejectedValue('not read here')
+    const synced = useStore.getState().sync({ auto: true })
+    await useStore.getState().editPlaylist({ type: 'create', name: 'Road' })
+    expect(useStore.getState().busy).toBe(true)
+    end({ playlists: 1, errors: [], refused: false, likesGivenUp: 0 })
+    await synced
+    expect(useStore.getState().busy).toBe(false)
+  })
+})
+
 describe('an import that ends', () => {
   afterEach(() => {
     vi.restoreAllMocks()
@@ -65,7 +84,7 @@ describe('an import that ends', () => {
     useStore.getState().notify('Sending…', { sticky: true, action: { label: 'Cancel', run: () => {} } })
     const done = useStore.getState().importSpotify('link')
     meanwhile()
-    answer({ playlistId: 9, name: 'Road', tracks: 3, playable: 3, truncated })
+    answer({ playlistId: 9, name: 'Road', tracks: 3, playable: 3, truncated, unsearched: 0 })
     await done
     return useStore.getState()
   }

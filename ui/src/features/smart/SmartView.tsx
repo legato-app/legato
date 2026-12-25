@@ -3,17 +3,22 @@ import { useShallow } from 'zustand/react/shallow'
 import { useMemo, useState } from 'react'
 import { useStore } from '../../app/store'
 import { type Source } from '../../shared/api'
+import { trackArt } from '../../shared/art'
 import { starsText } from '../../shared/format'
 import { msg, tr, trn } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
 import { onMenu, openMenu } from '../../shared/ui/ContextMenu'
 import { RoundButton, Segmented } from '../../shared/ui/controls'
+import { Cover } from '../../shared/ui/Cover'
+import { CoverGrid } from '../../shared/ui/CoverGrid'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { SMART_FIELDS, type SmartField, type SmartList, type SmartRule } from '../../shared/theme/theme'
 import { tracksMenu } from '../menus'
-import { PlayAll, ShuffleRound, totalTime } from '../library/LibraryView'
+import { coverTracks } from '../library/covers'
+import { Facts, PlayAll, ShuffleRound, totalTime } from '../library/LibraryView'
 import { TrackTable } from '../library/TrackTable'
+import { useCoverTint } from '../player/coverTint'
 import { smartTracks } from './rules'
 import { saveSmart, smartMenu, useSmartList } from './actions'
 import { FIELD } from '../../shared/ui/Field'
@@ -139,6 +144,8 @@ export function SmartView({ id }: { id: string }) {
   const { tracks, stats } = useStore(useShallow(({ tracks, stats }) => ({ tracks, stats })))
   const [editing, setEditing] = useState(false)
   const songs = useMemo(() => (list ? smartTracks(list, tracks, stats) : []), [list, tracks, stats])
+  const arts = useMemo(() => coverTracks(songs.map((t) => t.id), new Map(songs.map((t) => [t.id, t])), 'playlist', 4).map(trackArt), [songs])
+  const tint = useCoverTint(arts[0]?.[0])
   if (!list) return <EmptyState icon={Lightning} text={tr('This smart playlist was deleted.')} />
   const ids = songs.map((t) => t.id)
   const edit = () => setEditing((e) => !e)
@@ -146,13 +153,11 @@ export function SmartView({ id }: { id: string }) {
     <>
       <PageHeader
         onContextMenu={onMenu(() => [...smartMenu(list, ids, edit), '-', ...tracksMenu(songs)])}
+        art={(size) => (arts.length === 4 ? <CoverGrid arts={arts} size={size} /> : <Cover title={list.name} art={arts[0]} size={size} eager />)}
+        tint={tint}
         kicker={tr('Smart playlist')}
-        title={
-          <span className="flex items-center gap-3">
-            <Lightning size={26} weight="fill" /> {list.name || tr('Smart playlist')}
-          </span>
-        }
-        sub={`${trn(songs.length, '{n} song', '{n} songs')} · ${totalTime(songs)} · ${tr('Updates by itself as you add and play songs')}`}
+        title={list.name || tr('Smart playlist')}
+        sub={<Facts tracks={songs} note={tr('Updates by itself as you add and play songs')}>{`${trn(songs.length, '{n} song', '{n} songs')} · ${totalTime(songs)}`}</Facts>}
         actions={
           <>
             <PlayAll tracks={songs} />

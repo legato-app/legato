@@ -9,7 +9,7 @@
 use super::census::{Census, Known};
 use anyhow::{Context, Result};
 use rusqlite::{Connection, OptionalExtension, params};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -188,13 +188,6 @@ impl State {
     pub fn record_file(&self, folder: i64, rel: &str, size: u64, mtime: i64, hash: &str) -> Result<()> {
         self.db.execute("INSERT OR REPLACE INTO file (folder, rel, size, mtime, hash, other_volume) VALUES (?1, ?2, ?3, ?4, ?5, 0)", params![folder, rel, size as i64, mtime, hash])?;
         Ok(())
-    }
-
-    /// The hashes of the folder's files, as the last census and the files received say.
-    pub fn hashes(&self, folder: i64) -> Result<HashSet<String>> {
-        let mut statement = self.db.prepare("SELECT hash FROM file WHERE folder = ?1 AND hash IS NOT NULL")?;
-        let rows = statement.query_map([folder], |row| row.get::<_, String>(0))?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     /// Where the part of `hash` received from `peer` waits (under the folder, `/` between names), so that a restart goes
@@ -393,7 +386,6 @@ mod tests {
         // A restart: the same state file, opened again.
         let state = ready(&path);
         assert_eq!(state.known(folder.id).unwrap()["Album/01.mp3"], Known { size: 5, mtime: 1_700_000_000_000_000_001, hash: Some("s2:aa".into()) });
-        assert_eq!(state.hashes(folder.id).unwrap(), HashSet::from(["s2:aa".to_string()]));
         assert_eq!(state.part("s2:bb", "peer").unwrap().as_deref(), Some("Album/02.mp3.legato-part"));
         assert_eq!(state.part("s2:bb", "other").unwrap(), None, "a part is of the device it comes from");
         state.clear_part("s2:bb", "peer").unwrap();

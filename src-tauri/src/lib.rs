@@ -163,7 +163,7 @@ use library_cmd::{folders, loose_files, rescan};
 use library_edits::AddReport;
 use listening::unix_now;
 use sources::SourceStatus;
-use versions::{playable_hit, with_youtube, youtube_version};
+use versions::{library_rows, playable_hit, youtube_version};
 use sharing::NearbyState;
 use ytm_accounts::{NOT_SENT, ytm_key};
 use spotify_web::{SpotifyLibraryImport, SpotifyProgress, SpotifySong};
@@ -191,6 +191,9 @@ fn err(e: impl Into<anyhow::Error>) -> String {
 fn signed_out(e: &anyhow::Error) -> bool {
     e.to_string().starts_with(music_connectors::ytmusic::SIGNED_OUT)
 }
+
+/// Library settings row, this device's own: when Google's last wait ends (unix ms, `music_connectors::go_on_waiting`).
+const GOOGLE_WAIT: &str = "google_wait";
 
 /// A YouTube Music call with the picked accounts. Refused as signed out: session refreshed, then once more.
 async fn with_ytm<T, F, Fut>(state: &AppState, f: F) -> anyhow::Result<T>
@@ -969,6 +972,14 @@ pub fn run() {
             });
 
             app.manage(AppState { app: app.handle().clone(), lib: Mutex::new(lib), store: profile::secrets(app.handle(), &root), open, player: Player::spawn(), shield, art: music_connectors::art::ArtCache::new(root.join("art"), storage::DEFAULT_ART_CAP_MB << 20), cache: Caches::default(), nearby: Arc::new(Mutex::new(NearbyState::Idle)), nearby_task: Mutex::default(), media, media_last: Mutex::default(), tray, playing_artist: Mutex::default(), discord: discord::Discord::spawn() });
+            // Google refused shortly before the last close: its wait goes on.
+            let handle = app.handle().clone();
+            let until = app.state::<AppState>().lib().setting_as(GOOGLE_WAIT).unwrap_or(0);
+            music_connectors::go_on_waiting(until, move |until| {
+                if let Err(e) = handle.state::<AppState>().lib().set_setting_as(GOOGLE_WAIT, &until) {
+                    diag::warn("youtube", "Google's wait couldn't be written down", &format!("{e:#}"));
+                }
+            });
             // The output device picked in the player menu.
             outputs::apply(&app.state::<AppState>());
             // Reads the library's settings: after AppState.

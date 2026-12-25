@@ -12,7 +12,7 @@ const { api } = await import('../shared/api')
 const { useStore } = await import('../app/store')
 const { remoteTrack } = await import('./player/store')
 const { addToItems, addToLibraryItem, tracksMenu } = await import('./menus')
-const { libraryRows, ownRows } = await import('./library/libraryRows')
+const { libraryRows } = await import('./library/libraryRows')
 const { likedAmong } = await import('./player/like')
 
 beforeEach(() => void vi.restoreAllMocks())
@@ -49,7 +49,6 @@ it('offers only what a song outside the library can do', () => {
   const kept = { ...remoteTrack(song('kept')), id: 9 }
   useStore.setState({ tracks: [kept] })
   const [one, own] = [remoteTrack(song('one')), remoteTrack(song('kept'))]
-  expect(ownRows([one, own])).toEqual([one, kept])
   expect(addToLibraryItem([own])).toBe(false)
   expect(addToLibraryItem([one, own])).toMatchObject({ label: 'Add to library' })
   const within = (entries: MenuItem['items']): string[] => items(entries).flatMap((entry) => [entry.label, ...within(entry.items ?? [])])
