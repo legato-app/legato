@@ -28,10 +28,25 @@ export async function songsOf({ list, channel }: HomeItem): Promise<LibraryTrack
   return (tracks ?? []).map(remoteTrack)
 }
 
+/** The right-click menu of an artist, an album, a playlist or a radio. `load`: its songs, none when they couldn't be read. */
+export function itemMenu(item: HomeItem, load = () => songsOf(item).catch((error): LibraryTrack[] => (notifyError(error), []))): MenuEntry[] {
+  const open = pageOf(item)
+  if (item.channel) return [{ label: tr('Go to artist'), icon: <MicrophoneStage size={16} />, onSelect: open! }]
+  return [
+    open && { label: tr('Open'), icon: <VinylRecord size={16} />, onSelect: open },
+    { label: tr('Play'), icon: <Play size={16} />, onSelect: () => playList(load()) },
+    { label: tr('Shuffle play'), icon: <Shuffle size={16} />, onSelect: () => playList(load(), true) },
+    { label: tr('Add to queue'), icon: <ListPlus size={16} />, onSelect: () => void load().then((tracks) => tracks.length && usePlayer.getState().enqueue(tracks, false)) },
+    '-',
+    { label: tr('Open in YouTube Music'), icon: <SourceIcon source="youtube" size={14} />, onSelect: () => void openUrl(listUrl(item.list!)).catch(() => {}) },
+  ]
+}
+
+const playList = (songs: Promise<LibraryTrack[]>, shuffle = false) => void playWhenReady(songs, (tracks) => usePlayer.getState().playTracks(tracks, shuffle ? Math.floor(Math.random() * tracks.length) : 0, undefined, shuffle))
+
 /** An artist, album, playlist, radio or song of YouTube Music. `songs`: the queue a song plays in; `fill`: MediaCard's. */
 export function YouTubeCard({ item, songs = [], fill }: { item: HomeItem; songs?: LibraryTrack[]; fill?: boolean }) {
   const play = usePlayer((s) => s.playTracks)
-  const enqueue = usePlayer((s) => s.enqueue)
   const [busy, setBusy] = useState(false)
   const art = <Cover artist={!!item.channel} title={item.title} art={item.art ? [remoteArt(item.art)] : []} size={176} />
   const card = { title: item.title, sub: item.subtitle, art, fill }
@@ -41,7 +56,7 @@ export function YouTubeCard({ item, songs = [], fill }: { item: HomeItem; songs?
     return <MediaCard {...card} onOpen={() => play(songs, at)} onPlay={() => play(songs, at)} menu={() => trackMenu(t, { list: songs, index: at })} />
   }
   const open = pageOf(item)
-  if (item.channel) return <MediaCard {...card} round onOpen={open!} menu={() => [{ label: tr('Go to artist'), icon: <MicrophoneStage size={16} />, onSelect: open! }]} />
+  if (item.channel) return <MediaCard {...card} round onOpen={open!} menu={() => itemMenu(item)} />
   const load = async () => {
     setBusy(true)
     try {
@@ -53,14 +68,5 @@ export function YouTubeCard({ item, songs = [], fill }: { item: HomeItem; songs?
       setBusy(false)
     }
   }
-  const playList = (shuffle = false) => void playWhenReady(load(), (tracks) => play(tracks, shuffle ? Math.floor(Math.random() * tracks.length) : 0, undefined, shuffle))
-  const entries = (): MenuEntry[] => [
-    open && { label: tr('Open'), icon: <VinylRecord size={16} />, onSelect: open },
-    { label: tr('Play'), icon: <Play size={16} />, onSelect: () => playList() },
-    { label: tr('Shuffle play'), icon: <Shuffle size={16} />, onSelect: () => playList(true) },
-    { label: tr('Add to queue'), icon: <ListPlus size={16} />, onSelect: () => void load().then((t) => t.length && enqueue(t, false)) },
-    '-',
-    { label: tr('Open in YouTube Music'), icon: <SourceIcon source="youtube" size={14} />, onSelect: () => void openUrl(listUrl(item.list!)).catch(() => {}) },
-  ]
-  return <MediaCard {...card} busy={busy} onOpen={open ?? (() => playList())} onPlay={() => playList()} menu={entries} />
+  return <MediaCard {...card} busy={busy} onOpen={open ?? (() => playList(load()))} onPlay={() => playList(load())} menu={() => itemMenu(item, load)} />
 }

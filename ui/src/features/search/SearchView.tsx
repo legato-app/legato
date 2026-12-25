@@ -12,7 +12,7 @@ import { explain } from '../../shared/errors'
 import { formatCount, formatDuration } from '../../shared/format'
 import { msg, tr, trn } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
-import { onMenu, openMenu } from '../../shared/ui/ContextMenu'
+import { onMenu, openMenu, type MenuEntry } from '../../shared/ui/ContextMenu'
 import { usePhone } from '../../shared/phone'
 import { LedChip, RoundButton, Toggle } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
@@ -32,7 +32,7 @@ import { shufflePlay } from '../player/shufflePlay'
 import { remoteTrack, usePlayer } from '../player/store'
 import { isTextQuery } from '../welcome/firstRun'
 import { NoAnswer } from '../ytm/answer'
-import { pageOf, songsOf, YouTubeCard } from '../ytm/YouTubeCard'
+import { itemMenu, pageOf, songsOf, YouTubeCard } from '../ytm/YouTubeCard'
 import { parseCriteria } from './criteria'
 import { EndlessGrid } from './EndlessGrid'
 import { allFailed, beyondLibrary, countBy, errorOf, isSong, isVideo, itemKey, libraryMatches, topOf, type Kind, type LibraryMatches } from './results'
@@ -173,12 +173,13 @@ function LibraryRow({ list, i, onPick, sub }: { list: LibraryTrack[]; i: number;
   )
 }
 
+const addHit = (hit: SearchHit, onAdded: (id: number) => void) => void api.addTrack(trackOf(hit)).then(async (id) => (onAdded(id), await useStore.getState().refreshChanged()), (e) => useStore.setState({ error: String(e) }))
+
 /** YouTube result as a 16:9 card (thumbnails are 4:3 with bars: the crop drops them); grey on hover like Media/Card. */
 function VideoCard({ hit, onPlay, onAdded, onPick }: { hit: SearchHit; onPlay: () => void; onAdded: (id: number) => void; onPick?: () => Promise<void> }) {
   const src = trackArt({ ...hit, id: hit.libraryId ?? undefined })[0]
-  const add = () => void api.addTrack(trackOf(hit)).then(async (id) => (onAdded(id), await useStore.getState().refreshChanged()), (e) => useStore.setState({ error: String(e) }))
   return (
-    <li onContextMenu={onMenu(() => hitMenu(hit, add, false, onPlay))} className="min-w-0">
+    <li onContextMenu={onMenu(() => hitMenu(hit, () => addHit(hit, onAdded), false, onPlay))} className="min-w-0">
       <button onClick={onPlay} className="flex w-full flex-col gap-2.5 rounded-lg p-3 text-start transition-colors hover:bg-raised">
         <span className="relative block aspect-video overflow-hidden rounded-cover border border-line-soft bg-recess">
           {src && <img src={src} alt="" loading="lazy" crossOrigin="anonymous" className="size-full object-cover" />}
@@ -358,10 +359,10 @@ export function SearchView() {
   // YouTube Music may still name an artist or an album: the card keeps its place, empty, a moment (TOP_WAITS), rather than change under a click.
   const topWaits = !best && !!beyond?.busy && !beyond.mixed && !beyond.topTaken
   const display = 'truncate text-start text-[2rem] leading-[2.375rem] font-bold tracking-[-0.01em] phone:text-xl phone:leading-7'
-  const topCard = (cover: ReactNode, name: ReactNode, line: string, own: boolean, buttons: ReactNode) => (
+  const topCard = (cover: ReactNode, name: ReactNode, line: string, own: boolean, menu: () => MenuEntry[], buttons: ReactNode) => (
     <Section title={tr('Top result')} className="w-[300px] shrink-0 phone:w-full">
       {/* The phone: one row (cover, name, play), not a third of the screen. */}
-      <div aria-busy={topWaits} className={`flex flex-col gap-3.5 rounded-lg bg-raised p-5 phone:grid phone:grid-cols-[auto_minmax(0,1fr)_auto] phone:items-center phone:gap-3 phone:p-3 phone:*:first:size-16! ${topWaits ? '*:invisible' : ''}`}>
+      <div aria-busy={topWaits} onContextMenu={topWaits ? undefined : onMenu(menu)} className={`flex flex-col gap-3.5 rounded-lg bg-raised p-5 phone:grid phone:grid-cols-[auto_minmax(0,1fr)_auto] phone:items-center phone:gap-3 phone:p-3 phone:*:first:size-16! ${topWaits ? '*:invisible' : ''}`}>
         {cover}
         <div className="flex min-w-0 flex-col gap-1">
           {name}
@@ -386,6 +387,7 @@ export function SearchView() {
         </button>,
         `${tr('Artist')} · ${trn(topArtist.count, '{n} song', '{n} songs')}`,
         true,
+        () => tracksMenu(topArtist.tracks),
         <>
           <RoundButton label={tr('Shuffle play')} onClick={() => shufflePlay(topArtist.tracks)}>
             <Shuffle size={16} />
@@ -403,6 +405,7 @@ export function SearchView() {
           </button>,
           topItem.subtitle,
           false,
+          () => itemMenu(topItem),
           <RoundButton label={tr('Play {title}', { title: topItem.title })} kind="primary" size="lg" onClick={() => void playWhenReady(songsOf(topItem))}>
             <Play size={22} weight="fill" />
           </RoundButton>,
@@ -410,12 +413,14 @@ export function SearchView() {
     : (topSong || topHit) &&
       (() => {
         const t = (topSong ?? topHit)!
+        const start = () => (topSong ? play(mine.songs, 0) : playHit(topHit!, songs.length ? songs : videos))
         return topCard(
           <Cover title={t.album ?? t.title} art={trackArt(topSong ?? { ...topHit!, id: topHit!.libraryId ?? undefined })} size={96} />,
           <p className={display}>{t.title}</p>,
           `${tr('Song')} · ${artistName(t.artist)}`,
           !!topSong || !!topHit?.libraryId,
-          <RoundButton label={tr('Play {title}', { title: t.title })} kind="primary" size="lg" onClick={() => (topSong ? play(mine.songs, 0) : playHit(topHit!, songs.length ? songs : videos))}>
+          () => (topSong ? trackMenu(topSong, { list: mine.songs, index: 0 }) : hitMenu(topHit!, () => addHit(topHit!, (id) => markAdded(topHit!, id)), false, start)),
+          <RoundButton label={tr('Play {title}', { title: t.title })} kind="primary" size="lg" onClick={start}>
             <Play size={22} weight="fill" />
           </RoundButton>,
         )
