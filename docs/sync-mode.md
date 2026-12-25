@@ -92,7 +92,7 @@ older Legato's code ("Enter a code" falls back to it when no new device offers o
   after a quiet minute: `dv::change_gap`), after a trusted device shows up or its stamp or automatic flag changes
   (`dv::round_now`, `Heard::wakes`). Its stamp (TXT `s`: 12 hex of SHA-256 of its snapshot without its time) is compared: a sync runs when the other's stamp
   changed since the last merge, or this one's since the last send. When both sync automatically, the smaller id starts, and the other
-  after 30 s due with nothing from it (`dv::GRACE`). The app back on screen, or leaving it, syncs at once (`devices_wake`); on
+  after 10 s due with nothing from it (`dv::GRACE`). The app back on screen, or leaving it, syncs at once (`devices_wake`); on
   Android the silent playback service lingers 30 s off screen so that round ends before the app is frozen.
   Off: "Sync now" only. Every 10 minutes a sync runs anyway when a stamp can't be heard.
 - **Live** (2026-11-19, the owner's ask: "tu fais un truc et sync instantanée"): a change here (the library tells of
@@ -109,8 +109,22 @@ older Legato's code ("Enter a code" falls back to it when no new device offers o
   here goes on to the others and once back to its sender, who merges nothing (never skipped: a change made here
   meanwhile goes with it).
 - **Here or not**: on this network = resolved by mDNS and not withdrawn, or reached in the last 3 minutes; else "Not on
-  this network" with the last sync. The last addresses are kept per device and tried when mDNS hears nothing (Wi-Fi
-  that drops multicast, Android without its multicast lock).
+  this network" with the last sync. All of it runs in Rust (`devices.rs` `spawn`), right after the first screen: a window
+  minimised, in the tray or suspended changes nothing, a phone goes on until Android freezes the app.
+- **Looking again** (`look_again`, Dec 2026): on a new address of this device (mdns-sd compares them every 5 s:
+  `Event::Moved`), on waking (a 2 s wait of the loop that took 15 s: `dv::slept`, a phone's app unfrozen too), and as the
+  app comes back on screen. The device announces itself again and mDNS asks after the others from its shortest delay.
+  Both are needed: mDNS asks at 1, 2, 4 s... up to an hour apart, and once a silent device's records ran out (2 minutes)
+  it is not asked after again for up to 75 minutes, while the device itself, back from sleep, announced nothing.
+- **Asked directly** (`dv::Asked`, `wire::answers`): the last addresses are kept per device (4 at most, private ones), and
+  each trusted device is asked there whether it is here: a sync's hello, its one-byte answer, closed. Any version answers
+  it. Asked once as mDNS hears it, and at each new look; one mDNS doesn't hear (Wi-Fi that drops multicast, a "public"
+  network) after 5, 10, 20 s... up to 10 minutes while it is silent, every 2 minutes while it answers; every 10 s while
+  the list is on screen. A trusted device that is asked and hears nothing of the other asks back, so one side hearing is
+  enough. mDNS losing one that answered last time: asked before it is said gone. No proof of identity: only the dot
+  and the start of a sync, which has its own handshake, depend on it.
+- **At rest**: a trusted device that is heard costs nothing more than mDNS itself; the loop wakes every 2 s, and not at
+  all while the network is off or no device is paired.
 - **Wire**: frames of a 4-byte length and bytes. A hello in clear (1 KB at most): `{"v":2,"op":"pair"}` or
   `{"v":2,"op":"sync","from":<id>,"to":<id>}` (or `"op":"live"`, above). After the handshake every message is sealed (ChaCha20-Poly1305, a
   counter nonce per direction). The server's intro first (id, name, system, form, port, trust; 4 KB at most), then the

@@ -9,6 +9,7 @@ import { tr } from '../../shared/i18n/i18n'
 import { checkLocalNetwork, isLocalNetworkRefused } from '../../shared/localNetwork'
 import { allowNetworkSync, SYNC_BLOCKED } from './networkBlocked'
 import { phoneApp } from '../../shared/platform'
+import { screenOn } from '../../shared/screen'
 import { Button } from '../../shared/ui/Button'
 import { onMenu } from '../../shared/ui/ContextMenu'
 import { Toggle } from '../../shared/ui/controls'
@@ -208,7 +209,7 @@ export function Devices() {
   const [s, setS] = useState<DevicesStatus | null>(null)
   const [adding, setAdding] = useState<{ mode: 'show' | 'enter'; name?: string } | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
-  const refresh = useCallback(() => void api.devicesStatus().then(setS, () => {}), [])
+  const refresh = useCallback(() => void api.devicesStatus(!document.hidden && screenOn()).then(setS, () => {}), [])
   useEffect(() => {
     refresh()
     // "Here" ages out without an event.

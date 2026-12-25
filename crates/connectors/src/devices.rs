@@ -6,7 +6,7 @@ use crate::nearby::{read_frame_max, write_frame};
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce};
-use mdns_sd::{ServiceDaemon, ServiceEvent, ServiceInfo};
+use mdns_sd::{DaemonEvent, Receiver, ServiceDaemon, ServiceEvent, ServiceInfo};
 use music_core::devices::{Card, Heard, heard};
 use music_core::remote::private;
 use serde::{Deserialize, Serialize};
@@ -17,6 +17,8 @@ use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpStream;
+use tokio::sync::Notify;
+use tokio::task::JoinSet;
 use tokio::time::{error::Elapsed, timeout};
 
 pub const SERVICE: &str = "_legato._tcp.local.";
@@ -33,6 +35,8 @@ pub const LIVE_MAX: u32 = 1 << 20;
 const TAG: u32 = 16;
 const STEP: Duration = Duration::from_secs(10);
 const SWAP: Duration = Duration::from_secs(60);
+/// A device on this network answers a hello well within this, one lost packet included.
+const ANSWER: Duration = Duration::from_secs(3);
 /// The listener's word after a hello: go on; not you (unknown device, or no code shown); not the device asked for.
 pub(crate) const GO: u8 = 1;
 const NO: u8 = 0;
@@ -372,16 +376,41 @@ async fn reach(addrs: &[SocketAddr], me: &str, peer: &str, key: &[u8; 32], mine:
     Err(last)
 }
 
+/// Is trusted `peer` there? Asked at all of `addrs` at once: the first that answers. Only a hello and its one-byte answer,
+/// then closed: nothing of the library, and any version of the app answers it. No proof of who answers: a sync has its own.
+pub async fn answers(addrs: &[SocketAddr], me: &str, peer: &str) -> Option<SocketAddr> {
+    let mut asks = JoinSet::new();
+    for addr in addrs.iter().copied() {
+        let hello = Hello::Sync { from: me.into(), to: peer.into() };
+        asks.spawn(async move {
+            match timeout(ANSWER, open(addr, hello)).await {
+                Ok(Ok(_)) => Some(addr),
+                // There, and it forgot this device: the sync says so.
+                Ok(Err(e)) if e.is::<Refused>() => Some(addr),
+                _ => None,
+            }
+        });
+    }
+    while let Some(answer) = asks.join_next().await {
+        if let Ok(Some(addr)) = answer {
+            return Some(addr);
+        }
+    }
+    None
+}
+
 /// This device on mDNS, and what it hears. Withdrawn on drop.
 pub struct Presence {
     daemon: ServiceDaemon,
 }
 
-/// What mDNS said: a device heard (with its addresses), or one gone (its id).
+/// What mDNS said: a device heard (with its addresses), one gone (its id), or a new address of this one (another Wi-Fi, a
+/// cable plugged in).
 #[derive(Debug, PartialEq)]
 pub enum Event {
     Heard(Heard, Vec<SocketAddr>),
     Gone(String),
+    Moved,
 }
 
 fn instance(id: &str) -> String {
@@ -389,11 +418,39 @@ fn instance(id: &str) -> String {
 }
 
 impl Presence {
-    /// Starts hearing the others: read with `recv_async`, each through `event`.
-    pub fn start() -> Result<(Presence, mdns_sd::Receiver<ServiceEvent>)> {
-        let daemon = ServiceDaemon::new().context("Can't use the local network")?;
+    /// Starts hearing the others: `hear` reads what is returned.
+    pub fn start() -> Result<(Presence, Receiver<ServiceEvent>)> {
+        Self::on(ServiceDaemon::new().context("Can't use the local network")?)
+    }
+
+    fn on(daemon: ServiceDaemon) -> Result<(Presence, Receiver<ServiceEvent>)> {
         let events = daemon.browse(SERVICE).context("Can't use the local network")?;
         Ok((Presence { daemon }, events))
+    }
+
+    /// Tells `said` what mDNS hears, until the presence ends. mDNS asks after the others less and less often (1 s, 2 s,
+    /// 4 s... an hour): told `again`, it asks now and starts over.
+    pub async fn hear(&self, mut events: Receiver<ServiceEvent>, again: &Notify, mut said: impl FnMut(Event)) -> Result<()> {
+        let own = self.daemon.monitor()?;
+        loop {
+            tokio::select! {
+                e = events.recv_async() => said_by(e?, &mut said),
+                e = own.recv_async() => if moved(&e?) { said(Event::Moved) },
+                () = again.notified() => {
+                    let Ok(fresh) = self.daemon.browse(SERVICE) else { continue };
+                    // The new one takes the old one's place, which ends: what it still held (a device gone) is told first.
+                    while let Ok(e) = events.recv_async().await {
+                        said_by(e, &mut said);
+                    }
+                    events = fresh;
+                }
+            }
+        }
+    }
+
+    /// Device `id`, heard but not answering, asked after on mDNS: gone if it says nothing in `ANSWER`.
+    pub fn check(&self, id: &str) {
+        let _ = self.daemon.verify(format!("{}.{SERVICE}", instance(id)), ANSWER);
     }
 
     /// Announces this device, or its new words (same name: an update).
@@ -416,6 +473,17 @@ impl Drop for Presence {
     }
 }
 
+fn said_by(e: ServiceEvent, said: &mut impl FnMut(Event)) {
+    if let Some(e) = event(e) {
+        said(e);
+    }
+}
+
+/// A new address of this device where the others can be (mdns-sd looks every 5 s).
+fn moved(e: &DaemonEvent) -> bool {
+    matches!(e, DaemonEvent::IpAdd(ip @ IpAddr::V4(v4)) if !v4.is_loopback() && private(*ip))
+}
+
 /// One mDNS event read. Private IPv4 addresses only.
 pub fn event(e: ServiceEvent) -> Option<Event> {
     match e {
@@ -436,6 +504,7 @@ pub fn event(e: ServiceEvent) -> Option<Event> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mdns_sd::IfKind;
     use music_core::devices::{Form, Os};
     use tokio::net::TcpListener;
 
@@ -604,6 +673,73 @@ mod tests {
         let mut s = TcpStream::connect(addr).await.unwrap();
         s.write_u32(64 << 20).await.unwrap();
         assert!(server.await.unwrap().to_string().contains("too big"));
+    }
+
+    #[tokio::test]
+    async fn a_device_there_answers_a_question_whatever_it_makes_of_it() {
+        // What every version since the first does with a hello it knows, then a connection closed on it.
+        let (there, s1) = listen(|inc| async move { inc.sync(A, &[7u8; 32], &intro(A, "Tower", false)).await.is_err() }).await;
+        assert_eq!(answers(&[there], B, A).await, Some(there));
+        assert!(s1.await.unwrap(), "nothing given nor synced");
+        let (forgot, s2) = listen(|inc| inc.refuse()).await;
+        assert_eq!(answers(&[forgot], B, A).await, Some(forgot), "there, though it forgot this one");
+        s2.await.unwrap();
+        let (stranger, s3) = listen(|inc| inc.not_me()).await;
+        assert_eq!(answers(&[stranger], B, A).await, None, "its old address, now another device's");
+        s3.await.unwrap();
+        assert_eq!(answers(&[], B, A).await, None);
+    }
+
+    #[tokio::test]
+    async fn an_address_that_never_answers_holds_no_other_up() {
+        // Accepts and says nothing, as a phone frozen by its system does.
+        let frozen = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let (there, _server) = listen(|inc| inc.refuse()).await;
+        let begun = std::time::Instant::now();
+        assert_eq!(answers(&[frozen.local_addr().unwrap(), there], B, A).await, Some(there));
+        assert!(begun.elapsed() < ANSWER, "{:?}", begun.elapsed());
+        assert_eq!(answers(&[frozen.local_addr().unwrap()], B, A).await, None);
+    }
+
+    /// A presence on this computer's loopback only, on a port of its own: nothing reaches the network.
+    fn on_loopback(port: u16) -> (Presence, Receiver<ServiceEvent>) {
+        let daemon = ServiceDaemon::new_with_port(port).unwrap();
+        daemon.disable_interface(IfKind::All).unwrap();
+        daemon.enable_interface(IfKind::LoopbackV4).unwrap();
+        Presence::on(daemon).unwrap()
+    }
+
+    /// How many times it asked after the others so far.
+    async fn asked(p: &Presence) -> i64 {
+        p.daemon.get_metrics().unwrap().recv_async().await.unwrap().get("browse").copied().unwrap_or(0)
+    }
+
+    #[tokio::test]
+    async fn told_to_look_again_mdns_asks_at_once_and_loses_nothing() {
+        let (p, events) = on_loopback(5461);
+        let again = Notify::new();
+        let mut said = Vec::new();
+        // 1 s, 2 s, 4 s: the third question at 3 s, the fourth at 7 s.
+        let (before, after) = tokio::select! {
+            _ = p.hear(events, &again, |e| said.push(e)) => panic!("it stopped hearing"),
+            counts = async {
+                tokio::time::sleep(Duration::from_millis(3_500)).await;
+                let before = asked(&p).await;
+                again.notify_one();
+                tokio::time::sleep(Duration::from_millis(1_500)).await;
+                (before, asked(&p).await)
+            } => counts,
+        };
+        assert_eq!((before, after), (3, 5), "asked again at once, then a second later");
+        assert_eq!(said, [], "nobody there");
+    }
+
+    #[test]
+    fn only_a_new_address_on_a_local_network_is_a_move() {
+        for (ip, is) in [("192.168.1.20", true), ("10.0.0.7", true), ("127.0.0.1", false), ("8.8.8.8", false), ("fe80::1", false)] {
+            assert_eq!(moved(&DaemonEvent::IpAdd(ip.parse().unwrap())), is, "{ip}");
+        }
+        assert!(!moved(&DaemonEvent::IpDel("192.168.1.20".parse().unwrap())), "one gone: mDNS drops who was heard there");
     }
 
     #[test]
