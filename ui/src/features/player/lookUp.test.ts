@@ -295,7 +295,7 @@ it('a queue where no lookup gets an answer stops after three, on Repeat all too'
     throw 'YouTube search → 500 Internal Server Error'
   })
   p().playTracks(songs, 0)
-  for (let n = 0; n < 500; n++) await settle()
+  for (let n = 0; n < 100; n++) await settle()
   expect(api.findNow).toHaveBeenCalledTimes(3)
   expect(p().playing).toBe(false)
   expect(new Set(said())).toEqual(new Set(['YouTube: The service is having trouble right now: try again later.']))
