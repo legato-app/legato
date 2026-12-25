@@ -483,7 +483,7 @@ export function NowPlaying() {
 
   return (
     // Whole window, under the see-through top bar (logo, Close player and window buttons stay on top, z-30).
-    <div role="dialog" data-now-playing="" aria-label={tr('Now playing')} onContextMenu={onMenu(playerMenu)} className="np-in fixed inset-0 z-20 isolate flex flex-col overflow-hidden bg-bg px-10 pt-17 pb-7 short:pb-3 text-ink transition-colors duration-500 phone:px-5 phone:pt-[max(0.5rem,env(safe-area-inset-top))] phone:pb-[max(1rem,env(safe-area-inset-bottom))]" style={backdrop ? ON_BACKDROP : ambient}>
+    <div role="dialog" data-now-playing="" aria-label={tr('Now playing')} onContextMenu={onMenu(playerMenu)} className="np-in fixed inset-0 z-20 isolate flex flex-col overflow-hidden bg-bg px-10 pt-17 pb-7 short:pb-1 text-ink transition-colors duration-500 phone:px-5 phone:pt-[max(0.5rem,env(safe-area-inset-top))] phone:pb-[max(1rem,env(safe-area-inset-bottom))]" style={backdrop ? ON_BACKDROP : ambient}>
       {immersive && <Backdrop url={backdrop} dim={dim} motion={backdropMotion} />}
       {showVisualizer && vizBackdrop && motion && <VizBackdrop />}
 
@@ -526,7 +526,7 @@ export function NowPlaying() {
         </div>
       </div>
 
-      <div ref={volumeWheelRef} className="flex shrink-0 flex-col gap-3 pt-6 short:pt-3">
+      <div ref={volumeWheelRef} className="flex shrink-0 flex-col gap-3 pt-6 short:gap-1 short:pt-2">
         <div dir="ltr" className="flex items-center gap-3 text-xs text-ink-2">
           <TimeText part="elapsed" className="w-10" />
           <div className="min-w-0 flex-1">{tuner ? <Tuner /> : <SeekBar />}</div>
