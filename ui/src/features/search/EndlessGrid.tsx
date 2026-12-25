@@ -8,7 +8,7 @@ const columnsOf = (room: number, width: number) => Math.max(2, Math.floor(room /
 
 /**
  * Results inside the page's own scroll box (`scroller`), whatever stands above them: only the rows in view are drawn.
- * `cardWidth`: a grid of cards; without it, one song a row, `ROW_HEIGHT` tall. `render` draws an `li`.
+ * `cardWidth`: a grid of cards; without it, one song a row, about `ROW_HEIGHT` tall. `render` draws an `li`.
  */
 export function EndlessGrid<T>({ scroller, items, cardWidth, render }: { scroller: HTMLElement; items: T[]; cardWidth?: number; render: (item: T) => ReactNode }) {
   const box = useRef<HTMLUListElement>(null)

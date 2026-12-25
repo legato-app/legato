@@ -58,12 +58,12 @@ function Badge({ children }: { children: string }) {
 const trackOf = (h: SearchHit): Track => ({ title: h.title, artist: h.artist, album: h.album, durationMs: h.durationMs, isrc: h.isrc, ids: h.ids, art: h.art })
 
 /**
- * Media/SongRow (56 px): cover that plays on a click, title over artist · album, where it comes from, time, then
+ * Media/SongRow (56 px, taller with larger text): cover that plays on a click, title over artist · album, where it comes from, time, then
  * `right` (add, or in your library). Double-click plays too. The phone keeps the title its room: no sources, no time.
  */
 function ResultRow({ title, sub, art, badges, sources, ms, onPlay, menu, right }: { title: string; sub: string; art: ReactNode; badges?: ReactNode; sources: ReactNode; ms: number | null; onPlay: () => void; menu: () => ReturnType<typeof tracksMenu>; right: ReactNode }) {
   return (
-    <li onContextMenu={onMenu(menu)} onDoubleClick={onPlay} className="group flex h-14 items-center gap-4 rounded-md px-4 transition-colors hover:bg-raised phone:gap-3 phone:px-0">
+    <li onContextMenu={onMenu(menu)} onDoubleClick={onPlay} className="group flex min-h-14 items-center gap-4 rounded-md px-4 py-1 transition-colors hover:bg-raised phone:gap-3 phone:px-0">
       <button aria-label={tr('Play {title}', { title })} title={tr('Play {title}', { title })} onClick={onPlay} className="relative shrink-0">
         {art}
         <span aria-hidden className="absolute inset-0 grid place-items-center rounded-cover bg-black/45 text-white opacity-0 group-hover:opacity-100">
