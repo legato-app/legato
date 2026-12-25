@@ -34,6 +34,15 @@ pub async fn capped_text(mut res: reqwest::Response) -> anyhow::Result<String> {
     Ok(String::from_utf8_lossy(&body).into_owned())
 }
 
+/// A pasted text as a link, `https://` left out or not. Any scheme, any host: the caller checks them.
+pub(crate) fn pasted_url(text: &str) -> Option<url::Url> {
+    let text = text.trim();
+    if text.is_empty() || text.len() > 2048 || text.contains(char::is_whitespace) {
+        return None;
+    }
+    url::Url::parse(text).ok().filter(|u| u.has_host()).or_else(|| url::Url::parse(&format!("https://{text}")).ok())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

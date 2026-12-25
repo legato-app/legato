@@ -9,7 +9,6 @@ use crate::versions::REFUSED;
 use crate::ytm_browse::LISTS_QUIET;
 use crate::{AppState, CmdResult, err, hosts, library_rows, with_ytm, youtube_version};
 use music_connectors::{deezer, itunes, linklist::LinkList, song_page, soundcloud, spotify_embed, youtube, ytmusic::quietly};
-use music_core::library::PlaylistEdit;
 use music_core::matching::{merge_tracks, same_track};
 use music_core::model::{Source, Track};
 use music_core::searchpace::{Line, Pace};
@@ -437,14 +436,7 @@ pub async fn import_link(app: tauri::AppHandle, state: State<'_, AppState>, url:
         return Ok(report(None, 0));
     }
     let lib = state.lib();
-    let id = lib.edit_playlist(PlaylistEdit::Create { name: name.clone() }).map_err(err)?.ok_or("Playlist not created")?;
-    let mut ids = Vec::with_capacity(found.len());
-    for t in &found {
-        // Asked for by hand: a song removed earlier comes back.
-        lib.unremove(t).map_err(err)?;
-        ids.push(lib.upsert_track(t).map_err(err)?);
-    }
-    lib.edit_playlist(PlaylistEdit::Add { id, track_ids: ids }).map_err(err)?;
+    let id = lib.playlist_with(&name, found.iter().map(|t| lib.add_by_hand(t))).map_err(err)?;
     Ok(report(Some(id), found.len()))
 }
 

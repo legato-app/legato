@@ -153,9 +153,8 @@ pub async fn details_of_owner(accounts: &[YouTubeMusic], playlist_id: &str, know
 mod tests {
     use super::super::MAYBE_MADE;
     use super::*;
+    use crate::ytmusic::testing::{asks, signed_in};
     use mockito::{Matcher, Mock, Server, ServerGuard};
-
-    const COOKIE: &str = "SAPISID=abc; other=1";
 
     #[test]
     fn a_change_stays_within_what_youtube_takes() {
@@ -174,11 +173,7 @@ mod tests {
     }
 
     async fn answers(s: &mut ServerGuard, path: &str, account: &str, asked: Value, status: usize, body: &Value, times: usize) -> Mock {
-        s.mock("POST", path).match_query(Matcher::Any).match_header("x-goog-authuser", account).match_body(Matcher::PartialJson(asked)).with_status(status).with_body(body.to_string()).expect(times).create_async().await
-    }
-
-    fn signed_in(s: &ServerGuard) -> YouTubeMusic {
-        YouTubeMusic::with_api(&s.url(), COOKIE).unwrap()
+        asks(s, path, asked).match_header("x-goog-authuser", account).with_status(status).with_body(body.to_string()).expect(times).create_async().await
     }
 
     #[test]
@@ -310,7 +305,7 @@ mod tests {
         let cut = s.mock("POST", "/playlist/create").match_query(Matcher::Any).with_body(r#"{"playlistId":"PL"#).expect(1).create_async().await;
         assert_eq!(signed_in(&s).create_playlist("Night drive", &[]).await.unwrap_err().to_string(), MAYBE_MADE);
         cut.assert_async().await;
-        let nobody = YouTubeMusic::with_api("http://127.0.0.1:1", COOKIE).unwrap();
+        let nobody = YouTubeMusic::with_api("http://127.0.0.1:1", "SAPISID=abc").unwrap();
         assert_ne!(nobody.create_playlist("Night drive", &[]).await.unwrap_err().to_string(), MAYBE_MADE);
     }
 }

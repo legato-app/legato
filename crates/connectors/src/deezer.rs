@@ -3,7 +3,7 @@
 //! Limit: 50 requests / 5 s. A page is 100 songs; the quota error comes as HTTP 200 with an `error` object, so the
 //! body is read, not only the status.
 
-use crate::linklist::{LinkList, MAX_TRACKS, REQUEST_TIMEOUT};
+use crate::linklist::{LinkList, MAX_TRACKS, REQUEST_TIMEOUT, pasted_url};
 use anyhow::{Context, Result};
 use music_core::model::Track;
 use music_core::musicness::Musicness;
@@ -50,14 +50,6 @@ fn locale(s: &str) -> bool {
     (b.len() == 2 && low(b)) || (b.len() == 5 && b[2] == b'-' && low(&b[..2]) && low(&b[3..]))
 }
 
-fn parse(text: &str) -> Option<Url> {
-    let text = text.trim();
-    if text.is_empty() || text.len() > 2048 || text.contains(char::is_whitespace) {
-        return None;
-    }
-    Url::parse(text).ok().filter(|u| u.has_host()).or_else(|| Url::parse(&format!("https://{text}")).ok())
-}
-
 fn deezer_host(host: &str) -> bool {
     matches!(host, "deezer.com" | "www.deezer.com" | "link.deezer.com")
 }
@@ -65,12 +57,12 @@ fn deezer_host(host: &str) -> bool {
 /// Does the pasted text name a Deezer host, whatever its path? Picks the service (and the words of the error) for a link
 /// `target` turns down, like one with an upper-case locale.
 pub fn is_deezer(text: &str) -> bool {
-    parse(text).and_then(|u| u.host_str().map(|h| deezer_host(&h.to_ascii_lowercase()))).unwrap_or(false)
+    pasted_url(text).and_then(|u| u.host_str().map(|h| deezer_host(&h.to_ascii_lowercase()))).unwrap_or(false)
 }
 
 /// What a pasted text is: real Deezer hosts only (deezer.com, www.deezer.com, link.deezer.com), never another one.
 pub fn target(text: &str) -> Option<Target> {
-    let url = parse(text)?;
+    let url = pasted_url(text)?;
     if !matches!(url.scheme(), "http" | "https") || url.port().is_some() || !url.username().is_empty() || url.password().is_some() {
         return None;
     }

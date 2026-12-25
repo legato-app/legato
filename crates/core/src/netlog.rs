@@ -3,6 +3,7 @@
 //! player, sign-in and Connect pages), seen by the shield hook, and plugins', at their gateway. Memory only; a new day
 //! starts over.
 
+use crate::library::now_ms;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -182,10 +183,6 @@ impl Log {
 static LOG: LazyLock<Mutex<Log>> = LazyLock::new(Mutex::default);
 /// Local time's offset, from the interface's last ask (UTC until then).
 static OFFSET: AtomicI64 = AtomicI64::new(0);
-
-fn now_ms() -> i64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
-}
 
 /// The app's log: one more contact with `host`.
 pub fn note(host: &str, via: Via, blocked: bool) {

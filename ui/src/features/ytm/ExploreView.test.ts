@@ -3,11 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 
 vi.stubGlobal('window', Object.assign(new EventTarget(), { matchMedia: () => new EventTarget() }))
-vi.mock('../../app/settings', async () => {
-  const { create } = await import('zustand')
-  const { DEFAULTS } = await import('../../shared/theme/theme')
-  return { useSettings: create(() => ({ settings: DEFAULTS, update: () => {}, current: () => DEFAULTS })) }
-})
+vi.mock('../../app/settings', () => import('../../app/settingsForTests'))
 let answers: Record<string, { answer?: unknown; error?: string }>
 vi.mock('./answer', () => ({ NoAnswer: ({ error }: { error: string }) => error, useAnswer: (key: string) => ({ ...answers[key], retry: () => {} }) }))
 const { ExploreView } = await import('./ExploreView')

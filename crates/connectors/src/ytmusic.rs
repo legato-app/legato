@@ -800,6 +800,9 @@ impl Connector for YouTubeMusic {
 }
 
 #[cfg(test)]
+mod testing;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use mockito::{Matcher, Server};

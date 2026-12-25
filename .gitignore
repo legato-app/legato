@@ -13,6 +13,7 @@ dist
 /site/public/third-party-licenses.txt
 /site/public/demo
 /graphify-out
+/.vitest
 /.claude/worktrees
 
 # What the .flatpak build puts beside its manifest (release.yml `flatpak`).

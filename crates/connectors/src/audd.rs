@@ -10,8 +10,6 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 
 pub const API: &str = "https://api.audd.io/";
-/// Where users get a token.
-pub const DASHBOARD: &str = "https://dashboard.audd.io/";
 
 /// What AudD refused, worded by the UI.
 #[derive(Debug, Clone, PartialEq, Eq)]

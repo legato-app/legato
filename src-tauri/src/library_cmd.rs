@@ -163,11 +163,6 @@ pub async fn add_link(state: State<'_, AppState>, url: String) -> CmdResult<(i64
         Some(t) => t,
         None => youtube_link(&state, url).await.map_err(err)?,
     };
-    let id = {
-        // Added by hand: a song removed earlier comes back.
-        let lib = state.lib();
-        lib.unremove(&t).map_err(err)?;
-        lib.upsert_track(&t).map_err(err)?
-    };
+    let id = state.lib().add_by_hand(&t).map_err(err)?;
     Ok((id, format!("{} – {}", t.artist, t.title)))
 }

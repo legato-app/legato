@@ -268,15 +268,7 @@ impl MusicBrainz {
             bail!("Bad release search");
         }
         let url = url::Url::parse_with_params(&format!("{}/release-group/", self.api), [("query", query(artist, since).as_str()), ("fmt", "json"), ("limit", "50")])?;
-        pace(self.gap).await;
-        let r = self.http.get(url).header(reqwest::header::USER_AGENT, AGENT).timeout(crate::linklist::REQUEST_TIMEOUT).send().await?;
-        if r.status() == reqwest::StatusCode::SERVICE_UNAVAILABLE || r.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
-            bail!("MusicBrainz is busy: try again later");
-        }
-        if !r.status().is_success() {
-            bail!("MusicBrainz answered {}", r.status().as_u16());
-        }
-        pick(&r.text().await?, artist, since)
+        pick(&self.get(url).await?, artist, since)
     }
     /// One request: the releases a song is on (Edit song info's lookup).
     pub async fn song_releases(&self, title: &str, artist: &str, album: &str, duration_ms: Option<u64>) -> Result<Vec<SongRelease>> {
@@ -284,15 +276,7 @@ impl MusicBrainz {
             bail!("A title and an artist are needed");
         }
         let url = url::Url::parse_with_params(&format!("{}/recording/", self.api), [("query", recording_query(title, artist).as_str()), ("fmt", "json"), ("limit", "10")])?;
-        pace(self.gap).await;
-        let r = self.http.get(url).header(reqwest::header::USER_AGENT, AGENT).timeout(crate::linklist::REQUEST_TIMEOUT).send().await?;
-        if r.status() == reqwest::StatusCode::SERVICE_UNAVAILABLE || r.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
-            bail!("MusicBrainz is busy: try again later");
-        }
-        if !r.status().is_success() {
-            bail!("MusicBrainz answered {}", r.status().as_u16());
-        }
-        pick_releases(&r.text().await?, album, duration_ms)
+        pick_releases(&self.get(url).await?, album, duration_ms)
     }
 
     /// Two requests, a second apart (their rule): the artist by name, then its links. Empty when no artist has that name.

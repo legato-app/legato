@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useSettings } from '../../app/settings'
 import { trackArt } from '../../shared/art'
 import { tr } from '../../shared/i18n/i18n'
+import { allowsMotion, useSystemReduced } from '../../shared/motion'
 import type { VisualizerStyle, VizColor } from '../../shared/theme/theme'
 import type { DrawOp } from '../plugins/drawList'
 import { feedPlugin, usePluginViz } from '../plugins/pluginViz'
@@ -18,17 +19,7 @@ import { gradientStops } from './vizStops'
 const FPS = 30
 
 /** Reduced motion: the app's Animations setting off, or Windows' / the browser's preference. */
-export function useCalm() {
-  const motion = useSettings((s) => s.settings.motion)
-  const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
-  useEffect(() => {
-    const q = matchMedia('(prefers-reduced-motion: reduce)')
-    const on = () => setReduced(q.matches)
-    q.addEventListener('change', on)
-    return () => q.removeEventListener('change', on)
-  }, [])
-  return !motion || reduced
-}
+export const useCalm = () => !allowsMotion(useSettings((s) => s.settings.motion), useSystemReduced())
 
 /** WebGL2 on a worker's canvas, asked once: the Presets look draws with it, the bars stand in where it can't. */
 let gl2: boolean | undefined

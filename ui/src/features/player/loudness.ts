@@ -1,5 +1,5 @@
 import { api } from '../../shared/api'
-import { isObject, readStored, writeStored } from '../../shared/stored'
+import { isObject, keepNewest, readStored } from '../../shared/stored'
 import { albumRun } from './fade'
 import { onYoutubeLoudness, setKnownLoudness, useLive } from './live'
 import { usePlayer } from './store'
@@ -11,7 +11,6 @@ import { createLoudness } from './vizLoud'
  * localStorage, like ends.ts). A server's song measured the same way is kept by Rust, with the files'.
  */
 const KEY = 'song-loudness'
-const MAX = 3000
 /** Heard this long at least before a measure counts, ms, and half the song. */
 export const MEASURE_MS = 30_000
 
@@ -40,11 +39,7 @@ export function usualLoudness(): number | null {
 export function rememberLoudness(video: string, lufs: number) {
   const rounded = tenth(lufs)
   if (!Number.isFinite(lufs) || lufs < -70 || known[video] === rounded) return
-  delete known[video]
-  known[video] = rounded
-  const ids = Object.keys(known)
-  if (ids.length > MAX) for (const old of ids.slice(0, ids.length - MAX)) delete known[old]
-  writeStored(KEY, known)
+  keepNewest(KEY, known, video, rounded)
 }
 
 /**

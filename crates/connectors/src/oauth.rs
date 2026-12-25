@@ -1,12 +1,13 @@
 use anyhow::{Context, Result, anyhow, bail};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use music_core::library::now_ms;
 use music_core::model::SecretStore;
 use reqwest::Method;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use url::{Url, form_urlencoded};
@@ -35,10 +36,6 @@ pub struct OAuthTokens {
     pub expires_at: u64,
 }
 
-fn now_ms() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as u64
-}
-
 /// How long a sign-in waits for the user's answer.
 pub const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(300);
 
@@ -60,16 +57,8 @@ pub fn pkce() -> (String, String) {
     (verifier, challenge)
 }
 
-/// Open auth URL, wait redirect on http://127.0.0.1:<free port>/callback. Dynamic loopback port OK for Spotify + Google.
-pub async fn loopback_authorize(
-    build_url: impl FnOnce(&str, &str) -> String,
-    open: impl FnOnce(&str) -> Result<()>,
-    timeout: Duration,
-) -> Result<(String, String)> {
-    loopback_param("code", build_url, open, timeout).await
-}
-
-/// Same loopback, any answer name: OAuth's `code`, Last.fm's `token` (its callback keeps our `state` query).
+/// Open auth URL, wait redirect on http://127.0.0.1:<free port>/callback. `name`: the answer's, OAuth's `code` or Last.fm's
+/// `token` (its callback keeps our `state` query).
 pub async fn loopback_param(
     name: &str,
     build_url: impl FnOnce(&str, &str) -> String,
@@ -171,7 +160,7 @@ impl OAuthClient {
     pub async fn access_token(&self) -> Result<String> {
         let key = self.cfg.key;
         let t: OAuthTokens = self.store.load(key).ok_or_else(|| anyhow!("Not connected ({key})"))?;
-        if now_ms() < t.expires_at {
+        if (now_ms() as u64) < t.expires_at {
             return Ok(t.access_token);
         }
         let refresh = t.refresh_token.clone().ok_or_else(|| anyhow!("Session expired ({key}), reconnect the account"))?;
@@ -234,7 +223,7 @@ impl OAuthClient {
             access_token: r.access_token,
             // Spotify may rotate refresh token. Google never resends it.
             refresh_token: r.refresh_token.or_else(|| prev.and_then(|p| p.refresh_token.clone())),
-            expires_at: now_ms() + r.expires_in.saturating_sub(60) * 1000,
+            expires_at: now_ms() as u64 + r.expires_in.saturating_sub(60) * 1000,
         };
         self.store.save(self.cfg.key, &tokens)?;
         Ok(tokens)
@@ -286,15 +275,15 @@ pub(crate) mod tests {
 
     #[tokio::test]
     async fn loopback_receives_code_on_dynamic_port() {
-        let (code, redirect) = loopback_authorize(auth_url, browser(Some("C1"), false), Duration::from_secs(5)).await.unwrap();
+        let (code, redirect) = loopback_param("code", auth_url, browser(Some("C1"), false), Duration::from_secs(5)).await.unwrap();
         assert_eq!(code, "C1");
         assert!(redirect.starts_with("http://127.0.0.1:") && redirect.ends_with("/callback"));
     }
 
     #[tokio::test]
     async fn loopback_rejects_forged_state_and_denial() {
-        assert!(loopback_authorize(auth_url, browser(Some("C"), true), Duration::from_secs(5)).await.is_err());
-        let err = loopback_authorize(auth_url, browser(None, false), Duration::from_secs(5)).await.unwrap_err();
+        assert!(loopback_param("code", auth_url, browser(Some("C"), true), Duration::from_secs(5)).await.is_err());
+        let err = loopback_param("code", auth_url, browser(None, false), Duration::from_secs(5)).await.unwrap_err();
         assert!(err.to_string().contains("access_denied"));
     }
 

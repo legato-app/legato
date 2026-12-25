@@ -11,9 +11,8 @@ use std::sync::Arc;
 
 /// Legato's Discord application (a public client id, not a secret).
 pub const CLIENT_ID: &str = "1570179684937900052";
-/// The sign-in comes back to `REDIRECT`, registered whole in the Discord developer portal (Discord matches it exactly).
+/// The sign-in comes back to `http://127.0.0.1:47819/callback`, registered whole in the Discord developer portal (Discord matches it exactly).
 pub const PORT: u16 = 47_819;
-pub const REDIRECT: &str = "http://127.0.0.1:47819/callback";
 
 pub struct DiscordLogin {
     oauth: OAuthClient,
