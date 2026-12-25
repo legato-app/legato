@@ -1,12 +1,15 @@
 //! Home's "New from your artists" (a Home section, off until the user turns it on): albums, EPs and singles of the
-//! last two months by the ten artists listened to most, from MusicBrainz. Only then does the app talk to
-//! musicbrainz.org: each artist's name and a date, one request a second (its rule), once a day; the answer kept in
-//! this PC's library. A refusal or a network error stops the round; the next try waits an hour.
+//! last two months by the ten artists listened to most, and ten of those followed on YouTube Music, others each day,
+//! from MusicBrainz. Only then does the app talk to musicbrainz.org: each artist's name and a date, one request a
+//! second (its rule), once a day; the answer kept in this PC's library. A refusal or a network error stops the round;
+//! the next try waits an hour.
 
 use crate::{AppState, unix_now};
 use music_connectors::musicbrainz::{MusicBrainz, Release};
-use music_core::discover::{ARTISTS, DAYS, day, top_artists};
+use music_core::discover::{ARTISTS, DAYS, day, followed_today, top_artists};
+use music_core::matching::primary_artist;
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tauri::State;
@@ -61,17 +64,25 @@ pub async fn song_credits(title: String, artist: String, duration_ms: Option<u64
 #[tauri::command]
 pub async fn new_releases(state: State<'_, AppState>) -> Result<Vec<Release>, String> {
     let now = unix_now();
-    let (_round, artists) = {
+    let (_round, mut artists, earlier) = {
         let lib = state.lib();
         let saved = lib.setting_as::<Saved>(KEY);
         let fresh = saved.as_ref().is_some_and(|s| now - s.at < FRESH_S);
         // Fresh, or a round under way: what is kept.
         let Some(round) = (!fresh).then(Round::start).flatten() else { return Ok(saved.map(|s| s.releases).unwrap_or_default()) };
+        let earlier = saved.map(|s| s.releases).unwrap_or_default();
         let stats = lib.play_stats().map_err(|e| e.to_string())?;
         let tracks = lib.tracks().map_err(|e| e.to_string())?;
-        (round, top_artists(tracks.iter().map(|t| (t.track.artist.as_str(), stats.get(&t.id).map_or(0, |s| s.0))), ARTISTS))
+        (round, top_artists(tracks.iter().map(|t| (t.track.artist.as_str(), stats.get(&t.id).map_or(0, |s| s.0))), ARTISTS), earlier)
     };
     let since = day(now - DAYS * 86_400);
+    // Signed out, or a list that can't be read: the artists you play, as before.
+    let read = crate::ytm_follow::followed(&state).await;
+    let unreadable = read.is_err() && state.ytm().is_some();
+    let followed: Vec<String> = read.unwrap_or_default().into_iter().map(|artist| artist.name).collect();
+    let yours: HashSet<String> = artists.iter().chain(&followed).map(|name| primary_artist(name)).collect();
+    let earlier = still_yours(earlier, &since, |artist| unreadable || yours.contains(&primary_artist(artist)));
+    artists.extend(followed_today(followed, &artists, now.div_euclid(86_400), ARTISTS));
     let mb = MusicBrainz::default();
     let mut releases = Vec::new();
     let mut complete = true;
@@ -89,7 +100,7 @@ pub async fn new_releases(state: State<'_, AppState>) -> Result<Vec<Release>, St
             }
         }
     }
-    releases.sort_by(|a, b| b.date.cmp(&a.date));
+    let releases = with_earlier(releases, earlier);
     let saved = Saved { at: if complete { now } else { now - FRESH_S + RETRY_S }, releases };
     if let Ok(json) = serde_json::to_value(&saved) {
         let _ = state.lib().set_setting(KEY, &json);
@@ -97,9 +108,40 @@ pub async fn new_releases(state: State<'_, AppState>) -> Result<Vec<Release>, St
     Ok(saved.releases)
 }
 
+/// Of what earlier rounds found, what is still new and by an artist you play most or follow: another account's, or one no
+/// longer followed, goes.
+fn still_yours(mut earlier: Vec<Release>, since: &str, yours: impl Fn(&str) -> bool) -> Vec<Release> {
+    earlier.retain(|release| release.date.as_str() >= since && yours(&release.artist));
+    earlier
+}
+
+/// Newest first, with what earlier rounds found: the followed artists take turns.
+fn with_earlier(mut found: Vec<Release>, earlier: Vec<Release>) -> Vec<Release> {
+    for release in earlier {
+        if !found.iter().any(|known| known.id == release.id) {
+            found.push(release);
+        }
+    }
+    found.sort_by(|a, b| b.date.cmp(&a.date));
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_an_earlier_round_found_stays_while_it_is_new_and_yours() {
+        let release = |id: &str, artist: &str, date: &str| Release { id: id.into(), title: "Salt Maps".into(), artist: artist.into(), kind: "Album".into(), date: date.into() };
+        let earlier = vec![
+            release("a", "Tidewater", "2026-12-01"),
+            release("b", "Tidewater", "2026-12-20"),
+            release("old", "Tidewater", "2026-09-01"),
+            release("unfollowed", "Undertow", "2026-12-10"),
+        ];
+        let kept = with_earlier(vec![release("a", "Tidewater", "2026-12-01")], still_yours(earlier, "2026-10-20", |artist| artist == "Tidewater"));
+        assert_eq!(kept.iter().map(|release| release.id.as_str()).collect::<Vec<_>>(), ["b", "a"]);
+    }
 
     #[test]
     fn one_round_at_a_time() {
