@@ -837,6 +837,8 @@ body.dragging * {
     content: '';
     display: block;
     flex: none;
+    /* The TV home is a grid: a row of its own, not the last row's empty place. */
+    grid-column: 1 / -1;
     height: var(--mini-room);
   }
 }
