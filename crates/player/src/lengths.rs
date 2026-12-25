@@ -356,7 +356,8 @@ fn codebooks<R: Read + Seek>(bytes: &mut Bytes<R>, mut packet: Packet) -> Io<()>
 
 /// The largest number that, to the power of `dimensions`, is not over `entries`.
 fn root(entries: u32, dimensions: u32) -> u64 {
-    let mut found = f64::from(entries).powf(1.0 / f64::from(dimensions.max(1))).round() as u64;
+    let dimensions = dimensions.max(1);
+    let mut found = f64::from(entries).powf(1.0 / f64::from(dimensions)).round() as u64;
     while found.saturating_pow(dimensions) > u64::from(entries) {
         found -= 1;
     }
@@ -717,6 +718,11 @@ mod tests {
         assert!(opened(&vorbis(COMMENTS + 21, &1_000u32.to_le_bytes())).unwrap() > 2_000);
         assert!(opened(&commented(&[cover(800_000)])).unwrap() > 2_000);
         refused(&commented(&[cover(TOO_LONG)]));
+    }
+
+    #[test]
+    fn a_codebook_of_nothing_is_read_to_its_end() {
+        assert_eq!([root(0, 0), root(0, 2), root(5, 0), root(361, 2), root(360, 2)], [0, 0, 5, 19, 18]);
     }
 
     fn place(song: &[u8], mark: &[u8]) -> usize {
