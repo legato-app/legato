@@ -36,6 +36,41 @@ it('a call pauses the song and its end plays it on, unless it was played, paused
   vi.unstubAllGlobals()
 })
 
+it('the phone is asked for its sound as a song of our engine plays, and given it back', async () => {
+  const phone = { postMessage: vi.fn<(text: string) => void>(), onmessage: null as ((e: { data: unknown }) => void) | null }
+  vi.stubGlobal('window', { LegatoMedia: phone })
+  const { usePlayer } = await import('./store')
+  const { startMedia } = await import('./media')
+  const { useCasting } = await import('./casting')
+  usePlayer.setState({ now: undefined, playing: false, awaitedId: -1, callId: -1 })
+  const stop = startMedia()
+  /** The last word sent of it. */
+  const sound = () => phone.postMessage.mock.calls.flatMap(([text]) => (JSON.parse(text) as { sound?: string }).sound ?? []).at(-1)
+  const local = { title: 'File', artist: 'Artist', trackId: 1, via: 'local' as const, path: '/music/1.flac' }
+  usePlayer.setState((s) => ({ now: local, playing: true, playId: s.playId + 1 }))
+  expect(sound()).toBe('play')
+
+  phone.onmessage!({ data: 'sound:away' })
+  await vi.waitFor(() => expect(usePlayer.getState().playing).toBe(false))
+  expect(sound()).toBe('keep')
+  phone.onmessage!({ data: 'pause' })
+  expect(sound()).toBe('')
+
+  // A video comes next: ours is given back before its player asks.
+  usePlayer.setState({ playing: true })
+  expect(sound()).toBe('play')
+  usePlayer.setState((s) => ({ now: { title: 'Song', artist: 'Artist', trackId: 2, via: 'youtube', youtubeId: 'video1' }, playId: s.playId + 1 }))
+  expect(sound()).toBe('')
+
+  // On a speaker, the phone itself is silent.
+  useCasting.setState({ device: { id: 'speaker' } as never })
+  usePlayer.setState((s) => ({ now: local, playId: s.playId + 1 }))
+  expect(sound()).toBe('')
+  useCasting.setState({ device: null })
+  stop()
+  vi.unstubAllGlobals()
+})
+
 it('the phone’s headphones unplugged pause the song at once, unless the setting is off', async () => {
   const phone = { postMessage: vi.fn(), onmessage: null as ((e: { data: unknown }) => void) | null }
   vi.stubGlobal('window', { LegatoMedia: phone })

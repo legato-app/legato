@@ -27,6 +27,18 @@ export function musicWanted(): boolean {
   return playing || awaitedId === playId || callId === playId || (status?.role === 'listener' && !own) || useCasting.getState().device !== null
 }
 
+/**
+ * What our own engine needs of the phone's sound (Android's audio focus, `PlaybackService.kt`): 'play', a song plays;
+ * 'keep', it stopped with more to come by itself (a call to end, the next song looked up); '', nothing: paused, on a
+ * speaker, or a video, whose player asks for itself and would lose it to ours.
+ */
+export function soundNeed(): 'play' | 'keep' | '' {
+  const { now, playing } = usePlayer.getState()
+  if (!now || now.via === 'youtube' || useCasting.getState().device) return ''
+  if (playing) return 'play'
+  return musicWanted() ? 'keep' : ''
+}
+
 /** Music on its way for this long is said in the diagnostics log, with what it waits for. */
 const LONG_WAIT_MS = 60_000
 
@@ -68,10 +80,10 @@ export function needsPush(last: Pushed | null, info: MediaNow | null, now: numbe
 }
 
 /** The phone's notification and lock screen (Android's MediaSession, `MainActivity.kt`): what plays, as JSON. `wanted`:
- *  `musicWanted`; `liked`: its heart (its button named here, in the app's language). */
-export function phoneMessage(info: MediaNow | null, wanted = false, liked = false): string {
-  if (!info) return JSON.stringify({ wanted })
-  return JSON.stringify({ title: info.title, artist: info.artist, playing: info.playing, loading: info.asked && !info.playing, wanted, liked, likeLabel: liked ? tr('Remove from Liked Music') : tr('Add to Liked Music'), positionMs: info.positionMs, durationMs: info.durationMs ?? -1 })
+ *  `musicWanted`; `liked`: its heart (its button named here, in the app's language); `sound`: `soundNeed`. */
+export function phoneMessage(info: MediaNow | null, wanted = false, liked = false, sound = ''): string {
+  if (!info) return JSON.stringify({ wanted, sound })
+  return JSON.stringify({ title: info.title, artist: info.artist, playing: info.playing, loading: info.asked && !info.playing, wanted, sound, liked, likeLabel: liked ? tr('Remove from Liked Music') : tr('Add to Liked Music'), positionMs: info.positionMs, durationMs: info.durationMs ?? -1 })
 }
 
 /** The queue for the phone's home-screen widget (`Widgets.kt`): the current song and what follows in play order, 30 rows at most, each with its index in the list (`play:<i>` plays it). */
@@ -181,7 +193,8 @@ export function startMedia(): () => void {
     // New track: always (same title twice in a row is still a new item).
     const liked = !!track && !!isLiked?.(track)
     const wanted = musicWanted()
-    const shown = `${wanted} ${liked}`
+    const sound = phone ? soundNeed() : ''
+    const shown = `${wanted} ${liked} ${sound}`
     if (!fresh && shown === lastShown && !needsPush(last, info, at)) return
     lastShown = shown
     last = { info, at }
@@ -190,7 +203,7 @@ export function startMedia(): () => void {
       void api.mediaUpdate(info, track?.ids.local ? track.id : null, track?.art ?? null, wanted, ++turn).catch(() => {})
       return
     }
-    phone.postMessage(phoneMessage(info, wanted, liked))
+    phone.postMessage(phoneMessage(info, wanted, liked, sound))
     sendQueue()
     // Its cover follows, unless another song came first; then a bigger one for the disc widget (it draws at the widget's real size).
     if (fresh && info) {
@@ -251,6 +264,8 @@ export function startMedia(): () => void {
     phone.onmessage = (e) => {
       const b = typeof e.data === 'string' ? phoneButton(e.data) : null
       const p = usePlayer.getState()
+      const said = typeof e.data === 'string' && e.data.startsWith('sound:') ? e.data.slice(6) : undefined
+      if (said) void import('./unplug').then((m) => m.phoneSound(said))
       if (e.data === 'stopped') note('background', `the phone's playback service stopped, music ${musicWanted() ? 'still wanted' : 'not asked for'}`)
       if (e.data === 'unplugged') void import('./unplug').then((m) => m.pauseUnplugged())
       if (!b) return

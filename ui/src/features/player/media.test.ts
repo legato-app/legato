@@ -77,7 +77,7 @@ describe('when to push', () => {
   })
 
   it('the phone gets what plays as JSON and takes buttons back', () => {
-    expect(JSON.parse(phoneMessage(null))).toEqual({ wanted: false })
+    expect(JSON.parse(phoneMessage(null))).toEqual({ wanted: false, sound: '' })
     expect(JSON.parse(phoneMessage(at(true, 1200), true))).toMatchObject({ playing: true, loading: false, wanted: true, positionMs: 1200 })
     // Between two songs: no sound, music wanted (the service keeps the phone awake for it).
     expect(JSON.parse(phoneMessage(mediaNow(now, false, undefined, 0, null, true), true))).toMatchObject({ playing: false, loading: true, wanted: true })

@@ -92,6 +92,13 @@ remote control was removed on 2026-11-25).
   music): paused with the pause fade, played on at the end unless the music was played or changed meanwhile.
   Unchecked: whether Windows still says it with its Communications setting on Do nothing, or for a call on another
   device.
+- Android's sound (audio focus, Dec 2026): `PlaybackService.kt` asks for it as a song of our engine starts (files, servers,
+  stations, previews) and gives it back once nothing plays nor is to come (`media.ts` `soundNeed`). Taken for a moment (a call, a voice
+  message): paused, played on after, unless paused, unplugged or changed meanwhile. Taken for good: paused. A voice over the
+  music: ours is lowered by us, since Android never lowers an AAudio player by itself. `pauseOnCall` is Windows' only. Played during a
+  call: it starts as the call ends. A call longer than the service's 10 quiet minutes: the song stays paused.
+  YouTube's player is Chromium's, which asks, pauses and goes on by itself (its `AudioFocusDelegate.java`). Android sees two
+  players, each taking the sound from the other: ours is given back as a video becomes the current song, before it plays.
 - Limit: headphones and speakers on one endpoint (Realtek jack retasking) change no endpoint, so no event.
 - Keep the screen on (Settings › Playback › Screen, setting `keepScreenOn`, off, this PC only; 2026-11-05, Liner has
   it): `features/player/screenAwake.ts` holds the page's screen wake lock while a song plays, through

@@ -7,7 +7,7 @@ import { NO_FADE } from './fade'
 import { startMedia } from './media'
 import { startSleep, stopSleep } from './sleep'
 import { bindFrame, paused, usePlayer } from './store'
-import { pauseUnplugged, startCallPause } from './unplug'
+import { pauseUnplugged, phoneSound, startCallPause } from './unplug'
 
 // A pause holds until Play is pressed, whatever YouTube or the queue does meanwhile; a Play is never lost either.
 const heard = vi.hoisted(() => new Map<string, (event: { payload: unknown }) => void>())
@@ -381,6 +381,76 @@ it('the sleep timer stops the music at its end, even paused and played again as 
   expect(player().playing).toBe(true)
   await wait(2 * 60_000)
   expect(player().playing).toBe(false)
+})
+
+describe('Android’s sound taken from a song of our engine', () => {
+  const pressed: [string, () => void][] = [
+    ['a pause in the app, the notification or the lock screen', () => press('pause')],
+    ['headphones unplugged', () => pauseUnplugged()],
+    ['Play, then Pause', () => (player().toggle(), player().toggle())],
+    ['another player started for good', () => phoneSound('lost')],
+  ]
+  /** A file plays, a second in. */
+  async function filePlays() {
+    player().playTracks([file(1), file(2)], 0)
+    await wait(1_000)
+    engineSays()
+    expect(player().playing).toBe(true)
+  }
+  const loudness = () => vi.mocked(api.player).mock.calls.flatMap(([command]) => (command.type === 'volume' ? [command.value] : [])).at(-1)
+
+  it('for a call: paused, then it plays on', async () => {
+    await filePlays()
+    phoneSound('away')
+    expect(player().playing).toBe(false)
+    expect(engine.paused).toBe(true)
+    phoneSound('back')
+    expect(player().playing).toBe(true)
+    expect(engine.paused).toBe(false)
+  })
+
+  it.each(pressed)('%s during the call: it stays paused after it', async (_way, press) => {
+    await filePlays()
+    phoneSound('away')
+    press()
+    phoneSound('back')
+    expect(player().playing).toBe(false)
+    expect(engine.paused).toBe(true)
+  })
+
+  it('a song paused before the call stays paused', async () => {
+    await filePlays()
+    player().toggle()
+    phoneSound('away')
+    phoneSound('back')
+    expect(player().playing).toBe(false)
+  })
+
+  it('for good: paused, and stays so', async () => {
+    await filePlays()
+    phoneSound('lost')
+    phoneSound('back')
+    expect(player().playing).toBe(false)
+    expect(engine.paused).toBe(true)
+  })
+
+  it('a voice over it: lower, then as loud as before', async () => {
+    await filePlays()
+    const before = loudness()!
+    phoneSound('low')
+    expect(player().playing).toBe(true)
+    expect(loudness()).toBeCloseTo(before * 0.2)
+    phoneSound('back')
+    expect(loudness()).toBe(before)
+  })
+
+  it('a video goes on: its own player hears Android', () => {
+    playing()
+    for (const said of ['away', 'low', 'lost']) phoneSound(said)
+    expect(player().playing).toBe(true)
+    expect(asked()).toEqual([])
+    phoneSound('back')
+  })
 })
 
 describe('a pause of the app’s own, its end awaited', () => {

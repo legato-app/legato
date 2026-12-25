@@ -431,6 +431,16 @@ function stopRamp() {
   gainNow = 1
   pauseFading = false
 }
+// Another app speaks over the phone's music (a navigation's voice): Android can't lower our engine's sound, so we do.
+// Chromium lowers YouTube's by itself.
+const LOWERED = 0.2
+let lowered = false
+export function lowerSound(on: boolean) {
+  if (on === lowered) return
+  lowered = on
+  usePlayer.getState().applyVolume()
+}
+
 function ramp(gain: (t: number) => number, ms: number, done?: () => void) {
   clearInterval(rampTimer)
   pauseFading = false
@@ -1442,7 +1452,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   applyVolume(force = false) {
     const { now, volume, positionMs, durationMs, fadeIn, fadeFrom } = get()
     const via = now?.via
-    const value = Math.round(volume * fadeGain(positionMs, durationMs, { ...songFade(get()), in: fadeIn }, true, fadeFrom) * gainNow * 100) / 100
+    const value = Math.round(volume * fadeGain(positionMs, durationMs, { ...songFade(get()), in: fadeIn }, true, fadeFrom) * gainNow * (lowered && via !== 'youtube' ? LOWERED : 1) * 100) / 100
     if (!force && value === sent) return
     sent = value
     if (via === 'youtube') yt('setVolume', Math.round(value * 100))
