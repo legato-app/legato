@@ -22,11 +22,12 @@ import { arrangeParts, PART_GROUPS, type PartsChoice } from '../../shared/theme/
 import { byOpened, useOpenedLists } from '../home/recentLists'
 import { PlaylistCover } from '../library/PlaylistCover'
 import { folderMenu, navMenu, playlistMenu, playlistsMenu } from '../menusLater'
-import { newPlaylist } from '../library/newPlaylist'
+import { newPlaylist, newYoutubePlaylist } from '../library/newPlaylist'
 import { libraryRows } from '../library/libraryRows'
 import { canDropOn, dropOn } from '../library/playlistDrop'
 import { arrange, type PlaylistRow } from './arrange'
 import { newFolder, toggleFolder } from './folderActions'
+import { SourceIcon } from '../../shared/ui/SourceIcon'
 import { useDrag, useDropTarget } from '../../shared/ui/drag'
 import { usePlayer } from '../player/store'
 import { groupAlbums, groupArtists } from '../library/filter'
@@ -163,6 +164,7 @@ export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; 
   const smart = useSettings((s) => s.settings.smartLists)
   const notFound = useStore((s) => s.notFound.length)
   const stats = useStore((s) => s.stats)
+  const youtubeOn = useStore((s) => s.status.youtube.connected)
   const smartSongs = useMemo(() => new Map(smart.map((l) => [l.id, smartTracks(l, tracks, stats).map((t) => t.id)])), [smart, tracks, stats])
   const albums = useMemo(() => (kind === 'albums' ? groupAlbums(withoutBooks(tracks)).sort((a, b) => compareText(a.album, b.album)) : []), [kind, tracks])
   const artists = useMemo(() => (kind === 'artists' ? groupArtists(withoutBooks(tracks)).sort((a, b) => compareText(a.artist, b.artist)) : []), [kind, tracks])
@@ -257,7 +259,7 @@ export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; 
               <DotsThree size={18} weight="bold" />
             </RoundButton>
           )}
-          <RoundButton label={tr('New playlist')} kind="plain" size="sm" onClick={(e) => openMenu(e, [{ label: tr('New playlist'), icon: <Plus size={16} />, onSelect: () => void newPlaylist() }, { label: tr('New smart playlist'), icon: <Lightning size={16} />, onSelect: createSmart }, { label: tr('Describe a playlist…'), icon: <MagnifyingGlass size={16} />, onSelect: () => void import('../smart/describeAction').then((m) => m.describeSmart()) }, { label: tr('New folder'), icon: <FolderSimplePlus size={16} />, onSelect: () => void newFolder() }])}>
+          <RoundButton label={tr('New playlist')} kind="plain" size="sm" onClick={(e) => openMenu(e, [{ label: tr('New playlist'), icon: <Plus size={16} />, onSelect: () => void newPlaylist() }, youtubeOn && { label: tr('New playlist on YouTube Music…'), icon: <SourceIcon source="youtube" size={14} />, onSelect: () => void newYoutubePlaylist() }, { label: tr('New smart playlist'), icon: <Lightning size={16} />, onSelect: createSmart }, { label: tr('Describe a playlist…'), icon: <MagnifyingGlass size={16} />, onSelect: () => void import('../smart/describeAction').then((m) => m.describeSmart()) }, { label: tr('New folder'), icon: <FolderSimplePlus size={16} />, onSelect: () => void newFolder() }])}>
             <Plus size={18} />
           </RoundButton>
         </div>
