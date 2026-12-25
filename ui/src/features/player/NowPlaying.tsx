@@ -24,7 +24,7 @@ import { SourceIcon } from '../../shared/ui/SourceIcon'
 import { playerMenu, vizMenu } from '../menus'
 import { useAmbient, useCoverHue } from './ambient'
 import { Backdrop } from './Backdrop'
-import { useBackdrop, useReadableDim } from './immersive'
+import { ON_BACKDROP, ON_TINT, useBackdrop, useReadableDim } from './immersive'
 import { FromTag } from './FromTag'
 import { VolumeControl } from './PlayerBar'
 import { SleepButton } from './SleepButton'
@@ -90,8 +90,10 @@ function SourceBadge({ via }: { via: Via }) {
 /**
  * Video or cover, as big as the space allows without pushing the controls off screen. YouTube in cover mode (user's
  * choice 2026-10-16, against YouTube's terms like the shield): the embed keeps playing over the cover, fully transparent.
+ * `above`: what stands over the picture's middle, one block with it, in the middle of the room left (the owner's ask
+ * 2026-12-25); its height is `--above`.
  */
-function Stage({ video, cover, track, title, youtubeId, pulse, wantRing, onRing, className }: { video: boolean; cover: boolean; track?: LibraryTrack; title: string; youtubeId?: string; pulse: boolean; wantRing: boolean; onRing: (on: boolean) => void; className: string }) {
+function Stage({ video, cover, track, title, youtubeId, pulse, wantRing, onRing, above }: { video: boolean; cover: boolean; track?: LibraryTrack; title: string; youtubeId?: string; pulse: boolean; wantRing: boolean; onRing: (on: boolean) => void; above?: ReactNode }) {
   const big = video && !cover
   // Cover moving with the music (Advanced, off by default).
   const coverEl = useRef<HTMLSpanElement>(null)
@@ -138,15 +140,17 @@ function Stage({ video, cover, track, title, youtubeId, pulse, wantRing, onRing,
   const hue = useCoverHue(level !== 'off' && !big && track ? trackArt(track)[0] : undefined, dark)
   const halo = coverGlow(hue, level, dark)
   // Container query units: fit inside both width and height, keep the ratio.
-  const fit = { width: ring ? `min(${RING_COVER * 100}cqw, ${RING_COVER * 100}cqh)` : `min(100cqw, 100cqh * ${ratio})`, aspectRatio: String(ratio) }
+  const fit = { width: ring ? `min(${RING_COVER * 100}cqw, ${RING_COVER * 100}cqh)` : `min(100cqw, (100cqh - var(--above)) * ${ratio})`, aspectRatio: String(ratio) }
   return (
     // w-full: parent centers its children; without it the box shrinks to nothing and cq units go to 0.
-    <div ref={area} className={`relative grid min-h-50 w-full flex-1 place-items-center ${ring ? '' : className}`} style={{ containerType: 'size' }}>
+    <div ref={area} className="relative grid min-h-50 w-full flex-1 place-content-center justify-items-center" style={{ containerType: 'size' }}>
       {ring && (
         <div onContextMenu={onMenu(vizMenu)} onDoubleClick={openVizFull} className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" style={{ width: 'min(100cqw, 100cqh)', aspectRatio: '1' }}>
           <RadialRing />
         </div>
       )}
+      {/* The ring keeps the very middle. */}
+      {above && <div className={`h-(--above) ${ring ? 'absolute top-0 z-1' : ''}`}>{above}</div>}
       {big ? (
         // Cropped: the iframe itself stays bigger than YouTube's 200×200 minimum, the slot can be any shape.
         <VideoSlot className={box ? 'min-h-50 min-w-50 bg-transparent!' : 'min-h-50 min-w-89'} style={fit} onClick={toggle} />
@@ -164,9 +168,6 @@ function Stage({ video, cover, track, title, youtubeId, pulse, wantRing, onRing,
 
 /** Settings Now Playing reads. */
 const pick = ({ tuner, tint, immersive, backdropBlur, backdropDim, backdropMotion, stage, upNext, volume, coverPulse, visualizer, motion, lyrics, editor, readout }: Settings) => ({ tuner, tint, immersive, backdropBlur, backdropDim, backdropMotion, stage, upNext, volume, coverPulse, visualizer, motion, lyrics, editor, readout })
-
-/** Over the cover's picture the quieter inks don't read: every text takes the full one, its size and weight tell it apart. */
-const ON_BACKDROP = { ['--ink-2' as string]: 'var(--ink)', ['--ink-3' as string]: 'var(--ink)' }
 
 /** Tuner dial on the smooth clock: Now Playing itself doesn't re-render on every position report. */
 function Tuner() {
@@ -253,6 +254,9 @@ function LyricsPeek() {
     </button>
   )
 }
+
+/** The widest the title and the panels get: a line of text stays easy to read. */
+const WORDS = '44rem'
 
 /** The height the big title may take: a share of the window's, a panel open or not, so opening one never resizes it. */
 const titleRoom = () => window.innerHeight * 0.135
@@ -354,6 +358,8 @@ export function NowPlaying() {
     ...(video || ytVersion ? [{ value: 'video' as const, label: tr('Video'), icon: <MonitorPlay size={15} /> }] : []),
     { value: 'cover' as const, label: tr('Cover'), icon: <ImageSquare size={15} /> },
   ]
+  // In words, the same width from one song to the next: three icons had to be guessed.
+  const showWords: Record<Show, string> = { auto: tr('Auto'), video: tr('Video'), cover: tr('Cover') }
   const pickShow = (s: Show) => {
     if (phone) setSongPick(song ? { song, show: s } : undefined)
     else update({ stage: s })
@@ -409,19 +415,19 @@ export function NowPlaying() {
   )
   // The cover left (the app's way) or right, against the window's edge.
   const coverRight = columns[0] === 'words'
-  // The cover's side: half the window (less half the gap), or a square as tall as the row. The least: YouTube's
-  // 356 × 200 for its video (docs/playback.md), in px: a bigger text takes no room from the words. Nothing here
-  // depends on the panel.
-  const coverWidth = coverShown ? 'max(200px, min(50cqw - 24px, 100cqh))' : 'max(356px, 50cqw - 24px)'
-  const gridColumns = coverRight ? `minmax(0,1fr) ${coverWidth}` : `${coverWidth} minmax(0,1fr)`
+  // The cover's side: half the window (less half the gap), a video all the words leave in a wide one; no wider than the
+  // picture as tall as the row. The least: YouTube's 356 × 200 for its video (docs/playback.md), in px: a bigger text takes
+  // no room from the words. Both sides stand in the window's middle. Nothing here depends on the panel.
+  const tallest = '(100cqh - var(--above))'
+  const coverWidth = coverShown ? `max(200px, min(50cqw - 24px, ${tallest}))` : `max(356px, min(max(50cqw - 24px, 100cqw - 48px - ${WORDS}), ${tallest} * 16 / 9))`
+  const gridColumns = coverRight ? `minmax(0,${WORDS}) ${coverWidth}` : `${coverWidth} minmax(0,${WORDS})`
+  // More has it too, alone there on a phone (one main thing on screen, the cover) and on one on its side: the video needs its
+  // 200 px over the seek bar. The PC: only with a video to pick (a file with no YouTube version has Auto and Cover alike).
+  const pickable = !phone && (video || ytVersion)
 
   const stageColumn = (
-    <section className={`flex min-h-0 min-w-0 flex-col items-center gap-4 ${coverRight ? 'sm:items-end' : 'sm:items-start'} ${panel ? 'phone:hidden' : ''}`}>
-      {/* The phone: in More (one main thing on screen, the cover). The PC: only with a video to pick (a file with no
-          YouTube version has Auto and Cover alike); always in More too, alone there on a phone on its side: the video needs
-          its 200 px over the seek bar. */}
-      {!phone && (video || ytVersion) && <Segmented quiet className="glass short:hidden" label={tr('Show')} value={show} onChange={pickShow} options={showOptions} />}
-      <Stage video={video} cover={showsCover(show, still)} track={track} title={now.title} youtubeId={now.youtubeId} pulse={coverPulse && offered('visualizer') && motion} wantRing={showVisualizer && motion && look === 'radial'} onRing={setRing} className={coverRight ? 'sm:items-start sm:justify-items-end' : 'sm:items-start sm:justify-items-start'} />
+    <section className={`flex min-h-0 min-w-0 flex-col items-center gap-4 ${panel ? 'phone:hidden' : ''}`}>
+      <Stage video={video} cover={showsCover(show, still)} track={track} title={now.title} youtubeId={now.youtubeId} pulse={coverPulse && offered('visualizer') && motion} wantRing={showVisualizer && motion && look === 'radial'} onRing={setRing} above={pickable && <Segmented quiet className="glass short:hidden" label={tr('Show')} value={show} onChange={pickShow} options={showOptions.map(({ value }) => ({ value, label: showWords[value] }))} />} />
       {showVisualizer && motion && !ring && <Visualizer />}
       {now.via === 'preview' && (
         <div className="flex items-center justify-center gap-4">
@@ -476,7 +482,7 @@ export function NowPlaying() {
       </div>
     ) : (
       // Taller than their row (a very low window, a very big text): they scroll in it, never over the seek bar.
-      <div className="-m-2 flex min-h-0 min-w-0 max-w-3xl flex-col gap-2 overflow-y-auto p-2 [scrollbar-width:thin]">
+      <div className="-m-2 flex min-h-0 min-w-0 flex-col gap-2 overflow-y-auto p-2 [scrollbar-width:thin]">
         {head.map((line) =>
           line.length > 1 ? (
             // A phone on its side: the panel takes this line too, the title stays.
@@ -506,7 +512,7 @@ export function NowPlaying() {
 
   return (
     // Whole window, under the see-through top bar (logo, Close player and window buttons stay on top, z-30).
-    <div role="dialog" data-now-playing="" aria-label={tr('Now playing')} onContextMenu={onMenu(playerMenu)} className="np-in fixed inset-0 z-20 isolate flex flex-col overflow-hidden bg-bg px-10 pt-17 pb-7 short:pb-1 text-ink transition-colors duration-500 phone:px-5 phone:pt-[max(0.5rem,env(safe-area-inset-top))] phone:pb-[max(1rem,env(safe-area-inset-bottom))]" style={backdrop ? ON_BACKDROP : ambient}>
+    <div role="dialog" data-now-playing="" aria-label={tr('Now playing')} onContextMenu={onMenu(playerMenu)} className="np-in fixed inset-0 z-20 isolate flex flex-col overflow-hidden bg-bg px-10 pt-17 pb-7 short:pb-1 text-ink transition-colors duration-500 phone:px-5 phone:pt-[max(0.5rem,env(safe-area-inset-top))] phone:pb-[max(1rem,env(safe-area-inset-bottom))]" style={backdrop ? ON_BACKDROP : { ...ambient, ...ON_TINT }}>
       {immersive && <Backdrop url={backdrop} dim={dim} motion={backdropMotion} />}
       {showVisualizer && vizBackdrop && motion && <VizBackdrop />}
 
@@ -536,10 +542,10 @@ export function NowPlaying() {
       )}
 
       {/* The box the columns are measured by (`coverWidth`). */}
-      <div className="flex min-h-0 flex-1 flex-col" style={{ containerType: 'size' }}>
+      <div className={`flex min-h-0 flex-1 flex-col ${pickable ? '[--above:3rem] short:[--above:0rem]' : '[--above:0rem]'}`} style={{ containerType: 'size' }}>
         {/* Phone layout: one column, the cover over the song; an open panel (lyrics, Up next, sound) takes the cover's place. */}
         {/* grid-rows-1: the row is the room left, not the words' height, else the cover's column runs over the seek bar. */}
-        <div className="grid min-h-0 flex-1 grid-cols-(--columns) grid-rows-1 gap-12 phone:grid-cols-1 phone:grid-rows-[minmax(0,1fr)_auto] phone:gap-4" style={{ ['--columns' as string]: gridColumns }}>
+        <div className="grid min-h-0 flex-1 grid-cols-(--columns) grid-rows-1 justify-center gap-12 phone:grid-cols-1 phone:grid-rows-[minmax(0,1fr)_auto] phone:gap-4" style={{ ['--columns' as string]: gridColumns }}>
           {phone && openPanel}
           {columns.map((column) => (
             <ArrangePart key={column} owner="nowPlayingColumns" part={column}>

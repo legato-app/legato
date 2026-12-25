@@ -1,5 +1,4 @@
 import { ArrowCounterClockwise, Export, FloppyDisk, Minus, Plus } from '@phosphor-icons/react'
-import { CaretRight } from '../../shared/ui/directional'
 import { save } from '@tauri-apps/plugin-dialog'
 import { revealItemInDir } from '@tauri-apps/plugin-opener'
 import { useRef, useState, type ReactNode } from 'react'
@@ -18,6 +17,7 @@ import { useLoop } from '../player/loopPoints'
 import { EQ_FREQS, EQ_PRESETS, NEUTRAL, neutral, PRESETS, songKey, withDeviceEq } from '../player/effects'
 import { useOutputPreset } from '../player/outputPreset'
 import { useLive } from '../player/live'
+import { HidePanel } from '../player/HidePanel'
 import { usePlayer } from '../player/store'
 import { applyPreset, bypass, playVersion, presetEffects, renameVersion, reset, savePreset, saveVersion, setEffects, updateVersion, useEditor } from './editor'
 import { notifyError } from '../../app/notifyError'
@@ -274,9 +274,7 @@ export function EditorPanel({ onHide }: { onHide: () => void }) {
         <RoundButton label={tr('Reset all')} kind="plain" size="sm" onClick={reset}>
           <ArrowCounterClockwise size={14} />
         </RoundButton>
-        <RoundButton label={tr('Hide the Live Editor')} kind="plain" size="sm" onClick={onHide}>
-          <CaretRight size={14} />
-        </RoundButton>
+        <HidePanel label={tr('Hide the Live Editor')} underTabs onHide={onHide} />
       </div>
 
       <div className="scroll-quiet flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1 pb-2">

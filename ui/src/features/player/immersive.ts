@@ -54,12 +54,24 @@ export function useBackdrop(src: string | undefined, blur: number): string | und
   return src ? url : undefined
 }
 
-/** The least veil (percent of the theme's background) over these pixels (RGBA) that keeps its text at 4.5:1, a few specks aside. */
+/** Now Playing's chips, lines and the empty part of its bars are the text's own ink, see-through: the theme's greys are lost
+ *  on a cover, blurred or as a tint (the owner, 2026-12-25: "trop de trucs qu'on voit pas"). In percent of ink. */
+const CHIP = 14
+const see = (percent: number) => `color-mix(in srgb, var(--ink) ${percent}%, transparent)`
+const SEEN = { '--line-soft': see(20), '--line': see(32) }
+
+/** Over the backdrop the quieter inks don't read either: every text takes the full one, its size and weight tell it apart. */
+export const ON_BACKDROP: Record<string, string> = { ...SEEN, '--raised': see(CHIP), '--ink-2': 'var(--ink)', '--ink-3': 'var(--ink)' }
+/** On the flat tint, or none: the quietest ink alone, for a chip is lighter than the theme's own. */
+export const ON_TINT: Record<string, string> = { ...SEEN, '--raised': see(10), '--ink-3': 'var(--ink-2)' }
+
+/** The least veil (percent of the theme's background) over these pixels (RGBA) that keeps its text at 4.5:1 on a chip, a few
+ *  specks aside. */
 export function leastDim(rgba: ArrayLike<number>, { ink, bg }: Pick<Palette, 'ink' | 'bg'>): number {
   const colours: string[] = []
   for (let i = 0; i < rgba.length; i += 4) colours.push(hexOf([rgba[i], rgba[i + 1], rgba[i + 2]]))
   let dim = 0
-  while (dim < 100 && colours.filter((colour) => contrast(ink, mix(colour, bg, dim / 100)) < 4.5).length > colours.length * 0.05) dim += 5
+  while (dim < 100 && colours.filter((colour) => contrast(ink, mix(mix(colour, bg, dim / 100), ink, CHIP / 100)) < 4.5).length > colours.length * 0.05) dim += 5
   return dim
 }
 

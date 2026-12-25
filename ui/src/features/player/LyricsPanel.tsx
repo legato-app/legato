@@ -1,7 +1,6 @@
 import { ArrowCounterClockwise, CaretLeft, CaretRight, DotsThreeVertical, MicrophoneStage, MusicNotesSimple, PencilSimple } from '@phosphor-icons/react'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { waitFailed } from '../../shared/loadTimes'
-import { CaretRight as HideCaret } from '../../shared/ui/directional'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useSettings } from '../../app/settings'
@@ -10,6 +9,7 @@ import { api, type Lyrics } from '../../shared/api'
 import { onMenu, openMenu, openMenuAt, type MenuEntry } from '../../shared/ui/ContextMenu'
 import { Button } from '../../shared/ui/Button'
 import { RoundButton } from '../../shared/ui/controls'
+import { HidePanel } from './HidePanel'
 import { Dialog, DialogFoot } from '../../shared/ui/Dialog'
 import { FIELD } from '../../shared/ui/Field'
 import { playerMenu } from '../menusLater'
@@ -371,12 +371,10 @@ export function LyricsPanel({ onHide, className = CARD, heading }: { onHide: () 
         <span className="flex min-w-0 flex-1 items-center text-[0.8125rem] font-semibold">{heading ?? tr('Lyrics')}</span>
         {more.some(Boolean) && (
           <RoundButton label={tr('More')} kind="plain" size="sm" onClick={(e) => openMenu(e, more)}>
-            <DotsThreeVertical size={14} weight="bold" />
+            <DotsThreeVertical size={heading ? 20 : 14} weight="bold" />
           </RoundButton>
         )}
-        <RoundButton label={tr('Hide lyrics')} kind="plain" size="sm" onClick={onHide}>
-          <HideCaret size={14} />
-        </RoundButton>
+        <HidePanel label={tr('Hide lyrics')} underTabs={!!heading} onHide={onHide} />
       </div>
       {!mine || (!('lyrics' in mine) && !mine.error) ? (
         // Nothing playing is never asked: no mark turning for good.
