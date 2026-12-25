@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '../../app/store'
 import { api, type LibraryTrack, type PlayerStatus } from '../../shared/api'
 import { countInPlay } from './countIn'
+import { lastRun } from './engineForTests'
 import { NO_FADE } from './fade'
 import { startMedia } from './media'
 import { startSleep, stopSleep } from './sleep'
@@ -28,7 +29,7 @@ const asked = () => toEmbed.mock.calls.splice(0).map(([message]) => JSON.parse(m
 
 /** The Rust engine: plays or not. */
 const engine = { path: null as string | null, paused: true }
-const engineSays = (ended = false) => player().onLocal({ path: engine.path, positionMs: 1_000, durationMs: 200_000, paused: engine.paused, upcoming: [], error: null, ended, trimEndMs: null } as PlayerStatus)
+const engineSays = (ended = false) => player().onLocal({ run: lastRun(), path: engine.path, positionMs: 1_000, durationMs: 200_000, paused: engine.paused, upcoming: [], error: null, ended, trimEndMs: null } as PlayerStatus)
 
 let stop: () => void
 beforeEach(() => {
@@ -227,7 +228,7 @@ describe('while a pause fades out', () => {
 
 describe('two presses in a row, on a file', () => {
   /** The engine's word of before the last press, late. */
-  const late = (paused: boolean) => player().onLocal({ path: engine.path, positionMs: 1_000, durationMs: 200_000, paused, upcoming: [], error: null, ended: false, trimEndMs: null } as PlayerStatus)
+  const late = (paused: boolean) => player().onLocal({ run: lastRun(), path: engine.path, positionMs: 1_000, durationMs: 200_000, paused, upcoming: [], error: null, ended: false, trimEndMs: null } as PlayerStatus)
   const fileOn = async (...queue: LibraryTrack[]) => {
     player().playTracks(queue, 0)
     await wait()
@@ -260,7 +261,7 @@ describe('two presses in a row, on a file', () => {
     await fileOn(file(1))
     usePlayer.setState({ skipSilence: true })
     player().toggle()
-    player().onLocal({ path: engine.path, positionMs: 100_000, durationMs: 200_000, paused: false, upcoming: [], error: null, ended: false, trimEndMs: 90_000 } as PlayerStatus)
+    player().onLocal({ run: lastRun(), path: engine.path, positionMs: 100_000, durationMs: 200_000, paused: false, upcoming: [], error: null, ended: false, trimEndMs: 90_000 } as PlayerStatus)
     usePlayer.setState({ skipSilence: false })
     expect(engine.paused).toBe(true)
   })

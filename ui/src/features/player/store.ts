@@ -315,8 +315,9 @@ const SWEET_WINDOW_MS = 15_000
 /** Seconds of fade in for song `t` coming on its own after the one playing now: the set ones, or the pair's under Sweet fades. */
 const fadeInFor = (p: PlayerState, t: LibraryTrack) => (p.sweetFades ? sweetFade(endsOf(p.list[p.index]), endsOf(t), p.fade).in : p.fade.in)
 
-// Engine status lags commands: until it reports one of these paths, statuses are stale. [] = ignore all.
-let expect: string[] | null = null
+// The number of the last run asked of the engine, which each of its reports gives back: they lag, and one of another run says
+// nothing of this one, though both hold the same songs. From the clock: the engine outlives a reload of the page.
+let engineRun = Date.now()
 // Bumped per playAt: a slow answer (a preview, a song looked up, similar songs) must not override a later choice.
 let seq = 0
 // The `seq` of a song being looked up (`lookUp`): it is what comes next, whatever the song still playing does.
@@ -326,7 +327,6 @@ const send = (cmd: PlayerCommand) => api.player(cmd).catch((e) => useStore.setSt
 // Embed, or the watch page when the embed refused the video: same commands.
 const yt = (func: string, ...args: unknown[]) => (watching() ? sendWatch(func, args) : ytPost(frame, 'command', func, args))
 export const fileTitle = (path: string) => path.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, '')
-const previewPath = (t: LibraryTrack) => `apple:${t.ids.apple}`
 // The gapless run the engine was given: list indexes in play order, the one playing first. Empty: it holds none of the queue's songs.
 let run: number[] = []
 /** The local and server songs that follow `index` with nothing else between them. A radio station never ends: it stays alone (the
@@ -448,11 +448,12 @@ function ramp(gain: (t: number) => number, ms: number, done?: () => void) {
   tick()
 }
 
-// The number (`seq`) of the file still measured before the engine gets it, asked while nothing played: the engine holds the paused
-// song of before, which a toggle would play.
+// The number (`seq`) of the file still measured before the engine gets it: what plays meanwhile is the song it replaces.
 let measuring = -1
+// Asked while nothing played: the engine holds the paused song of before, which a toggle would play.
+let resting = false
 function toggleEngine() {
-  if (measuring !== seq) void send({ type: 'toggle' })
+  if (measuring !== seq || !resting) void send({ type: 'toggle' })
 }
 
 /** What the engine was just given starts paused. A pause still fading out would play it again at its end. */
@@ -634,16 +635,13 @@ async function findAhead(t: LibraryTrack, playId: number) {
 /** A song with no way to play it in full comes up (Against Liner 13): its YouTube version looked up now, then it plays;
  *  not found or refused, its preview if it has one, else the queue moves on. A later choice meanwhile wins. */
 async function lookUp(index: number, t: LibraryTrack, opts: { auto?: boolean; from?: number; hold?: boolean }) {
+  // The song that plays may end meanwhile: nothing of the old place follows it. (A file just clicked, still measured, is given up:
+  // what plays is followed again.)
+  if (run.length > 1 || measuring === seq) void send({ type: 'truncate' })
   const mine = (lookingUp = ++seq)
-  // The song that plays may end meanwhile: nothing of the old place follows it.
-  if (run.length > 1 || expect?.length) void send({ type: 'truncate' })
   run = []
   // The queue's place: what comes after it if it isn't found.
   usePlayer.setState({ index, awaitedId: opts.hold ? -1 : usePlayer.getState().playId })
-  // A file clicked just before was still being measured: the video or the file that plays is the one to follow again.
-  const { now } = usePlayer.getState()
-  if (now?.via === 'youtube') expect = null
-  else if (expect?.length && now?.path) expect = [now.path]
   const { notify, dismissToast } = useStore.getState()
   const toast = notify(tr('Looking for “{title}” on YouTube…', { title: t.title }), { sticky: true, kind: 'info' })
   const found = await findNow(t)
@@ -687,6 +685,8 @@ export function playOnLater(start?: () => void): () => void {
 
 /** Nothing plays from the queue's place: it goes back to the song in the bar, the one Play starts again. */
 function placeBack() {
+  // A file still measured: it is about to play from there.
+  if (measuring === seq) return
   const { now, list, order, index } = usePlayer.getState()
   const inBar = (i: number) => list[i].id === now?.trackId
   if (!list[index] || inBar(index)) return
@@ -1119,7 +1119,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     // It would have been looked up, but YouTube refused a lookup lately.
     if (!via && how === 'preview' && Date.now() < findOff && toFind(t, notFoundSet())) note('playback', 'youtube: lookups paused, preview played')
     const mine = ++seq
-    const resting = !get().playing && !pauseFading
+    resting = !get().playing && !pauseFading
     run = []
     reachedAuto = auto
     // The last song's pause isn't this one's.
@@ -1145,7 +1145,6 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     parts = { playId: get().playId, prev: start / 1000, done: new Set() }
 
     if (how === 'youtube') {
-      expect = null
       // Unconditional: engine may hold a paused item the store forgot (reload).
       send({ type: 'stop' })
       // Can't play here at all (seen this session): straight to the upload that worked.
@@ -1187,37 +1186,36 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (isNative(how)) {
       // Consecutive local and server tracks go to the engine as one run: gapless between them.
       // The first by its row as it is now: the queue's copy may predate the file.
-      const pathsOf = (indexes: number[]) => indexes.map((i, k) => (k === 0 ? nativePath(t, how) : nativePath(list[i], vias(list[i])[0]))!)
+      const pathsOf = (indexes: number[]) => indexes.map((i, k) => (k === 0 ? nativePath(t, how) : nativePath(get().list[i], vias(get().list[i])[0]))!)
       // Skip silence, Volume normalisation: the engine learns where the music starts and how loud each file is before
       // the song plays (cached, or tags). An answer not there in time doesn't hold the song: the engine seeks past the
       // silence when it comes late, and brings a late loudness in without a jump.
-      // From here only its reports count: the last song's end, said again, is not this one's.
-      expect = pathsOf(runFrom(get(), index))
       if (get().skipSilence || get().normalise) {
-        if (resting) measuring = mine
+        measuring = mine
         // The first song of all: there at once, or a pause meanwhile finds nothing to pause.
         if (!get().now) set({ now: base })
-        await Promise.race([prepareLocal(runFrom(get(), index), expect), new Promise((done) => setTimeout(done, SILENCE_WAIT_MS))])
+        await Promise.race([prepareLocal(runFrom(get(), index), pathsOf(runFrom(get(), index))), new Promise((done) => setTimeout(done, SILENCE_WAIT_MS))])
         if (mine !== seq) return
         measuring = -1
       }
       // Up next may have changed meanwhile.
       run = runFrom(get(), index)
       const paths = pathsOf(run)
-      expect = paths
-      send({ type: 'play', paths, start: 0 })
-      if (start) send({ type: 'seek', ms: start })
+      send({ type: 'play', paths, run: ++engineRun })
+      // Where it stands now: sent elsewhere while it was measured (`seek`).
+      const place = Math.max(0, Math.round(get().positionMs))
+      if (place) send({ type: 'seek', ms: place })
       if (paused()) pauseEngine()
       set({ now: { ...base, path: paths[0] } })
       if (run.length < PREPARED) prepareNext()
       return get().applyVolume(true)
     }
     // Preview: silence while it downloads (Rust side, memory only).
-    expect = [previewPath(t)]
+    const asked = ++engineRun
     send({ type: 'stop' })
     set({ now: base, durationMs: 30_000 })
     try {
-      const page = await api.playPreview(t.ids.apple!, region(), get().normalise)
+      const page = await api.playPreview(t.ids.apple!, region(), get().normalise, asked)
       if (mine === seq) {
         // A preview starts as it lands.
         if (paused()) pauseEngine()
@@ -1230,7 +1228,6 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       else if (cur?.path) get().playFiles([cur.path, ...get().upcoming])
     } catch (e) {
       if (mine !== seq) return
-      expect = []
       useStore.setState({ error: String(e) })
       set({ playing: false })
     }
@@ -1244,8 +1241,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (pauseFading) stopRamp()
     closeWatch()
     startListen(undefined, null)
-    expect = paths
-    send({ type: 'play', paths, start: 0 })
+    send({ type: 'play', paths, run: ++engineRun })
     send({ type: 'volume', value: get().volume })
     // Clearing youtubeId unmounts embed.
     set({ now: { title: fileTitle(paths[0]), artist: tr('Local file'), path: paths[0], via: 'local' }, playId: get().playId + 1, list: [], order: [], index: 0, playing: true, hold: false, positionMs: 0, durationMs: null, fadeIn: 0, startAt: 0, fadeFrom: 0 })
@@ -1347,6 +1343,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     const via = get().now?.via
     // YouTube starts a video sent elsewhere, unless it is paused midway (2).
     if (ytState !== 2) rested = false
+    // A file still measured starts there (playAt): what plays is the song before.
+    if (measuring === seq) return set({ positionMs: ms })
     if (via === 'youtube') yt('seekTo', ms / 1000, true)
     // Whole ms for the engine (a u64): a seek from the bar is a fraction (Dec 2026 log: "invalid type: floating point").
     else send({ type: 'seek', ms: Math.max(0, Math.round(ms)) })
@@ -1450,7 +1448,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
 
   onYoutube(u) {
     // The engine is being given a song (playAt): the video before it has nothing more to say.
-    if (expect) return
+    if (measuring === seq || get().now?.via !== 'youtube') return
     heard = true
     const { now } = get()
     if (u.refused !== undefined) return refused(u.refused)
@@ -1555,15 +1553,10 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (s.error) useStore.setState({ error: s.error })
     if (s.error && serverDown(s.error)) serverDownAt = Date.now()
     const via = get().now?.via
-    if (via === 'youtube') return
+    // Not of this run, of the song a measured one replaces, or its end said again.
+    if (via === 'youtube' || s.run !== engineRun || measuring === seq || endedOn === get().playId) return
     enginePaused = s.paused
-    if (expect) {
-      // Error = engine already tried our items (bad file skipped): status is ours.
-      if (!(s.path && expect.includes(s.path)) && !s.error) return
-      expect = null
-    }
     if (s.ended) {
-      expect = []
       endedOn = get().playId
       endListen(true)
       // Your music server off or refusing (the engine ended the run on it, said once): stopped here, not each next

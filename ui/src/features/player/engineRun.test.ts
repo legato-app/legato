@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '../../app/store'
 import { api, type LibraryTrack, type PlayerCommand, type PlayerStatus } from '../../shared/api'
+import { lastRun } from './engineForTests'
 import { NO_FADE } from './fade'
 import { startSleep, stopSleep } from './sleep'
 import { onQueueEnd, usePlayer } from './store'
@@ -26,7 +27,7 @@ function command(cmd: PlayerCommand) {
 /** What PlayerBar's poll hands to the store. */
 function report() {
   const path = engine.items[engine.at] ?? null
-  const status: PlayerStatus = { path, positionMs: engine.position, durationMs: 200_000, paused: path === null, upcoming: engine.items.slice(engine.at + 1), error: null, ended: path === null && engine.items.length > 0, trimEndMs: null }
+  const status: PlayerStatus = { run: lastRun(), path, positionMs: engine.position, durationMs: 200_000, paused: path === null, upcoming: engine.items.slice(engine.at + 1), error: null, ended: path === null && engine.items.length > 0, trimEndMs: null }
   p().onLocal(status)
 }
 /** The song in the engine plays to its end; `seen`: the store hears of it (its next poll). */
@@ -197,6 +198,65 @@ describe('what comes next changed while local songs play one after the other', (
     usePlayer.setState({ skipSilence: false })
     expect(heard()).toEqual([1, 3])
   })
+})
+
+describe('a song clicked while another one of the list plays', () => {
+  it('the late word of the one that played changes nothing: its title does not come back', async () => {
+    await playing([1, 2, 3], 2)
+    const late = engine.position
+    const run = lastRun()
+    void p().playAt(0)
+    // Said before the engine was told: song 3, which is also in the run given now.
+    p().onLocal({ run, path: pathOf(3), positionMs: late, durationMs: 200_000, paused: false, upcoming: [], error: null, ended: false, trimEndMs: null })
+    expect(p()).toMatchObject({ index: 0, playing: true, now: { trackId: 1 } })
+    report()
+    expect(p()).toMatchObject({ index: 0, now: { trackId: 1 } })
+  })
+
+  it('songs added to the queue while it is measured: it plays all the same', async () => {
+    usePlayer.setState({ normalise: true })
+    await playing([1, 2])
+    let measured: () => void = () => {}
+    vi.spyOn(api, 'localPrepare').mockReturnValueOnce(new Promise((done) => (measured = done)))
+    p().playTracks([local(3)], 0)
+    p().enqueue([local(4)], false, false)
+    measured()
+    await settle()
+    usePlayer.setState({ normalise: false })
+    expect(engine.items).toEqual([pathOf(3), pathOf(4)])
+    expect(p().now).toMatchObject({ trackId: 3, path: pathOf(3) })
+  })
+})
+
+it('sent elsewhere while it is measured: it starts there, and the song before stays where it was', async () => {
+  await playing([1, 2])
+  usePlayer.setState({ normalise: true })
+  let measured: () => void = () => {}
+  vi.spyOn(api, 'localPrepare').mockReturnValueOnce(new Promise((done) => (measured = done)))
+  void p().playAt(1)
+  vi.mocked(api.player).mockClear()
+  p().seek(30_000)
+  measured()
+  await settle()
+  usePlayer.setState({ normalise: false })
+  expect(vi.mocked(api.player).mock.calls.map(([sent]) => sent).filter((sent) => sent.type === 'play' || sent.type === 'seek')).toEqual([
+    { type: 'play', paths: [pathOf(2)], run: lastRun() },
+    { type: 'seek', ms: 30_000 },
+  ])
+})
+
+it('Next on the last song while it is measured: it waits, and Next goes on from it', async () => {
+  await playing([1, 2])
+  usePlayer.setState({ normalise: true })
+  let measured: () => void = () => {}
+  vi.spyOn(api, 'localPrepare').mockReturnValueOnce(new Promise((done) => (measured = done)))
+  void p().playAt(1)
+  p().step(1)
+  await settle()
+  measured()
+  await settle()
+  usePlayer.setState({ normalise: false })
+  expect(p()).toMatchObject({ index: 1, playing: false, now: { trackId: 2 } })
 })
 
 describe('the run given to the engine is Up next as it stands', () => {
