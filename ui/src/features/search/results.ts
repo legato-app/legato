@@ -46,6 +46,8 @@ function namesOf(x: object, name: () => string, hay: () => string) {
   }
   return n
 }
+/** A group's or a playlist's name in search form, ready once your library was searched. */
+export const nameForm = (x: object, name: string) => named.get(x)?.[0] ?? searchForm(name)
 
 /**
  * Criteria typed in the text (`in:`, `artist:`, `year:`…, criteria.ts): the songs that pass them, searched for the words

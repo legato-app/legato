@@ -1,7 +1,7 @@
 import type { HomeItem, LibraryPlaylist, LibraryTrack, SearchHit } from '../../shared/api'
 import type { AlbumGroup, ArtistGroup } from '../library/filter'
 import { formOf, searchForm, wordsOf } from './match'
-import { itemKey, type LibraryMatches } from './results'
+import { itemKey, nameForm, type LibraryMatches } from './results'
 
 /** One song of the results: yours, or a catalog's. Yours stands for both. */
 export type Found = { own: LibraryTrack; hit?: undefined } | { hit: SearchHit; own?: undefined }
@@ -33,13 +33,17 @@ const tight = (name: string) => name.replace(/ /g, '')
 const namesOf = ({ title, artist }: SearchHit) => ` ${searchForm(title)}  ${searchForm(artist)} `
 const ownNames = (track: LibraryTrack) => formOf(track).title + formOf(track).artist
 
+/** A name that starts with the word once read without spaces. Its first letter is looked at first: most names stop there. */
+const beginsTight = (names: string, word: string) =>
+  (names.startsWith(` ${word[0]}`) || names.includes(`  ${word[0]}`)) && names.split('  ').some((name) => tight(name).startsWith(word))
+
 /** Every word typed starts a word of the title or of the artist ("acdc" starts AC/DC): not found through its album, nor inside a word. */
 const covers = (names: string, words: string[]) =>
-  words.every((word) => names.includes(` ${word}`) || (UNSPACED.test(word) && names.includes(word)) || names.split('  ').some((name) => tight(name).startsWith(word)))
+  words.every((word) => names.includes(` ${word}`) || (UNSPACED.test(word) && names.includes(word)) || beginsTight(names, word))
 
 /** The text is this name: the title's every word and, if more was typed, some of the artist's, in any order. */
-const isNamed = (title: string[], artist: string[], words: string[]) =>
-  title.length > 0 && title.every((word) => words.includes(word)) && words.every((word) => title.includes(word) || artist.includes(word))
+const isNamed = (title: string[], artist: () => string[], words: string[]) =>
+  title.length > 0 && title.every((word) => words.includes(word)) && words.every((word) => title.includes(word) || artist().includes(word))
 
 /** What tells that two results are one song: its id on any service, or its row in your library. */
 function idsOf(found: Found): string[] {
@@ -105,23 +109,24 @@ export type Top = { artist: ArtistGroup } | { album: AlbumGroup } | { playlist: 
 export function certainTop(q: string, lib: LibraryMatches): Top | undefined {
   const words = wordsIn(q, lib)
   const phrase = words.join(' ')
-  const whole = (name: string) => tight(searchForm(name)) === tight(phrase)
+  const typed = tight(phrase)
+  const whole = (group: object, name: string) => tight(nameForm(group, name)) === typed
   if (!phrase) return
-  const artist = lib.artists.find((group) => whole(group.artist))
+  const artist = lib.artists.find((group) => whole(group, group.artist))
   if (artist) return { artist }
-  const song = lib.songs.find((track) => isNamed(formOf(track).titleWords, formOf(track).artistWords, words))
+  const song = lib.songs.find((track) => isNamed(formOf(track).titleWords, () => formOf(track).artistWords, words))
   if (song) return { song: { own: song } }
-  const album = lib.albums.find((group) => isNamed(wordsOf(group.album), wordsOf(group.artist), words))
+  const album = lib.albums.find((group) => isNamed(nameForm(group, group.album).split(' '), () => wordsOf(group.artist), words))
   if (album) return { album }
-  const playlist = lib.playlists.find((list) => whole(list.name))
+  const playlist = lib.playlists.find((list) => whole(list, list.name))
   if (playlist) return { playlist }
-  if (tight(phrase).length < TELLING) return
-  const begun = (name: string) => searchForm(name).startsWith(phrase)
-  const artistBegun = lib.artists.find((group) => begun(group.artist))
+  if (typed.length < TELLING) return
+  const begun = (group: object, name: string) => nameForm(group, name).startsWith(phrase)
+  const artistBegun = lib.artists.find((group) => begun(group, group.artist))
   if (artistBegun) return { artist: artistBegun }
   const songBegun = lib.songs.find((track) => formOf(track).title.startsWith(` ${phrase}`) && !otherVersion(track.title, words))
   if (songBegun) return { song: { own: songBegun } }
-  const albumBegun = lib.albums.find((group) => begun(group.album))
+  const albumBegun = lib.albums.find((group) => begun(group, group.album))
   return albumBegun && { album: albumBegun }
 }
 
