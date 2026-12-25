@@ -518,7 +518,7 @@ mod tests {
 
     #[test]
     fn a_minute_without_an_answer_ends_a_run_and_one_failure_the_lookups_ahead() {
-        let (start, second) = (Instant::now(), |n: u64| Duration::from_secs(n));
+        let (start, second) = (Instant::now(), Duration::from_secs);
         let mut pace = Pace::default();
         pace.failed(start);
         assert!(pace.ready(start) && !pace.ready_ahead(start + second(59)) && pace.ready_ahead(start + second(60)));
