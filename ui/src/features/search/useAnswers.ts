@@ -6,10 +6,10 @@ import { api, type LyricHit, type SearchHit } from '../../shared/api'
 import { explain } from '../../shared/errors'
 import { unofficial, videoKind } from '../add/kind'
 import { withoutBooks } from '../books/books'
-import { groupAlbums, groupArtists } from '../library/filter'
 import { useExplicit } from '../library/useExplicit'
 import { isTextQuery } from '../welcome/firstRun'
 import { parseCriteria } from './criteria'
+import { groupsOf } from './prepare'
 import { certainTop, isAmong, keepOrder, knownAsTyped, newIn, obviousSongs, rankSongs, same, sameCard, topOfAll, type Card, type Found, type Sung } from './rank'
 import { allFailed, beyondLibrary, errorOf, hitOf, isSong, isVideo, libraryMatches, type LibraryMatches } from './results'
 import { cardsOf, foundNothing, inYouTubeMusic, keepDecision, useSearchPage, type Decision } from './searchPage'
@@ -30,7 +30,7 @@ function useLibrarySide(q: string) {
   const { added, lyrics: read } = useSearchPage()
   const clean = useExplicit(every)
   const tracks = useMemo(() => withoutBooks(clean.kept), [clean])
-  const groups = useMemo(() => ({ artists: groupArtists(tracks), albums: groupAlbums(tracks) }), [tracks])
+  const groups = useMemo(() => groupsOf(tracks), [tracks])
   const matches = useMemo(() => {
     const linked = added?.q === q ? tracks.find((t) => t.id === added.id) : undefined
     if (linked) return { ...NONE, songs: [linked] }

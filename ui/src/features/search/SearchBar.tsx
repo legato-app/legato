@@ -9,12 +9,13 @@ import { trackArt } from '../../shared/art'
 import { formatDuration, region } from '../../shared/format'
 import { lang, tr, trn } from '../../shared/i18n/i18n'
 import { Cover } from '../../shared/ui/Cover'
-import { groupAlbums, groupArtists, type AlbumGroup, type ArtistGroup } from '../library/filter'
+import type { AlbumGroup, ArtistGroup } from '../library/filter'
 import { PlaylistCover } from '../library/PlaylistCover'
 import { playSong } from '../player/playSong'
 import { matchCommands, type Command } from './commands'
 import { clearRecent, forgetRecent, useRecent } from './recent'
 import { completeToken, joinChips, parseCriteria, playlistsNamed, playlistToken, splitChips } from './criteria'
+import { groupsOf, whenReady } from './prepare'
 import { certainTop, obviousSongs } from './rank'
 import { libraryMatches } from './results'
 import { usePhone } from '../../shared/phone'
@@ -146,11 +147,16 @@ export function SearchBar({ children }: { children?: ReactNode }) {
     }
   }, [plain, wantSuggestions])
 
-  // Artists and albums made once per library, only once the list needs them.
+  // The library's matches: of the text as it was when typing last paused, the ones before stay until then.
   const wantLibrary = open && !scope && !!text
   const music = useMemo(() => withoutBooks(tracks), [tracks])
-  const groups = useMemo(() => (wantLibrary ? { artists: groupArtists(music), albums: groupAlbums(music) } : null), [music, wantLibrary])
-  const lib = useMemo(() => (groups ? libraryMatches(music, playlists, text, groups, stats, orders) : null), [music, playlists, text, groups, stats, orders])
+  const [asked, setAsked] = useState<{ text: string; music: LibraryTrack[] }>()
+  useEffect(() => (wantLibrary ? whenReady(music, () => setAsked({ text, music })) : setAsked(undefined)), [music, text, wantLibrary])
+  const lib = useMemo(() => {
+    if (!asked) return null
+    const matches = libraryMatches(asked.music, playlists, asked.text, groupsOf(asked.music), stats, orders)
+    return { ...matches, text: asked.text, top: certainTop(asked.text, matches), obvious: obviousSongs(asked.text, matches) }
+  }, [asked, playlists, stats, orders])
   // Pages, actions and settings: made as the list opens (the keys bound and the language then).
   // The list (and the settings' index it carries) loads the first time it is wanted, out of the launch.
   const [makeList, setMakeList] = useState<(() => Command[]) | null>(null)
@@ -219,13 +225,13 @@ export function SearchBar({ children }: { children?: ReactNode }) {
         })),
       })
     const artistItem = (a: ArtistGroup): Item => ({ key: `a:${a.artist}`, run: pick(() => go({ name: 'artist', artist: a.artist })), node: row(<Cover title={a.artist} art={trackArt(a.cover)} size={36} className="rounded-full!" />, artistName(a.artist), `${tr('Artist')} · ${trn(a.count, '{n} song', '{n} songs')}`) })
-    const songItem = (t: LibraryTrack): Item => ({ key: `s:${t.id}`, run: pick(() => void playSong(lib.songs, lib.songs.indexOf(t), { text })), node: row(<Cover title={t.album ?? t.title} art={trackArt(t)} size={36} />, t.title, `${tr('Song')} · ${artistName(t.artist)}`, <span className="text-xs text-ink-3 tabular-nums">{formatDuration(t.durationMs)}</span>) })
+    const songItem = (t: LibraryTrack): Item => ({ key: `s:${t.id}`, run: pick(() => void playSong(lib.songs, lib.songs.indexOf(t), { text: lib.text })), node: row(<Cover title={t.album ?? t.title} art={trackArt(t)} size={36} />, t.title, `${tr('Song')} · ${artistName(t.artist)}`, <span className="text-xs text-ink-3 tabular-nums">{formatDuration(t.durationMs)}</span>) })
     const albumItem = (a: AlbumGroup): Item => ({ key: `b:${a.album}\u0000${a.artist}`, run: pick(() => go({ name: 'album', album: a.album, artist: a.artist })), node: row(<Cover title={a.album} art={trackArt(a.tracks[0])} size={36} />, a.album, `${tr('Album')} · ${artistName(a.artist)}`) })
     const playlistItem = (p: LibraryPlaylist): Item => ({ key: `p:${p.id}`, run: pick(() => go({ name: 'playlist', id: p.id })), node: row(<PlaylistCover p={p} size={36} />, p.name, `${tr('Playlist')} · ${trn(p.trackCount, '{n} song', '{n} songs')}`) })
     // The Search page's own top result first, then a few of each.
-    const top = certainTop(text, lib)
+    const { top } = lib
     const best = !top ? [] : 'artist' in top ? [artistItem(top.artist)] : 'album' in top ? [albumItem(top.album)] : 'playlist' in top ? [playlistItem(top.playlist)] : 'song' in top && top.song.own ? [songItem(top.song.own)] : []
-    const obvious = obviousSongs(text, lib).flatMap(({ own }) => own ?? [])
+    const obvious = lib.obvious.flatMap(({ own }) => own ?? [])
     const likely = [...best, ...obvious.map(songItem), ...lib.artists.slice(0, 1).map(artistItem), ...lib.albums.slice(0, 1).map(albumItem), ...lib.playlists.slice(0, 1).map(playlistItem), ...lib.songs.slice(0, 3).map(songItem)]
     items.push(...likely.filter((item, at) => likely.findIndex((other) => other.key === item.key) === at).slice(0, YOURS))
     if (items.length) sections.push({ label: tr('In your library'), items })
@@ -312,6 +318,8 @@ export function SearchBar({ children }: { children?: ReactNode }) {
       if (!items.length) return
       e.preventDefault()
       setOpen(true)
+      // The line picked must be one of this text's.
+      if (wantLibrary && asked?.text !== text) setAsked({ text, music })
       const d = e.key === 'ArrowDown' ? 1 : -1
       if (entered) return setActive((picked + d + items.length) % items.length)
       // -1 = the field itself, between the last line and the first.

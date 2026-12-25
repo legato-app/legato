@@ -3,6 +3,7 @@ import type { LibraryTrack } from '../../shared/api'
 
 const made = vi.hoisted(() => vi.fn())
 vi.mock('./match', () => ({ formOf: made }))
+vi.mock('../library/filter', () => ({ groupArtists: () => [], groupAlbums: () => [] }))
 
 const songs = (from: number, n: number) => Array.from({ length: n }, (_, i) => ({ id: from + i })) as LibraryTrack[]
 const madeIds = () => made.mock.calls.map(([t]) => (t as LibraryTrack).id)
