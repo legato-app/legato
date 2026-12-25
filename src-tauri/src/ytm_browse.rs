@@ -17,8 +17,12 @@ pub async fn ytm_home(state: State<'_, AppState>, mood: Option<String>) -> CmdRe
     if let Some(hit) = state.cache.home.get(&key) {
         return Ok((*hit).clone());
     }
-    let Some(yt) = state.ytm() else { return Ok(Home { shelves: Vec::new(), moods: Vec::new() }) };
-    kept(&state.cache.home, &key, |_| false, ask_quietly(yt.home((!key.is_empty()).then_some(key.as_str())))).await
+    if state.ytm().is_none() {
+        return Ok(Home { shelves: Vec::new(), moods: Vec::new() });
+    }
+    // The account of this one's turn: it may change while another asks for the same page.
+    let home = async { state.ytm().context(SIGN_IN)?.home((!key.is_empty()).then_some(key.as_str())).await };
+    kept(&state.cache.home, &key, |_| false, ask_quietly(home)).await
 }
 
 /// One slot of an album page: catalog song, and your copy when you have it.
