@@ -46,7 +46,7 @@ export function CreditsDialog({ track, onClose }: { track: LibraryTrack; onClose
           {byRole(credits).map(([role, names]) => (
             <div key={role} className="flex gap-3">
               <dt className="w-28 shrink-0 text-ink-3">{roleLabel(role)}</dt>
-              <dd className="min-w-0 flex-1">{names.join(', ')}</dd>
+              <dd className="min-w-0 flex-1 wrap-anywhere">{names.join(', ')}</dd>
             </div>
           ))}
         </dl>
