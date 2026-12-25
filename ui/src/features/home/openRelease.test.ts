@@ -2,11 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, type HomeItem } from '../../shared/api'
 
 vi.stubGlobal('window', Object.assign(new EventTarget(), { matchMedia: () => new EventTarget() }))
-vi.mock('../../app/settings', async () => {
-  const { create } = await import('zustand')
-  const { DEFAULTS } = await import('../../shared/theme/theme')
-  return { useSettings: create(() => ({ settings: DEFAULTS, update: () => {}, current: () => DEFAULTS })) }
-})
+vi.mock('../../app/settings', () => import('../../app/settingsForTests'))
 const { useStore } = await import('../../app/store')
 const { albumNamed, openRelease } = await import('./openRelease')
 
