@@ -559,10 +559,13 @@ export function ArtistsView() {
             <button onClick={() => go({ name: 'artist', artist: a.artist })} className="flex h-full w-full items-center gap-4 rounded-md px-2 text-start transition-colors hover:bg-raised">
               <span className="w-8 text-end text-[0.8125rem] text-ink-3 tabular-nums">{i + 1}</span>
               <Cover artist title={a.artist} art={trackArt(a.cover)} size={40} className="rounded-full!" />
-              <span className="flex-1 truncate text-sm font-medium">{artistName(a.artist)}</span>
-              <span className="text-[0.8125rem] text-ink-3">
-                {trn(a.count, '{n} track', '{n} tracks')} · {trn(a.albums, '{n} album', '{n} albums')}
-                {v.sort === 'most-played' && ` · ${trn(groupStats(a, stats).plays, '{n} play', '{n} plays')}`}
+              {/* The counts leave the name no room (a phone, a large text): they go under it. */}
+              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4">
+                <span className="grow basis-14 truncate text-sm font-medium">{artistName(a.artist)}</span>
+                <span className="text-[0.8125rem] text-ink-3">
+                  {trn(a.count, '{n} track', '{n} tracks')} · {trn(a.albums, '{n} album', '{n} albums')}
+                  {v.sort === 'most-played' && ` · ${trn(groupStats(a, stats).plays, '{n} play', '{n} plays')}`}
+                </span>
               </span>
             </button>
           </div>
