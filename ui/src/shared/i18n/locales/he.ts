@@ -851,6 +851,7 @@ const he: Record<string, string> = {
   'YouTube controls on the video': 'בקרות YouTube על הסרטון',
   'YouTube\'s own title, buttons and hover menu on the video. From the next track.': 'הכותרת, הכפתורים ותפריט הריחוף של YouTube עצמה על הסרטון. מהרצועה הבאה.',
   'Search settings': 'חיפוש בהגדרות',
+  'Back to your music': 'חזרה למוזיקה שלך',
   'No setting matches.': 'אין הגדרה תואמת.',
   'language translation translate english french interface': 'שפה תרגום לתרגם אנגלית צרפתית ממשק',
   'colour highlight windows': 'צבע הדגשה windows',

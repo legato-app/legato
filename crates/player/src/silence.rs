@@ -56,12 +56,14 @@ pub fn scan(samples: impl Iterator<Item = f32>, channels: usize, rate: u32, firs
 }
 
 fn decode(path: &Path, first_only: bool) -> Result<Trim> {
-    let (src, channels, rate) = crate::decode_file(path)?;
-    if first_only {
-        let cap = (rate as u64 * LEAD_SCAN_MS / 1000) as usize * channels;
-        return Ok(scan(src.take(cap), channels, rate, true));
-    }
-    Ok(scan(src, channels, rate, false))
+    crate::contained(|| {
+        let (src, channels, rate) = crate::decode_file(path)?;
+        if first_only {
+            let cap = (rate as u64 * LEAD_SCAN_MS / 1000) as usize * channels;
+            return Ok(scan(src.take(cap), channels, rate, true));
+        }
+        Ok(scan(src, channels, rate, false))
+    })
 }
 
 /// Start only: stops at the first loud window, so it costs what the silence lasts (30 s at most). end_ms and total_ms are not set.

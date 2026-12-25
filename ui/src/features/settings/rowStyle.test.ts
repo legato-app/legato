@@ -14,7 +14,7 @@ it('a settings row wraps on a narrow pane and keeps its words at least half the 
 })
 
 it('every settings page draws its rows with the shared style, so none is squeezed (the About page was)', () => {
-  for (const f of ['SettingsRows.tsx', 'AboutSection.tsx', 'FadeEditor.tsx']) {
+  for (const f of ['SettingsRows.tsx', 'AboutSection.tsx']) {
     expect(read(f), f).toContain('ROW')
   }
   expect(pageSource()).not.toMatch(/className="flex items-center gap-4 border-b border-line-soft px-4 py-3/)

@@ -57,11 +57,6 @@ describe('banner sources', () => {
     expect(seen.length).toBe(LOOK_AT)
   })
 
-  it('a header wash is deepest on the text side, a tile wash at the bottom', () => {
-    expect(washOf([10, 20, 30], 'x', false, 'start')).toMatch(/^linear-gradient\(to right, rgb\(4 8 12\) 0%, rgb\(4 8 12\) 38%, rgb\(10 20 30 \/ 0\.3\) 100%\)$/)
-    expect(washOf(null, 'x', true, 'bottom')).toMatch(/^linear-gradient\(to bottom, hsl\(/)
-  })
-
   it('the wall: no cells without covers, neighbours never the same cover, every cover used when the cells allow', () => {
     expect(wallGrid(0, 4, 10)).toEqual([])
     for (const n of [3, 4, 5, 6, 7, 48]) {

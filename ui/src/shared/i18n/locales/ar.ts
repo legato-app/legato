@@ -851,6 +851,7 @@ const ar: Record<string, string> = {
   'YouTube controls on the video': 'عناصر تحكم YouTube على الفيديو',
   'YouTube\'s own title, buttons and hover menu on the video. From the next track.': 'عنوان YouTube نفسه وأزراره وقائمة التمرير على الفيديو. من المقطع التالي.',
   'Search settings': 'البحث في الإعدادات',
+  'Back to your music': 'العودة إلى موسيقاك',
   'No setting matches.': 'لا يوجد إعداد مطابق.',
   'language translation translate english french interface': 'لغة ترجمة ترجم الإنجليزية الفرنسية الواجهة',
   'colour highlight windows': 'لون إبراز windows',

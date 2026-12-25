@@ -2,7 +2,7 @@ import { listen } from '@tauri-apps/api/event'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
 import { tr } from '../../shared/i18n/i18n'
-import { usePlayer } from './store'
+import { onItsWay, usePlayer } from './store'
 
 /**
  * Headphones unplugged, Bluetooth headset or speaker off (src-tauri `unplug.rs`; a phone: `PlaybackService.kt`, through
@@ -25,17 +25,21 @@ export function startUnplugPause(): () => void {
 
 /**
  * A call starts (Windows' communications ducking, same Rust module): paused, with the pause fade; it ends: plays on,
- * unless the music was played or changed meanwhile. Setting `pauseOnCall`; off, Windows lowers it instead.
+ * unless the music was played or changed meanwhile. A song that was about to start by itself starts then. Setting
+ * `pauseOnCall`; off, Windows lowers it instead.
  */
 export function startCallPause(): () => void {
+  let next: (() => void) | undefined
   const off = listen<boolean>('audio-call', ({ payload: on }) => {
     const p = usePlayer.getState()
     if (!on) {
-      if (!p.playing && p.callId === p.playId) p.toggle()
+      if (!p.playing && p.callId === p.playId) (next ?? p.toggle)()
       return
     }
-    if (!useSettings.getState().settings.pauseOnCall || !p.playing) return
-    p.toggle()
+    if (!useSettings.getState().settings.pauseOnCall || !(p.playing || p.awaitedId === p.playId)) return
+    next = onItsWay()
+    if (next || !p.playing) p.pauseNow()
+    else p.toggle()
     usePlayer.setState({ callId: p.playId })
     useStore.getState().notify(tr('Paused for a call: the music plays on when it ends'))
   })

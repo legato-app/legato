@@ -35,7 +35,7 @@ Each rule below answers one of these.
   Comfortable (56 px, bigger covers) is one click away. Columns are chosen from the list header. The mockups' compact
   rows have no cover; the app shows one by default (user's pick 2026-10-29), Settings › Appearance › Covers in lists.
 - Up next keeps three blocks: Now playing, Next added by you (always first), Then from the playlist or album.
-- Album, playlist and artist pages open with a band in a tint of the cover (light) or a deep tone of it (dark).
+- Album, playlist, artist, mix and smart playlist pages open with a band in a tint of the cover (light) or a deep tone of it (dark).
 - Now Playing: the same cover tone, flat, with the title in Display XL.
 - Like, play next and add to playlist sit on the row (hover) and in the player, never only in a menu.
 
@@ -57,13 +57,32 @@ room; nothing removed, every feature one menu away (no fake buttons). The phone'
   Video, Cover) shows only when there's a video to pick; it's in More too. In a low window (or with
   a big text) the peeks, Up next's count, then Variety step aside. Over the immersive backdrop every text takes the
   full ink, and the veil grows past the user's dimming until it reads at 4.5:1 (`useReadableDim`).
-- **Page headers:** a page without a band (Songs, Albums, Artists, Stats…) has a 40 px title, not Display L; a band
-  (album, playlist, artist) keeps Display L. The playability pill is its LED and an i, the words in its tooltip and in
-  the box it opens.
+- **Page headers:** every list (album, playlist, artist, mix, smart playlist, Songs) has the same band, one component
+  (`shared/ui/PageHeader.tsx`): the art at 184 px (136 in a window 700 px tall or less), then the kind, the whole name
+  (Display L, smaller by just enough to hold in two lines, never cut), one line of facts, and on the band's foot the
+  round play, the other actions as icons, then sort and display at the far end (the sort's name only where the band has
+  896 px). The band takes the cover's tint, the panel's grey without one; a playlist's covers are a watermark in it
+  (12 %, fading towards the words), so its text keeps the same ink as any band. A page without a band (Albums, Artists,
+  Stats…) has a 40 px title. The playability pill ends the line of facts: its LED and an i, the words in its tooltip and
+  in the box it opens.
 - **Top bar:** Back and Forward are drawn only when they can go somewhere (their place kept, the search doesn't move);
   the search's shortcut keys show under the pointer only (Settings › Shortcuts lists them).
 - **Sidebar:** the library's Expand and Sort buttons show under the pointer or on keyboard focus (always when open
   wide, on a touch screen and on the phone); New playlist (+) stays.
+
+## Settings
+
+A space of its own on the PC (the owner, 2026-12-24; `features/settings/SettingsNav.tsx`, `SettingsView.tsx`): the
+sections stand in the sidebar's place and at its width, in three families, under a way back and the settings search; the
+right panel steps aside, as in a narrow window. Whatever a theme does with the sidebar (layout,
+CSS, class names), the sections show: a surface of their own, `settings`.
+
+- A row says its name and its control. What it does, and its preview, show once beside the page, for the row under the
+  pointer or the keyboard. No room beside (`@3xl/page`), or a phone: under each name. A screen reader reads it in the row.
+  A row with no control keeps its words, and a warning stands where it is seen without pointing (the group's hint).
+- Accounts, Sync Mode, Privacy, Shortcuts and About keep their own page: what they say is their content.
+- Back and Escape leave Settings for the page one came from, however many sections were seen. A section opens at its top.
+- While the app is arranged, its usual columns come back and the sections are chips over the page, as on the phone.
 
 ## Phone
 
@@ -81,10 +100,10 @@ arranged for a thumb). Liner's calm is the spirit, never its look. The rules:
   phone; a box that scrolls both ways says `overflow-x-auto`), and a row wider than its scroller is a bug.
 - **Menus are sheets.** Every menu (long press, ⋯, a dropdown) opens as a sheet from the bottom edge (`ContextMenu`'s
   `Sheet`): rows of 48 px, a submenu takes the sheet's place with a Back row on top, a tap outside closes it.
-- **Gutters of 16 px** (24 on the desktop); a band (album, playlist, artist) reaches the screen's edges.
-- **Headers don't eat the screen.** Page titles 28 px, two lines at most; a band's cover 160 px, centered over the
-  title; one line of detail under it. The tools row (play, shuffle, Auto-DJ, then sort, display, playability as icons)
-  is one row; chips are one row scrolled sideways, edge to edge.
+- **Gutters of 16 px** (24 on the desktop); a band (every list) reaches the screen's edges.
+- **Headers don't eat the screen.** Page titles 28 px, two lines at most; a band's cover 112 px, the name (26 px or
+  less, whole) and one line of detail beside it. The tools row under them (play, shuffle, Auto-DJ, then sort and display
+  as icons) is one row; chips are one row scrolled sideways, edge to edge.
 - **Top bar:** the logo or Back, never both (Home is a tab); the search field; Settings. Hidden under Now Playing.
 - **Search tab** opens the Search page with the field focused; the top result is one row (cover, name, play); the
   filter switch sits in a ⋯ at the chips' end.
@@ -344,7 +363,7 @@ is inside the story and its cards only:
   44 a text box or a search field; buttons and switches keep their size in a 44 px touch area.
 - Seen on any ground (3:1): a field's and an outlined button's edge is `edge` (ink3 at 80 %), a switch that is off an
   ink3 outline. A focused field: ink edge and the keyboard's ring, so never `outline-none` on it. Never sky blue.
-- Titles: 40 the page, 56 a band (two lines at most), 22 a block (`Section`), 14 semibold ink a group of settings. The
+- Titles: 40 the page, 56 a band (smaller when long, whole), 22 a block (`Section`), 14 semibold ink a group of settings. The
   small grey line over a title (`kicker`) names a band's kind or Settings, nothing else.
 - Flat. One shadow, for menus and dialogs over content; the glow above is light, not depth.
 - Icons: Phosphor (already in the app). Regular at rest, Fill when active.
