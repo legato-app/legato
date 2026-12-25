@@ -508,6 +508,32 @@ fn a_wav_s_info_follows_its_tag() {
     assert!(new == broken(&tag(&[(Field::Title, "New")])));
 }
 
+/// All its fields taken off: an empty block, still read. A number taken off leaves its total.
+#[test]
+fn a_wav_s_info_can_lose_all_it_says() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = written(folder.path(), "a.wav", &info_wav(&[(b"INAM", b"Old\0"), (b"IPRT", b"3/9\0")], None));
+    write_tags(&path, &TagEdit { track: Some(0), ..Default::default() }).unwrap();
+    assert_eq!(file_tags(&path), crate::local::FileTags { title: Some("Old".into()), track_total: Some(9), ..Default::default() });
+    let path = written(folder.path(), "b.wav", &info_wav(&[(b"IPRD", b"Record\0")], None));
+    write_tags(&path, &TagEdit { album: Some(String::new()), ..Default::default() }).unwrap();
+    assert_same("empty", &path, &info_wav(&[], None));
+    assert_eq!(file_tags(&path), crate::local::FileTags::default());
+}
+
+/// A damaged block is edited as fast as any other.
+#[test]
+fn a_wav_s_damaged_info_is_edited_at_once() {
+    let mut info: Vec<(&[u8; 4], &[u8])> = vec![(b"INAM", b"New"); 80_000];
+    info.push((b"IART", b"Old"));
+    let changes = Changes { fields: vec![(Field::Title, Some("New".into())), (Field::Artist, Some("Me".into()))], cover: None };
+    let old = info_wav(&info, None);
+    let new = applied(&old, &plan(&mut Cursor::new(&old), FileType::Wav, &changes, false).unwrap()).unwrap();
+    info[80_000].1 = b"Me\0";
+    let tag = id3::edited(&[], &changes, false).unwrap();
+    assert!(new == info_wav(&info, Some(&tag)));
+}
+
 /// The last chunk's filler byte may be missing: the new tag still starts at an even place.
 #[test]
 fn a_wav_that_ends_on_an_odd_info_takes_a_tag_after_it() {

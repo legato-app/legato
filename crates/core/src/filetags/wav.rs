@@ -9,6 +9,8 @@ use std::io::{Read, Seek, SeekFrom};
 
 /// An INFO block bigger than this isn't text: left as it is, not read.
 const INFO_MAX: u64 = 1 << 20;
+/// More chunks of tags than this: damaged.
+const CHUNKS_MAX: usize = 1000;
 
 /// A chunk that may hold tags. `whole`: its name, size and filler byte included.
 struct Chunk {
@@ -29,6 +31,7 @@ fn chunks<R: Read + Seek>(file: &mut R, end: u64, found: &mut Vec<Chunk>) -> Res
         let whole = (8 + length + length % 2).min(end - at);
         let name = [head[0], head[1], head[2], head[3]];
         if name.eq_ignore_ascii_case(b"id3 ") || name == *b"LIST" {
+            ensure!(found.len() < CHUNKS_MAX, DAMAGED);
             found.push(Chunk { at, whole, length, name });
         }
         at += whole;
@@ -139,12 +142,13 @@ fn edited_info(list: &[u8], changes: &Changes) -> Option<Vec<u8>> {
     let mut changed = false;
     let mut at = 0;
     let asked = |field| changes.of(field).is_some() || (field == Field::Track && changes.of(Field::TrackTotal).is_some());
+    // Read again only after a change.
+    let mut before = read(&entries);
     while at < entries.len() {
         if !entries[at].field().is_some_and(asked) {
             at += 1;
             continue;
         }
-        let before = read(&entries);
         let old = before[at].as_deref().unwrap_or_default().trim();
         let entry = &entries[at];
         let new = match entry.field() {
@@ -175,13 +179,15 @@ fn edited_info(list: &[u8], changes: &Changes) -> Option<Vec<u8>> {
             let old = std::mem::replace(&mut entries[at], Entry::new(name, bytes));
             wanted[at] = new;
             // Every field reads as it should, the others too: a few letters can make the whole block pass for another code page.
-            if read(&entries).iter().zip(&wanted).all(|(read, wanted)| wanted.is_none() || read == wanted) {
+            before = read(&entries);
+            if before.iter().zip(&wanted).all(|(read, wanted)| wanted.is_none() || read == wanted) {
                 at += 1;
                 continue;
             }
             entries[at] = old;
         }
         entries.remove(at);
+        before = read(&entries);
     }
     changed.then(|| [b"INFO", &entries.iter().map(|entry| &entry.raw[..]).collect::<Vec<_>>().concat()[..], end].concat())
 }
