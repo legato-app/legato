@@ -4,15 +4,15 @@ Open work only. Tick a line when it lands, with its date; a clean-up drops ticke
 idea stays until it ships or the owner drops it (their word, 2026-10-31). Sizes: `S` one session, `M` a few, `L` many
 (designed before it is built). Inside a theme, what a listener gains most comes first.
 
-Stable is v1.3.113 (2026-12-21). Where the work stands: [handoff.md](handoff.md). The plan as it was before this
+Stable is v1.3.113 (2026-12-21), Beta v1.3.646 (2026-12-25). Where the work stands: [handoff.md](handoff.md). The plan as it was before this
 clean-up (2026-12-24), with every shipped line and each choice made on the way:
 `git show v1.3.113:docs/notes/plan-v2.md`. Code comments that name a section not found here ("Theme code", "Back in the
 app", "Against Liner › U2"…) mean that version. The longer specs are in [ideas/](ideas/README.md).
 
 ## Next
 
-1. The Beta that ends the push of 2026-12-24, then the owner's trials ("To try in the real app").
-2. The next Beta: small faults, plural forms, code said twice, then the dependencies.
+1. The owner's trials of Beta v1.3.646 ("To try in the real app").
+2. The next Beta: the Rust updates that need code, what the owner's trials find.
 3. What waits for the next library migration: songs played without being in the library remembered on the device.
 4. The bugs marked "bug" below, then each theme from its top.
 
@@ -239,12 +239,7 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 
 ## Interface
 
-- [ ] `S` **bug, the second click of a double click on a question box lands on the page behind it** (it opened a row's menu, or
-  started a song): the box closes on the first one. Seen in the demo on 2026-12-25, any box with buttons.
-- [ ] `S` **bug, a pasted link that can't be added leaves the search page empty**, with only a toast to say so.
-- [ ] `S` **Small things the last look of 2026-12-25 left**: the welcome's last button is half cut in a window under 860 px high
-  (it scrolls); the tab is called Sound, its panel Live Editor; a YouTube Music album's menu shows the artist's bare name
-  where the others say Go to artist.
+- [ ] `S` **Now Playing's tab is called Sound, its panel Live Editor**: one name for both, the owner's choice.
 - [ ] `S` **Snap layouts on our maximize button** (Windows 11: `WM_NCHITTEST` → `HTMAXBUTTON`) and Windows' own minimize
   and maximize animations. Built together with the owner at the PC (their choice, 2026-11-11): WebView2's child windows
   cover the title bar, and a mistake breaks the window's buttons for everyone.
