@@ -2,32 +2,84 @@
 //! 2026 report: the window went blank, nothing in the log), a page whose renderer died is loaded again instead of
 //! staying empty under the user (`Reloads`: not for ever), and WebView2's dead browser process restarts the app once (Nov
 //! 2026: the window stayed frozen on its last frame, every webview gone with it, until the user killed the app).
+//! Given up on, its last picture looks alive with nothing behind it: the music stops, a box of the system's says so.
 //! Linux (Dec 2026): WebKitGTK's web process, the same. macOS: Tauri loads the page again by itself. Android:
 //! `MainActivity.pageGone`.
 
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
+use tauri::{AppHandle, Manager};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
 
 /// A page that dies as it loads would blink for ever: this many reloads in `RELOADS_WITHIN`, no more.
 const RELOADS_MOST: usize = 3;
 const RELOADS_WITHIN: Duration = Duration::from_secs(60);
 
-/// When the page was loaded again after its process died.
-#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+/// When the page was loaded again after its process died, and whether it is left dead now.
 #[derive(Default)]
-pub struct Reloads(Vec<Instant>);
+struct Reloads {
+    at: Vec<Instant>,
+    given_up: bool,
+}
+
+static RELOADS: Mutex<Reloads> = Mutex::new(Reloads { at: Vec::new(), given_up: false });
 
 #[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 impl Reloads {
     /// The page just died: load it again?
-    pub fn again(&mut self, now: Instant) -> bool {
-        self.0.retain(|at| now.duration_since(*at) < RELOADS_WITHIN);
-        let again = self.0.len() < RELOADS_MOST;
-        if again {
-            self.0.push(now);
-        } else {
-            crate::diag::error("webview", "the page's process keeps dying, not loading it again", "");
+    fn again(&mut self, now: Instant) -> bool {
+        self.at.retain(|at| now.duration_since(*at) < RELOADS_WITHIN);
+        self.given_up = self.at.len() >= RELOADS_MOST;
+        if !self.given_up {
+            self.at.push(now);
         }
-        again
+        !self.given_up
+    }
+
+    /// Asked for by the user: was it given up on? Then all its tries again.
+    fn asked(&mut self) -> bool {
+        self.given_up && std::mem::take(self).given_up
+    }
+}
+
+/// The page's process just died: load it again? No: the music stops, and the user is asked.
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+fn died(app: &AppHandle) -> bool {
+    let again = RELOADS.lock().unwrap().again(Instant::now());
+    if !again {
+        crate::diag::error("webview", "the page's process keeps dying, not loading it again", "");
+        tauri::async_runtime::spawn(give_up(app.clone()));
+    }
+    again
+}
+
+async fn give_up(app: AppHandle) {
+    let state = app.state::<crate::AppState>();
+    state.player.send(music_player::Command::Stop);
+    let _ = crate::ytwatch::close(&app);
+    // What the page would say of a stop: the tray, the media panel and the phone remote show no song any more.
+    let _ = crate::media_update(app.clone(), app.state(), None, None, None, false, 1).await;
+    let quit = crate::lang::tr("Quit");
+    let answered = app.clone();
+    app.dialog()
+        .message(crate::lang::tr("Legato's window stopped working several times in a row, so the music was stopped."))
+        .title(crate::identity::PRODUCT)
+        .kind(MessageDialogKind::Error)
+        .buttons(MessageDialogButtons::OkCancelCustom(crate::lang::tr("Load it again").into(), quit.into()))
+        .show_with_result(move |answer| match answer {
+            MessageDialogResult::Custom(label) if label == quit => crate::background::quit(&answered),
+            MessageDialogResult::Custom(_) => crate::background::show(&answered),
+            // Closed without a choice (Linux says "Quit" then): the tray's Show loads the page.
+            _ => {}
+        });
+}
+
+/// The window asked for: a page given up on gets its tries again.
+pub fn load_again(app: &AppHandle) {
+    let given_up = RELOADS.lock().unwrap().asked();
+    if given_up && let Some(webview) = app.get_webview("main") {
+        crate::diag::info("webview", "the page is loaded again, as asked", "");
+        let _ = webview.reload();
     }
 }
 
@@ -67,7 +119,6 @@ pub fn after(kind: i32, already_restarted: bool) -> (&'static str, Then) {
 pub fn install(app: &tauri::AppHandle, webview: &tauri::Webview) -> tauri::Result<()> {
     let app = app.clone();
     let already_restarted = std::env::var_os(RESTARTED_ONCE).is_some();
-    let mut reloads = Reloads::default();
     webview.with_webview(move |platform_webview| unsafe {
         use webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_PROCESS_FAILED_KIND;
         use webview2_com::ProcessFailedEventHandler;
@@ -81,7 +132,7 @@ pub fn install(app: &tauri::AppHandle, webview: &tauri::Webview) -> tauri::Resul
             crate::diag::warn("webview", words, "");
             match then {
                 Then::Reload => {
-                    if let Some(core) = sender.filter(|_| reloads.again(Instant::now())) {
+                    if let Some(core) = sender.filter(|_| died(&app)) {
                         core.Reload()?;
                     }
                 }
@@ -102,13 +153,13 @@ pub fn install(app: &tauri::AppHandle, webview: &tauri::Webview) -> tauri::Resul
 }
 
 #[cfg(target_os = "linux")]
-pub fn install(_: &tauri::AppHandle, webview: &tauri::Webview) -> tauri::Result<()> {
+pub fn install(app: &tauri::AppHandle, webview: &tauri::Webview) -> tauri::Result<()> {
     use webkit2gtk::{WebProcessTerminationReason, WebViewExt, glib};
-    let reloads = std::cell::RefCell::new(Reloads::default());
+    let app = app.clone();
     webview.with_webview(move |platform| {
         platform.inner().connect_web_process_terminated(move |view, reason| {
             let why = if reason == WebProcessTerminationReason::ExceededMemoryLimit { "over its memory limit" } else { "crashed" };
-            if reloads.borrow_mut().again(Instant::now()) {
+            if died(&app) {
                 crate::diag::warn("webview", "the page's process exited, loading the page again", why);
                 // Once WebKit is done with the dead one.
                 let view = view.clone();
@@ -128,8 +179,13 @@ mod tests {
         let at = |seconds| start + Duration::from_secs(seconds);
         let mut reloads = Reloads::default();
         assert_eq!([0, 2, 4, 6, 8].map(|seconds| reloads.again(at(seconds))), [true, true, true, false, false]);
+        // Loaded again by hand: three more. The window only shown, its page alive: none.
+        assert!(reloads.asked() && !reloads.asked());
+        assert_eq!([9, 10, 11].map(|seconds| reloads.again(at(seconds))), [true; 3]);
+        assert!(!reloads.asked());
+        assert!(!reloads.again(at(12)));
         // Left alone since, it gets its chance again.
-        assert!(reloads.again(at(70)));
+        assert!(reloads.again(at(72)) && !reloads.asked());
         // Now and then, all day long.
         assert!((2..100).all(|minutes| reloads.again(at(minutes * 60 + 20))));
     }
