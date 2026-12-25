@@ -119,6 +119,14 @@ describe('i18n', () => {
     expect(Object.values(LOCALES[`./locales/${code}.ts`]).filter(bare)).toEqual([])
   })
 
+  // Right to left, a number after a Latin name takes the name's side ("3 …Spotify"): `trn` marks its own (RLM), here the text does.
+  it.each(['ar', 'he'])('%s keeps a number after a Latin name on its own side', (code) => {
+    const counted = new Set([...used().counted].flat())
+    const own = ([key, text]: [string, string]) => (counted.has(key.replace(/_(two|few|many)$/, '')) ? text.replace('{n}', '') : text)
+    const loose = Object.entries(LOCALES[`./locales/${code}.ts`]).map(own).filter((text) => /(\{(service|name|device|version|user)\}|[A-Za-z])[^\p{L}\p{N}{}\u200f]*\{(done|percent|found|n)\}/u.test(text))
+    expect(loose).toEqual([])
+  })
+
   it('fills slots and counts by the language rules', async () => {
     expect(tr('Hello {name}', { name: 'A' })).toBe('Hello A')
     expect(trn(1, '{n} song', '{n} songs')).toBe('1 song')
