@@ -468,9 +468,13 @@ export const useStore = create<State>((set, get) => {
     },
     async importSpotify(url) {
       const waited = samePlace()
-      get().notify(tr('Importing from Spotify… (finding each song on YouTube)'))
-      let r: Awaited<ReturnType<typeof api.importSpotifyLink>> | undefined
-      if (!(await run(async () => (r = await api.importSpotifyLink(url)))) || !r) return 'lost'
+      const r = await cancelable(
+        tr('Importing from Spotify… (finding each song on YouTube)'),
+        (done, total) => tr('Importing from {service}… {done} of {total}', { service: 'Spotify', done, total }),
+        () => api.importSpotifyLink(url),
+      )
+      if (!r) return 'lost'
+      if (r === 'canceled') return r
       const missing = r.tracks - r.playable - r.unsearched
       const done = trn(r.tracks, 'Imported “{name}”: {n} song', 'Imported “{name}”: {n} songs', { name: r.name })
       const lost = missing ? ` · ${trn(missing, '{n} without a YouTube version', '{n} without a YouTube version')}` : ''

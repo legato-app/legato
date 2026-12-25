@@ -362,9 +362,9 @@ export const api = {
   discordTake: (text: string) => invoke<Taken | null>('discord_take', { text }),
   /** Deezer or Apple Music playlist / album link, or a YouTube playlist's → a playlist of yours (no account); songs found on YouTube. */
   importLink: (url: string) => invoke<LinkImport>('import_link', { url }),
-  /** Ends a running importLink or importSongList ("canceled", nothing made). */
+  /** Ends a running importLink, importSpotifyLink or importSongList ("canceled", nothing made). */
   importLinkStop: () => invoke<void>('import_link_stop'),
-  /** importLink's and importSongList's songs so far: how many are done, how many there are, and the list's name (importSongList's). */
+  /** Those imports' songs so far: how many are done, how many there are, and the list's name (importSongList's). */
   onImportProgress: (cb: (done: number, total: number, name?: string) => void) => listen<[number, number, string?]>('import-progress', (e) => cb(...e.payload)),
   /** Add music, a list of songs: text or a .txt / .csv file, each song found on YouTube, a playlist of the ones found. */
   importSongList: (name: string, text: string | null, path: string | null) => invoke<ListImport>('import_song_list', { name, text, path }),

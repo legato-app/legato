@@ -943,7 +943,7 @@ known. The remote control of the user's Spotify app (Spotify Connect) was remove
   list in its `__NEXT_DATA__` JSON (first 100 tracks). Each track is matched to YouTube Music's songs, then to a music
   video on normal YouTube (`youtube_version`, 6 at a time), and plays through the YouTube embed. Signed out, YouTube
   Music's public catalog answers (2026-10-30: before, a signed-out import came in with nothing playable). Saved as an
-  imported Spotify playlist; importing again refreshes it. Paste the link anywhere (Ctrl+V) or in Add music.
+  imported Spotify playlist; importing again refreshes it. Its toast counts and cancels as a Deezer link's, below. Paste the link anywhere (Ctrl+V) or in Add music.
 - **Deezer and Apple Music links** (2026-10-31), same flow, metadata only (no audio, no preview URL kept). The connectors
   give a name, a cover and the songs (`crates/connectors/src/deezer.rs`, `itunes.rs` `link_list`, shared `LinkList`);
   `src-tauri/src/links.rs` (`import_link`) matches each song to YouTube with `youtube_version`, like the Spotify import, and

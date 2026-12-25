@@ -77,6 +77,7 @@ describe('an import that ends', () => {
   async function importing(meanwhile: () => void, truncated = false, from = () => {}) {
     let answer: (made: Awaited<ReturnType<typeof api.importSpotifyLink>>) => void = () => {}
     vi.spyOn(api, 'importSpotifyLink').mockReturnValue(new Promise((done) => (answer = done)))
+    vi.spyOn(api, 'onImportProgress').mockResolvedValue(() => {})
     vi.spyOn(api, 'sourcesStatus').mockResolvedValue({ youtube: { connected: false } } as Awaited<ReturnType<typeof api.sourcesStatus>>)
     vi.spyOn(api, 'library').mockResolvedValue({ tracks: [], playlists: [list(9, false, 'road')], orders: {}, merged: [] })
     vi.spyOn(api, 'playStats').mockResolvedValue({})
@@ -225,20 +226,23 @@ describe('an import the user cancels', () => {
     expect(useStore.getState().error).not.toBe('error sending request')
   })
 
-  it('counts a list from a file or pasted, and stops it with nothing made', async () => {
+  it.each([
+    ['a list from a file or pasted', 'importSongList', () => useStore.getState().importSongList('', null, 'C:\\road.m3u'), 'Importing “Road”… 40 of 200', false],
+    ['a Spotify playlist’s link', 'importSpotifyLink', () => useStore.getState().importSpotify('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'), 'Importing from Spotify… 40 of 200', 'canceled'],
+  ] as const)('counts %s, and stops it with nothing made', async (_, command, start, counted, end) => {
     let fail: (why: string) => void = () => {}
     let count: Parameters<typeof api.onImportProgress>[0] = () => {}
-    vi.spyOn(api, 'importSongList').mockReturnValue(new Promise((_, failed) => (fail = failed)))
+    vi.spyOn(api, command).mockReturnValue(new Promise<never>((_, failed) => (fail = failed)))
     const stop = vi.spyOn(api, 'importLinkStop').mockImplementation(() => Promise.resolve(fail('canceled')))
     vi.spyOn(api, 'onImportProgress').mockImplementation((listener) => ((count = listener), Promise.resolve(() => {})))
     vi.spyOn(api, 'libraryChanges').mockRejectedValue('not read here')
     useStore.setState({ toasts: [], error: undefined })
-    const ended = useStore.getState().importSongList('', null, 'C:\\road.m3u')
+    const ended = start()
     count(40, 200, 'Road')
-    expect(useStore.getState().toasts.map((toast) => toast.text)).toEqual(['Importing “Road”… 40 of 200'])
+    expect(useStore.getState().toasts.map((toast) => toast.text)).toEqual([counted])
     useStore.getState().toasts[0].action!.run()
-    // False: Add music gives the pasted titles back.
-    expect(await ended).toBe(false)
+    // A list's false: Add music gives the pasted titles back.
+    expect(await ended).toBe(end)
     expect(stop).toHaveBeenCalledOnce()
     expect(useStore.getState().toasts.map((toast) => toast.text)).toEqual(['Import canceled'])
   })
