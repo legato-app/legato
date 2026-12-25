@@ -370,6 +370,10 @@ fn flac<R: Read + Seek>(bytes: &mut Bytes<R>) -> Io<()> {
         let start = bytes.at;
         let [kind, a, b, c]: [u8; 4] = bytes.read()?;
         let length = 4 + u64::from(u32::from_be_bytes([0, a, b, c]));
+        // What the sound is, empty: a file still being copied, zeros up to its end. The decoder stops there too.
+        if kind & 0x7f == 0 && length == 4 {
+            return Ok(());
+        }
         let mut block = Packet::default();
         block.push(start, length.min(bytes.size - start));
         flac_block(bytes, kind & 0x7f, block)?;
@@ -723,6 +727,13 @@ mod tests {
     #[test]
     fn a_codebook_of_nothing_is_read_to_its_end() {
         assert_eq!([root(0, 0), root(0, 2), root(5, 0), root(361, 2), root(360, 2)], [0, 0, 5, 19, 18]);
+    }
+
+    #[test]
+    fn a_flac_song_still_being_copied_is_not_read_to_its_end() {
+        // Its room is taken, the rest not written yet: zeros.
+        let song = [&b"fLaC"[..], &[0; 1_000_000]].concat();
+        assert!(cost(&song) < 20_000, "{} bytes read", cost(&song));
     }
 
     fn place(song: &[u8], mark: &[u8]) -> usize {
