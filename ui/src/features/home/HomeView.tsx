@@ -217,14 +217,7 @@ function ServiceShelves({ home, error, retry, menu, first }: { home?: YtmHome; e
       // First on the page, it holds the whole height: nobody knows how many shelves come, and what is under them must not move.
       <div className={`flex shrink-0 flex-col gap-8 overflow-hidden ${first ? 'h-full' : ''}`} aria-busy>
         {Array.from({ length: first ? 5 : 1 }, (_, shelf) => (
-          <div key={shelf} className="flex shrink-0 flex-col gap-3">
-            <span className="h-7 w-48 animate-pulse rounded-md bg-raised" />
-            <div className="flex gap-6 pt-2">
-              {Array.from({ length: 6 }, (_, i) => (
-                <span key={i} className="size-[176px] shrink-0 animate-pulse rounded-cover bg-raised" />
-              ))}
-            </div>
-          </div>
+          <ShelfWait key={shelf} />
         ))}
       </div>
     )
@@ -250,17 +243,35 @@ function NewForYou({ home }: { home: YtmHome }) {
   )
 }
 
-/** Signed out: YouTube Music's new albums, asked once this end of Home is in view. No answer: nothing. */
-function NewAlbums() {
+const ShelfWait = () => (
+  <div className="flex shrink-0 flex-col gap-3 overflow-hidden">
+    <span className="h-7 w-48 animate-pulse rounded-md bg-raised" />
+    <div className="flex gap-6 pt-2">
+      {Array.from({ length: 6 }, (_, i) => (
+        <span key={i} className="size-[176px] shrink-0 animate-pulse rounded-cover bg-raised" />
+      ))}
+    </div>
+  </div>
+)
+
+/** Signed out: YouTube Music's new albums, asked once this part of Home is in view. No answer: nothing. `first`: above the
+ *  rest, it holds its place while it waits. */
+function NewAlbums({ first }: { first?: boolean }) {
   const { place, seen } = useSeen()
-  const [shelf, setShelf] = useState<Shelf>()
+  const [shelf, setShelf] = useState<Shelf | null>()
   useEffect(() => {
     if (!seen) return
     let live = true
-    api.ytmExplore().then((explore) => live && setShelf(explore.shelves.find(({ more }) => more?.id === NEW_ALBUMS)), () => {})
+    const show = (found?: Shelf) => live && setShelf(found ?? null)
+    api.ytmExplore().then((explore) => show(explore.shelves.find(({ more }) => more?.id === NEW_ALBUMS)), () => show())
     return () => void (live = false)
   }, [seen])
-  return <div ref={place}>{shelf && <YouTubeShelf shelf={shelf} />}</div>
+  if (shelf === null) return null
+  return (
+    <div ref={place} className="shrink-0">
+      {shelf ? <YouTubeShelf shelf={shelf} /> : first && <ShelfWait />}
+    </div>
+  )
 }
 
 const sectionLabels: Record<HomeSectionId, string> = {
@@ -390,6 +401,9 @@ export function HomeView() {
   // As Home opened: the page doesn't rearrange itself at the end of a first song.
   const [plays] = useState(() => everPlayed(stats))
   const ordered = homeOrder(sections, { plays, signedIn: ytOn })
+  const signedOutShelf = !ytOn && ytSection && filter === 'all'
+  // Nothing played yet on a Home nobody arranged: what is new comes first, as the recommendations do signed in.
+  const newFirst = signedOutShelf && ordered !== sections
   const visible = (id: HomeSectionId) => (mood ? id === 'youtube' : filter === 'library' ? id !== 'youtube' : filter === 'youtube' ? id === 'youtube' : true)
   const music = useMemo(() => withoutBooks(tracks), [tracks])
   const recent = useMemo(() => music.filter((t) => stats[t.id]?.[1]).sort((a, b) => stats[b.id][1] - stats[a.id][1]).slice(0, ROW), [music, stats])
@@ -511,6 +525,7 @@ export function HomeView() {
             <WaysIn />
           </Section>
         )}
+        {newFirst && <NewAlbums first />}
         {ordered
           .filter((x) => (x.on || (mood && x.id === 'youtube')) && visible(x.id) && !(empty && (x.id === 'quick' || x.id === 'week')))
           .map((x) => (
@@ -525,9 +540,9 @@ export function HomeView() {
           </p>
         )}
         {/* Signed out: what is new for everyone, then one quiet line at the bottom, not a card in the middle. */}
-        {!ytOn && ytSection && filter === 'all' && (
+        {signedOutShelf && (
           <>
-            <NewAlbums />
+            {!newFirst && <NewAlbums />}
             <p className="flex items-center gap-2 text-xs text-ink-3">
               <SourceIcon source="youtube" size={13} /> {tr('Sign in to YouTube Music to see its recommendations here too.')}
               <QuietLink label={tr('Sign in')} onClick={() => go({ name: 'settings', section: 'sources' })} />
