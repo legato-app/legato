@@ -583,7 +583,7 @@ fn lrc_beside(path: &Path) -> Option<String> {
     if !std::fs::metadata(&lrc).is_ok_and(|m| m.is_file() && m.len() <= LYRICS_MAX as u64) {
         return None;
     }
-    std::fs::read(&lrc).ok().and_then(|b| usable_lyrics(&String::from_utf8_lossy(&b)))
+    std::fs::read(&lrc).ok().and_then(|b| usable_lyrics(&crate::playfile::decode(&b)))
 }
 
 fn tag_lyrics(file: &TaggedFile) -> Option<String> {
@@ -1340,6 +1340,9 @@ pub(crate) mod tests {
         let lrc = dir.path().join("a.lrc");
         std::fs::write(&lrc, "\u{feff}[00:02.00]Beside").unwrap();
         assert_eq!(lyrics(&p).as_deref(), Some("[00:02.00]Beside"));
+        // Written by an old player, not in UTF-8.
+        std::fs::write(&lrc, b"[00:02.00]D\xe9j\xe0").unwrap();
+        assert_eq!(lyrics(&p).as_deref(), Some("[00:02.00]Déjà"));
         for skipped in [" \n".to_string(), "x".repeat(LYRICS_MAX + 1)] {
             std::fs::write(&lrc, skipped).unwrap();
             assert_eq!(lyrics(&p).as_deref(), Some("[00:01.00]From the tag"));

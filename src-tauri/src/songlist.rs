@@ -106,7 +106,7 @@ pub async fn import_song_list(app: tauri::AppHandle, state: State<'_, AppState>,
             if std::fs::metadata(&p).map_err(err)?.len() > MAX_TEXT {
                 return Err("File too big for a list of songs (1 MB max)".into());
             }
-            (String::from_utf8_lossy(&std::fs::read(&p).map_err(err)?).into_owned(), Some(PathBuf::from(p)))
+            (playfile::decode(&std::fs::read(&p).map_err(err)?), Some(PathBuf::from(p)))
         }
         (None, None) => return Err("Nothing to import".into()),
     };

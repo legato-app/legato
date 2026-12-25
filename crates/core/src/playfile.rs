@@ -49,6 +49,27 @@ impl Format {
     }
 }
 
+/// 0x80 to 0x9F in Windows' Western code page.
+const WESTERN: &str = "€\u{81}‚ƒ„…†‡ˆ‰Š‹Œ\u{8d}Ž\u{8f}\u{90}‘’“”•–—˜™š›œ\u{9d}žŸ";
+
+/// A text file, whoever wrote it: UTF-16 by its mark (iTunes' lists, Excel's), UTF-8, and what isn't UTF-8 as Windows'
+/// Western code page (an old player's `.m3u`). Old Mac line ends become ours.
+/// shortcut: another code page (Cyrillic, Japanese) reads as the Western one, use the system's own when somebody has such a file.
+pub fn decode(bytes: &[u8]) -> String {
+    let utf16 = |pairs: &[u8], unit: fn([u8; 2]) -> u16| String::from_utf16_lossy(&pairs.as_chunks::<2>().0.iter().map(|pair| unit(*pair)).collect::<Vec<_>>());
+    let western = |byte: &u8| WESTERN.chars().nth(usize::from(*byte).wrapping_sub(0x80)).unwrap_or(char::from(*byte));
+    let text = match bytes {
+        [0xff, 0xfe, rest @ ..] => utf16(rest, u16::from_le_bytes),
+        [0xfe, 0xff, rest @ ..] => utf16(rest, u16::from_be_bytes),
+        _ => bytes.utf8_chunks().fold(String::with_capacity(bytes.len()), |mut text, chunk| {
+            text.push_str(chunk.valid());
+            text.extend(chunk.invalid().iter().map(western));
+            text
+        }),
+    };
+    if text.contains('\r') { text.replace("\r\n", "\n").replace('\r', "\n") } else { text }
+}
+
 pub(crate) fn clean(s: &str) -> Option<String> {
     let s = s.trim();
     (!s.is_empty() && s.chars().count() <= MAX_TEXT && !s.chars().any(char::is_control)).then(|| s.to_string())
@@ -409,6 +430,20 @@ mod tests {
     fn entities_are_decoded_once() {
         assert_eq!(unescape("Don&#39;t &amp; won&apos;t &quot;go&quot; &lt;3 &#x41;&#X42;&#67;"), "Don't & won't \"go\" <3 ABC");
         assert_eq!(unescape("&amp;lt; &unknown; &#99999999; a & b &"), "&lt; &unknown; &#99999999; a & b &");
+    }
+
+    #[test]
+    fn a_text_file_is_read_whatever_wrote_it() {
+        let utf16 = |unit: fn(u16) -> [u8; 2]| "\u{feff}Name\tArtist\rDéjà\tÉlan\r".encode_utf16().flat_map(unit).collect::<Vec<u8>>();
+        for file in [utf16(u16::to_le_bytes), utf16(u16::to_be_bytes)] {
+            assert_eq!(decode(&file), "Name\tArtist\nDéjà\tÉlan\n");
+        }
+        // An old player's M3U, and the names Windows' own table adds to Latin-1.
+        assert_eq!(read(&decode(b"#EXTM3U\r\nC:\\Music\\D\xe9j\xe0 \x96 \x8cuvre.mp3\r\n")).unwrap()[0].location.as_deref(), Some("C:\\Music\\Déjà – Œuvre.mp3"));
+        // UTF-8 stays UTF-8, one damaged byte in it too.
+        assert_eq!(decode("Déjà vu 日本".as_bytes()), "Déjà vu 日本");
+        assert_eq!(decode(b"D\xc3\xa9j\xc3\xa0 \xe9"), "Déjà é");
+        assert_eq!(decode(b""), "");
     }
 
     #[test]
