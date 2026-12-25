@@ -96,6 +96,11 @@ describe('contrast', () => {
     expect(FIELD).not.toContain('outline')
   })
 
+  it('draws the search field at the top with the edge every field has', () => {
+    const field = readFileSync(join(__dirname, '../../features/search/SearchBar.tsx'), 'utf8').match(/`group\/search [^`]*`/)?.[0]
+    expect(field).toContain("'border-ink' : 'border-edge")
+  })
+
   it('the whole styles read on every surface the components draw (rows on raised, wells on recess, labels on accent)', () => {
     const styles = ['terminal', 'pastel', 'high-contrast', 'high-contrast-light', 'midnight', 'sepia', 'glass', 'neon']
     for (const t of PRESETS.filter((p) => styles.includes(p.id))) {
