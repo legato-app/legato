@@ -463,3 +463,14 @@ describe('Volume normalisation measures ahead', () => {
     expect(prepared()).toEqual([])
   })
 })
+
+it('Previous once the last file opened from outside the library is over: it plays again, and is shown playing', async () => {
+  p().playFiles([pathOf(1)])
+  report()
+  await songEnds()
+  expect(p().playing).toBe(false)
+  p().step(-1)
+  report()
+  expect(p()).toMatchObject({ playing: true, now: { path: pathOf(1) } })
+  expect(engine.plays).toHaveLength(2)
+})

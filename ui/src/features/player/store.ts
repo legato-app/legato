@@ -1367,6 +1367,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     // Dropped files: their run is all there is.
     if (now && !now.trackId) {
       if (auto) return set({ playing: false })
+      // All over (`toggle`): the last one again.
+      if (delta < 0 && endedOn === get().playId) return get().playFiles([now.path!])
       // The engine plays the file it goes to, paused before or not.
       if (delta < 0 || get().upcoming.length) {
         pausedAt = 0
