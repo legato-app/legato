@@ -334,18 +334,20 @@ export function AlbumView({ album, artist }: { album: string; artist: string }) 
 }
 
 /** The artist's YouTube Music page (public, signed in or not). undefined = loading, null = none there. */
-/** `titles`: songs of this artist you have: the page found by the name must show one of them (two artists can share a name). `video`: one of them on YouTube, for an uploader channel that has no catalogue page. */
-function useYtmArtist(artist: string, titles: string[], video?: string) {
+/** `titles`: songs of this artist you have: the page found by the name must show one of them (two artists can share a name). `video`: one of them on YouTube, for an uploader channel that has no catalogue page.
+ *  `channel`: their page's id when the way here knew it: one request, no name to check. */
+function useYtmArtist(artist: string, titles: string[], video?: string, channel?: string) {
   const [page, setPage] = useState<YtmArtist | null>()
   useEffect(() => {
     let live = true
     setPage(undefined)
-    api.ytmArtist(artist, titles, video).then(
+    const asked = channel ? api.ytmChannel(channel) : api.ytmArtist(artist, titles, video)
+    asked.then(
       (p) => live && setPage(p),
       () => (waitFailed('artist'), live && setPage(null)),
     )
     return () => void (live = false)
-  }, [artist])
+  }, [artist, channel])
   return page
 }
 
@@ -353,7 +355,7 @@ function useYtmArtist(artist: string, titles: string[], video?: string) {
  * An artist in sections: your most played, YouTube Music's top songs (every song on demand), the discography (albums,
  * singles and EPs), then the artist's YouTube Music shelves: albums, videos, playlists they're on, their own playlists.
  */
-export function ArtistView({ artist }: { artist: string }) {
+export function ArtistView({ artist, channel }: { artist: string; channel?: string }) {
   const { tracks: every, stats } = useStore(useShallow(({ tracks, stats }) => ({ tracks, stats })))
   const clean = useExplicit(every)
   const tracks = clean.kept
@@ -367,6 +369,7 @@ export function ArtistView({ artist }: { artist: string }) {
     artist,
     [...shown].sort((a, b) => (stats[b.id]?.[0] ?? 0) - (stats[a.id]?.[0] ?? 0)).slice(0, 12).map((t) => t.title),
     shown.find((t) => t.ids.youtube)?.ids.youtube,
+    channel,
   )
   const ytSongs = useMemo(() => (yt?.songs ?? []).map(remoteTrack), [yt])
   const hiddenHere = useMemo(() => clean.hidden.filter((t) => fold(primaryArtist(t.artist)) === fold(artist)), [clean, artist])

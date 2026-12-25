@@ -7,9 +7,10 @@ import { dateLocale, tr, trn } from '../../shared/i18n/i18n'
 import { askText } from '../../shared/ui/Ask'
 import type { MenuEntry } from '../../shared/ui/ContextMenu'
 import { CaretRight } from '../../shared/ui/directional'
+import { libraryRows } from '../library/libraryRows'
 import { shaped } from '../menusLater'
 import { repeatsAhead } from './queue'
-import { isRemote, usePlayer } from './store'
+import { usePlayer } from './store'
 
 /** The whole queue in play order as a new playlist (recommendations join the library on the way). */
 async function saveQueue() {
@@ -18,11 +19,7 @@ async function saveQueue() {
   const name = await askText({ title: tr('Save the queue as a playlist'), ok: tr('Save'), value: tr('Queue of {date}', { date: new Date().toLocaleDateString(dateLocale()) }) })
   if (!name) return
   try {
-    const ids: number[] = []
-    for (const i of order) {
-      const t = list[i]
-      if (t) ids.push(isRemote(t) ? await api.addTrack(t) : t.id)
-    }
+    const ids = await libraryRows(order.flatMap((i) => list[i] ?? []))
     const id = await api.editPlaylist({ type: 'create', name })
     if (id === null) return
     await api.editPlaylist({ type: 'add', id, trackIds: ids })

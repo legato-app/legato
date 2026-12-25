@@ -228,6 +228,7 @@ describe('resolveTheme', () => {
     expect(sanitize({ upNext: true, defaultsVersion: 7 }).upNext).toBe(false)
     expect(sanitize({ upNext: true, sidePanel: 'lyrics', defaultsVersion: 8 })).toMatchObject({ upNext: true, sidePanel: 'lyrics' })
     expect(sanitize({ sidePanel: 'editor' }).sidePanel).toBe('upNext')
+    expect(sanitize({ sidePanel: 'related' }).sidePanel).toBe('related')
     expect(sanitize({ accent: '#2F6FEB', density: 'airy', listCovers: true, covers: 'vinyl', defaultsVersion: 7 })).toMatchObject({ accent: '#2F6FEB', density: 'airy', listCovers: true, covers: 'vinyl' })
     expect(sanitize({ accent: 'system', immersive: true, defaultsVersion: 8 })).toMatchObject({ accent: 'system', immersive: true })
     // Plays column once (v7), only for the old default columns.

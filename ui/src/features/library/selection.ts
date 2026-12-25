@@ -61,3 +61,6 @@ export const picked = <T extends { id: number }>(sel: Selection, list: T[]): T[]
 
 /** Picked rows, in list order. */
 export const pickedRows = (sel: Selection, list: { id: number }[]) => list.flatMap((t, position): PlaylistRow[] => (sel.ids.has(t.id) ? [[position, t.id]] : []))
+
+/** Whether a key pressed in the list is for its rows. Not one pressed in what follows them, nor Enter on a row's button: it presses that button. */
+export const rowsTakeKey = (key: string, target: Element, list: Element) => target === list || (key !== 'Enter' && !!target.closest('[role="row"]'))

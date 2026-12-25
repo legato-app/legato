@@ -107,10 +107,7 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
             const { order, moveTo, enqueueAt } = usePlayer.getState()
             const at = slot === null || slot >= rows.length ? order.length : order.indexOf(rows[slot].i)
             if (d.kind === 'queue') moveTo(d.i, at)
-            else if (d.kind === 'tracks') {
-              const byId = new Map(useStore.getState().tracks.map((t) => [t.id, t]))
-              enqueueAt(d.ids.flatMap((id) => byId.get(id) ?? []), at)
-            }
+            else if (d.kind === 'tracks') enqueueAt(d.songs, at)
           },
         }
       : null,

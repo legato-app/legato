@@ -19,8 +19,22 @@ use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::sync::{LazyLock, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+mod explore;
+mod follow;
+mod history;
 mod home;
-pub use home::{Artist, Home, HomeItem, ListRef, Mood, Shelf, quietly, valid_channel, valid_mood};
+mod library;
+mod page;
+mod playlist_edit;
+mod related;
+mod search;
+pub use explore::{Charts, Explore, MoodGroup, MorePage, valid_country};
+pub use history::HistoryDay;
+pub use home::{Artist, ArtistLink, Home, HomeItem, ListRef, Mood, More, Shelf, quietly, valid_channel, valid_id, valid_mood, valid_token};
+pub use library::{LibraryPage, LibraryPart};
+pub use page::ListPage;
+pub use playlist_edit::{Created, PlaylistChange, PlaylistDetails, Privacy};
+pub use search::{Corrected, SearchScope, SearchSection, YtmSearch};
 
 pub const API: &str = "https://music.youtube.com/youtubei/v1";
 /// Start of the error when Google refuses the session as signed out (401): its cookies went stale (src-tauri ytm.rs).
@@ -225,6 +239,14 @@ fn refusal(v: &Value) -> Option<String> {
     let dialog = all(v, "dialogMessages").into_iter().filter_map(Value::as_array).flatten().filter_map(text);
     let toast = ["responseText", "successResponseText"].into_iter().flat_map(|k| all(v, k)).filter_map(text);
     dialog.chain(toast).map(|t| t.trim().to_string()).find(|t| !t.is_empty()).map(|t| format!("YouTube Music: {t}"))
+}
+
+/// A change's answer: HTTP 200 can still carry a refusal, in its `status`. `failed`: said when YouTube gives no words.
+fn accepted(answer: &Value, failed: &str) -> Result<()> {
+    match answer.get("status").and_then(Value::as_str) {
+        None | Some("STATUS_SUCCEEDED") => Ok(()),
+        Some(status) => bail!(refusal(answer).unwrap_or_else(|| format!("{failed} ({status})"))),
+    }
 }
 
 fn page_type(run: &Value) -> &str {
@@ -507,10 +529,7 @@ impl YouTubeMusic {
         }
         let actions: Vec<Value> = items.iter().map(|(v, s)| json!({ "action": "ACTION_REMOVE_VIDEO", "removedVideoId": v, "setVideoId": s })).collect();
         let v = self.call("browse/edit_playlist", json!({ "playlistId": playlist_id, "actions": actions })).await?;
-        match v.get("status").and_then(Value::as_str) {
-            None | Some("STATUS_SUCCEEDED") => Ok(items.len()),
-            Some(status) => bail!(refusal(&v).unwrap_or_else(|| format!("YouTube Music refused to remove the song ({status})"))),
-        }
+        accepted(&v, "YouTube Music refused to remove the song").map(|()| items.len())
     }
 
     /// A pasted playlist link's list: its name and songs. A public or unlisted one needs no account; your private ones,

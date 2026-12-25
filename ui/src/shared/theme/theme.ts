@@ -557,7 +557,7 @@ export interface Settings {
   /** Now Playing: Up next panel open (off: the title big beside the cover, docs/design.md). */
   upNext: boolean
   /** Main window's right panel, beside every page: Up next, lyrics, or closed. Apart from Now Playing's. */
-  sidePanel: 'upNext' | 'lyrics' | 'none'
+  sidePanel: 'upNext' | 'lyrics' | 'related' | 'none'
   /** Notifications (app/Toasts): where, which (important = errors and those with a button), how long. */
   toastPlace: (typeof TOAST_PLACES)[number]
   toastShow: 'all' | 'important'
@@ -1144,7 +1144,7 @@ export function sanitize(raw: unknown): Settings {
     updateChannel: pick(r.updateChannel, ['stable', 'beta'] as const, DEFAULTS.updateChannel),
     coverCacheMb: pick(r.coverCacheMb, COVER_CACHE_MB, DEFAULTS.coverCacheMb),
     upNext: typeof r.upNext === 'boolean' ? r.upNext : DEFAULTS.upNext,
-    sidePanel: pick(r.sidePanel, ['upNext', 'lyrics', 'none'] as const, DEFAULTS.sidePanel),
+    sidePanel: pick(r.sidePanel, ['upNext', 'lyrics', 'related', 'none'] as const, DEFAULTS.sidePanel),
     toastPlace: pick(r.toastPlace, TOAST_PLACES, DEFAULTS.toastPlace),
     toastShow: pick(r.toastShow, ['all', 'important'] as const, DEFAULTS.toastShow),
     toastTime: pick(r.toastTime, ['short', 'normal', 'long'] as const, DEFAULTS.toastTime),

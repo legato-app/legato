@@ -29,6 +29,12 @@ const load = {
   playlist: () => import('../features/library/LibraryView').then((m) => ({ default: m.PlaylistView })),
   album: () => import('../features/library/AlbumArtist').then((m) => ({ default: m.AlbumView })),
   artist: () => import('../features/library/AlbumArtist').then((m) => ({ default: m.ArtistView })),
+  ytmList: () => import('../features/ytm/ListView').then((m) => ({ default: m.ListView })),
+  ytmMore: () => import('../features/ytm/MoreView').then((m) => ({ default: m.MoreView })),
+  explore: () => import('../features/ytm/ExploreView').then((m) => ({ default: m.ExploreView })),
+  ytmLibrary: () => import('../features/ytm/AccountLibrary').then((m) => ({ default: m.AccountLibrary })),
+  playlistDetails: () => import('../features/ytm/PlaylistDetailsDialog').then((m) => ({ default: m.PlaylistDetailsDialog })),
+  related: () => import('../features/player/RelatedPanel').then((m) => ({ default: m.RelatedPanel })),
   notFound: () => import('../features/library/NotFoundView').then((m) => ({ default: m.NotFoundView })),
   health: () => import('../features/library/HealthView').then((m) => ({ default: m.HealthView })),
   settings: () => import('../features/settings/SettingsView').then((m) => ({ default: m.SettingsView })),
@@ -36,7 +42,7 @@ const load = {
   settingsNav: () => import('../features/settings/SettingsView').then((m) => ({ default: m.SettingsNav })),
   addons: unlessCut('addons', () => import('../features/addons/AddonsView').then((m) => ({ default: m.AddonsView }))),
   editor: unlessCut('editor', () => import('../features/editor/EditorPanel').then((m) => ({ default: m.EditorPanel }))),
-  shelf: () => import('../features/home/HomeView').then((m) => ({ default: m.YouTubeShelf })),
+  shelf: () => import('../features/ytm/YouTubeShelf').then((m) => ({ default: m.YouTubeShelf })),
   karaoke: unlessCut('karaoke', () => import('../features/player/Karaoke').then((m) => ({ default: m.Karaoke }))),
   vizScreen: unlessCut('vizScreen', () => import('../features/player/VizScreen').then((m) => ({ default: m.VizScreen }))),
   coverScreen: () => import('../features/player/CoverScreen').then((m) => ({ default: m.CoverScreen })),
@@ -104,6 +110,12 @@ export const ArtistsView = page(load.artists)
 export const PlaylistView = page(load.playlist)
 export const AlbumView = page(load.album)
 export const ArtistView = page(load.artist)
+export const ListView = page(load.ytmList)
+export const MoreView = page(load.ytmMore)
+export const ExploreView = page(load.explore)
+export const AccountLibrary = page(load.ytmLibrary)
+export const PlaylistDetailsDialog = page(load.playlistDetails)
+export const RelatedPanel = page(load.related)
 export const NotFoundView = page(load.notFound)
 export const HealthView = page(load.health)
 export const SettingsView = page(load.settings)

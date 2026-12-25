@@ -6,10 +6,11 @@ use super::*;
 #[tauri::command]
 pub async fn ytm_sign_out(state: State<'_, AppState>) -> CmdResult<()> {
     ytm::sign_out(&state.app).map_err(err)?;
-    state.cache.youtube.clear();
-    state.cache.home.clear();
+    let saved = state.lib().set_setting("ytm_accounts", &serde_json::json!([])).map_err(err);
+    // Last: what is asked before the accounts change is still the old one's.
+    state.cache.forget_account();
     state.cache.status.clear();
-    state.lib().set_setting("ytm_accounts", &serde_json::json!([])).map_err(err)
+    saved
 }
 
 #[derive(Serialize, ts_rs::TS)]
@@ -40,9 +41,9 @@ pub async fn set_ytm_accounts(state: State<'_, AppState>, accounts: Vec<Account>
     if !ok {
         return Err("Invalid accounts".into());
     }
-    state.cache.youtube.clear();
-    state.cache.home.clear();
-    state.lib().save_shared_setting("ytm_accounts", &serde_json::json!(accounts), music_core::library::now_ms()).map_err(err)
+    state.lib().save_shared_setting("ytm_accounts", &serde_json::json!(accounts), music_core::library::now_ms()).map_err(err)?;
+    state.cache.forget_account();
+    Ok(())
 }
 
 pub const NOT_SENT: &str = "Changes made here aren't sent to this YouTube Music account (Settings › Accounts › Sync)";

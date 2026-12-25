@@ -8,6 +8,8 @@ describe('the "From" label of Now Playing', () => {
   it('names the page a queue is started from, with its kind (and the playlist id for its cover)', () => {
     expect(contextOf({ name: 'playlist', id: 4 }, playlists, words)).toEqual({ from: 'Late piano', kind: 'playlist', id: 4 })
     expect(contextOf({ name: 'album', album: 'Low Tide Radio', artist: 'Halden Marsh' }, playlists, words)).toEqual({ from: 'Low Tide Radio', kind: 'album' })
+    expect(contextOf({ name: 'ytmList', list: { type: 'browse', id: 'MPREb_1' }, title: 'Night Tide' }, playlists, words)).toEqual({ from: 'Night Tide', kind: 'album' })
+    expect(contextOf({ name: 'ytmList', list: { type: 'browse', id: 'VLPL1' }, title: 'Road trip' }, playlists, words)).toEqual({ from: 'Road trip', kind: 'playlist' })
     expect(contextOf({ name: 'artist', artist: 'Halden Marsh' }, playlists, words)).toEqual({ from: 'Halden Marsh', kind: 'artist' })
     expect(contextOf({ name: 'songs' }, playlists, words)).toEqual({ from: 'Songs', kind: 'songs' })
   })

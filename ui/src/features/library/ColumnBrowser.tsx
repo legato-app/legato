@@ -100,7 +100,7 @@ function Pane<G extends { tracks: LibraryTrack[] }>({ label, all, column, name, 
                 onDoubleClick={(e) => !e.ctrlKey && !e.shiftKey && play(tracks)}
                 onContextMenu={onMenu(() => tracksMenu(tracks))}
                 onPointerDown={dragSource(
-                  () => (tracks.length ? { kind: 'tracks', ids: tracks.map((t) => t.id) } : null),
+                  () => (tracks.length ? { kind: 'tracks', songs: tracks } : null),
                   () => (g ? name(g) : trn(tracks.length, '{n} song', '{n} songs')),
                 )}
                 className={`absolute inset-x-1 flex items-center gap-2 rounded-md px-2 text-[0.8125rem] select-none ${on ? 'bg-line font-medium' : 'hover:bg-raised'}`}

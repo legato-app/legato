@@ -85,6 +85,12 @@ pub async fn sync_all(state: State<'_, AppState>) -> CmdResult<SyncReport> {
     Ok(report)
 }
 
+/// The first sign-in's import of the account's playlists, told list by list like every import (`spotify-import` events).
+#[tauri::command]
+pub async fn ytm_import() -> CmdResult<SpotifyLibraryImport> {
+    Err("Not built yet".into())
+}
+
 /// A sync's failures in the diagnostics log: the part that failed in the message, the text (it names playlists and
 /// songs) as the detail. Five at most, the rest counted.
 pub fn log_sync_errors(report: &SyncReport) {

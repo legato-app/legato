@@ -1,14 +1,13 @@
-import { ArrowDown, ArrowUp, ArrowUUpLeft, CalendarStar, ChartBar, ClockCounterClockwise, DotsSixVertical, EyeSlash, ListPlus, MusicNotes, Play, Playlist, PlusCircle, Shuffle, SlidersHorizontal, Sparkle, YoutubeLogo } from '@phosphor-icons/react'
+import { ArrowDown, ArrowUp, ArrowUUpLeft, CalendarStar, ChartBar, ClockCounterClockwise, DotsSixVertical, EyeSlash, MusicNotes, Play, Playlist, PlusCircle, SlidersHorizontal, Sparkle, YoutubeLogo } from '@phosphor-icons/react'
 import { ArrangePart } from '../../app/ArrangePart'
 import { ArrowRight } from '../../shared/ui/directional'
 import { artistName } from '../../shared/artistName'
 import { useShallow } from 'zustand/react/shallow'
-import { openUrl } from '@tauri-apps/plugin-opener'
 import { Fragment, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { usePageParts } from '../../shared/ui/usePageParts'
 import { useSettings } from '../../app/settings'
 import { playlistSongs, useStore } from '../../app/store'
-import { api, playlistKey, type HomeItem, type LibraryTrack, type ListRef, type Mix, type NewRelease, type Play as PlayRow, type Shelf, type YtmHome } from '../../shared/api'
+import { api, playlistKey, type LibraryTrack, type Mix, type NewRelease, type Play as PlayRow, type YtmHome } from '../../shared/api'
 import { remoteArt, trackArt } from '../../shared/art'
 import { releaseCover } from './releaseCover'
 import { locale, msg, tr, trn, dateLocale } from '../../shared/i18n/i18n'
@@ -31,16 +30,17 @@ import { discoveryCandidates } from '../player/discovery'
 import { Backdrop } from '../player/Backdrop'
 import { useBackdrop } from '../player/immersive'
 import { playWhenReady } from '../player/playWhenReady'
-import { remoteTrack, useNowTrack, usePlayer } from '../player/store'
+import { useNowTrack, usePlayer } from '../player/store'
 import { WaysIn } from '../welcome/WaysIn'
 import { BASE_DIM, homeVeil, parseColor } from './homeVeil'
 import { jumpLists, useOpenedLists, type OpenedList } from './recentLists'
 import { weekOf } from './week'
 import { youtubeHome } from './youtubeHome'
+import { PlayAll, SongList } from './SongList'
 import { recapDue } from '../stats/recapOffer'
 import { phoneApp } from '../../shared/platform'
-import { notifyError } from '../../app/notifyError'
 import { withoutBooks } from '../books/books'
+import { YouTubeShelf } from '../ytm/YouTubeShelf'
 
 const ROW = 12
 
@@ -72,40 +72,6 @@ const QuietLink = ({ label, onClick }: { label: string; onClick: () => void }) =
     {label}
   </button>
 )
-
-function PlayAll({ tracks }: { tracks: LibraryTrack[] }) {
-  return (
-    // The phone keeps the icon: the section's title needs the room.
-    <button onClick={() => usePlayer.getState().playTracks(tracks, 0)} className="flex items-center gap-1.5 rounded-full border border-line px-3.5 py-1.5 text-[0.8125rem] font-medium transition hover:bg-raised phone:p-2">
-      <Play size={12} weight="fill" /> <span className="phone:sr-only">{tr('Play all')}</span>
-    </button>
-  )
-}
-
-/** Songs as rows (YouTube Music's Quick picks layout): a click plays the list from there. */
-function SongList({ tracks }: { tracks: LibraryTrack[] }) {
-  const play = usePlayer((s) => s.playTracks)
-  return (
-    <ul className="-mx-2 grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-x-4">
-      {tracks.map((t, i) => (
-        <li key={t.id} onContextMenu={onMenu(() => trackMenu(t, { list: tracks, index: i }))}>
-          <button onClick={() => play(tracks, i)} className="group flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-start transition-colors hover:bg-raised">
-            <span className="relative shrink-0">
-              <Cover title={t.album ?? t.title} art={trackArt(t)} size={48} />
-              <span aria-hidden className="absolute inset-0 grid place-items-center rounded-cover bg-black/45 text-white opacity-0 group-hover:opacity-100">
-                <Play weight="fill" size={18} />
-              </span>
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-sm font-medium">{t.title}</span>
-              <span className="truncate text-[0.8125rem] text-ink-2">{t.album ? `${artistName(t.artist)} · ${t.album}` : artistName(t.artist)}</span>
-            </span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  )
-}
 
 /** Shortcut tile (Media/Tile): cover left, name; play button on hover. The phone has no hover: the name takes its room
  * and two lines (a press and hold gives Play). */
@@ -250,66 +216,6 @@ function YourWeek() {
         )}
       </div>
     </div>
-  )
-}
-
-/** YouTube Music page of a list (Open in YouTube Music). */
-function listUrl(l: ListRef) {
-  if (l.type === 'radio') return l.videoId ? `https://music.youtube.com/watch?v=${l.videoId}&list=${l.playlistId}` : `https://music.youtube.com/playlist?list=${l.playlistId}`
-  return l.id.startsWith('VL') ? `https://music.youtube.com/playlist?list=${l.id.slice(2)}` : `https://music.youtube.com/browse/${l.id}`
-}
-
-/** One shelf of YouTube Music's home (or an artist's page): songs as a list (Quick picks), lists as cards that load their songs first. */
-export function YouTubeShelf({ shelf, menu }: { shelf: Shelf; menu?: () => MenuEntry[] }) {
-  const play = usePlayer((s) => s.playTracks)
-  const enqueue = usePlayer((s) => s.enqueue)
-  const [busy, setBusy] = useState<number | null>(null)
-  const songs = useMemo(() => shelf.items.flatMap((it) => (it.track ? [remoteTrack(it.track)] : [])), [shelf])
-  const sub = (
-    <>
-      <SourceIcon source="youtube" size={12} /> {tr('From YouTube Music')}
-    </>
-  )
-  if (songs.length === shelf.items.length)
-    return (
-      <Section title={shelf.title} sub={sub} menu={menu} action={<PlayAll tracks={songs} />}>
-        <SongList tracks={songs.slice(0, ROW)} />
-      </Section>
-    )
-  const load = async (i: number, list: ListRef) => {
-    setBusy(i)
-    try {
-      return (await api.ytmList(list)).map(remoteTrack)
-    } catch (e) {
-      notifyError(e)
-      return []
-    } finally {
-      setBusy((now) => (now === i ? null : now))
-    }
-  }
-  const playList = (i: number, list: ListRef, shuffle = false) =>
-    playWhenReady(load(i, list), (tracks) => play(tracks, shuffle ? Math.floor(Math.random() * tracks.length) : 0, undefined, shuffle))
-  const card = (it: HomeItem, i: number) => {
-    const art = <Cover title={it.title} art={it.art ? [remoteArt(it.art)] : []} size={176} />
-    if (it.track) {
-      const t = remoteTrack(it.track)
-      const at = songs.findIndex((s) => s.id === t.id)
-      return <MediaCard key={i} title={it.title} sub={it.subtitle} art={art} onOpen={() => play(songs, at)} onPlay={() => play(songs, at)} menu={() => trackMenu(t, { list: songs, index: at })} />
-    }
-    const list = it.list!
-    const entries = (): MenuEntry[] => [
-      { label: tr('Play'), icon: <Play size={16} />, onSelect: () => void playList(i, list) },
-      { label: tr('Shuffle play'), icon: <Shuffle size={16} />, onSelect: () => void playList(i, list, true) },
-      { label: tr('Add to queue'), icon: <ListPlus size={16} />, onSelect: () => void load(i, list).then((t) => t.length && enqueue(t, false)) },
-      '-',
-      { label: tr('Open in YouTube Music'), icon: <SourceIcon source="youtube" size={14} />, onSelect: () => void openUrl(listUrl(list)).catch(() => {}) },
-    ]
-    return <MediaCard key={i} title={it.title} sub={it.subtitle} art={art} busy={busy === i} onOpen={() => void playList(i, list)} onPlay={() => void playList(i, list)} menu={entries} />
-  }
-  return (
-    <Section title={shelf.title} sub={sub} menu={menu}>
-      <CardRow>{shelf.items.map(card)}</CardRow>
-    </Section>
   )
 }
 
