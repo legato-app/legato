@@ -37,6 +37,8 @@ const AT_ONCE: usize = 4;
 pub const SILENT: Duration = Duration::from_millis(3 * rm::TICK_MS as u64);
 /// One reaction per listener this often at most (ms): no flood.
 const REACT_GAP: i64 = 400;
+/// Pings closer than this (ms) are left unanswered: a listener sends three 300 ms apart, then one every `TICK_MS`.
+const PING_GAP: i64 = 100;
 /// The host's word after the opening.
 const GO: u8 = 1;
 const FULL: u8 = 3;
@@ -382,13 +384,18 @@ async fn serve(room: Arc<Mutex<Room>>, mut s: impl Stream, permit: tokio::sync::
         }
         let _ = seal.w.shutdown().await;
     });
-    let mut last_react = 0;
+    let (mut last_react, mut last_ping) = (0, 0);
     loop {
         let Ok(Ok(raw)) = timeout(SILENT, opener.recv()).await else { break };
         match ToHost::read(&raw) {
             Some(ToHost::Ping { sent }) => {
+                let t = now_ms();
+                if t - last_ping < PING_GAP {
+                    continue;
+                }
+                last_ping = t;
                 let r = room.lock().unwrap();
-                if let (Some(m), Some(bytes)) = (r.members.iter().find(|m| m.id == id), rm::encode(&ToListener::Pong { sent, at: now_ms() })) {
+                if let (Some(m), Some(bytes)) = (r.members.iter().find(|m| m.id == id), rm::encode(&ToListener::Pong { sent, at: t })) {
                     let _ = m.tx.send(bytes);
                 }
             }
@@ -640,6 +647,20 @@ mod tests {
         b.link.leave().await;
         assert_eq!(event(&mut ev).await, HostEvent::Left("Laptop".into()));
         assert_eq!(next(&mut a.messages).await, ToListener::People { people: vec!["Phone".into()] });
+    }
+
+    #[tokio::test]
+    async fn pings_sent_all_at_once_get_a_few_answers() {
+        let (_host, addr, _ev) = host().await;
+        let mut a = join(&[addr], CODE, "Phone").await.unwrap();
+        for sent in 0..1000 {
+            a.link.send(ToHost::Ping { sent });
+        }
+        let mut answers = 0;
+        while let Ok(Some(ToListener::Pong { .. })) = timeout(Duration::from_secs(1), a.messages.recv()).await {
+            answers += 1;
+        }
+        assert!((1..100).contains(&answers), "{answers}");
     }
 
     #[tokio::test]
