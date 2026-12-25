@@ -1,5 +1,5 @@
 //! Hosts the app talked to today (Settings › Privacy): its own requests, seen by its HTTP clients' resolver
-//! (`music_connectors::Noted`) or noted at the call (updates, the shield's lists), its windows' (WebView2: YouTube's
+//! (`music_connectors::Noted`) or noted at the call (updates), its windows' (WebView2: YouTube's
 //! player, sign-in and Connect pages), seen by the shield hook, and plugins', at their gateway. Memory only; a new day
 //! starts over.
 

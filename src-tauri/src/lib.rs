@@ -955,11 +955,7 @@ pub fn run() {
                 #[cfg(target_os = "linux")]
                 shield::rules_changed(&shielded_app, &fresh, &lists, &cached);
                 if music_shield::lists_stale(&lists) {
-                    // Not through the connectors' client: noted here (Settings › Privacy).
-                    for (_, url) in music_shield::LISTS {
-                        music_core::netlog::note_url(url, music_core::netlog::Via::App, false);
-                    }
-                    if let Ok(text) = music_shield::download_lists(&lists).await {
+                    if let Ok(text) = music_shield::download_lists(&music_connectors::http(), &lists).await {
                         fresh.reload(&text);
                         #[cfg(target_os = "linux")]
                         shield::rules_changed(&shielded_app, &fresh, &lists, &text);
