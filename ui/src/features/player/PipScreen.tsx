@@ -150,7 +150,7 @@ function Line() {
   const pos = usePosition(durationMs ? durationMs / 400 : 1000)
   const k = durationMs ? Math.min(1, pos / durationMs) : 0
   return (
-    <span aria-hidden className="relative block h-0.5 shrink-0 bg-line">
+    <span aria-hidden className="relative block h-0.5 shrink-0 bg-track">
       <span className="absolute inset-0 origin-left bg-ink" style={{ transform: `scaleX(${k})` }} />
     </span>
   )

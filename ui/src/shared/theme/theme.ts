@@ -1349,6 +1349,15 @@ function readable(c: string, toward: string, on: string[], min: number): string 
   return toward
 }
 
+/** The empty part of every bar (song, volume, sliders, progress): the theme's own line, else the first grey from the
+ *  background to the text, that is 3:1 on every surface, the filled part (ink) 3:1 on it. Worked out, not a 14th color: users' themes have it as they are. A
+ *  theme too pale for both: the most balanced one. */
+export function trackOf({ bg, panel, raised, recess, line, ink }: Pick<Palette, 'bg' | 'panel' | 'raised' | 'recess' | 'line' | 'ink'>): string {
+  const greys = [line, ...Array.from({ length: 19 }, (_, i) => mix(bg, ink, (i + 1) * 0.05))]
+  const least = (grey: string) => Math.min(...[bg, panel, raised, recess, ink].map((c) => contrast(grey, c)))
+  return greys.find((grey) => least(grey) >= 3) ?? greys.reduce((best, grey) => (least(grey) > least(best) ? grey : best))
+}
+
 /** A whole palette from one color: neutrals lightly tinted with it, text checked for AA contrast. */
 export function paletteFrom(accent: string, dark: boolean): Palette {
   const bg = mix(dark ? '#111111' : '#F6F6F4', accent, dark ? 0.07 : 0.05)
@@ -1450,6 +1459,7 @@ export function cssVars(t: Theme, s: Settings): Record<string, string> {
     '--panel': see('panel'),
     '--raised': see('raised', 10),
     '--bg-solid': t.bg,
+    '--track': trackOf(t),
     '--body-bg': t.background ? 'transparent' : t.bg,
     '--theme-size': { cover: 'cover', contain: 'contain', tile: 'auto' }[t.background?.fit ?? 'cover'],
     '--theme-repeat': t.background?.fit === 'tile' ? 'repeat' : 'no-repeat',

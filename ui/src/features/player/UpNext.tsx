@@ -150,7 +150,7 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
             </span>
             <span>{tr('{n} next', { n: formatCount(next) })}</span>
           </div>
-          <div className="h-1 overflow-hidden rounded-full bg-line-soft">
+          <div className="h-1 overflow-hidden rounded-full bg-track">
             <div className="h-full rounded-full bg-ink transition-[width] duration-300" style={{ width: `${(played / rows.length) * 100}%` }} />
           </div>
         </div>

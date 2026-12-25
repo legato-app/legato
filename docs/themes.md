@@ -60,6 +60,7 @@ theme.id, theme.api, theme.appVersion
 // looks: each call replaces the last of its kind
 theme.style(css)                 // CSS, 100 KB, cleaned like a theme's own; url() only data: and the app's own pictures
 theme.vars({ '--glow': '0.4' })  // CSS variables, 200 at most, 30 times a second; null removes one
+                                 // ('--track': the empty part of every bar, worked out from the 13 colors)
 theme.classes(surface, names)    // class names on 'topbar', 'sidebar', 'sidePanel' or 'playerBar'; [] removes them
 theme.layout(layout)             // a layout as in the theme file, checked; null: the theme's own again
 theme.slot(id, parts)            // parts of its own (below); id a-z 0-9 -, 8 at most; [] empties it

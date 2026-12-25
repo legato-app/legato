@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { coverColors, pixels, type Rgb } from '../../shared/coverColors'
 import { hslHex } from '../../shared/hue'
-import { contrast, type Theme } from '../../shared/theme/theme'
+import { contrast, trackOf, type Theme } from '../../shared/theme/theme'
 import type { Palette } from '../../shared/theme/theme'
 
 export type { Rgb }
@@ -47,7 +47,7 @@ export function vivid(rgb: Rgb, dark: boolean): string | null {
 }
 
 /** Surfaces tinted by the cover, flat, in the theme's brightness family. Text colors stay the theme's. */
-export function tintPalette(rgb: Rgb, theme: Pick<Theme, 'dark' | 'ink3'>): Partial<Palette> {
+export function tintPalette(rgb: Rgb, theme: Pick<Theme, 'dark' | 'ink3'>): Omit<Palette, 'ink' | 'ink2' | 'ink3' | 'ink4' | 'accent' | 'onAccent'> {
   const [h, s] = hue(rgb)
   const sat = Math.min(s, theme.dark ? 0.45 : 0.35)
   const at = (l: number) => hslHex(h, sat, Math.min(1, Math.max(0, l)))
@@ -61,6 +61,12 @@ export function tintPalette(rgb: Rgb, theme: Pick<Theme, 'dark' | 'ink3'>): Part
 }
 
 const kebab = (k: string) => k.replace(/[A-Z0-9]/g, (c) => `-${c.toLowerCase()}`)
+
+/** The tint as CSS variables, the bars' empty part worked out again on it. */
+export const tintVars = (rgb: Rgb, theme: Pick<Theme, 'dark' | 'ink' | 'ink3'>): Record<string, string> => {
+  const tint = tintPalette(rgb, theme)
+  return { ...Object.fromEntries(Object.entries(tint).map(([k, v]) => [`--${kebab(k)}`, v])), '--track': trackOf({ ...tint, ink: theme.ink }) }
+}
 
 /** The cover's own colour, vivid (null: grey, unread or none): the light behind Now Playing's cover (theme.ts coverGlow). */
 export function useCoverHue(src: string | undefined, dark: boolean): string | null {
@@ -79,7 +85,7 @@ export function useCoverHue(src: string | undefined, dark: boolean): string | nu
 }
 
 /** CSS variables for a subtree tinted by `src` (null = theme colors). */
-export function useAmbient(src: string | undefined, theme: Pick<Theme, 'dark' | 'ink3'>): Record<string, string> | undefined {
+export function useAmbient(src: string | undefined, theme: Pick<Theme, 'dark' | 'ink' | 'ink3'>): Record<string, string> | undefined {
   const [got, setGot] = useState<{ src: string; rgb: Rgb | null }>()
   useEffect(() => {
     if (!src) return
@@ -90,5 +96,5 @@ export function useAmbient(src: string | undefined, theme: Pick<Theme, 'dark' | 
     }
   }, [src])
   const rgb = got && got.src === src ? got.rgb : null
-  return rgb ? Object.fromEntries(Object.entries(tintPalette(rgb, theme)).map(([k, v]) => [`--${kebab(k)}`, v])) : undefined
+  return rgb ? tintVars(rgb, theme) : undefined
 }

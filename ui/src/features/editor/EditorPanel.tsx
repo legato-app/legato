@@ -45,7 +45,7 @@ function Slider({ label, value, min, max, step, rest, center = false, physical =
         onChange={(e) => onChange(+e.target.value)}
         onDoubleClick={() => onChange(rest)}
         className="bar handle"
-        style={{ backgroundImage: `linear-gradient(to var(--bar-end, right), var(--line) ${a}%, var(--ink) ${a}%, var(--ink) ${b}%, var(--line) ${b}%)` }}
+        style={{ backgroundImage: `linear-gradient(to var(--bar-end, right), var(--track) ${a}%, var(--ink) ${a}%, var(--ink) ${b}%, var(--track) ${b}%)` }}
       />
       <span className={`text-end font-mono tabular-nums ${value === rest ? 'text-ink-3' : 'text-ink'}`}>{show(value)}</span>
     </div>
@@ -232,7 +232,7 @@ function ExportCopy({ path, effects }: { path: string; effects: Effects }) {
         </button>
       ) : (
         <div className="flex items-center gap-2 text-xs">
-          <div role="progressbar" aria-label={tr('Exporting')} aria-valuenow={progress === null ? undefined : Math.round(progress * 100)} className="h-1 flex-1 overflow-hidden rounded-full bg-line">
+          <div role="progressbar" aria-label={tr('Exporting')} aria-valuenow={progress === null ? undefined : Math.round(progress * 100)} className="h-1 flex-1 overflow-hidden rounded-full bg-track">
             <div className={`h-full bg-ink transition-[width] ${progress === null ? 'w-1/3 animate-pulse' : ''}`} style={progress === null ? undefined : { width: `${progress * 100}%` }} />
           </div>
           <span className="w-9 text-end font-mono text-ink-2 tabular-nums">{progress === null ? '…' : pct(progress)}</span>

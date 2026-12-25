@@ -44,6 +44,8 @@
   --color-recess: var(--recess);
   --color-line: var(--line);
   --color-line-soft: var(--line-soft);
+  /* The empty part of a bar, 3:1 on every surface (theme.ts trackOf). */
+  --color-track: var(--track);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
@@ -73,6 +75,7 @@
   --recess: #e6e6e3;
   --line: #dededa;
   --line-soft: #ecece9;
+  --track: #7b7b7b;
   --ink: #0f0f0f;
   --ink-2: #565656;
   --ink-3: #606060;
@@ -103,6 +106,7 @@
     --recess: #050505;
     --line: #2c2c2c;
     --line-soft: #1e1e1e;
+    --track: #777777;
     --ink: #f1f1f1;
     --ink-2: #b3b3b3;
     --ink-3: #8c8c8c;
@@ -749,7 +753,7 @@ body:has([data-recap-story]) :is([data-toasts], [data-menu]) {
   }
 }
 .wave-progress .bar.seek {
-  background-image: linear-gradient(to right, transparent var(--played), var(--line) var(--played)) !important;
+  background-image: linear-gradient(to right, transparent var(--played), var(--track) var(--played)) !important;
 }
 /* Song's shape (local files, seekShape.ts): the song's loudness as bars, the played part in ink, in place of the wave
    and the bar's own line; the thumb stays. */

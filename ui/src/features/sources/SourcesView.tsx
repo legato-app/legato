@@ -781,7 +781,7 @@ function LocalFolders() {
       {reading && (
         <p role="status" className="ms-13 @max-lg:ms-0 flex flex-col gap-1.5 text-xs text-ink-2">
           {tr('Reading your files… {done} of {total}', { done: formatCount(reading[0]), total: formatCount(reading[1]) })}
-          <span aria-hidden className="block h-0.5 overflow-hidden rounded-full bg-line">
+          <span aria-hidden className="block h-0.5 overflow-hidden rounded-full bg-track">
             <span className="block h-full rounded-full bg-ink transition-[width] duration-200" style={{ width: `${Math.min(100, (reading[0] / Math.max(1, reading[1])) * 100)}%` }} />
           </span>
         </p>

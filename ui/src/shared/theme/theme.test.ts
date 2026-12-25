@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { FIELD } from '../ui/Field'
-import { contrast, contrastReport, duplicateTheme, coverGlow, cssVars, DEFAULTS, glowVars, HIDEABLE_PARTS, HOME_SECTIONS, lookOf, MAX_THEME_SCRIPT, MAX_THEME_SCRIPT_CODE, mix, moveHome, placeHome, onAccentFor, paletteFrom, pickTheme, PRESETS, resolveTheme, sanitize, sanitizeHome, sanitizeTheme, importedTheme, themeWithNewCode, withKeptScripts } from './theme'
+import { barFill } from '../ui/controls'
+import { contrast, contrastReport, duplicateTheme, coverGlow, cssVars, DEFAULTS, glowVars, HIDEABLE_PARTS, HOME_SECTIONS, lookOf, MAX_THEME_SCRIPT, MAX_THEME_SCRIPT_CODE, mix, moveHome, placeHome, onAccentFor, paletteFrom, pickTheme, PRESETS, resolveTheme, sanitize, sanitizeHome, sanitizeTheme, importedTheme, themeWithNewCode, withKeptScripts, trackOf } from './theme'
 import { PAGE_PARTS } from './layout'
 
 describe('sanitize', () => {
@@ -66,6 +67,29 @@ describe('contrast', () => {
     const styles = readFileSync(join(__dirname, '../../styles.css'), 'utf8')
     const share = Number(styles.match(/--color-edge: color-mix\(in srgb, var\(--ink-3\) (\d+)%/)?.[1]) / 100
     for (const t of PRESETS) for (const ground of [t.bg, t.panel, t.raised]) expect(contrast(mix(t.bg, t.ink3, share), ground), `${t.id} on ${ground}`).toBeGreaterThanOrEqual(3)
+  })
+
+  it('draws the empty part of a bar at 3:1 on every ground of every theme, and the filled part at 3:1 on it', () => {
+    for (const t of PRESETS) {
+      const track = trackOf(t)
+      for (const ground of [t.bg, t.panel, t.raised, t.recess]) expect(contrast(track, ground), `${t.id} on ${ground}`).toBeGreaterThanOrEqual(3)
+      expect(contrast(t.ink, track), t.id).toBeGreaterThanOrEqual(3)
+    }
+    // A line that is already seen both ways stays the theme's own.
+    const strong = PRESETS.find((t) => t.id === 'high-contrast')!
+    expect(trackOf(strong)).toBe(strong.line)
+    // A theme of one's own whose text is too pale for both: still two parts one can tell apart, each as seen as can be.
+    const pale = { ...PRESETS[0], ink: '#8A8A8A' }
+    expect(contrast(pale.ink, trackOf(pale))).toBeGreaterThan(1.5)
+    expect(contrast(trackOf(pale), pale.recess)).toBeGreaterThan(1.5)
+  })
+
+  it('has the bars drawn in it from the first frame, before the settings are read', () => {
+    const styles = readFileSync(join(__dirname, '../../styles.css'), 'utf8')
+    const first = [...styles.matchAll(/--track: (#\w{6});/g)].map((m) => m[1].toUpperCase())
+    expect(first).toEqual(['modern', 'modern-dark'].map((id) => trackOf(PRESETS.find((t) => t.id === id)!)))
+    expect(cssVars(PRESETS[0], DEFAULTS)['--track']).toBe(first[0])
+    expect(barFill(40).backgroundImage).toContain('var(--track)')
   })
 
   it('keeps the keyboard ring on fields', () => {
