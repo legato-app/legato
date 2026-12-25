@@ -337,6 +337,8 @@ struct Caches {
 impl Caches {
     /// Another account, or none: what was read with the last one goes.
     fn forget_account(&self) {
+        ytm_browse::ACCOUNT_CHANGES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.radios.clear();
         self.youtube.clear();
         self.home.clear();
         self.lists.clear();
@@ -1351,6 +1353,50 @@ mod tests {
         c.artists.put("other", Some(page));
         assert!(c.presence_artists.get("other").is_none() && c.artists.get("other").is_some());
     }
+
+    #[test]
+    fn another_account_finds_nothing_of_the_last_one() {
+        fn fill<'a, V>(cache: &'a Ttl<V>, value: V) -> Box<dyn Fn() -> bool + 'a> {
+            cache.put("key", value);
+            Box::new(|| cache.get("key").is_some())
+        }
+        let c = Caches::default();
+        let private = [
+            fill(&c.youtube, vec![]),
+            fill(&c.home, Home { shelves: vec![], moods: vec![] }),
+            fill(&c.lists, vec![]),
+            fill(&c.radios, vec![]),
+            fill(&c.ytm_pages, ytmusic::ListPage::default()),
+            fill(&c.ytm_searches, ytmusic::YtmSearch { top: None, sections: vec![], corrected: None, next: None }),
+            fill(&c.ytm_explore, ytmusic::Explore { shelves: vec![] }),
+            fill(&c.ytm_moods, vec![]),
+            fill(&c.ytm_charts, ytmusic::Charts { country: "ZZ".into(), countries: vec![], shelves: vec![] }),
+            fill(&c.ytm_more, ytmusic::MorePage { shelves: vec![], next: None }),
+            fill(&c.ytm_related, vec![]),
+            fill(&c.ytm_library, ytmusic::LibraryPage { items: vec![], next: None }),
+            fill(&c.ytm_followed, vec![]),
+            fill(&c.ytm_history, vec![]),
+        ];
+        // Asked without the account.
+        let public = [fill(&c.artists, None), fill(&c.albums, None)];
+        assert!(private.iter().chain(&public).all(|kept| kept()));
+        c.forget_account();
+        assert_eq!(private.iter().position(|kept| kept()), None);
+        assert!(public.iter().all(|kept| kept()));
+        // An answer on its way meanwhile is the last account's: dropped, the next one is the new account's.
+        let asked = |changes: bool| {
+            let ask = async {
+                if changes {
+                    c.forget_account();
+                }
+                Ok(1)
+            };
+            tauri::async_runtime::block_on(ytm_browse::ask_quietly(ask))
+        };
+        assert!(asked(true).unwrap_err().contains("account changed"));
+        assert_eq!(asked(false), Ok(1));
+    }
+
     use crate::versions::checked_hit;
 
     /// CLAUDE.md: a sync command runs on the window's thread, so one that locks the library freezes the app (a sync

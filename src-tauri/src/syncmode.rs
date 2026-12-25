@@ -231,7 +231,11 @@ pub(crate) fn take(app: &AppHandle, s: &Snapshot) -> anyhow::Result<Merged> {
     let uid = crate::profile::uid(app);
     s.is_of(&uid)?;
     let merged = if uid == music_core::profiles::MAIN_UID {
+        let picked = state.ytm_picked();
         let merged = state.lib().merge(s)?;
+        if state.ytm_picked() != picked {
+            state.cache.forget_account();
+        }
         if merged.settings > 0 {
             crate::profile::give_shared(app, &state.lib());
         }
