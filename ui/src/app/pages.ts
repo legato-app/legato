@@ -38,6 +38,8 @@ const load = {
   notFound: () => import('../features/library/NotFoundView').then((m) => ({ default: m.NotFoundView })),
   health: () => import('../features/library/HealthView').then((m) => ({ default: m.HealthView })),
   settings: () => import('../features/settings/SettingsView').then((m) => ({ default: m.SettingsView })),
+  // With the page (one chunk): both show at once.
+  settingsNav: () => import('../features/settings/SettingsView').then((m) => ({ default: m.SettingsNav })),
   addons: unlessCut('addons', () => import('../features/addons/AddonsView').then((m) => ({ default: m.AddonsView }))),
   editor: unlessCut('editor', () => import('../features/editor/EditorPanel').then((m) => ({ default: m.EditorPanel }))),
   shelf: () => import('../features/ytm/YouTubeShelf').then((m) => ({ default: m.YouTubeShelf })),
@@ -114,6 +116,7 @@ export const RelatedPanel = page(load.related)
 export const NotFoundView = page(load.notFound)
 export const HealthView = page(load.health)
 export const SettingsView = page(load.settings)
+export const SettingsNav = page(load.settingsNav)
 export const AddonsView = page(load.addons)
 export const EditorPanel = page(load.editor)
 export const YouTubeShelf = page(load.shelf)

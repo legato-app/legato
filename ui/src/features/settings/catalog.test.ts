@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { CATEGORIES, categoryOf, groupDef, GROUPS, labelOf, missingLabels, SETTINGS } from './catalog'
+import { CATEGORIES, categoryOf, groupDef, GROUPS, labelOf, missingLabels, pageShown, SETTINGS } from './catalog'
 import { DESKTOP_ONLY, PHONE_ONLY } from './desktopOnly'
 import { pageSource } from './pageSource'
 import { PHONE_FOLDED } from './phoneFold'
@@ -56,6 +56,12 @@ describe('settings catalog', () => {
     expect(new Set(GROUPS.map((g) => g.id)).size).toBe(GROUPS.length)
     expect(new Set(SETTINGS.map((s) => s.id)).size).toBe(SETTINGS.length)
     expect(new Set(rows).size).toBe(rows.length)
+  })
+
+  it('a link opens the page its setting is on, wherever the caller thought it was', () => {
+    expect(pageShown('playback', 'Alarm')).toBe('features')
+    expect(pageShown('about')).toBe('about')
+    expect(pageShown('shortcuts', 'Play / pause')).toBe('shortcuts')
   })
 
   it('a setting moved to another group is still found by the old group’s name', () => {

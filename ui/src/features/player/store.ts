@@ -431,6 +431,13 @@ function ramp(gain: (t: number) => number, ms: number, done?: () => void) {
   tick()
 }
 
+/** What the engine was just given starts paused. A pause still fading out would play it again at its end. */
+function pauseEngine() {
+  clearInterval(rampTimer)
+  gainNow = 1
+  void send({ type: 'toggle' })
+}
+
 // Videos the embed refuses (they play from their watch page; kept between launches, newest 500), videos that can't
 // play at all here, and the other uploads still to try for the current track.
 // Linux: the list kept before Dec 2026 mixed stalls with refusals, ids only, so it is dropped once: a video really refused
@@ -493,6 +500,8 @@ let ytFresh = false
 // counts).
 let pausedAt = 0
 const PAUSE_HOLD_MS = 5000
+/** The current play was paused by hand, or restored paused: whatever it waited for (a file, a preview, another upload) loads without a sound. */
+const paused = () => usePlayer.getState().hold || pausedAt > 0
 // Play waits this long for a local file's silence scan and gain, then starts it as it is.
 const SILENCE_WAIT_MS = 400
 
@@ -570,7 +579,7 @@ async function lookUp(index: number, t: LibraryTrack, opts: { auto?: boolean; fr
   if (run.length > 1 || expect?.length) void send({ type: 'truncate' })
   run = []
   // The queue's place: what comes after it if it isn't found.
-  usePlayer.setState({ index, ...(!opts.hold && { awaitedId: usePlayer.getState().playId }) })
+  usePlayer.setState({ index, awaitedId: opts.hold ? -1 : usePlayer.getState().playId })
   // A file clicked just before was still being measured: the video or the file that plays is the one to follow again.
   const { now } = usePlayer.getState()
   if (now?.via === 'youtube') expect = null
@@ -581,6 +590,11 @@ async function lookUp(index: number, t: LibraryTrack, opts: { auto?: boolean; fr
   dismissToast(toast)
   if (mine !== seq) return
   lookingUp = -1
+  if (!opts.hold && pausedMeanwhile()) {
+    // A room's song is the host's choice: it loads all the same, and waits.
+    if (!held) return placeBack()
+    opts = { ...opts, hold: true }
+  }
   const p = usePlayer.getState()
   const row = fresh(t)
   if (isFull(row)) return void p.playAt(index, vias(row)[0], opts)
@@ -589,6 +603,16 @@ async function lookUp(index: number, t: LibraryTrack, opts: { auto?: boolean; fr
     return void p.playAt(index, 'preview', opts)
   }
   passUnplayable(t, opts.hold)
+}
+
+/** Paused by hand (the button, a key, the video) since `awaitedId` was set: what was on its way doesn't start by itself. */
+const pausedMeanwhile = () => usePlayer.getState().awaitedId === -1 && !usePlayer.getState().playing
+
+/** Starts again, later, the song being looked up or the ask for similar songs, called off by a call (unplug.ts). */
+export function onItsWay(): (() => void) | undefined {
+  const { index, playAt, step } = usePlayer.getState()
+  if (lookingUp === seq) return () => void playAt(index)
+  if (asking === seq) return () => step(1, true)
 }
 
 /** Nothing plays from the queue's place: it goes back to the song in the bar, the one Play starts again. */
@@ -606,6 +630,13 @@ function passUnplayable(t: LibraryTrack, hold = false): void {
   const { notify } = useStore.getState()
   if (Date.now() < findOff && toFind(t, notFoundSet())) notify(`YouTube: ${tr('Too many requests for now: wait a few minutes, then try again.')}`, { kind: 'error' })
   else notify(tr('“{title}” wasn’t found on YouTube: skipped', { title: t.title }), { kind: 'info' })
+  // In a room, the next song is the host's: nothing is on its way any more.
+  if (held) return usePlayer.setState({ awaitedId: -1 })
+  moveOn(hold)
+}
+
+/** The next song, by hand (Repeat one would come back to the same); `hold`: it waits, paused. */
+function moveOn(hold: boolean) {
   const p = usePlayer.getState()
   if (!hold) return p.step(1)
   const next = nextUp(p, false)
@@ -794,7 +825,8 @@ async function tryOtherUpload(failed: string, why: string, cause: string) {
     notify(tr('{why}: playing another upload of the song', { why }))
     // Same embed: the frame loads the new id (loadVideoById).
     holdForNewVideo()
-    return usePlayer.setState((s) => (s.now ? { now: { ...s.now, youtubeId: next }, playId: s.playId + 1, positionMs: 0, playing: true } : {}))
+    // Paused during the search: it loads, and waits.
+    return usePlayer.setState((s) => (s.now ? { now: { ...s.now, youtubeId: next }, playId: s.playId + 1, positionMs: 0, playing: !paused(), hold: paused() } : {}))
   }
   // Nothing else plays this song: its stalled video (the original too, when its replacement failed) is tried again next time.
   stalled.delete(failed)
@@ -818,8 +850,7 @@ function skipFailed(trackId: number | undefined, why: string, cause: string) {
   }
   report('warn', 'playback', `youtube: ${cause}, no other upload found: skipped`)
   notify(tr('{why}, and no other upload was found: skipped', { why }), { kind: 'error' })
-  // Manual step: repeat one would replay the blocked video forever.
-  p.step(1)
+  moveOn(paused())
 }
 
 /** Where the queue now playing was started, for the play it records. */
@@ -1077,7 +1108,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       expect = paths
       send({ type: 'play', paths, start: 0 })
       if (start) send({ type: 'seek', ms: start })
-      if (hold) send({ type: 'toggle' })
+      if (paused()) pauseEngine()
       set({ now: { ...base, path: paths[0] } })
       return get().applyVolume(true)
     }
@@ -1088,8 +1119,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     try {
       const page = await api.playPreview(t.ids.apple!, region())
       if (mine === seq) {
-        // Restored paused, and not played since: a preview starts as it lands.
-        if (get().hold) send({ type: 'toggle' })
+        // A preview starts as it lands.
+        if (paused()) pauseEngine()
         return set({ now: { ...base, page } })
       }
       // User moved on meanwhile: our preview replaced their choice in the engine, so replay it.
@@ -1163,13 +1194,12 @@ export const usePlayer = create<PlayerState>((set, get) => ({
 
   pauseNow() {
     const { now, playing, awaitedId, playId } = get()
-    if (!now) return
-    // Music on its way (a lookup, similar songs, the network): called off, the late answer starts nothing.
-    if (awaitedId === playId) {
+    // Music on its way (a lookup, similar songs, the network): called off, the late answer starts nothing. A room's song loads, paused.
+    if (awaitedId === playId && !held) {
       seq++
       placeBack()
     }
-    if (!playing) {
+    if (!now || !playing) {
       // A video that ended plays again when it is sent anywhere (the Stop shortcut, to its start): paused again.
       pausedAt = Date.now()
       return set({ awaitedId: -1, callId: -1 })
@@ -1213,11 +1243,11 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     // In a room: its next song comes from the host, not from here.
     if (held) return auto ? void set({ playing: false }) : held()
     // The song picked is being looked up: it plays next, not the one after it.
-    if (auto && lookingUp === seq) return
+    if (auto && lookingUp === seq) return void set({ awaitedId: get().playId })
     if (auto && delta > 0 && stopAtEnd) {
       const f = stopAtEnd
       stopAtEnd = null
-      set({ playing: false })
+      set({ playing: false, awaitedId: -1 })
       return f()
     }
     if (auto && delta > 0 && beforeNext?.()) return
@@ -1252,19 +1282,18 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     }
     // One ask at a time (a second Next waits for the first answer), and one per run-out: what it added must play, or
     // the old stop (songs all passed over or already queued never ask again in a loop).
-    if (asking === seq) return
+    if (asking === seq) return auto ? void set({ awaitedId: get().playId }) : undefined
     // A sample plays alone: nothing is asked for after it.
     if (queueEnd && !again && !sampling()) {
       const mine = (asking = seq)
-      if (auto) set({ awaitedId: get().playId })
-      const awaited = get().awaitedId === get().playId
+      set({ awaitedId: get().playId })
       // Whatever came (songs, none, an error): the next song if there is one now, else the stop above.
       const goOn = () => {
         // Something else was played meanwhile, or it was called off (pauseNow): the answer is of no use.
         if (mine !== seq) return
         asking = -1
-        // Paused by hand meanwhile: the songs wait in Up next.
-        if (awaited && get().awaitedId === -1 && !get().playing) return stopped()
+        // The songs wait in Up next.
+        if (pausedMeanwhile()) return placeBack()
         again = true
         try {
           get().step(1, auto)
@@ -1359,8 +1388,10 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     set({
       // Only a video that plays, pauses or ends says so: one that loads (-1, 3, 5) is still asked to play.
       ...((u.state === 0 || u.state === 1 || u.state === 2) && { playing: u.state === 1 }),
-      // Played on the video itself: nothing is waited for any more, a pause there is a pause.
-      ...(u.state === 1 && !get().playing && { awaitedId: -1, callId: -1 }),
+      // Played on the video itself: nothing is waited for any more, a pause there is a pause. Not a late word of a video that is over.
+      ...(u.state === 1 && !get().playing && { callId: -1, ...(overId !== get().playId && { awaitedId: -1 }) }),
+      // Paused on the video itself (not the silence after a song that is over, `songOver`): what is on its way is too.
+      ...(u.state === 2 && get().playing && overId !== get().playId && { awaitedId: -1 }),
       ...(u.time !== undefined && { positionMs: u.time * 1000 }),
       ...((u.duration || cut) && { durationMs: songMs }),
     })
