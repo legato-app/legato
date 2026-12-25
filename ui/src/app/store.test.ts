@@ -58,6 +58,8 @@ describe('a sync of several minutes', () => {
     const synced = useStore.getState().sync({ auto: true })
     await useStore.getState().editPlaylist({ type: 'create', name: 'Road' })
     expect(useStore.getState().busy).toBe(true)
+    // The automatic one: only the lists that may have changed.
+    expect(api.sync).toHaveBeenCalledWith(true)
     end({ playlists: 1, errors: [], refused: false, likesGivenUp: 0 })
     await synced
     expect(useStore.getState().busy).toBe(false)

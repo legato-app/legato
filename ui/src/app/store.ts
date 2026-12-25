@@ -32,7 +32,8 @@ export type View =
   | { name: 'books' }
   /** recap = its story opens at once (Home's card). */
   | { name: 'stats'; recap?: RecapSpan }
-  | { name: 'history' }
+  /** youtube = the account's, on YouTube Music. */
+  | { name: 'history'; youtube?: boolean }
   | { name: 'smart'; id: string }
   | { name: 'notFound' }
   | { name: 'health' }
@@ -392,7 +393,7 @@ export const useStore = create<State>((set, get) => {
     async sync({ auto = false } = {}) {
       let report: SyncReport | undefined
       await run(async () => {
-        report = await api.sync()
+        report = await api.sync(auto)
         set({ lastSync: { at: Date.now(), report, auto } })
       })
       if (report && !report.errors.length && !auto) get().notify(tr('Playlists imported: {n}', { n: report.playlists }))
