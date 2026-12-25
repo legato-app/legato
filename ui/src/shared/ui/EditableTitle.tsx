@@ -1,0 +1,19 @@
+import { useState } from 'react'
+import { tr } from '../i18n/i18n'
+
+/** A page's name, clicked to rename it. Saves on Enter / blur, Escape cancels. */
+export function EditableTitle({ name, onRename }: { name: string; onRename: (name: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  if (draft === null)
+    return (
+      <button onClick={() => setDraft(name)} title={tr('Rename')} className="max-w-full text-start hover:underline hover:decoration-line">
+        {name}
+      </button>
+    )
+  const save = () => {
+    const typed = draft.trim()
+    if (typed && typed !== name) onRename(typed)
+    setDraft(null)
+  }
+  return <input autoFocus value={draft} maxLength={100} aria-label={tr('Playlist name')} onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => (e.key === 'Enter' ? save() : e.key === 'Escape' && setDraft(null))} className="w-full bg-transparent outline-none" />
+}
