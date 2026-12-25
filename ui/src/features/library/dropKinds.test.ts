@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { nameOfFile, ownFile } from './dropKinds'
+import { nameOfFile, ownFile, songLists } from './dropKinds'
 
 it("picks Legato's own file in a drop by its type, a remix before a backup before a theme before a list", () => {
   expect(ownFile(['C:\\a\\song.mp3', 'C:\\a\\mix.LMIX'])).toEqual({ kind: 'remix', path: 'C:\\a\\mix.LMIX' })
@@ -12,6 +12,12 @@ it('leaves music, folders and pictures to the usual drop', () => {
   expect(ownFile(['C:\\Music\\a.flac', 'C:\\Music\\Album', 'C:\\x.png'])).toBeNull()
   expect(ownFile(['C:\\a\\mix.lmix.exe', 'C:\\a\\backup.legato.zip'])).toBeNull()
   expect(ownFile([])).toBeNull()
+})
+
+it('takes a text for a list only when lists alone are dropped: beside music it is lyrics', () => {
+  expect(ownFile(['C:\\Album\\1.flac', 'C:\\Album\\1.txt', 'C:\\Album\\2.txt'])).toBeNull()
+  expect(songLists(['a.txt', 'b.m3u'])).toEqual(['a.txt', 'b.m3u'])
+  expect(songLists(['1.flac', '1.txt', 'album.m3u8'])).toEqual(['album.m3u8'])
 })
 
 it('names a list from its file', () => {

@@ -53,7 +53,7 @@ it('asks first only when the theme rearranges the app, and a cancel changes noth
 
 it('makes a playlist of each list dropped, a failed one skipped, until one is canceled', async () => {
   importSongList.mockResolvedValueOnce(true).mockResolvedValueOnce(false).mockResolvedValueOnce('canceled')
-  const lists = ['a.m3u', 'b.csv', 'c.txt', 'd.m3u8']
+  const lists = ['a.m3u', 'b.csv', 'c.xspf', 'd.m3u8']
   await openDropped('songlist', 'a.m3u', ['cover.jpg', ...lists])
   expect(importSongList.mock.calls.map(([name]) => name)).toEqual(['a', 'b', 'c'])
 })
