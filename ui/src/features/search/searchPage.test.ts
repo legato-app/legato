@@ -114,7 +114,7 @@ describe('Back to the Search page', () => {
   })
 
   it('waits for the last ask of a link pasted twice, whatever the first one brought', async () => {
-    let end = (_came: boolean) => {}
+    let end: (came: boolean) => void = () => {}
     importSpotify.mockResolvedValueOnce(false).mockImplementationOnce(() => new Promise((came) => (end = came)))
     searchFor(SPOTIFY_LIST)
     showPage()
