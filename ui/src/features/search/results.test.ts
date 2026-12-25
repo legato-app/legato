@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { HomeItem, LibraryPlaylist, LibraryTrack, SearchHit } from '../../shared/api'
 import { groupAlbums, groupArtists, type PlayStats } from '../library/filter'
 import { MAX_RECENT, remember } from './recent'
-import { beyondLibrary, countBy, errorOf, isSong, isVideo, libraryMatches, once, topOf } from './results'
+import { allFailed, beyondLibrary, countBy, errorOf, isSong, isVideo, libraryMatches, once, topOf } from './results'
 
 const t = (id: number, title: string, artist: string, album: string | null): LibraryTrack => ({ id, added: id, addedAt: null, title, artist, album, durationMs: null, isrc: null, ids: { youtube: `y${id}` } })
 const tracks = [t(1, 'Get Lucky', 'Daft Punk', 'Random Access Memories'), t(2, 'Instant Crush', 'Daft Punk', 'Random Access Memories'), t(3, 'Punk Rock Song', 'Bad Religion', 'The Gray Race'), t(4, 'Nightcall', 'Kavinsky', 'OutRun')]
@@ -115,6 +115,12 @@ describe('YouTube Music beside the library', () => {
   it('shows a result found twice once', () => {
     expect(once([album('A', '1', {}), item('B', { channel: 'UC1' }), album('A again', '1', {})]).map((it) => it.title)).toEqual(['A', 'B'])
   })
+})
+
+it('tells catalogs that all failed from catalogs that found nothing', () => {
+  const down = ['YouTube: dns error', 'YouTube Music: dns error', 'Apple Music: dns error']
+  expect([allFailed(down, null), allFailed(down.slice(1), null), allFailed([], null)]).toEqual([true, false, false])
+  expect([allFailed(down.slice(2), 'apple'), allFailed(down.slice(2), 'youtube')]).toEqual([true, false])
 })
 
 describe('remember', () => {

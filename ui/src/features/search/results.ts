@@ -27,6 +27,9 @@ const PREFIX: Record<Origin, string> = { youtube: 'YouTube: ', ytmusic: 'YouTube
 /** What went wrong with one source's search, if it failed. */
 export const errorOf = (errors: string[], o: Origin) => errors.find((e) => e.startsWith(PREFIX[o]))?.slice(PREFIX[o].length)
 
+/** Whether every catalog looked in (`only`: that one) failed: nothing found is then no answer. */
+export const allFailed = (errors: string[], only: Origin | null) => (only ? [only] : (Object.keys(PREFIX) as Origin[])).every((o) => errorOf(errors, o) !== undefined)
+
 export interface LibraryMatches {
   songs: LibraryTrack[]
   artists: ArtistGroup[]

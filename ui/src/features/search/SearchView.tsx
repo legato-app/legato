@@ -8,6 +8,7 @@ import { useSettings } from '../../app/settings'
 import { playlistSongs, useStore, type VersionPick } from '../../app/store'
 import { api, type HomeItem, type LibraryPlaylist, type LibraryTrack, type LyricHit, type Origin, type SearchHit, type Track } from '../../shared/api'
 import { remoteArt, trackArt } from '../../shared/art'
+import { explain } from '../../shared/errors'
 import { formatCount, formatDuration } from '../../shared/format'
 import { msg, tr, trn } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
@@ -30,10 +31,11 @@ import { inFull, playWhenReady } from '../player/playWhenReady'
 import { shufflePlay } from '../player/shufflePlay'
 import { remoteTrack, usePlayer } from '../player/store'
 import { isTextQuery } from '../welcome/firstRun'
+import { NoAnswer } from '../ytm/answer'
 import { pageOf, songsOf, YouTubeCard } from '../ytm/YouTubeCard'
 import { parseCriteria } from './criteria'
 import { EndlessGrid } from './EndlessGrid'
-import { beyondLibrary, countBy, errorOf, isSong, isVideo, itemKey, libraryMatches, once, topOf, type Kind, type LibraryMatches } from './results'
+import { allFailed, beyondLibrary, countBy, errorOf, isSong, isVideo, itemKey, libraryMatches, once, topOf, type Kind, type LibraryMatches } from './results'
 import { answerRequest, foundNothing, inYouTubeMusic, lookIn, markAdded, markFoundAdded, openKind, readMore, useSearchPage, type From } from './searchPage'
 import { Correction, KindEnd, YouTubeMusicRow } from './YouTubeMusicResults'
 import { withoutBooks } from '../books/books'
@@ -438,6 +440,8 @@ export function SearchView() {
   const anySongs = mine.songs.length > 0 || (everywhere && songs.length > 0)
   const blank = adding !== q && !anySongs && !sungMine.length && !videos.length && !others.length && !mine.artists.length && !mine.albums.length && !mine.playlists.length && !identified && !explicit.length && !beyondArtists.length && !beyondAlbums.length && !beyondPlaylists.length && !(settled && topItem)
   const nothing = !busy && !beyond?.busy && blank && foundNothing(q, scope, results)
+  // Offline, or every catalog refused: "No results" would be a lie.
+  const failure = nothing && everywhere && results && allFailed(results.errors, only) ? (beyond?.error ?? explain(errorOf(results.errors, only ?? 'ytmusic')!).text) : undefined
 
   const explicitFold = everywhere && (
     <HiddenFold key={`explicit-${request?.n}`} count={explicit.length} text={trn(explicit.length, '{n} explicit song hidden', '{n} explicit songs hidden')}>
@@ -646,13 +650,13 @@ export function SearchView() {
           {shown === 'albums' && cards(mine.albums.slice(0, MANY).map((a) => albumCard(a, true)), beyondAlbums, tooMany(mine.albums.length, 'albums'))}
           {shown === 'playlists' && cards(mine.playlists.map((p) => playlistCard(p, true)), beyondPlaylists)}
           {shown !== 'all' && beyond && <KindEnd kind={shown} none={!listed} />}
-          {nothing && !(shown !== 'all' && beyond) && <p className="py-8 text-center text-ink-2">{tr('No results.')}</p>}
+          {nothing && !(shown !== 'all' && beyond) && (failure ? <NoAnswer error={failure} retry={() => useStore.getState().searchFor(q, request.found, pick)} /> : <p className="py-8 text-center text-ink-2">{tr('No results.')}</p>)}
           {busy && !results && shown !== 'all' && <p className="py-8 text-center text-ink-2">{tr('Searching…')}</p>}
           {/* Who else was asked, quietly at the bottom. */}
           {everywhere && shown === 'all' && (
             <p className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-8 text-xs text-ink-3">
               <span>Spotify · {tr('Search closed without Premium')}</span>
-              {beyond?.error && <span>{beyond.error}</span>}
+              {beyond?.error && !failure && <span>{beyond.error}</span>}
             </p>
           )}
         </div>
