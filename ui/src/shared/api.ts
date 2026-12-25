@@ -170,7 +170,8 @@ export const api = {
   /** Once at start: the removed app-key path's leftovers leave the keychain. True when there was a key or sign-in. */
   spotifyKeyRetire: () => invoke<boolean>('spotify_key_retire'),
   removeSpotifyImports: () => invoke<void>('remove_spotify_imports'),
-  sync: () => invoke<SyncReport>('sync_all'),
+  /** `auto`: the automatic one, which reads only the lists that may have changed. */
+  sync: (auto: boolean) => invoke<SyncReport>('sync_all', { auto }),
   library: () => invoke<LibraryData>('library'),
   /** null = too much changed: read the library whole. */
   libraryChanges: () => invoke<LibraryChanges | null>('library_changes'),

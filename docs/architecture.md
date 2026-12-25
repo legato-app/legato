@@ -115,6 +115,12 @@ differs from the commit.
   downloaded once.
 - Network answers (YouTube Music and Apple searches) for 30 minutes; sign-in state for 30 seconds, cleared on
   sign-in, sign-out, connect and disconnect.
+- The automatic sync of the accounts (every 15 minutes when on, `core/src/sync.rs`) reads Liked Music, then only the
+  playlists whose song count, said by the account's list of playlists, changed since they were last read whole, or isn't
+  said, or that were last read over 24 hours ago. A count doesn't show a song put in another's place nor a new order:
+  those come in at most 24 hours late, or at once with Import playlists now or Sync library, which read everything. Songs
+  sent or removed from Legato move the known count, so they cause no read. For 30 unchanged playlists, Liked Music among
+  them: 2 requests at least instead of 31.
 
 ## Interface
 

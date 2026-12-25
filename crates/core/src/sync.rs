@@ -1,17 +1,36 @@
 use crate::library::{Library, now_ms};
-use crate::model::{Connector, PlaylistRef, Source, Track};
+use crate::model::{Connector, PlaylistRead, PlaylistRef, Source, Track};
 use crate::searchpace::{PERSON_PACE, refused};
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Mutex;
+use std::time::Duration;
 
 /// Library settings row: each account's direction.
 pub const DIRECTIONS: &str = "sync_directions";
 
 /// Library settings row, this device's own: when a sync last read each playlist (unix ms), by `list_key`.
 const READ_AT: &str = "playlists_read";
+
+/// Library settings row, this device's own: the playlists last read whole, by `list_key`. A row of its own: an older
+/// version writes `READ_AT` alone, and a date that is no longer the same there says this is out of date.
+const READ_WHOLE: &str = "playlists_read_whole";
+
+/// An automatic sync reads a list again after this long, changed or not: a count doesn't show a song put in another's
+/// place, nor a new order.
+const READ_AGAIN_MS: i64 = 24 * 60 * 60_000;
+
+/// Between two lists.
+const PACE: Duration = if cfg!(test) { Duration::from_millis(1) } else { PERSON_PACE };
+
+/// A playlist read whole: when (as in `READ_AT`), and how many songs its service said it holds.
+#[derive(Clone, Copy, Serialize, Deserialize)]
+struct ReadWhole {
+    at: i64,
+    songs: u32,
+}
 
 /// Which way songs travel between one account and the library (user's choice 2026-10-29). Pull = the account's
 /// playlists and likes come in; push = likes, adds and removals made here go out.
@@ -54,6 +73,7 @@ pub fn with_direction(saved: Option<&Value>, key: &str, d: Direction) -> Value {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct SyncReport {
+    /// Up to date here: read, or known not to have changed.
     pub playlists: usize,
     pub errors: Vec<String>,
     /// Google refused an account's requests: an automatic sync waits longer before the next one.
@@ -106,12 +126,35 @@ fn oldest_read_first(lib: &Library, source: Source, lists: &mut [PlaylistRef]) -
     Ok(read_at)
 }
 
-/// Import every playlist of connected services: every account's lists first, so their number is known from the start.
+/// The playlists last read whole, those `read_at` has another date for (or none) left out.
+fn read_whole(lib: &Library, read_at: &BTreeMap<String, i64>) -> BTreeMap<String, ReadWhole> {
+    let mut whole: BTreeMap<String, ReadWhole> = lib.setting_as(READ_WHOLE).unwrap_or_default();
+    whole.retain(|key, read| read_at.get(key) == Some(&read.at));
+    whole
+}
+
+/// Nothing says `list` changed since it was `read`. Liked Music never says: read at every sync.
+fn unchanged(list: &PlaylistRef, read: Option<&ReadWhole>, now: i64) -> bool {
+    let liked = list.id.split('~').next() == Some("LM");
+    // A clock set back: a date to come counts for nothing.
+    !liked && read.is_some_and(|read| Some(read.songs) == list.songs && (0..READ_AGAIN_MS).contains(&(now - read.at)))
+}
+
+/// Songs put in (or taken out of) a service's playlist from here: its next count is known, not a change to read.
+pub fn count_changed_here(lib: &Library, source: Source, playlist: &str, by: i64) -> Result<()> {
+    let mut whole = read_whole(lib, &lib.setting_as(READ_AT).unwrap_or_default());
+    let Some(read) = whole.get_mut(&list_key(source, playlist)) else { return Ok(()) };
+    read.songs = u32::try_from(i64::from(read.songs) + by).unwrap_or(0);
+    lib.set_setting_as(READ_WHOLE, &whole)
+}
+
+/// Import the playlists of connected services, all of them or, `changed_only`, those that may have changed (`unchanged`).
+/// Every account's lists first, so their number is known from the start.
 /// Library lock held only for writes, never across network await. Google refusing: nothing more is asked, for any account,
 /// every request would be refused too and keep the block going (never around it: `searchpace`). A playlist the account's
 /// list doesn't show stays here: only the songs of a list read whole are ever taken out.
 /// `on_list`: told each list once it is saved.
-pub async fn sync(lib: &Mutex<Library>, connectors: &[&dyn Connector], on_list: &(dyn Fn(ListRead) + Sync)) -> SyncReport {
+pub async fn sync(lib: &Mutex<Library>, connectors: &[&dyn Connector], changed_only: bool, on_list: &(dyn Fn(ListRead) + Sync)) -> SyncReport {
     let mut report = SyncReport::default();
     let mut to_read: Vec<(&dyn Connector, PlaylistRef)> = Vec::new();
     let mut read_at = BTreeMap::new();
@@ -140,17 +183,21 @@ pub async fn sync(lib: &Mutex<Library>, connectors: &[&dyn Connector], on_list: 
         playlists.retain(|list| !to_read.iter().any(|(_, known)| known.id == list.id));
         to_read.extend(playlists.into_iter().map(|list| (*c, list)));
     }
+    if changed_only {
+        let whole = read_whole(&lib.lock().unwrap(), &read_at);
+        let lists = to_read.len();
+        to_read.retain(|(c, list)| !unchanged(list, whole.get(&list_key(c.source(), &list.id)), now_ms()));
+        report.playlists = lists - to_read.len();
+    }
     for (place, (c, p)) in to_read.iter().enumerate() {
         let source = c.source();
         if place > 0 {
-            tokio::time::sleep(PERSON_PACE).await;
+            tokio::time::sleep(PACE).await;
         }
         let saved = match c.read_playlist(&p.id).await {
             Ok(read) => {
                 let lib = lib.lock().unwrap();
-                read_at.insert(list_key(source, &p.id), now_ms());
-                let id = lib.save_playlist_read(source, &p.id, &p.name, &read.tracks, read.complete);
-                id.and_then(|id| lib.set_setting_as(READ_AT, &read_at).map(|()| (id, read)))
+                save_read(&lib, source, p, &read, &mut read_at).map(|id| (id, read))
             }
             Err(e) => Err(e),
         };
@@ -178,10 +225,27 @@ pub async fn sync(lib: &Mutex<Library>, connectors: &[&dyn Connector], on_list: 
     report
 }
 
+/// A list just read, into the library with its date. Returns its row.
+fn save_read(lib: &Library, source: Source, list: &PlaylistRef, read: &PlaylistRead, read_at: &mut BTreeMap<String, i64>) -> Result<i64> {
+    let id = lib.save_playlist_read(source, &list.id, &list.name, &read.tracks, read.complete)?;
+    let (key, at) = (list_key(source, &list.id), now_ms());
+    read_at.insert(key.clone(), at);
+    let mut whole = read_whole(lib, read_at);
+    // Cut short, it is read again at the next sync. An empty one never says it came whole: its count does.
+    if let Some(songs) = list.songs
+        && (read.complete || (songs == 0 && read.tracks.is_empty()))
+    {
+        whole.insert(key, ReadWhole { at, songs });
+    }
+    lib.set_setting_as(READ_AT, read_at)?;
+    lib.set_setting_as(READ_WHOLE, &whole)?;
+    Ok(id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{sync as sync_told, *};
-    use crate::model::{PlaylistRead, PlaylistsRead};
+    use crate::model::PlaylistsRead;
     use anyhow::bail;
     use async_trait::async_trait;
     use std::collections::BTreeMap;
@@ -199,7 +263,7 @@ mod tests {
     }
 
     async fn sync(lib: &Mutex<Library>, connectors: &[&dyn Connector]) -> SyncReport {
-        sync_told(lib, connectors, &|_| ()).await
+        sync_told(lib, connectors, false, &|_| ()).await
     }
 
     /// A list's one song.
@@ -223,7 +287,7 @@ mod tests {
         /// A list named "cut": the ones after it are on a page that failed.
         async fn list_playlists(&self) -> Result<PlaylistsRead> {
             let read = self.playlists.iter().take_while(|(id, _)| *id != "cut");
-            let lists: Vec<_> = read.map(|(id, _)| PlaylistRef { id: id.to_string(), name: format!("{} {id}", self.source.as_str()) }).collect();
+            let lists: Vec<_> = read.map(|(id, songs)| PlaylistRef { id: id.to_string(), name: format!("{} {id}", self.source.as_str()), songs: (*id != "unsaid").then_some(songs.len() as u32) }).collect();
             let cut = (lists.len() < self.playlists.len()).then(|| anyhow::anyhow!("500 on the second page"));
             Ok(PlaylistsRead { lists, cut })
         }
@@ -353,7 +417,7 @@ mod tests {
             let here = lib.try_lock().unwrap().playlist_tracks(read.id).unwrap().len();
             seen.lock().unwrap().push(format!("{}/{} {} {here}/{}", read.list, read.lists, read.name, read.tracks.len()));
         };
-        let report = sync_told(&lib, accounts, &on_list).await;
+        let report = sync_told(&lib, accounts, false, &on_list).await;
         (seen.into_inner().unwrap(), report)
     }
 
@@ -381,5 +445,92 @@ mod tests {
         assert_eq!((seen.len(), report.missed), (1, vec![OTHER_LISTS.to_string()]), "cut short: said");
         let (_, report) = told(&[&account(vec![("a", one("a1")), ("half", one("h1")), ("half empty", vec![])])]).await;
         assert_eq!((report.playlists, report.partial), (3, vec!["youtube half".to_string()]), "read in part: said, an empty one isn't");
+    }
+
+    /// The lists an automatic sync asks for, over these accounts in turn, and how many it says are up to date.
+    async fn asked_by_itself(lib: &Mutex<Library>, accounts: Vec<Vec<(&'static str, Vec<Track>)>>) -> (Vec<String>, usize) {
+        let accounts: Vec<Fake> = accounts.into_iter().map(account).collect();
+        let report = sync_told(lib, &accounts.iter().map(|a| a as &dyn Connector).collect::<Vec<_>>(), true, &|_| ()).await;
+        (accounts.into_iter().flat_map(|a| a.asked.into_inner().unwrap()).collect(), report.playlists)
+    }
+
+    /// As if every read had happened `by_ms` sooner.
+    fn age(lib: &Mutex<Library>, by_ms: i64) {
+        let lib = lib.lock().unwrap();
+        let mut read_at: BTreeMap<String, i64> = lib.setting_as(READ_AT).unwrap();
+        let mut whole = read_whole(&lib, &read_at);
+        read_at.values_mut().for_each(|at| *at -= by_ms);
+        whole.values_mut().for_each(|read| read.at -= by_ms);
+        lib.set_setting_as(READ_AT, &read_at).unwrap();
+        lib.set_setting_as(READ_WHOLE, &whole).unwrap();
+    }
+
+    #[tokio::test]
+    async fn an_automatic_sync_reads_liked_music_and_what_changed() {
+        const LISTS: [&str; 30] = ["LM", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29"];
+        let lists = || LISTS.iter().map(|id| (*id, one(id))).collect::<Vec<_>>();
+        let lib = Mutex::new(Library::in_memory().unwrap());
+        // Never read: all of them, as every sync did before, and as Sync now still does.
+        assert_eq!(asked_by_itself(&lib, vec![lists()]).await.0.len(), 30);
+        assert_eq!(asked_by_itself(&lib, vec![lists()]).await, (vec!["LM".into()], 30));
+        let by_hand = account(lists());
+        assert_eq!(sync(&lib, &[&by_hand]).await.playlists, 30);
+        assert_eq!(by_hand.asked.into_inner().unwrap().len(), 30);
+        let mut changed = lists();
+        changed[7].1.extend(one("new"));
+        assert_eq!(asked_by_itself(&lib, vec![changed.clone()]).await, (vec!["7".into(), "LM".into()], 30));
+        assert_eq!(songs(&lib.lock().unwrap(), "7"), ["7", "new"]);
+        assert_eq!(asked_by_itself(&lib, vec![changed.clone()]).await.0, ["LM"]);
+        age(&lib, READ_AGAIN_MS);
+        assert_eq!(asked_by_itself(&lib, vec![changed.clone()]).await.0.len(), 30, "a day later, all of them");
+        age(&lib, -READ_AGAIN_MS);
+        assert_eq!(asked_by_itself(&lib, vec![changed]).await.0.len(), 30, "dates to come: the clock was set back");
+    }
+
+    #[tokio::test]
+    async fn a_list_not_read_whole_is_asked_for_again() {
+        let lib = Mutex::new(Library::in_memory().unwrap());
+        let lists = || vec![("a", one("a")), ("half", one("h")), ("empty", vec![]), ("half empty", vec![]), ("unsaid", one("u")), ("broken", one("b")), ("sorry", one("s")), ("after", one("z"))];
+        assert_eq!(asked_by_itself(&lib, vec![lists()]).await.0.len(), 7, "until the refusal");
+        assert_eq!(asked_by_itself(&lib, vec![lists()]).await.0, ["broken", "sorry"], "never brought in comes first");
+        // Empty and said to be: known, though its page never says it came whole.
+        let calm = || lists().into_iter().filter(|(id, _)| !["sorry", "broken"].contains(id)).collect::<Vec<_>>();
+        assert_eq!(asked_by_itself(&lib, vec![calm()]).await, (vec!["after".into(), "half".into(), "unsaid".into()], 6));
+    }
+
+    #[tokio::test]
+    async fn each_accounts_lists_are_known_and_a_list_in_both_counts_once() {
+        let lib = Mutex::new(Library::in_memory().unwrap());
+        let accounts = || vec![vec![("LM", one("l")), ("a", one("a"))], vec![("LM~1", one("m")), ("a", one("a")), ("b", one("b"))]];
+        assert_eq!(asked_by_itself(&lib, accounts()).await.0.len(), 4);
+        assert_eq!(asked_by_itself(&lib, accounts()).await, (vec!["LM".into(), "LM~1".into()], 4));
+    }
+
+    #[tokio::test]
+    async fn a_list_changed_from_here_is_not_read_for_it() {
+        let lib = Mutex::new(Library::in_memory().unwrap());
+        asked_by_itself(&lib, vec![vec![("a", one("a")), ("b", one("b"))]]).await;
+        count_changed_here(&lib.lock().unwrap(), Source::Youtube, "a", 1).unwrap();
+        count_changed_here(&lib.lock().unwrap(), Source::Youtube, "b", -1).unwrap();
+        count_changed_here(&lib.lock().unwrap(), Source::Youtube, "never read", 1).unwrap();
+        let now = || vec![("a", [one("a"), one("mine")].concat()), ("b", vec![])];
+        assert_eq!(asked_by_itself(&lib, vec![now()]).await, (vec![], 2));
+        // Someone else's song came with it.
+        let more = vec![("a", [one("a"), one("mine"), one("theirs")].concat()), ("b", vec![])];
+        assert_eq!(asked_by_itself(&lib, vec![more]).await.0, ["a"]);
+    }
+
+    #[tokio::test]
+    async fn a_list_read_since_by_an_older_version_is_read() {
+        let lib = Mutex::new(Library::in_memory().unwrap());
+        let lists = || vec![vec![("a", one("a")), ("b", one("b"))]];
+        asked_by_itself(&lib, lists()).await;
+        {
+            let lib = lib.lock().unwrap();
+            let mut read_at: BTreeMap<String, i64> = lib.setting_as(READ_AT).unwrap();
+            *read_at.get_mut("youtube:a").unwrap() -= 1;
+            lib.set_setting_as(READ_AT, &read_at).unwrap();
+        }
+        assert_eq!(asked_by_itself(&lib, lists()).await.0, ["a"]);
     }
 }

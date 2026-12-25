@@ -152,7 +152,8 @@ pub async fn remove_from_playlist(state: State<'_, AppState>, id: i64, track_id:
             None => {
                 // Playlist id carries no account: try each, the owner takes it.
                 let remote = playlist.source_id.split('~').next().unwrap_or(&playlist.source_id).to_string();
-                remove_from_owner(&accounts, &remote, &videos).await.map_err(|e| refusal(Some(err(e)), "Only playlists you own on YouTube Music can be changed."))
+                let gone = remove_from_owner(&accounts, &remote, &videos).await;
+                gone.map(|songs| count_changed(&st, &playlist.source_id, -(songs as i64))).map_err(|e| refusal(Some(err(e)), "Only playlists you own on YouTube Music can be changed."))
             }
         };
         if let Err(reason) = sent {
@@ -236,6 +237,11 @@ pub async fn add_to_youtube(state: State<'_, AppState>, id: i64, track_ids: Vec<
     Ok(report)
 }
 
+/// The account took it: an automatic sync needn't read the list for that. Not kept: it is read once more.
+fn count_changed(state: &AppState, source_id: &str, by: i64) {
+    let _ = service_sync::count_changed_here(&state.lib(), Source::Youtube, source_id, by);
+}
+
 /// Songs into a YouTube Music playlist (Liked Music: liked with its account): the videos taken (added, or there
 /// already), and why the others weren't.
 async fn send_to_youtube(st: &AppState, source_id: &str, accounts: Vec<YouTubeMusic>, ids: &[String]) -> (HashSet<String>, Option<String>) {
@@ -266,7 +272,10 @@ async fn send_to_youtube(st: &AppState, source_id: &str, accounts: Vec<YouTubeMu
                 }
             }
             match done {
-                Some(r) => (r.added.into_iter().chain(r.already).collect(), r.refused),
+                Some(r) => {
+                    count_changed(st, source_id, r.added.len() as i64);
+                    (r.added.into_iter().chain(r.already).collect(), r.refused)
+                }
                 None => (HashSet::new(), Some(refusal(last, "Only playlists you own on YouTube Music can take new songs."))),
             }
         }

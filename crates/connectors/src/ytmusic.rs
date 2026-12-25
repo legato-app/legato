@@ -716,7 +716,10 @@ impl YouTubeMusic {
                 _ => id.to_string(),
             };
             if !out.iter().any(|p: &PlaylistRef| p.id == id) {
-                out.push(PlaylistRef { id, name });
+                // "Someone • 12 tracks". Thousands cut to "1.2K": not a count.
+                let said = item.pointer("/subtitle/runs").and_then(Value::as_array).into_iter().flatten().filter_map(|run| run.get("text")?.as_str());
+                let songs = said.filter_map(song_count).next_back().and_then(|count| count.try_into().ok());
+                out.push(PlaylistRef { id, name, songs });
             }
         }
         out
@@ -728,19 +731,19 @@ impl YouTubeMusic {
     }
 }
 
-/// The videos out of a playlist whose id names no account: each account in turn until one removes them. None found
-/// them and none failed: they are gone already. Else the last failure.
-pub async fn remove_from_owner(accounts: &[YouTubeMusic], playlist_id: &str, video_ids: &[String]) -> Result<()> {
+/// The videos out of a playlist whose id names no account: each account in turn until one removes them. Returns how many
+/// rows went: none found and no failure, they are gone already. Else the last failure.
+pub async fn remove_from_owner(accounts: &[YouTubeMusic], playlist_id: &str, video_ids: &[String]) -> Result<usize> {
     let mut failure = None;
     for account in accounts {
         match account.remove_videos(playlist_id, video_ids).await {
             // Nothing seen: maybe not this account's playlist.
             Ok(0) => {}
-            Ok(_) => return Ok(()),
+            Ok(removed) => return Ok(removed),
             Err(e) => failure = Some(e),
         }
     }
-    failure.map_or(Ok(()), Err)
+    failure.map_or(Ok(0), Err)
 }
 
 #[async_trait]
@@ -777,7 +780,7 @@ impl Connector for YouTubeMusic {
                 return Ok(read);
             }
             for list in self.playlist_refs(&page) {
-                if !read.lists.contains(&list) {
+                if read.lists.iter().all(|known| known.id != list.id) {
                     read.lists.push(list);
                 }
             }
@@ -887,6 +890,14 @@ mod tests {
         let yt = YouTubeMusic::with_api(&s.url(), COOKIE).unwrap();
         let ids: Vec<String> = yt.list_playlists().await.unwrap().lists.into_iter().map(|p| p.id).collect();
         assert_eq!(ids, ["PLmine1", "RDCLAK5uy_y"]);
+    }
+
+    #[test]
+    fn a_playlists_card_says_how_many_songs_it_holds() {
+        let card = |id: &str, title: &str, subtitle: &[&str]| json!({ "musicTwoRowItemRenderer": { "title": { "runs": [{ "text": title }] }, "subtitle": { "runs": subtitle.iter().map(|text| json!({ "text": text })).collect::<Vec<_>>() }, "navigationEndpoint": { "browseEndpoint": { "browseId": format!("VL{id}") } } } });
+        let page = json!([card("PL1", "50 songs", &["3 songs", " • ", "1,204 tracks"]), card("PL2", "50 songs", &["Auto playlist"]), card("PL3", "Big", &["Me", " • ", "1.2K songs"]), card("PL4", "One", &["Me", " • ", "1 song"])]);
+        let counts: Vec<_> = YouTubeMusic::anonymous().playlist_refs(&page).into_iter().map(|list| list.songs).collect();
+        assert_eq!(counts, [Some(1204), None, None, Some(1)]);
     }
 
     #[tokio::test]
@@ -1183,10 +1194,10 @@ mod tests {
         r["musicResponsiveListItemRenderer"]["playlistItemData"]["playlistSetVideoId"] = json!("s1");
         owner.mock("POST", "/browse").match_query(Matcher::Any).with_body(json!({ "contents": [r] }).to_string()).create_async().await;
         let edit = owner.mock("POST", "/browse/edit_playlist").match_query(Matcher::Any).with_body(json!({ "status": "STATUS_SUCCEEDED" }).to_string()).create_async().await;
-        remove_from_owner(&[mine(&other), mine(&owner)], "PL1", &videos).await.unwrap();
+        assert_eq!(remove_from_owner(&[mine(&other), mine(&owner)], "PL1", &videos).await.unwrap(), 1);
         edit.assert_async().await;
         // In no account's list: gone already.
-        remove_from_owner(&[mine(&other)], "PL1", &videos).await.unwrap();
+        assert_eq!(remove_from_owner(&[mine(&other)], "PL1", &videos).await.unwrap(), 0);
         // The owner fails: said, whatever the others saw.
         edit.remove_async().await;
         owner.mock("POST", "/browse/edit_playlist").match_query(Matcher::Any).with_body(json!({ "status": "STATUS_FAILED" }).to_string()).create_async().await;

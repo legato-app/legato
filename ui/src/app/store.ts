@@ -391,7 +391,7 @@ export const useStore = create<State>((set, get) => {
     async sync({ auto = false } = {}) {
       let report: SyncReport | undefined
       await run(async () => {
-        report = await api.sync()
+        report = await api.sync(auto)
         set({ lastSync: { at: Date.now(), report, auto } })
       })
       if (report && !report.errors.length && !auto) get().notify(tr('Playlists imported: {n}', { n: report.playlists }))
