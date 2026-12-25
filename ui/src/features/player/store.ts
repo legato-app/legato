@@ -27,6 +27,7 @@ import { bindLiveFrame, onEndHeard, onLeadHeard } from './live'
 import { closeWatch, openWatch, sendWatch, watching } from './watch'
 import { ytPost, type YtUpdate } from './youtube'
 import { tr } from '../../shared/i18n/i18n'
+import { explain } from '../../shared/errors'
 import { offline } from '../../shared/online'
 import { note, report } from '../../shared/diag'
 import { linuxApp, phoneApp } from '../../shared/platform'
@@ -274,11 +275,16 @@ function notFoundSet() {
   return nfSet
 }
 // Looked up this session with nothing to play in the end (not found, the video belongs to another song's row, its own row is
-// gone): not asked again and again.
-const foundNothing = new Set<string>()
+// gone): not asked again and again. A lookup that failed (no network…) said nothing of the song: a minute only, its error kept.
+const foundNothing = new Map<string, { until: number; error?: unknown }>()
+const FAILED_MS = 60_000
 // By its name too: a song removed from the library gives its id to the next one added.
 const lookedUpAs = (t: LibraryTrack) => `${t.id} ${t.artist} ${t.title}`
-const findable = (t: LibraryTrack) => Date.now() >= findOff && toFind(t, notFoundSet()) && !foundNothing.has(lookedUpAs(t))
+function lookedUp(t: LibraryTrack) {
+  const vain = foundNothing.get(lookedUpAs(t))
+  return vain && Date.now() < vain.until ? vain : undefined
+}
+const findable = (t: LibraryTrack) => Date.now() >= findOff && toFind(t, notFoundSet()) && !lookedUp(t)
 /** Plays here, or will once its YouTube version is looked up (Against Liner 13). */
 export const canPlay = (t: LibraryTrack) => vias(t).length > 0 || findable(t)
 // The queue passes over it: nothing to play it with, or longer than Skip long songs (known lengths only).
@@ -614,7 +620,9 @@ function findNow(t: LibraryTrack): Promise<boolean | undefined> {
 }
 
 async function askYoutube(t: LibraryTrack): Promise<boolean | undefined> {
+  let error: unknown
   const found = await api.findNow(t.id).catch((e) => {
+    error = e
     if (/Too Many Requests/.test(String(e))) findOff = Date.now() + REFUSED_MS
     report('warn', 'playback', 'youtube: a song not found yet could not be looked up', String(e))
     return undefined
@@ -622,7 +630,7 @@ async function askYoutube(t: LibraryTrack): Promise<boolean | undefined> {
   await useStore.getState().refreshChanged().catch(() => undefined)
   // Rust says a video was found, not that this song's row got it (tracks.rs, `links_another_song`).
   const plays = isFull(fresh(t))
-  if (!plays && Date.now() >= findOff) foundNothing.add(lookedUpAs(t))
+  if (!plays && Date.now() >= findOff) foundNothing.set(lookedUpAs(t), { until: found === undefined ? Date.now() + FAILED_MS : Infinity, error })
   return found && plays
 }
 
@@ -699,6 +707,7 @@ function placeBack() {
 function passUnplayable(t: LibraryTrack, hold = false): void {
   const { notify } = useStore.getState()
   if (Date.now() < findOff && toFind(t, notFoundSet())) notify(`YouTube: ${tr('Too many requests for now: wait a few minutes, then try again.')}`, { kind: 'error' })
+  else if (lookedUp(t)?.error) notify(explain(lookedUp(t)?.error).text, { kind: 'error' })
   else notify(tr('“{title}” wasn’t found on YouTube: skipped', { title: t.title }), { kind: 'info' })
   // In a room, the next song is the host's: nothing is on its way any more.
   if (held) return usePlayer.setState({ awaitedId: -1 })
