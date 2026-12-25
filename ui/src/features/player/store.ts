@@ -263,11 +263,15 @@ export const bindFrame = (el: HTMLIFrameElement | null) => void (frame = el)
 /** Told each seek asked of the player (plugins' `seek` event). */
 export const seekListeners = new Set<(ms: number) => void>()
 const stopTail = (t: PlayerState['tail']) => t && { ...t, done: true }
-// Songs not found are left alone; lookups stop a while once YouTube refuses one (never around it).
+// Songs not found are left alone; lookups stop a while once YouTube refuses one (never around it), and a minute once several
+// in a row got no answer (`findError`): a queue on repeat would ask for ever.
 let nfOf: number[] | undefined
 let nfSet: ReadonlySet<number> = new Set()
 let findOff = 0
 const REFUSED_MS = 5 * 60_000
+let findError: unknown
+let unanswered = 0
+const UNANSWERED_MAX = 3
 /** The songs not found, as a set built once per list. */
 function notFoundSet() {
   const { notFound } = useStore.getState()
@@ -623,11 +627,13 @@ async function askYoutube(t: LibraryTrack): Promise<boolean | undefined> {
   let error: unknown
   const found = await api.findNow(t.id).catch((e) => {
     error = e
-    if (/Too Many Requests/.test(String(e))) findOff = Date.now() + REFUSED_MS
+    const refused = /Too Many Requests/.test(String(e))
+    if (refused || ++unanswered >= UNANSWERED_MAX) [findOff, findError, unanswered] = [Date.now() + (refused ? REFUSED_MS : FAILED_MS), refused ? undefined : e, 0]
     report('warn', 'playback', 'youtube: a song not found yet could not be looked up', String(e))
     return undefined
   })
   await useStore.getState().refreshChanged().catch(() => undefined)
+  if (found !== undefined) unanswered = 0
   // Rust says a video was found, not that this song's row got it (tracks.rs, `links_another_song`).
   const plays = isFull(fresh(t))
   if (!plays && Date.now() >= findOff) foundNothing.set(lookedUpAs(t), { until: found === undefined ? Date.now() + FAILED_MS : Infinity, error })
@@ -706,8 +712,10 @@ function placeBack() {
 /** The queue's song `t` can't play from anywhere: said, then the queue moves on. Restored paused (`hold`): the next one waits, paused. */
 function passUnplayable(t: LibraryTrack, hold = false): void {
   const { notify } = useStore.getState()
-  if (Date.now() < findOff && toFind(t, notFoundSet())) notify(`YouTube: ${tr('Too many requests for now: wait a few minutes, then try again.')}`, { kind: 'error' })
-  else if (lookedUp(t)?.error) notify(explain(lookedUp(t)?.error).text, { kind: 'error' })
+  const off = Date.now() < findOff && toFind(t, notFoundSet())
+  const error = lookedUp(t)?.error ?? (off ? findError : undefined)
+  if (error) notify(explain(error).text, { kind: 'error' })
+  else if (off) notify(`YouTube: ${tr('Too many requests for now: wait a few minutes, then try again.')}`, { kind: 'error' })
   else notify(tr('“{title}” wasn’t found on YouTube: skipped', { title: t.title }), { kind: 'info' })
   // In a room, the next song is the host's: nothing is on its way any more.
   if (held) return usePlayer.setState({ awaitedId: -1 })
