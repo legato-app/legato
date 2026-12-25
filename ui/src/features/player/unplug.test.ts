@@ -44,28 +44,30 @@ it('the phone is asked for its sound as a song of our engine plays, and given it
   const { useCasting } = await import('./casting')
   usePlayer.setState({ now: undefined, playing: false, awaitedId: -1, callId: -1 })
   const stop = startMedia()
-  /** The last word sent of it. */
-  const sound = () => phone.postMessage.mock.calls.flatMap(([text]) => (JSON.parse(text) as { sound?: string }).sound ?? []).at(-1)
+  /** The words sent of it since the last look. */
+  const sounds = async () => (await Promise.resolve(), phone.postMessage.mock.calls.splice(0).flatMap(([text]) => (JSON.parse(text) as { sound?: string }).sound ?? []))
+  const sound = async () => (await sounds()).at(-1)
   const local = { title: 'File', artist: 'Artist', trackId: 1, via: 'local' as const, path: '/music/1.flac' }
   usePlayer.setState((s) => ({ now: local, playing: true, playId: s.playId + 1 }))
-  expect(sound()).toBe('play')
+  expect(await sound()).toBe('play')
 
   phone.onmessage!({ data: 'sound:away' })
   await vi.waitFor(() => expect(usePlayer.getState().playing).toBe(false))
-  expect(sound()).toBe('keep')
+  // Never given back meanwhile: Android would not say when the call ends.
+  expect(new Set(await sounds())).toEqual(new Set(['keep']))
   phone.onmessage!({ data: 'pause' })
-  expect(sound()).toBe('')
+  expect(await sound()).toBe('')
 
   // A video comes next: ours is given back before its player asks.
   usePlayer.setState({ playing: true })
-  expect(sound()).toBe('play')
+  expect(await sound()).toBe('play')
   usePlayer.setState((s) => ({ now: { title: 'Song', artist: 'Artist', trackId: 2, via: 'youtube', youtubeId: 'video1' }, playId: s.playId + 1 }))
-  expect(sound()).toBe('')
+  expect(await sound()).toBe('')
 
   // On a speaker, the phone itself is silent.
   useCasting.setState({ device: { id: 'speaker' } as never })
   usePlayer.setState((s) => ({ now: local, playId: s.playId + 1 }))
-  expect(sound()).toBe('')
+  expect(await sound()).toBe('')
   useCasting.setState({ device: null })
   stop()
   vi.unstubAllGlobals()

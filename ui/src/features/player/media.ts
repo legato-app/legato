@@ -217,6 +217,18 @@ export function startMedia(): () => void {
       })
     }
   }
+  // A phone hears where a change ends, not its steps: a call's pause goes through "nothing to come", and Android's sound,
+  // given back there, would never say that the call is over.
+  let told = true
+  const pushSoon = () => {
+    if (!phone) return push()
+    if (!told) return
+    told = false
+    queueMicrotask(() => {
+      told = true
+      push()
+    })
+  }
   let longWait: ReturnType<typeof setTimeout> | undefined
   const followWait = () => {
     if (!waitsFor()) {
@@ -230,11 +242,11 @@ export function startMedia(): () => void {
   const unsub = usePlayer.subscribe((s, prev) => {
     followWait()
     if (s.list !== prev.list || s.order !== prev.order || s.index !== prev.index) sendQueue()
-    if (s.now !== prev.now || s.playing !== prev.playing || s.positionMs !== prev.positionMs || s.durationMs !== prev.durationMs || s.bufferingId !== prev.bufferingId || s.awaitedId !== prev.awaitedId || s.callId !== prev.callId) push()
+    if (s.now !== prev.now || s.playing !== prev.playing || s.positionMs !== prev.positionMs || s.durationMs !== prev.durationMs || s.bufferingId !== prev.bufferingId || s.awaitedId !== prev.awaitedId || s.callId !== prev.callId) pushSoon()
   })
-  const offBlind = useSample.subscribe(push)
-  const offRoom = useRoom.subscribe(push)
-  const offCast = useCasting.subscribe(push)
+  const offBlind = useSample.subscribe(pushSoon)
+  const offRoom = useRoom.subscribe(pushSoon)
+  const offCast = useCasting.subscribe(pushSoon)
   const run = (action: ReturnType<typeof keyAction>) => {
     const p = usePlayer.getState()
     if (action === 'like') {
