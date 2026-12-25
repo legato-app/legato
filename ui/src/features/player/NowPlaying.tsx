@@ -390,7 +390,7 @@ export function NowPlaying() {
     title: (
       // The heart and Add to a playlist beside the song they are about, as on the phone (the owner, 2026-12-25).
       <div className="flex min-w-0 shrink-0 items-center gap-1">
-        <FitTitle title={now.title} floor={24} room={titleRoom} className="-ms-[0.04em] me-2 min-w-0 flex-1 pb-0.5 text-[clamp(2.5rem,5.5vw,5.5rem)] leading-[1.05] font-black tracking-[-0.02em]" />
+        <FitTitle title={now.title} floor={24} room={titleRoom} className="-ms-[0.04em] me-2 min-w-0 pb-0.5 text-[clamp(2.5rem,5.5vw,5.5rem)] leading-[1.05] font-black tracking-[-0.02em]" />
         {heart}
         {track && !isRemote(track) && <AddToPlaylist size="md" trackIds={[track.id]} label={tr('Add {title} to a playlist', { title: track.title })} />}
       </div>
