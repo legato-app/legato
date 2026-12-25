@@ -7,11 +7,12 @@ import { createPortal } from 'react-dom'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
 import { api, type Lyrics } from '../../shared/api'
-import { openMenu, openMenuAt, type MenuEntry } from '../../shared/ui/ContextMenu'
+import { onMenu, openMenu, openMenuAt, type MenuEntry } from '../../shared/ui/ContextMenu'
 import { Button } from '../../shared/ui/Button'
 import { RoundButton } from '../../shared/ui/controls'
 import { Dialog } from '../../shared/ui/Dialog'
 import { FIELD } from '../../shared/ui/Field'
+import { playerMenu } from '../menusLater'
 import { songKey } from './effects'
 import { glideFrom, GLIDE, LEAD_MS } from './karaokeLines'
 import { applyFix, fixesWith, fixFromTaps, fixLabel, lineAt, lyricsAsk, NO_FIX, peekLine, toLrc, withBreaks, type LyricsFix } from './lyricsAt'
@@ -336,8 +337,8 @@ export function LyricsPanel({ onHide, className = CARD, heading }: { onHide: () 
   }
 
   const l = mine?.lyrics
-  // One More beside the panel's name, as Up next has.
-  const more: MenuEntry[] = [
+  // One More beside the panel's name, as Up next has; on a right-click too, before the player's own menu.
+  const tools: MenuEntry[] = [
     fileId !== null && l && { label: tr('Edit lyrics'), icon: <PencilSimple size={16} />, onSelect: () => setEditing({ id: fileId, song, text: shown(l) }) },
     fileId !== null && l && !l.lines.length && !!l.plain && { label: tr('Time them by tapping along'), checked: !!timing, onSelect: () => setTiming(timing ? null : { id: fileId, song }) },
     !!l?.lines.length && song && {
@@ -348,10 +349,13 @@ export function LyricsPanel({ onHide, className = CARD, heading }: { onHide: () 
         setTuning(!tuning)
       },
     },
+  ]
+  const more: MenuEntry[] = [
+    ...tools,
     offered('karaoke') && { label: tr('Karaoke'), icon: <MicrophoneStage size={16} />, onSelect: toggleKaraoke },
   ]
   return (
-    <aside data-waits="" aria-label={tr('Lyrics')} className={`flex min-h-0 flex-col gap-2 ${className}`}>
+    <aside data-waits="" aria-label={tr('Lyrics')} onContextMenu={onMenu(async () => [...tools, '-', ...(await playerMenu())])} className={`flex min-h-0 flex-col gap-2 ${className}`}>
       <div className="flex items-center gap-1 px-1">
         <span className="flex min-w-0 flex-1 items-center text-[0.8125rem] font-semibold">{heading ?? tr('Lyrics')}</span>
         {more.some(Boolean) && (
