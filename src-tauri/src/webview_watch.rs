@@ -62,6 +62,8 @@ async fn give_up(app: AppHandle) {
     let _ = crate::ytwatch::close(&app);
     // What the page would say of a stop: the tray, the media panel and the phone remote show no song any more.
     let _ = crate::media_update(app.clone(), app.state(), None, None, None, false, 1).await;
+    // A plugin hears of a stop from the page alone: its song would stay on Discord.
+    state.discord.send(crate::discord::Update::Off);
     if BOX_OPEN.swap(true, Ordering::Relaxed) {
         return;
     }
