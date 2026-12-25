@@ -8,6 +8,11 @@ export interface Explained {
   detail?: string
 }
 
+const NO_OUTPUT = /(no|any) output device/i
+const OUTPUT_HELD = /error opening the stream|could not start playing the stream|failed to get the config for the given device|could not list supported configs|sound output doesn't answer/i
+/** About the sound output, so over once one plays. */
+export const outputFailed = (error: string) => NO_OUTPUT.test(error) || OUTPUT_HELD.test(error)
+
 // Network failures as Rust (reqwest, Windows sockets) and the webview word them. "Too Many Requests" is HTTP's own
 // casing: the explanation below says it in lowercase, so explaining twice changes nothing.
 const KINDS: [RegExp, string][] = [
@@ -187,9 +192,9 @@ const KINDS: [RegExp, string][] = [
   [/^The sync folder (is gone|can't be read)|^This folder can't be found/, msg('This folder can’t be found: check that it is still there and that the app that syncs it is running')],
   [/^Open at startup /, msg('Open at startup isn’t available in this version of Legato')],
   [/^Updates (only run|install) /, msg('Updates only work in the installed app')],
-  [/(no|any) output device/i, msg('No sound output: turn on a speaker or headphones, then play again')],
+  [NO_OUTPUT, msg('No sound output: turn on a speaker or headphones, then play again')],
   // rodio's words, the system's own after them ("Permission denied" there is no file's).
-  [/error opening the stream|could not start playing the stream|failed to get the config for the given device|could not list supported configs|sound output doesn't answer/i, msg('This sound output can’t be opened: another app may be keeping it for itself. Close that app, or pick another output')],
+  [OUTPUT_HELD, msg('This sound output can’t be opened: another app may be keeping it for itself. Close that app, or pick another output')],
   [/^That output device isn't there/, msg('That output device isn’t there any more: pick another one')],
   [/^an (import|export) is already running/, msg('Already under way: let it finish first')],
   [/^Last\.fm was already asked today/, msg('Already asked today: new suggestions tomorrow')],

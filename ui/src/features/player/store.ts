@@ -27,7 +27,7 @@ import { bindLiveFrame, onEndHeard, onLeadHeard } from './live'
 import { closeWatch, openWatch, sendWatch, watching } from './watch'
 import { ytPost, type YtUpdate } from './youtube'
 import { tr } from '../../shared/i18n/i18n'
-import { explain } from '../../shared/errors'
+import { explain, outputFailed } from '../../shared/errors'
 import { offline } from '../../shared/online'
 import { note, report } from '../../shared/diag'
 import { linuxApp, phoneApp } from '../../shared/platform'
@@ -1642,6 +1642,9 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       ...(moved && { index: i, playId: get().playId + 1, fadeIn: albumGoesOnAt(get(), i) ? 0 : get().fade.in, fadeFrom: skip && s.positionMs > 600 ? s.positionMs : 0, now: { title: list[i].title, artist: list[i].artist, trackId: list[i].id, via: viaOfPath(s.path!), path: s.path! } }),
       ...(s.path && !now?.trackId && s.path !== now?.path && { now: { title: fileTitle(s.path), artist: tr('Local file'), path: s.path, via: 'local' }, playId: get().playId + 1 }),
     })
+    // An output plays again: the word about it goes. A bigger step is a seek, which needs no sound.
+    const step = s.positionMs - was.positionMs
+    if (!s.error && step > 0 && step < 1500 && outputFailed(useStore.getState().error ?? '')) useStore.setState({ error: undefined })
     if (s.path) get().applyVolume()
     // Past the music's end, silence left: over, as for a video (once per song).
     if (s.durationMs && songMs && songMs < s.durationMs && !s.paused && s.positionMs >= songMs && get().now?.path === s.path) songOver()

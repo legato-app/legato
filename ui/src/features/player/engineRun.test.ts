@@ -241,6 +241,25 @@ it('the engine pauses by itself, its output stopped: shown paused, Play goes on 
   expect(engine.plays).toHaveLength(1)
 })
 
+it('the word about a sound output goes once one plays again, any other stays', async () => {
+  const error = () => useStore.getState().error
+  const at = (positionMs: number) => ((engine.position = positionMs), report())
+  await playing([1, 2])
+  at(40_000)
+  useStore.setState({ error: "The sound output doesn't answer" })
+  report()
+  expect(error()).toBeDefined()
+  // Sent further on, still without a sound.
+  at(90_000)
+  expect(error()).toBeDefined()
+  at(90_250)
+  expect(error()).toBeUndefined()
+  useStore.setState({ error: 'Your music server cut the connection' })
+  at(90_500)
+  expect(error()).toBeDefined()
+  useStore.setState({ error: undefined })
+})
+
 describe('a file that can’t be played', () => {
   const why = 'The format of the data has not been recognized.'
   const said = () => vi.mocked(useStore.getState().notify).mock.calls
