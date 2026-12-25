@@ -26,6 +26,15 @@ it('leaves alone a cover the text already reads on, and a speck', () => {
 it('draws chips, lines and empty bars from the text\'s ink, never the theme\'s greys', () => {
   const inkShare = /^color-mix\(in srgb, var\(--ink\) (\d+)%, transparent\)$/
   for (const colours of [ON_BACKDROP, ON_TINT]) expect(colours['--raised']).toMatch(inkShare)
+  // A bar's empty part on covers from light to dark: apart from the cover, and from the filled part too.
+  for (const [id, covers] of [['modern', ['#FFFFFF', '#FFDB7A', '#7698A6']], ['modern-dark', ['#000000', '#141033', '#6E5310', '#4B4B4B']]] as const) {
+    const { ink } = PRESETS.find((theme) => theme.id === id)!
+    for (const cover of covers)
+      for (const colours of [ON_BACKDROP, ON_TINT]) {
+        const empty = mix(cover, ink, Number(inkShare.exec(colours['--track'])?.[1]) / 100)
+        expect(Math.min(contrast(empty, cover), contrast(empty, ink)), `${id} on ${cover}`).toBeGreaterThan(2.1)
+      }
+  }
   // Never fainter than the theme draws them on its other pages: High contrast's are far over the usual share.
   for (const theme of PRESETS) {
     const lines = seenLines(theme)

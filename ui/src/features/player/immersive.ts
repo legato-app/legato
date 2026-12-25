@@ -57,12 +57,14 @@ export function useBackdrop(src: string | undefined, blur: number): string | und
 /** Now Playing's chips, lines and the empty part of its bars are the text's own ink, see-through: the theme's greys are lost
  *  on a cover, blurred or as a tint (the owner, 2026-12-25: "trop de trucs qu'on voit pas"). In percent of ink. */
 const CHIP = 14
+/** The bars' empty part: as far from the filled one as from the cover, whichever cover. Less is lost, more looks filled. */
+const EMPTY = 42
 const see = (percent: number) => `color-mix(in srgb, var(--ink) ${percent}%, transparent)`
 
 /** Over the backdrop the quieter inks don't read either: every text takes the full one, its size and weight tell it apart. */
-export const ON_BACKDROP: Record<string, string> = { '--raised': see(CHIP), '--ink-2': 'var(--ink)', '--ink-3': 'var(--ink)' }
+export const ON_BACKDROP: Record<string, string> = { '--raised': see(CHIP), '--track': see(EMPTY), '--ink-2': 'var(--ink)', '--ink-3': 'var(--ink)' }
 /** On the flat tint, or none: the quietest ink alone, for a chip is lighter than the theme's own. */
-export const ON_TINT: Record<string, string> = { '--raised': see(10), '--ink-3': 'var(--ink-2)' }
+export const ON_TINT: Record<string, string> = { '--raised': see(10), '--track': see(EMPTY), '--ink-3': 'var(--ink-2)' }
 
 /** The lines, over either: as strong as the theme draws its own when that is more (High contrast). */
 export function seenLines({ ink, bg, line, lineSoft }: Pick<Palette, 'ink' | 'bg' | 'line' | 'lineSoft'>): Record<string, string> {

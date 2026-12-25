@@ -1350,8 +1350,8 @@ function readable(c: string, toward: string, on: string[], min: number): string 
 }
 
 /** The empty part of every bar (song, volume, sliders, progress): the theme's own line, else the first grey from the
- *  background to the text, that is 3:1 on every surface, the filled part (ink) 3:1 on it. Worked out, not a 14th color: users' themes have it as they are. A
- *  theme too pale for both: the most balanced one. */
+ *  background to the text, that is 3:1 on every surface, the filled part (ink) 3:1 on it. Worked out, not a 14th color:
+ *  users' themes have it as they are. A theme too pale for both: the most balanced one. */
 export function trackOf({ bg, panel, raised, recess, line, ink }: Pick<Palette, 'bg' | 'panel' | 'raised' | 'recess' | 'line' | 'ink'>): string {
   const greys = [line, ...Array.from({ length: 19 }, (_, i) => mix(bg, ink, (i + 1) * 0.05))]
   const least = (grey: string) => Math.min(...[bg, panel, raised, recess, ink].map((c) => contrast(grey, c)))
