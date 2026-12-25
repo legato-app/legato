@@ -21,3 +21,14 @@ export function scrollKey(v: View): string {
 export function pushView(back: View[], current: View, next: View): View[] {
   return sameView(current, next) || (current.name === 'settings' && next.name === 'settings') ? back : [...back, current].slice(-MAX_BACK)
 }
+
+/** The history without its last Search page (behind `current` or ahead of it): the one a link opened, empty once its list is
+ *  in. Nor does Back then land twice in a row on one page. */
+export function withoutLastSearch(back: View[], current: View, fwd: View[]): { back: View[]; fwd: View[] } {
+  const isSearch = (view: View) => view.name === 'search'
+  const ahead = fwd.findLastIndex(isSearch)
+  if (ahead >= 0) return { back, fwd: fwd.toSpliced(ahead, 1) }
+  const behind = back.findLastIndex(isSearch)
+  const pages = back.filter((_, at) => at !== behind)
+  return { back: pages.filter((view, at) => !sameView(view, pages[at + 1] ?? current)), fwd }
+}

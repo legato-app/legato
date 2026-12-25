@@ -20,8 +20,8 @@ function Group({ group, keep, onKeep, onMerge, busy }: { group: LibraryTrack[]; 
   return (
     <li className="flex flex-col gap-1 rounded-xl border border-line p-2">
       {group.map((t) => (
-        <label key={t.id} className={`flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 ${t.id === keep ? 'bg-accent-soft' : 'hover:bg-raised'}`}>
-          <input type="radio" name={`keep-${group[0].id}`} checked={t.id === keep} onChange={() => onKeep(t.id)} className="accent-(--accent)" />
+        <label key={t.id} className={`flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 ${t.id === keep ? 'bg-raised' : 'hover:bg-raised'}`}>
+          <input type="radio" name={`keep-${group[0].id}`} checked={t.id === keep} onChange={() => onKeep(t.id)} className="accent-ink" />
           <Cover title={t.album ?? t.title} art={trackArt(t)} size={34} />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-[0.8125rem] font-semibold">{t.title}</span>

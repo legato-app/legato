@@ -1,5 +1,5 @@
 import { Play } from '@phosphor-icons/react'
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useSettings } from '../../app/settings'
 import { FADE_CURVES, type FadeCurve, type FadeSettings } from '../../shared/theme/theme'
 import { Button } from '../../shared/ui/Button'
@@ -10,30 +10,23 @@ import { msg, tr, trn } from '../../shared/i18n/i18n'
 import { labelOf } from './catalog'
 import { Row } from './SettingsRows'
 
-// Graph geometry (viewBox units). One time line, 0 = end of the song; the next one starts as the fade out does (X).
-const W = 640
-const H = 230
-const TOP = 26
-const BASE = H - 34
+// Graph geometry (viewBox units: pixels at a text size of 100 %, so the labels read the same at every width). One time
+// line, 0 = end of the song; the next one starts as the fade out does (X).
+const H = 240
+const TOP = 40
+const BASE = H - 30
 const L0 = 44
 const MAX = 12
-const k = (W - 16 - L0) / (2 * MAX)
-const x = (t: number) => L0 + (t + MAX) * k
 const y = (g: number) => BASE - g * (BASE - TOP)
+/** Units a second takes in a graph `width` wide. */
+const secondWidth = (width: number) => (width - 16 - L0) / (2 * MAX)
 const snap = (s: number) => Math.min(MAX, Math.max(0, Math.round(s * 2) / 2))
 const pct = (g: number) => `${Math.round(g * 100)} %`
 // Loudness as audio tools show it.
 const db = (g: number) => (g >= 0.999 ? '0 dB' : g <= 0.001 ? '−∞ dB' : `${Math.round(20 * Math.log10(g))} dB`.replace('-', '−'))
 
-/** Where a pointer is in viewBox units. */
-function svgX(svg: SVGSVGElement, clientX: number) {
-  const r = svg.getBoundingClientRect()
-  return ((clientX - r.left) / r.width) * W
-}
-
-/** Both curves under viewBox x: seconds from the song's end, volume of each song (out = ending, in = next). */
-function probe(vx: number, f: Fade): { t: number; out: number; in: number } | null {
-  const t = (vx - L0) / k - MAX
+/** Both curves `t` seconds from the song's end: the volume of each song (out = ending, in = next). */
+function probe(t: number, f: Fade): { t: number; out: number; in: number } | null {
   if (t < -MAX || t > MAX) return null
   const from = t + f.out
   return { t, out: t >= 0 ? 0 : f.out > 0 ? shape(f.outCurve, -t / f.out) : 1, in: from < 0 ? 0 : f.in > 0 ? shape(f.inCurve, from / f.in) : 1 }
@@ -45,17 +38,32 @@ export function FadeGraph({ fade, onChange, playhead }: { fade: Fade; onChange: 
   const [drag, setDrag] = useState<'out' | 'in' | null>(null)
   const [hover, setHover] = useState<ReturnType<typeof probe>>(null)
 
+  const [width, setWidth] = useState(640)
+  useLayoutEffect(() => {
+    const graph = svg.current!
+    const read = () => setWidth(graph.clientWidth / (parseFloat(getComputedStyle(document.documentElement).fontSize) / 16) || 640)
+    read()
+    const watch = new ResizeObserver(read)
+    watch.observe(graph)
+    return () => watch.disconnect()
+  }, [])
+  const k = secondWidth(width)
+  const x = (t: number) => L0 + (t + MAX) * k
+  // Seconds between two labels: what leaves each its place.
+  const step = [2, 4, 6].find((seconds) => seconds * k >= 30) ?? MAX
+  const narrow = width < 480
+
   // Full volume until the fade starts, then down to the song's end; next song up from that start, then full.
   const start = x(-fade.out)
   const outLine = `M${x(-MAX)},${y(1)}` + (fade.out > 0 ? curvePath(fade.outCurve, start, x(0), y(0), y(1), 32, true).replace('M', 'L') : `L${x(0)},${y(1)}L${x(0)},${y(0)}`)
   const inLine = (fade.in > 0 ? curvePath(fade.inCurve, start, x(fade.in - fade.out), y(0), y(1)) : `M${start},${y(0)}L${start},${y(1)}`) + `L${x(MAX)},${y(1)}`
 
   const move = (e: ReactPointerEvent<SVGSVGElement>) => {
-    const vx = svgX(e.currentTarget, e.clientX)
-    const t = (vx - L0) / k - MAX
+    const r = e.currentTarget.getBoundingClientRect()
+    const t = (((e.clientX - r.left) / r.width) * width - L0) / k - MAX
     if (drag === 'out') return onChange({ out: snap(-t) })
     if (drag === 'in') return onChange({ in: snap(t + fade.out) })
-    setHover(probe(vx, fade))
+    setHover(probe(t, fade))
   }
   const keys = (side: 'out' | 'in') => (e: KeyboardEvent<SVGGElement>) => {
     const d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 0.5 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -0.5 : 0
@@ -85,7 +93,8 @@ export function FadeGraph({ fade, onChange, playhead }: { fade: Fade; onChange: 
       }}
       className="cursor-ew-resize outline-none [&:focus-visible>circle:last-child]:stroke-ink"
     >
-      <text x={hx} y={y(1) - 12} textAnchor="middle" className="fill-ink font-mono text-[0.6875rem] font-semibold">
+      {/* Side by side, never on each other: the fade in's dot is at the fade out's or after it. Inside the card at its end. */}
+      <text x={hx} y={y(1) - 12} textAnchor={side === 'out' || hx > width - 40 ? 'end' : 'start'} fontSize={12} className="fill-ink font-mono font-semibold">
         {value} s
       </text>
       <circle cx={hx} cy={y(1)} r={14} fill="transparent" />
@@ -96,8 +105,10 @@ export function FadeGraph({ fade, onChange, playhead }: { fade: Fade; onChange: 
   return (
     <svg
       ref={svg}
-      viewBox={`0 0 ${W} ${H}`}
-      className="w-full touch-none select-none"
+      viewBox={`0 0 ${width} ${H}`}
+      // Time goes left to right in every language: a right-to-left page would turn the labels' anchors around.
+      style={{ direction: 'ltr' }}
+      className="mt-3 w-full touch-none overflow-visible select-none"
       onPointerMove={move}
       onPointerUp={() => setDrag(null)}
       onPointerLeave={() => !drag && setHover(null)}
@@ -107,23 +118,28 @@ export function FadeGraph({ fade, onChange, playhead }: { fade: Fade; onChange: 
       {/* Grid: volume lines, second ticks. */}
       {[0, 0.5, 1].map((g) => (
         <g key={g}>
-          <line x1={L0} x2={W - 16} y1={y(g)} y2={y(g)} className="stroke-line-soft" strokeDasharray={g === 0 ? undefined : '3 4'} />
-          <text x={L0 - 8} y={y(g) + 3.5} textAnchor="end" className="fill-ink-3 font-mono text-[0.625rem]">
+          <line x1={L0} x2={width - 16} y1={y(g)} y2={y(g)} className="stroke-line-soft" strokeDasharray={g === 0 ? undefined : '3 4'} />
+          <text x={L0 - 5} y={y(g) + 3.5} textAnchor="end" fontSize={12} className="fill-ink-3 font-mono">
             {g === 0 ? '0' : pct(g)}
           </text>
         </g>
       ))}
-      {Array.from({ length: MAX + 1 }, (_, i) => i * 2 - MAX).map((s) => (
-        <text key={s} x={x(s)} y={BASE + 16} textAnchor="middle" className="fill-ink-3 font-mono text-[0.625rem]">
+      {Array.from({ length: (2 * MAX) / step + 1 }, (_, i) => i * step - MAX).map((s) => (
+        <text key={s} x={x(s)} y={BASE + 16} textAnchor="middle" fontSize={12} className="fill-ink-3 font-mono">
           {s < 0 ? `−${-s}` : s ? `+${s}` : '0'}
         </text>
       ))}
-      <text x={L0} y={12} className="fill-ink-3 text-[0.625rem]">
-        {tr('Song ends')}
-      </text>
-      <text x={W - 16} y={12} textAnchor="end" className="fill-ink-3 text-[0.625rem]">
-        {tr('Next song')}
-      </text>
+      {/* Text twice as large on a phone: no room for both, the cards under the graph name the two colours. */}
+      {width >= 240 && (
+        <>
+          <text x={L0} y={12} fontSize={12} className="fill-ink-3">
+            {tr('Song ends')}
+          </text>
+          <text x={width - 16} y={12} textAnchor="end" fontSize={12} className="fill-ink-3">
+            {tr('Next song')}
+          </text>
+        </>
+      )}
       {/* End of the song. */}
       <line x1={x(0)} x2={x(0)} y1={TOP} y2={BASE} className="stroke-ink-3" strokeDasharray="2 3" />
 
@@ -138,8 +154,8 @@ export function FadeGraph({ fade, onChange, playhead }: { fade: Fade; onChange: 
           <line x1={x(hover.t)} x2={x(hover.t)} y1={TOP} y2={BASE} className="stroke-ink-3" strokeDasharray="2 3" />
           <circle cx={x(hover.t)} cy={y(hover.out)} r={4} className="fill-accent" />
           <circle cx={x(hover.t)} cy={y(hover.in)} r={4} className="fill-ink" />
-          <text x={x(hover.t) + (hover.t < 0 ? 8 : -8)} y={TOP + 10} textAnchor={hover.t < 0 ? 'start' : 'end'} className="fill-ink font-mono text-[0.625rem]">
-            {`${hover.t < 0 ? '−' : '+'}${Math.abs(hover.t).toFixed(1)} s · ${pct(hover.out)} (${db(hover.out)}) · ${pct(hover.in)} (${db(hover.in)})`}
+          <text x={narrow ? width / 2 : x(hover.t) + (hover.t < 0 ? 8 : -8)} y={TOP + 14} textAnchor={narrow ? 'middle' : hover.t < 0 ? 'start' : 'end'} fontSize={12} strokeWidth={4} className="fill-ink stroke-raised font-mono [paint-order:stroke]">
+            {[`${hover.t < 0 ? '−' : '+'}${Math.abs(hover.t).toFixed(1)} s`, ...[hover.out, hover.in].map((gain) => (narrow ? pct(gain) : `${pct(gain)} (${db(gain)})`))].join(' · ')}
           </text>
         </g>
       )}
@@ -183,7 +199,7 @@ function Side({ side, fade, set }: { side: 'out' | 'in'; fade: FadeSettings; set
         className="bar w-full"
         style={barFill((secs / MAX) * 100)}
       />
-      <div role="radiogroup" aria-label={side === 'out' ? tr('Fade out shape') : tr('Fade in shape')} className="grid grid-cols-5 gap-1">
+      <div role="radiogroup" aria-label={side === 'out' ? tr('Fade out shape') : tr('Fade in shape')} className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-1">
         {FADE_CURVES.map((c) => (
           <button
             key={c}
@@ -191,10 +207,10 @@ function Side({ side, fade, set }: { side: 'out' | 'in'; fade: FadeSettings; set
             aria-checked={c === curve}
             title={`${tr(curveLabels[c])} · ${tr(curveHints[c])}`}
             onClick={() => set(side === 'out' ? { outCurve: c } : { inCurve: c })}
-            className={`flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-[0.625rem] font-medium transition ${c === curve ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-bg hover:text-ink'}`}
+            className={`flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-[0.6875rem] font-medium transition ${c === curve ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-bg hover:text-ink'}`}
           >
             <CurveIcon curve={c} falling={side === 'out'} />
-            <span className="leading-tight">{tr(curveLabels[c])}</span>
+            <span className="max-w-full text-center leading-tight hyphens-auto wrap-anywhere">{tr(curveLabels[c])}</span>
           </button>
         ))}
       </div>
@@ -256,7 +272,7 @@ export function FadeEditor() {
         <FadeGraph fade={fade} onChange={set} playhead={head} />
         <p className="pb-1 text-xs text-ink-3">{tr('Drag the dots to change the lengths. Hover a curve to read the volume.')}</p>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 phone:grid-cols-1">
         <Side side="out" fade={f} set={set} />
         <Side side="in" fade={f} set={set} />
       </div>

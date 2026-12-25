@@ -321,6 +321,8 @@ const es: Record<string, string> = {
   'Import this playlist or album?': '¿Importar esta playlist o este álbum?',
   'Add this song to your library?': '¿Añadir esta canción a tu biblioteca?',
   'There is no link here that Legato can open': 'Aquí no hay ningún enlace que Legato pueda abrir',
+  'This link brought nothing': 'Este enlace no ha traído nada',
+  'Check that it’s complete and that its page is public, then try again. Or search for the song by its title and artist.': 'Comprueba que esté completo y que su página sea pública, y vuelve a intentarlo. O busca la canción por su título y su artista.',
   'Link copied': 'Enlace copiado',
   'Copy title and artist': 'Copiar título y artista',
   'Title and artist copied': 'Título y artista copiados',

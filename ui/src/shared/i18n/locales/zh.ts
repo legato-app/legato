@@ -321,6 +321,8 @@ const zh: Record<string, string> = {
   'Import this playlist or album?': '要导入此歌单或专辑吗？',
   'Add this song to your library?': '要将这首歌添加到你的音乐库吗？',
   'There is no link here that Legato can open': '这里没有 Legato 能打开的链接',
+  'This link brought nothing': '此链接没有带来任何内容',
+  'Check that it’s complete and that its page is public, then try again. Or search for the song by its title and artist.': '请检查链接是否完整、其页面是否公开，然后重试。或按歌名和艺人搜索这首歌。',
   'Link copied': '已复制链接',
   'Copy title and artist': '复制标题和艺人',
   'Title and artist copied': '已复制标题和艺人',

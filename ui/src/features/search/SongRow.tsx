@@ -111,7 +111,7 @@ export function SongRow({ found, onPlay, onPick, sub, extra, onAdded }: { found:
           <span className="truncate" title={song.title}>
             {song.title}
           </span>
-          {hit?.musicness === 'notMusic' && <span className="shrink-0 rounded-[3px] border border-line px-1.5 text-[0.625rem] text-ink-3">{tr('NOT MUSIC?')}</span>}
+          {hit?.musicness === 'notMusic' && <span className="shrink-0 rounded-[3px] border border-line px-1.5 text-[0.6875rem] text-ink-3">{tr('NOT MUSIC?')}</span>}
         </p>
         <p className="truncate text-[0.8125rem] text-ink-2">{sub ?? [artistName(song.artist), song.album].filter(Boolean).join(' · ')}</p>
       </div>

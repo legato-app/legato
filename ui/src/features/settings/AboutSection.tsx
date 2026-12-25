@@ -152,7 +152,7 @@ export function AboutSection() {
       </div>
       {state === 'downloading' && status?.state === 'downloading' && (
         <div className="-mt-3 h-1 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={status.percent} aria-valuemin={0} aria-valuemax={100}>
-          <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${status.percent}%` }} />
+          <div className="h-full rounded-full bg-ink transition-[width]" style={{ width: `${status.percent}%` }} />
         </div>
       )}
 

@@ -103,7 +103,7 @@ function useLasted(wait: boolean, ms: number, n?: number) {
 export function useAnswers() {
   const request = useStore((s) => s.search)
   const q = request?.q ?? ''
-  const { scope, kind, only, hideCovers, busy, answered, added, adding, found, decision: last } = useSearchPage()
+  const { scope, kind, only, hideCovers, busy, answered, added, adding, failed, found, decision: last } = useSearchPage()
   const everywhere = scope === 'everywhere'
   const { tracks, artists, hidden, matches, sung } = useLibrarySide(q)
   const { results, beyond, music, notMusic, explicit, next } = useCatalogSide(q, hidden)
@@ -210,9 +210,11 @@ export function useAnswers() {
     /** YouTube Music's artists, albums and playlists came after the rest was shown. */
     late: !!decision?.late,
     loading: adding === q || (busy && !text),
+    /** A pasted link, and nothing came of it. */
+    lost: blank && failed === q,
     corrected: mine.corrected,
     failure,
-    nothing: ready && blank && (!!failure || foundNothing(q, scope, results)),
+    nothing: ready && blank && (!!failure || failed === q || foundNothing(q, scope, results)),
   }
 }
 

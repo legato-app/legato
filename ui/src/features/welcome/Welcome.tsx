@@ -7,7 +7,7 @@ import { tr, trn } from '../../shared/i18n/i18n'
 import { phoneApp } from '../../shared/platform'
 import { PRIVACY_PAGE } from '../../shared/links'
 import { Button } from '../../shared/ui/Button'
-import { Dialog } from '../../shared/ui/Dialog'
+import { Dialog, DialogFoot } from '../../shared/ui/Dialog'
 import { Logo } from '../../shared/ui/Logo'
 import { WaysIn } from './WaysIn'
 
@@ -47,7 +47,7 @@ export function Welcome({ onClose }: { onClose: () => void }) {
         <ShieldCheck size={16} className="shrink-0" />
         {phoneApp ? tr('No server, no account of ours: your library, history and settings stay on this phone.') : tr('No server, no account of ours: your library, history and settings stay on this PC.')}
       </p>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <DialogFoot className="flex-wrap items-center justify-between gap-3">
         <Button variant="link" onClick={() => void openUrl(PRIVACY_PAGE).catch(() => {})}>
           <ArrowSquareOut size={14} /> {phoneApp ? tr('What leaves your phone') : tr('What leaves your PC')}
         </Button>
@@ -57,7 +57,7 @@ export function Welcome({ onClose }: { onClose: () => void }) {
             {tr('Start listening')}
           </Button>
         </span>
-      </div>
+      </DialogFoot>
     </Dialog>
   )
 }

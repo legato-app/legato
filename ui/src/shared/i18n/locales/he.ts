@@ -299,6 +299,8 @@ const he: Record<string, string> = {
   'Import this playlist or album?': 'לייבא את רשימת ההשמעה או האלבום הזה?',
   'Add this song to your library?': 'להוסיף את השיר הזה לספרייה?',
   'There is no link here that Legato can open': 'אין כאן קישור ש-Legato יכול לפתוח',
+  'This link brought nothing': 'הקישור הזה לא הביא כלום',
+  'Check that it’s complete and that its page is public, then try again. Or search for the song by its title and artist.': 'בדקו שהוא שלם ושהדף שלו ציבורי, ונסו שוב. או חפשו את השיר לפי שמו והאמן.',
   'Link copied': 'הקישור הועתק',
   'Copy title and artist': 'העתקת כותרת ואמן',
   'Title and artist copied': 'הכותרת והאמן הועתקו',

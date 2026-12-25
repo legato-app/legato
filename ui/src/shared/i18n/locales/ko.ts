@@ -321,6 +321,8 @@ const ko: Record<string, string> = {
   'Import this playlist or album?': '이 플레이리스트 또는 앨범을 가져올까요?',
   'Add this song to your library?': '이 곡을 보관함에 추가할까요?',
   'There is no link here that Legato can open': 'Legato가 열 수 있는 링크가 없습니다',
+  'This link brought nothing': '이 링크에서 가져온 것이 없습니다',
+  'Check that it’s complete and that its page is public, then try again. Or search for the song by its title and artist.': '링크가 완전하고 페이지가 공개되어 있는지 확인한 뒤 다시 시도하세요. 또는 제목과 아티스트로 곡을 검색하세요.',
   'Link copied': '링크가 복사되었습니다',
   'Copy title and artist': '제목과 아티스트 복사',
   'Title and artist copied': '제목과 아티스트가 복사되었습니다',

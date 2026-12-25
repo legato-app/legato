@@ -1,4 +1,4 @@
-import { MagnifyingGlass } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, LinkBreak, LinkSimple, MagnifyingGlass } from '@phosphor-icons/react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useSettings } from '../../app/settings'
 import { useStore, type VersionPick } from '../../app/store'
@@ -24,7 +24,7 @@ import { moveOnArrows } from './moves'
 import { cardKey, type Found } from './rank'
 import { CARD, ResultCard, VIDEO } from './ResultCard'
 import { SearchFilters } from './SearchFilters'
-import { answerRequest, lookIn, readMore, trackOf, useSearchPage } from './searchPage'
+import { again, answerRequest, lookIn, readMore, trackOf, useSearchPage } from './searchPage'
 import { useAnswers, type Answers } from './useAnswers'
 import { Correction, KindEnd } from './YouTubeMusicResults'
 
@@ -77,11 +77,25 @@ function NothingFound({ q, everywhere }: { q: string; everywhere: boolean }) {
   )
 }
 
+/** The reason is said over the page (App's Alerts) or in a notice: here, what to do. */
+function LinkLost({ canceled, retry }: { canceled?: boolean; retry: () => void }) {
+  const said = canceled
+    ? { icon: LinkSimple, title: tr('Import canceled') }
+    : { icon: LinkBreak, title: tr('This link brought nothing'), text: tr('Check that it’s complete and that its page is public, then try again. Or search for the song by its title and artist.') }
+  return (
+    <EmptyState {...said}>
+      <Button variant="ghost" onClick={retry}>
+        <ArrowCounterClockwise size={14} /> {tr('Try again')}
+      </Button>
+    </EmptyState>
+  )
+}
+
 /** Results of the top bar's search (the only search field): your library and the catalogs as one list a kind, the answer first. Your library alone = no network. */
 export function SearchView() {
   const request = useStore((s) => s.search)
   const rememberSearches = useSettings((s) => s.settings.rememberSearches)
-  const { scope, kind, found } = useSearchPage()
+  const { scope, kind, found, canceled } = useSearchPage()
   const answers = useAnswers()
   const [scroller, setScroller] = useState<HTMLElement | null>(null)
   const everywhere = scope === 'everywhere'
@@ -103,7 +117,6 @@ export function SearchView() {
   const { q, pick } = request
   const { whole, explicit, notMusic, results, beyond, corrected } = answers
   const acts: Acts = { play: (one) => playFound(one, answers, !!pick), pick: pick && pickFor(pick) }
-  const again = () => useStore.getState().searchFor(q, request.found, pick)
   const shown = kind === 'videos' && !everywhere ? 'all' : kind
   const cards = shown === 'artists' || shown === 'albums' || shown === 'playlists' ? [...whole.cards[shown].yours, ...whole.cards[shown].theirs] : []
   const listed = { all: 1, songs: whole.songs.length + whole.lines.length, videos: whole.videos.length, artists: cards.length, albums: cards.length, playlists: cards.length }[shown]
@@ -143,7 +156,7 @@ export function SearchView() {
       {!everywhere && shown === 'songs' && !answers.nothing ? (
         <TrackTable tracks={answers.library.songs} empty={tr('No results.')} />
       ) : answers.loading ? (
-        <LoadingMark kind="search" />
+        <LoadingMark kind="link" />
       ) : (
         <div
           key={`${shown} ${request.n}`}
@@ -153,7 +166,7 @@ export function SearchView() {
           className="-mx-3 min-h-0 flex-1 overflow-y-auto px-3 pb-8"
         >
           <div className="@container/results">
-            {answers.nothing && (answers.failure ? <NoAnswer error={answers.failure} retry={again} /> : <NothingFound q={q} everywhere={everywhere} />)}
+            {answers.nothing && (answers.lost ? <LinkLost canceled={canceled} retry={again} /> : answers.failure ? <NoAnswer error={answers.failure} retry={again} /> : <NothingFound q={q} everywhere={everywhere} />)}
             {/* Your library alone is read in a blink: shown whole, it needs no places kept. */}
             {shown === 'all' && !answers.nothing && (everywhere || answers.decided) && (
               <AllResults

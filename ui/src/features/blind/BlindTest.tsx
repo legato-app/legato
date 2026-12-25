@@ -161,8 +161,8 @@ export function BlindTest() {
               />
             )}
           </div>
-          <h2 className="text-2xl font-black">{answer === null ? (artists ? tr('Which artist is playing?') : tr('Which song is playing?')) : answer === right ? tr('Correct!') : tr('It was “{title}” by {artist}', { title: current.song.title, artist: current.song.artist })}</h2>
-          {answer === null && <span aria-hidden key={`${gameNumber}-${round}`} className="h-0.5 w-full max-w-xl origin-left rtl:origin-right rounded-full bg-accent" style={{ animation: `blind-clock ${answerSeconds}s linear forwards` }} />}
+          <h2 className="text-center text-2xl font-black">{answer === null ? (artists ? tr('Which artist is playing?') : tr('Which song is playing?')) : answer === right ? tr('Correct!') : tr('It was “{title}” by {artist}', { title: current.song.title, artist: current.song.artist })}</h2>
+          {answer === null && <span aria-hidden key={`${gameNumber}-${round}`} className="h-0.5 w-full max-w-xl origin-left rtl:origin-right rounded-full bg-ink" style={{ animation: `blind-clock ${answerSeconds}s linear forwards` }} />}
           <ul className="flex w-full max-w-xl flex-col gap-2">
             {current.choices.map((c, i) => (
               <li key={c.id}>
@@ -170,7 +170,7 @@ export function BlindTest() {
                   type="button"
                   disabled={answer !== null}
                   onClick={() => pick(i)}
-                  className={`w-full rounded-lg border px-4 py-3 text-start transition ${answer === null ? 'border-line bg-raised hover:border-ink-4' : i === right ? 'border-accent-ink bg-raised' : i === answer ? 'border-line bg-recess text-ink-3 line-through' : 'border-line bg-bg text-ink-3'}`}
+                  className={`w-full rounded-lg border px-4 py-3 text-start transition ${answer === null ? 'border-line bg-raised hover:border-ink-4' : i === right ? 'border-ink bg-raised' : i === answer ? 'border-line bg-recess text-ink-3 line-through' : 'border-line bg-bg text-ink-3'}`}
                 >
                   {artists ? (
                     <span className="font-medium">{c.artist}</span>

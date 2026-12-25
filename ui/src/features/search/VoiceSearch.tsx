@@ -99,7 +99,7 @@ export function VoiceSearch() {
         createPortal(
           <>
             <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} />
-            <div role="menu" onKeyDown={(e) => e.key === 'Escape' && setMenu(null)} className="fixed z-50 flex w-64 flex-col gap-1 rounded-xl border border-line bg-raised p-1.5 shadow-[0_12px_32px_var(--shadow)]" style={{ top: menu.bottom + 6, left: popupLeft(menu, 256, document.documentElement.dir === 'rtl', innerWidth, 'end') }}>
+            <div role="menu" onKeyDown={(e) => e.key === 'Escape' && setMenu(null)} className="fixed z-50 flex w-64 flex-col gap-1 rounded-xl border border-line bg-raised p-1.5 shadow-pop" style={{ top: menu.bottom + 6, left: popupLeft(menu, 256, document.documentElement.dir === 'rtl', innerWidth, 'end') }}>
               {[
                 ...(offered('voiceSearch') ? [{ icon: <Microphone size={18} />, label: tr('Search by voice'), note: tr('Say a song, an artist…'), run: () => (agreed ? void listen() : setStep({ name: 'ask' })) }] : []),
                 ...(offered('musicDetector') ? [{ icon: <Waveform size={18} />, label: tr('Identify a song'), note: tr('Name the music playing around you'), run: () => useStore.getState().identifySong() }] : []),
@@ -125,62 +125,65 @@ export function VoiceSearch() {
           </>,
           document.body,
         )}
-      {step && (
-        <Dialog title={tr('Search with your voice')} onClose={close}>
-          {step.name === 'ask' && (
-            <>
-              <p className="text-sm text-ink-2">
-                {tr('Voice search uses Windows’ own speech recognition: while the microphone listens, your voice goes to Microsoft’s speech service through Windows. Legato keeps nothing, and nothing goes to us.')}
-              </p>
-              <div className="flex justify-end gap-2">
-                <Button variant="ghost" onClick={close}>
-                  {tr('Not now')}
-                </Button>
-                <Button
-                  onClick={() => {
-                    useSettings.getState().update({ voiceSearch: true })
-                    void listen()
-                  }}
-                >
-                  {tr('Turn on voice search')}
-                </Button>
-              </div>
-            </>
-          )}
-          {step.name === 'listening' && (
-            <div className="flex flex-col items-center gap-5 py-4">
-              <p aria-live="polite" className="min-h-7 text-center text-lg font-semibold">
-                {step.heard || tr('Listening…')}
-              </p>
-              <p className="-mt-3 text-center text-xs text-ink-3">
-                {tr('Or say “{next}”, “{pause}”, “{louder}”, or “{play}” and a playlist’s name', { next: first(PHRASES.next), pause: first(PHRASES.pause), louder: first(PHRASES.louder), play: first(PLAY_WORDS) })}
-              </p>
-              <span className="relative grid size-18 place-items-center">
-                <span aria-hidden className="absolute inset-0 animate-ping rounded-full bg-accent opacity-30" />
-                <span className="relative grid size-18 place-items-center rounded-full bg-accent text-bg">
-                  <Microphone size={30} weight="fill" />
-                </span>
-              </span>
-              <Button variant="ghost" onClick={close}>
-                {tr('Stop')}
-              </Button>
-            </div>
-          )}
-          {step.name === 'miss' && (
-            <>
-              <p className="text-sm text-ink-2">{tr(MISSES[step.miss])}</p>
-              <div className="flex justify-end gap-2">
-                {fix && (
-                  <Button variant="ghost" onClick={() => void api.openWindowsSettings(fix)}>
-                    {tr('Open Windows settings')}
+      {/* In body too: held in the shifted pill, only its title showed. */}
+      {step &&
+        createPortal(
+          <Dialog title={tr('Search with your voice')} onClose={close}>
+            {step.name === 'ask' && (
+              <>
+                <p className="text-sm text-ink-2">
+                  {tr('Voice search uses Windows’ own speech recognition: while the microphone listens, your voice goes to Microsoft’s speech service through Windows. Legato keeps nothing, and nothing goes to us.')}
+                </p>
+                <div className="flex justify-end gap-2">
+                  <Button variant="ghost" onClick={close}>
+                    {tr('Not now')}
                   </Button>
-                )}
-                <Button onClick={() => void listen()}>{tr('Try again')}</Button>
+                  <Button
+                    onClick={() => {
+                      useSettings.getState().update({ voiceSearch: true })
+                      void listen()
+                    }}
+                  >
+                    {tr('Turn on voice search')}
+                  </Button>
+                </div>
+              </>
+            )}
+            {step.name === 'listening' && (
+              <div className="flex flex-col items-center gap-5 py-4">
+                <p aria-live="polite" className="min-h-7 text-center text-lg font-semibold">
+                  {step.heard || tr('Listening…')}
+                </p>
+                <p className="-mt-3 text-center text-xs text-ink-3">
+                  {tr('Or say “{next}”, “{pause}”, “{louder}”, or “{play}” and a playlist’s name', { next: first(PHRASES.next), pause: first(PHRASES.pause), louder: first(PHRASES.louder), play: first(PLAY_WORDS) })}
+                </p>
+                <span className="relative grid size-18 place-items-center">
+                  <span aria-hidden className="absolute inset-0 animate-ping rounded-full bg-ink opacity-30" />
+                  <span className="relative grid size-18 place-items-center rounded-full bg-ink text-bg">
+                    <Microphone size={30} weight="fill" />
+                  </span>
+                </span>
+                <Button variant="ghost" onClick={close}>
+                  {tr('Stop')}
+                </Button>
               </div>
-            </>
-          )}
-        </Dialog>
-      )}
+            )}
+            {step.name === 'miss' && (
+              <>
+                <p className="text-sm text-ink-2">{tr(MISSES[step.miss])}</p>
+                <div className="flex justify-end gap-2">
+                  {fix && (
+                    <Button variant="ghost" onClick={() => void api.openWindowsSettings(fix)}>
+                      {tr('Open Windows settings')}
+                    </Button>
+                  )}
+                  <Button onClick={() => void listen()}>{tr('Try again')}</Button>
+                </div>
+              </>
+            )}
+          </Dialog>,
+          document.body,
+        )}
     </>
   )
 }

@@ -353,7 +353,7 @@ export function TrackTable({ tracks, headings, empty, editId, playlistId = editI
                         <span className="truncate">{t.title}</span>
                         <KeptMark item={t.ids.server} />
                         {playable && !isFull(t) && (
-                          <span title={tr('30-second preview')} className="shrink-0 rounded-[3px] border border-line px-1 text-[0.625rem] font-normal text-ink-3 @max-[11rem]:hidden">
+                          <span title={tr('30-second preview')} className="shrink-0 rounded-[3px] border border-line px-1 text-[0.6875rem] font-normal text-ink-3 @max-[11rem]:hidden">
                             {tr('Sample')}
                           </span>
                         )}

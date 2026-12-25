@@ -3,10 +3,10 @@ import { useShallow } from 'zustand/react/shallow'
 import { useSettings } from '../../app/settings'
 import { startEditor, useEditor } from '../editor/editor'
 import { useScreen } from '../../shared/screen'
-import { useDeviceEq } from './deviceEq'
 import { extrasFor } from './screenExtras'
 import { neutral, withDeviceEq } from './effects'
-import { refreshOutputs, useOutputs } from './outputs'
+import { useOutputPreset } from './outputPreset'
+import { refreshOutputs } from './outputs'
 import { overlapDue } from './fade'
 import { sendLive, setEnding, startLive } from './live'
 import { useLoudListeners } from './loudFeed'
@@ -37,10 +37,9 @@ export function useLiveSync() {
   const { coverPulse, viz, meter } = extrasFor(watching, { coverPulse: pulseAsked && offered('visualizer'), viz: vizAsked, meter: meterAsked })
   const own = useEditor((s) => s.effects)
   // Equalizer per output device: the picked output's preset joins the song's own edit.
-  const device = useOutputs((s) => s.current)
-  const preset = useDeviceEq((s) => s.map[device ?? 'default'])
+  const preset = useOutputPreset()
   const perDevice = useSettings((s) => s.settings.eqPerDevice)
-  const effects = useMemo(() => (perDevice ? withDeviceEq(own, preset) : own), [own, preset, perDevice])
+  const effects = useMemo(() => withDeviceEq(own, preset), [own, preset])
   // The output Rust brought back at start is only known here once asked: else the default's preset would play.
   useEffect(() => {
     if (perDevice) refreshOutputs()
