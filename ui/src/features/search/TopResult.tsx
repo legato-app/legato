@@ -6,6 +6,7 @@ import { remoteArt, trackArt } from '../../shared/art'
 import { artistName } from '../../shared/artistName'
 import { tr, trn } from '../../shared/i18n/i18n'
 import { isPhone } from '../../shared/phone'
+import { useTextZoom } from '../../shared/textZoom'
 import { onMenu, type MenuEntry } from '../../shared/ui/ContextMenu'
 import { RoundButton } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
@@ -105,6 +106,8 @@ export function TopResult({ top, onPlay, pickButton }: { top: Top; onPlay: (foun
   const song = 'song' in top ? top.song : undefined
   const adding = useAdd(song?.hit)
   const { name, line, art, round, play, shuffle, open, menu } = shownOf(top, onPlay, adding)
+  // The answer's name is never cut to one word: a large text gets more lines.
+  const large = useTextZoom() >= 1.5
   const box = useRef<HTMLElement>(null)
   useEffect(() => {
     // Once a search, and only when nothing else has it: never taken from a field, a menu or a dialog. A phone has no Enter to offer.
@@ -123,7 +126,7 @@ export function TopResult({ top, onPlay, pickButton }: { top: Top; onPlay: (foun
     <section ref={box} data-top aria-label={tr('Top result')} onContextMenu={onMenu(menu)} onClick={(e) => !(e.target as HTMLElement).closest('button') && (open ?? play)()} className={`${BOX} cursor-default`}>
       <div className={`${ART_BOX} *:size-full! ${round ? 'rounded-full *:rounded-full!' : 'rounded-cover'}`}>{art}</div>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 @4xl/results:flex-none">
-        <h2 title={name} className="line-clamp-2 text-xl leading-[1.2] font-bold text-balance phone:text-lg @4xl/results:text-[1.75rem] @4xl/results:leading-[1.15]">
+        <h2 title={name} className={`${large ? 'line-clamp-4' : 'line-clamp-2'} text-xl leading-[1.2] font-bold text-balance phone:text-lg @4xl/results:text-[1.75rem] @4xl/results:leading-[1.15]`}>
           {open ? (
             <button onClick={open} className="text-start hover:underline">
               {name}
@@ -132,7 +135,7 @@ export function TopResult({ top, onPlay, pickButton }: { top: Top; onPlay: (foun
             name
           )}
         </h2>
-        <p title={line} className={`text-sm text-ink-2 ${'line' in top ? 'line-clamp-2' : 'truncate'}`}>
+        <p title={line} className={`text-sm text-ink-2 ${large ? 'line-clamp-3' : 'line' in top ? 'line-clamp-2' : 'truncate'}`}>
           {line}
         </p>
       </div>
