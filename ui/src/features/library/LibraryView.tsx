@@ -452,8 +452,9 @@ export function PlaylistView({ id }: { id: number }) {
             <PlayAll tracks={shown} />
             <ShuffleRound tracks={shown} />
             {playlist.custom && (
-              <Button variant="ghost" title={tr('Add songs')} className="phone:border-transparent! phone:px-2! phone:text-ink-2" onClick={addSongs}>
-                <Plus size={15} className="phone:size-5.5" /> <span className="phone:sr-only">{tr('Add songs')}</span>
+              // The phone, or a narrow band with Keep offline after it: the icon alone, so the row holds on one line.
+              <Button variant="ghost" title={tr('Add songs')} className="phone:border-transparent! phone:px-2! phone:text-ink-2 @max-3xl/band:has-[+[aria-pressed]]:border-transparent! @max-3xl/band:has-[+[aria-pressed]]:px-2!" onClick={addSongs}>
+                <Plus size={15} className="phone:size-5.5 @max-3xl/band:in-[:has(+[aria-pressed])]:size-5.5" /> <span className="phone:sr-only @max-3xl/band:in-[:has(+[aria-pressed])]:sr-only">{tr('Add songs')}</span>
               </Button>
             )}
             <KeepButton target={{ playlist: playlistKey(playlist) }} name={playlist.name} />
