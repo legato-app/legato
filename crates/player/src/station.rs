@@ -320,7 +320,7 @@ mod tests {
             let played = |parts: &[&[u8]]| {
                 let control = Arc::new(Control::default());
                 control.set(Settings { adaptive: true, ..Settings::default() });
-                control.set_effects(shaped.clone());
+                control.set_effects(shaped);
                 heard(&[parts], control)
             };
             // The same tone all along: as loud as from a station that never changes, each part and the loudest moment.
@@ -361,7 +361,7 @@ mod tests {
     #[test]
     fn the_bytes_are_cut_where_the_format_changes_and_nowhere_else() {
         assert_eq!(cut(&[MP3, MP3_MONO, MP3_MONO, AAC, AAC_48].concat()), [MP3.to_vec(), MP3_MONO.repeat(2), AAC.to_vec(), AAC_48.to_vec()]);
-        assert_eq!(cut(&[&MP3[100..], &MP3_LOW[..], &AAC_MONO[..]].concat()), [&MP3[100..], MP3_LOW, AAC_MONO]);
+        assert_eq!(cut(&[&MP3[100..], MP3_LOW, AAC_MONO].concat()), [&MP3[100..], MP3_LOW, AAC_MONO]);
         // One stray frame of another format is no change.
         let stray = [MP3, &MP3_MONO[..120], MP3].concat();
         assert_eq!(cut(&stray), [stray]);
