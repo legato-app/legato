@@ -36,6 +36,8 @@ fn filters(rate: f32, e: &Effects) -> [Biquad; 11] {
     std::array::from_fn(|i| match i {
         0 => Biquad::lowshelf(rate, BASS_HZ, e.bass),
         1 => Biquad::lowshelf(rate, EQ_FREQS[0], e.eq[0]),
+        // Above what the song's sample rate can hold: nothing to lift there, and the filter would run away. Flat.
+        _ if EQ_FREQS[i - 1] >= rate / 2.0 => Biquad::peaking(rate, rate / 4.0, EQ_Q, 0.0),
         _ if i - 1 == last => Biquad::highshelf(rate, EQ_FREQS[last], e.eq[last]),
         _ => Biquad::peaking(rate, EQ_FREQS[i - 1], EQ_Q, e.eq[i - 1]),
     })
@@ -248,6 +250,29 @@ mod tests {
         assert!((gain(1_000.0) - 3.98).abs() < 0.1, "{}", gain(1_000.0));
         assert!(gain(2_000.0) < 2.5 && gain(500.0) < 2.5, "{} {}", gain(2_000.0), gain(500.0));
         assert!((gain(60.0) - 1.0).abs() < 0.05 && (gain(12_000.0) - 1.0).abs() < 0.05, "{} {}", gain(60.0), gain(12_000.0));
+    }
+
+    /// Dec 2026: with the equalizer on, a 22.05 or 24 kHz file (a podcast) was at infinity within 10 ms, then lost: its
+    /// 16 kHz band is past the highest sound such a file holds, a filter there runs away.
+    #[test]
+    fn every_effect_stays_bounded_at_every_sample_rate() {
+        let e = Effects {
+            bass: 12.0,
+            eq: [12.0; 10],
+            compress: 0.3,
+            width: 1.5,
+            echo: Echo { mix: 0.3, time_ms: 100.0, feedback: 0.3 },
+            reverb: ReverbSettings { mix: 0.3, ..ReverbSettings::default() },
+            ..Effects::default()
+        };
+        for rate in [8_000, 11_025, 16_000, 22_050, 24_000, 32_000, 44_100, 48_000, 96_000, 192_000] {
+            for e in [e, Effects { eq: [12.0; 10], ..Effects::default() }, Effects { eq: [-12.0; 10], ..Effects::default() }] {
+                let mut out = stereo_sine(440.0, 0.1, 1.0, rate);
+                Chain::new(rate).process(&mut out, 2, &e);
+                let peak = out.iter().fold(0.0f32, |most, x| if x.is_finite() { most.max(x.abs()) } else { f32::INFINITY });
+                assert!((0.01..10.0).contains(&peak), "{rate} Hz: {peak}");
+            }
+        }
     }
 
     #[test]
