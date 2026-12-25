@@ -1169,6 +1169,17 @@ mod tests {
         e.handle(Command::Stop).unwrap();
     }
 
+    /// Apple Lossless: in `.m4a` like AAC, so listed with the songs. The file: 0.1 s of a 500 Hz tone, 44.1 kHz mono.
+    #[test]
+    fn an_apple_lossless_file_plays_as_it_was_recorded() {
+        let song = Decoder::try_from(File::open(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/alac.m4a")).unwrap()).unwrap();
+        assert_eq!((song.channels().get(), song.sample_rate().get()), (1, 44_100));
+        let sound: Vec<f32> = song.collect();
+        assert_eq!(sound.len(), 4_410);
+        let ups = sound.windows(2).filter(|pair| pair[0] < 0.0 && pair[1] >= 0.0).count();
+        assert!((49..=50).contains(&ups), "{ups} waves in 0.1 s");
+    }
+
     #[test]
     fn the_status_gives_the_early_end_only_when_skipping() {
         let path = wav("end", 0, 3, 4);
