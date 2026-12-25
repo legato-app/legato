@@ -109,18 +109,25 @@ pub enum Update {
     Off,
 }
 
-/// Takes `update` into what should show. A picture only joins a presence of its artist that has none; the position
-/// moves on by `since`, the time passed, so the bar stays right. False: nothing to send.
-fn take(want: &mut Option<Update>, update: Update, since: Duration) -> bool {
+/// The position moves on by `since`, the time passed since it was right: what is sent late (Discord opened in the middle
+/// of a song) keeps the bar right.
+fn move_on(want: &mut Option<Update>, since: Duration) {
+    if let Some(Update::Set { presence: Some(presence), .. }) = want
+        && presence.playing
+    {
+        presence.position_ms += u64::try_from(since.as_millis()).unwrap_or(0);
+    }
+}
+
+/// Takes `update` into what should show. A picture only joins a presence of its artist that has none. False: nothing to
+/// send.
+fn take(want: &mut Option<Update>, update: Update) -> bool {
     let Update::ArtistArt { artist, art } = update else {
         *want = Some(update);
         return true;
     };
     match want {
         Some(Update::Set { presence: Some(presence), .. }) if presence.artist_art.is_none() && same_artist(&presence.artist, &artist) => {
-            if presence.playing {
-                presence.position_ms += u64::try_from(since.as_millis()).unwrap_or(0);
-            }
             presence.artist_art = Some(art);
             true
         }
@@ -170,21 +177,18 @@ fn run(rx: Receiver<Update>, status: Arc<Mutex<Status>>) {
     let mut want: Option<Update> = None;
     let mut failed = false;
     let mut last = Instant::now() - GAP;
-    // When the presence wanted was worded: its position is as of then.
-    let mut worded = Instant::now();
-    let mut accept = |want: &mut Option<Update>, update: Update| {
-        let fresh = !matches!(update, Update::ArtistArt { .. });
-        let taken = take(want, update, worded.elapsed());
-        // A picture added moved the position up to now.
-        if taken || fresh {
-            worded = Instant::now();
+    // When the wanted presence's position was right.
+    let mut right_at = Instant::now();
+    let accept = |want: &mut Option<Update>, right_at: &mut Instant, update: Update| {
+        if !matches!(update, Update::ArtistArt { .. }) {
+            *right_at = Instant::now();
         }
-        taken
+        take(want, update)
     };
     loop {
         match rx.recv_timeout(if failed { RETRY } else { Duration::from_secs(3600) }) {
             Ok(u) => {
-                if !accept(&mut want, u) {
+                if !accept(&mut want, &mut right_at, u) {
                     continue;
                 }
             }
@@ -195,8 +199,10 @@ fn run(rx: Receiver<Update>, status: Arc<Mutex<Status>>) {
         // Spaced out; whatever came meanwhile replaces it.
         std::thread::sleep(GAP.saturating_sub(last.elapsed()));
         while let Ok(u) = rx.try_recv() {
-            accept(&mut want, u);
+            accept(&mut want, &mut right_at, u);
         }
+        move_on(&mut want, right_at.elapsed());
+        right_at = Instant::now();
         let result = match &want {
             Some(Update::Set { client_id, presence }) => {
                 if conn.as_ref().is_some_and(|(id, _)| id != client_id) {
@@ -267,20 +273,29 @@ mod tests {
     }
 
     #[test]
-    fn a_late_picture_joins_its_artist_only_and_the_bar_stays_right() {
-        let second = Duration::from_secs(1);
+    fn a_late_picture_joins_its_artist_only() {
         let mut want = set("Daft Punk, Pharrell Williams", true);
-        assert!(!take(&mut want, picture_of("Muse"), second));
+        assert!(!take(&mut want, picture_of("Muse")));
         assert_eq!(shown(&want), (None, 1_000));
-        assert!(take(&mut want, picture_of("daft punk"), second));
-        assert_eq!(shown(&want), (Some("https://x/a"), 2_000));
-        assert!(!take(&mut want, picture_of("Daft Punk"), second), "has one already");
+        assert!(take(&mut want, picture_of("daft punk")));
+        assert_eq!(shown(&want), (Some("https://x/a"), 1_000));
+        assert!(!take(&mut want, picture_of("Daft Punk")), "has one already");
         let mut paused = set("Muse - Topic", false);
-        assert!(take(&mut paused, picture_of("Muse"), second));
+        assert!(take(&mut paused, picture_of("Muse")));
         assert_eq!(shown(&paused), (Some("https://x/a"), 1_000));
         // Stopped meanwhile: nothing comes back.
         let mut off = Some(Update::Off);
-        assert!(!take(&mut off, picture_of("Muse"), second));
+        assert!(!take(&mut off, picture_of("Muse")));
         assert!(matches!(off, Some(Update::Off)));
+    }
+
+    #[test]
+    fn a_presence_sent_late_keeps_the_bar_right() {
+        let minute = Duration::from_secs(60);
+        let (mut playing, mut paused, mut off) = (set("Muse", true), set("Muse", false), Some(Update::Off));
+        for want in [&mut playing, &mut paused, &mut off] {
+            move_on(want, minute);
+        }
+        assert_eq!((shown(&playing).1, shown(&paused).1), (61_000, 1_000));
     }
 }
