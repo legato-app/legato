@@ -12,6 +12,7 @@ import { syncedText, unreadableText } from './merged'
 import { passphrase, strength, type Hint } from './strength'
 import { phoneApp } from '../../shared/platform'
 import { notifyError } from '../../app/notifyError'
+import { inPlainWords } from '../../shared/diag'
 import { explain } from '../../shared/errors'
 import { copyText } from '../../app/copyText'
 import { FIELD } from '../../shared/ui/Field'
@@ -91,7 +92,7 @@ function Setup({ folder, onClose, onDone }: { folder: string; onClose: () => voi
     api
       .syncProbe(folder)
       .then(setProbe)
-      .catch((e) => setError(explain(e).text))
+      .catch((e) => setError(inPlainWords(e)))
   }, [folder])
   const joining = !!probe?.exists
   const needs = joining ? probe.protected : protect
@@ -103,7 +104,7 @@ function Setup({ folder, onClose, onDone }: { folder: string; onClose: () => voi
       done(await api.syncSetup(folder, needs ? password : null))
       onDone()
     } catch (e) {
-      setError(explain(e).text)
+      setError(inPlainWords(e))
     } finally {
       setBusy(false)
     }

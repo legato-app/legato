@@ -6,7 +6,7 @@ import { useCasting } from './casting'
 const calls = vi.hoisted(() => ({ play: vi.fn(), control: vi.fn(), status: vi.fn(), volume: vi.fn() }))
 vi.mock('../../shared/api', () => ({ api: { castPlay: calls.play, castControl: calls.control, castStatus: calls.status, castVolume: calls.volume } }))
 vi.mock('../../app/store', () => ({ useStore: { getState: () => ({ tracks: [], notify: vi.fn() }) } }))
-vi.mock('../../shared/errors', () => ({ explain: () => ({ text: '' }) }))
+vi.mock('../../shared/diag', () => ({ inPlainWords: () => '' }))
 vi.mock('../../shared/i18n/i18n', () => ({ tr: (text: string) => text }))
 vi.mock('./sleep', () => ({ useSleep: { getState: () => ({ ends: null }) }, stopSleep: vi.fn(), albumEndsHere: () => false }))
 vi.mock('./sources', () => ({ castable: () => true }))

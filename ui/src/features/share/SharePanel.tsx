@@ -2,6 +2,7 @@ import { UsersThree, WifiHigh } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { useStore } from '../../app/store'
 import { api, type NearbyState, type ShareCode } from '../../shared/api'
+import { explain } from '../../shared/errors'
 import { Button } from '../../shared/ui/Button'
 import { Toggle } from '../../shared/ui/controls'
 import { Dialog } from '../../shared/ui/Dialog'
@@ -70,7 +71,7 @@ function Nearby({ id }: { id: number }) {
       </p>
       {!code || status?.state === 'failed' ? (
         <>
-          <p className="text-xs text-ink-2">{status?.state === 'failed' ? status.error : linuxApp ? tr('Same Wi-Fi or network, a 6-digit code to read out.') : tr('Same Wi-Fi or network, a 6-digit code to read out. Windows may ask to allow Legato on private networks.')}</p>
+          <p className="text-xs text-ink-2">{status?.state === 'failed' ? explain(status.error).text : linuxApp ? tr('Same Wi-Fi or network, a 6-digit code to read out.') : tr('Same Wi-Fi or network, a 6-digit code to read out. Windows may ask to allow Legato on private networks.')}</p>
           <Button variant="ghost" className="w-fit" onClick={start}>
             {code ? tr('New code') : tr('Get a code')}
           </Button>

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { api, type LibraryPlaylist, type LibraryTrack, type ListRef, type PlaylistEdit, type Service, type SourceStatus, type SpotifyProgress, type SpotifyLibraryImport, type SyncReport, type Track, type YtmLibraryPart, type YtmMore } from '../shared/api'
 import type { Filter, GroupSize, GroupSort, PlayStats, Sort } from '../features/library/filter'
-import { explain } from '../shared/errors'
+import { inPlainWords } from '../shared/diag'
 import { formatCount, starsText } from '../shared/format'
 import { addsSong, isListLink, linkKind } from '../features/welcome/firstRun'
 import { waitFailed } from '../shared/loadTimes'
@@ -563,8 +563,8 @@ export const useStore = create<State>((set, get) => {
     notify(said, { kind = 'ok', action, sticky, guarded, id: again } = {}) {
       const { important, scale } = get().toastPrefs
       if (important && kind !== 'error' && !action && again === undefined) return 0
-      // Errors often come raw from Rust (notify(String(e))): said in plain words when it's a network failure.
-      const text = kind === 'error' ? explain(said).text : said
+      // Errors often come raw from Rust (notify(String(e))): said in plain words.
+      const text = kind === 'error' ? inPlainWords(said) : said
       const id = again ?? ++toastId
       if (again !== undefined) {
         set({ toasts: get().toasts.map((t) => (t.id !== again ? t : sticky ? { ...t, text } : { ...t, text, kind, action, sticky })) })

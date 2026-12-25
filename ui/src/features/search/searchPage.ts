@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { notifyError } from '../../app/notifyError'
 import { useStore, type LinkEnd } from '../../app/store'
 import { api, type HomeItem, type LyricHit, type Origin, type SearchHit, type SearchResults, type Track, type YtmSearch } from '../../shared/api'
-import { explain } from '../../shared/errors'
+import { inPlainWords } from '../../shared/diag'
 import { region } from '../../shared/format'
 import { waitFailed } from '../../shared/loadTimes'
 import { readStored, writeStored } from '../../shared/stored'
@@ -130,7 +130,7 @@ async function searchYouTubeMusic(q: string, words: string) {
     keepFound(q, () => ({ mixed, busy: false }))
   } catch (error) {
     waitFailed('search')
-    keepFound(q, () => ({ error: explain(error).text, busy: false }))
+    keepFound(q, () => ({ error: inPlainWords(error), busy: false }))
   }
 }
 
@@ -157,7 +157,7 @@ export async function readMore(kind: Kind, again = false) {
     keep({ items, next: items.length > list.items.length ? next : null, busy: false, error: undefined })
   } catch (error) {
     waitFailed('ytm')
-    keep({ busy: false, error: explain(error).text })
+    keep({ busy: false, error: inPlainWords(error) })
   }
 }
 

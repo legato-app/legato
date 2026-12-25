@@ -3,9 +3,10 @@
 //! signature); only its name and its CA flag are not asked of it (the pin names the server; openssl's self-signed
 //! certificates say CA:TRUE). Hosts without a pin never reach this client: the system's TLS checks them as before.
 
+use crate::tls_provider;
 use rustls::client::WebPkiServerVerifier;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
-use rustls::crypto::{CryptoProvider, verify_tls12_signature, verify_tls13_signature};
+use rustls::crypto::{verify_tls12_signature, verify_tls13_signature};
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{CertificateError, DigitallySignedStruct, Error, RootCertStore, SignatureScheme};
 use sha2::{Digest, Sha256};
@@ -16,11 +17,6 @@ use url::{Host, Url};
 
 /// Host (as rustls names it: a lowercase name or an IP) → the certificate's SHA-256.
 static PINS: LazyLock<RwLock<HashMap<String, [u8; 32]>>> = LazyLock::new(Default::default);
-
-fn provider() -> Arc<CryptoProvider> {
-    static P: LazyLock<Arc<CryptoProvider>> = LazyLock::new(|| Arc::new(rustls::crypto::ring::default_provider()));
-    P.clone()
-}
 
 /// "AB:CD:…", as browsers and servers show it.
 pub fn fingerprint(der: &[u8]) -> String {
@@ -77,7 +73,7 @@ fn check(pin: Option<[u8; 32]>, cert: &CertificateDer<'_>, name: &ServerName<'_>
     }
     let mut roots = RootCertStore::empty();
     roots.add(cert.clone().into_owned())?;
-    let verifier = WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider()).build().map_err(|e| Error::General(e.to_string()))?;
+    let verifier = WebPkiServerVerifier::builder_with_provider(Arc::new(roots), tls_provider()).build().map_err(|e| Error::General(e.to_string()))?;
     match verifier.verify_server_cert(cert, &[], name, &[], now) {
         Ok(v) => Ok(v),
         // Checked after its dates and its chain: the pin names the server.
@@ -97,13 +93,13 @@ impl ServerCertVerifier for Pinned {
         check(pin, cert, name, now)
     }
     fn verify_tls12_signature(&self, message: &[u8], cert: &CertificateDer<'_>, dss: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, Error> {
-        verify_tls12_signature(message, cert, dss, &provider().signature_verification_algorithms)
+        verify_tls12_signature(message, cert, dss, &tls_provider().signature_verification_algorithms)
     }
     fn verify_tls13_signature(&self, message: &[u8], cert: &CertificateDer<'_>, dss: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, Error> {
-        verify_tls13_signature(message, cert, dss, &provider().signature_verification_algorithms)
+        verify_tls13_signature(message, cert, dss, &tls_provider().signature_verification_algorithms)
     }
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-        provider().signature_verification_algorithms.supported_schemes()
+        tls_provider().signature_verification_algorithms.supported_schemes()
     }
 }
 
@@ -123,12 +119,12 @@ impl ServerCertVerifier for Seen {
         Err(Error::General("never reached".into()))
     }
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-        provider().signature_verification_algorithms.supported_schemes()
+        tls_provider().signature_verification_algorithms.supported_schemes()
     }
 }
 
 fn config(verifier: Arc<dyn ServerCertVerifier>) -> Option<rustls::ClientConfig> {
-    let config = rustls::ClientConfig::builder_with_provider(provider()).with_safe_default_protocol_versions().ok()?;
+    let config = rustls::ClientConfig::builder_with_provider(tls_provider()).with_safe_default_protocol_versions().ok()?;
     Some(config.dangerous().with_custom_certificate_verifier(verifier).with_no_client_auth())
 }
 
@@ -216,7 +212,7 @@ mod tests {
     async fn serve(cert: CertificateDer<'static>, key: KeyPair) -> String {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let key = rustls::pki_types::PrivateKeyDer::Pkcs8(key.serialize_der().into());
-        let config = rustls::ServerConfig::builder_with_provider(provider()).with_safe_default_protocol_versions().unwrap().with_no_client_auth().with_single_cert(vec![cert], key).unwrap();
+        let config = rustls::ServerConfig::builder_with_provider(tls_provider()).with_safe_default_protocol_versions().unwrap().with_no_client_auth().with_single_cert(vec![cert], key).unwrap();
         let tls = tokio_rustls::TlsAcceptor::from(Arc::new(config));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();

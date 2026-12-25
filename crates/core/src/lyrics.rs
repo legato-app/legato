@@ -127,8 +127,8 @@ struct FileLine {
     // Missing: from the words, or an instrumental gap.
     #[serde(default)]
     text: String,
-    start_ms: u32,
-    end_ms: Option<u32>,
+    start_ms: FileMs,
+    end_ms: Option<FileMs>,
     #[serde(default)]
     words: Vec<FileWord>,
 }
@@ -136,7 +136,19 @@ struct FileLine {
 #[derive(Deserialize)]
 struct FileWord {
     text: String,
-    start_ms: u32,
+    start_ms: FileMs,
+}
+
+/// A time in ms, quoted or not: read as text, which takes both (serde-saphyr refuses a quoted number for a number).
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+#[serde(try_from = "String")]
+struct FileMs(u32);
+
+impl TryFrom<String> for FileMs {
+    type Error = std::num::ParseIntError;
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        text.parse().map(Self)
+    }
 }
 
 /// Synced lines of a Lyricsfile (draft 1.0, CC0), each at its first word's time. None = another version (the draft says not to guess),
@@ -155,9 +167,9 @@ pub fn parse_lyricsfile(doc: &str) -> Option<Vec<Line>> {
         .map(|l| {
             let mut words = l.words;
             words.sort_by_key(|w| w.start_ms);
-            let ms = words.first().map_or(l.start_ms, |w| w.start_ms);
+            let ms = words.first().map_or(l.start_ms, |w| w.start_ms).0;
             let text = if l.text.trim().is_empty() { words.iter().map(|w| w.text.as_str()).collect::<String>() } else { l.text };
-            Line { ms, text: text.trim().to_string(), end_ms: l.end_ms.filter(|&e| e >= ms) }
+            Line { ms, text: text.trim().to_string(), end_ms: l.end_ms.map(|end| end.0).filter(|&end| end >= ms) }
         })
         .collect();
     lines.sort_by_key(|l| l.ms);
@@ -571,7 +583,11 @@ mod tests {
         assert_eq!((lines[0].ms, lines[0].end_ms, lines[0].text.as_str()), (290, Some(3840), "This was a triumph."));
         assert_eq!((lines[1].ms, lines[1].end_ms), (3000, None));
         // The version unquoted (a YAML number) reads the same.
-        assert_eq!(parse_lyricsfile(&STILL_ALIVE.replace("\"1.0\"", "1.0")), Some(lines));
+        assert_eq!(parse_lyricsfile(&STILL_ALIVE.replace("\"1.0\"", "1.0")).as_ref(), Some(&lines));
+        // Its times quoted too.
+        let quoted = STILL_ALIVE.replace("_ms: 290", "_ms: \"290\"").replace("_ms: 536", "_ms: '536'").replace("_ms: 3840", "_ms: \"3840\"");
+        assert_eq!(parse_lyricsfile(&quoted), Some(lines));
+        assert!(parse_lyricsfile(&STILL_ALIVE.replace("_ms: 290", "_ms: \"soon\"")).is_none());
         // Another version, broken YAML, no lines, too big: not read.
         assert!(parse_lyricsfile(&STILL_ALIVE.replace("\"1.0\"", "\"2.0\"")).is_none());
         assert!(parse_lyricsfile("version: '1.0'\nlines: [").is_none());

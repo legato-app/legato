@@ -219,8 +219,8 @@ export function GeneralSection() {
           <Row setting="pipClassic" label={msg('Classic mini player')} sub={tr('Picture in picture as a slim strip, the old-school way: a scrolling title, the time, every control; a YouTube video stays beside it')} toggle />
           <Row setting="reopen" label={msg('Reopen where you left off')} toggle />
           <Row setting="resume" label={msg('Resume playback on launch')} toggle />
-          <Row label={msg('Open on')} sub={s.reopen ? tr('Used when “Reopen where you left off” is off (above)') : undefined}>
-            <Segmented label={tr('Open on')} value={s.startView} onChange={(startView) => update({ startView })} options={[{ value: 'home', label: tr('Home') }, { value: 'songs', label: tr('Songs') }, { value: 'mixes', label: tr('Mixes') }, { value: 'albums', label: tr('Albums') }, { value: 'artists', label: tr('Artists') }]} />
+          <Row label={msg('Open on')} sub={s.reopen ? tr('Used when “{name}” is off (above)', { name: tr('Reopen last screen') }) : undefined}>
+            <Segmented label={tr('Start page')} value={s.startView} onChange={(startView) => update({ startView })} options={[{ value: 'home', label: tr('Home') }, { value: 'songs', label: tr('Songs') }, { value: 'mixes', label: tr('Mixes') }, { value: 'albums', label: tr('Albums') }, { value: 'artists', label: tr('Artists') }]} />
           </Row>
         </div>
       </Group>
@@ -247,7 +247,7 @@ export function GeneralSection() {
         <div className="rounded-xl border border-line bg-raised">
           <Row setting="livingRoom" label={msg('Living-room mode')} sub={tr('Larger interface for a PC on a TV: the arrow keys move between controls, Enter presses, Esc goes back')} toggle />
           <Row setting="tvHome" label={msg('TV home')} sub={tr('With living-room mode: opens big tiles when it turns on (search, songs, albums, artists, mixes, radio…) for the arrow keys or a gamepad')} toggle />
-          <Row setting="booksPage" label={msg('Audiobooks')} sub={tr('Adds Audiobooks to the app menu: .m4b files, long files tagged as audiobooks and the folders you mark get their own page with where you stopped, and leave Songs, mixes and stats. Files of two hours and more show there too, and stay in your music')} toggle />
+          <Row setting="booksPage" label={msg('Audiobooks')} sub={tr('A page for your audiobooks, with where you stopped: .m4b files, tagged ones and the folders you mark, kept out of Songs, mixes and stats. Files of two hours and more show in both')} toggle />
           <Row setting="podcastCheck" label={msg('Check podcasts')} sub={tr('Reads each kept show’s feed every six hours while the app is open and announces new episodes (only the feed addresses you typed are asked for)')} toggle />
           <Row setting="focusSessions" label={msg('Focus and workout sessions')} sub={tr('Adds Focus session… and Workout session… to the player\'s menu: a timer, a mix of your songs, and the music fades out at the end')} toggle />
           <Row setting="lastfmDiscoveries" label={msg('Last.fm suggestions')} sub={tr('Adds a Last.fm suggestions button to Mixes: songs by artists close to the three you play most, from Last.fm with your own key; their names go to Last.fm')} toggle />
@@ -258,7 +258,7 @@ export function GeneralSection() {
       </Group>
       <Group title={msg('Sharing')}>
         <div className="rounded-xl border border-line bg-raised">
-          <Row setting="discordSignIn" label={msg('Discord sign-in')} sub={tr('Optional. Turns on Discord in Accounts: sign in with your name, picture and id only, no e-mail, and the playlists and songs you share say who shared them, unverified; only Discord is asked, with the sign-in kept in the system keychain')}>
+          <Row setting="discordSignIn" label={msg('Discord sign-in')} sub={tr('Optional. Sign in with Discord in Accounts, and what you share says who shared it (unverified). Discord gives your name, picture and id only; the sign-in stays in the system keychain')}>
             {/* Off: the sign-in is forgotten here (tokens, name and picture), nothing stays in links. Signing in is Accounts' (Discord). */}
             <Toggle label={tr('Discord sign-in')} checked={s.discordSignIn} onChange={(discordSignIn) => (update({ discordSignIn }), discordSignIn || void api.discordLoginDisconnect().catch(() => {}))} />
           </Row>
@@ -270,7 +270,7 @@ export function GeneralSection() {
             <Segmented label={tr('Notification position')} value={s.toastPlace} onChange={(toastPlace) => update({ toastPlace })} options={[{ value: 'bottom', label: tr('Bottom') }, { value: 'bottomRight', label: tr('Bottom right') }, { value: 'top', label: tr('Top') }, { value: 'topRight', label: tr('Top right') }]} />
           </Row>
           <Row setting="toastShow" label={msg('Which notifications')} sub={tr('Important: errors, and the ones with a button (Undo, Open…)')}>
-            <Segmented label={tr('Which notifications')} value={s.toastShow} onChange={(toastShow) => update({ toastShow })} options={[{ value: 'all', label: tr('All') }, { value: 'important', label: tr('Important only') }]} />
+            <Segmented label={tr('Which notifications')} value={s.toastShow} onChange={(toastShow) => update({ toastShow })} options={[{ value: 'all', label: tr('All of them') }, { value: 'important', label: tr('Important only') }]} />
           </Row>
           <Row setting="toastTime" label={msg('How long notifications stay')} sub={tr('Errors stay twice as long')}>
             <Segmented label={tr(labelOf('How long notifications stay'))} value={s.toastTime} onChange={(toastTime) => update({ toastTime })} options={[{ value: 'short', label: tr('Short') }, { value: 'normal', label: tr('Normal') }, { value: 'long', label: tr('Long') }]} />
@@ -289,8 +289,8 @@ export function GeneralSection() {
         <div className="rounded-xl border border-line bg-raised">
           <Row setting="voiceSearch" label={msg('Voice search')} sub={tr('The mic in the search bar. Windows’ online speech recognition: your voice goes to Microsoft’s service while the mic listens, nothing is kept')} toggle />
           <Row setting="detector" label={msg('Music Detector')} sub={tr('Identify a song (Add music, or the mic): 10 seconds from the microphone or from what this PC plays, kept in memory, sent once to AudD with your token, nothing saved')} toggle />
-          <Row setting="detectorSession" label={msg('Ask this PC’s media players first')} sub={tr('Music Detector on “This PC”: first asks the apps playing here (Spotify, a browser, VLC…) which song they say is playing, through Windows’ media session. Only the title, artist and album are read: no sound is listened to and nothing is sent anywhere.')} toggle />
-          <Row setting="detectorAcoustid" label={msg('Name songs with AcoustID (free)')} sub={tr('Music Detector: before AudD, a fingerprint of the clip is made on this PC and looked up at AcoustID and MusicBrainz, which are free. Only the fingerprint is sent, never the sound. Works best on the start of a studio recording: a song caught in the middle, live or through the microphone is often not found.')} toggle />
+          <Row setting="detectorSession" label={msg('Ask this PC’s media players first')} sub={tr('Music Detector on “This PC” first asks the apps playing here (Spotify, a browser, VLC…) for the title, artist and album. No sound is listened to and nothing is sent anywhere')} toggle />
+          <Row setting="detectorAcoustid" label={msg('Name songs with AcoustID (free)')} sub={tr('Before AudD, Music Detector looks up a fingerprint of the clip, never its sound, at AcoustID and MusicBrainz (free). Best on the start of a studio recording, less so live or by microphone')} toggle />
         </div>
       </Group>
     </div>

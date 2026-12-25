@@ -8,6 +8,9 @@ import { RoundButton } from '../../shared/ui/controls'
 import { tr } from '../../shared/i18n/i18n'
 import { linuxApp } from '../../shared/platform'
 
+/** One column of keys. A narrow pane (the phone, a small window): the action goes above its keys, which share the row. */
+const KEYS = 'w-44 @max-lg:w-auto @max-lg:min-w-0 @max-lg:flex-1'
+
 /**
  * One binding: click, then press the keys. Esc cancels, Backspace / Delete removes it. Global ones need a modifier (a
  * bare key held system-wide would stop typing it anywhere else).
@@ -45,7 +48,7 @@ function KeyButton({ combo, onChange, global, problem, label }: { combo: Combo |
     }
   }, [recording, global])
   return (
-    <span className="flex w-44 flex-col items-start gap-1">
+    <span className={`${KEYS} flex flex-col items-start gap-1`}>
       <button
         onClick={() => setRecording(true)}
         onBlur={() => setRecording(false)}
@@ -87,17 +90,17 @@ export function ShortcutsSection() {
       </p>
       <div className="rounded-xl border border-line bg-raised">
         <div className="flex items-center gap-4 border-b border-line-soft px-4 py-2">
-          <span className="kicker flex-1">{tr('Action')}</span>
-          <span className="kicker w-44">{tr('In the app')}</span>
-          <span className="kicker w-44">{tr('Everywhere')}</span>
+          <span className="kicker flex-1 @max-lg:hidden">{tr('Action')}</span>
+          <span className={`kicker ${KEYS}`}>{tr('In the app')}</span>
+          <span className={`kicker ${KEYS}`}>{tr('Everywhere')}</span>
           <span className="w-7" />
         </div>
         {OFFERED_ACTIONS.map((a) => {
           const changed = !!custom[a.id] && Object.keys(custom[a.id]!).length > 0
           return (
-            <div key={a.id} data-setting={a.label} className="flex items-center gap-4 border-b border-line-soft px-4 py-2.5 last:border-0">
-              <span className="flex-1 text-[0.8125rem] font-medium">{tr(a.label)}</span>
-              {a.globalOnly ? <span className="w-44 text-xs text-ink-3">—</span> : <KeyButton label={tr(a.label)} combo={b[a.id].keys} onChange={(c) => set(a.id, 'keys', c)} global={false} problem={problem(a.id, 'keys')} />}
+            <div key={a.id} data-setting={a.label} className="flex items-center gap-4 border-b border-line-soft px-4 py-2.5 last:border-0 @max-lg:flex-wrap @max-lg:gap-y-1.5">
+              <span className="flex-1 text-[0.8125rem] font-medium @max-lg:basis-full">{tr(a.label)}</span>
+              {a.globalOnly ? <span className={`${KEYS} text-xs text-ink-3`}>—</span> : <KeyButton label={tr(a.label)} combo={b[a.id].keys} onChange={(c) => set(a.id, 'keys', c)} global={false} problem={problem(a.id, 'keys')} />}
               <KeyButton label={tr('{action}, everywhere', { action: tr(a.label) })} combo={b[a.id].global} onChange={(c) => set(a.id, 'global', c)} global problem={problem(a.id, 'global')} />
               <span className="w-7">
                 {changed && (

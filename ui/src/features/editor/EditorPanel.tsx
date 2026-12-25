@@ -6,6 +6,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
 import { api, type Effects } from '../../shared/api'
+import { inPlainWords } from '../../shared/diag'
 import { tr } from '../../shared/i18n/i18n'
 import { onMenu } from '../../shared/ui/ContextMenu'
 import { RoundButton, Toggle } from '../../shared/ui/controls'
@@ -213,7 +214,7 @@ function ExportCopy({ path, effects }: { path: string; effects: Effects }) {
       await api.exportEdit(path, out, effects)
       notify(tr('Copy saved'), { kind: 'ok', action: { label: tr('Show in folder'), run: () => void revealItemInDir(out) } })
     } catch (e) {
-      if (String(e) !== 'canceled') notify(tr('Export failed: {error}', { error: String(e) }), { kind: 'error' })
+      if (String(e) !== 'canceled') notify(tr('Export failed: {error}', { error: inPlainWords(e) }), { kind: 'error' })
     } finally {
       void off.then((f) => f())
       setProgress(undefined)

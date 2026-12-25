@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { api, type Shelf, type YtmMore } from '../../shared/api'
-import { explain } from '../../shared/errors'
+import { inPlainWords } from '../../shared/diag'
 import { waitFailed } from '../../shared/loadTimes'
 import { once } from '../search/results'
 
@@ -40,7 +40,7 @@ export const morePages = (more: YtmMore) =>
         set({ shelves, next: count(shelves) > count(before) ? page.next : null, busy: false })
       } catch (e) {
         waitFailed('ytm')
-        set({ busy: false, error: explain(e).text })
+        set({ busy: false, error: inPlainWords(e) })
       }
     },
   }))

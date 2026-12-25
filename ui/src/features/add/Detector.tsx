@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
 import { api, type DetectMiss, type Track } from '../../shared/api'
+import { inPlainWords } from '../../shared/diag'
 import { region } from '../../shared/format'
 import { Button } from '../../shared/ui/Button'
 import { Segmented } from '../../shared/ui/controls'
@@ -57,7 +58,7 @@ function TokenForm({ onSaved, onCancel, has }: { onSaved: () => void; onCancel?:
           await api.setDetectorToken(token)
           onSaved()
         } catch (err) {
-          setError(String(err))
+          setError(inPlainWords(err))
         }
       }}
       className="flex flex-col gap-2"
@@ -138,10 +139,10 @@ export function Detector({ onFound }: { onFound: (t: Track) => void }) {
       else {
         if (r.miss === 'badToken' || r.miss === 'freeLimit') setEditing(true)
         const text = r.miss === 'silent' && from === 'pc' ? tr('Nothing is playing on this PC (Legato pauses its own music while it listens).') : tr(missText(r.miss))
-        setPhase({ name: 'note', text: text + (r.detail ? ` (${r.detail})` : ''), mic: r.miss === 'micBlocked' })
+        setPhase({ name: 'note', text: text + (r.detail ? ` (${inPlainWords(r.detail)})` : ''), mic: r.miss === 'micBlocked' })
       }
     } catch (e) {
-      setPhase({ name: 'note', text: `${tr(MISSES.failed)} (${String(e)})` })
+      setPhase({ name: 'note', text: `${tr(MISSES.failed)} (${inPlainWords(e)})` })
     } finally {
       off()
       busy.current = false

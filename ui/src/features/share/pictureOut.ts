@@ -1,5 +1,6 @@
 // The ways a drawn picture leaves: a file the user picks, the clipboard, or on the phone the app they pick in Android's
 // share sheet. Nothing else is sent.
+import { notifyError } from '../../app/notifyError'
 import { useStore } from '../../app/store'
 import { api } from '../../shared/api'
 import { saveFile } from '../../shared/files'
@@ -20,7 +21,7 @@ export async function savePictureAs(canvas: HTMLCanvasElement, name: string, lin
     const saved = await saveFile({ title: tr('Save picture'), defaultPath: `${fileName(name)}.png`, filters }, (path) => api.savePicture(bytes, path, link))
     if (saved) notify(tr('Picture saved: {file}', { file: saved }))
   } catch (e) {
-    notify(String(e))
+    notifyError(e)
   }
 }
 
@@ -38,6 +39,6 @@ export const sharePicture = async (canvas: HTMLCanvasElement) => {
   try {
     await sharePictureOut(await cardBlob(canvas))
   } catch (e) {
-    useStore.getState().notify(String(e))
+    notifyError(e)
   }
 }

@@ -221,7 +221,7 @@ export function Appearance() {
         <div className="rounded-xl border border-line bg-raised">
           <Row setting="listCovers" label={msg('Covers in lists')} preview={<ListCoversScene listCovers={s.listCovers} />} toggle />
           <Row setting="columnBrowser" label={msg('Column browser')} sub={tr('Artists and albums in two panes above Songs: pick one, the list shows its songs')} preview={<BrowserScene columnBrowser={s.columnBrowser} />} toggle />
-          <Row setting="hideExplicit" label={msg('Hide explicit songs')} sub={tr('Songs marked explicit by YouTube Music, a Spotify export or an Apple Music album are hidden everywhere (lists, albums, artists, search, mixes, radios), with a count and a way to show one again. Songs already in your library are marked at their next sync')} toggle />
+          <Row setting="hideExplicit" label={msg('Hide explicit songs')} sub={tr('Songs marked explicit by YouTube Music, Spotify or Apple Music are hidden everywhere, with a count and a way to show one again. Songs already in your library are marked at their next sync')} toggle />
           <Row setting="releaseCovers" label={msg('Covers for new releases')} sub={tr('Home’s New from your artists shows each release’s cover from Cover Art Archive (coverartarchive.org, then archive.org). Off by default: those hosts then see which releases you look at')} toggle />
           <Row setting="hiddenNav" label={msg('Sidebar entries')} sub={tr('Untick what you don’t use. A hidden page is still there: search, links and shortcuts open it')}>
             <div className="flex flex-wrap gap-x-4 gap-y-2 @lg:max-w-2/3">
@@ -236,19 +236,22 @@ export function Appearance() {
           <Row setting="sidebarCounts" label={msg('Counts in the sidebar')} preview={<CountsScene sidebarCounts={s.sidebarCounts} />} toggle />
           <Row setting="motion" label={msg('Animations')} sub={tr('Pages, menus, Now Playing and covers move a little. Off: nothing moves')} preview={<MotionScene motion={s.motion} />} toggle />
           <Row setting="menuLayout" label={msg('Right-click menus')} sub={tr('How much a right-click menu shows. Standard puts the rare items under More…; Full detail shows everything.')}>
-            <Segmented
-              label={tr('Right-click menus')}
-              value={s.menuLayout.preset}
-              onChange={(preset) => update({ menuLayout: { ...s.menuLayout, preset } })}
-              options={[
-                { value: 'essentials', label: tr('Essentials') },
-                { value: 'standard', label: tr('Standard') },
-                { value: 'full', label: tr('Full detail') },
-              ]}
-            />
-            <Button variant="ghost" onClick={() => setMenus(true)}>
-              {tr('Customize menus…')}
-            </Button>
+            {/* One above the other: side by side they left the row's words no room. */}
+            <div className="flex max-w-full flex-col items-end gap-1.5 @max-lg:items-start">
+              <Segmented
+                label={tr('Right-click menus')}
+                value={s.menuLayout.preset}
+                onChange={(preset) => update({ menuLayout: { ...s.menuLayout, preset } })}
+                options={[
+                  { value: 'essentials', label: tr('Essentials') },
+                  { value: 'standard', label: tr('Standard') },
+                  { value: 'full', label: tr('Full detail') },
+                ]}
+              />
+              <Button variant="ghost" onClick={() => setMenus(true)}>
+                {tr('Customize menus…')}
+              </Button>
+            </div>
             {menus && (
               <Suspense fallback={null}>
                 <MenuCustomize onClose={() => setMenus(false)} />

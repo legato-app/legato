@@ -1,7 +1,7 @@
 import { ArrowCounterClockwise, CloudSlash, type Icon, SignIn } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { useStore } from '../../app/store'
-import { explain } from '../../shared/errors'
+import { inPlainWords } from '../../shared/diag'
 import { tr } from '../../shared/i18n/i18n'
 import { waitFailed } from '../../shared/loadTimes'
 import { Button } from '../../shared/ui/Button'
@@ -19,7 +19,7 @@ export function useAnswer<T>(key: string, ask: () => Promise<T>) {
     setGot({ key })
     ask().then(
       (answer) => live && setGot({ key, answer }),
-      (e) => (waitFailed('ytm'), live && setGot({ key, error: explain(e).text })),
+      (e) => (waitFailed('ytm'), live && setGot({ key, error: inPlainWords(e) })),
     )
     return () => void (live = false)
   }, [key, tries]) // key = what `ask` asks

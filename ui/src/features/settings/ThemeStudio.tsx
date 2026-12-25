@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
 import { api } from '../../shared/api'
+import { inPlainWords } from '../../shared/diag'
 import { pickFile, saveFile } from '../../shared/files'
 import { coverImage } from '../../shared/art'
 import { msg, tr } from '../../shared/i18n/i18n'
@@ -60,7 +61,7 @@ function ThemeCard({ t, on, onClick, badge, peek }: { t: Theme; on: boolean; onC
         <ThemeThumb t={t} />
       </span>
       <span className="flex items-center gap-1.5 text-xs font-medium">
-        {on && <Led on />} <span className="flex-1 truncate">{t.name}</span>
+        {on && <Led on />} <span className="line-clamp-2 min-w-0 flex-1 wrap-break-word">{t.name}</span>
         <span dir="auto" className="font-mono text-[0.6875rem] text-ink-3">{badge ?? t.accent}</span>
       </span>
       {t.layout && t.layout.v > LAYOUT_API && <span className="text-xs text-ink-3">{tr('Its layout needs a newer Legato')}</span>}
@@ -466,7 +467,7 @@ export function ThemeStudio() {
                   const raw: unknown = JSON.parse(paste)
                   theme = importedTheme(raw && typeof raw === 'object' ? { ...raw, background: undefined } : raw)
                 } catch (error) {
-                  return setBad(error instanceof SyntaxError ? tr('Invalid theme: all 13 colors are needed, as #RRGGBB.') : String((error as Error).message))
+                  return setBad(error instanceof SyntaxError ? tr('Invalid theme: all 13 colors are needed, as #RRGGBB.') : inPlainWords(error))
                 }
                 // Canceled: the text stays.
                 void addImported(theme).then((added) => {

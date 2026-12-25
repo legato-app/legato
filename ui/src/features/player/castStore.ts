@@ -1,6 +1,6 @@
 import { useStore } from '../../app/store'
 import { api, type CastDevice, type LibraryTrack } from '../../shared/api'
-import { explain } from '../../shared/errors'
+import { inPlainWords } from '../../shared/diag'
 import { tr } from '../../shared/i18n/i18n'
 import { useCasting } from './casting'
 import { afterCast, hear, NOTHING_HEARD } from './castRules'
@@ -77,7 +77,7 @@ async function follow(device: CastDevice, trackId: number, mine: number) {
     const volume = sendingVolume ? (useCasting.getState().status?.volume ?? status.volume) : status.volume
     useCasting.setState({ status: { ...status, volume } })
     if (turn === 'stopped') return finish()
-    if (turn === 'ended') return goOn(device, trackId, mine).catch((e: unknown) => finish(explain(e).text))
+    if (turn === 'ended') return goOn(device, trackId, mine).catch((e: unknown) => finish(inPlainWords(e)))
   }
 }
 

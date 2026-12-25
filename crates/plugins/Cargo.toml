@@ -8,21 +8,14 @@ publish.workspace = true
 anyhow = "1.0.104"
 base64 = "0.23.1"
 minisign-verify = "0.3.0"
+# Desktop only, like the whole crate (Android would need rustls): the system's TLS.
+reqwest = { version = "0.13.5", default-features = false, features = ["native-tls"] }
 rquickjs = "0.15.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 sha2 = "0.11.1"
 tokio = { version = "1.53.3", features = ["net"] }
 ts-rs.workspace = true
-
-# Android has no OpenSSL to link: rustls with ring and Mozilla's roots there (`tls()`), the system's TLS elsewhere.
-[target.'cfg(not(target_os = "android"))'.dependencies]
-reqwest = { version = "0.13.5", default-features = false, features = ["native-tls"] }
-
-[target.'cfg(target_os = "android")'.dependencies]
-reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider"] }
-rustls = { version = "0.23.41", default-features = false, features = ["ring", "std", "tls12"] }
-webpki-roots = "1"
 
 [dev-dependencies]
 tokio = { version = "1.53.3", features = ["macros", "rt", "net"] }

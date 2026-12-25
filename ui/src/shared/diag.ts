@@ -1,5 +1,5 @@
 import { api } from './api'
-import { plainKind, rawOf } from './errors'
+import { explain, plainKind, rawOf } from './errors'
 
 /**
  * Local diagnostics log, front end side: errors the interface met and playback switches go to Rust (`diag_log`), which
@@ -78,6 +78,13 @@ export function placeOf(error: unknown): string {
 export function reportError(area: string, error: unknown, fallback: string, level: Level = 'warn') {
   const said = describe(error, fallback)
   report(level, area, said.message + placeOf(error), said.detail)
+}
+
+/** A caught error in words for the screen (errors.ts); its own go to the log. */
+export function inPlainWords(error: unknown, area = 'ui'): string {
+  const { text, detail } = explain(error)
+  if (detail) reportError(area, error, 'A command failed')
+  return text
 }
 
 /** The first components of React's component stack (" at Sidebar (…)"): where a render error came from. */

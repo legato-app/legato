@@ -58,7 +58,7 @@ use std::time::Duration;
 /// One HTTP client for every service: connections and TLS sessions are kept and reused. A client per call (or per
 /// command: the YouTube Music handle is made for each one) opened a new TCP + TLS connection for every request.
 /// A server that says nothing for 30 s is given up on; one that is only slow goes on. What plays as it comes: `streams`.
-pub(crate) fn http() -> reqwest::Client {
+pub fn http() -> reqwest::Client {
     static HTTP: LazyLock<reqwest::Client> = LazyLock::new(|| patient(Duration::from_secs(30)));
     HTTP.clone()
 }
@@ -82,12 +82,19 @@ pub(crate) fn builder() -> reqwest::ClientBuilder {
     tls(reqwest::Client::builder().dns_resolver(Noted))
 }
 
+/// rustls's cryptography, the same everywhere the app uses rustls: ring. Deprecated since 0.23.48 only for having no
+/// post-quantum key exchange; the other one, aws-lc-rs, is C code to build for every platform.
+pub(crate) fn tls_provider() -> std::sync::Arc<rustls::crypto::CryptoProvider> {
+    #[allow(deprecated)]
+    static PROVIDER: LazyLock<std::sync::Arc<rustls::crypto::CryptoProvider>> = LazyLock::new(|| std::sync::Arc::new(rustls::crypto::ring::default_provider()));
+    PROVIDER.clone()
+}
+
 /// Android has no OpenSSL to link: rustls with ring and Mozilla's roots (webpki-roots); elsewhere the system's TLS.
-/// Twins in `music-plugins` (net.rs) and `music-shield`.
 #[cfg(target_os = "android")]
 pub(crate) fn tls(b: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
     let roots = rustls::RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    let config = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
+    let config = rustls::ClientConfig::builder_with_provider(tls_provider())
         .with_safe_default_protocol_versions()
         .expect("ring: TLS 1.2 and 1.3")
         .with_root_certificates(roots)

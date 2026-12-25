@@ -124,7 +124,7 @@ async fn reach(host: &str, address: impl tokio::net::ToSocketAddrs, limit: Durat
 async fn shake_hands(host: &str, address: impl tokio::net::ToSocketAddrs) -> Result<Relay<tokio_rustls::client::TlsStream<tokio::net::TcpStream>>> {
     let tcp = tokio::net::TcpStream::connect(address).await?;
     let roots = rustls::RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    let config = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
+    let config = rustls::ClientConfig::builder_with_provider(crate::tls_provider())
         .with_safe_default_protocol_versions()?
         .with_root_certificates(roots)
         .with_no_client_auth();
