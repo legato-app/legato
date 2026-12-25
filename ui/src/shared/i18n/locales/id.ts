@@ -2478,6 +2478,7 @@ const id: Record<string, string> = {
   'Sign out of your music server?': 'Keluar dari server musikmu?',
   'Its songs and playlists leave your library on this phone. Your server keeps everything.': 'Lagu dan playlist-nya keluar dari pustakamu di ponsel ini. Servermu menyimpan semuanya.',
   'Its songs and playlists leave your library on this PC. Your server keeps everything.': 'Lagu dan playlist-nya keluar dari pustakamu di PC ini. Servermu menyimpan semuanya.',
+  'Legato also forgets the plays and ratings of the songs you have only there.': 'Legato juga melupakan pemutaran dan rating lagu yang hanya kamu punya di sana.',
   'Last sync {when} · {playlists}': 'Sinkron terakhir {when} · {playlists}',
   'Last sync {when}': 'Sinkron terakhir {when}',
   'your music server': 'server musikmu',

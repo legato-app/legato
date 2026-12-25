@@ -2478,6 +2478,7 @@ const zh: Record<string, string> = {
   'Sign out of your music server?': '要退出你的音乐服务器吗？',
   'Its songs and playlists leave your library on this phone. Your server keeps everything.': '它的歌曲和播放列表会从这部手机的资料库中移除。服务器上的内容全部保留。',
   'Its songs and playlists leave your library on this PC. Your server keeps everything.': '它的歌曲和播放列表会从这台电脑的资料库中移除。服务器上的内容全部保留。',
+  'Legato also forgets the plays and ratings of the songs you have only there.': 'Legato 也会忘掉只存在于那里的歌曲的播放次数和评分。',
   'Last sync {when} · {playlists}': '上次同步 {when} · {playlists}',
   'Last sync {when}': '上次同步 {when}',
   'your music server': '你的音乐服务器',

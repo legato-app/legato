@@ -2478,6 +2478,7 @@ const ja: Record<string, string> = {
   'Sign out of your music server?': '音楽サーバーからサインアウトしますか？',
   'Its songs and playlists leave your library on this phone. Your server keeps everything.': 'この電話のライブラリからその曲とプレイリストが外れます。サーバーにはすべて残ります。',
   'Its songs and playlists leave your library on this PC. Your server keeps everything.': 'この PC のライブラリからその曲とプレイリストが外れます。サーバーにはすべて残ります。',
+  'Legato also forgets the plays and ratings of the songs you have only there.': 'そこにしかない曲の再生回数と評価も Legato から消えます。',
   'Last sync {when} · {playlists}': '前回の同期 {when} · {playlists}',
   'Last sync {when}': '前回の同期 {when}',
   'your music server': 'あなたの音楽サーバー',

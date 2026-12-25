@@ -2478,6 +2478,7 @@ const vi: Record<string, string> = {
   'Sign out of your music server?': 'Đăng xuất khỏi máy chủ nhạc của bạn?',
   'Its songs and playlists leave your library on this phone. Your server keeps everything.': 'Bài hát và danh sách phát của nó rời khỏi thư viện trên điện thoại này. Máy chủ vẫn giữ mọi thứ.',
   'Its songs and playlists leave your library on this PC. Your server keeps everything.': 'Bài hát và danh sách phát của nó rời khỏi thư viện trên máy tính này. Máy chủ vẫn giữ mọi thứ.',
+  'Legato also forgets the plays and ratings of the songs you have only there.': 'Legato cũng quên lượt phát và đánh giá của những bài hát bạn chỉ có ở đó.',
   'Last sync {when} · {playlists}': 'Đồng bộ lần cuối {when} · {playlists}',
   'Last sync {when}': 'Đồng bộ lần cuối {when}',
   'your music server': 'máy chủ nhạc của bạn',
