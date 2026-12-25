@@ -149,6 +149,9 @@ export function comboOf(e: Keys): Combo | null {
   return withModifiers(e, keyName(e))
 }
 
+/** The key codes the system holds the marks by (global-hotkey's own table): the same on every layout, wherever the key sits. */
+const MARK_KEY_CODES: Record<string, number> = { Semicolon: 186, Equal: 187, Comma: 188, Minus: 189, Period: 190, Slash: 191, Backquote: 192, BracketLeft: 219, Backslash: 220, BracketRight: 221, Quote: 222 }
+
 /** The action of a key press. Dec 2026: a mark's shortcut saved by its place ("Ctrl+Shift+Comma", now the "<" it types) still runs. */
 export function actionOf(e: Keys, bound: ReadonlyMap<Combo, ActionId>): ActionId | undefined {
   const combo = comboOf(e)
@@ -156,8 +159,14 @@ export function actionOf(e: Keys, bound: ReadonlyMap<Combo, ActionId>): ActionId
   return bound.get(combo) ?? (OTHER_MARK.test(keyName(e)) && !e.code.startsWith('Key') ? bound.get(withModifiers(e, e.code)) : undefined)
 }
 
-/** The system registers a global key under the same name: not a mark this layout moved, it would hold another key. */
-export const canBeGlobal = (e: Keys) => /^Key/.test(keyName(e)) || keyName(e) === (e.code || e.key)
+/** The combo to register everywhere, by the name the system holds this key under (Shift may make it type another mark).
+ *  Null: a mark this layout moved, another key would be held. */
+export function globalCombo(e: Keys): Combo | null {
+  const name = keyName(e)
+  const place = e.code || e.key
+  const held = [name, place].find((n) => (n in MARK_KEY_CODES ? MARK_KEY_CODES[n] === e.keyCode : n === name && (n === place || /^Key/.test(n))))
+  return held ? withModifiers(e, held) : null
+}
 
 /** Combo has a modifier (global ones need one: a bare key held system-wide would type nowhere else). */
 export const hasModifier = (c: Combo) => /^(Ctrl|Alt|Shift|Meta)\+/.test(c)
