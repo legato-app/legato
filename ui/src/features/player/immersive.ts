@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { boxOf, sourceRect } from '../../shared/artfit'
+import { pixels } from '../../shared/coverColors'
+import { contrast, hexOf, mix, type Palette } from '../../shared/theme/theme'
 
 // Canvas width; the window is ~6× wider, so 1 canvas px of blur ≈ 6 screen px.
 const SIZE = 320
@@ -50,4 +52,27 @@ export function useBackdrop(src: string | undefined, blur: number): string | und
     }
   }, [src, blur])
   return src ? url : undefined
+}
+
+/** The least veil (percent of the theme's background) over these pixels (RGBA) that keeps its text at 4.5:1, a few specks aside. */
+export function leastDim(rgba: ArrayLike<number>, { ink, bg }: Pick<Palette, 'ink' | 'bg'>): number {
+  const colours: string[] = []
+  for (let i = 0; i < rgba.length; i += 4) colours.push(hexOf([rgba[i], rgba[i + 1], rgba[i + 2]]))
+  let dim = 0
+  while (dim < 100 && colours.filter((colour) => contrast(ink, mix(colour, bg, dim / 100)) < 4.5).length > colours.length * 0.05) dim += 5
+  return dim
+}
+
+/** The user's dimming, or more on a cover as light (or as dark) as the theme's text. */
+export function useReadableDim(url: string | undefined, dim: number, { ink, bg }: Pick<Palette, 'ink' | 'bg'>): number {
+  const [least, setLeast] = useState(0)
+  useEffect(() => {
+    if (!url) return
+    let live = true
+    void pixels(url, 12).then((rgba) => live && setLeast(rgba ? leastDim(rgba, { ink, bg }) : 0))
+    return () => {
+      live = false
+    }
+  }, [url, ink, bg])
+  return url ? Math.max(dim, least) : dim
 }

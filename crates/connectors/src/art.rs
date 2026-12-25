@@ -3,6 +3,7 @@
 
 use anyhow::{Context, Result, ensure};
 use music_core::cache::{Lru, Stats};
+use sha2::{Digest, Sha256};
 use std::collections::{BTreeSet, HashMap};
 use std::future::Future;
 use std::path::PathBuf;
@@ -175,8 +176,13 @@ fn key(url: &str) -> String {
     format!("{:016x}", url.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)))
 }
 
+/// File name of a local file's embedded picture: by its content, in the shape `artcache::is_cache_file` knows.
+fn picture_key(picture: &[u8]) -> String {
+    Sha256::digest(picture).iter().take(8).map(|byte| format!("{byte:02x}")).collect()
+}
+
 /// Disk cache of remote images under a size cap (rules in `music_core::artcache`: this folder holds only what can be
-/// downloaded again), plus 64 / 256 / 600 px thumbnails cut once from the cached original.
+/// downloaded or cut again), plus 64 / 256 / 600 px thumbnails cut once from the cached original or a local file's cover.
 pub struct ArtCache {
     dir: PathBuf,
     cap: Arc<AtomicU64>,
@@ -222,23 +228,26 @@ impl ArtCache {
     /// Memory first; else one fetch per URL (and size), whoever asks meanwhile waits for the same one.
     async fn shared(&self, url: &str, size: Option<u32>) -> Option<Arc<Image>> {
         let id = size.map_or_else(|| url.to_string(), |s| format!("{url}#{s}"));
-        if let Some(hit) = self.hot.get(&id) {
+        self.once(&id, async {
+            match size {
+                Some(s) => self.thumb(&key(url), s, async { self.fetch(url).await.ok() }).await,
+                None => self.fetch(url).await.ok(),
+            }
+            .map(Arc::new)
+        })
+        .await
+    }
+
+    /// The image `id` from memory, else `make` run once for all who ask meanwhile, then kept in memory.
+    async fn once(&self, id: &str, make: impl Future<Output = Option<Arc<Image>>>) -> Option<Arc<Image>> {
+        if let Some(hit) = self.hot.get(id) {
             return Some(hit);
         }
-        let cell = self.inflight.lock().unwrap().entry(id.clone()).or_default().clone();
-        let image = cell
-            .get_or_init(|| async {
-                match size {
-                    Some(s) => self.thumb(url, s).await,
-                    None => self.fetch(url).await.ok(),
-                }
-                .map(Arc::new)
-            })
-            .await
-            .clone();
-        self.inflight.lock().unwrap().remove(&id);
+        let cell = self.inflight.lock().unwrap().entry(id.to_string()).or_default().clone();
+        let image = cell.get_or_init(|| make).await.clone();
+        self.inflight.lock().unwrap().remove(id);
         if let Some(i) = &image {
-            self.hot.put(&id, i.clone(), i.0.len());
+            self.hot.put(id, i.clone(), i.0.len());
         }
         image
     }
@@ -247,17 +256,19 @@ impl ArtCache {
         self.hot.stats()
     }
 
-    /// Thumbnail of a picture that is not in the cache folder (a local file's embedded cover): in memory only, the file
-    /// can change under it. `id` names the picture (and its version); `load` reads it, only when the thumbnail is missing.
+    /// Thumbnail of a local file's embedded cover, kept on disk under the picture's own hash: an album's songs share one,
+    /// and a file whose cover changed gets another. `id` names the song (and its cover's version); `load` reads the
+    /// picture, only when the thumbnail is not in memory.
     pub async fn local(&self, id: &str, size: u32, load: impl Future<Output = Option<Vec<u8>>>) -> Option<(Vec<u8>, &'static str)> {
-        let id = format!("local/{id}#{size}");
-        if let Some(hit) = self.hot.get(&id) {
-            return Some((hit.0.clone(), hit.1));
-        }
-        let bytes = load.await?;
-        let image = self.resized(&bytes, size).await.unwrap_or_else(|| (bytes.clone(), sniff(&bytes)));
-        self.hot.put(&id, Arc::new(image.clone()), image.0.len());
-        Some(image)
+        let image = self
+            .once(&format!("local/{id}#{size}"), async {
+                let picture = load.await?;
+                let name = picture_key(&picture);
+                let kind = sniff(&picture);
+                self.once(&format!("picture/{name}#{size}"), async { self.thumb(&name, size, async { Some((picture, kind)) }).await.map(Arc::new) }).await
+            })
+            .await?;
+        Some((image.0.clone(), image.1))
     }
 
     /// Bytes the folder holds now (counted on disk).
@@ -326,22 +337,23 @@ impl ArtCache {
         tokio::task::spawn_blocking(move || music_core::artcache::thumbnail(&bytes, size)).await.ok()?
     }
 
-    /// Thumbnail from disk, else cut from the cached original and kept. The original when it can't be cut.
-    async fn thumb(&self, url: &str, size: u32) -> Option<(Vec<u8>, &'static str)> {
-        let name = music_core::artcache::file_name(&key(url), Some(size));
+    /// Thumbnail from disk, else cut from the `original` and kept as `key`'s. The original when it can't be cut.
+    async fn thumb(&self, key: &str, size: u32, original: impl Future<Output = Option<Image>>) -> Option<Image> {
+        let name = music_core::artcache::file_name(key, Some(size));
         let path = self.dir.join(&name);
         if let Ok(bytes) = std::fs::read(&path) {
             music_core::artcache::touch(&path);
-            return Some((bytes.clone(), sniff(&bytes)));
+            let kind = sniff(&bytes);
+            return Some((bytes, kind));
         }
-        let (original, kind) = self.fetch(url).await.ok()?;
-        match self.resized(&original, size).await {
+        let original = original.await?;
+        match self.resized(&original.0, size).await {
             Some(small) => {
                 // A failed write still serves it; the next ask cuts it again.
                 let _ = self.write(&name, &small.0);
                 Some(small)
             }
-            None => Some((original, kind)),
+            None => Some(original),
         }
     }
 
@@ -689,7 +701,45 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn local_thumbnails_are_read_once_and_stay_in_memory() {
+    async fn songs_with_the_same_embedded_picture_decode_it_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = ArtCache::new(dir.path().to_path_buf(), 1 << 20);
+        let cover = jpeg(512, 512);
+        let first = cache.local("1", 64, async { Some(cover.clone()) }).await.unwrap();
+        assert_eq!(dims(&first.0), (64, 64));
+        // With every decoder busy, only a cut already made can answer: another song of the album, then the next launch.
+        let second = {
+            let _busy = cache.resizers.acquire_many(RESIZERS as u32).await.unwrap();
+            tokio::time::timeout(std::time::Duration::from_secs(2), cache.local("2", 64, async { Some(cover.clone()) })).await.expect("decoded again").unwrap()
+        };
+        assert_eq!(second, first);
+        let next_launch = ArtCache::new(dir.path().to_path_buf(), 1 << 20);
+        let _busy = next_launch.resizers.acquire_many(RESIZERS as u32).await.unwrap();
+        let third = tokio::time::timeout(std::time::Duration::from_secs(2), next_launch.local("1", 64, async { Some(cover.clone()) })).await.expect("decoded again").unwrap();
+        assert_eq!(third, first);
+        // One file, a name the cache's cap and Clear covers know.
+        let kept = music_core::artcache::list(dir.path());
+        assert_eq!(kept.len(), 1);
+        assert!(music_core::artcache::is_cache_file(&kept[0].name));
+    }
+
+    #[tokio::test]
+    async fn a_song_asked_twice_at_once_is_read_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = ArtCache::new(dir.path().to_path_buf(), 1 << 20);
+        let loads = std::sync::atomic::AtomicUsize::new(0);
+        let load = || async {
+            loads.fetch_add(1, Ordering::SeqCst);
+            tokio::task::yield_now().await;
+            Some(jpeg(512, 512))
+        };
+        let (a, b) = tokio::join!(cache.local("7", 64, load()), cache.local("7", 64, load()));
+        assert!(a.is_some() && a == b);
+        assert_eq!(loads.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn local_thumbnails_are_read_once() {
         let dir = tempfile::tempdir().unwrap();
         let cache = ArtCache::new(dir.path().to_path_buf(), 1 << 20);
         let loads = std::sync::atomic::AtomicUsize::new(0);
@@ -704,7 +754,7 @@ mod tests {
         // `load()` builds a future but only the first one is awaited.
         assert_eq!(loads.load(Ordering::SeqCst), 1);
         assert!(cache.local("8", 64, async { None }).await.is_none());
-        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0, "nothing written to the folder");
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1, "the thumbnail, never the picture");
     }
 
     #[tokio::test]

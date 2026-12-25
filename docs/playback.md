@@ -40,7 +40,8 @@ remote control was removed on 2026-11-25).
   replays on a natural end only (a manual Next still moves on). `truncate`: the engine keeps the current file and stops the
   preloaded next one before its first sample (stop flag per source).
 - Now Playing sizes the video (16:9) or cover (square) to the space left with container query units, so the controls stay on
-  screen at any window size. The background takes a flat tint from the cover (`ambient.ts`: canvas average weighted to
+  screen at any window size; a panel opens beside it and never changes its size, and its column is never under YouTube's 356 px
+  for a video. The background takes a flat tint from the cover (`ambient.ts`: canvas average weighted to
   colorful pixels; the tint is pushed darker or lighter until the theme's muted text keeps AA 4.5).
 - Mini player: on top of the right panel by default (`SidePanel.tsx`, user's pick 2026-10-29: the sidebar shows
   the library only; the docked card at the sidebar's foot was removed 2026-11-18, a stored "sidebar" reads as the panel) or a floating card above the bar
@@ -108,7 +109,8 @@ Songs started in the last 24 h (play stats) come after all the others, spread th
 
 ## Cover art
 
-- `tracks.art` holds an https URL; local files' covers are read from their tags on demand (`local::picture`).
+- `tracks.art` holds an https URL; local files' covers are read from their tags on demand (`local::picture`), their
+  thumbnails kept in `art/` too, by the picture's hash: an album's songs share one.
 - The UI loads `http://art.localhost/<encoded URL>` or `/local/<track id>` (Tauri `art` URI scheme, `src-tauri/src/art.rs`).
   Rust fetches only from i.ytimg.com, yt3.ggpht.com, *.googleusercontent.com, *.mzstatic.com (redirects too),
   keeps images in `art/` in the app data folder (500 MB by default, a setting; least recently used out first, on a
@@ -296,7 +298,10 @@ We still pin the policy on the iframe: a meta tag or header added later can't br
   on the sound thread); the panic hook logs it as any other. The scans (silences, loudness) read such a file as unreadable.
 - IPC: `player` (`play`, `toggle`, `seek`, `next`, `prev`, `volume`, `stop`) and `player_status`, polled 4 times a second by the PlayerBar.
 - Input: music folders (Settings › Accounts › Local files, watched: `src-tauri/src/folders.rs`), or audio files dropped on
-  the window.
+  the window. One scan at a time (`music_core::local::mirror`), the newest folder list winning. At launch, after the first
+  screen, names, sizes and dates are compared with the last scan's (`mirror_changed`): no tag is read and the library is
+  not written when nothing changed. A folder that does not read, or an empty one at any depth (an unplugged drive), keeps
+  its songs; Rescan empties the ones inside a watched folder. A known song whose file refuses to be read or is only online (OneDrive) keeps what it has.
 - Live processing chain on every file: see Live processing below.
 - Limits: no opus; position obtained by polling, not events.
 - Skip silence (2026-10-31, Settings › Playback, off by default: hidden tracks and gapless albums mean their silence).

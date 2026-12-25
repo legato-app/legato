@@ -120,6 +120,20 @@ impl Library {
         })
     }
 
+    /// The songs kept because their folder is `empty` (`local::mirror`) that have a file elsewhere too: moved there, the old
+    /// path goes. Back with its drive, a second copy is found again.
+    pub(crate) fn forget_moved_files(&self, empty: &HashSet<PathBuf>) -> Result<()> {
+        if empty.is_empty() {
+            return Ok(());
+        }
+        let (kept, elsewhere): (Vec<_>, Vec<_>) = self.local_files()?.into_iter().partition(|(_, file, _)| Path::new(file).ancestors().any(|folder| empty.contains(folder)));
+        let elsewhere: HashSet<i64> = elsewhere.into_iter().map(|(song, ..)| song).collect();
+        for (_, file, _) in kept.iter().filter(|(song, ..)| elsewhere.contains(song)) {
+            self.unlink_id(Source::Local, file)?;
+        }
+        Ok(())
+    }
+
     /// A server's songs mirror its latest sync (`server.rs`): upsert all in one write (links to the same songs from other
     /// sources), drop this server's ids it no longer has, then rows left with no source and no playlist. Other servers'
     /// ids stay. `whole` false (some albums failed to come): upsert only, nothing dropped (a song missing from a partial
