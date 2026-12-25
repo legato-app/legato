@@ -460,7 +460,7 @@ async fn watch_received(app: &AppHandle, folder: &std::path::Path) {
     let watched = folders.iter().any(|watched| folder.starts_with(watched));
     let folder = folder.display().to_string();
     let result = if watched {
-        crate::library_cmd::rescan_local(state).await
+        crate::rescan(app).await
     } else {
         folders.push(folder);
         crate::library_cmd::set_local_folders(state, folders).await

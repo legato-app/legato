@@ -92,30 +92,46 @@ const REFUSED: &str = "refused";
 static SCANNING: Mutex<()> = Mutex::new(());
 
 /// The library follows its folders and loose files (`roots`, read from it). A scan asked for while another runs waits for
-/// it, and a list changed while the scan ran is scanned again before anything is written: the newest list wins. Returns the
+/// it, and a list changed while the scan ran is scanned again before anything is written: the newest list wins. A folder
+/// with nothing at all in it keeps its songs, at any depth: it may be a mount point whose drive is not there. Returns the
 /// files in the library. Blocking.
 pub fn mirror(library: &Mutex<Library>, roots: &dyn Fn(&Library) -> Vec<PathBuf>, progress: &(dyn Fn(usize, usize) + Sync)) -> anyhow::Result<usize> {
-    Ok(follow(library, roots, false, progress)?.unwrap_or_default())
+    Ok(follow(library, roots, Scan::Noticed, progress)?.unwrap_or_default())
+}
+
+/// `mirror`, asked for by the user: a folder emptied under a watched one loses its songs.
+pub fn mirror_asked(library: &Mutex<Library>, roots: &dyn Fn(&Library) -> Vec<PathBuf>, progress: &(dyn Fn(usize, usize) + Sync)) -> anyhow::Result<usize> {
+    Ok(follow(library, roots, Scan::Asked, progress)?.unwrap_or_default())
 }
 
 /// `mirror`, only when a file came, went or changed since the last scan written (names, sizes and dates: no tag is read and
 /// the library is not written otherwise). None = nothing to do. What does not read (a drive not there yet) is no change, nor
 /// is an empty list: one the user emptied was scanned as it was saved, so this one did not read.
 pub fn mirror_changed(library: &Mutex<Library>, roots: &dyn Fn(&Library) -> Vec<PathBuf>, progress: &(dyn Fn(usize, usize) + Sync)) -> anyhow::Result<Option<usize>> {
-    follow(library, roots, true, progress)
+    follow(library, roots, Scan::AtLaunch, progress)
 }
 
-fn follow(library: &Mutex<Library>, roots: &dyn Fn(&Library) -> Vec<PathBuf>, only_changed: bool, progress: &(dyn Fn(usize, usize) + Sync)) -> anyhow::Result<Option<usize>> {
+/// Why a scan runs.
+#[derive(Clone, Copy, PartialEq)]
+enum Scan {
+    AtLaunch,
+    /// The folders, or their list, changed.
+    Noticed,
+    /// The user's Rescan.
+    Asked,
+}
+
+fn follow(library: &Mutex<Library>, roots: &dyn Fn(&Library) -> Vec<PathBuf>, scan: Scan, progress: &(dyn Fn(usize, usize) + Sync)) -> anyhow::Result<Option<usize>> {
     let _one_at_a_time = held(&SCANNING);
     loop {
         let (wanted, last) = {
             let library = held(library);
             (roots(&library), library.setting_as::<BTreeMap<String, String>>(PRINTS).unwrap_or_default())
         };
-        if only_changed && wanted.is_empty() {
+        if scan == Scan::AtLaunch && wanted.is_empty() {
             return Ok(None);
         }
-        let listed = list(&wanted);
+        let mut listed = list(&wanted);
         let mut prints = listed.prints.clone();
         for root in listed.unread.iter().map(|folder| folder.to_string_lossy().into_owned()) {
             // Not read: what is known of it stays, with its songs.
@@ -125,7 +141,7 @@ fn follow(library: &Mutex<Library>, roots: &dyn Fn(&Library) -> Vec<PathBuf>, on
                 prints.insert(root, print.clone());
             }
         }
-        if only_changed {
+        if scan == Scan::AtLaunch {
             let still_refused = last.iter().filter(|(file, print)| *print == REFUSED && !opens(Path::new(file)));
             let mut now = prints.clone();
             now.extend(still_refused.map(|(file, print)| (file.clone(), print.clone())));
@@ -134,13 +150,16 @@ fn follow(library: &Mutex<Library>, roots: &dyn Fn(&Library) -> Vec<PathBuf>, on
             }
         }
         let known = held(library).local_files()?.into_iter().map(|(_, file, _)| file).collect();
-        let scanned = read_listed(listed, &known, progress);
+        let empty: HashSet<PathBuf> = if scan == Scan::Asked { HashSet::new() } else { std::mem::take(&mut listed.empty).into_iter().collect() };
+        let mut scanned = read_listed(listed, &known, progress);
+        scanned.unread.extend(empty.iter().cloned());
         prints.extend(scanned.refused.iter().map(|file| (file.to_string_lossy().into_owned(), REFUSED.to_string())));
         let library = held(library);
         if roots(&library) != wanted {
             continue;
         }
         let count = library.replace_local_keeping(&scanned.songs, &scanned.unread)?;
+        library.forget_moved_files(&empty)?;
         // For the lyrics search; a failed write never fails the scan.
         let _ = library.save_scanned_lyrics(&scanned.songs, crate::library::now_ms() / 1000);
         library.set_setting_as(PRINTS, &prints)?;
@@ -172,6 +191,8 @@ fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
 struct Listed {
     files: Vec<(PathBuf, Stamp)>,
     unread: Vec<PathBuf>,
+    /// The folders with nothing at all in them.
+    empty: Vec<PathBuf>,
     /// Each root's `print`.
     prints: BTreeMap<String, String>,
 }
@@ -179,6 +200,7 @@ struct Listed {
 fn list(roots: &[PathBuf]) -> Listed {
     let mut files = Vec::new();
     let mut unread = Vec::new();
+    let mut empty = Vec::new();
     let mut prints = BTreeMap::new();
     for r in roots {
         let first = files.len();
@@ -192,12 +214,13 @@ fn list(roots: &[PathBuf]) -> Listed {
             // purpose, so its songs stay until the folder is taken off the list.
             if reads_empty(r) {
                 unread.push(r.clone());
+            } else {
+                walk(r, &mut files, &mut unread, &mut empty, &|_| false);
             }
-            walk(r, &mut files, &mut unread, &|_| false);
         }
         prints.insert(r.to_string_lossy().into_owned(), print(&files[first..]));
     }
-    Listed { files, unread, prints }
+    Listed { files, unread, empty, prints }
 }
 
 fn reads_empty(folder: &Path) -> bool {
@@ -283,17 +306,19 @@ pub const COUNT_TIME: Duration = Duration::from_secs(5);
 pub fn count_songs(folder: &Path, most: usize, time: Duration) -> CountedFolder {
     let until = Instant::now() + time;
     let mut files = Vec::new();
-    let more = walk(folder, &mut files, &mut Vec::new(), &|counted| counted >= most || Instant::now() >= until);
+    let more = walk(folder, &mut files, &mut Vec::new(), &mut Vec::new(), &|counted| counted >= most || Instant::now() >= until);
     CountedFolder { path: folder.to_string_lossy().into_owned(), songs: files.len() as u32, more }
 }
 
 /// `stop(files found so far)` is asked before each entry; true from here: it stopped the walk.
-fn walk(dir: &Path, out: &mut Vec<(PathBuf, Stamp)>, unread: &mut Vec<PathBuf>, stop: &dyn Fn(usize) -> bool) -> bool {
+fn walk(dir: &Path, out: &mut Vec<(PathBuf, Stamp)>, unread: &mut Vec<PathBuf>, empty: &mut Vec<PathBuf>, stop: &dyn Fn(usize) -> bool) -> bool {
     let Ok(entries) = std::fs::read_dir(dir) else {
         unread.push(dir.to_path_buf());
         return false;
     };
+    let mut holds_nothing = true;
     for entry in entries {
+        holds_nothing = false;
         if stop(out.len()) {
             return true;
         }
@@ -308,7 +333,7 @@ fn walk(dir: &Path, out: &mut Vec<(PathBuf, Stamp)>, unread: &mut Vec<PathBuf>, 
             continue;
         };
         if kind.is_dir() {
-            if walk(&path, out, unread, stop) {
+            if walk(&path, out, unread, empty, stop) {
                 return true;
             }
         } else if kind.is_file() && is_audio(&path) {
@@ -319,6 +344,9 @@ fn walk(dir: &Path, out: &mut Vec<(PathBuf, Stamp)>, unread: &mut Vec<PathBuf>, 
             }
             found(path, meta, out);
         }
+    }
+    if holds_nothing {
+        empty.push(dir.to_path_buf());
     }
     false
 }
@@ -921,9 +949,9 @@ pub(crate) mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut out = Vec::new();
         let mut unread = Vec::new();
-        walk(&dir.path().join("Album").join("Live"), &mut out, &mut unread, &|_| false);
+        walk(&dir.path().join("Album").join("Live"), &mut out, &mut unread, &mut Vec::new(), &|_| false);
         assert_eq!((out.len(), unread.len()), (0, 1));
-        walk(dir.path(), &mut out, &mut unread, &|_| false);
+        walk(dir.path(), &mut out, &mut unread, &mut Vec::new(), &|_| false);
         assert_eq!(unread.len(), 1, "a folder that reads is not unread");
     }
 
@@ -1027,7 +1055,7 @@ pub(crate) mod tests {
         }
         let dirs = [dir.path().to_path_buf()];
         let mut files = Vec::new();
-        walk(dir.path(), &mut files, &mut Vec::new(), &|_| false);
+        walk(dir.path(), &mut files, &mut Vec::new(), &mut Vec::new(), &|_| false);
         let one_by_one: Vec<String> = files.iter().map(|(p, _)| read(p).title).collect();
         let titles = |s: &[LocalSong]| s.iter().map(|s| s.track.title.clone()).collect::<Vec<_>>();
         assert_eq!(titles(&scan(&dirs)), one_by_one);
@@ -1151,6 +1179,50 @@ pub(crate) mod tests {
         std::fs::rename(&away, &folders[1]).unwrap();
         assert_eq!(launch(), Some(3));
         assert_eq!(titles_in(&library), ["Alpha", "New", "Other"]);
+    }
+
+    #[test]
+    fn a_drive_mounted_inside_a_watched_folder_keeps_its_songs_until_a_rescan_is_asked() {
+        let (_dir, folders) = music_folders(&["Alpha"]);
+        let (usb, beside) = (folders[0].join("usb"), folders[0].join("Album"));
+        for (folder, song) in [(usb.join("Album"), "Drive.wav"), (beside.clone(), "Beside.wav")] {
+            std::fs::create_dir_all(&folder).unwrap();
+            wav(&folder.join(song));
+        }
+        let library = library_of(&[&folders[0]]);
+        let launch = || mirror_changed(&library, &watched, &|_, _| {}).unwrap();
+        assert_eq!(launch(), Some(3));
+        let song = held(&library).tracks().unwrap().into_iter().find(|song| song.track.title == "Drive").unwrap().id;
+        held(&library).record_play(&crate::history::Play { track_id: song, started_at: 1, listened_ms: 200_000, completed: true, ..Default::default() }).unwrap();
+        held(&library).set_rating(song, 8).unwrap();
+        // The drive is not there: its mount point is, with nothing in it. An album really deleted goes.
+        std::fs::remove_dir_all(usb.join("Album")).unwrap();
+        std::fs::remove_dir_all(&beside).unwrap();
+        assert!(launch().is_some());
+        assert_eq!(titles_in(&library), ["Alpha", "Drive"]);
+        assert_eq!(launch(), None);
+        // A change seen while Legato runs says nothing of the drive either.
+        wav(&folders[0].join("New.wav"));
+        mirror(&library, &watched, &|_, _| {}).unwrap();
+        assert_eq!(titles_in(&library), ["Alpha", "Drive", "New"]);
+        assert_eq!(held(&library).play_stats().unwrap().get(&song).map(|stats| (stats.0, stats.2)), Some((1, 8)));
+        mirror_asked(&library, &watched, &|_, _| {}).unwrap();
+        assert_eq!(titles_in(&library), ["Alpha", "New"]);
+    }
+
+    #[test]
+    fn a_song_moved_out_of_a_folder_left_empty_has_its_new_file_only() {
+        let (_dir, folders) = music_folders(&["Alpha"]);
+        let (old, new) = (folders[0].join("Old"), folders[0].join("New"));
+        std::fs::create_dir(&old).unwrap();
+        std::fs::create_dir(&new).unwrap();
+        wav(&old.join("Adele - Hello.wav"));
+        let library = library_of(&[&folders[0]]);
+        mirror(&library, &watched, &|_, _| {}).unwrap();
+        std::fs::rename(old.join("Adele - Hello.wav"), new.join("Adele - Hello.wav")).unwrap();
+        assert!(mirror_changed(&library, &watched, &|_, _| {}).unwrap().is_some());
+        let files: Vec<String> = held(&library).local_files().unwrap().into_iter().map(|(_, file, _)| file).filter(|file| file.contains("Adele")).collect();
+        assert_eq!(files, [new.join("Adele - Hello.wav").to_string_lossy()]);
     }
 
     #[test]

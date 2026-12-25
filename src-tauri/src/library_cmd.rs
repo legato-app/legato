@@ -130,7 +130,8 @@ pub async fn picked_folder(authority: String, id: String, volumes: HashMap<Strin
 
 #[tauri::command]
 pub async fn rescan_local(state: State<'_, AppState>) -> CmdResult<usize> {
-    rescan(&state.app).await
+    // The user's word: a folder emptied under a watched one is empty, not a drive to wait for.
+    scan(&state.app, |lib, progress| local::mirror_asked(lib, &local_roots, progress)).await
 }
 
 /// Each playlist's cover layout (`music_core::cover_layouts`).
