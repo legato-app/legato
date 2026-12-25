@@ -489,6 +489,24 @@ fn a_flac_that_only_says_year_shows_the_new_one() {
     assert_eq!(file_tags(&path).year, Some(999));
 }
 
+/// The picture there is of no kind in particular: kept, the new cover before it for the players that show the first one.
+#[test]
+fn a_new_cover_comes_before_the_other_pictures() {
+    let folder = tempfile::tempdir().unwrap();
+    for (name, build) in FILES {
+        let path = written(folder.path(), name, &build(OLD));
+        write_tags(&path, &TagEdit { remove_cover: true, ..Default::default() }).unwrap();
+        write_tags(&path, &TagEdit { cover: Some(png(*b"new!")), ..Default::default() }).unwrap();
+        assert_eq!(picture(&path).unwrap().0, png(*b"new!"), "{name}");
+        let bytes = std::fs::read(&path).unwrap();
+        let at = |wanted: &[u8]| bytes.windows(wanted.len()).position(|w| w == wanted);
+        if let (Some(new), Some(other)) = (at(b"new!"), at(b"the back")) {
+            // An M4A's first picture is its cover: the next one became it, and was replaced.
+            assert!(new < other && !name.ends_with("m4a"), "{name}");
+        }
+    }
+}
+
 /// An Opus named .ogg, as some programs save it: its tags are read, and an edit shows.
 #[test]
 fn an_opus_named_ogg_shows_its_tags() {

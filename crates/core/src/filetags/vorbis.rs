@@ -161,7 +161,8 @@ impl Comments {
                 let entry = picture_entry(cover);
                 match front {
                     Some((at, _)) => self.entries[*at] = entry,
-                    None => self.entries.push(entry),
+                    // Before the others: many players show the first picture, whatever its kind.
+                    None => self.entries.insert(pictures.first().map_or(self.entries.len(), |(at, _)| *at), entry),
                 }
             }
             None => {
@@ -216,7 +217,7 @@ pub(super) fn plan_flac<R: Read + Seek>(file: &mut R, size: u64, changes: &Chang
     let found = blocks.iter().position(|(kind, _)| *kind == COMMENTS);
     let mut comments = found.map_or_else(|| Ok(Comments::default()), |i| Comments::read(&blocks[i].1))?;
     comments.change(changes);
-    let mut cut = None;
+    let (mut cut, mut added) = (None, None);
     if let Some(cover) = &changes.cover {
         let entries = comments.pictures();
         let pictures: Vec<(usize, u32)> = blocks.iter().enumerate().filter(|(_, (kind, _))| *kind == PICTURE).map(|(i, (_, body))| (i, picture_type(body))).collect();
@@ -224,7 +225,7 @@ pub(super) fn plan_flac<R: Read + Seek>(file: &mut R, size: u64, changes: &Chang
         match (cover, front(&entries), front(&pictures)) {
             (Some(cover), Some(entry), _) => comments.entries[entry] = picture_entry(cover),
             (Some(cover), None, Some(block)) => blocks[block].1 = flac_picture(cover, false),
-            (Some(cover), None, None) => blocks.push((PICTURE, flac_picture(cover, false))),
+            (Some(cover), None, None) => added = Some((PICTURE, flac_picture(cover, false))),
             (None, Some(entry), _) => drop(comments.entries.remove(entry)),
             (None, None, Some(block)) => cut = Some(block),
             (None, None, None) => match (entries.first(), pictures.first()) {
@@ -240,6 +241,10 @@ pub(super) fn plan_flac<R: Read + Seek>(file: &mut R, size: u64, changes: &Chang
     }
     if let Some(block) = cut {
         blocks.remove(block);
+    }
+    if let Some(picture) = added {
+        let first = blocks.iter().position(|(kind, _)| *kind == PICTURE).unwrap_or(blocks.len());
+        blocks.insert(first, picture);
     }
     let used: usize = blocks.iter().map(|(_, body)| 4 + body.len()).sum();
     // The room after them grows or shrinks so the sound stays where it is, when it can.

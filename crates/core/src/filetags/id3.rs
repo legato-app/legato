@@ -367,7 +367,8 @@ impl Tag {
         let new = self.frame(id, [vec![0], kind, vec![FRONT, 0], cover.bytes.clone()].concat());
         match front {
             Some((at, _)) => self.frames[*at] = new,
-            None => self.frames.push(new),
+            // Before the others: many players show the first picture, whatever its kind.
+            None => self.frames.insert(pictures.first().map_or(self.frames.len(), |(at, _)| *at), new),
         }
         Ok(())
     }
