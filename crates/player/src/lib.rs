@@ -217,7 +217,7 @@ struct Engine {
     output_tried: Option<Instant>,
     /// Whether the output still asks `player` for sound.
     pulse: Option<Pulse>,
-    /// Outputs opened again in a row because the one before asked for nothing (`revive`).
+    /// Outputs opened again in a row because the one before went still (`revive`).
     revived: u32,
     /// The output device the user picked (None: the system's default).
     device_name: Option<String>,
@@ -389,12 +389,13 @@ impl Engine {
     }
 
     /// An output that went still without a word (`Pulse`): opened again, the song where it was. One that never asks
-    /// for a sound either: said once, then tried less and less often.
+    /// for more than its buffer either: said once, then tried less and less often.
     fn revive(&mut self, now: Instant) -> Result<()> {
-        let (Some(pulse), Some(_)) = (&mut self.pulse, &self.player) else { return Ok(()) };
+        let (Some(pulse), Some(_), Some(output)) = (&mut self.pulse, &self.player, &self.device) else { return Ok(()) };
         let still = pulse.still(now);
-        let never = pulse.never();
-        if !never {
+        // A stuck one can still fill its buffer as it opens: well again once it took as much sound as it is waited for.
+        let (channels, rate) = output.format();
+        if pulse.asked() >= STILL.as_secs() * u64::from(rate.get()) * u64::from(channels.get()) {
             self.revived = 0;
         }
         // Windows: headphones picked here that leave never hand their song to the speakers (`Output::lost`).
@@ -857,7 +858,7 @@ mod tests {
         e.tick();
         let on = e.status();
         assert!(!on.paused && (1_900..3_500).contains(&on.position_ms), "{on:?}");
-        assert!(!e.pulse.as_ref().unwrap().never(), "the new output plays");
+        assert!(e.pulse.as_ref().unwrap().asked() > 0, "the new output plays");
 
         // Paused, it stays as it is; Play opens another.
         let mut e = stuck(&path, 1_000);
@@ -868,10 +869,22 @@ mod tests {
         rounds(&mut e, now + Duration::from_secs(30), 1);
         assert!(!on_the_stuck_one(&e));
 
-        // The second in a row that never asks: said, once.
+        // The second in a row: said, once.
         let mut e = stuck(&path, 0);
         e.revived = 1;
         assert_eq!(rounds(&mut e, now, 12), ["The sound output doesn't answer"]);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn an_output_that_fills_its_buffer_then_goes_still_again_is_no_better() {
+        let path = wav("buffer", 0, 8, 0);
+        let now = Instant::now();
+        let mut e = stuck(&path, STUCK_RATE as usize / 5 * 2);
+        e.revived = 1;
+        assert!(rounds(&mut e, now, 9).is_empty());
+        assert!(on_the_stuck_one(&e), "tried less often");
+        assert_eq!(rounds(&mut e, now + Duration::from_secs(9), 3), ["The sound output doesn't answer"]);
         let _ = std::fs::remove_file(path);
     }
 
