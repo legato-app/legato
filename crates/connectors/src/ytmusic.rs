@@ -12,7 +12,6 @@ use music_core::model::{Connector, PlaylistRead, PlaylistRef, PlaylistsRead, Sou
 use music_core::musicness::{Clues, VideoType, classify};
 use music_core::searchpace::PERSON_PACE;
 use regex::Regex;
-use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha1::{Digest, Sha1};
 use std::collections::{BTreeMap, HashSet, VecDeque};
@@ -58,32 +57,7 @@ static DURATION: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:(\d+):)?(\d
 static THUMB_SIZE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"=w\d+-h\d+").unwrap());
 static AUTHUSER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"authuser=(\d+)").unwrap());
 
-/// One identity in the session: a Google account (authuser) or one of its brand channels (page id).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, rename = "YtmAccount")]
-pub struct Account {
-    pub name: String,
-    pub handle: Option<String>,
-    /// Google account the identity belongs to.
-    pub email: Option<String>,
-    pub authuser: u32,
-    pub page_id: Option<String>,
-    /// Profile picture (still or animated).
-    #[serde(default)]
-    #[ts(optional = nullable)]
-    pub photo: Option<String>,
-}
-
-impl Account {
-    /// Stable key for settings ("1" or "1:pageid").
-    pub fn key(&self) -> String {
-        match &self.page_id {
-            Some(p) => format!("{}:{p}", self.authuser),
-            None => self.authuser.to_string(),
-        }
-    }
-}
+pub use music_core::ytm_accounts::Account;
 
 pub struct YouTubeMusic {
     api: String,

@@ -6,6 +6,7 @@ use crate::remote::private;
 use crate::syncmode::device_file;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr, SocketAddrV4};
 
 /// Longest name kept from another device.
@@ -14,6 +15,13 @@ const NAME_MAX: usize = 60;
 pub const ADDRS_MAX: usize = 4;
 /// Addresses taken from what mDNS says of one device: anyone on the network may announce a long list.
 const HEARD_MAX: usize = 12;
+/// Devices heard that are not paired, kept at most: far more than a home or an office shows.
+const NEAR_MAX: usize = 64;
+/// What mDNS hears is told to the interface at most this often (ms).
+const TELL_EVERY: i64 = 500;
+/// Wrong codes taken from one address for the code shown, and from all of them: the code closes then.
+const WRONG_EACH: usize = 5;
+const WRONG_ALL: usize = 20;
 /// Reached this recently (ms): here, whatever mDNS says.
 pub const HERE_FOR: i64 = 3 * 60_000;
 /// No stamp heard: an automatic sync anyway after this (ms).
@@ -148,6 +156,89 @@ impl Heard {
     /// Heard again after `old`: a round now is worth it (new on the network, its stamp or its automatic flag moved).
     pub fn wakes(&self, old: Option<&Heard>) -> bool {
         old.is_none_or(|o| o.stamp != self.stamp || o.auto != self.auto)
+    }
+}
+
+/// The devices mDNS hears now, by id, each with its addresses. Paired ones always stay; of the others the `NEAR_MAX` heard
+/// last.
+#[derive(Debug, Default)]
+pub struct Near {
+    devices: HashMap<String, (Heard, Vec<SocketAddr>)>,
+    /// Their ids, the one heard longest ago first.
+    order: Vec<String>,
+}
+
+impl std::ops::Deref for Near {
+    type Target = HashMap<String, (Heard, Vec<SocketAddr>)>;
+    fn deref(&self) -> &Self::Target {
+        &self.devices
+    }
+}
+
+impl Near {
+    /// Heard, now: what it last said, if it was heard before.
+    pub fn hear(&mut self, device: Heard, addrs: Vec<SocketAddr>, paired: impl Fn(&str) -> bool) -> Option<Heard> {
+        let id = device.card.id.clone();
+        self.order.retain(|other| *other != id);
+        self.order.push(id.clone());
+        let before = self.devices.insert(id, (device, addrs)).map(|(before, _)| before);
+        if self.order.iter().filter(|id| !paired(id)).count() > NEAR_MAX
+            && let Some(oldest) = self.order.iter().position(|id| !paired(id))
+        {
+            self.devices.remove(&self.order.remove(oldest));
+        }
+        before
+    }
+
+    pub fn lose(&mut self, id: &str) {
+        self.order.retain(|other| other != id);
+        self.devices.remove(id);
+    }
+
+    pub fn clear(&mut self) {
+        *self = Self::default();
+    }
+}
+
+/// When the interface was last told of the devices heard, and whether it is about to be again.
+#[derive(Debug, Default)]
+pub struct Told {
+    at: i64,
+    waiting: bool,
+}
+
+impl Told {
+    /// Something moved: tell it in so many ms (0: now). None: it is about to be told anyway.
+    pub fn moved(&mut self, now: i64) -> Option<i64> {
+        if self.waiting {
+            return None;
+        }
+        // In the future: the clock was set back.
+        let wait = if self.at > now { 0 } else { (self.at + TELL_EVERY - now).max(0) };
+        self.waiting = wait > 0;
+        self.at = now + wait;
+        Some(wait)
+    }
+
+    pub fn told(&mut self) {
+        self.waiting = false;
+    }
+}
+
+/// The wrong codes typed for the code shown, by where they came from: one device's mistakes don't close it for the others.
+#[derive(Debug, Default)]
+pub struct WrongCodes(Vec<IpAddr>);
+
+impl WrongCodes {
+    /// This address may still try.
+    pub fn takes(&self, from: IpAddr) -> bool {
+        self.0.iter().filter(|other| **other == from).count() < WRONG_EACH
+    }
+
+    /// One more. True: too many in all, the code closes.
+    pub fn count(&mut self, from: IpAddr) -> bool {
+        self.0.push(from);
+        self.0.len() >= WRONG_ALL
     }
 }
 
@@ -458,13 +549,66 @@ pub fn rows(me: &str, peers: &[Peer], heard: &[Heard], reached: impl Fn(&str) ->
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::HashMap;
 
     const A: &str = "0123456789abcdef0123456789abcdef";
     const B: &str = "fedcba9876543210fedcba9876543210";
 
     fn card(id: &str, name: &str) -> Card {
         Card { id: id.into(), name: name.into(), os: Os::Android, form: Form::Phone }
+    }
+
+    /// Device `n` as heard, and its address.
+    fn nth(n: usize) -> (Heard, Vec<SocketAddr>) {
+        (Heard { card: card(&format!("{n:032x}"), "Phone"), offering: true, auto: true, stamp: None, live: true }, vec![SocketAddr::from(([192, 168, 1, 2], n as u16))])
+    }
+
+    #[test]
+    fn the_devices_heard_last_are_kept_and_the_paired_ones_always() {
+        let mut near = Near::default();
+        let paired = |id: &str| id == format!("{:032x}", 0);
+        let hear = |near: &mut Near, n: usize| {
+            let (device, addrs) = nth(n);
+            near.hear(device, addrs, paired)
+        };
+        for n in 0..=NEAR_MAX {
+            assert_eq!(hear(&mut near, n), None);
+        }
+        assert_eq!(near.len(), NEAR_MAX + 1, "the paired one beside the most kept");
+        // Heard again: known, and no longer the one heard longest ago.
+        assert_eq!(hear(&mut near, 1), Some(nth(1).0));
+        for n in 1_000..3_000 {
+            hear(&mut near, n);
+            hear(&mut near, 1);
+        }
+        assert_eq!(near.len(), NEAR_MAX + 1);
+        let kept = |near: &Near, n: usize| near.contains_key(&format!("{n:032x}"));
+        assert!(kept(&near, 0) && kept(&near, 1) && kept(&near, 2_999) && !kept(&near, 2) && !kept(&near, 1_000));
+        near.lose(&format!("{:032x}", 1));
+        assert!(!kept(&near, 1) && near.order.len() == near.len());
+    }
+
+    #[test]
+    fn the_interface_is_told_at_once_then_twice_a_second_at_most() {
+        let mut told = Told::default();
+        assert_eq!(told.moved(10_000), Some(0));
+        assert_eq!(told.moved(10_100), Some(400));
+        assert!((10_101..10_500).all(|now| told.moved(now).is_none()), "the one on its way says it all");
+        told.told();
+        assert_eq!(told.moved(10_501), Some(499));
+        told.told();
+        assert_eq!((told.moved(20_000), told.moved(3_000)), (Some(0), Some(0)), "quiet since, then the clock set back");
+    }
+
+    #[test]
+    fn one_address_uses_up_its_own_tries_only() {
+        let from = |n: u8| IpAddr::from([192, 168, 1, n]);
+        let mut wrong = WrongCodes::default();
+        for _ in 0..WRONG_EACH {
+            assert!(wrong.takes(from(1)) && !wrong.count(from(1)));
+        }
+        assert!(!wrong.takes(from(1)) && wrong.takes(from(2)));
+        let closed: Vec<bool> = (2..5).flat_map(|n| [n; WRONG_EACH]).map(|n| wrong.count(from(n))).collect();
+        assert_eq!(closed.iter().position(|closed| *closed), Some(WRONG_ALL - WRONG_EACH - 1));
     }
 
     fn peer(id: &str, name: &str) -> Peer {

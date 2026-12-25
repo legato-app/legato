@@ -26,6 +26,9 @@ const MAX_OVERRUNS: u32 = 3;
 const MAX_PENDING: usize = 256;
 const MAX_TIMERS: usize = 64;
 const MIN_INTERVAL_MS: u64 = 50;
+/// A single timer waits this long at least, as a browser's nested ones: one that sets itself again at 0 would keep a core
+/// busy.
+const MIN_DELAY_MS: u64 = 4;
 /// Notes (calls nothing answers: the visualizer's drawings): this many a second, each this big at most.
 const MAX_NOTES: u32 = 60;
 /// A theme's notes are its CSS variables: fewer, each one restyles the app.
@@ -144,7 +147,7 @@ impl Timers {
             return None;
         }
         self.next += 1;
-        let ms = if repeat { ms.max(MIN_INTERVAL_MS) } else { ms };
+        let ms = ms.max(if repeat { MIN_INTERVAL_MS } else { MIN_DELAY_MS });
         self.due.insert((Instant::now() + Duration::from_millis(ms), self.next), (ms, repeat));
         Some(self.next)
     }
@@ -466,6 +469,15 @@ mod tests {
         let (_r, spy) = start("let n = 0; const id = setInterval(() => { n++; if (n === 3) { clearInterval(id); console.log('three') } }, 10); setTimeout(() => console.log('once'), 5)", vec![]);
         wait_for(|| spy.logs.lock().unwrap().iter().any(|l| l == "info: three"));
         assert!(spy.logs.lock().unwrap().contains(&"info: once".to_string()));
+    }
+
+    #[test]
+    fn a_timer_set_again_at_zero_leaves_the_core_some_rest() {
+        let mut timers = Timers::default();
+        let asked = Instant::now();
+        timers.set(0, false);
+        assert!(timers.first().unwrap() >= asked + Duration::from_millis(MIN_DELAY_MS));
+        assert!(timers.fire().is_empty(), "not at once");
     }
 
     #[test]

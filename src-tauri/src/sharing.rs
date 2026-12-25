@@ -22,7 +22,9 @@ pub fn shared_playlist(state: &AppState, id: i64) -> CmdResult<Shared> {
     let lib = state.lib();
     let name = lib.playlists().map_err(err)?.into_iter().find(|p| p.id == id).ok_or("Playlist not found")?.name;
     let items = lib.playlist_tracks(id).map_err(err)?.iter().map(|t| Item::from_track(&t.track)).collect();
-    Ok(Shared { name, items, by })
+    let shared = Shared { name, items, by };
+    shared.check_length().map_err(err)?;
+    Ok(shared)
 }
 
 /// The playing song as a share for its card: link and QR modules (see `share_playlist`). The link carries the Discord

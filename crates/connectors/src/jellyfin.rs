@@ -7,11 +7,11 @@
 
 use crate::art::Signed;
 use crate::linklist::REQUEST_TIMEOUT;
-use crate::servers::{COVER_SIZE, LIST_TIMEOUT, Read, Streamed, base_of, file_to_keep, http, note, random_id, reach, refusal, safe_id, url};
+use crate::servers::{COVER_SIZE, LIST_TIMEOUT, Pages, Read, Streamed, base_of, file_to_keep, http, note, random_id, reach, refusal, safe_id, url};
 use anyhow::{Result, anyhow, bail};
 use music_core::local::ReplayGain;
 use music_core::lyrics::{self, Record};
-use music_core::model::{PlaylistRef, Source, Track};
+use music_core::model::{PlaylistRead, PlaylistRef, Source, Track};
 use music_core::server::{self, Account, Kind};
 use reqwest::Method;
 use reqwest::header::{AUTHORIZATION, RANGE};
@@ -235,27 +235,24 @@ impl Jellyfin {
         Ok(self.paged(path, query).await?.0)
     }
 
-    /// Every entry of a list, page by page, and whether it all came (false: past `MAX_PAGES`).
+    /// Every entry of a list, page by page, and whether it all came (`Pages`; false past `MAX_PAGES` too).
     async fn paged(&self, path: &str, query: &[(&str, &str)]) -> Result<(Vec<Value>, bool)> {
-        let mut all = Vec::new();
+        let mut pages = Pages::default();
         let limit = PAGE.to_string();
         // A server that ignores the start can't loop forever.
         for _ in 0..MAX_PAGES {
             // From what came: a server that pages less than asked skips nothing.
-            let start = all.len().to_string();
+            let start = pages.all.len().to_string();
             let mut q = query.to_vec();
             q.extend([("startIndex", start.as_str()), ("limit", limit.as_str()), ("enableTotalRecordCount", "true")]);
             let v = self.get(path, &q, LIST_TIMEOUT).await?;
-            let got = items(&v);
-            let n = got.len();
-            all.extend(got);
-            // A server (or a proxy) may page less than asked: the total decides when it says one.
-            let total = v.get("TotalRecordCount").and_then(Value::as_u64);
-            if n == 0 || total.map_or(n < PAGE, |t| all.len() as u64 >= t) {
-                return Ok((all, true));
+            // No list in it (`Items` is always there, empty or not): not an empty one.
+            let page = v.get("Items").and_then(Value::as_array).cloned().ok_or_else(not_jellyfin)?;
+            if let Some(whole) = pages.add(page, v.get("TotalRecordCount").and_then(Value::as_u64), PAGE) {
+                return Ok((pages.all, whole));
             }
         }
-        Ok((all, false))
+        Ok((pages.all, false))
     }
 
     fn songs_query<'a>(&'a self, extra: &[(&'a str, &'a str)]) -> Vec<(&'a str, &'a str)> {
@@ -268,8 +265,8 @@ impl Jellyfin {
     pub async fn library(&self) -> Result<Read> {
         let (all, whole) = self.paged("/Items", &self.songs_query(&[("sortBy", "SortName"), ("sortOrder", "Ascending")])).await?;
         let liked = all.iter().filter(|v| v.get("UserData").and_then(|u| u.get("IsFavorite")).and_then(Value::as_bool) == Some(true)).filter_map(|v| self.track(v)).collect();
-        // Past the last page read: the songs after it aren't gone, nothing dropped.
-        Ok(Read { songs: all.iter().filter_map(|v| self.track(v)).collect(), liked, failed: usize::from(!whole) })
+        // Not all came: the songs missing aren't gone, nothing dropped.
+        Ok(Read { songs: all.iter().filter_map(|v| self.track(v)).collect(), liked, failed: usize::from(!whole), ..Default::default() })
     }
 
     /// Favourite songs only.
@@ -283,12 +280,12 @@ impl Jellyfin {
         Ok(all.iter().filter(|p| text(p, "MediaType").is_none_or(|m| m == "Audio" || m == "Unknown")).filter_map(|p| Some(PlaylistRef { id: text(p, "Id").filter(|i| safe_id(i))?, name: text(p, "Name").unwrap_or_else(|| "Playlist".into()), songs: None })).collect())
     }
 
-    pub async fn playlist(&self, id: &str) -> Result<Vec<Track>> {
+    pub async fn playlist(&self, id: &str) -> Result<PlaylistRead> {
         if !safe_id(id) {
             bail!("Your music server doesn't have this item");
         }
-        let all = self.pages(&format!("/Playlists/{id}/Items"), &[("userId", self.user_id.as_str()), ("fields", "ProviderIds"), ("enableImageTypes", "Primary"), ("imageTypeLimit", "1")]).await?;
-        Ok(all.iter().filter_map(|v| self.track(v)).collect())
+        let (all, complete) = self.paged(&format!("/Playlists/{id}/Items"), &[("userId", self.user_id.as_str()), ("fields", "ProviderIds"), ("enableImageTypes", "Primary"), ("imageTypeLimit", "1")]).await?;
+        Ok(PlaylistRead { tracks: all.iter().filter_map(|v| self.track(v)).collect(), complete })
     }
 
     /// Songs matching `query`.
@@ -486,6 +483,26 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_list_cut_short_or_changed_while_read_is_not_the_whole_one() {
+        let song = |id: &str| SONG.replace("a1b2", id);
+        // Three announced, then nothing; then a song that left the server between two pages, so another slipped by.
+        for (second, second_total) in [(String::new(), 3), (song("x3"), 2)] {
+            let mut s = Server::new_async().await;
+            for path in ["/Items", "/Playlists/p1/Items"] {
+                s.mock("GET", path).match_query(Matcher::UrlEncoded("startIndex".into(), "0".into())).with_body(format!(r#"{{"Items":[{},{}],"TotalRecordCount":3}}"#, song("x1"), song("x2"))).create_async().await;
+                s.mock("GET", path).match_query(Matcher::Any).with_body(format!(r#"{{"Items":[{second}],"TotalRecordCount":{second_total}}}"#)).create_async().await;
+            }
+            let j = Jellyfin::from_account(&account(&s.url()));
+            assert_eq!(j.library().await.unwrap().failed, 1);
+            assert!(!j.playlist("p1").await.unwrap().complete);
+        }
+        // An answer without a list isn't an empty one.
+        let mut s = Server::new_async().await;
+        s.mock("GET", "/Items").match_query(Matcher::Any).with_body("{}").create_async().await;
+        assert!(Jellyfin::from_account(&account(&s.url())).library().await.is_err());
+    }
+
+    #[tokio::test]
     async fn a_revoked_token_says_sign_in_again() {
         let mut s = Server::new_async().await;
         s.mock("GET", "/Items").match_query(Matcher::Any).with_status(401).create_async().await;
@@ -503,7 +520,8 @@ mod tests {
         let j = Jellyfin::from_account(&account(&s.url()));
         let lists = j.playlists().await.unwrap();
         assert_eq!(lists.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Road"]);
-        assert_eq!(j.playlist("p1").await.unwrap().len(), 1, "a video isn't a song");
+        let road = j.playlist("p1").await.unwrap();
+        assert_eq!((road.tracks.len(), road.complete), (1, true), "a video isn't a song");
         assert!(j.playlist("../x").await.is_err());
         assert_eq!(j.favourites().await.unwrap().len(), 1);
         assert_eq!(j.search("night call", 20).await.unwrap()[0].title, "Nightcall");

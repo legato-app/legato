@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, type LibraryPlaylist, type LibraryTrack } from '../shared/api'
 import { playlistSongs, useStore } from './store'
 
-const list = (id: number, custom: boolean, sourceId: string): LibraryPlaylist => ({ id, source: custom ? 'local' : 'youtube', sourceId, name: 'Liked Music', trackCount: 2, custom, newestFirst: !custom, orderManual: false })
+const list = (id: number, custom: boolean, sourceId: string): LibraryPlaylist => ({ id, source: custom ? 'local' : 'youtube', sourceId, name: 'Liked Music', trackCount: 2, custom, likes: custom, newestFirst: !custom, orderManual: false })
 const song = (id: number): LibraryTrack => ({ id, added: id, addedAt: null, title: `Song ${id}`, artist: 'Artist', album: null, durationMs: null, isrc: null, ids: { youtube: `video${id}` } })
 
 describe('library read with both Liked Music lists', () => {
@@ -92,6 +92,16 @@ describe('an import that ends', () => {
     await done
     return useStore.getState()
   }
+
+  it('says how many songs of a long list were left out', async () => {
+    vi.spyOn(api, 'importSongList').mockResolvedValue({ playlistId: 9, name: 'Road', songs: 2500, found: 2000, missing: [], unsearched: 0, leftOut: 500 })
+    vi.spyOn(api, 'library').mockResolvedValue({ tracks: [], playlists: [], orders: {}, merged: [] })
+    vi.spyOn(api, 'playStats').mockResolvedValue({})
+    vi.spyOn(api, 'notFound').mockResolvedValue([])
+    useStore.setState({ toasts: [] })
+    await useStore.getState().importSongList('', null, 'C:\\road.m3u')
+    expect(useStore.getState().toasts.map((toast) => toast.text)).toContain('Songs left out, too many to look up at once: 500')
+  })
 
   it('opens its playlist while the user waits for it, and says it last', async () => {
     const { view, toasts } = await importing(() => {}, true)

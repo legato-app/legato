@@ -10,10 +10,10 @@
 
 use crate::art::Signed;
 use crate::linklist::REQUEST_TIMEOUT;
-use crate::servers::{COVER_SIZE, LIST_TIMEOUT, Read, Streamed, base_of, http, note, random_id, reach, refusal, safe_id, text, url};
+use crate::servers::{COVER_SIZE, LIST_TIMEOUT, Pages, Read, Streamed, base_of, http, note, random_id, reach, refusal, safe_id, text, url};
 use anyhow::{Result, anyhow, bail};
 use music_core::local::ReplayGain;
-use music_core::model::{PlaylistRef, Source, Track};
+use music_core::model::{PlaylistRead, PlaylistRef, Source, Track};
 use music_core::server::{self, Account};
 use reqwest::Method;
 use reqwest::header::{ACCEPT, RANGE};
@@ -355,26 +355,19 @@ impl Plex {
         Ok((c, total))
     }
 
-    async fn pages(&self, path: &str, query: &[(&str, &str)]) -> Result<Vec<Value>> {
-        Ok(self.paged(path, query).await?.0)
-    }
-
-    /// Every entry of a list, page by page, and whether it all came (false: past `MAX_PAGES`).
+    /// Every entry of a list, page by page, and whether it all came (`Pages`; false past `MAX_PAGES` too).
     async fn paged(&self, path: &str, query: &[(&str, &str)]) -> Result<(Vec<Value>, bool)> {
-        let mut all = Vec::new();
+        let mut pages = Pages::default();
         // A server that ignores the start can't loop forever.
         for _ in 0..MAX_PAGES {
             // From what came: a server that pages less than asked skips nothing.
-            let (c, total) = self.get(path, query, Some(all.len()), LIST_TIMEOUT).await?;
-            let got = c.get("Metadata").and_then(Value::as_array).cloned().unwrap_or_default();
-            let n = got.len();
-            all.extend(got);
-            // A server may page less than asked: the total decides when it says one.
-            if n == 0 || total.map_or(n < PAGE, |t| all.len() as u64 >= t) {
-                return Ok((all, true));
+            let (c, total) = self.get(path, query, Some(pages.all.len()), LIST_TIMEOUT).await?;
+            let page = c.get("Metadata").and_then(Value::as_array).cloned().unwrap_or_default();
+            if let Some(whole) = pages.add(page, total, PAGE) {
+                return Ok((pages.all, whole));
             }
         }
-        Ok((all, false))
+        Ok((pages.all, false))
     }
 
     fn cover(&self, thumb: &str) -> Option<String> {
@@ -438,8 +431,11 @@ impl Plex {
         for k in self.sections().await? {
             match self.paged(&format!("/library/sections/{k}/all"), &[("type", "10")]).await {
                 Ok((all, whole)) => {
-                    // Past the last page read: the songs after it aren't gone, nothing dropped.
+                    // Not all came: the songs missing aren't gone, nothing dropped.
                     r.failed += usize::from(!whole);
+                    if whole {
+                        r.libraries.insert(k, all.len());
+                    }
                     for (t, loved) in all.iter().filter_map(|v| self.track(v)) {
                         if loved {
                             r.liked.push(t.clone());
@@ -459,11 +455,12 @@ impl Plex {
         Ok(c.get("Metadata").and_then(Value::as_array).map(|a| a.iter().filter_map(|p| Some(PlaylistRef { id: text(p, "ratingKey").filter(|i| safe_id(i))?, name: text(p, "title").unwrap_or_else(|| "Playlist".into()), songs: None })).collect()).unwrap_or_default())
     }
 
-    pub async fn playlist(&self, id: &str) -> Result<Vec<Track>> {
+    pub async fn playlist(&self, id: &str) -> Result<PlaylistRead> {
         if !safe_id(id) {
             bail!("Your music server doesn't have this item");
         }
-        Ok(self.tracks(&self.pages(&format!("/playlists/{id}/items"), &[]).await?))
+        let (all, complete) = self.paged(&format!("/playlists/{id}/items"), &[]).await?;
+        Ok(PlaylistRead { tracks: self.tracks(&all), complete })
     }
 
     /// Songs matching `query` (`hubs/search`, its track hub).
@@ -633,6 +630,7 @@ mod tests {
         let r = p.library().await.unwrap();
         first.assert_async().await;
         assert_eq!((r.songs.len(), r.liked.len(), r.failed), (PAGE + 1, 1, 0));
+        assert_eq!(r.libraries.into_iter().collect::<Vec<_>>(), [("3".to_string(), PAGE + 1)]);
         let t = &r.liked[0];
         assert_eq!((t.title.as_str(), t.artist.as_str(), t.album.as_deref(), t.duration_ms), ("Nightcall", "Kavinsky & Lovefoxxx", Some("OutRun"), Some(258_000)));
         assert_eq!(t.ids.get(&Source::Server), Some(&format!("{}:101", p.key())));
@@ -649,6 +647,15 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_playlist_cut_short_is_not_the_whole_one() {
+        let mut s = Server::new_async().await;
+        s.mock("GET", "/playlists/55/items").match_header("x-plex-container-start", "0").with_body(container(&format!(r#""totalSize":3,"Metadata":[{TRACK}]"#))).create_async().await;
+        s.mock("GET", "/playlists/55/items").with_body(container(r#""totalSize":3"#)).create_async().await;
+        let road = Plex::from_account(&account(&s.url())).playlist("55").await.unwrap();
+        assert_eq!((road.tracks.len(), road.complete), (1, false));
+    }
+
+    #[tokio::test]
     async fn playlists_search_ratings_and_plays() {
         let mut s = Server::new_async().await;
         s.mock("GET", "/playlists").match_query(Matcher::UrlEncoded("playlistType".into(), "audio".into())).with_body(container(r#""Metadata":[{"ratingKey":"55","title":"Road","smart":false}]"#)).create_async().await;
@@ -659,7 +666,8 @@ mod tests {
         let play = s.mock("GET", "/:/scrobble").match_query(Matcher::AllOf(vec![Matcher::UrlEncoded("key".into(), "101".into()), Matcher::UrlEncoded("identifier".into(), LIBRARY.into())])).expect(1).create_async().await;
         let c = crate::servers::Conn::from_account(&account(&s.url()));
         assert_eq!(c.playlists().await.unwrap()[0].name, "Road");
-        assert_eq!(c.playlist_read("55").await.unwrap().tracks.len(), 1, "an episode isn't a song");
+        let road = c.playlist_read("55").await.unwrap();
+        assert_eq!((road.tracks.len(), road.complete), (1, true), "an episode isn't a song");
         assert_eq!(c.search("night call", 10).await.unwrap().len(), 1);
         c.like("101", true).await.unwrap();
         c.like("101", false).await.unwrap();

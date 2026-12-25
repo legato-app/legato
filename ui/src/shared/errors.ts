@@ -22,6 +22,8 @@ const KINDS: [RegExp, string][] = [
   [/^Changes made here aren't sent/, msg('Changes made here aren’t sent to this YouTube Music account (Settings › Accounts)')],
   [/^Done on YouTube Music, not here/, msg('Done on YouTube Music, but not here: the next sync brings it')],
   [/^A YouTube Music playlist holds/, msg('A YouTube Music playlist holds 5000 songs at most')],
+  // core share.rs `check_length`.
+  [/^This playlist is too long to share/, msg('This playlist is too long to share: 10,000 songs at most')],
   // A playlist's rows picked, then moved by another edit or a sync (crates/core playlists.rs ROWS_MOVED).
   [/^This playlist has just changed/, msg('This playlist has just changed: nothing was removed, try again')],
   // Pairing two devices, syncing with one and sending files to it (connectors devices.rs, files.rs, core syncmode.rs,
@@ -111,6 +113,9 @@ const KINDS: [RegExp, string][] = [
   [/^Plex['’]s sign-in failed/, msg('Plex’s sign-in failed: try again later')],
   [/^Plex['’]s sign-in code expired/, msg('Plex’s sign-in code expired: sign in with Plex again')],
   [/^Your Plex account has no server/, msg('Your Plex account has no server: set one up in Plex, then sign in again')],
+  // Its music drive away, most likely (src-tauri servers.rs `emptied`).
+  [/^Your music server says it has no songs/, msg('Your music server says it has no songs any more: the ones here are kept. If that’s right, sign out of it in Settings › Accounts')],
+  [/^Your music server says one of its libraries has no songs/, msg('One of your Plex libraries says it has no songs any more: the ones here are kept. If that’s right, delete that library in Plex')],
   [/^Your music server (failed|said:)|^The server didn't say which playlist/, msg('The service is having trouble right now: try again later.')],
   [/^Type your server['’]s address/, msg('Type your server’s address, like http://192.168.1.10:4533')],
   [/^Your server['’]s address starts with/, msg('Your server’s address starts with http:// or https://')],
@@ -158,6 +163,8 @@ const KINDS: [RegExp, string][] = [
   // Settings › General › Restore a backup (crates/core library.rs).
   [/^Not a Legato library backup/, msg('Not a Legato library backup')],
   [/^This library was made by a newer version of Legato/, msg('This backup was made by a newer version of Legato: update the app first')],
+  // Add music › a list of songs in a file (src-tauri songlist.rs).
+  [/^This file['’]s letters can['’]t be read for sure/, msg('This file’s letters can’t be read for sure: save it as UTF-8, then import it again')],
   // Add music › From iTunes or MusicBee (src-tauri libfile.rs).
   [/^Not a library file: pick iTunes Music Library\.xml/, msg('Not a library file: pick iTunes Music Library.xml (from iTunes, or the copy MusicBee writes for other apps)')],
   [/^No playlists in that library file/, msg('No playlists in that library file')],

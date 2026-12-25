@@ -470,8 +470,15 @@ impl Library {
         // A listen both rows hold (two synced PCs folded the same file) stays one.
         self.db.execute("DELETE FROM plays WHERE track_id = ?2 AND started_at IN (SELECT started_at FROM plays WHERE track_id = ?1)", [keep, dupe])?;
         self.db.execute("UPDATE plays SET track_id = ?1 WHERE track_id = ?2", [keep, dupe])?;
-        self.db.execute("UPDATE OR IGNORE track_prefs SET track_id = ?1 WHERE track_id = ?2", [keep, dupe])?;
-        self.db.execute("UPDATE OR IGNORE track_ratings SET track_id = ?1 WHERE track_id = ?2", [keep, dupe])?;
+        // Rated (or "Less of this") on both rows: the later word stays, but one taken off a copy never takes the other's
+        // away. It gets the later time of the two, or a synced PC that still has both rows would send the empty one back.
+        for (table, says) in [("track_prefs", "pref != 'normal'"), ("track_ratings", "stars > 0")] {
+            let latest: Option<i64> = self.db.query_row(&format!("SELECT max(at) FROM {table} WHERE track_id IN (?1, ?2)"), [keep, dupe], |row| row.get(0))?;
+            let Some(latest) = latest else { continue };
+            self.db.execute(&format!("DELETE FROM {table} WHERE track_id = ?1 AND ({says}, at) < (SELECT {says}, at FROM {table} WHERE track_id = ?2)"), [keep, dupe])?;
+            self.db.execute(&format!("UPDATE OR IGNORE {table} SET track_id = ?1 WHERE track_id = ?2"), [keep, dupe])?;
+            self.db.execute(&format!("UPDATE {table} SET at = ?2 WHERE track_id = ?1"), [keep, latest])?;
+        }
         self.db.execute("UPDATE OR IGNORE not_found SET track_id = ?1 WHERE track_id = ?2", [keep, dupe])?;
         self.db.execute("UPDATE bookmarks SET track_id = ?1 WHERE track_id = ?2", [keep, dupe])?;
         self.db.execute(

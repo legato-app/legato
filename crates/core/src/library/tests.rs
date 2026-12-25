@@ -111,6 +111,40 @@ fn a_server_playlist_gone_from_it_goes_here() -> Result<()> {
 }
 
 #[test]
+fn a_servers_songs_are_seen_whoever_synced_them() -> Result<()> {
+    let lib = Library::in_memory()?;
+    assert!(!lib.has_server_songs("s1")?);
+    lib.upsert_track(&Track { title: "Nightcall".into(), artist: "Kavinsky".into(), ids: BTreeMap::from([(Source::Server, "s1:a".into())]), ..Default::default() })?;
+    assert!(lib.has_server_songs("s1")? && !lib.has_server_songs("s")?);
+    lib.replace_server("s1", &[], true)?;
+    assert!(!lib.has_server_songs("s1")?);
+    Ok(())
+}
+
+#[test]
+fn merging_duplicates_keeps_the_later_rating() -> Result<()> {
+    let lib = Library::in_memory()?;
+    let song = |video: &str| lib.upsert_track(&Track { title: video.into(), artist: "Kavinsky".into(), ids: BTreeMap::from([(Source::Youtube, video.into())]), ..Default::default() });
+    let (keep, dupe, older) = (song("v1")?, song("v2")?, song("v3")?);
+    for (id, stars, at) in [(keep, 4, 10), (dupe, 9, 20), (older, 2, 5)] {
+        lib.db.execute("INSERT INTO track_ratings (track_id, stars, at) VALUES (?1, ?2, ?3)", params![id, stars, at])?;
+        lib.db.execute("INSERT INTO track_prefs (track_id, pref, at) VALUES (?1, ?2, ?3)", params![id, if id == dupe { "less" } else { "normal" }, at])?;
+    }
+    lib.merge_tracks(keep, &[dupe, older])?;
+    assert_eq!(lib.play_stats()?[&keep].2, 9);
+    assert_eq!(lib.db.query_row("SELECT pref FROM track_prefs", [], |row| row.get::<_, String>(0))?, "less");
+    // Rated then unrated on a copy, later: the song's own stars stay, with the later time (Sync Mode compares it).
+    let copy = song("v4")?;
+    for (table, column, empty) in [("track_ratings", "stars", "0"), ("track_prefs", "pref", "'normal'")] {
+        lib.db.execute(&format!("INSERT INTO {table} (track_id, {column}, at) VALUES (?1, {empty}, 30)"), [copy])?;
+    }
+    lib.merge_tracks(keep, &[copy])?;
+    assert_eq!(lib.db.query_row("SELECT stars, at FROM track_ratings", [], |row| Ok((row.get(0)?, row.get(1)?)))?, (9, 30));
+    assert_eq!(lib.db.query_row("SELECT pref, at FROM track_prefs", [], |row| Ok((row.get::<_, String>(0)?, row.get(1)?)))?, ("less".to_string(), 30));
+    Ok(())
+}
+
+#[test]
 fn merging_duplicates_keeps_everything_on_one_song() -> Result<()> {
     let lib = Library::in_memory()?;
     let mut video = Track { title: "Nightcall (Official Video)".into(), artist: "Kavinsky".into(), album: None, duration_ms: Some(300_000), isrc: None, ids: BTreeMap::from([(Source::Youtube, "v1".into())]), art: None, musicness: None, explicit: false };
@@ -390,8 +424,55 @@ fn a_refused_like_leaves_the_list_only_once_it_is_in_your_own_likes() -> Result<
     assert_eq!(lib.playlist_orders()?[&liked], [mine]);
     lib.move_to_own_likes(liked, &[mine])?;
     assert!(!lib.playlist_orders()?.contains_key(&liked));
-    let own = lib.playlists()?.into_iter().find(|p| p.custom && p.name == "Liked Music").unwrap().id;
+    let own = lib.own_likes()?.unwrap();
     assert_eq!(lib.playlist_orders()?[&own], [mine]);
+    Ok(())
+}
+
+/// A library as the versions before the `own_likes` row left it: `lists` of songs, each called "Liked Music".
+fn before_own_likes(name: &str, lists: &[&[u32]]) -> Result<std::path::PathBuf> {
+    let path = std::env::temp_dir().join(format!("legato-own-likes-{}-{name}.db", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let lib = Library::open(&path)?;
+    for songs in lists {
+        lib.playlist_with("Liked Music", songs.iter().map(|n| lib.upsert_track(&song(*n))))?;
+    }
+    lib.db.execute("DELETE FROM settings WHERE key = 'own_likes'", [])?;
+    Ok(path)
+}
+
+#[test]
+fn the_likes_of_an_earlier_version_are_found_once_in_the_list_it_kept_them_in() -> Result<()> {
+    // The one it added to and sent from: the oldest of the name.
+    let path = before_own_likes("two", &[&[1, 2], &[3]])?;
+    let lib = Library::open(&path)?;
+    let own = lib.own_likes()?.unwrap();
+    assert_eq!(lib.playlist_track_ids(own)?.len(), 2);
+    assert_eq!(lib.playlists()?.iter().filter(|p| p.likes).count(), 1);
+    drop(lib);
+    assert_eq!(Library::open(&path)?.own_likes()?, Some(own), "the same at the next start");
+    std::fs::remove_file(&path)?;
+
+    // None then: a list of the name that comes later is never taken for it.
+    let path = before_own_likes("none", &[])?;
+    let lib = Library::open(&path)?;
+    lib.playlist_with("Liked Music", [lib.upsert_track(&song(1))].into_iter())?;
+    drop(lib);
+    let lib = Library::open(&path)?;
+    assert_eq!(lib.own_likes()?, None);
+    let own = lib.keep_in_own_likes(&[lib.upsert_track(&song(2))?])?;
+    assert_eq!((lib.own_likes()?, lib.playlist_track_ids(own)?.len(), lib.playlists()?.len()), (Some(own), 1, 2));
+    // Renamed, then deleted: no list of likes any more, the next like makes one.
+    lib.edit_playlist(PlaylistEdit::Rename { id: own, name: "Summer".into() })?;
+    assert_eq!(lib.own_likes()?, None);
+    lib.edit_playlist(PlaylistEdit::Rename { id: own, name: "Liked Music".into() })?;
+    assert_eq!(lib.own_likes()?, Some(own));
+    lib.edit_playlist(PlaylistEdit::Delete { id: own })?;
+    assert_eq!(lib.own_likes()?, None);
+    assert_ne!(lib.keep_in_own_likes(&[])?, 0);
+    assert!(lib.own_likes()?.is_some());
+    drop(lib);
+    std::fs::remove_file(&path)?;
     Ok(())
 }
 
@@ -933,7 +1014,7 @@ fn replaces_playlist_content() -> Result<()> {
     let id = lib.save_playlist(Source::Spotify, "p1", "New", &[spotify()])?;
     assert_eq!(
         lib.playlists()?,
-        vec![LibraryPlaylist { id, source: Source::Spotify, source_id: "p1".into(), name: "New".into(), track_count: 1, custom: false, newest_first: false, order_manual: false, added: None }]
+        vec![LibraryPlaylist { id, source: Source::Spotify, source_id: "p1".into(), name: "New".into(), track_count: 1, custom: false, likes: false, newest_first: false, order_manual: false, added: None }]
     );
     Ok(())
 }
@@ -1962,7 +2043,7 @@ fn patched_equals_whole<T>(lib: &Library, run: impl FnOnce() -> Result<T>) -> Re
 fn changes_follow_likes_adds_edits_and_removals() -> Result<()> {
     let lib = Library::in_memory()?;
     let (a, b) = (lib.upsert_track(&song(1))?, lib.upsert_track(&song(2))?);
-    let liked = lib.edit_playlist(PlaylistEdit::Create { name: "Liked Music".into() })?.unwrap();
+    let liked = lib.keep_in_own_likes(&[])?;
     // A like: one playlist and its order, no song row.
     let (c, _) = patched_equals_whole(&lib, || lib.edit_playlist(PlaylistEdit::Add { id: liked, track_ids: vec![a] }))?;
     assert_eq!((c.tracks.len(), c.playlists.len(), &c.orders[&liked]), (0, 1, &vec![a]));

@@ -12,9 +12,11 @@ use music_core::remote::private;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use spake2::{Ed25519Group, Identity, Password, Spake2};
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::net::{IpAddr, SocketAddr};
-use std::time::Duration;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::sync::Notify;
@@ -37,6 +39,9 @@ const STEP: Duration = Duration::from_secs(10);
 const SWAP: Duration = Duration::from_secs(60);
 /// A device on this network answers a hello well within this, one lost packet included.
 const ANSWER: Duration = Duration::from_secs(3);
+/// Addresses tried of one device showing a code: a computer with a few virtual networks has as many.
+const ADDRS_TRIED: usize = 12;
+const UNREACHABLE: &str = "Unreachable";
 /// The listener's word after a hello: go on; not you (unknown device, or no code shown); not the device asked for.
 pub(crate) const GO: u8 = 1;
 const NO: u8 = 0;
@@ -109,7 +114,6 @@ fn answered<T>(step: std::result::Result<Result<T>, Elapsed>) -> Result<T> {
 /// A connection opened, or `Unreachable`: refused, no route, no answer in time are one thing to the user (the system's
 /// own words stay as the cause).
 pub(crate) fn reached(step: std::result::Result<std::io::Result<TcpStream>, Elapsed>) -> Result<TcpStream> {
-    const UNREACHABLE: &str = "Unreachable";
     step.map_err(|_| anyhow!(UNREACHABLE))?.context(UNREACHABLE)
 }
 
@@ -295,8 +299,12 @@ impl Incoming {
     }
 }
 
+async fn connect(addr: SocketAddr) -> Result<TcpStream> {
+    reached(timeout(STEP, TcpStream::connect(addr)).await)
+}
+
 async fn open(addr: SocketAddr, hello: Hello) -> Result<TcpStream> {
-    greet(reached(timeout(STEP, TcpStream::connect(addr)).await)?, hello).await
+    greet(connect(addr).await?, hello).await
 }
 
 /// Says `hello` on a connection made by the caller (the file sync binds and limits its own socket) and reads the answer.
@@ -313,8 +321,8 @@ pub(crate) async fn greet(mut s: TcpStream, hello: Hello) -> Result<TcpStream> {
     }
 }
 
-async fn pair_at(addr: SocketAddr, code: &str, mine: &Intro) -> Result<Paired> {
-    let mut s = open(addr, Hello::Pair).await?;
+async fn pair_on(connection: TcpStream, code: &str, mine: &Intro) -> Result<Paired> {
+    let mut s = greet(connection, Hello::Pair).await?;
     let done = timeout(STEP, async {
         let key = spake(&mut s, code.as_bytes(), PAIR_ID).await?;
         let mut session = Session::new(s, &key, false)?;
@@ -326,16 +334,21 @@ async fn pair_at(addr: SocketAddr, code: &str, mine: &Intro) -> Result<Paired> {
 }
 
 /// Asks each device in turn, its addresses in turn: the first a typed code is right for. A wrong one is over with that
-/// device (another of its addresses would only spend another try), not with the others, `MAX_TRIES` in all.
+/// device (another of its addresses would only spend another try), not with the others, `MAX_TRIES` in all. The others at an
+/// address that said wrong go last: one computer announcing many devices doesn't spend every try.
 pub(crate) async fn right_one<T, F: Future<Output = Result<T>>>(devices: &[Vec<SocketAddr>], ask: impl Fn(SocketAddr) -> F) -> Result<T> {
     let mut last = anyhow!("No device is showing a code on this network");
     let mut wrong = 0;
-    for addrs in devices {
-        for addr in addrs {
+    let mut said_wrong = HashSet::new();
+    let mut left: Vec<&Vec<SocketAddr>> = devices.iter().collect();
+    while !left.is_empty() {
+        let next = left.iter().position(|addrs| !addrs.iter().any(|addr| said_wrong.contains(&addr.ip()))).unwrap_or(0);
+        for addr in left.remove(next) {
             match ask(*addr).await {
                 Ok(answer) => return Ok(answer),
                 Err(e) if e.is::<WrongCode>() => {
                     wrong += 1;
+                    said_wrong.insert(addr.ip());
                     break;
                 }
                 Err(e) => last = e,
@@ -348,9 +361,45 @@ pub(crate) async fn right_one<T, F: Future<Output = Result<T>>>(devices: &[Vec<S
     Err(if wrong > 0 { WrongCode.into() } else { last })
 }
 
+/// Connections to the devices showing a code, all tried at once: only where something listens, so that one that is gone
+/// holds nobody up. Each is used once.
+struct Listening {
+    devices: Vec<Vec<SocketAddr>>,
+    open: Mutex<HashMap<SocketAddr, TcpStream>>,
+    since: Instant,
+}
+
+impl Listening {
+    async fn among(devices: &[Vec<SocketAddr>]) -> Listening {
+        let mut tries = JoinSet::new();
+        let addrs: HashSet<SocketAddr> = devices.iter().flat_map(|addrs| addrs.iter().take(ADDRS_TRIED)).copied().collect();
+        for addr in addrs {
+            tries.spawn(async move { Some((addr, timeout(ANSWER, TcpStream::connect(addr)).await.ok()?.ok()?)) });
+        }
+        let open: HashMap<SocketAddr, TcpStream> = tries.join_all().await.into_iter().flatten().collect();
+        let there = |addrs: &Vec<SocketAddr>| addrs.iter().filter(|addr| open.contains_key(addr)).copied().collect::<Vec<_>>();
+        let devices = devices.iter().map(there).filter(|addrs| !addrs.is_empty()).collect();
+        Listening { devices, open: Mutex::new(open), since: Instant::now() }
+    }
+
+    /// The connection to `addr`, a new one once the other side may have stopped waiting for a hello (`incoming`).
+    async fn connection(&self, addr: SocketAddr) -> Result<TcpStream> {
+        let kept = self.open.lock().unwrap().remove(&addr);
+        match kept.filter(|_| self.since.elapsed() < STEP / 2) {
+            Some(connection) => Ok(connection),
+            None => connect(addr).await,
+        }
+    }
+}
+
 /// Pairs with the device showing `code`, among those showing one (each with its addresses).
 pub async fn pair(devices: &[Vec<SocketAddr>], code: &str, mine: &Intro) -> Result<Paired> {
-    right_one(devices, |addr| pair_at(addr, code, mine)).await
+    if devices.len() < 2 {
+        return right_one(devices, |addr| async move { pair_on(connect(addr).await?, code, mine).await }).await;
+    }
+    let listening = &Listening::among(devices).await;
+    ensure!(!listening.devices.is_empty(), UNREACHABLE);
+    right_one(&listening.devices, |addr| async move { pair_on(listening.connection(addr).await?, code, mine).await }).await
 }
 
 async fn sync_at(addr: SocketAddr, me: &str, peer: &str, key: &[u8; 32], mine: &Intro, live: bool) -> Result<(Session, Intro)> {
@@ -526,6 +575,7 @@ pub fn event(e: ServiceEvent) -> Option<Event> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use mdns_sd::IfKind;
     use music_core::devices::{Form, Os};
     use tokio::net::TcpListener;
@@ -592,6 +642,23 @@ mod tests {
         let p = pair(&[vec![other, other], vec![addr]], "042917", &intro(B, "Phone", true)).await.unwrap();
         assert_eq!((p.theirs.card.name.as_str(), server.await.unwrap().as_str()), ("Laptop", "Phone"));
         assert!(wrong.await.unwrap().unwrap().is::<WrongCode>());
+    }
+
+    #[tokio::test]
+    async fn one_computer_announcing_many_devices_leaves_tries_for_the_others() {
+        let at = |computer: u8, port: u16| vec![SocketAddr::from(([192, 168, 1, computer], port))];
+        let mut devices: Vec<_> = (1..=60).map(|port| at(7, port)).collect();
+        devices.push(at(9, PORT));
+        let answer = |addr: SocketAddr| async move { if addr.port() == PORT { Ok(addr) } else { Err(WrongCode.into()) } };
+        assert_eq!(right_one(&devices, answer).await.unwrap(), at(9, PORT)[0]);
+        // Still `MAX_TRIES` in all, the same computer's other devices asked after everyone else's.
+        let asked = AtomicUsize::new(0);
+        let wrong = |_| {
+            asked.fetch_add(1, Ordering::Relaxed);
+            async { Err::<(), _>(WrongCode.into()) }
+        };
+        assert!(right_one(&devices, wrong).await.unwrap_err().is::<WrongCode>());
+        assert_eq!(asked.into_inner(), MAX_TRIES);
     }
 
     #[tokio::test]

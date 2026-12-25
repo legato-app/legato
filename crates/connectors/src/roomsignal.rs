@@ -23,6 +23,9 @@ use tokio_tungstenite::tungstenite::Message;
 pub const RELAYS: [&str; 2] = ["relay.damus.io", "nos.lol"];
 /// An ephemeral kind (20000-29999): relays forward it to whoever listens, store nothing.
 const KIND: u64 = 25_473;
+/// A relay is reached by then, its handshakes included: one that takes the connection and says nothing holds up neither
+/// the other relay nor the room.
+const REACHED: Duration = Duration::from_secs(10);
 /// A listener waits this long for the host's answer.
 pub const WAIT: Duration = Duration::from_secs(30);
 /// An offer or answer larger than this is not one (an SDP is a few KB).
@@ -111,7 +114,15 @@ impl std::error::Error for Refused {}
 /// Mozilla's roots (every platform).
 pub async fn connect(host: &str) -> Result<Relay<tokio_rustls::client::TlsStream<tokio::net::TcpStream>>> {
     music_core::netlog::note(host, music_core::netlog::Via::App, false);
-    let tcp = tokio::time::timeout(Duration::from_secs(10), tokio::net::TcpStream::connect((host, 443))).await.map_err(|_| anyhow!("Unreachable"))??;
+    reach(host, (host, 443), REACHED).await
+}
+
+async fn reach(host: &str, address: impl tokio::net::ToSocketAddrs, limit: Duration) -> Result<Relay<tokio_rustls::client::TlsStream<tokio::net::TcpStream>>> {
+    tokio::time::timeout(limit, shake_hands(host, address)).await.map_err(|_| anyhow!("Unreachable"))?
+}
+
+async fn shake_hands(host: &str, address: impl tokio::net::ToSocketAddrs) -> Result<Relay<tokio_rustls::client::TlsStream<tokio::net::TcpStream>>> {
+    let tcp = tokio::net::TcpStream::connect(address).await?;
     let roots = rustls::RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
     let config = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
         .with_safe_default_protocol_versions()?
@@ -401,6 +412,14 @@ pub(crate) mod tests {
         assert_eq!(heard.err().unwrap().to_string(), "No answer from the room");
         drop(host);
         assert!(relay_side.await.unwrap() >= 2, "no ping sent");
+    }
+
+    #[tokio::test]
+    async fn a_relay_that_takes_the_connection_and_says_nothing_is_given_up() {
+        let silent = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let reached = reach("relay.test", silent.local_addr().unwrap(), Duration::from_millis(100));
+        let given_up = tokio::time::timeout(Duration::from_secs(5), reached).await.expect("still waiting");
+        assert_eq!(given_up.err().unwrap().to_string(), "Unreachable");
     }
 
     #[tokio::test]

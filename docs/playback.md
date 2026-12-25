@@ -867,7 +867,8 @@ known. The remote control of the user's Spotify app (Spotify Connect) was remove
   not found (`features/library/NotFoundView.tsx`, in the sidebar when there are some, and on the import's last screen) lists
   them, to find by hand or search again with the import's screen and pace. Liked Songs joins Liked Music,
   whatever the way in (`Library::add_likes`, user's choice 2026-10-31): no second list of likes. YouTube Music's Liked Music is
-  rewritten by every sync, so a song not in it waits in your own, and at the next sync the ones with a YouTube version
+  rewritten by every sync, so a song not in it waits in your own (known by its id, `Library::own_likes`, whatever another
+  list is called), and at the next sync the ones with a YouTube version
   are liked on the account (`push_own_likes`, one every 400 ms). Exportify is a third party's site, so its window is watched (`Watch`, pure, in `music_core::spotify_export`;
   the page says `ready` and `busy` on WebView2's message channel): 30 s without its buttons = down, 5 min of silence
   while reading = stalled, the sign-in button still there after Spotify = refused. Any other site in that window is a

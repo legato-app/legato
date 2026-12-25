@@ -243,7 +243,7 @@ impl AppState {
 
     /// Accounts picked in Settings › Accounts (empty = main account only).
     fn ytm_picked(&self) -> Vec<Account> {
-        self.lib().setting_as("ytm_accounts").unwrap_or_default()
+        self.lib().ytm_accounts()
     }
 
     /// YouTube Music, one connector per picked account. Empty = signed out. Async callers only (WebView2 cookies).
@@ -682,6 +682,9 @@ async fn media_update(app: tauri::AppHandle, state: State<'_, AppState>, now: Op
         discord::fill_picture(&app);
     }
     let playing = now.as_ref().is_some_and(|n| n.playing);
+    // `wanted`, not `playing`: a sample (a blind test's song) plays with nothing shown.
+    #[cfg(windows)]
+    mixer::set_playing(wanted);
     background::set_wanted(wanted);
     background::played(&app, playing, now.as_ref().map_or(0, |n| n.position_ms));
     thumbbar::set_playing(now.as_ref().is_some_and(|n| n.asked));

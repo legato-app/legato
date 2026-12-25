@@ -101,6 +101,8 @@ async fn drive(mut rtc: Rtc, socket: UdpSocket, mut id: Option<ChannelId>, mut o
         let sleep = tokio::time::sleep_until(tokio::time::Instant::from_std(wake));
         let input = tokio::select! {
             () = sleep => Input::Timeout(Instant::now()),
+            // Nobody waits for the channel any more (`OPEN_WAIT`, the room closed): not every link says it failed.
+            () = async { open.as_mut().expect("asked first").closed().await }, if open.is_some() => return,
             got = socket.recv_from(&mut net) => {
                 let Ok((n, source)) = got else { return };
                 let (Some(destination), Ok(contents)) = (local, net[..n].try_into()) else { continue };
@@ -171,6 +173,21 @@ mod tests {
             }
         };
         assert_eq!(now.song.unwrap().title, "Over the sea");
+    }
+
+    #[tokio::test]
+    async fn a_link_nobody_waits_for_gives_its_socket_back() {
+        // An offer that names no address: nothing to try, so nothing that fails either.
+        let mut far = Rtc::new(Instant::now());
+        let mut change = far.sdp_api();
+        change.add_channel("room".into());
+        let (offer, _pending) = change.apply().unwrap();
+        let (hs, hc) = socket().await;
+        let at = hs.local_addr().unwrap();
+        let (_, opening) = accept(hs, hc, &offer.to_sdp_string()).unwrap();
+        assert!(tokio::time::timeout(Duration::from_millis(200), opening).await.is_err(), "nothing to open");
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert!(UdpSocket::bind(at).await.is_ok(), "still held");
     }
 
     #[tokio::test]
