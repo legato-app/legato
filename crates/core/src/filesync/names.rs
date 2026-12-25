@@ -73,8 +73,8 @@ fn component(raw: &str) -> Result<String, Refused> {
 }
 
 /// The path a listed file may be placed at under the receiving folder: relative, `/` between names, NFC, each name safe
-/// and the file an audio file (or a `.lrc`). The caller still checks, before opening, that no folder on the way is a
-/// link, and never overwrites.
+/// and the file an audio file (or a `.lrc`). The receiving disk (`filesdisk`) still checks, before opening, that no
+/// folder on the way is a link, and never overwrites.
 pub fn safe_relative(raw: &str) -> Result<String, Refused> {
     let normal: String = raw.nfc().collect();
     if normal.is_empty() {

@@ -192,8 +192,13 @@ impl DiskSink {
     }
 
     /// A part made new and exclusively (`create_new`: a file that is there, whoever's it is, is never opened for writing
-    /// here): the name from the hash and the device, and a number after it if that name is taken.
+    /// here): the name from the hash and the device, and a number after it if that name is taken. Refused when a folder on
+    /// the way is a link: it leads out of the receiving folder.
     async fn fresh_part(&self, rel: &str, hash: &str) -> Result<String> {
+        let mut folders = Path::new(rel).ancestors().skip(1).filter(|folder| !folder.as_os_str().is_empty());
+        if folders.any(|folder| std::fs::symlink_metadata(self.root.join(folder)).is_ok_and(|meta| meta.is_symlink())) {
+            bail!("A folder on the way is a link");
+        }
         let tag = tag_of(hash, &self.peer);
         for n in 0..1000 {
             let part = part_for(rel, &if n == 0 { tag.clone() } else { format!("{tag}-{n}") });
@@ -662,6 +667,38 @@ mod tests {
         sink.begin(&again).await.unwrap();
         sink.discard(&again.hash).await.unwrap();
         assert_eq!(std::fs::read(to.path().join(part_for("Album/b.mp3", &tag_of(&again.hash, PEER)))).unwrap(), b"the user's again");
+    }
+
+    /// A folder that is a link: a junction on Windows, where a symbolic link needs a right.
+    fn link_folder(target: &Path, link: &Path) {
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(target, link).unwrap();
+        #[cfg(windows)]
+        assert!(std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(link).arg(target).output().unwrap().status.success());
+    }
+
+    #[tokio::test]
+    async fn nothing_is_written_through_a_folder_that_is_a_link() {
+        let (to, outside, store) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let state = open_state(&store.path().join("filesync.db"));
+        let (folder, _) = watched(&state, to.path());
+        std::fs::create_dir(to.path().join("Artist")).unwrap();
+        link_folder(outside.path(), &to.path().join("Artist").join("Out"));
+        let mut sink = DiskSink::new(to.path().to_path_buf(), state.clone(), folder, PEER).unwrap();
+        for path in ["Artist/Out/a.mp3", "Artist/Out/Deeper/a.mp3"] {
+            assert!(sink.begin(&entry_for(path, &content(1, 100))).await.is_err(), "{path}");
+        }
+        assert_eq!(std::fs::read_dir(outside.path()).unwrap().count(), 0);
+        let bytes = content(2, 100);
+        receive_by_hand(&mut sink, &entry_for("Artist/In/b.mp3", &bytes), &bytes).await;
+        assert_eq!(std::fs::read(to.path().join("Artist/In/b.mp3")).unwrap(), bytes, "beside it, as ever");
+        // The receiving folder itself may be one: the user's choice.
+        let chosen = store.path().join("Music");
+        link_folder(outside.path(), &chosen);
+        let mut sink = DiskSink::new(chosen, state.clone(), folder, "another").unwrap();
+        let bytes = content(3, 100);
+        receive_by_hand(&mut sink, &entry_for("c.mp3", &bytes), &bytes).await;
+        assert_eq!(std::fs::read(outside.path().join("c.mp3")).unwrap(), bytes);
     }
 
     #[tokio::test]
