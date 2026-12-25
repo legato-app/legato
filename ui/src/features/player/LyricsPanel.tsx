@@ -319,6 +319,11 @@ export function LyricsPanel({ onHide, className = CARD, heading }: { onHide: () 
   }
   // What shows, as text: LRC with the fixed timing when synced.
   const shown = (l: Lyrics) => (l.lines.length ? toLrc(applyFix(l.lines, fix)) : (l.plain ?? ''))
+  // None show (none found, no network, still asked for): the file is asked first, never an empty text over its own words.
+  const edit = (id: number) => {
+    if (mine?.lyrics) return setEditing({ id, song, text: shown(mine.lyrics) })
+    void api.fileLyrics(id).then((own) => setEditing({ id, song, text: own ? shown(own) : '' }), notifyError)
+  }
   const intoFile = async (id: number, of: string | null, text: string) => {
     try {
       await api.writeLyrics(id, text)
@@ -340,7 +345,7 @@ export function LyricsPanel({ onHide, className = CARD, heading }: { onHide: () 
   const l = mine?.lyrics
   // One More beside the panel's name, as Up next has; on a right-click too, before the player's own menu.
   const tools: MenuEntry[] = [
-    fileId !== null && l && { label: tr('Edit lyrics'), icon: <PencilSimple size={16} />, onSelect: () => setEditing({ id: fileId, song, text: shown(l) }) },
+    fileId !== null && { label: tr('Edit lyrics'), icon: <PencilSimple size={16} />, onSelect: () => edit(fileId) },
     fileId !== null && l && !l.lines.length && !!l.plain && { label: tr('Time them by tapping along'), checked: !!timing, onSelect: () => setTiming(timing ? null : { id: fileId, song }) },
     !!l?.lines.length && song && {
       label: tr('Fix the timing'),
@@ -355,6 +360,11 @@ export function LyricsPanel({ onHide, className = CARD, heading }: { onHide: () 
     ...tools,
     offered('karaoke') && { label: tr('Karaoke'), icon: <MicrophoneStage size={16} />, onSelect: toggleKaraoke },
   ]
+  const add = fileId !== null && (
+    <button onClick={() => edit(fileId)} className="flex items-center gap-1.5 rounded-full border border-line px-3 py-1 font-medium text-ink hover:bg-raised">
+      <PencilSimple size={13} /> {tr('Add lyrics')}
+    </button>
+  )
   return (
     <aside data-waits="" aria-label={tr('Lyrics')} onContextMenu={onMenu(async () => [...tools, '-', ...(await playerMenu())])} className={`flex min-h-0 flex-col gap-2 ${className}`}>
       <div className="flex items-center gap-1 px-1">
@@ -377,15 +387,12 @@ export function LyricsPanel({ onHide, className = CARD, heading }: { onHide: () 
           <button onClick={retry} className="flex items-center gap-1.5 rounded-full border border-line px-3 py-1 font-medium text-ink hover:bg-raised">
             <ArrowCounterClockwise size={13} /> {tr('Try again')}
           </button>
+          {add}
         </div>
       ) : !l ? (
         <div className="m-auto flex max-w-64 flex-col items-center gap-3 text-center text-sm text-ink-2">
           {signedIn ? tr('No lyrics found for this song (searched LRCLIB and YouTube Music).') : tr('No lyrics found for this song (searched LRCLIB).')}
-          {fileId !== null && (
-            <button onClick={() => setEditing({ id: fileId, song, text: '' })} className="flex items-center gap-1.5 rounded-full border border-line px-3 py-1 font-medium text-ink hover:bg-raised">
-              <PencilSimple size={13} /> {tr('Add lyrics')}
-            </button>
-          )}
+          {add}
         </div>
       ) : l.instrumental && !l.lines.length && !l.plain ? (
         <p className="m-auto text-lg font-semibold text-ink-2">♪ {tr('Instrumental')}</p>

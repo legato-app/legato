@@ -330,6 +330,8 @@ export const api = {
   lastfmDiscoveries: () => invoke<Track[]>('lastfm_discoveries'),
   /** Each local song's tags, for Edit song info to start from. */
   readTags: (trackIds: number[]) => invoke<FileTags[]>('read_tags', { trackIds }),
+  /** A picture file picked for a cover, small, as a `data:` address; null when it can't be drawn. */
+  pickedCover: (path: string) => invoke<string | null>('picked_cover', { path }),
   /** Edit song info › Look up on MusicBrainz: the releases a song is on (one request; its title and artist sent). */
   songReleases: (title: string, artist: string, album: string, durationMs: number | null) => invoke<SongRelease[]>('song_releases', { title, artist, album, durationMs }),
   /** A local song's lyrics (LRC or plain) saved into its file: the .lrc beside it, else its tags (tags.rs). */
@@ -611,6 +613,8 @@ export const api = {
   /** While listening: seconds so far, microphone level 0..1. */
   onDetect: (cb: (seconds: number, level: number) => void) => listen<[number, number]>('detect', (e) => cb(e.payload[0], e.payload[1])),
   /** Lyrics of a song (LRCLIB, then YouTube Music's own when signed in), cached. null = none found. */
+  /** A local song's own lyrics, from its file alone (no network): what Edit lyrics opens with when none show. */
+  fileLyrics: (trackId: number) => invoke<Lyrics | null>('file_lyrics', { trackId }),
   lyrics: (ask: LyricsAsk) => invoke<Lyrics | null>('lyrics', { ask }),
   /** Every lyrics found for the song, best match first (the source picker): asked online on the click, not cached. */
   lyricsChoices: (ask: LyricsAsk) => invoke<LyricsChoice[]>('lyrics_choices', { ask }),

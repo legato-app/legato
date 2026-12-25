@@ -102,6 +102,12 @@ pub fn decode(bytes: &[u8]) -> Option<String> {
     Some(if text.contains('\r') { text.replace("\r\n", "\n").replace('\r', "\n") } else { text })
 }
 
+/// Text in Windows' Western code page, as `decode` reads it. None: a letter it doesn't have.
+pub(crate) fn western_bytes(text: &str) -> Option<Vec<u8>> {
+    let byte = |letter: char| WESTERN.chars().position(|western| western == letter).map_or_else(|| u8::try_from(letter).ok(), |at| Some(0x80 + at as u8));
+    text.chars().map(byte).collect()
+}
+
 pub(crate) fn clean(s: &str) -> Option<String> {
     let s = s.trim();
     (!s.is_empty() && s.chars().count() <= MAX_TEXT && !s.chars().any(char::is_control)).then(|| s.to_string())

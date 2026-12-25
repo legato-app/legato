@@ -1,6 +1,6 @@
 //! Local music folders: find audio files, read tags (lofty) into Tracks. Track id = file path.
 
-use crate::filetags::{Changes, Cover, Field};
+use crate::filetags::{Changes, Cover, Field, wav};
 use crate::library::Library;
 use crate::model::{Source, Track};
 use lofty::config::ParseOptions;
@@ -9,6 +9,7 @@ use lofty::mp4::{AtomData, AtomIdent, Mp4File};
 use lofty::picture::PictureType;
 use lofty::prelude::*;
 use lofty::probe::Probe;
+use lofty::tag::{Tag, TagType};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{Read, Seek};
@@ -500,6 +501,14 @@ fn recognised(path: &Path) -> anyhow::Result<TaggedFile> {
 }
 
 fn parsed(probe: Probe<std::io::BufReader<std::fs::File>>, options: ParseOptions) -> anyhow::Result<TaggedFile> {
+    if probe.file_type() == Some(FileType::Wav) {
+        let mut reader = probe.into_inner();
+        let info = wav::info(&mut reader);
+        reader.rewind()?;
+        let mut file = Probe::with_file_type(reader, FileType::Wav).options(options).read()?;
+        with_info(&mut file, info);
+        return Ok(file);
+    }
     if probe.file_type() != Some(FileType::Mp4) {
         return Ok(probe.options(options).read()?);
     }
@@ -517,6 +526,32 @@ fn parsed(probe: Probe<std::io::BufReader<std::fs::File>>, options: ParseOptions
         tag.insert_text(ItemKey::IntegerBpm, tempo);
     }
     Ok(file)
+}
+
+/// Dec 2026: a WAV's INFO says what its tag doesn't, an accent or a "3/9" lofty leaves out included.
+fn with_info(file: &mut TaggedFile, info: Vec<(Field, String)>) {
+    let shown = tags_of(file).fields();
+    let kind = file.primary_tag().or_else(|| file.first_tag()).map_or(TagType::RiffInfo, Tag::tag_type);
+    for (field, value) in info {
+        let key = match field {
+            Field::Title => ItemKey::TrackTitle,
+            Field::Artist => ItemKey::TrackArtist,
+            Field::Album => ItemKey::AlbumTitle,
+            Field::Genre => ItemKey::Genre,
+            Field::Year => ItemKey::RecordingDate,
+            Field::Track => ItemKey::TrackNumber,
+            Field::TrackTotal => ItemKey::TrackTotal,
+            _ => continue,
+        };
+        if shown.contains(&(field, None)) {
+            if file.tag(kind).is_none() {
+                file.insert_tag(Tag::new(kind));
+            }
+            if let Some(tag) = file.tag_mut(kind) {
+                tag.insert_text(key, value);
+            }
+        }
+    }
 }
 
 /// A track number opening a file name, tried in order: "1-01 " (disc-track), "01. " / "01_" / "01) ", "01 - ", "01-",
