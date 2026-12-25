@@ -1,3 +1,4 @@
+import { MagnifyingGlass } from '@phosphor-icons/react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useSettings } from '../../app/settings'
 import { useStore, type VersionPick } from '../../app/store'
@@ -5,8 +6,8 @@ import { api, type LibraryTrack, type SearchHit } from '../../shared/api'
 import { artistName } from '../../shared/artistName'
 import { tr, trn } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
+import { EmptyState } from '../../shared/ui/EmptyState'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
-import { PageHeader } from '../../shared/ui/PageHeader'
 import { Section } from '../../shared/ui/Section'
 import { filterTracks } from '../library/filter'
 import { HiddenExplicit, HiddenFold } from '../library/HiddenVideos'
@@ -16,12 +17,13 @@ import { inFull, playWhenReady } from '../player/playWhenReady'
 import { remoteTrack } from '../player/store'
 import { NoAnswer } from '../ytm/answer'
 import { AllResults, IdentifiedSong, lyricsRow, songRow, videoCard, type Acts } from './AllResults'
+import { BeforeSearch } from './BeforeSearch'
 import { parseCriteria } from './criteria'
 import { EndlessGrid } from './EndlessGrid'
 import { cardKey, type Found } from './rank'
 import { CARD, ResultCard, VIDEO } from './ResultCard'
 import { SearchFilters } from './SearchFilters'
-import { answerRequest, readMore, trackOf, useSearchPage } from './searchPage'
+import { answerRequest, lookIn, readMore, trackOf, useSearchPage } from './searchPage'
 import { useAnswers, type Answers } from './useAnswers'
 import { Correction, KindEnd } from './YouTubeMusicResults'
 
@@ -62,6 +64,18 @@ const pickFor = (song: VersionPick) => ({ own, hit }: Found) => async () => {
   }
 }
 
+function NothingFound({ q, everywhere }: { q: string; everywhere: boolean }) {
+  return (
+    <EmptyState icon={MagnifyingGlass} title={tr('Nothing found for “{q}”', { q })} text={everywhere ? tr('Check the spelling, or try fewer words: a title and its artist are enough.') : tr('Not in your library.')}>
+      {!everywhere && (
+        <Button variant="ghost" onClick={() => lookIn('all')}>
+          {tr('Search everywhere')}
+        </Button>
+      )}
+    </EmptyState>
+  )
+}
+
 /** Results of the top bar's search (the only search field): your library and the catalogs as one list a kind, the answer first. Your library alone = no network. */
 export function SearchView() {
   const request = useStore((s) => s.search)
@@ -80,10 +94,9 @@ export function SearchView() {
 
   if (!request)
     return (
-      <>
-        <PageHeader kicker={tr('Search results')} title={tr('Search')} />
-        <p className="py-10 text-center text-ink-2">{tr('Type in the search bar above, then press Enter.')}</p>
-      </>
+      <div className="@container/results -mx-3 min-h-0 flex-1 overflow-y-auto px-3">
+        <BeforeSearch artists={answers.artists} />
+      </div>
     )
 
   const { q, pick } = request
@@ -92,7 +105,7 @@ export function SearchView() {
   const again = () => useStore.getState().searchFor(q, request.found, pick)
   const shown = kind === 'videos' && !everywhere ? 'all' : kind
   const cards = shown === 'artists' || shown === 'albums' || shown === 'playlists' ? [...whole.cards[shown].yours, ...whole.cards[shown].theirs] : []
-  const listed = { all: 1, songs: whole.songs.length + answers.below.lines.length, videos: whole.videos.length, artists: cards.length, albums: cards.length, playlists: cards.length }[shown]
+  const listed = { all: 1, songs: whole.songs.length + whole.lines.length, videos: whole.videos.length, artists: cards.length, albums: cards.length, playlists: cards.length }[shown]
 
   const hitRows = (hits: SearchHit[]) => <ul>{hits.map((hit) => songRow(acts, { hit }))}</ul>
   const explicitFold = (
@@ -126,7 +139,7 @@ export function SearchView() {
         </div>
       )}
       <HiddenExplicit tracks={filterTracks(answers.hiddenExplicit, q, 'all')} />
-      {!everywhere && shown === 'songs' ? (
+      {!everywhere && shown === 'songs' && !answers.nothing ? (
         <TrackTable tracks={answers.library.songs} empty={tr('No results.')} />
       ) : answers.loading ? (
         <LoadingMark kind="search" />
@@ -138,7 +151,7 @@ export function SearchView() {
           className="-mx-3 min-h-0 flex-1 overflow-y-auto px-3 pb-8"
         >
           <div className="@container/results">
-            {answers.nothing && (answers.failure ? <NoAnswer error={answers.failure} retry={again} /> : <p className="py-8 text-center text-ink-2">{tr('No results.')}</p>)}
+            {answers.nothing && (answers.failure ? <NoAnswer error={answers.failure} retry={again} /> : <NothingFound q={q} everywhere={everywhere} />)}
             {shown === 'all' && !answers.nothing && (
               <AllResults
                 answers={answers}
@@ -160,9 +173,9 @@ export function SearchView() {
                     <EndlessGrid scroller={scroller} items={whole.songs} render={(one) => songRow(acts, one)} />
                   </div>
                 )}
-                {answers.below.lines.length > 0 && (
+                {whole.lines.length > 0 && (
                   <Section title={tr('In the lyrics')}>
-                    <ul className="-mx-2">{answers.below.lines.map((sung) => lyricsRow(acts, sung))}</ul>
+                    <ul className="-mx-2">{whole.lines.map((sung) => lyricsRow(acts, sung))}</ul>
                   </Section>
                 )}
                 {explicitFold}

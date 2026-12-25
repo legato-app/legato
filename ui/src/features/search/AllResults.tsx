@@ -123,7 +123,7 @@ export function AllResults({ answers, acts, again, first, folds }: { answers: An
       {failure && (
         <p className="flex items-center gap-4 text-[0.8125rem] text-ink-2">
           {failure}
-          <Button variant="link" onClick={again}>
+          <Button variant="link" className="shrink-0" onClick={again}>
             {tr('Try again')}
           </Button>
         </p>

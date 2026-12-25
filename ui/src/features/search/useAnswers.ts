@@ -155,9 +155,9 @@ export function useAnswers() {
   // The top result isn't said twice, unless its row was there first.
   const listed = topSong && !decision?.repeated ? songs.filter((found) => !same(found, topSong)) : songs
   const lines = useMemo(() => {
-    const named = new Set([...songs, ...(topSong ? [topSong] : [])].map((found) => found.own?.id))
+    const named = new Set(songs.map((found) => found.own?.id))
     return only ? [] : (sung ?? []).filter(({ own }) => !named.has(own.id))
-  }, [songs, topSong, sung, only])
+  }, [songs, sung, only])
 
   // Decided with the rest: an artist who joins the library with a song added here doesn't push the page down.
   const library = decision?.mine ?? mine
@@ -179,7 +179,7 @@ export function useAnswers() {
     /** Under the top result: the songs, the lines of your lyrics, the clips no catalog has as a song, the cards. */
     below: {
       songs: listed,
-      lines,
+      lines: lines.filter(({ own }) => own.id !== topSong?.own?.id),
       clips: topSong ? clips.filter((found) => !same(found, topSong)) : clips,
       cards: (of: CardKind): CardList => {
         const { yours, theirs } = cards[of]
@@ -188,7 +188,7 @@ export function useAnswers() {
       },
     },
     /** One kind alone, with the pages read since. */
-    whole: { songs: [...songs, ...newIn(next, songs)], videos: kind === 'videos' ? [...rankSongs(q, NONE, music.filter(isVideo)), ...next.map((hit): Found => ({ hit }))] : [], cards },
+    whole: { songs: [...songs, ...newIn(next, songs)], lines, videos: kind === 'videos' ? [...rankSongs(q, NONE, music.filter(isVideo)), ...next.map((hit): Found => ({ hit }))] : [], cards },
     notMusic,
     explicit,
     results,
