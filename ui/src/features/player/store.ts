@@ -1202,7 +1202,9 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       run = runFrom(get(), index)
       const paths = pathsOf(run)
       send({ type: 'play', paths, run: ++engineRun })
-      if (start) send({ type: 'seek', ms: start })
+      // Where it stands now: sent elsewhere while it was measured (`seek`).
+      const place = Math.max(0, Math.round(get().positionMs))
+      if (place) send({ type: 'seek', ms: place })
       if (paused()) pauseEngine()
       set({ now: { ...base, path: paths[0] } })
       if (run.length < PREPARED) prepareNext()
@@ -1341,6 +1343,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     const via = get().now?.via
     // YouTube starts a video sent elsewhere, unless it is paused midway (2).
     if (ytState !== 2) rested = false
+    // A file still measured starts there (playAt): what plays is the song before.
+    if (measuring === seq) return set({ positionMs: ms })
     if (via === 'youtube') yt('seekTo', ms / 1000, true)
     // Whole ms for the engine (a u64): a seek from the bar is a fraction (Dec 2026 log: "invalid type: floating point").
     else send({ type: 'seek', ms: Math.max(0, Math.round(ms)) })

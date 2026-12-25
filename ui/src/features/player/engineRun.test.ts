@@ -228,6 +228,23 @@ describe('a song clicked while another one of the list plays', () => {
   })
 })
 
+it('sent elsewhere while it is measured: it starts there, and the song before stays where it was', async () => {
+  await playing([1, 2])
+  usePlayer.setState({ normalise: true })
+  let measured: () => void = () => {}
+  vi.spyOn(api, 'localPrepare').mockReturnValueOnce(new Promise((done) => (measured = done)))
+  void p().playAt(1)
+  vi.mocked(api.player).mockClear()
+  p().seek(30_000)
+  measured()
+  await settle()
+  usePlayer.setState({ normalise: false })
+  expect(vi.mocked(api.player).mock.calls.map(([sent]) => sent).filter((sent) => sent.type === 'play' || sent.type === 'seek')).toEqual([
+    { type: 'play', paths: [pathOf(2)], run: lastRun() },
+    { type: 'seek', ms: 30_000 },
+  ])
+})
+
 it('Next on the last song while it is measured: it waits, and Next goes on from it', async () => {
   await playing([1, 2])
   usePlayer.setState({ normalise: true })
