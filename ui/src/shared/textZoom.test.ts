@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { TEXT_SCALES } from './theme/theme'
-import { grownRow, textZoom } from './textZoom'
+import { grownRow, numberColumn, textZoom } from './textZoom'
 
 it('leaves heights alone at every text size the app offers, and grows them with a larger text from outside', () => {
   for (const scale of Object.values(TEXT_SCALES)) expect(textZoom(16 * scale, scale)).toBeCloseTo(1, 10)
@@ -19,4 +19,11 @@ it('grows a list row enough for its lines, and leaves it alone at the app’s ow
     expect(grownRow(row, 1)).toBe(row)
     for (const zoom of [1.25, 1.3, 1.5, 2]) expect(grownRow(row, zoom)).toBeGreaterThanOrEqual(lines * zoom)
   }
+})
+
+it('gives a list’s numbers the room of the longest one, the phone’s text at 200 % included', () => {
+  expect(numberColumn(15, 24, 1)).toBe(24)
+  expect(numberColumn(9, 24, 2)).toBe(24)
+  // Roboto's digits: 0.5615 em wide.
+  for (const [last, digits] of [[15, 2], [240, 3], [12_000, 5]]) expect(numberColumn(last, 24, 2)).toBeGreaterThanOrEqual(digits * 0.5615 * 13 * 1.17 * 2)
 })
