@@ -8,16 +8,19 @@ changes; older versions are in git. Updated 2026-12-25.
 
 ## Where things stand
 
-- **Stable v1.3.113** (2026-12-21) is what most people have; points for the next Stable count from it. **Beta v1.3.646**
-  (2026-12-25, af9a3a14) carries the push below; points for the next Beta count from it.
-- **The push of 2026-12-24 is in the Beta**, each branch reviewed by another session: YouTube Music (a page for
+- **Stable v1.3.113** (2026-12-21) is what most people have; points for the next Stable count from it. **Beta v1.3.780**
+  (2026-12-25, b0fd0a95) is the second of the day; points for the next Beta count from it.
+- **The push of 2026-12-24 is in Beta v1.3.646**, each branch reviewed by another session: YouTube Music (a page for
   every album, playlist and artist, Explore, Related, the account's playlists made and edited from here, the first
   import), a new search page, Home, Settings, Add music, Now Playing and one header for every list, Volume normalisation in
   place of the two old settings, paired devices found in seconds, music in the background, a large text, a lighter launch.
-- **In `platforms` since the Beta**: the YouTube Music account's history and its lighter sync, small faults, each
+- **Beta v1.3.780 adds**: the YouTube Music account's history and its lighter sync, small faults, each
   language's plural forms, Russian and Ukrainian that say "вы", code said twice, lists, accounts and files that come from
-  elsewhere, the user's own servers, and the dependencies (Vite, Next.js, the release action: the next Beta is that
-  action's first real run, watch it).
+  elsewhere, the user's own servers, and the dependencies (Vite, Next.js, the release action, whose
+  first real run went well: every file signed, every update address checked).
+- **In `platforms` since**: a video that only plays on its own page, errors in plain words, clearer settings, rustls 0.23.49,
+  rusqlite 0.44, serde-saphyr 3.1. **In review**: `work/tags` (an edited file keeps every field Legato doesn't know; lofty
+  only reads from there on) and `work/selfstart` (a pause or a Play that got lost).
 - **Not merged, on purpose**: `work/site2` (a new website, for the owner's eyes first).
   `work/proto` and `work/search-design` hold prototypes, rewritten since: never merge them.
 - **Shipped untried on purpose** (the owner's call): all of it was tested in code, in the demo and on GitHub, never on real
@@ -27,17 +30,17 @@ changes; older versions are in git. Updated 2026-12-25.
 - **Linux playback**: some YouTube songs stay at state -1; they are tried again on another upload, no longer skipped for
   good. Next suspect: third-party cookies refused by WebKitGTK. Accepted as a known problem for Betas (the owner,
   2026-12-01).
-- **Dependencies**: Dependabot's #99 to #102 are open; `platforms` answers most of them. The Tauri npm packages stay on
+- **Dependencies**: Dependabot's #103 and #105 to #107 are open; never merge #107 as it is: lofty 0.26.0 can't read some MP3s
+  (its #822 and #823, fixed after it: take the version that follows). The Tauri npm packages stay on
   2.12, the minor of the Rust crate (`package.json`). zbus (5) and windows (0.62) move by hand.
 
 ## Next, in order
 
-1. **The Rust updates that need code**, one by one (rusqlite, lofty, rustls, serde-saphyr, zbus).
+1. **Merge `work/tags` and `work/selfstart`** once reviewed. Then zbus 6, by hand, with a trial on Linux.
 2. **The owner tries the app**: "New since v1.3.113" first, the music in the background before all.
 3. **The website**: the owner looks at `work/site2`, then it is merged.
-4. **Next to merge**: `work/heard` (songs played outside the library count for what comes next; **schema 29**, in
-   review), after the owner tried a Beta without it: a library's migration can't be taken back. `work/refused` (a video
-   that only plays on its own page, raw words in the interface, settings labels).
+4. **Waiting on purpose**: `work/heard` (songs played outside the library count for what comes next; **schema 29**,
+   reviewed, ready), until the owner tried a Beta without it: a library's migration can't be taken back.
 5. **A Stable**, once the owner tried the Beta (`release-check` › Stable gate), then winget.
 6. **The phone**: the automatic file sync's Android half (MediaStore, service, switch, texts, privacy row) and every
    phone line wait for the owner's phone.
@@ -121,5 +124,5 @@ builder's work is reviewed by the other model before a push.
 ## History
 
 Rename to Legato (2026-10-29); Stable 1.2.10 (2026-11-14); organization moved to `legato-app` (2026-11-25); Stable
-v1.2.629 (2026-11-29); Beta v1.2.963 (2026-12-05); Stable v1.3.113 (2026-12-21); Beta v1.3.646 (2026-12-25). The rest
+v1.2.629 (2026-11-29); Beta v1.2.963 (2026-12-05); Stable v1.3.113 (2026-12-21); Betas v1.3.646 and v1.3.780 (2026-12-25). The rest
 is in the release notes and `git log`.

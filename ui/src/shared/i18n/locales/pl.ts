@@ -2526,6 +2526,7 @@ const pl: Record<string, string> = {
   'Sign out of your music server?': 'Wylogować się z serwera muzyki?',
   'Its songs and playlists leave your library on this phone. Your server keeps everything.': 'Jego utwory i playlisty znikną z twojej biblioteki na tym telefonie. Serwer zachowuje wszystko.',
   'Its songs and playlists leave your library on this PC. Your server keeps everything.': 'Jego utwory i playlisty znikną z twojej biblioteki na tym komputerze. Serwer zachowuje wszystko.',
+  'Legato also forgets the plays and ratings of the songs you have only there.': 'Legato zapomina też odtworzenia i oceny utworów, które masz tylko tam.',
   'Last sync {when} · {playlists}': 'Ostatnia synchronizacja {when} · {playlists}',
   'Last sync {when}': 'Ostatnia synchronizacja {when}',
   'your music server': 'twój serwer muzyki',

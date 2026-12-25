@@ -2422,6 +2422,7 @@ const he: Record<string, string> = {
   'Sign out of your music server?': 'להתנתק משרת המוזיקה?',
   'Its songs and playlists leave your library on this phone. Your server keeps everything.': 'השירים ורשימות ההשמעה שלו עוזבים את הספרייה שלכם בטלפון הזה. השרת שלכם שומר הכול.',
   'Its songs and playlists leave your library on this PC. Your server keeps everything.': 'השירים ורשימות ההשמעה שלו עוזבים את הספרייה שלכם במחשב הזה. השרת שלכם שומר הכול.',
+  'Legato also forgets the plays and ratings of the songs you have only there.': 'Legato שוכח גם את ההשמעות והדירוגים של השירים שיש לכם רק שם.',
   'Last sync {when} · {playlists}': 'סנכרון אחרון {when} · {playlists}',
   'Last sync {when}': 'סנכרון אחרון {when}',
   'your music server': 'שרת המוזיקה שלכם',

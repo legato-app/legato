@@ -4,14 +4,14 @@ Open work only. Tick a line when it lands, with its date; a clean-up drops ticke
 idea stays until it ships or the owner drops it (their word, 2026-10-31). Sizes: `S` one session, `M` a few, `L` many
 (designed before it is built). Inside a theme, what a listener gains most comes first.
 
-Stable is v1.3.113 (2026-12-21), Beta v1.3.646 (2026-12-25). Where the work stands: [handoff.md](handoff.md). The plan as it was before this
+Stable is v1.3.113 (2026-12-21), Beta v1.3.780 (2026-12-25). Where the work stands: [handoff.md](handoff.md). The plan as it was before this
 clean-up (2026-12-24), with every shipped line and each choice made on the way:
 `git show v1.3.113:docs/notes/plan-v2.md`. Code comments that name a section not found here ("Theme code", "Back in the
 app", "Against Liner › U2"…) mean that version. The longer specs are in [ideas/](ideas/README.md).
 
 ## Next
 
-1. The owner's trials of Beta v1.3.646 ("To try in the real app").
+1. The owner's trials of Beta v1.3.780 ("To try in the real app").
 2. The next Beta: the Rust updates that need code, what the owner's trials find.
 3. What waits for the next library migration: songs played without being in the library remembered on the device.
 4. The bugs marked "bug" below, then each theme from its top.
@@ -105,9 +105,7 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 
 ## Personal servers
 
-- [ ] `S` **What the last look of 2026-12-25 left**: signing out removes the plays and ratings of songs that were only on the
-  server, and its question speaks of songs and playlists only; a server that always announces one song too many keeps
-  its deleted songs here, with no word of it.
+- [ ] `S` **A server that always announces one song too many** keeps its deleted songs here, with no word of it.
 - [ ] `L` **Keep offline from the user's own Subsonic or Jellyfin server** (the owner, 2026-12-05). Built on every
   platform and in Lite; the copy is the server's original file, and a phone waits for Wi-Fi unless "Copy over mobile
   data" is on. Left: a try on a real server and a phone.
