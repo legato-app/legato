@@ -127,7 +127,7 @@ export function TrackTable({ tracks, headings, empty, editId, playlistId = editI
     setHeld({ list: tracks, sel: next, askedFor })
     if (next.cursor !== null) virtual.scrollToIndex(next.cursor, { align: 'auto' })
   }
-  const chosen = sel.ids.size > 1 ? picked(sel, tracks) : []
+  const chosen = sel.ids.size > 1 ? picked(sel, tracks, !!headings) : []
   // Custom playlist: a song dragged onto another row of it moves there (pointer drag, shared/ui/drag.ts).
   const dropId = `list-${editId ?? 'none'}`
   useDropTarget(
@@ -294,12 +294,13 @@ export function TrackTable({ tracks, headings, empty, editId, playlistId = editI
               return (
                 <Fragment key={v.key}>
                 {over !== undefined && (
-                  <h2 className="kicker group-title absolute inset-x-0 flex items-end px-2 pb-2" style={{ height: heading, transform: `translateY(${v.start}px)` }}>
+                  <h2 id={`heading-${v.index}`} className="kicker group-title absolute inset-x-0 flex items-end px-2 pb-2" style={{ height: heading, transform: `translateY(${v.start}px)` }}>
                     {over}
                   </h2>
                 )}
                 <div
                   id={`row-${v.index}`}
+                  aria-describedby={over === undefined ? undefined : `heading-${v.index}`}
                   role="row"
                   aria-selected={isPicked}
                   data-cursor={sel.cursor === v.index || undefined}

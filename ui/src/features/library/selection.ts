@@ -56,8 +56,11 @@ export function follow(sel: Selection, before: { id: number }[], now: { id: numb
   return { ids: new Set([...sel.ids].filter((id) => here.has(id))), anchor: row(sel.anchor), cursor: row(sel.cursor) }
 }
 
-/** Picked tracks in list order. */
-export const picked = <T extends { id: number }>(sel: Selection, list: T[]): T[] => list.filter((t) => sel.ids.has(t.id))
+/** Picked tracks in list order. `once`: a history holds a song each time it was played, picked once all the same. */
+export function picked<T extends { id: number }>(sel: Selection, list: T[], once = false): T[] {
+  const songs = list.filter((t) => sel.ids.has(t.id))
+  return once ? songs.filter((t, at) => songs.findIndex((other) => other.id === t.id) === at) : songs
+}
 
 /** Picked rows, in list order. */
 export const pickedRows = (sel: Selection, list: { id: number }[]) => list.flatMap((t, position): PlaylistRow[] => (sel.ids.has(t.id) ? [[position, t.id]] : []))
