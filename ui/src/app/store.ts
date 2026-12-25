@@ -3,7 +3,7 @@ import { api, type LibraryPlaylist, type LibraryTrack, type ListRef, type Playli
 import type { Filter, GroupSize, GroupSort, PlayStats, Sort } from '../features/library/filter'
 import { explain } from '../shared/errors'
 import { starsText } from '../shared/format'
-import { addsSong, linkKind } from '../features/welcome/firstRun'
+import { addsSong, isListLink, linkKind } from '../features/welcome/firstRun'
 import { waitFailed } from '../shared/loadTimes'
 import { tr, trn } from '../shared/i18n/i18n'
 import { noteList } from '../features/home/recentLists'
@@ -11,7 +11,7 @@ import { advance, BEAT, leftUnsearched, newRun, notRead, summary, type ImportKin
 import { patchLibrary } from './libraryPatch'
 import { followMergedSongs } from '../features/player/mergedSongs'
 import type { RecapSpan } from '../features/stats/recap'
-import { pushView } from './navHistory'
+import { pushView, withoutLastSearch } from './navHistory'
 import { rememberScroll, restoreScroll } from './scrollMemory'
 import { fold, oneLiked, ownLiked, shownIds, youtubeLiked, type Lists } from '../features/library/likedMusic'
 
@@ -96,6 +96,15 @@ function roomFor(toasts: Toast[]): Toast[] {
   return toasts.filter((t) => !passing.includes(t) || latest.includes(t))
 }
 
+/** How the import of a pasted link ended: `lost`, it brought nothing (failed, no song found), why is said already. */
+export type LinkEnd = 'came' | 'lost' | 'canceled'
+
+/** What a list's link was pasted over: the last search that was none, and whether a Search page was opened for the link (`page`). */
+interface UnderLink {
+  search: State['search']
+  page: boolean
+}
+
 interface State {
   view: View
   /** Back / forward stacks for title bar arrows. */
@@ -120,10 +129,11 @@ interface State {
    *  song the Music Detector named, shown above the results. */
   /** `pick`: a song not found whose version the user picks among the results (Songs not found › Find this song). */
   /** `into`: the playlist the search bar was scoped to when asked (a song's link pasted there goes into it too). */
-  search: { q: string; n: number; found?: Track; pick?: VersionPick; into?: number } | null
+  /** `under`: only for a list's link, whose page goes away once the list is in. */
+  search: { q: string; n: number; found?: Track; pick?: VersionPick; into?: number; under?: UnderLink } | null
   searchFor: (q: string, found?: Track, pick?: VersionPick, into?: number) => void
-  /** Bumped by "Identify a song" (mic menu): the Music Detector on the Add music page starts listening. */
-  identify: number
+  /** Set by "Identify a song" (mic menu) until the Music Detector on the Add music page, open or not yet, starts listening. */
+  identify: boolean
   identifySong: () => void
   filter: Filter
   sort: Sort
@@ -169,10 +179,9 @@ interface State {
   /** The song's library id once added. */
   addLink: (url: string) => Promise<number | undefined>
   /** Public Spotify playlist / album link: import it and open it. */
-  /** False: it brought nothing (failed, canceled, no song found); why is said already. */
-  importSpotify: (url: string) => Promise<boolean>
+  importSpotify: (url: string) => Promise<LinkEnd>
   /** A Deezer, Apple Music or YouTube playlist / album link: a playlist of yours with the songs found on YouTube. */
-  importLink: (url: string, from: 'deezer' | 'apple' | 'youtubeList') => Promise<boolean>
+  importLink: (url: string, from: 'deezer' | 'apple' | 'youtubeList') => Promise<LinkEnd>
   /** Spotify's ticked lists, by `job` (Exportify's file or Spotify's page): the import screen (features/add/ImportScreen). */
   /** On the import screen: Spotify's lists by default, else Apple Music's, the songs not found or a shared list. */
   importSpotifyLists: (job: () => Promise<SpotifyLibraryImport>, kind?: ImportKind) => Promise<void>
@@ -224,6 +233,8 @@ export const pageQuery = (s: State) => (s.scoped ? s.query : '')
 export const useStore = create<State>((set, get) => {
   // Actions at work: a short one ending during a sync of minutes must not say the sync is over, or another one starts.
   let running = 0
+  // Never the same number twice, whatever becomes of `search`: the page answers each once.
+  let searches = 0
   /** Run action: busy flag, error capture, reload (whole, or what changed). Returns success. */
   async function run(fn: () => Promise<unknown>, whole = true): Promise<boolean> {
     running++
@@ -250,9 +261,14 @@ export const useStore = create<State>((set, get) => {
 
   /** The playlist an import made: opened if the user waited for it, else offered in the toast. Called last: the import's
    *  other messages would push its Open out. */
-  function showImported(id: number, said: string, waited: boolean) {
+  function showImported(id: number, said: string, waited: boolean, link?: string) {
     const open = () => openPlaylist(id)
-    if (waited) open()
+    const { search } = get()
+    // The link's own Search page holds nothing any more: the user who came back to it goes on to the list, and Back finds
+    // the search the link was pasted over, never an empty page.
+    const under = search?.q.trim() === link ? search?.under : undefined
+    if (waited || (under && get().view.name === 'search')) open()
+    if (under) set({ search: under.search, ...(under.page && withoutLastSearch(get().back, get().view, get().fwd)) })
     get().notify(said, waited ? {} : { action: { label: tr('Open'), run: open } })
   }
 
@@ -335,7 +351,7 @@ export const useStore = create<State>((set, get) => {
     query: '',
     scoped: true,
     search: null,
-    identify: 0,
+    identify: false,
     filter: 'all',
     sort: 'artist',
     playlistSort: 'manual',
@@ -372,13 +388,15 @@ export const useStore = create<State>((set, get) => {
     setQuery: (query) => set({ query }),
     setScoped: (scoped) => set({ scoped }),
     searchFor: (q, found, pick, asked) => {
-      const { view, scoped } = get()
+      const { view, scoped, search } = get()
       const into = asked ?? (scoped && view.name === 'playlist' ? view.id : undefined)
-      set({ search: { q, n: (get().search?.n ?? 0) + 1, found, pick, into }, query: q })
+      const onPage = view.name === 'search'
+      const under = isListLink(q) ? { search: search?.under ? search.under.search : search, page: onPage ? !!search?.under?.page : true } : undefined
+      set({ search: { q, n: ++searches, found, pick, into, under }, query: q })
       if (get().view.name !== 'search') get().go({ name: 'search' })
     },
     identifySong: () => {
-      set({ identify: get().identify + 1 })
+      set({ identify: true })
       if (get().view.name !== 'add') get().go({ name: 'add' })
     },
     setFilter: (filter) => set({ filter }),
@@ -425,52 +443,56 @@ export const useStore = create<State>((set, get) => {
       const waited = samePlace()
       get().notify(tr('Importing from Spotify… (finding each song on YouTube)'))
       let r: Awaited<ReturnType<typeof api.importSpotifyLink>> | undefined
-      if (!(await run(async () => (r = await api.importSpotifyLink(url)))) || !r) return false
+      if (!(await run(async () => (r = await api.importSpotifyLink(url)))) || !r) return 'lost'
       const missing = r.tracks - r.playable - r.unsearched
       const done = trn(r.tracks, 'Imported “{name}”: {n} song', 'Imported “{name}”: {n} songs', { name: r.name })
       const lost = missing ? ` · ${trn(missing, '{n} without a YouTube version', '{n} without a YouTube version')}` : ''
       if (r.unsearched) get().notify(leftUnsearched(r.unsearched), { kind: 'info' })
       // Spotify's embed shows 100 songs at most.
       if (r.truncated) get().notify(tr('Only the first 100 songs came in: Connect Spotify, in Add music, imports the whole playlist.'), { kind: 'info', action: { label: tr('Connect Spotify'), run: () => get().go({ name: 'add' }) } })
-      showImported(r.playlistId, done + lost, waited())
-      return true
+      showImported(r.playlistId, done + lost, waited(), url)
+      return 'came'
     },
     async importLink(url, from) {
       const waited = samePlace()
       const service = from === 'deezer' ? 'Deezer' : 'Apple Music'
+      let canceled = false
       // Up to 3000 searches: a toast that counts them, with a way out.
-      const cancel = { label: tr('Cancel'), run: () => void api.importLinkStop() }
+      const cancel = { label: tr('Cancel'), run: () => ((canceled = true), void api.importLinkStop()) }
       // A YouTube playlist's songs are there already: nothing to find.
       const shown = get().notify(from === 'youtubeList' ? tr('Importing…') : tr('Importing from {service}… (finding each song on YouTube)', { service }), { sticky: true, action: cancel })
       const off = api.onImportProgress((done, total) => from !== 'youtubeList' && get().notify(tr('Importing from {service}… {done} of {total}', { service, done, total }), { sticky: true, id: shown }))
       let r: Awaited<ReturnType<typeof api.importLink>> | undefined
-      let canceled = false
       let single = false
       const ok = await run(async () => {
         try {
           r = await api.importLink(url)
         } catch (e) {
+          // Canceled, whatever the request still on its way then fails with.
+          if (canceled || String(e) === 'canceled') return void (canceled = true)
           // A short link that leads to one song: that song is added instead.
           if (String(e).startsWith(SINGLE_SONG)) return void (single = true)
-          if (String(e) !== 'canceled') throw e
-          canceled = true
+          throw e
         }
       })
       void off.then((f) => f())
       get().dismissToast(shown)
-      if (single) return (await get().addLink(url)) !== undefined
-      if (canceled) get().notify(tr('Import canceled'), { kind: 'info' })
-      if (!ok || !r) return false
+      if (single) return (await get().addLink(url)) === undefined ? 'lost' : 'came'
+      if (canceled && !r) {
+        get().notify(tr('Import canceled'), { kind: 'info' })
+        return 'canceled'
+      }
+      if (!ok || !r) return 'lost'
       if (r.playlistId === null) {
         get().notify(r.unsearched ? leftUnsearched(r.unsearched) : trn(r.songs, 'None of the {n} song was found on YouTube', 'None of the {n} songs were found on YouTube'), { kind: 'error' })
-        return false
+        return 'lost'
       }
       if (r.unsearched) get().notify(leftUnsearched(r.unsearched), { kind: 'info' })
       else if (r.missing.length) get().notify(tr('Not found: {songs}', { songs: r.missing.slice(0, 3).join(', ') + (r.songs - r.found > 3 ? '…' : '') }), { kind: 'info' })
       // The link showed (or Apple's page listed) fewer songs than the list has.
       if (r.total > r.songs) get().notify(tr('Only {n} of the {total} songs came in: the link shows no more.', { n: r.songs, total: r.total }), { kind: 'info' })
-      showImported(r.playlistId, trn(r.songs, 'Imported “{name}”: {found} of {n} song found', 'Imported “{name}”: {found} of {n} songs found', { name: r.name, found: r.found }), waited())
-      return true
+      showImported(r.playlistId, trn(r.songs, 'Imported “{name}”: {found} of {n} song found', 'Imported “{name}”: {found} of {n} songs found', { name: r.name, found: r.found }), waited(), url)
+      return 'came'
     },
     async importSpotifyLists(job, kind) {
       set({ importRun: newRun(kind) })

@@ -247,7 +247,7 @@ export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; 
     // The mini player stays put at the bottom; only the list scrolls.
     library: (
       // Cut at its foot: in the lowest window its tabs came out over the player bar.
-      <section aria-label={tr('Library')} className="group/lib flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-panel">
+      <section aria-label={tr('Library')} className="group/lib flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-panel squat:min-h-72">
         <div onContextMenu={onMenu(playlistsMenu)} className="flex shrink-0 items-center gap-1 pt-3 pe-2 ps-4">
           {/* A large text or a long word is cut, never the buttons pushed out over the page. */}
           <h2 className="min-w-0 flex-1 truncate text-base font-medium">{tr('Library')}</h2>
@@ -288,11 +288,14 @@ export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; 
 
   return (
     <aside data-surface="sidebar" className={`relative flex flex-col gap-2 ${wide ? 'min-w-0 flex-1' : 'shrink-0 phone:hidden'} ${codeClasses}`} style={wide ? undefined : { width }}>
-      {parts.map((part) => (
-        <ArrangePart key={part} owner="sidebar" part={part}>
-          {blocks[part]}
-        </ArrangePart>
-      ))}
+      {/* `squat`: only these scroll, the edge below stays whole. */}
+      <div className="no-scrollbar contents squat:flex squat:min-h-0 squat:flex-1 squat:flex-col squat:gap-2 squat:overflow-y-auto squat:rounded-lg">
+        {parts.map((part) => (
+          <ArrangePart key={part} owner="sidebar" part={part}>
+            {blocks[part]}
+          </ArrangePart>
+        ))}
+      </div>
       {/* Edge: drag (or arrows) to resize, double-click for the default width. */}
       {/* While arranging, the arranging mode's own edge sets the theme's width. */}
       {!wide && fixedWidth === undefined && !arranging && (

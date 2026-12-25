@@ -5,7 +5,7 @@ import { openLink } from './openLink'
 afterEach(() => vi.restoreAllMocks())
 
 it('imports a YouTube playlist’s link whole, and adds a video’s as one song', () => {
-  const importLink = vi.fn(() => Promise.resolve(true))
+  const importLink = vi.fn(() => Promise.resolve('came' as const))
   const addLink = vi.fn(() => Promise.resolve(undefined))
   vi.spyOn(useStore, 'getState').mockReturnValue({ ...useStore.getState(), importLink, addLink })
   const list = 'https://music.youtube.com/playlist?list=PLabc-1_2'
