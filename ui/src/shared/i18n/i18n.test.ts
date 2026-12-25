@@ -113,6 +113,16 @@ describe('i18n', () => {
     expect(LANGUAGES.map((l) => l.code)).toContain('fr')
   })
 
+  // "You" is formal, as in French: no pronoun, verb or common imperative of the other form. The phrases voice search
+  // listens for (`|` between them) take both.
+  it.each([
+    ['ru', 'ты|тебя|тебе|тобой|тво(?:[йяёию]|его|ему|им|их|ими|ей|ею|ём)|[а-яё]{2,}[еёи]шь(?:ся)?|(?:добав|встав|остав|отправ|постав|провер)ь|(?:попробу|использу|скопиру|созда|откро|настро)й|(?:введ|включ|войд|выбер|выключ|найд|нажм|обнов|перетащ|перезапуст|подключ|разреш|сохран|удал)и'],
+    ['uk', 'ти|тебе|тобі|тобою|тв(?:ій|о[яєїю]|ого|оєї|оїй|оєму|оїм|оїх|оїми|оєю)|[а-яіїєґ’]{2,}[еєиї]ш(?:ся)?|встав|перевір|дозволь|(?:дода|спробу|використову|скопію|налашту|відкри)й|(?:введ|увімкн|вимкн|увійд|вибер|знайд|натисн|онов|перетягн|перезапуст|підключ|збереж|видал)и'],
+  ])('%s says "you" the formal way', (code, informal) => {
+    const found = new RegExp(`(?<![\\p{L}’])(?:${informal})(?![\\p{L}’])`, 'iu')
+    expect(Object.values(LOCALES[`./locales/${code}.ts`]).filter((text) => !text.includes('|') && found.test(text))).toEqual([])
+  })
+
   // Right to left, a Latin run starting with a dot shows it on the wrong side unless isolated (LRI … PDI).
   it.each(['ar', 'he'])('%s isolates every dotted file extension', (code) => {
     const bare = (text: string) => /(?<![\w.])\.[A-Za-z]/.test(text.replace(/⁦\.\w+⁩/g, ''))
