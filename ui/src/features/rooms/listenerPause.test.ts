@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { RoomEvent, RoomFind, RoomNow, RoomSong, RoomStatus } from '../../shared/api'
 
-const told = vi.hoisted(() => ({ room: (_event: unknown) => {} }))
+const told = vi.hoisted(() => ({ room: null as unknown as (event: unknown) => void }))
 const api = vi.hoisted(() => ({ roomStatus: vi.fn(), roomResolve: vi.fn(), onRoom: vi.fn((cb: (event: unknown) => void) => ((told.room = cb), Promise.resolve(() => {}))) }))
 vi.mock('../../shared/api', async (real) => ({ ...(await real<object>()), api: new Proxy(api, { get: (calls, name) => calls[name as keyof typeof calls] ?? (() => Promise.reject(new Error('no Tauri here'))) }) }))
 
