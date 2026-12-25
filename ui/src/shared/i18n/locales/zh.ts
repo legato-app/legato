@@ -1972,6 +1972,7 @@ const zh: Record<string, string> = {
   'Nothing saved yet': '还没有保存任何内容',
   'Sign in to YouTube Music': '登录 YouTube Music',
   'Missing or incomplete: {lists}': '缺失或不完整：{lists}',
+  'Legato closed before all your YouTube Music playlists came in.': 'Legato 在你的 YouTube Music 歌单全部导入之前关闭了。',
   'Importing from Apple Music': '正在从 Apple Music 导入',
   'apple itunes import playlists favorite songs sign in': 'apple itunes 导入 歌单 喜爱的歌曲 登录',
   'Your playlists are read on Apple Music’s own page, signed in there, and their songs play through YouTube.': '歌单在 Apple Music 自己的页面上读取（在那里登录），歌曲通过 YouTube 播放。',

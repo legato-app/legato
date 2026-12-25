@@ -1972,6 +1972,7 @@ const ko: Record<string, string> = {
   'Nothing saved yet': '아직 저장한 항목이 없습니다',
   'Sign in to YouTube Music': 'YouTube Music에 로그인하세요',
   'Missing or incomplete: {lists}': '누락되었거나 불완전함: {lists}',
+  'Legato closed before all your YouTube Music playlists came in.': 'YouTube Music 플레이리스트를 모두 가져오기 전에 Legato가 종료되었습니다.',
   'Importing from Apple Music': 'Apple Music에서 가져오는 중',
   'apple itunes import playlists favorite songs sign in': 'apple itunes 가져오기 플레이리스트 즐겨찾는 노래 로그인',
   'Your playlists are read on Apple Music’s own page, signed in there, and their songs play through YouTube.': '플레이리스트는 Apple Music 자체 페이지에서 그곳에 로그인한 채로 읽히고, 노래는 YouTube로 재생됩니다.',

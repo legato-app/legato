@@ -1,10 +1,12 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 
+const kept = new Map<string, string>()
+vi.stubGlobal('localStorage', { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value), removeItem: (key: string) => void kept.delete(key) })
 vi.stubGlobal('window', Object.assign(new EventTarget(), { matchMedia: () => new EventTarget() }))
 const { api } = await import('../../shared/api')
 const { useStore } = await import('../../app/store')
 const { due } = await import('./autosyncDue')
-const { firstImport } = await import('./firstImport')
+const { firstImport, wasCutShort } = await import('./firstImport')
 
 const READ = { playlistId: 4, lists: 3, songs: 42, playable: 42, failed: [] as string[], unsearched: 0 }
 
@@ -38,4 +40,14 @@ it('stopped by the user: no sync starts it over behind them', async () => {
   expect(await run()).toBe(false)
   expect(useStore.getState().importRun).toBeUndefined()
   expect(useStore.getState().lastSync?.report.refused).toBe(true)
+})
+
+it('is known as cut short only when Legato closed in the middle, and told once', async () => {
+  vi.spyOn(api, 'ytmImport').mockResolvedValue(READ)
+  await run()
+  expect(wasCutShort()).toBe(false)
+  vi.spyOn(api, 'ytmImport').mockReturnValue(new Promise(() => {}))
+  void run()
+  await vi.waitFor(() => expect(api.ytmImport).toHaveBeenCalled())
+  expect([wasCutShort(), wasCutShort()]).toEqual([true, false])
 })

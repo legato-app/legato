@@ -1972,6 +1972,7 @@ const ja: Record<string, string> = {
   'Nothing saved yet': 'まだ何も保存されていません',
   'Sign in to YouTube Music': 'YouTube Music にログイン',
   'Missing or incomplete: {lists}': '未取得または不完全：{lists}',
+  'Legato closed before all your YouTube Music playlists came in.': 'YouTube Music のプレイリストをすべて取り込む前に Legato が終了しました。',
   'Importing from Apple Music': 'Apple Music からインポート中',
   'apple itunes import playlists favorite songs sign in': 'apple itunes インポート プレイリスト お気に入りの曲 サインイン',
   'Your playlists are read on Apple Music’s own page, signed in there, and their songs play through YouTube.': 'プレイリストは Apple Music 自身のページ（そこでサインイン）で読み取られ、曲は YouTube で再生されます。',

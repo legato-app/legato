@@ -1972,6 +1972,7 @@ const it: Record<string, string> = {
   'Nothing saved yet': 'Ancora niente di salvato',
   'Sign in to YouTube Music': 'Accedi a YouTube Music',
   'Missing or incomplete: {lists}': 'Mancanti o incomplete: {lists}',
+  'Legato closed before all your YouTube Music playlists came in.': 'Legato si è chiuso prima che arrivassero tutte le tue playlist di YouTube Music.',
   'Importing from Apple Music': 'Importazione da Apple Music',
   'apple itunes import playlists favorite songs sign in': 'apple itunes importa playlist brani preferiti accedi',
   'Your playlists are read on Apple Music’s own page, signed in there, and their songs play through YouTube.': 'Le tue playlist vengono lette sulla pagina di Apple Music, con l’accesso fatto lì, e i loro brani suonano tramite YouTube.',

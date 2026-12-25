@@ -1972,6 +1972,7 @@ const nl: Record<string, string> = {
   'Nothing saved yet': 'Nog niets bewaard',
   'Sign in to YouTube Music': 'Log in bij YouTube Music',
   'Missing or incomplete: {lists}': 'Ontbrekend of onvolledig: {lists}',
+  'Legato closed before all your YouTube Music playlists came in.': 'Legato werd gesloten voordat al je YouTube Music-playlists binnen waren.',
   'Importing from Apple Music': 'Importeren uit Apple Music',
   'apple itunes import playlists favorite songs sign in': 'apple itunes importeren playlists favoriete nummers inloggen',
   'Your playlists are read on Apple Music’s own page, signed in there, and their songs play through YouTube.': 'Je playlists worden gelezen op de eigen pagina van Apple Music, waar je bent ingelogd, en hun nummers spelen via YouTube.',

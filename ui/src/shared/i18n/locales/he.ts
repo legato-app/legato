@@ -1913,6 +1913,7 @@ const he: Record<string, string> = {
   'Nothing saved yet': 'עדיין לא נשמר דבר',
   'Sign in to YouTube Music': 'התחברו ל-YouTube Music',
   'Missing or incomplete: {lists}': 'חסרות או חלקיות: {lists}',
+  'Legato closed before all your YouTube Music playlists came in.': 'Legato נסגר לפני שכל רשימות ההשמעה שלכם מ-YouTube Music הגיעו.',
   'Importing from Apple Music': 'ייבוא מ-Apple Music',
   'apple itunes import playlists favorite songs sign in': 'apple itunes ייבוא רשימות השמעה שירים אהובים התחברות',
   'Your playlists are read on Apple Music’s own page, signed in there, and their songs play through YouTube.': 'רשימות ההשמעה שלכם נקראות בדף של Apple Music עצמו, עם התחברות שם, והשירים שלהן מתנגנים דרך YouTube.',

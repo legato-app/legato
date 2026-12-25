@@ -2,10 +2,12 @@
 
 use super::*;
 
-/// Google sign-in window for YouTube Music (no keys). add = sign in one more Google account.
+/// Google sign-in window for YouTube Music (no keys), until it's gone: signed in, or closed by the user. add = sign in one more Google account.
 #[tauri::command]
 pub async fn ytm_sign_in(app: tauri::AppHandle, add: bool) -> CmdResult<()> {
-    ytm::open(&app, add).map_err(err)
+    ytm::open(&app, add).map_err(err)?;
+    ytm::closed(&app).await;
+    Ok(())
 }
 
 #[derive(Serialize, ts_rs::TS)]

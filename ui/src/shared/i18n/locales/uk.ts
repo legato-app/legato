@@ -1972,6 +1972,7 @@ const uk: Record<string, string> = {
   'Nothing saved yet': 'Ще нічого не збережено',
   'Sign in to YouTube Music': 'Увійдіть у YouTube Music',
   'Missing or incomplete: {lists}': 'Відсутні або неповні: {lists}',
+  'Legato closed before all your YouTube Music playlists came in.': 'Legato закрився раніше, ніж з’явилися всі ваші плейлисти з YouTube Music.',
   'Importing from Apple Music': 'Імпорт з Apple Music',
   'apple itunes import playlists favorite songs sign in': 'apple itunes імпорт плейлисти улюблені пісні вхід',
   'Your playlists are read on Apple Music’s own page, signed in there, and their songs play through YouTube.': 'Плейлисти читаються на власній сторінці Apple Music, де виконано вхід, а їхні пісні грають через YouTube.',

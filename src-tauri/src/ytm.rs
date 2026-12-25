@@ -57,6 +57,13 @@ pub fn open(app: &AppHandle, add_account: bool) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Waits until the sign-in window is gone.
+pub async fn closed(app: &AppHandle) {
+    while app.get_webview_window(LABEL).is_some() {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+}
+
 /// The hidden refresh page never asks for a passkey: Google's sign-in page started one on a PC with Windows Hello, and
 /// closing the window under that request killed WebView2's browser process, the app's window frozen with it (Nov 2026).
 #[cfg(desktop)]

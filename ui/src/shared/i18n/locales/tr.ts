@@ -1972,6 +1972,7 @@ const tr: Record<string, string> = {
   'Nothing saved yet': 'Henüz kaydedilen bir şey yok',
   'Sign in to YouTube Music': 'YouTube Music’te oturum açın',
   'Missing or incomplete: {lists}': 'Eksik veya yarım: {lists}',
+  'Legato closed before all your YouTube Music playlists came in.': 'Tüm YouTube Music çalma listeleriniz gelmeden Legato kapandı.',
   'Importing from Apple Music': 'Apple Music’ten içe aktarılıyor',
   'apple itunes import playlists favorite songs sign in': 'apple itunes içe aktar çalma listeleri favori şarkılar oturum aç',
   'Your playlists are read on Apple Music’s own page, signed in there, and their songs play through YouTube.': 'Çalma listelerin Apple Music’in kendi sayfasında, orada oturum açılarak okunur ve şarkıları YouTube üzerinden çalar.',
