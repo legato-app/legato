@@ -47,10 +47,11 @@ const OPENING_WAIT: Duration = Duration::from_secs(1);
 #[serde(tag = "type", rename_all = "camelCase")]
 #[ts(export, rename = "PlayerCommand")]
 pub enum Command {
-    Play { paths: Vec<PathBuf>, start: usize },
+    /// `run`: the caller's number for these songs, given back in each status (a path can't tell two runs apart).
+    Play { paths: Vec<PathBuf>, run: u64 },
     /// Rust-side only (preview bytes). `label` stands in for path in status.
     #[serde(skip)]
-    PlayMemory { label: PathBuf, bytes: Arc<[u8]> },
+    PlayMemory { label: PathBuf, bytes: Arc<[u8]>, run: u64 },
     /// Skip the silence at the start of local songs (Settings › Playback), and report where the music ends.
     SkipSilence { on: bool },
     /// Rust-side only: measured silence of files (cache or fresh), used when they play.
@@ -85,6 +86,8 @@ pub enum Command {
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename = "PlayerStatus")]
 pub struct Status {
+    /// The number of the last run asked for (`Command::Play`), stopped or over included.
+    pub run: u64,
     pub path: Option<PathBuf>,
     pub position_ms: u64,
     pub duration_ms: Option<u64>,
@@ -216,6 +219,8 @@ struct Engine {
     /// The songs in `player` are paused. Ours and not rodio's: a paused song still has to take a seek (`land`).
     paused: Arc<AtomicBool>,
     queue: Queue,
+    /// The queue's number (`Command::Play`).
+    run: u64,
     /// What the sink holds, same order as queue's loaded window.
     loaded: VecDeque<Loaded>,
     /// The server song being opened on a thread of its own: always the one the queue wants next. Dropped = given up.
@@ -246,12 +251,14 @@ struct Engine {
 impl Engine {
     fn handle(&mut self, cmd: Command) -> Result<()> {
         match cmd {
-            Command::Play { paths, start } => {
+            Command::Play { paths, run } => {
                 self.memory = None;
-                self.queue = Queue::new(paths, start);
+                self.run = run;
+                self.queue = Queue::new(paths, 0);
                 self.restart()?;
             }
-            Command::PlayMemory { label, bytes } => {
+            Command::PlayMemory { label, bytes, run } => {
+                self.run = run;
                 self.memory = Some((label.clone(), bytes));
                 self.queue = Queue::new(vec![label], 0);
                 self.restart()?;
@@ -543,6 +550,7 @@ impl Engine {
     fn status(&self) -> Status {
         let path = self.queue.current().filter(|_| self.player.is_some() || self.stranded.is_some()).cloned();
         Status {
+            run: self.run,
             // Song time from the live chain: rodio counts samples played, wrong once the speed changes.
             position_ms: self.position_ms(),
             duration_ms: self.loaded.front().and_then(|song| song.duration_ms),
@@ -733,7 +741,7 @@ mod tests {
         e.device = Some(Output::Null(Null::open()));
         e.handle(Command::SkipSilence { on: skip }).unwrap();
         e.handle(Command::Trims { list: vec![(path.to_path_buf(), silence::measure(path).unwrap())] }).unwrap();
-        e.handle(Command::Play { paths: vec![path.to_path_buf()], start: 0 }).unwrap();
+        e.handle(Command::Play { paths: vec![path.to_path_buf()], run: 0 }).unwrap();
         std::thread::sleep(Duration::from_millis(wait));
         e.tick();
         e.status()
@@ -780,7 +788,7 @@ mod tests {
         let mut e = Engine { volume: 1.0, ..Default::default() };
         e.device = Some(Output::Null(Null::open()));
         e.handle(Command::SkipSilence { on: true }).unwrap();
-        e.handle(Command::Play { paths: vec![path.clone()], start: 0 }).unwrap();
+        e.handle(Command::Play { paths: vec![path.clone()], run: 0 }).unwrap();
         e.handle(Command::Trims { list: vec![(path.clone(), silence::measure(&path).unwrap())] }).unwrap();
         std::thread::sleep(Duration::from_millis(400));
         e.tick();
@@ -802,7 +810,7 @@ mod tests {
         let path = wav("reopen", 0, 8, 0);
         let mut e = Engine { volume: 1.0, ..Default::default() };
         e.device = Some(Output::Null(Null::open()));
-        e.handle(Command::Play { paths: vec![path.clone()], start: 0 }).unwrap();
+        e.handle(Command::Play { paths: vec![path.clone()], run: 0 }).unwrap();
         e.handle(Command::Seek { ms: 3_000 }).unwrap();
         e.handle(Command::Toggle).unwrap();
         let before = e.status().position_ms;
@@ -840,7 +848,7 @@ mod tests {
         e.device = Some(Output::Null(Null::open()));
         let known = |lufs| Known { lufs, peak: None };
         e.handle(Command::Loudness { list: vec![(a.clone(), known(-8.0))] }).unwrap();
-        e.handle(Command::Play { paths: vec![a.clone(), b.clone()], start: 0 }).unwrap();
+        e.handle(Command::Play { paths: vec![a.clone(), b.clone()], run: 0 }).unwrap();
         let now = |e: &Engine, i: usize| *e.loaded[i].loudness.lock().unwrap();
         assert_eq!((now(&e, 0), now(&e, 1)), (Some(known(-8.0)), None));
         // The next one, already in the sink: before it starts.
@@ -863,11 +871,11 @@ mod tests {
         e.device = Some(Output::Null(Null::open()));
         // Not signed in yet: a clear error, nothing plays.
         let (a, b) = (PathBuf::from("server:s1:a"), PathBuf::from("server:s1:b"));
-        e.handle(Command::Play { paths: vec![a.clone()], start: 0 }).unwrap();
+        e.handle(Command::Play { paths: vec![a.clone()], run: 0 }).unwrap();
         settle(&mut e);
         assert_eq!(e.error.take().as_deref(), Some("Your music server isn't signed in"));
         e.handle(Command::Remote { fetch: http::Remote(Arc::new(http::tests::Plain(srv.port))) }).unwrap();
-        e.handle(Command::Play { paths: vec![a.clone(), b.clone()], start: 0 }).unwrap();
+        e.handle(Command::Play { paths: vec![a.clone(), b.clone()], run: 0 }).unwrap();
         settle(&mut e);
         assert!(e.error.is_none(), "{:?}", e.error);
         assert_eq!(e.status().duration_ms, Some(6_000));
@@ -898,7 +906,7 @@ mod tests {
         e.device = Some(Output::Null(Null::open()));
         e.handle(Command::Remote { fetch: http::Remote(off.clone()) }).unwrap();
         let paths: Vec<PathBuf> = (0..50).map(|i| PathBuf::from(format!("server:s1:{i}"))).collect();
-        e.handle(Command::Play { paths, start: 0 }).unwrap();
+        e.handle(Command::Play { paths, run: 0 }).unwrap();
         settle(&mut e);
         assert!(e.error.take().is_some_and(|s| s.starts_with("Your music server doesn't answer")));
         for _ in 0..5 {
@@ -918,7 +926,7 @@ mod tests {
         }
         let lacks = Arc::new(Lacks(Default::default()));
         e.handle(Command::Remote { fetch: http::Remote(lacks.clone()) }).unwrap();
-        e.handle(Command::Play { paths: vec![PathBuf::from("server:s1:a"), PathBuf::from("server:s1:b"), PathBuf::from("server:s1:c")], start: 0 }).unwrap();
+        e.handle(Command::Play { paths: vec![PathBuf::from("server:s1:a"), PathBuf::from("server:s1:b"), PathBuf::from("server:s1:c")], run: 0 }).unwrap();
         settle(&mut e);
         assert_eq!(lacks.0.load(Ordering::SeqCst), 3);
         e.handle(Command::Stop).unwrap();
@@ -941,7 +949,7 @@ mod tests {
         let mut e = Engine { volume: 1.0, ..Default::default() };
         e.device = Some(Output::Null(Null::open()));
         e.handle(Command::Remote { fetch: http::Remote(fetch.clone()) }).unwrap();
-        e.handle(Command::Play { paths: vec![PathBuf::from("server:s1:odd")], start: 0 }).unwrap();
+        e.handle(Command::Play { paths: vec![PathBuf::from("server:s1:odd")], run: 0 }).unwrap();
         settle(&mut e);
         assert!(e.error.is_none(), "{:?}", e.error);
         assert_eq!(e.status().duration_ms, Some(2_000));
@@ -964,7 +972,7 @@ mod tests {
         let mut e = Engine { volume: 1.0, ..Default::default() };
         e.device = Some(Output::Null(Null::open()));
         e.handle(Command::Remote { fetch: http::Remote(fetch.clone()) }).unwrap();
-        e.handle(Command::Play { paths: vec![PathBuf::from("server:radio:https://radio.example/live")], start: 0 }).unwrap();
+        e.handle(Command::Play { paths: vec![PathBuf::from("server:radio:https://radio.example/live")], run: 0 }).unwrap();
         settle(&mut e);
         assert!(e.error.is_none(), "{:?}", e.error);
         let asked = fetch.1.lock().unwrap();
@@ -992,7 +1000,7 @@ mod tests {
         let mut e = Engine { volume: 1.0, ..Default::default() };
         e.device = Some(Output::Null(Null::open()));
         e.handle(Command::Remote { fetch: http::Remote(Arc::new(Station(adts_silence(200)))) }).unwrap();
-        e.handle(Command::Play { paths: vec![PathBuf::from("server:radio:https://radio.example/aac")], start: 0 }).unwrap();
+        e.handle(Command::Play { paths: vec![PathBuf::from("server:radio:https://radio.example/aac")], run: 0 }).unwrap();
         settle(&mut e);
         assert!(e.error.is_none(), "{:?}", e.error);
         e.handle(Command::Stop).unwrap();
@@ -1062,7 +1070,7 @@ mod tests {
     fn a_slow_server_never_holds_the_controls() {
         let server = slow("controls", 8, |key, _| if key.ends_with("slow") { 20_000 } else { 0 });
         let player = on(&server);
-        player.send(Command::Play { paths: vec![song("a"), song("slow")], start: 0 });
+        player.send(Command::Play { paths: vec![song("a"), song("slow")], run: 0 });
         soon(&player, |s| s.position_ms > 0);
         // The next song is being opened: pause and play answer at once.
         player.send(Command::Toggle);
@@ -1070,12 +1078,13 @@ mod tests {
         player.send(Command::Toggle);
         soon(&player, |s| !s.paused);
         // The song asked for is being opened: the same, and another song asked wins at once.
-        player.send(Command::Play { paths: vec![song("slow")], start: 0 });
-        soon(&player, |s| s.path == Some(song("slow")) && !s.paused);
+        player.send(Command::Play { paths: vec![song("slow")], run: 2 });
+        // Its reports name it: the run before held this song too.
+        assert!(soon(&player, |s| s.path == Some(song("slow")) && !s.paused).run == 2);
         player.send(Command::Toggle);
         soon(&player, |s| s.paused);
-        player.send(Command::Play { paths: vec![song("b")], start: 0 });
-        soon(&player, |s| s.path == Some(song("b")) && s.position_ms > 0);
+        player.send(Command::Play { paths: vec![song("b")], run: 3 });
+        assert!(soon(&player, |s| s.path == Some(song("b")) && s.position_ms > 0).run == 3);
     }
 
     #[test]
@@ -1083,13 +1092,13 @@ mod tests {
         // Far past what is read ahead: a new request, slow.
         let server = slow("seek", 400, |_, from| if from > 0 { 20_000 } else { 0 });
         let player = on(&server);
-        player.send(Command::Play { paths: vec![song("a")], start: 0 });
+        player.send(Command::Play { paths: vec![song("a")], run: 0 });
         soon(&player, |s| s.position_ms > 0);
         player.send(Command::Seek { ms: 390_000 });
         player.send(Command::Toggle);
         soon(&player, |s| s.paused);
         // Another song asked wins there too, and is heard: the sound thread doesn't wait for the old one's bytes.
-        player.send(Command::Play { paths: vec![song("b")], start: 0 });
+        player.send(Command::Play { paths: vec![song("b")], run: 0 });
         soon(&player, |s| s.path == Some(song("b")) && !s.paused && s.position_ms > 0);
     }
 
@@ -1098,7 +1107,7 @@ mod tests {
         let server = slow("skips", 1, |_, _| 20_000);
         let mut e = Engine { volume: 1.0, ..Default::default() };
         e.handle(Command::Remote { fetch: http::Remote(server.clone()) }).unwrap();
-        e.handle(Command::Play { paths: (0..40).map(|i| song(&i.to_string())).collect(), start: 0 }).unwrap();
+        e.handle(Command::Play { paths: (0..40).map(|i| song(&i.to_string())).collect(), run: 0 }).unwrap();
         for _ in 0..30 {
             e.handle(Command::Next).unwrap();
         }
@@ -1114,12 +1123,12 @@ mod tests {
     fn a_song_asked_while_a_server_stalls_is_heard() {
         let server = slow("other", 8, |key, _| if key.ends_with("slow") { 20_000 } else { 0 });
         let player = on(&server);
-        player.send(Command::Play { paths: vec![song("slow"); 20], start: 0 });
+        player.send(Command::Play { paths: vec![song("slow"); 20], run: 0 });
         for _ in 0..15 {
             player.send(Command::Next);
         }
         // Another server's, a station, a copy kept on this device: none of them waits for the one that stalls.
-        player.send(Command::Play { paths: vec![PathBuf::from("server:s2:b")], start: 0 });
+        player.send(Command::Play { paths: vec![PathBuf::from("server:s2:b")], run: 0 });
         soon(&player, |s| s.position_ms > 0);
     }
 
@@ -1127,7 +1136,7 @@ mod tests {
     fn a_seek_on_an_output_that_died_holds_on_the_next_one() {
         let path = wav("dead-seek", 0, 8, 0);
         let mut e = Engine { volume: 1.0, ..Default::default() };
-        e.handle(Command::Play { paths: vec![path.clone()], start: 0 }).unwrap();
+        e.handle(Command::Play { paths: vec![path.clone()], run: 0 }).unwrap();
         unplug(&e);
         std::thread::sleep(Duration::from_millis(200));
         e.handle(Command::Seek { ms: 5_000 }).unwrap();
@@ -1142,7 +1151,7 @@ mod tests {
     fn a_seek_on_a_dead_output_leaves_nothing_behind() {
         let (a, b) = (wav("dead-a", 0, 8, 0), wav("dead-b", 0, 8, 0));
         let mut e = Engine { volume: 1.0, ..Default::default() };
-        e.handle(Command::Play { paths: vec![a.clone(), b.clone()], start: 0 }).unwrap();
+        e.handle(Command::Play { paths: vec![a.clone(), b.clone()], run: 0 }).unwrap();
         unplug(&e);
         std::thread::sleep(Duration::from_millis(200));
         e.handle(Command::Seek { ms: 3_000 }).unwrap();
@@ -1178,7 +1187,7 @@ mod tests {
         }
         let mut e = Engine { volume: 1.0, ..Default::default() };
         e.handle(Command::Remote { fetch: http::Remote(Arc::new(Endless)) }).unwrap();
-        e.handle(Command::Play { paths: vec![PathBuf::from("server:radio:https://radio.example/aac")], start: 0 }).unwrap();
+        e.handle(Command::Play { paths: vec![PathBuf::from("server:radio:https://radio.example/aac")], run: 0 }).unwrap();
         settle(&mut e);
         // Listened to for an hour, then the headphones: not an hour of the station read in silence first.
         e.control.set_position_ms(3_600_000);
@@ -1196,18 +1205,18 @@ mod tests {
         let server = slow("too-late", 8, |key, _| if key.ends_with("slow") || key.ends_with("off") { 1_000 } else { 0 });
         let player = on(&server);
         // Skipped while it was opening, stopped while it was opening, dropped from the queue while it was opening.
-        player.send(Command::Play { paths: vec![song("slow"), song("b")], start: 0 });
+        player.send(Command::Play { paths: vec![song("slow"), song("b")], run: 0 });
         soon(&player, |s| s.path == Some(song("slow")));
         player.send(Command::Next);
         soon(&player, |s| s.path == Some(song("b")) && s.position_ms > 0);
-        player.send(Command::Play { paths: vec![song("a"), song("slow")], start: 0 });
+        player.send(Command::Play { paths: vec![song("a"), song("slow")], run: 0 });
         soon(&player, |s| s.path == Some(song("a")) && s.position_ms > 0);
         player.send(Command::Truncate);
         std::thread::sleep(Duration::from_millis(1_300));
         let status = player.status();
         assert!(status.path == Some(song("a")) && status.upcoming.is_empty() && status.position_ms > 500, "{status:?}");
         // A failure that comes late is no news either.
-        player.send(Command::Play { paths: vec![song("off")], start: 0 });
+        player.send(Command::Play { paths: vec![song("off")], run: 0 });
         soon(&player, |s| s.path == Some(song("off")));
         player.send(Command::Stop);
         std::thread::sleep(Duration::from_millis(1_300));
@@ -1220,7 +1229,7 @@ mod tests {
         let server = slow("asked", 8, |_, _| 2_000);
         let player = on(&server);
         // As the interface resumes a paused song: play, seek, pause.
-        player.send(Command::Play { paths: vec![song("a")], start: 0 });
+        player.send(Command::Play { paths: vec![song("a")], run: 0 });
         player.send(Command::Seek { ms: 3_000 });
         player.send(Command::Toggle);
         soon(&player, |s| s.paused && s.position_ms == 3_000 && s.duration_ms.is_none());
@@ -1235,7 +1244,7 @@ mod tests {
     fn a_server_that_goes_off_is_said_once_and_the_song_playing_goes_on() {
         let server = slow("off", 2, |_, _| 0);
         let player = on(&server);
-        player.send(Command::Play { paths: vec![song("a"), song("off"), song("b")], start: 0 });
+        player.send(Command::Play { paths: vec![song("a"), song("off"), song("b")], run: 0 });
         assert_eq!(soon(&player, |s| s.error.is_some()).error.as_deref(), Some("Your music server doesn't answer"));
         let playing = soon(&player, |s| s.position_ms > 600);
         assert!(playing.path == Some(song("a")) && playing.error.is_none(), "{playing:?}");
@@ -1249,7 +1258,7 @@ mod tests {
         let (a, c) = (wav("before", 0, 2, 0), wav("after", 0, 4, 0));
         let bad = std::env::temp_dir().join("legato-not-there.wav");
         let mut e = Engine { volume: 1.0, ..Default::default() };
-        e.handle(Command::Play { paths: vec![a.clone(), bad, c.clone()], start: 0 }).unwrap();
+        e.handle(Command::Play { paths: vec![a.clone(), bad, c.clone()], run: 0 }).unwrap();
         assert!(e.error.take().is_some_and(|said| said.contains("legato-not-there")));
         settle(&mut e);
         let status = e.status();
@@ -1293,7 +1302,7 @@ mod tests {
         // The broken one lands as if it had just been opened.
         let (send, answer) = mpsc::channel();
         send.send(Ok(Opened { source: Box::new(Breaks(0)), failed: Failed::default(), stream: None })).unwrap();
-        e.handle(Command::Play { paths: vec![], start: 0 }).unwrap();
+        e.handle(Command::Play { paths: vec![], run: 0 }).unwrap();
         e.queue = Queue::new(vec![PathBuf::from("broken.flac"), good.clone()], 0);
         e.opening = Some(answer);
         settle(&mut e);
@@ -1320,7 +1329,7 @@ mod tests {
         }
         let player = Player::spawn();
         player.send(Command::Remote { fetch: http::Remote(Arc::new(Panics(slow("panics", 4, |_, _| 0)))) });
-        player.send(Command::Play { paths: vec![song("bad"), song("a")], start: 0 });
+        player.send(Command::Play { paths: vec![song("bad"), song("a")], run: 0 });
         assert!(soon(&player, |s| s.error.is_some()).error.unwrap().starts_with("Your music server failed"));
         soon(&player, |s| s.path == Some(song("a")) && s.position_ms > 0);
     }
@@ -1329,7 +1338,7 @@ mod tests {
     fn an_output_that_dies_under_a_song_is_opened_again_where_it_was() {
         let path = wav("dies", 0, 8, 0);
         let mut e = Engine { volume: 1.0, ..Default::default() };
-        e.handle(Command::Play { paths: vec![path.clone()], start: 0 }).unwrap();
+        e.handle(Command::Play { paths: vec![path.clone()], run: 0 }).unwrap();
         e.handle(Command::Seek { ms: 3_000 }).unwrap();
         unplug(&e);
         let at = e.status().position_ms;
@@ -1343,7 +1352,7 @@ mod tests {
     fn a_song_without_an_output_keeps_its_place_until_one_is_back() {
         let path = wav("stranded", 0, 8, 0);
         let mut e = Engine { volume: 1.0, ..Default::default() };
-        e.handle(Command::Play { paths: vec![path.clone()], start: 0 }).unwrap();
+        e.handle(Command::Play { paths: vec![path.clone()], run: 0 }).unwrap();
         e.handle(Command::Seek { ms: 3_000 }).unwrap();
         e.device_name = Some(output::tests::NO_OUTPUT.into());
         unplug(&e);

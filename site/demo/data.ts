@@ -183,12 +183,12 @@ const ADDED = [OPENING + 19, OPENING + 34]
 const ORDER = [...TRACKS.keys()].filter((i) => !ADDED.includes(i))
 ORDER.splice(OPENING + 1, 0, ...ADDED)
 
-const engine = { path: null as string | null, at: 0, since: 0, paused: true }
+const engine = { run: 0, path: null as string | null, at: 0, since: 0, paused: true }
 const durationOf = (path: string | null) => (path ? (TRACKS[Number(path.replace('demo-', '')) - 1]?.durationMs ?? 200_000) : null)
 const position = () => engine.at + (engine.paused ? 0 : Date.now() - engine.since)
 
 function player(cmd: PlayerCommand) {
-  if (cmd.type === 'play') Object.assign(engine, { path: cmd.paths[0] ?? null, at: 0, since: Date.now(), paused: false })
+  if (cmd.type === 'play') Object.assign(engine, { run: cmd.run, path: cmd.paths[0] ?? null, at: 0, since: Date.now(), paused: false })
   if (cmd.type === 'toggle') Object.assign(engine, { at: position(), since: Date.now(), paused: !engine.paused })
   if (cmd.type === 'seek') Object.assign(engine, { at: cmd.ms, since: Date.now() })
   if (cmd.type === 'stop') Object.assign(engine, { path: null, at: 0, paused: true })
@@ -198,7 +198,7 @@ function player(cmd: PlayerCommand) {
 const status = (): PlayerStatus => {
   const durationMs = durationOf(engine.path)
   const positionMs = position()
-  return { path: engine.path, positionMs, durationMs, paused: engine.paused, upcoming: [], error: null, ended: !!durationMs && positionMs >= durationMs, trimEndMs: null }
+  return { run: engine.run, path: engine.path, positionMs, durationMs, paused: engine.paused, upcoming: [], error: null, ended: !!durationMs && positionMs >= durationMs, trimEndMs: null }
 }
 
 const shot = new URLSearchParams(location.search)

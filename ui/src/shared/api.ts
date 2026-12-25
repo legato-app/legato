@@ -277,7 +277,7 @@ export const api = {
   backfillArt: (country: string) => invoke<number>('backfill_art', { country }),
   /** Apple 30 s preview into the local engine. Returns the Apple Music page. */
   /** loudness: the preview measured first, for Volume normalisation. */
-  playPreview: (id: string, country: string, loudness: boolean) => invoke<string>('play_preview', { id, country, loudness }),
+  playPreview: (id: string, country: string, loudness: boolean, run: number) => invoke<string>('play_preview', { id, country, loudness, run }),
   /** With a password: a link sealed with it, and no QR code. */
   sharePlaylist: (id: number, password?: string) => invoke<ShareCode>('share_playlist', { id, password: password ?? null }),
   /** A one-song share for the share card: its link and the QR modules drawn in the card's corner. */
