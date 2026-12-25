@@ -274,7 +274,10 @@ async fn start(app: &AppHandle) -> CmdResult<()> {
     announce(app);
     let a = app.clone();
     let hear = tauri::async_runtime::spawn(async move {
-        if let Err(e) = presence.hear(events, &dev(&a).again, |ev| heard(&a, ev)).await {
+        if let Err(e) = presence.hear(events, &dev(&a).again, |ev| heard(&a, ev)).await
+            // Taken by `leave`: the app closes.
+            && dev(&a).inner.lock().unwrap().presence.is_some()
+        {
             crate::diag::warn("devices", "stopped hearing the others", &e.to_string());
         }
     });
