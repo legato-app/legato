@@ -1,4 +1,4 @@
-import { nudgeOf } from './karaokeLines'
+import { nudgeOf } from './lyricsFix'
 
 /**
  * Keys while karaoke is open, ahead of every other listener (capture on the window): Esc leaves, the bare arrows move

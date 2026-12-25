@@ -69,8 +69,8 @@ pub struct Created {
 }
 
 /// What a playlist's page says. Your own comes in an editable header, which alone names its privacy.
-fn details(page: &Value) -> Result<PlaylistDetails> {
-    let shown = header(page);
+fn details(page: &Value, id: &str) -> Result<PlaylistDetails> {
+    let shown = header(page, id);
     if shown.title.is_empty() {
         bail!("YouTube Music didn't show this playlist");
     }
@@ -88,7 +88,8 @@ fn details(page: &Value) -> Result<PlaylistDetails> {
 
 impl YouTubeMusic {
     pub async fn playlist_details(&self, playlist_id: &str) -> Result<PlaylistDetails> {
-        details(&self.call("browse", json!({ "browseId": format!("VL{playlist_id}") })).await?)
+        let id = format!("VL{playlist_id}");
+        details(&self.call("browse", json!({ "browseId": id })).await?, &id)
     }
 
     /// One request, or none when nothing changes. Only YouTube's own "succeeded" counts: a 200 may ask something back
@@ -175,12 +176,12 @@ mod tests {
     #[test]
     fn a_page_says_whose_it_is_and_who_sees_it() {
         for (privacy, said) in PRIVACIES {
-            assert_eq!(details(&own(said)).unwrap(), PlaylistDetails { name: "Road trip".into(), description: "Windows down".into(), privacy, owned: true });
+            assert_eq!(details(&own(said), "VLPL1").unwrap(), PlaylistDetails { name: "Road trip".into(), description: "Windows down".into(), privacy, owned: true });
         }
-        assert!(!details(&json!({ "header": shown() })).unwrap().owned);
+        assert!(!details(&json!({ "header": shown() }), "VLPL1").unwrap().owned);
         // A privacy never seen, a page of another shape: an error, never a guess.
         for page in [own("FRIENDS"), json!({}), json!([4])] {
-            assert!(details(&page).is_err(), "{page}");
+            assert!(details(&page, "VLPL1").is_err(), "{page}");
         }
     }
 

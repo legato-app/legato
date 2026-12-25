@@ -15,18 +15,19 @@ import type { MenuEntry } from '../shared/ui/ContextMenu'
 import { shapeMenu, type MenuKind } from '../shared/ui/menuShape'
 import { labelOf, SETTINGS_SECTIONS } from './settings/catalog'
 import { SourceIcon } from '../shared/ui/SourceIcon'
-import { takesEdits, useServers } from './sources/servers'
+import { takesEdits, useServers } from './sources/serverStore'
 import { holds, playingFrom, removalHere } from './library/holding'
 import { navOf, withHidden } from './sidebar/navHidden'
 import { isStation } from './radio/station'
-import { clearLoop, markLoop, useLoop } from './player/abLoop'
+import { clearLoop, markLoop } from './player/abLoop'
+import { useLoop } from './player/loopPoints'
 import { toggleMetronome, useMetronome } from './player/metronome'
 import { layoutOf, setCoverLayout, useCoverLayouts, type CoverLayout } from './library/coverLayouts'
 import { shownMode } from './library/covers'
-import { addToPlaylist, markMusic, markNotExplicit, removeRows, removeTrackFromPlaylist, songs } from './library/edits'
+import { addToPlaylist, addToYoutubePlaylist, markMusic, markNotExplicit, removeRows, removeTrackFromPlaylist, songs } from './library/edits'
 import { ownLiked, youtubeLiked } from './library/likedMusic'
 import { newPlaylist, newYoutubePlaylist } from './library/newPlaylist'
-import { libraryRows, ownRows } from './library/libraryRows'
+import { libraryRows } from './library/libraryRows'
 import { addsHere } from './library/addTo'
 import { editInfo, editPlaylistDetails, findDuplicates, openCast, showCredits } from './library/dialogs'
 import { hasDetails } from './ytm/playlistChange'
@@ -74,7 +75,7 @@ import { copyText } from '../app/copyText'
 import { canShareOut, shareOut } from '../shared/phoneShare'
 import { shufflePlay } from './player/shufflePlay'
 import { ownRow } from './library/ownRow'
-import { addToYoutubePlaylist, writable } from './library/playlistDrop'
+import { writable } from './library/playlistDrop'
 
 const app = () => useStore.getState()
 const player = () => usePlayer.getState()
@@ -319,7 +320,7 @@ const ownOf = (t: LibraryTrack) => ownRow(t, app().tracks)
 
 /** Recommendations → library (then they can go in playlists); none left to add: absent. */
 export function addToLibraryItem(tracks: LibraryTrack[]): MenuEntry {
-  const fresh = ownRows(tracks).filter(isRemote)
+  const fresh = tracks.map(ownOf).filter(isRemote)
   return (
     fresh.length > 0 && {
       label: tr('Add to library'),

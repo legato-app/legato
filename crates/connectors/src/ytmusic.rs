@@ -2,18 +2,20 @@
 //! (Google sign-in in the app window, like Pear Desktop / ytmusicapi). No keys, no Data API quota.
 //! Unofficial: response shapes change, so parsing walks the JSON for known renderers instead of fixed paths.
 
-use anyhow::{Context, Result, bail};
+use crate::linklist::LinkList;
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use async_trait::async_trait;
 use music_core::lyrics::Line;
 use music_core::library::is_made_up_mix;
 use music_core::matching::{is_count, primary_artist, same_song_upload};
-use music_core::model::{Connector, PlaylistRead, PlaylistRef, Source, Track};
+use music_core::model::{Connector, PlaylistRead, PlaylistRef, PlaylistsRead, Source, Track};
 use music_core::musicness::{Clues, VideoType, classify};
+use music_core::searchpace::PERSON_PACE;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha1::{Digest, Sha1};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::sync::{LazyLock, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -27,6 +29,7 @@ mod playlist_edit;
 mod related;
 mod search;
 pub use explore::{Charts, Explore, MoodGroup, MorePage, valid_country};
+pub use follow::TOO_MANY_FOLLOWED;
 pub use history::HistoryDay;
 pub use home::{Artist, ArtistLink, Home, HomeItem, ListRef, Mood, More, Shelf, quietly, valid_channel, valid_id, valid_mood, valid_token};
 pub use library::{LibraryPage, LibraryPart};
@@ -37,6 +40,8 @@ pub use search::{Corrected, SearchScope, SearchSection, YtmSearch};
 pub const API: &str = "https://music.youtube.com/youtubei/v1";
 /// Start of the error when Google refuses the session as signed out (401): its cookies went stale (src-tauri ytm.rs).
 pub const SIGNED_OUT: &str = "YouTube Music signed you out";
+/// Start of the error when it takes no like at all: about the account, never a try for the videos sent.
+pub const NO_LIKES: &str = "YouTube Music takes no likes right now";
 const ORIGIN: &str = "https://music.youtube.com";
 const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
 /// YouTube Music's Android app as client: the only one given timed lyrics (ytmusicapi `as_mobile`, checked 2026-10-24).
@@ -90,6 +95,7 @@ pub struct YouTubeMusic {
     /// Set for extra accounts: their Liked Music gets its own id and name.
     account: Option<Account>,
     http: reqwest::Client,
+    refusals: crate::google::Refusals,
 }
 
 pub(crate) fn cookie_value<'a>(cookie: &'a str, name: &str) -> Option<&'a str> {
@@ -205,6 +211,19 @@ pub struct Added {
     pub refused: Option<String>,
 }
 
+/// What became of likes, sent one by one.
+#[derive(Debug, Default)]
+pub struct Liked {
+    pub taken: Vec<String>,
+    /// Videos YouTube Music can't like (deleted, blocked…), each with its answer: the others were sent all the same.
+    pub refused: Vec<(String, String)>,
+    /// Why the rest wasn't sent: Google's refusal, the network, or no like taken at all.
+    pub stopped: Option<anyhow::Error>,
+}
+
+/// Refused this many times in a row: maybe not about the videos any more.
+const LIKES_REFUSED_IN_A_ROW: usize = 5;
+
 enum Edit {
     Done,
     Duplicate,
@@ -316,6 +335,12 @@ fn rows(v: &Value) -> Vec<Track> {
     all(v, "musicResponsiveListItemRenderer").into_iter().filter_map(row_track).collect()
 }
 
+/// "1,204 songs", "12 tracks" → how many.
+fn song_count(said: &str) -> Option<usize> {
+    let (count, unit) = said.trim().split_once(' ')?;
+    matches!(unit, "song" | "songs" | "track" | "tracks" | "video" | "videos").then(|| count.replace(',', "").parse().ok())?
+}
+
 /// Playlist pages also carry a "Suggestions" shelf: keep the playlist shelf (rows + its continuation) only.
 fn playlist_shelf(page: &Value) -> &Value {
     all(page, "musicPlaylistShelfRenderer").into_iter().next().unwrap_or(page)
@@ -361,7 +386,7 @@ impl YouTubeMusic {
 
     pub fn with_api(api: &str, cookie: &str) -> Result<Self> {
         let sapisid = cookie_value(cookie, "SAPISID").or_else(|| cookie_value(cookie, "__Secure-3PAPISID")).context("Not signed in to YouTube Music")?.to_string();
-        Ok(Self { api: api.into(), cookie: cookie.into(), sapisid: Some(sapisid), authuser: 0, page_id: None, account: None, http: crate::http() })
+        Ok(Self { api: api.into(), cookie: cookie.into(), sapisid: Some(sapisid), authuser: 0, page_id: None, account: None, http: crate::http(), refusals: crate::google::refusals(api) })
     }
 
     /// Signed out: public pages (artists, albums, playlists) without account headers.
@@ -370,7 +395,7 @@ impl YouTubeMusic {
     }
 
     pub fn anonymous_with_api(api: &str) -> Self {
-        Self { api: api.into(), cookie: String::new(), sapisid: None, authuser: 0, page_id: None, account: None, http: crate::http() }
+        Self { api: api.into(), cookie: String::new(), sapisid: None, authuser: 0, page_id: None, account: None, http: crate::http(), refusals: crate::google::refusals(api) }
     }
 
     /// Same session, acting as `account`.
@@ -407,20 +432,13 @@ impl YouTubeMusic {
         if let Some(p) = &self.page_id {
             req = req.header("x-goog-pageid", p);
         }
-        let mut res = req.try_clone().context("request not retryable")?.send().await?;
-        // Unofficial backend: brief 5xx blips happen. One retry, never of a creation: the first may have made it.
-        if res.status().is_server_error() && endpoint != "playlist/create" {
-            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
-            res = req.send().await?;
+        let what = format!("YouTube Music {endpoint}");
+        // A creation that failed may have made it all the same: never sent twice.
+        let answer = if endpoint == "playlist/create" { crate::google::ask_once(&self.refusals, &what, req).await } else { crate::google::ask(&self.refusals, &what, req).await };
+        match answer {
+            Err(e) if e.to_string().contains("→ 401") => bail!("{SIGNED_OUT} ({endpoint} → 401 Unauthorized): sign in again in Settings › Accounts"),
+            answer => Ok(answer?.json().await?),
         }
-        let status = res.status();
-        if status == reqwest::StatusCode::UNAUTHORIZED {
-            bail!("{SIGNED_OUT} ({endpoint} → {status}): sign in again in Settings › Accounts");
-        }
-        if !status.is_success() {
-            bail!("YouTube Music {endpoint} → {status} {}", res.text().await.unwrap_or_default().chars().take(300).collect::<String>());
-        }
-        Ok(res.json().await?)
     }
 
     /// Google accounts and channels signed in to this session.
@@ -440,18 +458,24 @@ impl YouTubeMusic {
     /// A search with this session; refused as signed out (cookies gone stale, 401), the same search as a visitor: the public
     /// catalog needs no account, and a dead session must not take it away (2026-11-13). Any other refusal (a 429, a "Sorry"
     /// page) is Google's answer for this address and is not asked again another way.
-    async fn search_rows(&self, query: &str, params: &str) -> Result<Vec<Track>> {
-        let body = json!({ "query": query, "params": params });
+    async fn search(&self, body: Value) -> Result<Value> {
         match self.call("search", body.clone()).await {
-            Err(e) if self.sapisid.is_some() && e.to_string().starts_with(SIGNED_OUT) => Ok(rows(&Self::anonymous_with_api(&self.api).call("search", body).await?)),
-            r => Ok(rows(&r?)),
+            Err(e) if self.sapisid.is_some() && e.to_string().starts_with(SIGNED_OUT) => Self::anonymous_with_api(&self.api).call("search", body).await,
+            answer => answer,
         }
     }
 
+    async fn search_rows(&self, query: &str, params: &str) -> Result<Vec<Track>> {
+        Ok(rows(&self.search(json!({ "query": query, "params": params })).await?))
+    }
+
     /// Other uploads of a song whose video won't play, at most 5 video ids, the official song first. Never one of
-    /// `exclude`. Empty: nothing else plays it (a failed search too).
-    pub async fn other_uploads(&self, song: &Track, exclude: &[String]) -> Vec<String> {
-        let songs = self.search_songs(&format!("{} {}", song.artist, song.title)).await.unwrap_or_default();
+    /// `exclude`. Empty: nothing else plays it (a failed search too). An error: Google refused the search.
+    pub async fn other_uploads(&self, song: &Track, exclude: &[String]) -> Result<Vec<String>> {
+        let songs = match self.search_songs(&format!("{} {}", song.artist, song.title)).await {
+            Err(e) if crate::refused(&e.to_string()) => return Err(e),
+            found => found.unwrap_or_default(),
+        };
         let videos = self.search_videos(&song.title).await.unwrap_or_default();
         let mut uploads: Vec<String> = Vec::new();
         for found in songs.iter().chain(&videos) {
@@ -461,11 +485,11 @@ impl YouTubeMusic {
             }
         }
         uploads.truncate(5);
-        uploads
+        Ok(uploads)
     }
 
     /// Playlist page + continuations: the playlist shelf of the first page (no suggestions), then each continuation.
-    /// False: cut short (a continuation came without songs, pages left unread, or a first page of an unknown shape).
+    /// False: cut short (a continuation came without songs, pages left unread, or a first page without a song we know).
     /// A playlist emptied on YouTube reads as that last one on purpose: the safe side, its songs stay here.
     async fn browse_pages(&self, browse_id: &str) -> Result<(Vec<Value>, bool)> {
         self.pages_after(&self.call("browse", json!({ "browseId": browse_id })).await?).await
@@ -473,8 +497,8 @@ impl YouTubeMusic {
 
     /// The same, its first page already read.
     async fn pages_after(&self, page: &Value) -> Result<(Vec<Value>, bool)> {
-        let known_shape = !all(page, "musicPlaylistShelfRenderer").is_empty() || !rows(page).is_empty();
         let shelf = playlist_shelf(page).clone();
+        let known_shape = !rows(&shelf).is_empty();
         let mut token = continuation(&shelf);
         let mut out = vec![shelf];
         for _ in 0..MAX_PAGES {
@@ -485,6 +509,10 @@ impl YouTubeMusic {
             }
             token = continuation(&next);
             out.push(next);
+            // The same page again and again: its songs once, the rest unread.
+            if token.as_ref() == Some(&t) {
+                break;
+            }
         }
         Ok((out, known_shape && token.is_none()))
     }
@@ -509,6 +537,27 @@ impl YouTubeMusic {
         let actions: Vec<Value> = items.iter().map(|(v, s)| json!({ "action": "ACTION_REMOVE_VIDEO", "removedVideoId": v, "setVideoId": s })).collect();
         let v = self.call("browse/edit_playlist", json!({ "playlistId": playlist_id, "actions": actions })).await?;
         accepted(&v, "YouTube Music refused to remove the song").map(|()| items.len())
+    }
+
+    /// A pasted playlist link's list: its name and songs. A public or unlisted one needs no account; your private ones,
+    /// this session.
+    pub async fn playlist(&self, id: &str) -> Result<LinkList> {
+        const GONE: &str = "This playlist is private or doesn't exist";
+        ensure!(!is_made_up_mix(id), "This link is a YouTube mix, made up anew each time: only a playlist can be imported");
+        let page = self.call("browse", json!({ "browseId": format!("VL{id}") })).await.map_err(|e| {
+            let said = e.to_string();
+            let gone = if said.starts_with(SIGNED_OUT) { self.sapisid.is_none() } else { said.contains("→ 4") && !crate::refused(&said) };
+            if gone { anyhow!(GONE) } else { e }
+        })?;
+        let header = ["musicResponsiveHeaderRenderer", "musicDetailHeaderRenderer"].iter().find_map(|kind| all(&page, kind).into_iter().next());
+        let tracks: Vec<Track> = self.pages_after(&page).await?.0.iter().flat_map(rows).collect();
+        if tracks.is_empty() {
+            bail!(if header.is_some() { "This playlist has no songs" } else { GONE });
+        }
+        let name = header.and_then(|h| h.get("title")).and_then(text).unwrap_or_else(|| "YouTube".into());
+        // "1,204 songs": more than the rows when some can't be played any more.
+        let total = header.map(|h| all(h, "text")).unwrap_or_default().into_iter().filter_map(Value::as_str).find_map(song_count).unwrap_or(0).max(tracks.len());
+        Ok(LinkList { kind: "playlist", name, cover: None, tracks, total })
     }
 
     /// Video ids of a playlist (export resume).
@@ -578,16 +627,50 @@ impl YouTubeMusic {
         Ok(lyrics_of(&self.call("browse", json!({ "browseId": id })).await?).map(|(text, source)| YtLyrics::Plain(text, source)))
     }
 
-    /// Like videos: what "add to Liked Music" means on YouTube Music.
-    pub async fn like(&self, video_ids: &[String]) -> Result<()> {
-        for (n, v) in video_ids.iter().enumerate() {
-            // Hundreds at once from an import: a person's pace, its web API being unofficial.
-            if n > 0 {
-                tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    /// Like videos: what "add to Liked Music" means on YouTube Music. An error: signed out (the caller may sign in again
+    /// and send them all once more, a like given twice is one like).
+    pub async fn like(&self, video_ids: &[String]) -> Result<Liked> {
+        let mut liked = Liked::default();
+        let mut waiting: VecDeque<&String> = video_ids.iter().collect();
+        // Refused since the last like taken: the videos' fault, or the account's? A like taken after them tells.
+        let mut unsure: Vec<(String, String)> = Vec::new();
+        let account_in_doubt = |unsure: &[(String, String)]| unsure.len() >= LIKES_REFUSED_IN_A_ROW || unsure.iter().any(|(_, said)| said.contains("→ 403"));
+        loop {
+            let in_doubt = account_in_doubt(&unsure);
+            // In doubt: one more, from anywhere, so that dead videos side by side don't hold back the rest at every sync.
+            let next = if in_doubt && !waiting.is_empty() { waiting.remove(rand::random_range(0..waiting.len())) } else { waiting.pop_front() };
+            let Some(video) = next else { break };
+            // Hundreds at once from an import.
+            if waiting.len() + 1 < video_ids.len() {
+                tokio::time::sleep(PERSON_PACE).await;
             }
-            self.call("like/like", json!({ "target": { "videoId": v } })).await?;
+            let Err(e) = self.call("like/like", json!({ "target": { "videoId": video } })).await else {
+                liked.taken.push(video.clone());
+                liked.refused.append(&mut unsure);
+                continue;
+            };
+            let said = e.to_string();
+            if said.starts_with(SIGNED_OUT) {
+                return Err(e);
+            }
+            let service_said_no = said.contains("→ 4") && !crate::refused(&said);
+            if !service_said_no {
+                liked.stopped = Some(e);
+                break;
+            }
+            if in_doubt {
+                liked.stopped = Some(e.context(NO_LIKES));
+                return Ok(liked);
+            }
+            unsure.push((video.clone(), said));
         }
-        Ok(())
+        // shortcut: likes all refused, none taken, are sent again at every sync; count their tries by day if that shows.
+        if !account_in_doubt(&unsure) || (liked.stopped.is_none() && !liked.taken.is_empty()) {
+            liked.refused.append(&mut unsure);
+        } else if liked.stopped.is_none() {
+            liked.stopped = unsure.pop().map(|(_, said)| anyhow!(said).context(NO_LIKES));
+        }
+        Ok(liked)
     }
 
     /// Takes the like back: what "remove from Liked Music" means on YouTube Music.
@@ -596,6 +679,38 @@ impl YouTubeMusic {
             self.call("like/removelike", json!({ "target": { "videoId": v } })).await?;
         }
         Ok(())
+    }
+
+    /// Every page id a page of the account's library links to, made-up mixes included.
+    fn card_ids(page: &Value) -> impl Iterator<Item = String> {
+        all(page, "musicTwoRowItemRenderer").into_iter().filter_map(|item| item.pointer("/navigationEndpoint/browseEndpoint/browseId")?.as_str().map(String::from))
+    }
+
+    /// The playlists on a page of the account's library.
+    fn playlist_refs(&self, page: &Value) -> Vec<PlaylistRef> {
+        let mut out = Vec::new();
+        for item in all(page, "musicTwoRowItemRenderer") {
+            let Some(id) = item.pointer("/navigationEndpoint/browseEndpoint/browseId").and_then(Value::as_str).and_then(|b| b.strip_prefix("VL")) else { continue };
+            // SE = Episodes for Later (podcasts, not music). RD = a mix YouTube makes up again at each request (a radio,
+            // "My Supermix", a mood mix saved to the library): synced, it brought ~1,000 songs never chosen into Songs at
+            // every sync (2026-11-19). Opened from Home instead. RDCLAK = YouTube's own playlists: fixed, kept.
+            if is_made_up_mix(id) {
+                continue;
+            }
+            let mut name = item.get("title").and_then(text).unwrap_or_else(|| id.to_string());
+            // Every account's Liked Music is "LM": keep them apart in the library.
+            let id = match (&self.account, id) {
+                (Some(a), "LM") => {
+                    name = format!("{name} · {}", a.name);
+                    format!("LM~{}", a.key())
+                }
+                _ => id.to_string(),
+            };
+            if !out.iter().any(|p: &PlaylistRef| p.id == id) {
+                out.push(PlaylistRef { id, name });
+            }
+        }
+        out
     }
 
     /// Account this client acts as ("0" = signed-in default), as in Liked Music ids (`LM~key`).
@@ -630,32 +745,36 @@ impl Connector for YouTubeMusic {
         true
     }
 
-    /// Library playlists + Liked music.
-    async fn list_playlists(&self) -> Result<Vec<PlaylistRef>> {
-        let page = self.call("browse", json!({ "browseId": "FEmusic_liked_playlists" })).await?;
-        let mut out = Vec::new();
-        for item in all(&page, "musicTwoRowItemRenderer") {
-            let Some(id) = item.pointer("/navigationEndpoint/browseEndpoint/browseId").and_then(Value::as_str).and_then(|b| b.strip_prefix("VL")) else { continue };
-            // SE = Episodes for Later (podcasts, not music). RD = a mix YouTube makes up again at each request (a radio,
-            // "My Supermix", a mood mix saved to the library): synced, it brought ~1,000 songs never chosen into Songs at
-            // every sync (2026-11-19). Opened from Home instead. RDCLAK = YouTube's own playlists: fixed, kept.
-            if is_made_up_mix(id) {
-                continue;
-            }
-            let mut name = item.get("title").and_then(text).unwrap_or_else(|| id.to_string());
-            // Every account's Liked Music is "LM": keep them apart in the library.
-            let id = match (&self.account, id) {
-                (Some(a), "LM") => {
-                    name = format!("{name} · {}", a.name);
-                    format!("LM~{}", a.key())
+    /// Library playlists + Liked music, page after page.
+    async fn list_playlists(&self) -> Result<PlaylistsRead> {
+        let mut page = self.call("browse", json!({ "browseId": "FEmusic_liked_playlists" })).await?;
+        let mut read = PlaylistsRead { lists: self.playlist_refs(&page), cut: None };
+        let mut seen: HashSet<String> = Self::card_ids(&page).collect();
+        for _ in 0..MAX_PAGES {
+            let grid = all(&page, "gridRenderer").into_iter().chain(all(&page, "gridContinuation")).next();
+            let Some(token) = continuation(grid.unwrap_or(&page)) else { return Ok(read) };
+            tokio::time::sleep(PERSON_PACE).await;
+            page = match self.call("browse", json!({ "continuation": token })).await {
+                Ok(next) => next,
+                Err(e) => {
+                    read.cut = Some(e);
+                    return Ok(read);
                 }
-                _ => id.to_string(),
             };
-            if !out.iter().any(|p: &PlaylistRef| p.id == id) {
-                out.push(PlaylistRef { id, name });
+            // Empty, or a page already seen: nothing more to come, whatever its token says.
+            let known = seen.len();
+            seen.extend(Self::card_ids(&page));
+            if seen.len() == known {
+                return Ok(read);
+            }
+            for list in self.playlist_refs(&page) {
+                if !read.lists.contains(&list) {
+                    read.lists.push(list);
+                }
             }
         }
-        Ok(out)
+        read.cut = Some(anyhow!("YouTube Music didn't show all your playlists"));
+        Ok(read)
     }
 
     async fn playlist_tracks(&self, playlist_id: &str) -> Result<Vec<Track>> {
@@ -757,8 +876,66 @@ mod tests {
         let page = json!({ "contents": [card("PLmine1", "Mine"), card("RDATmix1", "Workout Mix"), card("RDTMAK5uy_x", "My Supermix"), card("RDCLAK5uy_y", "Chill hits"), card("SE", "Episodes")] });
         s.mock("POST", "/browse").match_query(Matcher::Any).with_body(page.to_string()).create_async().await;
         let yt = YouTubeMusic::with_api(&s.url(), COOKIE).unwrap();
-        let ids: Vec<String> = yt.list_playlists().await.unwrap().into_iter().map(|p| p.id).collect();
+        let ids: Vec<String> = yt.list_playlists().await.unwrap().lists.into_iter().map(|p| p.id).collect();
         assert_eq!(ids, ["PLmine1", "RDCLAK5uy_y"]);
+    }
+
+    #[tokio::test]
+    async fn the_library_lists_are_read_page_after_page_and_a_failed_page_is_said() {
+        let card = |id: &str| json!({ "musicTwoRowItemRenderer": { "title": { "runs": [{ "text": id }] }, "navigationEndpoint": { "browseEndpoint": { "browseId": format!("VL{id}") } } } });
+        let next = |token: &str| json!([{ "nextContinuationData": { "continuation": token } }]);
+        let first = json!({ "contents": { "gridRenderer": { "items": [card("PL1")], "continuations": next("T2") } } });
+        let second = json!({ "continuationContents": { "gridContinuation": { "items": [card("PL2"), card("RDATmix1")], "continuations": next("T3") } } });
+        let last = json!({ "continuationContents": { "gridContinuation": { "items": [card("PL3")] } } });
+        for (status, ids) in [(200, vec!["PL1", "PL2", "PL3"]), (404, vec!["PL1", "PL2"])] {
+            let mut s = Server::new_async().await;
+            s.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "browseId": "FEmusic_liked_playlists" }))).with_body(first.to_string()).create_async().await;
+            s.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "continuation": "T2" }))).with_body(second.to_string()).create_async().await;
+            s.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "continuation": "T3" }))).with_status(status).with_body(last.to_string()).create_async().await;
+            let read = YouTubeMusic::with_api(&s.url(), COOKIE).unwrap().list_playlists().await.unwrap();
+            assert_eq!(read.lists.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ids);
+            assert_eq!(read.cut.is_some(), status != 200);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_page_token_that_comes_back_ends_the_read() {
+        let mut s = Server::new_async().await;
+        let next = json!([{ "nextContinuationData": { "continuation": "T2" } }]);
+        // Google's own page 2 names itself as the next one, for the lists and for a list's songs.
+        let card = |id: &str| json!({ "musicTwoRowItemRenderer": { "title": { "runs": [{ "text": id }] }, "navigationEndpoint": { "browseEndpoint": { "browseId": format!("VL{id}") } } } });
+        s.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "browseId": "FEmusic_liked_playlists" }))).with_body(json!({ "gridRenderer": { "items": [card("PL1")], "continuations": next } }).to_string()).create_async().await;
+        let again = s.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "continuation": "T2" }))).with_body(json!({ "gridContinuation": { "items": [card("PL2")], "continuations": next } }).to_string()).expect(2).create_async().await;
+        let yt = YouTubeMusic::with_api(&s.url(), COOKIE).unwrap();
+        assert_eq!(yt.list_playlists().await.unwrap().lists.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["PL1", "PL2"]);
+        again.assert_async().await;
+
+        let mut s = Server::new_async().await;
+        s.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "browseId": "VLPL1" }))).with_body(json!({ "musicPlaylistShelfRenderer": { "contents": [row("v1", "A", vec![run("X", None)], None)], "continuations": next } }).to_string()).create_async().await;
+        let again = s.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "continuation": "T2" }))).with_body(json!({ "items": [row("v2", "B", vec![run("Y", None)], None)], "continuations": next }).to_string()).expect(1).create_async().await;
+        let read = YouTubeMusic::with_api(&s.url(), COOKIE).unwrap().read_playlist("PL1").await.unwrap();
+        assert_eq!((read.tracks.iter().map(|t| t.title.as_str()).collect::<Vec<_>>(), read.complete), (vec!["A", "B"], false), "the rest is unknown: nothing is removed");
+        again.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn a_pasted_playlist_comes_with_its_name_and_every_page() {
+        let mut s = Server::new_async().await;
+        let song = |video: &str| row(video, video, vec![run("Glass Harbour", None)], Some("3:21"));
+        let header = |title: &str| json!({ "musicResponsiveHeaderRenderer": { "title": { "runs": [{ "text": title }] }, "secondSubtitle": { "runs": [{ "text": "1.2M views" }, { "text": " • " }, { "text": "1,003 songs" }] } } });
+        let first = json!({ "header": header("Road trip"), "contents": { "musicPlaylistShelfRenderer": { "contents": [song("v1"), { "continuationItemRenderer": { "continuationEndpoint": { "continuationCommand": { "token": "P2" } } } }] } } });
+        for (list, status, page) in [("VLPL1", 200, first), ("VLPLempty", 200, json!({ "header": header("Empty"), "contents": { "musicPlaylistShelfRenderer": { "contents": [] } } })), ("VLPLprivate", 200, json!({ "contents": {} })), ("VLPLgone", 404, json!({}))] {
+            s.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "browseId": list }))).with_status(status).with_body(page.to_string()).create_async().await;
+        }
+        s.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "continuation": "P2" }))).with_body(json!({ "items": [song("v2")] }).to_string()).create_async().await;
+        let yt = YouTubeMusic::anonymous_with_api(&s.url());
+        let list = yt.playlist("PL1").await.unwrap();
+        assert_eq!((list.name.as_str(), list.total), ("Road trip", 1003));
+        assert_eq!(list.tracks.iter().map(|t| t.ids[&Source::Youtube].as_str()).collect::<Vec<_>>(), ["v1", "v2"]);
+        for (id, said) in [("PLempty", "This playlist has no songs"), ("PLprivate", "This playlist is private"), ("PLgone", "This playlist is private"), ("RDAMVMv1", "This link is a YouTube mix")] {
+            let e = yt.playlist(id).await.unwrap_err().to_string();
+            assert!(e.starts_with(said), "{id}: {e}");
+        }
     }
 
     #[tokio::test]
@@ -806,9 +983,59 @@ mod tests {
         let mut s = Server::new_async().await;
         let m = s.mock("POST", "/like/like").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "target": { "videoId": "a" } }))).with_body("{}").create_async().await;
         let yt = YouTubeMusic::with_api(&s.url(), COOKIE).unwrap();
-        yt.like(&["a".into()]).await.unwrap();
+        assert_eq!(yt.like(&["a".into()]).await.unwrap().taken, ["a"]);
         m.assert_async().await;
         assert_eq!(yt.account_key(), "0");
+    }
+
+    /// A mock where liking each video answers this status, and what `like` said of them, in order.
+    async fn likes(answers: &[(&str, usize)]) -> Result<Liked> {
+        let mut s = Server::new_async().await;
+        for (video, status) in answers {
+            s.mock("POST", "/like/like").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "target": { "videoId": video } }))).with_status(*status).with_body("{}").create_async().await;
+        }
+        YouTubeMusic::with_api(&s.url(), COOKIE).unwrap().like(&answers.iter().map(|(video, _)| video.to_string()).collect::<Vec<_>>()).await
+    }
+
+    #[tokio::test]
+    async fn a_video_that_cannot_be_liked_does_not_hold_back_the_others() {
+        let liked = likes(&[("a", 200), ("gone", 400), ("c", 200)]).await.unwrap();
+        assert_eq!(liked.taken, ["a", "c"]);
+        assert_eq!(liked.refused.iter().map(|(video, _)| video.as_str()).collect::<Vec<_>>(), ["gone"]);
+        assert!(liked.stopped.is_none());
+    }
+
+    #[tokio::test]
+    async fn likes_stop_at_googles_refusal_and_when_none_is_taken() {
+        let liked = likes(&[("a", 200), ("b", 429), ("c", 200)]).await.unwrap();
+        assert_eq!((liked.taken, liked.refused.len()), (vec!["a".to_string()], 0), "nothing is said of b, c isn't sent");
+        assert!(crate::refused(&liked.stopped.unwrap().to_string()));
+        // Signed out: an error, for the session to be refreshed.
+        assert!(likes(&[("a", 200), ("b", 401)]).await.unwrap_err().to_string().starts_with(SIGNED_OUT));
+        // The account's fault, not the videos': none is named, so none loses a try.
+        for status in [400, 403] {
+            let all = likes(&["a", "b", "c", "d", "e", "f", "g"].map(|video| (video, status))).await.unwrap();
+            assert_eq!((all.taken.len(), all.refused.len()), (0, 0));
+            assert!(all.stopped.unwrap().to_string().starts_with(NO_LIKES));
+        }
+        let midway = likes(&[("a", 200), ("b", 403), ("c", 403)]).await.unwrap();
+        assert_eq!((midway.taken, midway.refused.len()), (vec!["a".to_string()], 0));
+        assert!(midway.stopped.unwrap().to_string().starts_with(NO_LIKES));
+        let alone = likes(&[("a", 403)]).await.unwrap();
+        assert_eq!(alone.refused.len(), 0);
+        assert!(alone.stopped.unwrap().to_string().starts_with(NO_LIKES));
+    }
+
+    #[tokio::test]
+    async fn dead_videos_at_the_head_do_not_hold_back_the_others_for_good() {
+        // One more is sent before the account is blamed: taken, so the five are the videos' fault and the rest goes on.
+        let liked = likes(&[("1", 400), ("2", 404), ("3", 400), ("4", 400), ("5", 400), ("a", 200), ("b", 200)]).await.unwrap();
+        assert_eq!((liked.taken.iter().map(String::as_str).collect::<HashSet<_>>(), liked.refused.len()), (HashSet::from(["a", "b"]), 5));
+        assert!(liked.stopped.is_none());
+        // The same for a video that says 403 (its owner takes no ratings).
+        let liked = likes(&[("no-ratings", 403), ("a", 200), ("b", 200)]).await.unwrap();
+        assert_eq!((liked.taken.len(), liked.refused.len()), (2, 1));
+        assert!(liked.stopped.is_none());
     }
 
     #[test]
@@ -857,6 +1084,16 @@ mod tests {
         let yt = YouTubeMusic::with_api(&s.url(), COOKIE).unwrap().as_account(&acct);
         assert_eq!(yt.playlist_videos("PL1").await.unwrap(), ["v1", "v2"]);
         first.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn a_first_page_without_a_song_makes_the_read_incomplete() {
+        for page in [json!({}), json!({ "musicPlaylistShelfRenderer": { "contents": [] } }), json!({ "musicPlaylistShelfRenderer": { "contents": [{ "aNewRowRenderer": {} }] } })] {
+            let mut s = Server::new_async().await;
+            s.mock("POST", "/browse").match_query(Matcher::Any).with_body(page.to_string()).create_async().await;
+            let read = YouTubeMusic::with_api(&s.url(), COOKIE).unwrap().read_playlist("PL1").await.unwrap();
+            assert_eq!((read.tracks.len(), read.complete), (0, false), "{page}: the songs here stay");
+        }
     }
 
     #[tokio::test]
@@ -1012,8 +1249,23 @@ mod tests {
             s.mock("POST", "/search").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "params": params }))).with_body(page.to_string()).create_async().await;
         }
         let song = Track { title: "Paper Lanterns".into(), artist: "Glass Harbour".into(), duration_ms: Some(201_000), ..Default::default() };
-        let uploads = YouTubeMusic::anonymous_with_api(&s.url()).other_uploads(&song, &["blocked".into()]).await;
+        let uploads = YouTubeMusic::anonymous_with_api(&s.url()).other_uploads(&song, &["blocked".into()]).await.unwrap();
         assert_eq!(uploads, ["official", "reupload"]);
+    }
+
+    #[tokio::test]
+    async fn after_a_refusal_nothing_more_is_asked() {
+        let mut s = Server::new_async().await;
+        let search = s.mock("POST", "/search").match_query(Matcher::Any).with_status(429).with_body("Sorry").expect(1).create_async().await;
+        let edits = s.mock("POST", "/browse/edit_playlist").match_query(Matcher::Any).expect(0).create_async().await;
+        let yt = YouTubeMusic::with_api(&s.url(), COOKIE).unwrap();
+        let song = Track { title: "Paper Lanterns".into(), artist: "Glass Harbour".into(), ..Default::default() };
+        assert!(yt.other_uploads(&song, &[]).await.is_err());
+        // The next line of a pasted list, then a change to a playlist: no request, the same refusal said.
+        assert!(crate::refused(&yt.search_songs("Tidewater").await.unwrap_err().to_string()));
+        assert!(crate::refused(&yt.add_videos("PL", &["a".into()]).await.unwrap_err().to_string()));
+        search.assert_async().await;
+        edits.assert_async().await;
     }
 
     #[tokio::test]

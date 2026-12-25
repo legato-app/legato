@@ -1,30 +1,21 @@
-import { create } from 'zustand'
 import { useStore } from '../../app/store'
-import { api, type PluginCall, type PluginInfo } from '../../shared/api'
+import { api, type PluginCall } from '../../shared/api'
 import { setEffects, useEditor } from '../editor/editor'
 import { cleanEffects } from '../player/effects'
 import { onListenEnd } from '../player/listens'
 import { seekListeners, usePlayer } from '../player/store'
 import { cleanLookName, cleanOps } from './drawList'
-import { cleanCommand, cleanCss, cleanTree, type PanelNode, type PluginCommand } from './panel'
+import { cleanCommand, cleanCss, cleanTree, type PluginCommand } from './panel'
+import { usePlugins } from './pluginStore'
 import { usePluginViz } from './pluginViz'
 import { isThemeCode } from '../../app/themeCodeOutput'
 import { pluginQueue, pluginTrack } from './shapes'
 import { sampling, useSample } from '../player/sample'
 
 /**
- * Plugins in the interface: installed list, what each running one added (menu items, panel, style), and the calls
- * they make that the interface answers (player, playlists, menus, panel, style, Live Editor). Permissions are checked
+ * Plugins in the interface: the calls they make that the interface answers (player, playlists, menus, panel, style, Live Editor). Permissions are checked
  * in Rust before a call gets here.
  */
-interface PluginsState {
-  list: PluginInfo[]
-  commands: Record<string, PluginCommand[]>
-  panels: Record<string, PanelNode[]>
-  styles: Record<string, string>
-}
-
-export const usePlugins = create<PluginsState>(() => ({ list: [], commands: {}, panels: {}, styles: {} }))
 
 const MAX_COMMANDS = 20
 

@@ -6,7 +6,7 @@ import { tr } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
 import { Toggle, barFill } from '../../shared/ui/controls'
 import { usePlayer } from '../player/store'
-import { usePlugins } from './host'
+import { usePlugins } from './pluginStore'
 import type { PanelNode } from './panel'
 import { FIELD } from '../../shared/ui/Field'
 

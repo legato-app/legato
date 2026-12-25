@@ -3,7 +3,7 @@
  * rules, and the placement written back as a theme's layout. A move the rules refuse returns the same placement. Pure.
  */
 import { moveToSlot } from '../order'
-import { arrangeParts, DEFAULT_LAYOUT, fitSize, headerLayout, HIDEABLE, LAYOUT_API, MOVABLE_COLUMNS, PAGE_PARTS, pagePartIds, PART_GROUPS, placesOf, pluginOf, REGIONS, slotOf, type HeaderChoice, type Layout, type Pages, type PartedPage, type PartedSurface, type PartsChoice, type Placement, type Region, type SizedSurface, type Surface } from './layout'
+import { arrangeParts, beforeFans, DEFAULT_LAYOUT, fitSize, headerLayout, HIDEABLE, LAYOUT_API, MOVABLE_COLUMNS, PAGE_PARTS, pagePartIds, PART_GROUPS, placesOf, pluginOf, REGIONS, slotOf, type HeaderChoice, type Layout, type Pages, type PartedPage, type PartedSurface, type PartsChoice, type Placement, type Region, type SizedSurface, type Surface } from './layout'
 
 /** `surface` at slot `at` of `region` (a drop slot, the end by default). */
 export function moveSurface(placement: Placement, surface: Surface, region: Region, at = placement.regions[region].length): Placement {
@@ -87,7 +87,9 @@ function withChoice(placement: Placement, owner: PartOwner, choice: PartsChoice)
   const kept = trimmed(choice)
   if (isBar(owner)) return { ...placement, parts: withEntry(placement.parts, owner, kept) }
   if (owner === 'columns') return { ...placement, pages: withEntry<Pages, 'lists'>(placement.pages, 'lists', kept?.order && { columns: kept.order }) }
-  return { ...placement, pages: withEntry<Pages, PartedPage>(placement.pages, owner, kept) }
+  // Its order is said though it's the app's own: a layout that knows the fans, not one from before them.
+  const named = owner === 'artist' && beforeFans(kept) ? { ...kept, order: arrangeParts({ order: kept?.order }, pagePartIds(owner)) } : kept
+  return { ...placement, pages: withEntry<Pages, PartedPage>(placement.pages, owner, named) }
 }
 
 export const hiddenParts = (placement: Placement, owner: PartOwner): readonly string[] => choiceOf(placement, owner)?.hidden ?? []
@@ -145,9 +147,11 @@ export function moveInGroup(placement: Placement, owner: PartOwner, part: string
   const drawn = groups.map((group) => orderedParts(placement, owner, group))
   const moved = drawn.map((group) => (group.includes(part) ? moveToSlot(group, part, Math.max(0, Math.min(group.length, at))) : group))
   if (moved.flat().join() === drawn.flat().join()) return placement
-  const order = moved.flat().join() === groups.flat().join() ? undefined : moved.flat()
-  return withChoice(placement, owner, { order, hidden: choiceOf(placement, owner)?.hidden })
+  return withChoice(placement, owner, { order: movedOrder(moved, owner), hidden: choiceOf(placement, owner)?.hidden })
 }
+
+/** Every container's order as a choice says it: nothing for the app's own. */
+const movedOrder = (order: readonly (readonly string[])[], owner: PartOwner) => (order.flat().join() === containers(owner).flat().join() ? undefined : order.flat())
 
 /** What an eye can hide: a surface, or a part of a bar or a page. */
 export type HideTarget = { surface: Surface; part?: undefined } | { owner: PartOwner; part: string }
@@ -170,7 +174,7 @@ export function toggleHidden(placement: Placement, target: HideTarget): Placemen
   if (target.part !== undefined) {
     const { owner, part } = target
     if (!canHidePart(owner, part)) return placement
-    return withChoice(placement, owner, { order: choiceOf(placement, owner)?.order, hidden: toggled(hiddenParts(placement, owner), part) })
+    return withChoice(placement, owner, { order: movedOrder(orderedContainers(placement, owner), owner), hidden: toggled(hiddenParts(placement, owner), part) })
   }
   const { surface } = target
   if (!placement.hidden.includes(surface) && !canHideSurface(placement.hidden, surface)) return placement

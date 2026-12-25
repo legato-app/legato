@@ -180,7 +180,8 @@ describe('mock network', () => {
     // The walk's own search keeps the default results, at once.
     expect(search('youtube', 'paper lanterns')).toMatchObject({ delay: 0 })
     expect(search('youtube', 'paper lanterns').body).toContain('Paper Lanterns')
-    expect(search('ytmusic', 'paper lanterns').body).toContain('musicResponsiveListItemRenderer')
+    expect(search('ytmusic', 'paper lanterns').body).toContain('MUSIC_PAGE_TYPE_PLAYLIST')
+    expect(answer('POST', '/ytmusic/search', new URLSearchParams(), { query: 'paper lanterns', params: 'songs' }).body).toContain('Tidewater')
   })
 
   it('says "not found" the way LRCLIB does, and to anything it does not know', () => {

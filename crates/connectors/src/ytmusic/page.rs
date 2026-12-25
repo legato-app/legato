@@ -1,7 +1,7 @@
 //! A YouTube Music album's or playlist's page: its header, its songs, its other versions, and Save.
 
 use super::home::{album_tracks, artist_links, last_thumb, shelves};
-use super::{ArtistLink, ListRef, Shelf, YouTubeMusic, accepted, all, rows, text, valid_channel, valid_id};
+use super::{ArtistLink, ListRef, Shelf, YouTubeMusic, accepted, all, continuation, rows, text, valid_channel, valid_id};
 use anyhow::{Result, bail};
 use music_core::library::is_made_up_mix;
 use music_core::model::Track;
@@ -27,12 +27,14 @@ pub struct ListPage {
     pub save_id: Option<String>,
     /// In the account's library; None when signed out, or when the page doesn't say.
     pub saved: Option<bool>,
+    /// The account it was read with (`account_key`), the one Save writes to; None when signed out.
+    pub account: Option<String>,
     /// Other versions, related lists.
     pub shelves: Vec<Shelf>,
 }
 
-/// The page without its songs. The header: today's, else the older one; your own playlist's sits in an editable one.
-pub(super) fn header(page: &Value) -> ListPage {
+/// The page `id` without its songs. The header: today's, else the older one; your own playlist's sits in an editable one.
+pub(super) fn header(page: &Value, id: &str) -> ListPage {
     let mut read = ListPage { shelves: shelves(page), ..Default::default() };
     let Some(header) = ["musicResponsiveHeaderRenderer", "musicDetailHeaderRenderer"].iter().find_map(|kind| all(page, kind).into_iter().next()) else { return read };
     let line = header.get("subtitle");
@@ -45,8 +47,11 @@ pub(super) fn header(page: &Value) -> ListPage {
     read.about = header.get("description").and_then(|about| text(about).or_else(|| all(about, "description").into_iter().find_map(text))).map(|about| about.trim().to_string()).filter(|about| !about.is_empty());
     read.art = last_thumb(header.get("thumbnail"));
     if all(page, "musicEditablePlaylistDetailHeaderRenderer").is_empty() {
-        read.save_id = all(header, "playlistId").into_iter().filter_map(Value::as_str).find(|id| valid_id(id) && !is_made_up_mix(id) && *id != "LM").map(String::from);
-        read.saved = saved(header);
+        // Never another list's: a playlist's is its page's, an album's has its own kind and the header names one only.
+        let its_own = |list: &str| id.strip_prefix("VL").map_or(list.starts_with("OLAK5uy_"), |playlist| list == playlist);
+        let mut lists = all(header, "playlistId").into_iter().filter_map(Value::as_str).filter(|list| valid_id(list) && its_own(list) && !is_made_up_mix(list) && *list != "LM");
+        read.save_id = lists.next().filter(|first| lists.all(|list| list == *first)).map(String::from);
+        read.saved = read.save_id.as_deref().and_then(|list| saved(header, list));
     }
     read
 }
@@ -54,18 +59,23 @@ pub(super) fn header(page: &Value) -> ListPage {
 /// A playlist's owner, shown with their picture instead of on a line.
 fn owner(header: &Value) -> Option<Vec<ArtistLink>> {
     let face = header.pointer("/facepile/avatarStackViewModel")?;
-    let name = face.pointer("/text/content")?.as_str()?.to_string();
+    let name = face.pointer("/text/content")?.as_str().filter(|name| !name.trim().is_empty())?.to_string();
     let channel = all(face, "browseId").into_iter().filter_map(Value::as_str).find(|id| valid_channel(id)).map(String::from);
     Some(vec![ArtistLink { name, channel }])
 }
 
-/// What the header's save button, or its menu's line, would do next tells what is: a like to give, it isn't saved.
-fn saved(header: &Value) -> Option<bool> {
-    ["toggleButtonRenderer", "toggleMenuServiceItemRenderer"].iter().flat_map(|kind| all(header, kind)).find_map(|toggle| {
-        let next = toggle.pointer("/defaultServiceEndpoint/likeEndpoint/status")?.as_str()?;
+/// What the header's save button, or its menu's line, would do next to `list` tells what is: a like to give, it isn't
+/// saved. None when none says it, or when two disagree.
+fn saved(header: &Value, list: &str) -> Option<bool> {
+    let mut said = ["toggleButtonRenderer", "toggleMenuServiceItemRenderer"].iter().flat_map(|kind| all(header, kind)).filter_map(|toggle| {
+        let like = toggle.pointer("/defaultServiceEndpoint/likeEndpoint")?;
+        let next = like.get("status")?.as_str().filter(|_| like.pointer("/target/playlistId").and_then(Value::as_str) == Some(list))?;
         let flipped = toggle.get("isToggled").and_then(Value::as_bool).unwrap_or(false);
-        Some((next != "LIKE") != flipped)
-    })
+        // A thumb down is no save button.
+        matches!(next, "LIKE" | "INDIFFERENT").then_some((next == "INDIFFERENT") != flipped)
+    });
+    let first = said.next()?;
+    said.all(|other| other == first).then_some(first)
 }
 
 impl YouTubeMusic {
@@ -73,16 +83,17 @@ impl YouTubeMusic {
     pub async fn page(&self, list: &ListRef) -> Result<ListPage> {
         let ListRef::Browse { id } = list else { bail!("A radio has no page") };
         let first = self.call("browse", json!({ "browseId": id })).await?;
-        let mut page = header(&first);
+        let mut page = header(&first, id);
         if id.starts_with("MPRE") {
             page.tracks = album_tracks(&first);
-            page.complete = !page.tracks.is_empty();
+            page.complete = !page.tracks.is_empty() && all(&first, "musicShelfRenderer").into_iter().all(|shelf| continuation(shelf).is_none());
         } else {
             let (pages, complete) = self.pages_after(&first).await?;
             page.tracks = pages.iter().flat_map(rows).collect();
             page.complete = complete;
         }
-        if self.sapisid.is_none() {
+        page.account = self.sapisid.as_ref().map(|_| self.account_key());
+        if page.account.is_none() {
             page.saved = None;
         }
         Ok(page)
@@ -151,17 +162,49 @@ mod tests {
         assert_eq!(page.tracks.iter().map(|t| (t.title.as_str(), t.album.as_deref())).collect::<Vec<_>>(), [("Paper Lanterns", Some("Night Tide")), ("Low Water", Some("Night Tide"))]);
         assert_eq!((page.complete, page.art.is_some()), (true, true));
         assert_eq!((page.save_id.as_deref(), page.saved), (Some("OLAK5uy_1"), Some(false)), "the play button's list, never the radio's");
-        assert_eq!(page.shelves[0].items[0].list, Some(list("MPREb_2")));
+        assert_eq!((page.account.as_deref(), &page.shelves[0].items[0].list), (Some("0"), &Some(list("MPREb_2"))));
         // Signed out there is no library to say.
         let page = YouTubeMusic::anonymous_with_api(&s.url()).page(&list("MPREb_1")).await.unwrap();
-        assert_eq!((page.tracks.len(), page.saved), (2, None));
+        assert_eq!((page.tracks.len(), page.saved, page.account), (2, None, None));
     }
 
     #[test]
     fn the_save_button_tells_what_is_saved() {
         for (button, is) in [(save_button("LIKE", false), Some(false)), (save_button("LIKE", true), Some(true)), (save_button("INDIFFERENT", false), Some(true)), (save_button("INDIFFERENT", true), Some(false)), (json!({}), None)] {
-            assert_eq!(header(&album(button)).saved, is);
+            assert_eq!(header(&album(button), "MPREb_1").saved, is);
         }
+    }
+
+    #[test]
+    fn an_odd_save_button_says_nothing() {
+        let button = |status: Value, target: Value| json!({ "toggleButtonRenderer": { "defaultServiceEndpoint": { "likeEndpoint": { "status": status, "target": target } } } });
+        let ours = json!({ "playlistId": "OLAK5uy_1" });
+        let two = json!([save_button("LIKE", false), save_button("INDIFFERENT", false)]);
+        for odd in [button(json!("DISLIKE"), ours.clone()), button(json!("SAVE"), ours.clone()), button(json!(1), ours), button(json!("LIKE"), json!({ "videoId": "v1" })), button(json!("LIKE"), json!({ "playlistId": "OLAK5uy_2" })), button(json!("INDIFFERENT"), json!(null)), two] {
+            let page = header(&album(odd.clone()), "MPREb_1");
+            assert_eq!((page.saved, page.title.as_str()), (None, "Night Tide"), "{odd}");
+        }
+    }
+
+    #[test]
+    fn save_never_names_another_list() {
+        let head = |lists: Value| json!({ "musicResponsiveHeaderRenderer": { "title": { "runs": [{ "text": "Road trip" }] }, "buttons": lists } });
+        let named = |lists: Value, id: &str| header(&head(lists), id).save_id;
+        assert_eq!(named(json!([{ "playlistId": "PLother" }, { "playlistId": "PL1" }]), "VLPL1").as_deref(), Some("PL1"));
+        assert_eq!(named(json!([{ "playlistId": "PLother" }]), "VLPL1"), None);
+        assert_eq!(named(json!([{ "playlistId": "PLother" }, { "playlistId": "RDAMPLOLAK5uy_1" }]), "MPREb_1"), None, "an album's list has its own kind");
+        assert_eq!(named(json!([{ "playlistId": "OLAK5uy_1" }, { "playlistId": "OLAK5uy_2" }]), "MPREb_1"), None, "two albums: which one is this page's?");
+        assert_eq!(named(json!([{ "playlistId": "LM" }]), "VLLM"), None);
+    }
+
+    #[tokio::test]
+    async fn an_album_with_songs_left_unread_says_so() {
+        let mut s = Server::new_async().await;
+        let mut long = album(json!({}));
+        long["contents"]["twoColumnBrowseResultsRenderer"]["secondaryContents"]["sectionListRenderer"]["contents"][0]["musicShelfRenderer"]["continuations"] = json!([{ "nextContinuationData": { "continuation": "T2" } }]);
+        browse(&mut s, json!({ "browseId": "MPREb_1" }), &long).await;
+        let page = YouTubeMusic::anonymous_with_api(&s.url()).page(&list("MPREb_1")).await.unwrap();
+        assert_eq!((page.tracks.len(), page.complete), (2, false));
     }
 
     #[tokio::test]
@@ -188,10 +231,10 @@ mod tests {
             "description": { "runs": [{ "text": "Older words" }] },
             "menu": { "menuRenderer": { "topLevelButtons": [{ "buttonRenderer": { "navigationEndpoint": { "watchPlaylistEndpoint": { "playlistId": "OLAK5uy_9" } } } }] } }
         } });
-        let page = header(&json!({ "header": old }));
+        let page = header(&json!({ "header": old }), "MPREb_1");
         assert_eq!((page.kind.as_deref(), page.year, page.about.as_deref(), page.save_id.as_deref()), (Some("EP"), Some(2019), Some("Older words"), Some("OLAK5uy_9")));
         assert_eq!(page.by[0].name, "Glass Harbour");
-        let own = header(&json!({ "header": { "musicEditablePlaylistDetailHeaderRenderer": { "header": old } } }));
+        let own = header(&json!({ "header": { "musicEditablePlaylistDetailHeaderRenderer": { "header": old } } }), "MPREb_1");
         assert_eq!((own.title.as_str(), own.save_id, own.saved), ("Night Tide", None, None));
     }
 
@@ -201,7 +244,7 @@ mod tests {
             for id in ["MPREb_1", "VLPL1"] {
                 let mut s = Server::new_async().await;
                 browse(&mut s, json!({ "browseId": id }), &odd).await;
-                assert_eq!(YouTubeMusic::with_api(&s.url(), COOKIE).unwrap().page(&list(id)).await.unwrap(), ListPage::default(), "{id}: {odd}");
+                assert_eq!(YouTubeMusic::with_api(&s.url(), COOKIE).unwrap().page(&list(id)).await.unwrap(), ListPage { account: Some("0".into()), ..Default::default() }, "{id}: {odd}");
             }
         }
     }

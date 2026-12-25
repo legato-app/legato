@@ -1,5 +1,7 @@
-import type { LibraryPlaylist, LibraryTrack, Origin, SearchHit } from '../../shared/api'
-import type { AlbumGroup, ArtistGroup, PlayStats } from '../library/filter'
+import type { HomeItem, LibraryPlaylist, LibraryTrack, Origin, SearchHit } from '../../shared/api'
+import { fold } from '../../shared/format'
+import { albumKey, primaryArtist, type AlbumGroup, type ArtistGroup, type PlayStats } from '../library/filter'
+import { isAlbum } from '../ytm/lists'
 import { criteriaTracks, parseCriteria, playlistsNamed, type Typed } from './criteria'
 import { correct, formOf, hasWords, scoreOf, searchForm, tierOf, wordsOf } from './match'
 
@@ -24,6 +26,9 @@ const PREFIX: Record<Origin, string> = { youtube: 'YouTube: ', ytmusic: 'YouTube
 
 /** What went wrong with one source's search, if it failed. */
 export const errorOf = (errors: string[], o: Origin) => errors.find((e) => e.startsWith(PREFIX[o]))?.slice(PREFIX[o].length)
+
+/** Whether every catalog looked in (`only`: that one) failed: nothing found is then no answer. */
+export const allFailed = (errors: string[], only: Origin | null) => (only ? [only] : (Object.keys(PREFIX) as Origin[])).every((o) => errorOf(errors, o) !== undefined)
 
 export interface LibraryMatches {
   songs: LibraryTrack[]
@@ -115,4 +120,34 @@ export function topOf(m: LibraryMatches, q: string): { artist: ArtistGroup } | {
   const tier = a ? tierOf(searchForm(a.artist), phrase) : 0
   if (a && (!s || (tier >= 2 && tier >= tierOf(searchForm(s.title), phrase)))) return { artist: a }
   return s ? { song: s } : null
+}
+
+/** What tells one YouTube Music result from another: the id of its page or video. */
+export const itemKey = ({ channel, list, track, title }: HomeItem) => channel ?? (list?.type === 'browse' ? list.id : list?.playlistId) ?? track?.ids.youtube ?? title
+
+/** Each result once, the first one kept. */
+export function once(items: HomeItem[]): HomeItem[] {
+  const byKey = new Map<string, HomeItem>()
+  for (const item of items) if (!byKey.has(itemKey(item))) byKey.set(itemKey(item), item)
+  return [...byKey.values()]
+}
+
+/**
+ * YouTube Music's artists, albums or playlists without the ones the library's matches (`mine`) already show: an artist by
+ * name (the first of that name: two may share it), an album by name and artist, a playlist by its id, as strangers name theirs alike.
+ */
+export function beyondLibrary(items: HomeItem[], mine: LibraryMatches): HomeItem[] {
+  if (!items.length) return items
+  const artists = new Set(mine.artists.map((a) => fold(a.artist)))
+  const albums = new Set(mine.albums.map((a) => albumKey(a.album, a.artist)))
+  const playlists = new Set(mine.playlists.flatMap((p) => (p.source === 'youtube' ? [`VL${p.sourceId.split('~')[0]}`] : [])))
+  // An album whose line links no artist still names them there.
+  const named = (line: string) => line.split(' • ').map((name) => name.trim())
+  return items.filter((item) => {
+    // Taken out once hidden: the next one of that name is somebody else.
+    if (item.channel) return !artists.delete(fold(primaryArtist(item.title)))
+    if (!item.list || !isAlbum(item.list)) return !playlists.has(itemKey(item))
+    const by = item.by.length ? item.by.map((artist) => artist.name) : named(item.subtitle)
+    return !by.some((artist) => albums.has(albumKey(item.title, primaryArtist(artist))))
+  })
 }

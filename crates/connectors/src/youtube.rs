@@ -1,6 +1,7 @@
 //! Keyless YouTube helpers: video links, oEmbed metadata, artist/title from video titles.
 //! Account features (library, search, export) live in `ytmusic` (Google sign-in).
 
+use crate::google::{ask_aside, refusals};
 use anyhow::Result;
 use music_core::matching::{only_tags, read_credit};
 use music_core::model::{Source, Track};
@@ -41,6 +42,17 @@ pub fn turn_round(track: &mut Track, raw_title: &str, channel: &str, known: impl
 /// Keyless video metadata endpoint.
 pub const OEMBED: &str = "https://www.youtube.com/oembed";
 
+static PLAYLIST_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*(?:https?://)?(?:(?:www|m|music)\.)?youtube\.com/(?:playlist|watch)\?(?:[^#\s]*&)?list=([\w-]{2,80})(?:[&#]\S*)?\s*$").unwrap());
+
+/// Playlist id from a YouTube / YouTube Music playlist's link, the link alone. A link that names a video is that song's,
+/// its list left aside. Same rule as `youtubeList` in the interface (shared/format.ts).
+pub fn playlist_id(link: &str) -> Option<String> {
+    if video_id(link).is_some() {
+        return None;
+    }
+    PLAYLIST_ID.captures(link).map(|c| c[1].to_string())
+}
+
 /// Video id from a YouTube / YouTube Music / Shorts / youtu.be link.
 pub fn video_id(link: &str) -> Option<String> {
     VIDEO_ID.captures(link).map(|c| c[1].to_string())
@@ -58,7 +70,7 @@ pub async fn track_from_link(link: &str, oembed: &str, known: impl Fn(&str) -> b
     let id = video_id(link).ok_or_else(|| anyhow::anyhow!("YouTube link not recognized"))?;
     let watch = format!("https://www.youtube.com/watch?v={id}");
     let url = Url::parse_with_params(oembed, &[("url", watch.as_str()), ("format", "json")])?;
-    let o: OEmbed = crate::http().get(url).send().await?.error_for_status()?.json().await?;
+    let o: OEmbed = ask_aside(&refusals(oembed), "YouTube link", crate::http().get(url)).await?.json().await?;
     let (artist, title) = parse_video(&o.title, &o.author_name);
     let mut track = Track { title, artist, art: Some(music_core::model::youtube_art(&id)), ids: BTreeMap::from([(Source::Youtube, id)]), ..Default::default() };
     turn_round(&mut track, &o.title, &o.author_name, known);
@@ -66,11 +78,15 @@ pub async fn track_from_link(link: &str, oembed: &str, known: impl Fn(&str) -> b
 }
 
 /// May this video play in an embed? oEmbed answers 401 when its owner turned embedding off (or it's private): false.
-/// Anything else (fine, removed, network trouble) = true: the embed itself says the rest.
+/// Any other answer about the video (fine, removed) = true: the embed itself says the rest. An error: not known.
 pub async fn embeddable(id: &str, oembed: &str) -> Result<bool> {
     let watch = format!("https://www.youtube.com/watch?v={id}");
     let url = Url::parse_with_params(oembed, &[("url", watch.as_str()), ("format", "json")])?;
-    Ok(crate::http().get(url).send().await?.status() != reqwest::StatusCode::UNAUTHORIZED)
+    match ask_aside(&refusals(oembed), "YouTube link", crate::http().get(url)).await {
+        Err(e) if e.to_string().contains("→ 401") => Ok(false),
+        Err(e) if e.to_string().contains("→ 4") && !crate::refused(&e.to_string()) => Ok(true),
+        answer => answer.map(|_| true),
+    }
 }
 
 #[cfg(test)]
@@ -187,6 +203,16 @@ mod tests {
         assert_eq!((t.artist.as_str(), t.title.as_str(), t.ids[&Source::Youtube].as_str()), ("Daft Punk", "Get Lucky (Official Audio)", "5NV6Rdv1a3I"));
         assert_eq!(t.art.as_deref(), Some("https://i.ytimg.com/vi/5NV6Rdv1a3I/hqdefault.jpg"));
         assert!(track_from_link("https://example.com", &s.url(), |_| false).await.is_err());
+    }
+
+    #[test]
+    fn a_playlists_link_is_told_from_a_songs() {
+        for link in ["https://www.youtube.com/playlist?list=PLabc-1_2", " music.youtube.com/playlist?list=PLabc-1_2&si=x ", "https://m.youtube.com/playlist?app=desktop&list=PLabc-1_2#top", "https://www.youtube.com/watch?list=PLabc-1_2"] {
+            assert_eq!(playlist_id(link).as_deref(), Some("PLabc-1_2"), "{link}");
+        }
+        for link in ["https://www.youtube.com/watch?v=5NV6Rdv1a3I&list=PLabc", "https://www.youtube.com/watch?list=PLabc&v=5NV6Rdv1a3I", "https://youtu.be/5NV6Rdv1a3I?list=PLabc", "https://evil.example/youtube.com/playlist?list=PLabc", "https://youtube.com.evil.example/playlist?list=PLabc", "https://www.youtube.com/playlist?list="] {
+            assert_eq!(playlist_id(link), None, "{link}");
+        }
     }
 
     #[tokio::test]

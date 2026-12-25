@@ -7,6 +7,7 @@ describe('explain', () => {
     const raw = 'error sending request for url (https://music.youtube.com/youtubei/v1/search?prettyPrint=false): error trying to connect: dns error: No such host is known. (os error 11001)'
     expect(explain(raw)).toEqual({ text: 'No internet connection: check your network, then try again.', detail: raw })
     expect(explain('YouTube Music: error sending request for url (https://x): operation timed out').text).toBe('YouTube Music: The service took too long to answer: try again in a moment.')
+    expect(explain('YouTube Music refused a moment ago: asked again in a few minutes').text).toBe('YouTube Music: Too many requests for now: wait a few minutes, then try again.')
     expect(explain('YouTube Music search → 429 Too Many Requests').text).toBe('YouTube Music: Too many requests for now: wait a few minutes, then try again.')
     expect(explain('Spotify → 503 Service Unavailable').text).toBe('Spotify: The service is having trouble right now: try again later.')
     expect(explain(new Error('Failed to fetch')).text).toBe('No internet connection: check your network, then try again.')
@@ -34,7 +35,7 @@ describe('explain', () => {
   })
 
   it('says what works instead of a private Spotify playlist', () => {
-    expect(explain("This Spotify playlist is private or doesn't exist").text).toBe("This Spotify playlist is private or doesn't exist: private playlists and Liked Songs come in with Add music › Connect Spotify")
+    expect(explain("This Spotify playlist is private or doesn't exist").text).toBe("This Spotify playlist is private or doesn't exist: private playlists and Liked Songs come in with Add music › Spotify")
     expect(explain("This Spotify album is private or doesn't exist").text).toBe("This Spotify album was removed, or isn't available in your country")
   })
 

@@ -1,4 +1,4 @@
-//! Add › Import a list of songs: pasted text or a file (.txt / .csv from SoundCloud, Deezer, a friend…; a playlist file:
+//! Add music, a list of songs: pasted text or a file (.txt / .csv from SoundCloud, Deezer, a friend…; a playlist file:
 //! M3U / M3U8 / XSPF), each song found on YouTube (YouTube Music songs first), the ones found in a new playlist of yours.
 //! A playlist file's library files and YouTube links come as they are (`music_core::playfile`). No service's API involved.
 //! Out: a playlist of yours as such a file (`export_playlist_file`).
@@ -29,18 +29,27 @@ pub struct ListImport {
     found: usize,
     /// The first songs not found ("Artist – Title"), to show.
     missing: Vec<String>,
+    /// Songs Google's refusal left unsearched: neither found nor missing.
+    unsearched: usize,
+}
+
+/// The song in a search's answer. An error: Google refused, nothing learned of the song; any other failure finds nothing.
+fn picked(wanted: &Wanted, answer: Result<Vec<Track>, String>) -> CmdResult<Option<Track>> {
+    match answer {
+        Ok(found) => Ok(songlist::pick(wanted, &found).cloned()),
+        Err(e) if music_connectors::refused(&e) => Err(e),
+        Err(_) => Ok(None),
+    }
 }
 
 /// The song on YouTube Music, else among YouTube videos (music only).
-async fn find(state: &AppState, w: &Wanted) -> Option<Track> {
+async fn find(state: &AppState, w: &Wanted) -> CmdResult<Option<Track>> {
     let query = format!("{} {}", w.artist, w.title).trim().to_string();
-    if let Ok(songs) = yt_search(state, &query).await
-        && let Some(hit) = songlist::pick(w, &songs)
-    {
-        return Some(hit.clone());
+    if let Some(hit) = picked(w, yt_search(state, &query).await)? {
+        return Ok(Some(hit));
     }
-    let videos: Vec<Track> = video_search(state, &query).await.ok()?.into_iter().filter(|(_, m)| *m != Musicness::NotMusic).map(|(t, _)| t).collect();
-    songlist::pick(w, &videos).cloned()
+    let videos = video_search(state, &query).await;
+    picked(w, videos.map(|found| found.into_iter().filter(|(_, m)| *m != Musicness::NotMusic).map(|(t, _)| t).collect()))
 }
 
 enum Got {
@@ -50,16 +59,36 @@ enum Got {
     Missing(String),
 }
 
-async fn resolve(state: &AppState, plan: Plan) -> Got {
-    match plan {
+/// An error: Google refused.
+async fn resolve(state: &AppState, plan: Plan) -> CmdResult<Got> {
+    Ok(match plan {
         Plan::Own(id) => Got::Own(id),
         Plan::Video(t) => Got::Track(t),
-        Plan::Link(url) => youtube_link(state, &url).await.map_or(Got::Missing(url), Got::Track),
-        Plan::Search(w) => match find(state, &w).await {
+        Plan::Link(url) => match youtube_link(state, &url).await.map_err(err) {
+            Ok(t) => Got::Track(t),
+            Err(e) if music_connectors::refused(&e) => return Err(e),
+            Err(_) => Got::Missing(url),
+        },
+        Plan::Search(w) => match find(state, &w).await? {
             Some(t) => Got::Track(t),
             None if w.artist.is_empty() => Got::Missing(w.title),
             None => Got::Missing(format!("{} – {}", w.artist, w.title)),
         },
+    })
+}
+
+/// The songs of a list looked up on YouTube, 6 at a time: quick, still polite. In order. After a refusal the connectors
+/// send nothing more (`google::ask`): the songs left are answered at once, refused.
+pub(crate) async fn six_at_a_time<T: Send + 'static>(looks: impl Iterator<Item = impl Future<Output = T> + Send + 'static>) -> CmdResult<Vec<T>> {
+    let (mut looks, mut answers) = (looks, Vec::new());
+    loop {
+        let jobs: Vec<_> = looks.by_ref().take(6).map(tauri::async_runtime::spawn).collect();
+        if jobs.is_empty() {
+            return Ok(answers);
+        }
+        for job in jobs {
+            answers.push(job.await.map_err(err)?);
+        }
     }
 }
 
@@ -101,26 +130,20 @@ pub async fn import_song_list(app: tauri::AppHandle, state: State<'_, AppState>,
     // Name: typed, else the file's own (#PLAYLIST, <title>), else its file name.
     let stem = file.as_deref().and_then(Path::file_stem).map(|s| s.to_string_lossy().into_owned());
     let name = Some(name.trim().to_string()).filter(|n| !n.is_empty()).or_else(|| playfile::title(&text)).or(stem).map_or_else(|| "Imported songs".to_string(), |n| n.chars().take(100).collect());
-    let (mut found, mut missing) = (Vec::new(), Vec::new());
-    // 6 searches at a time: quick, still polite.
-    for chunk in plans.chunks(6) {
-        let jobs: Vec<_> = chunk
-            .iter()
-            .cloned()
-            .map(|p| {
-                let app = app.clone();
-                tauri::async_runtime::spawn(async move { resolve(&app.state::<AppState>(), p).await })
-            })
-            .collect();
-        for job in jobs {
-            match job.await.map_err(err)? {
-                Got::Missing(label) => missing.push(label),
-                got => found.push(got),
-            }
+    let (mut found, mut missing, mut unsearched) = (Vec::new(), Vec::new(), 0);
+    let looks = plans.iter().cloned().map(|plan| {
+        let app = app.clone();
+        async move { resolve(&app.state::<AppState>(), plan).await }
+    });
+    for got in six_at_a_time(looks).await? {
+        match got {
+            Ok(Got::Missing(label)) => missing.push(label),
+            Ok(got) => found.push(got),
+            Err(_) => unsearched += 1,
         }
     }
     let songs = plans.len();
-    let report = |playlist_id, found| ListImport { playlist_id, name: name.clone(), songs, found, missing: missing.iter().take(20).cloned().collect() };
+    let report = |playlist_id, found| ListImport { playlist_id, name: name.clone(), songs, found, missing: missing.iter().take(20).cloned().collect(), unsearched };
     if found.is_empty() {
         return Ok(report(None, 0));
     }
@@ -162,4 +185,37 @@ pub async fn export_playlist_file(state: State<'_, AppState>, playlist_id: i64, 
         .map(|t| playfile::Row { location: location(&t.track), secs: t.track.duration_ms.map(|ms| (ms + 500) / 1000), title: t.track.title, artist: t.track.artist, album: t.track.album })
         .collect();
     std::fs::write(&path, playfile::write(format, &name, &rows)).map_err(err)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn songs_are_looked_up_six_at_a_time_and_answered_in_order() {
+        let (running, most) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+        let looks = (0..14).map(|n| {
+            let (running, most) = (running.clone(), most.clone());
+            async move {
+                most.fetch_max(running.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+                running.fetch_sub(1, Ordering::SeqCst);
+                n
+            }
+        });
+        assert_eq!(tauri::async_runtime::block_on(six_at_a_time(looks)).unwrap(), (0..14).collect::<Vec<_>>());
+        assert_eq!(most.load(Ordering::SeqCst), 6);
+    }
+
+    #[test]
+    fn a_refused_search_is_not_a_song_not_found() {
+        let wanted = songlist::parse("Glass Harbour - Paper Lanterns").remove(0);
+        let song = Track { title: "Paper Lanterns".into(), artist: "Glass Harbour".into(), ..Default::default() };
+        assert_eq!(picked(&wanted, Ok(vec![song.clone()])).unwrap(), Some(song));
+        assert_eq!(picked(&wanted, Ok(Vec::new())).unwrap(), None);
+        assert_eq!(picked(&wanted, Err("YouTube search → 500 Internal Server Error".into())).unwrap(), None);
+        assert!(picked(&wanted, Err("YouTube search → 429 Too Many Requests".into())).is_err());
+    }
 }

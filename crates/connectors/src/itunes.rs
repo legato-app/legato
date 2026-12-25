@@ -261,7 +261,7 @@ pub fn apple_target(text: &str) -> Option<AppleTarget> {
     }
 }
 
-const PAGE_CHANGED: &str = "Apple changed its page: paste the songs as text instead (Add music › Import a list of songs)";
+const PAGE_CHANGED: &str = "Apple changed its page: paste the songs as text instead (in Add music)";
 
 /// The list behind a pasted Apple Music link: `lookup` (the iTunes lookup) for an album, `page` (music.apple.com) for a
 /// playlist. Both URLs are ours; the pasted text only gives the store and the id.

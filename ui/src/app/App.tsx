@@ -6,7 +6,6 @@ import { AccountLibrary, AddonsView, AddView, AlbumsView, AlbumView, ArtistsView
 // Up next running out: similar songs (registers itself with the player).
 import '../features/player/autoplay'
 import { appMenu, navMenu } from '../features/menusLater'
-import { startUpdates } from '../features/update/updates'
 import { startDeferred } from './deferred'
 import { PageBoundary } from './PageBoundary'
 import { LoadingMark } from '../shared/ui/LoadingMark'
@@ -46,7 +45,6 @@ import { region } from '../shared/format'
 import { ContextMenuHost, onMenu, openMenu, type MenuEntry } from '../shared/ui/ContextMenu'
 import { CastHost, CreditsHost, DuplicatesHost, EditInfoHost, PlaylistDetailsHost } from '../features/library/dialogs'
 import { shouldWelcome } from '../features/welcome/firstRun'
-import { openLink } from '../features/share/openLink'
 import { Logo } from '../shared/ui/Logo'
 import { searchShift } from './searchShift'
 import { useSettings } from './settings'
@@ -60,6 +58,7 @@ import { restoreScreen, startClosingPlayerOnNavigate, startScreenSaving } from '
 import { comeback } from './comeback'
 import { startShortcuts } from './shortcuts'
 import { useStore, type View } from './store'
+import { notifyError } from './notifyError'
 import { pushNotice } from './pushNotice'
 import { Toasts } from './Toasts'
 import { PhoneTabs } from './PhoneTabs'
@@ -222,7 +221,9 @@ function TopBar({ brand, bare, order, choice }: { brand: boolean; bare: boolean;
 function Alerts() {
   const { lastSync, error, dismissError } = useStore(useShallow((s) => ({ lastSync: s.lastSync, error: s.error, dismissError: s.dismissError })))
   // The 15-minute sync refused by Google says nothing: it waits and tries later on its own.
-  const errors = lastSync && !(lastSync.auto && lastSync.report.refused) ? lastSync.report.errors : []
+  const errors = lastSync && !(lastSync.auto && lastSync.report.refused) ? [...lastSync.report.errors] : []
+  const givenUp = lastSync?.report.likesGivenUp
+  if (givenUp) errors.push(trn(givenUp, 'YouTube Music won’t take {n} like: the song stays in your Liked Music here', 'YouTube Music won’t take {n} likes: the songs stay in your Liked Music here'))
   if (!error && !errors.length) return null
   // Raw network failures in plain words, Rust's message one click away.
   const said = error ? explain(error) : undefined
@@ -333,7 +334,6 @@ export function App() {
   useEffect(() => installLocalNetworkNotice(), [])
   useEffect(() => watchMinimize(), [])
   useEffect(() => startShortcuts(), [])
-  useEffect(() => startUpdates(), [])
   // Watched local folders changed: the library shows it.
   useEffect(() => {
     const off = api.onLocalChanged(() => void useStore.getState().refreshChanged())
@@ -362,7 +362,8 @@ export function App() {
     const onPaste = (e: ClipboardEvent) => {
       // Target may be document itself (nothing focused): not an Element.
       if (e.target instanceof Element && e.target.closest('input, textarea, [contenteditable]')) return
-      openLink(e.clipboardData?.getData('text').trim() ?? '')
+      const text = e.clipboardData?.getData('text').trim()
+      if (text) void import('../features/share/openLink').then((m) => m.openLink(text)).catch(notifyError)
     }
     document.addEventListener('paste', onPaste)
     return () => document.removeEventListener('paste', onPaste)
