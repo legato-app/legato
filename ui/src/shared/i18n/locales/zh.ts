@@ -1794,6 +1794,7 @@ const zh: Record<string, string> = {
   'Which notifications': '显示哪些通知',
   'Important: errors, and the ones with a button (Undo, Open…)': '重要：错误，以及带按钮的通知（撤销、打开等）',
   'Important only': '仅重要通知',
+  'All of them': '全部',
   'How long notifications stay': '通知显示时长',
   'Errors stay twice as long': '错误提示的显示时间加倍',
   'Short': '短',

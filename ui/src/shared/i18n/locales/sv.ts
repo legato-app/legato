@@ -1794,6 +1794,7 @@ const sv: Record<string, string> = {
   'Which notifications': 'Vilka aviseringar',
   'Important: errors, and the ones with a button (Undo, Open…)': 'Viktiga: fel, och de med en knapp (Ångra, Öppna…)',
   'Important only': 'Bara viktiga',
+  'All of them': 'Alla',
   'How long notifications stay': 'Hur länge aviseringar visas',
   'Errors stay twice as long': 'Fel visas dubbelt så länge',
   'Short': 'Kort',

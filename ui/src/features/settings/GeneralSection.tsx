@@ -270,7 +270,7 @@ export function GeneralSection() {
             <Segmented label={tr('Notification position')} value={s.toastPlace} onChange={(toastPlace) => update({ toastPlace })} options={[{ value: 'bottom', label: tr('Bottom') }, { value: 'bottomRight', label: tr('Bottom right') }, { value: 'top', label: tr('Top') }, { value: 'topRight', label: tr('Top right') }]} />
           </Row>
           <Row setting="toastShow" label={msg('Which notifications')} sub={tr('Important: errors, and the ones with a button (Undo, Open…)')}>
-            <Segmented label={tr('Which notifications')} value={s.toastShow} onChange={(toastShow) => update({ toastShow })} options={[{ value: 'all', label: tr('All') }, { value: 'important', label: tr('Important only') }]} />
+            <Segmented label={tr('Which notifications')} value={s.toastShow} onChange={(toastShow) => update({ toastShow })} options={[{ value: 'all', label: tr('All of them') }, { value: 'important', label: tr('Important only') }]} />
           </Row>
           <Row setting="toastTime" label={msg('How long notifications stay')} sub={tr('Errors stay twice as long')}>
             <Segmented label={tr(labelOf('How long notifications stay'))} value={s.toastTime} onChange={(toastTime) => update({ toastTime })} options={[{ value: 'short', label: tr('Short') }, { value: 'normal', label: tr('Normal') }, { value: 'long', label: tr('Long') }]} />

@@ -1794,6 +1794,7 @@ const nl: Record<string, string> = {
   'Which notifications': 'Welke meldingen',
   'Important: errors, and the ones with a button (Undo, Open…)': 'Belangrijk: fouten, en meldingen met een knop (Ongedaan maken, Openen…)',
   'Important only': 'Alleen belangrijke',
+  'All of them': 'Allemaal',
   'How long notifications stay': 'Hoe lang meldingen blijven',
   'Errors stay twice as long': 'Fouten blijven twee keer zo lang',
   'Short': 'Kort',

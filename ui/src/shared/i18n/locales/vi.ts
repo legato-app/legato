@@ -1794,6 +1794,7 @@ const vi: Record<string, string> = {
   'Which notifications': 'Thông báo nào',
   'Important: errors, and the ones with a button (Undo, Open…)': 'Quan trọng: lỗi, và các thông báo có nút (Hoàn tác, Mở…)',
   'Important only': 'Chỉ quan trọng',
+  'All of them': 'Tất cả',
   'How long notifications stay': 'Thông báo hiện trong bao lâu',
   'Errors stay twice as long': 'Lỗi hiện lâu gấp đôi',
   'Short': 'Ngắn',

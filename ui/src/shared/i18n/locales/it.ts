@@ -1794,6 +1794,7 @@ const it: Record<string, string> = {
   'Which notifications': 'Quali notifiche',
   'Important: errors, and the ones with a button (Undo, Open…)': 'Importanti: errori e quelle con un pulsante (Annulla, Apri…)',
   'Important only': 'Solo importanti',
+  'All of them': 'Tutte',
   'How long notifications stay': 'Quanto restano le notifiche',
   'Errors stay twice as long': 'Gli errori restano il doppio',
   'Short': 'Breve',

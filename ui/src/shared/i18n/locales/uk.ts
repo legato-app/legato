@@ -1833,6 +1833,7 @@ const uk: Record<string, string> = {
   'Which notifications': 'Які сповіщення',
   'Important: errors, and the ones with a button (Undo, Open…)': 'Важливі: помилки й повідомлення з кнопкою («Скасувати», «Відкрити»…)',
   'Important only': 'Лише важливі',
+  'All of them': 'Усі',
   'How long notifications stay': 'Скільки тримаються сповіщення',
   'Errors stay twice as long': 'Помилки тримаються вдвічі довше',
   'Short': 'Коротко',

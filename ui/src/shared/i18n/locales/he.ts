@@ -1743,6 +1743,7 @@ const he: Record<string, string> = {
   'Which notifications': 'אילו התראות',
   'Important: errors, and the ones with a button (Undo, Open…)': 'חשובות: שגיאות, ואלה עם כפתור (ביטול, פתיחה…)',
   'Important only': 'חשובות בלבד',
+  'All of them': 'כולן',
   'How long notifications stay': 'כמה זמן ההתראות נשארות',
   'Errors stay twice as long': 'שגיאות נשארות פי שניים',
   'Short': 'קצר',

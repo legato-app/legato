@@ -1794,6 +1794,7 @@ const hi: Record<string, string> = {
   'Which notifications': 'कौन-सी सूचनाएँ',
   'Important: errors, and the ones with a button (Undo, Open…)': 'ज़रूरी: त्रुटियाँ, और बटन वाली सूचनाएँ (पहले जैसा करें, खोलें…)',
   'Important only': 'सिर्फ़ ज़रूरी',
+  'All of them': 'सभी',
   'How long notifications stay': 'सूचनाएँ कितनी देर दिखें',
   'Errors stay twice as long': 'त्रुटियाँ दोगुनी देर रहती हैं',
   'Short': 'कम',

@@ -1794,6 +1794,7 @@ const ko: Record<string, string> = {
   'Which notifications': '표시할 알림',
   'Important: errors, and the ones with a button (Undo, Open…)': '중요: 오류, 그리고 버튼이 있는 알림(실행 취소, 열기 등)',
   'Important only': '중요한 것만',
+  'All of them': '모두',
   'How long notifications stay': '알림 표시 시간',
   'Errors stay twice as long': '오류는 두 배로 오래 표시됩니다',
   'Short': '짧게',

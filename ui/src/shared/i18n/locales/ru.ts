@@ -1833,6 +1833,7 @@ const ru: Record<string, string> = {
   'Which notifications': 'Какие уведомления',
   'Important: errors, and the ones with a button (Undo, Open…)': 'Важные: ошибки и сообщения с кнопкой («Отменить», «Открыть»…)',
   'Important only': 'Только важные',
+  'All of them': 'Все',
   'How long notifications stay': 'Сколько держатся уведомления',
   'Errors stay twice as long': 'Ошибки держатся вдвое дольше',
   'Short': 'Коротко',

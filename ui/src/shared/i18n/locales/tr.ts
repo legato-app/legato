@@ -1794,6 +1794,7 @@ const tr: Record<string, string> = {
   'Which notifications': 'Hangi bildirimler',
   'Important: errors, and the ones with a button (Undo, Open…)': 'Önemli: hatalar ve düğmesi olanlar (Geri al, Aç…)',
   'Important only': 'Yalnızca önemliler',
+  'All of them': 'Tümü',
   'How long notifications stay': 'Bildirimler ne kadar kalsın',
   'Errors stay twice as long': 'Hatalar iki kat uzun kalır',
   'Short': 'Kısa',

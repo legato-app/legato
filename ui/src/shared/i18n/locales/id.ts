@@ -1794,6 +1794,7 @@ const id: Record<string, string> = {
   'Which notifications': 'Notifikasi yang ditampilkan',
   'Important: errors, and the ones with a button (Undo, Open…)': 'Penting: galat, dan yang punya tombol (Urungkan, Buka…)',
   'Important only': 'Hanya yang penting',
+  'All of them': 'Semua',
   'How long notifications stay': 'Lama notifikasi tampil',
   'Errors stay twice as long': 'Galat tampil dua kali lebih lama',
   'Short': 'Singkat',

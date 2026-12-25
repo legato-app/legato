@@ -1847,6 +1847,7 @@ const ar: Record<string, string> = {
   'Which notifications': 'أي الإشعارات',
   'Important: errors, and the ones with a button (Undo, Open…)': 'المهمة: الأخطاء، وتلك التي بها زر (تراجع، فتح…)',
   'Important only': 'المهمة فقط',
+  'All of them': 'كلها',
   'How long notifications stay': 'مدة بقاء الإشعارات',
   'Errors stay twice as long': 'تبقى الأخطاء ضعف المدة',
   'Short': 'قصيرة',

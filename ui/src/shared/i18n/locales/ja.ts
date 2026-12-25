@@ -1794,6 +1794,7 @@ const ja: Record<string, string> = {
   'Which notifications': '表示する通知',
   'Important: errors, and the ones with a button (Undo, Open…)': '重要: エラーと、ボタン付きの通知（元に戻す、開くなど）',
   'Important only': '重要なもののみ',
+  'All of them': 'すべて',
   'How long notifications stay': '通知の表示時間',
   'Errors stay twice as long': 'エラーはその2倍表示されます',
   'Short': '短め',

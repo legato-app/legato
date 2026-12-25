@@ -1832,6 +1832,7 @@ const pl: Record<string, string> = {
   'Which notifications': 'Które powiadomienia',
   'Important: errors, and the ones with a button (Undo, Open…)': 'Ważne: błędy i te z przyciskiem (Cofnij, Otwórz…)',
   'Important only': 'Tylko ważne',
+  'All of them': 'Wszystkie',
   'How long notifications stay': 'Jak długo widać powiadomienia',
   'Errors stay twice as long': 'Błędy zostają dwa razy dłużej',
   'Short': 'Krótko',
