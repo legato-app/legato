@@ -79,6 +79,7 @@ import type {
   ProfilesView,
   PushFailed,
   RadioStation,
+  Refused,
   RemoteLink,
   RemoteSong,
   RoomEvent,
