@@ -10,7 +10,7 @@ pub async fn ytm_explore(state: State<'_, AppState>) -> CmdResult<Explore> {
         return Ok((*hit).clone());
     }
     let explore = ask_quietly(state.ytm_or_public().explore()).await?;
-    Ok((*state.cache.ytm_explore.put("", explore)).clone())
+    Ok((*state.cache.ytm_explore.put_unless(explore.shelves.is_empty(), "", explore)).clone())
 }
 
 #[tauri::command]
@@ -19,7 +19,7 @@ pub async fn ytm_moods(state: State<'_, AppState>) -> CmdResult<Vec<MoodGroup>> 
         return Ok((*hit).clone());
     }
     let moods = ask_quietly(state.ytm_or_public().mood_groups()).await?;
-    Ok((*state.cache.ytm_moods.put("", moods)).clone())
+    Ok((*state.cache.ytm_moods.put_unless(moods.is_empty(), "", moods)).clone())
 }
 
 /// `country`: two capital letters, "ZZ" = the whole world.
@@ -33,7 +33,7 @@ pub async fn ytm_charts(state: State<'_, AppState>, country: String) -> CmdResul
         return Ok((*hit).clone());
     }
     let charts = ask_quietly(state.ytm_or_public().charts(&country)).await?;
-    Ok((*state.cache.ytm_charts.put(&country, charts)).clone())
+    Ok((*state.cache.ytm_charts.put_unless(charts.shelves.is_empty(), &country, charts)).clone())
 }
 
 /// `next`: the last page's token.
@@ -48,5 +48,5 @@ pub async fn ytm_more(state: State<'_, AppState>, more: More, next: Option<Strin
         return Ok((*hit).clone());
     }
     let page = ask_quietly(state.ytm_or_public().more_page(&more, next.as_deref())).await?;
-    Ok((*state.cache.ytm_more.put(&key, page)).clone())
+    Ok((*state.cache.ytm_more.put_unless(page.shelves.is_empty(), &key, page)).clone())
 }
