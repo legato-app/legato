@@ -205,3 +205,18 @@ fn a_picture_unpacking_into_a_huge_image_is_refused() {
     std::fs::write(&path, png).unwrap();
     assert!(share::read_qr(&path).is_err());
 }
+
+/// The app edits the tags of files it did not make: a damaged one is refused or edited, and what is written can be edited
+/// again.
+#[test]
+fn editing_a_damaged_song_never_panics() {
+    use crate::filetags::tests::{edited, samples};
+    for (kind, sample) in samples() {
+        assert!(edited(kind, &sample).is_some(), "{kind:?}");
+        hammer(&[&sample], 1_500, |bytes| {
+            if let Some(once) = edited(kind, bytes) {
+                assert_eq!(edited(kind, &once).as_deref(), Some(&once[..]), "{kind:?}");
+            }
+        });
+    }
+}
