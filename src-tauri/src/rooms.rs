@@ -127,9 +127,10 @@ pub enum Find {
     Library { id: i64 },
     /// Not theirs: this track (its YouTube version, or Spotify's).
     Track { track: Track },
-    /// Can't find this song here (no version, or YouTube refused: the room goes on).
+    /// Can't find this song here: searched, no version.
     Missing,
-    /// Ahead of time only: no search now, ask again when it plays.
+    /// Not known: no search now, or it got no answer (YouTube refused, the network). The room goes on, asked again when the song
+    /// comes back.
     Later,
 }
 
@@ -467,7 +468,7 @@ pub async fn room_leave(app: AppHandle, rooms: State<'_, Rooms>) -> CmdResult<()
 }
 
 /// A room's song on this side: the listener's library (ISRC, the same YouTube id, then title + artist + duration), the
-/// YouTube video itself, else ONE YouTube search, paced (`searchpace`: never quicker; a refusal means "not found here").
+/// YouTube video itself, else ONE YouTube search, paced (`searchpace`: never quicker; a refusal or a failure means "not known").
 /// `now`: it plays now (a search waits out the pace's gap); else ahead of time (no search unless the pace is ready).
 #[tauri::command]
 pub async fn room_resolve(state: State<'_, AppState>, rooms: State<'_, Rooms>, song: RoomSong, now: bool) -> CmdResult<Find> {
@@ -486,7 +487,7 @@ pub async fn room_resolve(state: State<'_, AppState>, rooms: State<'_, Rooms>, s
     }
     let mut pace = rooms.pace.lock().await;
     if !pace.wait_left(Instant::now()).is_zero() {
-        return Ok(if now { Find::Missing } else { Find::Later });
+        return Ok(Find::Later);
     }
     if !pace.ready(Instant::now()) {
         if !now {
@@ -495,18 +496,20 @@ pub async fn room_resolve(state: State<'_, AppState>, rooms: State<'_, Rooms>, s
         let until = Instant::now() + GAP_WAIT;
         while !pace.ready(Instant::now()) {
             if Instant::now() >= until {
-                return Ok(Find::Missing);
+                return Ok(Find::Later);
             }
             tokio::time::sleep(Duration::from_millis(250)).await;
         }
     }
     pace.started(Instant::now());
-    let Some(answer) = crate::youtube_version(&state, &track).await else {
-        pace.refused(Instant::now());
-        crate::diag::warn("rooms", "YouTube refused a search", "");
-        return Ok(Find::Missing);
+    let answer = crate::youtube_version(&state, &track).await;
+    crate::links::note_answer(&mut pace, &answer);
+    let found = match answer {
+        Ok(answer) => answer.song,
+        Err(e) => {
+            crate::diag::warn("rooms", "a room song could not be looked up on YouTube", &e);
+            return Ok(Find::Later);
+        }
     };
-    pace.answered(Instant::now());
-    let found = answer.song;
     Ok(if found.ids.contains_key(&Source::Youtube) || found.ids.contains_key(&Source::Spotify) { Find::Track { track: found } } else { Find::Missing })
 }

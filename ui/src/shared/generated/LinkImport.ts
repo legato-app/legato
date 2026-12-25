@@ -22,6 +22,10 @@ total: number,
  */
 missing: Array<string>, 
 /**
- * Of those not found, the ones Google's refusals left unsearched.
+ * Of those not found, the ones left unsearched.
  */
-unsearched: number, };
+unsearched: number, 
+/**
+ * `Found`'s.
+ */
+whyUnsearched?: string, };

@@ -879,7 +879,9 @@ known. The remote control of the user's Spotify app (Spotify Connect) was remove
   evening). So `music_core::searchpace::Pace` runs one search at a time, 3 s apart (20 a minute at most); a refusal waits
   5 min (10 min the next time), the song goes back in line, the gap doubles for the rest of the run (up to 15 s), and 15
   min of nothing but refusals ends the search, two searches into a block at most: an import later finishes it. Never
-  around a refusal: no other endpoint, no CAPTCHA, no faster retry. A song truly not found (a real
+  around a refusal: no other endpoint, no CAPTCHA, no faster retry. A search that fails (no network, a time-out, YouTube in
+  trouble) writes nothing down: the song stays unsearched, the import says why, and a minute without an answer ends the
+  search. A song truly not found (a real
   answer, no match) goes in `not_found` (schema v14, a cache, not synced): an import leaves it alone for 30 days, and Songs
   not found (`features/library/NotFoundView.tsx`, in the sidebar when there are some, and on the import's last screen) lists
   them, to find by hand or search again with the import's screen and pace. Liked Songs joins Liked Music,

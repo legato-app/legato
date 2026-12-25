@@ -71,7 +71,7 @@ pub async fn library_file_import(app: AppHandle, state: State<'_, AppState>, pat
     let _running = links::begin()?;
     let own = songlist::own_files(&state)?;
     let lists = picked.len();
-    let mut report = SpotifyLibraryImport { playlist_id: None, lists: 0, songs: 0, playable: 0, failed: Vec::new(), unsearched: 0 };
+    let mut report = SpotifyLibraryImport { playlist_id: None, lists: 0, songs: 0, playable: 0, failed: Vec::new(), unsearched: 0, why_unsearched: None };
     for (n, list) in picked.iter().enumerate() {
         if links::stopped() {
             break;
@@ -97,10 +97,11 @@ pub async fn library_file_import(app: AppHandle, state: State<'_, AppState>, pat
         }
         let (before, mine) = (report.playable, slots.len() - asked.len());
         tell(mine, before + mine, 0, None);
-        let Some(links::Found { tracks, unsearched }) = links::find_on_youtube(&app, &asked, |step| tell(mine + step.done, before + mine + step.found, step.wait_secs, step.song)).await? else { break };
+        let Some(links::Found { tracks, unsearched, why_unsearched }) = links::find_on_youtube(&app, &asked, |step| tell(mine + step.done, before + mine + step.found, step.wait_secs, step.song)).await? else { break };
         let id = save(&state, &list.name, &slots, &tracks)?;
         report.unsearched += unsearched;
-        // Saved only now, so remembered only now. YouTube's refusals left some unsearched: can't tell which.
+        report.why_unsearched = report.why_unsearched.or(why_unsearched);
+        // Saved only now, so remembered only now. Some left unsearched: can't tell which.
         if unsearched == 0 {
             for song in tracks.iter().filter(|t| !links::has_version(t) && !state.lib().not_found_lately(t).unwrap_or(true)) {
                 links::note_search(&state, song);

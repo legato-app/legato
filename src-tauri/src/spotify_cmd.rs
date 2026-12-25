@@ -19,8 +19,12 @@ pub struct SpotifyImport {
     tracks: usize,
     /// Tracks with a YouTube version (they play in full).
     playable: usize,
-    /// Tracks Google's refusal left unsearched.
+    /// Tracks left unsearched.
     unsearched: usize,
+    /// `links::Found`'s.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    why_unsearched: Option<String>,
     /// Only the embed's first 100 came in (a longer playlist).
     truncated: bool,
 }
@@ -40,16 +44,19 @@ pub async fn import_spotify_link(app: tauri::AppHandle, state: State<'_, AppStat
     // out, imports used to come in with nothing playable (2026-10-30).
     let looks = list.tracks.into_iter().map(|t| {
         let app = app.clone();
-        async move { youtube_version(&app.state::<AppState>(), &t).await.map(|answer| answer.song).ok_or(t) }
+        async move { youtube_version(&app.state::<AppState>(), &t).await.map(|answer| answer.song).map_err(|e| (t, e)) }
     });
-    let mut unsearched = 0;
+    let (mut unsearched, mut why_unsearched) = (0, None);
     let tracks: Vec<Track> = songlist::six_at_a_time(looks)
         .await?
         .into_iter()
         .map(|answer| {
-            answer.unwrap_or_else(|refused| {
+            answer.unwrap_or_else(|(song, e)| {
                 unsearched += 1;
-                refused
+                if e != versions::REFUSED {
+                    why_unsearched.get_or_insert(e);
+                }
+                song
             })
         })
         .collect();
@@ -57,7 +64,7 @@ pub async fn import_spotify_link(app: tauri::AppHandle, state: State<'_, AppStat
     // The id Connect Spotify and an older version's keyed sync use, so they update one playlist. Albums get their own prefix.
     let source_id = if list.kind == "album" { format!("album:{}", list.id) } else { list.id.clone() };
     let playlist_id = state.lib().save_playlist_read(Source::Spotify, &source_id, &list.name, &tracks, !truncated).map_err(err)?;
-    Ok(SpotifyImport { playlist_id, name: list.name, tracks: tracks.len(), playable, unsearched, truncated })
+    Ok(SpotifyImport { playlist_id, name: list.name, tracks: tracks.len(), playable, unsearched, why_unsearched, truncated })
 }
 
 /// Spotify's page in an app window (no keys), for Connect Spotify to read.

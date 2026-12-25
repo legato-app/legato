@@ -61,3 +61,26 @@ it('the host’s pause meanwhile holds too, and their Play starts it', async () 
   expect(player().playing).toBe(true)
   expect(room.getState().own).toBe(false)
 })
+
+it('a room song nothing answered for is asked again when it comes back, one searched in vain is not', async () => {
+  const asked = () => api.roomResolve.mock.calls.filter(([s]) => (s as RoomSong).title === 'Song 2').length
+  const comesBack = async () => {
+    says({ kind: 'now', now: { ...now(1, true), seq: 3 } })
+    await wait(3_000)
+    says({ kind: 'now', now: { ...now(2, true), seq: 4 } })
+    await wait(100)
+  }
+  answer({ kind: 'later' })
+  await wait(100)
+  expect(room.getState().missing).toBe('Song 2')
+  expect(asked()).toBe(1)
+  api.roomResolve.mockRejectedValueOnce(new Error('no answer'))
+  await comesBack()
+  expect(asked()).toBe(2)
+  await comesBack()
+  expect(asked()).toBe(3)
+  answer({ kind: 'missing' })
+  await wait(100)
+  await comesBack()
+  expect(asked()).toBe(3)
+})

@@ -205,7 +205,7 @@ pub async fn spotify_export_import(app: AppHandle, state: State<'_, AppState>, p
     let lists = picked.len();
     let to_search = missing.len();
     let all_total: usize = picked.iter().map(|(l, _)| l.tracks.len()).sum();
-    let mut report = SpotifyLibraryImport { playlist_id: None, lists: 0, songs: 0, playable: 0, failed: Vec::new(), unsearched: 0 };
+    let mut report = SpotifyLibraryImport { playlist_id: None, lists: 0, songs: 0, playable: 0, failed: Vec::new(), unsearched: 0, why_unsearched: None };
     let tell = |progress: SpotifyProgress| {
         let _ = app.emit_to("main", "spotify-import", progress);
     };
@@ -234,6 +234,6 @@ pub async fn spotify_export_import(app: AppHandle, state: State<'_, AppState>, p
     let Some(found) = links::find_on_youtube(&app, &missing, step).await? else { return Err("canceled".into()) };
     let versions: BTreeSet<_> = found.tracks.iter().filter(|t| has_version(t)).map(key).collect();
     report.playable = picked.iter().flat_map(|(l, _)| &l.tracks).filter(|t| has_version(t) || versions.contains(&key(t))).count();
-    report.unsearched = found.unsearched;
+    (report.unsearched, report.why_unsearched) = (found.unsearched, found.why_unsearched);
     Ok(report)
 }

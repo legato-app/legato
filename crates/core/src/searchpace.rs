@@ -26,12 +26,6 @@ pub fn refused(error: &str) -> bool {
     error.contains("429 Too Many Requests") || (error.contains("403 Forbidden") && error.contains("Sorry"))
 }
 
-/// No answer at all: the network is down, or cut before one came (reqwest's words). Like a refusal, says nothing about the
-/// song asked for.
-pub fn unreached(error: &str) -> bool {
-    error.contains("error sending request")
-}
-
 /// Between two requests of a long run on YouTube Music's web API (likes, an account's pages and playlists): a person's
 /// pace, the API being unofficial.
 pub const PERSON_PACE: Duration = Duration::from_millis(400);

@@ -164,10 +164,10 @@ pub fn landing(songs: usize) -> std::time::Duration {
     std::time::Duration::from_millis((2500 / songs.max(1) as u64).clamp(10, 120))
 }
 
-/// Videos known by their id alone, 8 at a time: those oEmbed names, by place, and how many Google's refusal left without an
-/// answer (after it nothing more is sent: `google::ask`). None: stopped.
-async fn named_by_oembed(videos: &[(usize, String)], oembed: &str, artists: &Arc<HashSet<String>>) -> Option<(Vec<(usize, Track)>, usize)> {
-    let (mut named, mut unsearched) = (Vec::new(), 0);
+/// Videos known by their id alone, 8 at a time: those oEmbed names, by place, and what each one left without an answer
+/// got instead (after Google's refusal nothing more is sent: `google::ask`). None: stopped.
+async fn named_by_oembed(videos: &[(usize, String)], oembed: &str, artists: &Arc<HashSet<String>>) -> Option<(Vec<(usize, Track)>, Vec<String>)> {
+    let (mut named, mut unsearched) = (Vec::new(), Vec::new());
     for chunk in videos.chunks(8) {
         if links::stopped() {
             return None;
@@ -182,9 +182,10 @@ async fn named_by_oembed(videos: &[(usize, String)], oembed: &str, artists: &Arc
         for job in jobs {
             match job.await {
                 Ok((place, Ok(song))) => named.push((place, song)),
-                Ok((_, Err(e))) if music_connectors::refused(&e.to_string()) => unsearched += 1,
                 // Private, gone: not found.
-                _ => {}
+                Ok((_, Err(e))) if music_connectors::youtube::no_such_video(&e.to_string()) => {}
+                Ok((_, Err(e))) => unsearched.push(err(e)),
+                Err(e) => unsearched.push(err(e)),
             }
         }
     }
@@ -221,7 +222,9 @@ pub async fn share_import(app: tauri::AppHandle, state: State<'_, AppState>, cod
     let apple_found = if apple.is_empty() { Vec::new() } else { itunes::lookup(hosts::get().itunes_lookup, &apple, &country).await.unwrap_or_default() };
     // Bare video ids: keyless oEmbed per video.
     let bare: Vec<(usize, String)> = shared.items.iter().zip(&songs).enumerate().filter_map(|(i, (item, s))| if let (Item::Youtube { id, .. }, None) = (item, s) { Some((i, id.clone())) } else { None }).collect();
-    let (named, mut unsearched) = named_by_oembed(&bare, hosts::get().youtube_oembed, &artists).await.ok_or("canceled")?;
+    let (named, unnamed) = named_by_oembed(&bare, hosts::get().youtube_oembed, &artists).await.ok_or("canceled")?;
+    let mut unsearched = unnamed.len();
+    let mut why_unsearched = unnamed.into_iter().find(|e| !music_connectors::refused(e));
     for (i, song) in named {
         songs[i] = Some(song);
     }
@@ -261,6 +264,7 @@ pub async fn share_import(app: tauri::AppHandle, state: State<'_, AppState>, cod
             songs[i] = links::has_version(&t).then_some(t);
         }
         unsearched += found.unsearched;
+        why_unsearched = why_unsearched.or(found.why_unsearched);
     }
 
     let found: Vec<Track> = songs.into_iter().flatten().collect();
@@ -270,7 +274,7 @@ pub async fn share_import(app: tauri::AppHandle, state: State<'_, AppState>, cod
         let lib = state.lib();
         Some(lib.playlist_with(&name, found.iter().map(|t| lib.add_by_hand(t))).map_err(err)?)
     };
-    Ok(SpotifyLibraryImport { playlist_id, lists: 0, songs: total, playable: found.len(), failed: Vec::new(), unsearched })
+    Ok(SpotifyLibraryImport { playlist_id, lists: 0, songs: total, playable: found.len(), failed: Vec::new(), unsearched, why_unsearched })
 }
 
 /// A shared code with ONE song, ready to play: the library's own row when it has it, else the song as the sender has it, an Apple
@@ -334,7 +338,11 @@ mod tests {
             let videos: Vec<_> = ["aaaaaaaaaaa", "bbbbbbbbbbb"].into_iter().chain(["ccccccccccc"; 9]).map(String::from).enumerate().collect();
             let (named, unsearched) = named_by_oembed(&videos, &server.url(), &Arc::default()).await.unwrap();
             assert_eq!(named.iter().map(|(place, song)| (*place, song.title.as_str())).collect::<Vec<_>>(), [(0, "Paper Lanterns")]);
-            assert_eq!(unsearched, 9);
+            assert_eq!(unsearched.len(), 9);
+            assert!(unsearched.iter().all(|e| music_connectors::refused(e)));
+            // Nothing listens there: no network, not a video gone.
+            let (named, unsearched) = named_by_oembed(&videos[..1], "http://127.0.0.1:1", &Arc::default()).await.unwrap();
+            assert!(named.is_empty() && unsearched.len() == 1 && !music_connectors::refused(&unsearched[0]));
         });
     }
 }

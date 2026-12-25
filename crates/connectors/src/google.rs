@@ -105,24 +105,12 @@ async fn send(refusals: &Refusals, what: &str, request: reqwest::RequestBuilder,
 #[cfg(test)]
 mod tests {
     use super::*;
-    use music_core::searchpace::unreached;
 
     #[test]
     fn the_app_shares_one_block_and_a_mock_keeps_its_own() {
         assert!(Arc::ptr_eq(&refusals(crate::ytmusic::API), &refusals(crate::ytweb::API)));
         assert!(Arc::ptr_eq(&refusals(crate::youtube::OEMBED), &refusals(crate::ytweb::SUGGEST)));
         assert!(!Arc::ptr_eq(&refusals("http://127.0.0.1:1"), &refusals("http://127.0.0.1:1")));
-    }
-
-    #[tokio::test]
-    async fn a_network_that_is_down_is_told_from_an_answer() {
-        // Nothing listens there: this PC's own port, no network.
-        let down = ask(&Refusals::default(), "search", crate::http().get("http://127.0.0.1:1")).await.unwrap_err();
-        assert!(unreached(&format!("{down:#}")), "{down:#}");
-        let mut server = mockito::Server::new_async().await;
-        server.mock("GET", "/").with_status(404).create_async().await;
-        let answered = ask(&Refusals::default(), "search", crate::http().get(server.url())).await.unwrap_err();
-        assert!(!unreached(&format!("{answered:#}")), "{answered:#}");
     }
 
     #[tokio::test]

@@ -14,6 +14,10 @@ playable: number,
  */
 failed: Array<string>, 
 /**
- * Songs YouTube's refusals left unsearched: a later import finishes them.
+ * Songs left unsearched: a later import finishes them.
  */
-unsearched: number, };
+unsearched: number, 
+/**
+ * `links::Found`'s.
+ */
+whyUnsearched?: string, };

@@ -115,6 +115,7 @@ describe('the import screen', () => {
     const end = { playlistId: 1, lists: 2, songs: 10, playable: 6, failed: [], unsearched: 0 }
     expect(summary(end)).not.toContain('YouTube')
     expect(summary({ ...end, unsearched: 3 })).toContain('3 songs left')
+    expect(summary({ ...end, unsearched: 3, whyUnsearched: 'error sending request: dns error' })).toMatch(/No internet connection: check your network, then try again\.$/)
   })
 
   it('fans the older cards out, the newest flat on top', () => {
