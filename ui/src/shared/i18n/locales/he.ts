@@ -449,6 +449,7 @@ const he: Record<string, string> = {
   '{n} plays': '{n} השמעות',
   'Played {n} time': 'הושמע {n} פעם',
   'Played {n} times': 'הושמע {n} פעמים',
+  'Played {n} times_two': 'הושמע פעמיים',
   'Your mornings': 'הבקרים שלכם',
   'What you usually play in the morning': 'מה שאתם בדרך כלל מנגנים בבוקר',
   'Your afternoons': 'אחר הצהריים שלכם',

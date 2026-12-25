@@ -87,11 +87,16 @@ export function tr(text: string, params?: Record<string, string | number>): stri
   return fill(TABLES[lang()]?.[text] ?? text, params)
 }
 
-/** Count-dependent text, the language's plural rules: trn(n, '{n} song', '{n} songs'). `{n}` is the formatted count. */
+/**
+ * Count-dependent text, the language's plural rules: trn(n, '{n} song', '{n} songs'). `{n}` is the formatted count.
+ * A language with more forms (Russian 2 песни, 5 песен) adds them to its table, named by `Intl.PluralRules`:
+ * `'{n} songs_few'`. A form it doesn't have reads as `other`.
+ */
 export function trn(n: number, one: string, other: string, params?: Record<string, string | number>): string {
   const l = lang()
-  const form = new Intl.PluralRules(l).select(n) === 'one' ? one : other
-  return tr(form, { n: n.toLocaleString(l), ...params })
+  const form = new Intl.PluralRules(l).select(n)
+  const own = `${other}_${form}`
+  return tr(form === 'one' ? one : TABLES[l]?.[own] ? own : other, { n: n.toLocaleString(l), ...params })
 }
 
 /** Marks text in tables and constants, translated where it's shown (`tr(x)`). */
