@@ -91,7 +91,7 @@ export function PageHeader({ kicker, title, onRename, sub, notice, actions, side
       <div className="flex min-w-0 flex-col gap-1">
         {kickerLine}
         {/* A page without a band (Albums, Stats…): 40 px, lighter than a band's Display L; the list starts higher. */}
-        <h1 className="truncate pb-1 text-[2.5rem] leading-[1.1] font-black tracking-[-0.015em] phone:line-clamp-2 phone:text-[1.75rem] phone:whitespace-normal">{title}</h1>
+        <h1 className="line-clamp-2 pb-1 text-[2.5rem] leading-[1.1] font-black tracking-[-0.015em] phone:text-[1.75rem]">{title}</h1>
         {subLine}
       </div>
       {actions && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div>}
