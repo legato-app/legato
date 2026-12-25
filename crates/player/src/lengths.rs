@@ -95,6 +95,10 @@ fn check<R: Read + Seek>(bytes: &mut Bytes<R>) -> Io<()> {
                 window = bytes.read()?;
                 continue;
             }
+            b"RIFF" => {
+                let length = u32::from_le_bytes(bytes.read()?);
+                return if &bytes.read::<4>()? == b"WAVE" { chunks(bytes, u64::from(length), false) } else { Ok(()) };
+            }
             // MP3 or AAC frames: no length there is long.
             [0xff, second, ..] if second & 0xe0 == 0xe0 && second & 0x18 != 0x08 && (second & 6 != 0 || *second == 0xf1) => return Ok(()),
             _ => {}
@@ -440,6 +444,27 @@ fn id3<R: Read + Seek>(bytes: &mut Bytes<R>) -> Io<()> {
     bytes.go(end)
 }
 
+/// WAV's chunks before the sound, `length` bytes of them, or the texts of an INFO list.
+fn chunks<R: Read + Seek>(bytes: &mut Bytes<R>, length: u64, texts: bool) -> Io<()> {
+    let mut used = 0;
+    while used + 8 <= length {
+        let name: [u8; 4] = bytes.read()?;
+        let held = u32::from_le_bytes(bytes.read()?);
+        let held = if texts { within(held, bytes.left())? } else { u64::from(held) };
+        let start = bytes.at;
+        if !texts && &name == b"data" {
+            return Ok(());
+        }
+        if !texts && &name == b"LIST" && &bytes.read::<4>()? == b"INFO" {
+            chunks(bytes, held.saturating_sub(4), true)?;
+        }
+        let padded = held.next_multiple_of(2);
+        bytes.go(start + padded)?;
+        used += 8 + padded;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -644,5 +669,16 @@ mod tests {
         let song = tagged([3, 0], b"APIC", &30_000_000u32.to_be_bytes(), &picture);
         assert!(opened(&song).unwrap() > 700);
         assert!(cost(&song) < 20_000, "{} bytes read", cost(&song));
+    }
+
+    #[test]
+    fn a_wav_text_longer_than_the_song_is_refused() {
+        // `list` and `text`: how long the list and its title say they are.
+        let wav = |list: u32, text: u32| {
+            let sound = [&b"fmt "[..], &[16, 0, 0, 0, 1, 0, 1, 0, 0x40, 0x1f, 0, 0, 0x80, 0x3e, 0, 0, 2, 0, 16, 0]].concat();
+            [&b"RIFF"[..], &[0xff; 4], b"WAVE", &sound, b"LIST", &list.to_le_bytes(), b"INFOINAM", &text.to_le_bytes(), b"Tone\0\0", b"data", &1_600u32.to_le_bytes(), &[1; 1_600]].concat()
+        };
+        assert_eq!(opened(&wav(18, 5)).unwrap(), 800);
+        refused(&wav(TOO_LONG + 12, TOO_LONG));
     }
 }
