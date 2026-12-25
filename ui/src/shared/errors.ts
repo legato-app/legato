@@ -32,6 +32,10 @@ const KINDS: [RegExp, string][] = [
   [/^That device no longer knows this one/, msg('It forgot this device: pair again')],
   [/^Pair this device (first|again)|^This device isn't paired/, msg('This device is no longer paired with that one: pair them again')],
   [/^Sync file from a newer version/, msg('The other device runs a newer Legato: update this one')],
+  // The shared folder (core syncmode.rs `Manifest`).
+  [/^Enter the sync password on this PC/, msg('This PC doesn’t have this sync folder’s password: enter it to sync again')],
+  [/^This sync folder had a password/, msg('This sync folder had a password and has none any more: nothing is read or written here until you join it again. Join only if one of your PCs was set up that way.')],
+  [/^The sync folder's sync\.json can't be read/, msg('The sync folder’s file sync.json can’t be read. Give the folder time to finish syncing. If it stays this way, delete that file, then stop syncing and set it up again on each PC.')],
   [/^(Handshake failed|Frame too big|Bad (intro|frame|reply|first message)|No ack|Damaged sync data)/, msg('The two devices didn’t understand each other: update Legato on both, then pair them again')],
   [/^That device said no: it forgot this one/, msg('The other device said no: pair the two again, or check that it can receive files')],
   [/^That device can't receive files/, msg('That device can’t receive files: update Legato on it (a phone needs Android 11 or newer)')],
@@ -108,14 +112,14 @@ const KINDS: [RegExp, string][] = [
   // Pasted Deezer / Apple Music links (crates/connectors deezer.rs, itunes.rs): said by Rust in English, shown in the user's language.
   [/^This playlist is private or doesn't exist/, msg("This playlist is private or doesn't exist")],
   // Spotify's public embed (spotify_embed.rs) can't see a private list: what works instead.
-  [/^This Spotify playlist is private or doesn't exist/, msg("This Spotify playlist is private or doesn't exist: private playlists and Liked Songs come in with Add music › Connect Spotify")],
+  [/^This Spotify playlist is private or doesn't exist/, msg("This Spotify playlist is private or doesn't exist: private playlists and Liked Songs come in with Add music › Spotify")],
   [/^This Spotify album is private or doesn't exist/, msg("This Spotify album was removed, or isn't available in your country")],
   [/^This album was removed, or isn't available in its store/, msg("This album was removed, or isn't available in its store")],
   [/^That link is a single song: paste a playlist or album link/, msg('That link is a single song: paste a playlist or album link')],
   [/^This playlist has no songs/, msg('This playlist has no songs')],
   [/^This Deezer link doesn't lead to a playlist or an album/, msg("This Deezer link doesn't lead to a playlist or an album")],
   [/^Deezer is busy right now/, msg('Deezer is busy right now: try again in a minute')],
-  // Add music › Connect Spotify › Open Spotify's data export (crates/core spotify_export.rs).
+  // Add music › Spotify data export (crates/core spotify_export.rs).
   [/^No Spotify lists in that file/, msg("No Spotify lists in that file: it should come from Exportify or Spotify's data export")],
   // Spotify's copied song links (src-tauri spotify_paste.rs).
   [/^No Spotify song links in that text/, msg('No Spotify song links in that text')],
@@ -147,7 +151,7 @@ const KINDS: [RegExp, string][] = [
   [/^No playlists in that library file/, msg('No playlists in that library file')],
   // Connect Spotify with the account set to Off (src-tauri lib.rs). The page is named only where its Spotify row is.
   [/^Spotify: sync direction is Off/, !phoneApp && offered('playerPageImports') ? msg('Sync direction is Off: nothing comes in (Settings › Accounts)') : msg('Sync direction is Off: nothing comes in')],
-  [/^Apple changed its page/, msg('Apple changed its page: paste the songs as text instead (Add music › Import a list of songs)')],
+  [/^Apple changed its page/, msg('Apple changed its page: paste the songs as text instead (in Add music)')],
 ]
 
 /** A service named first, as Rust prefixes its errors ("YouTube Music: …"): it stays in front of the explanation. */

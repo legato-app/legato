@@ -361,7 +361,7 @@ export const api = {
   importLinkStop: () => invoke<void>('import_link_stop'),
   /** importLink's searches so far: [songs searched, songs in the list]. */
   onImportProgress: (cb: (done: number, total: number) => void) => listen<[number, number]>('import-progress', (e) => cb(e.payload[0], e.payload[1])),
-  /** Add › Import a list of songs: text or a .txt / .csv file, each song found on YouTube, a playlist of the ones found. */
+  /** Add music, a list of songs: text or a .txt / .csv file, each song found on YouTube, a playlist of the ones found. */
   importSongList: (name: string, text: string | null, path: string | null) => invoke<ListImport>('import_song_list', { name, text, path }),
   /** M3U / M3U8, XSPF or CSV by the extension of `path` (a file the user picked). */
   exportPlaylistFile: (playlistId: number, path: string) => invoke<void>('export_playlist_file', { playlistId, path }),
@@ -500,6 +500,8 @@ export const api = {
   syncPickup: () => invoke<Pickup | null>('sync_pickup'),
   /** Another PC's changes were merged here: reload. */
   onSync: (cb: (m: Merged) => void) => listen<Merged>('sync', (e) => cb(e.payload)),
+  /** PCs whose file in the sync folder can't be read, once for each (their names). */
+  onSyncUnreadable: (cb: (names: string[]) => void) => listen<string[]>('sync-unreadable', (e) => cb(e.payload)),
   onDevices: (cb: () => void) => listen('devices', () => cb()),
   onDeviceOffer: (cb: (r: DeviceOfferEvent) => void) => listen<DeviceOfferEvent>('device-offer', (e) => cb(e.payload)),
   onSyncPickup: (cb: (p: Pickup) => void) => listen<Pickup>('sync-pickup', (e) => cb(e.payload)),

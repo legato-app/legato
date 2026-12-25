@@ -48,9 +48,15 @@ room; nothing removed, every feature one menu away (no fake buttons). The phone'
   Up next, the volume, More, Now Playing; picture in picture, the sleep timer, Karaoke, Cover display, share, the Live
   Editor are in More (`playerMenu({ controls: false })`). The sleep timer's moon shows in the bar only while a timer
   runs, or always with Settings › Appearance › Sleep timer button.
-- **Now Playing:** the cover and the song; under them the like and add-to-playlist, the transport, then Lyrics, Up
-  next, Sound, More and the volume. Less like this, Karaoke (K) and Cover display (C) are in More. The Show switch
-  (Auto, Video, Cover) shows only when there's a video to pick; it's in More too.
+- **Now Playing:** one block where nothing moves (the owner's pick, 2026-12-24). The cover on one side, as tall as the
+  room or half the window; on the other the song's name, one line for the artists, the album and the source, then the
+  tabs Up next, Lyrics and Sound. A tab opens its panel right under it and pressed again closes it: the cover, the name,
+  the seek bar and the controls stay to the pixel, so nothing in their sizes may depend on the panel (`NowPlaying.tsx`).
+  At rest the line being sung and the next song stand at the foot. Across the bottom the like and add-to-playlist, the
+  transport, More and the volume; Less like this, Karaoke (K) and Cover display (C) are in More. The Show switch (Auto,
+  Video, Cover) shows only when there's a video to pick; it's in More too. In a low window (or with
+  a big text) the peeks, Up next's count, then Variety step aside. Over the immersive backdrop every text takes the
+  full ink, and the veil grows past the user's dimming until it reads at 4.5:1 (`useReadableDim`).
 - **Page headers:** every list (album, playlist, artist, mix, smart playlist, Songs) has the same band, one component
   (`shared/ui/PageHeader.tsx`): the art at 184 px (136 in a window 700 px tall or less), then the kind, the whole name
   (Display L, smaller by just enough to hold in two lines, never cut), one line of facts, and on the band's foot the
@@ -61,6 +67,9 @@ room; nothing removed, every feature one menu away (no fake buttons). The phone'
   in the box it opens.
 - **Top bar:** Back and Forward are drawn only when they can go somewhere (their place kept, the search doesn't move);
   the search's shortcut keys show under the pointer only (Settings › Shortcuts lists them).
+- **Add music:** one large field takes a link, a list, a friend's code or words to search, typed, pasted or dropped, and
+  says under it what it understood; nothing is asked of anyone before its button, the only black one on the page. The
+  sources are quiet rows under it (an icon, a name, a line, an outlined button), without a box so the field stands out.
 - **Sidebar:** the library's Expand and Sort buttons show under the pointer or on keyboard focus (always when open
   wide, on a touch screen and on the phone); New playlist (+) stays.
 
@@ -104,7 +113,8 @@ arranged for a thumb). Liner's calm is the spirit, never its look. The rules:
 - **Mini player:** cover, title and artist as one tap target opening Now Playing, then the heart, play and next.
 - **Now Playing** is a phone player: its own bar (close, where it plays from, More), the cover as big as the width
   allows, title and artist on the left with the heart beside them, the seek bar, the transport (shuffle, previous,
-  play, next, repeat), then Lyrics, Up next and Sound spread under the thumb. An open panel takes the cover's place.
+  play, next, repeat), then Lyrics, Up next and Sound spread under the thumb. An open panel takes the cover's place;
+  the title, the heart and the controls stay where they are.
   More holds the rest: Show (Auto, Video, Cover), Less like this, Karaoke, Cover display, share, the Live Editor,
   sleep timer, playlists, rating, bookmarks, go to album or artist.
 - **Library tab:** Stats and Add music side by side (Home and Mixes are tabs), then the library list.
@@ -113,7 +123,7 @@ arranged for a thumb). Liner's calm is the spirit, never its look. The rules:
 - **List rows:** 56 px at least, two lines (title; artist or one detail), the menu's ⋯ at the end, a tap plays.
 - **Dialogs are sheets** too (`shared/ui/Dialog.tsx`): the full width from the bottom edge, rounded on top, their
   buttons above the system bar.
-- **Add music:** one card per row, the icon beside its title; the sources' LEDs stay in Settings › Accounts.
+- **Add music:** the PC's page, narrow: the field first, each source's buttons under its words, Enter a new line.
 - **Mixes:** Reset history at the page's foot, under the explanation, not beside the title.
 - **Full screens** (Karaoke, Cover display, visualizer) show no keyboard hints: a phone has no Esc or arrows.
 - **The video's place:** a YouTube song's video shows in Now Playing only (Show: Auto, Video, Cover); elsewhere the
@@ -174,7 +184,7 @@ handle: Settings, Add-ons, dialogs, and under Now Playing all but it and the top
   - `artist`: `mostPlayed topSongs discography about links shelves fans` (hideable: discography, about, shelves, fans).
   - `songs`: `toolbar browser list`; `albums`, `artists`: `toolbar list`; `home`: `chips sections` (order only).
   - `nowPlayingColumns`: `cover words` (order only); `nowPlaying`: `from title artists album readout lyrics next`
-    (hideable: from, album, readout, lyrics, next); `nowPlayingControls`: `room lyrics upNext sound more volume`
+    (hideable: from, album, readout, lyrics, next); `nowPlayingControls`: `room upNext lyrics sound more volume`
     (order only).
 - A part not named follows its usual neighbor. Hidden blocks are hidden content, not lost actions: hiding an artist's
   discography or an album's "More by" removes the page's own way to releases outside the library.

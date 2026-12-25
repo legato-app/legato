@@ -90,8 +90,8 @@ export const tr: Copy = {
     ],
     connect: [
       ['YouTube Music', 'Google ile giriş, Google’ın kendi sayfasında. Birden çok hesap.'],
-      ['Spotify', 'Müzik ekle › Spotify’ı bağla, ya da Spotify’ın kendi veri dışa aktarımı, ya da herkese açık çalma listesi bağlantıları yapıştır.'],
-      ['Apple Music', 'Katalog araması, 30 saniyelik önizlemeler ve herkese açık çalma listesi ya da albüm bağlantıları, hesapsız. Kendi çalma listelerin için: Müzik ekle › Apple Music’i bağla.'],
+      ['Spotify', 'Müzik ekle › Spotify, ya da Spotify’ın kendi veri dışa aktarımı, ya da herkese açık çalma listesi bağlantıları yapıştır.'],
+      ['Apple Music', 'Katalog araması, 30 saniyelik önizlemeler ve herkese açık çalma listesi ya da albüm bağlantıları, hesapsız. Kendi çalma listelerin için: Müzik ekle › Apple Music.'],
       ['Dosyaların', 'Müzik klasörlerini ekle ya da Dosya Gezgini’nden klasörleri ve şarkıları pencereye bırak; içlerindeki değişiklikler anında görünür.'],
       ['Müzik sunucun', 'Jellyfin, Plex ya da Navidrome, Airsonic, Gonic, Ampache ve diğer Subsonic uyumlu sunucular, Ayarlar › Hesaplar’da: bir Subsonic ya da Jellyfin sunucusunun adresi, kullanıcı adın ve şifren; Plex için Plex ile giriş yap, Plex’in kendi sayfasında. Şarkıları, albümleri ve çalma listeleri kitaplığına katılır ve uygulamada çalar.'],
       ['Deezer', 'Herkese açık bir çalma listesi ya da albüm bağlantısı yapıştır: şarkıları gelir ve YouTube’dan çalar. Hesapsız.'],

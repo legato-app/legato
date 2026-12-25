@@ -22,6 +22,7 @@ import { SourceIcon } from '../../shared/ui/SourceIcon'
 import { Stars } from '../../shared/ui/Stars'
 import { useStore } from '../../app/store'
 import { isFull } from '../player/sources'
+import { playSong } from '../player/playSong'
 import { canPlay, isRemote, usePlayer } from '../player/store'
 import { toggleLike, useIsLiked } from '../player/like'
 import { AddToPlaylist } from './AddToPlaylist'
@@ -82,7 +83,7 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
   const { density, columns, listCovers, clickToPlay, textSize } = useSettings(useShallow((s) => ({ density: s.settings.density, columns: s.settings.columns, listCovers: s.settings.listCovers, clickToPlay: s.settings.clickToPlay, textSize: s.settings.textSize })))
   // Rows are laid out in px: they grow with a text made larger from outside (the system's), or its lines would run into the next row.
   const zoom = useTextZoom(TEXT_SCALES[textSize])
-  const play = usePlayer((s) => s.playTracks)
+  const play = playSong
   const editPlaylist = useStore((s) => s.editPlaylist)
   const playingId = usePlayer((s) => s.now?.trackId)
   const stats = useStore((s) => s.stats)
@@ -227,7 +228,7 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
       {chosen.length > 0 && (
         <div className="mb-2 flex shrink-0 flex-wrap items-center gap-1.5 rounded-xl border border-line bg-raised px-3 py-1.5">
           <span className="me-auto text-[0.8125rem] font-semibold">{trn(chosen.length, '{n} song selected', '{n} songs selected')}</span>
-          <RoundButton label={tr('Play')} kind="plain" size="sm" onClick={() => play(chosen, 0)}>
+          <RoundButton label={tr('Play')} kind="plain" size="sm" onClick={() => (chosen.length > 1 ? usePlayer.getState().playTracks(chosen, 0) : void play(chosen, 0))}>
             <Play size={14} weight="fill" />
           </RoundButton>
           <RoundButton label={tr('Play next')} kind="plain" size="sm" onClick={() => usePlayer.getState().enqueue(chosen, true)}>

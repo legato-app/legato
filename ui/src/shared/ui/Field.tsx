@@ -9,14 +9,14 @@ import type { InputHTMLAttributes, ReactNode } from 'react'
 export const FIELD = 'h-9 min-w-0 rounded-md border border-edge bg-bg px-3 text-[0.8125rem] text-ink placeholder:text-ink-3 focus:border-ink aria-invalid:border-danger phone:h-11'
 
 /**
- * A field that searches or opens an address: a pill as high as a Button, its icon first. `large`: a page's main field
- * (Add music). `children`: after the text, a button in it.
+ * A field that searches or opens an address: a pill as high as a Button, its icon first. `children`: after the text, a
+ * button in it.
  */
-export function SearchField({ icon: Glyph = MagnifyingGlass, large = false, className = '', children, ...input }: InputHTMLAttributes<HTMLInputElement> & { icon?: Icon; large?: boolean; children?: ReactNode }) {
+export function SearchField({ icon: Glyph = MagnifyingGlass, className = '', children, ...input }: InputHTMLAttributes<HTMLInputElement> & { icon?: Icon; children?: ReactNode }) {
   return (
-    <label className={`flex min-w-0 items-center rounded-full border border-edge bg-bg outline-offset-2 outline-ink transition-colors focus-within:border-ink has-[input:focus-visible]:outline-2 ${large ? 'h-14 gap-3 ps-5 pe-2' : 'h-10 gap-2.5 px-4 phone:h-11'} ${className}`}>
-      <Glyph size={large ? 22 : 16} className="shrink-0 text-ink-3" />
-      <input {...input} className={`min-w-0 flex-1 bg-transparent text-ellipsis outline-none placeholder:text-ink-3 ${large ? 'text-base' : 'text-[0.8125rem]'}`} />
+    <label className={`flex min-w-0 items-center rounded-full border border-edge bg-bg outline-offset-2 outline-ink transition-colors focus-within:border-ink has-[input:focus-visible]:outline-2 h-10 gap-2.5 px-4 phone:h-11 ${className}`}>
+      <Glyph size={16} className="shrink-0 text-ink-3" />
+      <input {...input} className="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-ellipsis outline-none placeholder:text-ink-3" />
       {children}
     </label>
   )
