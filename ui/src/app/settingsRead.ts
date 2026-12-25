@@ -11,11 +11,12 @@ async function checked(raw: unknown): Promise<Settings> {
   const settings = sanitize(raw)
   const keyboard = (navigator as Navigator & { keyboard?: KeyboardApi }).keyboard
   if (!keyboard || !Object.values(settings.shortcuts).some((binding) => binding?.keys)) return settings
-  // Never waited for long: the settings come first.
-  const layout = await Promise.race([keyboard.getLayoutMap(), new Promise<null>((done) => setTimeout(done, 500, null))]).catch(() => null)
-  if (!layout) return settings
   // v13 (Dec 2026) is the first defaults version whose shortcuts may be saved by what they type.
   const old = ((raw as Partial<Settings> | null)?.defaultsVersion ?? 0) < 13
+  // Never waited for long, the settings come first; longer the one time an older version's are read: saved as v13 without
+  // it, nothing would tell them apart any more.
+  const layout = await Promise.race([keyboard.getLayoutMap(), new Promise<null>((done) => setTimeout(done, old ? 5_000 : 500, null))]).catch(() => null)
+  if (!layout) return settings
   return { ...settings, shortcuts: byWhatTheyType(settings.shortcuts, layout, old) }
 }
 

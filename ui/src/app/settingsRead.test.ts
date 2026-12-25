@@ -70,6 +70,21 @@ describe('shortcuts saved by their key’s place, on AZERTY', () => {
     expect(shown(take.mock.calls[0][0].shortcuts, 'karaoke')).toBe('!')
   })
 
+  it('are waited for the one time they are told apart, half a second after that', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.stubGlobal('navigator', { keyboard: { getLayoutMap: () => new Promise((answer) => setTimeout(answer, 2_000, AZERTY)) } })
+      const updated = read(V12)
+      const later = read({ ...V12, defaultsVersion: 13 })
+      await vi.advanceTimersByTimeAsync(600)
+      expect((await later).karaoke).toEqual({ keys: 'Slash' })
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(shown(await updated, 'mute')).toBe('Z')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('stay as they are where the browser has no keyboard map, or keeps it', async () => {
     vi.stubGlobal('navigator', {})
     expect(await read(V12)).toEqual(V12.shortcuts)
