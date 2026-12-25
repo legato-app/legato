@@ -172,6 +172,12 @@ fn on_disk(path: &Path) -> bool {
     std::fs::metadata(path).is_ok_and(|meta| !(music_core::filesync::census::real().online_only)(path, &meta))
 }
 
+/// The file itself can be read now: what can't be decoded of it never will be. A drive gone or a file held by another
+/// app is no answer, it is tried again another time.
+fn opens(path: &Path) -> bool {
+    std::fs::File::open(path).is_ok()
+}
+
 /// Trust boundary: a server song heard through, how loud it was (its server gave no figure). A radio or a podcast isn't
 /// kept: neither plays the same twice.
 fn worth_keeping(path: &str, lufs: f32, peak: f32) -> bool {
@@ -204,11 +210,14 @@ pub async fn loudness_scan(state: State<'_, AppState>, limit: usize) -> Result<u
         let there = files.into_iter().map(PathBuf::from).filter(|path| on_disk(path)).filter_map(|path| modified(&path).map(|m| (path, m)));
         there
             .take(limit)
-            .map(|(path, modified)| {
+            .filter(|(path, modified)| {
+                let measured = measure(&app, path, *modified).is_some();
                 // Can't be decoded: kept as silent, or it would come back for ever.
-                if measure(&app, &path, modified).is_none() {
-                    let _ = app.state::<AppState>().lib().save_loudness(&path.to_string_lossy(), modified, None, 0.0);
+                let broken = !measured && opens(path);
+                if broken {
+                    let _ = app.state::<AppState>().lib().save_loudness(&path.to_string_lossy(), *modified, None, 0.0);
                 }
+                measured || broken
             })
             .count()
     });
@@ -317,7 +326,16 @@ mod ends_tests {
 
 #[cfg(test)]
 mod keep_tests {
-    use super::worth_keeping;
+    use super::{opens, worth_keeping};
+
+    #[test]
+    fn a_file_that_cannot_be_opened_now_is_not_taken_for_a_broken_one() {
+        let broken = std::env::temp_dir().join(format!("legato-broken-{}.mp3", std::process::id()));
+        std::fs::write(&broken, b"not a song").unwrap();
+        assert!(opens(&broken));
+        std::fs::remove_file(&broken).unwrap();
+        assert!(!opens(&broken));
+    }
 
     #[test]
     fn only_a_server_songs_plausible_loudness_is_kept() {
