@@ -734,7 +734,7 @@ fn fields_of(file: &TaggedFile) -> Vec<(Field, Option<String>)> {
     fields
 }
 
-/// The extension of the copy an edit writes.
+/// The extension of the copy an edit writes, after the song's name and a number of its own.
 const COPY: &str = "legato-tmp";
 
 /// A copy left by an edit cut short (the PC turned off): its song is there, whole. A day old: no edit still under way,
@@ -742,7 +742,7 @@ const COPY: &str = "legato-tmp";
 fn clear_left_copy(path: &Path, now: SystemTime) {
     let last = |meta: std::fs::Metadata| meta.modified().ok().max(meta.created().ok());
     if path.extension().is_some_and(|extension| extension == COPY)
-        && path.with_extension("").is_file()
+        && path.with_extension("").with_extension("").is_file()
         && std::fs::metadata(path).ok().and_then(last).and_then(|last| now.duration_since(last).ok()).is_some_and(|age| age > Duration::from_secs(24 * 3600))
     {
         let _ = std::fs::remove_file(path);
@@ -754,9 +754,10 @@ fn clear_left_copy(path: &Path, now: SystemTime) {
 fn swapped(path: &Path, write: impl FnOnce(&Path) -> anyhow::Result<()>) -> anyhow::Result<()> {
     // A link stays one: the file it leads to is replaced.
     let path = if path.is_symlink() { path.canonicalize()? } else { path.to_path_buf() };
+    // A name of its own: another Legato (on another PC that shares the folder) may edit the same song now.
+    let number = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH)?.subsec_nanos() ^ std::process::id().rotate_left(16);
     let mut copy = path.as_os_str().to_owned();
-    copy.push(".");
-    copy.push(COPY);
+    copy.push(format!(".{number:08x}.{COPY}"));
     let copy = PathBuf::from(copy);
     write(&copy).and_then(|()| Ok(std::fs::rename(&copy, &path)?)).inspect_err(|_| drop(std::fs::remove_file(&copy)))
 }
@@ -1553,10 +1554,26 @@ pub(crate) mod tests {
         assert_eq!(file_tags(&p).bpm, None);
     }
 
+    /// Two programs on the same song: each has its own copy.
+    #[test]
+    fn two_edits_of_a_song_never_share_a_copy() {
+        let folder = tempfile::tempdir().unwrap();
+        let song = folder.path().join("a.flac");
+        flac(&song);
+        swapped(&song, |mine| {
+            std::fs::write(mine, b"mine")?;
+            swapped(&song, |theirs| Ok(std::fs::write(theirs, b"theirs")?))?;
+            assert_eq!(std::fs::read(mine)?, b"mine");
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(std::fs::read(&song).unwrap(), b"mine");
+    }
+
     #[test]
     fn a_copy_left_by_an_edit_cut_short_goes_after_a_day_its_song_never() {
         let folder = tempfile::tempdir().unwrap();
-        let (song, copy) = (folder.path().join("a.flac"), folder.path().join("a.flac.legato-tmp"));
+        let (song, copy) = (folder.path().join("a.flac"), folder.path().join("a.flac.0f3c.legato-tmp"));
         let tomorrow = SystemTime::now() + Duration::from_secs(25 * 3600);
         std::fs::write(&copy, b"half").unwrap();
         clear_left_copy(&copy, tomorrow);
