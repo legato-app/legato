@@ -565,7 +565,8 @@ fn described<R: Read + Seek>(bytes: &mut Bytes<R>) -> Io<()> {
         1 => 52,
         _ => 72,
     };
-    if version == 2 && !matches!(&name, b"mp4a" | b"alac" | b"fLaC" | b"Opus" | b".mp3") {
+    // Plain samples only: a text's or a video's description has something else there.
+    if version == 2 && matches!(&name, b"lpcm" | b"raw " | b"sowt" | b"twos" | b"in24" | b"in32" | b"fl32" | b"fl64") {
         bytes.go(start + 68)?;
         within(u32::from_be_bytes(bytes.read()?), FRAMES)?;
     }
@@ -821,6 +822,15 @@ mod tests {
         refused(&mp4(b"stsz", 4, &TOO_LONG.to_be_bytes()));
         let cookie = place(MP4, b"\0\0\0\x24alac");
         refused(&with(MP4, cookie + 12, &(TOO_LONG / 16).to_be_bytes()));
+    }
+
+    #[test]
+    fn what_describes_a_text_in_an_mp4_is_not_taken_for_sound() {
+        // After the table's count, the entry: its name (4 bytes on), its version (16), a sound's frames at once (68).
+        let entry = place(MP4, b"stsd") + 12;
+        let song = |name: &[u8]| with(&with(&with(MP4, entry + 4, name), entry + 16, &[0, 2]), entry + 68, b"stts");
+        assert!(checked(Cursor::new(song(b"tx3g"))).is_ok());
+        assert!(checked(Cursor::new(song(b"lpcm"))).is_err());
     }
 
     #[test]
