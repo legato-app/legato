@@ -13,7 +13,8 @@ import { FIELD } from '../../shared/ui/Field'
 import { editPresetMenu, editVersionMenu, editorMenu } from '../menus'
 import { clearLoop, markLoop, nudgeLoop, pointTime } from '../player/abLoop'
 import { useLoop } from '../player/loopPoints'
-import { EQ_FREQS, EQ_PRESETS, NEUTRAL, neutral, PRESETS, songKey } from '../player/effects'
+import { EQ_FREQS, EQ_PRESETS, NEUTRAL, neutral, PRESETS, songKey, withDeviceEq } from '../player/effects'
+import { useOutputPreset } from '../player/outputPreset'
 import { useLive } from '../player/live'
 import { usePlayer } from '../player/store'
 import { applyPreset, bypass, playVersion, presetEffects, renameVersion, reset, savePreset, saveVersion, setEffects, updateVersion, useEditor } from './editor'
@@ -254,6 +255,8 @@ export function EditorPanel({ onHide }: { onHide: () => void }) {
   const current = versions.find((v) => v.id === versionId)
   // `on` is true from the start: it says the changes are heard, not that there are any.
   const changed = !neutral({ ...e, on: true })
+  // Heard under the song's own edit, and without one.
+  const outputEq = withDeviceEq(NEUTRAL, useOutputPreset()) !== NEUTRAL
   const sub = <K extends 'reverb' | 'echo' | 'space'>(k: K, p: Partial<Effects[K]>) => setEffects({ [k]: { ...e[k], ...p } } as Partial<Effects>)
   const eq = (i: number, g: number) => setEffects({ eq: e.eq.map((x, j) => (j === i ? g : x)) as Effects['eq'] })
 
@@ -261,8 +264,9 @@ export function EditorPanel({ onHide }: { onHide: () => void }) {
     <aside aria-label={tr('Live Editor')} onContextMenu={onMenu(() => editorMenu(onHide))} className="flex min-h-0 flex-col gap-2 rounded-2xl border border-line-soft bg-[color-mix(in_srgb,var(--panel)_55%,transparent)] p-3">
       <div className="flex items-center gap-2 px-1">
         <span className="flex-1 text-[0.8125rem] font-semibold">{tr('Live Editor')}</span>
-        <span className="text-[0.6875rem] text-ink-3">{e.on && changed ? tr('Edited') : tr('Original sound')}</span>
-        {changed && <Toggle label={tr('Hear the changes (off: the song as is)')} checked={e.on} onChange={bypass} />}
+        <span className="text-[0.6875rem] text-ink-3">{e.on && changed ? tr('Edited') : outputEq ? tr('Equalizer for this output') : tr('Original sound')}</span>
+        {/* Off, it stays: nothing moved from here on would be heard. */}
+        {(changed || !e.on) && <Toggle label={tr('Hear the changes (off: the song as is)')} checked={e.on} onChange={bypass} />}
         <RoundButton label={tr('Reset all')} kind="plain" size="sm" onClick={reset}>
           <ArrowCounterClockwise size={14} />
         </RoundButton>
