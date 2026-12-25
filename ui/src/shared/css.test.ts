@@ -38,6 +38,25 @@ describe('cleanCss', () => {
     for (const kept of ['a{background:image-set(url(data:image/png;base64,AA) 1x)}', 'a{background:image-set("data:image/png;base64,AA" type("image/png") 1x)}', '.a::after{content:"\\201C \\2014"}']) expect(cleanCss(kept), kept).toBe(kept)
   })
 
+  it('reads what nothing closes, and an address in escapes, as the browser does', () => {
+    const outside = [
+      'a{background:url(https://x.example/a',
+      'a{background:url("https://x.example/a',
+      'a{background:image-set("https://x.example/a" 1x',
+      'a{background:image-set("https\\3a //x.example/a" 1x)}',
+      'a{background:image-set("https:\\2f\\2fx.example/a" 1x)}',
+      'a{background:image-set("\\/\\/x.example/a" 1x)}',
+      'a{background:image-set("\\5c\\5cx.example/a" 1x)}',
+      'a{background:image-set("ht\\9tps://x.example/a" 1x)}',
+      'a{background:image\\2dset("https://x.example/a" 1x)}',
+      'a{background:image-set("https://x.example/a(" 1x)}',
+      'a{background:image-set("https://x.example/a" calc(1x * (1 + (1 * (1)))))}',
+    ]
+    for (const css of outside) for (const localArt of [false, true]) expect(cleanCss(css, 100_000, { localArt }), css).not.toContain('x.example')
+    const kept = '.md\\:row::after{content:"\\3a \\2f";background:image-set("data:image/svg+xml,%3Csvg/%3E" 1x)}.b{color:red}'
+    expect(cleanCss(kept)).toBe(kept)
+  })
+
   it('gives nothing for text that never settles', () => {
     const nested = '@im'.repeat(50) + '@import;' + 'port;'.repeat(50)
     expect(cleanCss(nested)).toBe('')
