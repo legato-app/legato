@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '../../app/store'
-import { api, type LibraryTrack } from '../../shared/api'
+import { api, type LibraryTrack, type PlayerStatus } from '../../shared/api'
 import { NO_FADE } from './fade'
 import { startMedia } from './media'
 import { bindFrame, usePlayer } from './store'
@@ -10,7 +10,8 @@ const heard = vi.hoisted(() => new Map<string, (event: { payload: unknown }) => 
 vi.mock('@tauri-apps/api/event', () => ({ listen: (name: string, told: (event: { payload: unknown }) => void) => (heard.set(name, told), Promise.resolve(() => {})) }))
 vi.mock('../../app/settings', () => ({ useSettings: { getState: () => ({ settings: { pauseOnCall: true, pauseOnUnplug: true } }) } }))
 
-const song = (id: number): LibraryTrack => ({ id, added: 0, addedAt: null, title: `Song ${id}`, artist: 'Artist', album: null, durationMs: null, isrc: null, ids: { youtube: `video${id}` } })
+const song = (id: number, ids: LibraryTrack['ids'] = { youtube: `video${id}` }): LibraryTrack => ({ id, added: 0, addedAt: null, title: `Song ${id}`, artist: 'Artist', album: null, durationMs: null, isrc: null, ids })
+const file = (id: number) => song(id, { local: `C:/music/${id}.flac` })
 const player = usePlayer.getState
 const says = (update: Parameters<ReturnType<typeof player>['onYoutube']>[0]) => player().onYoutube(update)
 const wait = (ms = 0) => vi.advanceTimersByTimeAsync(ms)
@@ -21,13 +22,22 @@ const embed = { contentWindow: { postMessage: toEmbed } } as unknown as HTMLIFra
 /** Play and pause sent to the embed since the last look. */
 const asked = () => toEmbed.mock.calls.splice(0).map(([message]) => JSON.parse(message).func as string).filter((name) => name === 'playVideo' || name === 'pauseVideo')
 
+/** The Rust engine: plays or not. */
+const engine = { path: null as string | null, paused: true }
+const engineSays = (ended = false) => player().onLocal({ path: engine.path, positionMs: 1_000, durationMs: 200_000, paused: engine.paused, upcoming: [], error: null, ended, trimEndMs: null } as PlayerStatus)
+
 let stop: () => void
 beforeEach(() => {
   vi.useFakeTimers()
   vi.stubGlobal('window', new EventTarget())
   vi.stubGlobal('navigator', { onLine: true })
   vi.spyOn(api, 'alternativeVideos').mockResolvedValue([])
-  vi.spyOn(api, 'player').mockResolvedValue(undefined as never)
+  vi.spyOn(api, 'player').mockImplementation((command) => {
+    if (command.type === 'play') Object.assign(engine, { path: command.paths[0], paused: false })
+    else if (command.type === 'toggle') engine.paused = !engine.paused
+    else if (command.type === 'stop') Object.assign(engine, { path: null, paused: true })
+    return Promise.resolve(undefined as never)
+  })
   useStore.setState({ notify: vi.fn(() => 0), dismissToast: vi.fn(), tracks: [], notFound: [] })
   usePlayer.setState({ now: undefined, tail: null, playing: false, hold: false, repeat: 'off', shuffle: false, skipLong: 0, fade: NO_FADE })
   bindFrame(embed)
@@ -123,5 +133,57 @@ describe('a song restored paused', () => {
     player().seek(90_000)
     says({ state: 1, time: 90 })
     expect(player().playing).toBe(false)
+  })
+})
+
+describe('while a pause fades out', () => {
+  beforeEach(() => usePlayer.setState({ fade: { ...NO_FADE, pause: 500 } }))
+
+  it('Play goes on with a file: the engine was not paused yet', async () => {
+    player().playTracks([file(1)], 0)
+    await wait()
+    engineSays()
+    player().toggle()
+    await wait(200)
+    // Its report meanwhile: still heard, and paused all the same.
+    engineSays()
+    expect(player().playing).toBe(false)
+    player().toggle()
+    await wait(1_000)
+    engineSays()
+    expect(engine.paused).toBe(false)
+    expect(player().playing).toBe(true)
+  })
+
+  it('Play goes on with a video that says it plays', async () => {
+    playing()
+    player().toggle()
+    await wait(200)
+    says({ state: 1, time: 60.2 })
+    player().toggle()
+    await wait(1_000)
+    expect(asked()).toEqual([])
+    expect(player().playing).toBe(true)
+  })
+
+  it('Next plays the next song: the pause was the last one’s', async () => {
+    playing()
+    player().toggle()
+    await wait(200)
+    player().step(1)
+    // The embed it was cued in, bound as PlayerBar swaps the two.
+    bindFrame(embed)
+    asked()
+    await wait(1_000)
+    expect(asked()).toEqual([])
+    expect(player()).toMatchObject({ playing: true, now: { youtubeId: 'video2' } })
+  })
+
+  it('headphones unplugged pause at once', async () => {
+    playing()
+    player().toggle()
+    await wait(100)
+    player().pauseNow()
+    expect(asked()).toEqual(['pauseVideo'])
   })
 })

@@ -424,16 +424,23 @@ let gainNow = 1
 // Last audible volume, for unmute.
 let audible = 0.5
 let rampTimer: ReturnType<typeof setInterval> | undefined
+// The ramp running is a pause's (toggle): the player still sounds, and is paused at its end only.
+let pauseFading = false
+function stopRamp() {
+  clearInterval(rampTimer)
+  gainNow = 1
+  pauseFading = false
+}
 function ramp(gain: (t: number) => number, ms: number, done?: () => void) {
   clearInterval(rampTimer)
+  pauseFading = false
   const start = performance.now()
   const tick = () => {
     const t = Math.min(1, (performance.now() - start) / ms)
     gainNow = gain(t)
     usePlayer.getState().applyVolume()
     if (t < 1) return
-    clearInterval(rampTimer)
-    gainNow = 1
+    stopRamp()
     done?.()
     usePlayer.getState().applyVolume(true)
   }
@@ -443,8 +450,7 @@ function ramp(gain: (t: number) => number, ms: number, done?: () => void) {
 
 /** What the engine was just given starts paused. A pause still fading out would play it again at its end. */
 function pauseEngine() {
-  clearInterval(rampTimer)
-  gainNow = 1
+  stopRamp()
   void send({ type: 'toggle' })
 }
 
@@ -1085,6 +1091,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     // The last song's pause isn't this one's.
     pausedAt = 0
     rested = false
+    if (pauseFading) stopRamp()
     // Watch page belongs to one video: anything else plays elsewhere.
     if (how !== 'youtube') closeWatch()
     // A catalog song: no history (not in the library), only this session's verdict (its skip steers the picks).
@@ -1195,13 +1202,15 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     offerQueueBack()
     seq++
     run = []
+    pausedAt = 0
+    if (pauseFading) stopRamp()
     closeWatch()
     startListen(undefined, null)
     expect = paths
     send({ type: 'play', paths, start: 0 })
     send({ type: 'volume', value: get().volume })
     // Clearing youtubeId unmounts embed.
-    set({ now: { title: fileTitle(paths[0]), artist: tr('Local file'), path: paths[0], via: 'local' }, playId: get().playId + 1, list: [], order: [], index: 0, playing: true, positionMs: 0, durationMs: null, fadeIn: 0, startAt: 0, fadeFrom: 0 })
+    set({ now: { title: fileTitle(paths[0]), artist: tr('Local file'), path: paths[0], via: 'local' }, playId: get().playId + 1, list: [], order: [], index: 0, playing: true, hold: false, positionMs: 0, durationMs: null, fadeIn: 0, startAt: 0, fadeFrom: 0 })
   },
 
   toggle() {
@@ -1234,9 +1243,15 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     }
     // Fade on pause: down (from where a running fade, the sleep timer's, has got to), then pause. On play: play silent,
     // then up.
-    if (!fade.pause) return pause()
+    // Played while a pause fades: nothing was paused yet, the volume comes back up from where it got to.
     const from = gainNow
-    if (playing) return ramp((t) => from * (1 - t), fade.pause, pause)
+    if (!playing && pauseFading) return ramp((t) => from + (1 - from) * t, fade.pause)
+    if (!fade.pause) return pause()
+    if (playing) {
+      ramp((t) => from * (1 - t), fade.pause, pause)
+      pauseFading = true
+      return
+    }
     gainNow = 0
     get().applyVolume(true)
     pause()
@@ -1257,15 +1272,14 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       seq++
       placeBack()
     }
-    if (!now || !playing) {
+    if (!now || !(playing || pauseFading)) {
       // A video that ended plays again when it is sent anywhere (the Stop shortcut, to its start): paused again.
       pausedAt = Date.now()
       rested = false
       return set({ awaitedId: -1, callId: -1 })
     }
     // A fade running (play's, the sleep timer's) stops here.
-    clearInterval(rampTimer)
-    gainNow = 1
+    stopRamp()
     set({ hold: false, playing: false, awaitedId: -1, tail: stopTail(get().tail) })
     pausedAt = Date.now()
     rested = false
@@ -1434,7 +1448,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     // 5: cued, restored paused.
     if (u.state === 2 || (u.state === 5 && get().hold)) rested = true
     if (u.state === 1 && !get().playing && playsByItself()) {
-      yt('pauseVideo')
+      if (!pauseFading) yt('pauseVideo')
       u = { ...u, state: undefined }
     }
     if (u.time !== undefined && u.time >= 5) cueNext()
@@ -1541,7 +1555,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     // (2026-11-05 profile: Up next's whole list on every report).
     const upcoming = now?.trackId ? [] : s.upcoming
     set({
-      playing: !!s.path && !s.paused,
+      playing: !!s.path && !s.paused && !pauseFading,
       positionMs: s.positionMs,
       ...(jumped && { fadeFrom: s.positionMs }),
       upcoming: sameList(upcoming, was.upcoming) ? was.upcoming : upcoming,
