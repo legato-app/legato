@@ -28,7 +28,8 @@ import { ownLiked, youtubeLiked } from './library/likedMusic'
 import { newPlaylist } from './library/newPlaylist'
 import { libraryRows, ownRows } from './library/libraryRows'
 import { addsHere } from './library/addTo'
-import { editInfo, findDuplicates, openCast, showCredits } from './library/dialogs'
+import { editInfo, editPlaylistDetails, findDuplicates, openCast, showCredits } from './library/dialogs'
+import { hasDetails } from './ytm/playlistChange'
 import { repeatedRows } from './library/duplicates'
 import { PlaylistCover as PlaylistIcon } from './library/PlaylistCover'
 import { primaryArtist } from './library/filter'
@@ -717,6 +718,8 @@ export function playlistMenu(p: LibraryPlaylist): MenuEntry[] {
         else void api.serverPlaylistRename(p.id, name).then(() => app().refreshChanged(), notifyError)
       },
     },
+    // Greyed out signed out, as the export.
+    hasDetails(p) && { id: 'editYtm', label: tr('Edit on YouTube Music…'), icon: <PencilSimple size={16} />, disabled: !status.youtube.connected, onSelect: () => editPlaylistDetails(p.id) },
     {
       id: 'duplicate',
       label: p.custom ? tr('Duplicate') : tr('Duplicate as custom playlist'),

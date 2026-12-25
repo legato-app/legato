@@ -31,7 +31,7 @@ pub use history::HistoryDay;
 pub use home::{Artist, ArtistLink, Home, HomeItem, ListRef, Mood, More, Shelf, quietly, valid_channel, valid_id, valid_mood, valid_token};
 pub use library::{LibraryPage, LibraryPart};
 pub use page::ListPage;
-pub use playlist_edit::{Created, PlaylistChange, PlaylistDetails, Privacy};
+pub use playlist_edit::{Created, PlaylistChange, PlaylistDetails, Privacy, details_of_owner};
 pub use search::{Corrected, SearchScope, SearchSection, YtmSearch};
 
 pub const API: &str = "https://music.youtube.com/youtubei/v1";

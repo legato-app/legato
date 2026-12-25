@@ -112,6 +112,7 @@ export const MENU_ITEMS: Record<MenuKind, ItemDef[]> = {
     def('sendToDevice', 'Send to a device', 'share', 'detail'),
     def('copyName', 'Copy name', 'share', 'detail'),
     def('rename', 'Rename', 'edit', 'standard'),
+    def('editYtm', 'Edit on YouTube Music', 'edit', 'standard'),
     def('duplicate', 'Duplicate', 'edit', 'standard'),
     def('cover', 'Cover', 'edit', 'standard'),
     def('share', 'Share', 'share', 'standard'),
