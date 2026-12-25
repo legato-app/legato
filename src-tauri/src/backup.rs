@@ -72,12 +72,14 @@ pub fn drop_cleanup_backups(app: &AppHandle, kept: std::time::Duration) {
     }
 }
 
-/// A consistent copy of the library at `path`, the user's pick.
+/// A consistent copy of the library at `path`, the user's pick. The path written.
 #[tauri::command]
-pub async fn library_backup(app: AppHandle, path: String) -> CmdResult<()> {
-    let path = crate::picked::expected_file(&path, &["legato"])?;
+pub async fn library_backup(app: AppHandle, path: String) -> CmdResult<String> {
+    let path = crate::picked::file_to_write(&path, "legato")?;
     let db = crate::profile::dirs(&app).library;
-    tauri::async_runtime::spawn_blocking(move || music_core::library::back_up(&db, &path)).await.map_err(err)?.map_err(err)
+    let written = path.to_string_lossy().into_owned();
+    tauri::async_runtime::spawn_blocking(move || music_core::library::back_up(&db, &path)).await.map_err(err)?.map_err(err)?;
+    Ok(written)
 }
 
 /// What the backup at `path` holds and this library doesn't is added to it, its interface settings too when `settings`

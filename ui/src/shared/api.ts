@@ -342,7 +342,7 @@ export const api = {
   /** Public Spotify playlist / album link → imported playlist (no account); tracks get their YouTube version. */
   importSpotifyLink: (url: string) => invoke<SpotifyImport>('import_spotify_link', { url }),
   /** Settings › General › Library backup: the whole library in one file (sign-ins stay out). */
-  libraryBackup: (path: string) => invoke<void>('library_backup', { path }),
+  libraryBackup: (path: string) => invoke<string>('library_backup', { path }),
   /** A backup replaces the library, then the app restarts on it (no answer on success). */
   libraryRestore: (path: string) => invoke<void>('library_restore', { path }),
   /** What the backup holds and this library doesn't, added (its settings too when `settings`); nothing here goes. */
