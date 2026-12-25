@@ -2760,7 +2760,7 @@ const uk: Record<string, string> = {
   'Metronome tempo (30 to 400 BPM)': 'Темп метронома (від 30 до 400 BPM)',
   'Start': 'Старт',
   'Metronome at {bpm} BPM': 'Метроном: {bpm} BPM',
-  'hide show menu left home mixes radio stats add music sections': 'приховати показати меню зліва головна мікси радіо статистика додати музику розділи',
+  'hide show menu left home explore mixes radio stats history add music sections': 'приховати показати меню зліва головна мікси радіо статистика додати музику розділи огляд історія',
   'Hide from the sidebar': 'Приховати з бічної панелі',
   'Sidebar entries': 'Пункти бічної панелі',
   'Untick what you don’t use. A hidden page is still there: search, links and shortcuts open it': 'Зніміть позначку з того, чим не користуєтеся. Прихована сторінка лишається доступною: її відкривають пошук, посилання й гарячі клавіші',

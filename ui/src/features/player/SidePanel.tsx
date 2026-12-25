@@ -6,6 +6,7 @@ import { tr } from '../../shared/i18n/i18n'
 import { onMenu } from '../../shared/ui/ContextMenu'
 import { Cover } from '../../shared/ui/Cover'
 import { LedChip } from '../../shared/ui/controls'
+import { showPicked } from '../../shared/ui/showPicked'
 import { playerMenu } from '../menusLater'
 import { LyricsPanel, RelatedPanel } from '../../app/pages'
 import { PageBoundary } from '../../app/PageBoundary'
@@ -42,9 +43,6 @@ function Stage({ width }: { width: number }) {
     </section>
   )
 }
-
-/** Longer words than the panel (other languages): the tabs scroll sideways, the picked one in sight. */
-const showPicked = (tabs: HTMLElement | null) => tabs?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 
 /**
  * Right panel of the main window (docs/design.md): Up next, the lyrics or what is related to what plays, beside every page (setting

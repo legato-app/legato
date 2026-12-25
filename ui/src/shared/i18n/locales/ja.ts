@@ -2760,7 +2760,7 @@ const ja: Record<string, string> = {
   'Metronome tempo (30 to 400 BPM)': 'メトロノームのテンポ（30〜400 BPM）',
   'Start': '開始',
   'Metronome at {bpm} BPM': 'メトロノーム {bpm} BPM',
-  'hide show menu left home mixes radio stats add music sections': '隠す 表示 メニュー 左 ホーム ミックス ラジオ 統計 音楽を追加 セクション',
+  'hide show menu left home explore mixes radio stats history add music sections': '隠す 表示 メニュー 左 ホーム ミックス ラジオ 統計 音楽を追加 セクション 探索 履歴',
   'Hide from the sidebar': 'サイドバーから隠す',
   'Sidebar entries': 'サイドバーの項目',
   'Untick what you don’t use. A hidden page is still there: search, links and shortcuts open it': '使わない項目のチェックを外します。隠したページも残っていて、検索・リンク・ショートカットで開けます',

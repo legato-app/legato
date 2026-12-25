@@ -16,6 +16,7 @@ import { coverGlow, HIDEABLE_PARTS, type HideablePart, type Settings } from '../
 import { Button } from '../../shared/ui/Button'
 import { onMenu, openMenu, type MenuEntry } from '../../shared/ui/ContextMenu'
 import { usePhone } from '../../shared/phone'
+import { showPicked } from '../../shared/ui/showPicked'
 import { LedChip, RoundButton, Segmented } from '../../shared/ui/controls'
 import { lessLikeThis, toggleLike, useLiked } from './like'
 import { Cover } from '../../shared/ui/Cover'
@@ -222,8 +223,10 @@ function PanelToggles({ active }: { active: PanelId | null }) {
 function PanelTabs({ active }: { active: PanelId | null }) {
   const parts = usePageParts('nowPlayingControls').filter(offeredPanel)
   const related = useRelatedOffered(active)
+  const tabs = useRef<HTMLSpanElement>(null)
+  useEffect(() => showPicked(tabs.current), [active])
   return (
-    <span role="tablist" aria-label={tr('Show')} className={`no-scrollbar z-1 col-start-1 row-start-1 -m-2 flex gap-1.5 justify-self-start overflow-x-auto p-2 ${active && active !== 'editor' ? 'max-w-[calc(100%-4.5rem)]' : 'max-w-[calc(100%+1rem)]'}`}>
+    <span ref={tabs} role="tablist" aria-label={tr('Show')} className={`no-scrollbar z-1 col-start-1 row-start-1 -m-2 flex gap-1.5 justify-self-start overflow-x-auto p-2 ${active && active !== 'editor' ? 'max-w-[calc(100%-4.5rem)]' : 'max-w-[calc(100%+1rem)]'}`}>
       {parts.map((part) => {
         const { id, label } = PANELS[part]
         return (

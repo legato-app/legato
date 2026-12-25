@@ -12,7 +12,7 @@ app", "Against Liner › U2"…) mean that version. The longer specs are in [ide
 ## Next
 
 1. The Beta that ends the push of 2026-12-24, then the owner's trials ("To try in the real app").
-2. YouTube Music: the account's history in Legato's, a lighter sync of the account.
+2. YouTube Music: the account's history and a lighter sync are built on `work/ytm-history`, in review.
 3. What waits for the next library migration: songs played without being in the library remembered on the device.
 4. The bugs marked "bug" below, then each theme from its top.
 
@@ -242,6 +242,9 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 - [ ] `S` **bug, the second click of a double click on a question box lands on the page behind it** (it opened a row's menu, or
   started a song): the box closes on the first one. Seen in the demo on 2026-12-25, any box with buttons.
 - [ ] `S` **bug, a pasted link that can't be added leaves the search page empty**, with only a toast to say so.
+- [ ] `S` **Small things the last look of 2026-12-25 left**: the welcome's last button is half cut in a window under 860 px high
+  (it scrolls); the tab is called Sound, its panel Live Editor; a YouTube Music album's menu shows the artist's bare name
+  where the others say Go to artist.
 - [ ] `S` **Snap layouts on our maximize button** (Windows 11: `WM_NCHITTEST` → `HTMAXBUTTON`) and Windows' own minimize
   and maximize animations. Built together with the owner at the PC (their choice, 2026-11-11): WebView2's child windows
   cover the title bar, and a mistake breaks the window's buttons for everyone.

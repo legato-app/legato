@@ -2760,7 +2760,7 @@ const pl: Record<string, string> = {
   'Metronome tempo (30 to 400 BPM)': 'Tempo metronomu (30 do 400 BPM)',
   'Start': 'Start',
   'Metronome at {bpm} BPM': 'Metronom na {bpm} BPM',
-  'hide show menu left home mixes radio stats add music sections': 'ukryj pokaż menu lewo start miksy radio statystyki dodaj muzykę sekcje',
+  'hide show menu left home explore mixes radio stats history add music sections': 'ukryj pokaż menu lewo start miksy radio statystyki dodaj muzykę sekcje odkrywaj historia',
   'Hide from the sidebar': 'Ukryj na pasku bocznym',
   'Sidebar entries': 'Pozycje paska bocznego',
   'Untick what you don’t use. A hidden page is still there: search, links and shortcuts open it': 'Odznacz, czego nie używasz. Ukryta strona nadal istnieje: otwierają ją wyszukiwanie, linki i skróty',

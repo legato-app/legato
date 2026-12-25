@@ -2760,7 +2760,7 @@ const tr: Record<string, string> = {
   'Metronome tempo (30 to 400 BPM)': 'Metronom temposu (30 ile 400 BPM)',
   'Start': 'Başlat',
   'Metronome at {bpm} BPM': 'Metronom {bpm} BPM',
-  'hide show menu left home mixes radio stats add music sections': 'gizle göster menü sol ana sayfa miksler radyo istatistik müzik ekle bölümler',
+  'hide show menu left home explore mixes radio stats history add music sections': 'gizle göster menü sol ana sayfa miksler radyo istatistik müzik ekle bölümler keşfet geçmiş',
   'Hide from the sidebar': 'Kenar çubuğundan gizle',
   'Sidebar entries': 'Kenar çubuğu girdileri',
   'Untick what you don’t use. A hidden page is still there: search, links and shortcuts open it': 'Kullanmadığının işaretini kaldır. Gizli bir sayfa yine de erişilebilir: arama, bağlantılar ve kısayollar açar',

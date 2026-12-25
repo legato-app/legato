@@ -2760,7 +2760,7 @@ const sv: Record<string, string> = {
   'Metronome tempo (30 to 400 BPM)': 'Metronomens tempo (30 till 400 BPM)',
   'Start': 'Starta',
   'Metronome at {bpm} BPM': 'Metronom på {bpm} BPM',
-  'hide show menu left home mixes radio stats add music sections': 'dölj visa meny vänster hem mixar radio statistik lägg till musik avsnitt',
+  'hide show menu left home explore mixes radio stats history add music sections': 'dölj visa meny vänster hem mixar radio statistik lägg till musik avsnitt utforska historik',
   'Hide from the sidebar': 'Dölj från sidofältet',
   'Sidebar entries': 'Poster i sidofältet',
   'Untick what you don’t use. A hidden page is still there: search, links and shortcuts open it': 'Avmarkera det du inte använder. En dold sida finns kvar: sök, länkar och kortkommandon öppnar den',

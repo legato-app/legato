@@ -2760,7 +2760,7 @@ const ko: Record<string, string> = {
   'Metronome tempo (30 to 400 BPM)': '메트로놈 템포(30~400 BPM)',
   'Start': '시작',
   'Metronome at {bpm} BPM': '메트로놈 {bpm} BPM',
-  'hide show menu left home mixes radio stats add music sections': '숨기기 표시 메뉴 왼쪽 홈 믹스 라디오 통계 음악 추가 섹션',
+  'hide show menu left home explore mixes radio stats history add music sections': '숨기기 표시 메뉴 왼쪽 홈 믹스 라디오 통계 음악 추가 섹션 둘러보기 기록',
   'Hide from the sidebar': '사이드바에서 숨기기',
   'Sidebar entries': '사이드바 항목',
   'Untick what you don’t use. A hidden page is still there: search, links and shortcuts open it': '쓰지 않는 항목의 체크를 해제하세요. 숨긴 페이지도 그대로 있으며 검색, 링크, 단축키로 열 수 있습니다',

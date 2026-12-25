@@ -2760,7 +2760,7 @@ const id: Record<string, string> = {
   'Metronome tempo (30 to 400 BPM)': 'Tempo metronom (30 sampai 400 BPM)',
   'Start': 'Mulai',
   'Metronome at {bpm} BPM': 'Metronom pada {bpm} BPM',
-  'hide show menu left home mixes radio stats add music sections': 'sembunyikan tampilkan menu kiri beranda mix radio statistik tambah musik bagian',
+  'hide show menu left home explore mixes radio stats history add music sections': 'sembunyikan tampilkan menu kiri beranda mix radio statistik tambah musik bagian jelajahi riwayat',
   'Hide from the sidebar': 'Sembunyikan dari bilah samping',
   'Sidebar entries': 'Entri bilah samping',
   'Untick what you don’t use. A hidden page is still there: search, links and shortcuts open it': 'Hilangkan centang yang tidak dipakai. Halaman yang disembunyikan tetap ada: pencarian, tautan, dan pintasan membukanya',

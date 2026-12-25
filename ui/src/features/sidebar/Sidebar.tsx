@@ -248,7 +248,8 @@ export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; 
     library: (
       <section aria-label={tr('Library')} className="group/lib flex min-h-0 flex-1 flex-col rounded-lg bg-panel">
         <div onContextMenu={onMenu(playlistsMenu)} className="flex shrink-0 items-center gap-1 pt-3 pe-2 ps-4">
-          <h2 className="flex-1 text-base font-medium">{tr('Library')}</h2>
+          {/* A large text or a long word is cut, never the buttons pushed out over the page. */}
+          <h2 className="min-w-0 flex-1 truncate text-base font-medium">{tr('Library')}</h2>
           {/* Expand and Sort under the pointer or the keyboard (a calm sidebar, plan-v2 › U2); open wide and the phone: shown. */}
           <RoundButton label={wide ? tr('Collapse library') : tr('Expand library')} aria-pressed={wide} kind="plain" size="sm" className={`${wide ? 'nudge-l' : 'nudge-r'} ${wide ? '' : calm} phone:hidden`} onClick={() => update({ libraryWide: !wide })}>
             {wide ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}

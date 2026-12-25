@@ -2760,7 +2760,7 @@ const zh: Record<string, string> = {
   'Metronome tempo (30 to 400 BPM)': '节拍器速度（30 到 400 BPM）',
   'Start': '开始',
   'Metronome at {bpm} BPM': '节拍器 {bpm} BPM',
-  'hide show menu left home mixes radio stats add music sections': '隐藏 显示 菜单 左侧 主页 合辑 电台 统计 添加音乐 栏目',
+  'hide show menu left home explore mixes radio stats history add music sections': '隐藏 显示 菜单 左侧 主页 合辑 电台 统计 添加音乐 栏目 探索 历史',
   'Hide from the sidebar': '从侧边栏隐藏',
   'Sidebar entries': '侧边栏条目',
   'Untick what you don’t use. A hidden page is still there: search, links and shortcuts open it': '取消勾选不用的条目。隐藏的页面仍然可用：搜索、链接和快捷键都能打开它',
