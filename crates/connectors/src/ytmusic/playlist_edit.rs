@@ -68,11 +68,14 @@ pub struct Created {
     pub left_out: usize,
 }
 
+/// Private and another account's, or deleted.
+const NOT_SHOWN: &str = "YouTube Music doesn't show this playlist to the accounts you sync";
+
 /// What a playlist's page says. Your own comes in an editable header, which alone names its privacy.
 fn details(page: &Value, id: &str) -> Result<PlaylistDetails> {
     let shown = header(page, id);
     if shown.title.is_empty() {
-        bail!("YouTube Music didn't show this playlist");
+        bail!(NOT_SHOWN);
     }
     let own = all(page, "musicEditablePlaylistDetailHeaderRenderer").into_iter().next();
     let privacy = match own {
@@ -123,22 +126,26 @@ impl YouTubeMusic {
 }
 
 /// A playlist's details, and the key of the account it belongs to: the first of `accounts` YouTube Music lets edit it.
-/// None: none of them. One request when the first owns it.
-pub async fn details_of_owner(accounts: &[YouTubeMusic], playlist_id: &str) -> Result<(PlaylistDetails, Option<String>)> {
+/// None: none of them. `known`: the owner seen last time, asked first. One request when the first asked owns it.
+pub async fn details_of_owner(accounts: &[YouTubeMusic], playlist_id: &str, known: Option<&str>) -> Result<(PlaylistDetails, Option<String>)> {
+    let (first, others): (Vec<_>, Vec<_>) = accounts.iter().partition(|account| Some(account.account_key().as_str()) == known);
     let (mut shown, mut failure) = (None, None);
-    for account in accounts {
+    for account in first.into_iter().chain(others) {
         match account.playlist_details(playlist_id).await {
             Ok(details) if details.owned => return Ok((details, Some(account.account_key()))),
             Ok(details) => shown = Some(details),
             // Google's refusal and a dead session stop here. Another account's private list doesn't.
             Err(e) if refused(&e.to_string()) || e.to_string().starts_with(SIGNED_OUT) => return Err(e),
+            Err(e) if [NOT_SHOWN, "→ 404 ", "→ 403 "].iter().any(|said| e.to_string().contains(said)) => {}
+            // It may be the owner.
             Err(e) => failure = Some(e),
         }
     }
-    match (shown, failure) {
-        (Some(details), _) => Ok((details, None)),
-        (None, Some(e)) => Err(e),
-        (None, None) => bail!("Sign in to YouTube Music first (Settings › Accounts)"),
+    match (failure, shown) {
+        (Some(e), _) => Err(e),
+        (None, Some(details)) => Ok((details, None)),
+        (None, None) if accounts.is_empty() => bail!("Sign in to YouTube Music first (Settings › Accounts)"),
+        (None, None) => bail!(NOT_SHOWN),
     }
 }
 
@@ -235,24 +242,40 @@ mod tests {
         let mut s = Server::new_async().await;
         answers(&mut s, "/browse", "0", json!({ "browseId": "VLPL1" }), 200, &own("PRIVATE"), 1).await;
         let other = answers(&mut s, "/browse", "1", json!({}), 200, &own("PRIVATE"), 0).await;
-        assert_eq!(details_of_owner(&two(&s), "PL1").await.unwrap().1.as_deref(), Some("0"));
+        assert_eq!(details_of_owner(&two(&s), "PL1", None).await.unwrap().1.as_deref(), Some("0"));
         other.assert_async().await;
         // A private one the first can't see is the second's.
         let mut s = Server::new_async().await;
         answers(&mut s, "/browse", "0", json!({}), 404, &json!({}), 1).await;
         answers(&mut s, "/browse", "1", json!({}), 200, &own("PRIVATE"), 1).await;
-        assert_eq!(details_of_owner(&two(&s), "PL1").await.unwrap().1.as_deref(), Some("1"));
+        assert_eq!(details_of_owner(&two(&s), "PL1", None).await.unwrap().1.as_deref(), Some("1"));
+        // Known from last time: asked first, the other not at all.
+        let mut s = Server::new_async().await;
+        let other = answers(&mut s, "/browse", "0", json!({}), 404, &json!({}), 0).await;
+        answers(&mut s, "/browse", "1", json!({}), 200, &own("PRIVATE"), 1).await;
+        assert_eq!(details_of_owner(&two(&s), "PL1", Some("1")).await.unwrap().1.as_deref(), Some("1"));
+        other.assert_async().await;
+        // One that couldn't be read may be the owner: never told as nobody's. (400: a 5xx is asked again after a second.)
+        let mut s = Server::new_async().await;
+        answers(&mut s, "/browse", "0", json!({}), 400, &json!({}), 1).await;
+        answers(&mut s, "/browse", "1", json!({}), 200, &json!({ "header": shown() }), 1).await;
+        assert!(details_of_owner(&two(&s), "PL1", None).await.unwrap_err().to_string().contains("400"));
+        // Shown to neither.
+        let mut s = Server::new_async().await;
+        answers(&mut s, "/browse", "0", json!({}), 404, &json!({}), 1).await;
+        answers(&mut s, "/browse", "1", json!({}), 200, &json!({}), 1).await;
+        assert_eq!(details_of_owner(&two(&s), "PL1", None).await.unwrap_err().to_string(), NOT_SHOWN);
         // Google refused: the second isn't tried in its place.
         let mut s = Server::new_async().await;
         answers(&mut s, "/browse", "0", json!({}), 429, &json!({}), 1).await;
         let other = answers(&mut s, "/browse", "1", json!({}), 200, &own("PRIVATE"), 0).await;
-        assert!(details_of_owner(&two(&s), "PL1").await.is_err());
+        assert!(details_of_owner(&two(&s), "PL1", None).await.is_err());
         other.assert_async().await;
         // Somebody else's.
         let mut s = Server::new_async().await;
         answers(&mut s, "/browse", "0", json!({}), 200, &json!({ "header": shown() }), 1).await;
         answers(&mut s, "/browse", "1", json!({}), 200, &json!({ "header": shown() }), 1).await;
-        let (seen, owner) = details_of_owner(&two(&s), "PL1").await.unwrap();
+        let (seen, owner) = details_of_owner(&two(&s), "PL1", None).await.unwrap();
         assert_eq!((seen.owned, owner), (false, None));
     }
 

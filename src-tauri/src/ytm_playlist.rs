@@ -1,6 +1,6 @@
 //! A YouTube Music playlist changed from here (its name, description, privacy), and a new one made on the account.
 
-use super::ytm_browse::{ACCOUNT_CHANGES, LISTS_QUIET, ask_quietly, change_account};
+use super::ytm_browse::{ACCOUNT_CHANGES, LISTS_QUIET, ask_quietly, change_account, same_account};
 use super::*;
 use std::collections::BTreeMap;
 use ytmusic::{Created, PlaylistChange, PlaylistDetails, YouTubeMusic, details_of_owner, quietly};
@@ -22,12 +22,27 @@ fn youtube_id(state: &AppState, id: i64) -> CmdResult<String> {
     found.map(|p| p.source_id).ok_or_else(|| "Not a YouTube Music playlist".into())
 }
 
+/// The account a playlist was seen to belong to, unless the accounts changed since.
+fn owner_of(playlist: &str) -> Option<(String, u64)> {
+    let owner = OWNERS.lock().unwrap().get(playlist).cloned();
+    owner.filter(|(_, session)| same_account(*session).is_ok())
+}
+
+/// Sent by the account that owns the list (`owner`: its key, and `ACCOUNT_CHANGES` when it was seen to), or not at all.
+async fn change_as_read(accounts: Vec<YouTubeMusic>, (key, session): &(String, u64), playlist: &str, change: &PlaylistChange) -> anyhow::Result<()> {
+    let account = accounts.into_iter().find(|account| account.account_key() == *key).context("That Google account isn't synced any more")?;
+    same_account(*session)?;
+    account.change_playlist(playlist, change).await
+}
+
 /// `id`: the playlist's row in the library.
 #[tauri::command]
 pub async fn ytm_playlist_details(state: State<'_, AppState>, id: i64) -> CmdResult<PlaylistDetails> {
     let playlist = youtube_id(&state, id)?;
     let (list, session) = (playlist.as_str(), ACCOUNT_CHANGES.load(Ordering::Relaxed));
-    let (details, owner) = ask_quietly(with_ytm(&state, |accounts| async move { details_of_owner(&accounts, list).await })).await?;
+    let known = owner_of(list).map(|(key, _)| key);
+    let known = known.as_deref();
+    let (details, owner) = ask_quietly(with_ytm(&state, |accounts| async move { details_of_owner(&accounts, list, known).await })).await?;
     let mut owners = OWNERS.lock().unwrap();
     match owner {
         Some(key) => owners.insert(playlist, (key, session)),
@@ -42,17 +57,11 @@ pub async fn ytm_playlist_save(state: State<'_, AppState>, id: i64, change: Play
         return Err("Invalid playlist details".into());
     }
     let playlist = youtube_id(&state, id)?;
-    let read = OWNERS.lock().unwrap().get(&playlist).cloned().filter(|(_, session)| *session == ACCOUNT_CHANGES.load(Ordering::Relaxed));
-    let (owner, _) = read.ok_or("The YouTube Music account changed: try again")?;
-    if !state.direction(&format!("youtube:{owner}")).pushes() {
+    let owner = owner_of(&playlist).ok_or("The YouTube Music account changed: open the page again")?;
+    if !state.direction(&format!("youtube:{}", owner.0)).pushes() {
         return Err(NOT_SENT.into());
     }
-    let (list, key, asked) = (playlist.as_str(), owner.as_str(), &change);
-    let by_owner = |accounts: Vec<YouTubeMusic>| async move {
-        let account = accounts.into_iter().find(|account| account.account_key() == key).context("That Google account isn't synced any more")?;
-        account.change_playlist(list, asked).await
-    };
-    quietly(&LISTS_QUIET, with_ytm(&state, by_owner)).await.map_err(err)?;
+    quietly(&LISTS_QUIET, with_ytm(&state, |accounts| change_as_read(accounts, &owner, &playlist, &change))).await.map_err(err)?;
     state.cache.ytm_pages.clear();
     state.cache.ytm_library.clear();
     if let Some(name) = &change.name {
@@ -67,13 +76,16 @@ pub async fn ytm_playlist_save(state: State<'_, AppState>, id: i64, change: Play
 #[tauri::command]
 pub async fn ytm_playlist_create(state: State<'_, AppState>, name: String, track_ids: Vec<i64>) -> CmdResult<Created> {
     let name = name.trim();
-    if !(PlaylistChange { name: Some(name.into()), ..Default::default() }).valid() || track_ids.len() > MOST {
+    if !(PlaylistChange { name: Some(name.into()), ..Default::default() }).valid() {
         return Err("Invalid playlist details".into());
     }
     let (songs, left_out) = {
         let tracks: HashMap<i64, Track> = state.lib().tracks().map_err(err)?.into_iter().map(|t| (t.id, t.track)).collect();
         with_videos(&track_ids, &tracks)
     };
+    if songs.len() > MOST {
+        return Err("A YouTube Music playlist holds 5000 songs at most".into());
+    }
     let videos: Vec<String> = songs.iter().map(|(_, video, _)| video.clone()).collect();
     let asked = videos.as_slice();
     let (list, taken) = change_account(&state, |account| async move { account.new_playlist(name, asked).await }).await?;
@@ -106,6 +118,19 @@ fn with_videos(track_ids: &[i64], tracks: &HashMap<i64, Track>) -> (Vec<(i64, St
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_change_never_goes_out_with_another_account_than_the_owner_seen() {
+        let mut server = mockito::Server::new();
+        let asked = server.mock("POST", "/browse/edit_playlist").match_query(mockito::Matcher::Any).with_body("{}").expect(0).create();
+        let account = || vec![YouTubeMusic::with_api(&server.url(), "SAPISID=abc").unwrap()];
+        let change = PlaylistChange { name: Some("Night drive".into()), ..Default::default() };
+        let refused = |key: String, session| tauri::async_runtime::block_on(change_as_read(account(), &(key, session), "PL1", &change)).unwrap_err().to_string();
+        // Signed in again since: "0" is someone else.
+        assert!(refused(account()[0].account_key(), u64::MAX).contains("account changed"));
+        assert!(refused("another".into(), ACCOUNT_CHANGES.load(Ordering::Relaxed)).contains("isn't synced"));
+        asked.assert();
+    }
 
     #[test]
     fn songs_without_a_video_are_counted_and_each_video_goes_once() {
