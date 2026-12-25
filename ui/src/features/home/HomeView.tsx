@@ -117,7 +117,7 @@ function Shortcuts({ tracks, mixes }: { tracks: LibraryTrack[]; mixes?: Mix[] })
       return <JumpTile key={`a${l.album}\u0000${l.artist}`} art={<Cover title={l.album} art={trackArt(songs[0])} size={56} className="rounded-none! border-0!" />} title={l.album} onOpen={openIt} onPlay={() => play(songs, 0)} menu={open([{ label: tr('Open'), icon: <ArrowRight size={16} />, onSelect: openIt }], songs)} />
     }
     const cover = songs.find((t) => t.art) ?? songs[0]
-    const openIt = () => go({ name: 'artist', artist: l.artist })
+    const openIt = () => go({ name: 'artist', artist: l.artist, channel: l.channel })
     return <JumpTile key={`r${l.artist}`} art={<Cover artist title={l.artist} art={trackArt(cover)} size={44} className="rounded-full!" />} title={artistName(l.artist)} onOpen={openIt} onPlay={() => play(songs, 0)} menu={open([{ label: tr('Open'), icon: <ArrowRight size={16} />, onSelect: openIt }], songs)} />
   }
   const openSongs = () => go({ name: 'songs' })
