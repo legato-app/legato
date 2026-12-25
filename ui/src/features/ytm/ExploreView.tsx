@@ -91,10 +91,12 @@ export function ExploreView() {
     if (!explore.answer?.shelves.length) explore.retry()
     if (!moods.answer?.length) moods.retry()
   }
-  const answered = !!(explore.answer || explore.error) && !!(moods.answer || moods.error)
+  // The new releases stand above the moods: nothing is drawn before they are known, or they would push it down.
+  const first = !!(explore.answer || explore.error)
+  const answered = first && !!(moods.answer || moods.error)
   const nothing = !explore.answer?.shelves.length && !moods.answer?.length
   const error = explore.error ?? moods.error
-  if (nothing)
+  if (!first || nothing)
     return (
       <>
         <PageHeader kicker={tr('From YouTube Music')} title={tr('Explore')} />
