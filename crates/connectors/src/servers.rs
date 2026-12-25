@@ -175,6 +175,28 @@ pub struct Read {
     pub failed: usize,
 }
 
+/// A list a server gives page by page, and whether it all came: one cut short, or that changed while it was read (songs
+/// shift between the pages, one can slip by), is never taken for the whole.
+#[derive(Default)]
+pub(crate) struct Pages {
+    pub all: Vec<Value>,
+    total: Option<u64>,
+    changed: bool,
+}
+
+impl Pages {
+    /// One more page, `asked` entries wanted. Some: the list ended, and whether it all came.
+    pub fn add(&mut self, page: Vec<Value>, total: Option<u64>, asked: usize) -> Option<bool> {
+        let got = page.len();
+        self.changed |= !self.all.is_empty() && total != self.total;
+        self.total = total;
+        self.all.extend(page);
+        let all_came = total.map(|total| self.all.len() as u64 >= total);
+        // A server (or a proxy) may page less than asked: the total decides when it says one.
+        (got == 0 || all_came.unwrap_or(got < asked)).then(|| !self.changed && all_came.unwrap_or(true))
+    }
+}
+
 /// One signed-in server, whatever its kind.
 #[derive(Debug, Clone)]
 pub enum Conn {
@@ -250,13 +272,11 @@ impl Conn {
         }
     }
 
-    /// Jellyfin and Plex: taken as complete.
     pub async fn playlist_read(&self, id: &str) -> Result<PlaylistRead> {
-        let whole = |tracks| PlaylistRead { tracks, complete: true };
         match self {
             Self::Subsonic(s) => s.playlist_read(id).await,
-            Self::Jellyfin(j) => j.playlist(id).await.map(whole),
-            Self::Plex(p) => p.playlist(id).await.map(whole),
+            Self::Jellyfin(j) => j.playlist(id).await,
+            Self::Plex(p) => p.playlist(id).await,
         }
     }
 

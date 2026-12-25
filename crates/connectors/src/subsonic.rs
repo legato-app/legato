@@ -13,7 +13,7 @@ use music_core::lyrics::{self, Record};
 use music_core::model::{PlaylistRead, PlaylistRef, Source, Track};
 use music_core::server;
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::time::Duration;
 use url::Url;
 
@@ -234,33 +234,46 @@ impl Subsonic {
         entries.into_iter().filter_map(|v| self.track(v)).collect()
     }
 
-    /// Every album id, page by page (`getAlbumList2`, alphabetical).
-    pub async fn album_ids(&self) -> Result<Vec<String>> {
-        let mut ids = Vec::new();
+    /// Every album id, page by page (`getAlbumList2`, alphabetical), and whether they all came: an album given twice says
+    /// the list moved while it was read (or a server that ignores the offset), so another may have slipped by.
+    pub async fn album_ids(&self) -> Result<(Vec<String>, bool)> {
+        let (mut ids, mut seen, mut whole) = (Vec::new(), HashSet::new(), true);
         for page in 0.. {
             let offset = (page * PAGE).to_string();
             let r = self.call("getAlbumList2", &[("type", "alphabeticalByName"), ("size", &PAGE.to_string()), ("offset", &offset)], LIST_TIMEOUT).await?;
             let got = list(r.get("albumList2").and_then(|l| l.get("album")));
-            let n = got.len();
-            ids.extend(got.into_iter().filter_map(|a| text(a, "id")));
-            // 100 000 albums at most: a server that ignores the offset can't loop forever.
-            if n < PAGE || page >= 200 {
+            let (n, before) = (got.len(), ids.len());
+            for id in got.into_iter().filter_map(|a| text(a, "id")) {
+                if seen.insert(id.clone()) {
+                    ids.push(id);
+                } else {
+                    whole = false;
+                }
+            }
+            if n < PAGE {
+                break;
+            }
+            // Nothing new, or 100 000 albums: no further.
+            if ids.len() == before || page >= 200 {
+                whole = false;
                 break;
             }
         }
-        Ok(ids)
+        Ok((ids, whole))
     }
 
     /// One album's songs.
     pub async fn album(&self, id: &str) -> Result<Vec<Track>> {
         let r = self.call("getAlbum", &[("id", id)], LIST_TIMEOUT).await?;
-        Ok(self.tracks(list(r.get("album").and_then(|a| a.get("song")))))
+        // No album in the answer: not one without songs.
+        let album = r.get("album").ok_or_else(|| failed(70, "no album"))?;
+        Ok(self.tracks(list(album.get("song"))))
     }
 
     /// The whole library: every album's songs, a few albums at once. An album that fails is skipped (counted).
     pub async fn library(&self) -> Result<(Vec<Track>, usize)> {
-        let ids = self.album_ids().await?;
-        let (mut songs, mut failed) = (Vec::new(), 0);
+        let (ids, whole) = self.album_ids().await?;
+        let (mut songs, mut failed) = (Vec::new(), usize::from(!whole));
         for chunk in ids.chunks(AT_ONCE) {
             let mut set = tokio::task::JoinSet::new();
             for (i, id) in chunk.iter().enumerate() {
@@ -629,6 +642,27 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn albums_that_moved_or_came_empty_handed_leave_the_library_partial() {
+        let page = |ids: std::ops::Range<usize>| ok(&format!(r#","albumList2":{{"album":[{}]}}"#, ids.map(|i| format!(r#"{{"id":"al-{i}"}}"#)).collect::<Vec<_>>().join(",")));
+        // An album added while the list was read: the second page starts with one already given.
+        let mut s = Server::new_async().await;
+        s.mock("GET", "/rest/getAlbumList2.view").match_query(Matcher::UrlEncoded("offset".into(), "0".into())).with_body(page(0..PAGE)).create_async().await;
+        s.mock("GET", "/rest/getAlbumList2.view").match_query(Matcher::Any).with_body(page(PAGE - 1..PAGE + 1)).create_async().await;
+        let (ids, whole) = Subsonic::new(&s.url(), "me", "pw").album_ids().await.unwrap();
+        assert_eq!((ids.len(), whole), (PAGE + 1, false));
+        // A server that gives the same page whatever is asked.
+        let mut s = Server::new_async().await;
+        let asked = s.mock("GET", "/rest/getAlbumList2.view").match_query(Matcher::Any).with_body(page(0..PAGE)).expect(2).create_async().await;
+        assert!(!Subsonic::new(&s.url(), "me", "pw").album_ids().await.unwrap().1);
+        asked.assert_async().await;
+        // An answer without the album asked.
+        let mut s = Server::new_async().await;
+        s.mock("GET", "/rest/getAlbumList2.view").match_query(Matcher::Any).with_body(page(0..1)).create_async().await;
+        s.mock("GET", "/rest/getAlbum.view").match_query(Matcher::Any).with_body(ok("")).create_async().await;
+        assert_eq!(Subsonic::new(&s.url(), "me", "pw").library().await.unwrap().1, 1);
+    }
+
+    #[tokio::test]
     async fn the_library_comes_album_by_album_page_by_page() {
         let mut s = Server::new_async().await;
         // A first full page, then a short one.
@@ -637,7 +671,8 @@ mod tests {
         s.mock("GET", "/rest/getAlbumList2.view").match_query(Matcher::UrlEncoded("offset".into(), PAGE.to_string())).with_body(ok(r#","albumList2":{"album":{"id":"al-last","name":"Z"}}"#)).create_async().await;
         let m = s.mock("GET", "/rest/getAlbum.view").match_query(signed("me")).with_body(ok(&format!(r#","album":{{"id":"al-1","name":"OutRun","song":[{SONG}]}}"#))).expect(PAGE + 1).create_async().await;
         let sub = Subsonic::new(&s.url(), "me", "pw");
-        assert_eq!(sub.album_ids().await.unwrap().len(), PAGE + 1);
+        let (ids, whole) = sub.album_ids().await.unwrap();
+        assert_eq!((ids.len(), whole), (PAGE + 1, true));
         let (songs, failed) = sub.library().await.unwrap();
         assert_eq!((songs.len(), failed), (PAGE + 1, 0));
         m.assert_async().await;
