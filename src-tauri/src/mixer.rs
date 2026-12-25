@@ -35,12 +35,13 @@ pub fn label_audio() {
 }
 
 #[cfg(windows)]
-pub use imp::spawn;
+pub use imp::{set_playing, spawn};
 
 #[cfg(windows)]
 mod imp {
     use super::descends;
     use std::collections::HashMap;
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
     use windows::core::{Interface, GUID, PCWSTR};
     use windows::Win32::Foundation::CloseHandle;
@@ -112,14 +113,23 @@ mod imp {
         Ok(())
     }
 
-    /// Background thread, a pass every 3 s.
+    static PLAYING: AtomicBool = AtomicBool::new(false);
+
+    /// Whether the app plays: a sound session only starts with music, one already named keeps its name.
+    pub fn set_playing(on: bool) {
+        PLAYING.store(on, Ordering::Relaxed);
+    }
+
+    /// Background thread, a pass every 3 s while music plays.
     // shortcut: polling, not IAudioSessionNotification callbacks; the label can lag 3 s behind a new session.
     pub fn spawn() {
         let icon = std::env::current_exe().map(|p| wide(&format!("{},0", p.display()))).unwrap_or_else(|_| wide(""));
         let _ = std::thread::Builder::new().name("mixer-label".into()).spawn(move || {
             let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
             loop {
-                let _ = unsafe { claim(&icon) };
+                if PLAYING.load(Ordering::Relaxed) {
+                    let _ = unsafe { claim(&icon) };
+                }
                 std::thread::sleep(Duration::from_secs(3));
             }
         });
