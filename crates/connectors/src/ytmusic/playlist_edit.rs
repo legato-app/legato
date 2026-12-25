@@ -1,7 +1,7 @@
 //! A YouTube Music playlist's own details: name, description, who sees it.
 
 use super::page::header;
-use super::{SIGNED_OUT, YouTubeMusic, accepted, all, refusal};
+use super::{Added, SIGNED_OUT, YouTubeMusic, accepted, all, refusal};
 use anyhow::{Context, Result, bail};
 use music_core::searchpace::refused;
 use serde::{Deserialize, Serialize};
@@ -105,6 +105,19 @@ impl YouTubeMusic {
             bail!(refusal(&answer).unwrap_or_else(|| REFUSED.into()));
         }
         Ok(())
+    }
+
+    /// `create_playlist` with any number of videos: the first hundred go with it, the rest after, a hundred at a time.
+    /// An error: nothing was made. The rest refused is no error, as the playlist is there: `Added::refused` says why.
+    pub async fn new_playlist(&self, title: &str, video_ids: &[String]) -> Result<(String, Added)> {
+        let (first, rest) = video_ids.split_at(video_ids.len().min(100));
+        let id = self.create_playlist(title, first).await?;
+        let mut added = match self.add_videos(&id, rest).await {
+            Ok(added) => added,
+            Err(e) => Added { refused: Some(format!("{e:#}")), ..Added::default() },
+        };
+        added.added.extend_from_slice(first);
+        Ok((id, added))
     }
 }
 
@@ -239,5 +252,32 @@ mod tests {
         answers(&mut s, "/browse", "1", json!({}), 200, &json!({ "header": shown() }), 1).await;
         let (seen, owner) = details_of_owner(&two(&s), "PL1").await.unwrap();
         assert_eq!((seen.owned, owner), (false, None));
+    }
+
+    #[tokio::test]
+    async fn a_new_playlist_is_private_and_asked_once() {
+        let mut s = Server::new_async().await;
+        let made = answers(&mut s, "/playlist/create", "0", json!({ "title": "Night drive", "privacyStatus": "PRIVATE", "videoIds": ["v1"] }), 200, &json!({ "playlistId": "PLnew" }), 1).await;
+        assert_eq!(signed_in(&s).create_playlist("Night drive", &["v1".into()]).await.unwrap(), "PLnew");
+        made.assert_async().await;
+        // Over a hundred: the rest follows. Refused, the playlist and its first hundred are still said.
+        let videos: Vec<String> = (0..102).map(|n| format!("v{n}")).collect();
+        for (status, taken) in [(200, 102), (429, 100)] {
+            let mut s = Server::new_async().await;
+            let made = answers(&mut s, "/playlist/create", "0", json!({ "videoIds": videos[..100] }), 200, &json!({ "playlistId": "PLnew" }), 1).await;
+            let rest = json!({ "playlistId": "PLnew", "actions": [{ "action": "ACTION_ADD_VIDEO", "addedVideoId": "v100" }, { "action": "ACTION_ADD_VIDEO", "addedVideoId": "v101" }] });
+            let more = answers(&mut s, "/browse/edit_playlist", "0", rest, status, &json!({ "status": "STATUS_SUCCEEDED" }), 1).await;
+            let (id, added) = signed_in(&s).new_playlist("Night drive", &videos).await.unwrap();
+            assert_eq!((id.as_str(), added.added.len(), added.refused.is_some()), ("PLnew", taken, status == 429));
+            made.assert_async().await;
+            more.assert_async().await;
+        }
+        // No id, a failed status, a server error (it may have been made): said, and not asked again.
+        for (status, answer) in [(200, json!({})), (200, json!({ "status": "STATUS_FAILED", "playlistId": "PLnew" })), (503, json!({}))] {
+            let mut s = Server::new_async().await;
+            let made = answers(&mut s, "/playlist/create", "0", json!({}), status, &answer, 1).await;
+            assert!(signed_in(&s).create_playlist("Night drive", &[]).await.is_err());
+            made.assert_async().await;
+        }
     }
 }

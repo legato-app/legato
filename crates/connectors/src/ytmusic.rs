@@ -408,8 +408,8 @@ impl YouTubeMusic {
             req = req.header("x-goog-pageid", p);
         }
         let mut res = req.try_clone().context("request not retryable")?.send().await?;
-        // Unofficial backend: brief 5xx blips happen. One retry.
-        if res.status().is_server_error() {
+        // Unofficial backend: brief 5xx blips happen. One retry, never of a creation: the first may have made it.
+        if res.status().is_server_error() && endpoint != "playlist/create" {
             tokio::time::sleep(std::time::Duration::from_secs(1)).await;
             res = req.send().await?;
         }
@@ -516,10 +516,13 @@ impl YouTubeMusic {
         Ok(self.browse_rows(&format!("VL{playlist_id}")).await?.into_iter().filter_map(|t| t.ids.get(&Source::Youtube).cloned()).collect())
     }
 
-    /// Private playlist with these videos. Returns its id.
+    /// Private playlist with these videos. Returns its id. HTTP 200 without one is a refusal.
     pub async fn create_playlist(&self, title: &str, video_ids: &[String]) -> Result<String> {
-        let v = self.call("playlist/create", json!({ "title": title, "description": "Exported from Legato", "privacyStatus": "PRIVATE", "videoIds": video_ids })).await?;
-        v.get("playlistId").and_then(Value::as_str).map(String::from).context("YouTube Music didn't return the playlist")
+        const REFUSED: &str = "YouTube Music refused to make the playlist";
+        let v = self.call("playlist/create", json!({ "title": title, "privacyStatus": "PRIVATE", "videoIds": video_ids })).await?;
+        accepted(&v, REFUSED)?;
+        let id = v.get("playlistId").and_then(Value::as_str).filter(|id| valid_id(id)).map(String::from);
+        id.with_context(|| refusal(&v).unwrap_or_else(|| REFUSED.into()))
     }
 
     /// Append videos. No dedupeOption: "DEDUPE_OPTION_SKIP" would skip YouTube's duplicate check (= allow duplicates).

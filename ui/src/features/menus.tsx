@@ -25,7 +25,7 @@ import { layoutOf, setCoverLayout, useCoverLayouts, type CoverLayout } from './l
 import { shownMode } from './library/covers'
 import { addToPlaylist, markMusic, markNotExplicit, removeRows, removeTrackFromPlaylist, songs } from './library/edits'
 import { ownLiked, youtubeLiked } from './library/likedMusic'
-import { newPlaylist } from './library/newPlaylist'
+import { newPlaylist, newYoutubePlaylist } from './library/newPlaylist'
 import { libraryRows, ownRows } from './library/libraryRows'
 import { addsHere } from './library/addTo'
 import { editInfo, editPlaylistDetails, findDuplicates, openCast, showCredits } from './library/dialogs'
@@ -174,6 +174,9 @@ function listTools(tracks: LibraryTrack[], scope: { name?: string; playlistId?: 
   ]
 }
 
+/** A new playlist that lives on the account, with these songs: absent signed out. */
+const onYoutube = (songs?: () => number[] | Promise<number[]>): MenuEntry => app().status.youtube.connected && { label: tr('New playlist on YouTube Music…'), icon: <SourceIcon source="youtube" size={14} />, onSelect: () => void newYoutubePlaylist(songs) }
+
 const hidden = () => new Set(useSettings.getState().settings.hiddenPlaylists)
 const setHidden = (key: string, hide: boolean) => {
   const keys = useSettings.getState().settings.hiddenPlaylists.filter((k) => k !== key)
@@ -205,6 +208,7 @@ export function addToItems(ids: () => number[] | Promise<number[]>, only?: Libra
           if (id !== null) await add(id)
         },
       },
+      onYoutube(ids),
       '-',
       // One song: a playlist already holding it is checked, and a click takes it out.
       ...shown.filter((p) => p.custom).map((p) => {
@@ -290,6 +294,7 @@ export function playlistsMenu(): MenuEntry[] {
       icon: <Plus size={16} />,
       onSelect: () => void newPlaylist(),
     },
+    onYoutube(),
     '-',
     {
       label: tr('Hidden playlists') + (gone.length ? ` · ${gone.length}` : ''),

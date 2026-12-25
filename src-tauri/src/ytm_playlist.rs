@@ -1,8 +1,10 @@
 //! A YouTube Music playlist changed from here (its name, description, privacy), and a new one made on the account.
 
-use super::ytm_browse::ask_quietly;
+use super::ytm_browse::{LISTS_QUIET, ask_quietly, change_account};
 use super::*;
+use music_core::searchpace::refused;
 use std::collections::BTreeMap;
+use std::time::Instant;
 use ytmusic::{Created, PlaylistChange, PlaylistDetails, YouTubeMusic, details_of_owner};
 
 /// The account each playlist was seen to belong to (YouTube id → account key) when its details were read: the only one a
@@ -11,6 +13,9 @@ static OWNERS: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
 
 /// The account took the change and the library didn't: said, as the next sync brings it.
 const NOT_HERE: &str = "Done on YouTube Music, not here";
+
+/// Songs a YouTube playlist holds.
+const MOST: usize = 5000;
 
 /// The YouTube id of an imported playlist. Liked Music has no details to change.
 fn youtube_id(state: &AppState, id: i64) -> CmdResult<String> {
@@ -57,9 +62,65 @@ pub async fn ytm_playlist_save(state: State<'_, AppState>, id: i64, change: Play
     Ok(())
 }
 
-/// A private playlist on the account with these library songs, and its row here.
+/// A private playlist on the first picked account with these library songs, then its row here: refused there, nothing is
+/// made here. Songs past the first hundred that YouTube doesn't take stay here and are sent again at later syncs, as
+/// songs added to any of its playlists.
 #[tauri::command]
-pub async fn ytm_playlist_create(name: String, track_ids: Vec<i64>) -> CmdResult<Created> {
-    let _ = (name, track_ids);
-    Err("Not built yet".into())
+pub async fn ytm_playlist_create(state: State<'_, AppState>, name: String, track_ids: Vec<i64>) -> CmdResult<Created> {
+    let name = name.trim();
+    if !(PlaylistChange { name: Some(name.into()), ..Default::default() }).valid() || track_ids.len() > MOST {
+        return Err("Invalid playlist details".into());
+    }
+    let (songs, left_out) = {
+        let tracks: HashMap<i64, Track> = state.lib().tracks().map_err(err)?.into_iter().map(|t| (t.id, t.track)).collect();
+        with_videos(&track_ids, &tracks)
+    };
+    let videos: Vec<String> = songs.iter().map(|(_, video, _)| video.clone()).collect();
+    let asked = videos.as_slice();
+    let (list, taken) = change_account(&state, |account| async move { account.new_playlist(name, asked).await }).await?;
+    state.cache.ytm_library.clear();
+    let tracks: Vec<Track> = songs.iter().map(|(_, _, track)| track.clone()).collect();
+    let id = state.lib().save_playlist_read(Source::Youtube, &list, name, &tracks, true).map_err(|e| format!("{NOT_HERE}: {}", err(e)))?;
+    if let Some(reason) = taken.refused {
+        // Google's refusal: the others wait too.
+        if refused(&reason) {
+            LISTS_QUIET.lock().unwrap().refused(Instant::now());
+        }
+        let there: HashSet<String> = taken.added.into_iter().chain(taken.already).collect();
+        let lost: Vec<i64> = songs.iter().filter(|(_, video, _)| !there.contains(video)).map(|(id, _, _)| *id).collect();
+        push::keep_for_later(&state.lib(), id, &lost, &reason);
+        push::failed(&state.app, push::Failed::new(push::Kind::Add, name.into(), lost.len(), reason));
+    }
+    Ok(Created { id, left_out })
+}
+
+/// The songs YouTube has, each video once, in the order given (id, video, song); and how many it hasn't.
+fn with_videos(track_ids: &[i64], tracks: &HashMap<i64, Track>) -> (Vec<(i64, String, Track)>, usize) {
+    let (mut seen, mut left_out) = (HashSet::new(), 0);
+    let mut songs = Vec::new();
+    for (id, track) in track_ids.iter().filter_map(|id| Some((*id, tracks.get(id)?))) {
+        match track.ids.get(&Source::Youtube) {
+            Some(video) if seen.insert(video.clone()) => songs.push((id, video.clone(), track.clone())),
+            Some(_) => {}
+            None => left_out += 1,
+        }
+    }
+    (songs, left_out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn songs_without_a_video_are_counted_and_each_video_goes_once() {
+        let song = |title: &str, video: Option<&str>| {
+            let mut track = Track { title: title.into(), ..Default::default() };
+            track.ids.extend(video.map(|video| (Source::Youtube, video.to_string())));
+            track
+        };
+        let tracks = HashMap::from([(1, song("Paper", Some("v1"))), (2, song("File only", None)), (3, song("Low", Some("v3"))), (4, song("Paper again", Some("v1")))]);
+        let (songs, left_out) = with_videos(&[3, 2, 1, 4, 99], &tracks);
+        assert_eq!((songs.iter().map(|(id, video, _)| (*id, video.as_str())).collect::<Vec<_>>(), left_out), (vec![(3, "v3"), (1, "v1")], 1));
+    }
 }
