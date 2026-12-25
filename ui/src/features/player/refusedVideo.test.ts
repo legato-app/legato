@@ -93,4 +93,57 @@ describe('a video refused before, with no place on screen yet', () => {
     expect(player().playing).toBe(false)
     expect(api.ytwatchCmd).toHaveBeenCalledWith({ type: 'pause' })
   })
+
+  describe('with no network as its page opens', () => {
+    beforeEach(() => {
+      bindFrame(null)
+      vi.useFakeTimers()
+      // The webview's online event, here.
+      vi.stubGlobal('window', new EventTarget())
+      vi.stubGlobal('navigator', { onLine: false })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+      vi.stubGlobal('window', undefined)
+      vi.stubGlobal('navigator', { onLine: true })
+    })
+    const online = () => {
+      vi.stubGlobal('navigator', { onLine: true })
+      window.dispatchEvent(new Event('online'))
+    }
+
+    it('its page opens again once the network is back', async () => {
+      player().playTracks([refused], 0)
+      await vi.advanceTimersByTimeAsync(15_000)
+      expect(player().playing).toBe(false)
+      const { frameKey } = player()
+      online()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(open).toHaveBeenCalledTimes(2)
+      // The same embed: a new one would close the page as the old one goes.
+      expect(player()).toMatchObject({ playing: true, frameKey })
+      expect(useWatch.getState().video).toBe(REFUSED)
+      expect(search).not.toHaveBeenCalled()
+    })
+
+    it('back before anyone noticed: its page opens again, no other upload', async () => {
+      player().playTracks([refused], 0)
+      online()
+      await vi.advanceTimersByTimeAsync(15_000)
+      expect(open).toHaveBeenCalledTimes(2)
+      expect(search).not.toHaveBeenCalled()
+    })
+
+    it('restored paused: nothing starts by itself, Play opens its page again', async () => {
+      player().resume({ list: [refused], index: 0, order: [0], shuffle: false, repeat: 'off', positionMs: 42_000, paused: true })
+      online()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(open).toHaveBeenCalledTimes(1)
+      expect(player().playing).toBe(false)
+      player().toggle()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(open.mock.calls[1]).toEqual([REFUSED, 42, null])
+      expect(player().playing).toBe(true)
+    })
+  })
 })

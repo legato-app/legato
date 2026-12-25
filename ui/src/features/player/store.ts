@@ -467,6 +467,9 @@ let others: { trackId: number; ids: string[] } | null = null
 // Songs skipped for failing since one last played (track ids): once they cover the queue, it stops.
 const failedRun = new Set<number>()
 
+// The play whose watch page was opened with no network: it holds an error page, which says nothing and never starts.
+let pageOffline = -1
+
 /** Where the video shows: the slot, or the embed's own default spot (iframe box). Null: neither is there yet. */
 function videoRect(): DOMRect | null {
   return useVideoSlot.getState().rect ?? frame?.getBoundingClientRect() ?? null
@@ -487,6 +490,7 @@ function playOnWatchPage(video: string, startMs: number, why: string, embedFaile
   // the embed is the only player, the next upload loads into it.
   if (!embedFailed) ytPost(frame, 'command', 'pauseVideo')
   note('playback', `youtube: ${refusal}, playing it from its watch page`)
+  pageOffline = offline() ? usePlayer.getState().playId : -1
   // Cover mode: made hidden, it plays unseen. So is one with no place yet (the first video of a session, or after
   // a file: neither slot nor embed is drawn): PlayerBar places it as it draws them.
   openWatch(video, startMs / 1000, useVideoSlot.getState().hidden ? null : videoRect()).catch(() => tryOtherUpload(video, tr('This video can’t play in apps'), 'the watch page failed to open'))
@@ -709,6 +713,11 @@ function waitForNetwork(playId: number) {
     // Moved on (another song, a local file) or paused by hand meanwhile: nothing to start again.
     if (p.playId !== id || p.now?.via !== 'youtube' || (!p.playing && p.awaitedId !== id)) return
     pausedAt = 0
+    // On its watch page: that one again. A new embed would find it still open, start nothing, and close it.
+    if (p.now.youtubeId && watching(p.now.youtubeId)) {
+      usePlayer.setState({ playing: true, awaitedId: -1, positionMs: p.startAt })
+      return playOnWatchPage(p.now.youtubeId, p.startAt, 'the network is back')
+    }
     // The embed born offline holds an error page: a new one (key), asked to play (playId arms the stuck check again).
     holdForNewVideo()
     usePlayer.setState((s) => ({ frameKey: Math.max(s.frameKey, s.tail?.key ?? 0) + 1, playId: s.playId + 1, positionMs: 0, playing: true }))
@@ -777,6 +786,8 @@ function watchForStuck(playId: number, wait = 6_000) {
       else if (!phoneApp) block(id)
       return playOnWatchPage(id, 0, `stuck after a reload, ${ytState === undefined ? 'no state' : `state ${ytState}`}`)
     }
+    // Opened before the network came back: the page failed, not the video.
+    if (pageOffline === playId) return playOnWatchPage(id, p.startAt, 'its page was opened offline')
     void tryOtherUpload(id, tr('This video can’t play in apps'), 'the watch page never started')
   }
   stuckTimer = setTimeout(check, wait)
@@ -1205,6 +1216,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     // meanwhile: loaded again now, the press asks for it.
     if (!playing && now.via === 'youtube' && get().positionMs <= get().startAt) {
       if (refusedPlay === get().playId && now.youtubeId && !watching(now.youtubeId)) reload(now.youtubeId, get().playId, 'played after a refusal', 'by the user')
+      // Restored paused before the network was there.
+      else if (pageOffline === get().playId && now.youtubeId && watching(now.youtubeId) && !offline()) playOnWatchPage(now.youtubeId, get().startAt, 'its page was opened offline')
       else watchForStuck(get().playId)
     }
     // Fade on pause: down (from where a running fade, the sleep timer's, has got to), then pause. On play: play silent,
