@@ -1030,7 +1030,8 @@ function sanitizeShortcuts(raw: unknown): Custom {
     const pick = (c: unknown) => (c === null ? null : validCombo(c) ? c : undefined)
     const keys = pick((v as { keys?: unknown }).keys)
     const global = pick((v as { global?: unknown }).global)
-    if (keys !== undefined || global !== undefined) out[a.id] = { ...(keys !== undefined && { keys }), ...(global !== undefined && { global }) }
+    const typed = keys && pick((v as { typed?: unknown }).typed)
+    if (keys !== undefined || global !== undefined) out[a.id] = { ...(keys !== undefined && { keys }), ...(typed && { typed }), ...(global !== undefined && { global }) }
   }
   return out
 }
