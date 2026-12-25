@@ -87,6 +87,7 @@ fn check<R: Read + Seek>(bytes: &mut Bytes<R>) -> Io<()> {
                 bytes.go(bytes.at - 4)?;
                 return ogg(bytes);
             }
+            b"fLaC" => return flac(bytes),
             // MP3 or AAC frames: no length there is long.
             [0xff, second, ..] if second & 0xe0 == 0xe0 && second & 0x18 != 0x08 && (second & 6 != 0 || *second == 0xf1) => return Ok(()),
             _ => {}
@@ -341,6 +342,22 @@ fn root(entries: u32, dimensions: u32) -> u64 {
     found
 }
 
+/// FLAC's blocks before the sound.
+fn flac<R: Read + Seek>(bytes: &mut Bytes<R>) -> Io<()> {
+    loop {
+        let start = bytes.at;
+        let [kind, a, b, c]: [u8; 4] = bytes.read()?;
+        let length = 4 + u64::from(u32::from_be_bytes([0, a, b, c]));
+        let mut block = Packet::default();
+        block.push(start, length.min(bytes.size - start));
+        flac_block(bytes, kind & 0x7f, block)?;
+        if kind & 0x80 != 0 {
+            return Ok(());
+        }
+        bytes.go(start + length)?;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -348,6 +365,7 @@ mod tests {
     use std::io::Cursor;
 
     const VORBIS: &[u8] = include_bytes!("../fixtures/vorbis.ogg");
+    const FLAC: &[u8] = include_bytes!("../fixtures/flac.flac");
     /// Where its second page is, the packets of that page and the sound.
     const HEADERS: usize = 58;
     const COMMENTS: usize = 96;
@@ -488,5 +506,30 @@ mod tests {
         assert!(opened(&vorbis(COMMENTS + 21, &1_000u32.to_le_bytes())).unwrap() > 2_000);
         assert!(opened(&commented(&[cover(800_000)])).unwrap() > 2_000);
         refused(&commented(&[cover(TOO_LONG)]));
+    }
+
+    fn place(song: &[u8], mark: &[u8]) -> usize {
+        song.windows(mark.len()).position(|w| w == mark).unwrap()
+    }
+
+    #[test]
+    fn a_flac_tag_longer_than_the_song_is_refused() {
+        assert!(opened(FLAC).unwrap() > 700);
+        // After the maker's name and how many comments there are.
+        let comment = place(FLAC, b"\x0a\0\0\0title=");
+        refused(&with(FLAC, comment, &TOO_LONG.to_le_bytes()));
+        let covered = |lengths: [u32; 3], picture: usize| {
+            let [kind, words, data] = lengths.map(u32::to_be_bytes);
+            let block = [&[0, 0, 0, 3][..], &kind, b"image/png", &words, b"Front", &[0; 16], &data, &vec![7; picture]].concat();
+            let size = (block.len() as u32).to_be_bytes();
+            // Between what the sound is and the comments.
+            [&FLAC[..42], &[6], &size[1..], &block, &FLAC[42..]].concat()
+        };
+        let usual = covered([9, 5, 15_000_000], 15_000_000);
+        assert!(opened(&usual).unwrap() > 700);
+        assert!(cost(&usual) < 20_000, "{} bytes read", cost(&usual));
+        refused(&covered([TOO_LONG, 5, 1_000], 1_000));
+        refused(&covered([9, TOO_LONG, 1_000], 1_000));
+        refused(&covered([9, 5, TOO_LONG], 1_000));
     }
 }
