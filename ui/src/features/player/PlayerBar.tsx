@@ -372,6 +372,7 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
   const phone = usePhone()
   const track = useNowTrack()
   const offer = usePickup((s) => s.offer)
+  const hint = phoneApp ? tr('Search for a song to play') : tr('Play a YouTube track or drop audio files here')
   // The theme's order and hidden parts (the phone keeps its own bar).
   const choice = useShellLayout().parts.playerBar
   const away = useSidePanelAway()
@@ -459,7 +460,7 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
           <RoomFloats />
         </button>
         <span key={now?.trackId ?? now?.title} className="swap-in flex min-w-0 flex-col items-start gap-1">
-          <button disabled={!now} onClick={() => setFull(true)} title={now ? tr('Open Now Playing') : undefined} className="max-w-full truncate text-left text-sm font-medium">
+          <button disabled={!now} onClick={() => setFull(true)} title={now ? tr('Open Now Playing') : tr('Nothing playing')} className="max-w-full truncate text-left text-sm font-medium" dir="auto">
             {now?.title ?? tr('Nothing playing')}
           </button>
           {now ? (
@@ -481,7 +482,9 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
               {tr('Resume “{title}” from {device}', { title: offer.track.title, device: offer.deviceName })}
             </button>
           ) : (
-            <span className="max-w-full truncate text-[0.8125rem] text-ink-2">{phoneApp ? tr('Search for a song to play') : tr('Play a YouTube track or drop audio files here')}</span>
+            <span dir="auto" title={hint} className="line-clamp-2 max-w-full text-left text-[0.8125rem] text-ink-2">
+              {hint}
+            </span>
           )}
         </span>
         <LikeButton />
