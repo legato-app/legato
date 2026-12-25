@@ -14,6 +14,12 @@ const PACKET: u64 = 16 << 20;
 const CODEBOOKS: u64 = 1 << 24;
 /// What the decoder may set aside for nothing: it plays on past some lengths that are wrong.
 const SPARE: u64 = 64 << 20;
+/// The most frames of sound a decoder is asked for at once: 4096 as a rule.
+const FRAMES: u64 = 1 << 20;
+/// The parents that go by no name of their own: the file, a tag, a kind of sound.
+const FILE: &[u8; 4] = b"file";
+const TAG: &[u8; 4] = b"tag ";
+const SOUND: &[u8; 4] = b"snd ";
 
 /// `file` back at its start, once no length in it goes past what it holds.
 pub(crate) fn checked<R: Read + Seek>(mut file: R) -> Result<R> {
@@ -98,6 +104,10 @@ fn check<R: Read + Seek>(bytes: &mut Bytes<R>) -> Io<()> {
             b"RIFF" => {
                 let length = u32::from_le_bytes(bytes.read()?);
                 return if &bytes.read::<4>()? == b"WAVE" { chunks(bytes, u64::from(length), false) } else { Ok(()) };
+            }
+            b"ftyp" => {
+                bytes.go(bytes.at.checked_sub(8).ok_or_else(end)?)?;
+                return atoms(bytes, FILE, bytes.left());
             }
             // MP3 or AAC frames: no length there is long.
             [0xff, second, ..] if second & 0xe0 == 0xe0 && second & 0x18 != 0x08 && (second & 6 != 0 || *second == 0xf1) => return Ok(()),
@@ -465,6 +475,99 @@ fn chunks<R: Read + Seek>(bytes: &mut Bytes<R>, length: u64, texts: bool) -> Io<
     Ok(())
 }
 
+/// The atoms in `length` bytes of the atom `parent` (none: the file itself). Only the way to the tables and the tags is
+/// followed, so they never nest without end.
+fn atoms<R: Read + Seek>(bytes: &mut Bytes<R>, parent: &[u8; 4], length: u64) -> Io<()> {
+    let start = bytes.at;
+    let mut next = start;
+    loop {
+        bytes.go(next)?;
+        if next - start >= length {
+            return Ok(());
+        }
+        let short = u64::from(u32::from_be_bytes(bytes.read()?));
+        let name: [u8; 4] = bytes.read()?;
+        let size = if short == 1 { u64::from_be_bytes(bytes.read()?) } else { short };
+        // None said: up to the end.
+        next = if size == 0 { start + length } else { next.checked_add(size).ok_or_else(end)? };
+        let held = next.checked_sub(bytes.at).ok_or_else(end)?;
+        atom(bytes, parent, &name, held)?;
+        if bytes.at > next {
+            return Err(end());
+        }
+    }
+}
+
+fn atom<R: Read + Seek>(bytes: &mut Bytes<R>, parent: &[u8; 4], name: &[u8; 4], held: u64) -> Io<()> {
+    // How many bytes each line of a table takes.
+    let line = match (parent, name) {
+        (FILE, b"moov") | (b"moov", b"trak" | b"udta") | (b"trak", b"mdia") | (b"mdia", b"minf") | (b"minf", b"stbl") | (b"meta", b"ilst") => return atoms(bytes, name, held),
+        (b"ilst", _) => return atoms(bytes, TAG, held),
+        (FILE | b"udta", b"meta") => {
+            bytes.go(bytes.at + 4)?;
+            return atoms(bytes, name, held.saturating_sub(4));
+        }
+        (b"stbl", b"stsd") => return described(bytes),
+        (SOUND, b"alac") => {
+            bytes.go(bytes.at + 4)?;
+            return within(u32::from_be_bytes(bytes.read()?), FRAMES).map(drop);
+        }
+        (TAG, b"data" | b"mean" | b"name") | (b"mdia", b"hdlr") => return within(held.try_into().unwrap_or(u32::MAX), bytes.left()).map(drop),
+        (b"stbl", b"stsz") => return sizes(bytes),
+        (b"stbl", b"stco") => 4,
+        (b"stbl", b"stts" | b"co64") => 8,
+        (b"stbl", b"stsc") => 12,
+        _ => return Ok(()),
+    };
+    bytes.go(bytes.at + 4)?;
+    let lines = u32::from_be_bytes(bytes.read()?);
+    within(lines, bytes.left() / line).map(drop)
+}
+
+/// The size of each piece of sound: one for all, or a table.
+fn sizes<R: Read + Seek>(bytes: &mut Bytes<R>) -> Io<()> {
+    bytes.go(bytes.at + 4)?;
+    let same = u32::from_be_bytes(bytes.read()?);
+    let pieces = u32::from_be_bytes(bytes.read()?);
+    within(same, bytes.longest())?;
+    if same != 0 {
+        return Ok(());
+    }
+    within(pieces, bytes.left() / 4)?;
+    let mut left = pieces as usize * 4;
+    let mut block = vec![0; left.min(64 << 10)];
+    while left > 0 {
+        let read = left.min(block.len());
+        bytes.fill(&mut block[..read])?;
+        for size in block[..read].as_chunks().0 {
+            within(u32::from_be_bytes(*size), bytes.longest())?;
+        }
+        left -= read;
+    }
+    Ok(())
+}
+
+/// What the sound is: ALAC and plain samples say how many frames come at once.
+fn described<R: Read + Seek>(bytes: &mut Bytes<R>) -> Io<()> {
+    bytes.go(bytes.at + 8)?;
+    let start = bytes.at;
+    let size = u64::from(u32::from_be_bytes(bytes.read()?));
+    let name: [u8; 4] = bytes.read()?;
+    bytes.go(start + 16)?;
+    let version = u16::from_be_bytes(bytes.read()?);
+    let fields = match version {
+        0 => 36,
+        1 => 52,
+        _ => 72,
+    };
+    if version == 2 && !matches!(&name, b"mp4a" | b"alac" | b"fLaC" | b"Opus" | b".mp3") {
+        bytes.go(start + 68)?;
+        within(u32::from_be_bytes(bytes.read()?), FRAMES)?;
+    }
+    bytes.go(start + fields)?;
+    atoms(bytes, SOUND, size.saturating_sub(fields))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -473,6 +576,7 @@ mod tests {
 
     const VORBIS: &[u8] = include_bytes!("../fixtures/vorbis.ogg");
     const FLAC: &[u8] = include_bytes!("../fixtures/flac.flac");
+    const MP4: &[u8] = include_bytes!("../fixtures/alac.m4a");
     /// Where its second page is, the packets of that page and the sound.
     const HEADERS: usize = 58;
     const COMMENTS: usize = 96;
@@ -680,5 +784,46 @@ mod tests {
         };
         assert_eq!(opened(&wav(18, 5)).unwrap(), 800);
         refused(&wav(TOO_LONG + 12, TOO_LONG));
+    }
+
+    /// The MP4 song with other bytes `further` on from the atom `name`'s own.
+    fn mp4(name: &[u8], further: usize, bytes: &[u8]) -> Vec<u8> {
+        with(MP4, place(MP4, name) + 4 + further, bytes)
+    }
+
+    #[test]
+    fn an_mp4_table_longer_than_the_song_is_refused() {
+        assert!(opened(MP4).unwrap() > 4_000);
+        let lines = (TOO_LONG / 16).to_be_bytes();
+        refused(&mp4(b"stts", 4, &lines));
+        refused(&mp4(b"stsc", 4, &lines));
+        refused(&mp4(b"stco", 4, &lines));
+        refused(&mp4(b"stsz", 8, &lines));
+        // One piece of sound longer than the song, the same for all of them, the frames that come at once.
+        refused(&mp4(b"stsz", 12, &TOO_LONG.to_be_bytes()));
+        refused(&mp4(b"stsz", 4, &TOO_LONG.to_be_bytes()));
+        let cookie = place(MP4, b"\0\0\0\x24alac");
+        refused(&with(MP4, cookie + 12, &(TOO_LONG / 16).to_be_bytes()));
+    }
+
+    #[test]
+    fn an_mp4_cover_plays_unless_it_is_longer_than_the_song() {
+        // `said`: how long the cover's atom says it is.
+        let covered = |said: Option<u32>, picture: usize| {
+            let atom = |name: &[u8], held: &[u8]| [&(held.len() as u32 + 8).to_be_bytes(), name, held].concat();
+            let mut data = atom(b"data", &[&[0, 0, 0, 13, 0, 0, 0, 0][..], &vec![7; picture]].concat());
+            if let Some(said) = said {
+                data[..4].copy_from_slice(&said.to_be_bytes());
+            }
+            let tags = atom(b"udta", &atom(b"meta", &[&[0; 4][..], &atom(b"ilst", &atom(b"covr", &data))].concat()));
+            // The song's last atom, made longer by its tags.
+            let moov = place(MP4, b"moov") - 4;
+            let size = (MP4.len() - moov + tags.len()) as u32;
+            [&with(MP4, moov, &size.to_be_bytes())[..], &tags].concat()
+        };
+        let usual = covered(None, 30_000_000);
+        assert!(opened(&usual).unwrap() > 4_000);
+        assert!(cost(&usual) < 40_000, "{} bytes read", cost(&usual));
+        refused(&covered(Some(TOO_LONG), 1_000));
     }
 }
