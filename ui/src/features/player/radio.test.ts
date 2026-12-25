@@ -1,9 +1,10 @@
+import { invoke } from '@tauri-apps/api/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '../../app/store'
-import type { LibraryTrack, Track, YtmHome } from '../../shared/api'
+import type { LibraryTrack, Play, Track, YtmHome } from '../../shared/api'
 import { startAutoDj } from './autoDj'
 import './autoplay'
-import { progress, session } from './listens'
+import { endListen, progress, session } from './listens'
 import { playSong } from './playSong'
 import { similarForQueue, startDiscovery, startMix, startRadio, startRadioFrom } from './radio'
 import { redrawComing } from './shuffleRedraw'
@@ -68,6 +69,22 @@ describe('what comes after Up next', () => {
     usePlayer.getState().step(1)
     await vi.waitFor(() => expect(queue()).toHaveLength(21))
     expect(asked).toEqual(['mine5', 'mine4', 'mine3'])
+  })
+
+  it('Next on the last song with nothing like it to be had: the song played again is a listen, not a skip', async () => {
+    answer.radio = () => []
+    useStore.setState({ tracks: [] })
+    vi.mocked(invoke).mockClear()
+    usePlayer.getState().playTracks([library[40]], 0)
+    for (const at of [3000, 6000]) progress(at)
+    usePlayer.getState().step(1)
+    await vi.waitFor(() => expect(usePlayer.getState()).toMatchObject({ awaitedId: -1, playing: false }))
+    expect(session.last.get(41)).toBe(-1)
+    usePlayer.getState().toggle()
+    for (let at = 0; at <= 200_000; at += 4000) progress(at)
+    endListen(true)
+    expect(vi.mocked(invoke).mock.calls.filter(([command]) => command === 'record_play').map(([, args]) => (args as { play: Play }).play)).toMatchObject([{ trackId: 41, completed: true }])
+    expect([session.last.get(41), session.skips.get(41)]).toEqual([1, undefined])
   })
 
   it('Next before the songs like a searched one came: its radio asked once, none twice, the first of them plays', async () => {

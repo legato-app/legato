@@ -68,7 +68,7 @@ Per library song, from `plays`, `track_prefs`, ratings, likes (same definitions 
 - playlists: in one of yours +1.5, imported ones less (`mixes`, the Mixes page only).
 - heard in the last 20 h: x0.6 (cooldown); the last 24 h go last in Shuffle. The mixes that turn daily (daily, artists, genres,
   "Like …", tempo, Supermix) rest a song longer: x (1 - 0.75 e^(-days since heard / 4)), and the day's draw multiplies its score by
-  0.78 to 1.28 (added, it moved no favourite; wider, a playlist's song passed a new like). What plays today counts from tomorrow: the mix stays what it was, no other radio asked. Their radios are asked from one of each mix's first 3 songs, another each day
+  0.78 to 1.28 (added, it moved no favourite; wider, a playlist's song passed a new like). The day turns at the listener's midnight, for the draw and for what was heard. What plays today counts from tomorrow: the mix stays what it was, no other radio asked. Their radios are asked from one of each mix's first 3 songs, another each day
   (2026-12-24: Daily Mix 1 was 8 or 9 songs in 10 the day before's).
 All numbers are first guesses, never heard by ear; they live in one table at the top of `score.ts` (`K`) and of `shuffle.ts`.
 

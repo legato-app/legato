@@ -178,10 +178,13 @@ export const useSettings = create<SettingsState>((set, get) => ({
 
   async load() {
     systemAccent = await api.systemAccent().catch(() => null)
-    const { settings: s, read } = await firstRead(api.loadSettings)
+    const { settings: s, read, updated } = await firstRead(api.loadSettings)
     set({ settings: s, read })
     apply(s)
     sorts(s)
+    // Saved by itself, before the user changes anything: Sync Mode never takes an update's new defaults for their choice
+    // (`save_ui_settings`), and those steps don't run again.
+    if (updated) void save(s)
     // Start screen: replaces the one the app starts on, unless a page was opened meanwhile. No history entry.
     if (!useStore.getState().back.length) useStore.setState({ view: { name: s.startView } })
   },

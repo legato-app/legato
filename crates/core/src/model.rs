@@ -85,6 +85,14 @@ pub struct PlaylistRef {
     pub name: String,
 }
 
+/// An account's playlists as read from its service. `cut`: why the rest couldn't be read, so the lists missing from it
+/// are not known to be gone.
+#[derive(Debug)]
+pub struct PlaylistsRead {
+    pub lists: Vec<PlaylistRef>,
+    pub cut: Option<anyhow::Error>,
+}
+
 /// A playlist as read from its service. Not `complete`: cut short (a page lost, fewer songs than it announces), so
 /// the songs missing from it are not known to be gone.
 #[derive(Debug, Clone, PartialEq)]
@@ -106,7 +114,7 @@ impl PlaylistRead {
 pub trait Connector: Send + Sync {
     fn source(&self) -> Source;
     fn is_connected(&self) -> bool;
-    async fn list_playlists(&self) -> Result<Vec<PlaylistRef>>;
+    async fn list_playlists(&self) -> Result<PlaylistsRead>;
     async fn playlist_tracks(&self, playlist_id: &str) -> Result<Vec<Track>>;
     /// The same, saying whether the list came whole. A service that can't tell: taken as whole.
     async fn read_playlist(&self, playlist_id: &str) -> Result<PlaylistRead> {

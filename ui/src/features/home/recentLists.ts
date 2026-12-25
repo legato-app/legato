@@ -5,20 +5,21 @@ import { primaryArtist } from '../library/filter'
 import { readStored, writeStored } from '../../shared/stored'
 
 /** A list page opened lately: Home's Jump back in. This PC only (localStorage), newest first. */
-export type OpenedList = { kind: 'playlist'; id: number } | { kind: 'album'; album: string; artist: string } | { kind: 'artist'; artist: string } | { kind: 'mix'; id: string }
+export type OpenedList = { kind: 'playlist'; id: number } | { kind: 'album'; album: string; artist: string } | { kind: 'artist'; artist: string; channel?: string } | { kind: 'mix'; id: string }
 
 const KEY = 'recentLists'
 export const MAX_LISTS = 12
 /** Lists in Home's shortcut tiles (Songs is the sixth: 3 × 2). */
 export const JUMP = 5
 
+/** An artist's is the name: by it or by their YouTube Music page, one tile, reopened the last way. */
 export const listKey = (l: OpenedList) => (l.kind === 'playlist' || l.kind === 'mix' ? `${l.kind}:${l.id}` : l.kind === 'album' ? `album:${l.album}\u0000${l.artist}` : `artist:${l.artist}`)
 
 /** The list a page shows, if it's one Jump back in can reopen. */
 export function listOf(v: View): OpenedList | null {
   if (v.name === 'playlist') return { kind: 'playlist', id: v.id }
   if (v.name === 'album') return { kind: 'album', album: v.album, artist: v.artist }
-  if (v.name === 'artist') return { kind: 'artist', artist: v.artist }
+  if (v.name === 'artist') return { kind: 'artist', artist: v.artist, ...(v.channel && { channel: v.channel }) }
   if (v.name === 'mix') return { kind: 'mix', id: v.id }
   return null
 }
@@ -33,12 +34,12 @@ function valid(x: unknown): x is OpenedList {
   if (o.kind === 'playlist') return typeof o.id === 'number'
   if (o.kind === 'mix') return typeof o.id === 'string'
   if (o.kind === 'album') return typeof o.album === 'string' && typeof o.artist === 'string'
-  return o.kind === 'artist' && typeof o.artist === 'string'
+  return o.kind === 'artist' && typeof o.artist === 'string' && (o.channel === undefined || typeof o.channel === 'string')
 }
 
-const load = () => readStored<unknown[]>(KEY, [], Array.isArray).filter(valid).slice(0, MAX_LISTS)
+export const knownLists = (stored: unknown[]) => stored.filter(valid).slice(0, MAX_LISTS)
 
-export const useOpenedLists = create<{ list: OpenedList[] }>(() => ({ list: load() }))
+export const useOpenedLists = create<{ list: OpenedList[] }>(() => ({ list: knownLists(readStored<unknown[]>(KEY, [], Array.isArray)) }))
 
 /** Sidebar order "Opened lately": playlists opened lately first, the rest after in their own order. */
 export function byOpened<T extends { id: number }>(playlists: T[], opened: OpenedList[]): T[] {

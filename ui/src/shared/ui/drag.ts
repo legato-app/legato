@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
+import type { LibraryTrack } from '../api'
 import type { PartOwner } from '../theme/arrange'
 import type { Surface } from '../theme/layout'
 
@@ -13,7 +14,7 @@ import type { Surface } from '../theme/layout'
  * the item lands (before that row, or after it on its lower half).
  */
 export type DragData =
-  | { kind: 'tracks'; ids: number[]; from?: { playlist: number; row: number } }
+  | { kind: 'tracks'; songs: LibraryTrack[]; from?: { playlist: number; row: number } }
   | { kind: 'queue'; i: number }
   | { kind: 'home'; id: string }
   /** A part of the app moved by hand (`features/arrange`). */

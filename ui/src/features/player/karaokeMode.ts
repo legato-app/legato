@@ -3,8 +3,7 @@ import { create } from 'zustand'
 import { useSettings } from '../../app/settings'
 import { songKey } from './effects'
 import { karaokeKeys } from './karaokeKeys'
-import { fixesWith, NO_FIX, type LyricsFix } from './lyricsAt'
-import { nudged } from './karaokeLines'
+import { fixesWith, NO_FIX, nudged, type LyricsFix } from './lyricsFix'
 import { usePlayer } from './store'
 
 /**

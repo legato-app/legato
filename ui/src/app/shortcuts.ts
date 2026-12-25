@@ -11,9 +11,9 @@ import { accelerator, bindings, comboOf, OFFERED_ACTIONS, type ActionId, type Co
 import { useSettings } from './settings'
 import { useStore } from './store'
 import { toggleFullscreen } from './fullscreen'
-import { cycleLoop } from '../features/player/abLoop'
 import { useVoiceAsk } from '../features/search/voiceRun'
 import { startArranging } from './arrangeDraft'
+import { notifyError } from './notifyError'
 
 const player = () => usePlayer.getState()
 // A full screen on top (the visualizer's, the cover display) or picture-in-picture: the other screens' keys wait for Esc.
@@ -63,7 +63,8 @@ export const RUN: Record<ActionId, () => void> = {
   coverFull: () => !useVizFull.getState().open && !useKaraoke.getState().open && !pipOn() && toggleCoverFull(),
   // Not from a full screen (pipMode.ts).
   pip: togglePip,
-  loop: cycleLoop,
+  // Loaded after the first screen (deferred.ts): a press before that waits for it.
+  loop: () => void import('../features/player/abLoop').then((m) => m.cycleLoop()).catch(notifyError),
   search: () => !onTop() && document.querySelector<HTMLInputElement>('[data-search]')?.focus(),
   voice: () => !onTop() && useVoiceAsk.setState((s) => ({ n: s.n + 1 })),
   settings: () => !onTop() && useStore.getState().go({ name: 'settings', section: 'shortcuts' }),

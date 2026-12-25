@@ -42,6 +42,19 @@ export function useLikedIds(): Set<number> {
   return useMemo(() => new Set([youtubeLiked(playlists), ownLiked(playlists)].flatMap((p) => (p ? (orders[p.id] ?? []) : []))), [playlists, orders])
 }
 
+/** Whether a song is among `ids` (library ids); a recommendation by its library row's video, as `libraryId`. */
+export function likedAmong(ids: Set<number>, tracks: LibraryTrack[]): (t: LibraryTrack) => boolean {
+  const videos = new Set(tracks.flatMap((t) => (ids.has(t.id) && t.ids.youtube ? [t.ids.youtube] : [])))
+  return (t) => (isRemote(t) ? !!t.ids.youtube && videos.has(t.ids.youtube) : ids.has(t.id))
+}
+
+/** The same, for a long list's rows. */
+export function useIsLiked() {
+  const ids = useLikedIds()
+  const tracks = useStore((s) => s.tracks)
+  return useMemo(() => likedAmong(ids, tracks), [ids, tracks])
+}
+
 /** Thumbs down: ranked lower in mixes (Undo = back to normal), and on to the next song. */
 export function lessLikeThis(t: LibraryTrack) {
   api

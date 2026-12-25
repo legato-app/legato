@@ -1,15 +1,12 @@
-import { create } from 'zustand'
 import { useStore } from '../../app/store'
-import { api, type CastDevice, type CastStatus, type LibraryTrack } from '../../shared/api'
+import { api, type CastDevice, type LibraryTrack } from '../../shared/api'
 import { explain } from '../../shared/errors'
 import { tr } from '../../shared/i18n/i18n'
+import { useCasting } from './casting'
 import { afterCast, hear, NOTHING_HEARD } from './castRules'
 import { albumEndsHere, stopSleep, useSleep } from './sleep'
 import { castable } from './sources'
 import { passOver, usePlayer } from './store'
-
-/** The cast under way, kept past its box: where it plays and what the device last said. */
-export const useCasting = create<{ device: CastDevice | null; status: CastStatus | null }>(() => ({ device: null, status: null }))
 
 const POLL_MS = 1000
 /** Questions left unanswered in a row before the device is given up on. */

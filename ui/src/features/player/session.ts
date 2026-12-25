@@ -3,7 +3,7 @@ import { api, type LibraryTrack } from '../../shared/api'
 import { FROM_KINDS, type FromKind } from './fromLabel'
 import { placeIn, type Repeat } from './queue'
 import type { Via } from './sources'
-import { remoteTrack, usePlayer } from './store'
+import { heldByRoom, remoteTrack, usePlayer } from './store'
 
 /** Saved playback: library queue as ids (dropped files are not kept). */
 export interface Session {
@@ -129,6 +129,7 @@ export async function resumeSession(enabled: boolean, start: Start = 'launch') {
 
 /** Resume asked for (the phone's icon shortcut): what is loaded plays on, else the last queue, whatever the settings. */
 export async function playLastSession() {
+  if (heldByRoom()) return
   if (usePlayer.getState().now) return usePlayer.getState().setPlaying(true)
   const queue = restore(await api.loadSession().catch(() => null), useStore.getState().tracks)?.queue
   if (queue) usePlayer.getState().resume({ ...queue, paused: false })

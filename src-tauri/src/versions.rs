@@ -2,11 +2,6 @@
 
 use super::*;
 
-/// No YouTube id yet: try to find one (1 search) so the track plays in full.
-pub async fn with_youtube(state: &AppState, track: Track) -> Track {
-    youtube_version(state, &track).await.map_or(track, |answer| answer.song)
-}
-
 /// What a search said: the song, with its YouTube version when it has one, and everything it brought back.
 pub struct Answer {
     pub song: Track,
@@ -23,6 +18,9 @@ pub fn doubts(track: &Track, hit: &Track, found: &[Track]) -> Vec<Track> {
     let others = found.iter().filter(|t| !std::ptr::eq(*t, hit) && t.ids.contains_key(&Source::Youtube)).take(3);
     std::iter::once(hit).chain(others).cloned().collect()
 }
+
+/// What the interface is told of a refused search ("Too many requests for now…").
+pub const REFUSED: &str = "YouTube: Too Many Requests";
 
 /// None: YouTube refused the search, nothing learned.
 pub async fn youtube_version(state: &AppState, track: &Track) -> Option<Answer> {
@@ -59,6 +57,11 @@ pub async fn youtube_version(state: &AppState, track: &Track) -> Option<Answer> 
     Some(Answer { song: track.clone(), seen, doubt: Vec::new() })
 }
 
+/// These songs' rows, in this order, the ones gone left out: the whole library isn't read for a few of them.
+pub fn library_rows(lib: &Library, ids: &[i64]) -> CmdResult<Vec<LibraryTrack>> {
+    ids.iter().filter_map(|id| lib.track(*id).transpose()).collect::<Result<_, _>>().map_err(err)
+}
+
 /// A title or an artist from the UI, bounded.
 fn short_text(text: &str) -> bool {
     text.chars().count() <= 300
@@ -84,7 +87,14 @@ pub fn checked_hit(track: Track) -> Result<Track, String> {
 
 /// Hit with its YouTube version looked up; still no source at all = nothing to play it from.
 pub async fn playable_hit(state: &AppState, track: Track) -> CmdResult<Track> {
-    let track = with_youtube(state, checked_hit(track)?).await;
+    let track = checked_hit(track)?;
+    // No YouTube id yet: one is looked for, so that the song plays in full.
+    let track = match youtube_version(state, &track).await {
+        Some(answer) => answer.song,
+        // Refused: it still plays from the source it has.
+        None if track.ids.is_empty() => return Err(REFUSED.into()),
+        None => track,
+    };
     if track.ids.is_empty() {
         return Err(format!("“{}” wasn't found on YouTube or Apple Music: nothing to play it from", track.title));
     }
@@ -161,9 +171,8 @@ pub const FIND_MAX: usize = 150;
 #[tauri::command]
 pub async fn find_versions(state: State<'_, AppState>, ids: Vec<i64>) -> CmdResult<FindReport> {
     let todo: Vec<Track> = {
-        let lib = state.lib();
-        let tracks = lib.tracks().map_err(err)?;
-        tracks.into_iter().filter(|t| ids.contains(&t.id) && !t.track.ids.contains_key(&Source::Youtube) && !t.track.ids.contains_key(&Source::Local)).map(|t| t.track).take(FIND_MAX).collect()
+        let songs = library_rows(&state.lib(), &ids)?;
+        songs.into_iter().filter(|t| !t.track.ids.contains_key(&Source::Youtube) && !t.track.ids.contains_key(&Source::Local)).map(|t| t.track).take(FIND_MAX).collect()
     };
     let mut found = 0;
     for t in &todo {
@@ -191,7 +200,7 @@ pub async fn embed_refused(state: State<'_, AppState>, videos: Vec<String>) -> C
             Some(ok) => (v, None, *ok),
             None => {
                 let id = v.clone();
-                (v, Some(tauri::async_runtime::spawn(async move { music_connectors::youtube::embeddable(&id, music_connectors::youtube::OEMBED).await })), true)
+                (v, Some(tauri::async_runtime::spawn(async move { music_connectors::youtube::embeddable(&id, hosts::get().youtube_oembed).await })), true)
             }
         })
         .collect();
@@ -220,7 +229,7 @@ pub async fn alternative_videos(state: State<'_, AppState>, song: Track, exclude
     if !searchable(&song) {
         return Err("Invalid title".into());
     }
-    Ok(state.ytm_or_public().other_uploads(&song, &exclude).await)
+    state.ytm_or_public().other_uploads(&song, &exclude).await.map_err(err)
 }
 
 /// Apple 30 s preview into the local engine. Returns store page (shown as "Listen on Apple Music").

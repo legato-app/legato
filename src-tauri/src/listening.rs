@@ -31,19 +31,20 @@ fn hash_of(value: &impl std::hash::Hash) -> u64 {
 pub async fn mixes(state: State<'_, AppState>, utc_offset: i64) -> CmdResult<Response> {
     let utc_offset = utc_offset.clamp(-14 * 3600, 14 * 3600);
     let now = unix_now();
+    let day = music_core::mixes::local_day(now, utc_offset) as u64;
     // Artists never played again: neither their songs here nor those the radios find.
     let never = blocked_artists(&state);
     let (stamp, (tracks, plays, playlists, saved, liked, prefs)) = {
         let lib = state.lib();
         // Same data, same day, same hour, same artists never played (changed here or by a sync): same mixes.
-        let stamp = (lib.versions.library(), lib.versions.history(), today(), (now + utc_offset).div_euclid(3600), hash_of(&never));
+        let stamp = (lib.versions.library(), lib.versions.history(), day, (now + utc_offset).div_euclid(3600), hash_of(&never));
         if let Some(hit) = state.cache.mixes.peek(&utc_offset, &stamp) {
             return Ok(json(hit));
         }
         (stamp, (lib.tracks().map_err(err)?, lib.plays().map_err(err)?, lib.custom_playlists().map_err(err)?, lib.saved_playlists().map_err(err)?, lib.liked_tracks().map_err(err)?, lib.prefs().map_err(err)?))
     };
     let tracks: Vec<_> = tracks.into_iter().filter(|t| !music_core::mixes::artist_blocked(&t.track.artist, &never)).collect();
-    let input = music_core::mixes::Input { tracks: &tracks, plays: &plays, playlists: &playlists, saved: &saved, liked: &liked, prefs: &prefs, now, utc_offset, seed: today(), found: &[] };
+    let input = music_core::mixes::Input { tracks: &tracks, plays: &plays, playlists: &playlists, saved: &saved, liked: &liked, prefs: &prefs, now, utc_offset, seed: day, found: &[] };
     let mut found = music_core::mixes::without_blocked(radios(&state, music_core::mixes::seeds(&input)).await, &blocked_finds(&state));
     for (_, songs) in &mut found {
         songs.retain(|song| !music_core::mixes::artist_blocked(&song.artist, &never));

@@ -17,6 +17,14 @@ describe('validScreen', () => {
     expect(validScreen('x', [])).toBeNull()
   })
 
+  it('YouTube Music pages come back whole, or not at all', () => {
+    const back = (view: object) => validScreen({ view }, [])?.view
+    const list = { name: 'ytmList', list: { type: 'browse', id: 'VLPL1' }, title: 'Road trip' }
+    const more = { name: 'ytmMore', title: 'Albums', more: { id: 'MPADUC1' } }
+    for (const view of [list, more, { name: 'explore' }, { name: 'ytmLibrary' }, { name: 'ytmLibrary', part: 'artists' }, { name: 'artist', artist: 'Glass Harbour', channel: 'UC1' }]) expect(back(view)).toEqual(view)
+    for (const view of [{ ...list, list: null }, { ...list, title: 3 }, { ...more, more: 'UC1' }, { name: 'ytmMore', title: 'Albums' }, { name: 'ytmLibrary', part: 3 }, { name: 'artist', artist: 'Glass Harbour', channel: 4 }]) expect(back(view)).toBeUndefined()
+  })
+
   it('the Search page comes back with its words, never with a link nor empty', () => {
     expect(validScreen({ view: { name: 'search' }, search: 'daft punk' }, [])).toEqual({ view: { name: 'search' }, full: false, search: 'daft punk' })
     expect(validScreen({ view: { name: 'search' } }, [])).toBeNull()

@@ -352,7 +352,8 @@ pub struct Peer {
     /// This device's stamp at the last send.
     #[serde(default)]
     pub sent: Option<String>,
-    /// It no longer knows this device (forgot it): pair again.
+    /// It said it no longer knows this device (forgot it): pair again. Asked again now and then (`tries`): a sync that
+    /// works clears it.
     #[serde(default)]
     pub refused: bool,
     /// The file wire its last intro said it speaks (`Intro::files`): 0 = it can't receive files (an older Legato, a phone).
@@ -361,14 +362,20 @@ pub struct Peer {
 }
 
 impl Peer {
-    /// An automatic sync is due: its stamp moved since the last merge, this one's since the last send, or it says no
-    /// stamp and the last sync is 10 minutes old.
+    /// An automatic sync is due: its stamp moved since the last merge, this one's since the last send, it says no stamp
+    /// and the last sync is 10 minutes old, or it said no last time.
     pub fn due(&self, theirs: Option<&str>, mine: &str, now: i64) -> bool {
         if self.refused {
-            return false;
+            return true;
         }
         let pull = theirs.is_none() && self.synced.is_none_or(|t| now - t >= PULL_EVERY);
         pull || theirs.is_some_and(|t| self.merged.as_deref() != Some(t)) || self.sent.as_deref() != Some(mine)
+    }
+
+    /// One due may be tried now, `last` tried then: each round when it is heard, every 10 minutes at most when it isn't
+    /// (mDNS quiet, or away: its last addresses) or when it said no.
+    pub fn tries(&self, heard: bool, last: Option<i64>, now: i64) -> bool {
+        (heard || !self.addrs.is_empty()) && ((heard && !self.refused) || last.is_none_or(|t| now - t >= PULL_EVERY))
     }
 
     /// `addr` first, the oldest dropped past 4.
@@ -643,7 +650,21 @@ mod tests {
         assert!(!p.due(None, "bbbbbbbbbbbb", 1_000 + PULL_EVERY - 1), "no stamp heard, synced lately");
         assert!(p.due(None, "bbbbbbbbbbbb", 1_000 + PULL_EVERY), "no stamp heard for 10 minutes");
         p.refused = true;
-        assert!(!p.due(Some("cccccccccccc"), "dddddddddddd", 2_000), "it forgot us: pair again first");
+        assert!(p.due(Some("aaaaaaaaaaaa"), "bbbbbbbbbbbb", 2_000), "it said no: asked again, even with nothing moved");
+    }
+
+    #[test]
+    fn a_device_that_said_no_or_is_not_heard_is_tried_every_ten_minutes() {
+        let mut p = peer(B, "Phone");
+        assert!(p.tries(true, Some(1_000), 1_001), "heard: each round");
+        assert!(!p.tries(false, None, 1_000), "no address known");
+        p.reached_at("192.168.1.2:47822");
+        assert!(p.tries(false, None, 1_000));
+        p.refused = true;
+        for heard in [true, false] {
+            assert!(!p.tries(heard, Some(1_000), 999 + PULL_EVERY));
+            assert!(p.tries(heard, Some(1_000), 1_000 + PULL_EVERY));
+        }
     }
 
     #[test]

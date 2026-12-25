@@ -1,4 +1,4 @@
-//! What a pasted Deezer or Apple Music link gives back: a name, a cover and a track list. Metadata only; the shell
+//! What a pasted Deezer, Apple Music or YouTube playlist link gives back: a name, a cover and a track list. Metadata only; the shell
 //! finds each song on YouTube like it does for a Spotify link.
 
 use music_core::model::Track;

@@ -1,7 +1,8 @@
 // The loopback server that stands in for the network during the smoke test. The e2e build (src-tauri/src/hosts.rs, cargo
 // feature `e2e`) sends the calls of search, suggestions, lyrics and the Apple lookups here, one path per service:
 //   POST /youtube/search     normal YouTube (InnerTube)       e2e/fixtures/youtube-search.json
-//   POST /ytmusic/search     YouTube Music, signed out        e2e/fixtures/ytmusic-search.json
+//   POST /ytmusic/search     YouTube Music, signed out        e2e/fixtures/ytmusic-search.json (its songs),
+//                            asked twice by a search          e2e/fixtures/ytmusic-search-all.json (every kind: no `params`)
 //   GET  /itunes/search      Apple's catalog                  e2e/fixtures/itunes-search.json
 //   GET  /itunes/lookup      Apple's lookup                   the album of a pasted Apple link, else no result
 //   GET  /suggest            YouTube's search suggestions     built from the typed text
@@ -55,10 +56,10 @@ function youtubeFor(body) {
   return { body: JSON.stringify(page), delay: LATE }
 }
 
-/** YouTube Music finds nothing for the list songs; its fixture answers the rest. */
+/** YouTube Music finds nothing for the list songs; its fixtures answer the rest. */
 const ytmusicFor = (body) => {
   const typed = String(body?.query ?? '').toLowerCase()
-  return [...ON_YOUTUBE.map(([key]) => key), ...NOWHERE].some((key) => typed.includes(key)) ? { body: '{}' } : { body: fixture('ytmusic-search.json') }
+  return [...ON_YOUTUBE.map(([key]) => key), ...NOWHERE].some((key) => typed.includes(key)) ? { body: '{}' } : { body: fixture(body && !body.params ? 'ytmusic-search-all.json' : 'ytmusic-search.json') }
 }
 
 /** What each route answers: { body, delay? } from a function of the request's query and JSON body, or the body alone. */

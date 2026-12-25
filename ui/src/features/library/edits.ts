@@ -1,5 +1,5 @@
 import { openPlaylist, useStore } from '../../app/store'
-import { api, type PlaylistEdit } from '../../shared/api'
+import { api, type LibraryPlaylist, type PlaylistEdit } from '../../shared/api'
 import { tr, trn } from '../../shared/i18n/i18n'
 import { notifyError } from '../../app/notifyError'
 import { rowsHolding, type PlaylistRow } from './holding'
@@ -46,6 +46,25 @@ export async function addToPlaylist(id: number, trackIds: number[], force = fals
   if (!(await edit({ type: 'add', id, trackIds: fresh }))) return
   const skipped = trackIds.length - fresh.length
   app().notify(tr('Added to {name}: {songs}', { name, songs: songs(fresh) }) + (skipped ? ` · ${trn(skipped, '{n} already there', '{n} already there')}` : ''), { action: { label: tr('Open'), run: () => openPlaylist(id) } })
+}
+
+/** Adds songs to one of your YouTube Music playlists or your Subsonic server's (there too), with a toast saying what went in. */
+export async function addToYoutubePlaylist(p: LibraryPlaylist, ids: number[]) {
+  if (!ids.length) return
+  try {
+    const server = p.source === 'server'
+    const r = await (server ? api.serverPlaylistAdd(p.id, ids) : api.addToYoutube(p.id, ids))
+    await app().refreshChanged()
+    const also = [r.already > 0 && trn(r.already, '{n} already there', '{n} already there'), r.noYoutube > 0 && (server ? trn(r.noYoutube, '{n} not on that server', '{n} not on that server') : trn(r.noYoutube, '{n} with no YouTube version', '{n} with no YouTube version'))].filter(Boolean).join(' · ')
+    const open = { label: tr('Open'), run: () => app().go({ name: 'playlist', id: p.id }) }
+    const what = { name: p.name, songs: r.added === ids.length ? songs(ids) : trn(r.added, '{n} song', '{n} songs') }
+    const added = server ? tr('Added to {name} on your music server: {songs}', what) : tr('Added to {name} on YouTube Music: {songs}', what)
+    if (r.added) app().notify(added + (also ? ` · ${also}` : ''), { action: open })
+    else if (r.already) app().notify(ids.length === 1 ? tr('Already in {name}', { name: p.name }) : tr('All already in {name}', { name: p.name }), { kind: 'info', action: open })
+    else app().notify(server ? tr('Nothing added to {name}: not on that server', { name: p.name }) : tr('Nothing added to {name}: no YouTube version', { name: p.name }), { kind: 'info' })
+  } catch (e) {
+    notifyError(e)
+  }
 }
 
 /** Every occurrence of a song out of one of your playlists (or added here to an imported one); Undo puts each back where it was. */

@@ -4,7 +4,6 @@
 
 use crate::secrets::AUDD_TOKEN;
 use crate::{AppState, CmdResult, err, ytm};
-use music_connectors::nearby;
 use music_core::library::now_ms;
 use music_core::syncmode::{self as sm, Accounts, Key, Manifest, Merged, Secrets, Snapshot};
 use serde::{Deserialize, Serialize};
@@ -284,14 +283,22 @@ pub(crate) fn snapshot(state: &AppState, device: &str, sealed: bool) -> anyhow::
     Ok(mine)
 }
 
-/// What another PC brought: merged in, its secrets fill what's missing here (never replace), the UI reloads.
-pub(crate) fn take(app: &AppHandle, s: &Snapshot) -> anyhow::Result<Merged> {
+/// What another PC brought: merged in, its secrets fill what's missing here (never replace), the UI reloads. `joins`:
+/// this device just joined that one, whose settings win (`Library::join`).
+pub(crate) fn take(app: &AppHandle, s: &Snapshot, joins: bool) -> anyhow::Result<Merged> {
     let state = app.state::<AppState>();
     // Another profile's: another person's library. Nothing of it comes in.
     let uid = crate::profile::uid(app);
     s.is_of(&uid)?;
     let merged = if uid == music_core::profiles::MAIN_UID {
-        let merged = state.lib().merge(s)?;
+        let picked = state.ytm_picked();
+        let merged = if joins { state.lib().join(s)? } else { state.lib().merge(s)? };
+        if joins {
+            crate::profile::take_others_settings(app);
+        }
+        if state.ytm_picked() != picked {
+            state.cache.forget_account();
+        }
         if merged.settings > 0 {
             crate::profile::give_shared(app, &state.lib());
         }
@@ -352,7 +359,7 @@ fn folder_round(app: &AppHandle) -> anyhow::Result<Merged> {
             crate::diag::warn("syncmode", "a sync file passed over", &error.to_string());
             Ok(Merged::default())
         } else {
-            take(app, s)
+            take(app, s, false)
         };
         read.extend(sm::device_file(&s.device).map(|file| (file, s.device_name.chars().take(60).collect(), merged.is_ok())));
         merged
@@ -532,14 +539,6 @@ pub(crate) fn network_profile(app: &AppHandle) -> CmdResult<()> {
         return Err("Only the first profile pairs with other devices for now".into());
     }
     Ok(())
-}
-
-/// An older Legato's code (the one-off swap): `devices.rs` falls back to it when no new device shows one.
-pub(crate) async fn join(app: AppHandle, state: &AppState, code: String) -> CmdResult<Merged> {
-    network_profile(&app)?;
-    let mine = sm::pack(&snapshot(state, &config(state).device, true).map_err(err)?).map_err(err)?;
-    let theirs = nearby::sync_join(code.trim(), &mine).await.map_err(err)?;
-    tauri::async_runtime::spawn_blocking(move || sm::unpack(&theirs).and_then(|s| take(&app, &s))).await.map_err(err)?.map_err(err)
 }
 
 #[cfg(test)]

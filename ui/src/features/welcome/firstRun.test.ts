@@ -26,6 +26,15 @@ describe('welcome', () => {
     for (const text of ['youtube rewind 2019', 'best of youtube.com/watch?v=x', 'https://evil.example/youtube.com/watch?v=x', 'https://youtube.com.evil.example/watch?v=x']) expect(youtubeLink(text)).toBe(false)
   })
 
+  it('knows a YouTube playlist’s link, and leaves a song’s link that carries a list a song', () => {
+    for (const text of ['https://www.youtube.com/playlist?list=PLabc-1_2', ' music.youtube.com/playlist?list=PLabc-1_2&si=x ', 'https://www.youtube.com/watch?list=PLabc-1_2']) {
+      expect(linkKind(text), text).toBe('youtubeList')
+      expect([isListLink(text), songLink(text), isTextQuery(text), addsSong(linkKind(text))], text).toEqual([true, false, false, false])
+    }
+    for (const text of ['https://www.youtube.com/watch?v=5NV6Rdv1a3I&list=PLabc', 'https://www.youtube.com/watch?list=PLabc&v=5NV6Rdv1a3I', 'https://youtu.be/5NV6Rdv1a3I?list=PLabc']) expect(linkKind(text), text).toBe('youtube')
+    expect(linkBrand('youtubeList')).toBe('youtube')
+  })
+
   it('knows Deezer and Apple Music lists, and what is not one', () => {
     expect(linkKind('https://www.deezer.com/fr/playlist/2477790684?utm_source=deezer')).toBe('deezer')
     expect(linkKind('https://link.deezer.com/s/32Xtqzp0nOOGSbVgBeVpe')).toBe('deezer')

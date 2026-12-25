@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { NO_FIX, applyFix, fixFromTaps, lineAt, peekLine, toLrc, withBreaks } from './lyricsAt'
+import { NO_FIX } from './lyricsFix'
+import { applyFix, fixFromTaps, lineAt, peekLine, toLrc, withBreaks } from './lyricsAt'
 
 describe('lineAt', () => {
   const lines = [{ ms: 1000 }, { ms: 2000 }, { ms: 2000 }, { ms: 5000 }]
