@@ -12,7 +12,7 @@ app", "Against Liner › U2"…) mean that version. The longer specs are in [ide
 ## Next
 
 1. The owner's trials of Beta v1.3.909 ("To try in the real app").
-2. The next Beta: `work/next` ([handoff.md](handoff.md)), zbus 6, what the owner's trials find.
+2. The next Beta: `work/next` ([handoff.md](handoff.md)), what the owner's trials find.
 3. What waits for the next library migration: songs played without being in the library remembered on the device.
 4. The bugs marked "bug" below, then each theme from its top.
 

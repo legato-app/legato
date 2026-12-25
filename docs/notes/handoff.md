@@ -39,11 +39,13 @@ changes; older versions are in git. Updated 2026-12-25.
   2026-12-01).
 - **Dependencies**: Dependabot's #103 and #105 to #107 are open; never merge #107 as it is: lofty 0.26.0 can't read some MP3s
   (its #822 and #823, fixed after it: take the version that follows). The Tauri npm packages stay on
-  2.12, the minor of the Rust crate (`package.json`). zbus (5) and windows (0.62) move by hand.
+  2.12, the minor of the Rust crate (`package.json`). zbus (5) and windows (0.62) move by hand; zbus 6 waits
+  for `keyring` and Tauri's single-instance and opener plugins, which still ask for 5 (its blocking API is gone: our idle MPRIS
+  connection will need a runtime that turns). #105 and #106 need code changes; #103 from 2027-01-11.
 
 ## Next, in order
 
-1. **zbus 6**, by hand, with a trial on Linux.
+1. **`work/next`** merged, checked by GitHub, tried on Linux and the emulator, then the next Beta.
 2. **The owner tries the app**: "New since v1.3.113" first, the music in the background before all.
 3. **The website**: the owner looks at `work/site2`, then it is merged.
 4. **Waiting on purpose**: `work/heard` (songs played outside the library count for what comes next; **schema 29**,
