@@ -1,5 +1,5 @@
 import type { Shelf } from '../../shared/api'
-import { msg, tr } from '../../shared/i18n/i18n'
+import { dateLocale, msg, tr } from '../../shared/i18n/i18n'
 
 // YouTube Music answers in English (requests use hl=en): the names it often gives, in the interface's language. Another one is shown as it comes.
 const MOODS: Record<string, string> = {
@@ -40,3 +40,20 @@ const SHELVES: Record<string, string> = {
 
 /** The title of a shelf or a group of moods; by the page it leads to first, as YouTube Music renames them. */
 export const shelfName = ({ title, more }: Pick<Shelf, 'title'> & Partial<Pick<Shelf, 'more'>>) => tr(PAGES[more?.id ?? ''] ?? SHELVES[title.toLowerCase()] ?? title)
+
+const DAYS: Record<string, string> = {
+  today: msg('Today'),
+  yesterday: msg('Yesterday'),
+  'this week': msg('This week'),
+  'last week': msg('Last week'),
+}
+
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+
+/** A day, or a longer while, of the account's history: "Today", then "Last week", then "December 2025". */
+export function dayName(title: string) {
+  const [word, year, ...more] = title.toLowerCase().split(' ')
+  const month = MONTHS.indexOf(word)
+  if (month >= 0 && !more.length && (!year || /^\d{4}$/.test(year))) return new Date(Number(year ?? 2000), month).toLocaleDateString(dateLocale(), { month: 'long', year: year ? 'numeric' : undefined })
+  return tr(DAYS[title.toLowerCase()] ?? title)
+}

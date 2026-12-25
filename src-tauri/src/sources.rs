@@ -71,14 +71,14 @@ async fn unless_stopped(read: impl Future<Output = SyncReport>, stopped: fn() ->
 }
 
 /// The accounts' playlists, each told to `on_list` once saved, until `stopped`.
-async fn read_accounts(state: &AppState, on_list: &(dyn Fn(ListRead) + Sync), stopped: fn() -> bool) -> SyncReport {
+async fn read_accounts(state: &AppState, changed_only: bool, on_list: &(dyn Fn(ListRead) + Sync), stopped: fn() -> bool) -> SyncReport {
     // Songs YouTube Music refused earlier, before its playlists are read again.
     if let Err(e) = library_edits::resend_to_youtube(state).await {
         diag::warn("push", "Songs waiting for YouTube Music weren't sent", &format!("{e:#}"));
     }
-    let report = unless_stopped(sync_once(state, on_list), stopped).await;
+    let report = unless_stopped(sync_once(state, changed_only, on_list), stopped).await;
     // Stale Google session: refreshed, then the whole sync once more.
-    if report.errors.iter().any(|e| e.contains(SIGNED_OUT)) && ytm::refresh(&state.app).await { unless_stopped(sync_once(state, on_list), stopped).await } else { report }
+    if report.errors.iter().any(|e| e.contains(SIGNED_OUT)) && ytm::refresh(&state.app).await { unless_stopped(sync_once(state, changed_only, on_list), stopped).await } else { report }
 }
 
 /// A list brought in, as every import tells its own (`spotify-import`). `songs`: those brought in so far.
@@ -88,15 +88,16 @@ fn tell_list(app: &tauri::AppHandle, read: &ListRead, songs: usize) {
     let _ = app.emit_to("main", "spotify-import", SpotifyProgress { name: read.name.into(), list: read.list, lists: read.lists, matching: true, done: total, total, all_done: 0, all_total: 0, playable: songs, searched: 0, to_search: 0, wait_secs: 0, song });
 }
 
+/// `auto`: the automatic sync, which leaves alone the lists that didn't change.
 #[tauri::command]
-pub async fn sync_all(state: State<'_, AppState>) -> CmdResult<SyncReport> {
+pub async fn sync_all(state: State<'_, AppState>, auto: bool) -> CmdResult<SyncReport> {
     // Settings › Accounts counts the lists; another import running has its own count.
     let on_list = |read: ListRead| {
         if !links::importing() {
             tell_list(&state.app, &read, 0);
         }
     };
-    let mut report = read_accounts(&state, &on_list, || false).await;
+    let mut report = read_accounts(&state, auto, &on_list, || false).await;
     // Your music servers, when not read for a while.
     let (lists, errors) = servers::sync_due(&state).await;
     report.playlists += lists;
@@ -128,7 +129,7 @@ pub async fn ytm_import(state: State<'_, AppState>) -> CmdResult<SpotifyLibraryI
         saved.add(&read);
         tell_list(&state.app, &read, saved.songs.len());
     };
-    let mut report = read_accounts(&state, &on_list, links::stopped).await;
+    let mut report = read_accounts(&state, false, &on_list, links::stopped).await;
     if links::stopped() {
         return Err("canceled".into());
     }
@@ -175,11 +176,11 @@ pub fn log_sync_errors(report: &SyncReport) {
     }
 }
 
-async fn sync_once(state: &AppState, on_list: &(dyn Fn(ListRead) + Sync)) -> SyncReport {
+async fn sync_once(state: &AppState, changed_only: bool, on_list: &(dyn Fn(ListRead) + Sync)) -> SyncReport {
     // Accounts set to send only (or off) bring nothing in.
     let youtube: Vec<_> = state.ytm_all().into_iter().filter(|y| state.direction(&ytm_key(y)).pulls()).collect();
     let all: Vec<&dyn Connector> = youtube.iter().map(|c| c as &dyn Connector).collect();
-    sync(&state.lib, &all, on_list).await
+    sync(&state.lib, &all, changed_only, on_list).await
 }
 
 /// Likes made here while YouTube Music was out of reach wait in your own "Liked Music" (like.ts): liked on the account,

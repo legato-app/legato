@@ -469,7 +469,7 @@ impl Plex {
 
     pub async fn playlists(&self) -> Result<Vec<PlaylistRef>> {
         let (c, _) = self.get("/playlists", &[("playlistType", "audio")], None, LIST_TIMEOUT).await?;
-        Ok(c.get("Metadata").and_then(Value::as_array).map(|a| a.iter().filter_map(|p| Some(PlaylistRef { id: text(p, "ratingKey").filter(|i| safe_id(i))?, name: text(p, "title").unwrap_or_else(|| "Playlist".into()) })).collect()).unwrap_or_default())
+        Ok(c.get("Metadata").and_then(Value::as_array).map(|a| a.iter().filter_map(|p| Some(PlaylistRef { id: text(p, "ratingKey").filter(|i| safe_id(i))?, name: text(p, "title").unwrap_or_else(|| "Playlist".into()), songs: None })).collect()).unwrap_or_default())
     }
 
     pub async fn playlist(&self, id: &str) -> Result<Vec<Track>> {

@@ -285,7 +285,7 @@ impl Jellyfin {
     pub async fn playlists(&self) -> Result<Vec<PlaylistRef>> {
         let all = self.pages("/Items", &[("userId", self.user_id.as_str()), ("includeItemTypes", "Playlist"), ("recursive", "true")]).await?;
         // Video playlists aren't music.
-        Ok(all.iter().filter(|p| text(p, "MediaType").is_none_or(|m| m == "Audio" || m == "Unknown")).filter_map(|p| Some(PlaylistRef { id: text(p, "Id").filter(|i| safe_id(i))?, name: text(p, "Name").unwrap_or_else(|| "Playlist".into()) })).collect())
+        Ok(all.iter().filter(|p| text(p, "MediaType").is_none_or(|m| m == "Audio" || m == "Unknown")).filter_map(|p| Some(PlaylistRef { id: text(p, "Id").filter(|i| safe_id(i))?, name: text(p, "Name").unwrap_or_else(|| "Playlist".into()), songs: None })).collect())
     }
 
     pub async fn playlist(&self, id: &str) -> Result<Vec<Track>> {

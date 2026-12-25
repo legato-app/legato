@@ -452,7 +452,7 @@ export function App() {
                 {view.name === 'tv' && <TvHome />}
                 {view.name === 'books' && <BooksView />}
                 {view.name === 'stats' && <StatsView />}
-                {view.name === 'history' && <HistoryView />}
+                {view.name === 'history' && <HistoryView youtube={view.youtube} />}
                 {view.name === 'smart' && <SmartView id={view.id} />}
                 {view.name === 'notFound' && <NotFoundView />}
                 {view.name === 'health' && <HealthView />}
