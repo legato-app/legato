@@ -666,8 +666,7 @@ pub async fn device_offer_stop(app: AppHandle, code: String) -> CmdResult<()> {
     Ok(())
 }
 
-/// Pairs with the device showing `code` (heard on the network), or the one a scanned QR code names (`link`). No new
-/// device showing it: an older Legato's code (the one-off swap).
+/// Pairs with the device showing `code` (heard on the network), or the one a scanned QR code names (`link`).
 #[tauri::command]
 pub async fn device_pair(app: AppHandle, state: State<'_, AppState>, code: String, link: Option<String>, trust: bool) -> CmdResult<Merged> {
     syncmode::logged("pairing", pair(app, &state, code, link, trust).await)
@@ -696,19 +695,16 @@ async fn pair(app: AppHandle, state: &AppState, code: String, link: Option<Strin
             (code, addrs)
         }
     };
+    let card = me(state);
+    let port = dev(&app).inner.lock().unwrap().port;
+    let p = wire::pair(&addrs, &code, &Intro { card, port, trust, files: crate::filesend::files_word() }).await.map_err(err)?;
     // This device joins the one showing the code: that one's settings win, unless this one syncs or did
-    // (`settings_by_code`). Before any snapshot leaves (an older Legato's swap included).
+    // (`settings_by_code`). Only once paired, and before this one's snapshot leaves.
     let config = syncmode::config(state);
     if music_core::syncmode::settings_by_code(config.folder.is_some(), !config.peers.is_empty(), config.left_a_sync) == music_core::syncmode::OwnSettings::TakeOthers {
         state.lib().take_others_settings().map_err(err)?;
         crate::profile::take_others_settings(&app);
     }
-    if addrs.is_empty() {
-        return syncmode::join(app, state, code).await.map_err(|_| "No device is showing a code on this network".to_string());
-    }
-    let card = me(state);
-    let port = dev(&app).inner.lock().unwrap().port;
-    let p = wire::pair(&addrs, &code, &Intro { card, port, trust, files: crate::filesend::files_word() }).await.map_err(err)?;
     paired(&app, p, trust).await
 }
 
@@ -879,5 +875,16 @@ async fn auto_round(app: &AppHandle) {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// Dec 2026: a code typed with no device showing one still marked this device's settings as giving way.
+    #[test]
+    fn settings_give_way_only_once_paired() {
+        let source = include_str!("devices.rs");
+        let pair = &source[source.find("async fn pair(").unwrap()..];
+        assert!(pair.find("wire::pair(").unwrap() < pair.find("take_others_settings").unwrap());
     }
 }

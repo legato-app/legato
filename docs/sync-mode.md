@@ -50,22 +50,12 @@ merge one and never makes "conflict copies". Every minute (and at start, and on 
 changed are merged; this PC's file is written again only if its content changed (hash without its time), so two PCs
 never ping-pong. "Another folder…" takes any folder the PCs share (another cloud folder, a NAS, a USB stick).
 
-## Two PCs on the same network (the other way asked for)
-
-Proposed and built: **one PC shows a 6-digit code, the other types it**; both snapshots are swapped in one session
-and both PCs merge. Same machinery as playlist sharing (`connectors` `nearby`: mDNS, SPAKE2, ChaCha20-Poly1305), its
-own service name and identity, 64 MB limit, 10-minute offer, 5 wrong codes and it closes.
-
-Why this rather than an export file: both directions in one step instead of a file per direction; nothing left on a
-stick or in a mail; the code seals everything, secrets included; no stale copy to import by mistake. A file still
-works for those who want it: any folder (USB stick, NAS) can be the sync folder.
-
 ## Your devices on the same network (v2, 2026-11-02)
 
 The owner's ask (2026-11-02): a phone with a PC as well as two PCs, either way round, with a code or a QR code; the
 devices listed with their kind and whether they are here; trusted devices that never ask for the code again; a sync
-each time two of them share a network. In the interface this replaces the one-off swap above, which still answers an
-older Legato's code ("Enter a code" falls back to it when no new device offers one).
+each time two of them share a network. It replaced the first way (2026-10-21), a one-off swap under a code: a code only
+pairs with the device that shows it, and no setting here gives way before that.
 
 - **Sync over the network** (per device, off until used): the device announces itself on the local network (mDNS
   `_legato._tcp`: its random sync id, name, system and form, a stamp; nothing else), listens on TCP 47822 (another
@@ -148,8 +138,7 @@ portable keys and back.
 
 - `crates/core` `syncmode.rs`: snapshot, merge, sealing, manifest, OneDrive folders; `library.rs` v10 (change times,
   `sync_gone`, random custom ids, edit uids); `history.rs` (preference and rating times, history clears remembered).
-- `crates/connectors` `nearby.rs`: `sync_serve` / `sync_join` (the one-off swap; an older Legato's code); `devices.rs`:
-  the devices sync's wire and mDNS presence. `crates/core` `devices.rs`: kinds, the QR link, who starts, the rows.
+- `crates/connectors` `devices.rs`: the devices sync's wire and mDNS presence. `crates/core` `devices.rs`: kinds, the QR link, who starts, the rows.
 - `src-tauri` `syncmode.rs`: config (`sync` row: PC id, folder, asked), keychain key, minute timer, commands, events
   `sync` (merged: the UI reloads) and `sync-pickup` (another PC's last song; `sync_pickup` for one that came
   before the interface listened). Snapshots read WebView2 cookies: async commands only. Its config row also holds the
@@ -164,7 +153,7 @@ portable keys and back.
 
 Unit: merge both ways, newest wins and deletions spread, removed songs / preferences / ratings / cleared history, Live Editor
 versions across different row ids, settings per key with this PC's own kept, playlist keys translated, sealing and
-wrong password and downgrade, OneDrive variables, network swap and wrong code. Live (2026-10-21, the user's library
+wrong password and downgrade, OneDrive variables, pairing and wrong code. Live (2026-10-21, the user's library
 of 2,944 songs): protected folder set up in 1.1 s, snapshot 287 KB sealed, a round 0.2 s; another PC's identical file
 merged in 0.4 s with nothing written; a playlist made "on another PC" arrived; network sync with itself over mDNS in
 3.9 s. Not tested: two real PCs through a real OneDrive account.

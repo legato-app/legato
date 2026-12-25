@@ -4,7 +4,6 @@
 
 use crate::secrets::AUDD_TOKEN;
 use crate::{AppState, CmdResult, err, ytm};
-use music_connectors::nearby;
 use music_core::library::now_ms;
 use music_core::syncmode::{self as sm, Accounts, Key, Manifest, Merged, Secrets, Snapshot};
 use serde::{Deserialize, Serialize};
@@ -477,14 +476,6 @@ pub(crate) fn network_profile(app: &AppHandle) -> CmdResult<()> {
         return Err("Only the first profile pairs with other devices for now".into());
     }
     Ok(())
-}
-
-/// An older Legato's code (the one-off swap): `devices.rs` falls back to it when no new device shows one.
-pub(crate) async fn join(app: AppHandle, state: &AppState, code: String) -> CmdResult<Merged> {
-    network_profile(&app)?;
-    let mine = sm::pack(&snapshot(state, &config(state).device, true).map_err(err)?).map_err(err)?;
-    let theirs = nearby::sync_join(code.trim(), &mine).await.map_err(err)?;
-    tauri::async_runtime::spawn_blocking(move || sm::unpack(&theirs).and_then(|s| take(&app, &s))).await.map_err(err)?.map_err(err)
 }
 
 #[cfg(test)]

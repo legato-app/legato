@@ -515,6 +515,12 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_code_with_no_device_showing_one_is_said_in_words() {
+        let e = pair(&[], "042917", &intro(B, "Phone", true)).await.err().unwrap();
+        assert_eq!(e.to_string(), "No device is showing a code on this network");
+    }
+
+    #[tokio::test]
     async fn trusted_devices_sync_with_their_key() {
         let key = [7u8; 32];
         let (addr, server) = listen(move |inc| async move {
