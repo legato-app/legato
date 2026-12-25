@@ -151,7 +151,7 @@ export const SETTINGS: SettingDef[] = [
   { id: msg('Hide explicit songs'), in: 'Lists and navigation', keywords: msg('explicit lyrics parental clean children kids family') },
   { id: msg('Whole app in the cover’s color'), label: msg('App in cover color'), in: 'Player', keywords: msg('tint ambient background color theme cover everywhere') },
   { id: msg('Play with'), in: 'Clicks', keywords: msg('single double click row') },
-  { id: msg('Sidebar entries'), in: 'Lists and navigation', keywords: msg('hide show menu left home mixes radio stats add music sections') },
+  { id: msg('Sidebar entries'), in: 'Lists and navigation', keywords: msg('hide show menu left home explore mixes radio stats history add music sections') },
   { id: msg('Counts in the sidebar'), label: msg('Sidebar counts'), in: 'Lists and navigation', keywords: msg('numbers songs') },
   { id: msg('Add a profile'), in: 'Profiles', keywords: msg('account person user code lock') },
   { id: msg('Open on'), in: 'Starting and closing', keywords: msg('start screen launch home') },

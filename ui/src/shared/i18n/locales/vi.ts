@@ -2756,7 +2756,7 @@ const vi: Record<string, string> = {
   'Metronome tempo (30 to 400 BPM)': 'Nhịp độ máy gõ nhịp (30 đến 400 BPM)',
   'Start': 'Bắt đầu',
   'Metronome at {bpm} BPM': 'Máy gõ nhịp ở {bpm} BPM',
-  'hide show menu left home mixes radio stats add music sections': 'ẩn hiện menu trái trang chủ mix radio thống kê thêm nhạc mục',
+  'hide show menu left home explore mixes radio stats history add music sections': 'ẩn hiện menu trái trang chủ mix radio thống kê thêm nhạc mục khám phá lịch sử',
   'Hide from the sidebar': 'Ẩn khỏi thanh bên',
   'Sidebar entries': 'Mục của thanh bên',
   'Untick what you don’t use. A hidden page is still there: search, links and shortcuts open it': 'Bỏ chọn những gì bạn không dùng. Trang bị ẩn vẫn còn đó: tìm kiếm, liên kết và phím tắt đều mở được',

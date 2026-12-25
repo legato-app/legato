@@ -2696,7 +2696,7 @@ const ar: Record<string, string> = {
   'Metronome tempo (30 to 400 BPM)': 'إيقاع المترونوم (من 30 إلى 400 BPM)',
   'Start': 'بدء',
   'Metronome at {bpm} BPM': 'المترونوم بسرعة {bpm} BPM',
-  'hide show menu left home mixes radio stats add music sections': 'إخفاء إظهار قائمة يسار الرئيسية مزيجات راديو إحصاءات إضافة موسيقى أقسام',
+  'hide show menu left home explore mixes radio stats history add music sections': 'إخفاء إظهار قائمة يسار الرئيسية مزيجات راديو إحصاءات إضافة موسيقى أقسام استكشاف السجل',
   'Hide from the sidebar': 'إخفاء من الشريط الجانبي',
   'Sidebar entries': 'عناصر الشريط الجانبي',
   'Untick what you don’t use. A hidden page is still there: search, links and shortcuts open it': 'ألغِ تحديد ما لا تستخدمه. تبقى الصفحة المخفية موجودة: يفتحها البحث والروابط والاختصارات',
