@@ -162,9 +162,9 @@ pub struct DiskSink {
     folder: i64,
     peer: String,
     names: Names,
-    /// Where files received or listed before were, by hash, now gone from the disk: one sent again goes back there. The
+    /// Where files received or listed before were, by hash: one gone from the disk and sent again goes back there. The
     /// state keeps their rows: a deletion stays one for the sync to come.
-    left: HashMap<String, String>,
+    places: HashMap<String, String>,
     pending: HashMap<String, Pending>,
 }
 
@@ -178,6 +178,10 @@ fn still_here(path: &Path, size: u64) -> bool {
         Ok(meta) => meta.len() == size,
         Err(error) => error.kind() != std::io::ErrorKind::NotFound,
     }
+}
+
+fn is_gone(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
 }
 
 impl DiskSink {
@@ -194,8 +198,8 @@ impl DiskSink {
                 names.next(rel);
             }
         }
-        let left = known.into_iter().filter(|(rel, _)| std::fs::symlink_metadata(root.join(rel)).is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)).filter_map(|(rel, file)| Some((file.hash?, rel))).collect();
-        Ok(DiskSink { root, state, folder, peer: peer.to_string(), names, left, pending: HashMap::new() })
+        let places = known.into_iter().filter_map(|(rel, file)| Some((file.hash?, rel))).collect();
+        Ok(DiskSink { root, state, folder, peer: peer.to_string(), names, places, pending: HashMap::new() })
     }
 
     /// The part an earlier run left for `hash`, where the state says it is and when the file is still there: its place and
@@ -241,7 +245,7 @@ impl Sink for DiskSink {
             let (rel, part) = match self.resumed(&entry.hash)? {
                 Some(resumed) => resumed,
                 None => {
-                    let rel = self.left.remove(&entry.hash).unwrap_or_else(|| self.names.next(&placed));
+                    let rel = self.places.remove(&entry.hash).filter(|rel| is_gone(&self.root.join(rel))).unwrap_or_else(|| self.names.next(&placed));
                     let part = self.fresh_part(&rel, &entry.hash).await?;
                     (rel, part)
                 }
@@ -365,8 +369,10 @@ impl DiskAsk {
 impl Ask for DiskAsk {
     async fn decide(&mut self, offered: &Offered) -> Decision {
         let known = locked(&self.state).known(self.folder).unwrap_or_default();
-        // Here: remembered, and still on the disk with that size. One deleted since is asked for again.
-        let held: HashSet<&str> = known.iter().filter(|(rel, file)| still_here(&self.root.join(rel), file.size)).filter_map(|(_, file)| file.hash.as_deref()).collect();
+        // Here: remembered, and still on the disk with that size. One deleted since is asked for again. Only the offered
+        // files are looked up: a big folder on a slow share is not read whole for one song.
+        let asked: HashSet<&str> = offered.entries.iter().map(|entry| entry.hash.as_str()).collect();
+        let held: HashSet<&str> = known.iter().filter_map(|(rel, file)| file.hash.as_deref().filter(|hash| asked.contains(hash) && still_here(&self.root.join(rel), file.size))).collect();
         let entries: Vec<Entry> = offered.entries.iter().filter(|entry| !held.contains(entry.hash.as_str())).cloned().collect();
         let bytes: u64 = entries.iter().map(|entry| entry.size).sum();
         // The place cannot be measured: asked as if there were room, the disk will say if there is not (`StorageFull`).
