@@ -60,7 +60,7 @@ room; nothing removed, every feature one menu away (no fake buttons). The phone'
   the seek bar and the controls stay to the pixel, so nothing in their sizes may depend on the panel (`NowPlaying.tsx`).
   At rest the line being sung and the next song stand at the foot. Across the bottom the like and add-to-playlist, the
   transport, More and the volume; Less like this, Karaoke (K) and Cover display (C) are in More. The Show switch (Auto,
-  Video, Cover, in words) shows only when there's a video to pick; it's in More too. Chips, lines and the empty part of the
+  Video, Cover, in words) shows only when there's a video to pick and room for it over the video's 200 px; it's in More too. Chips, lines and the empty part of the
   bars are a share of the text's own ink there, never the theme's greys (`ON_BACKDROP`, `ON_TINT` in `immersive.ts`). In a low window (or with
   a big text) the peeks, Up next's count, then Variety step aside. Over the immersive backdrop every text takes the
   full ink, and the veil grows past the user's dimming until it reads at 4.5:1 (`useReadableDim`).

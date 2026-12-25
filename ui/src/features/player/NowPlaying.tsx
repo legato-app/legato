@@ -149,8 +149,8 @@ function Stage({ video, cover, track, title, youtubeId, pulse, wantRing, onRing,
           <RadialRing />
         </div>
       )}
-      {/* The ring keeps the very middle. */}
-      {above && <div className={`h-(--above) ${ring ? 'absolute top-0 z-1' : ''}`}>{above}</div>}
+      {/* The ring keeps the very middle. No room left for it over YouTube's 200 px: only in More, never over the bars nor the top bar. */}
+      {above && <div className={`h-(--above) [@container(height<calc(200px_+_3rem))]:hidden ${ring ? 'absolute top-0 z-1' : ''}`}>{above}</div>}
       {big ? (
         // Cropped: the iframe itself stays bigger than YouTube's 200×200 minimum, the slot can be any shape.
         <VideoSlot className={box ? 'min-h-50 min-w-50 bg-transparent!' : 'min-h-50 min-w-89'} style={fit} onClick={toggle} />
