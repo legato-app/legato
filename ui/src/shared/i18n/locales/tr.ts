@@ -1867,6 +1867,7 @@ const tr: Record<string, string> = {
   '{size} on this PC now. Playlist pictures and theme backgrounds stay': 'Şu anda bu bilgisayarda {size}. Çalma listesi resimleri ve tema arka planları kalır',
   '{n} GB': '{n} GB',
   'covers pictures images artwork cache disk space storage size limit clear delete empty free': 'kapaklar resimler görseller önbellek disk alan depolama boyut sınır temizle sil boşalt',
+  'Some of its songs couldn’t be read.': 'Bazı şarkıları okunamadı.',
   'Couldn’t load this page.': 'Bu sayfa yüklenemedi.',
   'Skip silence': 'Sessizliği atla',
   'Songs start on the music and end where it ends, when they open or close with more than a moment of silence. Off by default: some silences are meant (hidden tracks, gapless albums)': 'Şarkılar, başında veya sonunda bir andan uzun sessizlik varsa müzikle başlar ve müziğin bittiği yerde biter. Varsayılan olarak kapalı: bazı sessizlikler isteyerek konmuştur (gizli parçalar, aralıksız albümler)',

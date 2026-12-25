@@ -1867,6 +1867,7 @@ const id: Record<string, string> = {
   '{size} on this PC now. Playlist pictures and theme backgrounds stay': '{size} di PC ini sekarang. Gambar playlist dan latar tema tetap ada',
   '{n} GB': '{n} GB',
   'covers pictures images artwork cache disk space storage size limit clear delete empty free': 'sampul gambar artwork cache disk ruang penyimpanan ukuran batas bersihkan hapus kosongkan',
+  'Some of its songs couldn’t be read.': 'Sebagian lagunya tidak dapat dibaca.',
   'Couldn’t load this page.': 'Halaman ini tidak dapat dimuat.',
   'Skip silence': 'Lewati hening',
   'Songs start on the music and end where it ends, when they open or close with more than a moment of silence. Off by default: some silences are meant (hidden tracks, gapless albums)': 'Lagu dimulai dari musiknya dan berakhir di tempat musik berakhir, jika dibuka atau ditutup dengan hening lebih dari sesaat. Mati secara bawaan: sebagian hening disengaja (lagu tersembunyi, album tanpa jeda)',
