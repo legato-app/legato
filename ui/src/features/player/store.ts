@@ -1326,7 +1326,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     }
     // A fade running (play's, the sleep timer's) stops here.
     stopRamp()
-    set({ hold: false, playing: false, awaitedId: -1, tail: stopTail(get().tail) })
+    set({ hold: false, playing: false, awaitedId: -1, callId: -1, tail: stopTail(get().tail) })
     pausedAt = Date.now()
     rested = false
     if (now.via === 'youtube') yt('pauseVideo')

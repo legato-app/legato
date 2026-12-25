@@ -418,6 +418,19 @@ describe('Android’s sound taken from a song of our engine', () => {
     expect(engine.paused).toBe(true)
   })
 
+  it.each(pressed)('%s as the call’s pause still fades: it stays paused after it', async (_way, press) => {
+    usePlayer.setState({ fade: { ...NO_FADE, pause: 500 } })
+    await filePlays()
+    phoneSound('away')
+    await wait(100)
+    press()
+    await wait(1_000)
+    phoneSound('back')
+    await wait(1_000)
+    expect(player().playing).toBe(false)
+    expect(engine.paused).toBe(true)
+  })
+
   it('a song paused before the call stays paused', async () => {
     await filePlays()
     player().toggle()
