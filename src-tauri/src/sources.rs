@@ -211,6 +211,15 @@ mod tests {
         lib.edit_playlist(PlaylistEdit::RemoveTrack { id: own, track_id: gone }).unwrap();
         lib.keep_in_own_likes(&[gone]).unwrap();
         assert!(still_tried(&lib, own, likes()).unwrap().iter().any(|(id, _)| *id == gone));
+
+        // The same when it is taken back among the rows picked on screen.
+        while still_tried(&lib, own, likes()).unwrap().iter().any(|(id, _)| *id == gone) {
+            lib.count_push_try(own, gone).unwrap();
+        }
+        let row = likes().iter().position(|(id, _)| *id == gone).unwrap();
+        lib.edit_playlist(PlaylistEdit::RemoveMany { id: own, rows: vec![(row, gone)] }).unwrap();
+        lib.keep_in_own_likes(&[gone]).unwrap();
+        assert!(still_tried(&lib, own, likes()).unwrap().iter().any(|(id, _)| *id == gone));
     }
 
     #[test]

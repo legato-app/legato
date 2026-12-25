@@ -198,6 +198,9 @@ impl Library {
                     self.ensure_custom(id)?;
                     let now = self.playlist_track_ids(id)?;
                     anyhow::ensure!(rows.iter().all(|(position, track_id)| now.get(*position) == Some(track_id)), ROWS_MOVED);
+                    for (_, track_id) in &rows {
+                        self.clear_pending_push(id, *track_id)?;
+                    }
                     let gone: BTreeSet<usize> = rows.into_iter().map(|(position, _)| position).collect();
                     self.rewrite(id, |ids| *ids = ids.iter().enumerate().filter(|(position, _)| !gone.contains(position)).map(|(_, track_id)| *track_id).collect())?;
                     None
