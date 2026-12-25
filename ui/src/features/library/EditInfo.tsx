@@ -2,6 +2,7 @@ import { Image, MagnifyingGlass, Trash } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { useStore } from '../../app/store'
 import { api, type LibraryTrack, type SongRelease } from '../../shared/api'
+import { explain } from '../../shared/errors'
 import { coverRewritten, trackArt } from '../../shared/art'
 import { pickFile } from '../../shared/files'
 import { tr, trn } from '../../shared/i18n/i18n'
@@ -76,7 +77,7 @@ export function EditInfo({ tracks, onClose }: { tracks: LibraryTrack[]; onClose:
       if (r.saved) notify(one ? tr('Saved in the file') : trn(r.saved, 'Saved in {n} file', 'Saved in {n} files'), { kind: 'ok' })
       if (r.failed.length) {
         const files = r.failed.slice(0, 3).join(', ') + (r.failed.length > 3 ? '…' : '')
-        notify(tr('Not saved: {files}', { files }) + (r.reason ? ` (${r.reason})` : ''), { kind: 'error' })
+        notify(tr('Not saved: {files}', { files }) + (r.reason ? ` (${explain(r.reason).text})` : ''), { kind: 'error' })
       } else onClose()
     } catch (e) {
       notifyError(e)
