@@ -1,8 +1,8 @@
 //! Home's "New from your artists" (a Home section, off until the user turns it on): albums, EPs and singles of the
 //! last two months by the ten artists listened to most, and ten of those followed on YouTube Music, others each day,
 //! from MusicBrainz. Only then does the app talk to musicbrainz.org: each artist's name and a date, one request a
-//! second (its rule), once a day; the answer kept in this PC's library with the account it was found for. A refusal or a network error stops the round;
-//! the next try waits an hour.
+//! second (its rule), once a day; the answer kept in this PC's library with the account it was found for. A
+//! refusal or a network error stops the round; the next try waits an hour.
 
 use crate::ytm_follow::{account_key, followed};
 use crate::{AppState, unix_now};
