@@ -245,6 +245,9 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 
 ## Interface
 
+- [ ] `S` **The picked row** in the sidebar, Settings and song lists is told by a fill of 1.07 to 1.35:1: a 3 px mark at its
+  start would show it on any theme. The owner's choice.
+- [ ] `S` **The website's pictures** of the player and the Live Editor (`site/public/shots`) show the old layout.
 - [ ] `S` **Now Playing's tab is called Sound, its panel Live Editor**: one name for both, the owner's choice.
 - [ ] `S` **Snap layouts on our maximize button** (Windows 11: `WM_NCHITTEST` → `HTMAXBUTTON`) and Windows' own minimize
   and maximize animations. Built together with the owner at the PC (their choice, 2026-11-11): WebView2's child windows
@@ -337,6 +340,9 @@ line when it was seen working; a failure becomes a line above. What only a perso
 - [ ] **Quick presses**: Pause, Play and Next in a hurry on files and on YouTube songs; a YouTube song paused right after
   its click on a slow connection stays paused.
 - [ ] **Links and questions**: a playlist link canceled, tried again, then Back; a double click on a delete button.
+- [ ] **Now Playing with a real video**: the Show switch over the picture's middle, a very low window, the heart beside a
+  long title; song and volume bars on the owner's own theme.
+- [ ] **A long list imported**: the count, Cancel midway, two files dropped at once.
 - [ ] **Shortcuts on an AZERTY keyboard**, Windows: one on Z and one on `!` set in v1.3.113, then the update: Settings shows
   both, both work (only an invented keyboard map was tried).
 - [ ] **On a phone, a call and the widgets**: Play pressed during a call says "Plays after the call", and does; Legato closed

@@ -290,6 +290,33 @@ const INTERNAL_SUBJECTS = new Set([
   'no heading left over nothing on Linux',
   'French says vous everywhere',
   "Next on the last song, as it is still being measured, leaves the queue's place on it",
+  // Since v1.3.909: fixes to what was never out, and one line for all the damaged files.
+  "Now Playing's bars show what is played and what is left on any cover",
+  'on the phone every panel of Now Playing closes with the same cross',
+  'after a very long call, the song no longer says it plays after it',
+  'High contrast keeps its strong lines and bars in Now Playing',
+  'in a very low window the Show switch leaves the video its place, never over the top bar or the visualizer',
+  "the Live Editor's switches show their knob again when on",
+  'a slow start no longer loses the keys set before the update',
+  'a phone without a Legato widget is never woken for one, and keeps no song for it',
+  'a PC that sleeps as Legato starts no longer finds a box that says its window is stuck',
+  'a window that keeps failing no longer leaves its song on Discord',
+  'the box about a window that keeps failing never opens twice',
+  "Up next's menu and Customize Home on a PC stay as they were, the moves by menu are the phone's",
+  'an MP4 with a text beside its music is never taken for a damaged one',
+  'a damaged Ogg song can no longer hold up the ones after it',
+  'a WAV whose texts are damaged is refused before it is read',
+  'a song whose ID3 tag is damaged is refused before it is read',
+  'a damaged FLAC song is refused before it is read',
+  'a damaged Ogg song is refused before it is read',
+  'a FLAC song still being copied is no longer read to its end before it is refused',
+  "on Windows, an output whose id can't be read is left silent when it stops, not swapped for the speakers",
+  'the songs ahead wait a minute after a failed lookup, whatever the host does with the queue',
+  "one failed search no longer makes a library file's import look again for every song YouTube doesn't have",
+  'the word about a sound output goes by itself once one plays again',
+  "your files play on after a call: the phone's sound is no longer given back as the call starts",
+  "the phone's sound is asked for again when Android refused it, and as the playback service starts again while a song plays",
+  'a pause pressed, or headphones unplugged, just as a call pauses the music holds once the call ends',
 ])
 /** Subjects already in the history worth telling, in a developer's words: said in the reader's. */
 const REWORDED = new Map([
@@ -371,6 +398,11 @@ const REWORDED = new Map([
   ['a place picked in a song just clicked is kept while its loudness is measured', 'a place picked in a song you just clicked is kept'],
   ['the keys shown in Settings are the keys that work, on AZERTY and every other keyboard', 'the shortcuts shown in Settings are the ones that work, on AZERTY and every other keyboard'],
   ["the hover buttons no longer take the title's room in a narrow list", "a song's buttons no longer cover its title in a narrow list"],
+  ['a damaged MP4 or Apple Lossless song is refused before it is read', 'a damaged song file is refused before it is read'],
+  ['a dialog opened from a page is centred on the window, its veil over all of it', "a box opened from a page stands in the window's middle"],
+  ["the empty part of every bar is seen on any theme, light, dark or one's own", 'song, volume and progress bars are seen whole on any theme, not only their filled part'],
+  ['the search field at the top has the edge every field has', 'the search field at the top stands out from the page'],
+  ['every slider shows its thumb, one at zero included', "Settings' sliders always show where they stand, even at zero"],
 ])
 /** A commit's line, when listeners should read it: feat, fix and perf, minus what only the code's readers care about. */
 function itemOf({ subject, login }) {

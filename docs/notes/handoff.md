@@ -28,7 +28,9 @@ changes; older versions are in git. Updated 2026-12-25.
   and other players (tried on the emulator). Since then, never run for real: a version whose window keeps failing can
   still update, stations that change format, Android's widgets after the app was closed, "Plays after the call", shortcuts
   set before the update.
-- **`work/player-stage`** (reviewed): Now Playing redone from the owner's words of 2026-12-25, waits for their yes.
+- **Also in it, on the owner's yes** (2026-12-25, from pictures of the demo): Now Playing redone, the heart and Add to a
+  playlist beside the title; the empty part of every bar seen on any theme (`trackOf` in `theme.ts`); lists imported with
+  a count and Cancel.
 - **An upgrade v1.3.113 → v1.3.909 was tried on Linux**: nothing lost. Not tried: through the app's own updater, and a big
   library's first start.
 - **No virtual machine nor emulator on the owner's PC without their word** (2026-12-25): GitHub's checks decide.
@@ -51,7 +53,7 @@ changes; older versions are in git. Updated 2026-12-25.
 
 ## Next, in order
 
-1. **`work/player-stage`** on the owner's yes, GitHub's check, then the next Beta on their word.
+1. **The next Beta** as soon as GitHub's check of `platforms` is green: the owner's word, 2026-12-25.
 2. **The owner tries the app**: "New since v1.3.113" first, the music in the background before all.
 3. **The website**: the owner looks at `work/site2`, then it is merged.
 4. **Waiting on purpose**: `work/heard` (songs played outside the library count for what comes next; **schema 29**,
