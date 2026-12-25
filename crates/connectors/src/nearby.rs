@@ -2,12 +2,14 @@
 //! ChaCha20-Poly1305 seals the payload. Wrong code = receiver can't decrypt; sender gives up after a few tries.
 //! A playlist, one way. Devices that sync have their own wire (`devices.rs`).
 
+use crate::devices::WrongCode;
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce};
 use mdns_sd::{ServiceDaemon, ServiceEvent, ServiceInfo};
+use music_core::remote::private;
 use spake2::{Ed25519Group, Identity, Password, Spake2};
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -15,7 +17,7 @@ use tokio::time::timeout;
 
 pub const SERVICE: &str = "_legato._tcp.local.";
 const ID: &[u8] = b"legato-nearby-v1";
-/// Online guesses allowed per offer: 5 in 1,000,000.
+/// Wrong codes allowed, per offer and per code typed: 5 guesses in 1,000,000.
 const MAX_TRIES: usize = 5;
 const OFFER_TTL: Duration = Duration::from_secs(600);
 const STEP: Duration = Duration::from_secs(10);
@@ -63,7 +65,7 @@ async fn send_over(s: &mut TcpStream, code: &str, payload: &[u8]) -> Result<()> 
 
 async fn receive_over(s: &mut TcpStream, code: &str) -> Result<Vec<u8>> {
     let cipher = handshake(s, code).await?;
-    let data = cipher.decrypt(&Nonce::default(), read_frame(s).await?.as_slice()).map_err(|_| anyhow!("Wrong code"))?;
+    let data = cipher.decrypt(&Nonce::default(), read_frame(s).await?.as_slice()).map_err(|_| WrongCode)?;
     s.write_u8(1).await?;
     Ok(data)
 }
@@ -101,11 +103,16 @@ pub async fn serve(code: &str, payload: &[u8]) -> Result<()> {
 }
 
 async fn receive_from(peers: &[SocketAddr], code: &str) -> Result<Vec<u8>> {
+    let mut wrong = 0;
     for addr in peers {
-        if let Ok(Ok(mut s)) = timeout(STEP, TcpStream::connect(addr)).await
-            && let Ok(Ok(data)) = timeout(STEP, receive_over(&mut s, code)).await
-        {
-            return Ok(data);
+        let Ok(Ok(mut s)) = timeout(STEP, TcpStream::connect(addr)).await else { continue };
+        match timeout(STEP, receive_over(&mut s, code)).await {
+            Ok(Ok(data)) => return Ok(data),
+            Ok(Err(e)) if e.is::<WrongCode>() => wrong += 1,
+            _ => {}
+        }
+        if wrong == MAX_TRIES {
+            break;
         }
     }
     bail!("Wrong code, or the sender stopped sharing")
@@ -119,7 +126,7 @@ pub async fn receive(code: &str) -> Result<Vec<u8>> {
     receive_from(&peers, code).await
 }
 
-/// Offers on the network (3 s of mDNS).
+/// Offers on the network (3 s of mDNS), private addresses only.
 async fn browse() -> Result<Vec<SocketAddr>> {
     let mdns = Advert(ServiceDaemon::new()?);
     let events = mdns.0.browse(SERVICE)?;
@@ -128,7 +135,7 @@ async fn browse() -> Result<Vec<SocketAddr>> {
         let mut peers = Vec::new();
         while let Some(left) = end.checked_duration_since(std::time::Instant::now()) {
             match events.recv_timeout(left) {
-                Ok(ServiceEvent::ServiceResolved(info)) => peers.extend(info.get_addresses_v4().into_iter().map(|ip| SocketAddr::from((ip, info.get_port())))),
+                Ok(ServiceEvent::ServiceResolved(info)) => peers.extend(info.get_addresses_v4().into_iter().filter(|ip| private(IpAddr::V4(*ip))).map(|ip| SocketAddr::from((ip, info.get_port())))),
                 Ok(_) => {}
                 Err(_) => break,
             }
@@ -165,6 +172,19 @@ mod tests {
             assert!(receive_from(&[addr], "654321").await.is_err());
         }
         assert!(server.await.unwrap().unwrap_err().to_string().contains("Too many"));
+    }
+
+    #[tokio::test]
+    async fn a_typed_code_stops_after_five_wrong_answers() {
+        let mut addrs = Vec::new();
+        for _ in 0..MAX_TRIES {
+            addrs.push(offer("654321", OFFER_TTL).await.0);
+        }
+        let (last, server) = offer("123456", OFFER_TTL).await;
+        addrs.push(last);
+        assert!(receive_from(&addrs, "123456").await.is_err());
+        assert!(!server.is_finished(), "never reached");
+        assert_eq!(receive_from(&addrs[1..], "123456").await.unwrap(), b"playlist bytes", "one wrong code fewer");
     }
 
     #[tokio::test]
