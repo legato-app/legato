@@ -612,6 +612,8 @@ export const api = {
   /** While listening: seconds so far, microphone level 0..1. */
   onDetect: (cb: (seconds: number, level: number) => void) => listen<[number, number]>('detect', (e) => cb(e.payload[0], e.payload[1])),
   /** Lyrics of a song (LRCLIB, then YouTube Music's own when signed in), cached. null = none found. */
+  /** A local song's own lyrics, from its file alone (no network): what Edit lyrics opens with when none show. */
+  fileLyrics: (trackId: number) => invoke<Lyrics | null>('file_lyrics', { trackId }),
   lyrics: (ask: LyricsAsk) => invoke<Lyrics | null>('lyrics', { ask }),
   /** Every lyrics found for the song, best match first (the source picker): asked online on the click, not cached. */
   lyricsChoices: (ask: LyricsAsk) => invoke<LyricsChoice[]>('lyrics_choices', { ask }),

@@ -1227,6 +1227,7 @@ pub fn run() {
             plex::plex_cancel,
             plex::plex_pick,
             lyrics_cmd::lyrics,
+            lyrics_cmd::file_lyrics,
             lyrics_cmd::translate_lyrics,
             lyrics_cmd::lyrics_choices,
             lyrics_cmd::lyrics_pick,
