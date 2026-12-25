@@ -734,6 +734,16 @@ fn fields_of(file: &TaggedFile) -> Vec<(Field, Option<String>)> {
     fields
 }
 
+/// The day the song came to this PC, that Windows shows and sorts by: a copy would say today.
+#[cfg(windows)]
+fn keep_created(song: &Path, copy: &std::fs::File) {
+    use std::os::windows::fs::FileTimesExt;
+    if let Ok(created) = std::fs::metadata(song).and_then(|meta| meta.created()) {
+        // Some disks keep no such date: the edit is worth more.
+        let _ = copy.set_times(std::fs::FileTimes::new().set_created(created));
+    }
+}
+
 /// The extension of the copy an edit writes, after the song's name and a number of its own.
 const COPY: &str = "legato-tmp";
 
@@ -803,6 +813,8 @@ fn rewrite(path: &Path, mut changes: Changes) -> anyhow::Result<()> {
         crate::filetags::apply(&mut original, &mut written, &splices)?;
         let end = written.stream_position()?;
         written.set_len(end)?;
+        #[cfg(windows)]
+        keep_created(path, &written);
         written.sync_all()?;
         drop(written);
         let mut written = std::io::BufReader::new(std::fs::File::open(copy)?);
@@ -1552,6 +1564,29 @@ pub(crate) mod tests {
         assert_eq!((file_tags(&p).bpm, file_tags(&p).key.as_deref()), (Some(128), Some("8A")));
         write_tags(&p, &TagEdit { bpm: Some(0), ..Default::default() }).unwrap();
         assert_eq!(file_tags(&p).bpm, None);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_edited_song_keeps_the_day_it_was_created() {
+        use std::os::windows::fs::FileTimesExt;
+        let folder = tempfile::tempdir().unwrap();
+        let song = folder.path().join("a.flac");
+        flac(&song);
+        let long_ago = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000_000);
+        std::fs::OpenOptions::new().write(true).open(&song).unwrap().set_times(std::fs::FileTimes::new().set_created(long_ago).set_modified(long_ago)).unwrap();
+        // Windows gives a name just freed its old date back for 15 seconds: the edit writes under a new one.
+        swapped(&song, |copy| {
+            std::fs::copy(&song, copy)?;
+            keep_created(&song, &std::fs::OpenOptions::new().write(true).open(copy)?);
+            assert_eq!(std::fs::metadata(copy)?.created()?, long_ago);
+            Ok(())
+        })
+        .unwrap();
+        write_tags(&song, &TagEdit { title: Some("New".into()), ..Default::default() }).unwrap();
+        let meta = std::fs::metadata(&song).unwrap();
+        assert_eq!(meta.created().unwrap(), long_ago);
+        assert!(meta.modified().unwrap() > long_ago, "a rescan reads it again");
     }
 
     /// Two programs on the same song: each has its own copy.
