@@ -200,7 +200,7 @@ fn opening(item: HomeItem, id: &str) -> Option<HomeItem> {
         return (!item.title.trim().is_empty()).then(|| HomeItem { channel: Some(id.into()), ..item });
     }
     let list = ListRef::Browse { id: id.into() };
-    list.valid().then(|| HomeItem { list: Some(list), ..item })
+    list.valid().then_some(HomeItem { list: Some(list), ..item })
 }
 
 /// Card in a shelf or a grid: song or video to play, playlist / album / radio to open, artist to go to.
