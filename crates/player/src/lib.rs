@@ -272,7 +272,9 @@ impl Engine {
                 self.loudness.extend(list);
                 // One that already plays by its loudness keeps it (`Processor::expect`).
                 for (path, song) in self.queue.loaded().iter().zip(&self.loaded) {
-                    *song.loudness.lock().unwrap() = self.loudness.get(path).copied();
+                    if let Some(known) = self.loudness.get(path) {
+                        *song.loudness.lock().unwrap() = Some(*known);
+                    }
                 }
             }
             Command::Toggle => {
@@ -766,6 +768,11 @@ mod tests {
         assert_eq!((now(&e, 0), now(&e, 1)), (Some(known(-8.0)), None));
         // The next one, already in the sink: before it starts.
         e.handle(Command::Loudness { list: vec![(b.clone(), known(-20.0))] }).unwrap();
+        assert_eq!((now(&e, 0), now(&e, 1)), (Some(known(-8.0)), Some(known(-20.0))));
+        // The list grew past what is kept: the songs in the sink keep theirs.
+        let others = |from: usize| (from..from + 501).map(|i| (PathBuf::from(format!("other-{i}")), known(-10.0))).collect();
+        e.handle(Command::Loudness { list: others(0) }).unwrap();
+        e.handle(Command::Loudness { list: others(1_000) }).unwrap();
         assert_eq!((now(&e, 0), now(&e, 1)), (Some(known(-8.0)), Some(known(-20.0))));
         e.handle(Command::Stop).unwrap();
         let _ = (std::fs::remove_file(a), std::fs::remove_file(b));
