@@ -5,7 +5,8 @@ use super::*;
 use ytmusic::{ArtistLink, valid_channel};
 
 /// One at a time: a page opened during a change waits for the account's answer, two opened at once read the list once.
-static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+/// Holds the account (`account_key`) of the last list given: what the pages say now.
+static TURN: tokio::sync::Mutex<String> = tokio::sync::Mutex::const_new(String::new());
 
 /// The list kept, after a change the account took: right with no new reading. None: it has to be read again (the artist
 /// left is in it under another id). An artist just followed has no name here until then.
@@ -24,15 +25,19 @@ fn account_key(state: &AppState) -> String {
     state.ytm().map(|account| ytm_key(&account)).unwrap_or_default()
 }
 
-/// `channel`: the artist page's `follow_id`.
+/// `channel`: the artist page's `follow_id`. Another account picked since the page asked who is followed: refused, the
+/// page said what the last one follows.
 #[tauri::command]
 pub async fn ytm_follow(state: State<'_, AppState>, channel: String, on: bool) -> CmdResult<()> {
     // Trust boundary: the id goes into a YouTube request.
     if !valid_channel(&channel) {
         return Err("Invalid channel".into());
     }
-    let _turn = TURN.lock().await;
+    let turn = TURN.lock().await;
     let key = account_key(&state);
+    if !key.is_empty() && key != *turn {
+        return Err("The YouTube Music account changed: open the page again".into());
+    }
     let id = channel.as_str();
     change_account(&state, |account| async move { account.follow(id, on).await }).await?;
     let kept = state.cache.ytm_followed.get(&key).and_then(|list| after((*list).clone(), id, on));
@@ -46,8 +51,9 @@ pub async fn ytm_follow(state: State<'_, AppState>, channel: String, on: bool) -
 
 #[tauri::command]
 pub async fn ytm_followed(state: State<'_, AppState>) -> CmdResult<Vec<ArtistLink>> {
-    let _turn = TURN.lock().await;
+    let mut turn = TURN.lock().await;
     let key = account_key(&state);
+    turn.clone_from(&key);
     if let Some(hit) = state.cache.ytm_followed.get(&key) {
         return Ok((*hit).clone());
     }
