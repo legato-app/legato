@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import { contrast, mix } from '../../shared/theme/theme'
-import { leastDim, ON_BACKDROP, ON_TINT } from './immersive'
+import { contrast, mix, PRESETS } from '../../shared/theme/theme'
+import { leastDim, ON_BACKDROP, ON_TINT, seenLines } from './immersive'
 
 const dark = { ink: '#F2F2F2', bg: '#121212' }
 const light = { ink: '#151515', bg: '#F6F6F4' }
@@ -24,5 +24,15 @@ it('leaves alone a cover the text already reads on, and a speck', () => {
 })
 
 it('draws chips, lines and empty bars from the text\'s ink, never the theme\'s greys', () => {
-  for (const colours of [ON_BACKDROP, ON_TINT]) for (const name of ['--raised', '--line-soft', '--line']) expect(colours[name]).toMatch(/^color-mix\(in srgb, var\(--ink\) \d+%, transparent\)$/)
+  const inkShare = /^color-mix\(in srgb, var\(--ink\) (\d+)%, transparent\)$/
+  for (const colours of [ON_BACKDROP, ON_TINT]) expect(colours['--raised']).toMatch(inkShare)
+  // Never fainter than the theme draws them on its other pages: High contrast's are far over the usual share.
+  for (const theme of PRESETS) {
+    const lines = seenLines(theme)
+    for (const [name, own] of [['--line', theme.line], ['--line-soft', theme.lineSoft]]) {
+      const share = Number(inkShare.exec(lines[name])?.[1]) / 100
+      expect(contrast(mix(theme.bg, theme.ink, share), theme.bg), `${theme.id} ${name}`).toBeGreaterThanOrEqual(contrast(own, theme.bg))
+    }
+  }
+  expect(seenLines(PRESETS[0])).toEqual({ '--line-soft': 'color-mix(in srgb, var(--ink) 20%, transparent)', '--line': 'color-mix(in srgb, var(--ink) 32%, transparent)' })
 })

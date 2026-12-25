@@ -58,12 +58,20 @@ export function useBackdrop(src: string | undefined, blur: number): string | und
  *  on a cover, blurred or as a tint (the owner, 2026-12-25: "trop de trucs qu'on voit pas"). In percent of ink. */
 const CHIP = 14
 const see = (percent: number) => `color-mix(in srgb, var(--ink) ${percent}%, transparent)`
-const SEEN = { '--line-soft': see(20), '--line': see(32) }
 
 /** Over the backdrop the quieter inks don't read either: every text takes the full one, its size and weight tell it apart. */
-export const ON_BACKDROP: Record<string, string> = { ...SEEN, '--raised': see(CHIP), '--ink-2': 'var(--ink)', '--ink-3': 'var(--ink)' }
+export const ON_BACKDROP: Record<string, string> = { '--raised': see(CHIP), '--ink-2': 'var(--ink)', '--ink-3': 'var(--ink)' }
 /** On the flat tint, or none: the quietest ink alone, for a chip is lighter than the theme's own. */
-export const ON_TINT: Record<string, string> = { ...SEEN, '--raised': see(10), '--ink-3': 'var(--ink-2)' }
+export const ON_TINT: Record<string, string> = { '--raised': see(10), '--ink-3': 'var(--ink-2)' }
+
+/** The lines, over either: as strong as the theme draws its own when that is more (High contrast). */
+export function seenLines({ ink, bg, line, lineSoft }: Pick<Palette, 'ink' | 'bg' | 'line' | 'lineSoft'>): Record<string, string> {
+  const atLeast = (percent: number, own: string) => {
+    while (percent < 100 && contrast(mix(bg, ink, percent / 100), bg) < contrast(own, bg)) percent++
+    return see(percent)
+  }
+  return { '--line-soft': atLeast(20, lineSoft), '--line': atLeast(32, line) }
+}
 
 /** The least veil (percent of the theme's background) over these pixels (RGBA) that keeps its text at 4.5:1 on a chip, a few
  *  specks aside. */

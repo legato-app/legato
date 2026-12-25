@@ -24,7 +24,7 @@ import { SourceIcon } from '../../shared/ui/SourceIcon'
 import { playerMenu, vizMenu } from '../menus'
 import { useAmbient, useCoverHue } from './ambient'
 import { Backdrop } from './Backdrop'
-import { ON_BACKDROP, ON_TINT, useBackdrop, useReadableDim } from './immersive'
+import { ON_BACKDROP, ON_TINT, seenLines, useBackdrop, useReadableDim } from './immersive'
 import { FromTag } from './FromTag'
 import { VolumeControl } from './PlayerBar'
 import { SleepButton } from './SleepButton'
@@ -512,7 +512,7 @@ export function NowPlaying() {
 
   return (
     // Whole window, under the see-through top bar (logo, Close player and window buttons stay on top, z-30).
-    <div role="dialog" data-now-playing="" aria-label={tr('Now playing')} onContextMenu={onMenu(playerMenu)} className="np-in fixed inset-0 z-20 isolate flex flex-col overflow-hidden bg-bg px-10 pt-17 pb-7 short:pb-1 text-ink transition-colors duration-500 phone:px-5 phone:pt-[max(0.5rem,env(safe-area-inset-top))] phone:pb-[max(1rem,env(safe-area-inset-bottom))]" style={backdrop ? ON_BACKDROP : { ...ambient, ...ON_TINT }}>
+    <div role="dialog" data-now-playing="" aria-label={tr('Now playing')} onContextMenu={onMenu(playerMenu)} className="np-in fixed inset-0 z-20 isolate flex flex-col overflow-hidden bg-bg px-10 pt-17 pb-7 short:pb-1 text-ink transition-colors duration-500 phone:px-5 phone:pt-[max(0.5rem,env(safe-area-inset-top))] phone:pb-[max(1rem,env(safe-area-inset-bottom))]" style={{ ...(backdrop ? ON_BACKDROP : { ...ambient, ...ON_TINT }), ...seenLines(theme) }}>
       {immersive && <Backdrop url={backdrop} dim={dim} motion={backdropMotion} />}
       {showVisualizer && vizBackdrop && motion && <VizBackdrop />}
 
