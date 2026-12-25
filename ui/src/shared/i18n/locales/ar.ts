@@ -1022,6 +1022,7 @@ const ar: Record<string, string> = {
   'Privacy': 'الخصوصية',
   'No server, no account of ours: your library, history and settings stay on this PC.': 'بلا خادم ولا حساب خاص بنا: مكتبتك وسجلّك وإعداداتك تبقى على هذا الحاسوب.',
   'Add Ctrl, Alt or Shift': 'أضف Ctrl أو Alt أو Shift',
+  'This key only works in the app': 'يعمل هذا المفتاح داخل التطبيق فقط',
   '{action}: {keys}. Change': '{action}: {keys}. تغيير',
   'none': 'بلا',
   'Press keys…': 'اضغط المفاتيح…',

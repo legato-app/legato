@@ -26,14 +26,16 @@ it('keeps a bounded past', () => {
 })
 
 it('reads a handle’s keys', () => {
-  const key = (code: string, held: Partial<Record<'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey', boolean>> = {}) => handleKey({ code, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, ...held })
+  const key = (code: string, held: Partial<Record<'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey', boolean>> = {}) => handleKey({ code, key: '', ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, ...held })
   expect([key('ArrowLeft', { altKey: true }), key('ArrowDown', { altKey: true }), key('Delete'), key('KeyH')]).toEqual(['left', 'down', 'hide', 'hide'])
   // A plain arrow moves the focus' way, Ctrl+Alt is the app's global keys.
   expect([key('ArrowLeft'), key('ArrowLeft', { altKey: true, ctrlKey: true }), key('Delete', { shiftKey: true }), key('Enter')]).toEqual([null, null, null, null])
 })
 
 it('reads the mode’s keys', () => {
-  const key = (code: string, held: Partial<Record<'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey', boolean>> = {}) => barKey({ code, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, target: null, ...held })
+  const key = (code: string, held: Partial<Record<'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey', boolean> & { key: string }> = {}) => barKey({ code, key: '', ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, target: null, ...held })
   expect([key('Escape'), key('KeyZ', { ctrlKey: true }), key('KeyZ', { ctrlKey: true, shiftKey: true }), key('KeyY', { ctrlKey: true })]).toEqual(['done', 'undo', 'redo', 'redo'])
+  // AZERTY's Z, where QWERTY has W.
+  expect(key('KeyW', { ctrlKey: true, key: 'z' })).toBe('undo')
   expect([key('KeyZ'), key('Escape', { shiftKey: true }), key('KeyZ', { ctrlKey: true, altKey: true }), key('Space')]).toEqual([null, null, null, null])
 })

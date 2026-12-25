@@ -989,6 +989,7 @@ const id: Record<string, string> = {
   'Privacy': 'Privasi',
   'No server, no account of ours: your library, history and settings stay on this PC.': 'Tanpa server, tanpa akun di pihak kami: koleksi, riwayat, dan pengaturanmu tetap di PC ini.',
   'Add Ctrl, Alt or Shift': 'Tambahkan Ctrl, Alt, atau Shift',
+  'This key only works in the app': 'Tombol ini hanya berfungsi di aplikasi',
   '{action}: {keys}. Change': '{action}: {keys}. Ganti',
   'none': 'tidak ada',
   'Press keys…': 'Tekan tombol…',

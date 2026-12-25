@@ -989,6 +989,7 @@ const ko: Record<string, string> = {
   'Privacy': '개인 정보',
   'No server, no account of ours: your library, history and settings stay on this PC.': '저희 서버도 계정도 없습니다: 보관함, 기록, 설정은 이 PC에 남습니다.',
   'Add Ctrl, Alt or Shift': 'Ctrl, Alt 또는 Shift 추가',
+  'This key only works in the app': '이 키는 앱 안에서만 작동합니다',
   '{action}: {keys}. Change': '{action}: {keys}. 변경',
   'none': '없음',
   'Press keys…': '키를 누르세요…',

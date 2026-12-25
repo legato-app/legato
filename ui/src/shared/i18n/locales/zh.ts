@@ -989,6 +989,7 @@ const zh: Record<string, string> = {
   'Privacy': '隐私',
   'No server, no account of ours: your library, history and settings stay on this PC.': '没有服务器，也没有我们的账号：你的音乐库、历史记录和设置都保存在此电脑上。',
   'Add Ctrl, Alt or Shift': '添加 Ctrl、Alt 或 Shift',
+  'This key only works in the app': '此按键仅在应用内有效',
   '{action}: {keys}. Change': '{action}：{keys}。更改',
   'none': '无',
   'Press keys…': '按下按键…',

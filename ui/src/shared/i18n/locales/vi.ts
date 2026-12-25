@@ -989,6 +989,7 @@ const vi: Record<string, string> = {
   'Privacy': 'Quyền riêng tư',
   'No server, no account of ours: your library, history and settings stay on this PC.': 'Không có máy chủ, không có tài khoản của chúng tôi: thư viện, lịch sử và cài đặt của bạn ở lại trên PC này.',
   'Add Ctrl, Alt or Shift': 'Thêm Ctrl, Alt hoặc Shift',
+  'This key only works in the app': 'Phím này chỉ hoạt động trong ứng dụng',
   '{action}: {keys}. Change': '{action}: {keys}. Đổi',
   'none': 'không có',
   'Press keys…': 'Nhấn phím…',

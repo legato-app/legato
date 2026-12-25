@@ -989,6 +989,7 @@ const ja: Record<string, string> = {
   'Privacy': 'プライバシー',
   'No server, no account of ours: your library, history and settings stay on this PC.': '私たちのサーバーもアカウントもありません：ライブラリ、履歴、設定はこのPCに保存されます。',
   'Add Ctrl, Alt or Shift': 'Ctrl、Alt、Shiftのいずれかを追加',
+  'This key only works in the app': 'このキーはアプリ内でのみ使えます',
   '{action}: {keys}. Change': '{action}：{keys}。変更',
   'none': 'なし',
   'Press keys…': 'キーを押してください…',

@@ -989,6 +989,7 @@ const tr: Record<string, string> = {
   'Privacy': 'Gizlilik',
   'No server, no account of ours: your library, history and settings stay on this PC.': 'Sunucu yok, bizde hesap yok: kitaplığın, geçmişin ve ayarların bu bilgisayarda kalır.',
   'Add Ctrl, Alt or Shift': 'Ctrl, Alt veya Shift ekle',
+  'This key only works in the app': 'Bu tuş yalnızca uygulamada çalışır',
   '{action}: {keys}. Change': '{action}: {keys}. Değiştir',
   'none': 'yok',
   'Press keys…': 'Tuşlara bas…',

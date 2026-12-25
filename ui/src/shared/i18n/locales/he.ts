@@ -963,6 +963,7 @@ const he: Record<string, string> = {
   'Privacy': 'פרטיות',
   'No server, no account of ours: your library, history and settings stay on this PC.': 'בלי שרת ובלי חשבון שלנו: הספרייה, ההיסטוריה וההגדרות שלכם נשארות במחשב הזה.',
   'Add Ctrl, Alt or Shift': 'הוסיפו Ctrl, Alt או Shift',
+  'This key only works in the app': 'המקש הזה פועל רק באפליקציה',
   '{action}: {keys}. Change': '{action}: {keys}. שינוי',
   'none': 'ללא',
   'Press keys…': 'הקישו מקשים…',

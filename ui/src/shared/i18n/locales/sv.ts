@@ -989,6 +989,7 @@ const sv: Record<string, string> = {
   'Privacy': 'Sekretess',
   'No server, no account of ours: your library, history and settings stay on this PC.': 'Ingen server, inget konto hos oss: ditt bibliotek, din historik och dina inställningar stannar på den här datorn.',
   'Add Ctrl, Alt or Shift': 'Lägg till Ctrl, Alt eller Skift',
+  'This key only works in the app': 'Den här tangenten fungerar bara i appen',
   '{action}: {keys}. Change': '{action}: {keys}. Ändra',
   'none': 'inget',
   'Press keys…': 'Tryck på tangenter…',

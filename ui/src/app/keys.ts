@@ -1,12 +1,12 @@
 import { msg, tr } from '../shared/i18n/i18n'
 import { isCutShortcut } from '../shared/liteCuts'
 /**
- * Keyboard shortcuts: one table of actions with their default keys, user bindings over it, combos read from physical
- * keys (any keyboard layout). Pure: no store, no window (tests and the settings search import it).
+ * Keyboard shortcuts: one table of actions with their default keys, user bindings over it, combos read from what a key
+ * types on the user's own layout (`keyName`). Pure: no store, no window (tests and the settings search import it).
  * In the app: `shortcuts.ts`. Everywhere (global, the app in the background or in the tray): Rust registers them.
  */
 
-/** Modifiers in a fixed order, then the physical key (KeyboardEvent.code): "Ctrl+Alt+ArrowRight", "Space", "Ctrl+KeyS". */
+/** Modifiers in a fixed order, then the key (`keyName`): "Ctrl+Alt+ArrowRight", "Space", "Ctrl+KeyS". */
 export type Combo = string
 
 export type ActionId =
@@ -114,30 +114,59 @@ export function bindings(custom: Custom): Record<ActionId, Binding> {
 }
 
 /** Keys as KeyboardEvent gives them; only what a combo needs. */
-export type Keys = Pick<KeyboardEvent, 'code' | 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>
+export type Keys = Pick<KeyboardEvent, 'code' | 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'> & { keyCode?: number }
 
 const MODIFIER_CODES = /^(Control|Shift|Alt|Meta|OS)(Left|Right)?$/
 // Never bindable: the system and the media session own them.
 const RESERVED = /^(Media|Audio|Volume|Launch|Browser|Power|Sleep|WakeUp)/
 
+const KEY_NAMES: Record<string, string> = { ArrowRight: '→', ArrowLeft: '←', ArrowUp: '↑', ArrowDown: '↓', Space: msg('Space'), Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Backquote: '`', Escape: msg('Esc'), Enter: msg('Enter'), Backspace: msg('Backspace'), Tab: msg('Tab'), Shift: msg('Shift') }
+const NAME_OF_MARK = new Map(Object.entries(KEY_NAMES).map(([name, typed]) => [typed, name]))
+/** A mark without a name above: its code point ("U3A" is ":", first on an AZERTY key). */
+const OTHER_MARK = /^U([0-9A-F]{2,5})$/
+
+/**
+ * A key's name, by what it types on this layout: AZERTY's M is `KeyM` and its comma `Comma`, wherever they sit, as Settings
+ * shows them and as Windows and X11 take the global ones. By place (KeyboardEvent.code) for what types nothing, the
+ * digits (AZERTY's type "&é" without Shift) and the letters of another script (their keys carry Latin ones too).
+ */
+export function keyName(e: Pick<Keys, 'code' | 'key' | 'keyCode'>): string {
+  const place = e.code || e.key
+  if ([...e.key].length !== 1 || e.key === ' ' || /^(Digit|Numpad)/.test(place)) return place
+  if (/^[a-z]$/i.test(e.key)) return `Key${e.key.toUpperCase()}`
+  // Ctrl+Alt+E types "€" on many layouts: the key code still says E.
+  if (e.keyCode && e.keyCode >= 65 && e.keyCode <= 90) return `Key${String.fromCharCode(e.keyCode)}`
+  if (/[\p{L}\p{M}]/u.test(e.key) && !/\p{Script=Latin}/u.test(e.key)) return place
+  return NAME_OF_MARK.get(e.key) ?? `U${e.key.toLowerCase().codePointAt(0)!.toString(16).toUpperCase().padStart(2, '0')}`
+}
+
+const withModifiers = (e: Keys, name: string): Combo => [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Meta', name].filter(Boolean).join('+')
+
 /** Combo of a key press. Null for a lone modifier or a key the system owns. */
 export function comboOf(e: Keys): Combo | null {
-  const code = e.code || e.key
-  if (!code || MODIFIER_CODES.test(code) || RESERVED.test(code)) return null
-  const mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Meta'].filter(Boolean)
-  return [...mods, code].join('+')
+  const place = e.code || e.key
+  if (!place || MODIFIER_CODES.test(place) || RESERVED.test(place)) return null
+  return withModifiers(e, keyName(e))
 }
+
+/** The action of a key press. Dec 2026: a mark's shortcut saved by its place ("Ctrl+Shift+Comma", now the "<" it types) still runs. */
+export function actionOf(e: Keys, bound: ReadonlyMap<Combo, ActionId>): ActionId | undefined {
+  const combo = comboOf(e)
+  if (!combo) return undefined
+  return bound.get(combo) ?? (OTHER_MARK.test(keyName(e)) && !e.code.startsWith('Key') ? bound.get(withModifiers(e, e.code)) : undefined)
+}
+
+/** The system registers a global key under the same name: not a mark this layout moved, it would hold another key. */
+export const canBeGlobal = (e: Keys) => /^Key/.test(keyName(e)) || keyName(e) === (e.code || e.key)
 
 /** Combo has a modifier (global ones need one: a bare key held system-wide would type nowhere else). */
 export const hasModifier = (c: Combo) => /^(Ctrl|Alt|Shift|Meta)\+/.test(c)
-
-const KEY_NAMES: Record<string, string> = { ArrowRight: '→', ArrowLeft: '←', ArrowUp: '↑', ArrowDown: '↓', Space: msg('Space'), Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Backquote: '`', Escape: msg('Esc'), Enter: msg('Enter'), Backspace: msg('Backspace'), Tab: msg('Tab'), Shift: msg('Shift') }
 
 /** "Ctrl+Alt+ArrowRight" → "Ctrl Alt →", "Ctrl+KeyS" → "Ctrl S". Key words in the interface's language (Maj, Espace…). */
 export function comboLabel(c: Combo): string {
   return c
     .split('+')
-    .map((p) => (KEY_NAMES[p] ? tr(KEY_NAMES[p]) : p.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'Num ')))
+    .map((p) => (KEY_NAMES[p] ? tr(KEY_NAMES[p]) : OTHER_MARK.test(p) ? String.fromCodePoint(parseInt(p.slice(1), 16)).toUpperCase() : p.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'Num ')))
     .join(' ')
 }
 

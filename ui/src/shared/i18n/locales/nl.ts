@@ -989,6 +989,7 @@ const nl: Record<string, string> = {
   'Privacy': 'Privacy',
   'No server, no account of ours: your library, history and settings stay on this PC.': 'Geen server, geen account bij ons: je bibliotheek, geschiedenis en instellingen blijven op deze pc.',
   'Add Ctrl, Alt or Shift': 'Voeg Ctrl, Alt of Shift toe',
+  'This key only works in the app': 'Deze toets werkt alleen in de app',
   '{action}: {keys}. Change': '{action}: {keys}. Wijzigen',
   'none': 'geen',
   'Press keys…': 'Druk op toetsen…',

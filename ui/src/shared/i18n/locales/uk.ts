@@ -1011,6 +1011,7 @@ const uk: Record<string, string> = {
   'Privacy': 'Конфіденційність',
   'No server, no account of ours: your library, history and settings stay on this PC.': 'Ні сервера, ні нашого облікового запису: медіатека, історія й налаштування залишаються на цьому ПК.',
   'Add Ctrl, Alt or Shift': 'Додайте Ctrl, Alt або Shift',
+  'This key only works in the app': 'Ця клавіша працює лише в застосунку',
   '{action}: {keys}. Change': '{action}: {keys}. Змінити',
   'none': 'немає',
   'Press keys…': 'Натисніть клавіші…',

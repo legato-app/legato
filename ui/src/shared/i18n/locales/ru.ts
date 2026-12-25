@@ -1011,6 +1011,7 @@ const ru: Record<string, string> = {
   'Privacy': 'Конфиденциальность',
   'No server, no account of ours: your library, history and settings stay on this PC.': 'Ни сервера, ни нашего аккаунта: медиатека, история и настройки остаются на этом ПК.',
   'Add Ctrl, Alt or Shift': 'Добавьте Ctrl, Alt или Shift',
+  'This key only works in the app': 'Эта клавиша работает только в приложении',
   '{action}: {keys}. Change': '{action}: {keys}. Изменить',
   'none': 'нет',
   'Press keys…': 'Нажмите клавиши…',

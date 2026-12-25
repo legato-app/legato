@@ -989,6 +989,7 @@ const hi: Record<string, string> = {
   'Privacy': 'गोपनीयता',
   'No server, no account of ours: your library, history and settings stay on this PC.': 'न कोई सर्वर, न हमारा कोई अकाउंट: आपकी लाइब्रेरी, हिस्ट्री और सेटिंग इसी PC पर रहती हैं।',
   'Add Ctrl, Alt or Shift': 'Ctrl, Alt या Shift जोड़ें',
+  'This key only works in the app': 'यह कुंजी केवल ऐप में काम करती है',
   '{action}: {keys}. Change': '{action}: {keys}। बदलें',
   'none': 'कोई नहीं',
   'Press keys…': 'कुंजियां दबाएं…',

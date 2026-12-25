@@ -998,6 +998,7 @@ const fr: Record<string, string> = {
   'Privacy': 'Vie privée',
   'No server, no account of ours: your library, history and settings stay on this PC.': 'Pas de serveur, pas de compte chez nous : votre bibliothèque, votre historique et vos paramètres restent sur ce PC.',
   'Add Ctrl, Alt or Shift': 'Ajoutez Ctrl, Alt ou Maj',
+  'This key only works in the app': 'Cette touche ne marche que dans l’application',
   '{action}: {keys}. Change': '{action} : {keys}. Modifier',
   'none': 'aucune',
   'Press keys…': 'Appuyez sur les touches…',
