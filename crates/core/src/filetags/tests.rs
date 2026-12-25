@@ -450,6 +450,24 @@ fn an_m4a_whose_boxes_lie_does_not_bring_the_app_down() {
     assert!(retitled(FileType::Mp4, &moov(&hidden)).is_none());
 }
 
+/// An Opus named .ogg, as some programs save it: its tags are read, and an edit shows.
+#[test]
+fn an_opus_named_ogg_shows_its_tags() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = written(folder.path(), "a.ogg", &ogg(true, OLD));
+    assert_eq!(file_tags(&path).title.as_deref(), Some("Old"));
+    assert_eq!(picture(&path).unwrap().0, png(OLD.cover));
+}
+
+/// An ID3 tag some programs put before a FLAC has a cover of its own: the FLAC's is the one edited, so the one shown.
+#[test]
+fn a_flac_with_an_id3_tag_first_shows_its_new_cover() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = written(folder.path(), "a.flac", &[id3_tag(4, OLD, 0), flac(OLD)].concat());
+    write_tags(&path, &TagEdit { cover: Some(png(*b"new!")), ..Default::default() }).unwrap();
+    assert_eq!(picture(&path).unwrap().0, png(*b"new!"));
+}
+
 /// One sample of each kind, for `fuzz`.
 pub(crate) fn samples() -> Vec<(FileType, Vec<u8>)> {
     let kinds = [FileType::Mpeg, FileType::Mpeg, FileType::Mpeg, FileType::Wav, FileType::Flac, FileType::Vorbis, FileType::Opus, FileType::Mp4];

@@ -476,11 +476,24 @@ pub fn replay_gain(path: &Path) -> Option<ReplayGain> {
 
 /// The file's tags and properties, covers left out (read() never shows them; picture() reads them on demand).
 fn tagged(path: &Path) -> Option<TaggedFile> {
-    parsed(Probe::open(path).ok()?).ok()
+    opened(path, ParseOptions::new().read_cover_art(false))
 }
 
-fn parsed(probe: Probe<std::io::BufReader<std::fs::File>>) -> anyhow::Result<TaggedFile> {
-    let options = ParseOptions::new().read_cover_art(false);
+fn opened(path: &Path, options: ParseOptions) -> Option<TaggedFile> {
+    let named = parsed(Probe::open(path).ok()?, options).ok();
+    // Dec 2026: an Opus or a Speex named .ogg says what it is inside. MP3 and AAC have no such mark: only guessed, not taken.
+    named.or_else(|| {
+        let probe = Probe::open(path).ok()?.guess_file_type().ok()?;
+        matches!(probe.file_type()?, FileType::Opus | FileType::Speex | FileType::Vorbis | FileType::Flac | FileType::Mp4 | FileType::Wav).then(|| parsed(probe, options).ok())?
+    })
+}
+
+/// Looks inside for the file's kind, whatever its name.
+fn recognised(path: &Path) -> anyhow::Result<TaggedFile> {
+    parsed(Probe::open(path)?.guess_file_type()?, ParseOptions::new().read_cover_art(false))
+}
+
+fn parsed(probe: Probe<std::io::BufReader<std::fs::File>>, options: ParseOptions) -> anyhow::Result<TaggedFile> {
     if probe.file_type() != Some(FileType::Mp4) {
         return Ok(probe.options(options).read()?);
     }
@@ -582,8 +595,9 @@ fn bpm_of(s: &str) -> Option<u32> {
 
 /// Embedded cover (front cover first, else any picture): bytes + MIME type.
 pub fn picture(path: &Path) -> Option<(Vec<u8>, String)> {
-    let file = lofty::read_from_path(path).ok()?;
-    let pics: Vec<_> = file.tags().iter().flat_map(|t| t.pictures()).collect();
+    let file = opened(path, ParseOptions::new())?;
+    // The main tag first: the one an edit changes.
+    let pics: Vec<_> = file.primary_tag().into_iter().chain(file.tags()).flat_map(|t| t.pictures()).collect();
     let pic = pics.iter().find(|p| p.pic_type() == PictureType::CoverFront).or(pics.first())?;
     Some((pic.data().to_vec(), pic.mime_type().map_or("image/jpeg", |m| m.as_str()).to_string()))
 }
@@ -716,7 +730,7 @@ fn rewrite(path: &Path, mut changes: Changes) -> anyhow::Result<()> {
     // One at a time: two edits of a song would share its copy.
     static WRITING: Mutex<()> = Mutex::new(());
     let _alone = held(&WRITING);
-    let file = parsed(Probe::open(path)?.guess_file_type()?)?;
+    let file = recognised(path)?;
     let mut shown = tags_of(&file).fields().to_vec();
     shown.push((Field::Lyrics, tag_lyrics(&file).map(|text| text.trim().to_string())));
     changes.fields.retain(|asked| !shown.contains(asked));
@@ -751,7 +765,7 @@ fn rewrite(path: &Path, mut changes: Changes) -> anyhow::Result<()> {
         written.sync_all()?;
         drop(written);
         // Read back before it takes the original's place.
-        let after = tags_of(&parsed(Probe::open(copy)?.guess_file_type()?)?).fields();
+        let after = tags_of(&recognised(copy)?).fields();
         let names = [Field::Title, Field::Artist, Field::Album, Field::AlbumArtist];
         let kept = changes.fields.iter().filter(|(field, value)| value.is_some() && names.contains(field)).all(|asked| after.contains(asked));
         anyhow::ensure!(kept, crate::filetags::DAMAGED);
