@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useStore } from '../../app/store'
 import { api, type LibraryPlaylist, type LibraryTrack } from '../../shared/api'
 import { LIKED as NAME, ownLiked, youtubeLiked } from '../library/likedMusic'
+import { ownRow } from '../library/ownRow'
 import { tr } from '../../shared/i18n/i18n'
 import { isRemote, usePlayer } from './store'
 import { notifyError } from '../../app/notifyError'
@@ -11,10 +12,10 @@ import { notifyError } from '../../app/notifyError'
 // Both lists as Rust has them (raw): pages show yours folded into the account's.
 const app = () => useStore.getState()
 
-/** Library row id of a song; a recommendation once added shows up by its video. */
+/** Library row id of a song, a recommendation's too once added. */
 function libraryId(t: LibraryTrack, tracks: LibraryTrack[]) {
-  if (!isRemote(t)) return t.id
-  return t.ids.youtube ? tracks.find((x) => x.ids.youtube === t.ids.youtube)?.id : undefined
+  const own = ownRow(t, tracks)
+  return isRemote(own) ? undefined : own.id
 }
 
 /** Liked Music playlists holding the song. */
