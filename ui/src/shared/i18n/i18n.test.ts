@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { missingLabels } from '../../features/settings/catalog'
 import { CATALOG, LANGUAGES, loadLang, resolveLang, tr, trn, useLang } from './i18n'
 
@@ -141,5 +141,15 @@ describe('i18n', () => {
     await counts('ru', [])
     expect([2, 4.5, 5].map((n) => trn(n, '{n} star', '{n} stars'))).toEqual(['2 звезды', '4,5 звезды', '5 звёзд'])
     expect(trn(2, 'zzz {n} one', 'zzz {n} other')).toBe('zzz 2 other')
+  })
+
+  it('makes the plural rules once a language, not at each count', () => {
+    const made = vi.spyOn(Intl, 'PluralRules')
+    useLang.setState({ lang: 'sv' })
+    for (let n = 0; n < 50; n++) trn(n, '{n} song', '{n} songs')
+    useLang.setState({ lang: 'en' })
+    expect(trn(1, '{n} song', '{n} songs')).toBe('1 song')
+    expect(made.mock.calls).toEqual([['sv'], ['en']])
+    made.mockRestore()
   })
 })
