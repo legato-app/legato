@@ -119,6 +119,8 @@ class PlaybackService : Service() {
       stopSelf()
       return START_NOT_STICKY
     }
+    // Started again while a song already plays: the page has nothing new to say of it.
+    followSound()
     tick.removeCallbacks(check)
     tick.postDelayed(check, 60_000)
     return START_NOT_STICKY
@@ -137,6 +139,8 @@ class PlaybackService : Service() {
           holdsSound = true
           MediaState.toPage("sound:away")
         }
+        // Refused (Android 15 on: neither on screen nor in the foreground yet): asked again at the page's next word.
+        else -> return
       }
     } else if (need.isEmpty() && holdsSound) {
       holdsSound = false
