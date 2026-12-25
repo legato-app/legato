@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
 import { api, type DeviceOffer, type DevicesStatus, type Merged, type SyncDeviceRow } from '../../shared/api'
+import { inPlainWords } from '../../shared/diag'
 import { explain } from '../../shared/errors'
 import { timeAgo } from '../../shared/format'
 import { tr } from '../../shared/i18n/i18n'
@@ -96,7 +97,7 @@ function AddDevice({ mode: first, name, onClose }: { mode: 'show' | 'enter'; nam
           setOffer(o)
         } else void api.deviceOfferStop(o.code)
       },
-      (e) => live && !isLocalNetworkRefused(e) && setError(explain(e).text),
+      (e) => live && !isLocalNetworkRefused(e) && setError(inPlainWords(e)),
     )
     const off = api.onDeviceOffer((r) => {
       if ('Ok' in r) {
@@ -104,7 +105,7 @@ function AddDevice({ mode: first, name, onClose }: { mode: 'show' | 'enter'; nam
         close.current()
       } else {
         setOffer(null)
-        setError(explain(r.Err).text)
+        setError(inPlainWords(r.Err))
       }
     })
     const tick = setInterval(() => setNow(Date.now()), 1000)
@@ -125,7 +126,7 @@ function AddDevice({ mode: first, name, onClose }: { mode: 'show' | 'enter'; nam
       useStore.getState().notify(tr('Paired and synced'), { kind: 'ok' })
       close.current()
     } catch (e) {
-      if (!isLocalNetworkRefused(e)) setError(explain(e).text)
+      if (!isLocalNetworkRefused(e)) setError(inPlainWords(e))
     } finally {
       setBusy(false)
     }
@@ -140,7 +141,7 @@ function AddDevice({ mode: first, name, onClose }: { mode: 'show' | 'enter'; nam
       if (to) await pair(to)
       else if (text) setError(tr('Not a Legato pairing code'))
     } catch (e) {
-      setError(explain(e).text)
+      setError(inPlainWords(e))
     }
   }
   return (

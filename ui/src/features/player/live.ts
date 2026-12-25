@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { api, type Effects, type LiveLevels, type VideoLoudness } from '../../shared/api'
+import { explain } from '../../shared/errors'
 import { NEUTRAL } from './effects'
 import { bindVizSource, viz } from './vizFrames'
 import { useWatch, watching } from './watch'
@@ -128,7 +129,7 @@ export const bindLiveFrame = (el: HTMLIFrameElement | null) => void (frame = el)
 export function startLive(playing: () => 'native' | 'youtube' | null): () => void {
   const take = (m: Report) => {
     if (m.levels) useLive.setState({ levels: m.levels })
-    if (m.attached != null) useLive.setState({ attached: m.attached, error: m.error ?? undefined })
+    if (m.attached != null) useLive.setState({ attached: m.attached, error: m.error ? explain(m.error).text : undefined })
     if (m.viz) viz.fromYoutube(m.viz)
     if (m.loudness && typeof m.loudness.video === 'string' && Number.isFinite(m.loudness.lufs)) figured?.(m.loudness)
   }

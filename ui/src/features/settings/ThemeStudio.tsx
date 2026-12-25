@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
 import { api } from '../../shared/api'
+import { inPlainWords } from '../../shared/diag'
 import { pickFile, saveFile } from '../../shared/files'
 import { coverImage } from '../../shared/art'
 import { msg, tr } from '../../shared/i18n/i18n'
@@ -466,7 +467,7 @@ export function ThemeStudio() {
                   const raw: unknown = JSON.parse(paste)
                   theme = importedTheme(raw && typeof raw === 'object' ? { ...raw, background: undefined } : raw)
                 } catch (error) {
-                  return setBad(error instanceof SyntaxError ? tr('Invalid theme: all 13 colors are needed, as #RRGGBB.') : String((error as Error).message))
+                  return setBad(error instanceof SyntaxError ? tr('Invalid theme: all 13 colors are needed, as #RRGGBB.') : inPlainWords(error))
                 }
                 // Canceled: the text stays.
                 void addImported(theme).then((added) => {

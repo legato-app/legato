@@ -60,6 +60,7 @@ import { startShortcuts } from './shortcuts'
 import { useStore, type View } from './store'
 import { notifyError } from './notifyError'
 import { pushNotice } from './pushNotice'
+import { syncError } from './syncError'
 import { Toasts } from './Toasts'
 import { PhoneTabs } from './PhoneTabs'
 import { ProfileButton, ProfileDialogs } from '../features/profiles/ProfileViews'
@@ -245,7 +246,7 @@ function Alerts() {
             </summary>
             <ul className="mt-1.5 list-disc ps-4 text-ink-2">
               {errors.map((e) => (
-                <li key={e}>{e}</li>
+                <li key={e}>{syncError(e)}</li>
               ))}
             </ul>
           </details>

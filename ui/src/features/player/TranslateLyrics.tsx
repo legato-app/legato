@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api, type Lyrics } from '../../shared/api'
-import { explain } from '../../shared/errors'
+import { inPlainWords } from '../../shared/diag'
 import { lang, LANGUAGES, tr } from '../../shared/i18n/i18n'
 import { Dialog } from '../../shared/ui/Dialog'
 import { FIELD } from '../../shared/ui/Field'
@@ -30,7 +30,7 @@ export function TranslateLyrics({ lyrics }: { lyrics: Lyrics }) {
         // Kept in memory for this song: the panel shows it under the lines (LyricsPanel).
         useTranslated.setState({ song, code, from: words, to })
       },
-      (e) => setState({ error: explain(e).text }),
+      (e) => setState({ error: inPlainWords(e) }),
     )
   }
   if (!words.some(Boolean)) return null

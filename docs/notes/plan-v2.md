@@ -162,10 +162,10 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
     Wayland seat. Harmless so far: check on a real desktop.
   - [ ] `S` Global shortcuts: the plugin works under X11 only. The design wanted Settings to say so under Wayland;
     nothing in the code does (checked 2026-12-24).
-- [ ] `S` **Raw words in the interface**: the pairing dialog showed Rust's "unexpected end of file" in English (Linux,
-  French interface), where Windows said "The other device stopped answering". Also seen that day: "youtube: time to
-  sound, asked" counts from a song restored paused; pairing two PCs carried the language too (a synced setting): the
-  owner says whether two PCs may keep different languages.
+- [x] `S` **Raw words in the interface**: an error from Rust, a library or the system is said in the app's words, in every
+  language, with what to do (`shared/errors.ts`); its own words go to the diagnostics.
+- [ ] `S` **Two questions from the Linux trial**: "youtube: time to sound, asked" counts from a song restored paused; pairing
+  two PCs carried the language too (a synced setting): the owner says whether two PCs may keep different languages.
 
 ## macOS
 

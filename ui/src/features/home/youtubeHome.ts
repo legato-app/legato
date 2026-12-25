@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { api, type YtmHome } from '../../shared/api'
+import { inPlainWords } from '../../shared/diag'
 
 /** One mood's answer: its shelves, or why it failed; neither yet = on its way. */
 interface MoodAnswer {
@@ -20,7 +21,7 @@ export const youtubeHome = () =>
       land({})
       api.ytmHome(mood ?? undefined).then(
         (home) => land({ home }),
-        (error) => land({ error: String(error) }),
+        (error) => land({ error: inPlainWords(error) }),
       )
     },
   }))

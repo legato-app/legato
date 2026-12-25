@@ -19,8 +19,7 @@ describe('explain', () => {
 
   it('leaves the app’s own words alone', () => {
     expect(explain('Spotify: sync direction is Off').text).toBe('Spotify: Sync direction is Off: nothing comes in (Settings › Accounts)')
-    expect(explain('Sign in to YouTube Music first (Settings › Accounts)')).toEqual({ text: 'Sign in to YouTube Music first (Settings › Accounts)' })
-    expect(explain(new Error('Playlist not found'))).toEqual({ text: 'Playlist not found' })
+    expect(explain(new Error('24 themes at most: remove one first.'))).toEqual({ text: '24 themes at most: remove one first.' })
     // A song title with a number in it isn't a status code.
     expect(explain('Couldn’t add “4290 Days”')).toEqual({ text: 'Couldn’t add “4290 Days”' })
   })
@@ -100,6 +99,51 @@ describe('pairing two devices, sending files to one', () => {
   })
 })
 
+describe('words no listener can read', () => {
+  // As the libraries and systems write them; Windows in the language it speaks.
+  it.each([
+    ['Espace insuffisant sur le disque. (os error 112)', 'The disk is full'],
+    ['No space left on device (os error 28)', 'The disk is full'],
+    ['database or disk is full', 'The disk is full'],
+    ['Accès refusé. (os error 5)', 'Legato isn’t allowed'],
+    ['Permission denied (os error 13)', 'Legato isn’t allowed'],
+    ['Input/output error (os error 5)', 'This file or folder isn’t there'],
+    ['Le fichier spécifié est introuvable. (os error 2)', 'This file or folder isn’t there'],
+    ['Le processus ne peut pas accéder au fichier (os error 32)', 'Another app is using this file'],
+    ['Broken pipe (os error 32)', 'Connection cut'],
+    ['unexpected end of file', 'Connection cut'],
+    ['error sending request for url (https://x.example/): connection closed before message completed', 'Connection cut'],
+    ['invalid peer certificate: Expired', 'No secure connection'],
+    ['database is locked', 'The library is busy'],
+    ['database disk image is malformed', 'The library’s file is damaged'],
+    ["Couldn't access platform storage: Object does not exist", 'The system’s keychain can’t be reached'],
+    ['no output device', 'No sound output'],
+    ['malformed stream: riff', 'This file can’t be played'],
+    ["TypeError: Cannot read properties of undefined (reading 'id')", 'Something went wrong'],
+    ['missing field `name` at line 3 column 1', 'Something went wrong'],
+    ['UNIQUE constraint failed: playlists.source_id', 'Something went wrong'],
+    ['invalid args `id` for command `rate`: command rate missing required key id', 'Something went wrong'],
+    ['Quelque chose (os error 1450)', 'Something went wrong'],
+    ['Invalid accounts', 'Something went wrong'],
+  ])('%s', (raw, said) => {
+    expect(explain(raw).text.slice(0, said.length)).toBe(said)
+    expect(explain(raw).detail).toBe(raw)
+  })
+
+  it('names the file that can’t play, not its folders, and nothing in the log’s own words', () => {
+    const raw = 'C:\\Users\\me\\Music\\song one.flac: the file is damaged'
+    expect(explain(raw).text).toBe('song one.flac: This file can’t be played: it is damaged, or in a format Legato doesn’t know')
+    expect(explain('/home/me/song.mp3: No such file or directory (os error 2)').text).toMatch(/^song\.mp3: This file or folder isn’t there/)
+    expect(plainKind(raw)).toMatch(/^This file can’t be played/)
+  })
+
+  it('never explains its own words again', () => {
+    const texts = [...readFileSync(new URL('./errors.ts', import.meta.url), 'utf8').matchAll(/msg\((['"])(.*?)\1\)/g)].map((match) => match[2])
+    expect(texts.length).toBeGreaterThan(130)
+    expect(texts.filter((text) => explain(text).text !== text)).toEqual([])
+  })
+})
+
 describe('plainKind', () => {
   it('words a known failure in English, service first, whatever the interface speaks', () => {
     expect(plainKind('Spotify → 503 Service Unavailable')).toBe('Spotify: The service is having trouble right now: try again later.')
@@ -107,7 +151,9 @@ describe('plainKind', () => {
   })
 
   it('has nothing to say about any other text', () => {
-    expect(plainKind('Playlist not found')).toBeUndefined()
+    expect(plainKind('24 themes at most: remove one first.')).toBeUndefined()
+    // Said in one sentence for all of them: the log keeps the caller's own words, which say more.
+    expect(plainKind('missing field `name` at line 3 column 1')).toBeUndefined()
     expect(rawOf(new Error('Error: Playlist not found'))).toBe('Playlist not found')
   })
 })

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type LibraryTrack, type SongCredit } from '../../shared/api'
 import { artistName } from '../../shared/artistName'
+import { inPlainWords } from '../../shared/diag'
 import { msg, tr } from '../../shared/i18n/i18n'
 import { Dialog } from '../../shared/ui/Dialog'
 
@@ -26,7 +27,7 @@ export function CreditsDialog({ track, onClose }: { track: LibraryTrack; onClose
     let live = true
     api.songCredits(track.title, track.artist, track.durationMs).then(
       (c) => live && setCredits(c),
-      (e) => live && setError(String(e)),
+      (e) => live && setError(inPlainWords(e)),
     )
     return () => {
       live = false

@@ -7,6 +7,7 @@ import { useStore } from '../../app/store'
 import { api, type CacheStat, type CacheStats, type UpdateStatus } from '../../shared/api'
 import { useDesktopSupport } from '../../shared/desktopSupport'
 import { copyDiagnostics } from '../../shared/diag'
+import { explain } from '../../shared/errors'
 import { formatBytes, formatCount, timeAgo } from '../../shared/format'
 import { Button } from '../../shared/ui/Button'
 import { Toggle } from '../../shared/ui/controls'
@@ -168,7 +169,7 @@ export function AboutSection() {
           {/* The version pair reads old → new in every language. */}
           <Row label={msg('Last update')} sub={status?.lastUpdate ? `\u2066${status.lastUpdate.from} → ${status.lastUpdate.to}\u2069, ${timeAgo(status.lastUpdate.at * 1000)}` : tr('None installed yet')} />
           <Row label={msg('Last check')} sub={status?.lastCheck ? timeAgo(status.lastCheck * 1000) : tr('Not this session')} />
-          {status?.state === 'error' && <Row label={msg('Error')} sub={<span className="break-words">{status.message}</span>} />}
+          {status?.state === 'error' && <Row label={msg('Error')} sub={<span className="break-words">{explain(status.message).text}</span>} />}
           {(status?.state === 'ready' || status?.state === 'available') && status.notes && (
             <Row label={tr('What’s new in {version}', { version: status.version })} sub={<ReleaseNotes text={status.notes} />} />
           )}
