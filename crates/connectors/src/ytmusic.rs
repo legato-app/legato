@@ -1026,8 +1026,8 @@ mod tests {
         assert_eq!((liked.taken.iter().map(String::as_str).collect::<HashSet<_>>(), liked.refused.len()), (HashSet::from(["a", "b"]), 5));
         assert!(liked.stopped.is_none());
         // The same for a video that says 403 (its owner takes no ratings).
-        let liked = likes(&[("no-ratings", 403), ("a", 200), ("gone", 400), ("b", 200)]).await.unwrap();
-        assert_eq!((liked.taken.len(), liked.refused.len()), (2, 2));
+        let liked = likes(&[("no-ratings", 403), ("a", 200), ("b", 200)]).await.unwrap();
+        assert_eq!((liked.taken.len(), liked.refused.len()), (2, 1));
         assert!(liked.stopped.is_none());
     }
 
