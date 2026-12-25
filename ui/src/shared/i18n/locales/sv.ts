@@ -786,6 +786,7 @@ const sv: Record<string, string> = {
   'Sound processing': 'Ljudbehandling',
   'Every song plays as loud as the others, wherever it comes from. Nothing changes inside a song, and an album played in order keeps its quiet songs quiet.': 'Varje låt spelas lika högt som de andra, var den än kommer ifrån. Inget ändras inuti en låt, och ett album som spelas i ordning behåller sina lugna låtar lugna.',
   'Volume normalisation': 'Volymnormalisering',
+  'Some songs louder than others? Volume normalisation plays them all as loud.': 'Är vissa låtar högre än andra? Volymnormalisering spelar alla lika högt.',
   'Moving cover': 'Rörligt omslag',
   'In Now Playing, the cover swells and settles with the music': 'I spelaren sväller omslaget och lägger sig i takt med musiken',
   'Needs Animations on (Appearance)': 'Kräver att Animationer är på (Utseende)',

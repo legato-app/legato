@@ -786,6 +786,7 @@ const nl: Record<string, string> = {
   'Sound processing': 'Geluidsverwerking',
   'Every song plays as loud as the others, wherever it comes from. Nothing changes inside a song, and an album played in order keeps its quiet songs quiet.': 'Elk nummer speelt even luid als de andere, waar het ook vandaan komt. Binnen een nummer verandert er niets, en een album dat op volgorde speelt houdt zijn rustige nummers rustig.',
   'Volume normalisation': 'Volumenormalisatie',
+  'Some songs louder than others? Volume normalisation plays them all as loud.': 'Sommige nummers luider dan andere? Volumenormalisatie speelt ze allemaal even luid.',
   'Moving cover': 'Bewegende cover',
   'In Now Playing, the cover swells and settles with the music': 'In de speler zwelt de cover op en neer met de muziek',
   'Needs Animations on (Appearance)': 'Animaties moeten aan staan (Uiterlijk)',

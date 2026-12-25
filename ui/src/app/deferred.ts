@@ -48,6 +48,7 @@ export function startDeferred(): () => void {
     ['TV home', () => import('../features/livingRoom/tvEntry').then((m) => m.startTvHome(() => useSettings.getState().settings.livingRoom && useSettings.getState().settings.tvHome, (f) => useSettings.subscribe(f), () => useStore.getState().go({ name: 'tv' })))],
     ['Search forms', () => import('../features/search/readyForms').then((m) => m.startReadyForms(() => useStore.getState().tracks, (f) => useStore.subscribe(f)))],
     ['Tempo estimate', () => import('../features/library/libraryScan').then((m) => m.startLibraryScan(() => useSettings.getState().settings.tempoScan, api.tempoScan))],
+    ['Volume normalisation offered', () => import('../features/player/normaliseOffer').then((m) => m.startNormaliseOffer())],
     ['Loudness', () => import('../features/library/libraryScan').then((m) => m.startLibraryScan(() => !phoneApp && normalisation(useSettings.getState().settings).on, api.loudnessScan))],
     ['Podcast check', () => import('../features/podcasts/check').then((m) => m.startPodcastCheck(() => useSettings.getState().settings.podcasts && useSettings.getState().settings.podcastCheck))],
     ['A–B loop', () => import('../features/player/abLoop').then((m) => m.startLoop())],

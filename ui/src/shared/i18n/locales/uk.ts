@@ -786,6 +786,7 @@ const uk: Record<string, string> = {
   'Sound processing': 'Обробка звуку',
   'Every song plays as loud as the others, wherever it comes from. Nothing changes inside a song, and an album played in order keeps its quiet songs quiet.': 'Усі пісні звучать однаково гучно, звідки б вони не були. Усередині пісні нічого не змінюється, а в альбомі, що грає по порядку, тихі пісні лишаються тихими.',
   'Volume normalisation': 'Нормалізація гучності',
+  'Some songs louder than others? Volume normalisation plays them all as loud.': 'Одні пісні гучніші за інші? Нормалізація гучності грає їх усі однаково гучно.',
   'Moving cover': 'Жива обкладинка',
   'In Now Playing, the cover swells and settles with the music': 'У плеєрі обкладинка пульсує в такт музиці',
   'Needs Animations on (Appearance)': 'Потрібні ввімкнені анімації (Вигляд)',

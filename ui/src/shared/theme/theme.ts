@@ -648,6 +648,8 @@ export interface Settings {
   welcomed: boolean
   /** Recaps played or put away ("2027", "2026-11"), the last four: Home offers none of them again. */
   recapSeen: string[]
+  /** Volume normalisation was offered, once, to who has it off (features/player/normaliseOffer.ts). Synced: one PC asks for all. */
+  normaliseOffered: boolean
   defaultsVersion: number
 }
 
@@ -812,6 +814,7 @@ export const DEFAULTS: Settings = {
   shortcuts: {},
   welcomed: false,
   recapSeen: [],
+  normaliseOffered: false,
   defaultsVersion: DEFAULTS_VERSION,
 }
 
@@ -1193,6 +1196,7 @@ export function sanitize(raw: unknown): Settings {
     discord: sanitizeDiscord(r.discord),
     welcomed: r.welcomed === true,
     recapSeen: Array.isArray(r.recapSeen) ? r.recapSeen.filter((key): key is string => typeof key === 'string' && /^\d{4}(-\d{1,2})?$/.test(key)).slice(-4) : [],
+    normaliseOffered: r.normaliseOffered === true,
     defaultsVersion: DEFAULTS_VERSION,
     // Saved before the defaults changed: take the new ones once.
     ...(saved < 2 ? V2 : {}),

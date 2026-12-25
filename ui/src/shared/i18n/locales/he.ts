@@ -759,6 +759,7 @@ const he: Record<string, string> = {
   'Sound processing': 'עיבוד סאונד',
   'Every song plays as loud as the others, wherever it comes from. Nothing changes inside a song, and an album played in order keeps its quiet songs quiet.': 'כל שיר מתנגן באותה עוצמה כמו האחרים, מכל מקור. שום דבר לא משתנה בתוך השיר, ובאלבום שמתנגן לפי הסדר השירים השקטים נשארים שקטים.',
   'Volume normalisation': 'נרמול עוצמת הקול',
+  'Some songs louder than others? Volume normalisation plays them all as loud.': 'יש שירים חזקים יותר מאחרים? נרמול עוצמת הקול מנגן את כולם באותה עוצמה.',
   'Moving cover': 'עטיפה נעה',
   'In Now Playing, the cover swells and settles with the music': 'ב״מתנגן עכשיו״ העטיפה מתנפחת ונרגעת עם המוזיקה',
   'Needs Animations on (Appearance)': 'דורש הנפשות פועלות (מראה)',

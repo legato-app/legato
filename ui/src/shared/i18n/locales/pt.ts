@@ -786,6 +786,7 @@ const pt: Record<string, string> = {
   'Sound processing': 'Processamento de som',
   'Every song plays as loud as the others, wherever it comes from. Nothing changes inside a song, and an album played in order keeps its quiet songs quiet.': 'Cada música toca tão alto quanto as outras, venha de onde vier. Nada muda dentro de uma música, e um álbum tocado em ordem mantém calmas as suas músicas calmas.',
   'Volume normalisation': 'Normalização do volume',
+  'Some songs louder than others? Volume normalisation plays them all as loud.': 'Algumas músicas mais altas que outras? A Normalização do volume toca todas na mesma altura.',
   'Moving cover': 'Capa animada',
   'In Now Playing, the cover swells and settles with the music': 'No player, a capa cresce e se acomoda com a música',
   'Needs Animations on (Appearance)': 'Precisa das animações ativadas (Aparência)',

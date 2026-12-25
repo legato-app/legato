@@ -509,13 +509,14 @@ never: downloading, extracting, recording or exporting a platform's audio, or to
     (ceiling 0.97, only while boosting) takes that peak down. Off: bit-identical (test).
   - *YouTube's own cut*: YouTube turns loud videos down through the element's volume. While normalising, live.js takes the app's volume
     from the player (`getVolume()`) instead, or a loud video would be turned down twice. It never writes the element's volume.
-  - *Settings*: no new key. `shared/theme/normalisation.ts` reads `adaptiveSound`, `adaptiveLevel` and `levelling`, so an older
+  - *Offered once* to who has it off, after 50 songs listened to (`normaliseOffer.ts`; `normaliseOffered`, synced).
+  - *Settings*: no new key for the setting itself. `shared/theme/normalisation.ts` reads `adaptiveSound`, `adaptiveLevel` and `levelling`, so an older
     version on another PC or profile keeps working both ways.
 - **CPU** (2026-10-28): every recursive state (filters, reverb, echo, compressor, meter) puts values under −400 dB
   to 0. Decaying into denormal floats once the music stopped, the meter cost 1.4 s of CPU per minute of silence
   (21 ms from a clean start) and the reverb 3.3 s (77 ms); now ~35 and ~100 ms. Biquads clear both states together
   (one alone made the pair grow back). Volume normalisation's gain is worked out once per 256 frames, and
-  glides per frame: 600 s of music 1.43 s → 0.49 s of CPU.
+  ramped over them: 600 s of music 1.43 s → 0.49 s of CPU.
 - **Moving cover**: scale from the momentary loudness, up fast and down slow (`player/pulse.ts`), transform only,
   none with reduced motion or Animations off.
 - UI: `player/live.ts` (settings out, levels in, only from what plays now), `liveSync.ts`.

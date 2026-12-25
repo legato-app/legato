@@ -786,6 +786,7 @@ const hi: Record<string, string> = {
   'Sound processing': 'साउंड प्रोसेसिंग',
   'Every song plays as loud as the others, wherever it comes from. Nothing changes inside a song, and an album played in order keeps its quiet songs quiet.': 'हर गाना बाकी गानों जितनी ही तेज़ आवाज़ में चलता है, चाहे वह कहीं से भी आए। गाने के अंदर कुछ नहीं बदलता, और क्रम से चलाए गए एल्बम के धीमे गाने धीमे ही रहते हैं।',
   'Volume normalisation': 'वॉल्यूम नॉर्मलाइज़ेशन',
+  'Some songs louder than others? Volume normalisation plays them all as loud.': 'कुछ गाने बाकी से ज़्यादा तेज़ हैं? वॉल्यूम नॉर्मलाइज़ेशन सभी को एक जैसी आवाज़ में चलाता है।',
   'Moving cover': 'हिलता कवर',
   'In Now Playing, the cover swells and settles with the music': 'अभी चल रहा में, कवर संगीत के साथ फूलता और थमता है',
   'Needs Animations on (Appearance)': 'एनिमेशन चालू होना चाहिए (रूप-रंग)',

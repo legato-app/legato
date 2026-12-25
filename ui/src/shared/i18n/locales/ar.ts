@@ -759,6 +759,7 @@ const ar: Record<string, string> = {
   'Sound processing': 'معالجة الصوت',
   'Every song plays as loud as the others, wherever it comes from. Nothing changes inside a song, and an album played in order keeps its quiet songs quiet.': 'تُشغَّل كل الأغاني بمستوى الصوت نفسه أيًّا كان مصدرها. لا يتغير شيء داخل الأغنية، والألبوم الذي يُشغَّل بالترتيب تبقى أغانيه الهادئة هادئة.',
   'Volume normalisation': 'توحيد مستوى الصوت',
+  'Some songs louder than others? Volume normalisation plays them all as loud.': 'هل بعض الأغاني أعلى صوتًا من غيرها؟ يشغّلها توحيد مستوى الصوت كلها بالمستوى نفسه.',
   'Moving cover': 'الغلاف المتحرك',
   'In Now Playing, the cover swells and settles with the music': 'في «قيد التشغيل»، ينبض الغلاف ويهدأ مع الموسيقى',
   'Needs Animations on (Appearance)': 'يتطلب تفعيل الحركات (المظهر)',

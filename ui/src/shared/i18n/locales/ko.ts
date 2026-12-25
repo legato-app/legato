@@ -786,6 +786,7 @@ const ko: Record<string, string> = {
   'Sound processing': '사운드 처리',
   'Every song plays as loud as the others, wherever it comes from. Nothing changes inside a song, and an album played in order keeps its quiet songs quiet.': '어디에서 재생하든 모든 곡이 같은 크기로 들립니다. 곡 안에서는 아무것도 바뀌지 않으며, 순서대로 재생하는 앨범의 조용한 곡은 조용하게 유지됩니다.',
   'Volume normalisation': '볼륨 정규화',
+  'Some songs louder than others? Volume normalisation plays them all as loud.': '어떤 곡이 다른 곡보다 크게 들리나요? 볼륨 정규화가 모든 곡을 같은 크기로 재생합니다.',
   'Moving cover': '움직이는 커버',
   'In Now Playing, the cover swells and settles with the music': '지금 재생 중에서 커버가 음악에 맞춰 커졌다 가라앉습니다',
   'Needs Animations on (Appearance)': '애니메이션을 켜야 합니다 (모양)',

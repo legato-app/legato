@@ -786,6 +786,7 @@ const vi: Record<string, string> = {
   'Sound processing': 'Xử lý âm thanh',
   'Every song plays as loud as the others, wherever it comes from. Nothing changes inside a song, and an album played in order keeps its quiet songs quiet.': 'Mọi bài hát đều phát to như nhau, dù đến từ đâu. Bên trong bài hát không có gì thay đổi, và album phát theo thứ tự vẫn giữ các bài nhẹ ở mức nhẹ.',
   'Volume normalisation': 'Chuẩn hóa âm lượng',
+  'Some songs louder than others? Volume normalisation plays them all as loud.': 'Có bài to hơn những bài khác? Chuẩn hóa âm lượng phát tất cả to như nhau.',
   'Moving cover': 'Ảnh bìa chuyển động',
   'In Now Playing, the cover swells and settles with the music': 'Trong Đang phát, ảnh bìa phồng lên và lắng xuống theo nhạc',
   'Needs Animations on (Appearance)': 'Cần bật Hiệu ứng động (Giao diện)',
