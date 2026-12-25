@@ -115,7 +115,7 @@ mod imp {
 
     static PLAYING: AtomicBool = AtomicBool::new(false);
 
-    /// Whether the app plays: a sound session only starts with music, one already named keeps its name.
+    /// Whether the app plays, or is about to: a sound session only starts with music, one already named keeps its name.
     pub fn set_playing(on: bool) {
         PLAYING.store(on, Ordering::Relaxed);
     }
