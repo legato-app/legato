@@ -15,7 +15,6 @@ export const DESKTOP_ONLY: ReadonlySet<string> = new Set([
   'Open at startup',
   'Keep running in the notification area',
   'Picture-in-picture on minimize',
-  'Reopen where you left off',
   'Voice search',
   'Discord sign-in',
   'Volume per output device',
