@@ -536,11 +536,6 @@ const sv: Record<string, string> = {
   'YouTube Music recommendations unavailable: {error}': 'Rekommendationer från YouTube Music är inte tillgängliga: {error}',
   'Your playlists': 'Dina spellistor',
   // Add music
-  'CLIP': 'MUSIKVIDEO',
-  'LIVE': 'LIVE',
-  'COVER': 'COVER',
-  'KARAOKE': 'KARAOKE',
-  'LYRICS': 'LÅTTEXT',
   'NOT MUSIC?': 'INTE MUSIK?',
   'Already in your library': 'Finns redan i ditt bibliotek',
   'Add {title}': 'Lägg till {title}',

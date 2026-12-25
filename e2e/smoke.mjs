@@ -676,7 +676,7 @@ async function walk(o, dataDirs) {
       await app.cdp.enter()
       await page.waitText('Tidewater')
       const tabs = (await app.cdp.evaluate("[...document.querySelectorAll('[role=tab]')].map((t) => t.innerText)")).map(flat)
-      for (const want of ['YouTube Music 2', 'YouTube 3', 'Apple Music 2']) if (!tabs.includes(want)) throw new Error(`no "${want}" among ${JSON.stringify(tabs)}`)
+      for (const want of ['All', 'Songs', 'Artists', 'Albums', 'Playlists', 'Videos']) if (!tabs.includes(want)) throw new Error(`no "${want}" among ${JSON.stringify(tabs)}`)
       const buttons = await app.cdp.evaluate("[...document.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') || '')")
       for (const title of ['Paper Lanterns', 'Night Bus', 'Tidewater']) if (!buttons.includes(`Play ${title}`)) throw new Error(`no result "${title}"`)
       // Not music (a tutorial): kept out of the list until asked.
@@ -787,7 +787,7 @@ async function walk(o, dataDirs) {
       await app.cdp.enter()
       const { title } = PASTED_SONG
       await page.waitUntil(`!!document.querySelector(${JSON.stringify(`button[aria-label="Play ${title}"]`)})`, `the pasted link's song "${title}" is not the search result`, 20000)
-      if ((await page.text()).includes('No results.')) throw new Error('the search says "No results." beside the pasted link\'s song')
+      if ((await page.text()).includes('Nothing found')) throw new Error('the search says "Nothing found" beside the pasted link\'s song')
       await shot('15-pasted')
       await page.press(playlist, { scope: 'sidebar' })
       await page.waitUntil(`${ROWS}.some((row) => row.includes(${JSON.stringify(title)}))`, `the pasted song did not land in ${playlist}`)

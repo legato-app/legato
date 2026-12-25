@@ -536,11 +536,6 @@ const id: Record<string, string> = {
   'YouTube Music recommendations unavailable: {error}': 'Rekomendasi YouTube Music tidak tersedia: {error}',
   'Your playlists': 'Playlist-mu',
   // Add music
-  'CLIP': 'KLIP',
-  'LIVE': 'LIVE',
-  'COVER': 'COVER',
-  'KARAOKE': 'KARAOKE',
-  'LYRICS': 'LIRIK',
   'NOT MUSIC?': 'BUKAN MUSIK?',
   'Already in your library': 'Sudah ada di koleksimu',
   'Add {title}': 'Tambahkan {title}',

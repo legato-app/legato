@@ -536,11 +536,6 @@ const ru: Record<string, string> = {
   'YouTube Music recommendations unavailable: {error}': 'Рекомендации YouTube Music недоступны: {error}',
   'Your playlists': 'Твои плейлисты',
   // Add music
-  'CLIP': 'КЛИП',
-  'LIVE': 'LIVE',
-  'COVER': 'КАВЕР',
-  'KARAOKE': 'КАРАОКЕ',
-  'LYRICS': 'ТЕКСТ',
   'NOT MUSIC?': 'НЕ МУЗЫКА?',
   'Already in your library': 'Уже в медиатеке',
   'Add {title}': 'Добавить {title}',

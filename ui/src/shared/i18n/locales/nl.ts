@@ -536,11 +536,6 @@ const nl: Record<string, string> = {
   'YouTube Music recommendations unavailable: {error}': 'Aanbevelingen van YouTube Music niet beschikbaar: {error}',
   'Your playlists': 'Jouw playlists',
   // Add music
-  'CLIP': 'CLIP',
-  'LIVE': 'LIVE',
-  'COVER': 'COVER',
-  'KARAOKE': 'KARAOKE',
-  'LYRICS': 'SONGTEKST',
   'NOT MUSIC?': 'GEEN MUZIEK?',
   'Already in your library': 'Staat al in je bibliotheek',
   'Add {title}': '{title} toevoegen',

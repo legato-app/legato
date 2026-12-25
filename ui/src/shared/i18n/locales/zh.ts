@@ -536,11 +536,6 @@ const zh: Record<string, string> = {
   'YouTube Music recommendations unavailable: {error}': 'YouTube Music 推荐不可用：{error}',
   'Your playlists': '你的歌单',
   // Add music
-  'CLIP': 'MV',
-  'LIVE': '现场',
-  'COVER': '翻唱',
-  'KARAOKE': '卡拉OK',
-  'LYRICS': '歌词',
   'NOT MUSIC?': '非音乐？',
   'Already in your library': '已在你的音乐库中',
   'Add {title}': '添加 {title}',

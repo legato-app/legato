@@ -536,11 +536,6 @@ const hi: Record<string, string> = {
   'YouTube Music recommendations unavailable: {error}': 'YouTube Music सुझाव उपलब्ध नहीं: {error}',
   'Your playlists': 'आपकी प्लेलिस्ट',
   // Add music
-  'CLIP': 'क्लिप',
-  'LIVE': 'लाइव',
-  'COVER': 'कवर',
-  'KARAOKE': 'कराओके',
-  'LYRICS': 'बोल',
   'NOT MUSIC?': 'संगीत नहीं?',
   'Already in your library': 'पहले से आपकी लाइब्रेरी में',
   'Add {title}': '{title} जोड़ें',

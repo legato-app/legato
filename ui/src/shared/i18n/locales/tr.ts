@@ -536,11 +536,6 @@ const tr: Record<string, string> = {
   'YouTube Music recommendations unavailable: {error}': 'YouTube Music önerileri kullanılamıyor: {error}',
   'Your playlists': 'Çalma listelerin',
   // Add music
-  'CLIP': 'KLİP',
-  'LIVE': 'CANLI',
-  'COVER': 'COVER',
-  'KARAOKE': 'KARAOKE',
-  'LYRICS': 'SÖZLER',
   'NOT MUSIC?': 'MÜZİK DEĞİL Mİ?',
   'Already in your library': 'Zaten kitaplığında',
   'Add {title}': 'Ekle: {title}',

@@ -536,11 +536,6 @@ const vi: Record<string, string> = {
   'YouTube Music recommendations unavailable: {error}': 'Không có đề xuất từ YouTube Music: {error}',
   'Your playlists': 'Danh sách phát của bạn',
   // Add music
-  'CLIP': 'MV',
-  'LIVE': 'LIVE',
-  'COVER': 'COVER',
-  'KARAOKE': 'KARAOKE',
-  'LYRICS': 'LỜI',
   'NOT MUSIC?': 'KHÔNG PHẢI NHẠC?',
   'Already in your library': 'Đã có trong thư viện',
   'Add {title}': 'Thêm {title}',

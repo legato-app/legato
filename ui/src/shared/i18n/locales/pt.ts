@@ -536,11 +536,6 @@ const pt: Record<string, string> = {
   'YouTube Music recommendations unavailable: {error}': 'Recomendações do YouTube Music indisponíveis: {error}',
   'Your playlists': 'Suas playlists',
   // Add music
-  'CLIP': 'CLIPE',
-  'LIVE': 'AO VIVO',
-  'COVER': 'COVER',
-  'KARAOKE': 'KARAOKÊ',
-  'LYRICS': 'LETRA',
   'NOT MUSIC?': 'NÃO É MÚSICA?',
   'Already in your library': 'Já está na sua biblioteca',
   'Add {title}': 'Adicionar {title}',

@@ -536,11 +536,6 @@ const ja: Record<string, string> = {
   'YouTube Music recommendations unavailable: {error}': 'YouTube Musicのおすすめを利用できません：{error}',
   'Your playlists': 'あなたのプレイリスト',
   // Add music
-  'CLIP': 'MV',
-  'LIVE': 'ライブ',
-  'COVER': 'カバー',
-  'KARAOKE': 'カラオケ',
-  'LYRICS': '歌詞',
   'NOT MUSIC?': '音楽以外？',
   'Already in your library': 'ライブラリに追加済み',
   'Add {title}': '{title}を追加',

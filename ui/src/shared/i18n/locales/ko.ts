@@ -536,11 +536,6 @@ const ko: Record<string, string> = {
   'YouTube Music recommendations unavailable: {error}': 'YouTube Music 추천을 사용할 수 없음: {error}',
   'Your playlists': '내 플레이리스트',
   // Add music
-  'CLIP': '뮤비',
-  'LIVE': '라이브',
-  'COVER': '커버',
-  'KARAOKE': '노래방',
-  'LYRICS': '가사',
   'NOT MUSIC?': '음악 아님?',
   'Already in your library': '이미 보관함에 있음',
   'Add {title}': '{title} 추가',
