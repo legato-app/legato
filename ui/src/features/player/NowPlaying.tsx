@@ -56,6 +56,7 @@ import { msg, tr } from '../../shared/i18n/i18n'
 import { RoomFloats, RoomPill } from '../rooms/RoomPill'
 import { inRoom, useRoom } from '../rooms/room'
 import { offered } from '../../shared/liteCuts'
+import { phoneApp } from '../../shared/platform'
 
 /** Seek bar drawn like a tuner dial: ticks, major every 5, accent needle. A time axis: left to right in every language. */
 function TunerScale({ value, max, onChange }: { value: number; max: number; onChange: (v: number) => void }) {
@@ -77,7 +78,8 @@ const viaSource: Record<Via, Source> = { local: 'local', server: 'server', youtu
 
 /** Where the sound comes from: one small icon. Switching source: right-click › Play via. */
 function SourceBadge({ via }: { via: Via }) {
-  const hint = tr('Playing from {source} · right-click to switch source', { source: tr(viaLabel[via]) })
+  const source = tr(viaLabel[via])
+  const hint = phoneApp ? tr('Playing from {source}', { source }) : tr('Playing from {source} · right-click to switch source', { source })
   return (
     <span role="img" title={hint} aria-label={hint} className="grid size-7 shrink-0 place-items-center text-ink-3">
       <SourceIcon source={viaSource[via]} size={15} />

@@ -19,6 +19,11 @@ export const DESKTOP_ONLY: ReadonlySet<string> = new Set([
   'Discord sign-in',
   'Volume per output device',
   'Music Detector',
+  // It only serves the Detector's "This PC"; a phone listens with its microphone.
+  'Ask this PC’s media players first',
+  // A tap always plays on a phone (usePlaysOnClick).
+  'Clicks',
+  'Play with',
   'Pause during calls',
   // Android stops a background app's timers: a phone's alarm needs its AlarmManager.
   'Alarm',

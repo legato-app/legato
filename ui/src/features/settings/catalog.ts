@@ -1,6 +1,7 @@
 import type { SettingsSection } from '../../app/store'
 import { msg } from '../../shared/i18n/i18n'
 import { isCutSection, isCutSetting } from '../../shared/liteCuts'
+import { phoneApp } from '../../shared/platform'
 
 /**
  * Where every setting lives (plan-v2 › Settings reorganised, structure 1): one table, read by the page, the search and
@@ -166,7 +167,7 @@ export const SETTINGS: SettingDef[] = [
   { id: msg('Copy over mobile data'), in: 'Storage', keywords: msg('offline keep download wifi wi-fi cellular metered') },
   { id: msg('Diagnostics log'), in: 'Storage', keywords: msg('log logs diagnostics report clear storage') },
   { id: msg('Animations'), in: 'Lists and navigation', keywords: msg('motion transitions reduce') },
-  { id: msg('Right-click menus'), in: 'Lists and navigation', keywords: msg('context menu right click items essentials full detail more customize hide reorder') },
+  { id: msg('Right-click menus'), label: phoneApp ? msg('Press-and-hold menus') : undefined, in: 'Lists and navigation', keywords: msg('context menu right click items essentials full detail more customize hide reorder') },
   { id: msg('List columns'), in: 'List columns', keywords: msg('album sources duration') },
   { id: 'YouTube Music', in: 'sources', keywords: msg('google sign in account import playlists sync liked') },
   { id: msg('Update every 15 minutes'), label: msg('Automatic sync'), in: 'sources', keywords: msg('automatic auto sync refresh background youtube music playlists liked minutes') },

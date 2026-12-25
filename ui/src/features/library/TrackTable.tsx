@@ -8,6 +8,7 @@ import { PageLayout } from '../../shared/ui/pageLayout'
 import { orderColumns } from '../../shared/theme/layout'
 import { COLUMN_NAMES } from '../../shared/ui/columnNames'
 import { ArrangePart } from '../../app/ArrangePart'
+import { usePlaysOnClick } from '../../app/oneClick'
 import { useSettings } from '../../app/settings'
 import type { LibraryTrack, Source } from '../../shared/api'
 import { formatCount, formatDuration } from '../../shared/format'
@@ -82,7 +83,7 @@ const headSorts: Partial<Record<Column | 'title', [Sort, Sort]>> = { title: ['ti
  */
 export function TrackTable({ tracks, headings, empty, editId, playlistId = editId, rowActions, rowActionCount = 0, sort, onSort, askedFor, footer }: { tracks: LibraryTrack[]; headings?: Map<number, string>; empty: React.ReactNode; editId?: number; playlistId?: number; rowActions?: (t: LibraryTrack) => React.ReactNode; rowActionCount?: number; sort?: Sort; onSort?: (s: Sort) => void; askedFor?: string; footer?: React.ReactNode }) {
   const scroller = useRef<HTMLDivElement>(null)
-  const { density, columns, listCovers, clickToPlay } = useSettings(useShallow((s) => ({ density: s.settings.density, columns: s.settings.columns, listCovers: s.settings.listCovers, clickToPlay: s.settings.clickToPlay })))
+  const { density, columns, listCovers } = useSettings(useShallow((s) => ({ density: s.settings.density, columns: s.settings.columns, listCovers: s.settings.listCovers })))
   // Rows are laid out in px: they grow with a text made larger from outside (the system's), or its lines would run into the next row.
   const zoom = useTextZoom()
   const play = playSong
@@ -94,7 +95,7 @@ export function TrackTable({ tracks, headings, empty, editId, playlistId = editI
   // Phone layout: the song, its artist under it and More, no header; one tap plays (no hover, no double click).
   const phone = usePhone()
   const short = useShort()
-  const single = clickToPlay === 'single' || phone
+  const single = usePlaysOnClick()
   // The rows' width, the scroller's (its vertical scrollbar off: the whole grid's kept a column that didn't fit, a
   // sideways scrollbar, the owner's report 2026-11-06). A narrow one (small window, a pane beside it) drops the least
   // needed columns (fitColumns).

@@ -245,7 +245,7 @@ export function GeneralSection() {
       </Group>
       <Group title={msg('Pages and modes')}>
         <div className="rounded-xl border border-line bg-raised">
-          <Row setting="livingRoom" label={msg('Living-room mode')} sub={tr('Larger interface for a PC on a TV: the arrow keys move between controls, Enter presses, Esc goes back')} toggle />
+          <Row setting="livingRoom" label={msg('Living-room mode')} sub={tr('Larger interface for a TV: the arrow keys move between controls, Enter presses, Esc goes back')} toggle />
           <Row setting="tvHome" label={msg('TV home')} sub={tr('With living-room mode: opens big tiles when it turns on (search, songs, albums, artists, mixes, radio…) for the arrow keys or a gamepad')} toggle />
           <Row setting="booksPage" label={msg('Audiobooks')} sub={tr('A page for your audiobooks, with where you stopped: .m4b files, tagged ones and the folders you mark, kept out of Songs, mixes and stats. Files of two hours and more show in both')} toggle />
           <Row setting="podcastCheck" label={msg('Check podcasts')} sub={tr('Reads each kept show’s feed every six hours while the app is open and announces new episodes (only the feed addresses you typed are asked for)')} toggle />
@@ -279,7 +279,7 @@ export function GeneralSection() {
       </Group>
       <Group title={msg('Search bar')}>
         <div className="rounded-xl border border-line bg-raised">
-          <Row setting="rememberSearches" label={msg('Remember recent searches')} sub={(phoneApp ? tr('Listed when you click the search bar. Kept on this phone only, never synced') : tr('Listed when you click the search bar. Kept on this PC only, never synced'))}>
+          <Row setting="rememberSearches" label={msg('Remember recent searches')} sub={(phoneApp ? tr('Listed when you tap the search bar. Kept on this phone only, never synced') : tr('Listed when you click the search bar. Kept on this PC only, never synced'))}>
             <Toggle label={tr('Remember recent searches')} checked={s.rememberSearches} onChange={(rememberSearches) => (update({ rememberSearches }), rememberSearches || clearRecent())} />
           </Row>
           <Row setting="searchSuggestions" label={msg('Search suggestions')} sub={tr('YouTube’s suggestions as you type: what you type goes to Google')} toggle />

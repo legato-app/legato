@@ -1,13 +1,12 @@
 import { ClockCounterClockwise } from '@phosphor-icons/react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useSettings } from '../../app/settings'
+import { usePlaysOnClick } from '../../app/oneClick'
 import { useStore } from '../../app/store'
 import { api, type LibraryTrack } from '../../shared/api'
 import { trackArt } from '../../shared/art'
 import { artistName } from '../../shared/artistName'
 import { tr, trn, dateLocale } from '../../shared/i18n/i18n'
-import { usePhone } from '../../shared/phone'
 import { useTextZoom } from '../../shared/textZoom'
 import { LedChip } from '../../shared/ui/controls'
 import { onMenu } from '../../shared/ui/ContextMenu'
@@ -52,8 +51,7 @@ function OwnHistory({ tabs }: { tabs: ReactNode }) {
   const playlists = useStore((s) => s.playlists)
   const play = usePlayer((s) => s.playTracks)
   const playingId = usePlayer((s) => s.now?.trackId)
-  const phone = usePhone()
-  const single = useSettings((s) => s.settings.clickToPlay === 'single') || phone
+  const single = usePlaysOnClick()
   // Rows are laid out in px: they grow with a text made larger from outside, as the song lists' do.
   const zoom = useTextZoom()
   const [loaded, setLoaded] = useState<Loaded>({ plays: null, more: true, failed: null })

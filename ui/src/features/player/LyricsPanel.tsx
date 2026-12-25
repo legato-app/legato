@@ -393,7 +393,7 @@ export function LyricsPanel({ onHide, className = CARD, heading }: { onHide: () 
         <>
           {tuning && (
             <div className="flex flex-col gap-2 rounded-xl border border-line bg-raised p-2.5 text-xs">
-              <p className="text-ink-2">{tr('Click each line the moment you hear it start. Two lines far apart fix the speed too.')}</p>
+              <p className="text-ink-2">{tr('Press each line the moment you hear it start. Two lines far apart fix the speed too.')}</p>
               <div className="flex flex-wrap items-center gap-1.5">
                 {/* Earlier and later are places in time: left and right in every language. */}
                 <span dir="ltr" className="flex items-center gap-1.5">

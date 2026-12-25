@@ -23,7 +23,7 @@ export function PrivacySection() {
   return (
     <div className="flex max-w-190 flex-col gap-6">
       <div className="flex flex-col items-start gap-3">
-        <p className="text-[0.8125rem] text-ink-2">{tr('Every host Legato talked to today, and why: the app itself, its windows (YouTube’s player, sign-in pages) and plugins. Kept in memory on this PC only.')}</p>
+        <p className="text-[0.8125rem] text-ink-2">{phoneApp ? tr('Every host Legato talked to today, and why. Kept in memory on this phone only.') : tr('Every host Legato talked to today, and why: the app itself, its windows (YouTube’s player, sign-in pages) and plugins. Kept in memory on this PC only.')}</p>
         <Button variant="ghost" onClick={() => void openUrl(PRIVACY_PAGE).catch(() => {})}>
           <ArrowSquareOut size={14} /> {phoneApp ? tr('What leaves your phone') : tr('What leaves your PC')}
         </Button>
