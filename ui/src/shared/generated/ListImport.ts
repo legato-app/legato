@@ -10,9 +10,9 @@ playlistId: number | null, name: string, songs: number, found: number,
  */
 missing: Array<string>, 
 /**
- * Songs Google's refusal left unsearched: neither found nor missing.
+ * Songs left unsearched, by Google's refusal or the network (`offline`): neither found nor missing.
  */
-unsearched: number, 
+unsearched: number, offline: boolean, 
 /**
  * Songs of a long list not looked up at all (`playfile::cut_to_search`).
  */

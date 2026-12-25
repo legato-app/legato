@@ -430,12 +430,13 @@ export const useStore = create<State>((set, get) => {
       get().notify(tr('Importing your list… (finding each song on YouTube)'))
       let r: Awaited<ReturnType<typeof api.importSongList>> | undefined
       if (!(await run(async () => (r = await api.importSongList(name, text, path)))) || !r) return false
+      const unsearched = r.offline ? tr('No internet connection: check your network, then try again.') : r.unsearched > 0 && leftUnsearched(r.unsearched)
       if (r.playlistId === null) {
-        get().notify(r.unsearched ? leftUnsearched(r.unsearched) : trn(r.songs, 'None of the {n} song was found on YouTube', 'None of the {n} songs were found on YouTube'), { kind: 'error' })
+        get().notify(unsearched || trn(r.songs, 'None of the {n} song was found on YouTube', 'None of the {n} songs were found on YouTube'), { kind: 'error' })
         return false
       }
       if (r.leftOut) get().notify(tr('Songs left out, too many to look up at once: {n}', { n: formatCount(r.leftOut) }), { kind: 'info' })
-      if (r.unsearched) get().notify(leftUnsearched(r.unsearched), { kind: 'info' })
+      if (unsearched) get().notify(unsearched, { kind: 'info' })
       else if (r.missing.length) get().notify(tr('Not found: {songs}', { songs: r.missing.slice(0, 3).join(', ') + (r.songs - r.found > 3 ? '…' : '') }), { kind: 'info' })
       showImported(r.playlistId, tr('Imported “{name}”: {found} of {songs} songs', { name: r.name, found: r.found, songs: r.songs }), waited())
       return true

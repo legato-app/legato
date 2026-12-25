@@ -31,17 +31,23 @@ pub struct ListImport {
     found: usize,
     /// The first songs not found ("Artist – Title"), to show.
     missing: Vec<String>,
-    /// Songs Google's refusal left unsearched: neither found nor missing.
+    /// Songs left unsearched, by Google's refusal or the network (`offline`): neither found nor missing.
     unsearched: usize,
+    offline: bool,
     /// Songs of a long list not looked up at all (`playfile::cut_to_search`).
     left_out: usize,
 }
 
-/// The song in a search's answer. An error: Google refused, nothing learned of the song; any other failure finds nothing.
+/// Google refused, or never heard the question: nothing learned of the song.
+fn unasked(e: &str) -> bool {
+    music_connectors::refused(e) || music_connectors::unreached(e)
+}
+
+/// The song in a search's answer. An error: `unasked`; any other failure finds nothing.
 fn picked(wanted: &Wanted, answer: Result<Vec<Track>, String>) -> CmdResult<Option<Track>> {
     match answer {
         Ok(found) => Ok(songlist::pick(wanted, &found).cloned()),
-        Err(e) if music_connectors::refused(&e) => Err(e),
+        Err(e) if unasked(&e) => Err(e),
         Err(_) => Ok(None),
     }
 }
@@ -63,14 +69,14 @@ enum Got {
     Missing(String),
 }
 
-/// An error: Google refused.
+/// An error: `unasked`.
 async fn resolve(state: &AppState, plan: Plan) -> CmdResult<Got> {
     Ok(match plan {
         Plan::Own(id) => Got::Own(id),
         Plan::Video(t) => Got::Track(t),
         Plan::Link(url) => match youtube_link(state, &url).await.map_err(err) {
             Ok(t) => Got::Track(t),
-            Err(e) if music_connectors::refused(&e) => return Err(e),
+            Err(e) if unasked(&e) => return Err(e),
             Err(_) => Got::Missing(url),
         },
         Plan::Search(w) => match find(state, &w).await? {
@@ -150,7 +156,7 @@ pub async fn import_song_list(app: tauri::AppHandle, state: State<'_, AppState>,
     // Name: typed, else the file's own (#PLAYLIST, <title>), else its file name.
     let stem = file.as_deref().and_then(Path::file_stem).map(|s| s.to_string_lossy().into_owned());
     let name = Some(name.trim().to_string()).filter(|n| !n.is_empty()).or_else(|| playfile::title(&text)).or(stem).map_or_else(|| "Imported songs".to_string(), |n| n.chars().take(100).collect());
-    let (mut found, mut unsearched) = (Vec::new(), 0);
+    let (mut found, mut unsearched, mut offline) = (Vec::new(), 0, false);
     let looks = plans.iter().cloned().map(|plan| {
         let app = app.clone();
         async move { resolve(&app.state::<AppState>(), plan).await }
@@ -159,10 +165,13 @@ pub async fn import_song_list(app: tauri::AppHandle, state: State<'_, AppState>,
         match got {
             Ok(Got::Missing(label)) => missing.push(label),
             Ok(got) => found.push(got),
-            Err(_) => unsearched += 1,
+            Err(e) => {
+                unsearched += 1;
+                offline |= music_connectors::unreached(&e);
+            }
         }
     }
-    let report = |playlist_id, found| ListImport { playlist_id, name: name.clone(), songs, found, missing: missing.iter().take(20).cloned().collect(), unsearched, left_out };
+    let report = |playlist_id, found| ListImport { playlist_id, name: name.clone(), songs, found, missing: missing.iter().take(20).cloned().collect(), unsearched, offline, left_out };
     if found.is_empty() {
         return Ok(report(None, 0));
     }
@@ -228,5 +237,7 @@ mod tests {
         assert_eq!(picked(&wanted, Ok(Vec::new())).unwrap(), None);
         assert_eq!(picked(&wanted, Err("YouTube search → 500 Internal Server Error".into())).unwrap(), None);
         assert!(picked(&wanted, Err("YouTube search → 429 Too Many Requests".into())).is_err());
+        // Nor is one the network never let out.
+        assert!(picked(&wanted, Err("error sending request for url (https://music.youtube.com/youtubei/v1/search): client error (Connect): dns error".into())).is_err());
     }
 }
