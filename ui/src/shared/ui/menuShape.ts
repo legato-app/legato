@@ -47,8 +47,6 @@ export const MENU_ITEMS: Record<MenuKind, ItemDef[]> = {
     def('playNext', 'Play next', 'play', 'standard'),
     def('addToQueue', 'Add to queue', 'play', 'essential'),
     def('removeFromQueue', 'Remove from queue', 'play', 'essential'),
-    def('moveUp', 'Move up', 'play', 'standard'),
-    def('moveDown', 'Move down', 'play', 'standard'),
     def('playVia', 'Play with', 'play', 'detail'),
     def('startRadio', 'Start radio', 'play', 'standard'),
     def('startMix', 'Start a mix from this song', 'play', 'standard'),

@@ -4,6 +4,13 @@ import type { MenuItem } from '../shared/ui/ContextMenu'
 
 vi.stubGlobal('window', Object.assign(new EventTarget(), { matchMedia: () => new EventTarget() }))
 vi.mock('../app/settings', () => import('../app/settingsForTests'))
+const platform = vi.hoisted(() => ({ phoneApp: false }))
+vi.mock('../shared/platform', async (original) => ({
+  ...(await original<object>()),
+  get phoneApp() {
+    return platform.phoneApp
+  },
+}))
 const { api } = await import('../shared/api')
 const { useSettings } = await import('../app/settings')
 const { useStore } = await import('../app/store')
@@ -17,6 +24,7 @@ const press = (label: string, entries: MenuItem['items']) => (entries as (MenuIt
 const connected = (on: boolean) => useStore.setState((s) => ({ status: { ...s.status, youtube: { ...s.status.youtube, connected: on } } }))
 
 beforeEach(() => {
+  platform.phoneApp = false
   vi.restoreAllMocks()
   vi.spyOn(api, 'player').mockResolvedValue(undefined as never)
   vi.spyOn(api, 'playlistTracks').mockResolvedValue([song(1), song(2)])
@@ -51,11 +59,13 @@ it('a hidden playlist’s own menu shows it again', () => {
 })
 
 // Dec 2026: a finger's drag scrolls Up next, and a screen reader has none: the row's menu moves it, a song outside the library too.
-it('a song of Up next moves by its menu, in the order it plays', () => {
+it('on a phone, a song of Up next moves by its menu, in the order it plays', () => {
   const [one, two, away] = [song(1), song(2), { ...song(3), id: -3 }]
   const list = [one, two, away]
   usePlayer.setState({ list, order: [2, 0, 1], index: 2, added: [], arranged: [] })
   const menu = (queueIndex: number) => trackMenu(list[queueIndex], { list, index: queueIndex, queueIndex })
+  expect(labels(menu(1))).not.toContain('Move up')
+  platform.phoneApp = true
   press('Move up', menu(1))
   expect(usePlayer.getState().order).toEqual([2, 1, 0])
   press('Move down', menu(2))

@@ -345,9 +345,10 @@ function CustomizeHome({ onClose }: { onClose: () => void }) {
             <button
               aria-label={phoneApp ? tr('Move {part}', { part: tr(sectionLabels[x.id]) }) : tr('Move {section} (Alt+↑ / Alt+↓)', { section: tr(sectionLabels[x.id]) })}
               title={phoneApp ? undefined : tr('Drag to change the order (Alt+↑ / Alt+↓)')}
-              aria-haspopup="menu"
-              // A finger's drag starts here (elsewhere it scrolls); a press, a screen reader's too, offers the two moves.
+              aria-haspopup={phoneApp ? 'menu' : undefined}
+              // The phone: a finger's drag starts here (elsewhere it scrolls); a press, a screen reader's too, offers the two moves.
               onClick={(e) =>
+                phoneApp &&
                 openMenuAt(
                   e.currentTarget,
                   [

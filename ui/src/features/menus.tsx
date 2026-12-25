@@ -362,14 +362,14 @@ function addRemoteTo(t: LibraryTrack): MenuEntry | false {
   }
 }
 
-/** A song of Up next moved without dragging it: a finger scrolls the list, a screen reader has no pointer. */
+/** The phone: a song of Up next moved without dragging it, a finger scrolls the list and a screen reader has no pointer. */
 function queueMoves(index?: number): MenuEntry[] {
-  if (index === undefined) return []
+  if (!phoneApp || index === undefined) return []
   const { order, move } = player()
   const place = order.indexOf(index)
   return [
-    { id: 'moveUp', label: tr('Move up'), icon: <ArrowUp size={16} />, disabled: place < 1, onSelect: () => move(index, order[place - 1]) },
-    { id: 'moveDown', label: tr('Move down'), icon: <ArrowDown size={16} />, disabled: place < 0 || place === order.length - 1, onSelect: () => move(index, order[place + 1]) },
+    { label: tr('Move up'), icon: <ArrowUp size={16} />, disabled: place < 1, onSelect: () => move(index, order[place - 1]) },
+    { label: tr('Move down'), icon: <ArrowDown size={16} />, disabled: place < 0 || place === order.length - 1, onSelect: () => move(index, order[place + 1]) },
   ]
 }
 
