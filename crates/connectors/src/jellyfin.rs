@@ -266,7 +266,7 @@ impl Jellyfin {
         let (all, whole) = self.paged("/Items", &self.songs_query(&[("sortBy", "SortName"), ("sortOrder", "Ascending")])).await?;
         let liked = all.iter().filter(|v| v.get("UserData").and_then(|u| u.get("IsFavorite")).and_then(Value::as_bool) == Some(true)).filter_map(|v| self.track(v)).collect();
         // Not all came: the songs missing aren't gone, nothing dropped.
-        Ok(Read { songs: all.iter().filter_map(|v| self.track(v)).collect(), liked, failed: usize::from(!whole) })
+        Ok(Read { songs: all.iter().filter_map(|v| self.track(v)).collect(), liked, failed: usize::from(!whole), ..Default::default() })
     }
 
     /// Favourite songs only.

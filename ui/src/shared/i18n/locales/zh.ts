@@ -2511,6 +2511,7 @@ const zh: Record<string, string> = {
   'Through Plex’s relay: your server didn’t answer directly, so the music may come slower.': '通过 Plex 的中继：你的服务器没有直接应答，所以音乐可能来得更慢。',
   'Your music server no longer accepts this sign-in: sign in again in Settings › Accounts': '你的音乐服务器不再接受这次登录：请在 设置 › 账号 中重新登录',
   'Your music server says it has no songs any more: the ones here are kept. If that’s right, sign out of it in Settings › Accounts': '你的音乐服务器表示已没有任何歌曲：这里的歌曲会保留。如果确实如此，请在 设置 › 账号 中退出该服务器',
+  'One of your Plex libraries says it has no songs any more: the ones here are kept. If that’s right, delete that library in Plex': '你的一个 Plex 资料库表示已没有任何歌曲：这里的歌曲会保留。如果确实如此，请在 Plex 中删除该资料库',
   'This file’s letters can’t be read for sure: save it as UTF-8, then import it again': '无法准确读取此文件的文字：请将其另存为 UTF-8，然后重新导入',
   'Your music server is too old for Legato: it needs Jellyfin 10.9 or newer': '你的音乐服务器对 Legato 来说太旧了：需要 Jellyfin 10.9 或更新版本',
   'That address isn’t a Jellyfin server: check it (Jellyfin’s is like http://192.168.1.10:8096)': '这个地址不是 Jellyfin 服务器：请检查（Jellyfin 的地址类似 http://192.168.1.10:8096）',

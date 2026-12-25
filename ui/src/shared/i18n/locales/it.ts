@@ -2511,6 +2511,7 @@ const it: Record<string, string> = {
   'Through Plex’s relay: your server didn’t answer directly, so the music may come slower.': 'Tramite il relay di Plex: il tuo server non ha risposto direttamente, quindi la musica può arrivare più lenta.',
   'Your music server no longer accepts this sign-in: sign in again in Settings › Accounts': 'Il tuo server musicale non accetta più questo accesso: accedi di nuovo in Impostazioni › Account',
   'Your music server says it has no songs any more: the ones here are kept. If that’s right, sign out of it in Settings › Accounts': 'Il tuo server musicale dice di non avere più brani: quelli qui restano. Se è giusto, esci dal server in Impostazioni › Account',
+  'One of your Plex libraries says it has no songs any more: the ones here are kept. If that’s right, delete that library in Plex': 'Una delle tue librerie Plex dice di non avere più brani: quelli qui restano. Se è giusto, elimina quella libreria in Plex',
   'This file’s letters can’t be read for sure: save it as UTF-8, then import it again': 'Le lettere di questo file non si possono leggere con certezza: salvalo in UTF-8, poi importalo di nuovo',
   'Your music server is too old for Legato: it needs Jellyfin 10.9 or newer': 'Il tuo server musicale è troppo vecchio per Legato: serve Jellyfin 10.9 o più recente',
   'That address isn’t a Jellyfin server: check it (Jellyfin’s is like http://192.168.1.10:8096)': 'Quell’indirizzo non è un server Jellyfin: controllalo (quello di Jellyfin è tipo http://192.168.1.10:8096)',

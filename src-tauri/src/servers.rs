@@ -14,7 +14,7 @@ use music_core::server::{self, Account, Exposure, Kind};
 use music_player::http::{Fetch as PlayerFetch, PREFIX, Remote, Reply};
 use music_player::SongLoudness;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::{self, Read};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
@@ -125,6 +125,9 @@ struct Synced {
     /// The last sync's failure, in words.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     error: Option<String>,
+    /// Plex: the music libraries that had songs at a sync.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    libraries: BTreeSet<String>,
 }
 
 fn syncs(state: &AppState) -> BTreeMap<String, Synced> {
@@ -374,13 +377,21 @@ async fn moved_to(state: &AppState, a: &Account, all: &[String]) -> Option<Accou
     Some(b)
 }
 
-/// A server that had songs and now says it has none: its music drive is more likely away than every song gone. Taken at
-/// its word, each song's plays and ratings would go with it.
-fn emptied(songs: usize, last: Option<&Synced>) -> bool {
-    songs == 0 && last.is_some_and(|last| last.songs > 0)
+/// A server whose songs are here and that now says it has none: its music drive is more likely away than every song gone.
+/// Taken at its word, each song's plays and ratings would go with it. Not when parts failed to come: nothing goes then.
+fn emptied(got: &conns::Read, songs_here: bool) -> bool {
+    got.songs.is_empty() && got.failed == 0 && songs_here
 }
 
 const EMPTIED: &str = "Your music server says it has no songs at all: the ones here are kept";
+
+/// The same for one Plex library of several: it had songs at an earlier sync (`had`), it is still there, and it is empty.
+/// One removed from Plex isn't in `now` any more: its songs go.
+fn library_emptied(now: &BTreeMap<String, usize>, had: &BTreeSet<String>) -> bool {
+    now.iter().any(|(library, songs)| *songs == 0 && had.contains(library))
+}
+
+const LIBRARY_EMPTIED: &str = "Your music server says one of its libraries has no songs: the ones here are kept";
 
 async fn read(state: &AppState, a: &Account) -> anyhow::Result<ServerSync> {
     let key = a.key();
@@ -390,9 +401,13 @@ async fn read(state: &AppState, a: &Account) -> anyhow::Result<ServerSync> {
         crate::diag::warn("push", "Songs waiting for a music server weren't sent", &format!("{e:#}"));
     }
     let got = sub.library().await?;
-    let (songs, albums_failed, liked) = (got.songs, got.failed, got.liked);
-    anyhow::ensure!(!emptied(songs.len(), syncs(state).get(&key)), EMPTIED);
-    let mut skipped = albums_failed;
+    anyhow::ensure!(!emptied(&got, state.lib().has_server_songs(&key)?), EMPTIED);
+    let mut libraries = syncs(state).remove(&key).unwrap_or_default().libraries;
+    let library_emptied = library_emptied(&got.libraries, &libraries);
+    libraries.extend(got.libraries.into_iter().filter(|(_, songs)| *songs > 0).map(|(library, _)| library));
+    let (songs, liked) = (got.songs, got.liked);
+    let mut skipped = got.failed + usize::from(library_emptied);
+    let whole = skipped == 0;
     let mut lists: Vec<(String, String, PlaylistRead)> = Vec::new();
     // Every playlist the server lists stays, one that failed to come too (kept as it was, not dropped).
     let mut keep: Vec<String> = Vec::new();
@@ -413,7 +428,7 @@ async fn read(state: &AppState, a: &Account) -> anyhow::Result<ServerSync> {
         // Signed out while it read (the sign-out cleans under this same lock, after the keychain): nothing written back.
         anyhow::ensure!(account(&key2).is_some(), "Your music server isn't signed in");
         // Some albums didn't come: their songs aren't gone, nothing dropped this time.
-        let n = lib.replace_server(&key2, &songs, albums_failed == 0)?;
+        let n = lib.replace_server(&key2, &songs, whole)?;
         for (id, name, read) in &lists {
             lib.save_playlist_read(Source::Server, id, name, &read.tracks, read.complete)?;
         }
@@ -425,7 +440,7 @@ async fn read(state: &AppState, a: &Account) -> anyhow::Result<ServerSync> {
     })
     .await??;
     if account(&key).is_some() {
-        set_synced(state, &key, Some(Synced { songs: n, playlists, at: music_core::library::now_ms(), error: None }));
+        set_synced(state, &key, Some(Synced { songs: n, playlists, at: music_core::library::now_ms(), error: library_emptied.then(|| LIBRARY_EMPTIED.into()), libraries }));
     }
     Ok(ServerSync { songs: n as u32, playlists: playlists as u32, skipped: skipped as u32 })
 }
@@ -441,12 +456,16 @@ pub async fn server_sync(state: State<'_, AppState>, key: String) -> CmdResult<S
         Ok(s) => Ok(s),
         Err(e) if account(&key).is_none() => Err(err(e)),
         Err(e) => {
-            let mut s = syncs(&state).remove(&key).unwrap_or_default();
-            s.error = Some(format!("{e:#}"));
-            set_synced(&state, &key, Some(s));
+            keep_error(&state, &key, &e);
             Err(err(e))
         }
     }
+}
+
+/// Why the last sync failed, for the server's row in Settings › Accounts.
+fn keep_error(state: &AppState, key: &str, error: &anyhow::Error) {
+    let last = syncs(state).remove(key).unwrap_or_default();
+    set_synced(state, key, Some(Synced { error: Some(format!("{error:#}")), ..last }));
 }
 
 /// With every other service's sync (`sync_all`): servers not read for `AGAIN_MS`. Failures go to the report.
@@ -462,10 +481,15 @@ pub async fn sync_due(state: &AppState) -> (usize, Vec<String>) {
         match sync_one(state, &a).await {
             Ok(s) => playlists += s.playlists as usize,
             // Its own words name it already; a bare network error gets the name in front.
-            Err(e) => errors.push(match format!("{e:#}") {
-                t if t.starts_with("Your music server") || t.starts_with("That address") || t.starts_with("Plex") => t,
-                t => format!("Music server: {t}"),
-            }),
+            Err(e) => {
+                if account(&key).is_some() {
+                    keep_error(state, &key, &e);
+                }
+                errors.push(match format!("{e:#}") {
+                    t if t.starts_with("Your music server") || t.starts_with("That address") || t.starts_with("Plex") => t,
+                    t => format!("Music server: {t}"),
+                });
+            }
         }
     }
     (playlists, errors)
@@ -750,10 +774,22 @@ mod tests {
 
     #[test]
     fn a_server_that_lost_all_its_songs_at_once_is_not_believed() {
-        let last = |songs| Synced { songs, ..Default::default() };
-        assert!(emptied(0, Some(&last(12))));
-        assert!(!emptied(1, Some(&last(12))), "most of them gone: the server's word");
-        assert!(!emptied(0, Some(&last(0))) && !emptied(0, None), "a new server without music yet");
+        let read = |songs, failed| conns::Read { songs: vec![Default::default(); songs], failed, ..Default::default() };
+        assert!(emptied(&read(0, 0), true));
+        assert!(!emptied(&read(1, 0), true), "most of them gone: the server's word");
+        assert!(!emptied(&read(0, 0), false), "a new server without music yet");
+        assert!(!emptied(&read(0, 3), true), "albums that failed to come: nothing goes, nothing to sign out for");
+    }
+
+    #[test]
+    fn a_plex_library_that_lost_its_songs_is_not_believed_one_removed_is() {
+        let now = |libraries: &[(&str, usize)]| libraries.iter().map(|(id, songs)| (id.to_string(), *songs)).collect();
+        let had = BTreeSet::from(["1".to_string(), "2".to_string()]);
+        assert!(library_emptied(&now(&[("1", 40), ("2", 0)]), &had));
+        assert!(!library_emptied(&now(&[("1", 40)]), &had), "removed from Plex");
+        assert!(!library_emptied(&now(&[("1", 40), ("2", 3), ("3", 0)]), &had), "a new one without music yet");
+        // Written by an older version: no libraries in it.
+        assert!(serde_json::from_str::<Synced>(r#"{"songs":2,"playlists":0,"at":1}"#).unwrap().libraries.is_empty());
     }
 
     #[test]

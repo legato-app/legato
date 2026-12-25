@@ -245,7 +245,8 @@ function Alerts() {
             </summary>
             <ul className="mt-1.5 list-disc ps-4 text-ink-2">
               {errors.map((e) => (
-                <li key={e}>{e}</li>
+                // A music server's own words say what to do; the others name the playlist that failed.
+                <li key={e}>{e.startsWith('Your music server') ? explain(e).text : e}</li>
               ))}
             </ul>
           </details>

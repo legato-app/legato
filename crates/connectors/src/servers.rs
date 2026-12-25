@@ -10,6 +10,7 @@ use anyhow::{Result, anyhow, ensure};
 use music_core::model::{PlaylistRead, PlaylistRef, Track};
 use music_core::server::{self, Account, Kind};
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::time::Duration;
 use url::Url;
 
@@ -173,6 +174,8 @@ pub struct Read {
     pub liked: Vec<Track>,
     /// Parts that failed to come (albums, libraries): nothing is dropped when there are some.
     pub failed: usize,
+    /// Plex: how many songs each of its music libraries gave, by id. Only those read whole.
+    pub libraries: BTreeMap<String, usize>,
 }
 
 /// A list a server gives page by page, and whether it all came: one cut short, or that changed while it was read (songs
@@ -257,7 +260,7 @@ impl Conn {
         match self {
             Self::Subsonic(s) => {
                 let (songs, failed) = s.library().await?;
-                Ok(Read { songs, liked: s.starred().await?, failed })
+                Ok(Read { songs, liked: s.starred().await?, failed, ..Default::default() })
             }
             Self::Jellyfin(j) => j.library().await,
             Self::Plex(p) => p.library().await,

@@ -2599,6 +2599,7 @@ const ar: Record<string, string> = {
   'Through Plex’s relay: your server didn’t answer directly, so the music may come slower.': 'عبر مرحّل Plex: لم يستجب خادمك مباشرة، فقد تصل الموسيقى أبطأ.',
   'Your music server no longer accepts this sign-in: sign in again in Settings › Accounts': 'لم يعد خادم الموسيقى لديك يقبل تسجيل الدخول هذا: سجّل الدخول مجددًا من الإعدادات ‹ الحسابات',
   'Your music server says it has no songs any more: the ones here are kept. If that’s right, sign out of it in Settings › Accounts': 'يقول خادم الموسيقى لديك إنه لم يعد يحتوي على أي أغنية: تبقى الأغاني الموجودة هنا. إن كان ذلك صحيحًا، فسجّل الخروج منه من الإعدادات ‹ الحسابات',
+  'One of your Plex libraries says it has no songs any more: the ones here are kept. If that’s right, delete that library in Plex': 'تقول إحدى مكتباتك في Plex إنها لم تعد تحتوي على أي أغنية: تبقى الأغاني الموجودة هنا. إن كان ذلك صحيحًا، فاحذف تلك المكتبة في Plex',
   'This file’s letters can’t be read for sure: save it as UTF-8, then import it again': 'لا يمكن قراءة أحرف هذا الملف بشكل مؤكد: احفظه بترميز UTF-8 ثم استورده من جديد',
   'Your music server is too old for Legato: it needs Jellyfin 10.9 or newer': 'خادم الموسيقى لديك قديم جدًا على Legato: يحتاج إلى Jellyfin 10.9 أو أحدث',
   'That address isn’t a Jellyfin server: check it (Jellyfin’s is like http://192.168.1.10:8096)': 'هذا العنوان ليس خادم Jellyfin: تحقق منه (عنوان Jellyfin يشبه http://192.168.1.10:8096)',

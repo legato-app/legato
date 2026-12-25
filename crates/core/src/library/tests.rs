@@ -111,6 +111,17 @@ fn a_server_playlist_gone_from_it_goes_here() -> Result<()> {
 }
 
 #[test]
+fn a_servers_songs_are_seen_whoever_synced_them() -> Result<()> {
+    let lib = Library::in_memory()?;
+    assert!(!lib.has_server_songs("s1")?);
+    lib.upsert_track(&Track { title: "Nightcall".into(), artist: "Kavinsky".into(), ids: BTreeMap::from([(Source::Server, "s1:a".into())]), ..Default::default() })?;
+    assert!(lib.has_server_songs("s1")? && !lib.has_server_songs("s")?);
+    lib.replace_server("s1", &[], true)?;
+    assert!(!lib.has_server_songs("s1")?);
+    Ok(())
+}
+
+#[test]
 fn merging_duplicates_keeps_the_later_rating() -> Result<()> {
     let lib = Library::in_memory()?;
     let song = |video: &str| lib.upsert_track(&Track { title: video.into(), artist: "Kavinsky".into(), ids: BTreeMap::from([(Source::Youtube, video.into())]), ..Default::default() });

@@ -134,6 +134,12 @@ impl Library {
         Ok(())
     }
 
+    /// This server's songs are here, whichever PC's sync brought them.
+    pub fn has_server_songs(&self, key: &str) -> Result<bool> {
+        let prefix = format!("{key}:");
+        Ok(self.db.query_row("SELECT EXISTS (SELECT 1 FROM track_ids WHERE source = 'server' AND substr(source_id, 1, ?2) = ?1)", params![prefix, prefix.len() as i64], |row| row.get(0))?)
+    }
+
     /// A server's songs mirror its latest sync (`server.rs`): upsert all in one write (links to the same songs from other
     /// sources), drop this server's ids it no longer has, then rows left with no source and no playlist. Other servers'
     /// ids stay. `whole` false (some albums failed to come): upsert only, nothing dropped (a song missing from a partial

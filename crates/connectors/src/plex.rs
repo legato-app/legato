@@ -433,6 +433,9 @@ impl Plex {
                 Ok((all, whole)) => {
                     // Not all came: the songs missing aren't gone, nothing dropped.
                     r.failed += usize::from(!whole);
+                    if whole {
+                        r.libraries.insert(k, all.len());
+                    }
                     for (t, loved) in all.iter().filter_map(|v| self.track(v)) {
                         if loved {
                             r.liked.push(t.clone());
@@ -627,6 +630,7 @@ mod tests {
         let r = p.library().await.unwrap();
         first.assert_async().await;
         assert_eq!((r.songs.len(), r.liked.len(), r.failed), (PAGE + 1, 1, 0));
+        assert_eq!(r.libraries.into_iter().collect::<Vec<_>>(), [("3".to_string(), PAGE + 1)]);
         let t = &r.liked[0];
         assert_eq!((t.title.as_str(), t.artist.as_str(), t.album.as_deref(), t.duration_ms), ("Nightcall", "Kavinsky & Lovefoxxx", Some("OutRun"), Some(258_000)));
         assert_eq!(t.ids.get(&Source::Server), Some(&format!("{}:101", p.key())));
