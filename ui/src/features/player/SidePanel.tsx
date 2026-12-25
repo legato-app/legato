@@ -7,9 +7,10 @@ import { onMenu } from '../../shared/ui/ContextMenu'
 import { Cover } from '../../shared/ui/Cover'
 import { LedChip } from '../../shared/ui/controls'
 import { playerMenu } from '../menusLater'
-import { LyricsPanel } from '../../app/pages'
+import { LyricsPanel, RelatedPanel } from '../../app/pages'
 import { PageBoundary } from '../../app/PageBoundary'
 import { VideoSlot } from './VideoSlot'
+import { useNowVideo } from './relatedSong'
 import { useNowTrack, usePlayer } from './store'
 import { MiniViz } from './MiniViz'
 import { UpNext } from './UpNext'
@@ -42,8 +43,11 @@ function Stage({ width }: { width: number }) {
   )
 }
 
+/** Longer words than the panel (other languages): the tabs scroll sideways, the picked one in sight. */
+const showPicked = (tabs: HTMLElement | null) => tabs?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+
 /**
- * Right panel of the main window (docs/design.md): Up next or the lyrics of what plays, beside every page (setting
+ * Right panel of the main window (docs/design.md): Up next, the lyrics or what is related to what plays, beside every page (setting
  * sidePanel; Now Playing keeps its own panels). Tabs on top switch between them, as in the mockups.
  */
 export function SidePanel({ width = 300 }: { width?: number }) {
@@ -59,6 +63,7 @@ export function SidePanel({ width = 300 }: { width?: number }) {
   const narrow = useNarrow()
   // A phone has no right panel: the floating card's hidden slot keeps its video (dockedOf).
   const phone = usePhone()
+  const video = useNowVideo()
   if (!now || narrow || phone) return null
   // Not under Now Playing: its own video slot takes the video. Nothing playing (paused, restored): no player here
   // (user's pick 2026-10-30).
@@ -68,9 +73,10 @@ export function SidePanel({ width = 300 }: { width?: number }) {
   const parked = what === 'parked' && <VideoSlot hidden className="fixed start-0 top-0 size-0" />
   if (!stage && panel === 'none') return parked || null
   const tabs = (
-    <span role="tablist" aria-label={tr('Show')} className="flex gap-1">
+    <span role="tablist" aria-label={tr('Show')} ref={showPicked} className="no-scrollbar flex gap-1 overflow-x-auto [&>button]:px-2.5">
       <LedChip on={panel === 'upNext'} label={tr('Up next')} onClick={() => update({ sidePanel: 'upNext' })} />
       <LedChip on={panel === 'lyrics'} label={tr('Lyrics')} onClick={() => update({ sidePanel: 'lyrics' })} />
+      {(video || panel === 'related') && <LedChip on={panel === 'related'} label={tr('Related')} onClick={() => update({ sidePanel: 'related' })} />}
     </span>
   )
   const look = `slide-in min-h-0 flex-1 ${LOOK}`
@@ -82,6 +88,12 @@ export function SidePanel({ width = 300 }: { width?: number }) {
       {panel === 'lyrics' && (
         <PageBoundary fallback={null}>
           <LyricsPanel heading={tabs} onHide={() => update({ sidePanel: 'none' })} className={look} />
+        </PageBoundary>
+      )}
+      {/* Not under Now Playing: unseen, it asks nothing. */}
+      {panel === 'related' && !full && (
+        <PageBoundary fallback={null}>
+          <RelatedPanel heading={tabs} onHide={() => update({ sidePanel: 'none' })} className={look} />
         </PageBoundary>
       )}
       {panel === 'upNext' && <UpNext heading={tabs} onHide={() => update({ sidePanel: 'none' })} className={look} />}
