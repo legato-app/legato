@@ -46,6 +46,13 @@ export const placeKey = ({ trackId, startedAt }: Pick<Play, 'trackId' | 'started
 /** Where the last unfinished plays stopped in their song (ms, by `placeKey`), this PC only: the time heard isn't it after a seek. */
 export const loadPlaces = () => readStored<Record<string, number>>(PLACES, {}, isObject)
 
+/** Told every verdict, a catalog song's too: for this session alone, nothing stored or sent (the queue's steering, store.ts). */
+const verdicts = new Set<(play: Play) => void>()
+export const onVerdict = (f: (play: Play) => void) => {
+  verdicts.add(f)
+  return () => void verdicts.delete(f)
+}
+
 /** Under this, not finished: an early skip (Rust's `mixes::SKIP_MS`). */
 export const SKIP_MS = 30_000
 
@@ -82,6 +89,7 @@ export function endListen(ended: boolean) {
     if (play.completed) session.explored.hits++
     else if (play.listenedMs < SKIP_MS) session.explored.misses++
   }
+  for (const f of verdicts) f(play)
   if (remote) return
   if (!play.completed) writeStored(PLACES, Object.fromEntries([...Object.entries(loadPlaces()), [placeKey(play), Math.round(stoppedAt)]].slice(-MAX_PLACES)))
   api.recordPlay(play).catch(() => {})

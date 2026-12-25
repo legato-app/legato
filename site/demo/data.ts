@@ -292,7 +292,7 @@ const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   desktop_support: () => ({ tray: true, keychain: true, selfUpdate: true }),
   ytm_home: () => ({ shelves: [], moods: [] }),
   // YouTube Music's pages: the shape a page expects, nothing in it. The lists (moods, Related, history, followed) are `answer`'s own.
-  ytm_page: () => ({ title: '', kind: null, by: [], year: null, about: null, art: null, tracks: [], complete: true, saveId: null, saved: null, shelves: [] }),
+  ytm_page: () => ({ title: '', kind: null, by: [], year: null, about: null, art: null, tracks: [], complete: true, saveId: null, saved: null, account: null, shelves: [] }),
   ytm_search: () => ({ top: null, sections: [], corrected: null, next: null }),
   ytm_explore: () => ({ shelves: [] }),
   ytm_charts: ({ country }) => ({ country, countries: [country], shelves: [] }),
@@ -303,7 +303,7 @@ const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   edit_draft: () => null,
   // Settings: nothing set up.
   ytm_accounts: () => ({ signedIn: false, accounts: [], picked: [] }),
-  sync_status: () => ({ onedrive: [], folder: null, protected: false, asked: false, deviceName: 'This PC', devices: [], last: null, error: null }),
+  sync_status: () => ({ onedrive: [], folder: null, protected: false, passwordGone: false, asked: false, deviceName: 'This PC', devices: [], last: null, error: null, unreadable: [] }),
   sync_directions: () => ({}),
   // Sync Mode › Your devices: two invented ones, one here (an empty answer broke the page).
   devices_status: () => ({

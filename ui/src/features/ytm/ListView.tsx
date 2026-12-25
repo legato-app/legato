@@ -27,13 +27,13 @@ import { YouTubeShelf } from './YouTubeShelf'
 const KINDS: Record<string, string> = { Album: msg('Album'), Single: msg('Single'), Playlist: msg('Playlist') }
 
 /** Into the account's library, or out of it: shows what the account answered, never a guess. */
-function SaveButton({ list, saveId, saved: before }: { list: ListRef; saveId: string; saved: boolean }) {
+function SaveButton({ list, saveId, account, saved: before }: { list: ListRef; saveId: string; account: string; saved: boolean }) {
   const [saved, setSaved] = useState(before)
   const [busy, setBusy] = useState(false)
   const change = () => {
     setBusy(true)
     void api
-      .ytmSave(list, saveId, !saved)
+      .ytmSave(list, saveId, account, !saved)
       .then(() => setSaved(!saved), notifyError)
       .finally(() => setBusy(false))
   }
@@ -58,7 +58,7 @@ export function ListView({ list, title, art }: { list: ListRef; title: string; a
   const kind = page?.kind ?? (isAlbum(list) ? 'Album' : 'Playlist')
   const menu = () =>
     tracksMenu(kept, [
-      kept.length > 0 && addToLibraryItem(kept),
+      addToLibraryItem(kept),
       ...(page?.by ?? []).flatMap(({ name: artist, channel }): MenuEntry[] => (channel && isAlbum(list) ? [{ label: artist, icon: <MicrophoneStage size={16} />, onSelect: () => go({ name: 'artist', artist, channel }) }] : [])),
       { label: tr('Open in YouTube Music'), icon: <ArrowSquareOut size={16} />, onSelect: () => void openUrl(listUrl(list)).catch(notifyError) },
     ])
@@ -91,12 +91,22 @@ export function ListView({ list, title, art }: { list: ListRef; title: string; a
             </span>
           )
         }
+        notice={
+          page && !page.complete && (
+            <p className="mt-1">
+              {tr('Some of its songs couldn’t be read.')}{' '}
+              <button onClick={retry} className="font-semibold text-ink hover:underline">
+                {tr('Try again')}
+              </button>
+            </p>
+          )
+        }
         actions={
           page && (
             <>
               <PlayAll tracks={kept} />
               <ShuffleRound tracks={kept} />
-              {page.saveId && page.saved !== null && <SaveButton key={key} list={list} saveId={page.saveId} saved={page.saved} />}
+              {page.saveId && page.account && page.saved !== null && <SaveButton key={key} list={list} saveId={page.saveId} account={page.account} saved={page.saved} />}
               <RoundButton label={tr('More')} kind="plain" onClick={(e) => openMenu(e, menu())}>
                 <DotsThree size={20} weight="bold" />
               </RoundButton>

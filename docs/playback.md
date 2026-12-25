@@ -40,7 +40,8 @@ remote control was removed on 2026-11-25).
   replays on a natural end only (a manual Next still moves on). `truncate`: the engine keeps the current file and stops the
   preloaded next one before its first sample (stop flag per source).
 - Now Playing sizes the video (16:9) or cover (square) to the space left with container query units, so the controls stay on
-  screen at any window size. The background takes a flat tint from the cover (`ambient.ts`: canvas average weighted to
+  screen at any window size; a panel opens beside it and never changes its size, and its column is never under YouTube's 356 px
+  for a video. The background takes a flat tint from the cover (`ambient.ts`: canvas average weighted to
   colorful pixels; the tint is pushed darker or lighter until the theme's muted text keeps AA 4.5).
 - Mini player: on top of the right panel by default (`SidePanel.tsx`, user's pick 2026-10-29: the sidebar shows
   the library only; the docked card at the sidebar's foot was removed 2026-11-18, a stored "sidebar" reads as the panel) or a floating card above the bar
@@ -901,7 +902,7 @@ known. The remote control of the user's Spotify app (Spotify Connect) was remove
   request of ours: the window opens on Spotify's sign-in page,
   `crates/shield/src/spotify.js` (injected in that window only) reads the rows the page draws and posts them on WebView2's message channel; `crates/connectors/src/spotify_page.rs` checks sender, shape and
   sizes. The window stays on top while reading (Chromium stops drawing a hidden window). Each song then goes through
-  `with_youtube`, like a link import, and the list is saved under the same id, so a second import refreshes it. Cancel
+  `youtube_version`, like a link import, and the list is saved under the same id, so a second import refreshes it. Cancel
   keeps the lists already saved. A row exists only once loaded, so the reader never scrolls past the last one (a long list loads in parts, and a
   stretch it skips never draws). A list that fails, reads empty or comes out short of the count its page gives is named
   at the end, never saved over the old copy. The library column has no links: a row's kind is in its ids
@@ -911,16 +912,19 @@ known. The remote control of the user's Spotify app (Spotify Connect) was remove
 - **Public playlists and albums by link**, no account
   (`crates/connectors/src/spotify_embed.rs`): the official embed page (`open.spotify.com/embed/<kind>/<id>`) carries the
   list in its `__NEXT_DATA__` JSON (first 100 tracks). Each track is matched to YouTube Music's songs, then to a music
-  video on normal YouTube (`with_youtube`, 6 at a time), and plays through the YouTube embed. Signed out, YouTube
+  video on normal YouTube (`youtube_version`, 6 at a time), and plays through the YouTube embed. Signed out, YouTube
   Music's public catalog answers (2026-10-30: before, a signed-out import came in with nothing playable). Saved as an
   imported Spotify playlist; importing again refreshes it. Paste the link anywhere (Ctrl+V) or in Add music.
 - **Deezer and Apple Music links** (2026-10-31), same flow, metadata only (no audio, no preview URL kept). The connectors
   give a name, a cover and the songs (`crates/connectors/src/deezer.rs`, `itunes.rs` `link_list`, shared `LinkList`);
-  `src-tauri/src/links.rs` (`import_link`) matches each song to YouTube with `with_youtube`, like the Spotify import, and
+  `src-tauri/src/links.rs` (`import_link`) matches each song to YouTube with `youtube_version`, like the Spotify import, and
   puts the ones found in a **new playlist of yours** (not a synced one: a new library source would break the other PCs
   of Sync Mode that do not know it). The toast says "12 of 13 songs found". While it matches (up to 3000 searches, 6 at a time)
   the command emits `import-progress` `[searched, total]` after each batch: a toast that stays reads "Importing from Deezer…
   120 of 300", with a Cancel that calls `import_link_stop` (nothing is made, "Import canceled"). One import runs at a time.
+  - YouTube (2026-12-24): a playlist's link (`youtube::playlist_id`) is read by `YouTubeMusic::playlist`, as a visitor or with
+    the session; its songs are YouTube's already, so nothing is searched. A `watch` link that names a video stays that song's
+    link, and a mix (`RD…`) is refused, being made up again at each request.
   - Deezer: `api.deezer.com/playlist|album/{id}` for the name, then `/tracks?index=&limit=100`, page by page, ISRC
     included. Quota (50 requests / 5 s) comes as HTTP 200 with an `error` object (code 4): wait and try again, 4 times.
     Private or removed lists answer code 800 or 200. `link.deezer.com/s/…` short links: one redirect, read in Rust and
@@ -930,7 +934,7 @@ known. The remote control of the user's Spotify app (Spotify Connect) was remove
     matters, region-only albums come back empty otherwise. Playlists have no keyless API: the public page's
     `serialized-server-data` JSON (editorial `pl.<hex>` and users' `pl.u-…` alike; around 100 songs at most on the page,
     the toast says when the list is longer). The page URL is built from the store and the id, never from the pasted
-    text. If the layout changes the error says so in plain words and points to Import a list of songs. Single-song links
+    text. If the layout changes the error says so in plain words and says to paste the songs as text in Add music. Single-song links
     (`/song/`, `?i=`) are refused in plain words.
   - Base URLs live in `src-tauri/src/hosts.rs` (the e2e build sends them to a dead port or the mock). Covers: exact hosts
     `cdn-images.dzcdn.net`, `e-cdns-images.dzcdn.net` and `*.mzstatic.com` in the `art` allowlist.

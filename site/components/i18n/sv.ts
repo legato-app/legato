@@ -90,8 +90,8 @@ export const sv: Copy = {
     ],
     connect: [
       ['YouTube Music', 'Logga in med Google, på Googles egen sida. Flera konton.'],
-      ['Spotify', 'Lägg till musik › Anslut Spotify eller Spotifys egen dataexport, eller klistra in länkar till offentliga spellistor.'],
-      ['Apple Music', 'Katalogsökning, 30 sekunders förhandslyssning och länkar till offentliga spellistor eller album, utan konto. För dina egna spellistor: Lägg till musik › Anslut Apple Music.'],
+      ['Spotify', 'Lägg till musik › Spotify eller Spotifys egen dataexport, eller klistra in länkar till offentliga spellistor.'],
+      ['Apple Music', 'Katalogsökning, 30 sekunders förhandslyssning och länkar till offentliga spellistor eller album, utan konto. För dina egna spellistor: Lägg till musik › Apple Music.'],
       ['Dina filer', 'Lägg till dina musikmappar, eller släpp mappar och låtar från Utforskaren på fönstret; ändringar i dem syns direkt.'],
       ['Din musikserver', 'Jellyfin, Plex, eller Navidrome, Airsonic, Gonic, Ampache och andra Subsonic-kompatibla servrar, i Inställningar › Konton: en Subsonic- eller Jellyfin-servers adress, ditt användarnamn och lösenord; Plex med Logga in med Plex, på Plex egen sida. Dess låtar, album och spellistor kommer in i ditt bibliotek och spelas i appen.'],
       ['Deezer', 'Klistra in en länk till en offentlig spellista eller ett album: låtarna kommer in och spelas från YouTube. Utan konto.'],

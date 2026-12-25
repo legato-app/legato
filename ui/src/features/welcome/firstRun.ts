@@ -1,20 +1,21 @@
-import { appleLink, appleSongLink, deezerLink, deezerSongLink, songPageLink, soundcloudLink, spotifyList, spotifySongLink } from '../../shared/format'
+import { appleLink, appleSongLink, deezerLink, deezerSongLink, songPageLink, soundcloudLink, spotifyList, spotifySongLink, youtubeList } from '../../shared/format'
 
 /** First launch: shown once, while the library is still empty (an update never shows it to someone with music). */
 export function shouldWelcome(welcomed: boolean, songs: number, playlists: number): boolean {
   return !welcomed && songs === 0 && playlists === 0
 }
 
-/** What a pasted link brings: a public Spotify, Deezer or Apple Music playlist or album (imported whole), a song from
+/** What a pasted link brings: a public Spotify, Deezer, Apple Music or YouTube playlist or album (imported whole), a song from
  * YouTube, SoundCloud, Deezer, Apple Music or another service (added, found on YouTube), or a Spotify song (shown in the
  * search, found on YouTube). */
-export type LinkKind = 'spotify' | 'deezer' | 'apple' | 'youtube' | 'soundcloud' | 'deezerSong' | 'appleSong' | 'otherSong' | 'spotifySong'
+export type LinkKind = 'spotify' | 'deezer' | 'apple' | 'youtubeList' | 'youtube' | 'soundcloud' | 'deezerSong' | 'appleSong' | 'otherSong' | 'spotifySong'
 export function linkKind(text: string): LinkKind | null {
   if (spotifyList(text)) return 'spotify'
   if (deezerLink(text)) return 'deezer'
   if (deezerSongLink(text)) return 'deezerSong'
   if (appleSongLink(text)) return 'appleSong'
   if (appleLink(text)) return 'apple'
+  if (youtubeList(text)) return 'youtubeList'
   if (soundcloudLink(text)) return 'soundcloud'
   if (spotifySongLink(text)) return 'spotifySong'
   if (songPageLink(text)) return 'otherSong'
@@ -29,6 +30,7 @@ export function linkBrand(kind: LinkKind): 'spotify' | 'deezer' | 'apple' | 'you
   if (kind === 'spotifySong') return 'spotify'
   if (kind === 'deezerSong') return 'deezer'
   if (kind === 'appleSong') return 'apple'
+  if (kind === 'youtubeList') return 'youtube'
   return kind === 'otherSong' ? null : kind
 }
 
@@ -45,4 +47,4 @@ export const songLink = (text: string) => {
 export const isTextQuery = (text: string) => !isListLink(text) && !songLink(text)
 
 /** A link that imports a whole playlist or album (not a single YouTube song). */
-export const isListLink = (text: string) => ['spotify', 'deezer', 'apple'].includes(linkKind(text) ?? '')
+export const isListLink = (text: string) => ['spotify', 'deezer', 'apple', 'youtubeList'].includes(linkKind(text) ?? '')

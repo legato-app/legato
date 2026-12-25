@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useStore } from '../../app/store'
 import { api, type LibraryPlaylist, type LibraryTrack } from '../../shared/api'
 import { LIKED as NAME, ownLiked, youtubeLiked } from '../library/likedMusic'
+import { ownRow } from '../library/ownRow'
 import { tr } from '../../shared/i18n/i18n'
 import { isRemote, usePlayer } from './store'
 import { notifyError } from '../../app/notifyError'
@@ -11,10 +12,10 @@ import { notifyError } from '../../app/notifyError'
 // Both lists as Rust has them (raw): pages show yours folded into the account's.
 const app = () => useStore.getState()
 
-/** Library row id of a song; a recommendation once added shows up by its video. */
+/** Library row id of a song, a recommendation's too once added. */
 function libraryId(t: LibraryTrack, tracks: LibraryTrack[]) {
-  if (!isRemote(t)) return t.id
-  return t.ids.youtube ? tracks.find((x) => x.ids.youtube === t.ids.youtube)?.id : undefined
+  const own = ownRow(t, tracks)
+  return isRemote(own) ? undefined : own.id
 }
 
 /** Liked Music playlists holding the song. */
@@ -39,6 +40,19 @@ export function useLiked(t: LibraryTrack | undefined) {
 export function useLikedIds(): Set<number> {
   const { playlists, orders } = useStore((s) => s.raw)
   return useMemo(() => new Set([youtubeLiked(playlists), ownLiked(playlists)].flatMap((p) => (p ? (orders[p.id] ?? []) : []))), [playlists, orders])
+}
+
+/** Whether a song is among `ids` (library ids); a recommendation by its library row's video, as `libraryId`. */
+export function likedAmong(ids: Set<number>, tracks: LibraryTrack[]): (t: LibraryTrack) => boolean {
+  const videos = new Set(tracks.flatMap((t) => (ids.has(t.id) && t.ids.youtube ? [t.ids.youtube] : [])))
+  return (t) => (isRemote(t) ? !!t.ids.youtube && videos.has(t.ids.youtube) : ids.has(t.id))
+}
+
+/** The same, for a long list's rows. */
+export function useIsLiked() {
+  const ids = useLikedIds()
+  const tracks = useStore((s) => s.tracks)
+  return useMemo(() => likedAmong(ids, tracks), [ids, tracks])
 }
 
 /** Thumbs down: ranked lower in mixes (Undo = back to normal), and on to the next song. */

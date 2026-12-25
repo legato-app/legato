@@ -204,8 +204,8 @@ export const api = {
   ytmChannel: (id: string) => invoke<YtmArtist | null>('ytm_channel', { id }),
   /** An album's or a playlist's page (never a radio's). Works signed out. */
   ytmPage: (list: ListRef) => invoke<YtmListPage>('ytm_page', { list }),
-  /** Into the account's library, or out of it; `saveId`: the page's. */
-  ytmSave: (list: ListRef, saveId: string, on: boolean) => invoke<void>('ytm_save', { list, saveId, on }),
+  /** Into the account's library, or out of it; `saveId`, `account`: the page's. */
+  ytmSave: (list: ListRef, saveId: string, account: string, on: boolean) => invoke<void>('ytm_save', { list, saveId, account, on }),
   /** YouTube Music's search over every kind; `next`: the last page's token, for one kind only. Works signed out. */
   ytmSearch: (query: string, scope: YtmSearchScope, next: string | null = null) => invoke<YtmSearch>('ytm_search', { query, scope, next }),
   ytmExplore: () => invoke<YtmExplore>('ytm_explore'),
@@ -355,13 +355,13 @@ export const api = {
   addDropped: (paths: string[]) => invoke<Dropped>('add_dropped', { paths }),
   /** A dropped or pasted Discord link: Rust checks and fetches it, keeps the file and says which kind (null: no Discord link in the text). */
   discordTake: (text: string) => invoke<Taken | null>('discord_take', { text }),
-  /** Deezer or Apple Music playlist / album link → a playlist of yours (no account); songs found on YouTube. */
+  /** Deezer or Apple Music playlist / album link, or a YouTube playlist's → a playlist of yours (no account); songs found on YouTube. */
   importLink: (url: string) => invoke<LinkImport>('import_link', { url }),
   /** Ends a running importLink ("canceled", nothing made). */
   importLinkStop: () => invoke<void>('import_link_stop'),
   /** importLink's searches so far: [songs searched, songs in the list]. */
   onImportProgress: (cb: (done: number, total: number) => void) => listen<[number, number]>('import-progress', (e) => cb(e.payload[0], e.payload[1])),
-  /** Add › Import a list of songs: text or a .txt / .csv file, each song found on YouTube, a playlist of the ones found. */
+  /** Add music, a list of songs: text or a .txt / .csv file, each song found on YouTube, a playlist of the ones found. */
   importSongList: (name: string, text: string | null, path: string | null) => invoke<ListImport>('import_song_list', { name, text, path }),
   /** M3U / M3U8, XSPF or CSV by the extension of `path` (a file the user picked). */
   exportPlaylistFile: (playlistId: number, path: string) => invoke<void>('export_playlist_file', { playlistId, path }),
@@ -500,6 +500,8 @@ export const api = {
   syncPickup: () => invoke<Pickup | null>('sync_pickup'),
   /** Another PC's changes were merged here: reload. */
   onSync: (cb: (m: Merged) => void) => listen<Merged>('sync', (e) => cb(e.payload)),
+  /** PCs whose file in the sync folder can't be read, once for each (their names). */
+  onSyncUnreadable: (cb: (names: string[]) => void) => listen<string[]>('sync-unreadable', (e) => cb(e.payload)),
   onDevices: (cb: () => void) => listen('devices', () => cb()),
   onDeviceOffer: (cb: (r: DeviceOfferEvent) => void) => listen<DeviceOfferEvent>('device-offer', (e) => cb(e.payload)),
   onSyncPickup: (cb: (p: Pickup) => void) => listen<Pickup>('sync-pickup', (e) => cb(e.payload)),

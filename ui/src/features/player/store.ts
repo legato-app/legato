@@ -4,7 +4,7 @@ import { api, type Chapter, type Levelling, type LibraryTrack, type PlayerComman
 import { markBroken } from '../library/broken'
 import type { Box } from '../../shared/artbox'
 import { fold, region } from '../../shared/format'
-import { endListen, onListenEnd, progress, session, SKIP_MS, startListen } from './listens'
+import { endListen, onVerdict, progress, session, SKIP_MS, startListen } from './listens'
 import { albumGoesOn, demoGain, demoLength, fadeGain, NO_FADE, overlapDue, PICK_IN_S, type Fade } from './fade'
 import { sweetFade } from './sweet'
 import { endsOf } from './sweetData'
@@ -399,14 +399,15 @@ export function markPicks(ids: readonly number[]) {
 }
 
 // An early skip steers Shuffle at once (docs/recommendation.md › In the session): that artist leaves the next songs; skipped twice this
-// session, all of theirs go to the end. Songs you queued stay put. Shuffle off: the same for the app's own picks, by that artist only.
-onListenEnd((play) => {
+// session, all of theirs go to the end. Songs you queued stay put. Shuffle off: the same for the app's own picks, by that artist only, a
+// catalog song's skip included (it never moves what Shuffle placed).
+onVerdict((play) => {
   if (play.completed || play.listenedMs >= SKIP_MS) return
   const { shuffle, smartShuffle, list, order, index, added } = usePlayer.getState()
   const key = (t: LibraryTrack) => fold(primaryArtist(t.artist))
   const skipped = list.find((t) => t.id === play.trackId)
   const artist = skipped && key(skipped)
-  const shaped = shuffle && smartShuffle
+  const shaped = shuffle && smartShuffle && !!skipped && !isRemote(skipped)
   if (!artist || !(shaped || (!shuffle && picks.has(skipped.id)))) return
   const theirs = new Set(list.filter((t) => key(t) === artist).map((t) => t.id))
   let skips = 0

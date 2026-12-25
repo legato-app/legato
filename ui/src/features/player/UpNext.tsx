@@ -18,11 +18,12 @@ import { pickWhyText } from './pickWhy'
 import { usePickWhy } from './pickWhyStore'
 import { fileFormat } from './PlayerBar'
 import { queueItems, queueRows, repeatsAhead, type QueueRow } from './queue'
-import { canPlay, fileTitle, isRemote, useNowTrack, usePlayer } from './store'
+import { canPlay, fileTitle, useNowTrack, usePlayer } from './store'
 import { tr, trn, dateLocale } from '../../shared/i18n/i18n'
 import { api } from '../../shared/api'
 import { askText } from '../../shared/ui/Ask'
 import { notifyError } from '../../app/notifyError'
+import { libraryRows } from '../library/libraryRows'
 import { copyText } from '../../app/copyText'
 
 const ROW = 60
@@ -30,6 +31,11 @@ const ROW = 60
 const HEAD = 36
 /** Panels beside Now Playing's cover: a see-through card. */
 export const CARD = 'rounded-2xl border border-line-soft bg-[color-mix(in_srgb,var(--panel)_55%,transparent)] p-3'
+
+/** In Now Playing on the PC, the songs keep the room of a low panel (a low window, a big text, a long title): the count
+ *  steps aside, then Variety (also in Settings). */
+const LOW = 'sm:[@container_panel_(height<19rem)]:hidden'
+const VERY_LOW = 'sm:[@container_panel_(height<11rem)]:hidden'
 
 /** Rows of the queue panel: library queue in play order, or dropped files (current + engine queue). */
 function useRows(): QueueRow[] {
@@ -52,11 +58,7 @@ async function saveQueue() {
   const name = await askText({ title: tr('Save the queue as a playlist'), ok: tr('Save'), value: tr('Queue of {date}', { date: new Date().toLocaleDateString(dateLocale()) }) })
   if (!name) return
   try {
-    const ids: number[] = []
-    for (const i of order) {
-      const t = list[i]
-      if (t) ids.push(isRemote(t) ? await api.addTrack(t) : t.id)
-    }
+    const ids = await libraryRows(order.flatMap((i) => list[i] ?? []))
     const id = await api.editPlaylist({ type: 'create', name })
     if (id === null) return
     await api.editPlaylist({ type: 'add', id, trackIds: ids })
@@ -142,24 +144,22 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
             const { order, moveTo, enqueueAt } = usePlayer.getState()
             const at = slot === null || slot >= rows.length ? order.length : order.indexOf(rows[slot].i)
             if (d.kind === 'queue') moveTo(d.i, at)
-            else if (d.kind === 'tracks') {
-              const byId = new Map(useStore.getState().tracks.map((t) => [t.id, t]))
-              enqueueAt(d.ids.flatMap((id) => byId.get(id) ?? []), at)
-            }
+            else if (d.kind === 'tracks') enqueueAt(d.songs, at)
           },
         }
       : null,
   )
   const dropAt = useDrag((s) => (s.target === 'queue' ? s.slot : null))
   const drag = useDrag((s) => (s.data?.kind === 'queue' ? s.data.i : null))
-  // New song: bring Now playing to the top, history above it within reach.
+  // New song: bring Now playing to the top, history above it within reach. In Now Playing, which names the song itself,
+  // what comes after it.
   useEffect(() => {
-    if (nowAt >= 0) v.scrollToIndex(nowAt, { align: 'start' })
-  }, [nowAt, v])
+    if (nowAt >= 0) v.scrollToIndex(bare ? nowAt + 2 : nowAt, { align: 'start' })
+  }, [nowAt, v, bare])
 
   return (
-    <aside onContextMenu={onMenu(() => queueMenu(onHide))} className={`flex min-h-0 flex-col gap-2 ${bare ? 'py-1' : className}`}>
-      <div className="flex items-center gap-2 px-1">
+    <aside onContextMenu={onMenu(() => queueMenu(onHide))} className={`flex min-h-0 flex-col gap-2 ${bare ? 'flex-1 phone:py-1' : className}`}>
+      <div className="flex items-center gap-1 px-1">
         <span className={`flex min-w-0 flex-1 items-center font-semibold ${bare ? 'text-lg' : 'text-[0.8125rem]'}`}>{heading ?? tr('Up next')}</span>
         {/* Save, shuffle, clear what's next, copy: the panel's menu, as on a right-click (room for the tabs). */}
         <RoundButton label={tr('More')} kind="plain" size="sm" onClick={(e) => openMenu(e, queueMenu(onHide))}>
@@ -171,7 +171,7 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
       </div>
       {/* Where the queue stands: "38 / 1 292 played", bar below (user's request 2026-10-23: the old line was too small). */}
       {rows.length > 1 && (
-        <div className="flex flex-col gap-1.5 px-1 pb-1">
+        <div className={`flex flex-col gap-1.5 px-1 pb-1 ${bare ? LOW : ''}`}>
           <div className="flex items-baseline justify-between gap-2 text-xs text-ink-2 tabular-nums">
             <span>
               <span className="font-semibold text-ink">{formatCount(played)}</span> / {formatCount(rows.length)} {tr('played')}
@@ -183,13 +183,13 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
           </div>
         </div>
       )}
-      <ol ref={scroller} data-list data-drop={queue ? 'queue' : undefined} className={`scroll-quiet relative min-h-0 flex-1 overflow-y-auto ${bare ? '[mask-image:linear-gradient(to_bottom,transparent,#000_1rem,#000_calc(100%-2.5rem),transparent)]' : ''}`}>
+      <ol ref={scroller} data-list data-drop={queue ? 'queue' : undefined} className={`scroll-quiet relative -mx-1 min-h-0 flex-1 overflow-y-auto ${bare ? '[mask-image:linear-gradient(to_bottom,transparent,#000_1rem,#000_calc(100%-2.5rem),transparent)] sm:[@container_panel_(height<11rem)]:[mask-image:none]' : ''}`}>
         <div style={{ height: v.getTotalSize() }} className="relative">
           {v.getVirtualItems().map((item) => {
             const it = items[item.index]
             if ('head' in it)
               return (
-                <li key={`head-${it.head}`} className="absolute inset-x-0 flex items-end justify-between gap-2 px-1 pb-1.5" style={{ top: item.start, height: HEAD }}>
+                <li key={`head-${it.head}`} className="absolute inset-x-0 flex items-end justify-between gap-2 px-2 pb-1.5" style={{ top: item.start, height: HEAD }}>
                   <span className="truncate text-sm font-medium">{heads[it.head]}</span>
                   {it.head === 'mine' && (
                     <button onClick={clearAdded} className="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium text-ink-2 hover:bg-raised hover:text-ink">
@@ -238,7 +238,7 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
                   title={movable ? tr('Drag to change the order (Alt+↑ / Alt+↓)') : undefined}
                   className={`flex h-full w-full items-center gap-3 rounded-lg px-2 text-start ${r.current && !bare ? 'bg-raised' : 'enabled:hover:bg-raised'} ${r.played ? 'opacity-55 hover:opacity-100' : ''} ${movable ? 'cursor-grab active:cursor-grabbing' : ''}`}
                 >
-                  {movable && <DotsSixVertical size={12} className="-ms-1.5 -me-2 shrink-0 text-ink-3 opacity-0 group-hover:opacity-100" />}
+                  {movable && <DotsSixVertical size={12} className="absolute start-0 text-ink-3 opacity-0 group-hover:opacity-100" />}
                   <Cover title={title} art={art} size={44} className={bare ? 'border-0! shadow-[0_4px_14px_var(--shadow)]' : ''} />
                   <span className="min-w-0 flex-1">
                     <span className={`block truncate ${bare && r.current ? 'text-base font-bold' : 'text-sm font-medium'}`}>{title}</span>
@@ -277,11 +277,13 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
           </span>
         </div>
       ) : (
-        <div className="flex items-center justify-between gap-3 border-t border-line-soft px-2 pt-2.5">
+        // The right panel is too narrow for one line in most languages: the choices go under their name.
+        <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-t border-line-soft px-1 pt-2.5 ${bare ? VERY_LOW : ''}`}>
           <span className="text-[0.6875rem] text-ink-3">{tr('Variety')}</span>
           <Segmented
             label={tr('Variety')}
             quiet
+            className="[&>button]:px-2"
             value={variety}
             onChange={(similarVariety) => useSettings.getState().update({ similarVariety })}
             options={[

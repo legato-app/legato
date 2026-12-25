@@ -11,6 +11,7 @@ pub mod files;
 pub mod filesnet;
 pub mod filesxfer;
 pub mod freespace;
+mod google;
 pub mod discord;
 pub mod discord_file;
 pub mod discord_login;
@@ -49,13 +50,31 @@ pub mod wikipedia;
 pub mod ytmusic;
 pub mod ytweb;
 
+pub use google::go_on_waiting;
 pub use music_core::searchpace::refused;
+use std::sync::LazyLock;
+use std::time::Duration;
 
 /// One HTTP client for every service: connections and TLS sessions are kept and reused. A client per call (or per
 /// command: the YouTube Music handle is made for each one) opened a new TCP + TLS connection for every request.
+/// A server that says nothing for 30 s is given up on; one that is only slow goes on. What plays as it comes: `streams`.
 pub(crate) fn http() -> reqwest::Client {
-    static HTTP: std::sync::LazyLock<reqwest::Client> = std::sync::LazyLock::new(|| builder().build().unwrap_or_default());
+    static HTTP: LazyLock<reqwest::Client> = LazyLock::new(|| patient(Duration::from_secs(30)));
     HTTP.clone()
+}
+
+/// A client that waits `silence` at most for the next byte, never a limit on the whole answer.
+fn patient(silence: Duration) -> reqwest::Client {
+    builder().connect_timeout(CONNECT).read_timeout(silence).build().unwrap_or_default()
+}
+
+const CONNECT: Duration = Duration::from_secs(10);
+
+/// For a radio station or an episode played as it comes: only the connection is timed, a paused stream is silent for
+/// as long as it likes.
+pub(crate) fn streams() -> reqwest::Client {
+    static STREAMS: LazyLock<reqwest::Client> = LazyLock::new(|| builder().connect_timeout(CONNECT).build().unwrap_or_default());
+    STREAMS.clone()
 }
 
 /// A client builder with what every client gets: `Noted`, and Android's TLS.
@@ -99,6 +118,30 @@ impl reqwest::dns::Resolve for Noted {
 #[cfg(test)]
 mod tests {
     use reqwest::dns::Resolve;
+    use std::time::Duration;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    /// A server that takes the connection and says nothing used to hold the call for good.
+    #[tokio::test]
+    async fn a_silent_server_is_given_up_on_and_a_slow_one_is_not() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            let (_silent, _) = listener.accept().await.unwrap();
+            let (mut slow, _) = listener.accept().await.unwrap();
+            let _ = slow.read(&mut [0; 1024]).await;
+            slow.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 5\r\n\r\n").await.unwrap();
+            // Longer than the limit in all, never that long without a byte.
+            for byte in b"hello" {
+                tokio::time::sleep(Duration::from_millis(200)).await;
+                slow.write_all(&[*byte]).await.unwrap();
+            }
+        });
+        let client = super::patient(Duration::from_millis(600));
+        let asked = tokio::time::timeout(Duration::from_secs(10), client.get(&url).send()).await.expect("still waiting");
+        assert!(asked.unwrap_err().is_timeout());
+        assert_eq!(client.get(&url).send().await.unwrap().text().await.unwrap(), "hello");
+    }
 
     #[tokio::test]
     async fn noted_resolves_like_the_system() {

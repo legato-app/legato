@@ -162,6 +162,33 @@ pub fn landing(songs: usize) -> std::time::Duration {
     std::time::Duration::from_millis((2500 / songs.max(1) as u64).clamp(10, 120))
 }
 
+/// Videos known by their id alone, 8 at a time: those oEmbed names, by place, and how many Google's refusal left without an
+/// answer (after it nothing more is sent: `google::ask`). None: stopped.
+async fn named_by_oembed(videos: &[(usize, String)], oembed: &str, artists: &Arc<HashSet<String>>) -> Option<(Vec<(usize, Track)>, usize)> {
+    let (mut named, mut unsearched) = (Vec::new(), 0);
+    for chunk in videos.chunks(8) {
+        if links::stopped() {
+            return None;
+        }
+        let jobs: Vec<_> = chunk
+            .iter()
+            .map(|(place, video)| {
+                let (place, link, oembed, artists) = (*place, format!("https://youtu.be/{video}"), oembed.to_string(), artists.clone());
+                tauri::async_runtime::spawn(async move { (place, music_connectors::youtube::track_from_link(&link, &oembed, |key| artists.contains(key)).await) })
+            })
+            .collect();
+        for job in jobs {
+            match job.await {
+                Ok((place, Ok(song))) => named.push((place, song)),
+                Ok((_, Err(e))) if music_connectors::refused(&e.to_string()) => unsearched += 1,
+                // Private, gone: not found.
+                _ => {}
+            }
+        }
+    }
+    Some((named, unsearched))
+}
+
 /// Shared playlist → new custom playlist, on the import screen (`spotify-import` events, as a Spotify list). Known songs
 /// reused, videos named by the sender taken as they are (no request), Apple ids in one lookup, bare video ids (QR code,
 /// older Legato) by oEmbed, artist + title searched on YouTube at its pace like any import. `import_link_stop` ends it
@@ -179,7 +206,7 @@ pub async fn share_import(app: tauri::AppHandle, state: State<'_, AppState>, cod
         let _ = app.emit_to("main", "spotify-import", p);
     };
     say(0, 0, (0, 0), 0, None);
-    let artists = std::sync::Arc::new(state.lib().artist_keys().unwrap_or_default());
+    let artists = Arc::new(state.lib().artist_keys().unwrap_or_default());
     let mut songs: Vec<Option<Track>> = {
         let lib = state.lib();
         let rows = shared.items.iter().map(|i| lib.find(&probe(i))).collect::<anyhow::Result<Vec<_>>>().map_err(err)?;
@@ -190,25 +217,11 @@ pub async fn share_import(app: tauri::AppHandle, state: State<'_, AppState>, cod
     // Apple: one batched lookup.
     let apple: Vec<u64> = shared.items.iter().zip(&songs).filter_map(|(item, s)| if let (Item::Apple(n), None) = (item, s) { Some(*n) } else { None }).collect();
     let apple_found = if apple.is_empty() { Vec::new() } else { itunes::lookup(hosts::get().itunes_lookup, &apple, &country).await.unwrap_or_default() };
-    // Bare video ids: keyless oEmbed per video, 8 at a time.
+    // Bare video ids: keyless oEmbed per video.
     let bare: Vec<(usize, String)> = shared.items.iter().zip(&songs).enumerate().filter_map(|(i, (item, s))| if let (Item::Youtube { id, .. }, None) = (item, s) { Some((i, id.clone())) } else { None }).collect();
-    for chunk in bare.chunks(8) {
-        if links::stopped() {
-            return Err("canceled".into());
-        }
-        let jobs: Vec<_> = chunk
-            .iter()
-            .cloned()
-            .map(|(i, v)| {
-                let artists = artists.clone();
-                tauri::async_runtime::spawn(async move { (i, youtube::track_from_link(&format!("https://youtu.be/{v}"), youtube::OEMBED, |key| artists.contains(key)).await) })
-            })
-            .collect();
-        for job in jobs {
-            if let Ok((i, Ok(t))) = job.await {
-                songs[i] = Some(t);
-            }
-        }
+    let (named, mut unsearched) = named_by_oembed(&bare, youtube::OEMBED, &artists).await.ok_or("canceled")?;
+    for (i, song) in named {
+        songs[i] = Some(song);
     }
     for (item, s) in shared.items.iter().zip(songs.iter_mut()) {
         if let Item::Apple(n) = item
@@ -238,7 +251,6 @@ pub async fn share_import(app: tauri::AppHandle, state: State<'_, AppState>, cod
     }
 
     // Artist + title: YouTube at its pace; what the library knows and songs not found lately aren't searched.
-    let mut unsearched = 0;
     if !to_find.is_empty() {
         let wanted: Vec<Track> = to_find.iter().map(|&i| probe(&shared.items[i])).collect();
         let step = |s: links::Searched| say(done + s.done, playable + s.found, (s.done, wanted.len()), s.wait_secs, s.song);
@@ -246,7 +258,7 @@ pub async fn share_import(app: tauri::AppHandle, state: State<'_, AppState>, cod
         for (&i, t) in to_find.iter().zip(found.tracks) {
             songs[i] = links::has_version(&t).then_some(t);
         }
-        unsearched = found.unsearched;
+        unsearched += found.unsearched;
     }
 
     let found: Vec<Track> = songs.into_iter().flatten().collect();
@@ -310,4 +322,25 @@ pub async fn share_song(state: State<'_, AppState>, code: String, country: Strin
         Item::Text { .. } => playable_hit(&state, probe(item)).await?,
     };
     Ok(SharedSong { track, library_id: None, by })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mockito::{Matcher, Server};
+
+    #[test]
+    fn videos_google_refused_to_name_are_unsearched_not_lost() {
+        tauri::async_runtime::block_on(async {
+            let mut server = Server::new_async().await;
+            // The first is named, the second is gone; Google refuses from the third on.
+            for (video, status, body) in [("aaaaaaaaaaa", 200, r#"{"title":"Glass Harbour - Paper Lanterns","author_name":"Some Channel"}"#), ("bbbbbbbbbbb", 404, "Not Found"), ("ccccccccccc", 429, "Sorry")] {
+                server.mock("GET", "/").match_query(Matcher::UrlEncoded("url".into(), format!("https://www.youtube.com/watch?v={video}"))).with_status(status).with_body(body).create_async().await;
+            }
+            let videos: Vec<_> = ["aaaaaaaaaaa", "bbbbbbbbbbb"].into_iter().chain(["ccccccccccc"; 9]).map(String::from).enumerate().collect();
+            let (named, unsearched) = named_by_oembed(&videos, &server.url(), &Arc::default()).await.unwrap();
+            assert_eq!(named.iter().map(|(place, song)| (*place, song.title.as_str())).collect::<Vec<_>>(), [(0, "Paper Lanterns")]);
+            assert_eq!(unsearched, 9);
+        });
+    }
 }
