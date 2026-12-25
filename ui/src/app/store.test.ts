@@ -72,8 +72,8 @@ describe('an import that ends', () => {
     useStore.setState({ toasts: [] })
   })
 
-  /** A Spotify link's import, `meanwhile` done before its answer. */
-  async function importing(meanwhile: () => void, truncated = false) {
+  /** A Spotify link's import, `meanwhile` done before its answer, asked from the Add music page or as `from` leaves the app. */
+  async function importing(meanwhile: () => void, truncated = false, from = () => {}) {
     let answer: (made: Awaited<ReturnType<typeof api.importSpotifyLink>>) => void = () => {}
     vi.spyOn(api, 'importSpotifyLink').mockReturnValue(new Promise((done) => (answer = done)))
     vi.spyOn(api, 'sourcesStatus').mockResolvedValue({ youtube: { connected: false } } as Awaited<ReturnType<typeof api.sourcesStatus>>)
@@ -82,6 +82,7 @@ describe('an import that ends', () => {
     vi.spyOn(api, 'notFound').mockResolvedValue([])
     vi.spyOn(api, 'playlistTracks').mockResolvedValue([])
     useStore.setState({ view: { name: 'add' }, search: { q: 'link', n: 4, pick: { id: 1, title: 'T', artist: 'A' } }, toasts: [] })
+    from()
     // Another job at work, its toast up.
     useStore.getState().notify('Sending…', { sticky: true, action: { label: 'Cancel', run: () => {} } })
     const done = useStore.getState().importSpotify('link')
@@ -113,5 +114,29 @@ describe('an import that ends', () => {
     // SearchView's endPick.
     const { view } = await importing(() => useStore.setState((s) => ({ search: s.search && { ...s.search, pick: undefined } })))
     expect(view).toEqual({ name: 'playlist', id: 9 })
+  })
+
+  /** On Albums, then a search made there. */
+  const searched = (q: string) => () => {
+    useStore.setState({ view: { name: 'albums' }, back: [], fwd: [] })
+    useStore.getState().searchFor(q)
+  }
+
+  it('leaves no empty Search page behind a pasted link: Back goes where the user came from, Forward to the playlist', async () => {
+    let asked = 0
+    await importing(() => (asked = useStore.getState().search!.n), false, searched('link'))
+    expect(useStore.getState()).toMatchObject({ view: { name: 'playlist', id: 9 }, search: null })
+    useStore.getState().goBack()
+    expect(useStore.getState()).toMatchObject({ view: { name: 'albums' }, back: [] })
+    useStore.getState().goForward()
+    expect(useStore.getState().view).toEqual({ name: 'playlist', id: 9 })
+    // The page answers a number once: never this one again.
+    useStore.getState().searchFor('daft punk')
+    expect(useStore.getState().search!.n).toBeGreaterThan(asked)
+  })
+
+  it('keeps the results under a link pasted elsewhere than the search bar', async () => {
+    await importing(() => {}, false, searched('daft punk'))
+    expect(useStore.getState()).toMatchObject({ back: [{ name: 'albums' }, { name: 'search' }], search: { q: 'daft punk' } })
   })
 })

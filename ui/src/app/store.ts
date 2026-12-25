@@ -11,7 +11,7 @@ import { advance, BEAT, leftUnsearched, newRun, notRead, summary, type ImportKin
 import { patchLibrary } from './libraryPatch'
 import { followMergedSongs } from '../features/player/mergedSongs'
 import type { RecapSpan } from '../features/stats/recap'
-import { pushView } from './navHistory'
+import { pushView, withoutSearch } from './navHistory'
 import { rememberScroll, restoreScroll } from './scrollMemory'
 import { fold, oneLiked, ownLiked, shownIds, youtubeLiked, type Lists } from '../features/library/likedMusic'
 
@@ -226,6 +226,8 @@ export const pageQuery = (s: State) => (s.scoped ? s.query : '')
 export const useStore = create<State>((set, get) => {
   // Actions at work: a short one ending during a sync of minutes must not say the sync is over, or another one starts.
   let running = 0
+  // Never the same number twice, whatever becomes of `search`: the page answers each once.
+  let searches = 0
   /** Run action: busy flag, error capture, reload (whole, or what changed). Returns success. */
   async function run(fn: () => Promise<unknown>, whole = true): Promise<boolean> {
     running++
@@ -252,9 +254,14 @@ export const useStore = create<State>((set, get) => {
 
   /** The playlist an import made: opened if the user waited for it, else offered in the toast. Called last: the import's
    *  other messages would push its Open out. */
-  function showImported(id: number, said: string, waited: boolean) {
+  function showImported(id: number, said: string, waited: boolean, link?: string) {
     const open = () => openPlaylist(id)
+    const { search } = get()
     if (waited) open()
+    // The Search page of a link that came holds nothing any more: Back skips it, and opened again it is a new search.
+    if (search?.q.trim() === link && get().view.name !== 'search') {
+      set({ search: null, back: withoutSearch(get().back, get().view), fwd: get().fwd.filter((page) => page.name !== 'search') })
+    }
     get().notify(said, waited ? {} : { action: { label: tr('Open'), run: open } })
   }
 
@@ -376,7 +383,7 @@ export const useStore = create<State>((set, get) => {
     searchFor: (q, found, pick, asked) => {
       const { view, scoped } = get()
       const into = asked ?? (scoped && view.name === 'playlist' ? view.id : undefined)
-      set({ search: { q, n: (get().search?.n ?? 0) + 1, found, pick, into }, query: q })
+      set({ search: { q, n: ++searches, found, pick, into }, query: q })
       if (get().view.name !== 'search') get().go({ name: 'search' })
     },
     identifySong: () => {
@@ -434,7 +441,7 @@ export const useStore = create<State>((set, get) => {
       if (r.unsearched) get().notify(leftUnsearched(r.unsearched), { kind: 'info' })
       // Spotify's embed shows 100 songs at most.
       if (r.truncated) get().notify(tr('Only the first 100 songs came in: Connect Spotify, in Add music, imports the whole playlist.'), { kind: 'info', action: { label: tr('Connect Spotify'), run: () => get().go({ name: 'add' }) } })
-      showImported(r.playlistId, done + lost, waited())
+      showImported(r.playlistId, done + lost, waited(), url)
       return 'came'
     },
     async importLink(url, from) {
@@ -474,7 +481,7 @@ export const useStore = create<State>((set, get) => {
       else if (r.missing.length) get().notify(tr('Not found: {songs}', { songs: r.missing.slice(0, 3).join(', ') + (r.songs - r.found > 3 ? '…' : '') }), { kind: 'info' })
       // The link showed (or Apple's page listed) fewer songs than the list has.
       if (r.total > r.songs) get().notify(tr('Only {n} of the {total} songs came in: the link shows no more.', { n: r.songs, total: r.total }), { kind: 'info' })
-      showImported(r.playlistId, trn(r.songs, 'Imported “{name}”: {found} of {n} song found', 'Imported “{name}”: {found} of {n} songs found', { name: r.name, found: r.found }), waited())
+      showImported(r.playlistId, trn(r.songs, 'Imported “{name}”: {found} of {n} song found', 'Imported “{name}”: {found} of {n} songs found', { name: r.name, found: r.found }), waited(), url)
       return 'came'
     },
     async importSpotifyLists(job, kind) {

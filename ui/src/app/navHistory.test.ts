@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { backStep, type BackState } from './backStep'
-import { MAX_BACK, pushView, sameView, scrollKey } from './navHistory'
+import { MAX_BACK, pushView, sameView, scrollKey, withoutSearch } from './navHistory'
 import { rememberScroll, restoreScroll, scrollToTop } from './scrollMemory'
 import { validBack } from './screen'
 import type { View } from './store'
@@ -9,6 +9,12 @@ const A: View = { name: 'home' }
 const B: View = { name: 'album', album: 'Low Tide Radio', artist: 'Halden Marsh' }
 const C: View = { name: 'playlist', id: 7 }
 const none: BackState = { menu: false, layer: false, viz: false, cover: false, karaoke: false, full: false, canBack: false }
+
+it('drops the Search page from the stack, and the page it leaves twice in a row', () => {
+  const search: View = { name: 'search' }
+  expect(withoutSearch([A, search, B, search, B, search], C)).toEqual([A, B])
+  expect(withoutSearch([A, C, search], C)).toEqual([A])
+})
 
 /** The store's go / goBack over the pure pieces: what Android's Back walks. */
 function walk() {

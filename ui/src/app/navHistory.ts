@@ -21,3 +21,9 @@ export function scrollKey(v: View): string {
 export function pushView(back: View[], current: View, next: View): View[] {
   return sameView(current, next) || (current.name === 'settings' && next.name === 'settings') ? back : [...back, current].slice(-MAX_BACK)
 }
+
+/** The stack under `current` without the Search page, once its search is gone: Back never lands on it empty, nor twice on the same page. */
+export function withoutSearch(back: View[], current: View): View[] {
+  const pages = back.filter((view) => view.name !== 'search')
+  return pages.filter((view, at) => !sameView(view, pages[at + 1] ?? current))
+}
