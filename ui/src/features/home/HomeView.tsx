@@ -7,10 +7,10 @@ import { Fragment, lazy, Suspense, useEffect, useMemo, useState, type ReactNode 
 import { usePageParts } from '../../shared/ui/usePageParts'
 import { useSettings } from '../../app/settings'
 import { playlistSongs, useStore } from '../../app/store'
-import { api, playlistKey, type LibraryTrack, type Mix, type NewRelease, type Play as PlayRow, type YtmHome } from '../../shared/api'
+import { api, playlistKey, type LibraryPlaylist, type LibraryTrack, type Mix, type NewRelease, type YtmHome } from '../../shared/api'
 import { remoteArt, trackArt } from '../../shared/art'
 import { releaseCover } from './releaseCover'
-import { locale, msg, tr, trn, dateLocale } from '../../shared/i18n/i18n'
+import { msg, tr, trn, dateLocale } from '../../shared/i18n/i18n'
 import { onMenu, type MenuEntry } from '../../shared/ui/ContextMenu'
 import { LedChip, RoundButton, Toggle } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
@@ -21,20 +21,22 @@ import { moveHome, placeHome, type HomeFilter, type HomeSectionId } from '../../
 import { dragSource, useDrag, useDropTarget } from '../../shared/ui/drag'
 import { primaryArtist, type Sort } from '../library/filter'
 import { PlaylistCover } from '../library/PlaylistCover'
-import { trackMenu, tracksMenu } from '../menus'
+import { playlistMenu, tracksMenu } from '../menus'
 import { MixCard, mixSongs } from '../mixes/MixesView'
 import { useMixes } from '../mixes/useMixes'
 import { mixTitle } from '../mixes/words'
 import { averageColor } from '../player/ambient'
 import { discoveryCandidates } from '../player/discovery'
+import { FROM_PLAYLIST } from '../player/fromLabel'
 import { Backdrop } from '../player/Backdrop'
 import { useBackdrop } from '../player/immersive'
 import { playWhenReady } from '../player/playWhenReady'
 import { useNowTrack, usePlayer } from '../player/store'
 import { WaysIn } from '../welcome/WaysIn'
 import { BASE_DIM, homeVeil, parseColor } from './homeVeil'
+import { PickUp, PickUpWait, useLeftOff } from './PickUp'
 import { jumpLists, useOpenedLists, type OpenedList } from './recentLists'
-import { weekOf } from './week'
+import { HomeWeek } from './YourWeek'
 import { youtubeHome } from './youtubeHome'
 import { PlayAll, SongList } from './SongList'
 import { recapDue } from '../stats/recapOffer'
@@ -44,8 +46,6 @@ import { YouTubeShelf } from '../ytm/YouTubeShelf'
 
 const ROW = 12
 
-// Your playlists as a carousel of banners (loaded with Home's section, not at launch).
-const BannerCarousel = lazy(() => import('../library/PlaylistBanner').then((m) => ({ default: m.BannerCarousel })))
 // A recap just come due: its card.
 const HomeRecap = lazy(() => import('../stats/HomeRecap'))
 
@@ -89,17 +89,29 @@ function JumpTile({ art, title, onOpen, onPlay, menu }: { art: ReactNode; title:
   )
 }
 
-/** Shortcut tiles on top of Home: Songs, then the lists opened lately (playlists, albums, artists, mixes), filled from what you played. */
+/** From its first song, as if from its page: the player and the history know which list it is. */
+const playPlaylist = (p: LibraryPlaylist) =>
+  void playWhenReady(playlistSongs(p.id), (songs) => usePlayer.getState().playTracks(songs, 0, undefined, undefined, { source: { from: p.name, fromKind: FROM_PLAYLIST, fromId: p.id } }))
+
+const everPlayed = (stats: Record<number, [number, number, number?]>) => Object.values(stats).some(([, last]) => last > 0)
+
+/**
+ * The top of Home: what was left half-way, then the lists opened lately (playlists, albums, artists, mixes), filled from
+ * what you played. Nothing left half-way: Songs and one more list take its place.
+ */
 function Shortcuts({ tracks, mixes }: { tracks: LibraryTrack[]; mixes?: Mix[] }) {
   const { stats, playlists, go } = useStore(useShallow(({ stats, playlists, go }) => ({ stats, playlists, go })))
   const opened = useOpenedLists((s) => s.list)
   const play = usePlayer((s) => s.playTracks)
   const lists = useMemo(() => jumpLists(opened, { tracks, stats, playlists, mixIds: mixes?.map((m) => m.id) }), [opened, tracks, stats, playlists, mixes])
+  const left = useLeftOff()
+  // Nothing ever played: nothing to wait for.
+  const [played] = useState(() => everPlayed(stats))
   const open = (extra: MenuEntry[], songs: LibraryTrack[]) => (): MenuEntry[] => tracksMenu(songs, ['-', ...extra])
   const tile = (l: OpenedList) => {
     if (l.kind === 'playlist') {
       const p = playlists.find((x) => x.id === l.id)!
-      const playIt = () => void playWhenReady(playlistSongs(p.id))
+      const playIt = () => playPlaylist(p)
       const openIt = () => go({ name: 'playlist', id: p.id })
       return <JumpTile key={`p${p.id}`} art={<PlaylistCover p={p} size={56} />} title={p.name} onOpen={openIt} onPlay={playIt} menu={() => [{ label: tr('Play'), icon: <Play size={16} />, onSelect: playIt }, { label: tr('Open'), icon: <ArrowRight size={16} />, onSelect: openIt }]} />
     }
@@ -120,6 +132,14 @@ function Shortcuts({ tracks, mixes }: { tracks: LibraryTrack[]; mixes?: Mix[] })
     const openIt = () => go({ name: 'artist', artist: l.artist })
     return <JumpTile key={`r${l.artist}`} art={<Cover artist title={l.artist} art={trackArt(cover)} size={44} className="rounded-full!" />} title={artistName(l.artist)} onOpen={openIt} onPlay={() => play(songs, 0)} menu={open([{ label: tr('Open'), icon: <ArrowRight size={16} />, onSelect: openIt }], songs)} />
   }
+  // One large thing, four quiet ones: under it, or stacked beside it when the page is wide. Songs is the library's first row.
+  if (left || (left === undefined && played))
+    return (
+      <div className="grid grid-cols-2 gap-2 *:first:col-span-2 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] @3xl:grid-rows-4 @3xl:*:first:col-span-1">
+        {left ? <PickUp left={left} /> : <PickUpWait />}
+        {lists.filter((l) => l.kind !== 'playlist' || l.id !== left?.playlistId).slice(0, 4).map(tile)}
+      </div>
+    )
   const openSongs = () => go({ name: 'songs' })
   // 3 columns × 2 rows as in the mockup; 2 columns when the page is narrow.
   return (
@@ -136,85 +156,6 @@ function Shortcuts({ tracks, mixes }: { tracks: LibraryTrack[]; mixes?: Mix[] })
         menu={open([{ label: tr('Open'), icon: <ArrowRight size={16} />, onSelect: openSongs }], tracks)}
       />
       {lists.map(tile)}
-    </div>
-  )
-}
-
-/** "2 hr 05 min", "40 min". */
-const hours = (ms: number) => {
-  const min = Math.round(ms / 60_000)
-  return min >= 60 ? tr('{h} hr {m} min', { h: Math.floor(min / 60), m: String(min % 60).padStart(2, '0') }) : tr('{m} min', { m: min })
-}
-
-/** The last 7 days from your play history: time heard, per day, your top artist and song. Local only. */
-function YourWeek() {
-  const tracks = useStore((s) => s.tracks)
-  const go = useStore((s) => s.go)
-  const [plays, setPlays] = useState<PlayRow[]>()
-  useEffect(() => {
-    let live = true
-    api.recentPlays(Math.floor(Date.now() / 1000) - 14 * 86_400).then(
-      (p) => live && setPlays(p),
-      () => live && setPlays([]),
-    )
-    return () => {
-      live = false
-    }
-  }, [])
-  const week = useMemo(() => plays && weekOf(plays, tracks), [plays, tracks])
-  if (!week) return <span className="h-36 animate-pulse rounded-lg bg-raised" aria-busy />
-  if (!week.total) return <p className="text-sm text-ink-2">{tr('Nothing played in the last 7 days. Your listening time shows up here.')}</p>
-  const max = Math.max(...week.days)
-  const diff = week.total - week.before
-  const narrow = new Intl.DateTimeFormat(locale(), { weekday: 'narrow' })
-  const long = new Intl.DateTimeFormat(locale(), { weekday: 'long' })
-  const { topArtist, topSong } = week
-  const same = Math.abs(diff) < 60_000
-  const tile = 'flex min-w-0 items-center gap-3 rounded-md border border-line-soft p-3 text-start transition-colors hover:bg-raised'
-  // Three blocks centred on one line (user's request 2026-10-23): time, days, then top artist and song share the rest.
-  return (
-    <div className="flex flex-wrap items-center gap-x-10 gap-y-5 rounded-lg border border-line bg-panel p-5 group-data-[flow=on]/home:bg-panel/55">
-      <div className="flex flex-col gap-2">
-        <span className="text-[2rem] leading-none font-bold tracking-[-0.01em]">{hours(week.total)}</span>
-        {/* Grey either way: sky blue only marks playback (docs/design.md). */}
-        <span className="flex w-fit items-center gap-1 rounded-full bg-raised px-2 py-0.5 text-xs font-medium text-ink-2">
-          {!same && (diff > 0 ? <ArrowUp size={11} weight="bold" /> : <ArrowDown size={11} weight="bold" />)}
-          {same ? tr('Same as last week') : diff > 0 ? tr('{time} more than last week', { time: hours(diff) }) : tr('{time} less than last week', { time: hours(-diff) })}
-        </span>
-        <span className="text-xs text-ink-3">{tr('About {time} a day', { time: hours(week.total / 7) })}</span>
-      </div>
-      <ul className="flex h-24 items-end gap-2" aria-label={tr('Time heard per day')}>
-        {week.days.map((ms, i) => (
-          <li key={i} title={`${long.format(week.starts[i])} · ${hours(ms)}`} className="group flex h-full flex-col items-center justify-end gap-1.5">
-            <span className={`w-7 rounded-md transition-colors ${i === 6 ? 'bg-ink' : 'bg-line group-hover:bg-ink-3'}`} style={{ height: Math.max(ms ? 4 : 2, Math.round((ms / max) * 72)) }} />
-            <span className={`text-[0.625rem] uppercase ${i === 6 ? 'font-semibold text-ink' : 'text-ink-3'}`}>{narrow.format(week.starts[i])}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="grid min-w-0 flex-1 basis-72 grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-2">
-        {topArtist && (
-          <button onClick={() => go({ name: 'artist', artist: topArtist.name })} onContextMenu={onMenu(() => tracksMenu(tracks.filter((t) => primaryArtist(t.artist) === topArtist.name), [{ id: 'goToArtist', label: tr('Go to artist'), onSelect: () => go({ name: 'artist', artist: topArtist.name }) }, '-']))} className={tile}>
-            <Cover artist title={topArtist.name} art={trackArt(topArtist.cover)} size={48} className="rounded-full!" />
-            <span className="flex min-w-0 flex-col">
-              <span className="text-[0.6875rem] text-ink-3">{tr('Top artist')}</span>
-              <span className="truncate text-sm font-semibold">{topArtist.name}</span>
-              <span className="text-xs text-ink-2">{hours(topArtist.ms)}</span>
-            </span>
-          </button>
-        )}
-        {topSong && (
-          <button onClick={() => usePlayer.getState().playTracks([topSong.track], 0)} onContextMenu={onMenu(() => trackMenu(topSong.track))} className={tile}>
-            <Cover title={topSong.track.album ?? topSong.track.title} art={trackArt(topSong.track)} size={48} />
-            <span className="flex min-w-0 flex-col">
-              <span className="text-[0.6875rem] text-ink-3">{tr('Top song')}</span>
-              <span className="truncate text-sm font-semibold">{topSong.track.title}</span>
-              <span className="truncate text-xs text-ink-2">
-                {artistName(topSong.track.artist)} · {trn(topSong.plays, '{n} play', '{n} plays')}
-              </span>
-            </span>
-          </button>
-        )}
-      </div>
     </div>
   )
 }
@@ -466,7 +407,7 @@ export function HomeView() {
     quick: () => <Shortcuts tracks={music} mixes={mixes} />,
     week: () => (
       <Section title={tr('Your week')} onAll={() => go({ name: 'stats' })} menu={menuFor('week')}>
-        <YourWeek />
+        <HomeWeek />
       </Section>
     ),
     mixes: () =>
@@ -488,10 +429,12 @@ export function HomeView() {
       ),
     playlists: () =>
       shown.length > 0 && (
-        <Section title={tr('Browse your playlists')} menu={menuFor('playlists')}>
-            <Suspense fallback={null}>
-              <BannerCarousel playlists={shown} open={(p) => go({ name: 'playlist', id: p.id })} />
-            </Suspense>
+        <Section title={tr('Your playlists')} menu={menuFor('playlists')}>
+          <CardRow>
+            {shown.map((p) => (
+              <MediaCard key={p.id} title={p.name} sub={trn(p.trackCount, '{n} song', '{n} songs')} art={<PlaylistCover p={p} size={176} big />} onOpen={() => go({ name: 'playlist', id: p.id })} onPlay={() => playPlaylist(p)} menu={() => playlistMenu(p)} />
+            ))}
+          </CardRow>
         </Section>
       ),
     // A card looks the release up in the search (YouTube plays it): no search of ours until the user asks.
@@ -539,7 +482,7 @@ export function HomeView() {
     ),
     // Cards' padding reaches 12 px out (CardRow): room for it, or the row would scroll the page sideways.
     sections: (
-      <div className={`@container stagger -mx-3 flex min-h-0 flex-1 flex-col gap-5.5 overflow-y-auto px-3 pb-8 ${homeFlow ? FADE_EDGES : ''}`}>
+      <div className={`@container stagger -mx-3 flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto px-3 pb-8 ${homeFlow ? FADE_EDGES : ''}`}>
         {due.length > 0 && !mood && filter !== 'youtube' && (
           <Suspense fallback={null}>
             <HomeRecap due={due} />

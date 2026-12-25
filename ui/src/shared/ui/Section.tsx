@@ -11,7 +11,7 @@ import { RoundButton } from './controls'
  */
 export function Section({ title, sub, onAll, action, menu, kicker = false, className = '', children }: { title: string; sub?: ReactNode; onAll?: () => void; action?: ReactNode; menu?: () => MenuEntry[]; kicker?: boolean; className?: string; children: ReactNode }) {
   return (
-    <section className={`flex flex-col gap-3 ${className}`}>
+    <section className={`group/section flex flex-col gap-3 ${className}`}>
       <div onContextMenu={menu && onMenu(menu)} className="flex items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-0.5">
           {/* The phone wraps the title and the line under it (two lines at most) instead of cutting them. */}
@@ -20,17 +20,18 @@ export function Section({ title, sub, onAll, action, menu, kicker = false, class
           {sub && <p className="truncate text-[0.8125rem] text-ink-2 phone:line-clamp-2 phone:whitespace-normal [&_svg]:inline [&_svg]:align-[-0.125em]">{sub}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-3">
+          {/* First in the row: unseen until the pointer or the keyboard comes, it leaves no hole at the line's end. Out of the
+              line's height, as the action: titles keep one height and Show all stays on the line under them. */}
+          {menu && (
+            <RoundButton label={tr('Section options')} kind="plain" size="sm" className="-my-1.5 opacity-0 group-hover/section:opacity-100 focus-visible:opacity-100 group-focus-within/section:opacity-100 pointer-coarse:opacity-100 phone:opacity-100" onClick={(e) => openMenu(e, menu())}>
+              <DotsThreeVertical size={16} weight="bold" />
+            </RoundButton>
+          )}
           {action && <span className="-my-1.5 flex items-center">{action}</span>}
           {onAll && (
             <button onClick={onAll} className="text-sm font-medium text-ink-2 transition-colors hover:text-ink">
               {tr('Show all')}
             </button>
-          )}
-          {/* Out of the line's height, as the action: titles keep one height and Show all stays on the line under them. */}
-          {menu && (
-            <RoundButton label={tr('Section options')} kind="plain" size="sm" className="-my-1.5" onClick={(e) => openMenu(e, menu())}>
-              <DotsThreeVertical size={16} weight="bold" />
-            </RoundButton>
           )}
         </div>
       </div>
