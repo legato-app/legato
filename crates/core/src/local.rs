@@ -345,6 +345,8 @@ fn walk(dir: &Path, out: &mut Vec<(PathBuf, Stamp)>, unread: &mut Vec<PathBuf>, 
                 continue;
             }
             found(path, meta, out);
+        } else if kind.is_file() {
+            clear_left_copy(&path, SystemTime::now());
         }
     }
     if holds_nothing {
@@ -732,13 +734,29 @@ fn fields_of(file: &TaggedFile) -> Vec<(Field, Option<String>)> {
     fields
 }
 
+/// The extension of the copy an edit writes.
+const COPY: &str = "legato-tmp";
+
+/// A copy left by an edit cut short (the PC turned off): its song is there, whole. A day old: no edit still under way,
+/// on another PC that shares the folder either.
+fn clear_left_copy(path: &Path, now: SystemTime) {
+    let last = |meta: std::fs::Metadata| meta.modified().ok().max(meta.created().ok());
+    if path.extension().is_some_and(|extension| extension == COPY)
+        && path.with_extension("").is_file()
+        && std::fs::metadata(path).ok().and_then(last).and_then(|last| now.duration_since(last).ok()).is_some_and(|age| age > Duration::from_secs(24 * 3600))
+    {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
 /// `write` fills a file next to `path`, which then takes its place: a failure leaves the original untouched and nothing
 /// beside it. Not an audio extension: the folder watcher ignores it.
 fn swapped(path: &Path, write: impl FnOnce(&Path) -> anyhow::Result<()>) -> anyhow::Result<()> {
     // A link stays one: the file it leads to is replaced.
     let path = if path.is_symlink() { path.canonicalize()? } else { path.to_path_buf() };
     let mut copy = path.as_os_str().to_owned();
-    copy.push(".legato-tmp");
+    copy.push(".");
+    copy.push(COPY);
     let copy = PathBuf::from(copy);
     write(&copy).and_then(|()| Ok(std::fs::rename(&copy, &path)?)).inspect_err(|_| drop(std::fs::remove_file(&copy)))
 }
@@ -1530,6 +1548,22 @@ pub(crate) mod tests {
         assert_eq!((file_tags(&p).bpm, file_tags(&p).key.as_deref()), (Some(128), Some("8A")));
         write_tags(&p, &TagEdit { bpm: Some(0), ..Default::default() }).unwrap();
         assert_eq!(file_tags(&p).bpm, None);
+    }
+
+    #[test]
+    fn a_copy_left_by_an_edit_cut_short_goes_after_a_day_its_song_never() {
+        let folder = tempfile::tempdir().unwrap();
+        let (song, copy) = (folder.path().join("a.flac"), folder.path().join("a.flac.legato-tmp"));
+        let tomorrow = SystemTime::now() + Duration::from_secs(25 * 3600);
+        std::fs::write(&copy, b"half").unwrap();
+        clear_left_copy(&copy, tomorrow);
+        assert!(copy.exists(), "no song beside it: maybe all that is left");
+        std::fs::write(&song, b"whole").unwrap();
+        clear_left_copy(&copy, SystemTime::now());
+        assert!(copy.exists(), "maybe an edit under way");
+        clear_left_copy(&song, tomorrow);
+        clear_left_copy(&copy, tomorrow);
+        assert!(song.exists() && !copy.exists());
     }
 
     #[test]
