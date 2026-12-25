@@ -467,6 +467,11 @@ pub async fn room_leave(app: AppHandle, rooms: State<'_, Rooms>) -> CmdResult<()
     Ok(())
 }
 
+/// No search at `at`: Google's wait runs, or the song only comes later (`now` false) and the pace isn't free for it.
+fn not_now(pace: &Pace, now: bool, at: Instant) -> bool {
+    !pace.wait_left(at).is_zero() || !now && !pace.ready_ahead(at)
+}
+
 /// A room's song on this side: the listener's library (ISRC, the same YouTube id, then title + artist + duration), the
 /// YouTube video itself, else ONE YouTube search, paced (`searchpace`: never quicker; a refusal or a failure means "not known").
 /// `now`: it plays now (a search waits out the pace's gap); else ahead of time (no search unless the pace is ready).
@@ -486,10 +491,7 @@ pub async fn room_resolve(state: State<'_, AppState>, rooms: State<'_, Rooms>, s
         return Ok(Find::Track { track: t });
     }
     let mut pace = rooms.pace.lock().await;
-    if !pace.wait_left(Instant::now()).is_zero() {
-        return Ok(Find::Later);
-    }
-    if !now && !pace.ready_ahead(Instant::now()) {
+    if not_now(&pace, now, Instant::now()) {
         return Ok(Find::Later);
     }
     if !pace.ready(Instant::now()) {
@@ -512,4 +514,23 @@ pub async fn room_resolve(state: State<'_, AppState>, rooms: State<'_, Rooms>, s
         }
     };
     Ok(if found.ids.contains_key(&Source::Youtube) || found.ids.contains_key(&Source::Spotify) { Find::Track { track: found } } else { Find::Missing })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn songs_ahead_wait_a_minute_after_a_failure_and_the_one_playing_only_for_google() {
+        let (start, second) = (Instant::now(), |n: u64| Duration::from_secs(n));
+        let mut pace = Pace::default();
+        assert!(!not_now(&pace, false, start) && !not_now(&pace, true, start));
+        pace.started(start);
+        pace.failed(start + second(1));
+        // The host's queue changes meanwhile: asked again each time before.
+        assert!([5, 20, 60].iter().all(|&at| not_now(&pace, false, start + second(at)) && !not_now(&pace, true, start + second(at))));
+        assert!(!not_now(&pace, false, start + second(61)));
+        pace.refused(start + second(61));
+        assert!(not_now(&pace, true, start + second(120)));
+    }
 }
