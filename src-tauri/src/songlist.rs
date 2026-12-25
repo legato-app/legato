@@ -102,6 +102,11 @@ pub(crate) fn own_files(state: &AppState) -> CmdResult<HashMap<String, i64>> {
     Ok(files.into_iter().map(|(song, file, _)| (playfile::path_key(Path::new(&file)), song)).collect())
 }
 
+/// The library's song of that artist, title and length, when it plays. Lock per song: the interface reads the library meanwhile.
+pub(crate) fn own_song(state: &AppState, song: &Track) -> Option<i64> {
+    state.lib().find_playable(song).ok().flatten()
+}
+
 #[tauri::command]
 pub async fn import_song_list(app: tauri::AppHandle, state: State<'_, AppState>, name: String, text: Option<String>, path: Option<String>) -> CmdResult<ListImport> {
     // Trust boundary: free text or a file the user picked, bounded.
@@ -127,7 +132,7 @@ pub async fn import_song_list(app: tauri::AppHandle, state: State<'_, AppState>,
             let own = if files { own_files(&state)? } else { HashMap::new() };
             let mut plans = Vec::with_capacity(entries.len());
             for entry in entries {
-                match playfile::plan(&entry, base, &own, youtube::video_id) {
+                match playfile::plan(&entry, base, &own, youtube::video_id, |song| own_song(&state, song)) {
                     Some(plan) => plans.push(plan),
                     // Another service's bare link: nothing to go by.
                     None => missing.push(entry.location.unwrap_or(entry.title)),

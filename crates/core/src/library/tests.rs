@@ -668,6 +668,24 @@ fn an_import_knows_the_youtube_version_it_already_found() -> Result<()> {
 }
 
 #[test]
+fn a_list_s_song_is_the_library_s_own_when_it_can_play() -> Result<()> {
+    let lib = Library::in_memory()?;
+    let song = |title: &str, source: Source, id: &str| Track { title: title.into(), artist: "Glass Harbour".into(), duration_ms: Some(200_000), ids: [(source, id.to_string())].into(), ..Default::default() };
+    lib.replace_local(&[song("Lanterns", Source::Local, "C:/Music/a.flac").into()])?;
+    let own = lib.tracks()?[0].id;
+    let online = lib.upsert_track(&song("Tides", Source::Youtube, "v1"))?;
+    lib.upsert_track(&song("Nowhere", Source::Spotify, "s1"))?;
+    let named = |artist: &str, title: &str, secs: Option<u32>| Track { title: title.into(), artist: artist.into(), duration_ms: secs.map(|s| s * 1000), ..Default::default() };
+    assert_eq!(lib.find_playable(&named("glass harbour", "LANTERNS", Some(203)))?, Some(own));
+    assert_eq!(lib.find_playable(&named("Glass Harbour", "Lanterns", None))?, Some(own));
+    assert_eq!(lib.find_playable(&named("Glass Harbour", "Tides", Some(200)))?, Some(online));
+    assert_eq!(lib.find_playable(&named("Glass Harbour", "Lanterns", Some(420)))?, None, "another length");
+    assert_eq!(lib.find_playable(&named("", "Lanterns", Some(200)))?, None, "a title alone says too little");
+    assert_eq!(lib.find_playable(&named("Glass Harbour", "Nowhere", Some(200)))?, None, "nothing to play it from: searched");
+    Ok(())
+}
+
+#[test]
 fn likes_of_any_service_go_to_the_one_liked_music() -> Result<()> {
     let lib = Library::in_memory()?;
     let song = |id: &str| Track { title: id.into(), artist: "A".into(), ids: [(Source::Spotify, id.to_string()), (Source::Youtube, format!("v{id}"))].into(), ..Default::default() };

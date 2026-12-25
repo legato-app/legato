@@ -124,7 +124,7 @@ fn playlist_files_never_panic_and_never_name_a_file_outside_the_library() {
         let _ = playfile::csv_with_links(&t);
         for e in playfile::read(&t).unwrap_or_default() {
             // A path in a file only ever finds a song the library already holds; nothing is opened, read or run.
-            if let Some(playfile::Plan::Own(id)) = playfile::plan(&e, Some(Path::new("C:\\Playlists")), &own, |_| None) {
+            if let Some(playfile::Plan::Own(id)) = playfile::plan(&e, Some(Path::new("C:\\Playlists")), &own, |_| None, |_| None) {
                 assert_eq!(id, 7);
             }
         }

@@ -61,6 +61,17 @@ impl Library {
         Ok(None)
     }
 
+    /// This song's row when it plays from something: a file, the user's server or YouTube.
+    pub fn find_playable(&self, t: &Track) -> Result<Option<i64>> {
+        let mut plays = self.db.prepare_cached("SELECT 1 FROM track_ids WHERE track_id = ?1 AND source IN ('local', 'server', 'youtube')")?;
+        for row in self.lookup(t)? {
+            if plays.exists([row])? {
+                return Ok(Some(row));
+            }
+        }
+        Ok(None)
+    }
+
     /// A song's YouTube version found after its list was saved. Removed by the user: stays out.
     pub fn add_version(&self, t: &Track) -> Result<()> {
         if !self.is_removed(t)? {

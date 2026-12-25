@@ -433,10 +433,11 @@ fn stem(path: &Path) -> Option<String> {
     clean(name.rsplit_once('.').filter(|(a, e)| !a.is_empty() && ext(e)).map_or(name, |(a, _)| a))
 }
 
-/// What to do with `e`: a library file as is, a YouTube video as is, the rest searched by name (a file's own name when the
-/// entry gave none). Files outside the library aren't added as such (the folder scan would drop them): searched too.
+/// What to do with `e`: a library file as is, a YouTube video as is, the rest by name (a file's own name when the entry gave
+/// none): the library's song (`by_name`, `Library::find_playable`), else searched. Files outside the library aren't added as
+/// such (the folder scan would drop them): by name too.
 /// `own`: the library's files by `path_key`. `video_id`: a YouTube link's video. None: nothing to go by.
-pub fn plan(e: &Entry, base: Option<&Path>, own: &HashMap<String, i64>, video_id: impl Fn(&str) -> Option<String>) -> Option<Plan> {
+pub fn plan(e: &Entry, base: Option<&Path>, own: &HashMap<String, i64>, video_id: impl Fn(&str) -> Option<String>, by_name: impl Fn(&Track) -> Option<i64>) -> Option<Plan> {
     let file = e.location.as_deref().and_then(|l| file_path(l, base));
     if let Some(id) = file.as_deref().and_then(|f| own.get(&path_key(f))) {
         return Some(Plan::Own(*id));
@@ -461,7 +462,8 @@ pub fn plan(e: &Entry, base: Option<&Path>, own: &HashMap<String, i64>, video_id
     } else {
         (e.artist.clone(), e.title.clone())
     };
-    clean(&title).map(|title| Plan::Search(Wanted { artist, title }))
+    let song = Track { title: clean(&title)?, artist, duration_ms: e.secs.map(|s| s.saturating_mul(1000)), ..Default::default() };
+    Some(by_name(&song).map_or_else(|| Plan::Search(Wanted { artist: song.artist.clone(), title: song.title.clone() }), Plan::Own))
 }
 
 #[cfg(test)]
@@ -611,18 +613,23 @@ mod tests {
         let entry = |artist: &str, title: &str, location: Option<&str>| Entry { artist: artist.into(), title: title.into(), secs: Some(200), location: location.map(String::from) };
         let base = Some(Path::new("C:\\Music"));
         // Library file, whatever the spelling or relative path.
-        assert_eq!(plan(&entry("", "", Some("c:\\music\\ONE.mp3")), None, &own, vid), Some(Plan::Own(7)));
-        assert_eq!(plan(&entry("", "", Some("One.mp3")), base, &own, vid), Some(Plan::Own(7)));
+        assert_eq!(plan(&entry("", "", Some("c:\\music\\ONE.mp3")), None, &own, vid, |_| None), Some(Plan::Own(7)));
+        assert_eq!(plan(&entry("", "", Some("One.mp3")), base, &own, vid, |_| None), Some(Plan::Own(7)));
         // Video with names: as is; without: oEmbed.
-        let Some(Plan::Video(t)) = plan(&entry("Daft Punk", "One More Time", Some("https://youtu.be/abc")), None, &own, vid) else { panic!() };
+        let Some(Plan::Video(t)) = plan(&entry("Daft Punk", "One More Time", Some("https://youtu.be/abc")), None, &own, vid, |_| None) else { panic!() };
         assert_eq!((t.ids[&Source::Youtube].as_str(), t.duration_ms, t.artist.as_str()), ("abc", Some(200_000), "Daft Punk"));
-        assert_eq!(plan(&entry("", "Just A Title", Some("https://youtu.be/abc")), None, &own, vid), Some(Plan::Link("https://www.youtube.com/watch?v=abc".into())));
+        assert_eq!(plan(&entry("", "Just A Title", Some("https://youtu.be/abc")), None, &own, vid, |_| None), Some(Plan::Link("https://www.youtube.com/watch?v=abc".into())));
         // A file elsewhere: its names, else its own name; another link: names.
         let w = |a: &str, t: &str| Some(Plan::Search(Wanted { artist: a.into(), title: t.into() }));
-        assert_eq!(plan(&entry("Justice", "D.A.N.C.E.", Some("D:\\Other\\x.mp3")), None, &own, vid), w("Justice", "D.A.N.C.E."));
-        assert_eq!(plan(&entry("", "", Some("D:\\Other\\Justice - Genesis.mp3")), None, &own, vid), w("Justice", "Genesis"));
-        assert_eq!(plan(&entry("A", "B", Some("https://open.spotify.com/track/x")), None, &own, vid), w("A", "B"));
-        assert_eq!(plan(&entry("", "", Some("https://open.spotify.com/track/x")), None, &own, vid), None);
+        assert_eq!(plan(&entry("Justice", "D.A.N.C.E.", Some("D:\\Other\\x.mp3")), None, &own, vid, |_| None), w("Justice", "D.A.N.C.E."));
+        assert_eq!(plan(&entry("", "", Some("D:\\Other\\Justice - Genesis.mp3")), None, &own, vid, |_| None), w("Justice", "Genesis"));
+        assert_eq!(plan(&entry("A", "B", Some("https://open.spotify.com/track/x")), None, &own, vid, |_| None), w("A", "B"));
+        assert_eq!(plan(&entry("", "", Some("https://open.spotify.com/track/x")), None, &own, vid, |_| None), None);
+        // A song that moved since: the library knows it by its artist, title and length. A link to a video stays that video.
+        let by_name = |song: &Track| (song.artist == "Justice" && song.title == "Genesis" && song.duration_ms == Some(200_000)).then_some(9);
+        assert_eq!(plan(&entry("", "", Some("..\\Old\\Justice - Genesis.mp3")), base, &own, vid, by_name), Some(Plan::Own(9)));
+        assert_eq!(plan(&entry("Justice", "Genesis", Some("https://open.spotify.com/track/x")), None, &own, vid, by_name), Some(Plan::Own(9)));
+        assert!(matches!(plan(&entry("Justice", "Genesis", Some("https://youtu.be/abc")), None, &own, vid, by_name), Some(Plan::Video(_))));
     }
 
     #[test]
@@ -644,7 +651,7 @@ mod tests {
         let own = HashMap::from([(key("C:\\Music\\Été one.mp3"), 7), (key("\\\\nas\\music\\Two.mp3"), 8)]);
         // No #EXTM3U, a mark in front, both slashes, a URI, another case.
         let lines = read("\u{feff}..\\Music\\Été one.mp3\n../music/Été One.mp3\nfile:///C:/Lists/../Music/%C3%89t%C3%A9%20one.mp3\n\\\\nas\\lists\\..\\Two.mp3\n").unwrap();
-        let plans: Vec<_> = lines.iter().map(|entry| plan(entry, Some(Path::new("C:\\Lists")), &own, |_| None)).collect();
+        let plans: Vec<_> = lines.iter().map(|entry| plan(entry, Some(Path::new("C:\\Lists")), &own, |_| None, |_| None)).collect();
         assert_eq!(plans[..3], [Some(Plan::Own(7)), Some(Plan::Own(7)), Some(Plan::Own(7))]);
         assert_eq!(plans[3], Some(Plan::Search(Wanted { artist: String::new(), title: "Two".into() })), "a share is never left");
     }
