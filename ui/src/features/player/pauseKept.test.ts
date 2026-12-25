@@ -3,6 +3,7 @@ import { useStore } from '../../app/store'
 import { api, type LibraryTrack, type PlayerStatus } from '../../shared/api'
 import { NO_FADE } from './fade'
 import { startMedia } from './media'
+import { startSleep, stopSleep } from './sleep'
 import { bindFrame, usePlayer } from './store'
 
 // A pause holds until Play is pressed, whatever YouTube or the queue does meanwhile; a Play is never lost either.
@@ -46,6 +47,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   stop()
+  stopSleep()
   bindFrame(null)
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -228,4 +230,17 @@ describe('a song that ends as it is paused', () => {
     says({ state: 3, time: 0, duration: 3_600 })
     expect(player()).toMatchObject({ playing: false, now: { youtubeId: 'video3' } })
   })
+})
+
+it('the sleep timer stops the music at its end, even paused and played again as it fades', async () => {
+  usePlayer.setState({ fade: { ...NO_FADE, pause: 500 } })
+  playing()
+  startSleep(15)
+  await wait(13 * 60_000)
+  player().toggle()
+  await wait(1_000)
+  player().toggle()
+  expect(player().playing).toBe(true)
+  await wait(2 * 60_000)
+  expect(player().playing).toBe(false)
 })
