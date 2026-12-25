@@ -17,9 +17,9 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind, Me
 /// A page that dies as it loads would blink for ever: this many reloads in `RELOADS_WITHIN`, no more.
 const RELOADS_MOST: usize = 3;
 const RELOADS_WITHIN: Duration = Duration::from_secs(60);
-/// An interface not there this long after the start won't come.
+/// An interface not there this many seconds after the start won't come (an old disk as the session starts: over 60).
 #[cfg(desktop)]
-const BLANK: Duration = Duration::from_secs(60);
+const BLANK: u32 = 120;
 
 /// When the page was loaded again after its process died, and whether it is left dead now.
 #[derive(Default)]
@@ -75,12 +75,17 @@ fn died(app: &AppHandle) -> bool {
     again
 }
 
-/// The interface is there.
+/// The interface isn't there yet.
+#[cfg(desktop)]
+pub fn coming_up() -> bool {
+    !UP.load(Ordering::Relaxed)
+}
+
+/// It is.
 #[cfg(desktop)]
 pub fn came_up() {
-    if !UP.swap(true, Ordering::Relaxed) {
-        RELOADS.lock().unwrap().came_up();
-    }
+    UP.store(true, Ordering::Relaxed);
+    RELOADS.lock().unwrap().came_up();
 }
 
 /// At the end of setup. A page whose process lives but whose interface failed as it loaded says nothing to anyone.
@@ -88,10 +93,14 @@ pub fn came_up() {
 pub fn watch_for_blank(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(BLANK).await;
-        if RELOADS.lock().unwrap().blank(UP.load(Ordering::Relaxed)) {
+        // One second at a time: the clock runs on while the PC sleeps, a tick is one second at most of it.
+        for _ in 0..BLANK {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
+        if RELOADS.lock().unwrap().blank(!coming_up()) {
             crate::diag::error("webview", "the page never came up", "");
-            give_up(app, crate::lang::tr("Legato's window didn't open properly.")).await;
+            // Still true if it opens under the box, which nothing takes down: "Load it again" only shows it then.
+            give_up(app, crate::lang::tr("Legato's window took too long to open.")).await;
         }
     });
 }

@@ -788,7 +788,7 @@ fn unless_locked(commands: impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + '
     move |invoke| {
         // Asked as the interface comes up (App.tsx). Under a code only the lock screen shows: any of its commands.
         #[cfg(desktop)]
-        if invoke.message.webview_ref().label() == "main" && (invoke.message.command() == "update_status" || profile::refuses(invoke.message.webview_ref().app_handle(), "update_status")) {
+        if webview_watch::coming_up() && invoke.message.webview_ref().label() == "main" && (invoke.message.command() == "update_status" || profile::refuses(invoke.message.webview_ref().app_handle(), "update_status")) {
             webview_watch::came_up();
         }
         if profile::refuses(invoke.message.webview_ref().app_handle(), invoke.message.command()) {
