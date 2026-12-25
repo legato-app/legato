@@ -1,19 +1,46 @@
-import { cloneElement, isValidElement, useContext, type ReactNode } from 'react'
+import { useContext, type MouseEvent, type ReactNode } from 'react'
+import { isLow, isPhone, isShort, useLow, usePhone } from '../phone'
+import { ART_GAP, BAND_AREAS, bandArtSize, bandTitleRoom } from './bandLayout'
+import { EditableTitle } from './EditableTitle'
+import { FitTitle } from './FitTitle'
 import { PageLayout } from './pageLayout'
 
-/** The art redrawn at a theme's size (`Cover` and its like take `size`). */
-const resized = (art: ReactNode, size: number | undefined) => (size && isValidElement<{ size?: number }>(art) && 'size' in art.props ? cloneElement(art, { size }) : art)
+interface PageHeaderProps {
+  /** The small line over the title: what kind of list it is. */
+  kicker?: string
+  title: string
+  /** The name becomes a button that edits it in place (bands only). */
+  onRename?: (name: string) => void
+  /** One line of facts under the title. */
+  sub?: ReactNode
+  /** A legal line under the facts: a theme can't leave it out. */
+  notice?: ReactNode
+  /** The round play first, then the page's other buttons, rare ones in a ⋯. */
+  actions?: ReactNode
+  /** How the list is shown (sort, columns), at the band's far end. */
+  side?: ReactNode
+  /** Makes the header a band: draws the picture at the size the window or the theme gives. */
+  art?: (size: number) => ReactNode
+  /** The band's colours, from its cover (`useCoverTint`): the panel's until they are known, or without a cover. */
+  tint?: Record<string, string>
+  /** Drawn faintly behind the band (a playlist's wall of covers). */
+  backdrop?: ReactNode
+  onContextMenu?: (event: MouseEvent) => void
+}
+
+const roomNow = () => bandTitleRoom({ phone: isPhone(), low: isLow(), short: isShort() })
 
 /**
- * Page header: optional kicker, title, subtitle, actions on the right. A page with art (album, artist, playlist) is a
- * band in the cover's tint (`tint`: palette variables from useCoverTint; the page's own colors until it's known), the
- * pane's full width from its top as in the mockups, then a row with the actions and `side` (sort, columns) on the right.
- * A theme's layout (`pages.header`) moves or leaves out the art and the small lines; `notice` (a legal line under the
- * subtitle) always shows.
+ * Every page's header. With `art` it is the one band of a list (album, playlist, artist, mix, smart playlist, Songs), the
+ * pane's full width from its top: the art, then the kind, the whole name, a line of facts and, on the band's foot, the
+ * actions and `side`. Without, a title and its actions. A theme's layout (`pages.header`) moves or leaves out the art and
+ * the small lines, and puts the actions beside the words.
  */
-export function PageHeader({ kicker, title, sub, notice, actions, side, art, tint, backdrop, onContextMenu }: { kicker?: string; title: ReactNode; sub?: ReactNode; notice?: ReactNode; actions?: ReactNode; side?: ReactNode; art?: ReactNode; tint?: Record<string, string>; backdrop?: ReactNode; onContextMenu?: (e: React.MouseEvent) => void }) {
+export function PageHeader({ kicker, title, onRename, sub, notice, actions, side, art, tint, backdrop, onContextMenu }: PageHeaderProps) {
   const choice = useContext(PageLayout).header
-  const kickerLine = choice?.kicker !== false && kicker && <p className="kicker short:hidden">{kicker}</p>
+  const phone = usePhone()
+  const low = useLow()
+  const kickerLine = choice?.kicker !== false && kicker && <p className={`kicker short:hidden ${art ? 'truncate' : ''}`}>{kicker}</p>
   const shownSub = choice?.sub !== false && sub
   const subLine = (shownSub || notice) && (
     <div className="text-[0.8125rem] text-ink-2">
@@ -24,50 +51,37 @@ export function PageHeader({ kicker, title, sub, notice, actions, side, art, tin
   if (art) {
     const place = choice?.art ?? 'start'
     const beside = choice?.actions === 'beside'
-    // Beside, in a row: a narrow pane gives the actions a line of their own, so the title keeps its room.
-    const wraps = beside && place !== 'top'
-    const picture = place !== 'none' && (
-      // The phone: the cover centered over the title, as phone players do. A low screen (a phone on its side) leaves it out:
-      // the songs come first.
-      <div data-header-art="" className="shrink-0 phone:self-center phone:*:size-40! [@media(max-height:480px)]:hidden">{resized(art, choice?.artSize)}</div>
-    )
-    const words = (
-      <div className={`flex min-w-0 flex-col gap-2 ${backdrop ? 'max-w-[70%] phone:max-w-none' : ''} ${wraps || place === 'end' ? 'flex-1' : ''}`}>
-        {kickerLine}
-        {/* Display L (docs/design.md): Roboto Black, 56 / 64 (no padding under it, the cut third line showed there). Two lines at most; 40 in a small window. Phone layout: 28, the cover above. */}
-        <h1 className="line-clamp-2 text-[2.5rem] leading-[1.15] font-black tracking-[-0.015em] break-words phone:text-[1.75rem] short:line-clamp-1 short:text-[1.75rem] lg:text-[3.5rem]">{title}</h1>
-        {subLine}
-      </div>
-    )
-    const artAndWords = (
-      <>
-        {place === 'end' ? words : picture}
-        {place === 'end' ? picture : words}
-      </>
-    )
-    const buttons = (actions || side) && (
-      // A low screen keeps them on one line, scrolled sideways; an open panel under one of them (a song count's details) shows whole.
-      <div className={beside ? 'ms-auto flex flex-wrap items-center justify-end gap-3' : 'no-scrollbar flex flex-wrap items-center gap-3 px-6 py-5 phone:gap-1.5 phone:px-4 phone:py-3 short:flex-nowrap short:overflow-x-auto short:py-2 short:*:shrink-0 short:has-aria-expanded:overflow-visible'}>
-        {actions}
-        {/* A narrow pane wraps it under the actions. */}
-        {side && <div className="ms-auto flex min-w-0 flex-wrap items-center gap-2 phone:gap-1 short:flex-nowrap short:*:shrink-0">{side}</div>}
-      </div>
-    )
     return (
-      // The page's px-6 / pt-5 undone (main pane's edges); a page that scrolls around it gives it the same room.
-      <div className="-mx-6 -mt-5 flex shrink-0 flex-col phone:-mx-4 phone:-mt-3">
-        {/* `backdrop`: drawn behind the header at its own size (a playlist's wall of covers); the text goes white over it. */}
-        <header data-page-header="art" onContextMenu={onContextMenu} style={backdrop ? undefined : tint} className={`relative flex min-w-0 gap-7 px-6 py-5 transition-colors duration-500 phone:flex-col phone:items-stretch phone:gap-3 phone:px-4 phone:pt-4 phone:pb-4 short:py-3 ${place === 'top' ? 'flex-col items-start' : 'items-end'} ${wraps ? 'flex-wrap' : ''} ${backdrop ? 'isolate overflow-hidden bg-bg text-white [&_.kicker]:text-white/85! [&_.text-ink-2]:text-white/90!' : 'bg-bg'}`}>
+      // The page's px-6 / pt-5 undone (main pane's edges); a page that scrolls around it gives it the same room. Over the
+      // list (z-10): what opens from the band covers it.
+      <div className="@container/band relative z-10 -mx-6 -mt-5 mb-3 shrink-0 phone:-mx-4 phone:-mt-3">
+        <header data-page-header="art" onContextMenu={onContextMenu} style={tint} className={`relative grid px-6 py-5 transition-colors duration-500 phone:px-4 phone:py-4 short:py-3 ${tint ? 'bg-bg' : 'bg-panel'} ${BAND_AREAS[place].under} ${beside ? BAND_AREAS[place].beside : ''}`}>
           {backdrop && (
-            <div aria-hidden className="absolute inset-0 -z-10">
+            <div aria-hidden className="absolute inset-0 overflow-hidden">
               {backdrop}
             </div>
           )}
-          {/* Together while they have 640 px or the whole line: the buttons wrap first. */}
-          {wraps ? <div className="flex min-w-0 flex-1 basis-160 items-end gap-7">{artAndWords}</div> : artAndWords}
-          {beside && buttons}
+          {/* A low screen (a phone on its side) leaves the art out: the songs come first. */}
+          {place !== 'none' && (
+            <div data-header-art="" className={`relative flex self-end justify-self-start [grid-area:art] phone:self-start [@media(max-height:480px)]:hidden ${ART_GAP[place]}`}>
+              {art(bandArtSize({ phone, low }, choice?.artSize))}
+            </div>
+          )}
+          <div className={`relative flex min-w-0 flex-col gap-1.5 [grid-area:words] phone:justify-center ${beside ? '@5xl/band:self-end' : ''}`}>
+            {kickerLine}
+            <FitTitle level="h1" title={title} floor={18} room={roomNow} className="text-[3.5rem] leading-[1.07] font-black tracking-[-0.015em] phone:text-[1.625rem] low:text-[2.5rem] short:text-[1.75rem]">
+              {onRename ? <EditableTitle key={title} name={title} onRename={onRename} /> : title}
+            </FitTitle>
+            {subLine}
+          </div>
+          {(actions || side) && (
+            <div className={`relative mt-3 flex min-w-0 flex-wrap items-center gap-1 [grid-area:tools] phone:gap-0 ${beside ? '@5xl/band:ms-6 @5xl/band:mt-0 @5xl/band:self-end' : ''}`}>
+              {/* One size for the icons, whoever draws the button. */}
+              <div className="flex min-w-0 flex-wrap items-center gap-1 phone:gap-0 [&>button:first-child]:me-2 [&>button[aria-label]>svg]:size-5.5">{actions}</div>
+              {side && <div className="ms-auto flex shrink-0 items-center gap-1">{side}</div>}
+            </div>
+          )}
         </header>
-        {!beside && buttons}
       </div>
     )
   }
@@ -76,7 +90,7 @@ export function PageHeader({ kicker, title, sub, notice, actions, side, art, tin
     <header data-page-header="plain" onContextMenu={onContextMenu} className={`flex shrink-0 gap-x-6 gap-y-3 pt-1 pb-4 phone:pb-3 ${choice?.actions === 'below' ? 'flex-col items-start' : 'flex-wrap items-end justify-between'}`}>
       <div className="flex min-w-0 flex-col gap-1">
         {kickerLine}
-        {/* A page without a band (Songs, Albums, Stats…): 40 px, lighter than a band's Display L; the list starts higher. */}
+        {/* A page without a band (Albums, Stats…): 40 px, lighter than a band's Display L; the list starts higher. */}
         <h1 className="truncate pb-1 text-[2.5rem] leading-[1.1] font-black tracking-[-0.015em] phone:line-clamp-2 phone:text-[1.75rem] phone:whitespace-normal">{title}</h1>
         {subLine}
       </div>
