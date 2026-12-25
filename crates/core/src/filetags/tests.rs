@@ -424,6 +424,21 @@ fn a_damaged_ogg_page_stays_known_as_damaged() {
     assert_eq!(pages(&new).last().unwrap()[22..26], last[22..26]);
 }
 
+/// The reader takes any file it doesn't know for an MP3 as soon as two bytes in it look like one.
+#[test]
+fn a_file_that_is_no_mp3_or_has_two_tags_gets_no_tag_put_first() {
+    let unknown = [&b"OggS\0\x02\0\0\0\0\0\0\0\0\x4d\0\0\0\0\0\0\0\0\0\0\0\x01\x33\x7fFLAC"[..], &[0; 46], &mp3(4, OLD)[id3_tag(4, OLD, 200).len()..]].concat();
+    let folder = tempfile::tempdir().unwrap();
+    let path = written(folder.path(), "flac inside.ogg", &unknown);
+    assert!(write_tags(&path, &TagEdit { title: Some("New".into()), ..Default::default() }).is_err());
+    assert_same("flac inside.ogg", &path, &unknown);
+
+    let two = [id3_tag(4, OLD, 0), mp3(4, OLD)].concat();
+    let path = written(folder.path(), "two.mp3", &two);
+    assert!(write_tags(&path, &TagEdit { genre: Some("Jazz".into()), ..Default::default() }).is_err());
+    assert_same("two.mp3", &path, &two);
+}
+
 /// Boxes in boxes without end would fill the stack; zeros in the middle of a list would hide the places after them.
 #[test]
 fn an_m4a_whose_boxes_lie_does_not_bring_the_app_down() {

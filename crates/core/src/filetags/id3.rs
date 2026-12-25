@@ -4,7 +4,7 @@ use super::{Changes, Cover, DAMAGED, Field, Splice, TAG_MAX, numbered, read_at, 
 use crate::chapters::{id3_text, syncsafe};
 use anyhow::{Result, bail, ensure};
 use std::borrow::Cow;
-use std::io::{Read, Seek};
+use std::io::{Read, Seek, SeekFrom};
 
 const HEAD: usize = 10;
 /// A v2.4 frame's own flags: what its body went through.
@@ -35,7 +35,18 @@ pub(super) fn plan<R: Read + Seek>(file: &mut R, size: u64, changes: &Changes, h
     let old = opening_tag(file, size)?;
     ensure!(old.is_some() || !has_tag, DAMAGED);
     let old = old.unwrap_or_default();
+    ensure!(!holds_other_tags(file, old.len() as u64)?, DAMAGED);
     Ok(vec![Splice { at: 0, length: old.len() as u64, bytes: edited(&old, changes, true)? }])
+}
+
+/// Whether what follows the tag is another format's file (the reader takes any file it doesn't know for an MP3 as soon as
+/// two of its bytes look like one, and a tag put first would break it) or a second ID3 tag, read over the first.
+fn holds_other_tags<R: Read + Seek>(file: &mut R, at: u64) -> Result<bool> {
+    const OPENINGS: [&[u8]; 10] = [b"ID3", b"OggS", b"RIFF", b"RF64", b"fLaC", b"FORM", b"wvpk", b"MAC ", b"\x1a\x45\xdf\xa3", b"\x30\x26\xb2\x75"];
+    let mut opening = Vec::new();
+    file.seek(SeekFrom::Start(at))?;
+    file.by_ref().take(8).read_to_end(&mut opening)?;
+    Ok(OPENINGS.iter().any(|known| opening.starts_with(known)) || opening.get(4..8) == Some(b"ftyp"))
 }
 
 /// The ID3v2 tag at the start of a file, footer included.
@@ -47,13 +58,15 @@ pub(super) fn opening_tag<R: Read + Seek>(file: &mut R, size: u64) -> Result<Opt
     if !head.starts_with(b"ID3") {
         return Ok(None);
     }
-    Ok(Some(read_at(file, 0, whole_length(&head) as u64)?))
+    Ok(Some(read_at(file, 0, whole_length(&head)? as u64)?))
 }
 
 /// What a tag's header says it takes, itself and its footer included.
-fn whole_length(head: &[u8]) -> usize {
+fn whole_length(head: &[u8]) -> Result<usize> {
+    // Some programs wrote a plain number there: the tag would end too early.
+    ensure!(head[6..10].iter().all(|b| b & 0x80 == 0), DAMAGED);
     let footer = if head[3] == 4 && head[5] & 0x10 != 0 { HEAD } else { 0 };
-    HEAD + syncsafe(&head[6..10]) + footer
+    Ok(HEAD + syncsafe(&head[6..10]) + footer)
 }
 
 /// The length of the tag that opens `bytes` (0: no bytes at all).
@@ -62,7 +75,7 @@ pub(super) fn length(bytes: &[u8]) -> Result<usize> {
         return Ok(0);
     }
     ensure!(bytes.len() >= HEAD && bytes.starts_with(b"ID3"), DAMAGED);
-    let length = whole_length(bytes);
+    let length = whole_length(bytes)?;
     ensure!(length <= bytes.len(), DAMAGED);
     Ok(length)
 }
