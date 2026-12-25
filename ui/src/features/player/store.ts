@@ -693,6 +693,17 @@ function moveOn(hold: boolean) {
   const next = nextUp(p, false)
   if (next !== null) void p.playAt(next, undefined, { hold })
 }
+
+/** The song is over: the queue goes on. Paused by hand as it ended (the pause fades, or is on its way to YouTube): the next one waits. */
+function songEnded() {
+  const p = usePlayer.getState()
+  // A room, or Stop after this song: `step` starts nothing.
+  if (!paused() || held || stopAtEnd) return p.step(1, true)
+  // The pause called off what was on its way.
+  if (lookingUp === seq || asking === seq) return
+  const next = nextUp(p)
+  if (next !== null) void p.playAt(next, undefined, { auto: true, hold: true })
+}
 // Length of the playing video, ms (0 = not known yet). YouTube sends it once, as the video loads: kept for the song.
 let videoMs = 0
 let stuckTimer: ReturnType<typeof setTimeout> | undefined
@@ -1501,7 +1512,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (u.state === 0 && overId !== get().playId) {
       overId = get().playId
       endListen(true)
-      get().step(1, true)
+      songEnded()
     }
   },
 
@@ -1526,7 +1537,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
         serverDownAt = 0
         return set({ playing: false })
       }
-      return get().step(1, true)
+      return songEnded()
     }
     const { list, index, now } = get()
     // Gapless run moved on: follow it in the queue.
@@ -1687,7 +1698,7 @@ function songOver() {
   if (p.playId === overId) return
   overId = p.playId
   endListen(true)
-  p.step(1, true)
+  songEnded()
   // Nothing started (queue done, sleep timer, an update installing): the silence doesn't play on to end again.
   if (usePlayer.getState().playId === overId) {
     if (p.now?.via === 'youtube') yt('pauseVideo')
@@ -1804,7 +1815,7 @@ usePlayer.subscribe((s, prev) => {
   const known = { ...t, durationMs: s.durationMs }
   if (!passOver(known, s.skipLong)) return
   usePlayer.setState({ list: s.list.map((x, j) => (j === s.index ? known : x)) })
-  s.step(1, true)
+  songEnded()
 })
 
 /** Where the YouTube iframe should sit. Null = mini player. Moving the iframe in DOM would reload it. */

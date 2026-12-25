@@ -187,3 +187,45 @@ describe('while a pause fades out', () => {
     expect(asked()).toEqual(['pauseVideo'])
   })
 })
+
+describe('a song that ends as it is paused', () => {
+  it('a video: the next one waits', () => {
+    playing()
+    player().toggle()
+    says({ state: 0 })
+    expect(player()).toMatchObject({ playing: false, hold: true, now: { youtubeId: 'video2' } })
+  })
+
+  it('a file, while the pause fades: the next song waits', async () => {
+    usePlayer.setState({ fade: { ...NO_FADE, pause: 500 } })
+    player().playTracks([file(1), song(2)], 0)
+    await wait()
+    engineSays()
+    player().toggle()
+    Object.assign(engine, { path: null, paused: true })
+    engineSays(true)
+    await wait(1_000)
+    expect(player()).toMatchObject({ playing: false, hold: true, now: { youtubeId: 'video2' } })
+  })
+
+  it('the last of the queue, or one played over again (Repeat one)', () => {
+    playing(song(1))
+    player().toggle()
+    says({ state: 0 })
+    expect(player()).toMatchObject({ playing: false, now: { youtubeId: 'video1' } })
+    playing()
+    usePlayer.setState({ repeat: 'one' })
+    player().toggle()
+    says({ state: 0 })
+    expect(player()).toMatchObject({ playing: false, hold: true, now: { youtubeId: 'video1' } })
+  })
+
+  it('a song too long, known as such once paused: the next one waits', () => {
+    usePlayer.setState({ skipLong: 10 })
+    playing(song(1), song(2), song(3))
+    says({ state: 0 })
+    player().toggle()
+    says({ state: 3, time: 0, duration: 3_600 })
+    expect(player()).toMatchObject({ playing: false, now: { youtubeId: 'video3' } })
+  })
+})
