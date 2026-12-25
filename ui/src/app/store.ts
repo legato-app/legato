@@ -3,7 +3,7 @@ import { api, type LibraryPlaylist, type LibraryTrack, type ListRef, type Playli
 import type { Filter, GroupSize, GroupSort, PlayStats, Sort } from '../features/library/filter'
 import { explain } from '../shared/errors'
 import { starsText } from '../shared/format'
-import { addsSong, linkKind } from '../features/welcome/firstRun'
+import { addsSong, isListLink, linkKind } from '../features/welcome/firstRun'
 import { waitFailed } from '../shared/loadTimes'
 import { tr, trn } from '../shared/i18n/i18n'
 import { noteList } from '../features/home/recentLists'
@@ -11,7 +11,7 @@ import { advance, BEAT, leftUnsearched, newRun, notRead, summary, type ImportKin
 import { patchLibrary } from './libraryPatch'
 import { followMergedSongs } from '../features/player/mergedSongs'
 import type { RecapSpan } from '../features/stats/recap'
-import { pushView, withoutSearch } from './navHistory'
+import { pushView, withoutLastSearch } from './navHistory'
 import { rememberScroll, restoreScroll } from './scrollMemory'
 import { fold, oneLiked, ownLiked, shownIds, youtubeLiked, type Lists } from '../features/library/likedMusic'
 
@@ -99,6 +99,12 @@ function roomFor(toasts: Toast[]): Toast[] {
 /** How the import of a pasted link ended: `lost`, it brought nothing (failed, no song found), why is said already. */
 export type LinkEnd = 'came' | 'lost' | 'canceled'
 
+/** What a list's link was pasted over: the last search that was none, and whether a Search page was opened for the link (`page`). */
+interface UnderLink {
+  search: State['search']
+  page: boolean
+}
+
 interface State {
   view: View
   /** Back / forward stacks for title bar arrows. */
@@ -123,7 +129,8 @@ interface State {
    *  song the Music Detector named, shown above the results. */
   /** `pick`: a song not found whose version the user picks among the results (Songs not found › Find this song). */
   /** `into`: the playlist the search bar was scoped to when asked (a song's link pasted there goes into it too). */
-  search: { q: string; n: number; found?: Track; pick?: VersionPick; into?: number } | null
+  /** `under`: only for a list's link, whose page goes away once the list is in. */
+  search: { q: string; n: number; found?: Track; pick?: VersionPick; into?: number; under?: UnderLink } | null
   searchFor: (q: string, found?: Track, pick?: VersionPick, into?: number) => void
   /** Bumped by "Identify a song" (mic menu): the Music Detector on the Add music page starts listening. */
   identify: number
@@ -257,11 +264,11 @@ export const useStore = create<State>((set, get) => {
   function showImported(id: number, said: string, waited: boolean, link?: string) {
     const open = () => openPlaylist(id)
     const { search } = get()
-    if (waited) open()
-    // The Search page of a link that came holds nothing any more: Back skips it, and opened again it is a new search.
-    if (search?.q.trim() === link && get().view.name !== 'search') {
-      set({ search: null, back: withoutSearch(get().back, get().view), fwd: get().fwd.filter((page) => page.name !== 'search') })
-    }
+    // The link's own Search page holds nothing any more: the user who came back to it goes on to the list, and Back finds
+    // the search the link was pasted over, never an empty page.
+    const under = search?.q.trim() === link ? search?.under : undefined
+    if (waited || (under && get().view.name === 'search')) open()
+    if (under) set({ search: under.search, ...(under.page && withoutLastSearch(get().back, get().view, get().fwd)) })
     get().notify(said, waited ? {} : { action: { label: tr('Open'), run: open } })
   }
 
@@ -381,9 +388,11 @@ export const useStore = create<State>((set, get) => {
     setQuery: (query) => set({ query }),
     setScoped: (scoped) => set({ scoped }),
     searchFor: (q, found, pick, asked) => {
-      const { view, scoped } = get()
+      const { view, scoped, search } = get()
       const into = asked ?? (scoped && view.name === 'playlist' ? view.id : undefined)
-      set({ search: { q, n: ++searches, found, pick, into }, query: q })
+      const onPage = view.name === 'search'
+      const under = isListLink(q) ? { search: search?.under ? search.under.search : search, page: onPage ? !!search?.under?.page : true } : undefined
+      set({ search: { q, n: ++searches, found, pick, into, under }, query: q })
       if (get().view.name !== 'search') get().go({ name: 'search' })
     },
     identifySong: () => {

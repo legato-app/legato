@@ -113,6 +113,20 @@ describe('Back to the Search page', () => {
     expect(useStore.getState().search).toMatchObject({ into: 3 })
   })
 
+  it('has the results of the search under a link when it comes back, and asks nothing', async () => {
+    const search = vi.spyOn(api, 'searchCatalogs').mockResolvedValue(answer('night'))
+    searchFor('night')
+    showPage()
+    await settle()
+    const typed = useStore.getState().search
+    importSpotify.mockImplementationOnce(async () => (useStore.setState({ search: typed }), 'came'))
+    searchAgain(SPOTIFY_LIST)
+    await settle()
+    showPage()
+    expect(search).toHaveBeenCalledTimes(1)
+    expect(useSearchPage.getState()).toMatchObject({ results: { q: 'night' }, adding: undefined })
+  })
+
   it('tells a canceled import from a link that brought nothing', async () => {
     importLink.mockResolvedValueOnce('canceled').mockResolvedValueOnce('lost')
     const DEEZER = 'https://www.deezer.com/playlist/1234567'

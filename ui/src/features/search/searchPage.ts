@@ -189,7 +189,11 @@ async function bring(link: string, job: Promise<LinkEnd>) {
   show({ adding: link })
   const end = await job
   if (end !== 'came') waitFailed('link')
-  if (page().answered === request) show({ adding: undefined, failed: end === 'came' ? undefined : link, canceled: end === 'canceled' })
+  if (page().answered !== request) return
+  show({ adding: undefined, failed: end === 'came' ? undefined : link, canceled: end === 'canceled' })
+  // The search the link was pasted over is back (store's showImported), its results still here: answered already.
+  const { search } = useStore.getState()
+  if (search && search.n !== request && !search.found && [page().results?.q, page().added?.q].includes(search.q)) show({ answered: search.n })
 }
 
 async function addSong(link: string, into?: number): Promise<LinkEnd> {
