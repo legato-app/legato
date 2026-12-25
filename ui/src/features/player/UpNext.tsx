@@ -31,9 +31,10 @@ const HEAD = 36
 /** Panels beside Now Playing's cover: a see-through card. */
 export const CARD = 'rounded-2xl border border-line-soft bg-[color-mix(in_srgb,var(--panel)_55%,transparent)] p-3'
 
-/** In Now Playing, the room goes to the songs in a low window: the count steps aside, then Variety (also in Settings). */
-const LOW = 'sm:[@media(height<=700px)]:hidden'
-const VERY_LOW = 'sm:[@media(height<=560px)]:hidden'
+/** In Now Playing on the PC, the songs keep the room of a low panel (a low window, a big text, a long title): the count
+ *  steps aside, then Variety (also in Settings). */
+const LOW = 'sm:[@container_panel_(height<19rem)]:hidden'
+const VERY_LOW = 'sm:[@container_panel_(height<11rem)]:hidden'
 
 /** Rows of the queue panel: library queue in play order, or dropped files (current + engine queue). */
 function useRows(): QueueRow[] {
@@ -188,7 +189,7 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
           </div>
         </div>
       )}
-      <ol ref={scroller} data-list data-drop={queue ? 'queue' : undefined} className={`scroll-quiet relative -mx-1 min-h-0 flex-1 overflow-y-auto ${bare ? '[mask-image:linear-gradient(to_bottom,transparent,#000_1rem,#000_calc(100%-2.5rem),transparent)] sm:[@media(height<=560px)]:[mask-image:none]' : ''}`}>
+      <ol ref={scroller} data-list data-drop={queue ? 'queue' : undefined} className={`scroll-quiet relative -mx-1 min-h-0 flex-1 overflow-y-auto ${bare ? '[mask-image:linear-gradient(to_bottom,transparent,#000_1rem,#000_calc(100%-2.5rem),transparent)] sm:[@container_panel_(height<11rem)]:[mask-image:none]' : ''}`}>
         <div style={{ height: v.getTotalSize() }} className="relative">
           {v.getVirtualItems().map((item) => {
             const it = items[item.index]

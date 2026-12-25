@@ -463,7 +463,7 @@ export function NowPlaying() {
         <div className="mt-3 grid min-h-28 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]">
           <PanelTabs active={panel} />
           {panel ? (
-            <div role="tabpanel" aria-label={tr(PANELS[partOf(panel)].label)} className={`slide-in col-start-1 flex min-h-0 flex-col ${panel === 'editor' ? 'row-start-2 pt-3' : '-mx-1 row-span-2 row-start-1'}`}>
+            <div role="tabpanel" aria-label={tr(PANELS[partOf(panel)].label)} className={`slide-in col-start-1 flex min-h-0 flex-col ${panel === 'editor' ? 'row-start-2 pt-3' : '-mx-1 row-span-2 row-start-1'}`} style={{ container: 'panel / size' }}>
               {openPanel}
             </div>
           ) : (
