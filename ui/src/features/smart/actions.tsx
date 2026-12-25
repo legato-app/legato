@@ -8,7 +8,7 @@ import { type MenuEntry } from '../../shared/ui/ContextMenu'
 import { type SmartList } from '../../shared/theme/theme'
 import { notifyError } from '../../app/notifyError'
 
-// Smart list actions, apart from the page: the sidebar needs them at launch, the page loads on its first visit.
+// Smart list actions, apart from the page: the sidebar asks for them alone.
 export function useSmartList(id: string) {
   return useSettings((s) => s.settings.smartLists.find((l) => l.id === id))
 }

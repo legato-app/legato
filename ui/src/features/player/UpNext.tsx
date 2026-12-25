@@ -1,4 +1,4 @@
-import { ClipboardText, DotsSixVertical, DotsThreeVertical, FloppyDisk, MinusCircle, X } from '@phosphor-icons/react'
+import { DotsSixVertical, DotsThreeVertical, X } from '@phosphor-icons/react'
 import { CaretRight } from '../../shared/ui/directional'
 import { PlayingMark } from './PlayingMark'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -8,22 +8,21 @@ import { useStore } from '../../app/store'
 import { trackArt } from '../../shared/art'
 import { formatDuration, formatCount } from '../../shared/format'
 import { Button } from '../../shared/ui/Button'
-import { onMenu, openMenu, type MenuEntry } from '../../shared/ui/ContextMenu'
+import { onMenu, openMenu } from '../../shared/ui/ContextMenu'
 import { RoundButton, Segmented } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
 import { dragSource, useDrag, useDropTarget } from '../../shared/ui/drag'
-import { shaped, trackMenu } from '../menusLater'
+import { trackMenu } from '../menusLater'
 import { stopAutoDj, useDjWhy, whyText } from './autoDj'
 import { pickWhyText } from './pickWhy'
 import { usePickWhy } from './pickWhyStore'
 import { fileFormat } from './PlayerBar'
-import { queueItems, queueRows, repeatsAhead, type QueueRow } from './queue'
-import { canPlay, fileTitle, isRemote, useNowTrack, usePlayer } from './store'
-import { tr, trn, dateLocale } from '../../shared/i18n/i18n'
-import { api } from '../../shared/api'
-import { askText } from '../../shared/ui/Ask'
-import { notifyError } from '../../app/notifyError'
-import { copyText } from '../../app/copyText'
+import { queueItems, queueRows, type QueueRow } from './queue'
+import { canPlay, fileTitle, useNowTrack, usePlayer } from './store'
+import { tr } from '../../shared/i18n/i18n'
+
+/** Right-click on the panel (not on a row): the whole queue. Loaded on the first one. */
+const queueMenu = (onHide: () => void) => import('./queueMenu').then((m) => m.queueMenu(onHide))
 
 const ROW = 60
 /** Block headers: Now playing, Next added by you, Then from … */
@@ -48,45 +47,6 @@ function useRows(): QueueRow[] {
     if (trackId !== undefined) return queueRows(order, index, (i) => !!list[i] && canPlay(list[i]))
     return [...(path ? [path] : []), ...upcoming].map((p, k) => ({ key: p, i: -1, played: false, current: k === 0 && !!path, path: p }))
   }, [trackId, list, order, index, upcoming, path])
-}
-
-/** The whole queue in play order as a new playlist (recommendations join the library on the way). */
-async function saveQueue() {
-  const { list, order } = usePlayer.getState()
-  const { refreshChanged, notify, go } = useStore.getState()
-  const name = await askText({ title: tr('Save the queue as a playlist'), ok: tr('Save'), value: tr('Queue of {date}', { date: new Date().toLocaleDateString(dateLocale()) }) })
-  if (!name) return
-  try {
-    const ids: number[] = []
-    for (const i of order) {
-      const t = list[i]
-      if (t) ids.push(isRemote(t) ? await api.addTrack(t) : t.id)
-    }
-    const id = await api.editPlaylist({ type: 'create', name })
-    if (id === null) return
-    await api.editPlaylist({ type: 'add', id, trackIds: ids })
-    await refreshChanged()
-    notify(tr('Saved as the playlist “{name}”', { name }), { action: { label: tr('Open'), run: () => go({ name: 'playlist', id }) } })
-  } catch (e) {
-    notifyError(e)
-  }
-}
-
-/** Right-click on the panel (not on a row): the whole queue. */
-function queueMenu(onHide: () => void): Promise<MenuEntry[]> {
-  const { list, order, index, shuffle, toggleShuffle, clearNext, dequeue } = usePlayer.getState()
-  const queue = order.length > 0
-  const ahead = repeatsAhead(order, index, (i) => list[i]?.id)
-  const songs = order.flatMap((i) => list[i] ?? [])
-  return shaped('queue', [
-    queue && { id: 'saveQueue', label: tr('Save the queue as a playlist'), icon: <FloppyDisk size={16} />, onSelect: () => void saveQueue() },
-    queue && { id: 'shuffle', label: tr('Shuffle'), checked: shuffle, onSelect: toggleShuffle },
-    ahead.length > 0 && { id: 'removeRepeats', label: trn(ahead.length, 'Remove {n} repeat', 'Remove {n} repeats'), icon: <MinusCircle size={16} />, onSelect: () => dequeue(ahead) },
-    queue && order.indexOf(index) < order.length - 1 && { id: 'clearNext', label: tr('Clear what’s next'), icon: <X size={16} />, onSelect: clearNext },
-    songs.length > 1 && { id: 'copyList', label: tr('Copy song list'), icon: <ClipboardText size={16} />, onSelect: () => void copyText(songs.map((t) => `${t.artist} – ${t.title}`).join('\n'), trn(songs.length, '{n} song copied', '{n} songs copied')) },
-    '-',
-    { id: 'hideUpNext', label: tr('Hide up next'), icon: <CaretRight size={16} />, onSelect: onHide },
-  ])
 }
 
 /**
@@ -147,10 +107,7 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
             const { order, moveTo, enqueueAt } = usePlayer.getState()
             const at = slot === null || slot >= rows.length ? order.length : order.indexOf(rows[slot].i)
             if (d.kind === 'queue') moveTo(d.i, at)
-            else if (d.kind === 'tracks') {
-              const byId = new Map(useStore.getState().tracks.map((t) => [t.id, t]))
-              enqueueAt(d.ids.flatMap((id) => byId.get(id) ?? []), at)
-            }
+            else if (d.kind === 'tracks') enqueueAt(d.songs, at)
           },
         }
       : null,

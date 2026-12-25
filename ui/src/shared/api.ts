@@ -2,7 +2,151 @@ import { Channel, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { withLocalNetwork } from './localNetwork'
 import type { Box } from './artbox'
-import type { ProfilesView, PlexPin, PlexServer, ServerExposure, ServerKind, ServerStatus, ServerSync, AddReport, AlbumInfo, ArtistPath, Bookmark, CastDevice, CastStatus, SongEnds, Chapter, DeviceOffer, DeviceOfferEvent, DesktopSupport, FileOffer, FileTransfer, DevicesStatus, CacheStats, Contact, CountedFolder, DetectInput, DetectLayers, Detection, Direction, DiscordCard, Dropped, Edit, EditDraft, Effects, ExportReport, FileList, FileTags, FindReport, Heard, ImportDoubt, JumpPlaylist, LastfmStatus, LibraryChanges, LibraryData, LibraryHealth, LibraryPlaylist, LibraryTrack, ListImport, LinkImport, Listen, ListenbrainzStatus, ListRef, LiveReport, LiveSettings, LyricHit, Lyrics, LyricsAsk, LyricsChoice, MediaNow, Merged, Mix, NearbyState, Lmix, ArtistLink, Bio, SongCredit, NewRelease, OfflineEstimate, OfflineStatus, OutputDevices, Pickup, PodcastFeed, RadioStation, Play, PlayerCommand, PlayerLevels, PlayerStatus, PlaylistEdit, PluginCall, PluginInfo, PluginInspect, Pref, PushFailed, RemoteLink, RemoteSong, RoomEvent, RoomFind, RoomHeard, RoomNow, RoomReaction, RoomSong, RoomStatus, Scrobble, SearchResults, ShareCode, SharePreview, SharedSong, ShieldStatus, ShortcutEntry, SongRelease, SongTags, Source, SourceStatus, SpotifyExport, SpotifyImport, SpotifyLibraryImport, SpotifyList, SpotifyPick, SpotifyProgress, SponsorSegment, Storage, SyncProbe, SyncReport, SyncStatus, SystemAccent, TagsSaved, Taken, ThemeCodeReview, TasteSignal, Track, UpdateStatus, WatchCmd, WatchRect, WatchReport, YtmAccount, YtmAccounts, YtmArtist, YtmHome } from './generated'
+import type {
+  AddReport,
+  AlbumInfo,
+  ArtistLink,
+  ArtistPath,
+  Bio,
+  Bookmark,
+  CacheStats,
+  CastDevice,
+  CastStatus,
+  Chapter,
+  Contact,
+  CountedFolder,
+  DesktopSupport,
+  DetectInput,
+  Detection,
+  DetectLayers,
+  DeviceOffer,
+  DeviceOfferEvent,
+  DevicesStatus,
+  Direction,
+  DiscordCard,
+  Dropped,
+  Edit,
+  EditDraft,
+  Effects,
+  ExportReport,
+  FileList,
+  FileOffer,
+  FileTags,
+  FileTransfer,
+  FindReport,
+  Heard,
+  ImportDoubt,
+  JumpPlaylist,
+  LastfmStatus,
+  LibraryChanges,
+  LibraryData,
+  LibraryHealth,
+  LibraryPlaylist,
+  LibraryTrack,
+  LinkImport,
+  Listen,
+  ListenbrainzStatus,
+  ListImport,
+  ListRef,
+  LiveReport,
+  LiveSettings,
+  Lmix,
+  LyricHit,
+  Lyrics,
+  LyricsAsk,
+  LyricsChoice,
+  MediaNow,
+  Merged,
+  Mix,
+  NearbyState,
+  NewRelease,
+  OfflineEstimate,
+  OfflineStatus,
+  OutputDevices,
+  Pickup,
+  Play,
+  PlayerCommand,
+  PlayerLevels,
+  PlayerStatus,
+  PlaylistEdit,
+  PlexPin,
+  PlexServer,
+  PluginCall,
+  PluginInfo,
+  PluginInspect,
+  PodcastFeed,
+  Pref,
+  ProfilesView,
+  PushFailed,
+  RadioStation,
+  RemoteLink,
+  RemoteSong,
+  RoomEvent,
+  RoomFind,
+  RoomHeard,
+  RoomNow,
+  RoomReaction,
+  RoomSong,
+  RoomStatus,
+  Scrobble,
+  SearchResults,
+  ServerExposure,
+  ServerKind,
+  ServerStatus,
+  ServerSync,
+  ShareCode,
+  SharedSong,
+  SharePreview,
+  Shelf,
+  ShieldStatus,
+  ShortcutEntry,
+  SongCredit,
+  SongEnds,
+  SongRelease,
+  SongTags,
+  Source,
+  SourceStatus,
+  SponsorSegment,
+  SpotifyExport,
+  SpotifyImport,
+  SpotifyLibraryImport,
+  SpotifyList,
+  SpotifyPick,
+  SpotifyProgress,
+  Storage,
+  SyncProbe,
+  SyncReport,
+  SyncStatus,
+  SystemAccent,
+  TagsSaved,
+  Taken,
+  TasteSignal,
+  ThemeCodeReview,
+  Track,
+  UpdateStatus,
+  WatchCmd,
+  WatchRect,
+  WatchReport,
+  YtmAccount,
+  YtmAccounts,
+  YtmArtist,
+  YtmArtistLink,
+  YtmCharts,
+  YtmCreated,
+  YtmExplore,
+  YtmHistoryDay,
+  YtmHome,
+  YtmLibraryPage,
+  YtmLibraryPart,
+  YtmListPage,
+  YtmMoodGroup,
+  YtmMore,
+  YtmMorePage,
+  YtmPlaylistChange,
+  YtmPlaylistDetails,
+  YtmSearch,
+  YtmSearchScope,
+} from './generated'
 
 // Every type the commands and events carry is a Rust type: `pnpm types` (ts-rs) writes it into ./generated, never by hand.
 // Re-exported here, so features import them from the api.
@@ -16,10 +160,10 @@ export const playlistKey = (p: Pick<LibraryPlaylist, 'id' | 'source' | 'sourceId
 
 export const accountKey = (a: YtmAccount) => (a.pageId ? `${a.authuser}:${a.pageId}` : String(a.authuser))
 
-/** Typed wrappers over Tauri commands (src-tauri/src/lib.rs). Rejections = error string. */
 /** This page's id for the visualizer stream (api.vizPage). */
 const vizPageId = Math.random().toString(36).slice(2) + Date.now().toString(36)
 
+/** Typed wrappers over Tauri commands (src-tauri/src/lib.rs). Rejections = error string. */
 export const api = {
   sourcesStatus: async () =>
     Object.fromEntries(await invoke<[Service, SourceStatus][]>('sources_status')) as Record<Service, SourceStatus>,
@@ -58,7 +202,35 @@ export const api = {
   /** Null = no artist of that name on YouTube Music. Works signed out. */
   ytmArtist: (name: string, titles?: string[], video?: string) => invoke<YtmArtist | null>('ytm_artist', { name, titles, video }),
   ytmChannel: (id: string) => invoke<YtmArtist | null>('ytm_channel', { id }),
-  /** Year and every song of an album from the Apple catalog, with which ones you have. Null = not in the store. */
+  /** An album's or a playlist's page (never a radio's). Works signed out. */
+  ytmPage: (list: ListRef) => invoke<YtmListPage>('ytm_page', { list }),
+  /** Into the account's library, or out of it; `saveId`, `account`: the page's. */
+  ytmSave: (list: ListRef, saveId: string, account: string, on: boolean) => invoke<void>('ytm_save', { list, saveId, account, on }),
+  /** YouTube Music's search over every kind; `next`: the last page's token, for one kind only. Works signed out. */
+  ytmSearch: (query: string, scope: YtmSearchScope, next: string | null = null) => invoke<YtmSearch>('ytm_search', { query, scope, next }),
+  ytmExplore: () => invoke<YtmExplore>('ytm_explore'),
+  ytmMoods: () => invoke<YtmMoodGroup[]>('ytm_moods'),
+  /** `country`: two capital letters, "ZZ" = the whole world. */
+  ytmCharts: (country: string) => invoke<YtmCharts>('ytm_charts', { country }),
+  /** The page behind a shelf's "Show all" or a mood; `next`: the last page's token. */
+  ytmMore: (more: YtmMore, next: string | null = null) => invoke<YtmMorePage>('ytm_more', { more, next }),
+  /** What the account saved, read live; `next`: the last page's token. Signed in only. */
+  ytmLibrary: (part: YtmLibraryPart, next: string | null = null) => invoke<YtmLibraryPage>('ytm_library', { part, next }),
+  /** The account's own listening history. Signed in only. */
+  ytmHistory: () => invoke<YtmHistoryDay[]>('ytm_history'),
+  ytmFollow: (channel: string, on: boolean) => invoke<void>('ytm_follow', { channel, on }),
+  /** Every artist the account follows. Signed in only. */
+  ytmFollowed: () => invoke<YtmArtistLink[]>('ytm_followed'),
+  /** A song's Related tab, by its YouTube id; empty when it has none. Works signed out. */
+  ytmRelated: (video: string) => invoke<Shelf[]>('ytm_related', { video }),
+  /** An imported YouTube playlist's details on the account; `id`: its row here. */
+  ytmPlaylistDetails: (id: number) => invoke<YtmPlaylistDetails>('ytm_playlist_details', { id }),
+  /** Only what `change` holds. */
+  ytmPlaylistSave: (id: number, change: YtmPlaylistChange) => invoke<void>('ytm_playlist_save', { id, change }),
+  /** A private playlist on the account, and its row here. */
+  ytmPlaylistCreate: (name: string, trackIds: number[]) => invoke<YtmCreated>('ytm_playlist_create', { name, trackIds }),
+  /** The first sign-in's import, told on onSpotifyImport. */
+  ytmImport: () => invoke<SpotifyLibraryImport>('ytm_import'),
   tempoScan: (limit: number) => invoke<number>('tempo_scan', { limit }),
   discordLoginStatus: () => invoke<DiscordCard | null>('discord_login_status'),
   discordLoginConnect: () => invoke<DiscordCard>('discord_login_connect'),
@@ -96,6 +268,7 @@ export const api = {
   plexCancel: () => invoke<void>('plex_cancel'),
   /** The server picked: its best address, its token in the keychain. */
   plexPick: (id: string) => invoke<ServerStatus>('plex_pick', { id }),
+  /** Year and every song of an album from the Apple catalog, with which ones you have. Null = not in the store. */
   albumInfo: (artist: string, album: string, trackIds: number[], country: string) => invoke<AlbumInfo | null>('album_info', { artist, album, trackIds, country }),
   /** YouTube versions for tracks with no full source (1 search each, daily budget). */
   findVersions: (ids: number[]) => invoke<FindReport>('find_versions', { ids }),
@@ -107,10 +280,9 @@ export const api = {
   sharePlaylist: (id: number, password?: string) => invoke<ShareCode>('share_playlist', { id, password: password ?? null }),
   /** A one-song share for the share card: its link and the QR modules drawn in the card's corner. */
   songCode: (title: string, artist: string, youtube: string | null) => invoke<ShareCode>('song_code', { title, artist, youtube }),
-  /** Parses a link or QR text; counts tracks already in the library. */
   /** A shared code with one song, ready to play (nothing written to the library). */
   shareSong: (code: string, country: string, password?: string) => invoke<SharedSong>('share_song', { code, country, password: password ?? null }),
-  /** Null: a protected share, ask for its password (or ask again). */
+  /** Parses a link or QR text; counts tracks already in the library. Null: a protected share, ask for its password (or ask again). */
   sharePreview: (code: string, password?: string) => invoke<SharePreview | null>('share_preview', { code, password: password ?? null }),
   /** QR text from a PNG / JPEG file. */
   shareReadImage: (path: string) => invoke<string>('share_read_image', { path }),
@@ -122,9 +294,9 @@ export const api = {
   /** Finds the sender on the network; returns a share link for the import dialog. */
   nearbyReceive: (code: string) => withLocalNetwork(() => invoke<string>('nearby_receive', { code })),
   recordPlay: (play: Play) => invoke<void>('record_play', { play }),
-  /** Today's mixes, from local history and custom playlists. */
   /** A walk between two library artists through the ones you listen to together; null = no chain. */
   artistPath: (from: string, to: string) => invoke<ArtistPath | null>('artist_path', { from, to }),
+  /** Today's mixes, from local history and custom playlists. */
   mixes: () => invoke<Mix[]>('mixes', { utcOffset: -new Date().getTimezoneOffset() * 60 }),
   /** What the recommendation reads about every library song with a signal (decayed plays, last played, recent skips, liked, less, never); a song not listed has none. */
   tasteSignals: () => invoke<TasteSignal[]>('taste_signals', { utcOffset: -new Date().getTimezoneOffset() * 60 }),
@@ -134,14 +306,12 @@ export const api = {
   setRating: (trackId: number, stars: number) => invoke<void>('set_rating', { trackId, stars }),
   /** The user's word: music (true), not music (false), null = the app's guess again. */
   setMusic: (trackIds: number[], music: boolean | null) => invoke<void>('set_music', { trackIds, music }),
-  /** "Not explicit" on songs a source marked explicit (true), or back (false). */
   /** "Never in mixes" on a song a mix discovered (not in the library): remembered by title and artist; `block` false undoes it. */
   blockFind: (title: string, artist: string, block = true) => invoke<void>('block_find', { title, artist, block }),
+  /** "Not explicit" on songs a source marked explicit (true), or back (false). */
   setExplicit: (trackIds: number[], ok: boolean) => invoke<void>('set_explicit', { trackIds, ok }),
-  /** Edit song info: a local file's tags rewritten (tags.rs). coverPath = new front cover; removeCover = none. */
   /** Edit song info: local songs' tags rewritten in their files (one or several, in this order), only what's given. */
   editTags: (trackIds: number[], tags: SongTags) => invoke<TagsSaved>('edit_tags', { trackIds, tags }),
-  /** Each local song's tags, for Edit song info to start from. */
   /** A book's chapters (an m4b of the library); empty for any other song. */
   trackChapters: (trackId: number) => invoke<Chapter[]>('track_chapters', { trackId }),
   translateLyrics: (lines: string[], to: string) => invoke<string[]>('translate_lyrics', { lines, to }),
@@ -155,6 +325,7 @@ export const api = {
   youtubeChapters: (videoId: string) => invoke<Chapter[]>('youtube_chapters', { videoId }),
   /** Songs by artists close to the three you play most, from Last.fm (your own key; once a day); not in the library, no ids. */
   lastfmDiscoveries: () => invoke<Track[]>('lastfm_discoveries'),
+  /** Each local song's tags, for Edit song info to start from. */
   readTags: (trackIds: number[]) => invoke<FileTags[]>('read_tags', { trackIds }),
   /** Edit song info › Look up on MusicBrainz: the releases a song is on (one request; its title and artist sent). */
   songReleases: (title: string, artist: string, album: string, durationMs: number | null) => invoke<SongRelease[]>('song_releases', { title, artist, album, durationMs }),
@@ -168,7 +339,6 @@ export const api = {
   ytmSignOut: () => invoke<void>('ytm_sign_out'),
   /** Public Spotify playlist / album link → imported playlist (no account); tracks get their YouTube version. */
   importSpotifyLink: (url: string) => invoke<SpotifyImport>('import_spotify_link', { url }),
-  /** Deezer or Apple Music playlist / album link → a playlist of yours (no account); songs found on YouTube. */
   /** Settings › General › Library backup: the whole library in one file (sign-ins stay out). */
   libraryBackup: (path: string) => invoke<void>('library_backup', { path }),
   /** A backup replaces the library, then the app restarts on it (no answer on success). */
@@ -185,6 +355,7 @@ export const api = {
   addDropped: (paths: string[]) => invoke<Dropped>('add_dropped', { paths }),
   /** A dropped or pasted Discord link: Rust checks and fetches it, keeps the file and says which kind (null: no Discord link in the text). */
   discordTake: (text: string) => invoke<Taken | null>('discord_take', { text }),
+  /** Deezer or Apple Music playlist / album link, or a YouTube playlist's → a playlist of yours (no account); songs found on YouTube. */
   importLink: (url: string) => invoke<LinkImport>('import_link', { url }),
   /** Ends a running importLink ("canceled", nothing made). */
   importLinkStop: () => invoke<void>('import_link_stop'),
@@ -216,11 +387,11 @@ export const api = {
   /** Opens Exportify's page; its file comes back on onSpotifyExport. */
   spotifyExportOpen: () => invoke<void>('spotify_export_open'),
   spotifyExportClose: () => invoke<void>('spotify_export_close'),
-  /** Imports the ticked lists of that file. Ended by importLinkStop ("canceled", lists saved so far stay). */
-  /** Exportify's file or Spotify's own data export, picked by the user: its lists, held for spotifyExportImport. */
   /** Spotify track links pasted (its app copies a list's songs so): each named from its embed page, then the import screen. */
   importSpotifyTracks: (name: string, text: string) => invoke<SpotifyLibraryImport>('import_spotify_tracks', { name, text }),
+  /** Exportify's file or Spotify's own data export, picked by the user: its lists, held for spotifyExportImport. */
   spotifyExportFile: (path: string) => invoke<SpotifyList[]>('spotify_export_file', { path }),
+  /** Imports the ticked lists of that file. Ended by importLinkStop ("canceled", lists saved so far stay). */
   spotifyExportImport: (picks: SpotifyPick[]) => invoke<SpotifyLibraryImport>('spotify_export_import', { picks }),
   /** An iTunes / MusicBee library file (iTunes Music Library.xml): its playlists, to tick. */
   libraryFileLists: (path: string) => invoke<FileList[]>('library_file_lists', { path }),
@@ -274,12 +445,12 @@ export const api = {
   setJumpList: (shuffle: string, recent: string, playlists: JumpPlaylist[]) => invoke<void>('set_jump_list', { shuffle, recent, playlists }),
   player: (cmd: PlayerCommand) => invoke<void>('player', { cmd }),
   playerStatus: () => invoke<PlayerStatus>('player_status'),
-  /** Live processing of local files (crates/dsp): applies from the next block, nothing restarts. */
   sponsorSegments: (video: string) => invoke<SponsorSegment[]>('sponsor_segments', { video }),
   /** Local files about to play: their silences (`silence`) and levelling gains (`level`) go to the engine. */
   localPrepare: (paths: string[], silence: boolean, level: boolean) => invoke<void>('local_prepare', { paths, silence, level }),
   /** A local file's shape for the seek bar (0 to 255 along the song), measured once and kept; null when unreadable. */
   localWaveform: (path: string) => invoke<number[] | null>('local_waveform', { path }),
+  /** Live processing of local files (crates/dsp): applies from the next block, nothing restarts. */
   playerLive: (settings: LiveSettings) => invoke<void>('player_live', { settings }),
   /** Live Editor: a song's saved edits (key from effects.ts songKey), or the presets (null). */
   edits: (song: string | null) => invoke<Edit[]>('edits', { song }),
@@ -543,17 +714,17 @@ export const api = {
   newReleases: () => invoke<NewRelease[]>('new_releases'),
   /** An artist's links on MusicBrainz (its homepage, Wikipedia, Bandcamp…): two requests, when asked. */
   artistLinks: (name: string) => invoke<ArtistLink[]>('artist_links', { name }),
-  /** The opening paragraph of a Wikipedia article (an artist's, from their links), when asked. */
   /** Who wrote, produced and played on a song, from MusicBrainz: two requests, when asked. */
   songCredits: (title: string, artist: string, durationMs: number | null) => invoke<SongCredit[]>('song_credits', { title, artist, durationMs }),
+  /** The opening paragraph of a Wikipedia article (an artist's, from their links), when asked. */
   artistBio: (page: string) => invoke<Bio>('artist_bio', { page }),
-  /** Internet radio (radio.rs): the directory's stations by name, the ones kept, keeping or letting one go. */
   /** A remix file (`.lmix`): read and checked by Rust, or written where the user chose. */
   lmixRead: (path: string) => invoke<Lmix>('lmix_read', { path }),
   lmixWrite: (path: string, mix: Lmix) => invoke<void>('lmix_write', { path, mix }),
   /** A remix as a `legato://remix/…` link, and back (checked like a file). */
   lmixLink: (mix: Lmix) => invoke<string>('lmix_link', { mix }),
   lmixFromLink: (link: string) => invoke<Lmix>('lmix_from_link', { link }),
+  /** Internet radio (radio.rs): the directory's stations by name, the ones kept, keeping or letting one go. */
   radioSearch: (query: string) => invoke<RadioStation[]>('radio_search', { query }),
   /** Stations to start with: the most listened of a country (two letters) and of up to two genres. */
   radioSuggest: (country: string | null, tags: string[]) => invoke<RadioStation[]>('radio_suggest', { country, tags }),

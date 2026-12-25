@@ -7,7 +7,7 @@ import { onScreen } from '../../shared/screen'
 import { loadSong, useEditor } from '../editor/editor'
 import { warnIfSyncBlocked } from './networkBlocked'
 import { unreadableText } from './merged'
-import { startPickup } from './pickup'
+import { startPickup } from './startPickup'
 
 /**
  * Sync Mode in the interface (mounted once): another PC's changes reload what they touched. OneDrive on this PC and

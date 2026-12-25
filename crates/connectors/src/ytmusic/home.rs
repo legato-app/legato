@@ -20,6 +20,51 @@ const MORE_PAGES: usize = 2;
 pub struct Shelf {
     pub title: String,
     pub items: Vec<HomeItem>,
+    /// Its whole page ("More", "Show all"), when YouTube Music links one.
+    pub more: Option<More>,
+}
+
+/// A page of YouTube Music's own, from a link on another of its pages: a shelf's "More", a mood, the new releases.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename = "YtmMore")]
+pub struct More {
+    pub id: String,
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub params: Option<String>,
+}
+
+impl More {
+    /// Ids and params only as YouTube's own pages give them: they go into a `browse` request.
+    pub fn valid(&self) -> bool {
+        let page = self.id.strip_prefix("FEmusic_").is_some_and(|name| !name.is_empty() && name.len() <= 80 && name.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'));
+        let list = ["UC", "MPAD", "VL"].iter().any(|kind| self.id.starts_with(kind)) && valid_id(&self.id);
+        (page || list) && self.params.as_deref().is_none_or(valid_mood)
+    }
+
+    pub fn key(&self) -> String {
+        format!("{}/{}", self.id, self.params.as_deref().unwrap_or(""))
+    }
+}
+
+/// A continuation token from YouTube's own pages, bounded: it goes into a request.
+pub fn valid_token(token: &str) -> bool {
+    !token.is_empty() && token.len() <= 8192 && token.bytes().all(|b| b.is_ascii_alphanumeric() || b"_%=-".contains(&b))
+}
+
+/// An id from YouTube's own pages (a video, a list, a page): letters, digits, - and _.
+pub fn valid_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 80 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// An artist's name and, when YouTube Music links it, their channel (`UC…`).
+#[derive(Debug, Clone, PartialEq, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename = "YtmArtistLink")]
+pub struct ArtistLink {
+    pub name: String,
+    pub channel: Option<String>,
 }
 
 /// Home page: its shelves, and the mood chips above them (Relax, Energize, Focus…) that filter it.
@@ -56,22 +101,34 @@ pub struct HomeItem {
     pub track: Option<Track>,
     /// Playlist, album or radio: its songs come from `YouTubeMusic::list_tracks`.
     pub list: Option<ListRef>,
+    /// Artist: their channel (`UC…`), `track` and `list` both None.
+    pub channel: Option<String>,
+    /// The artists its line links (an album's, a song's); empty when it links none.
+    pub by: Vec<ArtistLink>,
 }
 
 /// An artist's page: top songs (every song behind `all_songs`, a playlist), then its shelves (albums, singles, videos,
-/// playlists it's featured on, its own playlists).
-#[derive(Debug, Clone, PartialEq, Serialize, ts_rs::TS)]
+/// playlists it's featured on, its own playlists), the artists its fans like apart.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename = "YtmArtist")]
 pub struct Artist {
     pub name: String,
+    /// The page's own id (`UC…`): opens it again with no search by name.
+    pub channel: Option<String>,
+    /// What `YouTubeMusic::follow` takes, from the page's own button: it may not be the page's id. None: nothing to follow.
+    pub follow_id: Option<String>,
+    /// How many follow them, as YouTube Music writes it ("5.2M").
+    pub subscribers: Option<String>,
     pub art: Option<String>,
     pub songs: Vec<Track>,
     pub all_songs: Option<ListRef>,
     pub shelves: Vec<Shelf>,
     /// The page's "About" text, as YouTube Music shows it (often Wikipedia's, its credit line kept at the end).
     pub about: Option<String>,
-    /// The channels (`UC…`) of the artists the page's "Fans might also like" carousel lists (YouTube Music says they go with
+    /// The artists of the page's "Fans might also like" carousel, each with its `channel`.
+    pub fans: Vec<HomeItem>,
+    /// The channels (`UC…`) of `fans` (YouTube Music says they go with
     /// this one), 6 at most: their pages are asked by id, never searched by name. None when the page has no such carousel
     /// or its cards carry no artist channel (it fails empty).
     pub related: Vec<String>,
@@ -90,10 +147,9 @@ pub enum ListRef {
 impl ListRef {
     /// Ids only from YouTube's own pages: letters, digits, - and _.
     pub fn valid(&self) -> bool {
-        let ok = |s: &str| !s.is_empty() && s.len() <= 80 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
         match self {
-            ListRef::Browse { id } => ok(id) && (id.starts_with("VL") || id.starts_with("MPRE")),
-            ListRef::Radio { video_id, playlist_id } => ok(playlist_id) && video_id.as_deref().is_none_or(ok),
+            ListRef::Browse { id } => valid_id(id) && (id.starts_with("VL") || id.starts_with("MPRE")),
+            ListRef::Radio { video_id, playlist_id } => valid_id(playlist_id) && video_id.as_deref().is_none_or(valid_id),
         }
     }
 
@@ -107,14 +163,25 @@ impl ListRef {
 
 const LABELS: [&str; 11] = ["Song", "Video", "Single", "Album", "EP", "Playlist", "Episode", " • ", " & ", ", ", " and "];
 
+/// The artists a subtitle or byline links, with their channels.
+pub(super) fn artist_links(line: Option<&Value>) -> Vec<ArtistLink> {
+    let runs = line.and_then(|line| line.get("runs")?.as_array()).into_iter().flatten();
+    runs.filter(|run| matches!(page_type(run), "MUSIC_PAGE_TYPE_ARTIST" | "MUSIC_PAGE_TYPE_USER_CHANNEL"))
+        .filter_map(|run| {
+            let channel = run.pointer("/navigationEndpoint/browseEndpoint/browseId").and_then(Value::as_str).filter(|id| valid_channel(id)).map(String::from);
+            Some(ArtistLink { name: run.get("text")?.as_str()?.into(), channel })
+        })
+        .collect()
+}
+
 /// Artist in a subtitle or byline ("Song • Artist • Album", "Artist • 2M views"): linked artists, else the first plain
 /// run that isn't a label, a count, a length or a bare number (an album's year).
-fn artist_of(runs: Option<&Value>) -> String {
-    let runs: Vec<&Value> = runs.and_then(|s| s.get("runs")?.as_array()).map(|r| r.iter().collect()).unwrap_or_default();
+pub(super) fn artist_of(line: Option<&Value>) -> String {
+    let runs: Vec<&Value> = line.and_then(|s| s.get("runs")?.as_array()).map(|r| r.iter().collect()).unwrap_or_default();
     note_artists(runs.iter().copied());
-    let linked: Vec<&str> = runs.iter().filter(|r| matches!(page_type(r), "MUSIC_PAGE_TYPE_ARTIST" | "MUSIC_PAGE_TYPE_USER_CHANNEL")).filter_map(|r| r.get("text")?.as_str()).collect();
+    let linked = artist_links(line);
     if !linked.is_empty() {
-        return linked.join(", ");
+        return linked.into_iter().map(|artist| artist.name).collect::<Vec<_>>().join(", ");
     }
     runs.iter().filter_map(|r| r.get("text")?.as_str()).find(|t| !LABELS.contains(t) && !is_count(t) && parse_duration(t).is_none() && t.parse::<u32>().is_err()).unwrap_or("").to_string()
 }
@@ -123,47 +190,72 @@ fn album_of(runs: Option<&Value>) -> Option<String> {
     runs?.get("runs")?.as_array()?.iter().find(|r| page_type(r) == "MUSIC_PAGE_TYPE_ALBUM").and_then(|r| r.get("text")?.as_str().map(String::from))
 }
 
-fn last_thumb(v: Option<&Value>) -> Option<String> {
+pub(super) fn last_thumb(v: Option<&Value>) -> Option<String> {
     all(v?, "thumbnails").into_iter().filter_map(Value::as_array).flatten().last().and_then(|t| t.get("url")?.as_str()).map(big_thumb)
 }
 
-/// Card in a shelf: song or video to play, playlist / album / radio to open. Artists: nothing to play, skipped.
-fn card(item: &Value) -> Option<HomeItem> {
-    let title = item.get("title").and_then(text)?;
-    let subtitle = item.get("subtitle").and_then(text).unwrap_or_default();
-    let art = last_thumb(item.get("thumbnailRenderer"));
-    let nav = item.get("navigationEndpoint")?;
+/// `item` with what the page `id` is: an artist, an album or a playlist. None: a page the app can't show.
+fn opening(item: HomeItem, id: &str) -> Option<HomeItem> {
+    if valid_channel(id) {
+        return (!item.title.trim().is_empty()).then(|| HomeItem { channel: Some(id.into()), ..item });
+    }
+    let list = ListRef::Browse { id: id.into() };
+    list.valid().then_some(HomeItem { list: Some(list), ..item })
+}
+
+/// Card in a shelf or a grid: song or video to play, playlist / album / radio to open, artist to go to.
+fn card(card: &Value) -> Option<HomeItem> {
+    let line = card.get("subtitle");
+    let item = HomeItem { title: card.get("title").and_then(text)?, subtitle: line.and_then(text).unwrap_or_default(), art: last_thumb(card.get("thumbnailRenderer")), track: None, list: None, channel: None, by: artist_links(line) };
+    let nav = card.get("navigationEndpoint")?;
     if let Some(w) = nav.get("watchEndpoint") {
         let video = w.get("videoId").and_then(Value::as_str).map(String::from);
         if let Some(pl) = w.get("playlistId").and_then(Value::as_str).filter(|p| p.starts_with("RD")) {
-            return Some(HomeItem { title, subtitle, art, track: None, list: Some(ListRef::Radio { video_id: video, playlist_id: pl.into() }) });
+            return Some(HomeItem { list: Some(ListRef::Radio { video_id: video, playlist_id: pl.into() }), ..item });
         }
-        let artist = artist_of(item.get("subtitle"));
-        let track = Track { title: title.clone(), artist, album: album_of(item.get("subtitle")), duration_ms: None, isrc: None, ids: BTreeMap::from([(Source::Youtube, video?)]), art: art.clone(), musicness: None, explicit: explicit_badge(item) };
-        return Some(HomeItem { title, subtitle, art, track: Some(track), list: None });
+        let track = Track { title: item.title.clone(), artist: artist_of(line), album: album_of(line), duration_ms: None, isrc: None, ids: BTreeMap::from([(Source::Youtube, video?)]), art: item.art.clone(), musicness: None, explicit: explicit_badge(card) };
+        return Some(HomeItem { track: Some(track), ..item });
     }
     if let Some(pl) = nav.pointer("/watchPlaylistEndpoint/playlistId").and_then(Value::as_str) {
-        return Some(HomeItem { title, subtitle, art, track: None, list: Some(ListRef::Radio { video_id: None, playlist_id: pl.into() }) });
+        return Some(HomeItem { list: Some(ListRef::Radio { video_id: None, playlist_id: pl.into() }), ..item });
     }
-    let id = nav.pointer("/browseEndpoint/browseId")?.as_str()?;
-    (id.starts_with("VL") || id.starts_with("MPRE")).then(|| HomeItem { title, subtitle, art, track: None, list: Some(ListRef::Browse { id: id.into() }) })
+    opening(item, nav.pointer("/browseEndpoint/browseId")?.as_str()?)
 }
 
-/// Row in a shelf (Quick picks): a song.
-fn row_card(row: &Value) -> Option<HomeItem> {
+/// Row in a shelf or a list (Quick picks, a chart, a search): a song, or the artist, album or playlist it opens.
+pub(super) fn row_card(row: &Value) -> Option<HomeItem> {
+    let column = |at: usize| row.get("flexColumns")?.get(at)?.pointer("/musicResponsiveListItemFlexColumnRenderer/text");
+    let line = column(1);
+    if let Some(id) = row.pointer("/navigationEndpoint/browseEndpoint/browseId").and_then(Value::as_str) {
+        let item = HomeItem { title: column(0).and_then(text)?, subtitle: line.and_then(text).unwrap_or_default(), art: last_thumb(row.get("thumbnail")), track: None, list: None, channel: None, by: artist_links(line) };
+        return opening(item, id);
+    }
     let t = row_track(row)?;
-    Some(HomeItem { title: t.title.clone(), subtitle: t.artist.clone(), art: t.art.clone(), track: Some(t), list: None })
+    Some(HomeItem { title: t.title.clone(), subtitle: t.artist.clone(), art: t.art.clone(), track: Some(t), list: None, channel: None, by: artist_links(line) })
 }
 
-fn shelves(v: &Value) -> Vec<Shelf> {
+/// The cards and rows of a shelf, a grid or a list, in its order; what the app can't play or open is left out.
+pub(super) fn items(contents: &Value) -> Vec<HomeItem> {
+    contents.as_array().into_iter().flatten().filter_map(|c| c.get("musicTwoRowItemRenderer").and_then(card).or_else(|| c.get("musicResponsiveListItemRenderer").and_then(row_card))).collect()
+}
+
+pub(super) fn shelves(v: &Value) -> Vec<Shelf> {
     all(v, "musicCarouselShelfRenderer")
         .into_iter()
         .filter_map(|s| {
-            let title = s.pointer("/header/musicCarouselShelfBasicHeaderRenderer/title").and_then(text)?;
-            let items: Vec<HomeItem> = s.get("contents")?.as_array()?.iter().filter_map(|c| c.get("musicTwoRowItemRenderer").and_then(card).or_else(|| c.get("musicResponsiveListItemRenderer").and_then(row_card))).collect();
-            (!items.is_empty()).then_some(Shelf { title, items })
+            let header = s.pointer("/header/musicCarouselShelfBasicHeaderRenderer")?;
+            let title = header.get("title").and_then(text)?;
+            let items = items(s.get("contents")?);
+            (!items.is_empty()).then(|| Shelf { title, items, more: more_link(header) })
         })
         .collect()
+}
+
+/// A shelf's "More" link: its button's, else its title's.
+fn more_link(header: &Value) -> Option<More> {
+    let link = header.pointer("/moreContentButton/buttonRenderer/navigationEndpoint/browseEndpoint").or_else(|| header.pointer("/title/runs/0/navigationEndpoint/browseEndpoint"))?;
+    let more = More { id: link.get("browseId")?.as_str()?.into(), params: link.get("params").and_then(Value::as_str).map(String::from) };
+    more.valid().then_some(more)
 }
 
 /// Chips that reload the home with a filter.
@@ -180,13 +272,13 @@ fn moods(v: &Value) -> Vec<Mood> {
 }
 
 /// Next page of shelves: the section list's own continuation (not a shelf's).
-fn more(v: &Value) -> Option<String> {
+pub(super) fn more(v: &Value) -> Option<String> {
     let list = all(v, "sectionListRenderer").into_iter().chain(all(v, "sectionListContinuation")).next()?;
     all(list.get("continuations")?, "continuation").into_iter().find_map(|c| c.as_str().map(String::from))
 }
 
 /// Songs of a radio's queue panel.
-fn panel_tracks(v: &Value) -> Vec<Track> {
+pub(super) fn panel_tracks(v: &Value) -> Vec<Track> {
     let mut seen = HashSet::new();
     all(v, "playlistPanelVideoRenderer")
         .into_iter()
@@ -202,7 +294,7 @@ fn panel_tracks(v: &Value) -> Vec<Track> {
 }
 
 /// Album page: rows carry neither artist nor cover, the header does.
-fn album_tracks(page: &Value) -> Vec<Track> {
+pub(super) fn album_tracks(page: &Value) -> Vec<Track> {
     let header = all(page, "musicResponsiveHeaderRenderer").into_iter().chain(all(page, "musicDetailHeaderRenderer")).next();
     let album = header.and_then(|h| h.get("title")).and_then(text);
     let artist = header.map(|h| artist_of(h.get("straplineTextOne").or_else(|| h.get("subtitle")))).unwrap_or_default();
@@ -248,10 +340,11 @@ fn same_song(a: &str, b: &str) -> bool {
     !a.is_empty() && !b.is_empty() && (a == b || (a.len().min(b.len()) >= 6 && (a.starts_with(b) || b.starts_with(a))))
 }
 
-/// Is this page really the artist of the song(s) `titles`? Its top songs or a card of its shelves must be one of them.
+/// Is this page really the artist of the song(s) `titles`? Its top songs or a card of its shelves must be one of them
+/// (another artist's card names no song).
 pub(crate) fn confirms(page: &Artist, titles: &[String]) -> bool {
     let mine: Vec<String> = titles.iter().map(|t| loose(t)).collect();
-    let shown = page.songs.iter().map(|t| loose(&t.title)).chain(page.shelves.iter().flat_map(|s| s.items.iter().map(|i| loose(&i.title))));
+    let shown = page.songs.iter().map(|t| loose(&t.title)).chain(page.shelves.iter().flat_map(|s| s.items.iter().filter(|i| i.channel.is_none()).map(|i| loose(&i.title))));
     shown.into_iter().any(|s| mine.iter().any(|m| same_song(&s, m)))
 }
 
@@ -277,23 +370,13 @@ fn artist_page(page: &Value) -> Option<Artist> {
         .and_then(Value::as_str)
         .map(|id| ListRef::Browse { id: id.into() })
         .filter(ListRef::valid);
-    Some(Artist { name, art: last_thumb(header.get("thumbnail")), songs, all_songs, shelves: shelves(page), about: about(page, header), related: related(page) })
-}
-
-/// "Fans might also like": the artist cards' channels (`UC…`, a named card's), at most `RELATED`.
-fn related(page: &Value) -> Vec<String> {
-    all(page, "musicCarouselShelfRenderer")
-        .into_iter()
-        .filter(|s| s.pointer("/header/musicCarouselShelfBasicHeaderRenderer/title").and_then(text).is_some_and(|t| t.eq_ignore_ascii_case("Fans might also like")))
-        .flat_map(|s| s.get("contents").and_then(Value::as_array).into_iter().flatten())
-        .filter_map(|c| {
-            let card = c.get("musicTwoRowItemRenderer")?;
-            let id = card.pointer("/navigationEndpoint/browseEndpoint/browseId")?.as_str()?;
-            let named = card.get("title").and_then(text).is_some_and(|n| !n.trim().is_empty());
-            (named && valid_channel(id)).then(|| id.to_string())
-        })
-        .take(RELATED)
-        .collect()
+    let (liked, shelves): (Vec<_>, Vec<_>) = shelves(page).into_iter().partition(|shelf| shelf.title.eq_ignore_ascii_case("Fans might also like"));
+    let fans: Vec<HomeItem> = liked.into_iter().flat_map(|shelf| shelf.items).filter(|item| item.channel.is_some()).collect();
+    let related = fans.iter().filter_map(|fan| fan.channel.clone()).take(RELATED).collect();
+    let button = all(header, "subscribeButtonRenderer").into_iter().next();
+    let follow_id = button.and_then(|b| b.get("channelId")?.as_str()).filter(|id| valid_channel(id)).map(String::from);
+    let subscribers = button.and_then(|b| b.get("subscriberCountText")).and_then(text).and_then(|said| said.split_whitespace().next().filter(|count| count.starts_with(|c: char| c.is_ascii_digit())).map(String::from));
+    Some(Artist { name, channel: None, follow_id, subscribers, art: last_thumb(header.get("thumbnail")), songs, all_songs, shelves, about: about(page, header), fans, related })
 }
 
 const RELATED: usize = 6;
@@ -354,6 +437,7 @@ impl YouTubeMusic {
         let found = self.call("search", json!({ "query": name, "params": ARTISTS })).await?;
         for id in artist_ids(&found, name, CANDIDATES) {
             let Some(page) = artist_page(&self.call("browse", json!({ "browseId": id })).await?) else { continue };
+            let page = Artist { channel: Some(id), ..page };
             if let Some(ok) = pick_verified(vec![page], titles) {
                 return Ok(Some(ok));
             }
@@ -367,7 +451,7 @@ impl YouTubeMusic {
         if !valid_channel(id) {
             return Ok(None);
         }
-        Ok(channel_page(&self.call("browse", json!({ "browseId": id })).await?))
+        Ok(channel_page(&self.call("browse", json!({ "browseId": id })).await?).map(|page| Artist { channel: Some(id.into()), ..page }))
     }
 
     /// The channel of the artist `name` from one of its songs: one `next` for that video, its byline read. None: the byline links no
@@ -447,8 +531,10 @@ impl YouTubeMusic {
 pub async fn quietly<T>(quiet: &std::sync::Mutex<Quiet>, ask: impl std::future::Future<Output = Result<T>>) -> Result<T> {
     anyhow::ensure!(quiet.lock().unwrap().may_ask(Instant::now()), "YouTube Music refused a moment ago: asked again in a few minutes");
     let r = ask.await;
+    // A request held back by a pause already running is no new refusal: it must not start this one over.
     if let Err(e) = &r
         && refused(&e.to_string())
+        && !e.to_string().contains("refused a moment ago")
     {
         quiet.lock().unwrap().refused(Instant::now());
     }
@@ -494,13 +580,61 @@ mod tests {
         let s = shelves(&page);
         assert_eq!(s.iter().map(|x| x.title.as_str()).collect::<Vec<_>>(), ["Listen again", "Quick picks"]);
         let again = &s[0].items;
-        assert_eq!(again.len(), 3, "artist card skipped");
+        assert_eq!(again.len(), 4);
+        assert_eq!((again[2].title.as_str(), again[2].channel.as_deref(), &again[2].track, &again[2].list), ("Some Artist", Some("UC9"), &None, &None));
+        assert!(again.iter().filter(|i| i.channel.is_some()).count() == 1 && s.iter().all(|x| x.more.is_none()));
         let song = again[0].track.as_ref().unwrap();
         assert_eq!((song.artist.as_str(), song.ids[&Source::Youtube].as_str(), song.art.as_deref()), ("Daft Punk", "v1", Some("https://lh3.googleusercontent.com/a=w544-h544")));
         assert_eq!(again[1].list, Some(ListRef::Browse { id: "VLRDCLAK1".into() }));
-        assert_eq!(again[2].list, Some(ListRef::Radio { video_id: None, playlist_id: "RDTMAK1".into() }));
+        assert_eq!(again[3].list, Some(ListRef::Radio { video_id: None, playlist_id: "RDTMAK1".into() }));
         assert_eq!(s[1].items[0].track.as_ref().unwrap().artist, "The xx");
+        assert_eq!(again[0].by, [ArtistLink { name: "Daft Punk".into(), channel: Some("UC1".into()) }]);
+        assert!(again[1].by.is_empty());
         assert_eq!(more(&page).as_deref(), Some("NEXT"));
+    }
+
+    #[test]
+    fn a_row_opens_an_artist_an_album_or_a_playlist() {
+        let row = |title: &str, line: Vec<Value>, id: &str| {
+            let column = |runs: Value| json!({ "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": runs } } });
+            json!({ "musicResponsiveListItemRenderer": { "thumbnail": thumb("https://lh3.googleusercontent.com/r=w120-h120"), "navigationEndpoint": { "browseEndpoint": { "browseId": id } }, "flexColumns": [column(json!([{ "text": title }])), column(json!(line))] } })
+        };
+        let album = row("Night Tide", vec![run("Album", None), run(" • ", None), run("Glass Harbour", Some(("MUSIC_PAGE_TYPE_ARTIST", "UC1"))), run(" • ", None), run("2020", None)], "MPREb_1");
+        let found = items(&json!([album, row("Glass Harbour", vec![run("Artist", None)], "UC1"), row("Road trip", vec![run("Playlist", None)], "VLPL1"), row("A show", vec![], "MPSPPL1"), { "continuationItemRenderer": {} }, 4]));
+        assert_eq!(found.iter().map(|item| item.title.as_str()).collect::<Vec<_>>(), ["Night Tide", "Glass Harbour", "Road trip"], "a podcast can't be opened");
+        assert_eq!((found[0].subtitle.as_str(), &found[0].list, found[0].art.is_some()), ("Album • Glass Harbour • 2020", &Some(ListRef::Browse { id: "MPREb_1".into() }), true));
+        assert_eq!(found[0].by, [ArtistLink { name: "Glass Harbour".into(), channel: Some("UC1".into()) }]);
+        assert_eq!((found[1].channel.as_deref(), &found[1].list), (Some("UC1"), &None));
+        assert!(items(&json!({})).is_empty());
+    }
+
+    #[test]
+    fn reads_the_more_link_of_a_shelf() {
+        let link = |id: &str, params: Option<&str>| json!({ "browseEndpoint": { "browseId": id, "params": params } });
+        let shelf = |header: Value| {
+            let card = json!({ "musicTwoRowItemRenderer": { "title": { "runs": [{ "text": "An Album" }] }, "navigationEndpoint": link("MPREb_1", None) } });
+            shelves(&json!({ "musicCarouselShelfRenderer": { "header": { "musicCarouselShelfBasicHeaderRenderer": header }, "contents": [card] } })).remove(0).more
+        };
+        let title = |nav: Value| json!({ "runs": [{ "text": "Albums", "navigationEndpoint": nav }] });
+        let albums = More { id: "MPADUC1".into(), params: Some("ggMIegYIARoCAQI%3D".into()) };
+        assert_eq!(shelf(json!({ "title": title(link(&albums.id, albums.params.as_deref())) })), Some(albums));
+        let button = json!({ "buttonRenderer": { "navigationEndpoint": link("FEmusic_new_releases_albums", None) } });
+        assert_eq!(shelf(json!({ "title": title(link("UC1", None)), "moreContentButton": button })), Some(More { id: "FEmusic_new_releases_albums".into(), params: None }), "the button first");
+        assert_eq!(shelf(json!({ "title": title(link("SPunknown", None)) })), None, "a page the app can't show");
+        assert_eq!(shelf(json!({ "title": title(json!(3)), "moreContentButton": [] })), None);
+    }
+
+    #[test]
+    fn more_links_and_tokens_only_take_youtubes_own_shapes() {
+        let more = |id: &str, params: Option<&str>| More { id: id.into(), params: params.map(String::from) };
+        for good in [more("UC1", Some("a%3D")), more("MPADUC-_1", None), more("VLPL1", None), more("FEmusic_moods_and_genres_category", Some("gg-_Nx=="))] {
+            assert!(good.valid(), "{good:?}");
+        }
+        for bad in [more("", None), more("FEmusic_", None), more("FEmusic_X/../y", None), more("FEother", None), more("UC1/../x", None), more("MPREb_1", None), more("UC1", Some("")), more("UC1", Some("a b"))] {
+            assert!(!bad.valid(), "{bad:?}");
+        }
+        assert!(valid_token("4qmFsgKbAxIOUExh_-%3D%3D=") && valid_token(&"a".repeat(8192)));
+        assert!(!valid_token("") && !valid_token("a b") && !valid_token("a\"") && !valid_token(&"a".repeat(8193)));
     }
 
     #[test]
@@ -568,7 +702,9 @@ mod tests {
         assert_eq!(a.songs.len(), 1);
         assert_eq!((a.songs[0].artist.as_str(), a.songs[0].album.as_deref(), a.songs[0].duration_ms), ("Daft Punk, Julian Casablancas", Some("Random Access Memories"), None));
         assert_eq!(a.all_songs, Some(ListRef::Browse { id: "VLOLAK5uy_top".into() }));
-        assert_eq!(a.shelves.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(), ["Featured on"], "artists-only shelf dropped");
+        assert_eq!(a.shelves.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(), ["Featured on"], "the artists have their own place");
+        assert_eq!(a.fans.iter().map(|fan| (fan.title.as_str(), fan.channel.as_deref())).collect::<Vec<_>>(), [("Justice", Some("UC9"))]);
+        assert!(confirms(&a, &["This Is Daft Punk".into()]) && !confirms(&a, &["Justice".into()]), "an artist's card is no song of theirs");
         assert_eq!(a.about, None, "no About: none");
         assert_eq!(a.related, ["UC9"], "the artists carousel is kept as their channels: the exact page, no name search");
     }
@@ -586,6 +722,38 @@ mod tests {
         assert_eq!(related(page(vec![carousel("Fans might also like", mixed)])), ["UC3"]);
         let many: Vec<Value> = (0..10).map(|i| card(&format!("A{i}"), &format!("UC{i}"))).collect();
         assert_eq!(related(page(vec![carousel("Fans might also like", many)])).len(), RELATED);
+    }
+
+    #[test]
+    fn reads_the_fans_and_what_following_takes() {
+        let fan = json!({ "musicTwoRowItemRenderer": { "title": { "runs": [{ "text": "Tidewater" }] }, "subtitle": { "runs": [{ "text": "1.2M subscribers" }] }, "thumbnailRenderer": thumb("https://lh3.googleusercontent.com/f=w226-h226"), "navigationEndpoint": { "browseEndpoint": { "browseId": "UCtide" } } } });
+        let page = |button: Value| json!({
+            "header": { "musicImmersiveHeaderRenderer": { "title": { "runs": [{ "text": "Glass Harbour" }] }, "subscriptionButton": button } },
+            "contents": [{ "musicCarouselShelfRenderer": { "header": { "musicCarouselShelfBasicHeaderRenderer": { "title": { "runs": [{ "text": "Fans might also like" }] } } }, "contents": [fan] } }]
+        });
+        let button = |id: Value, count: Value| artist_page(&page(json!({ "subscribeButtonRenderer": { "channelId": id, "subscriberCountText": count } }))).unwrap();
+        let count = |said: &str| json!({ "runs": [{ "text": said }] });
+        let read = button(json!("UCuser"), count("5.2M"));
+        assert_eq!((read.follow_id.as_deref(), read.subscribers.as_deref()), (Some("UCuser"), Some("5.2M")));
+        assert_eq!((read.fans[0].title.as_str(), read.fans[0].channel.as_deref(), read.fans[0].art.is_some()), ("Tidewater", Some("UCtide"), true));
+        assert_eq!((read.shelves.len(), read.related), (0, vec!["UCtide".to_string()]));
+        assert_eq!(button(json!("UCuser"), count("5.2M subscribers")).subscribers.as_deref(), Some("5.2M"), "the number alone");
+        for odd in [button(json!("UC../x"), json!(3)), button(json!(null), count(" ")), button(json!(null), count("No subscribers")), artist_page(&page(json!([]))).unwrap()] {
+            assert_eq!((odd.follow_id, odd.subscribers), (None, None));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_page_says_the_channel_it_was_read_from() {
+        let mut s = mockito::Server::new_async().await;
+        let row = json!({ "musicResponsiveListItemRenderer": { "navigationEndpoint": { "browseEndpoint": { "browseId": "UCgh" } }, "flexColumns": [{ "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Glass Harbour" }] } } }] } });
+        let search = s.mock("POST", "/search").match_query(mockito::Matcher::Any).with_body(row.to_string()).expect(1).create_async().await;
+        let page = json!({ "header": { "musicImmersiveHeaderRenderer": { "title": { "runs": [{ "text": "Glass Harbour" }] } } } });
+        s.mock("POST", "/browse").match_query(mockito::Matcher::Any).match_body(mockito::Matcher::PartialJson(json!({ "browseId": "UCgh" }))).with_body(page.to_string()).create_async().await;
+        let yt = YouTubeMusic::anonymous_with_api(&s.url());
+        assert_eq!(yt.artist("Glass Harbour", &[]).await.unwrap().unwrap().channel.as_deref(), Some("UCgh"));
+        assert_eq!(yt.channel("UCgh").await.unwrap().unwrap().channel.as_deref(), Some("UCgh"));
+        search.assert_async().await;
     }
 
     fn byline(runs: Vec<Value>) -> Value {
@@ -696,6 +864,14 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_request_held_back_is_not_a_new_refusal() {
+        let quiet = std::sync::Mutex::new(Quiet::default());
+        let held = async { anyhow::bail!("YouTube Music browse → 429 Too Many Requests (refused a moment ago: not asked again yet)") };
+        assert!(quietly::<()>(&quiet, held).await.is_err());
+        assert_eq!(quietly(&quiet, async { Ok(1) }).await.unwrap(), 1, "still open");
+    }
+
+    #[tokio::test]
     async fn a_refused_artist_page_keeps_the_next_lookups_quiet() {
         let mut s = mockito::Server::new_async().await;
         let browse = s.mock("POST", "/browse").match_query(mockito::Matcher::Any).with_status(429).with_body("Sorry").expect(1).create_async().await;
@@ -762,7 +938,7 @@ mod tests {
 
     fn page(name: &str, songs: &[&str]) -> Artist {
         let t = |title: &str| Track { title: title.into(), artist: name.into(), album: None, duration_ms: None, isrc: None, ids: Default::default(), art: None, musicness: None, explicit: false };
-        Artist { name: name.into(), art: None, songs: songs.iter().map(|s| t(s)).collect(), all_songs: None, shelves: vec![], about: None, related: vec![] }
+        Artist { name: name.into(), songs: songs.iter().map(|s| t(s)).collect(), ..Default::default() }
     }
 
     #[test]

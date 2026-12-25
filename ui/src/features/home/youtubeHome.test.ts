@@ -3,7 +3,7 @@ import { api, type YtmHome } from '../../shared/api'
 import { youtubeHome } from './youtubeHome'
 
 const settle = () => new Promise((done) => setTimeout(done))
-const home = (title: string): YtmHome => ({ shelves: [{ title, items: [] }], moods: [] })
+const home = (title: string): YtmHome => ({ shelves: [{ title, items: [], more: null }], moods: [] })
 
 afterEach(() => vi.restoreAllMocks())
 

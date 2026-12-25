@@ -1,12 +1,7 @@
-import { Copy } from '@phosphor-icons/react'
-import { useMemo } from 'react'
 import { create } from 'zustand'
-import { CastDialog, CreditsDialog, DuplicatesDialog, EditInfo } from '../../app/pages'
+import { CastDialog, CreditsDialog, DuplicatesDialog, EditInfo, PlaylistDetailsDialog } from '../../app/pages'
 import { PageBoundary } from '../../app/PageBoundary'
-import { useStore } from '../../app/store'
 import type { LibraryTrack } from '../../shared/api'
-import { trn } from '../../shared/i18n/i18n'
-import { duplicateGroups } from './duplicates'
 
 // The duplicate finder and Edit song info seen from outside: what opens them, where App mounts them. The dialogs load
 // on first use.
@@ -34,18 +29,6 @@ export function DuplicatesHost() {
         <DuplicatesDialog scope={scope} onClose={() => useDupes.setState({ scope: null })} />
       </PageBoundary>
     )
-  )
-}
-
-/** Songs page button: shows only when the library has duplicates. */
-export function DuplicatesButton() {
-  const tracks = useStore((s) => s.tracks)
-  const count = useMemo(() => duplicateGroups(tracks).length, [tracks])
-  if (!count) return null
-  return (
-    <button type="button" onClick={() => findDuplicates()} className="flex h-8 items-center gap-1.5 rounded-full border border-line px-3 text-xs font-semibold text-ink-2 hover:bg-raised hover:text-ink">
-      <Copy size={14} /> {trn(count, '{n} duplicate', '{n} duplicates')}
-    </button>
   )
 }
 
@@ -78,6 +61,23 @@ export function EditInfoHost() {
     tracks && (
       <PageBoundary fallback={null}>
         <EditInfo tracks={tracks} onClose={() => useEditInfo.setState({ tracks: null })} />
+      </PageBoundary>
+    )
+  )
+}
+
+const usePlaylistDetails = create<{ id: number | null }>(() => ({ id: null }))
+
+/** Edit on YouTube Music…, on an imported YouTube playlist (`id`: its row here). */
+export const editPlaylistDetails = (id: number) => usePlaylistDetails.setState({ id })
+
+/** Mounted once in App. */
+export function PlaylistDetailsHost() {
+  const id = usePlaylistDetails((s) => s.id)
+  return (
+    id !== null && (
+      <PageBoundary fallback={null}>
+        <PlaylistDetailsDialog id={id} onClose={() => usePlaylistDetails.setState({ id: null })} />
       </PageBoundary>
     )
   )

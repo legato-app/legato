@@ -1,4 +1,5 @@
 import { api, type Play } from '../../shared/api'
+import { isObject, readStored, writeStored } from '../../shared/stored'
 import type { PlaySource } from './fromLabel'
 import { usePickWhy } from './pickWhyStore'
 import { sampling } from './sample'
@@ -39,6 +40,12 @@ export const onListenEnd = (f: Listener) => {
   return () => void listeners.delete(f)
 }
 
+const PLACES = 'legato.leftAt'
+const MAX_PLACES = 50
+export const placeKey = ({ trackId, startedAt }: Pick<Play, 'trackId' | 'startedAt'>) => `${trackId}:${startedAt}`
+/** Where the last unfinished plays stopped in their song (ms, by `placeKey`), this PC only: the time heard isn't it after a seek. */
+export const loadPlaces = () => readStored<Record<string, number>>(PLACES, {}, isObject)
+
 /** Told every verdict, a catalog song's too: for this session alone, nothing stored or sent (the queue's steering, store.ts). */
 const verdicts = new Set<(play: Play) => void>()
 export const onVerdict = (f: (play: Play) => void) => {
@@ -65,6 +72,7 @@ export function endListen(ended: boolean) {
   const durationMs = cur?.durationMs ?? null
   const remote = cur?.remote
   const quiz = cur?.quiz
+  const stoppedAt = cur?.lastMs ?? 0
   cur = null
   if (!play || quiz) return
   if (play.completed) session.last.set(play.trackId, 1)
@@ -83,8 +91,15 @@ export function endListen(ended: boolean) {
   }
   for (const f of verdicts) f(play)
   if (remote) return
+  if (!play.completed) writeStored(PLACES, Object.fromEntries([...Object.entries(loadPlaces()), [placeKey(play), Math.round(stoppedAt)]].slice(-MAX_PLACES)))
   api.recordPlay(play).catch(() => {})
   for (const f of listeners) f(play, durationMs)
+}
+
+/** Next on the last song: skipped early, it says "not this" at once. Its listen goes on: with nothing to follow, or paused meanwhile, that song plays again. */
+export function markSkip() {
+  const play = cur && !cur.quiz && toPlay(cur, false)
+  if (play && !play.completed && play.listenedMs < SKIP_MS) session.last.set(play.trackId, -1)
 }
 
 /** Ends the previous listen (not completed), starts one for `trackId` (none = dropped file, untracked; `remote`: a catalog song). */

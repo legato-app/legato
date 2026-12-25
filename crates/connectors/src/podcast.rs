@@ -154,7 +154,7 @@ fn client_for(url: &str) -> reqwest::Client {
             .build()
             .unwrap_or_default()
     });
-    if on_this_network(url) { crate::http() } else { PUBLIC.clone() }
+    if on_this_network(url) { crate::streams() } else { PUBLIC.clone() }
 }
 
 fn http_url(s: &str) -> Option<String> {

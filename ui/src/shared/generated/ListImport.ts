@@ -8,4 +8,8 @@ playlistId: number | null, name: string, songs: number, found: number,
 /**
  * The first songs not found ("Artist – Title"), to show.
  */
-missing: Array<string>, };
+missing: Array<string>, 
+/**
+ * Songs Google's refusal left unsearched: neither found nor missing.
+ */
+unsearched: number, };

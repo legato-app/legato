@@ -99,7 +99,7 @@ pub struct Input<'a> {
     pub now: i64,
     /// Local time minus UTC, seconds (time-of-day and weekday mixes).
     pub utc_offset: i64,
-    /// Changes daily: small variation in picks, same day = same mixes.
+    /// Changes daily (`local_day`): small variation in picks, same day = same mixes.
     pub seed: u64,
     /// YouTube Music's radio of each of `seeds`: (seed track id, songs it plays after it, in its order).
     pub found: &'a [(i64, Vec<Track>)],
@@ -229,6 +229,11 @@ pub fn song_key(t: &Track) -> (String, String) {
     let artist = primary_artist(&artist);
     let key = format!("{artist}|{song}");
     (artist, key)
+}
+
+/// The listener's day number, their midnight to the next. `utc_offset` = local minus UTC, seconds.
+pub fn local_day(at: i64, utc_offset: i64) -> i64 {
+    (at + utc_offset).div_euclid(DAY)
 }
 
 /// splitmix64 → [0, 1). Deterministic per (seed, id).
@@ -566,7 +571,7 @@ pub fn mixes(input: &Input) -> Vec<Mix> {
         }
     }
     // Before today: a mix stays what it was while it plays, and so do the radios asked for it.
-    let midnight = (input.now + input.utc_offset).div_euclid(DAY) * DAY - input.utc_offset;
+    let midnight = local_day(input.now, input.utc_offset) * DAY - input.utc_offset;
     let mut heard: HashMap<i64, i64> = HashMap::new();
     for p in plays.iter().filter(|p| p.started_at < midnight && play_weight(p) > 0.0) {
         heard.entry(p.track_id).and_modify(|at| *at = p.started_at.max(*at)).or_insert(p.started_at);
@@ -655,7 +660,7 @@ pub fn mixes(input: &Input) -> Vec<Mix> {
     let daily_opts = Opts { turns: true, favored: None };
 
     let mut out = Vec::new();
-    let local_day = |t: i64| (t + input.utc_offset).div_euclid(DAY);
+    let local_day = |t: i64| local_day(t, input.utc_offset);
 
     // Time of day: what you play in this slot.
     let local_hour = |t: i64| (t + input.utc_offset).rem_euclid(DAY) / 3600;
@@ -1550,6 +1555,15 @@ mod tests {
             assert!(kept < 0.81, "{shares:?}");
             assert!(kept > 0.5, "still your favourites: {shares:?}");
             assert!(shares["radios"] < 0.55, "radios of other songs: {shares:?}");
+        }
+    }
+
+    // The day's draw was UTC's: west of it the mixes turned in the afternoon, east of it twice a night.
+    #[test]
+    fn the_day_turns_at_the_listeners_midnight() {
+        for utc_offset in [-8 * 3600, 0, 5 * 3600 + 1800, 13 * 3600] {
+            let midnight = 20_000 * DAY - utc_offset;
+            assert_eq!([midnight - 1, midnight, midnight + DAY - 1].map(|at| local_day(at, utc_offset)), [19_999, 20_000, 20_000]);
         }
     }
 

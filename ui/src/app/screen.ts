@@ -21,7 +21,7 @@ const KEY = 'screen'
 
 // Read once at import, before anything saves: the start screen applied on settings load used to overwrite it.
 const atLaunch: unknown = readStored<unknown>(KEY, null)
-const VIEWS = ['home', 'add', 'search', 'addons', 'mixes', 'mix', 'radio', 'podcasts', 'tv', 'books', 'stats', 'history', 'smart', 'notFound', 'health', 'songs', 'albums', 'album', 'artists', 'artist', 'playlist', 'settings'] as const
+const VIEWS = ['home', 'add', 'search', 'addons', 'mixes', 'mix', 'radio', 'podcasts', 'tv', 'books', 'stats', 'history', 'smart', 'notFound', 'health', 'songs', 'albums', 'album', 'artists', 'artist', 'playlist', 'settings', 'ytmList', 'ytmMore', 'explore', 'ytmLibrary'] as const
 
 /** Stored screen → view still valid today (playlist deleted since: no). */
 export function validScreen(raw: unknown, playlistIds: number[]): Screen | null {
@@ -32,6 +32,11 @@ export function validScreen(raw: unknown, playlistIds: number[]): Screen | null 
   if (v.name === 'playlist' && !playlistIds.includes(v.id as number)) return null
   if (v.name === 'mix' && typeof v.id !== 'string') return null
   if ((v.name === 'album' || v.name === 'artist') && typeof v.artist !== 'string') return null
+  if (v.name === 'artist' && v.channel !== undefined && typeof v.channel !== 'string') return null
+  // Rust checks the ids themselves before a request.
+  if (v.name === 'ytmList' && (typeof v.title !== 'string' || typeof (v.list as { type?: unknown } | null)?.type !== 'string')) return null
+  if (v.name === 'ytmMore' && (typeof v.title !== 'string' || typeof (v.more as { id?: unknown } | null)?.id !== 'string')) return null
+  if (v.name === 'ytmLibrary' && v.part !== undefined && typeof v.part !== 'string') return null
   if (v.name === 'settings' && typeof v.section !== 'string') return null
   // The Search page with nothing to ask again (an older version's screen, a link): not worth reopening empty.
   const search = typeof r.search === 'string' ? r.search : undefined

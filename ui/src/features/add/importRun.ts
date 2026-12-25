@@ -24,7 +24,7 @@ export interface ImportRun {
   next: number
   /** Hidden: a toast counts instead, the app stays free. */
   hidden: boolean
-  /** What runs: Spotify's or Apple Music's lists, the songs not found searched again (no list involved), a list shared with Legato, or an app's library file. */
+  /** What runs: Spotify's or Apple Music's lists, the songs not found searched again (no list involved), a list shared with Legato, an app's library file, or the YouTube Music account's playlists. */
   kind: ImportKind
   /** Matches to check at the end (ImportDoubts.tsx). */
   doubts: ImportDoubt[]
@@ -32,7 +32,7 @@ export interface ImportRun {
   result?: SpotifyLibraryImport
 }
 
-export type ImportKind = 'spotify' | 'apple' | 'again' | 'shared' | 'file'
+export type ImportKind = 'spotify' | 'apple' | 'again' | 'shared' | 'file' | 'youtube'
 
 export const CARDS = 7
 /** Screen updates at most this often, whatever the pace of songs: every card gets to move. */
@@ -96,7 +96,11 @@ export function card(seen: Seen, newest: number): CSSProperties {
   }
 }
 
-export function summary(r: SpotifyLibraryImport) {
+/** Songs Google's refusal left unsearched: the import says so instead of "not found". */
+export const leftUnsearched = (n: number) => trn(n, 'YouTube limited the searches: import again later for the {n} song left', 'YouTube limited the searches: import again later for the {n} songs left')
+
+export function summary(r: SpotifyLibraryImport, kind?: ImportKind) {
+  if (kind === 'youtube') return trn(r.songs, 'Imported “{name}”: {n} song', 'Imported “{name}”: {n} songs', { name: 'YouTube Music' })
   const said = !r.lists ? tr('{found} of {songs} songs found on YouTube', { found: r.playable, songs: r.songs }) : trn(r.lists, 'Imported {n} list from Spotify: {found} of {songs} songs playable', 'Imported {n} lists from Spotify: {found} of {songs} songs playable', { found: r.playable, songs: r.songs })
-  return r.unsearched ? `${said}. ${trn(r.unsearched, 'YouTube limited the searches: import again later for the {n} song left', 'YouTube limited the searches: import again later for the {n} songs left')}` : said
+  return r.unsearched ? `${said}. ${leftUnsearched(r.unsearched)}` : said
 }
