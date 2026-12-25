@@ -25,7 +25,7 @@ export type Understood = { text: string } & (
 /** An address and nothing else, whatever the site: `https://…`, `spotify:artist:…`, `site.com/…`. */
 const isAddress = (text: string) => /^([a-z][a-z0-9+.-]*:\/\/|spotify:|www\.|([\w-]+\.)+[a-z]{2,}\/)\S*$/i.test(text)
 
-/** Songs taken from one list, at most: Rust's songlist::MAX_SONGS, and linklist::MAX_TRACKS for Spotify's links. */
+/** Songs taken from one list, at most: Rust's songlist::MAX_SEARCHED, and linklist::MAX_TRACKS for Spotify's links. */
 const MOST = { typed: 2000, spotify: 3000 }
 
 /** A YouTube link to one video: same rule as Rust youtube::video_id. A channel's or a page's is not a song. */

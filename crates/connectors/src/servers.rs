@@ -10,6 +10,7 @@ use anyhow::{Result, anyhow, ensure};
 use music_core::model::{PlaylistRead, PlaylistRef, Track};
 use music_core::server::{self, Account, Kind};
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::time::Duration;
 use url::Url;
 
@@ -173,6 +174,30 @@ pub struct Read {
     pub liked: Vec<Track>,
     /// Parts that failed to come (albums, libraries): nothing is dropped when there are some.
     pub failed: usize,
+    /// Plex: how many songs each of its music libraries gave, by id. Only those read whole.
+    pub libraries: BTreeMap<String, usize>,
+}
+
+/// A list a server gives page by page, and whether it all came: one cut short, or that changed while it was read (songs
+/// shift between the pages, one can slip by), is never taken for the whole.
+#[derive(Default)]
+pub(crate) struct Pages {
+    pub all: Vec<Value>,
+    total: Option<u64>,
+    changed: bool,
+}
+
+impl Pages {
+    /// One more page, `asked` entries wanted. Some: the list ended, and whether it all came.
+    pub fn add(&mut self, page: Vec<Value>, total: Option<u64>, asked: usize) -> Option<bool> {
+        let got = page.len();
+        self.changed |= !self.all.is_empty() && total != self.total;
+        self.total = total;
+        self.all.extend(page);
+        let all_came = total.map(|total| self.all.len() as u64 >= total);
+        // A server (or a proxy) may page less than asked: the total decides when it says one.
+        (got == 0 || all_came.unwrap_or(got < asked)).then_some(!self.changed && all_came.unwrap_or(true))
+    }
 }
 
 /// One signed-in server, whatever its kind.
@@ -235,7 +260,7 @@ impl Conn {
         match self {
             Self::Subsonic(s) => {
                 let (songs, failed) = s.library().await?;
-                Ok(Read { songs, liked: s.starred().await?, failed })
+                Ok(Read { songs, liked: s.starred().await?, failed, ..Default::default() })
             }
             Self::Jellyfin(j) => j.library().await,
             Self::Plex(p) => p.library().await,
@@ -250,13 +275,11 @@ impl Conn {
         }
     }
 
-    /// Jellyfin and Plex: taken as complete.
     pub async fn playlist_read(&self, id: &str) -> Result<PlaylistRead> {
-        let whole = |tracks| PlaylistRead { tracks, complete: true };
         match self {
             Self::Subsonic(s) => s.playlist_read(id).await,
-            Self::Jellyfin(j) => j.playlist(id).await.map(whole),
-            Self::Plex(p) => p.playlist(id).await.map(whole),
+            Self::Jellyfin(j) => j.playlist(id).await,
+            Self::Plex(p) => p.playlist(id).await,
         }
     }
 
@@ -283,6 +306,14 @@ impl Conn {
     pub async fn playlist_add(&self, id: &str, items: &[String]) -> Result<()> {
         match self {
             Self::Subsonic(s) => s.playlist_add(id, items).await,
+            _ => Err(anyhow::anyhow!(READ_ONLY)),
+        }
+    }
+
+    /// The same, tried again: only the songs the playlist lacks. Subsonic only for now.
+    pub async fn playlist_add_again(&self, id: &str, items: &[String]) -> Result<()> {
+        match self {
+            Self::Subsonic(s) => s.playlist_add_again(id, items).await,
             _ => Err(anyhow::anyhow!(READ_ONLY)),
         }
     }

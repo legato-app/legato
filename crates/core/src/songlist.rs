@@ -6,8 +6,8 @@
 use crate::matching::{best_match, normalize};
 use crate::model::Track;
 
-/// Songs read from one list, at most.
-pub const MAX_SONGS: usize = 2000;
+/// Songs of one list looked up on the web, at most.
+pub const MAX_SEARCHED: usize = 2000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Wanted {
@@ -24,8 +24,9 @@ pub fn parse(text: &str) -> Vec<Wanted> {
         None => text.lines().filter_map(line).collect(),
     };
     let mut seen = std::collections::HashSet::new();
-    out.retain(|w| seen.insert((normalize(&w.artist), normalize(&w.title))));
-    out.truncate(MAX_SONGS);
+    // A name of signs alone ("÷") normalizes to nothing: as written then, or every such song would be the same one.
+    let key = |name: &str| Some(normalize(name)).filter(|plain| !plain.is_empty()).unwrap_or_else(|| name.trim().to_lowercase());
+    out.retain(|w| seen.insert((key(&w.artist), key(&w.title))));
     out
 }
 
@@ -155,6 +156,8 @@ mod tests {
         // A title that starts with a number keeps it.
         assert_eq!(parse("22 Acacia Avenue"), vec![w("", "22 Acacia Avenue")]);
         assert_eq!(parse("1999 - Prince"), vec![w("1999", "Prince")]);
+        // Names of signs alone are not one another.
+        assert_eq!(parse("Élan - ÷×\nÉlan - ★★\nelan - ÷×"), vec![w("Élan", "÷×"), w("Élan", "★★")]);
     }
 
     #[test]

@@ -4,7 +4,7 @@
 
 use crate::local::from_name;
 use crate::model::{Source, Track, youtube_art};
-use crate::songlist::{MAX_SONGS, Wanted, cells};
+use crate::songlist::{MAX_SEARCHED, Wanted, cells};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
@@ -47,6 +47,59 @@ impl Format {
             _ => None,
         }
     }
+}
+
+/// 0x80 to 0x9F in Windows' Western code page.
+const WESTERN: &str = "€\u{81}‚ƒ„…†‡ˆ‰Š‹Œ\u{8d}Ž\u{8f}\u{90}‘’“”•–—˜™š›œ\u{9d}žŸ";
+
+/// Marks written against a letter in Western text ("l’été", "«Été»", "R&B™"): they say nothing about the code page.
+const WESTERN_MARKS: &str = "’‘“”–—…•«»´·°®©™\u{a0}\u{ad}";
+
+/// Text of another code page (Cyrillic, Hebrew, Greek, Japanese, Polish…) read as Windows' Western one gives itself away:
+/// three accented letters in a row, a word of nothing else, a sign in the middle of a word ("Êèíî", "za¿ó³æ", "ƒiƒCƒg").
+/// Real Western text hardly ever has any; one in five is far past chance.
+fn misread(text: &str) -> bool {
+    const SIGNS: &str = "\u{81}\u{8d}\u{8f}\u{90}\u{9d}ƒ‚„ˆ†‡‰‹¡¢£¤¥¦§¨¬¯±²³µ¶¸¹¼½¾¿";
+    let high = |c: &char| !c.is_ascii() && !WESTERN_MARKS.contains(*c);
+    let (mut all, mut wrong) = (0, 0);
+    for word in text.split(|c: char| (c.is_ascii() && !c.is_ascii_alphanumeric()) || WESTERN_MARKS.contains(c)) {
+        let letters: Vec<char> = word.chars().collect();
+        let mut at = 0;
+        for run in letters.chunk_by(|a, b| high(a) == high(b)) {
+            if high(&run[0]) {
+                all += run.len();
+                let whole_word = run.len() == letters.len() && run.len() > 1;
+                wrong += if whole_word || run.len() > 2 { run.len() } else if at > 0 { run.iter().filter(|c| SIGNS.contains(**c)).count() } else { 0 };
+            }
+            at += run.len();
+        }
+    }
+    wrong * 5 > all
+}
+
+/// A text file, whoever wrote it: UTF-16 by its mark (iTunes' lists, Excel's), UTF-8, and what isn't UTF-8 as Windows'
+/// Western code page (an old player's `.m3u`). Old Mac line ends become ours. None: another code page, its names would
+/// come out wrong.
+/// shortcut: Czech, Turkish or Baltic letters pass for Western ones, use the system's own code page when somebody has such a file.
+pub fn decode(bytes: &[u8]) -> Option<String> {
+    let utf16 = |pairs: &[u8], unit: fn([u8; 2]) -> u16| String::from_utf16_lossy(&pairs.as_chunks::<2>().0.iter().map(|pair| unit(*pair)).collect::<Vec<_>>());
+    let western = |byte: &u8| WESTERN.chars().nth(usize::from(*byte).wrapping_sub(0x80)).unwrap_or(char::from(*byte));
+    // UTF-8 with a few damaged bytes stays UTF-8, whatever its letters.
+    let (utf8, other) = bytes.utf8_chunks().fold((0, 0), |(utf8, other), chunk| (utf8 + chunk.valid().chars().filter(|c| !c.is_ascii()).count(), other + chunk.invalid().len()));
+    let marked = bytes.starts_with(&[0xff, 0xfe]) || bytes.starts_with(&[0xfe, 0xff]);
+    if !marked && other > utf8 && misread(&bytes.iter().map(western).collect::<String>()) {
+        return None;
+    }
+    let text = match bytes {
+        [0xff, 0xfe, rest @ ..] => utf16(rest, u16::from_le_bytes),
+        [0xfe, 0xff, rest @ ..] => utf16(rest, u16::from_be_bytes),
+        _ => bytes.utf8_chunks().fold(String::with_capacity(bytes.len()), |mut text, chunk| {
+            text.push_str(chunk.valid());
+            text.extend(chunk.invalid().iter().map(western));
+            text
+        }),
+    };
+    Some(if text.contains('\r') { text.replace("\r\n", "\n").replace('\r', "\n") } else { text })
 }
 
 pub(crate) fn clean(s: &str) -> Option<String> {
@@ -94,9 +147,6 @@ fn m3u(text: &str) -> Option<Vec<Entry>> {
             let (secs, name) = info.take().unwrap_or_default();
             let (artist, title) = names(&name);
             out.push(Entry { artist, title, secs, location: place(l) });
-        }
-        if out.len() >= MAX_SONGS {
-            break;
         }
     }
     Some(out)
@@ -164,9 +214,6 @@ fn xspf(text: &str) -> Option<Vec<Entry>> {
             secs: tag(block, "duration").and_then(|d| d.parse::<u64>().ok()).filter(|ms| *ms >= 1000).and_then(|ms| u32::try_from(ms.div_ceil(1000)).ok()),
             location,
         });
-        if out.len() >= MAX_SONGS {
-            break;
-        }
     }
     Some(out)
 }
@@ -319,7 +366,7 @@ pub fn csv_with_links(text: &str) -> Option<Vec<Entry>> {
     let (title, link) = (col(&["title", "name", "track name"])?, col(&["link", "url", "location", "path"])?);
     let (artist, secs) = (col(&["artist", "artists", "artist name"]), col(&["duration (s)", "seconds"]));
     let mut out = Vec::new();
-    for l in lines.take(MAX_SONGS) {
+    for l in lines {
         let row = cells(l, ',');
         let get = |n: Option<usize>| n.and_then(|n| row.get(n)).map(|s| s.trim().to_string()).unwrap_or_default();
         let entry = Entry { title: get(Some(title)), artist: get(artist), secs: get(secs).parse().ok().filter(|s| *s > 0), location: place(&get(Some(link))) };
@@ -341,6 +388,18 @@ pub enum Plan {
     Link(String),
     /// Searched by name.
     Search(Wanted),
+}
+
+/// A long list cut to what one import looks up on the web (`MAX_SEARCHED`), in its order; the library's own files and the
+/// videos already named cost nothing and all stay. How many were left out.
+pub fn cut_to_search(plans: &mut Vec<Plan>) -> usize {
+    let (before, mut searched) = (plans.len(), 0);
+    plans.retain(|plan| {
+        let asks = matches!(plan, Plan::Search(_) | Plan::Link(_));
+        searched += usize::from(asks);
+        !asks || searched <= MAX_SEARCHED
+    });
+    before - plans.len()
 }
 
 /// Windows paths: one spelling, to meet the library's own.
@@ -403,6 +462,60 @@ mod tests {
         assert_eq!(got[0], Entry { artist: "Daft Punk".into(), title: "One More Time".into(), secs: Some(320), location: Some("C:\\Music\\one.mp3".into()) });
         assert_eq!((got[1].artist.as_str(), got[1].title.as_str(), got[1].secs), ("", "Just A Title", None));
         assert_eq!((got[2].title.as_str(), got[2].location.as_deref()), ("", Some("relative/two.flac")));
+    }
+
+    #[test]
+    fn a_text_file_is_read_whatever_wrote_it() {
+        let utf16 = |unit: fn(u16) -> [u8; 2]| "\u{feff}Name\tArtist\rDéjà\tÉlan\r".encode_utf16().flat_map(unit).collect::<Vec<u8>>();
+        for file in [utf16(u16::to_le_bytes), utf16(u16::to_be_bytes)] {
+            assert_eq!(decode(&file).unwrap(), "Name\tArtist\nDéjà\tÉlan\n");
+        }
+        // An old player's M3U, and the names Windows' own table adds to Latin-1.
+        assert_eq!(read(&decode(b"#EXTM3U\r\nC:\\Music\\D\xe9j\xe0 \x96 \x8cuvre.mp3\r\n").unwrap()).unwrap()[0].location.as_deref(), Some("C:\\Music\\Déjà – Œuvre.mp3"));
+        // UTF-8 stays UTF-8, one damaged byte in it too.
+        assert_eq!(decode("Déjà vu 日本".as_bytes()).unwrap(), "Déjà vu 日本");
+        assert_eq!(decode(b"D\xc3\xa9j\xc3\xa0 \xe9").unwrap(), "Déjà é");
+        assert!(decode(&["夜に駆ける".as_bytes(), b"\xe5"].concat()).unwrap().starts_with("夜に駆ける"));
+        assert_eq!(decode(b"").unwrap(), "");
+    }
+
+    #[test]
+    fn a_file_in_another_code_page_is_refused_not_misread() {
+        let other: [(&str, &[u8]); 8] = [
+            ("Russian", b"C:\\Music\\\xca\xe8\xed\xee - \xc3\xf0\xf3\xef\xef\xe0 \xea\xf0\xee\xe2\xe8.mp3"),
+            ("a short Russian line", b"\xd2\xfb"),
+            ("Hebrew", b"\xf2\xe5\xf4\xf8 \xe7\xe6\xe4 - \xf9\xec\xe9"),
+            ("Greek", b"\xc5\xeb\xeb\xdc\xe4\xe1 - Live"),
+            ("Japanese, kanji and hiragana", b"YOASOBI - \x96\xe9\x82\xc9\x8b\xec\x82\xaf\x82\xe9"),
+            ("Japanese, katakana", b"\x83\x69\x83\x43\x83\x67"),
+            ("Korean", b"\xbb\xe7\xb6\xfb\xc7\xd8 - Live"),
+            ("Polish", b"Grzegorz - Za\xbf\xf3\xb3\xe6 g\xea\x9cl\xb9 ja\x9f\xf1"),
+        ];
+        for (language, file) in other {
+            assert_eq!(decode(file), None, "{language}");
+        }
+        let western: [(&[u8], &str); 6] = [
+            (b"Beyonc\xe9 - D\xe9j\xe0 Vu", "Beyoncé - Déjà Vu"),
+            (b"Mot\xf6rhead - \xc0 l\x92\xe9t\xe9", "Motörhead - À l’été"),
+            (b"\xabCr\xe9\xe9e\xbb \xbfQu\xe9? Can\xe7\xe3o", "«Créée» ¿Qué? Canção"),
+            (b"\x84Heroes\x93 - H\xe4\xe4y\xf6", "„Heroes“ - Hääyö"),
+            (b"Sigur R\xf3s - Bl\xf3\xf0", "Sigur Rós - Blóð"),
+            (b"L\xb4amour, R&B\x99", "L´amour, R&B™"),
+        ];
+        for (file, text) in western {
+            assert_eq!(decode(file).as_deref(), Some(text));
+        }
+    }
+
+    #[test]
+    fn a_long_list_keeps_every_song_that_needs_no_search() {
+        let text: String = (0..MAX_SEARCHED + 500).map(|n| format!("C:\\Music\\{n}.mp3\n")).collect();
+        assert_eq!(read(&text).unwrap().len(), MAX_SEARCHED + 500);
+        let search = Plan::Search(Wanted { artist: String::new(), title: "x".into() });
+        let mut plans = vec![search; MAX_SEARCHED + 3];
+        plans.extend((0..5000).map(Plan::Own));
+        assert_eq!(cut_to_search(&mut plans), 3);
+        assert_eq!((plans.len(), plans.last()), (MAX_SEARCHED + 5000, Some(&Plan::Own(4999))));
     }
 
     #[test]

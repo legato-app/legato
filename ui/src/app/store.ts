@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { api, type LibraryPlaylist, type LibraryTrack, type ListRef, type PlaylistEdit, type Service, type SourceStatus, type SpotifyProgress, type SpotifyLibraryImport, type SyncReport, type Track, type YtmLibraryPart, type YtmMore } from '../shared/api'
 import type { Filter, GroupSize, GroupSort, PlayStats, Sort } from '../features/library/filter'
 import { explain } from '../shared/errors'
-import { starsText } from '../shared/format'
+import { formatCount, starsText } from '../shared/format'
 import { addsSong, isListLink, linkKind } from '../features/welcome/firstRun'
 import { waitFailed } from '../shared/loadTimes'
 import { tr, trn } from '../shared/i18n/i18n'
@@ -434,6 +434,7 @@ export const useStore = create<State>((set, get) => {
         get().notify(r.unsearched ? leftUnsearched(r.unsearched) : trn(r.songs, 'None of the {n} song was found on YouTube', 'None of the {n} songs were found on YouTube'), { kind: 'error' })
         return false
       }
+      if (r.leftOut) get().notify(tr('Songs left out, too many to look up at once: {n}', { n: formatCount(r.leftOut) }), { kind: 'info' })
       if (r.unsearched) get().notify(leftUnsearched(r.unsearched), { kind: 'info' })
       else if (r.missing.length) get().notify(tr('Not found: {songs}', { songs: r.missing.slice(0, 3).join(', ') + (r.songs - r.found > 3 ? '…' : '') }), { kind: 'info' })
       showImported(r.playlistId, tr('Imported “{name}”: {found} of {songs} songs', { name: r.name, found: r.found, songs: r.songs }), waited())

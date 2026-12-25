@@ -17,6 +17,9 @@ use tauri::{Manager, State};
 /// Text read, at most (2,000 songs fit well under).
 const MAX_TEXT: u64 = 1 << 20;
 
+/// `playfile::decode` can't tell which code page a file is in.
+const OTHER_LETTERS: &str = "This file's letters can't be read for sure: save it as UTF-8, then import it again";
+
 #[derive(Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -30,6 +33,8 @@ pub struct ListImport {
     missing: Vec<String>,
     /// Songs Google's refusal left unsearched: neither found nor missing.
     unsearched: usize,
+    /// Songs of a long list not looked up at all (`playfile::cut_to_search`).
+    left_out: usize,
 }
 
 /// The song in a search's answer. An error: Google refused, nothing learned of the song; any other failure finds nothing.
@@ -106,7 +111,7 @@ pub async fn import_song_list(app: tauri::AppHandle, state: State<'_, AppState>,
             if std::fs::metadata(&p).map_err(err)?.len() > MAX_TEXT {
                 return Err("File too big for a list of songs (1 MB max)".into());
             }
-            (String::from_utf8_lossy(&std::fs::read(&p).map_err(err)?).into_owned(), Some(PathBuf::from(p)))
+            (playfile::decode(&std::fs::read(&p).map_err(err)?).ok_or(OTHER_LETTERS)?, Some(PathBuf::from(p)))
         }
         (None, None) => return Err("Nothing to import".into()),
     };
@@ -114,22 +119,33 @@ pub async fn import_song_list(app: tauri::AppHandle, state: State<'_, AppState>,
         return Err("Text too long for a list of songs (1 MB max)".into());
     }
     // A playlist file (M3U, XSPF, a CSV with links): its places first. Else one song per line.
-    let plans: Vec<Plan> = match playfile::read(&text).or_else(|| playfile::csv_with_links(&text)) {
+    let mut missing = Vec::new();
+    let mut plans: Vec<Plan> = match playfile::read(&text).or_else(|| playfile::csv_with_links(&text)) {
         Some(entries) => {
             let base = file.as_deref().and_then(Path::parent);
             let files = entries.iter().any(|e| e.location.as_deref().is_some_and(|l| playfile::file_path(l, base).is_some()));
             let own = if files { own_files(&state)? } else { HashMap::new() };
-            entries.iter().filter_map(|e| playfile::plan(e, base, &own, youtube::video_id)).collect()
+            let mut plans = Vec::with_capacity(entries.len());
+            for entry in entries {
+                match playfile::plan(&entry, base, &own, youtube::video_id) {
+                    Some(plan) => plans.push(plan),
+                    // Another service's bare link: nothing to go by.
+                    None => missing.push(entry.location.unwrap_or(entry.title)),
+                }
+            }
+            plans
         }
         None => songlist::parse(&text).into_iter().map(Plan::Search).collect(),
     };
     if plans.is_empty() {
         return Err("No songs in that text: one per line, like “Artist - Title”".into());
     }
+    let left_out = playfile::cut_to_search(&mut plans);
+    let songs = plans.len() + missing.len() + left_out;
     // Name: typed, else the file's own (#PLAYLIST, <title>), else its file name.
     let stem = file.as_deref().and_then(Path::file_stem).map(|s| s.to_string_lossy().into_owned());
     let name = Some(name.trim().to_string()).filter(|n| !n.is_empty()).or_else(|| playfile::title(&text)).or(stem).map_or_else(|| "Imported songs".to_string(), |n| n.chars().take(100).collect());
-    let (mut found, mut missing, mut unsearched) = (Vec::new(), Vec::new(), 0);
+    let (mut found, mut unsearched) = (Vec::new(), 0);
     let looks = plans.iter().cloned().map(|plan| {
         let app = app.clone();
         async move { resolve(&app.state::<AppState>(), plan).await }
@@ -141,8 +157,7 @@ pub async fn import_song_list(app: tauri::AppHandle, state: State<'_, AppState>,
             Err(_) => unsearched += 1,
         }
     }
-    let songs = plans.len();
-    let report = |playlist_id, found| ListImport { playlist_id, name: name.clone(), songs, found, missing: missing.iter().take(20).cloned().collect(), unsearched };
+    let report = |playlist_id, found| ListImport { playlist_id, name: name.clone(), songs, found, missing: missing.iter().take(20).cloned().collect(), unsearched, left_out };
     if found.is_empty() {
         return Ok(report(None, 0));
     }

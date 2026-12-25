@@ -12,4 +12,8 @@ missing: Array<string>,
 /**
  * Songs Google's refusal left unsearched: neither found nor missing.
  */
-unsearched: number, };
+unsearched: number, 
+/**
+ * Songs of a long list not looked up at all (`playfile::cut_to_search`).
+ */
+leftOut: number, };
