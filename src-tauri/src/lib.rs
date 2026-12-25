@@ -150,7 +150,7 @@ use music_core::musicness::Musicness;
 use music_core::search::{self, Hit};
 use music_core::model::{Connector, SecretStore, Source, Track};
 use music_core::share::{self, Item, Shared};
-use catalog_search::{store, today, video_search, youtube_link, yt_search};
+use catalog_search::{store, video_search, youtube_link, yt_search};
 use library_cmd::{folders, loose_files, rescan};
 use library_edits::AddReport;
 use listening::unix_now;
