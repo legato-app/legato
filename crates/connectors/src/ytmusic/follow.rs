@@ -4,6 +4,9 @@ use super::{ArtistLink, MAX_PAGES, YouTubeMusic, accepted, all, continuation, te
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 
+/// `followed` gave up: more than `MAX_PAGES` of them.
+pub const TOO_MANY_FOLLOWED: &str = "Too many followed artists to read them all";
+
 /// The page's list, or the next part of it.
 const LISTS: [&str; 5] = ["musicShelfRenderer", "gridRenderer", "musicShelfContinuation", "gridContinuation", "appendContinuationItemsAction"];
 
@@ -52,7 +55,7 @@ impl YouTubeMusic {
             let Some(token) = continuation(part) else { return Ok(found) };
             page = self.call("browse", json!({ "continuation": token })).await?;
         }
-        bail!("Too many followed artists to read them all")
+        bail!(TOO_MANY_FOLLOWED)
     }
 }
 

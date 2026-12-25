@@ -2,11 +2,17 @@
 
 use super::ytm_browse::{ask_account, change_account};
 use super::*;
-use ytmusic::{ArtistLink, valid_channel};
+use ytmusic::{ArtistLink, TOO_MANY_FOLLOWED, valid_channel};
 
 /// One at a time: a page opened during a change waits for the account's answer, two opened at once read the list once.
-/// Holds the account (`account_key`) of the last list given: what the pages say now.
-static TURN: tokio::sync::Mutex<String> = tokio::sync::Mutex::const_new(String::new());
+static TURN: tokio::sync::Mutex<Told> = tokio::sync::Mutex::const_new(Told { account: String::new(), too_many: false });
+
+/// What the pages say now: the account (`account_key`) of the last list given. `too_many`: that account follows more
+/// than can be read; every page of theirs was asked to know it, so not once per artist opened.
+struct Told {
+    account: String,
+    too_many: bool,
+}
 
 /// The list kept, after a change the account took: right with no new reading. None: it has to be read again (the artist
 /// left is in it under another id). An artist just followed has no name here until then.
@@ -25,8 +31,13 @@ fn account_key(state: &AppState) -> String {
     state.ytm().map(|account| ytm_key(&account)).unwrap_or_default()
 }
 
-/// `channel`: the artist page's `follow_id`. Another account picked since the page asked who is followed: refused, the
-/// page said what the last one follows.
+/// Asked of `account`, unless the page showed what another one follows (`read`: that one's `account_key`): refused.
+async fn follow_as_shown(account: YouTubeMusic, read: &str, channel: &str, on: bool) -> anyhow::Result<()> {
+    anyhow::ensure!(ytm_key(&account) == read, "The YouTube Music account changed: open the page again");
+    account.follow(channel, on).await
+}
+
+/// `channel`: the artist page's `follow_id`.
 #[tauri::command]
 pub async fn ytm_follow(state: State<'_, AppState>, channel: String, on: bool) -> CmdResult<()> {
     // Trust boundary: the id goes into a YouTube request.
@@ -34,16 +45,12 @@ pub async fn ytm_follow(state: State<'_, AppState>, channel: String, on: bool) -
         return Err("Invalid channel".into());
     }
     let turn = TURN.lock().await;
-    let key = account_key(&state);
-    if !key.is_empty() && key != *turn {
-        return Err("The YouTube Music account changed: open the page again".into());
-    }
-    let id = channel.as_str();
-    change_account(&state, |account| async move { account.follow(id, on).await }).await?;
-    let kept = state.cache.ytm_followed.get(&key).and_then(|list| after((*list).clone(), id, on));
+    let (read, id) = (turn.account.as_str(), channel.as_str());
+    change_account(&state, |account| follow_as_shown(account, read, id, on)).await?;
+    let kept = state.cache.ytm_followed.get(read).and_then(|list| after((*list).clone(), id, on));
     state.cache.ytm_followed.clear();
     if let Some(list) = kept {
-        state.cache.ytm_followed.put(&key, list);
+        state.cache.ytm_followed.put(read, list);
     }
     state.cache.ytm_library.clear();
     Ok(())
@@ -53,11 +60,18 @@ pub async fn ytm_follow(state: State<'_, AppState>, channel: String, on: bool) -
 pub async fn ytm_followed(state: State<'_, AppState>) -> CmdResult<Vec<ArtistLink>> {
     let mut turn = TURN.lock().await;
     let key = account_key(&state);
-    turn.clone_from(&key);
+    if turn.account != key {
+        *turn = Told { account: key.clone(), too_many: false };
+    }
+    if turn.too_many {
+        return Err(TOO_MANY_FOLLOWED.into());
+    }
     if let Some(hit) = state.cache.ytm_followed.get(&key) {
         return Ok((*hit).clone());
     }
-    let artists = ask_account(&state, |account| async move { account.followed().await }).await?;
+    let artists = ask_account(&state, |account| async move { account.followed().await }).await;
+    turn.too_many = artists.as_ref().is_err_and(|e| e.contains(TOO_MANY_FOLLOWED));
+    let artists = artists?;
     Ok((*state.cache.ytm_followed.put(&key, artists)).clone())
 }
 
@@ -73,5 +87,17 @@ mod tests {
         assert_eq!(after(list.clone(), "UC3", true).unwrap().last(), Some(&link("", "UC3")));
         assert_eq!(after(list.clone(), "UC1", true).unwrap().len(), 2, "never twice");
         assert_eq!(after(list, "UCother", false), None, "listed under another id: read again");
+    }
+
+    #[test]
+    fn an_account_picked_since_the_page_was_read_is_never_changed() {
+        let mut server = mockito::Server::new();
+        let asked = server.mock("POST", "/subscription/subscribe").match_query(mockito::Matcher::Any).with_body("{}").expect(1).create();
+        let account = || YouTubeMusic::with_api(&server.url(), "SAPISID=abc").unwrap();
+        let refused = tauri::async_runtime::block_on(follow_as_shown(account(), "youtube:another", "UC1", true)).unwrap_err();
+        assert!(refused.to_string().contains("account changed"));
+        assert!(tauri::async_runtime::block_on(follow_as_shown(account(), "", "UC1", true)).is_err(), "nothing read yet");
+        tauri::async_runtime::block_on(follow_as_shown(account(), &ytm_key(&account()), "UC1", true)).unwrap();
+        asked.assert();
     }
 }
