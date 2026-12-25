@@ -151,10 +151,12 @@ export function Detector({ onFound }: { onFound: (t: Track) => void }) {
 
   // "Identify a song" from the mic menu.
   const asked = useStore((s) => s.identify)
-  const seen = useRef(asked)
+  const card = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (asked === seen.current || token === null) return
-    seen.current = asked
+    if (!asked || token === null) return
+    useStore.setState({ identify: false })
+    // Under the other ways to add music: out of sight in most windows.
+    card.current?.scrollIntoView({ block: 'center' })
     void listen()
   }, [asked, token]) // once per ask
 
@@ -162,6 +164,7 @@ export function Detector({ onFound }: { onFound: (t: Track) => void }) {
   const [Heard, heard] = input === 'mic' ? [Microphone, tr('Microphone level')] : [Desktop, tr('Sound level')]
   return (
     <Card
+      ref={card}
       icon={Waveform}
       title={tr('Identify a song')}
       sub={

@@ -132,8 +132,8 @@ interface State {
   /** `under`: only for a list's link, whose page goes away once the list is in. */
   search: { q: string; n: number; found?: Track; pick?: VersionPick; into?: number; under?: UnderLink } | null
   searchFor: (q: string, found?: Track, pick?: VersionPick, into?: number) => void
-  /** Bumped by "Identify a song" (mic menu): the Music Detector on the Add music page starts listening. */
-  identify: number
+  /** Set by "Identify a song" (mic menu) until the Music Detector on the Add music page, open or not yet, starts listening. */
+  identify: boolean
   identifySong: () => void
   filter: Filter
   sort: Sort
@@ -351,7 +351,7 @@ export const useStore = create<State>((set, get) => {
     query: '',
     scoped: true,
     search: null,
-    identify: 0,
+    identify: false,
     filter: 'all',
     sort: 'artist',
     playlistSort: 'manual',
@@ -396,7 +396,7 @@ export const useStore = create<State>((set, get) => {
       if (get().view.name !== 'search') get().go({ name: 'search' })
     },
     identifySong: () => {
-      set({ identify: get().identify + 1 })
+      set({ identify: true })
       if (get().view.name !== 'add') get().go({ name: 'add' })
     },
     setFilter: (filter) => set({ filter }),
