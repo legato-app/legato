@@ -3,6 +3,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { RoundButton } from './controls'
 import { tr } from '../i18n/i18n'
 import { holdLayer } from './layers'
+import { dropRepeatedPress } from './repeatedPress'
 
 const FOCUSABLE = 'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
 
@@ -41,6 +42,7 @@ export function Dialog({ title, kicker, onClose, wide = false, children }: { tit
       leave()
       window.removeEventListener('keydown', onKey)
       if (back?.isConnected) back.focus()
+      dropRepeatedPress()
     }
   }, [])
   return (
