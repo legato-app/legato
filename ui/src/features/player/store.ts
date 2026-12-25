@@ -1570,8 +1570,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
         refusedAhead = [...refusedAhead, { run: s.run, path, why }]
         continue
       }
-      // Not a second of it heard: no listen.
-      if ([0, get().startAt].includes(get().positionMs)) endListen(false)
+      // Cut there: heard as far as it went, not to its end.
+      endListen(false)
       if (via === 'local') sayRefused(why)
       else useStore.setState({ error: why })
     }

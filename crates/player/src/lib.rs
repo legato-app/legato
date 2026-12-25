@@ -600,7 +600,10 @@ impl Engine {
         let Some(p) = &self.player else { return };
         // Counted first: a song that ends meanwhile has said why by the time it is asked.
         let left = p.len();
-        for (path, song) in self.queue.loaded().iter().zip(&self.loaded) {
+        // Only of a song that is over: a server's bytes are read well ahead, what came before a cut still plays, and a seek
+        // may bring the rest.
+        let over = self.loaded.len().saturating_sub(left);
+        for (path, song) in self.queue.loaded().iter().zip(&self.loaded).take(over) {
             if let Some(why) = song.failed.lock().unwrap().take() {
                 self.refused.push(Refused { path: path.clone(), why });
             }
@@ -741,6 +744,7 @@ pub(crate) fn decode_file(path: &std::path::Path) -> Result<(Decoder<std::io::Bu
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::AtomicU32;
     use output::Null;
 
     /// 8 kHz mono 16-bit WAV: `lead` s of silence, `music` s of a tone, `tail` s of silence.
@@ -1288,8 +1292,61 @@ mod tests {
         PathBuf::from(format!("server:s1:{key}"))
     }
 
+    /// Gives the first three of twelve seconds, then the connection is cut; back again after `back` more tries.
+    struct Cuts {
+        file: Vec<u8>,
+        asked: AtomicU32,
+        back: u32,
+    }
+
+    impl http::Fetch for Cuts {
+        fn get(&self, _: &str, from: u64, _: bool) -> std::io::Result<http::Reply> {
+            let tries = self.asked.fetch_add(1, Ordering::SeqCst);
+            if tries > 0 && tries <= self.back {
+                return Err(std::io::Error::other("Your music server failed (HTTP 502)"));
+            }
+            let (from, len) = (from as usize, self.file.len());
+            let body = self.file[from..if tries == 0 { len / 4 } else { len }].to_vec();
+            Ok(http::Reply { status: 206, content_length: Some((len - from) as u64), content_range: Some(format!("bytes {from}-{}/{len}", len - 1)), content_type: None, body: Box::new(Cursor::new(body)) })
+        }
+    }
+
+    fn cut(name: &str, back: u32) -> (Arc<Cuts>, Player) {
+        let whole = wav(name, 0, 12, 0);
+        let server = Arc::new(Cuts { file: std::fs::read(&whole).unwrap(), asked: AtomicU32::new(0), back });
+        let _ = std::fs::remove_file(whole);
+        let player = Player::spawn();
+        player.send(Command::Remote { fetch: http::Remote(server.clone()) });
+        player.send(Command::Play { paths: vec![song("cut")], run: 0 });
+        (server, player)
+    }
+
+    #[test]
+    fn a_server_song_cut_midway_is_said_once_what_came_of_it_has_played() {
+        let (_server, player) = cut("cut-midway", u32::MAX);
+        let mut last = 0;
+        let over = soon(&player, |s| {
+            last = last.max(s.position_ms);
+            !s.refused.is_empty()
+        });
+        assert_eq!(over.refused, [Refused { path: song("cut"), why: "Your music server failed (HTTP 502)".into() }]);
+        assert!(last > 2_500, "said at {last} ms, three seconds had come");
+        assert!(soon(&player, |s| s.ended).refused.is_empty(), "said once");
+    }
+
+    #[test]
+    fn a_server_song_sent_back_after_a_cut_plays_on_without_a_word() {
+        // As many tries as the stream makes by itself: then it waits for a seek.
+        let (server, player) = cut("cut-back", 3);
+        soon(&player, |_| server.asked.load(Ordering::SeqCst) == 4);
+        std::thread::sleep(Duration::from_millis(100));
+        player.send(Command::Seek { ms: 10_500 });
+        let over = soon(&player, |s| s.ended || !s.refused.is_empty());
+        assert!(over.refused.is_empty(), "{over:?}");
+    }
+
     /// Waits for a status, well before the slowest server here answers.
-    fn soon(player: &Player, what: impl Fn(&Status) -> bool) -> Status {
+    fn soon(player: &Player, mut what: impl FnMut(&Status) -> bool) -> Status {
         let start = Instant::now();
         loop {
             let status = player.status();

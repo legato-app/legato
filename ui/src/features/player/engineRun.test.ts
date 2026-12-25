@@ -319,6 +319,22 @@ describe('a file that can’t be played', () => {
     expect(p().now?.trackId).toBe(3)
   })
 
+  it('a music server’s song cut midway is not one heard to the end', async () => {
+    const recorded = vi.spyOn(api, 'recordPlay').mockResolvedValue(undefined as never)
+    const path = 'server:s1:b'
+    p().playTracks([{ ...local(2), ids: { server: 's1:b' } }, local(3)], 0)
+    await settle()
+    recorded.mockClear()
+    for (engine.position = 500; engine.position <= 40_000; engine.position += 500) report()
+    engine.position = 0
+    engine.items = engine.items.filter((item) => item !== path)
+    report([{ path, why: 'Your music server cut the connection' }])
+    expect(recorded.mock.calls).toMatchObject([[{ trackId: 2, completed: false }]])
+    expect(useStore.getState().error).toBe('Your music server cut the connection')
+    expect(p().now?.trackId).toBe(3)
+    useStore.setState({ error: undefined })
+  })
+
   it('of a run left behind: never said', async () => {
     await playing([1, 2, 3])
     const before = lastRun()

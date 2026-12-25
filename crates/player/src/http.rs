@@ -279,6 +279,7 @@ impl Seek for Stream {
             st.buf.clear();
             st.eof = false;
             st.error = None;
+            *self.shared.failed.lock().unwrap() = None;
             st.generation += 1;
         }
         self.pos = target;
