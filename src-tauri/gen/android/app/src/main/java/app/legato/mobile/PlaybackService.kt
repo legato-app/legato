@@ -128,8 +128,9 @@ class PlaybackService : Service() {
     followSound()
     tick.removeCallbacks(check)
     tick.postDelayed(check, 60_000)
-    // Ended by Android: started again without an intent, only for the widgets (`unanswered`), the music can't go on without the page.
-    return START_STICKY
+    // Ended by Android: started again without an intent, only for the widgets (`unanswered`), the music can't go on without
+    // the page. No widget: nothing to start again for.
+    return if (Widgets.placed(this)) START_STICKY else START_NOT_STICKY
   }
 
   // False: Android refuses it.

@@ -37,6 +37,17 @@ it('Android never backs the library up to a Google account', () => {
   expect(read('gen/android/app/src/main/AndroidManifest.xml')).toContain('android:allowBackup="false"')
 })
 
+it('a phone without a widget: Android never starts the app again for one, and no song is kept', () => {
+  const kotlin = (name: string) => read(`gen/android/app/src/main/java/app/legato/mobile/${name}.kt`).replaceAll('\r\n', '\n')
+  const sticky = kotlin('PlaybackService').split('\n').filter((line) => /\bSTART_STICKY\b/.test(line) && !line.trim().startsWith('//'))
+  expect(sticky).toEqual(['    return if (Widgets.placed(this)) START_STICKY else START_NOT_STICKY'])
+  expect(/fun keep\([^]*?\n {2}\}/.exec(kotlin('LastSong'))?.[0].split('\n')[1]).toContain('if (!Widgets.placed(context)) return forget(context)')
+  // Each of them says when it is the first placed or the last removed.
+  const widgets = [...read('gen/android/app/src/main/AndroidManifest.xml').matchAll(/android:name="\.(\w+Widget)"/g)].map((name) => name[1])
+  expect(widgets).toHaveLength(3)
+  for (const widget of widgets) expect(kotlin('Widgets')).toContain(`class ${widget} : SongWidget()`)
+})
+
 it('a rebuilt activity forgets the old page before it takes a link, which waits for the new one', () => {
   const start = /override fun onCreate\([^]*?\n {2}\}\n/.exec(read('gen/android/app/src/main/java/app/legato/mobile/MainActivity.kt').replaceAll('\r\n', '\n'))?.[0] ?? ''
   expect(start.indexOf('Links.newPage()')).toBeGreaterThan(0)

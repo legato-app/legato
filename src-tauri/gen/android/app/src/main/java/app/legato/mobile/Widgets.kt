@@ -23,6 +23,14 @@ import android.widget.RemoteViewsService
 // art cache), at rest the last song (`LastSong`): no network, no secret. Their buttons send the notification's actions to
 // PlaybackService, which hands them to the page; without a page, Play opens Legato on that song. Nothing is placed, nothing changes: a provider with no widget on the screen is never asked to draw.
 object Widgets {
+  /** Is one of ours on a screen? */
+  fun placed(context: Context): Boolean = try {
+    val manager = AppWidgetManager.getInstance(context)
+    listOf(RectangleWidget::class.java, DiscWidget::class.java, QueueWidget::class.java).any { manager.getAppWidgetIds(ComponentName(context, it)).isNotEmpty() }
+  } catch (e: Exception) {
+    false
+  }
+
   /** Every widget redrawn from what plays now (PlaybackService calls it on each change). */
   fun refresh(context: Context) {
     val manager = AppWidgetManager.getInstance(context)
@@ -212,8 +220,17 @@ object Widgets {
   }
 }
 
+/** What the three kinds share: the last song is kept on the phone from the first one placed to the last one removed. */
+abstract class SongWidget : AppWidgetProvider() {
+  override fun onEnabled(context: Context) = LastSong.start(context)
+
+  override fun onDisabled(context: Context) {
+    if (!Widgets.placed(context)) LastSong.forget(context)
+  }
+}
+
 /** The queue widget: what plays and what follows, a tap plays that song. */
-class QueueWidget : AppWidgetProvider() {
+class QueueWidget : SongWidget() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     for (id in appWidgetIds) appWidgetManager.updateAppWidget(id, Widgets.queueHead(context, id))
   }
@@ -265,7 +282,7 @@ class QueueRows(private val context: Context) : RemoteViewsService.RemoteViewsFa
 }
 
 /** The disc widget (the cover as a record, play and next). */
-class DiscWidget : AppWidgetProvider() {
+class DiscWidget : SongWidget() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     for (id in appWidgetIds) appWidgetManager.updateAppWidget(id, Widgets.disc(context, Widgets.discSide(context, appWidgetManager, id)))
   }
@@ -277,7 +294,7 @@ class DiscWidget : AppWidgetProvider() {
 }
 
 /** The rectangle widget (cover on the left, song, previous / play / next). */
-class RectangleWidget : AppWidgetProvider() {
+class RectangleWidget : SongWidget() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     appWidgetManager.updateAppWidget(appWidgetIds, Widgets.rectangle(context))
   }
