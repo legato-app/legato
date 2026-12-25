@@ -6,6 +6,7 @@ import { artistName } from '../../shared/artistName'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useSettings } from '../../app/settings'
+import { notifyError } from '../../app/notifyError'
 import { useStore, type View } from '../../app/store'
 import { playlistKey, type LibraryPlaylist } from '../../shared/api'
 import { trackArt } from '../../shared/art'
@@ -29,8 +30,10 @@ import { usePlayer } from '../player/store'
 import { groupAlbums, groupArtists } from '../library/filter'
 import { compareText, msg, tr, trn } from '../../shared/i18n/i18n'
 import { newSmartList, smartTracks } from '../smart/rules'
-import { saveSmart, smartMenu } from '../smart/actions'
 import { withoutBooks } from '../books/books'
+
+/** Loaded when a smart playlist is made or right-clicked. */
+const smartActions = () => import('../smart/actions')
 
 /** Home, Mixes, Stats, Add music: icon Regular at rest, Fill when on (docs/design.md). */
 function NavItem({ on, icon: Icon, label, onClick, onContextMenu }: { on: boolean; icon: typeof House; label: string; onClick: () => void; onContextMenu?: (e: React.MouseEvent) => void }) {
@@ -157,8 +160,7 @@ export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; 
   }
   const createSmart = () => {
     const list = newSmartList(tr('Smart playlist'))
-    saveSmart(list)
-    go({ name: 'smart', id: list.id })
+    void smartActions().then((m) => (m.saveSmart(list), go({ name: 'smart', id: list.id }))).catch(notifyError)
   }
   const smart = useSettings((s) => s.settings.smartLists)
   const notFound = useStore((s) => s.notFound.length)
@@ -213,7 +215,7 @@ export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; 
               const p = r.p
               return { key: `pl-${p.id}`, on: view.name === 'playlist' && view.id === p.id, art: <PlaylistCover p={p} size={art} big />, label: p.name, sub: dot(tr('Playlist'), songs(p.trackCount)), to: { name: 'playlist', id: p.id }, menu: () => playlistMenu(p), playlist: p, depth: r.depth, pinned: r.pinned }
             }),
-            ...smart.map((l) => ({ key: `sm-${l.id}`, on: view.name === 'smart' && view.id === l.id, art: tile(<Lightning size={grid ? 64 : 22} weight="fill" />, 'bg-raised text-ink'), label: l.name || tr('Smart playlist'), sub: dot(tr('Smart playlist'), songs(smartSongs.get(l.id)?.length ?? 0)), to: { name: 'smart', id: l.id } as View, menu: () => smartMenu(l, smartSongs.get(l.id) ?? []) })),
+            ...smart.map((l) => ({ key: `sm-${l.id}`, on: view.name === 'smart' && view.id === l.id, art: tile(<Lightning size={grid ? 64 : 22} weight="fill" />, 'bg-raised text-ink'), label: l.name || tr('Smart playlist'), sub: dot(tr('Smart playlist'), songs(smartSongs.get(l.id)?.length ?? 0)), to: { name: 'smart', id: l.id } as View, menu: () => smartActions().then((m) => m.smartMenu(l, smartSongs.get(l.id) ?? [])) })),
             ...(!kind && notFound ? [{ key: 'not-found', on: is('notFound'), art: tile(<MagnifyingGlass size={grid ? 64 : 22} weight="bold" />, 'bg-raised text-ink-2'), label: tr('Songs not found'), sub: dot(tr('YouTube'), songs(notFound)), to: { name: 'notFound' } as View, menu: () => navMenu({ name: 'notFound' }) }] : []),
           ]
 

@@ -44,6 +44,7 @@ const load = {
   pluginColumn: unlessCut('pluginColumn', () => import('../features/plugins/PluginColumn').then((m) => ({ default: m.PluginColumn }))),
   themeSlot: unlessCut('themeSlot', () => import('../features/settings/ThemeSlot').then((m) => ({ default: m.ThemeSlot }))),
   share: () => import('../features/share/ShareDialog').then((m) => ({ default: m.ShareDialog })),
+  roomPill: () => import('../features/rooms/RoomPillButton').then((m) => ({ default: m.RoomPillButton })),
   room: unlessCut('room', () => import('../features/rooms/RoomDialog').then((m) => ({ default: m.RoomDialog }))),
   welcome: () => import('../features/welcome/Welcome').then((m) => ({ default: m.Welcome })),
   nowPlaying: () => import('../features/player/NowPlaying').then((m) => ({ default: m.NowPlaying })),
@@ -57,6 +58,8 @@ const load = {
   cast: () => import('../features/player/CastDialog').then((m) => ({ default: m.CastDialog })),
   credits: () => import('../features/library/CreditsDialog').then((m) => ({ default: m.CreditsDialog })),
   editInfo: () => import('../features/library/EditInfo').then((m) => ({ default: m.EditInfo })),
+  profileForms: () => import('../features/profiles/ProfileForms').then((m) => ({ default: m.ProfileForms })),
+  lockScreen: () => import('../features/profiles/LockScreen').then((m) => ({ default: m.LockScreen })),
 }
 
 type Load<P> = () => Promise<{ default: ComponentType<P> }>
@@ -116,6 +119,7 @@ export const PluginColumn = page(load.pluginColumn)
 export const ThemeSlot = page(load.themeSlot)
 export const ShareDialog = page(load.share)
 export const RoomDialog = page(load.room)
+export const RoomPillButton = page(load.roomPill)
 export const Welcome = page(load.welcome)
 export const NowPlaying = page(load.nowPlaying)
 export const LyricsPanel = page(load.lyrics)
@@ -125,6 +129,8 @@ export const ImportScreen = page(load.importScreen)
 export const DuplicatesDialog = page(load.duplicates)
 export const EditInfo = page(load.editInfo)
 export const CreditsDialog = page(load.credits)
+export const ProfileForms = page(load.profileForms)
+export const LockScreen = page(load.lockScreen)
 export const CastDialog = page(load.cast)
 export const ColumnBrowser = page(load.columnBrowser)
 export const SharePanel = page(load.sharePanel)
