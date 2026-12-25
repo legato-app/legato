@@ -10,6 +10,7 @@ import { inPlainWords } from '../../shared/diag'
 import { tr } from '../../shared/i18n/i18n'
 import { onMenu } from '../../shared/ui/ContextMenu'
 import { RoundButton, Toggle } from '../../shared/ui/controls'
+import { dropFocus } from '../../shared/ui/dropFocus'
 import { FIELD } from '../../shared/ui/Field'
 import { editPresetMenu, editVersionMenu, editorMenu } from '../menus'
 import { clearLoop, markLoop, nudgeLoop, pointTime } from '../player/abLoop'
@@ -117,10 +118,12 @@ function NameField({ initial, label, onSave, onCancel }: { initial: string; labe
       className="flex items-center gap-1.5"
       onSubmit={(e) => {
         e.preventDefault()
-        if (ok) onSave(name.trim())
+        if (!ok) return
+        dropFocus()
+        onSave(name.trim())
       }}
     >
-      <input autoFocus aria-label={label} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), onCancel())} onFocus={(e) => e.target.select()} className={`${FIELD} flex-1`} />
+      <input autoFocus aria-label={label} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), dropFocus(), onCancel())} onFocus={(e) => e.target.select()} className={`${FIELD} flex-1`} />
       <button type="submit" disabled={!ok} className="rounded-full bg-ink px-3 py-1 text-xs font-medium text-bg disabled:opacity-40">
         {tr('Save')}
       </button>
