@@ -18,6 +18,14 @@
   }
 }
 
+/* The lowest window (480 px tall at the biggest interface size), not a phone: the sidebar's pages and library don't both
+   fit, it scrolls as one. */
+@custom-variant squat {
+  @media (width >= 640px) and (height < 560px) {
+    @slot;
+  }
+}
+
 /* A low screen (a phone on its side): headers shrink so a list shows at once. Never a desktop window: 600 px tall at
    least, 480 CSS px at the biggest interface size. `useShort()` (shared/phone.ts) is the same height. */
 @custom-variant short {

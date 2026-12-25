@@ -1,4 +1,4 @@
-import { Clock, DotsThree, Heart, MicrophoneStage, Play, Plus, Radio } from '@phosphor-icons/react'
+import { Clock, DotsThree, DotsThreeVertical, Heart, MicrophoneStage, Play, Plus, Radio } from '@phosphor-icons/react'
 import { ArrangePart } from '../../app/ArrangePart'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { waitFailed } from '../../shared/loadTimes'
@@ -76,9 +76,9 @@ function AlbumCard({ a, sub }: { a: AlbumGroup; sub: string }) {
 }
 
 // Album page columns, TrackTable's look (docs/design.md): #, title, artist, sources, plays, heart, time. The phone keeps
-// #, title, heart and time (PHONE_GRID: the others left the title no room), a finger's row height, and a tap plays.
+// #, title, a liked song's heart, time and the menu (PHONE_GRID: the others left the title no room), a finger's row height, and a tap plays.
 const ALBUM_GRID = { gridTemplateColumns: '32px minmax(0,2fr) minmax(0,1fr) 76px 52px 32px 52px' }
-const PHONE_GRID = 'phone:h-12 phone:gap-2 phone:px-0 phone:grid-cols-[24px_minmax(0,1fr)_32px_44px]!'
+const PHONE_GRID = 'phone:h-12 phone:gap-2 phone:px-0 phone:grid-cols-[24px_minmax(0,1fr)]! phone:grid-flow-col phone:auto-cols-max'
 const SOURCES: Source[] = ['spotify', 'youtube', 'apple', 'server', 'local']
 
 function AlbumHead() {
@@ -94,6 +94,15 @@ function AlbumHead() {
         <Clock size={14} />
       </span>
     </div>
+  )
+}
+
+/** The phone's way to a song's menu, as in the other lists (TrackTable). */
+function RowMenu({ list, i }: { list: LibraryTrack[]; i: number }) {
+  return (
+    <RoundButton label={tr('More')} kind="plain" size="md" onClick={(e) => (e.stopPropagation(), openMenu(e, trackMenu(list[i], { list, index: i })))}>
+      <DotsThreeVertical size={18} weight="bold" />
+    </RoundButton>
   )
 }
 
@@ -134,10 +143,11 @@ function AlbumRow({ list, i, number }: { list: LibraryTrack[]; i: number; number
       </span>
       <span className="text-end text-xs text-ink-3 tabular-nums phone:hidden">{plays ? formatCount(plays) : ''}</span>
       {/* No hover on the phone: an unliked heart stays out of a finger's way (the menu likes it). */}
-      <RoundButton label={liked ? tr('Remove from Liked Music') : tr('Add to Liked Music')} aria-pressed={liked} kind="plain" size="xs" className={liked ? 'text-ink!' : 'opacity-0 group-hover:opacity-100 focus:opacity-100 phone:invisible'} onClick={(e) => (e.stopPropagation(), void toggleLike(t), pop(e.currentTarget))}>
+      <RoundButton label={liked ? tr('Remove from Liked Music') : tr('Add to Liked Music')} aria-pressed={liked} kind="plain" size="xs" className={liked ? 'text-ink!' : 'opacity-0 group-hover:opacity-100 focus:opacity-100 phone:hidden'} onClick={(e) => (e.stopPropagation(), void toggleLike(t), pop(e.currentTarget))}>
         <Heart size={15} weight={liked ? 'fill' : 'regular'} />
       </RoundButton>
       <span className="text-end text-[0.8125rem] text-ink-2 tabular-nums">{formatDuration(t.durationMs)}</span>
+      {phone && <RowMenu list={list} i={i} />}
     </li>
   )
 }
@@ -166,6 +176,7 @@ function SongRow({ list, i, cover, extra, sub, number }: { list: LibraryTrack[];
       </span>
       {extra}
       <span className="w-12 shrink-0 text-end text-xs text-ink-3 tabular-nums">{formatDuration(t.durationMs)}</span>
+      {phone && <RowMenu list={list} i={i} />}
     </li>
   )
 }
@@ -197,7 +208,7 @@ function MissingRow({ track, number }: { track: Track; number: number }) {
       <span className="truncate text-sm font-medium">{track.title}</span>
       <span className="truncate text-sm phone:hidden">{artistName(track.artist)}</span>
       <span className="col-span-2 truncate text-xs phone:hidden">{tr('Not in your library')}</span>
-      <RoundButton label={tr('Add {title}', { title: track.title })} kind="plain" size="xs" disabled={busy} onClick={(e) => (e.stopPropagation(), void add())}>
+      <RoundButton label={tr('Add {title}', { title: track.title })} kind="plain" size="xs" disabled={busy} className="phone:order-last phone:size-10!" onClick={(e) => (e.stopPropagation(), void add())}>
         <Plus size={14} />
       </RoundButton>
       <span className="text-end text-[0.8125rem] tabular-nums">{formatDuration(track.durationMs)}</span>

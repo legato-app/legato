@@ -357,8 +357,8 @@ export function SearchBar({ children }: { children?: ReactNode }) {
       <span className={`group/search flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-full border bg-bg pe-1 ps-4 transition ${focused ? 'border-ink-3' : 'border-line hover:border-ink-4'}`}>
         <MagnifyingGlass size={17} className="shrink-0 text-ink-3" aria-hidden />
         {scope && (
-          // The phone's field is narrow: a long list name is cut, the field keeps room to type.
-          <Chip icon={scope.icon} label={scope.label} removeLabel={tr('Search everywhere instead (Backspace)')} onRemove={() => (useStore.getState().setScoped(false), input.current?.focus())} className="phone:max-w-[55%] phone:shrink" />
+          // A narrow field (the phone, the smallest window): a long list name is cut, the field keeps room to type.
+          <Chip icon={scope.icon} label={scope.label} removeLabel={tr('Search everywhere instead (Backspace)')} onRemove={() => (useStore.getState().setScoped(false), input.current?.focus())} className="max-w-[55%] shrink!" />
         )}
         {chips.length > 0 && (
           // A long row scrolls (the last bubble kept in sight) and never takes the room of the field.
@@ -387,7 +387,7 @@ export function SearchBar({ children }: { children?: ReactNode }) {
           // The phone's field is narrow: short words (Enter there is the keyboard's search key).
           placeholder={chips.length ? '' : scope ? (phone ? tr('Search this list') : tr('Search this list, or press Enter to search everywhere')) : phone ? tr('Search') : tr('What do you want to play?')}
           aria-label={tr('Search')}
-          className="min-w-0 flex-1 bg-transparent text-sm text-ellipsis outline-none placeholder:text-ink-3"
+          className="min-w-16 flex-1 bg-transparent text-sm text-ellipsis outline-none placeholder:text-ink-3"
         />
         {query && (
           <button type="button" aria-label={tr('Clear search')} title={tr('Clear')} onClick={() => (set(''), input.current?.focus())} className="grid size-7 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-raised hover:text-ink">
@@ -396,7 +396,7 @@ export function SearchBar({ children }: { children?: ReactNode }) {
         )}
         {/* The shortcut's keys under the pointer only: a calm bar (plan-v2 › U2); Settings › Shortcuts lists it. */}
         {!focused && !query && keys && (
-          <span className="flex shrink-0 gap-1 opacity-0 transition-opacity group-hover/search:opacity-100 phone:hidden" aria-hidden>
+          <span className="flex shrink-0 gap-1 opacity-0 transition-opacity group-hover/search:opacity-100 max-[900px]:hidden" aria-hidden>
             {keys.map((k) => (
               <kbd key={k} className="rounded border border-line px-1.5 py-px font-sans text-[0.6875rem] font-medium text-ink-3">
                 {k}

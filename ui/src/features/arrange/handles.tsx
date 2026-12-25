@@ -113,5 +113,5 @@ export function Eye({ id, name, box, hiding, className }: { id: string; name: st
 export function DropZone({ id, box, accepts, drop }: { id: string; box: Box; accepts: (data: DragData) => boolean; drop: () => void }) {
   useDropTarget(id, { accepts, drop })
   const over = useDrag((state) => state.target === id)
-  return <div data-drop={id} aria-hidden style={box} className={`fixed z-30 rounded-lg border-2 border-dashed ${over ? 'border-accent bg-accent/25' : 'border-transparent'}`} />
+  return <div data-drop={id} aria-hidden style={box} className={`fixed z-30 rounded-lg border-2 border-dashed ${over ? 'border-ink bg-ink/15' : 'border-transparent'}`} />
 }

@@ -372,6 +372,7 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
   const phone = usePhone()
   const track = useNowTrack()
   const offer = usePickup((s) => s.offer)
+  const hint = phoneApp ? tr('Search for a song to play') : tr('Play a YouTube track or drop audio files here')
   // The theme's order and hidden parts (the phone keeps its own bar).
   const choice = useShellLayout().parts.playerBar
   const away = useSidePanelAway()
@@ -458,10 +459,13 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
           <Cover key={now?.trackId ?? now?.title} className="fade-in" title={now?.title ?? ''} art={track && trackArt(track)} size={phone ? 44 : 56} />
           <RoomFloats />
         </button>
-        <span key={now?.trackId ?? now?.title} className="swap-in flex min-w-0 flex-col items-start gap-1">
-          <button disabled={!now} onClick={() => setFull(true)} title={now ? tr('Open Now Playing') : undefined} className="max-w-full truncate text-left text-sm font-medium">
-            {now?.title ?? tr('Nothing playing')}
-          </button>
+        <span key={now?.trackId ?? now?.title} className="swap-in flex min-h-[2.75rem] min-w-0 flex-col items-start justify-center gap-1">
+          {/* Nothing played yet: the hint alone, on the song's two lines, so that the bar keeps its height when a song starts. */}
+          {(now || offer) && (
+            <button disabled={!now} onClick={() => setFull(true)} title={now ? tr('Open Now Playing') : tr('Nothing playing')} className="max-w-full truncate text-left text-sm font-medium" dir="auto">
+              {now?.title ?? tr('Nothing playing')}
+            </button>
+          )}
           {now ? (
             // Mockup: artist · where it plays from (setting readout), details in the tooltip. The phone, and a bar too narrow
             // for its text, keep the artist whole: the source's icon alone, then nothing (Now Playing says it).
@@ -481,7 +485,9 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
               {tr('Resume “{title}” from {device}', { title: offer.track.title, device: offer.deviceName })}
             </button>
           ) : (
-            <span className="max-w-full truncate text-[0.8125rem] text-ink-2">{phoneApp ? tr('Search for a song to play') : tr('Play a YouTube track or drop audio files here')}</span>
+            <span dir="auto" title={hint} className="line-clamp-2 max-w-full text-left text-[0.8125rem] text-ink-2">
+              {hint}
+            </span>
           )}
         </span>
         <LikeButton />

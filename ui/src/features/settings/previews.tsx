@@ -257,7 +257,7 @@ export function MotionScene({ motion }: Pick<Settings, 'motion'>) {
   return (
     <Frame label={tr('Animations preview')} className="flex items-center px-3">
       <span className="h-px w-full bg-line" />
-      <span className={`absolute top-1/2 start-3 size-3 -translate-y-1/2 rounded-full bg-accent ${motion ? 'preview-glide' : 'preview-jump'}`} />
+      <span className={`absolute top-1/2 start-3 size-3 -translate-y-1/2 rounded-full bg-ink ${motion ? 'preview-glide' : 'preview-jump'}`} />
     </Frame>
   )
 }

@@ -1,5 +1,5 @@
 import type { Icon } from '@phosphor-icons/react'
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, type ReactNode, type Ref } from 'react'
 
 const InRows = createContext(false)
 /** Drawn as a row of Add music (SourceRows), not as a card of the welcome. */
@@ -21,10 +21,10 @@ export function SourceRows({ title, children }: { title: string; children: React
  * One way to add music: icon, name, what it does, then its controls. A card in the welcome (mt-auto on the controls keeps
  * them low), a row in Add music. `more`: what the way shows besides (folders found, a song being listened to).
  */
-export function Card({ icon: Glyph, title, sub, more, className = '', children }: { icon: Icon; title: string; sub?: ReactNode; more?: ReactNode; className?: string; children: ReactNode }) {
+export function Card({ ref, icon: Glyph, title, sub, more, className = '', children }: { ref?: Ref<HTMLElement>; icon: Icon; title: string; sub?: ReactNode; more?: ReactNode; className?: string; children: ReactNode }) {
   if (useInRows())
     return (
-      <section aria-label={title} className="flex min-h-15 gap-4 px-1 py-2.5">
+      <section ref={ref} aria-label={title} className="flex min-h-15 gap-4 px-1 py-2.5">
         <Glyph size={20} className="mt-2.5 shrink-0 text-ink-2" />
         {/* The controls go under the words when the two don't fit on a line. */}
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2.5">
@@ -38,7 +38,7 @@ export function Card({ icon: Glyph, title, sub, more, className = '', children }
       </section>
     )
   return (
-    <section aria-label={title} className={`flex flex-col gap-3 rounded-lg border border-line p-4 ${className}`}>
+    <section ref={ref} aria-label={title} className={`flex flex-col gap-3 rounded-lg border border-line p-4 ${className}`}>
       {/* The icon beside the title, not over it: the welcome's last button stays in sight in a window of the default size. */}
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-raised">
