@@ -113,7 +113,7 @@ export function answerRequest({ n, q, found, into }: SearchRequest, { arriving, 
   })
   const link = linkKind(q)
   if (link === 'spotify') return void useStore.getState().importSpotify(q.trim())
-  if (link === 'deezer' || link === 'apple') return void useStore.getState().importLink(q.trim(), link)
+  if (link === 'deezer' || link === 'apple' || link === 'youtubeList') return void useStore.getState().importLink(q.trim(), link)
   if (link === 'spotifySong') return lookUp(q.trim())
   // A song's link from any service but Spotify is added, like pasted anywhere (the phone has no Ctrl+V outside a field).
   if (songLink(q)) return void addSong(q, into)

@@ -447,8 +447,10 @@ impl YouTubeMusic {
 pub async fn quietly<T>(quiet: &std::sync::Mutex<Quiet>, ask: impl std::future::Future<Output = Result<T>>) -> Result<T> {
     anyhow::ensure!(quiet.lock().unwrap().may_ask(Instant::now()), "YouTube Music refused a moment ago: asked again in a few minutes");
     let r = ask.await;
+    // A request held back by a pause already running is no new refusal: it must not start this one over.
     if let Err(e) = &r
         && refused(&e.to_string())
+        && !e.to_string().contains("refused a moment ago")
     {
         quiet.lock().unwrap().refused(Instant::now());
     }
@@ -693,6 +695,14 @@ mod tests {
         // Another radio, right after: no request at all.
         assert!(yt.list_tracks_quiet(&radio("b2"), &quiet).await.unwrap_err().to_string().contains("refused a moment ago"));
         next.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn a_request_held_back_is_not_a_new_refusal() {
+        let quiet = std::sync::Mutex::new(Quiet::default());
+        let held = async { anyhow::bail!("YouTube Music browse → 429 Too Many Requests (refused a moment ago: not asked again yet)") };
+        assert!(quietly::<()>(&quiet, held).await.is_err());
+        assert_eq!(quietly(&quiet, async { Ok(1) }).await.unwrap(), 1, "still open");
     }
 
     #[tokio::test]

@@ -17,6 +17,8 @@ pub struct SpotifyImport {
     tracks: usize,
     /// Tracks with a YouTube version (they play in full).
     playable: usize,
+    /// Tracks Google's refusal left unsearched.
+    unsearched: usize,
     /// Only the embed's first 100 came in (a longer playlist).
     truncated: bool,
 }
@@ -32,27 +34,28 @@ pub async fn import_spotify_link(app: tauri::AppHandle, state: State<'_, AppStat
     let list = spotify_embed::fetch(spotify_embed::EMBED, url.trim()).await.map_err(err)?;
     // The embed stops at 100.
     let truncated = list.kind == "playlist" && list.tracks.len() >= spotify_embed::EMBED_MAX;
-    // Each song's YouTube version, signed in or not: YouTube Music's songs, then a music video (with_youtube). Signed
-    // out, imports used to come in with nothing playable (2026-10-30). 6 at a time: quick, still polite.
-    let mut tracks = Vec::with_capacity(list.tracks.len());
-    for chunk in list.tracks.chunks(6) {
-        let jobs: Vec<_> = chunk
-            .iter()
-            .cloned()
-            .map(|t| {
-                let app = app.clone();
-                tauri::async_runtime::spawn(async move { with_youtube(&app.state::<AppState>(), t).await })
+    // Each song's YouTube version, signed in or not: YouTube Music's songs, then a music video (`youtube_version`). Signed
+    // out, imports used to come in with nothing playable (2026-10-30).
+    let looks = list.tracks.into_iter().map(|t| {
+        let app = app.clone();
+        async move { youtube_version(&app.state::<AppState>(), &t).await.map(|answer| answer.song).ok_or(t) }
+    });
+    let mut unsearched = 0;
+    let tracks: Vec<Track> = songlist::six_at_a_time(looks)
+        .await?
+        .into_iter()
+        .map(|answer| {
+            answer.unwrap_or_else(|refused| {
+                unsearched += 1;
+                refused
             })
-            .collect();
-        for job in jobs {
-            tracks.push(job.await.map_err(err)?);
-        }
-    }
+        })
+        .collect();
     let playable = tracks.iter().filter(|t| t.ids.contains_key(&Source::Youtube)).count();
     // The id Connect Spotify and an older version's keyed sync use, so they update one playlist. Albums get their own prefix.
     let source_id = if list.kind == "album" { format!("album:{}", list.id) } else { list.id.clone() };
     let playlist_id = state.lib().save_playlist_read(Source::Spotify, &source_id, &list.name, &tracks, !truncated).map_err(err)?;
-    Ok(SpotifyImport { playlist_id, name: list.name, tracks: tracks.len(), playable, truncated })
+    Ok(SpotifyImport { playlist_id, name: list.name, tracks: tracks.len(), playable, unsearched, truncated })
 }
 
 /// Spotify's page in an app window (no keys), for Connect Spotify to read.

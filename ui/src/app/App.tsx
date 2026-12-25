@@ -222,7 +222,9 @@ function TopBar({ brand, bare, order, choice }: { brand: boolean; bare: boolean;
 function Alerts() {
   const { lastSync, error, dismissError } = useStore(useShallow((s) => ({ lastSync: s.lastSync, error: s.error, dismissError: s.dismissError })))
   // The 15-minute sync refused by Google says nothing: it waits and tries later on its own.
-  const errors = lastSync && !(lastSync.auto && lastSync.report.refused) ? lastSync.report.errors : []
+  const errors = lastSync && !(lastSync.auto && lastSync.report.refused) ? [...lastSync.report.errors] : []
+  const givenUp = lastSync?.report.likesGivenUp
+  if (givenUp) errors.push(trn(givenUp, 'YouTube Music won’t take {n} like: the song stays in your Liked Music here', 'YouTube Music won’t take {n} likes: the songs stay in your Liked Music here'))
   if (!error && !errors.length) return null
   // Raw network failures in plain words, Rust's message one click away.
   const said = error ? explain(error) : undefined

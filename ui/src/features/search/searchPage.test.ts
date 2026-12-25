@@ -60,9 +60,11 @@ describe('Back to the Search page', () => {
     const links = [
       [SPOTIFY_LIST, importSpotify],
       ['https://www.deezer.com/playlist/1234567', importLink],
+      ['https://music.youtube.com/playlist?list=PLabcdefghijk', importLink],
       ['https://youtu.be/dQw4w9WgXcQ', addLink],
     ] as const
     for (const [link, action] of links) {
+      action.mockClear()
       searchFor(link)
       showPage()
       showPage()

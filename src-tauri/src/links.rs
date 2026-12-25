@@ -1,17 +1,20 @@
 //! Pasted Deezer and Apple Music playlist / album links: the connectors read a name, a cover and the songs (metadata
-//! only), then each song gets its YouTube version like a Spotify import, and the ones found go in a new playlist.
+//! only), then each song gets its YouTube version like a Spotify import, and the ones found go in a new playlist. A
+//! YouTube playlist's link too: its songs have theirs, nothing is searched.
 //! A song's link from SoundCloud, Deezer, Apple Music or another service (`song_page`): one song, named the same way
 //! (`song_link`). A Spotify song's too, shown and not added (`spotify_song`).
 
 use crate::spotify_web::{SpotifyLibraryImport, SpotifyProgress, SpotifySong};
-use crate::{AppState, CmdResult, err, hosts, youtube_version};
-use music_connectors::{deezer, itunes, linklist::LinkList, song_page, soundcloud, spotify_embed};
+use crate::versions::REFUSED;
+use crate::ytm_browse::LISTS_QUIET;
+use crate::{AppState, CmdResult, err, hosts, library_rows, with_ytm, youtube_version};
+use music_connectors::{deezer, itunes, linklist::LinkList, song_page, soundcloud, spotify_embed, youtube, ytmusic::quietly};
 use music_core::library::PlaylistEdit;
 use music_core::matching::{merge_tracks, same_track};
 use music_core::model::{Source, Track};
 use music_core::searchpace::{Line, Pace};
 use serde::Serialize;
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -33,6 +36,8 @@ pub struct LinkImport {
     total: usize,
     /// The first songs not found ("Artist – Title"), to show.
     missing: Vec<String>,
+    /// Of those not found, the ones Google's refusals left unsearched.
+    unsearched: usize,
 }
 
 /// Is it a Deezer link? Else an Apple Music one. Pasted text only picks the service; the hosts are ours.
@@ -46,6 +51,19 @@ async fn read(url: &str) -> anyhow::Result<LinkList> {
     }
 }
 
+/// A pasted YouTube playlist link: read with your session if there is one (your private lists), refreshed once when it
+/// has gone stale, as a visitor otherwise or if it doesn't come back. Quiet after a refusal, like every list.
+async fn read_youtube(state: &AppState, id: &str) -> anyhow::Result<LinkList> {
+    let read = async {
+        let asked = with_ytm(state, |accounts| async move { accounts.into_iter().next().unwrap_or_else(crate::public_ytm).playlist(id).await });
+        match asked.await {
+            Err(e) if crate::signed_out(&e) => crate::public_ytm().playlist(id).await,
+            read => read,
+        }
+    };
+    quietly(&LISTS_QUIET, read).await
+}
+
 /// A pasted Spotify song link: named by its public embed page, then one search at YouTube's pace. Nothing is added.
 #[tauri::command]
 pub async fn spotify_song(app: tauri::AppHandle, link: String) -> CmdResult<Track> {
@@ -56,7 +74,7 @@ pub async fn spotify_song(app: tauri::AppHandle, link: String) -> CmdResult<Trac
     let id = spotify_embed::track_ids(&link, 1).pop().ok_or("No Spotify song links in that text")?;
     let named = spotify_embed::track(spotify_embed::EMBED, &id).await.map_err(err)?;
     // None: Google refused the search, or its wait is under way.
-    let answer = search_now(&app, &named).await.ok_or("YouTube: Too Many Requests")?;
+    let answer = search_now(&app, &named).await.ok_or(REFUSED)?;
     // The answer may be the running import's copy of the song: the link's names stay.
     let song = merge_tracks(&named, &answer);
     if !has_version(&song) {
@@ -83,7 +101,7 @@ pub async fn song_link(state: &AppState, url: &str) -> CmdResult<Option<Track>> 
     // A page's line read the other way round is searched only when the first reading finds nothing: two searches at most.
     for named in readings.iter().take(2) {
         // None: Google refused the search. Said like any refusal, never routed around.
-        let answer = youtube_version(state, named).await.ok_or("YouTube: Too Many Requests")?;
+        let answer = youtube_version(state, named).await.ok_or(REFUSED)?;
         if has_version(&answer.song) {
             return Ok(Some(answer.song));
         }
@@ -328,7 +346,7 @@ pub async fn find_now(app: tauri::AppHandle, state: State<'_, AppState>, track_i
     if state.lib().not_found_lately(&song).unwrap_or(false) {
         return Ok(false);
     }
-    let answer = search_now(&app, &song).await.ok_or("YouTube: Too Many Requests")?;
+    let answer = search_now(&app, &song).await.ok_or(REFUSED)?;
     // On this song's own row: the import's copy may carry other ids.
     if let Some(video) = answer.ids.get(&Source::Youtube) {
         song.ids.insert(Source::Youtube, video.clone());
@@ -377,8 +395,7 @@ pub async fn not_found_search(app: tauri::AppHandle, state: State<'_, AppState>)
     let _running = begin()?;
     let tracks: Vec<Track> = {
         let lib = state.lib();
-        let ids: BTreeSet<i64> = lib.not_found().map_err(err)?.into_iter().collect();
-        lib.tracks().map_err(err)?.into_iter().filter(|t| ids.contains(&t.id)).map(|t| t.track).collect()
+        library_rows(&lib, &lib.not_found().map_err(err)?)?.into_iter().map(|t| t.track).collect()
     };
     let to_search = tracks.len();
     let step = |step: Searched| {
@@ -392,7 +409,7 @@ pub async fn not_found_search(app: tauri::AppHandle, state: State<'_, AppState>)
     Ok(SpotifyLibraryImport { playlist_id: None, lists: 0, songs: to_search, playable: found.tracks.iter().filter(|t| has_version(t)).count(), failed: Vec::new(), unsearched: found.unsearched })
 }
 
-/// Deezer or Apple Music playlist / album link → a playlist of yours, no account. Same flow as a Spotify link.
+/// Deezer or Apple Music playlist / album link, or a YouTube playlist's → a playlist of yours, no account. Same flow as a Spotify link.
 /// Progress: "import-progress" events `[searched, total]` after each batch of searches. `import_link_stop` ends it with
 /// "canceled", nothing made.
 #[tauri::command]
@@ -402,16 +419,20 @@ pub async fn import_link(app: tauri::AppHandle, state: State<'_, AppState>, url:
         return Err("Link too long".into());
     }
     let _running = begin()?;
-    let list = read(url.trim()).await.map_err(err)?;
+    let list = match youtube::playlist_id(&url) {
+        Some(id) => read_youtube(&state, &id).await,
+        None => read(url.trim()).await,
+    };
+    let list = list.map_err(err)?;
     let total = list.tracks.len();
     let progress = |step: Searched| {
         let _ = app.emit_to("main", "import-progress", [step.done, total]);
     };
-    let tracks = find_on_youtube(&app, &list.tracks, progress).await?.ok_or("canceled")?.tracks;
+    let Found { tracks, unsearched } = find_on_youtube(&app, &list.tracks, progress).await?.ok_or("canceled")?;
     let (found, missing): (Vec<_>, Vec<_>) = tracks.into_iter().partition(|t| t.ids.contains_key(&Source::Youtube));
     let missing: Vec<String> = missing.iter().map(|t| format!("{} – {}", t.artist, t.title)).collect();
     let name: String = list.name.trim().chars().take(100).collect();
-    let report = |playlist_id, found| LinkImport { playlist_id, name: name.clone(), songs: list.tracks.len(), found, total: list.total, missing: missing.iter().take(20).cloned().collect() };
+    let report = |playlist_id, found| LinkImport { playlist_id, name: name.clone(), songs: list.tracks.len(), found, total: list.total, missing: missing.iter().take(20).cloned().collect(), unsearched };
     if found.is_empty() {
         return Ok(report(None, 0));
     }

@@ -96,7 +96,10 @@ export function card(seen: Seen, newest: number): CSSProperties {
   }
 }
 
+/** Songs Google's refusal left unsearched: the import says so instead of "not found". */
+export const leftUnsearched = (n: number) => trn(n, 'YouTube limited the searches: import again later for the {n} song left', 'YouTube limited the searches: import again later for the {n} songs left')
+
 export function summary(r: SpotifyLibraryImport) {
   const said = !r.lists ? tr('{found} of {songs} songs found on YouTube', { found: r.playable, songs: r.songs }) : trn(r.lists, 'Imported {n} list from Spotify: {found} of {songs} songs playable', 'Imported {n} lists from Spotify: {found} of {songs} songs playable', { found: r.playable, songs: r.songs })
-  return r.unsearched ? `${said}. ${trn(r.unsearched, 'YouTube limited the searches: import again later for the {n} song left', 'YouTube limited the searches: import again later for the {n} songs left')}` : said
+  return r.unsearched ? `${said}. ${leftUnsearched(r.unsearched)}` : said
 }

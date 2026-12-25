@@ -107,15 +107,16 @@ const KINDS: [RegExp, string][] = [
   [/^Music server: sync direction is Off/, msg('Sync direction is Off: nothing comes in (Settings › Accounts)')],
   [/dns error|no such host|error trying to connect|tcp connect error|network is unreachable|os error (10050|10051|10065|11001|11004)|failed to fetch/i, msg('No internet connection: check your network, then try again.')],
   [/timed out|deadline has elapsed|os error 10060/i, msg('The service took too long to answer: try again in a moment.')],
-  [/\b429\b|Too Many Requests|→ 403 Forbidden[^]*Sorry/, msg('Too many requests for now: wait a few minutes, then try again.')],
+  [/\b429\b|Too Many Requests|refused a moment ago|→ 403 Forbidden[^]*Sorry/, msg('Too many requests for now: wait a few minutes, then try again.')],
   [/→ 5\d\d\b|\b50[0234] (Internal Server Error|Bad Gateway|Service Unavailable|Gateway Timeout)/i, msg('The service is having trouble right now: try again later.')],
-  // Pasted Deezer / Apple Music links (crates/connectors deezer.rs, itunes.rs): said by Rust in English, shown in the user's language.
+  // Pasted Deezer / Apple Music / YouTube playlist links (crates/connectors deezer.rs, itunes.rs): said by Rust in English, shown in the user's language.
   [/^This playlist is private or doesn't exist/, msg("This playlist is private or doesn't exist")],
   // Spotify's public embed (spotify_embed.rs) can't see a private list: what works instead.
   [/^This Spotify playlist is private or doesn't exist/, msg("This Spotify playlist is private or doesn't exist: private playlists and Liked Songs come in with Add music › Spotify")],
   [/^This Spotify album is private or doesn't exist/, msg("This Spotify album was removed, or isn't available in your country")],
   [/^This album was removed, or isn't available in its store/, msg("This album was removed, or isn't available in its store")],
   [/^That link is a single song: paste a playlist or album link/, msg('That link is a single song: paste a playlist or album link')],
+  [/^This link is a YouTube mix/, msg('This link is a YouTube mix, made up anew each time: only a playlist can be imported')],
   [/^This playlist has no songs/, msg('This playlist has no songs')],
   [/^This Deezer link doesn't lead to a playlist or an album/, msg("This Deezer link doesn't lead to a playlist or an album")],
   [/^Deezer is busy right now/, msg('Deezer is busy right now: try again in a minute')],

@@ -5,7 +5,7 @@
 
 use crate::youtube::parse_video;
 use crate::ytmusic::{all, cookie_value, parse_duration, sapisid_hash_for, site_version, text};
-use anyhow::{Context, Result, bail};
+use anyhow::Result;
 use music_core::chapters::Chapter;
 use music_core::model::{Source, Track};
 use music_core::musicness::{Clues, Musicness, classify};
@@ -104,6 +104,7 @@ pub struct YouTubeWeb {
     cookie: Option<String>,
     sapisid: Option<String>,
     http: reqwest::Client,
+    refusals: crate::google::Refusals,
 }
 
 impl YouTubeWeb {
@@ -114,7 +115,7 @@ impl YouTubeWeb {
 
     pub fn with_api(api: &str, cookie: Option<&str>) -> Self {
         let sapisid = cookie.and_then(|c| cookie_value(c, "SAPISID").or_else(|| cookie_value(c, "__Secure-3PAPISID"))).map(String::from);
-        Self { api: api.into(), cookie: cookie.map(String::from), sapisid, http: crate::http() }
+        Self { api: api.into(), cookie: cookie.map(String::from), sapisid, http: crate::http(), refusals: crate::google::refusals(api) }
     }
 
     async fn call(&self, endpoint: &str, mut body: Value) -> Result<Value> {
@@ -133,17 +134,7 @@ impl YouTubeWeb {
             let ts = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
             req = req.header("cookie", cookie).header("authorization", sapisid_hash_for(sapisid, ts, ORIGIN)).header("x-goog-authuser", "0");
         }
-        let mut res = req.try_clone().context("request not retryable")?.send().await?;
-        // Unofficial backend: brief 5xx blips happen. One retry.
-        if res.status().is_server_error() {
-            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
-            res = req.send().await?;
-        }
-        let status = res.status();
-        if !status.is_success() {
-            bail!("YouTube {endpoint} → {status} {}", res.text().await.unwrap_or_default().chars().take(300).collect::<String>());
-        }
-        Ok(res.json().await?)
+        Ok(crate::google::ask(&self.refusals, &format!("YouTube {endpoint}"), req).await?.json().await?)
     }
 
     /// The chapters of a video (see `parse_chapters`), from the watch page's own `next` call.
@@ -167,11 +158,7 @@ impl YouTubeWeb {
 pub async fn suggestions(base: &str, query: &str, hl: &str, gl: &str) -> Result<Vec<String>> {
     let params = [("client", "firefox"), ("ds", "yt"), ("ie", "utf-8"), ("oe", "utf-8"), ("hl", hl), ("gl", gl), ("q", query)];
     let url = url::Url::parse_with_params(base, &params)?;
-    let res = crate::http().get(url).header("user-agent", UA).send().await?;
-    let status = res.status();
-    if !status.is_success() {
-        bail!("YouTube suggestions → {status}");
-    }
+    let res = crate::google::ask_aside(&crate::google::refusals(base), "YouTube suggestions", crate::http().get(url).header("user-agent", UA)).await?;
     Ok(parse_suggestions(&res.json().await?))
 }
 

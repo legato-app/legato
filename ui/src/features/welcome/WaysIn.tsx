@@ -14,7 +14,7 @@ import { openLink } from '../share/openLink'
 import { linkBrand, linkKind } from './firstRun'
 import { FIELD } from '../../shared/ui/Field'
 
-/** A public Spotify, Deezer or Apple Music playlist or album (imported whole, played from YouTube), or one song's link. */
+/** A public Spotify, Deezer, Apple Music or YouTube playlist or album (imported whole, played from YouTube), or one song's link. */
 function LinkCard({ onLeave }: { onLeave?: () => void }) {
   const [text, setText] = useState('')
   const link = text.trim()

@@ -52,6 +52,10 @@ export function spotifySongLink(text: string) {
   return new Set(Array.from(links, (link) => link[5])).size === 1
 }
 
+/** A YouTube or YouTube Music playlist's link, the link alone: same rule as Rust youtube::playlist_id. One that names a
+ * video is that song's link. */
+export const youtubeList = (text: string) => /^\s*(https?:\/\/)?((www|m|music)\.)?youtube\.com\/(playlist|watch)\?([^#\s]*&)?list=[\w-]{2,80}([&#]\S*)?\s*$/.test(text) && !/[?&]v=[\w-]{11}/.test(text)
+
 /** Deezer playlist / album link or short link (a short one may lead to a song: Rust says so, the song is added
  * instead): same rule as Rust deezer::target, the link alone. */
 export const deezerLink = (text: string) => /^\s*(https?:\/\/)?((www\.)?deezer\.com\/([a-z]{2}(-[a-z]{2})?\/)?(playlist|album)\/\d+|link\.deezer\.com\/s\/[A-Za-z0-9]+)\S*\s*$/i.test(text)
