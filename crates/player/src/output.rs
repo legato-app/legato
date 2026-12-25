@@ -30,6 +30,8 @@ pub struct On {
     id: rodio::cpal::DeviceId,
     /// Picked in Legato, not the system's default.
     picked: bool,
+    /// The headphones' jack and the PC's own speakers may be this one device (`may_have_speakers`).
+    jack: bool,
 }
 
 impl Output {
@@ -79,6 +81,28 @@ impl Output {
             Self::Device(_, _, on) => on.is_some(),
             #[cfg(test)]
             Self::Null(null) => null.again.is_some(),
+            #[cfg(not(test))]
+            Self::Null(_) => false,
+        }
+    }
+
+    /// Could the song come out of the PC's speakers in this very device, its headphones just unplugged?
+    pub fn jack(&self) -> bool {
+        match self {
+            Self::Device(_, _, on) => on.as_ref().is_some_and(|on| on.jack),
+            #[cfg(test)]
+            Self::Null(null) => null.jack,
+            #[cfg(not(test))]
+            Self::Null(_) => false,
+        }
+    }
+
+    /// Picked in Legato? `unplug.rs` (src-tauri) then says nothing when it leaves, unless it is the default too.
+    pub fn picked(&self) -> bool {
+        match self {
+            Self::Device(_, _, on) => on.as_ref().is_some_and(|on| on.picked),
+            #[cfg(test)]
+            Self::Null(null) => null.picked,
             #[cfg(not(test))]
             Self::Null(_) => false,
         }
@@ -252,11 +276,19 @@ fn on(named: Option<&rodio::Device>) -> Option<On> {
     if !cfg!(windows) {
         return None;
     }
-    let id = match named {
-        Some(device) => device.id(),
-        None => rodio::cpal::default_host().default_output_device()?.id(),
-    };
-    Some(On { id: id.ok()?, picked: named.is_some() })
+    let default = if named.is_none() { rodio::cpal::default_host().default_output_device() } else { None };
+    let device = named.or(default.as_ref())?;
+    // Contained: cpal panics on a device that leaves as it is read.
+    let interface = crate::contained(|| Ok(device.description()?.interface_type())).unwrap_or_default();
+    Some(On { id: device.id().ok()?, picked: named.is_some(), jack: may_have_speakers(interface) })
+}
+
+/// Windows can show the jack and the speakers as one output. A driver that stops the stream as the plug is pulled then looks
+/// just like one whose format changed: same id, still active, still the default, and no documented word of which it was.
+/// Only what is never the PC's own sound card is ruled out.
+fn may_have_speakers(interface: rodio::cpal::InterfaceType) -> bool {
+    use rodio::cpal::InterfaceType::{Bluetooth, DisplayPort, Hdmi, Spdif, Usb};
+    !matches!(interface, Bluetooth | DisplayPort | Hdmi | Spdif | Usb)
 }
 
 fn find(name: &str) -> Option<rodio::Device> {
@@ -288,6 +320,10 @@ pub struct Null {
     /// As an output that stopped on Windows: what opening its device again gives.
     #[cfg(test)]
     pub again: Option<fn() -> Result<Option<Output>>>,
+    #[cfg(test)]
+    pub jack: bool,
+    #[cfg(test)]
+    pub picked: bool,
 }
 
 impl Null {
@@ -314,6 +350,10 @@ impl Null {
             stop,
             #[cfg(test)]
             again: None,
+            #[cfg(test)]
+            jack: false,
+            #[cfg(test)]
+            picked: false,
         }
     }
 
@@ -321,7 +361,7 @@ impl Null {
     #[cfg(test)]
     pub fn by_hand(channels: ChannelCount, rate: SampleRate) -> (Self, rodio::mixer::MixerSource) {
         let (mixer, source) = mixer(channels, rate);
-        (Self { mixer, format: (channels, rate), stop: Arc::default(), again: None }, source)
+        (Self { mixer, format: (channels, rate), stop: Arc::default(), again: None, jack: false, picked: false }, source)
     }
 
     /// As a device that leaves: no more sound is taken.
@@ -394,6 +434,14 @@ pub(crate) mod tests {
         assert!(!goes_on(false, true, true));
         // Headphones that leave: the speakers are the default first.
         assert!(!goes_on(true, false, false));
+    }
+
+    #[test]
+    fn only_what_is_never_the_pcs_own_sound_card_has_no_speakers_behind_its_jack() {
+        use rodio::cpal::InterfaceType::{Bluetooth, BuiltIn, Hdmi, Unknown, Usb};
+        assert!([Bluetooth, Usb, Hdmi].into_iter().all(|interface| !may_have_speakers(interface)));
+        // Many laptops' sound cards say a bus cpal doesn't know.
+        assert!([BuiltIn, Unknown].into_iter().all(may_have_speakers));
     }
 
     #[test]
