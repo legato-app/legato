@@ -815,7 +815,7 @@ export function SourcesView() {
       <p className="text-[0.8125rem] text-ink-2">{phoneApp ? tr('Which account is connected to which service. Nothing goes through a server of ours: everything stays on your phone.') : tr('Which account is connected to which service. Nothing goes through a server of ours: everything stays on your computer.')}</p>
       {!keychain && (
         <p role="status" className="flex w-fit items-center gap-2.5 text-xs text-ink-2">
-          <Warning size={16} /> {tr('No keyring service is running (GNOME Keyring or KWallet): your sign-ins last until Legato closes.')}
+          <Warning size={16} className="shrink-0" /> {tr('No keyring service is running (GNOME Keyring or KWallet): your sign-ins last until Legato closes.')}
         </p>
       )}
       <div className="rounded-xl border border-line bg-raised">
@@ -833,7 +833,7 @@ export function SourcesView() {
       {/* Google's sign-in is the PC's only (it refuses phone apps). */}
       {!phoneApp && (
         <p className="flex w-fit items-center gap-2.5 text-xs text-ink-2">
-          <ShieldCheck size={16} /> {tr('You type your password on Google’s own page, never in Legato. The session stays in the app’s browser storage on this PC, like in a browser.')}
+          <ShieldCheck size={16} className="shrink-0" /> {tr('You type your password on Google’s own page, never in Legato. The session stays in the app’s browser storage on this PC, like in a browser.')}
         </p>
       )}
     </div>
