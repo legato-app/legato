@@ -400,10 +400,6 @@ impl YouTubeMusic {
     }
 
     /// Signed out: public pages (artists, albums, playlists) without account headers.
-    pub fn anonymous() -> Self {
-        Self::anonymous_with_api(API)
-    }
-
     pub fn anonymous_with_api(api: &str) -> Self {
         Self { api: api.into(), cookie: String::new(), sapisid: None, authuser: 0, page_id: None, account: None, http: crate::http(), refusals: crate::google::refusals(api) }
     }
