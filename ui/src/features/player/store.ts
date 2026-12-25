@@ -448,6 +448,13 @@ function ramp(gain: (t: number) => number, ms: number, done?: () => void) {
   tick()
 }
 
+// The number (`seq`) of the file still measured before the engine gets it, asked while nothing played: the engine holds the paused
+// song of before, which a toggle would play.
+let measuring = -1
+function toggleEngine() {
+  if (measuring !== seq) void send({ type: 'toggle' })
+}
+
 /** What the engine was just given starts paused. A pause still fading out would play it again at its end. */
 function pauseEngine() {
   stopRamp()
@@ -1112,6 +1119,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     // It would have been looked up, but YouTube refused a lookup lately.
     if (!via && how === 'preview' && Date.now() < findOff && toFind(t, notFoundSet())) note('playback', 'youtube: lookups paused, preview played')
     const mine = ++seq
+    const resting = !get().playing && !pauseFading
     run = []
     reachedAuto = auto
     // The last song's pause isn't this one's.
@@ -1186,8 +1194,10 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       // From here only its reports count: the last song's end, said again, is not this one's.
       expect = pathsOf(runFrom(get(), index))
       if (get().skipSilence || get().normalise) {
+        if (resting) measuring = mine
         await Promise.race([prepareLocal(runFrom(get(), index), expect), new Promise((done) => setTimeout(done, SILENCE_WAIT_MS))])
         if (mine !== seq) return
+        measuring = -1
       }
       // Up next may have changed meanwhile.
       run = runFrom(get(), index)
@@ -1254,7 +1264,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     set({ hold: false })
     const pause = () => {
       if (now.via === 'youtube') yt(playing ? 'pauseVideo' : 'playVideo')
-      else send({ type: 'toggle' })
+      else toggleEngine()
     }
     set({ playing: !playing, awaitedId: -1, callId: -1, ...(playing && { tail: stopTail(get().tail) }) })
     pausedAt = playing ? Date.now() : 0
@@ -1310,7 +1320,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     pausedAt = Date.now()
     rested = false
     if (now.via === 'youtube') yt('pauseVideo')
-    else send({ type: 'toggle' })
+    else toggleEngine()
     get().applyVolume(true)
   },
 

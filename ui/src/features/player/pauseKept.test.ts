@@ -260,6 +260,22 @@ describe('two presses in a row, on a file', () => {
       expect(player()).toMatchObject({ playing: true, now: { path: 'C:/b.flac' } })
     }
   })
+
+  it('Next then Pause, from a file that was paused: neither is heard', async () => {
+    await fileOn(file(1), file(2))
+    player().toggle()
+    engineSays()
+    usePlayer.setState({ normalise: true })
+    // Its loudness takes a while to be known.
+    vi.spyOn(api, 'localPrepare').mockReturnValue(new Promise(() => {}))
+    player().step(1)
+    await wait(100)
+    player().toggle()
+    expect(engine).toEqual({ path: 'C:/music/1.flac', paused: true })
+    await wait(1_000)
+    expect(engine).toEqual({ path: 'C:/music/2.flac', paused: true })
+    usePlayer.setState({ normalise: false })
+  })
 })
 
 describe('a song that ends as it is paused', () => {
