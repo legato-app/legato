@@ -12,6 +12,9 @@ export const sourceLabel: Record<Source, string> = { spotify: 'Spotify', youtube
 // Services with no library source: their logos are drawn by LinkBrand.
 const linkOnly = { deezer: { name: 'Deezer', icon: siDeezer }, soundcloud: { name: 'SoundCloud', icon: siSoundcloud } }
 
+/** A pasted link's service, by name. */
+export const brandName = (kind: Source | keyof typeof linkOnly) => (kind === 'deezer' || kind === 'soundcloud' ? linkOnly[kind].name : tr(sourceLabel[kind]))
+
 /** The service a pasted link comes from. */
 export function LinkBrand({ kind, size = 14 }: { kind: Source | keyof typeof linkOnly; size?: number }) {
   if (kind !== 'deezer' && kind !== 'soundcloud') return <SourceIcon source={kind} size={size} />

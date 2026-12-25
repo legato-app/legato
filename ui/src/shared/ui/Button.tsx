@@ -8,7 +8,8 @@ const variants = {
   link: 'text-ink font-semibold underline-offset-4 hover:underline px-0! py-0!',
 }
 
-type Props = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof variants }
+export type ButtonVariant = keyof typeof variants
+type Props = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }
 
 /**
  * Text pill, for actions that need words (Connect, Apply). Playback uses RoundButton. 40 px high whatever its kind (every
