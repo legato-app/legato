@@ -1,5 +1,5 @@
 import { ArrowsOutSimple } from '@phosphor-icons/react'
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useSettings } from '../../app/settings'
 import { usePhone } from '../../shared/phone'
 import { useSidePanelAway } from '../../app/shellLayout'
@@ -16,7 +16,7 @@ import { MiniViz } from './MiniViz'
 import { volumeWheelRef } from './volume'
 import { Transport } from './Transport'
 import { tr } from '../../shared/i18n/i18n'
-import { dockedOf, miniCard } from './miniRule'
+import { dockedOf, miniCard, roomUnder } from './miniRule'
 
 // Title bar (52) and player bar (100) stay clear, 12 px gap; 24 px from the sides.
 const INSETS = { top: 64, right: 24, bottom: 112, left: 24 }
@@ -91,6 +91,19 @@ export function MiniPlayer() {
   // The phone never has a card over the lists (the owner's try, 2026-11-06), and on any device a YouTube video shows only in
   // Now Playing or in this card when the mini player is on (the owner, 2026-11-18): else it plays out of sight (miniRule.ts).
   const slot = miniCard({ video, on, phone, full, docked })
+  const floats = !!now && slot === 'card'
+  useLayoutEffect(() => {
+    const page = document.querySelector('[data-page-scroll]')
+    const room = floats && page ? roomUnder(spot, rest.y, page.getBoundingClientRect().bottom) : 0
+    if (!room) return
+    const root = document.documentElement
+    root.dataset.miniRoom = ''
+    root.style.setProperty('--mini-room', `${room}px`)
+    return () => {
+      delete root.dataset.miniRoom
+      root.style.removeProperty('--mini-room')
+    }
+  }, [floats, spot, rest.y, win])
   if (slot === 'hidden') return <VideoSlot hidden className="fixed start-0 top-0 size-0" />
   if (!now || slot !== 'card') return null
 

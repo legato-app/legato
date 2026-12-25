@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dockedOf, miniCard, panelCard } from './miniRule'
+import { dockedOf, miniCard, panelCard, roomUnder } from './miniRule'
 
 describe('where the mini player docks', () => {
   it('the right panel holds it only on a wide window: never on a narrow one, never on a phone (it has no right panel)', () => {
@@ -50,4 +50,13 @@ describe('the right panel’s mini player', () => {
     expect(panelCard({ ...base, video: true, on: true, full: true })).toBe('none')
     expect(panelCard({ ...base, video: true, on: true, here: false })).toBe('none')
   })
+})
+
+it('a page keeps room for a card over its end only', () => {
+  expect(roomUnder('br', 520, 692)).toBe(184)
+  expect(roomUnder('bl', 520, 692)).toBe(184)
+  expect(roomUnder('tr', 64, 692)).toBe(0)
+  expect(roomUnder('l', 300, 692)).toBe(0)
+  // The page ends above the card (bars under it).
+  expect(roomUnder('b', 700, 650)).toBe(0)
 })

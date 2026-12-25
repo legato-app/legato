@@ -828,6 +828,19 @@ body.dragging * {
   display: block;
 }
 
+/* The mini player floats over the page's end (MiniPlayer): every page's own scroller (flex-1; a list inside a page has a
+   max-h) keeps room for it after its last line. Not the column browser's lists, in the page's upper half. */
+[data-mini-room] [data-page-scroll] .flex-1.overflow-y-auto:not([role='listbox']) {
+  scroll-padding-bottom: var(--mini-room);
+
+  &::after {
+    content: '';
+    display: block;
+    flex: none;
+    height: var(--mini-room);
+  }
+}
+
 /* The phone: a scroller of one axis stays on it. The tap ring around icon buttons (controls.tsx TOUCH) reaches 8 px past
    a row's edge; an overflow-y-auto box made that sideways scroll (song lists, settings slid 8 px under the thumb).
    Unlayered: beats the utilities; a box that scrolls both ways says overflow-x-auto. */
