@@ -767,9 +767,10 @@ fn player_status(state: State<AppState>) -> Status {
     state.player.status()
 }
 
-/// Error box before any window exists (startup), then the app quits. Kept in the diagnostics log too (when it runs yet).
-fn stop_with(text: &str) -> ! {
-    diag::error("startup", "stopped before the window opened", text);
+/// Error box before any window exists (startup), then the app quits. `{detail}` in the words = `detail`. Kept in the
+/// diagnostics log too, in English (when it runs yet).
+fn stop_with(words: &'static str, detail: &str) -> ! {
+    diag::error("startup", "stopped before the window opened", &words.replace("{detail}", detail));
     diag::flush();
     #[cfg(windows)]
     {
@@ -777,7 +778,7 @@ fn stop_with(text: &str) -> ! {
         use windows::core::HSTRING;
         // SAFETY: plain modal box, no owner window, strings live through the call.
         unsafe {
-            MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(identity::PRODUCT), MB_OK | MB_ICONERROR);
+            MessageBoxW(None, &HSTRING::from(lang::tr(words).replace("{detail}", detail)), &HSTRING::from(identity::PRODUCT), MB_OK | MB_ICONERROR);
         }
     }
     std::process::exit(1);
@@ -786,6 +787,11 @@ fn stop_with(text: &str) -> ! {
 /// The commands, refused while the open profile waits for its code (`profile`).
 fn unless_locked(commands: impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static) -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     move |invoke| {
+        // Asked as the interface comes up (App.tsx). Under a code only the lock screen shows: any of its commands.
+        #[cfg(desktop)]
+        if webview_watch::coming_up() && invoke.message.webview_ref().label() == "main" && (invoke.message.command() == "update_status" || profile::refuses(invoke.message.webview_ref().app_handle(), "update_status")) {
+            webview_watch::came_up();
+        }
         if profile::refuses(invoke.message.webview_ref().app_handle(), invoke.message.command()) {
             invoke.resolver.reject("This profile is locked");
             return true;
@@ -799,13 +805,15 @@ pub fn run() {
     let context = tauri::generate_context!();
     // First: who runs decides what may touch the PC outside the app's own folders (identity.rs).
     identity::init(&context.config().identifier);
+    #[cfg(desktop)]
+    lang::start(None);
     // Started from a Jump List entry: kept until the interface asks.
     #[cfg(desktop)]
     jumplist::note(&std::env::args().collect::<Vec<_>>());
     // Before anything opens the app's folders (window place, WebView2, library): Music App's move to Legato's name.
     #[cfg(not(feature = "lite"))]
     if let Err(e) = rename::migrate(&context.config().identifier) {
-        stop_with(&format!("Legato can't move your library and settings to its new folder ({e}). Close Music App if it still runs, then start Legato again."));
+        stop_with("Legato can't move your library and settings to its new folder ({detail}). Close Music App if it still runs, then start Legato again.", &e.to_string());
     }
     let builder = tauri::Builder::default();
     // First: a second launch shows this one (from the tray too) instead of starting again. Desktop only, like updates,
@@ -865,9 +873,11 @@ pub fn run() {
             let lib = match Library::open(&opened.library) {
                 Ok(lib) => lib,
                 // Newer app's library: say so and stop, never write into it.
-                Err(e) if e.is::<music_core::library::NewerLibrary>() => stop_with(&e.to_string()),
-                // Damaged file (the copy before a migration fails too): say where it is rather than vanish.
-                Err(e) => stop_with(&format!("Legato can't open its library ({e:#}).\n\nThe file is {}; copies made before updates and each day sit next to it (library-before-v*.db, library-daily.db).", opened.library.display())),
+                Err(e) => match e.downcast_ref::<music_core::library::NewerLibrary>() {
+                    Some(newer) => stop_with("This library was made by a newer version of Legato (schema {detail}). Update the app.", &newer.0.to_string()),
+                    // Damaged file (the copy before a migration fails too): say where it is rather than vanish.
+                    None => stop_with("Legato can't open its library. Copies made before updates and each day sit next to it (library-before-v*.db, library-daily.db).\n\n{detail}", &format!("{}\n{e:#}", opened.library.display())),
+                },
             };
             // The look and sound the profiles share, before anything reads this one's settings.
             profile::take_shared(app.handle(), &lib);
@@ -877,6 +887,8 @@ pub fn run() {
                 let _ = music_core::library::keep_daily_copy(&db_path);
             });
             let ui = lib.setting("ui").ok().flatten();
+            #[cfg(desktop)]
+            lang::start(ui.as_ref());
             let shield_on = ui.as_ref().and_then(|s| s.get("shield")?.as_bool()).unwrap_or(true);
             // Starts with built-in rules; cached / fresh lists swapped in below without blocking startup.
             let shield = Arc::new(Shield::new("", shield_on));
@@ -1002,6 +1014,8 @@ pub fn run() {
             folders::watch(app.handle(), &dirs);
             // Plugins, update and Sync Mode rounds: when the UI says ready, or after a few seconds.
             deferred::arm(app.handle());
+            #[cfg(desktop)]
+            webview_watch::watch_for_blank(app.handle());
             Ok(())
         })
         .invoke_handler(unless_locked(tauri::generate_handler![

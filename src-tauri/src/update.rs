@@ -80,6 +80,13 @@ struct Saved {
     hidden: bool,
 }
 
+impl Saved {
+    /// The last version whose installer ran, whether it went in or not.
+    fn tried(&self) -> Option<String> {
+        self.pending.as_ref().or(self.last.as_ref()).map(|installed| installed.to.clone())
+    }
+}
+
 #[derive(Debug, Clone, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename = "UpdateStatus")]
@@ -95,6 +102,8 @@ pub struct Status {
 
 pub struct Updater {
     status: Mutex<Status>,
+    /// `Saved::tried`, as this run started.
+    tried: Option<String>,
     ready: Mutex<Option<(Update, Vec<u8>)>>,
 }
 
@@ -104,6 +113,7 @@ impl Updater {
         let current = app.package_info().version.to_string();
         let mut s: Saved = saved(app);
         // Pending and now running its version: it went in.
+        let tried = s.tried();
         let just_updated = s.pending.as_ref().is_some_and(|p| p.to == current);
         if let Some(p) = s.pending.take() {
             if p.to == current {
@@ -111,7 +121,7 @@ impl Updater {
             }
             save(app, &s);
         }
-        Self { status: Mutex::new(Status { current, state: State::Idle, last_check: None, last_update: s.last, just_updated }), ready: Mutex::default() }
+        Self { status: Mutex::new(Status { current, state: State::Idle, last_check: None, last_update: s.last, just_updated }), tried, ready: Mutex::default() }
     }
 
     pub fn status(&self) -> Status {
@@ -260,6 +270,50 @@ impl Updater {
         }
         // Not Windows: the new version is in place, start it.
         app.restart();
+    }
+}
+
+/// What Rust does about updates once the page, which installs them, is given up on (`webview_watch.rs`).
+#[derive(Debug, PartialEq, Eq)]
+enum Rescue {
+    Nothing,
+    /// Look at the channel's feed and download what is newer.
+    Look,
+    /// The one downloaded can go in.
+    Install,
+}
+
+/// `tried`: a version installed once is not the way out of a page that dies again. `may_look`: automatic updates are on, in
+/// an app that installs its own.
+fn rescue(state: &State, tried: Option<&str>, may_look: bool) -> Rescue {
+    match state {
+        State::Ready { version, .. } if tried != Some(version) => Rescue::Install,
+        State::Available { version, .. } if tried == Some(version) => Rescue::Nothing,
+        State::Idle | State::UpToDate | State::Available { .. } | State::Error { .. } if may_look => Rescue::Look,
+        // On its way already, or nothing to be had.
+        _ => Rescue::Nothing,
+    }
+}
+
+/// The page was just given up on: one look, downloaded as any other.
+pub async fn look_for_rescue(app: &AppHandle) {
+    let Some(updater) = app.try_state::<Updater>() else { return };
+    let may_look = !cfg!(debug_assertions) && crate::identity::installed() && crate::desktop::installs_updates() && automatic(app);
+    if rescue(&updater.status().state, updater.tried.as_deref(), may_look) == Rescue::Look {
+        updater.check(app, true).await;
+    }
+}
+
+/// "Load it again": the app starts again on the update downloaded, if any. Comes back when there is none, or it failed.
+pub fn install_rescue(app: &AppHandle) {
+    let Some(updater) = app.try_state::<Updater>() else { return };
+    if rescue(&updater.status().state, updater.tried.as_deref(), false) == Rescue::Install {
+        crate::diag::info("update", "installed for a page that was given up on", "");
+        // Asked for: the new version opens on screen, not in the tray (`hidden`).
+        if let Some(window) = app.get_window("main") {
+            let _ = window.show();
+        }
+        let _ = updater.install(app);
     }
 }
 
@@ -455,11 +509,35 @@ mod tests {
     }
 
     #[test]
+    fn a_page_given_up_on_gets_the_update_that_may_repair_it() {
+        let version = || String::from("1.0.9");
+        let ready = State::Ready { version: version(), notes: None };
+        let available = State::Available { version: version(), notes: None };
+        let went_in = |to: &str| Some(Installed { from: "1.0.0".into(), to: to.into(), at: 1, notes: None });
+        assert_eq!(Saved { pending: went_in("1.0.9"), last: went_in("1.0.8"), hidden: false }.tried().as_deref(), Some("1.0.9"));
+        assert_eq!(Saved { pending: None, last: went_in("1.0.8"), hidden: false }.tried().as_deref(), Some("1.0.8"));
+        // Downloaded: in it goes, automatic updates or not. Never the one that went in and died, or never went in.
+        for may_look in [true, false] {
+            assert_eq!(rescue(&ready, None, may_look), Rescue::Install);
+            assert_eq!(rescue(&ready, Some("1.0.8"), may_look), Rescue::Install);
+            assert_eq!(rescue(&ready, Some("1.0.9"), may_look), Rescue::Nothing);
+            assert_eq!(rescue(&available, Some("1.0.9"), may_look), Rescue::Nothing);
+        }
+        for state in [State::Idle, State::UpToDate, State::Error { message: "offline".into() }, available] {
+            assert_eq!(rescue(&state, None, true), Rescue::Look, "{state:?}");
+            assert_eq!(rescue(&state, None, false), Rescue::Nothing, "turned off, or not ours to install: {state:?}");
+        }
+        for state in [State::Checking, State::Downloading { version: version(), percent: 40 }, State::Installing { version: version() }] {
+            assert_eq!(rescue(&state, None, true), Rescue::Nothing, "{state:?}");
+        }
+    }
+
+    #[test]
     fn a_refused_install_leaves_ready() {
         // A debug guest reaches Ready (About's button downloads) and cannot install. Left in Ready, the interface asked
         // again every 5 s, a toast each time, and held the music back between two songs.
         let ready = Status { current: "1.0.0".into(), state: State::Ready { version: "1.0.9".into(), notes: None }, last_check: Some(1), last_update: None, just_updated: false };
-        let updater = Updater { status: Mutex::new(ready), ready: Mutex::default() };
+        let updater = Updater { status: Mutex::new(ready), tried: None, ready: Mutex::default() };
         let (told, message) = updater.refuse();
         assert_eq!(message, "Updates install from the installed app only");
         assert!(matches!(&told.state, State::Error { message: m } if *m == message), "told: {:?}", told.state);
