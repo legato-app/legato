@@ -2454,6 +2454,7 @@ const he: Record<string, string> = {
   'Through Plex’s relay: your server didn’t answer directly, so the music may come slower.': 'דרך הממסר של Plex: השרת שלכם לא ענה ישירות, ולכן ייתכן שהמוזיקה תגיע לאט יותר.',
   'Your music server no longer accepts this sign-in: sign in again in Settings › Accounts': 'שרת המוזיקה שלכם כבר לא מקבל את ההתחברות הזו: התחברו שוב בהגדרות ‹ חשבונות',
   'Your music server is too old for Legato: it needs Jellyfin 10.9 or newer': 'שרת המוזיקה שלכם ישן מדי עבור Legato: הוא צריך Jellyfin 10.9 או חדש יותר',
+  'Your music server says it has no songs any more: the ones here are kept. If that’s right, sign out of it in Settings › Accounts': 'שרת המוזיקה שלכם אומר שכבר אין בו שירים: השירים שכאן נשמרים. אם זה נכון, התנתקו ממנו בהגדרות ‹ חשבונות',
   'That address isn’t a Jellyfin server: check it (Jellyfin’s is like http://192.168.1.10:8096)': 'הכתובת הזו אינה שרת Jellyfin: בדקו אותה (של Jellyfin נראית כמו http://192.168.1.10:8096)',
   'That address isn’t a Plex server': 'הכתובת הזו אינה שרת Plex',
   'Your music server sent a format Legato can’t play': 'שרת המוזיקה שלכם שלח פורמט ש-Legato לא יכולה לנגן',

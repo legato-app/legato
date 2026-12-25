@@ -2510,6 +2510,7 @@ const id: Record<string, string> = {
   'Through Plex’s relay: your server didn’t answer directly, so the music may come slower.': 'Lewat relay Plex: servermu tidak menjawab langsung, jadi musik bisa datang lebih lambat.',
   'Your music server no longer accepts this sign-in: sign in again in Settings › Accounts': 'Server musikmu tidak lagi menerima login ini: login lagi di Pengaturan › Akun',
   'Your music server is too old for Legato: it needs Jellyfin 10.9 or newer': 'Server musikmu terlalu lama untuk Legato: perlu Jellyfin 10.9 atau lebih baru',
+  'Your music server says it has no songs any more: the ones here are kept. If that’s right, sign out of it in Settings › Accounts': 'Server musikmu bilang tidak punya lagu lagi: yang ada di sini tetap disimpan. Jika memang benar, logout darinya di Pengaturan › Akun',
   'That address isn’t a Jellyfin server: check it (Jellyfin’s is like http://192.168.1.10:8096)': 'Alamat itu bukan server Jellyfin: periksa lagi (alamat Jellyfin seperti http://192.168.1.10:8096)',
   'That address isn’t a Plex server': 'Alamat itu bukan server Plex',
   'Your music server sent a format Legato can’t play': 'Server musikmu mengirim format yang tidak bisa diputar Legato',

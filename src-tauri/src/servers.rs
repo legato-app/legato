@@ -374,6 +374,14 @@ async fn moved_to(state: &AppState, a: &Account, all: &[String]) -> Option<Accou
     Some(b)
 }
 
+/// A server that had songs and now says it has none: its music drive is more likely away than every song gone. Taken at
+/// its word, each song's plays and ratings would go with it.
+fn emptied(songs: usize, last: Option<&Synced>) -> bool {
+    songs == 0 && last.is_some_and(|last| last.songs > 0)
+}
+
+const EMPTIED: &str = "Your music server says it has no songs at all: the ones here are kept";
+
 async fn read(state: &AppState, a: &Account) -> anyhow::Result<ServerSync> {
     let key = a.key();
     let sub = Conn::from_account(a);
@@ -383,6 +391,7 @@ async fn read(state: &AppState, a: &Account) -> anyhow::Result<ServerSync> {
     }
     let got = sub.library().await?;
     let (songs, albums_failed, liked) = (got.songs, got.failed, got.liked);
+    anyhow::ensure!(!emptied(songs.len(), syncs(state).get(&key)), EMPTIED);
     let mut skipped = albums_failed;
     let mut lists: Vec<(String, String, PlaylistRead)> = Vec::new();
     // Every playlist the server lists stays, one that failed to come too (kept as it was, not dropped).
@@ -738,6 +747,14 @@ impl Read for Body {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_server_that_lost_all_its_songs_at_once_is_not_believed() {
+        let last = |songs| Synced { songs, ..Default::default() };
+        assert!(emptied(0, Some(&last(12))));
+        assert!(!emptied(1, Some(&last(12))), "most of them gone: the server's word");
+        assert!(!emptied(0, Some(&last(0))) && !emptied(0, None), "a new server without music yet");
+    }
 
     #[test]
     fn the_connectors_words_tell_a_server_down_from_a_song_it_lacks() {

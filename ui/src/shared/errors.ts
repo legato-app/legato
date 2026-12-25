@@ -113,6 +113,8 @@ const KINDS: [RegExp, string][] = [
   [/^Your Plex account has no server/, msg('Your Plex account has no server: set one up in Plex, then sign in again')],
   [/^Your music server failed/, msg('The service is having trouble right now: try again later.')],
   [/^Type your server['’]s address/, msg('Type your server’s address, like http://192.168.1.10:4533')],
+  // Its music drive away, most likely (src-tauri servers.rs `emptied`).
+  [/^Your music server says it has no songs/, msg('Your music server says it has no songs any more: the ones here are kept. If that’s right, sign out of it in Settings › Accounts')],
   [/^Your server['’]s address starts with/, msg('Your server’s address starts with http:// or https://')],
   [/^Type your server['’]s user and password/, msg('Type your server’s user and password')],
   [/^Music server: sync direction is Off/, msg('Sync direction is Off: nothing comes in (Settings › Accounts)')],

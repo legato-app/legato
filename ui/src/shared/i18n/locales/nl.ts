@@ -2510,6 +2510,7 @@ const nl: Record<string, string> = {
   'Through Plex’s relay: your server didn’t answer directly, so the music may come slower.': 'Via het relay van Plex: je server antwoordde niet rechtstreeks, dus de muziek kan trager komen.',
   'Your music server no longer accepts this sign-in: sign in again in Settings › Accounts': 'Je muziekserver accepteert deze aanmelding niet meer: meld je opnieuw aan in Instellingen › Accounts',
   'Your music server is too old for Legato: it needs Jellyfin 10.9 or newer': 'Je muziekserver is te oud voor Legato: hij heeft Jellyfin 10.9 of nieuwer nodig',
+  'Your music server says it has no songs any more: the ones here are kept. If that’s right, sign out of it in Settings › Accounts': 'Je muziekserver zegt dat hij geen nummers meer heeft: die hier blijven bewaard. Klopt dat, meld je dan af in Instellingen › Accounts',
   'That address isn’t a Jellyfin server: check it (Jellyfin’s is like http://192.168.1.10:8096)': 'Dat adres is geen Jellyfin-server: controleer het (dat van Jellyfin lijkt op http://192.168.1.10:8096)',
   'That address isn’t a Plex server': 'Dat adres is geen Plex-server',
   'Your music server sent a format Legato can’t play': 'Je muziekserver stuurde een formaat dat Legato niet kan afspelen',

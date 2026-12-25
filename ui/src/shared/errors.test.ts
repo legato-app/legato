@@ -31,6 +31,7 @@ describe('explain', () => {
     expect(explain("Your music server's certificate isn't trusted (a self-signed one?): … (invalid peer certificate)").text).toMatch(/^Your music server’s certificate isn’t trusted/)
     expect(explain('Your music server stopped sending this song (timed out)').text).toBe('Your music server stopped sending this song: check your network, then play it again')
     expect(explain("Your music server doesn't have this item (Song not found)").text).toBe('Your music server no longer has this song: sync it again in Settings › Accounts')
+    expect(explain('Your music server says it has no songs at all: the ones here are kept').text).toMatch(/^Your music server says it has no songs any more/)
     expect(explain('Music server: sync direction is Off (Settings › Accounts)').text).toBe('Sync direction is Off: nothing comes in (Settings › Accounts)')
   })
 

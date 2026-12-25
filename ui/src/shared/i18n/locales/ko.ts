@@ -2510,6 +2510,7 @@ const ko: Record<string, string> = {
   'Through Plex’s relay: your server didn’t answer directly, so the music may come slower.': 'Plex 릴레이를 통해 연결됨: 서버가 직접 응답하지 않아 음악이 느리게 올 수 있습니다.',
   'Your music server no longer accepts this sign-in: sign in again in Settings › Accounts': '음악 서버가 더 이상 이 로그인을 받지 않습니다: 설정 › 계정에서 다시 로그인하세요',
   'Your music server is too old for Legato: it needs Jellyfin 10.9 or newer': '음악 서버가 Legato에 비해 너무 오래되었습니다: Jellyfin 10.9 이상이 필요합니다',
+  'Your music server says it has no songs any more: the ones here are kept. If that’s right, sign out of it in Settings › Accounts': '음악 서버에 더 이상 곡이 없다고 합니다: 여기 있는 곡은 유지됩니다. 맞다면 설정 › 계정에서 로그아웃하세요',
   'That address isn’t a Jellyfin server: check it (Jellyfin’s is like http://192.168.1.10:8096)': '이 주소는 Jellyfin 서버가 아닙니다: 확인하세요 (Jellyfin 주소는 http://192.168.1.10:8096 같은 형태입니다)',
   'That address isn’t a Plex server': '이 주소는 Plex 서버가 아닙니다',
   'Your music server sent a format Legato can’t play': '음악 서버가 Legato에서 재생할 수 없는 형식을 보냈습니다',
