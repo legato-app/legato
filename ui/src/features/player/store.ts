@@ -536,8 +536,8 @@ function playsByItself(): boolean {
   // Its watch page has no controls of its own. Paused for the network only (pauseIfOffline): it may come back by itself.
   return watching(now?.youtubeId) || (!rested && awaitedId !== playId)
 }
-/** The current play was paused by hand, or restored paused: whatever it waited for (a file, a preview, another upload) loads without a sound. */
-const paused = () => usePlayer.getState().hold || pausedAt > 0
+/** The current play was paused by hand, or restored paused (not `playing`, which the last video's late word can turn off): whatever it waited for (a file, a preview, another upload) loads without a sound. */
+export const paused = () => usePlayer.getState().hold || pausedAt > 0
 /** The user, or unplugged headphones, paused after `at` (Date.now()). */
 export const pausedSince = (at: number) => pausedAt > at
 // Play waits this long for a local file's silence scan and loudness, then starts it as it is.

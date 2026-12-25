@@ -5,7 +5,7 @@ import { countInPlay } from './countIn'
 import { NO_FADE } from './fade'
 import { startMedia } from './media'
 import { startSleep, stopSleep } from './sleep'
-import { bindFrame, usePlayer } from './store'
+import { bindFrame, paused, usePlayer } from './store'
 import { pauseUnplugged, startCallPause } from './unplug'
 
 // A pause holds until Play is pressed, whatever YouTube or the queue does meanwhile; a Play is never lost either.
@@ -120,6 +120,16 @@ describe('a video that plays later than its pause, however late, is paused again
     says({ state: 1, time: 0 })
     says({ state: 2, time: 1 })
     expect(player()).toMatchObject({ playing: false, tail: { videoId: 'video1', done: true } })
+  })
+
+  it('Next right after a pause, in the first seconds of a song: its embed starts, whatever the last one still says', () => {
+    player().playTracks([song(1), song(2)], 0)
+    says({ state: 1, time: 1 })
+    player().toggle()
+    player().step(1)
+    says({ state: 2, time: 1 })
+    // What PlayerBar asks as it gives the embed its video.
+    expect(paused()).toBe(false)
   })
 
   it('once YouTube said it is paused, a play from its own controls counts', async () => {

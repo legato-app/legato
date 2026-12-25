@@ -19,8 +19,8 @@ export function watching(video?: string): boolean {
 
 /** The embed may start `video`, or cues it (restored paused, paused as it loads): never while its watch page plays it. The store opens the page
  *  before React hands the embed the video (2026-11-12: a refused video played from both, the same song twice). */
-export function embedStarts(video: string, playing: boolean): boolean {
-  return playing && !watching(video)
+export function embedStarts(video: string, paused: boolean): boolean {
+  return !paused && !watching(video)
 }
 
 /** Play or Pause pressed while the embed's page loaded went nowhere: what to tell it now. Null: its address (`autoplay`) already says so. */

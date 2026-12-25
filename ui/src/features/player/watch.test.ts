@@ -39,13 +39,13 @@ describe('watch page (blocked embeds)', () => {
   })
 
   it('never starts a video in the embed while its watch page plays it', () => {
-    expect(embedStarts('abcdefghijk', true)).toBe(true)
+    expect(embedStarts('abcdefghijk', false)).toBe(true)
     // Paused, restored so or by hand before the embed was there.
-    expect(embedStarts('abcdefghijk', false)).toBe(false)
+    expect(embedStarts('abcdefghijk', true)).toBe(false)
     // Opened as the song is set, before the embed gets it: the embed only cues it, else both sound.
     useWatch.setState({ video: 'abcdefghijk' })
-    expect(embedStarts('abcdefghijk', true)).toBe(false)
-    expect(embedStarts('otherotherx', true)).toBe(true)
+    expect(embedStarts('abcdefghijk', false)).toBe(false)
+    expect(embedStarts('otherotherx', false)).toBe(true)
     useWatch.setState({ video: null })
   })
 

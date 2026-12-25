@@ -21,7 +21,7 @@ import { trackArt } from '../../shared/art'
 import { Cover } from '../../shared/ui/Cover'
 import { ArtistLink } from './ArtistLink'
 import { artistName } from '../../shared/artistName'
-import { answerTail, bindFrame, useNowTrack, usePlayer, useVideoSlot } from './store'
+import { answerTail, bindFrame, paused, useNowTrack, usePlayer, useVideoSlot } from './store'
 import { volumeWheelRef } from './volume'
 import { pop } from '../../shared/motion'
 import { embedUrl, loadVideo, parseYt, relayUrl, setRelay, ytPost } from './youtube'
@@ -123,7 +123,7 @@ function YouTubeFrame({ relay, frameKey, videoId, tail = false, idle = false, cu
   // First video and options at mount: changing src later would reload the embed.
   // Paused (restored so after an update, or before the embed was there): cued, not playing.
   // `page` counts the iframes: a new one is built only after a player error (an iframe of its own leaves no history).
-  const [src, setSrc] = useState(() => ({ page: 0, first: videoId, controls: useSettings.getState().settings.youtubeControls, start: usePlayer.getState().startAt / 1000, autoplay: !tail && embedStarts(videoId, usePlayer.getState().playing) }))
+  const [src, setSrc] = useState(() => ({ page: 0, first: videoId, controls: useSettings.getState().settings.youtubeControls, start: usePlayer.getState().startAt / 1000, autoplay: !tail && embedStarts(videoId, paused()) }))
   const shown = useRef(videoId)
   const captionsOff = useRef<string | null>(null)
   const isTail = useRef(tail)
@@ -229,8 +229,7 @@ function YouTubeFrame({ relay, frameKey, videoId, tail = false, idle = false, cu
     usePlayer.getState().applyVolume(true)
     sendLive()
     // Paused: cued, as the first video of a new embed is.
-    const asked = usePlayer.getState()
-    const next = { start: asked.startAt / 1000, autoplay: embedStarts(videoId, asked.playing) }
+    const next = { start: usePlayer.getState().startAt / 1000, autoplay: embedStarts(videoId, paused()) }
     if (loadVideo(frame.current, videoId, { ...next, failed: failed.current })) return
     ready.current = false
     setSrc((last) => ({ ...last, ...next, page: last.page + 1, first: videoId }))
@@ -269,11 +268,12 @@ function YouTubeFrame({ relay, frameKey, videoId, tail = false, idle = false, cu
         ytPost(e.currentTarget, 'listening')
         // An embed made to cue the next song waits.
         if (!tail) {
-          const asked = usePlayer.getState()
-          const starts = embedStarts(videoId, asked.playing)
+          const { playing, startAt } = usePlayer.getState()
+          // Waiting for the network too: its return starts the song, in an embed of its own.
+          const starts = embedStarts(videoId, !playing)
           const missed = missedCommand(src.autoplay, starts)
           // Skipped ahead while the embed loaded: catch up.
-          if (shown.current !== videoId) loadVideo(e.currentTarget, videoId, { start: asked.startAt / 1000, autoplay: starts })
+          if (shown.current !== videoId) loadVideo(e.currentTarget, videoId, { start: startAt / 1000, autoplay: starts })
           else if (missed) ytPost(e.currentTarget, 'command', missed)
           shown.current = videoId
         }
