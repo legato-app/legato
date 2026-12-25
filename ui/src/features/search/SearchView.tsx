@@ -355,12 +355,12 @@ export function SearchView() {
   const best = topOf(mine, q)
   const topArtist = best && 'artist' in best ? best.artist : undefined
   const topSong = best && 'song' in best ? best.song : null
-  const remoteTop = best ? undefined : (beyond?.mixed?.top ?? undefined)
+  const remoteTop = best || (beyond?.topTaken && (songs.length || videos.length)) ? undefined : (beyond?.mixed?.top ?? undefined)
   const topItem = remoteTop && !remoteTop.track ? remoteTop : undefined
   const topVideo = remoteTop?.track?.ids.youtube
   const topHit = best || topItem ? null : ((topVideo && [...songs, ...videos].find((h) => h.ids.youtube === topVideo)) || songs[0] || videos[0] || null)
-  // YouTube Music may still name an artist or an album: the card keeps its place, empty, rather than change under a click.
-  const topWaits = !best && !!beyond?.busy && !beyond.mixed
+  // YouTube Music may still name an artist or an album: the card keeps its place, empty, a moment (TOP_WAITS), rather than change under a click.
+  const topWaits = !best && !!beyond?.busy && !beyond.mixed && !beyond.topTaken
   const display = 'truncate text-start text-[2rem] leading-[2.375rem] font-bold tracking-[-0.01em] phone:text-xl phone:leading-7'
   const topCard = (cover: ReactNode, name: ReactNode, line: string, own: boolean, buttons: ReactNode) => (
     <Section title={tr('Top result')} className="w-[300px] shrink-0 phone:w-full">

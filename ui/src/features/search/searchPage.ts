@@ -30,6 +30,8 @@ interface YouTubeMusicFound {
   q: string
   busy: boolean
   mixed?: YtmSearch
+  /** Too slow for the top result: a song stands there, and must not change under a click. */
+  topTaken?: boolean
   error?: string
   lists: Partial<Record<Exclude<Kind, 'all'>, KindList>>
 }
@@ -58,6 +60,9 @@ export const useSearchPage = create<SearchPage>(() => ({ answered: 0, scope: 'ev
 const page = useSearchPage.getState
 const show = useSearchPage.setState
 
+/** How long the top result waits for YouTube Music's once the songs are there, in ms. */
+export const TOP_WAITS = 1000
+
 // Latest ask only: a slow answer to the previous one must not land.
 let latest = 0
 
@@ -82,7 +87,10 @@ function searchCatalogs(q: string) {
   // Criteria (`in:`, `artist:`…) are for the library alone: the catalogs get the words left, none, no search.
   const words = parseCriteria(q).words
   if (!words) return
-  void ask(() => api.searchCatalogs(words, region()), (r) => show({ results: { q, r } }))
+  void ask(() => api.searchCatalogs(words, region()), (r) => {
+    show({ results: { q, r } })
+    setTimeout(() => keepFound(q, ({ busy, mixed }) => (busy && !mixed ? { topTaken: true } : {})), TOP_WAITS)
+  })
   void searchYouTubeMusic(q, words)
 }
 
