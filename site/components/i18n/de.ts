@@ -83,10 +83,20 @@ export const de: Copy = {
     head: ['Quelle', 'Wie es spielt'],
     rows: [
       ['YouTube Music und YouTube', 'Im eigenen Player von YouTube, sein Video sichtbar: im rechten Bereich oder groß in der Aktuellen Wiedergabe.'],
-      ['Spotify', 'Nur Playlists: Links zu öffentlichen Playlists oder Spotify verbinden holen deine Listen herein, und ihre Songs laufen über YouTube.'],
-      ['Apple Music', 'Katalogsuche und 30-Sekunden-Hörproben, ohne Konto. Der ganze Song läuft über YouTube, wenn die App ihn dort findet. Apple Music verbinden holt deine eigenen Playlists herein.'],
+      ['Spotify', 'Nur Playlists: Ihre Songs laufen über YouTube.'],
+      ['Apple Music', 'Der ganze Song läuft über YouTube, wenn die App ihn dort findet.'],
       ['Deine Dateien', 'Der eigene Player der App: lückenlos, auf deinem PC.'],
-      ['Dein Musikserver', 'Derselbe Player, gestreamt von deinem Jellyfin-, Plex-, Navidrome-, Airsonic-, Gonic- oder Ampache-Server: lückenlos, mit Spulen, mit den Effekten des Live Editors. Ein Format, das die App nicht lesen kann, kommt als MP3 deines Servers (Jellyfin- und Subsonic-Server). Playlists und Alben lassen sich offline behalten, vom Server auf das Gerät kopiert (Jellyfin- und Subsonic-Server).'],
+      ['Dein Musikserver', 'Derselbe Player, gestreamt von deinem Server: lückenlos, mit Spulen, mit den Effekten des Live Editors. Ein Format, das die App nicht lesen kann, kommt als MP3 deines Servers (Jellyfin- und Subsonic-Server). Playlists und Alben lassen sich offline behalten, vom Server auf das Gerät kopiert (Jellyfin- und Subsonic-Server).'],
+    ],
+    connect: [
+      ['YouTube Music', 'Anmeldung mit Google, auf Googles eigener Seite. Mehrere Konten.'],
+      ['Spotify', 'Musik hinzufügen › Spotify verbinden oder Spotifys eigener Datenexport, oder füge Links zu öffentlichen Playlists ein.'],
+      ['Apple Music', 'Katalogsuche, 30-Sekunden-Hörproben und Links zu öffentlichen Playlists oder Alben, ohne Konto. Für deine eigenen Playlists: Musik hinzufügen › Apple Music verbinden.'],
+      ['Deine Dateien', 'Füge deine Musikordner hinzu, oder zieh Ordner und Songs aus dem Explorer auf das Fenster; Änderungen darin erscheinen sofort.'],
+      ['Dein Musikserver', 'Jellyfin, Plex oder Navidrome, Airsonic, Gonic, Ampache und andere Subsonic-kompatible Server, unter Einstellungen › Konten: die Adresse eines Subsonic- oder Jellyfin-Servers, dein Benutzername und dein Passwort; Plex mit Mit Plex anmelden, auf Plex’ eigener Seite. Seine Songs, Alben und Playlists kommen in deine Bibliothek und laufen in der App.'],
+      ['Deezer', 'Füge den Link einer öffentlichen Playlist oder eines Albums ein: Die Songs kommen herein und laufen über YouTube. Ohne Konto.'],
+      ['SoundCloud', 'Füge den Link eines Songs ein: Er kommt herein und läuft über YouTube. Ohne Konto; SoundCloud teilt die Songs einer Playlist nur mit registrierten Apps.'],
+      ['Andere Apps', 'Playlist-Dateien (M3U, XSPF, CSV) und die Bibliotheksdatei von iTunes oder MusicBee: Songs auf deinem PC kommen, wie sie sind, die anderen laufen über YouTube.'],
     ],
   },
   privacy: {
@@ -94,17 +104,6 @@ export const de: Copy = {
     intro: 'Nichts, bis du einen Dienst verbindest oder eine Funktion einschaltest. Kein Server, kein Konto bei uns.',
     head: ['Was', 'Wohin es geht'],
     english: 'Diese Tabelle bleibt auf Englisch: Sie ist die einzige Referenz dafür, was die App sendet.',
-    services: 'Dienste verbinden',
-    rows: [
-      ['YouTube Music', 'Anmeldung mit Google, auf Googles eigener Seite. Mehrere Konten.'],
-      ['Spotify', 'Musik hinzufügen › Spotify verbinden oder Spotifys eigener Datenexport, oder füge Links zu öffentlichen Playlists ein.'],
-      ['Apple Music', 'Katalogsuche, 30-Sekunden-Hörproben und Links zu öffentlichen Playlists oder Alben, ohne Konto. Für deine eigenen Playlists: Musik hinzufügen › Apple Music verbinden.'],
-      ['Deezer', 'Füge den Link einer öffentlichen Playlist oder eines Albums ein: Die Songs kommen herein und laufen über YouTube. Ohne Konto.'],
-      ['SoundCloud', 'Füge den Link eines Songs ein: Er kommt herein und läuft über YouTube. Ohne Konto; SoundCloud teilt die Songs einer Playlist nur mit registrierten Apps.'],
-      ['Dein Musikserver', 'Jellyfin, Plex oder Navidrome, Airsonic, Gonic, Ampache und andere Subsonic-kompatible Server, unter Einstellungen › Konten: die Adresse eines Subsonic- oder Jellyfin-Servers, dein Benutzername und dein Passwort; Plex mit Mit Plex anmelden, auf Plex’ eigener Seite. Seine Songs, Alben und Playlists kommen in deine Bibliothek und laufen in der App.'],
-      ['Deine Dateien', 'Füge deine Musikordner hinzu, oder zieh Ordner und Songs aus dem Explorer auf das Fenster; Änderungen darin erscheinen sofort.'],
-      ['Andere Apps', 'Playlist-Dateien (M3U, XSPF, CSV) und die Bibliotheksdatei von iTunes oder MusicBee: Songs auf deinem PC kommen, wie sie sind, die anderen laufen über YouTube.'],
-    ],
   },
   start: {
     title: 'Loslegen',
@@ -147,5 +146,6 @@ export const de: Copy = {
     ],
   },
   community: { title: 'Der Community beitreten', text: 'Fragen, Ideen, Hilfe und Neuigkeiten von anderen Hörern und vom Autor, auf GitHub Discussions.', discussions: 'GitHub Discussions' },
+  notFound: { title: 'Seite nicht gefunden', text: 'Unter dieser Adresse gibt es nichts. Vielleicht ist sie falsch geschrieben, oder die Seite ist umgezogen.', home: 'Zur Startseite' },
   footer: { community: 'Community', legal: 'Rechtliches', code: 'Quellcode einsehbar. Kostenlos nutzbar. Code auf [GitHub].', releases: 'Releases', docs: 'Doku für Entwickler', license: 'Lizenz', notices: 'Lizenzen Dritter', font: 'Schriftlizenz', marks: 'Spotify, YouTube und Apple Music sind Marken ihrer jeweiligen Inhaber.', unaffiliated: 'Spotify ist eine Marke der Spotify AB. Legato steht in keiner Verbindung zu Spotify und wird nicht von Spotify unterstützt.' },
 }

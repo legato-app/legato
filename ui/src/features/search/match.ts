@@ -35,7 +35,7 @@ export function formOf(t: LibraryTrack): Form {
   if (!f) {
     const [title, artist, album] = [t.title, t.artist, t.album ?? ''].map(searchForm)
     const hay = ` ${title}  ${artist}  ${album} `
-    f = { title: ` ${title} `, artist: ` ${artist} `, album: ` ${album} `, titleWords: wordsOf(title), artistWords: wordsOf(artist), hay, tight: hay.replace(/ /g, '') }
+    f = { title: ` ${title} `, artist: ` ${artist} `, album: ` ${album} `, titleWords: title.split(' ').filter(Boolean), artistWords: artist.split(' ').filter(Boolean), hay, tight: hay.replace(/ /g, '') }
     forms.set(t, f)
   }
   return f
