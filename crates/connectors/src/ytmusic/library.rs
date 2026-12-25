@@ -1,5 +1,6 @@
 //! What the account saved on YouTube Music: albums, artists, uploads. Read live, never copied into the library.
 
+use super::follow::{list, says_nothing};
 use super::home::items;
 use super::{HomeItem, YouTubeMusic, all, continuation, valid_token};
 use anyhow::{Context, Result};
@@ -42,8 +43,8 @@ pub struct LibraryPage {
     pub next: Option<String>,
 }
 
-/// The page's list, or the next part of it, and where its cards and rows are.
-const LISTS: [(&str, &str); 5] = [("gridRenderer", "items"), ("musicShelfRenderer", "contents"), ("gridContinuation", "items"), ("musicShelfContinuation", "contents"), ("appendContinuationItemsAction", "continuationItems")];
+/// Where a list keeps its cards and rows: a grid, a shelf, the next part of either.
+const CONTENTS: [&str; 3] = ["items", "contents", "continuationItems"];
 
 /// Ids as the rest of the app knows them. `MPLA` before an artist's: their page inside the account's library. An
 /// uploaded song's video sits in its menu only.
@@ -75,13 +76,11 @@ impl YouTubeMusic {
             None => json!({ "browseId": part.page() }),
         };
         let page = self.call("browse", asked).await?;
-        let list = LISTS.iter().find_map(|(kind, contents)| Some((all(&page, kind).into_iter().next()?, contents)));
-        let Some((list, contents)) = list else {
-            // In words that nothing is saved, not that a sign-in is missing. Any other answer isn't "nothing".
-            let nothing = !all(&page, "messageRenderer").is_empty() && all(&page, "signInEndpoint").is_empty();
-            return nothing.then(|| LibraryPage { items: Vec::new(), next: None }).context("YouTube Music's answer couldn't be read");
+        let Some(list) = list(&page) else {
+            return says_nothing(&page).then(|| LibraryPage { items: Vec::new(), next: None }).context("YouTube Music's answer couldn't be read");
         };
-        let mut items = items(&known_ids(list.get(contents).cloned().unwrap_or_default()));
+        let contents = CONTENTS.iter().find_map(|key| list.get(key)).cloned().unwrap_or_default();
+        let mut items = items(&known_ids(contents));
         items.retain(|item| part.holds(item));
         // The same page again would never end.
         Ok(LibraryPage { items, next: continuation(list).filter(|token| valid_token(token) && next != Some(token)) })

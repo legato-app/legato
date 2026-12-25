@@ -1,19 +1,40 @@
 import { create } from 'zustand'
 import { useStore } from '../../app/store'
-import { api, type Origin, type SearchHit, type SearchResults, type Track } from '../../shared/api'
+import { api, type HomeItem, type Origin, type SearchHit, type SearchResults, type Track, type YtmSearch } from '../../shared/api'
+import { explain } from '../../shared/errors'
 import { region } from '../../shared/format'
 import { waitFailed } from '../../shared/loadTimes'
 import { dropOn, editable } from '../library/playlistDrop'
 import { isTextQuery, linkKind, songLink } from '../welcome/firstRun'
 import { parseCriteria } from './criteria'
 import { addRecent } from './recent'
-import type { Kind, Scope } from './results'
+import { once, type Kind, type Scope } from './results'
 import { lookUpSong } from './spotifySong'
 
 type SearchRequest = NonNullable<ReturnType<typeof useStore.getState>['search']>
 
 /** Search page chips (mockup): everything, your library alone, or one catalog. */
 export type From = 'all' | 'library' | Origin
+
+/** One kind of YouTube Music's results, read page by page. */
+interface KindList {
+  items: HomeItem[]
+  /** The next page; null: that was all of it; none yet: the first page is still to come. */
+  next?: string | null
+  busy: boolean
+  error?: string
+}
+
+/** What YouTube Music has for a text beside the catalogs' songs: a few of every kind, then the kinds opened. */
+interface YouTubeMusicFound {
+  q: string
+  busy: boolean
+  mixed?: YtmSearch
+  /** Too slow for the top result: a song stands there, and must not change under a click. */
+  topTaken?: boolean
+  error?: string
+  lists: Partial<Record<Exclude<Kind, 'all'>, KindList>>
+}
 
 /** What the Search page shows, kept while another page is open: Back shows it again and asks nothing. */
 interface SearchPage {
@@ -26,6 +47,7 @@ interface SearchPage {
   /** The catalogs' answer, and the text it answers. */
   results?: { q: string; r: SearchResults }
   busy: boolean
+  youtubeMusic?: YouTubeMusicFound
   /** One song shown apart: Music Detector's, or the one a pasted Spotify link led to. */
   found: SearchHit | null
   /** The song a pasted link brought: the one result for that text. */
@@ -37,6 +59,9 @@ interface SearchPage {
 export const useSearchPage = create<SearchPage>(() => ({ answered: 0, scope: 'everywhere', kind: 'all', only: null, hideCovers: true, busy: false, found: null }))
 const page = useSearchPage.getState
 const show = useSearchPage.setState
+
+/** How long the top result waits for YouTube Music's once the songs are there, in ms. */
+export const TOP_WAITS = 1000
 
 // Latest ask only: a slow answer to the previous one must not land.
 let latest = 0
@@ -61,7 +86,64 @@ async function ask<Answer>(question: () => Promise<Answer>, land: (answer: Answe
 function searchCatalogs(q: string) {
   // Criteria (`in:`, `artist:`…) are for the library alone: the catalogs get the words left, none, no search.
   const words = parseCriteria(q).words
-  if (words) void ask(() => api.searchCatalogs(words, region()), (r) => show({ results: { q, r } }))
+  if (!words) return
+  void ask(() => api.searchCatalogs(words, region()), (r) => {
+    show({ results: { q, r } })
+    setTimeout(() => keepFound(q, ({ busy, mixed }) => (busy && !mixed ? { topTaken: true } : {})), TOP_WAITS)
+  })
+  void searchYouTubeMusic(q, words)
+}
+
+/** Changes what YouTube Music found for `q`, unless another text was searched since. */
+const keepFound = (q: string, change: (found: YouTubeMusicFound) => Partial<YouTubeMusicFound>) =>
+  show(({ youtubeMusic: found }) => (found?.q === q ? { youtubeMusic: { ...found, ...change(found) } } : {}))
+
+/** Every kind at once, one request. A failure is said at the page's foot: the catalogs' results stand without it. */
+async function searchYouTubeMusic(q: string, words: string) {
+  // The version of one song is looked for: artists, albums and playlists are no answer.
+  const busy = !useStore.getState().search?.pick
+  show(({ youtubeMusic: last }) => ({ youtubeMusic: last?.q === q ? { ...last, busy, error: undefined } : { q, busy, lists: {} } }))
+  if (!busy) return
+  try {
+    const mixed = await api.ytmSearch(words, 'all')
+    keepFound(q, () => ({ mixed, busy: false }))
+  } catch (error) {
+    waitFailed('search')
+    keepFound(q, () => ({ error: explain(error).text, busy: false }))
+  }
+}
+
+/** The cards of one kind: a few, and once it is the one `shown`, every page read. */
+export const cardsOf = (found: YouTubeMusicFound | undefined, kind: 'artists' | 'albums' | 'playlists', shown: Kind) =>
+  once([...(found?.mixed?.sections.find((section) => section.scope === kind)?.items ?? []), ...(shown === kind ? (found?.lists[kind]?.items ?? []) : [])])
+
+/** Whether what is looked in holds YouTube Music's own results. */
+export const inYouTubeMusic = ({ scope, only }: Pick<SearchPage, 'scope' | 'only'>) => scope === 'everywhere' && (!only || only === 'ytmusic')
+
+/** The next page of a kind, one request: when it opens, at the end of a scroll, or pressed for (`again`: after a failure too). */
+export async function readMore(kind: Kind, again = false) {
+  const found = page().youtubeMusic
+  if (kind === 'all' || !found || found.q !== useStore.getState().search?.q || !inYouTubeMusic(page())) return
+  const list = found.lists[kind] ?? { items: [], busy: false }
+  if (list.busy || list.next === null || (list.error && !again)) return
+  const { q } = found
+  const keep = (part: Partial<KindList>) => keepFound(q, ({ lists }) => ({ lists: { ...lists, [kind]: { ...list, ...part } } }))
+  keep({ busy: true, error: undefined })
+  try {
+    const { sections, next } = await api.ytmSearch(parseCriteria(q).words, kind, list.next)
+    const items = once([...list.items, ...sections.flatMap((section) => section.items)])
+    // A page of repeats ends the list: the next ones would be asked for nothing.
+    keep({ items, next: items.length > list.items.length ? next : null, busy: false, error: undefined })
+  } catch (error) {
+    waitFailed('ytm')
+    keep({ busy: false, error: explain(error).text })
+  }
+}
+
+/** Shows one kind alone, or all of them; a kind's first page is asked once per text. */
+export function openKind(kind: Kind) {
+  show({ kind })
+  if (kind !== 'all' && !page().youtubeMusic?.lists[kind]) void readMore(kind)
 }
 
 const libraryIdOf = (same: (ids: Track['ids'], isrc: string | null) => unknown) => useStore.getState().tracks.find((t) => same(t.ids, t.isrc))?.id ?? null
@@ -128,6 +210,7 @@ export function lookIn(from: From) {
   show({ scope: from === 'library' ? 'library' : 'everywhere', only: from === 'all' || from === 'library' ? null : from })
   const q = useStore.getState().search?.q
   if (scope === 'library' && from !== 'library' && !busy && q && results?.q !== q && isTextQuery(q)) searchCatalogs(q)
+  openKind(page().kind)
 }
 
 /** A catalog's result now in the library: its row says so. */

@@ -1,18 +1,16 @@
-import { UsersThree } from '@phosphor-icons/react'
-import { tr } from '../../shared/i18n/i18n'
-import { emoji, inRoom, openRoom, useRoom } from './room'
+import { PageBoundary } from '../../app/PageBoundary'
+import { RoomPillButton } from '../../app/pages'
+import { emoji, inRoom, useRoom } from './room'
 
-/** In a room: a small pill in the player, the room's view on a click. `compact`: the icon and how many are in it
- *  (the PC's player bar, already full), its words in the tooltip. */
-export function RoomPill({ className = '', compact = false }: { className?: string; compact?: boolean }) {
-  const s = useRoom((x) => x.status)
-  if (!s || !inRoom(s)) return null
-  const label = s.role === 'host' ? tr('Your room · {n}', { n: s.people.length }) : tr('Following {name}', { name: s.host })
+/** In a room: a small pill in the player (`RoomPillButton`, loaded on the first room). */
+export function RoomPill(look: { className?: string; compact?: boolean }) {
+  const shown = useRoom((x) => inRoom(x.status))
   return (
-    <button type="button" onClick={openRoom} title={`${tr('Listening room')} · ${label}`} aria-label={label} className={`glow-on flex h-8 min-w-0 shrink-0 items-center gap-1.5 rounded-full bg-raised px-2.5 text-xs font-semibold text-ink tabular-nums transition hover:brightness-110 ${className}`}>
-      <UsersThree size={15} className="shrink-0" />
-      <span className="truncate">{compact ? s.people.length + (s.role === 'listener' ? 1 : 0) : label}</span>
-    </button>
+    shown && (
+      <PageBoundary fallback={null}>
+        <RoomPillButton {...look} />
+      </PageBoundary>
+    )
   )
 }
 

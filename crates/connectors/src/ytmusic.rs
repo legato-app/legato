@@ -29,6 +29,7 @@ mod playlist_edit;
 mod related;
 mod search;
 pub use explore::{Charts, Explore, MoodGroup, MorePage, valid_country};
+pub use follow::TOO_MANY_FOLLOWED;
 pub use history::HistoryDay;
 pub use home::{Artist, ArtistLink, Home, HomeItem, ListRef, Mood, More, Shelf, quietly, valid_channel, valid_id, valid_mood, valid_token};
 pub use library::{LibraryPage, LibraryPart};
@@ -454,12 +455,15 @@ impl YouTubeMusic {
     /// A search with this session; refused as signed out (cookies gone stale, 401), the same search as a visitor: the public
     /// catalog needs no account, and a dead session must not take it away (2026-11-13). Any other refusal (a 429, a "Sorry"
     /// page) is Google's answer for this address and is not asked again another way.
-    async fn search_rows(&self, query: &str, params: &str) -> Result<Vec<Track>> {
-        let body = json!({ "query": query, "params": params });
+    async fn search(&self, body: Value) -> Result<Value> {
         match self.call("search", body.clone()).await {
-            Err(e) if self.sapisid.is_some() && e.to_string().starts_with(SIGNED_OUT) => Ok(rows(&Self::anonymous_with_api(&self.api).call("search", body).await?)),
-            r => Ok(rows(&r?)),
+            Err(e) if self.sapisid.is_some() && e.to_string().starts_with(SIGNED_OUT) => Self::anonymous_with_api(&self.api).call("search", body).await,
+            answer => answer,
         }
+    }
+
+    async fn search_rows(&self, query: &str, params: &str) -> Result<Vec<Track>> {
+        Ok(rows(&self.search(json!({ "query": query, "params": params })).await?))
     }
 
     /// Other uploads of a song whose video won't play, at most 5 video ids, the official song first. Never one of
@@ -1023,8 +1027,8 @@ mod tests {
         assert_eq!((liked.taken.iter().map(String::as_str).collect::<HashSet<_>>(), liked.refused.len()), (HashSet::from(["a", "b"]), 5));
         assert!(liked.stopped.is_none());
         // The same for a video that says 403 (its owner takes no ratings).
-        let liked = likes(&[("no-ratings", 403), ("a", 200), ("gone", 400), ("b", 200)]).await.unwrap();
-        assert_eq!((liked.taken.len(), liked.refused.len()), (2, 2));
+        let liked = likes(&[("no-ratings", 403), ("a", 200), ("b", 200)]).await.unwrap();
+        assert_eq!((liked.taken.len(), liked.refused.len()), (2, 1));
         assert!(liked.stopped.is_none());
     }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LibraryPlaylist, LibraryTrack, Play } from '../../shared/api'
-import { byOpened, JUMP, jumpLists, jumpPlaylists, listOf, MAX_LISTS, pushList, type OpenedList } from './recentLists'
+import { byOpened, JUMP, jumpLists, jumpPlaylists, knownLists, listOf, MAX_LISTS, pushList, type OpenedList } from './recentLists'
 import { weekOf } from './week'
 
 const t = (id: number, title: string, artist: string, album: string | null): LibraryTrack => ({ id, added: id, addedAt: null, title, artist, album, durationMs: 200_000, isrc: null, ids: { youtube: `y${id}` } })
@@ -16,6 +16,15 @@ describe('opened lists', () => {
     expect(pushList(pushList([a], b), a)).toEqual([a, b])
     const many = Array.from({ length: MAX_LISTS }, (_, i): OpenedList => ({ kind: 'playlist', id: i + 10 }))
     expect(pushList(many, a)).toHaveLength(MAX_LISTS)
+  })
+
+  it('reopens an artist by their YouTube Music page when it was opened that way, one tile by name', () => {
+    const byPage = listOf({ name: 'artist', artist: 'M83', channel: 'UCm83' })!
+    expect(byPage).toEqual({ kind: 'artist', artist: 'M83', channel: 'UCm83' })
+    expect(pushList([{ kind: 'artist', artist: 'M83' }], byPage)).toEqual([byPage])
+    expect(jumpLists([byPage], { tracks, stats: {}, playlists: [] })).toEqual([byPage])
+    // An older version's entry has no page.
+    expect(knownLists([{ kind: 'artist', artist: 'M83' }, byPage, { ...byPage, channel: 3 }])).toEqual([{ kind: 'artist', artist: 'M83' }, byPage])
   })
 
   it('reopens what still exists, then fills from what was played and the playlists', () => {

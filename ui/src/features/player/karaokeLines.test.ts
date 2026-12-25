@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { centerShift, glideFrom, nudged, nudgeOf, plainShift, seatOf } from './karaokeLines'
-import { fixesWith, fixLabel, NO_FIX } from './lyricsAt'
+import { centerShift, glideFrom, plainShift, seatOf } from './karaokeLines'
+import { fixLabel } from './lyricsAt'
+import { fixesWith, NO_FIX, nudged, nudgeOf } from './lyricsFix'
 
 describe('seats', () => {
   it('the sung line, one past, two next, the rest hidden', () => {

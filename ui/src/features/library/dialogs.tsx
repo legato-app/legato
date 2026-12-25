@@ -1,12 +1,7 @@
-import { Copy } from '@phosphor-icons/react'
-import { useMemo } from 'react'
 import { create } from 'zustand'
 import { CastDialog, CreditsDialog, DuplicatesDialog, EditInfo, PlaylistDetailsDialog } from '../../app/pages'
 import { PageBoundary } from '../../app/PageBoundary'
-import { useStore } from '../../app/store'
 import type { LibraryTrack } from '../../shared/api'
-import { trn } from '../../shared/i18n/i18n'
-import { duplicateGroups } from './duplicates'
 
 // The duplicate finder and Edit song info seen from outside: what opens them, where App mounts them. The dialogs load
 // on first use.
@@ -34,18 +29,6 @@ export function DuplicatesHost() {
         <DuplicatesDialog scope={scope} onClose={() => useDupes.setState({ scope: null })} />
       </PageBoundary>
     )
-  )
-}
-
-/** Songs page button: shows only when the library has duplicates. */
-export function DuplicatesButton() {
-  const tracks = useStore((s) => s.tracks)
-  const count = useMemo(() => duplicateGroups(tracks).length, [tracks])
-  if (!count) return null
-  return (
-    <button type="button" onClick={() => findDuplicates()} className="flex h-8 items-center gap-1.5 rounded-full border border-line px-3 text-xs font-semibold text-ink-2 hover:bg-raised hover:text-ink">
-      <Copy size={14} /> {trn(count, '{n} duplicate', '{n} duplicates')}
-    </button>
   )
 }
 

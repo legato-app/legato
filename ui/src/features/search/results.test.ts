@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import type { LibraryPlaylist, LibraryTrack, SearchHit } from '../../shared/api'
+import type { HomeItem, LibraryPlaylist, LibraryTrack, SearchHit } from '../../shared/api'
 import { groupAlbums, groupArtists, type PlayStats } from '../library/filter'
 import { MAX_RECENT, remember } from './recent'
-import { countBy, errorOf, isSong, isVideo, libraryMatches, topOf } from './results'
+import { allFailed, beyondLibrary, countBy, errorOf, isSong, isVideo, libraryMatches, once, topOf } from './results'
 
 const t = (id: number, title: string, artist: string, album: string | null): LibraryTrack => ({ id, added: id, addedAt: null, title, artist, album, durationMs: null, isrc: null, ids: { youtube: `y${id}` } })
 const tracks = [t(1, 'Get Lucky', 'Daft Punk', 'Random Access Memories'), t(2, 'Instant Crush', 'Daft Punk', 'Random Access Memories'), t(3, 'Punk Rock Song', 'Bad Religion', 'The Gray Race'), t(4, 'Nightcall', 'Kavinsky', 'OutRun')]
@@ -89,6 +89,41 @@ describe('catalog hits', () => {
     expect(errorOf(errors, 'ytmusic')).toBe('401 Unauthorized')
     expect(errorOf(errors, 'apple')).toBeUndefined()
   })
+})
+
+describe('YouTube Music beside the library', () => {
+  const item = (title: string, more: Partial<HomeItem>): HomeItem => ({ title, subtitle: '', art: null, track: null, list: null, channel: null, by: [], ...more })
+  const album = (title: string, id: string, more: Partial<HomeItem>) => item(title, { list: { type: 'browse', id: `MPRE${id}` }, ...more })
+  const daft = [{ name: 'Daft Punk', channel: 'UCdaft' }]
+  const mine = libraryMatches(tracks, [{ ...pl(9, 'Punk radio', 5), source: 'youtube', sourceId: 'PLmine~1' }], 'punk', groups)
+  const left = (...items: HomeItem[]) => beyondLibrary(items, mine).map((it) => it.title)
+
+  it('leaves out the artists shown from the library, whatever the case or accents', () => {
+    expect(left(item('DAFT PUNK', { channel: 'UC1' }), item('Daft Punk Tribute', { channel: 'UC2' }))).toEqual(['Daft Punk Tribute'])
+  })
+  it('hides one artist a name: another one called the same is still found', () => {
+    expect(beyondLibrary([item('Daft Punk', { channel: 'UC1' }), item('Daft Punk', { channel: 'UC2' })], mine).map((it) => it.channel)).toEqual(['UC2'])
+  })
+  it('leaves out an album of yours by its name and artist, linked or only written', () => {
+    expect(left(album('Random Access Memories', '1', { by: daft }), album('random access memories', '2', { subtitle: 'Album • Daft Punk • 2013' }), album('Random Access Memories', '3', { by: [{ name: 'Somebody Else', channel: null }] }), album('Discovery', '4', { by: daft }))).toEqual(['Random Access Memories', 'Discovery'])
+  })
+  it('knows a playlist by its id: others give theirs the same name', () => {
+    const list = (id: string) => item('Punk radio', { list: { type: 'browse', id } })
+    expect(beyondLibrary([list('VLPLmine'), list('VLPLother')], mine)).toEqual([list('VLPLother')])
+  })
+  it('keeps everything when the library shows nothing', () => {
+    const items = [item('Daft Punk', { channel: 'UC1' }), album('Random Access Memories', '1', { by: daft })]
+    expect(beyondLibrary(items, libraryMatches(tracks, [], 'zzz', groups))).toEqual(items)
+  })
+  it('shows a result found twice once', () => {
+    expect(once([album('A', '1', {}), item('B', { channel: 'UC1' }), album('A again', '1', {})]).map((it) => it.title)).toEqual(['A', 'B'])
+  })
+})
+
+it('tells catalogs that all failed from catalogs that found nothing', () => {
+  const down = ['YouTube: dns error', 'YouTube Music: dns error', 'Apple Music: dns error']
+  expect([allFailed(down, null), allFailed(down.slice(1), null), allFailed([], null)]).toEqual([true, false, false])
+  expect([allFailed(down.slice(2), 'apple'), allFailed(down.slice(2), 'youtube')]).toEqual([true, false])
 })
 
 describe('remember', () => {

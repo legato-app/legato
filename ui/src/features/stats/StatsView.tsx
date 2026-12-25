@@ -18,6 +18,7 @@ import { Segmented } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Section } from '../../shared/ui/Section'
+import { YourWeek } from '../home/YourWeek'
 import { trackMenu, tracksMenu } from '../menus'
 import { usePlayer } from '../player/store'
 import { markRecapSeen } from './HomeRecap'
@@ -110,6 +111,12 @@ export function StatsView() {
         actions={<Segmented label={tr('Period')} value={period} onChange={setPeriod} options={[{ value: '4w', label: tr('4 weeks') }, { value: '6m', label: tr('6 months') }, { value: 'year', label: tr('This year') }, { value: 'all', label: tr('All time') }]} />}
       />
       {history && <RecapBanner history={history} tracks={tracks} onPlay={playRecap} />}
+      {/* Whatever the period picked: a week can start in the year before. */}
+      {!!history?.length && (
+        <Section className="pt-4 pb-4" title={tr('Your week')}>
+          <YourWeek plays={history} />
+        </Section>
+      )}
       {body}
     </div>
   )

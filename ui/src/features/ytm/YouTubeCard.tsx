@@ -14,6 +14,7 @@ import { trackMenu } from '../menus'
 import { playWhenReady } from '../player/playWhenReady'
 import { remoteTrack, usePlayer } from '../player/store'
 import { listUrl } from './lists'
+import { subscribersText } from './subscribers'
 
 /** The page of an artist, an album or a playlist; none for a song, nor for a radio, made up as it plays. */
 export function pageOf({ title, art, list, channel }: HomeItem): (() => void) | undefined {
@@ -56,7 +57,7 @@ export function YouTubeCard({ item, songs = [], fill }: { item: HomeItem; songs?
     return <MediaCard {...card} onOpen={() => play(songs, at)} onPlay={() => play(songs, at)} menu={() => trackMenu(t, { list: songs, index: at })} />
   }
   const open = pageOf(item)
-  if (item.channel) return <MediaCard {...card} round onOpen={open!} menu={() => itemMenu(item)} />
+  if (item.channel) return <MediaCard {...card} sub={subscribersText(item.subtitle) ?? item.subtitle} round onOpen={open!} menu={() => itemMenu(item)} />
   const load = async () => {
     setBusy(true)
     try {

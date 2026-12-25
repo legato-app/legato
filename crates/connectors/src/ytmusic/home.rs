@@ -108,19 +108,27 @@ pub struct HomeItem {
 }
 
 /// An artist's page: top songs (every song behind `all_songs`, a playlist), then its shelves (albums, singles, videos,
-/// playlists it's featured on, its own playlists).
-#[derive(Debug, Clone, PartialEq, Serialize, ts_rs::TS)]
+/// playlists it's featured on, its own playlists), the artists its fans like apart.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename = "YtmArtist")]
 pub struct Artist {
     pub name: String,
+    /// The page's own id (`UC…`): opens it again with no search by name.
+    pub channel: Option<String>,
+    /// What `YouTubeMusic::follow` takes, from the page's own button: it may not be the page's id. None: nothing to follow.
+    pub follow_id: Option<String>,
+    /// How many follow them, as YouTube Music writes it ("5.2M").
+    pub subscribers: Option<String>,
     pub art: Option<String>,
     pub songs: Vec<Track>,
     pub all_songs: Option<ListRef>,
     pub shelves: Vec<Shelf>,
     /// The page's "About" text, as YouTube Music shows it (often Wikipedia's, its credit line kept at the end).
     pub about: Option<String>,
-    /// The channels (`UC…`) of the artists the page's "Fans might also like" carousel lists (YouTube Music says they go with
+    /// The artists of the page's "Fans might also like" carousel, each with its `channel`.
+    pub fans: Vec<HomeItem>,
+    /// The channels (`UC…`) of `fans` (YouTube Music says they go with
     /// this one), 6 at most: their pages are asked by id, never searched by name. None when the page has no such carousel
     /// or its cards carry no artist channel (it fails empty).
     pub related: Vec<String>,
@@ -192,7 +200,7 @@ fn opening(item: HomeItem, id: &str) -> Option<HomeItem> {
         return (!item.title.trim().is_empty()).then(|| HomeItem { channel: Some(id.into()), ..item });
     }
     let list = ListRef::Browse { id: id.into() };
-    list.valid().then(|| HomeItem { list: Some(list), ..item })
+    list.valid().then_some(HomeItem { list: Some(list), ..item })
 }
 
 /// Card in a shelf or a grid: song or video to play, playlist / album / radio to open, artist to go to.
@@ -215,7 +223,7 @@ fn card(card: &Value) -> Option<HomeItem> {
 }
 
 /// Row in a shelf or a list (Quick picks, a chart, a search): a song, or the artist, album or playlist it opens.
-fn row_card(row: &Value) -> Option<HomeItem> {
+pub(super) fn row_card(row: &Value) -> Option<HomeItem> {
     let column = |at: usize| row.get("flexColumns")?.get(at)?.pointer("/musicResponsiveListItemFlexColumnRenderer/text");
     let line = column(1);
     if let Some(id) = row.pointer("/navigationEndpoint/browseEndpoint/browseId").and_then(Value::as_str) {
@@ -362,23 +370,13 @@ fn artist_page(page: &Value) -> Option<Artist> {
         .and_then(Value::as_str)
         .map(|id| ListRef::Browse { id: id.into() })
         .filter(ListRef::valid);
-    Some(Artist { name, art: last_thumb(header.get("thumbnail")), songs, all_songs, shelves: shelves(page), about: about(page, header), related: related(page) })
-}
-
-/// "Fans might also like": the artist cards' channels (`UC…`, a named card's), at most `RELATED`.
-fn related(page: &Value) -> Vec<String> {
-    all(page, "musicCarouselShelfRenderer")
-        .into_iter()
-        .filter(|s| s.pointer("/header/musicCarouselShelfBasicHeaderRenderer/title").and_then(text).is_some_and(|t| t.eq_ignore_ascii_case("Fans might also like")))
-        .flat_map(|s| s.get("contents").and_then(Value::as_array).into_iter().flatten())
-        .filter_map(|c| {
-            let card = c.get("musicTwoRowItemRenderer")?;
-            let id = card.pointer("/navigationEndpoint/browseEndpoint/browseId")?.as_str()?;
-            let named = card.get("title").and_then(text).is_some_and(|n| !n.trim().is_empty());
-            (named && valid_channel(id)).then(|| id.to_string())
-        })
-        .take(RELATED)
-        .collect()
+    let (liked, shelves): (Vec<_>, Vec<_>) = shelves(page).into_iter().partition(|shelf| shelf.title.eq_ignore_ascii_case("Fans might also like"));
+    let fans: Vec<HomeItem> = liked.into_iter().flat_map(|shelf| shelf.items).filter(|item| item.channel.is_some()).collect();
+    let related = fans.iter().filter_map(|fan| fan.channel.clone()).take(RELATED).collect();
+    let button = all(header, "subscribeButtonRenderer").into_iter().next();
+    let follow_id = button.and_then(|b| b.get("channelId")?.as_str()).filter(|id| valid_channel(id)).map(String::from);
+    let subscribers = button.and_then(|b| b.get("subscriberCountText")).and_then(text).and_then(|said| said.split_whitespace().next().filter(|count| count.starts_with(|c: char| c.is_ascii_digit())).map(String::from));
+    Some(Artist { name, channel: None, follow_id, subscribers, art: last_thumb(header.get("thumbnail")), songs, all_songs, shelves, about: about(page, header), fans, related })
 }
 
 const RELATED: usize = 6;
@@ -439,6 +437,7 @@ impl YouTubeMusic {
         let found = self.call("search", json!({ "query": name, "params": ARTISTS })).await?;
         for id in artist_ids(&found, name, CANDIDATES) {
             let Some(page) = artist_page(&self.call("browse", json!({ "browseId": id })).await?) else { continue };
+            let page = Artist { channel: Some(id), ..page };
             if let Some(ok) = pick_verified(vec![page], titles) {
                 return Ok(Some(ok));
             }
@@ -452,7 +451,7 @@ impl YouTubeMusic {
         if !valid_channel(id) {
             return Ok(None);
         }
-        Ok(channel_page(&self.call("browse", json!({ "browseId": id })).await?))
+        Ok(channel_page(&self.call("browse", json!({ "browseId": id })).await?).map(|page| Artist { channel: Some(id.into()), ..page }))
     }
 
     /// The channel of the artist `name` from one of its songs: one `next` for that video, its byline read. None: the byline links no
@@ -703,8 +702,8 @@ mod tests {
         assert_eq!(a.songs.len(), 1);
         assert_eq!((a.songs[0].artist.as_str(), a.songs[0].album.as_deref(), a.songs[0].duration_ms), ("Daft Punk, Julian Casablancas", Some("Random Access Memories"), None));
         assert_eq!(a.all_songs, Some(ListRef::Browse { id: "VLOLAK5uy_top".into() }));
-        assert_eq!(a.shelves.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(), ["Featured on", "Fans might also like"]);
-        assert_eq!(a.shelves[1].items[0].channel.as_deref(), Some("UC9"));
+        assert_eq!(a.shelves.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(), ["Featured on"], "the artists have their own place");
+        assert_eq!(a.fans.iter().map(|fan| (fan.title.as_str(), fan.channel.as_deref())).collect::<Vec<_>>(), [("Justice", Some("UC9"))]);
         assert!(confirms(&a, &["This Is Daft Punk".into()]) && !confirms(&a, &["Justice".into()]), "an artist's card is no song of theirs");
         assert_eq!(a.about, None, "no About: none");
         assert_eq!(a.related, ["UC9"], "the artists carousel is kept as their channels: the exact page, no name search");
@@ -723,6 +722,38 @@ mod tests {
         assert_eq!(related(page(vec![carousel("Fans might also like", mixed)])), ["UC3"]);
         let many: Vec<Value> = (0..10).map(|i| card(&format!("A{i}"), &format!("UC{i}"))).collect();
         assert_eq!(related(page(vec![carousel("Fans might also like", many)])).len(), RELATED);
+    }
+
+    #[test]
+    fn reads_the_fans_and_what_following_takes() {
+        let fan = json!({ "musicTwoRowItemRenderer": { "title": { "runs": [{ "text": "Tidewater" }] }, "subtitle": { "runs": [{ "text": "1.2M subscribers" }] }, "thumbnailRenderer": thumb("https://lh3.googleusercontent.com/f=w226-h226"), "navigationEndpoint": { "browseEndpoint": { "browseId": "UCtide" } } } });
+        let page = |button: Value| json!({
+            "header": { "musicImmersiveHeaderRenderer": { "title": { "runs": [{ "text": "Glass Harbour" }] }, "subscriptionButton": button } },
+            "contents": [{ "musicCarouselShelfRenderer": { "header": { "musicCarouselShelfBasicHeaderRenderer": { "title": { "runs": [{ "text": "Fans might also like" }] } } }, "contents": [fan] } }]
+        });
+        let button = |id: Value, count: Value| artist_page(&page(json!({ "subscribeButtonRenderer": { "channelId": id, "subscriberCountText": count } }))).unwrap();
+        let count = |said: &str| json!({ "runs": [{ "text": said }] });
+        let read = button(json!("UCuser"), count("5.2M"));
+        assert_eq!((read.follow_id.as_deref(), read.subscribers.as_deref()), (Some("UCuser"), Some("5.2M")));
+        assert_eq!((read.fans[0].title.as_str(), read.fans[0].channel.as_deref(), read.fans[0].art.is_some()), ("Tidewater", Some("UCtide"), true));
+        assert_eq!((read.shelves.len(), read.related), (0, vec!["UCtide".to_string()]));
+        assert_eq!(button(json!("UCuser"), count("5.2M subscribers")).subscribers.as_deref(), Some("5.2M"), "the number alone");
+        for odd in [button(json!("UC../x"), json!(3)), button(json!(null), count(" ")), button(json!(null), count("No subscribers")), artist_page(&page(json!([]))).unwrap()] {
+            assert_eq!((odd.follow_id, odd.subscribers), (None, None));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_page_says_the_channel_it_was_read_from() {
+        let mut s = mockito::Server::new_async().await;
+        let row = json!({ "musicResponsiveListItemRenderer": { "navigationEndpoint": { "browseEndpoint": { "browseId": "UCgh" } }, "flexColumns": [{ "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Glass Harbour" }] } } }] } });
+        let search = s.mock("POST", "/search").match_query(mockito::Matcher::Any).with_body(row.to_string()).expect(1).create_async().await;
+        let page = json!({ "header": { "musicImmersiveHeaderRenderer": { "title": { "runs": [{ "text": "Glass Harbour" }] } } } });
+        s.mock("POST", "/browse").match_query(mockito::Matcher::Any).match_body(mockito::Matcher::PartialJson(json!({ "browseId": "UCgh" }))).with_body(page.to_string()).create_async().await;
+        let yt = YouTubeMusic::anonymous_with_api(&s.url());
+        assert_eq!(yt.artist("Glass Harbour", &[]).await.unwrap().unwrap().channel.as_deref(), Some("UCgh"));
+        assert_eq!(yt.channel("UCgh").await.unwrap().unwrap().channel.as_deref(), Some("UCgh"));
+        search.assert_async().await;
     }
 
     fn byline(runs: Vec<Value>) -> Value {
@@ -907,7 +938,7 @@ mod tests {
 
     fn page(name: &str, songs: &[&str]) -> Artist {
         let t = |title: &str| Track { title: title.into(), artist: name.into(), album: None, duration_ms: None, isrc: None, ids: Default::default(), art: None, musicness: None, explicit: false };
-        Artist { name: name.into(), art: None, songs: songs.iter().map(|s| t(s)).collect(), all_songs: None, shelves: vec![], about: None, related: vec![] }
+        Artist { name: name.into(), songs: songs.iter().map(|s| t(s)).collect(), ..Default::default() }
     }
 
     #[test]

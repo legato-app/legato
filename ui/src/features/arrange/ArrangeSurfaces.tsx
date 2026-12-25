@@ -8,7 +8,7 @@ import { canHideSurface, neverHides, type Direction } from '../../shared/theme/a
 import { isSized, placesOf, type Surface } from '../../shared/theme/layout'
 import { useDrag } from '../../shared/ui/drag'
 import { usePlayer } from '../player/store'
-import { usePlugins } from '../plugins/host'
+import { usePlugins } from '../plugins/pluginStore'
 import { ArrangeHeader } from './ArrangeHeader'
 import { ArrangeParts } from './ArrangeParts'
 import { ArrangeSize } from './ArrangeSize'
