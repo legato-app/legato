@@ -531,6 +531,8 @@ function playsByItself(): boolean {
 }
 /** The current play was paused by hand, or restored paused: whatever it waited for (a file, a preview, another upload) loads without a sound. */
 const paused = () => usePlayer.getState().hold || pausedAt > 0
+/** The user, or unplugged headphones, paused after `at` (Date.now()). */
+export const pausedSince = (at: number) => pausedAt > at
 // Play waits this long for a local file's silence scan and loudness, then starts it as it is.
 const SILENCE_WAIT_MS = 400
 // Songs the engine is told about at a time (`prepare.rs` NEAR).

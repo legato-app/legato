@@ -5,7 +5,7 @@ import { note, reportError } from '../../shared/diag'
 import { explain } from '../../shared/errors'
 import { tr } from '../../shared/i18n/i18n'
 import { isLocalNetworkRefused } from '../../shared/localNetwork'
-import { holdControls, nowTrack, passOver, remoteTrack, roomMove, sounding, usePlayer, type NowPlaying } from '../player/store'
+import { holdControls, nowTrack, passOver, pausedSince, remoteTrack, roomMove, sounding, usePlayer, type NowPlaying } from '../player/store'
 import { queueRows } from '../player/queue'
 import { useRoom } from './room'
 import { catchUp as caughtUp, DRIFT_MS, follow, positionAt, SETTLE_MS, songKey, START, type Follow, type Mine, type Step } from './roomFollow'
@@ -204,6 +204,7 @@ async function apply(step: Step) {
   if (step.kind === 'pause') return void (p.playing && roomMove(() => p.toggle()))
   const key = songKey(step.song)
   loading = true
+  const asked = Date.now()
   useRoom.setState({ finding: true, missing: null })
   const t = trackOf(await find(step.song, true))
   loading = false
@@ -219,8 +220,12 @@ async function apply(step: Step) {
     return
   }
   given = t.id
-  follower = { ...follower, quietUntil: Date.now() + SETTLE_MS }
-  roomMove(() => usePlayer.getState().resume({ list: [t], index: 0, order: [0], shuffle: false, repeat: 'off', positionMs: positionAt(room!, Date.now()), paused: !step.play }))
+  // Paused here while it was looked for: their own pause, until Catch up. By the host: their Play starts it.
+  const own = follower.own || pausedSince(asked)
+  const play = step.play && room.playing && !own
+  follower = { ...follower, own, asked: play, quietUntil: Date.now() + SETTLE_MS }
+  useRoom.setState({ own })
+  roomMove(() => usePlayer.getState().resume({ list: [t], index: 0, order: [0], shuffle: false, repeat: 'off', positionMs: positionAt(room!, Date.now()), paused: !play }))
 }
 
 /** The songs coming, looked for ahead (no search unless the pace allows it now). */
