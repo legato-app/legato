@@ -11,7 +11,7 @@ const columnsOf = (room: number, width: number) => Math.max(2, Math.floor(room /
  * `cardWidth`: a grid of cards; without it, one song a row, `ROW_HEIGHT` tall. `render` draws an `li`.
  */
 export function EndlessGrid<T>({ scroller, items, cardWidth, render }: { scroller: HTMLElement; items: T[]; cardWidth?: number; render: (item: T) => ReactNode }) {
-  const box = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLUListElement>(null)
   const [{ width, top }, setPlace] = useState({ width: 0, top: 0 })
   useLayoutEffect(() => {
     const el = box.current!
@@ -28,13 +28,14 @@ export function EndlessGrid<T>({ scroller, items, cardWidth, render }: { scrolle
   const columns = cardWidth ? columnsOf(width, cardWidth) : 1
   const rows = useVirtualizer({ count: Math.ceil(items.length / columns), getScrollElement: () => scroller, estimateSize: () => (cardWidth ? width / columns + 84 : ROW_HEIGHT), overscan: cardWidth ? 2 : 8, scrollMargin: top })
   return (
-    <div ref={box} className="relative" style={{ height: rows.getTotalSize() }}>
+    // One list for a screen reader, not one a row.
+    <ul ref={box} className="relative" style={{ height: rows.getTotalSize() }}>
       {width > 0 &&
         rows.getVirtualItems().map((row) => (
-          <ul key={`${row.key}-${columns}`} data-index={row.index} ref={rows.measureElement} className="absolute inset-x-0 grid" style={{ top: row.start - top, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+          <div key={`${row.key}-${columns}`} data-index={row.index} ref={rows.measureElement} className="absolute inset-x-0 grid" style={{ top: row.start - top, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
             {items.slice(row.index * columns, (row.index + 1) * columns).map(render)}
-          </ul>
+          </div>
         ))}
-    </div>
+    </ul>
   )
 }
