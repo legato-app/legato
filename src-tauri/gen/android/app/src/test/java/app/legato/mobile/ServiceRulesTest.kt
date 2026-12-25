@@ -2,6 +2,7 @@ package app.legato.mobile
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -43,11 +44,38 @@ class ServiceRulesTest {
 
   @Test
   fun aWidgetsButtonWithNoAppBehindItStartsNothing() {
-    assertTrue(ServiceRules.unanswered("play", false, false))
-    assertFalse(ServiceRules.unanswered("play", true, false))
-    assertFalse(ServiceRules.unanswered("play", false, true))
+    assertTrue(ServiceRules.unanswered("play", false, false, false))
+    assertFalse(ServiceRules.unanswered("play", false, true, false))
+    assertFalse(ServiceRules.unanswered("play", false, false, true))
     // The app itself starts the service, before its page has spoken.
-    assertFalse(ServiceRules.unanswered(null, false, false))
+    assertFalse(ServiceRules.unanswered(null, false, false, false))
+  }
+
+  @Test
+  fun startedAgainByAndroidOnlyTheWidgetsAreRedrawn() {
+    assertTrue(ServiceRules.unanswered(null, true, false, false))
+    // The user is already back in the app.
+    assertFalse(ServiceRules.unanswered(null, true, true, false))
+    assertFalse(ServiceRules.unanswered(null, true, false, true))
+    assertFalse(ServiceRules.opens(null))
+    // Nor is the sound taken from what plays now.
+    assertFalse(ServiceRules.asksSound("", ""))
+  }
+
+  @Test
+  fun aTapThatAsksForMusicOpensLegatoWhenItWasEnded() {
+    for (action in listOf("play", "next", "previous", "play:3")) assertTrue(ServiceRules.opens(action))
+    // The song shown as playing was silent already.
+    assertFalse(ServiceRules.opens("pause"))
+  }
+
+  @Test
+  fun aWidgetSaysPauseOnlyWithLegatoThereToPlay() {
+    assertEquals("pause", ServiceRules.playButton(true, true, true))
+    assertEquals("play", ServiceRules.playButton(true, false, true))
+    // The service went after a long pause, or Android ended everything: the last word heard was "playing".
+    assertEquals("play", ServiceRules.playButton(false, true, true))
+    assertNull(ServiceRules.playButton(false, true, false))
   }
 
   @Test
