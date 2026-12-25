@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { remoteArt } from '../../shared/art'
 import { type Box, contentBox, FULL } from '../../shared/artbox'
 import { sourceRect } from '../../shared/artfit'
-import { isObject, readStored, removeStored, writeStored } from '../../shared/stored'
+import { isObject, keepNewest, readStored, removeStored } from '../../shared/stored'
 
 /** Mean absolute difference between two RGBA frames of the same size, 0 (same) to 1. */
 export function frameDiff(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
@@ -18,13 +18,6 @@ export const isStill = (frames: Uint8ClampedArray[], threshold = 0.035) => frame
 const KEY = 'still-videos-2'
 const known = readStored<Record<string, boolean>>(KEY, {}, isObject)
 removeStored('still-videos')
-
-function remember(id: string, still: boolean) {
-  known[id] = still
-  const ids = Object.keys(known)
-  if (ids.length > 3000) for (const old of ids.slice(0, ids.length - 3000)) delete known[old]
-  writeStored(KEY, known)
-}
 
 const W = 32
 const H = 24
@@ -61,7 +54,7 @@ export async function stillVideo(id: string): Promise<boolean | null> {
     const first = imgs[0]
     const box = contentBox(pixels(first, FULL, first.naturalWidth, first.naturalHeight), first.naturalWidth, first.naturalHeight)
     const still = isStill(imgs.map((img) => pixels(img, box, W, H)))
-    remember(id, still)
+    keepNewest(KEY, known, id, still)
     return still
   } catch {
     return null

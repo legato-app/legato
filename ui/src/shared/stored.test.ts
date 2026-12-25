@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { isObject, readStored, removeStored, writeStored } from './stored'
+import { isObject, keepNewest, readStored, removeStored, writeStored } from './stored'
 
 const store = new Map<string, string>()
 const working = { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value), removeItem: (key: string) => void store.delete(key) }
@@ -25,6 +25,16 @@ describe('what this PC remembers', () => {
     expect(readStored('key', 7)).toBe(7)
     removeStored('key')
     expect(store.size).toBe(0)
+  })
+
+  it('keeps the newest ones, an id said again among them', () => {
+    vi.stubGlobal('localStorage', working)
+    const known: Record<string, number> = {}
+    for (const id of ['a', 'b', 'c']) keepNewest('key', known, id, 1, 3)
+    keepNewest('key', known, 'a', 2, 3)
+    keepNewest('key', known, 'd', 1, 3)
+    expect(known).toEqual({ c: 1, a: 2, d: 1 })
+    expect(readStored('key', {})).toEqual(known)
   })
 
   it('goes on without storage', () => {
