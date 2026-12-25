@@ -62,6 +62,7 @@ pub async fn rescan(app: &tauri::AppHandle) -> CmdResult<usize> {
 }
 
 /// The scan at launch (`deferred.rs`): what changed in the folders while Legato was closed. None = nothing did.
+#[cfg(desktop)]
 pub async fn rescan_changed(app: &tauri::AppHandle) -> CmdResult<Option<usize>> {
     scan(app, |lib, progress| local::mirror_changed(lib, &local_roots, progress)).await
 }
