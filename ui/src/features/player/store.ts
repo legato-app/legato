@@ -590,7 +590,11 @@ async function lookUp(index: number, t: LibraryTrack, opts: { auto?: boolean; fr
   dismissToast(toast)
   if (mine !== seq) return
   lookingUp = -1
-  if (!opts.hold && pausedMeanwhile()) return placeBack()
+  if (!opts.hold && pausedMeanwhile()) {
+    // A room's song is the host's choice: it loads all the same, and waits.
+    if (!held) return placeBack()
+    opts = { ...opts, hold: true }
+  }
   const p = usePlayer.getState()
   const row = fresh(t)
   if (isFull(row)) return void p.playAt(index, vias(row)[0], opts)
@@ -626,6 +630,8 @@ function passUnplayable(t: LibraryTrack, hold = false): void {
   const { notify } = useStore.getState()
   if (Date.now() < findOff && toFind(t, notFoundSet())) notify(`YouTube: ${tr('Too many requests for now: wait a few minutes, then try again.')}`, { kind: 'error' })
   else notify(tr('“{title}” wasn’t found on YouTube: skipped', { title: t.title }), { kind: 'info' })
+  // In a room, the next song is the host's: nothing is on its way any more.
+  if (held) return usePlayer.setState({ awaitedId: -1 })
   moveOn(hold)
 }
 
@@ -1188,8 +1194,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
 
   pauseNow() {
     const { now, playing, awaitedId, playId } = get()
-    // Music on its way (a lookup, similar songs, the network): called off, the late answer starts nothing.
-    if (awaitedId === playId) {
+    // Music on its way (a lookup, similar songs, the network): called off, the late answer starts nothing. A room's song loads, paused.
+    if (awaitedId === playId && !held) {
       seq++
       placeBack()
     }

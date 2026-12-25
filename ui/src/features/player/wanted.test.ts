@@ -5,7 +5,7 @@ import { useRoom } from '../rooms/room'
 import { useCasting } from './castStore'
 import { NO_FADE } from './fade'
 import { startMedia } from './media'
-import { onQueueEnd, onSongEnd, stopAfterSong, usePlayer } from './store'
+import { holdControls, onQueueEnd, onSongEnd, stopAfterSong, usePlayer } from './store'
 import { startCallPause } from './unplug'
 
 // What Rust is told (`media_update`): the page is suspended in the tray only once music is not wanted (background.rs).
@@ -587,5 +587,40 @@ describe('a call while the next song is on its way', () => {
     player().enqueue([song(3)], false, false)
     await similar.answer()
     expect(player()).toMatchObject({ playing: true, now: { trackId: 3 } })
+  })
+})
+
+describe('in a room, as a listener', () => {
+  beforeEach(() => {
+    holdControls(() => {})
+    return () => holdControls(null)
+  })
+
+  /** The room's song, looked up while the listener's last one plays. */
+  function given() {
+    const lookup = later<boolean>()
+    api.findNow.mockReturnValue(lookup.promise)
+    const wanted = unfound()
+    playing()
+    player().resume({ list: [wanted], index: 0, order: [0], shuffle: false, repeat: 'off', positionMs: 0 })
+    return { lookup, wanted }
+  }
+
+  it.each([
+    ['paused', () => player().toggle()],
+    ['unplugged', () => player().pauseNow()],
+  ])('the room’s song loads and waits when %s meanwhile', async (_way, pause) => {
+    const { lookup, wanted } = given()
+    foundThen(wanted)
+    pause()
+    await lookup.answer(true)
+    expect(player()).toMatchObject({ playing: false, hold: true, now: { trackId: wanted.id } })
+  })
+
+  it('a song not found leaves nothing awaited once the room is left', async () => {
+    const { lookup } = given()
+    player().onYoutube({ state: 0 })
+    await lookup.answer(false)
+    expect(lastTold()).toBe(false)
   })
 })
