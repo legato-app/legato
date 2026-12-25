@@ -88,8 +88,8 @@ object Links {
       message == "ready" -> ready(reply)
       message.startsWith("share:") -> share(context, Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message.substring(6)))
       message.startsWith("picture:") -> {
-        // In the cache, which file_paths.xml shares; the next one takes its place.
-        val file = File(pictures(context), "legato.png")
+        // In the cache, which file_paths.xml shares.
+        val file = pictureIn(pictures(context))
         try {
           file.parentFile?.mkdirs()
           file.writeBytes(Base64.decode(message.substring(8), Base64.DEFAULT))
@@ -112,7 +112,10 @@ object Links {
 
   private fun pictures(context: Context) = File(context.cacheDir, "shared")
 
-  // At each start: the picture shared last time, which its app has read by now.
+  // An address of its own each time: an app given one picture never reads the next.
+  fun pictureIn(folder: File) = File(folder, "${UUID.randomUUID()}/legato.png")
+
+  // At each start: the pictures shared last time, which their apps have read by now.
   fun forgetPicture(context: Context) {
     pictures(context).deleteRecursively()
   }
