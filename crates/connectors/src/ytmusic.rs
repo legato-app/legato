@@ -716,9 +716,9 @@ impl YouTubeMusic {
                 _ => id.to_string(),
             };
             if !out.iter().any(|p: &PlaylistRef| p.id == id) {
-                // "Someone • 12 tracks". Thousands cut to "1.2K": not a count.
-                let said = item.pointer("/subtitle/runs").and_then(Value::as_array).into_iter().flatten().filter_map(|run| run.get("text")?.as_str());
-                let songs = said.filter_map(song_count).next_back().and_then(|count| count.try_into().ok());
+                // "Someone • 12 tracks". Thousands cut to "1.2K": not a count. Only the last words: someone may be named "3 songs".
+                let said = item.pointer("/subtitle/runs").and_then(Value::as_array).and_then(|runs| runs.last()?.get("text")?.as_str());
+                let songs = said.and_then(song_count).and_then(|count| count.try_into().ok());
                 out.push(PlaylistRef { id, name, songs });
             }
         }
@@ -895,7 +895,7 @@ mod tests {
     #[test]
     fn a_playlists_card_says_how_many_songs_it_holds() {
         let card = |id: &str, title: &str, subtitle: &[&str]| json!({ "musicTwoRowItemRenderer": { "title": { "runs": [{ "text": title }] }, "subtitle": { "runs": subtitle.iter().map(|text| json!({ "text": text })).collect::<Vec<_>>() }, "navigationEndpoint": { "browseEndpoint": { "browseId": format!("VL{id}") } } } });
-        let page = json!([card("PL1", "50 songs", &["3 songs", " • ", "1,204 tracks"]), card("PL2", "50 songs", &["Auto playlist"]), card("PL3", "Big", &["Me", " • ", "1.2K songs"]), card("PL4", "One", &["Me", " • ", "1 song"])]);
+        let page = json!([card("PL1", "50 songs", &["3 songs", " • ", "1,204 tracks"]), card("PL2", "50 songs", &["Auto playlist"]), card("PL3", "Big", &["3 songs", " • ", "1.2K songs"]), card("PL4", "One", &["Me", " • ", "1 song"])]);
         let counts: Vec<_> = YouTubeMusic::anonymous().playlist_refs(&page).into_iter().map(|list| list.songs).collect();
         assert_eq!(counts, [Some(1204), None, None, Some(1)]);
     }
