@@ -94,6 +94,7 @@ describe('an import that ends', () => {
   }
 
   it('says how many songs of a long list were left out', async () => {
+    vi.spyOn(api, 'onImportProgress').mockResolvedValue(() => {})
     vi.spyOn(api, 'importSongList').mockResolvedValue({ playlistId: 9, name: 'Road', songs: 2500, found: 2000, missing: [], unsearched: 0, leftOut: 500 })
     vi.spyOn(api, 'library').mockResolvedValue({ tracks: [], playlists: [], orders: {}, merged: [] })
     vi.spyOn(api, 'playStats').mockResolvedValue({})
@@ -104,6 +105,7 @@ describe('an import that ends', () => {
   })
 
   it('says the network is down, never that YouTube has none of a list it was not asked about', async () => {
+    vi.spyOn(api, 'onImportProgress').mockResolvedValue(() => {})
     const list = vi.spyOn(api, 'importSongList')
     const said = async (unsearched: number, whyUnsearched?: string) => {
       list.mockResolvedValue({ playlistId: null, name: 'Road', songs: 2, found: 0, missing: [], unsearched, whyUnsearched, leftOut: 0 })
@@ -221,5 +223,23 @@ describe('an import the user cancels', () => {
     expect(await ended).toBe('canceled')
     expect(useStore.getState().toasts.at(-1)).toMatchObject({ text: 'Import canceled' })
     expect(useStore.getState().error).not.toBe('error sending request')
+  })
+
+  it('counts a list from a file or pasted, and stops it with nothing made', async () => {
+    let fail: (why: string) => void = () => {}
+    let count: Parameters<typeof api.onImportProgress>[0] = () => {}
+    vi.spyOn(api, 'importSongList').mockReturnValue(new Promise((_, failed) => (fail = failed)))
+    const stop = vi.spyOn(api, 'importLinkStop').mockImplementation(() => Promise.resolve(fail('canceled')))
+    vi.spyOn(api, 'onImportProgress').mockImplementation((listener) => ((count = listener), Promise.resolve(() => {})))
+    vi.spyOn(api, 'libraryChanges').mockRejectedValue('not read here')
+    useStore.setState({ toasts: [], error: undefined })
+    const ended = useStore.getState().importSongList('', null, 'C:\\road.m3u')
+    count(40, 200, 'Road')
+    expect(useStore.getState().toasts.map((toast) => toast.text)).toEqual(['Importing “Road”… 40 of 200'])
+    useStore.getState().toasts[0].action!.run()
+    // False: Add music gives the pasted titles back.
+    expect(await ended).toBe(false)
+    expect(stop).toHaveBeenCalledOnce()
+    expect(useStore.getState().toasts.map((toast) => toast.text)).toEqual(['Import canceled'])
   })
 })

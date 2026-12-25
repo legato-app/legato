@@ -951,6 +951,7 @@ known. The remote control of the user's Spotify app (Spotify Connect) was remove
   of Sync Mode that do not know it). The toast says "12 of 13 songs found". While it matches (up to 3000 searches, 6 at a time)
   the command emits `import-progress` `[searched, total]` after each batch: a toast that stays reads "Importing from Deezer…
   120 of 300", with a Cancel that calls `import_link_stop` (nothing is made, "Import canceled"). One import runs at a time.
+  A list of songs, pasted or in a file (`songlist.rs`), has the same toast, its name in it, and the same Cancel.
   - YouTube (2026-12-24): a playlist's link (`youtube::playlist_id`) is read by `YouTubeMusic::playlist`, as a visitor or with
     the session; its songs are YouTube's already, so nothing is searched. A `watch` link that names a video stays that song's
     link, and a mix (`RD…`) is refused, being made up again at each request.

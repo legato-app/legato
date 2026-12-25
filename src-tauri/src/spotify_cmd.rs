@@ -48,7 +48,7 @@ pub async fn import_spotify_link(app: tauri::AppHandle, state: State<'_, AppStat
         async move { together.look(youtube_version(&app.state::<AppState>(), &t)).await.map(|answer| answer.song).map_err(|e| (t, e)) }
     });
     let (mut unsearched, mut why_unsearched) = (0, None);
-    let tracks: Vec<Track> = songlist::six_at_a_time(looks)
+    let tracks: Vec<Track> = songlist::six_at_a_time(looks, |_| {})
         .await?
         .into_iter()
         .map(|answer| {
