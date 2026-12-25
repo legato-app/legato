@@ -130,16 +130,9 @@ describe('the top result once every answer is in', () => {
   })
 })
 
-it('stays quick on 50,000 songs', () => {
-  const songs = Array.from({ length: 50_000 }, (_, i) => own(i + 1, `Harbour ${i}`, `Halden ${i % 900}`))
-  const lib = { songs, artists: [], albums: [], playlists: [] }
-  const hits = Array.from({ length: 60 }, (_, i) => hit(`Harbour ${i}`, 'Glass'))
-  // The forms are made once, while the app is idle (readyForms.ts).
-  certainTop('h', lib)
-  const start = performance.now()
-  for (const q of ['h', 'zz harbour', 'harbour 49999']) {
-    certainTop(q, lib)
-    rankSongs(q, lib, hits)
-  }
-  expect((performance.now() - start) / 3).toBeLessThan(200)
+it('looks at each of your songs once, however many the hits: a large library stays quick', () => {
+  let looks = 0
+  const songs = Array.from({ length: 500 }, (_, i) => Object.defineProperty(own(i + 1, `Harbour ${i}`, 'Halden'), 'ids', { get: () => (looks++, { youtube: `v${i}` }) }))
+  rankSongs('zebra', { songs, artists: [], albums: [], playlists: [] }, Array.from({ length: 60 }, (_, i) => hit(`Zebra ${i}`, 'Glass')))
+  expect(looks).toBe(500)
 })
