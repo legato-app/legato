@@ -155,7 +155,8 @@ impl Heard {
 /// `gap` after it (`change_gap`) when a change here (the last one at `changed`) has settled. Times in ms.
 pub fn round_now(now: i64, last: i64, changed: Option<i64>, woke: bool, gap: i64) -> bool {
     let since = now.saturating_sub(last);
-    since >= ROUND_EVERY || (since >= ROUND_SOON && woke) || (since >= gap && changed.is_some_and(|at| now - at >= SETTLE))
+    // Negative: the clock was set back.
+    since < 0 || since >= ROUND_EVERY || (since >= ROUND_SOON && woke) || (since >= gap && changed.is_some_and(|at| now - at >= SETTLE))
 }
 
 /// The wait before a round a change here wakes, once a new change is seen `quiet` ms after the one before: back to
@@ -209,7 +210,8 @@ impl Asked {
             n => (ROUND_SOON << (n - 1).min(7)).min(PULL_EVERY),
         };
         let wait = if now - looked < LOOKED_FOR { wait.min(LOOKED_EVERY) } else { wait };
-        self.at == 0 || now - self.at >= wait
+        // In the future: the clock was set back.
+        self.at == 0 || self.at > now || now - self.at >= wait
     }
 
     pub fn asking(&mut self, now: i64) {
@@ -374,10 +376,13 @@ impl Peer {
         pull || theirs.is_some_and(|t| self.merged.as_deref() != Some(t)) || self.sent.as_deref() != Some(mine)
     }
 
-    /// One due may be tried now, `last` tried then: each round when it is heard, every 10 minutes at most when it isn't
-    /// (mDNS quiet, or away: its last addresses) or when it said no.
-    pub fn tries(&self, heard: bool, last: Option<i64>, now: i64) -> bool {
-        (heard || !self.addrs.is_empty()) && ((heard && !self.refused) || last.is_none_or(|t| now - t >= PULL_EVERY))
+    /// One due may be tried now: each round when it is `there` (heard, or it answers: `Asked`), not when it is away. One
+    /// that said no isn't asked whether it is there: every 10 minutes at most, `last` tried then.
+    pub fn tries(&self, there: bool, last: Option<i64>, now: i64) -> bool {
+        if !self.refused {
+            return there;
+        }
+        (there || !self.addrs.is_empty()) && last.is_none_or(|t| t > now || now - t >= PULL_EVERY)
     }
 
     /// Where to try it, in order: where it last `answered`, where mDNS hears it, where it was last reached. Private ones.
@@ -671,17 +676,31 @@ mod tests {
     }
 
     #[test]
-    fn a_device_that_said_no_or_is_not_heard_is_tried_every_ten_minutes() {
+    fn a_device_there_is_tried_each_round_one_that_said_no_every_ten_minutes() {
         let mut p = peer(B, "Phone");
-        assert!(p.tries(true, Some(1_000), 1_001), "heard: each round");
+        assert!(p.tries(true, Some(1_000), 1_001), "there: each round");
+        p.refused = true;
         assert!(!p.tries(false, None, 1_000), "no address known");
         p.reached_at("192.168.1.2:47822");
-        assert!(p.tries(false, None, 1_000));
-        p.refused = true;
-        for heard in [true, false] {
-            assert!(!p.tries(heard, Some(1_000), 999 + PULL_EVERY));
-            assert!(p.tries(heard, Some(1_000), 1_000 + PULL_EVERY));
+        for there in [true, false] {
+            assert!(!p.tries(there, Some(1_000), 999 + PULL_EVERY));
+            assert!(p.tries(there, Some(1_000), 1_000 + PULL_EVERY));
         }
+        p.refused = false;
+        assert!(!p.tries(false, None, 1_000), "away");
+    }
+
+    #[test]
+    fn a_clock_set_back_stops_neither_the_rounds_nor_the_questions() {
+        let (before, now) = (10_000_000, 10_000_000 - 3_600_000);
+        assert!(round_now(now, before, None, false, ROUND_SOON));
+        let mut asked = Asked::default();
+        asked.asking(before);
+        assert!(asked.due(false, 0, now));
+        let mut p = peer(B, "Phone");
+        p.reached_at("192.168.1.2:47822");
+        p.refused = true;
+        assert!(p.tries(false, Some(before), now));
     }
 
     #[test]

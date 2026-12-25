@@ -60,7 +60,7 @@ struct Inner {
     answers_at: HashMap<String, SocketAddr>,
     /// The user last read the list (unix ms).
     looked: i64,
-    /// Last automatic try of a device that said no (unix ms).
+    /// Last automatic try, by id (unix ms): one that said no waits (`Peer::tries`).
     tried: HashMap<String, i64>,
     /// Since when a sync with a trusted device has been due here and the other was the one to start it (unix ms).
     due_since: HashMap<String, i64>,
@@ -985,16 +985,12 @@ async fn auto_round(app: &AppHandle) {
             }
             continue;
         }
-        if peer.refused {
-            // It said no: `ask_around` leaves it alone, it is tried now and then.
+        {
             let mut inner = dev(app).inner.lock().unwrap();
-            if !peer.tries(heard, inner.tried.get(&peer.card.id).copied(), now) {
+            if !peer.tries(there, inner.tried.get(&peer.card.id).copied(), now) {
                 continue;
             }
             inner.tried.insert(peer.card.id.clone(), now);
-        } else if !there {
-            // Neither heard nor answering at its last addresses (`ask_around`): away.
-            continue;
         }
         match sync_with(app, peer).await {
             Ok(merged) => drop(syncmode::logged("device", Ok(merged))),
