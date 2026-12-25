@@ -132,6 +132,16 @@ describe('a video that plays later than its pause, however late, is paused again
     expect(paused()).toBe(false)
   })
 
+  it('paused on its own controls, then the network goes: its return starts nothing', () => {
+    playing()
+    says({ state: 2, time: 61 })
+    vi.stubGlobal('navigator', { onLine: false })
+    says({ error: 5 })
+    vi.stubGlobal('navigator', { onLine: true })
+    window.dispatchEvent(new Event('online'))
+    expect(player().playing).toBe(false)
+  })
+
   it('once YouTube said it is paused, a play from its own controls counts', async () => {
     playing()
     player().toggle()

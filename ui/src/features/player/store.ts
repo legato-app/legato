@@ -745,9 +745,9 @@ const holdForNewVideo = () => void api.holdPage().catch(() => {})
 let offlineFor = -1
 function waitForNetwork(playId: number) {
   clearTimeout(stuckTimer)
-  // Paused by hand, or restored paused: nothing to wait for. Paused mid-song for the same network (pauseIfOffline): still
+  // Paused already, by hand or on the video: nothing to wait for. Paused mid-song for the same network (pauseIfOffline): still
   // awaited.
-  usePlayer.setState((s) => ({ playing: false, awaitedId: s.hold || (pausedAt && s.awaitedId !== playId) ? -1 : playId }))
+  usePlayer.setState((s) => ({ playing: false, awaitedId: s.playing || s.awaitedId === playId ? playId : -1 }))
   const first = offlineFor < 0
   offlineFor = playId
   if (!first) return
