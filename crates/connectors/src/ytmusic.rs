@@ -460,7 +460,7 @@ impl YouTubeMusic {
     }
 
     /// Playlist page + continuations: the playlist shelf of the first page (no suggestions), then each continuation.
-    /// False: cut short (a continuation came without songs, pages left unread, or a first page of an unknown shape).
+    /// False: cut short (a continuation came without songs, pages left unread, or a first page without a song we know).
     /// A playlist emptied on YouTube reads as that last one on purpose: the safe side, its songs stay here.
     async fn browse_pages(&self, browse_id: &str) -> Result<(Vec<Value>, bool)> {
         self.pages_after(&self.call("browse", json!({ "browseId": browse_id })).await?).await
@@ -468,8 +468,8 @@ impl YouTubeMusic {
 
     /// The same, its first page already read.
     async fn pages_after(&self, page: &Value) -> Result<(Vec<Value>, bool)> {
-        let known_shape = !all(page, "musicPlaylistShelfRenderer").is_empty() || !rows(page).is_empty();
         let shelf = playlist_shelf(page).clone();
+        let known_shape = !rows(&shelf).is_empty();
         let mut token = continuation(&shelf);
         let mut out = vec![shelf];
         for _ in 0..MAX_PAGES {
@@ -1055,6 +1055,16 @@ mod tests {
         let yt = YouTubeMusic::with_api(&s.url(), COOKIE).unwrap().as_account(&acct);
         assert_eq!(yt.playlist_videos("PL1").await.unwrap(), ["v1", "v2"]);
         first.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn a_first_page_without_a_song_makes_the_read_incomplete() {
+        for page in [json!({}), json!({ "musicPlaylistShelfRenderer": { "contents": [] } }), json!({ "musicPlaylistShelfRenderer": { "contents": [{ "aNewRowRenderer": {} }] } })] {
+            let mut s = Server::new_async().await;
+            s.mock("POST", "/browse").match_query(Matcher::Any).with_body(page.to_string()).create_async().await;
+            let read = YouTubeMusic::with_api(&s.url(), COOKIE).unwrap().read_playlist("PL1").await.unwrap();
+            assert_eq!((read.tracks.len(), read.complete), (0, false), "{page}: the songs here stay");
+        }
     }
 
     #[tokio::test]
