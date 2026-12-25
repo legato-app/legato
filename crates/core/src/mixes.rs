@@ -62,8 +62,9 @@ const WINDOW: usize = 8;
 /// A song just heard rests in the mixes that turn daily: this much less right after, coming back over about REST_DAYS.
 const REST: f64 = 0.75;
 const REST_DAYS: f64 = 4.0;
-/// The day's draw multiplies a score by e^-DRAW to e^DRAW: added, it moved nothing above a favourite's score.
-const DRAW: f64 = 0.5;
+/// The day's draw multiplies a score by e^-DRAW to e^DRAW: added, it moved nothing above a favourite's score. Any wider and a
+/// playlist's song passes a new like.
+const DRAW: f64 = 0.25;
 const REPEAT_DAYS: i64 = 30;
 /// What you play NOW (the owner, 2026-11-19: daily mixes of artists no longer played, "For right now" full of songs played a lot long ago): daily
 /// mixes are seeded only by artists with this much listening in the last RECENT_DAYS (decayed full listens' worth); the moment mixes read only those
@@ -281,7 +282,7 @@ struct Taste<'a> {
     score: HashMap<i64, f64>,
     /// Songs played back to back or next to each other in a playlist.
     near: HashMap<i64, HashMap<i64, f64>>,
-    /// Track id → its last listen (skips aside).
+    /// Track id → its last listen before today (skips aside).
     heard: HashMap<i64, i64>,
     /// Track id → song key (all its versions share it).
     song: HashMap<i64, String>,
@@ -564,8 +565,10 @@ pub fn mixes(input: &Input) -> Vec<Mix> {
             }
         }
     }
+    // Before today: a mix stays what it was while it plays, and so do the radios asked for it.
+    let midnight = (input.now + input.utc_offset).div_euclid(DAY) * DAY - input.utc_offset;
     let mut heard: HashMap<i64, i64> = HashMap::new();
-    for p in plays.iter().filter(|p| play_weight(p) > 0.0) {
+    for p in plays.iter().filter(|p| p.started_at < midnight && play_weight(p) > 0.0) {
         heard.entry(p.track_id).and_modify(|at| *at = p.started_at.max(*at)).or_insert(p.started_at);
     }
     let videos: HashSet<String> = input.tracks.iter().filter_map(|t| t.track.ids.get(&Source::Youtube).cloned()).collect();
@@ -1484,58 +1487,88 @@ mod tests {
     }
 
     #[test]
-    fn cooldown_moves_songs_heard_today_down() {
+    fn a_song_heard_yesterday_moves_down() {
         let (tracks, mut plays) = library();
         let first = |out: &[Mix]| out.iter().find(|m| m.id.starts_with("daily") && m.track_ids.contains(&9)).map(|m| m.track_ids.iter().position(|x| *x == 9).unwrap());
         // Track 9 a favourite, played over the last weeks.
         plays.extend((3..=8).map(|d| play(9, NOW - d * DAY, true)));
         plays.sort_by_key(|p| p.started_at);
         let before = first(&run(&tracks, &plays, &HashMap::new(), 1)).unwrap();
-        plays.push(play(9, NOW - 3600, true));
+        plays.push(play(9, NOW - 12 * 3600, true));
         let after = first(&run(&tracks, &plays, &HashMap::new(), 1)).unwrap();
         assert!(after >= before, "{before} → {after}");
     }
 
-    /// Ten days after two months of listening (8 artists, 15 songs each, a few played far more, 30 listens a day), the page read each
-    /// morning: the share of a mix's songs that were in it the day before, and the videos asked for radios.
-    fn ten_mornings() -> (HashMap<String, f64>, Vec<String>) {
-        let mut tracks: Vec<LibraryTrack> = (1..=120).map(|i| t(i, &format!("Artist {}", (i - 1) / 15))).collect();
+    /// Two months of listening before NOW and `after` days more: 8 artists of 15 songs (a few played far more), each day 15 songs by the
+    /// first four, then 15 by the others. `world`: another draw of what was played.
+    fn listener(world: u64, after: i64) -> (Vec<LibraryTrack>, Vec<Play>) {
+        let mut tracks = library_of(120, &["A", "B", "C", "D", "E", "F", "G", "H"]);
         for t in &mut tracks {
             t.track.ids.insert(Source::Youtube, format!("v{}", t.id));
         }
-        let mut plays = Vec::new();
-        let (mut shares, mut asked) = (HashMap::<String, Vec<f64>>::new(), Vec::new());
-        let mut before: HashMap<String, Vec<i64>> = HashMap::new();
-        for day in -60..10i64 {
-            let now = NOW + day * DAY;
-            if day >= 0 {
-                let input = Input { tracks: &tracks, plays: &plays, playlists: &[], saved: &[], liked: &[], prefs: &HashMap::new(), now, utc_offset: 0, seed: now.div_euclid(DAY) as u64, found: &[] };
-                asked.push(seeds(&input)[0].1.clone());
-                for m in mixes(&input) {
-                    if let Some(old) = before.insert(m.id.clone(), m.track_ids.clone()) {
-                        shares.entry(m.id).or_default().push(m.track_ids.iter().filter(|id| old.contains(id)).count() as f64 / m.track_ids.len() as f64);
-                    }
-                }
-            }
-            // One half of the artists a day, each song by its rank.
-            for k in 0..30i64 {
-                let (a, b) = (noise(1000 + (day + 60) as u64, k), noise(5000 + (day + 60) as u64, k));
-                let artist = (day.rem_euclid(2) * 4) + k / 8;
-                plays.push(play(artist * 15 + 1 + (b.powi(2) * 15.0) as i64, now + 3600 * 3 + k * 240 + a as i64, true));
-            }
-        }
-        (shares.into_iter().map(|(id, of)| (id, of.iter().sum::<f64>() / of.len() as f64)).collect(), asked)
+        let plays = (-60..after)
+            .flat_map(|day| {
+                (0..30).map(move |k| {
+                    let rank = (noise(world * 1000 + (day + 60) as u64, k).powi(2) * 15.0) as i64;
+                    play(rank * 8 + k / 15 * 4 + k % 4 + 1, NOW + day * DAY + 3 * 3600 + k / 15 * 7200 + k * 240, true)
+                })
+            })
+            .collect();
+        (tracks, plays)
     }
 
-    // Dec 2026: "daily" mixes were 8 or 9 songs in 10 the day before's.
+    fn morning<'a>(tracks: &'a [LibraryTrack], plays: &'a [Play], prefs: &'a HashMap<i64, Pref>, now: i64) -> Input<'a> {
+        Input { tracks, plays, playlists: &[], saved: &[], liked: &[], prefs, now, utc_offset: 0, seed: now.div_euclid(DAY) as u64, found: &[] }
+    }
+
+    /// Ten mornings in a row: the share of each mix's songs that were in it the day before; "radios": of the songs whose radio is asked.
+    fn ten_mornings(world: u64) -> HashMap<String, f64> {
+        let (tracks, plays) = listener(world, 9);
+        let prefs = HashMap::new();
+        let mut shares = HashMap::<String, Vec<f64>>::new();
+        let mut before: HashMap<String, Vec<i64>> = HashMap::new();
+        for day in 0..10 {
+            let now = NOW + day * DAY;
+            let known = plays.partition_point(|p| p.started_at < now);
+            let input = morning(&tracks, &plays[..known], &prefs, now);
+            let radios = ("radios".to_string(), seeds(&input).into_iter().map(|(id, _)| id).collect::<Vec<_>>());
+            for (name, ids) in mixes(&input).into_iter().map(|m| (m.id, m.track_ids)).chain([radios]) {
+                if let Some(old) = before.insert(name.clone(), ids.clone()) {
+                    shares.entry(name).or_default().push(ids.iter().filter(|id| old.contains(id)).count() as f64 / ids.len() as f64);
+                }
+            }
+        }
+        shares.into_iter().map(|(name, of)| (name, of.iter().sum::<f64>() / of.len() as f64)).collect()
+    }
+
+    // Dec 2026: "daily" mixes kept 9 songs in 10 from the day before (0.86 to 0.91 over 8 worlds, now 0.73 to 0.76; the radios asked 0.61 to 0.89, now 0.26 to 0.48).
     #[test]
     fn daily_mixes_turn_from_one_day_to_the_next() {
-        let (shares, asked) = ten_mornings();
-        for id in ["daily-1", "supermix"] {
-            assert!(shares[id] < 0.68, "{id}: {shares:?}");
-            assert!(shares[id] > 0.2, "still your favourites, {id}: {shares:?}");
+        for world in 0..4 {
+            let shares = ten_mornings(world);
+            let kept = ["daily-1", "daily-2", "supermix"].iter().map(|id| shares[*id]).sum::<f64>() / 3.0;
+            assert!(kept < 0.81, "{shares:?}");
+            assert!(kept > 0.5, "still your favourites: {shares:?}");
+            assert!(shares["radios"] < 0.55, "radios of other songs: {shares:?}");
         }
-        assert!(asked.iter().collect::<HashSet<_>>().len() >= 4, "radios asked for other songs: {asked:?}");
+    }
+
+    // Each song played asked YouTube Music for other radios, and what was left of the mix changed under the listener.
+    #[test]
+    fn a_daily_mix_stays_the_same_while_it_plays() {
+        for world in 0..4 {
+            let (tracks, mut plays) = listener(world, 0);
+            let prefs = HashMap::new();
+            let page = |plays: &[Play], now: i64| {
+                let input = morning(&tracks, plays, &prefs, now);
+                (seeds(&input), mixes(&input).into_iter().find(|m| m.id == "daily-1").unwrap().track_ids)
+            };
+            let (radios, songs) = page(&plays, NOW);
+            plays.extend(songs.iter().take(10).enumerate().map(|(k, id)| play(*id, NOW + k as i64 * 240, true)));
+            let (later_radios, later) = page(&plays, NOW + 3600);
+            assert_eq!(later_radios, radios);
+            assert!(later.iter().filter(|id| songs.contains(id)).count() >= songs.len() - 2, "{songs:?} → {later:?}");
+        }
     }
 
     fn video(title: &str, artist: &str, id: &str) -> Track {
