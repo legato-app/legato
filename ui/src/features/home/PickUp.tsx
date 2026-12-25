@@ -75,7 +75,7 @@ export function useLeftOff(): LeftOff | null | undefined {
 const FRAME = 'flex min-w-0 items-center gap-5 rounded-lg border border-line-soft p-4 phone:gap-4 phone:p-3 @3xl:row-span-4'
 
 /** Its place, held while it is read. */
-export const PickUpWait = () => <span aria-hidden className={`${FRAME} h-50.5 animate-pulse bg-raised phone:h-45 @3xl:h-auto`} />
+export const PickUpWait = () => <span aria-hidden className={`${FRAME} h-50.5 animate-pulse bg-raised phone:h-46.75 @3xl:h-auto`} />
 
 /**
  * The one large tile of Home: what was left half-way, from the song and the place it stopped at. Played, it follows the
@@ -122,13 +122,13 @@ export function PickUp({ left }: { left: LeftOff }) {
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-2 self-stretch py-1 phone:py-0">
         <p className="text-xs font-medium text-ink-2">{tr('Pick up where you left off')}</p>
-        <h2 className="line-clamp-2 text-[2rem] leading-[1.125] font-black tracking-[-0.015em] break-words phone:text-xl phone:leading-[1.2]">
+        <h2 className="text-[2rem] leading-[1.125] font-black tracking-[-0.015em] break-words phone:text-xl phone:leading-[1.2]">
           {open ? (
-            <button onClick={open} className="inline text-start hover:underline">
-              {title}
+            <button onClick={open} className="block max-w-full text-start hover:underline">
+              <span className="line-clamp-2">{title}</span>
             </button>
           ) : (
-            title
+            <span className="line-clamp-2">{title}</span>
           )}
         </h2>
         <p className="flex flex-wrap gap-x-1 text-[0.8125rem] text-ink-2">

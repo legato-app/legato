@@ -78,10 +78,10 @@ const QuietLink = ({ label, onClick }: { label: string; onClick: () => void }) =
  * and two lines (a press and hold gives Play). */
 function JumpTile({ art, title, onOpen, onPlay, menu }: { art: ReactNode; title: string; onOpen: () => void; onPlay: () => void; menu: () => MenuEntry[] }) {
   return (
-    <div onContextMenu={onMenu(menu)} className="group flex h-14 items-center gap-3 overflow-hidden rounded-md bg-raised pe-2 transition-colors group-data-[flow=on]/home:bg-raised/60 hover:bg-line phone:gap-2">
-      <button onClick={onOpen} className="flex h-full min-w-0 flex-1 items-center gap-3 text-start phone:gap-2.5">
+    <div onContextMenu={onMenu(menu)} className="group flex min-h-14 items-center gap-3 overflow-hidden rounded-md bg-raised pe-2 transition-colors group-data-[flow=on]/home:bg-raised/60 hover:bg-line phone:gap-2">
+      <button onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-start phone:gap-2.5">
         <span className="grid size-14 shrink-0 place-items-center overflow-hidden">{art}</span>
-        <span className="truncate text-sm font-medium phone:line-clamp-2 phone:text-[0.8125rem] phone:leading-4 phone:whitespace-normal">{title}</span>
+        <span className="truncate text-sm font-medium phone:line-clamp-2 phone:text-[0.8125rem] phone:leading-[1.23] phone:whitespace-normal">{title}</span>
       </button>
       <RoundButton label={tr('Play {title}', { title })} kind="primary" size="sm" className="opacity-0 group-hover:opacity-100 focus:opacity-100 phone:hidden" onClick={onPlay}>
         <Play weight="fill" size={14} />
