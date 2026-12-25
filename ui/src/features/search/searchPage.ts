@@ -55,6 +55,8 @@ interface SearchPage {
   added?: { q: string; id: number }
   /** The link still being added: "No results" would be early. */
   adding?: string
+  /** A new search, whose top result has yet to take the focus. */
+  toFocus?: boolean
 }
 
 export const useSearchPage = create<SearchPage>(() => ({ answered: 0, scope: 'everywhere', kind: 'all', only: null, hideCovers: true, busy: false, found: null }))
@@ -188,6 +190,7 @@ export function answerRequest({ n, q, found, into }: SearchRequest, { arriving, 
   latest++
   show({
     answered: n,
+    toFocus: true,
     kind: 'all',
     only: null,
     busy: false,
@@ -217,6 +220,13 @@ export function lookIn(from: From) {
 /** A catalog's result now in the library: its row says so. */
 export const markAdded = (hit: SearchHit, libraryId: number) =>
   show(({ results }) => ({ results: results && { ...results, r: { ...results.r, hits: results.r.hits.map((h) => (h === hit ? { ...h, libraryId } : h)) } } }))
+
+/** Whether the top result may take the focus: once a search, never on Back. */
+export function takeFocus(): boolean {
+  const { toFocus = false } = page()
+  if (toFocus) show({ toFocus: false })
+  return toFocus
+}
 
 /** The catalog track of a hit (no UI fields). */
 export const trackOf = ({ title, artist, album, durationMs, isrc, ids, art }: SearchHit): Track => ({ title, artist, album, durationMs, isrc, ids, art })

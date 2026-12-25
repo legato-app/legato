@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '../../app/store'
 import { api, type HomeItem, type SearchHit, type SearchResults, type YtmSearch } from '../../shared/api'
 import type { Kind } from './results'
-import { answerRequest, cardsOf, foundNothing, lookIn, markAdded, openKind, readMore, TOP_WAITS, useSearchPage } from './searchPage'
+import { answerRequest, cardsOf, foundNothing, lookIn, markAdded, openKind, readMore, takeFocus, TOP_WAITS, useSearchPage } from './searchPage'
 
 const settle = () => new Promise((done) => setTimeout(done))
 const hit = (title: string): SearchHit => ({ title, artist: 'Artist', album: null, durationMs: null, isrc: null, ids: { youtube: title }, libraryId: null, from: ['youtube'] })
@@ -91,6 +91,17 @@ describe('Back to the Search page', () => {
     showPage()
     expect(useSearchPage.getState().scope).toBe('everywhere')
   })
+})
+
+it('the top result takes the focus once a search, never on Back', () => {
+  vi.spyOn(api, 'searchCatalogs').mockResolvedValue(answer('night'))
+  searchFor('night')
+  showPage()
+  expect([takeFocus(), takeFocus()]).toEqual([true, false])
+  showPage()
+  expect(takeFocus()).toBe(false)
+  searchAgain('night')
+  expect(takeFocus()).toBe(true)
 })
 
 describe('the catalogs', () => {

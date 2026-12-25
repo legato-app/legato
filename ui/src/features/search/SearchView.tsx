@@ -38,7 +38,7 @@ import { certainTop, keyOf, rankSongs, topOfAll, type Found } from './rank'
 import { allFailed, beyondLibrary, countBy, errorOf, isSong, isVideo, itemKey, libraryMatches, type Kind, type LibraryMatches } from './results'
 import { answerRequest, cardsOf, foundNothing, inYouTubeMusic, lookIn, markFoundAdded, openKind, readMore, trackOf, useSearchPage, type From } from './searchPage'
 import { PickButton, SongRow, useAdd } from './SongRow'
-import { TopResult } from './TopResult'
+import { TopResult, WaitingTop } from './TopResult'
 import { Correction, KindEnd, YouTubeMusicRow } from './YouTubeMusicResults'
 import { withoutBooks } from '../books/books'
 
@@ -232,7 +232,8 @@ export function SearchView() {
   const ranked = rankSongs(q, mine, everywhere ? songs : [])
   const remoteTop = beyond?.topTaken && (songs.length || videos.length) ? null : beyond?.mixed?.top
   const best = certain ?? topOfAll(q, mine, { sung: only ? [] : inLyrics, songs: ranked, videos: everywhere ? videos.map((hit) => ({ hit })) : [], remoteTop })
-  const top = best && <TopResult top={best} onPlay={playFound} waits={topWaits} />
+  const pickBest = best && 'song' in best && pickOf?.(best.song)
+  const top = topWaits ? <WaitingTop /> : best && <TopResult key={request?.n} top={best} onPlay={playFound} pickButton={pickBest && <PickButton onPick={pickBest} />} />
 
   const sungMine = only ? [] : inLyrics
   const sungRows = (n: number) => sungMine.slice(0, n).map(({ own, line }) => row({ own }, `${tr('“{line}”', { line })} · ${artistName(own.artist)}`))
@@ -258,10 +259,10 @@ export function SearchView() {
         </Section>
       )}
       {((top && settled) || anySongs) && (
-        <div className="flex flex-wrap items-start gap-6">
+        <div className="flex flex-col gap-5 @4xl/results:grid @4xl/results:grid-cols-[18.75rem_minmax(0,1fr)] @4xl/results:gap-6">
           {top}
           {anySongs && (
-            <Section title={tr('Songs')} onAll={() => openKind('songs')} className="min-w-0 flex-1 basis-[22rem]">
+            <Section title={tr('Songs')} onAll={() => openKind('songs')} className="min-w-0">
               <ul className="-mx-2 min-w-0 phone:mx-0">{ranked.slice(0, FEW).map((found) => row(found))}</ul>
             </Section>
           )}
@@ -411,7 +412,7 @@ export function SearchView() {
           onScroll={({ currentTarget: box }) => box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_END && void readMore(shown)}
           className="-mx-3 min-h-0 flex-1 overflow-y-auto px-3 pb-8"
         >
-          {shown === 'all' && all}
+          {shown === 'all' && <div className="@container/results">{all}</div>}
           {shown === 'songs' && (
             <div className="flex flex-col gap-6">
               {mine.songs.length > 0 && (
