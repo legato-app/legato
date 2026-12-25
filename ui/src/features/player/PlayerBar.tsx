@@ -481,7 +481,7 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
               {tr('Resume “{title}” from {device}', { title: offer.track.title, device: offer.deviceName })}
             </button>
           ) : (
-            <span className="truncate text-[0.8125rem] text-ink-2">{phoneApp ? tr('Search for a song to play') : tr('Play a YouTube track or drop audio files here')}</span>
+            <span className="max-w-full truncate text-[0.8125rem] text-ink-2">{phoneApp ? tr('Search for a song to play') : tr('Play a YouTube track or drop audio files here')}</span>
           )}
         </span>
         <LikeButton />
