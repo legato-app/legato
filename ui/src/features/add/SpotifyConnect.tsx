@@ -1,6 +1,6 @@
 import { CaretDown, SpotifyLogo } from '@phosphor-icons/react'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { notifyError } from '../../app/notifyError'
 import { useStore } from '../../app/store'
 import { api, type ExportTrouble, type SpotifyList, type SpotifyPick } from '../../shared/api'
@@ -184,12 +184,36 @@ function SpotifyFile({ label }: { label: string }) {
   )
 }
 
-/** The data export's own row in Add music (a phone has it beside Open Exportify). */
+/** The data export's own row in Add music (a phone has it beside Open Exportify). In every edition, so its details also
+ *  say Spotify's quicker way, by the field. */
 export function SpotifyFileRow() {
   return (
-    <Card icon={SpotifyLogo} title={tr('Spotify data export')} sub={tr('The file Spotify sends you, or Exportify’s')}>
+    <Card
+      icon={SpotifyLogo}
+      title={tr('Spotify data export')}
+      sub={tr('The file Spotify sends you, or Exportify’s')}
+      more={
+        <Details>
+          <div className="flex max-w-prose flex-col gap-1.5 text-ink-2">
+            <p>{tr('Spotify sends it a few days after you ask for your data in its privacy settings. An Exportify file works too.')}</p>
+            <p>{tr('In Spotify’s app, Ctrl+A then Ctrl+C in a list copies its songs as links: they work here too, private lists and Liked Songs included.')}</p>
+          </div>
+        </Details>
+      }
+    >
       <SpotifyFile label={tr('Open a file…')} />
     </Card>
+  )
+}
+
+function Details({ children }: { children: ReactNode }) {
+  return (
+    <details className="group/guide text-xs">
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-2 py-2 font-medium hover:text-ink [&::-webkit-details-marker]:hidden">
+        {tr('Details')} <CaretDown size={14} className="transition-transform group-open/guide:rotate-180" />
+      </summary>
+      {children}
+    </details>
   )
 }
 
@@ -205,12 +229,9 @@ function PhoneSpotify() {
         <>
           <p className="text-xs text-ink-3">{tr('Exportify is a free open-source tool, not ours. It opens in your browser: sign in with Spotify there, export your lists to a file, then come back here and choose that file.')}</p>
           {/* Folded: four pictures would push the phone's own ways off the screen. */}
-          <details className="group/guide text-xs">
-            <summary className="flex w-fit cursor-pointer list-none items-center gap-2 py-2 font-medium hover:text-ink [&::-webkit-details-marker]:hidden">
-              {tr('Details')} <CaretDown size={14} className="transition-transform group-open/guide:rotate-180" />
-            </summary>
+          <Details>
             <ExportifyGuide />
-          </details>
+          </Details>
         </>
       }
     >
