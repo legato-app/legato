@@ -51,8 +51,8 @@ const MAX_PRESET: u64 = 256 * 1024;
 /// A visualizer preset file the user picked (`.milk`, `.json`): its text, for the interface to read (`vizPresetList.ts`).
 /// MilkDrop's files are often Windows-1252: a byte that isn't UTF-8 becomes a replacement character (in comments, mostly).
 #[tauri::command]
-pub async fn read_preset(path: String) -> CmdResult<String> {
-    let path = crate::picked::expected_file(&path, &["milk", "json"])?;
+pub async fn read_preset(app: tauri::AppHandle, path: String) -> CmdResult<String> {
+    let path = crate::picked::file_to_read(&app, &path, &["milk", "json"])?;
     if std::fs::metadata(&path).map_err(err)?.len() > MAX_PRESET {
         return Err("File too big for a preset".into());
     }
