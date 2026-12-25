@@ -128,6 +128,22 @@ it('Play pressed during a phone’s call waits for its end, says so on every but
   vi.unstubAllGlobals()
 })
 
+it('a call longer than the phone’s service stays: the song no longer says it plays after it', async () => {
+  const phone = { postMessage: vi.fn(), onmessage: null as ((e: { data: unknown }) => void) | null }
+  vi.stubGlobal('window', { LegatoMedia: phone })
+  const { playButton, usePlayer } = await import('./store')
+  const { startMedia } = await import('./media')
+  const { phoneSound } = await import('./unplug')
+  usePlayer.setState((s) => ({ now: { title: 'File', artist: 'Artist', trackId: 1, via: 'local' as const, path: '/music/1.flac' }, playing: true, playId: s.playId + 1, awaitedId: -1, callId: -1, callAsked: false }))
+  const stop = startMedia()
+  phoneSound('later')
+  expect(playButton(usePlayer.getState()).pauses).toBe(true)
+  phone.onmessage!({ data: 'stopped' })
+  expect(playButton(usePlayer.getState())).toEqual({ label: 'Play', pauses: false })
+  stop()
+  vi.unstubAllGlobals()
+})
+
 it('Play pressed just as a phone’s call pauses the song was a Pause; a short call plays on by itself', async () => {
   const { usePlayer } = await import('./store')
   const { phoneSound } = await import('./unplug')

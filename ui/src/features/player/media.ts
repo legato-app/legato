@@ -280,7 +280,11 @@ export function startMedia(): () => void {
       const p = usePlayer.getState()
       const said = typeof e.data === 'string' && e.data.startsWith('sound:') ? e.data.slice(6) : undefined
       if (said) void import('./unplug').then((m) => m.phoneSound(said))
-      if (e.data === 'stopped') note('background', `the phone's playback service stopped, music ${musicWanted() ? 'still wanted' : 'not asked for'}`)
+      if (e.data === 'stopped') {
+        note('background', `the phone's playback service stopped, music ${musicWanted() ? 'still wanted' : 'not asked for'}`)
+        // Nobody is left to say that the call is over.
+        if (p.callId === p.playId) p.pauseNow()
+      }
       if (e.data === 'unplugged') void import('./unplug').then((m) => m.pauseUnplugged())
       if (!b) return
       if ('seek' in b) {

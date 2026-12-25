@@ -42,6 +42,9 @@ it('a phone without a widget: Android never starts the app again for one, and no
   const sticky = kotlin('PlaybackService').split('\n').filter((line) => /\bSTART_STICKY\b/.test(line) && !line.trim().startsWith('//'))
   expect(sticky).toEqual(['    return if (Widgets.placed(this)) START_STICKY else START_NOT_STICKY'])
   expect(/fun keep\([^]*?\n {2}\}/.exec(kotlin('LastSong'))?.[0].split('\n')[1]).toContain('if (!Widgets.placed(context)) return forget(context)')
+  // The artist, never the word a call puts in its place (`MediaState.waiting`).
+  expect(kotlin('LastSong')).not.toMatch(/MediaState\.(line|waiting)/)
+  expect(kotlin('MediaState')).toContain('LastSong.keep(context, next, by)')
   // Each of them says when it is the first placed or the last removed.
   const widgets = [...read('gen/android/app/src/main/AndroidManifest.xml').matchAll(/android:name="\.(\w+Widget)"/g)].map((name) => name[1])
   expect(widgets).toHaveLength(3)
