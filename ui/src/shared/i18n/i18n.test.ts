@@ -48,6 +48,8 @@ const slots = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort
 const FORMS: Record<string, string[]> = { ar: ['two', 'few', 'many'], pl: ['few'], ru: ['few'], uk: ['few'] }
 /** Languages that say "one song" and "two songs" without a number. */
 const IN_WORDS = ['ar', 'he']
+/** Counts said through `tr`, no plural form to choose: no word right after the last number there ("Песен: 3 из 21"). */
+const UNCOUNTED = ['{n} of {total} songs', '{done} of {total} songs', 'Imported “{name}”: {found} of {songs} songs', 'Only {n} of the {total} songs came in: the link shows no more.', '{found} of {songs} songs found on YouTube', 'Last import {when}: {n} playlists', 'All {n} songs', 'Add {n} songs to a playlist']
 /** The number after a colon or in brackets, no word counted after it ("Не найдено песен: 5"): right for any count. */
 const ANY_COUNT = /(: \{n\}\+?|\(\{n\}\))(?! ?\p{L})/u
 
@@ -76,6 +78,11 @@ describe.each(Object.entries(LOCALES))('translations %s', (path, table) => {
   it('has every plural form its counts need', () => {
     const missing = [...counted.keys()].filter((other) => !ANY_COUNT.test(table[other])).flatMap((other) => (FORMS[code] ?? []).map((form) => `${other}_${form}`).filter((key) => !(key in table)))
     expect(missing).toEqual([])
+  })
+
+  it('counts no word after a number `tr` fills in, in a language with several plural forms', () => {
+    const counts = UNCOUNTED.filter((text) => FORMS[code] && /\{(n|total|songs)\}(?!.*\{(n|total|songs)\}) \p{L}/u.test(table[text]))
+    expect(counts).toEqual([])
   })
 
   it('has every setting label, unless it is marked toTranslate', () => {
