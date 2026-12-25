@@ -2,7 +2,7 @@ import { Pause, Play, Repeat, RepeatOnce, Shuffle, SkipBack, SkipForward } from 
 import { RoundButton } from '../../shared/ui/controls'
 import { pop } from '../../shared/motion'
 import { useShallow } from 'zustand/react/shallow'
-import { usePlayer } from './store'
+import { usePlayButton, usePlayer } from './store'
 import { msg, tr } from '../../shared/i18n/i18n'
 
 const repeatLabel = { off: msg('Repeat: off'), all: msg('Repeat: whole queue'), one: msg('Repeat: this track') }
@@ -18,8 +18,9 @@ const sizes = {
  */
 export function Transport({ size = 'md', compact = false, mini = false }: { size?: 'sm' | 'md' | 'lg'; compact?: boolean; mini?: boolean }) {
   // Only what it draws: no re-render on every position report.
-  const { has, queue, playing, toggle, step, shuffle, repeat, toggleShuffle, cycleRepeat } = usePlayer(
-    useShallow((p) => ({ has: !!p.now, queue: !!p.now?.trackId, playing: p.playing, toggle: p.toggle, step: p.step, shuffle: p.shuffle, repeat: p.repeat, toggleShuffle: p.toggleShuffle, cycleRepeat: p.cycleRepeat })),
+  const { label, pauses } = usePlayButton()
+  const { has, queue, toggle, step, shuffle, repeat, toggleShuffle, cycleRepeat } = usePlayer(
+    useShallow((p) => ({ has: !!p.now, queue: !!p.now?.trackId, toggle: p.toggle, step: p.step, shuffle: p.shuffle, repeat: p.repeat, toggleShuffle: p.toggleShuffle, cycleRepeat: p.cycleRepeat })),
   )
   const s = sizes[size]
   // On: ink with a dot under it (sky blue stays for the play button, docs/design.md).
@@ -33,8 +34,8 @@ export function Transport({ size = 'md', compact = false, mini = false }: { size
     !mini && <RoundButton key="prev" label={tr('Previous')} kind="plain" size={s.skip} disabled={!has} onClick={() => step(-1)} className="nudge-l">
       <SkipBack weight="fill" size={s.icon} className="text-ink" />
     </RoundButton>,
-    <RoundButton key="play" label={playing ? tr('Pause') : tr('Play')} kind="primary" size={s.play} disabled={!has} onClick={toggle}>
-      {playing ? <Pause key="pause" weight="fill" size={s.big} className="icon-in" /> : <Play key="play" weight="fill" size={s.big} className="icon-in" />}
+    <RoundButton key="play" label={label} kind="primary" size={s.play} disabled={!has} onClick={toggle}>
+      {pauses ? <Pause key="pause" weight="fill" size={s.big} className="icon-in" /> : <Play key="play" weight="fill" size={s.big} className="icon-in" />}
     </RoundButton>,
     <RoundButton key="next" label={tr('Next')} kind="plain" size={s.skip} disabled={!has} onClick={() => step(1)} className="nudge-r">
       <SkipForward weight="fill" size={s.icon} className="text-ink" />

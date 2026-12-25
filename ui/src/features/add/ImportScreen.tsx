@@ -117,7 +117,7 @@ export function ImportScreen() {
             <p className="w-full truncate text-center text-[0.8125rem] text-ink-2">{song ? artistName(song.artist) : '\u00a0'}</p>
           </div>
           <div className="flex flex-col gap-2">
-            <div role="progressbar" aria-label={importing} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share(p) * 100)} className="h-1 overflow-hidden rounded-full bg-line">
+            <div role="progressbar" aria-label={importing} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share(p) * 100)} className="h-1 overflow-hidden rounded-full bg-track">
               <div className="h-full origin-left rtl:origin-right rounded-full bg-ink transition-transform duration-200 ease-out" style={{ transform: `scaleX(${share(p)})` }} />
             </div>
             <div className="flex justify-between gap-3 text-xs text-ink-2">

@@ -89,7 +89,7 @@ function AlbumCard({ a, sub }: { a: AlbumGroup; sub: string }) {
 // Album page columns, TrackTable's look (docs/design.md): #, title, artist, sources, plays, heart, time. The phone keeps
 // #, title, a liked song's heart, time and the menu (PHONE_GRID: the others left the title no room), a finger's row height, and a tap plays.
 const ALBUM_GRID = { gridTemplateColumns: '32px minmax(0,2fr) minmax(0,1fr) 76px 52px 32px 52px' }
-const PHONE_GRID = 'phone:h-12 phone:gap-2 phone:px-0 phone:grid-cols-[24px_minmax(0,1fr)]! phone:grid-flow-col phone:auto-cols-max'
+const PHONE_GRID = 'phone:h-12 phone:gap-2 phone:px-0 phone:grid-cols-[minmax(24px,max-content)_minmax(0,1fr)]! phone:grid-flow-col phone:auto-cols-max'
 const SOURCES: Source[] = ['spotify', 'youtube', 'apple', 'server', 'local']
 
 function AlbumHead() {
@@ -172,7 +172,7 @@ function SongRow({ list, i, cover, extra, sub, number }: { list: LibraryTrack[];
   const phone = usePhone()
   return (
     <li onContextMenu={onMenu(() => trackMenu(t, { list, index: i }))} onClick={() => phone && playable && play(list, i)} onDoubleClick={() => playable && play(list, i)} className="group flex min-h-13 items-center gap-4 rounded-md px-3 hover:bg-raised phone:gap-3 phone:px-0">
-      <span className="flex w-6 shrink-0 justify-end text-xs text-ink-3 tabular-nums">
+      <span className="flex min-w-6 shrink-0 justify-end text-xs text-ink-3 tabular-nums">
         <span className={playable ? 'group-hover:hidden group-focus-within:hidden' : ''}>{on ? <PlayingMark /> : (number ?? i + 1)}</span>
         {playable && (
           <button aria-label={tr('Play {title}', { title: t.title })} onClick={() => play(list, i)} className="sr-only text-ink group-hover:not-sr-only group-focus-within:not-sr-only">

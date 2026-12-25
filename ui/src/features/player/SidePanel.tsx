@@ -12,7 +12,7 @@ import { LyricsPanel, RelatedPanel } from '../../app/pages'
 import { PageBoundary } from '../../app/PageBoundary'
 import { VideoSlot } from './VideoSlot'
 import { useNowVideo } from './relatedSong'
-import { useNowTrack, usePlayer } from './store'
+import { useNowTrack, usePlayButton, usePlayer } from './store'
 import { MiniViz } from './MiniViz'
 import { UpNext } from './UpNext'
 import { panelCard } from './miniRule'
@@ -26,7 +26,7 @@ const LOOK = 'rounded-lg bg-panel p-3'
  */
 function Stage({ width }: { width: number }) {
   const now = usePlayer((s) => s.now)!
-  const playing = usePlayer((s) => s.playing)
+  const { label } = usePlayButton()
   const toggle = usePlayer((s) => s.toggle)
   const track = useNowTrack()
   return (
@@ -34,7 +34,7 @@ function Stage({ width }: { width: number }) {
       {now.via === 'youtube' ? (
         <VideoSlot fill onClick={toggle} className="h-50 w-full" />
       ) : (
-        <button onClick={toggle} title={playing ? tr('Pause') : tr('Play')} className="block">
+        <button onClick={toggle} title={label} className="block">
           {/* The panel less its padding. */}
           <Cover title={now.title} art={track ? trackArt(track) : undefined} size={width - 24} />
         </button>

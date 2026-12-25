@@ -200,7 +200,7 @@ const trackOf = (f: RoomFind): LibraryTrack | undefined => (f.kind === 'library'
 async function apply(step: Step) {
   const p = usePlayer.getState()
   if (step.kind === 'seek') return roomMove(() => p.seek(step.ms))
-  if (step.kind === 'play') return void (!p.playing && roomMove(() => p.toggle()))
+  if (step.kind === 'play') return void (!p.playing && roomMove(() => p.setPlaying(true)))
   if (step.kind === 'pause') return void (p.playing && roomMove(() => p.toggle()))
   const key = songKey(step.song)
   loading = true

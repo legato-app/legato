@@ -354,7 +354,7 @@ export function SearchBar({ children }: { children?: ReactNode }) {
       onSubmit={submit}
       className="relative flex h-10 w-full max-w-[640px] min-w-0 phone:static phone:translate-none!"
     >
-      <span className={`group/search flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-full border bg-bg pe-1 ps-4 transition ${focused ? 'border-ink-3' : 'border-line hover:border-ink-4'}`}>
+      <span className={`group/search flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-full border bg-bg pe-1 ps-4 transition ${focused ? 'border-ink' : 'border-edge hover:border-ink-3'}`}>
         <MagnifyingGlass size={17} className="shrink-0 text-ink-3" aria-hidden />
         {scope && (
           // A narrow field (the phone, the smallest window): a long list name is cut, the field keeps room to type.

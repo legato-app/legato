@@ -7,7 +7,7 @@ import { useCasting } from './casting'
 import { tr } from '../../shared/i18n/i18n'
 import { note, report } from '../../shared/diag'
 import { offline } from '../../shared/online'
-import { nowTrack, type NowPlaying, sounding, usePlayer } from './store'
+import { nowTrack, type NowPlaying, playButton, sounding, usePlayer, waitsForCall } from './store'
 import { sampling, useSample } from './sample'
 
 /** Windows media panel / tray payload. Library row gives album and cover. */
@@ -53,12 +53,12 @@ function waitsFor(): string | null {
 export type MediaKey = 'play' | 'pause' | 'toggle' | 'next' | 'previous' | 'stop' | 'like'
 
 /** Media key → store action. Play only acts when it changes something. */
-export function keyAction(key: Exclude<MediaKey, 'pause' | 'stop'>, playing: boolean): 'toggle' | 'next' | 'prev' | 'like' | null {
+export function keyAction(key: Exclude<MediaKey, 'pause' | 'stop'>, asked: boolean): 'toggle' | 'next' | 'prev' | 'like' | null {
   if (key === 'like') return 'like'
   if (key === 'next') return 'next'
   if (key === 'previous') return 'prev'
   if (key === 'toggle') return 'toggle'
-  return playing ? null : 'toggle'
+  return asked ? null : 'toggle'
 }
 
 /** Last pushed state, to decide whether position changed beyond normal playback. */
@@ -80,10 +80,11 @@ export function needsPush(last: Pushed | null, info: MediaNow | null, now: numbe
 }
 
 /** The phone's notification and lock screen (Android's MediaSession, `MainActivity.kt`): what plays, as JSON. `wanted`:
- *  `musicWanted`; `liked`: its heart (its button named here, in the app's language); `sound`: `soundNeed`. */
-export function phoneMessage(info: MediaNow | null, wanted = false, liked = false, sound = ''): string {
+ *  `musicWanted`; `liked`: its heart (its button named here, in the app's language); `sound`: `soundNeed`; `waiting`: the
+ *  word shown in the artist's place while a call lasts (`waitsForCall`). */
+export function phoneMessage(info: MediaNow | null, wanted = false, liked = false, sound = '', waiting?: string): string {
   if (!info) return JSON.stringify({ wanted, sound })
-  return JSON.stringify({ title: info.title, artist: info.artist, playing: info.playing, loading: info.asked && !info.playing, wanted, sound, liked, likeLabel: liked ? tr('Remove from Liked Music') : tr('Add to Liked Music'), positionMs: info.positionMs, durationMs: info.durationMs ?? -1 })
+  return JSON.stringify({ title: info.title, artist: info.artist, waiting, playing: info.playing, loading: info.asked && !info.playing, wanted, sound, liked, likeLabel: liked ? tr('Remove from Liked Music') : tr('Add to Liked Music'), positionMs: info.positionMs, durationMs: info.durationMs ?? -1 })
 }
 
 /** The queue for the phone's home-screen widget (`Widgets.kt`): the current song and what follows in play order, 30 rows at most, each with its index in the list (`play:<i>` plays it). */
@@ -181,7 +182,8 @@ export function startMedia(): () => void {
   }
   const push = () => {
     const state = usePlayer.getState()
-    const { playing: asked, positionMs, durationMs } = state
+    const { positionMs, durationMs } = state
+    const { label, pauses: asked } = playButton(state)
     // A video waiting for data plays nothing: the phone's notification holds its bar still too.
     const playing = sounding(state)
     // A sample: Windows' media panel and the phone's notification would give a blind test's song away.
@@ -203,7 +205,7 @@ export function startMedia(): () => void {
       void api.mediaUpdate(info, track?.ids.local ? track.id : null, track?.art ?? null, wanted, ++turn).catch(() => {})
       return
     }
-    phone.postMessage(phoneMessage(info, wanted, liked, sound))
+    phone.postMessage(phoneMessage(info, wanted, liked, sound, waitsForCall(state) ? label : undefined))
     sendQueue()
     // Its cover follows, unless another song came first; then a bigger one for the disc widget (it draws at the widget's real size).
     if (fresh && info) {
@@ -260,7 +262,7 @@ export function startMedia(): () => void {
     const p = usePlayer.getState()
     // Our player has no stop: pausing keeps the queue. Also calls off music on its way.
     if (key === 'pause' || key === 'stop') p.setPlaying(false)
-    else run(keyAction(key, p.playing))
+    else run(keyAction(key, playButton(p).pauses))
   }
   const offKey = listen<MediaKey>('media-key', ({ payload }) => press(payload))
   const offSeek = listen<number>('media-seek', ({ payload }) => {
@@ -278,7 +280,11 @@ export function startMedia(): () => void {
       const p = usePlayer.getState()
       const said = typeof e.data === 'string' && e.data.startsWith('sound:') ? e.data.slice(6) : undefined
       if (said) void import('./unplug').then((m) => m.phoneSound(said))
-      if (e.data === 'stopped') note('background', `the phone's playback service stopped, music ${musicWanted() ? 'still wanted' : 'not asked for'}`)
+      if (e.data === 'stopped') {
+        note('background', `the phone's playback service stopped, music ${musicWanted() ? 'still wanted' : 'not asked for'}`)
+        // Nobody is left to say that the call is over.
+        if (p.callId === p.playId) p.pauseNow()
+      }
       if (e.data === 'unplugged') void import('./unplug').then((m) => m.pauseUnplugged())
       if (!b) return
       if ('seek' in b) {
@@ -286,6 +292,9 @@ export function startMedia(): () => void {
       } else if ('play' in b) {
         // A row of the queue widget: only a song still at that place.
         if (p.list[b.play] && !sampling()) void p.playAt(b.play)
+      } else if (b.key === 'play' && !p.now && !sampling()) {
+        // A widget at rest shows the last song: Play brings it back.
+        void import('./session').then((m) => m.playLastSession())
       } else {
         press(b.key)
       }

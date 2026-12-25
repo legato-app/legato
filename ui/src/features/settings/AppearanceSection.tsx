@@ -31,7 +31,7 @@ function InterfaceSize() {
   return (
     <Group title={msg('Interface size')} hint={`${v}%`}>
       <div className="flex h-8 items-center gap-3">
-        <input type="range" aria-label={tr('Interface size')} min={90} max={125} step={5} value={v} onChange={(e) => setDraft(+e.target.value)} onKeyDown={(e) => e.key === 'Enter' && apply()} className="bar w-60" style={barFill(((v - 90) / 35) * 100)} />
+        <input type="range" aria-label={tr('Interface size')} min={90} max={125} step={5} value={v} onChange={(e) => setDraft(+e.target.value)} onKeyDown={(e) => e.key === 'Enter' && apply()} className="bar handle w-60" style={barFill(((v - 90) / 35) * 100)} />
         {draft !== null && draft !== s.zoom && (
           <>
             <Button onClick={apply}>{tr('Apply {n}%', { n: v })}</Button>
@@ -303,5 +303,5 @@ export function Appearance() {
 
 /** Plain 0..max slider in the settings style. */
 function Slider({ label, value, max, onChange }: { label: string; value: number; max: number; onChange: (v: number) => void }) {
-  return <input type="range" aria-label={label} min={0} max={max} step={1} value={value} onChange={(e) => onChange(+e.target.value)} className="bar w-40" style={barFill((value / max) * 100)} />
+  return <input type="range" aria-label={label} min={0} max={max} step={1} value={value} onChange={(e) => onChange(+e.target.value)} className="bar handle w-40" style={barFill((value / max) * 100)} />
 }

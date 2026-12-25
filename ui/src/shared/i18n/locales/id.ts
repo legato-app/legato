@@ -808,6 +808,7 @@ const id: Record<string, string> = {
   'Pause during calls': 'Jeda saat panggilan',
   'A Teams or Skype call starts: the music pauses, and plays on when the call ends. Off: Windows lowers it, as set in its sound settings': 'Panggilan Teams atau Skype dimulai: musik dijeda, lalu lanjut saat panggilan selesai. Nonaktif: Windows mengecilkannya, sesuai pengaturan suaranya',
   'Paused for a call: the music plays on when it ends': 'Dijeda karena panggilan: musik lanjut saat panggilan selesai',
+  'Plays after the call': 'Diputar setelah panggilan',
   'call teams skype meeting communications ducking lower volume pause': 'panggilan teams skype rapat komunikasi kecilkan volume jeda',
   'Screen': 'Layar',
   'Keep the screen on': 'Biarkan layar tetap menyala',

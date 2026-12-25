@@ -53,7 +53,7 @@ export function AlarmGroup() {
               </select>
             </Row>
             <Row label={msg('Alarm fade-in')} sub={a.fadeMin ? tr('From silence to your volume over {n} min', { n: a.fadeMin }) : tr('Off: at your volume at once')}>
-              <input type="range" aria-label={tr('Alarm fade-in')} min={0} max={15} step={1} value={a.fadeMin} onChange={(e) => set({ fadeMin: +e.target.value })} className="bar w-40" style={barFill((a.fadeMin / 15) * 100)} />
+              <input type="range" aria-label={tr('Alarm fade-in')} min={0} max={15} step={1} value={a.fadeMin} onChange={(e) => set({ fadeMin: +e.target.value })} className="bar handle w-40" style={barFill((a.fadeMin / 15) * 100)} />
             </Row>
           </>
         )}

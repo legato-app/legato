@@ -39,7 +39,7 @@ import { bypass, deletePreset, deleteVersion, playVersion, presetEffects, reset,
 import { PRACTICE, practiceNow, practicePatch } from './editor/practice'
 import { mixSong } from './editor/mixSong'
 import { loadPlugins, pluginCommands, runCommand } from './plugins/host'
-import { canPlay, isRemote, nowTrack, remoteTrack, usePlayer } from './player/store'
+import { canPlay, isRemote, nowTrack, playButton, remoteTrack, usePlayer } from './player/store'
 import { startAutoDj } from './player/autoDj'
 import { inAlbumOrder } from './library/albumOrder'
 import { playSong } from './player/playSong'
@@ -841,10 +841,15 @@ export function navMenu(to: View, tracks?: LibraryTrack[]): MenuEntry[] {
   ])
 }
 
+function playItem() {
+  const { label, pauses } = playButton(player())
+  return { id: 'playPause', label, icon: pauses ? <Pause size={16} /> : <Play size={16} />, onSelect: player().toggle }
+}
+
 /** Player surfaces: bar, mini player, Now Playing (like YouTube's own player menu). */
 /** controls: false = without what Now Playing's own buttons do (play, skip, shuffle, repeat, full screen): its More. */
 export function playerMenu({ controls = true }: { controls?: boolean } = {}): MenuEntry[] {
-  const { now, playing, shuffle, repeat, full, positionMs, list, index, toggle, step, toggleShuffle, setFull } = player()
+  const { now, shuffle, repeat, full, positionMs, list, index, step, toggleShuffle, setFull } = player()
   if (!now) return appMenu()
   const playingNow = nowTrack()
   const lib = playingNow && ownOf(playingNow)
@@ -854,7 +859,7 @@ export function playerMenu({ controls = true }: { controls?: boolean } = {}): Me
   const mini = useSettings.getState().settings.miniPlayer
   const rep = (r: typeof repeat, label: string) => ({ label, checked: repeat === r, onSelect: () => usePlayer.setState({ repeat: r }) })
   return shaped('player', [
-    controls && { id: 'playPause', label: playing ? tr('Pause') : tr('Play'), icon: playing ? <Pause size={16} /> : <Play size={16} />, onSelect: toggle },
+    controls && playItem(),
     controls && { id: 'previous', label: tr('Previous'), icon: <SkipBack size={16} />, onSelect: () => step(-1) },
     controls && { id: 'next', label: tr('Next'), icon: <SkipForward size={16} />, onSelect: () => step(1) },
     '-',
@@ -1019,10 +1024,10 @@ export function vizMenu(): MenuEntry[] {
 
 /** Karaoke screen: the player's basics, the lyrics timing (same fix as the lyrics panel), leave. */
 export function karaokeMenu(): MenuEntry[] {
-  const { playing, toggle, step } = player()
+  const { step } = player()
   const fix = nowFix()
   return [
-    { label: playing ? tr('Pause') : tr('Play'), icon: playing ? <Pause size={16} /> : <Play size={16} />, onSelect: toggle },
+    playItem(),
     { label: tr('Previous'), icon: <SkipBack size={16} />, onSelect: () => step(-1) },
     { label: tr('Next'), icon: <SkipForward size={16} />, onSelect: () => step(1) },
     '-',
@@ -1036,10 +1041,10 @@ export function karaokeMenu(): MenuEntry[] {
 
 /** Cover display: the player's basics, its clock, leave. */
 export function coverScreenMenu(): MenuEntry[] {
-  const { playing, toggle, step } = player()
+  const { step } = player()
   const clock = useSettings.getState().settings.coverClock
   return [
-    { label: playing ? tr('Pause') : tr('Play'), icon: playing ? <Pause size={16} /> : <Play size={16} />, onSelect: toggle },
+    playItem(),
     { label: tr('Previous'), icon: <SkipBack size={16} />, onSelect: () => step(-1) },
     { label: tr('Next'), icon: <SkipForward size={16} />, onSelect: () => step(1) },
     '-',
@@ -1051,9 +1056,9 @@ export function coverScreenMenu(): MenuEntry[] {
 
 /** Picture-in-picture's screen (PipScreen.tsx). */
 export function pipMenu(): MenuEntry[] {
-  const { playing, toggle, step } = player()
+  const { step } = player()
   return [
-    { label: playing ? tr('Pause') : tr('Play'), icon: playing ? <Pause size={16} /> : <Play size={16} />, onSelect: toggle },
+    playItem(),
     { label: tr('Previous'), icon: <SkipBack size={16} />, onSelect: () => step(-1) },
     { label: tr('Next'), icon: <SkipForward size={16} />, onSelect: () => step(1) },
     '-',

@@ -86,8 +86,19 @@ class PlaybackService : Service() {
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     val action = intent?.getStringExtra(ACTION)
-    if (ServiceRules.unanswered(action, MediaState.running, MediaState.pageThere)) {
-      // The widgets still show the song of the app Android ended: drawn at rest, their next tap opens the app.
+    getSystemService(NotificationManager::class.java)
+      .createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW))
+    if (ServiceRules.unanswered(action, intent == null, MediaState.running, MediaState.pageThere)) {
+      // A tap starts it as a foreground service: Android ends an app that then shows no notification.
+      if (action != null) foreground()
+      if (ServiceRules.opens(action)) {
+        try {
+          // Allowed for a moment after a tap on a widget. Refused: the widget at rest opens Legato by itself.
+          startActivity(Links.place(this, "resume").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+        }
+      }
+      // The widgets still show the song of the app Android ended as playing: drawn at rest.
       Widgets.refresh(this)
       // This tap only: the app may be starting the service at the same moment.
       stopSelf(startId)
@@ -95,8 +106,6 @@ class PlaybackService : Service() {
     }
     MediaState.running = true
     action?.let { MediaState.toPage(it) }
-    getSystemService(NotificationManager::class.java)
-      .createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW))
     if (session == null) {
       session = MediaSession(this, "legato").apply {
         setCallback(object : MediaSession.Callback() {
@@ -111,11 +120,7 @@ class PlaybackService : Service() {
       MediaState.onChange = { tick.post { refresh() } }
       ContextCompat.registerReceiver(this, unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED)
     }
-    try {
-      val notification = build()
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-      else startForeground(1, notification)
-    } catch (e: Exception) {
+    if (!foreground()) {
       stopSelf()
       return START_NOT_STICKY
     }
@@ -123,7 +128,19 @@ class PlaybackService : Service() {
     followSound()
     tick.removeCallbacks(check)
     tick.postDelayed(check, 60_000)
-    return START_NOT_STICKY
+    // Ended by Android: started again without an intent, only for the widgets (`unanswered`), the music can't go on without
+    // the page. No widget: nothing to start again for.
+    return if (Widgets.placed(this)) START_STICKY else START_NOT_STICKY
+  }
+
+  // False: Android refuses it.
+  private fun foreground(): Boolean = try {
+    val notification = build()
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+    else startForeground(1, notification)
+    true
+  } catch (e: Exception) {
+    false
   }
 
   private fun followSound(need: String = MediaState.sound) {
@@ -137,7 +154,7 @@ class PlaybackService : Service() {
         // Played during a call: Android gives it as the call ends.
         AudioManager.AUDIOFOCUS_REQUEST_DELAYED -> {
           holdsSound = true
-          MediaState.toPage("sound:away")
+          MediaState.toPage("sound:later")
         }
         // Refused (Android 15 on: neither on screen nor in the foreground yet): asked again at the page's next word.
         else -> return
@@ -187,7 +204,7 @@ class PlaybackService : Service() {
       it.setMetadata(
         MediaMetadata.Builder().apply {
           putString(MediaMetadata.METADATA_KEY_TITLE, title ?: getString(R.string.app_name))
-          putString(MediaMetadata.METADATA_KEY_ARTIST, MediaState.artist ?: "")
+          putString(MediaMetadata.METADATA_KEY_ARTIST, MediaState.line)
           if (MediaState.durationMs > 0) putLong(MediaMetadata.METADATA_KEY_DURATION, MediaState.durationMs)
           if (cover != null) putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, cover)
         }.build()
@@ -212,7 +229,7 @@ class PlaybackService : Service() {
       .setOngoing(true)
       .setVisibility(Notification.VISIBILITY_PUBLIC)
     if (title != null) {
-      b.setContentText(MediaState.artist ?: "")
+      b.setContentText(MediaState.line)
       if (cover != null) b.setLargeIcon(cover)
       b.addAction(button(android.R.drawable.ic_media_previous, getString(R.string.widget_previous), "previous", 1))
         .addAction(if (MediaState.asked) button(android.R.drawable.ic_media_pause, getString(R.string.widget_play_pause), "pause", 2) else button(android.R.drawable.ic_media_play, getString(R.string.widget_play_pause), "play", 3))
@@ -230,7 +247,7 @@ class PlaybackService : Service() {
     tick.removeCallbacksAndMessages(null)
     hold(false)
     followSound("")
-    // Stopped: the widgets say nothing plays (their buttons would start nothing). The song stays: nulling it here lost
+    // Stopped: the widgets at rest (the last song, and Play). The song stays: nulling it here lost
     // its cover once the page spoke again (a new title clears the cover, and the page sends it once per song).
     MediaState.running = false
     Widgets.refresh(this)

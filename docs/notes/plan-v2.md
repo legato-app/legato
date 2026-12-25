@@ -49,7 +49,8 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 - [ ] `M` **Two files overlap in a crossfade**: today they fade out, then in; only YouTube to YouTube overlaps, though the
   setting's picture shows it for all. Drafted on `work/overlap`; the owner's choice: finish it, or correct the picture.
 - [ ] `M` **Opus files** listed and played: built on `work/opus`, its decoder crate is weeks old: the owner's choice.
-- [ ] `S` **bug, A radio station that changes its format midway**: silent in MP3, off pitch in AAC, until it is played again.
+- [x] `S` **bug, A radio station that changes its format midway** (MP3, AAC): it plays on. Left: one that turns to Ogg or FLAC
+  midway is silent until played again.
 - [ ] `S` **The phone, a call over ten minutes** off screen leaves the song paused once it ends.
 - [ ] `L` **Sonic analysis, ours and local**: energy, brightness and mood, from local files and from what plays live
   (measured, never extracted), stored per song, to feed similar songs, song radio and sweet fades. Built, off by default
@@ -336,6 +337,10 @@ line when it was seen working; a failure becomes a line above. What only a perso
 - [ ] **Quick presses**: Pause, Play and Next in a hurry on files and on YouTube songs; a YouTube song paused right after
   its click on a slow connection stays paused.
 - [ ] **Links and questions**: a playlist link canceled, tried again, then Back; a double click on a delete button.
+- [ ] **Shortcuts on an AZERTY keyboard**, Windows: one on Z and one on `!` set in v1.3.113, then the update: Settings shows
+  both, both work (only an invented keyboard map was tried).
+- [ ] **On a phone, a call and the widgets**: Play pressed during a call says "Plays after the call", and does; Legato closed
+  by Android, then a widget's Play; a phone with no widget.
 - [ ] **On a phone**: a link shared into Legato, a song shared out of it, the icon's shortcuts, the heart on the lock screen.
 
 ### On a PC: first, what changed most

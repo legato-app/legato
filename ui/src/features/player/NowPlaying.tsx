@@ -63,7 +63,7 @@ function TunerScale({ value, max, onChange }: { value: number; max: number; onCh
   const pct = max ? Math.min(1, value / max) : 0
   return (
     <div dir="ltr" className="relative h-6 w-full">
-      <div className="absolute inset-x-0 bottom-0 h-0.5 bg-line" />
+      <div className="absolute inset-x-0 bottom-0 h-0.5 bg-track" />
       <div className="absolute start-0 bottom-0 h-0.5 bg-ink" style={{ width: `${pct * 100}%` }} />
       {Array.from({ length: 57 }, (_, i) => (
         <span key={i} className={`absolute bottom-0.5 w-px ${i % 5 ? 'h-1.5' : 'h-3'} ${i / 56 <= pct ? 'bg-ink-2' : 'bg-ink-4'}`} style={{ insetInlineStart: `${(i / 56) * 100}%` }} />

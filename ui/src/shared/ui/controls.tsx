@@ -108,7 +108,7 @@ export function Knob({ value, onChange, size = 32, ticks = false, label = tr('Vo
 }
 
 /** A range's filled part, from where its thumb starts: the right, written right to left (`--bar-end`, styles.css). */
-export const barFill = (percent: number) => ({ backgroundImage: `linear-gradient(to var(--bar-end, right), var(--ink) ${percent}%, var(--line) 0)` })
+export const barFill = (percent: number) => ({ backgroundImage: `linear-gradient(to var(--bar-end, right), var(--ink) ${percent}%, var(--track) 0)` })
 
 /** Thin range bar; fill painted with a hard stop (no gradient look). seek = YouTube-like: accent fill, grows on hover. */
 export function Bar({ label, value, max, onChange, className = '', seek = false }: { label: string; value: number; max: number; onChange: (v: number) => void; className?: string; seek?: boolean }) {

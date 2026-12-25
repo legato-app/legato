@@ -119,13 +119,14 @@ class MainActivity : TauriActivity() {
     }
   }
 
-  // Why Android ended the process before this one (Android 11 on), once a process: its numbers are ApplicationExitInfo's
-  // (reason 3 = short of memory, 10 = the user's swipe or force stop).
+  // Why Android ended the processes before this one (Android 11 on), once a process: its numbers are ApplicationExitInfo's
+  // (reason 3 = short of memory, 10 = the user's swipe or force stop). Two: the last may only have redrawn the widgets.
   private fun keepLastExit() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || exitKept) return
     exitKept = true
-    val last = getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 1).firstOrNull() ?: return
-    log("INFO", "the last run ended", "reason ${last.reason}, importance ${last.importance}, ${Date(last.timestamp).toInstant()}, ${last.description ?: ""}")
+    for (last in getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 2).reversed()) {
+      log("INFO", "the last run ended", "reason ${last.reason}, importance ${last.importance}, ${Date(last.timestamp).toInstant()}, ${last.description ?: ""}")
+    }
   }
 
   // The page's process died (short of memory, or a crash), told by wry's client (.cargo/config.toml): unhandled, Android
@@ -164,7 +165,7 @@ class MainActivity : TauriActivity() {
       // The app's own page only (never YouTube's frames) tells what plays and takes the buttons back.
       if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
         WebViewCompat.addWebMessageListener(webView, "LegatoMedia", APP) { _, message, _, _, reply ->
-          message.data?.let { MediaState.fromPage(it, reply) }
+          message.data?.let { MediaState.fromPage(this, it, reply) }
         }
         // Links from other apps, given once the page is ready for them, and Android's share sheet.
         WebViewCompat.addWebMessageListener(webView, "LegatoLinks", APP) { _, message, _, _, reply ->
@@ -305,6 +306,7 @@ class MainActivity : TauriActivity() {
 
   override fun onDestroy() {
     multicast?.release()
+    MediaState.pageGone()
     // wry's destroy hook names its WebView by that field.
     web?.let { wryWebView?.set(this, it) }
     super.onDestroy()

@@ -21,7 +21,7 @@ import { trackArt } from '../../shared/art'
 import { Cover } from '../../shared/ui/Cover'
 import { ArtistLink } from './ArtistLink'
 import { artistName } from '../../shared/artistName'
-import { answerTail, bindFrame, paused, useNowTrack, usePlayer, useVideoSlot } from './store'
+import { answerTail, bindFrame, paused, useNowTrack, usePlayer, useVideoSlot, waitsForCall } from './store'
 import { volumeWheelRef } from './volume'
 import { pop } from '../../shared/motion'
 import { embedUrl, loadVideo, parseYt, relayUrl, setRelay, ytPost } from './youtube'
@@ -374,6 +374,7 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
   const readout = useSettings((s) => s.settings.readout)
   const sleepButton = useSettings((s) => s.settings.sleepButton)
   const phone = usePhone()
+  const waiting = usePlayer(waitsForCall)
   const track = useNowTrack()
   const offer = usePickup((s) => s.offer)
   const hint = phoneApp ? tr('Search for a song to play') : tr('Play a YouTube track or drop audio files here')
@@ -474,7 +475,7 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
             // Mockup: artist · where it plays from (setting readout), details in the tooltip. The phone, and a bar too narrow
             // for its text, keep the artist whole: the source's icon alone, then nothing (Now Playing says it).
             <span className="flex max-w-full min-w-0 items-center gap-1 text-[0.8125rem] text-ink-2">
-              {phone ? <span className="min-w-0 truncate">{artistName(now.artist)}</span> : <ArtistLink now={now} className="min-w-0 truncate" />}
+              {phone ? <span className="min-w-0 truncate">{waiting ? tr('Plays after the call') : artistName(now.artist)}</span> : <ArtistLink now={now} className="min-w-0 truncate" />}
               {readout && !phone && (
                 <span title={viaTitle(now.via, now.path)} className="flex shrink-0 items-center gap-1 @max-[14rem]/song:hidden">
                   {now.artist && '· '}

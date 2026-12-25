@@ -391,8 +391,12 @@ is inside the story and its cards only:
   `Section`. Extend it rather than draw a second one.
 - Heights: 28 in a row, 32 in a toolbar, 36 a text box, 40 a button or a search field, 52 the page's play. The phone:
   44 a text box or a search field; buttons and switches keep their size in a 44 px touch area.
-- Seen on any ground (3:1): a field's and an outlined button's edge is `edge` (ink3 at 80 %), a switch that is off an
-  ink3 outline. A focused field: ink edge and the keyboard's ring, so never `outline-none` on it. Never sky blue.
+- Bars (the song, the volume, sliders, progress): the filled part is ink, never sky blue (about 2:1 on a light theme), the
+  empty part `track`: the theme's line when it is seen enough, else a grey worked out from its background and ink
+  (`trackOf` in `theme.ts`), 3:1 on every surface and 3:1 under the ink in every preset. Users' themes get it as they are.
+- Seen on any ground (3:1): a field's (the search at the top too) and an outlined button's edge is `edge`
+  (ink3 at 80 %), a switch that is off an ink3 outline. A focused field: ink edge and the keyboard's ring, so never
+  `outline-none` on it. Never sky blue.
 - Titles: 40 the page, 56 a band (smaller when long, whole), 22 a block (`Section`), 14 semibold ink a group of settings. The
   small grey line over a title (`kicker`) names a band's kind or Settings, nothing else.
 - Flat. One shadow, for menus and dialogs over content; the glow above is light, not depth.

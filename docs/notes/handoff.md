@@ -23,9 +23,15 @@ changes; older versions are in git. Updated 2026-12-25.
   wrong title after a click, a black window, a sound output gone without a word. Also: song info written by our own
   editors (`crates/core/src/filetags/`: an edited file keeps every field Legato doesn't know; lofty only reads), pauses and
   Plays that got lost, Apple Lossless, albums in track order, shortcuts by what a key types, errors in plain words.
-- **For the next one, on `work/next`** (each lot reviewed): a server's song that survives a short network cut, imports that
+- **For the next one, in `platforms`** (each lot reviewed): a server's song that survives a short network cut, imports that
   tell "no network" from "not on YouTube", Windows outputs that come back, WAV's INFO, lyrics offline, the phone's calls
-  and other players (tried on the emulator).
+  and other players (tried on the emulator). Since then, never run for real: a version whose window keeps failing can
+  still update, stations that change format, Android's widgets after the app was closed, "Plays after the call", shortcuts
+  set before the update.
+- **`work/player-stage`** (reviewed): Now Playing redone from the owner's words of 2026-12-25, waits for their yes.
+- **An upgrade v1.3.113 → v1.3.909 was tried on Linux**: nothing lost. Not tried: through the app's own updater, and a big
+  library's first start.
+- **No virtual machine nor emulator on the owner's PC without their word** (2026-12-25): GitHub's checks decide.
 - **Built, the owner's choice first**: `work/opus` (Opus files; its decoder crate dates from 2026-12-01), `work/overlap` (a real
   overlap between two files: a draft, about 700 lines once done).
 - **Not merged, on purpose**: `work/site2` (a new website, for the owner's eyes first).
@@ -45,7 +51,7 @@ changes; older versions are in git. Updated 2026-12-25.
 
 ## Next, in order
 
-1. **`work/next`** merged, checked by GitHub, tried on Linux and the emulator, then the next Beta.
+1. **`work/player-stage`** on the owner's yes, GitHub's check, then the next Beta on their word.
 2. **The owner tries the app**: "New since v1.3.113" first, the music in the background before all.
 3. **The website**: the owner looks at `work/site2`, then it is merged.
 4. **Waiting on purpose**: `work/heard` (songs played outside the library count for what comes next; **schema 29**,

@@ -28,6 +28,17 @@ beforeEach(() => {
 })
 afterEach(() => vi.restoreAllMocks())
 
+it('Previous goes back past songs YouTube doesn’t have, looked up now or known already', async () => {
+  const tracks = [song(1), song(2, {}), song(500, { spotify: 's' }), song(4)]
+  libraryThen(tracks)
+  p().playTracks(tracks, 3)
+  p().onYoutube({ state: 1, time: 30, duration: 200 })
+  p().step(-1)
+  await settle()
+  await settle()
+  expect(p()).toMatchObject({ index: 0, playing: true, now: { trackId: 1 } })
+})
+
 // Song 1 plays, the song in the middle is looked up, then song 3 follows.
 // Ids from `first` on: a song looked up in vain isn't looked up again.
 const ways: [string, number, () => void][] = [

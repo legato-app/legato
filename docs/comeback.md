@@ -34,6 +34,15 @@ everything back. The measure slice (2026-11-30) logs which case happened ("back 
 - Not restored: a dialog or menu that was open, a half-typed text field, a page's own filter or tab. Each would need
   its page's own saving; none was asked.
 
+## The widgets after Android ended the app (2026-12-25)
+- The queue and what plays it live in the page, and the page in the activity: no music without the window. Android starts
+  `PlaybackService` again by itself a moment after a kill (`START_STICKY`): it only redraws the widgets at rest, the last
+  song (`LastSong.kt`) with Play, then stops. No widget placed: no such start, and no song kept (the last widget removed
+  deletes it).
+- Play there opens Legato on that song, playing (the icon's Resume shortcut). A tap before that redraw does too: the
+  button's foreground start is one Android allows from a widget, and the service opens the activity.
+- The page still there (the service left after ten quiet minutes): Play plays without the window.
+
 ## What no longer needs a comeback
 Changing the phone's text size, display size, wallpaper colors or a connected gamepad used to rebuild the activity, so the
 page, and stop the song. The activity now handles every such change itself (the manifest's `configChanges`, whole list

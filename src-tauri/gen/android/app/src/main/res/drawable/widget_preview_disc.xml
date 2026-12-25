@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The disc widget's picker preview: a record with a blue label (the playback blue). -->
+<!-- The disc widget's picker preview: a record with a blue label (the playback blue).
+     Its size keeps it round: a shape without one is stretched to its box, which is taller than wide in the picker. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="oval">
+            <size android:width="160dp" android:height="160dp" />
             <solid android:color="#111111" />
         </shape>
     </item>

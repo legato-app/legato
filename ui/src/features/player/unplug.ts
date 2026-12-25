@@ -25,14 +25,14 @@ export function startUnplugPause(): () => void {
 
 let playOn: (() => void) | undefined
 
-/** Paused for something that ends (a call), with the pause fade; false: nothing plays nor is about to. */
-function pauseUntilOver(): boolean {
+/** Paused for something that ends (a call), with the pause fade; false: nothing plays nor is about to. `phoneCall`: `playOnLater`'s. */
+function pauseUntilOver(phoneCall?: 'came' | 'pressed'): boolean {
   const p = usePlayer.getState()
   if (!(p.playing || p.awaitedId === p.playId)) return false
   const next = onItsWay()
   if (next || !p.playing) p.pauseNow()
   else p.toggle()
-  playOn = playOnLater(next)
+  playOn = playOnLater(next, phoneCall)
   return true
 }
 
@@ -43,8 +43,8 @@ function itIsOver() {
 
 /**
  * What became of Android's sound (`PlaybackService.kt`), while our own engine plays: `away`, another app has it for a
- * moment (a call, a voice message): paused until it is `back`, whatever `pauseOnCall` says (Windows only); `low`, it speaks
- * over the music; `lost`, another player started. Without a word: the phone shows why itself. A video hears it from
+ * moment (a call, a voice message): paused until it is `back`, whatever `pauseOnCall` says (Windows only); `later`, the
+ * same for a song just played during a call; `low`, it speaks over the music; `lost`, another player started. Without a word: the phone shows why itself. A video hears it from
  * Chromium, never from here.
  */
 export function phoneSound(said: string) {
@@ -54,7 +54,8 @@ export function phoneSound(said: string) {
   }
   if (usePlayer.getState().now?.via === 'youtube') return
   if (said === 'low') lowerSound(true)
-  else if (said === 'away') pauseUntilOver()
+  else if (said === 'away') pauseUntilOver('came')
+  else if (said === 'later') pauseUntilOver('pressed')
   else if (said === 'lost') usePlayer.getState().pauseNow()
 }
 

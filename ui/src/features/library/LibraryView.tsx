@@ -574,7 +574,7 @@ export function ArtistsView() {
         {(a, i) => (
           <div role="listitem" key={a.artist} onContextMenu={onMenu(() => tracksMenu(a.tracks))} className="h-full">
             <button onClick={() => go({ name: 'artist', artist: a.artist })} className="flex h-full w-full items-center gap-4 rounded-md px-2 text-start transition-colors hover:bg-raised">
-              <span className="w-8 text-end text-[0.8125rem] text-ink-3 tabular-nums">{i + 1}</span>
+              <span className="min-w-8 text-end text-[0.8125rem] text-ink-3 tabular-nums">{i + 1}</span>
               <Cover artist title={a.artist} art={trackArt(a.cover)} size={40} className="rounded-full!" />
               {/* The counts leave the name no room (a phone, a large text): they go under it. */}
               <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4">

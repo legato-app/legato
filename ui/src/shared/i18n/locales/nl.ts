@@ -808,6 +808,7 @@ const nl: Record<string, string> = {
   'Pause during calls': 'Pauzeren tijdens gesprekken',
   'A Teams or Skype call starts: the music pauses, and plays on when the call ends. Off: Windows lowers it, as set in its sound settings': 'Een Teams- of Skype-gesprek begint: de muziek pauzeert en speelt verder als het gesprek eindigt. Uit: Windows zet ze zachter, zoals ingesteld in de geluidsinstellingen',
   'Paused for a call: the music plays on when it ends': 'Gepauzeerd voor een gesprek: de muziek speelt verder als het afloopt',
+  'Plays after the call': 'Speelt na het gesprek',
   'call teams skype meeting communications ducking lower volume pause': 'gesprek bellen teams skype vergadering communicatie dempen volume pauze',
   'Screen': 'Scherm',
   'Keep the screen on': 'Scherm aan laten',
