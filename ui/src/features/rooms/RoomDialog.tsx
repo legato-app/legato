@@ -1,3 +1,4 @@
+import { artistName } from '../../shared/artistName'
 import { ArrowClockwise, QrCode, UsersThree } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { useSettings } from '../../app/settings'
@@ -157,7 +158,7 @@ function Listening({ s }: { s: RoomStatus }) {
         {song ? (
           <>
             <span className="truncate text-sm font-medium">{song.title}</span>
-            <span className="truncate text-xs text-ink-2">{song.artist}</span>
+            <span className="truncate text-xs text-ink-2">{artistName(song.artist)}</span>
           </>
         ) : (
           <span className="text-sm text-ink-2">{tr('Nothing playing')}</span>

@@ -485,7 +485,7 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
             </span>
           ) : offer ? (
             // Sync Mode: what another PC played last, one click goes on from there.
-            <button onClick={pickUp} title={`${offer.track.title} · ${offer.track.artist}`} className="max-w-full truncate text-left text-[0.8125rem] text-ink-2 hover:text-ink hover:underline">
+            <button onClick={pickUp} title={`${offer.track.title} · ${artistName(offer.track.artist)}`} className="max-w-full truncate text-left text-[0.8125rem] text-ink-2 hover:text-ink hover:underline">
               {tr('Resume “{title}” from {device}', { title: offer.track.title, device: offer.deviceName })}
             </button>
           ) : (

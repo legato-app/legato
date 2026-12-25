@@ -1,3 +1,4 @@
+import { artistName } from '../../shared/artistName'
 import { Books, Disc, GearSix, MagnifyingGlass, Microphone, MusicNotes, Radio, Shuffle, UsersThree } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import { useSettings } from '../../app/settings'
@@ -46,7 +47,7 @@ export function TvHome() {
             <Cover title={list[i].title} art={trackArt(list[i])} size={72} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-lg font-medium">{list[i].title}</span>
-              <span className="block truncate text-base text-ink-2">{list[i].artist}</span>
+              <span className="block truncate text-base text-ink-2">{artistName(list[i].artist)}</span>
             </span>
           </button>
         ))}

@@ -32,6 +32,8 @@ describe('mix words', () => {
     expect(mixTitle(mix('weekday', { day: 5 }))).toBe('Vos vendredis')
     expect(mixTitle(mix('daylist', { slot: 'evening', day: 5 }))).toBe('Vos vendredis soir')
     expect(mixTitle(mix('artist-1', { name: 'Daft Punk' }))).toBe('Mix Daft Punk')
+    expect(mixTitle(mix('artist-1', { name: 'Unknown artist' }))).toBe('Mix Artiste inconnu')
+    expect(mixReason(mix('daily-1', { number: 1, names: ['A', 'Unknown artist'] }))).toBe('Parce que vous écoutez A et Artiste inconnu')
     expect(weekdayName(0)).toBe('dimanche')
     expect(mixTitle(mix('fixation', { month: '2026-08' }))).toBe('Retour en août 2026')
     // Supermix says so when it brings new songs.

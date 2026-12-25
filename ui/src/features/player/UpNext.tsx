@@ -1,3 +1,4 @@
+import { artistName } from '../../shared/artistName'
 import { DotsSixVertical, DotsThreeVertical, X } from '@phosphor-icons/react'
 import { CaretRight } from '../../shared/ui/directional'
 import { PlayingMark } from './PlayingMark'
@@ -68,7 +69,7 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
   const playAt = usePlayer((s) => s.playAt)
   const move = usePlayer((s) => s.move)
   const nowTitle = usePlayer((s) => s.now?.title ?? '')
-  const nowArtist = usePlayer((s) => s.now?.artist ?? '')
+  const nowArtist = usePlayer((s) => artistName(s.now?.artist ?? ''))
   const track = useNowTrack()
   const variety = useSettings((s) => s.settings.similarVariety)
   const dj = usePlayer((s) => !!s.dj)
@@ -173,7 +174,7 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
             const r = rows[k]
             const t = r.i >= 0 ? list[r.i] : undefined
             const title = r.current ? nowTitle : (t?.title ?? fileTitle(r.path ?? ''))
-            const artist = r.current ? nowArtist : (t?.artist ?? fileFormat(r.path) ?? '')
+            const artist = r.current ? nowArtist : ((t && artistName(t.artist)) ?? fileFormat(r.path) ?? '')
             const art = r.current && track ? trackArt(track) : t ? trackArt(t) : []
             // Every song of the queue moves: history, the current one, what's next.
             const movable = !!t
