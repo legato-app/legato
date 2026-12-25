@@ -126,6 +126,7 @@ describe('words no listener can read', () => {
     ['song.flac: Error opening the stream with the OS: Permission denied. Grant the required access.', 'This sound output can’t be opened'],
     ['Could not list supported configs for the device. Maybe its disconnected?', 'This sound output can’t be opened'],
     ["The sound output doesn't answer", 'This sound output can’t be opened'],
+    ["The system's sound isn't answering: Error opening the stream with the OS: Host is down (os error 112)", 'The system’s sound isn’t answering'],
     ['malformed stream: riff', 'This file can’t be played'],
     // 112 is a full disk on Windows, a host that is down on Linux.
     ['Host is down (os error 112)', 'Connection cut'],

@@ -3018,6 +3018,7 @@ const sv: Record<string, string> = {
   'Updates only work in the installed app': 'Uppdateringar fungerar bara i den installerade appen',
   'No sound output: turn on a speaker or headphones, then play again': 'Ingen ljudutgång: slå på en högtalare eller hörlurar och spela igen',
   'This sound output can’t be opened: another app may be keeping it for itself. Close that app, or pick another output': 'Ljudutgången kan inte öppnas: en annan app kanske har den för sig själv. Stäng den appen eller välj en annan utgång',
+  'The system’s sound isn’t answering: the music goes on by itself once it’s back': 'Systemets ljud svarar inte: musiken fortsätter av sig själv när det är tillbaka',
   'That output device isn’t there any more: pick another one': 'Den utenheten finns inte längre: välj en annan',
   'Already under way: let it finish first': 'Pågår redan: låt det bli klart först',
   'Already asked today: new suggestions tomorrow': 'Redan frågat i dag: nya förslag i morgon',

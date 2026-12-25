@@ -3018,6 +3018,7 @@ const pt: Record<string, string> = {
   'Updates only work in the installed app': 'As atualizações só funcionam no app instalado',
   'No sound output: turn on a speaker or headphones, then play again': 'Nenhuma saída de som: ligue uma caixa de som ou fones e reproduza de novo',
   'This sound output can’t be opened: another app may be keeping it for itself. Close that app, or pick another output': 'Não foi possível abrir esta saída de som: talvez outro app a esteja usando sozinho. Feche esse app ou escolha outra saída',
+  'The system’s sound isn’t answering: the music goes on by itself once it’s back': 'O som do sistema não responde: a música continua sozinha assim que ele voltar',
   'That output device isn’t there any more: pick another one': 'Esse dispositivo de saída não está mais lá: escolha outro',
   'Already under way: let it finish first': 'Já está em andamento: espere terminar primeiro',
   'Already asked today: new suggestions tomorrow': 'Já pedido hoje: novas sugestões amanhã',

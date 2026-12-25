@@ -3018,6 +3018,7 @@ const ko: Record<string, string> = {
   'Updates only work in the installed app': '업데이트는 설치된 앱에서만 작동합니다',
   'No sound output: turn on a speaker or headphones, then play again': '소리 출력 장치가 없습니다. 스피커나 헤드폰을 켠 후 다시 재생하세요',
   'This sound output can’t be opened: another app may be keeping it for itself. Close that app, or pick another output': '이 소리 출력을 열 수 없습니다. 다른 앱이 단독으로 사용 중일 수 있습니다. 그 앱을 닫거나 다른 출력을 선택하세요',
+  'The system’s sound isn’t answering: the music goes on by itself once it’s back': '시스템 소리가 응답하지 않습니다. 다시 작동하면 음악이 저절로 이어집니다',
   'That output device isn’t there any more: pick another one': '그 출력 장치가 더 이상 없습니다. 다른 장치를 선택하세요',
   'Already under way: let it finish first': '이미 진행 중입니다. 먼저 끝날 때까지 기다리세요',
   'Already asked today: new suggestions tomorrow': '오늘 이미 요청했습니다. 새 추천은 내일 나옵니다',

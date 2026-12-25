@@ -2962,6 +2962,7 @@ const he: Record<string, string> = {
   'Updates only work in the installed app': 'עדכונים פועלים רק באפליקציה המותקנת',
   'No sound output: turn on a speaker or headphones, then play again': 'אין יציאת שמע: הדליקו רמקול או אוזניות והפעילו שוב',
   'This sound output can’t be opened: another app may be keeping it for itself. Close that app, or pick another output': 'אי אפשר לפתוח את יציאת השמע הזו: אולי אפליקציה אחרת תופסת אותה. סגרו את האפליקציה ההיא, או בחרו יציאה אחרת',
+  'The system’s sound isn’t answering: the music goes on by itself once it’s back': 'השמע של המערכת אינו מגיב: המוזיקה תמשיך מעצמה כשהוא יחזור',
   'That output device isn’t there any more: pick another one': 'התקן הפלט הזה כבר לא קיים: בחרו אחר',
   'Already under way: let it finish first': 'כבר בתהליך: חכו קודם שיסתיים',
   'Already asked today: new suggestions tomorrow': 'כבר נשאל היום: הצעות חדשות מחר',

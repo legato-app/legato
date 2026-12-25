@@ -69,7 +69,7 @@ impl Output {
             Err(e) if name.is_some_and(|name| find(name).is_some()) => Err(e.into()),
             // Linux, the sound server gone for a moment or not up yet: waited for (`follow_output`). Dec 2026: the last resort
             // below took the sound card itself, and no other app had sound until Legato quit.
-            Err(e) if cfg!(target_os = "linux") && awaits_server(served(), OPENED.load(Ordering::Relaxed), FAILED.get_or_init(Instant::now).elapsed()) => Err(e.into()),
+            Err(e) if cfg!(target_os = "linux") && awaits_server(served(), OPENED.load(Ordering::Relaxed), FAILED.get_or_init(Instant::now).elapsed()) => Err(anyhow::Error::from(e).context("The system's sound isn't answering")),
             // rodio's own last resorts: the default's other formats, then any other device. Not told when it goes.
             Err(_) => Ok(Self::Device(DeviceSinkBuilder::open_default_sink()?, Arc::default(), None)),
         }

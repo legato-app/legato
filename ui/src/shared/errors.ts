@@ -8,14 +8,17 @@ export interface Explained {
   detail?: string
 }
 
+// Linux, its sound server away (player output.rs): the system's own words after it, which can be the network's.
+const SOUND_AWAY = /system's sound isn't answering/
 const NO_OUTPUT = /(no|any) output device/i
 const OUTPUT_HELD = /error opening the stream|could not start playing the stream|failed to get the config for the given device|could not list supported configs|sound output doesn't answer/i
 /** About the sound output, so over once one plays. */
-export const outputFailed = (error: string) => NO_OUTPUT.test(error) || OUTPUT_HELD.test(error)
+export const outputFailed = (error: string) => SOUND_AWAY.test(error) || NO_OUTPUT.test(error) || OUTPUT_HELD.test(error)
 
 // Network failures as Rust (reqwest, Windows sockets) and the webview word them. "Too Many Requests" is HTTP's own
 // casing: the explanation below says it in lowercase, so explaining twice changes nothing.
 const KINDS: [RegExp, string][] = [
+  [SOUND_AWAY, msg('The system’s sound isn’t answering: the music goes on by itself once it’s back')],
   // Changes sent to a YouTube Music account (connectors ytmusic/, src-tauri ytm_*.rs): before the network's words, which
   // may follow. The service's name goes in front (`SERVICE`) when Rust starts with it.
   [/^YouTube Music gave no clear answer/, msg('No clear answer: the playlist may have been made. Look there, or sync, before trying again.')],

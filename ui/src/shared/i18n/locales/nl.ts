@@ -3018,6 +3018,7 @@ const nl: Record<string, string> = {
   'Updates only work in the installed app': 'Updates werken alleen in de geïnstalleerde app',
   'No sound output: turn on a speaker or headphones, then play again': 'Geen geluidsuitvoer: zet een luidspreker of koptelefoon aan en speel opnieuw af',
   'This sound output can’t be opened: another app may be keeping it for itself. Close that app, or pick another output': 'Deze geluidsuitvoer kan niet worden geopend: misschien houdt een andere app hem bezet. Sluit die app of kies een andere uitvoer',
+  'The system’s sound isn’t answering: the music goes on by itself once it’s back': 'Het geluid van het systeem reageert niet: de muziek gaat vanzelf verder zodra het terug is',
   'That output device isn’t there any more: pick another one': 'Dat uitvoerapparaat is er niet meer: kies een ander',
   'Already under way: let it finish first': 'Al bezig: laat het eerst klaar zijn',
   'Already asked today: new suggestions tomorrow': 'Vandaag al gevraagd: morgen nieuwe suggesties',

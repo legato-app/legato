@@ -3148,6 +3148,7 @@ const ar: Record<string, string> = {
   'Updates only work in the installed app': 'لا تعمل التحديثات إلا في التطبيق المثبَّت',
   'No sound output: turn on a speaker or headphones, then play again': 'لا يوجد مخرج صوت: شغّل مكبر صوت أو سماعات، ثم أعد التشغيل',
   'This sound output can’t be opened: another app may be keeping it for itself. Close that app, or pick another output': 'تعذّر فتح مخرج الصوت هذا: ربما يحتفظ به تطبيق آخر لنفسه. أغلق ذلك التطبيق، أو اختر مخرجًا آخر',
+  'The system’s sound isn’t answering: the music goes on by itself once it’s back': 'صوت النظام لا يستجيب: ستتابع الموسيقى تلقائيًا عند عودته',
   'That output device isn’t there any more: pick another one': 'لم يعد جهاز الإخراج هذا موجودًا: اختر جهازًا آخر',
   'Already under way: let it finish first': 'العملية جارية بالفعل: دعها تنتهي أولًا',
   'Already asked today: new suggestions tomorrow': 'طُلب ذلك اليوم بالفعل: اقتراحات جديدة غدًا',
