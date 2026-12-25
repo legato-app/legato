@@ -15,11 +15,17 @@ vi.mock('./answer', () => ({ NoAnswer: () => null, useAnswer: () => ({ answer: p
 const { ListView } = await import('./ListView')
 
 const drawn = (over: Partial<YtmListPage>) => {
-  page = { title: 'Night Tide', kind: 'Album', by: [], year: 2020, about: null, art: null, tracks: [], complete: true, saveId: 'OLAK5uy_1', saved: false, shelves: [], ...over }
+  page = { title: 'Night Tide', kind: 'Album', by: [], year: 2020, about: null, art: null, tracks: [], complete: true, saveId: 'OLAK5uy_1', saved: false, account: '0', shelves: [], ...over }
   return renderToStaticMarkup(createElement(ListView, { list: { type: 'browse', id: 'MPREb_1' }, title: 'Night Tide' }))
 }
 
 it('says it when some of the list’s songs could not be read', () => {
   expect(drawn({ complete: false })).toContain('couldn’t be read')
   expect(drawn({})).not.toContain('couldn’t be read')
+})
+
+it('offers Save only with a state the account gave and the account it goes to', () => {
+  expect(drawn({})).toMatch(/> Save</)
+  expect(drawn({ saved: true })).toMatch(/> Saved</)
+  for (const odd of [{ saved: null }, { saveId: null }, { account: null }]) expect(drawn(odd)).not.toMatch(/> Saved?</)
 })

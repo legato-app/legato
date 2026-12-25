@@ -23,11 +23,14 @@ pub async fn ytm_page(state: State<'_, AppState>, list: ListRef) -> CmdResult<Li
     Ok((*state.cache.ytm_pages.put(&key, page)).clone())
 }
 
-/// `save_id`: the page's (`ListPage::save_id`).
+/// `save_id`, `account`: the page's. Another account picked since then: refused, the page said what the last one saved.
 #[tauri::command]
-pub async fn ytm_save(state: State<'_, AppState>, list: ListRef, save_id: String, on: bool) -> CmdResult<()> {
+pub async fn ytm_save(state: State<'_, AppState>, list: ListRef, save_id: String, account: String, on: bool) -> CmdResult<()> {
     if !list.valid() || !valid_id(&save_id) {
         return Err("Invalid list".into());
+    }
+    if state.ytm().is_some_and(|now| now.account_key() != account) {
+        return Err("The YouTube Music account changed: open the page again".into());
     }
     let id = save_id.as_str();
     change_account(&state, |account| async move { account.save_list(id, on).await }).await?;
