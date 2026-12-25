@@ -396,6 +396,19 @@ impl Library {
         Ok(())
     }
 
+    /// A song asked for by hand (search, link, an import) → its id: removed earlier, it comes back.
+    pub fn add_by_hand(&self, t: &Track) -> Result<i64> {
+        self.unremove(t)?;
+        self.upsert_track(t)
+    }
+
+    /// A new playlist of yours holding `songs`, its id. Made before they are read: a refused name writes no song.
+    pub fn playlist_with(&self, name: &str, songs: impl Iterator<Item = Result<i64>>) -> Result<i64> {
+        let id = self.tx(|| self.new_custom(name))?;
+        self.edit_playlist(PlaylistEdit::Add { id, track_ids: songs.collect::<Result<_>>()? })?;
+        Ok(id)
+    }
+
     /// Every playlist's track ids in playlist order (covers picked client-side from the library rows).
     pub fn playlist_orders(&self) -> Result<std::collections::HashMap<i64, Vec<i64>>> {
         let mut stmt = self.db.prepare_cached("SELECT playlist_id, track_id FROM playlist_tracks ORDER BY playlist_id, position")?;

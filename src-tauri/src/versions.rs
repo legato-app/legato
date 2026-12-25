@@ -111,10 +111,7 @@ pub async fn resolve_track(state: State<'_, AppState>, track: Track) -> CmdResul
 #[tauri::command]
 pub async fn add_track(state: State<'_, AppState>, track: Track) -> CmdResult<i64> {
     let track = playable_hit(&state, track).await?;
-    // Added by hand: a song removed earlier comes back.
-    let lib = state.lib();
-    lib.unremove(&track).map_err(err)?;
-    lib.upsert_track(&track).map_err(err)
+    state.lib().add_by_hand(&track).map_err(err)
 }
 
 /// Songs not found › a version picked by hand: it joins the song's own row, so its playlists play it. A hit with no
