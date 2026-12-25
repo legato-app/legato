@@ -2,11 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import type { SyncReport, YtmAccount, YtmAccounts } from '../../shared/api'
 
 vi.stubGlobal('window', Object.assign(new EventTarget(), { matchMedia: () => new EventTarget() }))
-vi.mock('../../app/settings', async () => {
-  const { create } = await import('zustand')
-  const { DEFAULTS } = await import('../../shared/theme/theme')
-  return { useSettings: create(() => ({ settings: DEFAULTS, update: () => {} })) }
-})
+vi.mock('../../app/settings', () => import('../../app/settingsForTests'))
 const { api } = await import('../../shared/api')
 const { useStore } = await import('../../app/store')
 const { useGoogle } = await import('./google')

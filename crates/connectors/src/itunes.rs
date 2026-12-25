@@ -1,6 +1,6 @@
 //! Apple Music catalog via the public iTunes Search API: no key, about 20 calls/min.
 
-use crate::linklist::{LinkList, MAX_TRACKS, REQUEST_TIMEOUT, capped_text};
+use crate::linklist::{LinkList, MAX_TRACKS, REQUEST_TIMEOUT, capped_text, pasted_url};
 use anyhow::{Context, Result};
 use music_core::library::Library;
 use music_core::musicness::Musicness;
@@ -235,11 +235,7 @@ pub enum AppleTarget {
 
 /// What a pasted text is: a music.apple.com album or playlist link, nothing else (not even another Apple host).
 pub fn apple_target(text: &str) -> Option<AppleTarget> {
-    let text = text.trim();
-    if text.is_empty() || text.len() > 2048 || text.contains(char::is_whitespace) {
-        return None;
-    }
-    let url = Url::parse(text).ok().filter(|u| u.has_host()).or_else(|| Url::parse(&format!("https://{text}")).ok())?;
+    let url = pasted_url(text)?;
     if !matches!(url.scheme(), "http" | "https") || url.port().is_some() || !url.username().is_empty() || url.password().is_some() || !url.host_str()?.eq_ignore_ascii_case("music.apple.com") {
         return None;
     }

@@ -1,12 +1,10 @@
-import { ArrowCounterClockwise, ArrowSquareOut, Compass } from '@phosphor-icons/react'
+import { ArrowSquareOut, Compass } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { useStore } from '../../app/store'
 import { api, type YtmMoodGroup } from '../../shared/api'
 import { region } from '../../shared/format'
 import { compareText, locale, tr } from '../../shared/i18n/i18n'
-import { Button } from '../../shared/ui/Button'
 import { onMenu } from '../../shared/ui/ContextMenu'
-import { EmptyState } from '../../shared/ui/EmptyState'
 import { FIELD } from '../../shared/ui/Field'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { PageHeader } from '../../shared/ui/PageHeader'
@@ -105,11 +103,7 @@ export function ExploreView() {
         ) : error ? (
           <NoAnswer error={error} retry={retry} />
         ) : (
-          <EmptyState icon={Compass} text={tr('YouTube Music shows nothing here for now.')}>
-            <Button variant="ghost" onClick={retry}>
-              <ArrowCounterClockwise size={14} /> {tr('Try again')}
-            </Button>
-          </EmptyState>
+          <NoAnswer icon={Compass} error={tr('YouTube Music shows nothing here for now.')} retry={retry} />
         )}
       </>
     )

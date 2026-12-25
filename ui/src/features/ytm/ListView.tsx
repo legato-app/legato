@@ -1,12 +1,11 @@
-import { ArrowSquareOut, Check, DotsThree, MicrophoneStage, Plus } from '@phosphor-icons/react'
+import { ArrowSquareOut, DotsThree, MicrophoneStage } from '@phosphor-icons/react'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useMemo } from 'react'
 import { notifyError } from '../../app/notifyError'
 import { useStore } from '../../app/store'
 import { api, type ListRef } from '../../shared/api'
 import { remoteArt } from '../../shared/art'
 import { msg, tr, trn } from '../../shared/i18n/i18n'
-import { Button } from '../../shared/ui/Button'
 import { onMenu, openMenu, type MenuEntry } from '../../shared/ui/ContextMenu'
 import { RoundButton } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
@@ -19,30 +18,13 @@ import { useExplicit } from '../library/useExplicit'
 import { addToLibraryItem, tracksMenu } from '../menus'
 import { useCoverTint } from '../player/coverTint'
 import { remoteTrack } from '../player/store'
+import { AccountToggle } from './AccountToggle'
 import { NoAnswer, useAnswer } from './answer'
 import { isAlbum, listUrl } from './lists'
 import { YouTubeShelf } from './YouTubeShelf'
 
 /** YouTube Music's own words for a list, in the user's language; another one is shown as it comes. */
 const KINDS: Record<string, string> = { Album: msg('Album'), Single: msg('Single'), Playlist: msg('Playlist') }
-
-/** Into the account's library, or out of it: shows what the account answered, never a guess. */
-function SaveButton({ list, saveId, account, saved: before }: { list: ListRef; saveId: string; account: string; saved: boolean }) {
-  const [saved, setSaved] = useState(before)
-  const [busy, setBusy] = useState(false)
-  const change = () => {
-    setBusy(true)
-    void api
-      .ytmSave(list, saveId, account, !saved)
-      .then(() => setSaved(!saved), notifyError)
-      .finally(() => setBusy(false))
-  }
-  return (
-    <Button variant="ghost" disabled={busy} onClick={change}>
-      {saved ? <Check size={16} weight="bold" /> : <Plus size={16} />} {saved ? tr('Saved') : tr('Save')}
-    </Button>
-  )
-}
 
 /** An album or a playlist of YouTube Music (view `ytmList`): its header, its songs, its other versions. `title`, `art`: its card's, shown while it loads. */
 export function ListView({ list, title, art }: { list: ListRef; title: string; art?: string }) {
@@ -106,7 +88,7 @@ export function ListView({ list, title, art }: { list: ListRef; title: string; a
             <>
               <PlayAll tracks={kept} />
               <ShuffleRound tracks={kept} />
-              {page.saveId && page.account && page.saved !== null && <SaveButton key={key} list={list} saveId={page.saveId} account={page.account} saved={page.saved} />}
+              {page.saveId && page.account && page.saved !== null && <AccountToggle key={key} on={page.saved} yes={tr('Saved')} no={tr('Save')} change={(on) => api.ytmSave(list, page.saveId!, page.account!, on)} />}
               <RoundButton label={tr('More')} kind="plain" onClick={(e) => openMenu(e, menu())}>
                 <DotsThree size={20} weight="bold" />
               </RoundButton>
