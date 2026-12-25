@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { ImportDoubt, SpotifyLibraryImport, SpotifyProgress, SpotifySong } from '../../shared/api'
+import { explain } from '../../shared/errors'
 import { tr, trn } from '../../shared/i18n/i18n'
 
 /** A song on the import screen's deck; `seq` keeps its card across updates. */
@@ -96,8 +97,10 @@ export function card(seen: Seen, newest: number): CSSProperties {
   }
 }
 
-/** Songs Google's refusal left unsearched: the import says so instead of "not found". */
-export const leftUnsearched = (n: number) => trn(n, 'YouTube limited the searches: import again later for the {n} song left', 'YouTube limited the searches: import again later for the {n} songs left')
+/** Songs left unsearched, by the network or YouTube's trouble (`whyUnsearched`), else by Google's refusal: the import says so instead
+ *  of "not found". */
+export const leftUnsearched = ({ unsearched: n, whyUnsearched }: { unsearched: number; whyUnsearched?: string }) =>
+  whyUnsearched ? explain(whyUnsearched).text : trn(n, 'YouTube limited the searches: import again later for the {n} song left', 'YouTube limited the searches: import again later for the {n} songs left')
 
 /** The lists an import left out, a few of them by name; YouTube Music's may have come in without all their songs. */
 export function notRead({ failed }: SpotifyLibraryImport, kind?: ImportKind) {
@@ -111,5 +114,5 @@ export function summary(r: SpotifyLibraryImport, kind?: ImportKind) {
     return r.failed.length ? `${imported}. ${tr('What’s missing is asked for again at the next sync.')}` : imported
   }
   const said = !r.lists ? tr('{found} of {songs} songs found on YouTube', { found: r.playable, songs: r.songs }) : trn(r.lists, 'Imported {n} list from Spotify: {found} of {songs} songs playable', 'Imported {n} lists from Spotify: {found} of {songs} songs playable', { found: r.playable, songs: r.songs })
-  return r.unsearched ? `${said}. ${leftUnsearched(r.unsearched)}` : said
+  return r.unsearched ? `${said}. ${leftUnsearched(r)}` : said
 }

@@ -100,8 +100,12 @@ pub struct SpotifyLibraryImport {
     pub playable: usize,
     /// Lists that couldn't be read or held no songs.
     pub failed: Vec<String>,
-    /// Songs YouTube's refusals left unsearched: a later import finishes them.
+    /// Songs left unsearched: a later import finishes them.
     pub unsearched: usize,
+    /// `links::Found`'s.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub why_unsearched: Option<String>,
 }
 
 /// A song going through: what the import screen shows.

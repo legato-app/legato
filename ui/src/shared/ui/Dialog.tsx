@@ -1,7 +1,8 @@
 import { X } from '@phosphor-icons/react'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { RoundButton } from './controls'
 import { tr } from '../i18n/i18n'
+import { dropFocus } from './dropFocus'
 import { holdLayer } from './layers'
 import { dropRepeatedPress } from './repeatedPress'
 
@@ -21,6 +22,8 @@ export function Dialog({ title, kicker, onClose, wide = false, children }: { tit
   useEffect(() => {
     close.current = onClose
   }, [onClose])
+  // A field of the box lets go of the focus before the box is removed (dropFocus.ts, WebKitGTK).
+  useLayoutEffect(() => dropFocus, [])
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null
     const all = () => [...(box.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])]

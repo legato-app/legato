@@ -22,39 +22,49 @@ pub fn doubts(track: &Track, hit: &Track, found: &[Track]) -> Vec<Track> {
 /// What the interface is told of a refused search ("Too many requests for now…").
 pub const REFUSED: &str = "YouTube: Too Many Requests";
 
-/// None: YouTube refused the search, nothing learned.
-pub async fn youtube_version(state: &AppState, track: &Track) -> Option<Answer> {
+/// YouTube Music's songs first (clean metadata), then normal YouTube's videos: the first that has it. None: both answered,
+/// neither has it. An error: nothing learned of the song (`REFUSED`, or what the network or YouTube's trouble said).
+pub async fn songs_then_videos<T>(songs: impl Future<Output = CmdResult<Option<T>>>, videos: impl Future<Output = CmdResult<Option<T>>>) -> CmdResult<Option<T>> {
+    let refusal = |e: String| if music_connectors::refused(&e) { REFUSED.to_string() } else { e };
+    let lost = match songs.await.map_err(refusal) {
+        Ok(None) => None,
+        Err(e) if e != REFUSED => Some(e),
+        said => return said,
+    };
+    match (videos.await.map_err(refusal), lost) {
+        (Ok(None), Some(e)) => Err(e),
+        (said, _) => said,
+    }
+}
+
+/// A normal YouTube search's songs, talks and games left out.
+pub async fn music_videos(state: &AppState, query: &str) -> CmdResult<Vec<Track>> {
+    Ok(video_search(state, query).await?.into_iter().filter(|(_, m)| *m != Musicness::NotMusic).map(|(t, _)| t).collect())
+}
+
+/// The song as YouTube has it, or as it was: searched, nothing fits. An error: nothing learned (`songs_then_videos`), nothing to
+/// write down.
+pub async fn youtube_version(state: &AppState, track: &Track) -> CmdResult<Answer> {
     if track.ids.contains_key(&Source::Youtube) {
-        return Some(Answer { song: track.clone(), seen: Vec::new(), doubt: Vec::new() });
+        return Ok(Answer { song: track.clone(), seen: Vec::new(), doubt: Vec::new() });
     }
-    let mut seen = Vec::new();
     let query = format!("{} {}", track.artist, track.title);
-    // YouTube Music songs first (clean metadata), then normal YouTube.
-    match yt_search(state, &query).await {
-        Ok(found) => {
-            if let Some(hit) = music_core::matching::best_match(track, &found) {
-                let doubt = doubts(track, hit, &found);
-                return Some(Answer { song: merge_tracks(track, hit), seen: found, doubt });
-            }
-            seen = found;
-        }
-        Err(e) if music_connectors::refused(&e) => return None,
-        Err(_) => {}
-    }
-    match video_search(state, &query).await {
-        Ok(found) => {
-            let videos: Vec<Track> = found.into_iter().filter(|(_, m)| *m != Musicness::NotMusic).map(|(t, _)| t).collect();
-            let hit = music_core::matching::best_match(track, &videos);
-            let (song, doubt) = (hit.map(|hit| merge_tracks(track, hit)), hit.map_or_else(Vec::new, |hit| doubts(track, hit, &videos)));
-            seen.extend(videos);
-            if let Some(song) = song {
-                return Some(Answer { song, seen, doubt });
-            }
-        }
-        Err(e) if music_connectors::refused(&e) => return None,
-        Err(_) => {}
-    }
-    Some(Answer { song: track.clone(), seen, doubt: Vec::new() })
+    let picked = |found: &[Track]| music_core::matching::best_match(track, found).map(|hit| (merge_tracks(track, hit), doubts(track, hit, found)));
+    let (mut songs, mut videos) = (Vec::new(), Vec::new());
+    let hit = songs_then_videos(
+        async {
+            songs = yt_search(state, &query).await?;
+            Ok(picked(&songs))
+        },
+        async {
+            videos = music_videos(state, &query).await?;
+            Ok(picked(&videos))
+        },
+    )
+    .await?;
+    let (song, doubt) = hit.unwrap_or_else(|| (track.clone(), Vec::new()));
+    songs.extend(videos);
+    Ok(Answer { song, seen: songs, doubt })
 }
 
 /// These songs' rows, in this order, the ones gone left out: the whole library isn't read for a few of them.
@@ -90,10 +100,10 @@ pub async fn playable_hit(state: &AppState, track: Track) -> CmdResult<Track> {
     let track = checked_hit(track)?;
     // No YouTube id yet: one is looked for, so that the song plays in full.
     let track = match youtube_version(state, &track).await {
-        Some(answer) => answer.song,
-        // Refused: it still plays from the source it has.
-        None if track.ids.is_empty() => return Err(REFUSED.into()),
-        None => track,
+        Ok(answer) => answer.song,
+        // Not looked up: it still plays from the source it has.
+        Err(e) if track.ids.is_empty() => return Err(e),
+        Err(_) => track,
     };
     if track.ids.is_empty() {
         return Err(format!("“{}” wasn't found on YouTube or Apple Music: nothing to play it from", track.title));
@@ -118,7 +128,7 @@ pub async fn add_track(state: State<'_, AppState>, track: Track) -> CmdResult<i6
 /// YouTube version is refused: it would still play nothing in full.
 #[tauri::command]
 pub async fn pick_version(state: State<'_, AppState>, track_id: i64, track: Track) -> CmdResult<()> {
-    let track = playable_hit(&state, track).await?;
+    let track = youtube_version(&state, &checked_hit(track)?).await?.song;
     if !track.ids.contains_key(&Source::Youtube) {
         return Err(format!("“{}” has no YouTube version: pick another one", track.title));
     }
@@ -249,6 +259,24 @@ pub async fn play_preview(state: State<'_, AppState>, id: String, country: Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_two_answers_say_a_song_is_not_on_youtube() {
+        type Said = CmdResult<Option<u8>>;
+        let look = |songs: Said, videos: Said| tauri::async_runtime::block_on(songs_then_videos(async { songs }, async { videos }));
+        let failed = |e: &str| -> Said { Err(e.into()) };
+        assert_eq!(look(Ok(None), Ok(None)), Ok(None));
+        assert_eq!(look(Ok(None), Ok(Some(2))), Ok(Some(2)));
+        for e in ["error sending request for url (https://music.youtube.com/): dns error", "operation timed out", "YouTube search → 500 Internal Server Error"] {
+            assert_eq!(look(failed(e), Ok(None)), failed(e));
+            assert_eq!(look(Ok(None), failed(e)), failed(e));
+            assert_eq!(look(failed(e), Ok(Some(2))), Ok(Some(2)), "the other one had it");
+        }
+        // Google's refusal: nothing more is asked.
+        let refused = "YouTube Music search → 429 Too Many Requests";
+        assert_eq!(tauri::async_runtime::block_on(songs_then_videos::<u8>(async { Err(refused.into()) }, async { panic!("asked again") })), failed(REFUSED));
+        assert_eq!(look(failed("operation timed out"), failed(refused)), failed(REFUSED));
+    }
 
     #[test]
     fn a_search_takes_bounded_song_text_only() {

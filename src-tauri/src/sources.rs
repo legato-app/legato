@@ -162,7 +162,7 @@ fn first_import(saved: Saved, report: SyncReport) -> CmdResult<SpotifyLibraryImp
         return Err(report.errors.into_iter().next().unwrap_or_default());
     }
     let songs = saved.songs.len();
-    Ok(SpotifyLibraryImport { playlist_id: saved.lists.first().copied(), lists: saved.lists.len(), songs, playable: songs, failed: [report.missed, report.partial].concat(), unsearched: 0 })
+    Ok(SpotifyLibraryImport { playlist_id: saved.lists.first().copied(), lists: saved.lists.len(), songs, playable: songs, failed: [report.missed, report.partial].concat(), unsearched: 0, why_unsearched: None })
 }
 
 /// A sync's failures in the diagnostics log: the part that failed in the message, the text (it names playlists and

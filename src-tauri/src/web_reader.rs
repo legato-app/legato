@@ -168,7 +168,7 @@ impl Site {
         #[cfg(desktop)]
         let _ = window.set_always_on_top(true);
         let lists = picks.len();
-        let mut report = SpotifyLibraryImport { playlist_id: None, lists: 0, songs: 0, playable: 0, failed: Vec::new(), unsearched: 0 };
+        let mut report = SpotifyLibraryImport { playlist_id: None, lists: 0, songs: 0, playable: 0, failed: Vec::new(), unsearched: 0, why_unsearched: None };
         for (index, pick) in picks.iter().enumerate() {
             if links::stopped() {
                 break;
@@ -192,8 +192,9 @@ impl Site {
             };
             let total = read.tracks.len();
             let to_list = |known: &[Track]| (self.save)(state, &pick.id, pick.name.trim(), known, read.complete);
-            let Some((id, links::Found { tracks, unsearched })) = links::save_then_find(app, &read.tracks, to_list, |step| tell(true, step.done, total, before + step.found, step.wait_secs, step.song)).await? else { break };
+            let Some((id, links::Found { tracks, unsearched, why_unsearched })) = links::save_then_find(app, &read.tracks, to_list, |step| tell(true, step.done, total, before + step.found, step.wait_secs, step.song)).await? else { break };
             report.unsearched += unsearched;
+            report.why_unsearched = report.why_unsearched.or(why_unsearched);
             report.playlist_id.get_or_insert(id);
             report.lists += 1;
             report.songs += total;

@@ -170,6 +170,23 @@ it('clicked twice, a song is searched on YouTube once', async () => {
   expect(api.findNow).toHaveBeenCalledTimes(1)
 })
 
+it('a lookup that failed says why, and the song is looked up again a minute later', async () => {
+  const wanted = song(90, { spotify: 's' })
+  libraryThen([wanted])
+  usePlayer.setState({ repeat: 'all' })
+  vi.mocked(api.findNow).mockRejectedValue('error sending request for url (https://music.youtube.com/): client error (Connect): dns error')
+  p().playTracks([wanted], 0)
+  for (let n = 0; n < 5; n++) await settle()
+  expect(api.findNow).toHaveBeenCalledTimes(1)
+  expect(said()).toEqual(['No internet connection: check your network, then try again.'])
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000)
+  libraryThen([{ ...wanted, ids: { youtube: 'found' } }])
+  vi.mocked(api.findNow).mockResolvedValue(true)
+  p().playTracks([wanted], 0)
+  for (let n = 0; n < 5; n++) await settle()
+  expect(p()).toMatchObject({ playing: true, now: { trackId: 90, youtubeId: 'found' } })
+})
+
 it('a song that got the id of one removed after a vain lookup is looked up', async () => {
   const removed = song(87, { spotify: 's' })
   libraryThen([removed])

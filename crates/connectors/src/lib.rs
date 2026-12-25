@@ -51,7 +51,7 @@ pub mod ytmusic;
 pub mod ytweb;
 
 pub use google::go_on_waiting;
-pub use music_core::searchpace::{refused, unreached};
+pub use music_core::searchpace::refused;
 use std::sync::LazyLock;
 use std::time::Duration;
 

@@ -94,7 +94,7 @@ describe('an import that ends', () => {
   }
 
   it('says how many songs of a long list were left out', async () => {
-    vi.spyOn(api, 'importSongList').mockResolvedValue({ playlistId: 9, name: 'Road', songs: 2500, found: 2000, missing: [], unsearched: 0, offline: false, leftOut: 500 })
+    vi.spyOn(api, 'importSongList').mockResolvedValue({ playlistId: 9, name: 'Road', songs: 2500, found: 2000, missing: [], unsearched: 0, leftOut: 500 })
     vi.spyOn(api, 'library').mockResolvedValue({ tracks: [], playlists: [], orders: {}, merged: [] })
     vi.spyOn(api, 'playStats').mockResolvedValue({})
     vi.spyOn(api, 'notFound').mockResolvedValue([])
@@ -105,15 +105,16 @@ describe('an import that ends', () => {
 
   it('says the network is down, never that YouTube has none of a list it was not asked about', async () => {
     const list = vi.spyOn(api, 'importSongList')
-    const said = async (unsearched: number, offline: boolean) => {
-      list.mockResolvedValue({ playlistId: null, name: 'Road', songs: 2, found: 0, missing: [], unsearched, offline, leftOut: 0 })
+    const said = async (unsearched: number, whyUnsearched?: string) => {
+      list.mockResolvedValue({ playlistId: null, name: 'Road', songs: 2, found: 0, missing: [], unsearched, whyUnsearched, leftOut: 0 })
       useStore.setState({ toasts: [] })
       await useStore.getState().importSongList('', null, 'C:\\road.m3u')
       return useStore.getState().toasts.at(-1)?.text
     }
-    expect(await said(2, true)).toBe('No internet connection: check your network, then try again.')
-    expect(await said(2, false)).toMatch(/^YouTube limited the searches/)
-    expect(await said(0, false)).toBe('None of the 2 songs were found on YouTube')
+    expect(await said(2, 'error sending request for url (https://music.youtube.com/): client error (Connect): dns error')).toBe('No internet connection: check your network, then try again.')
+    expect(await said(2, 'YouTube search → 500 Internal Server Error')).toMatch(/trouble right now: try again later\.$/)
+    expect(await said(2)).toMatch(/^YouTube limited the searches/)
+    expect(await said(0)).toBe('None of the 2 songs were found on YouTube')
   })
 
   it('opens its playlist while the user waits for it, and says it last', async () => {
