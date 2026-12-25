@@ -1415,6 +1415,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       // -1, 5: loading, nothing heard yet.
       followBuffering(u.state === 3 || u.state === -1 || u.state === 5)
     }
+    // Paused as its watch page loaded: its first "playing" is that late start, however long the page took (no controls of its own there).
+    if (u.state === 1 && !get().playing && pausedAt && get().positionMs <= get().startAt && watching(now?.youtubeId)) pausedAt = Date.now()
     // Paused (or restored paused) while it was starting, and YouTube plays it anyway: paused again.
     if (u.state === 1 && !get().playing && (get().hold || Date.now() - pausedAt < PAUSE_HOLD_MS)) {
       yt('pauseVideo')

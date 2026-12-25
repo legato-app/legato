@@ -94,6 +94,25 @@ describe('a video refused before, with no place on screen yet', () => {
     expect(api.ytwatchCmd).toHaveBeenCalledWith({ type: 'pause' })
   })
 
+  it('paused by hand while its page loads, however long: it does not start by itself', async () => {
+    vi.useFakeTimers()
+    player().playTracks([refused], 0)
+    player().toggle()
+    // A slow page: longer than YouTube's ignored pauses are watched for.
+    await vi.advanceTimersByTimeAsync(9_000)
+    vi.mocked(api.ytwatchCmd).mockClear()
+    for (const time of [0, 0.2, 1.2]) says({ state: 1, time })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(player().playing).toBe(false)
+    expect(api.ytwatchCmd).toHaveBeenLastCalledWith({ type: 'pause' })
+    // Played then: heard.
+    says({ state: 2, time: 1.3 })
+    player().toggle()
+    says({ state: 1, time: 1.4 })
+    expect(player().playing).toBe(true)
+    vi.useRealTimers()
+  })
+
   describe('with no network as its page opens', () => {
     beforeEach(() => {
       bindFrame(null)
