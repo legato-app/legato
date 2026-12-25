@@ -90,8 +90,8 @@ export const zh: Copy = {
     ],
     connect: [
       ['YouTube Music', '在 Google 自己的页面上用 Google 登录。支持多个账号。'],
-      ['Spotify', '添加音乐 › 连接 Spotify，或 Spotify 自己的数据导出，或粘贴公开歌单链接。'],
-      ['Apple Music', '曲库搜索、30 秒试听、公开歌单或专辑链接，不需要账号。你自己的歌单：添加音乐 › 连接 Apple Music。'],
+      ['Spotify', '添加音乐 › Spotify，或 Spotify 自己的数据导出，或粘贴公开歌单链接。'],
+      ['Apple Music', '曲库搜索、30 秒试听、公开歌单或专辑链接，不需要账号。你自己的歌单：添加音乐 › Apple Music。'],
       ['你的文件', '添加你的音乐文件夹，或从资源管理器把文件夹和歌曲拖到窗口上；里面的变化会即时显示。'],
       ['你的音乐服务器', 'Jellyfin、Plex，或 Navidrome、Airsonic、Gonic、Ampache 等兼容 Subsonic 的服务器，在 设置 › 账号 里：Subsonic 或 Jellyfin 服务器的地址、你的用户名和密码；Plex 用 使用 Plex 登录，在 Plex 自己的页面上。服务器的歌曲、专辑和歌单会并入你的音乐库，在应用里播放。'],
       ['Deezer', '粘贴公开歌单或专辑链接：歌曲导入后从 YouTube 播放。不需要账号。'],

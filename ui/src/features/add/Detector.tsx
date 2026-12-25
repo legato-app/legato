@@ -159,40 +159,48 @@ export function Detector({ onFound }: { onFound: (t: Track) => void }) {
   }, [asked, token]) // once per ask
 
   const listening = phase.name === 'listening' ? phase : null
+  const [Heard, heard] = input === 'mic' ? [Microphone, tr('Microphone level')] : [Desktop, tr('Sound level')]
   return (
-    <Card icon={Waveform} title={tr('Identify a song')}>
-      {editing ? (
-        <TokenForm
-          onSaved={() => {
-            setToken(true)
-            setEditing(false)
-            setPhase({ name: 'idle' })
-          }}
-          onCancel={() => setEditing(false)}
-          has={!!token}
-        />
-      ) : listening ? (
-        <div className="flex flex-col gap-2.5">
-          <p aria-live="polite" className="text-xs text-ink-2">
-            {input === 'mic' ? tr('Listening… {n} s', { n: Math.max(0, Math.ceil(SECONDS - listening.seconds)) }) : tr('Listening to this PC… {n} s', { n: Math.max(0, Math.ceil(SECONDS - listening.seconds)) })}
-          </p>
-          <span className="h-1 overflow-hidden rounded-full bg-line">
-            <span className="block h-full rounded-full bg-accent transition-[width] duration-100" style={{ width: `${Math.min(100, (listening.seconds / SECONDS) * 100)}%` }} />
-          </span>
-          <span className="flex items-center gap-2 text-ink-3" title={input === 'mic' ? tr('Microphone level') : tr('Sound level')}>
-            {input === 'mic' ? <Microphone size={13} /> : <Desktop size={13} />}
-            <span className="h-1 flex-1 overflow-hidden rounded-full bg-line">
-              <span className="block h-full rounded-full bg-ink-2 transition-[width] duration-100" style={{ width: `${Math.round(listening.level * 100)}%` }} />
+    <Card
+      icon={Waveform}
+      title={tr('Identify a song')}
+      sub={
+        !listening &&
+        !editing && (
+          <button onClick={() => setEditing(true)} className="text-start underline-offset-2 hover:text-ink hover:underline">
+            {token ? tr('AudD token · Change') : tr('A few free tries a day · Your own AudD token')}
+          </button>
+        )
+      }
+      more={
+        editing ? (
+          <TokenForm
+            onSaved={() => {
+              setToken(true)
+              setEditing(false)
+              setPhase({ name: 'idle' })
+            }}
+            onCancel={() => setEditing(false)}
+            has={!!token}
+          />
+        ) : listening ? (
+          <>
+            <p aria-live="polite" className="text-xs text-ink-2">
+              {input === 'mic' ? tr('Listening… {n} s', { n: Math.max(0, Math.ceil(SECONDS - listening.seconds)) }) : tr('Listening to this PC… {n} s', { n: Math.max(0, Math.ceil(SECONDS - listening.seconds)) })}
+            </p>
+            <span className="h-1 overflow-hidden rounded-full bg-line">
+              <span className="block h-full rounded-full bg-accent transition-[width] duration-100" style={{ width: `${Math.min(100, (listening.seconds / SECONDS) * 100)}%` }} />
             </span>
-          </span>
-          <Button variant="ghost" onClick={() => void api.detectStop()} className="self-start">
-            {tr('Stop')}
-          </Button>
-        </div>
-      ) : (
-        <>
-          {phase.name === 'note' && (
-            <p className="text-xs text-ink">
+            <span className="flex items-center gap-2 text-ink-3" title={heard}>
+              <Heard size={13} />
+              <span className="h-1 flex-1 overflow-hidden rounded-full bg-line">
+                <span className="block h-full rounded-full bg-ink-2 transition-[width] duration-100" style={{ width: `${Math.round(listening.level * 100)}%` }} />
+              </span>
+            </span>
+          </>
+        ) : (
+          phase.name === 'note' && (
+            <p role="status" className="text-xs text-ink">
               {phase.text}{' '}
               {phase.mic && !phoneApp && offered('windowsSettings') && (
                 <button onClick={() => void api.openWindowsSettings('microphone')} className="font-medium underline-offset-2 hover:underline">
@@ -205,8 +213,17 @@ export function Detector({ onFound }: { onFound: (t: Track) => void }) {
                 </button>
               )}
             </p>
-          )}
-          <div className="mt-auto flex flex-col items-start gap-3">
+          )
+        )
+      }
+    >
+      {listening ? (
+        <Button variant="ghost" onClick={() => void api.detectStop()}>
+          {tr('Stop')}
+        </Button>
+      ) : (
+        !editing && (
+          <>
             {!phoneApp && offered('listenToThisPc') && (
               <Segmented
                 label={tr('Listen to')}
@@ -221,11 +238,8 @@ export function Detector({ onFound }: { onFound: (t: Track) => void }) {
             <Button variant="ghost" onClick={() => void listen()} disabled={token === null}>
               {input === 'mic' ? <Microphone size={15} weight="fill" /> : <Desktop size={15} weight="fill" />} {tr('Listen')}
             </Button>
-            <button onClick={() => setEditing(true)} className="text-start text-[0.6875rem] text-ink-3 hover:text-ink">
-              {token ? tr('AudD token · Change') : tr('A few free recognitions a day · Add your own AudD token')}
-            </button>
-          </div>
-        </>
+          </>
+        )
       )}
       {phase.name === 'consent' && (
         <Dialog title={phase.input === 'mic' ? tr('Identify songs with the microphone') : tr('Identify songs playing on this PC')} onClose={() => setPhase({ name: 'idle' })}>

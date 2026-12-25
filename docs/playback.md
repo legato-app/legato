@@ -931,7 +931,7 @@ known. The remote control of the user's Spotify app (Spotify Connect) was remove
     matters, region-only albums come back empty otherwise. Playlists have no keyless API: the public page's
     `serialized-server-data` JSON (editorial `pl.<hex>` and users' `pl.u-…` alike; around 100 songs at most on the page,
     the toast says when the list is longer). The page URL is built from the store and the id, never from the pasted
-    text. If the layout changes the error says so in plain words and points to Import a list of songs. Single-song links
+    text. If the layout changes the error says so in plain words and says to paste the songs as text in Add music. Single-song links
     (`/song/`, `?i=`) are refused in plain words.
   - Base URLs live in `src-tauri/src/hosts.rs` (the e2e build sends them to a dead port or the mock). Covers: exact hosts
     `cdn-images.dzcdn.net`, `e-cdns-images.dzcdn.net` and `*.mzstatic.com` in the `art` allowlist.
