@@ -373,6 +373,7 @@
   // listen = levels only (cover pulse, early ends): the element plays its own sound, untouched, and this only listens.
   // adaptive = Volume normalisation, to targetLufs; ending = the app fades the song out (a gain still settling holds).
   // known = how loud the app knows a video to be (LUFS): the song about to play or playing, told apart by its id.
+  // usualLufs = how loud its YouTube songs usually are, for a video nobody knows.
   let settings = { on: false, listen: false, adaptive: false, targetLufs: -14, ending: false, viz: false, fine: false, wave: false, known: null }
   let effects = cleanFx(null)
   // { ctx, video, stream, track, src, full, gain, limiter, fx, raw, k, wanted, … } while attached; full = the sound
@@ -694,26 +695,35 @@
 
   // Volume normalisation, twin of crates/dsp processor.rs (keep alike; docs/notes/ideas/volume.md): one gain per song,
   // the level asked minus the song's loudness. Known before it plays: that gain from its first sample to its last.
-  // Unknown: a usual master's loudness counts as USUAL_S of it heard, then what is heard, gated as BS.1770.
+  // Unknown: a guess, corrected by what is heard, gated as BS.1770.
   const MAX_CUT = -24
   // A YouTube song's peak is never known: processor.rs `BOOST_UNKNOWN_DB`.
   const MAX_BOOST = 9
+  // The guess: how loud this source's songs usually are (`usualLufs`: the median of those measured), else a commercial master.
   const USUAL_LUFS = -11
-  const USUAL_S = 5
-  // Heard louder than that, it is: the guess weighs this much only, so a loud song is turned down at once.
-  const USUAL_LOUD_S = 1
+  // It counts as this much of the song heard, s: little, and less still once the song is heard louder than it.
+  const USUAL_S = 2
+  const USUAL_LOUD_S = 0.3
+  // Not raised over its own volume before this much of it is heard, s: a quiet start is most often an intro.
+  const NO_BOOST_S = 10
+  // A song is at least as loud as its loudest 3 s less this, dB: what came before a chorus no longer hides it. Forgotten
+  // slowly, dB a second: one loud jingle doesn't keep a station low.
+  const CHORUS_DB = 2
+  const CHORUS_FADE = 0.05
   // Quick for the song's first START_S (and after the setting moved), then too slow to be heard as a move, dB a second.
   const START_S = 3
-  const GLIDE_S = 0.6
-  const RISE = 0.2
+  const GLIDE_S = 0.3
+  const RISE = 0.3
   const FALL = 0.5
+  // Heard TOO_LOUD_DB over the level, it comes down faster: the loud part is what is noticed.
+  const TOO_LOUD_DB = 2
+  const FALL_LOUD = 2
   // Chromium's compressor raises everything by (1 / its curve at full scale) ** 0.6 (Web Audio, "makeup gain"): at
   // -1 dB and 20:1, that is 0.95 dB * 0.6.
   const LIMITER_MAKEUP_DB = 0.57
-  const power = (l) => 10 ** ((l + 0.691) / 10)
 
   /** A song's part of the state. fresh: the next step lands on its gain at once. */
-  const newSong = () => ({ gated: 0, gatedS: 0, known: null, gainDb: 0, fresh: true, hurry: START_S })
+  const newSong = () => ({ gated: 0, gatedS: 0, known: null, loudest: -120, gainDb: 0, fresh: true, hurry: START_S })
 
   /** The song's loudness is known (LUFS): from here its gain is fixed. Nothing heard yet: it starts on it. */
   function learn(g, known) {
@@ -723,30 +733,47 @@
     else if (g.hurry > 0) g.hurry = START_S
   }
 
-  // The momentary mean squares that pass BS.1770's gates (-70 LUFS, 10 dB under what was heard so far), by time.
-  function gate(g, span) {
+  /** What plays now passes BS.1770's gates (-70 LUFS, 10 dB under what was heard so far): the song itself, not a silence. */
+  function counts(g) {
     const m = lufs(g.momentary)
-    if (m > -70 && (g.gatedS === 0 || m > lufs(g.gated / g.gatedS) - 10)) {
+    return m > -70 && (g.gatedS === 0 || m > lufs(g.gated / g.gatedS) - 10)
+  }
+
+  // The momentary mean squares that count, by time.
+  function gate(g, span) {
+    if (counts(g)) {
       g.gated += g.momentary * span
       g.gatedS += span
     }
+    g.loudest -= CHORUS_FADE * span
+    // Its 3 s are full: before, one loud moment would stand for them.
+    if (g.elapsed >= 3) g.loudest = Math.max(g.loudest, lufs(g.short))
   }
 
-  function loudness(g) {
-    if (g.known !== null) return g.known
-    const usual = g.gatedS > 0 && lufs(g.gated / g.gatedS) > USUAL_LUFS ? USUAL_LOUD_S : USUAL_S
-    return lufs((power(USUAL_LUFS) * usual + g.gated) / (usual + g.gatedS))
+  /** How loud an unknown song is taken to be, LUFS: the guess and what was heard, weighed by time, in dB. */
+  function guess(g, usual) {
+    const heard = g.gatedS > 0 ? lufs(g.gated / g.gatedS) : usual
+    const weight = heard > usual ? USUAL_LOUD_S : USUAL_S
+    return Math.max((usual * weight + heard * g.gatedS) / (weight + g.gatedS), g.loudest - CHORUS_DB)
+  }
+
+  function wanted(g, targetLufs, usual) {
+    const most = g.known === null && g.gatedS < NO_BOOST_S ? 0 : MAX_BOOST
+    return Math.min(most, Math.max(MAX_CUT, targetLufs - (g.known ?? guess(g, usual))))
   }
 
   /** The gain `span` s on. own: the gain while normalisation is off (YouTube's cut here, 0 in the native twin). */
-  function steer(g, { adaptive, targetLufs, ending }, own, span) {
-    const want = adaptive ? Math.min(MAX_BOOST, Math.max(MAX_CUT, targetLufs - loudness(g))) : own
+  function steer(g, { adaptive, targetLufs, ending, usualLufs = USUAL_LUFS }, own, span) {
+    const want = adaptive ? wanted(g, targetLufs, usualLufs) : own
     if (g.fresh || (!adaptive && g.hurry === 0)) {
       g.gainDb = want
       if (!adaptive) g.hurry = 0
     } else if (!(adaptive && ending && g.known === null)) {
+      const fall = lufs(g.momentary) + g.gainDb > targetLufs + TOO_LOUD_DB && g.known === null ? FALL_LOUD : FALL
+      // Never raised in a silence or a break: what follows would come back louder.
+      const rise = counts(g) ? RISE : 0
       if (g.hurry > 0) g.gainDb += (want - g.gainDb) * (1 - Math.exp(-span / GLIDE_S))
-      else g.gainDb += Math.min(RISE * span, Math.max(-FALL * span, want - g.gainDb))
+      else g.gainDb += Math.min(rise * span, Math.max(-fall * span, want - g.gainDb))
     }
     g.fresh = false
     // Silence before the music doesn't use up the first seconds.
@@ -1030,7 +1057,7 @@
     const t = Number(next.targetLufs)
     const known = next.known && typeof next.known.video === 'string' ? { video: next.known.video, lufs: num(next.known.lufs, -70, 0, null) } : null
     const before = settings
-    settings = { on: next.on === true, listen: next.listen === true, adaptive: next.adaptive === true, targetLufs: Number.isFinite(t) ? Math.min(-6, Math.max(-30, t)) : -14, ending: next.ending === true, viz: next.viz === true, fine: next.fine === true, wave: next.wave === true, known }
+    settings = { on: next.on === true, listen: next.listen === true, adaptive: next.adaptive === true, targetLufs: Number.isFinite(t) ? Math.min(-6, Math.max(-30, t)) : -14, ending: next.ending === true, viz: next.viz === true, fine: next.fine === true, wave: next.wave === true, known, usualLufs: num(next.usualLufs, -30, -5, USUAL_LUFS) }
     // The setting moved: heard now, not at the unnoticed pace.
     if (g && (settings.adaptive !== before.adaptive || settings.targetLufs !== before.targetLufs)) g.hurry = START_S
     if (!settings.on) {

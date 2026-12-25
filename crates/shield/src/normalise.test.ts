@@ -5,20 +5,21 @@ import { describe, expect, it } from 'vitest'
 const src = readFileSync(new URL('./live.js', import.meta.url), 'utf8')
 const lv = src.slice(src.indexOf('// lv:begin'), src.indexOf('// lv:end'))
 const lufsLine = src.split('\n').find((l) => l.includes('const lufs = ')) ?? ''
-type State = { elapsed: number; momentary: number; short: number; gated: number; gatedS: number; known: number | null; gainDb: number; fresh: boolean; hurry: number }
-type Wish = { adaptive: boolean; targetLufs: number; ending: boolean }
-const { smooth, gate, newSong, learn, steer, youtubeCut, power, LIMITER_MAKEUP_DB } = new Function(`${lufsLine}; ${lv}; return { smooth, gate, newSong, learn, steer, youtubeCut, power, LIMITER_MAKEUP_DB }`)() as {
+type State = { elapsed: number; momentary: number; short: number; gated: number; gatedS: number; known: number | null; loudest: number; gainDb: number; fresh: boolean; hurry: number }
+type Wish = { adaptive: boolean; targetLufs: number; ending: boolean; usualLufs?: number }
+const { smooth, gate, newSong, learn, steer, youtubeCut, LIMITER_MAKEUP_DB } = new Function(`${lufsLine}; ${lv}; return { smooth, gate, newSong, learn, steer, youtubeCut, LIMITER_MAKEUP_DB }`)() as {
   smooth: (g: State, ms: number, span: number) => void
   gate: (g: State, span: number) => void
   newSong: () => Partial<State>
   learn: (g: State, known: number) => void
   steer: (g: State, wish: Wish, own: number, span: number) => void
   youtubeCut: (element: number, app: number, last: number) => number
-  power: (l: number) => number
   LIMITER_MAKEUP_DB: number
 }
 
 const TICK = 1 / 30
+/** LUFS → mean square (BS.1770). */
+const power = (l: number) => 10 ** ((l + 0.691) / 10)
 const fresh = () => ({ elapsed: 0, momentary: 0, short: 0, ...newSong() }) as State
 const on = (targetLufs = -14): Wish => ({ adaptive: true, targetLufs, ending: false })
 /** The gain at each tick of a song as loud as `at(t)` LUFS, its loudness known from `knownAt` s on. */
@@ -54,8 +55,49 @@ describe('Volume normalisation (live.js)', () => {
   it('a known song keeps its quiet intro quiet, its verses under its choruses', () => {
     expect(span(gains(intro(-9), 60, { known: -9.2 }))).toBe(0)
   })
-  it('an unknown song: no move a listener can hear after its first seconds', () => {
-    for (const song of [() => -7, () => -14, () => -22, intro(-9), (t: number) => (Math.floor(t / 8) % 2 ? -8 : -20)]) expect(quickest(from(gains(song, 80), 4))).toBeLessThanOrEqual(0.51)
+  it('an unknown song: no move a listener can hear after its first seconds, faster down only while it plays too loud', () => {
+    for (const song of [() => -7, () => -14, () => -22]) expect(quickest(from(gains(song, 80), 4))).toBeLessThanOrEqual(0.51)
+    for (const song of [intro(-9), (t: number) => (Math.floor(t / 8) % 2 ? -8 : -20)]) {
+      const list = from(gains(song, 80), 4)
+      const moves = list.slice(30).map((x, i) => x - list[i])
+      expect(Math.max(...moves)).toBeLessThanOrEqual(0.31)
+      expect(Math.min(...moves)).toBeGreaterThanOrEqual(-2.01)
+      // Loud from its first chorus on, it has come down.
+      expect(quickest(from(list, 25))).toBeLessThanOrEqual(0.51)
+    }
+  })
+  it('an unknown song: close within half a minute whatever its loudness, never brought up in its first 10 s', () => {
+    for (const loud of [-7, -11, -14, -20]) expect(Math.abs(loud + gains(() => loud, 30).at(-1)! + 14), `${loud}`).toBeLessThan(1)
+    // Before: 3 dB under after 30 s.
+    expect(Math.max(...gains(() => -26, 9.9))).toBeLessThanOrEqual(0)
+  })
+  it('an unknown song: a chorus after a quiet start is far too loud for a few seconds only', () => {
+    // 10 s at -26 LUFS, 8 s of speech, 8 s of fade in, then the song. Before: 9.1, 6.5 and 4.3 s.
+    const starts: [(t: number) => number, number][] = [
+      [(t) => (t < 10 ? -26 : -9), 5],
+      [(t) => (t < 8 ? (t % 1.6 < 1.1 ? -20 : -55) : -9), 5],
+      [(t) => (t < 8 ? -50 + 5 * t : -10), 4.3],
+    ]
+    for (const [song, most] of starts) {
+      const loud = gains(song, 40).filter((gain, i) => song(i * TICK) + gain > -11).length * TICK
+      expect(loud).toBeLessThan(most)
+    }
+  })
+  it('a silence inside an unknown song does not raise it', () => {
+    const list = gains((t) => (t < 12 ? -20 : -120), 30)
+    // The 0.4 s average takes a second to fall under the gate.
+    expect(list.at(-1)! - list[Math.round(13 / TICK)]).toBeCloseTo(0, 5)
+  })
+  it('one loud jingle does not keep a long programme low', () => {
+    const list = gains((t) => (t >= 60 && t < 66 ? -6 : -16), 400)
+    expect(list.at(-1)! - 16).toBeGreaterThan(-15.5)
+  })
+  it('an unknown song starts as this source is usually loud', () => {
+    const first = (usualLufs: number) => gains(() => -120, 0.1, { wish: () => ({ ...on(), usualLufs }) })[0]
+    expect(first(-9)).toBeCloseTo(-5, 5)
+    expect(first(-13)).toBeCloseTo(-1, 5)
+    // Its songs are usually quiet: not raised before it is heard.
+    expect(first(-20)).toBe(0)
   })
   it('an unknown song: a usual master is within 2.5 dB in 3 s, and a quiet intro is not brought up', () => {
     for (const loud of [-6, -8]) expect(Math.abs(loud + gains(() => loud, 20)[Math.round(3 / TICK)] + 14)).toBeLessThan(1.5)
@@ -66,7 +108,7 @@ describe('Volume normalisation (live.js)', () => {
     const soon = gains(() => -7, 12, { known: -7, knownAt: 0.5 })
     expect(soon[Math.round(4 / TICK)]).toBeCloseTo(-7, 1)
     const late = gains(() => -20, 60, { known: -20, knownAt: 10 })
-    expect(quickest(from(late, 4))).toBeLessThanOrEqual(0.21)
+    expect(quickest(from(late, 4))).toBeLessThanOrEqual(0.31)
     expect(late.at(-1)).toBeCloseTo(6, 1)
   })
   it('silence before the music does not use up its first seconds', () => {

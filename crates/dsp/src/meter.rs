@@ -114,6 +114,11 @@ impl Meter {
         lufs(self.short)
     }
 
+    /// The 3 s are full: before, `short_lufs` is the average of less.
+    pub fn short_full(&self) -> bool {
+        self.n as f32 >= SHORT_S * self.rate
+    }
+
     /// True peak (BS.1770-4: 4x oversampled), 1 = full scale, above it an intersample over; falls about 20 dB a second.
     pub fn peak(&self) -> f32 {
         self.peak

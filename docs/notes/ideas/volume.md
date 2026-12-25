@@ -20,9 +20,14 @@ rest of the album being played, then the library: a few files every 15 s, on a t
 CPU and disk priority), on mains power only, on a PC only. A file kept online only (OneDrive) is left alone: measuring it
 would download it. It stops at the number of rows the cache keeps. A server's songs are never fetched to be measured.
 
-**Unknown**: the gain starts where a usual master (-11 LUFS, `USUAL`) would sit, and that guess counts as 5 s of sound already heard
-(BS.1770 gates, on what was heard alone): a quiet intro doesn't pull the gain up. Heard louder than that guess, the guess counts as 1 s only: a loud song is turned down at once. It settles during the first 3 s; then
-it may move 0.2 dB a second up and 0.5 down at most, too slow to be heard as a move. A loudness that arrives late is reached the same way.
+**Unknown**: the gain starts from a guess, the median of what this library already knows of the same source (files, servers' songs,
+YouTube videos; 20 figures at least), else a commercial master (-11 LUFS, `USUAL_LUFS`). The guess counts as 2 s of sound already
+heard (BS.1770 gates, on what was heard alone), 0.3 s once the song is heard louder: a loud song is turned down at once. It settles
+during the first 3 s, when nobody has an anchor yet; then it moves 0.3 dB a second up and 0.5 down at most, too slow to be heard
+as a move. A quiet start is most often an intro, a voice or a fade-in, and nothing tells it from a quiet song: the song isn't raised
+over its own volume before 10 s of it are heard. When the chorus comes, the song is taken to be at least as loud as its loudest
+3 s less 2 dB (forgotten slowly, for stations), and the gain comes down at up to 2 dB a second while it is heard 2 dB over the level, and never up in a silence or a break.
+A loudness that arrives late is reached at the first paces.
 
 ## The limiter
 A cut never clips: limiter off. A boost may push peaks over: the limiter takes them down (native: at once, 0.12 s back; YouTube:

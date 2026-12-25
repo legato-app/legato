@@ -502,8 +502,10 @@ never: downloading, extracting, recording or exporting a platform's audio, or to
     for it (`loudness.ts`, localStorage `song-loudness`, this PC only), else the one YouTube's own player holds
     (`playerConfig.audioConfig`, read in the page: no request of ours), else a play heard through (30 s and half the song at least).
     A preview: measured from its bytes before it plays.
-  - *Not known*: measured as it plays. A usual master (−11 LUFS) counts as 5 s already heard (1 s once the song is heard louder), so a quiet intro isn't
-    brought up; 0.6 s glide during the first 3 s of music, then 0.2 dB a second up and 0.5 down at most. Held while the app fades the song out.
+  - *Not known*: measured as it plays, from a guess: the median of what this library knows of the source (files, servers, YouTube; 20
+    figures at least), else −11 LUFS. It counts as 2 s already heard (0.3 s once the song is heard louder). Never raised over its own volume before
+    10 s are heard; taken to be at least as loud as its loudest 3 s less 2 dB. 0.3 s glide during the first 3 s of music, then 0.3 dB a second
+    up and 0.5 down at most, 2 down while it is heard 2 dB over the level. Held while the app fades the song out.
   - *Ahead*: `local_prepare` gets the next four songs of the queue, also behind a video; then the rest of the album playing; then
     `loudness_scan`, the library, 3 files every 15 s in Windows' background mode, on mains only, never on the phone, never a file
     kept online only (it would download it).

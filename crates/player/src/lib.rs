@@ -59,6 +59,9 @@ pub enum Command {
     /// Rust-side only: how loud songs are (or the album each plays in), for Volume normalisation when they play.
     #[serde(skip)]
     Loudness { list: Vec<(PathBuf, Known)> },
+    /// Rust-side only: how loud the songs measured so far usually are, LUFS, for the next ones nobody knows.
+    #[serde(skip)]
+    UsualLoudness { file: Option<f32>, server: Option<f32> },
     Toggle,
     Seek { ms: u64 },
     Next,
@@ -233,6 +236,9 @@ struct Engine {
     trims: HashMap<PathBuf, Trim>,
     /// How loud each song is (set by the shell before it plays).
     loudness: HashMap<PathBuf, Known>,
+    /// How loud songs usually are: the files', the servers'.
+    usual_file: Option<f32>,
+    usual_server: Option<f32>,
     /// Opens server songs; none until the shell sets it.
     remote: Option<http::Remote>,
 }
@@ -277,6 +283,7 @@ impl Engine {
                     }
                 }
             }
+            Command::UsualLoudness { file, server } => (self.usual_file, self.usual_server) = (file, server),
             Command::Toggle => {
                 if let Some(paused) = &mut self.stranded {
                     *paused = !*paused;
@@ -469,11 +476,12 @@ impl Engine {
         let duration_ms = source.total_duration().map(|d| d.as_millis() as u64);
         let stop = Arc::new(AtomicBool::new(false));
         let loudness = Arc::new(Mutex::new(self.loudness.get(path).copied()));
+        let usual = if http::is_remote(path) { self.usual_server } else { self.usual_file };
         let seek = SeekOrder::default();
         let (flag, paused, order) = (stop.clone(), self.paused.clone(), seek.clone());
         let decoder = live::Guarded::new(source, failed.clone(), unplayable(path, DAMAGED));
         // Through the live chain. Checked from first sample on: a source dropped before it starts never plays.
-        p.append(live::Live::new(decoder, self.control.clone()).normalised(loudness.clone()).pausable(false).stoppable().periodic_access(Duration::from_millis(5), move |s| {
+        p.append(live::Live::new(decoder, self.control.clone()).normalised(loudness.clone()).usually(usual).pausable(false).stoppable().periodic_access(Duration::from_millis(5), move |s| {
             if flag.load(Ordering::Relaxed) {
                 s.stop()
             }

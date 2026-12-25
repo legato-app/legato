@@ -1813,6 +1813,18 @@ fn sponsor_cache_keeps_the_empty_answer_too() -> Result<()> {
 }
 
 #[test]
+fn the_usual_loudness_is_the_median_of_a_source_once_enough_is_measured() -> Result<()> {
+    let lib = Library::in_memory()?;
+    for i in 0..30 {
+        lib.save_loudness(&format!("C:\\Music\\{i}.mp3"), 1, Some(if i < 20 { -9.0 } else { -25.0 }), 1.0)?;
+        lib.save_loudness(&format!("C:\\Music\\silent-{i}.mp3"), 1, None, 0.0)?;
+    }
+    lib.save_loudness("server:s1:a", 0, Some(-14.0), 1.0)?;
+    assert_eq!((lib.usual_loudness(false)?, lib.usual_loudness(true)?), (Some(-9.0), None));
+    Ok(())
+}
+
+#[test]
 fn loudness_cache_is_by_path_and_modified_time() -> Result<()> {
     let lib = Library::in_memory()?;
     assert_eq!(lib.cached_loudness("a.flac", 5)?, None);

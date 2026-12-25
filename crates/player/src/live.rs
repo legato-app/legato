@@ -123,6 +123,14 @@ impl<S: Source> Live<S> {
         self
     }
 
+    /// How loud its source's songs usually are, LUFS, for a file nobody knows. None: not known either.
+    pub fn usually(mut self, lufs: Option<f32>) -> Self {
+        if let Some(lufs) = lufs {
+            self.proc.usually(lufs);
+        }
+        self
+    }
+
     /// Up to `frames` frames from the decoder into `out`; fewer = it ended.
     fn read(&mut self, frames: usize, out: &mut Vec<f32>) -> usize {
         let want = frames * self.proc.channels();

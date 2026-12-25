@@ -16,18 +16,27 @@ const MAX_BOOST_DB: f32 = 12.0;
 const LIMITED_DB: f32 = 6.0;
 /// The most a song whose peak isn't known is raised. Twin: live.js `MAX_BOOST`.
 const BOOST_UNKNOWN_DB: f32 = 9.0;
-/// A song nothing is known of counts as a usual master for `USUAL_S` of it heard: its gain starts there, and a quiet intro
-/// doesn't bring it up. Twins of all below: live.js.
+/// A song nothing is known of starts on a guess: how loud its source's songs usually are (`usually`), else a commercial
+/// master. The guess counts as `USUAL_S` of the song heard, less once the song is heard louder. Twins of all below: live.js.
 const USUAL_LUFS: f32 = -11.0;
-const USUAL_S: f32 = 5.0;
-/// Heard louder than that, it is: the guess weighs this much only, so a loud song is turned down at once.
-const USUAL_LOUD_S: f32 = 1.0;
+const USUAL_S: f32 = 2.0;
+const USUAL_LOUD_S: f32 = 0.3;
+/// Such a song isn't raised over its own volume before this much of it is heard, seconds: a quiet start is most often an
+/// intro.
+const NO_BOOST_S: f32 = 10.0;
+/// It is at least as loud as its loudest 3 s less this, dB: what came before a chorus no longer hides it.
+/// Forgotten slowly, dB a second: one loud jingle doesn't keep a station low.
+const CHORUS_DB: f32 = 2.0;
+const CHORUS_FADE: f32 = 0.05;
 /// Gain time constant in the first `START_S` of music (and after the setting moved), seconds; then a pace too slow to be
 /// heard as a move, dB a second.
-const GLIDE_S: f32 = 0.6;
+const GLIDE_S: f32 = 0.3;
 const START_S: f32 = 3.0;
-const RISE: f32 = 0.2;
+const RISE: f32 = 0.3;
 const FALL: f32 = 0.5;
+/// Heard this far over the level, it comes down faster: the loud part is what is noticed.
+const TOO_LOUD_DB: f32 = 2.0;
+const FALL_LOUD: f32 = 2.0;
 /// BS.1770 gates: blocks under -70 LUFS, or 10 dB under what was heard so far, don't count. Twin: live.js `gate`.
 const ABSOLUTE_GATE_LUFS: f32 = -70.0;
 const RELATIVE_GATE_DB: f32 = 10.0;
@@ -73,6 +82,10 @@ pub struct Processor {
     begun: bool,
     /// How loud the song is known to be (`expect`): its gain is fixed from there.
     known: Option<Known>,
+    /// How loud this source's songs usually are, LUFS.
+    usual: f32,
+    /// The song's loudest 3 s so far, LUFS.
+    loudest: f32,
     /// The song's loudness so far: momentary mean squares of the blocks that passed the gates, summed, and how many.
     gated: f64,
     blocks: u32,
@@ -101,6 +114,8 @@ impl Processor {
             fresh: true,
             begun: false,
             known: None,
+            usual: USUAL_LUFS,
+            loudest: -120.0,
             gated: 0.0,
             blocks: 0,
             since_block: 0,
@@ -135,12 +150,26 @@ impl Processor {
         }
     }
 
+    /// How loud this source's songs usually are, LUFS: where a song nobody knows starts.
+    pub fn usually(&mut self, lufs: f32) {
+        self.usual = if lufs.is_finite() { lufs.clamp(-30.0, -5.0) } else { USUAL_LUFS };
+    }
+
+    /// What plays now passes the gates: the song itself, not a silence, a break or its fade out.
+    fn counts(&self) -> bool {
+        let m = self.meter.momentary_lufs();
+        m > ABSOLUTE_GATE_LUFS && self.integrated_lufs().is_none_or(|i| m > i - RELATIVE_GATE_DB)
+    }
+
     /// One block's momentary loudness into the song's, if it passes the gates.
     fn gate(&mut self) {
-        let m = self.meter.momentary_lufs();
-        if m > ABSOLUTE_GATE_LUFS && self.integrated_lufs().is_none_or(|i| m > i - RELATIVE_GATE_DB) {
-            self.gated += power(m);
+        if self.counts() {
+            self.gated += power(self.meter.momentary_lufs());
             self.blocks += 1;
+        }
+        self.loudest -= CHORUS_FADE * BLOCK_S;
+        if self.meter.short_full() {
+            self.loudest = self.loudest.max(self.meter.short_lufs());
         }
     }
 
@@ -149,12 +178,24 @@ impl Processor {
         if !self.live.adaptive {
             return 0.0;
         }
-        let known = self.known.unwrap_or_else(|| {
-            let louder = self.integrated_lufs().is_some_and(|heard| heard > USUAL_LUFS);
-            let usual = (if louder { USUAL_LOUD_S } else { USUAL_S } / BLOCK_S) as f64;
-            Known { lufs: lufs((power(USUAL_LUFS) * usual + self.gated) / (usual + self.blocks as f64)), peak: None }
-        });
-        known.gain_db(self.live.target_lufs)
+        let target = self.live.target_lufs;
+        if let Some(known) = self.known {
+            return known.gain_db(target);
+        }
+        let gain = Known { lufs: self.guess(), peak: None }.gain_db(target);
+        if self.heard_s() < NO_BOOST_S { gain.min(0.0) } else { gain }
+    }
+
+    /// Seconds of the song that passed the gates.
+    fn heard_s(&self) -> f32 {
+        self.blocks as f32 * BLOCK_S
+    }
+
+    /// How loud an unknown song is taken to be, LUFS: the usual and what was heard, weighed by time, in dB.
+    fn guess(&self) -> f32 {
+        let heard = self.integrated_lufs().unwrap_or(self.usual);
+        let weight = if heard > self.usual { USUAL_LOUD_S } else { USUAL_S };
+        ((self.usual * weight + heard * self.heard_s()) / (weight + self.heard_s())).max(self.loudest - CHORUS_DB)
     }
 
     /// The gain `span` seconds on.
@@ -169,7 +210,11 @@ impl Processor {
         // The app fading an unknown song out: hold (2026-10-28: the gain rose under the fade out).
         } else if !(on && self.live.ending && self.known.is_none()) {
             let left = want - self.gain_db;
-            self.gain_db += if self.hurry > 0.0 { left * (1.0 - (-span / GLIDE_S).exp()) } else { left.clamp(-FALL * span, RISE * span) };
+            // Never raised in a silence or a break: what follows would come back louder.
+            let rise = if self.counts() { RISE } else { 0.0 };
+            let too_loud = self.known.is_none() && self.meter.momentary_lufs() + self.gain_db > self.live.target_lufs + TOO_LOUD_DB;
+            let fall = if too_loud { FALL_LOUD } else { FALL };
+            self.gain_db += if self.hurry > 0.0 { left * (1.0 - (-span / GLIDE_S).exp()) } else { left.clamp(-fall * span, rise * span) };
         }
         self.fresh = false;
         // Silence before the music doesn't use up the first seconds.
@@ -419,9 +464,15 @@ mod tests {
 
     #[test]
     fn an_unknown_song_settles_then_moves_too_slowly_to_be_heard() {
-        for song in [tone(0.45, 40.0, 48_000), tone(0.1, 40.0, 48_000), quiet_intro(), verses_and_choruses(80)] {
+        for song in [tone(0.45, 40.0, 48_000), tone(0.1, 40.0, 48_000)] {
             let g = gains(&song, None, &at(-14.0));
             assert!(quickest(&g[40..]) <= FALL + 0.01, "{}", quickest(&g[40..]));
+        }
+        // A chorus far louder than what came before: down faster, never up.
+        for song in [quiet_intro(), verses_and_choruses(80)] {
+            let g = gains(&song, None, &at(-14.0));
+            assert!(quickest(&g[40..]) <= FALL_LOUD + 0.01, "{}", quickest(&g[40..]));
+            assert!(g[40..].windows(11).all(|w| w[10] - w[0] <= RISE + 0.01));
         }
         // A usual master: near its level in 3 s. A quiet intro is not brought up.
         for amp in [0.4, 0.3, 0.25] {
@@ -430,6 +481,34 @@ mod tests {
             assert!((heard + 14.0).abs() < 2.5, "{amp}: {heard}");
         }
         assert!(gains(&quiet_intro(), None, &at(-14.0))[..80].iter().all(|g| *g < 0.5));
+    }
+
+    /// Seconds an unknown song plays 3 dB and more over the level, by its loudness each tenth.
+    fn too_loud(song: &[f32], levels: impl Fn(usize) -> f32) -> f32 {
+        gains(song, None, &at(-14.0)).iter().enumerate().filter(|(i, gain)| levels(*i) + **gain > -11.0).count() as f32 / 10.0
+    }
+
+    #[test]
+    fn an_unknown_song_is_close_soon_and_its_first_chorus_is_not_far_too_loud_for_long() {
+        // 20 dB of range between songs, alone: the quiet one no longer waits for half a minute.
+        let quiet = tone(0.12, 30.0, 48_000);
+        let heard = whole(&quiet) + *gains(&quiet, None, &at(-14.0)).last().unwrap();
+        assert!((heard + 14.0).abs() < 1.5, "{heard}");
+        // A quiet minute's start (18 dB under), then the song.
+        let (intro, chorus) = (tone(0.05, 10.0, 48_000), tone(0.4, 20.0, 48_000));
+        let (low, high) = (whole(&intro), whole(&chorus));
+        let long = too_loud(&[intro, chorus].concat(), |i| if i < 100 { low } else { high });
+        assert!(long < 6.0, "{long} s");
+    }
+
+    #[test]
+    fn an_unknown_song_starts_as_its_source_is_usually_loud() {
+        for (usual, gain) in [(-9.0, -5.0), (-13.0, -1.0), (-20.0, 0.0), (f32::NAN, -3.0)] {
+            let mut p = Processor::new(48_000, 2);
+            p.usually(usual);
+            p.process(&mut [0.0; 512], &at(-14.0));
+            assert!((p.gain_db - gain).abs() < 1e-4, "{usual}: {}", p.gain_db);
+        }
     }
 
     #[test]
@@ -506,7 +585,7 @@ mod tests {
         let before = p.gain_db;
         let mut silence = vec![0.0; 48_000 * 2 * 5];
         p.process(&mut silence, &c);
-        assert!((p.gain_db - before).abs() < 1.5, "{} → {}", before, p.gain_db);
+        assert!((p.gain_db - before).abs() < 0.5, "{} → {}", before, p.gain_db);
     }
 
     #[test]

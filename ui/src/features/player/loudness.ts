@@ -27,6 +27,15 @@ const loudnessOf = (video: string | undefined): number | null => {
   return typeof lufs === 'number' && Number.isFinite(lufs) ? lufs : null
 }
 
+/** Fewer figures than this say nothing of what is usual here. */
+const ENOUGH = 20
+
+/** How loud the videos known here usually are (their median), LUFS: where one nobody knows starts. Null: too few yet. */
+export function usualLoudness(): number | null {
+  const figures = Object.keys(known).map(loudnessOf).filter((lufs) => lufs !== null).sort((a, b) => a - b)
+  return figures.length < ENOUGH ? null : figures[Math.floor(figures.length / 2)]
+}
+
 /** `video` is `lufs` loud. */
 export function rememberLoudness(video: string, lufs: number) {
   const rounded = tenth(lufs)
@@ -86,7 +95,7 @@ export function startLoudness(untouched: () => boolean): () => void {
       heard = length = peak = 0
     }
     const lufs = song && video ? levelledBy(song, albumRun(p).map((i) => p.list[i].ids.youtube)) : null
-    setKnownLoudness(song && lufs !== null ? { video: song, lufs } : null)
+    setKnownLoudness(song && lufs !== null ? { video: song, lufs } : null, usualLoudness())
   }
   follow()
   const offSong = usePlayer.subscribe((s, prev) => {
@@ -112,6 +121,6 @@ export function startLoudness(untouched: () => boolean): () => void {
     offSong()
     offLevels()
     onYoutubeLoudness(null)
-    setKnownLoudness(null)
+    setKnownLoudness(null, null)
   }
 }

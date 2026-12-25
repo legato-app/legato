@@ -6,7 +6,7 @@ vi.mock(import('../../shared/api'), async (real) => {
   return { ...rest, api: { ...api, keepLoudness: vi.fn(async () => {}) } }
 })
 
-const { levelledBy, rememberLoudness, startLoudness } = await import('./loudness')
+const { levelledBy, rememberLoudness, startLoudness, usualLoudness } = await import('./loudness')
 const { onYoutubeLoudness, setKnownLoudness, useLive } = await import('./live')
 const { usePlayer } = await import('./store')
 const { api } = await import('../../shared/api')
@@ -45,7 +45,7 @@ describe('how loud YouTube songs are known to be', () => {
   it('measures a video over its play, and knows it from the next one', () => {
     usePlayer.setState({ now: video('measured001'), playing: true, durationMs: 60_000 })
     stop = startLoudness(() => true)
-    expect(setKnownLoudness).toHaveBeenLastCalledWith(null)
+    expect(setKnownLoudness).toHaveBeenLastCalledWith(null, null)
     hear(40, -22)
     usePlayer.setState({ now: video('other000001') })
     expect(levelledBy('measured001', [])).toBe(-22)
@@ -53,7 +53,7 @@ describe('how loud YouTube songs are known to be', () => {
     hear(10, -30)
     usePlayer.setState({ now: video('measured001') })
     expect(levelledBy('other000001', [])).toBeNull()
-    expect(setKnownLoudness).toHaveBeenLastCalledWith({ video: 'measured001', lufs: -22 })
+    expect(setKnownLoudness).toHaveBeenLastCalledWith({ video: 'measured001', lufs: -22 }, null)
   })
 
   it("YouTube's own figure wins over what was heard", () => {
@@ -63,6 +63,12 @@ describe('how loud YouTube songs are known to be', () => {
     hear(50, -15)
     usePlayer.setState({ now: video('other000002') })
     expect(levelledBy('figured0001', [])).toBe(-9)
+  })
+
+  it('knows how loud videos usually are once enough of them are known', () => {
+    expect(usualLoudness()).toBeNull()
+    for (let i = 0; i < 40; i++) rememberLoudness(`usualvideo${i}`, i < 30 ? -9 : -25)
+    expect(usualLoudness()).toBe(-9)
   })
 
   it("keeps a server song heard through, never a radio station nor an edited play", () => {

@@ -83,8 +83,10 @@ let frame: HTMLIFrameElement | null = null
 let ending = false
 // How loud the YouTube song playing is known to be (loudness.ts).
 let known: VideoLoudness | null = null
+// How loud YouTube songs usually are here, for one that isn't known.
+let usualLufs: number | null = null
 
-type FrameSettings = ReturnType<typeof frameSettings> & { ending: boolean; known: VideoLoudness | null }
+type FrameSettings = ReturnType<typeof frameSettings> & { ending: boolean; known: VideoLoudness | null; usualLufs: number | null }
 const post = (settings: FrameSettings, effects: Effects) => frame?.contentWindow?.postMessage(JSON.stringify({ legato: 'live', settings, effects }), YT_ORIGIN)
 
 /** Sends the current wish (or a new one) everywhere: engine always (cheap); YouTube where it plays, off elsewhere. */
@@ -92,7 +94,7 @@ export function sendLive(next?: LiveWish) {
   if (next) wish = next
   void api.playerLive({ adaptive: wish.adaptive, targetLufs: wish.targetLufs, ending }).catch(() => {})
   void api.playerEffects(wish.effects).catch(() => {})
-  const s = { ...frameSettings(wish), ending, known }
+  const s = { ...frameSettings(wish), ending, known, usualLufs }
   if (watching()) {
     void api.ytwatchCmd({ type: 'live', ...s, effects: wish.effects }).catch(() => {})
     // The embed stopped for the watch page: no second processing in the background.
@@ -108,10 +110,11 @@ export function setEnding(on: boolean) {
   sendLive()
 }
 
-/** How loud the YouTube song playing is known to be, null when it isn't: sent once per change. */
-export function setKnownLoudness(next: VideoLoudness | null) {
-  if (next?.video === known?.video && next?.lufs === known?.lufs) return
+/** How loud the YouTube song playing is known to be, null when it isn't, and how loud they usually are: sent once per change. */
+export function setKnownLoudness(next: VideoLoudness | null, usual: number | null) {
+  if (next?.video === known?.video && next?.lufs === known?.lufs && usual === usualLufs) return
   known = next
+  usualLufs = usual
   sendLive()
 }
 

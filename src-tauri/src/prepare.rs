@@ -104,6 +104,10 @@ pub async fn local_prepare(state: State<'_, AppState>, paths: Vec<String>, silen
         let state = app.state::<AppState>();
         if loudness {
             run.look(&state);
+            if run.near.iter().any(|path| !run.known.contains_key(path)) {
+                let usual = |server| state.lib().usual_loudness(server).ok().flatten();
+                state.player.send(Command::UsualLoudness { file: usual(false), server: usual(true) });
+            }
             run.tell(&state);
         }
         let (mut trims, mut untrimmed) = (Vec::new(), Vec::new());

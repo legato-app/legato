@@ -31,6 +31,10 @@ wave: boolean,
  */
 known: VideoLoudness | null, 
 /**
+ * How loud YouTube songs usually are here, LUFS, for one that isn't known.
+ */
+usualLufs: number | null, 
+/**
  * Live Editor settings; absent = unchanged.
  */
 effects?: Effects, };
