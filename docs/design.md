@@ -84,7 +84,7 @@ The Search page (`features/search/`): the answer first, one list a kind, and not
 
 - **Top result:** a band over the songs, a card at their left once the results have 896 px (container `results`: the side
   panel changes it, not the window). After a search its play button has the focus, so Enter again plays; not on the phone,
-  not on Back, and a key still held plays nothing.
+  not on Back, and neither a key still held nor one pressed as a slow answer comes plays it. Space still pauses there.
 - **One list a kind**, the library's and the catalogs' together, each song once: the top result, Songs, In the lyrics
   (before Songs when the words are a line of a song), Artists, Albums, Playlists, Videos, then what is hidden (not music,
   explicit). Where a song is stands in small icons. A row of cards shows as many as fit, none cut. The order: `rank.ts`.

@@ -1,13 +1,42 @@
-import { describe, expect, it, vi } from 'vitest'
-import { nextBox, pressedOnce } from './moves'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextBox, offerFocus } from './moves'
 
-it('a held Enter is no second press', () => {
-  const press = (key: string, repeat: boolean) => {
-    const preventDefault = vi.fn()
-    pressedOnce({ key, repeat, preventDefault })
-    return preventDefault.mock.calls.length
+describe('the top result that takes the focus', () => {
+  /** A button and its listeners; `press` says whether the key gets through. */
+  const button = () => {
+    const heard: Record<string, (e: unknown) => void> = {}
+    const dataset: Record<string, string> = {}
+    const element = { dataset, focus: vi.fn(), addEventListener: (type: string, listener: (e: unknown) => void) => (heard[type] = listener), removeEventListener: (type: string) => delete heard[type] }
+    const press = (key: string, repeat = false) => {
+      const preventDefault = vi.fn()
+      heard.keydown?.({ key, repeat, preventDefault })
+      return !preventDefault.mock.calls.length
+    }
+    return { element: element as unknown as HTMLElement, dataset, press, leave: () => heard.blur({}) }
   }
-  expect([press('Enter', true), press('Enter', false), press(' ', true)]).toEqual([1, 0, 0])
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+
+  it('plays on a second Enter, not on one still held', () => {
+    const { element, press } = button()
+    offerFocus(element, 40)
+    expect([press('Enter', true), press('Enter'), press(' ', true)]).toEqual([false, true, true])
+  })
+  it('come late, plays on an Enter pressed once it was seen', () => {
+    const { element, press } = button()
+    offerFocus(element, 1200)
+    vi.advanceTimersByTime(100)
+    const surprised = press('Enter')
+    vi.advanceTimersByTime(200)
+    expect([surprised, press('Enter')]).toEqual([false, true])
+  })
+  it('leaves Space to the player until the focus goes', () => {
+    const { element, dataset, leave } = button()
+    offerFocus(element, 40)
+    expect('spacePauses' in dataset).toBe(true)
+    leave()
+    expect('spacePauses' in dataset).toBe(false)
+  })
 })
 
 describe('an arrow between results', () => {

@@ -72,8 +72,8 @@ interface SearchPage {
   decision?: Decision
   /** The lines of your lyrics that hold the text: kept with the rest, so that Back finds the page whole. */
   lyrics?: { q: string; hits: LyricHit[] }
-  /** A new search, whose top result has yet to take the focus. */
-  toFocus?: boolean
+  /** When a new search was sent (`performance.now()`), until its top result has taken the focus. */
+  toFocus?: number
 }
 
 /** Covers and karaoke hidden: this device's choice, kept. */
@@ -204,7 +204,7 @@ export function answerRequest({ n, q, found, into }: SearchRequest, { arriving, 
   latest++
   show({
     answered: n,
-    toFocus: true,
+    toFocus: performance.now(),
     kind: 'all',
     only: null,
     busy: false,
@@ -242,11 +242,12 @@ export const markAdded = (hit: SearchHit, libraryId: number) =>
 
 export const keepDecision = (decision: Decision) => show({ decision })
 
-/** Whether the top result may take the focus: once a search, never on Back. */
-export function takeFocus(): boolean {
-  const { toFocus = false } = page()
-  if (toFocus) show({ toFocus: false })
-  return toFocus
+/** For the top result about to take the focus, once a search and never on Back: how long after the search it came, ms. */
+export function takeFocus(): number | undefined {
+  const { toFocus } = page()
+  if (toFocus === undefined) return
+  show({ toFocus: undefined })
+  return performance.now() - toFocus
 }
 
 /** The catalog track of a hit (no UI fields). */

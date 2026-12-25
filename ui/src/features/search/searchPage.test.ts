@@ -112,11 +112,11 @@ it('the top result takes the focus once a search, never on Back', () => {
   vi.spyOn(api, 'searchCatalogs').mockResolvedValue(answer('night'))
   searchFor('night')
   showPage()
-  expect([takeFocus(), takeFocus()]).toEqual([true, false])
+  expect([takeFocus(), takeFocus()]).toEqual([expect.any(Number), undefined])
   showPage()
-  expect(takeFocus()).toBe(false)
+  expect(takeFocus()).toBeUndefined()
   searchAgain('night')
-  expect(takeFocus()).toBe(true)
+  expect(takeFocus()).toEqual(expect.any(Number))
 })
 
 describe('the catalogs', () => {

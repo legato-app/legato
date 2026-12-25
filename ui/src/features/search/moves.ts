@@ -1,8 +1,31 @@
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 
-/** Enter held since the search was sent is no second press: it must not play what just took the focus. */
-export function pressedOnce(e: Pick<KeyboardEvent, 'key' | 'repeat' | 'preventDefault'>) {
-  if (e.key === 'Enter' && e.repeat) e.preventDefault()
+/** An answer this long after its search, ms, comes as a surprise: Enter may be on its way down again. */
+const LATE = 300
+/** Nobody has seen what shows and pressed Enter for it sooner, ms. */
+const SEEN = 250
+
+/**
+ * Gives a result the focus nobody asked for, `waited` ms after the search, so that Enter plays it. Never by accident:
+ * not an Enter held since the search, nor one pressed again as a slow answer comes. Until the focus leaves, Space still
+ * pauses what plays (`data-space-pauses`, app/shortcuts.ts).
+ */
+export function offerFocus(result: HTMLElement, waited: number) {
+  const seen = waited > LATE ? performance.now() + SEEN : 0
+  const guard = (e: KeyboardEvent) => {
+    if (e.key === 'Enter' && (e.repeat || performance.now() < seen)) e.preventDefault()
+  }
+  result.dataset.spacePauses = ''
+  result.addEventListener('keydown', guard)
+  result.addEventListener(
+    'blur',
+    () => {
+      delete result.dataset.spacePauses
+      result.removeEventListener('keydown', guard)
+    },
+    { once: true },
+  )
+  result.focus({ preventScroll: true })
 }
 
 type Arrow = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight'

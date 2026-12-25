@@ -19,7 +19,7 @@ import { isAlbum } from '../ytm/lists'
 import { itemMenu, pageOf, songsOf } from '../ytm/YouTubeCard'
 import { rowOf, songOf, type Found, type Top } from './rank'
 import { lineOf } from './results'
-import { pressedOnce } from './moves'
+import { offerFocus } from './moves'
 import { takeFocus } from './searchPage'
 import { KeepButton, useAdd } from './SongRow'
 
@@ -111,7 +111,9 @@ export function TopResult({ top, onPlay, pickButton }: { top: Top; onPlay: (foun
   const box = useRef<HTMLElement>(null)
   useEffect(() => {
     // Once a search, and only when nothing else has it: never taken from a field, a menu or a dialog. A phone has no Enter to offer.
-    if (takeFocus() && document.activeElement === document.body && !isPhone()) box.current?.querySelector<HTMLElement>('[data-result]')?.focus({ preventScroll: true })
+    const waited = takeFocus()
+    const play = box.current?.querySelector<HTMLElement>('[data-result]')
+    if (waited !== undefined && play && document.activeElement === document.body && !isPhone()) offerFocus(play, waited)
   }, [])
   const beside = song ? (
     <KeepButton found={song} {...adding} size={22} />
@@ -141,7 +143,7 @@ export function TopResult({ top, onPlay, pickButton }: { top: Top; onPlay: (foun
       </div>
       <div className="flex shrink-0 items-center gap-2 phone:gap-1 @4xl/results:mt-auto @4xl/results:justify-between">
         {pickButton || beside}
-        <RoundButton data-result label={tr('Play {title}', { title: name })} kind="primary" size="lg" onKeyDown={pressedOnce} onClick={play}>
+        <RoundButton data-result label={tr('Play {title}', { title: name })} kind="primary" size="lg" onClick={play}>
           <Play size={22} weight="fill" />
         </RoundButton>
       </div>

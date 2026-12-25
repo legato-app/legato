@@ -91,6 +91,7 @@ export function SongRow({ found, onPlay, onPick, sub, extra, onAdded }: { found:
   return (
     <li
       data-result
+      data-space-pauses
       tabIndex={-1}
       aria-label={`${song.title}, ${artistName(song.artist)}`}
       onContextMenu={onMenu(() => (own ? trackMenu(own) : hitMenu(hit!, add, busy, onPlay)))}
