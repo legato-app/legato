@@ -156,6 +156,13 @@ pub fn stopped() -> bool {
 /// Checks for Cancel while YouTube makes the import wait.
 pub const WAITING: Duration = Duration::from_millis(250);
 
+/// Ends once the running import is canceled: a request on its way may take far longer.
+pub async fn until_stopped() {
+    while !stopped() {
+        tokio::time::sleep(WAITING).await;
+    }
+}
+
 /// A match an import made that its length doesn't back (`matching::doubtful`): the song with the video picked, and the
 /// choice (that video first, then other YouTube results). Event `import-doubt`.
 #[derive(Clone, Serialize, ts_rs::TS)]

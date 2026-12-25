@@ -7,21 +7,23 @@ import { ask } from '../../shared/ui/Ask'
 import { joinThemes } from '../settings/themeJoin'
 import { askAboutLayout } from '../settings/themeLayoutImport'
 import { reviewThemeCode } from '../settings/themeCode'
-import { nameOfFile, type DropKind } from './dropKinds'
+import { nameOfFile, songLists, type DropKind } from './dropKinds'
 import { notifyError } from '../../app/notifyError'
 
 /**
- * Legato's own files dropped on the window, each opened the way its page opens it: a song list becomes a playlist
- * (found on YouTube like Add music's), a theme joins My themes and is applied at once (Undo in the message; a question
- * only when it rearranges the app, or brings code not allowed on this PC), a backup replaces the library after a question. The files are untrusted: Rust checks size and shape (`import_song_list`, `import_theme`, `library_restore`).
+ * Legato's own files dropped on the window, each opened the way its page opens it: each song list becomes a playlist, one
+ * after the other (found on YouTube like Add music's; Cancel leaves the ones after it too), a theme joins My themes and is
+ * applied at once (Undo in the message; a question only when it rearranges the app, or brings code not allowed on this PC),
+ * a backup replaces the library after a question. The files are untrusted: Rust checks size and shape (`import_song_list`,
+ * `import_theme`, `library_restore`).
  * A remix is `editor/remixFile`.
  */
-export async function openDropped(kind: Exclude<DropKind, 'remix'>, path: string) {
+export async function openDropped(kind: Exclude<DropKind, 'remix'>, path: string, dropped = [path]) {
   const { notify } = useStore.getState()
   const fail = (error: unknown) => void notifyError(error)
   try {
     if (kind === 'songlist') {
-      await useStore.getState().importSongList(nameOfFile(path), null, path)
+      for (const list of songLists(dropped)) if ((await useStore.getState().importSongList(nameOfFile(list), null, list)) === 'canceled') return
     } else if (kind === 'theme') {
       const theme = importedTheme(await api.importTheme(path))
       const accepted = await askAboutLayout(theme)

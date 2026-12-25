@@ -138,7 +138,7 @@ describe('addUnderstood', () => {
     store.importSpotify.mockImplementation(() => void (store.error = 'offline'))
     expect(await add(PLAYLIST)).toBe(false)
     expect(await add('LG1:abc')).toBe(true)
-    store.importSongList.mockResolvedValue(false)
+    store.importSongList.mockResolvedValue('canceled')
     expect(await add('a - b\nc - d')).toBe(false)
     api.nearbyReceive.mockRejectedValue(new Error('No sender'))
     expect(await add('123456')).toBe(false)

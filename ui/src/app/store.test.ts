@@ -77,6 +77,7 @@ describe('an import that ends', () => {
   async function importing(meanwhile: () => void, truncated = false, from = () => {}) {
     let answer: (made: Awaited<ReturnType<typeof api.importSpotifyLink>>) => void = () => {}
     vi.spyOn(api, 'importSpotifyLink').mockReturnValue(new Promise((done) => (answer = done)))
+    vi.spyOn(api, 'onImportProgress').mockResolvedValue(() => {})
     vi.spyOn(api, 'sourcesStatus').mockResolvedValue({ youtube: { connected: false } } as Awaited<ReturnType<typeof api.sourcesStatus>>)
     vi.spyOn(api, 'library').mockResolvedValue({ tracks: [], playlists: [list(9, false, 'road')], orders: {}, merged: [] })
     vi.spyOn(api, 'playStats').mockResolvedValue({})
@@ -94,6 +95,7 @@ describe('an import that ends', () => {
   }
 
   it('says how many songs of a long list were left out', async () => {
+    vi.spyOn(api, 'onImportProgress').mockResolvedValue(() => {})
     vi.spyOn(api, 'importSongList').mockResolvedValue({ playlistId: 9, name: 'Road', songs: 2500, found: 2000, missing: [], unsearched: 0, leftOut: 500 })
     vi.spyOn(api, 'library').mockResolvedValue({ tracks: [], playlists: [], orders: {}, merged: [] })
     vi.spyOn(api, 'playStats').mockResolvedValue({})
@@ -104,6 +106,7 @@ describe('an import that ends', () => {
   })
 
   it('says the network is down, never that YouTube has none of a list it was not asked about', async () => {
+    vi.spyOn(api, 'onImportProgress').mockResolvedValue(() => {})
     const list = vi.spyOn(api, 'importSongList')
     const said = async (unsearched: number, whyUnsearched?: string) => {
       list.mockResolvedValue({ playlistId: null, name: 'Road', songs: 2, found: 0, missing: [], unsearched, whyUnsearched, leftOut: 0 })
@@ -221,5 +224,25 @@ describe('an import the user cancels', () => {
     expect(await ended).toBe('canceled')
     expect(useStore.getState().toasts.at(-1)).toMatchObject({ text: 'Import canceled' })
     expect(useStore.getState().error).not.toBe('error sending request')
+  })
+
+  it.each([
+    ['a list from a file or pasted', 'importSongList', () => useStore.getState().importSongList('', null, 'C:\\road.m3u'), 'Importing “Road”… 40 of 200'],
+    ['a Spotify playlist’s link', 'importSpotifyLink', () => useStore.getState().importSpotify('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'), 'Importing from Spotify… 40 of 200'],
+  ] as const)('counts %s, and stops it with nothing made', async (_, command, start, counted) => {
+    let fail: (why: string) => void = () => {}
+    let count: Parameters<typeof api.onImportProgress>[0] = () => {}
+    vi.spyOn(api, command).mockReturnValue(new Promise<never>((_, failed) => (fail = failed)))
+    const stop = vi.spyOn(api, 'importLinkStop').mockImplementation(() => Promise.resolve(fail('canceled')))
+    vi.spyOn(api, 'onImportProgress').mockImplementation((listener) => ((count = listener), Promise.resolve(() => {})))
+    vi.spyOn(api, 'libraryChanges').mockRejectedValue('not read here')
+    useStore.setState({ toasts: [], error: undefined })
+    const ended = start()
+    count(40, 200, 'Road')
+    expect(useStore.getState().toasts.map((toast) => toast.text)).toEqual([counted])
+    useStore.getState().toasts[0].action!.run()
+    expect(await ended).toBe('canceled')
+    expect(stop).toHaveBeenCalledOnce()
+    expect(useStore.getState().toasts.map((toast) => toast.text)).toEqual(['Import canceled'])
   })
 })

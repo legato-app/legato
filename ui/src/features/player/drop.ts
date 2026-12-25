@@ -7,14 +7,14 @@ import { usePlayer } from './store'
 
 /**
  * Files and folders dropped on the window. Legato's own files first: a remix plays with the Live Editor open on its
- * settings; a song list, a theme or a backup opens like its page opens it. Else songs and folders (takeDrop); an image
+ * settings; song lists, a theme or a backup open like their page opens them. Else songs and folders (takeDrop); an image
  * alone is a shared playlist's QR code.
  */
 export function takePaths(paths: string[]) {
   const own = ownFile(paths)
   // A remix plays in the Live Editor: Lite leaves a dropped one alone.
   if (own?.kind === 'remix') return void (offered('liveEditor') && import('../editor/remixFile').then((m) => m.openRemix(own.path)))
-  if (own) return void import('../library/dropFiles').then((m) => m.openDropped(own.kind as Exclude<DropKind, 'remix'>, own.path))
+  if (own) return void import('../library/dropFiles').then((m) => m.openDropped(own.kind as Exclude<DropKind, 'remix'>, own.path, paths))
   const image = paths.find((p) => /\.(png|jpe?g)$/i.test(p))
   void takeDrop(paths).then((took) => {
     if (!took && image)

@@ -112,7 +112,7 @@ export async function addUnderstood(found: Understood, listName: string): Promis
       return true
     case 'songs':
       // Spotify's copied links: the import screen, songs named from Spotify's pages first.
-      if (!found.spotify) return importSongList(listName, text, null)
+      if (!found.spotify) return (await importSongList(listName, text, null)) === true
       await importSpotifyLists(() => api.importSpotifyTracks(listName.trim() || tr('Spotify songs'), text))
       break
     case 'code':

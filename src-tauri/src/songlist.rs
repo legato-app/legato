@@ -3,7 +3,7 @@
 //! A playlist file's library files and YouTube links come as they are (`music_core::playfile`). No service's API involved.
 //! Out: a playlist of yours as such a file (`export_playlist_file`).
 
-use crate::links::{clock, note_answer};
+use crate::links::{begin, clock, note_answer, until_stopped};
 use crate::versions::{REFUSED, music_videos, songs_then_videos};
 use crate::{AppState, CmdResult, err, youtube_link, yt_search};
 use music_connectors::youtube;
@@ -15,7 +15,9 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use tauri::{Manager, State};
+use std::time::Duration;
+use tauri::{Emitter, Manager, State};
+use tokio::task::JoinSet;
 
 /// Text read, at most (2,000 songs fit well under).
 const MAX_TEXT: u64 = 1 << 20;
@@ -79,17 +81,25 @@ async fn resolve(state: &AppState, plan: Plan) -> CmdResult<Got> {
 }
 
 /// The songs of a list looked up on YouTube, 6 at a time: quick, still polite. In order. After a refusal the connectors
-/// send nothing more (`google::ask`): the songs left are answered at once, refused.
-pub(crate) async fn six_at_a_time<T: Send + 'static>(looks: impl Iterator<Item = impl Future<Output = T> + Send + 'static>) -> CmdResult<Vec<T>> {
+/// send nothing more (`google::ask`): the songs left are answered at once, refused. `answered`: told how many are, after
+/// each. Dropped, it ends the lookups under way.
+pub(crate) async fn six_at_a_time<T: Send + 'static>(looks: impl Iterator<Item = impl Future<Output = T> + Send + 'static>, mut answered: impl FnMut(usize)) -> CmdResult<Vec<T>> {
     let (mut looks, mut answers) = (looks, Vec::new());
     loop {
-        let jobs: Vec<_> = looks.by_ref().take(6).map(tauri::async_runtime::spawn).collect();
+        let mut jobs = JoinSet::new();
+        for (place, look) in looks.by_ref().take(6).enumerate() {
+            jobs.spawn(async move { (place, look.await) });
+        }
         if jobs.is_empty() {
             return Ok(answers);
         }
-        for job in jobs {
-            answers.push(job.await.map_err(err)?);
+        let mut six = Vec::new();
+        while let Some(ended) = jobs.join_next().await {
+            six.push(ended.map_err(err)?);
+            answered(answers.len() + six.len());
         }
+        six.sort_by_key(|(place, _)| *place);
+        answers.extend(six.into_iter().map(|(_, answer)| answer));
     }
 }
 
@@ -127,6 +137,7 @@ pub(crate) fn own_song(state: &AppState, song: &Track) -> Option<i64> {
     state.lib().find_playable(song).ok().flatten()
 }
 
+/// Progress: "import-progress" events `[songs done, total, name]`. `import_link_stop` ends it with "canceled", nothing made.
 #[tauri::command]
 pub async fn import_song_list(app: tauri::AppHandle, state: State<'_, AppState>, name: String, text: Option<String>, path: Option<String>) -> CmdResult<ListImport> {
     // Trust boundary: free text or a file the user picked, bounded.
@@ -143,6 +154,7 @@ pub async fn import_song_list(app: tauri::AppHandle, state: State<'_, AppState>,
     if text.len() as u64 > MAX_TEXT {
         return Err("Text too long for a list of songs (1 MB max)".into());
     }
+    let _running = begin()?;
     // A playlist file (M3U, XSPF, a CSV with links): its places first. Else one song per line.
     let mut missing = Vec::new();
     let mut plans: Vec<Plan> = match playfile::read(&text).or_else(|| playfile::csv_with_links(&text)) {
@@ -180,7 +192,20 @@ pub async fn import_song_list(app: tauri::AppHandle, state: State<'_, AppState>,
             if matches!(plan, Plan::Search(_) | Plan::Link(_)) { together.look(resolve(&state, plan)).await } else { resolve(&state, plan).await }
         }
     });
-    for got in six_at_a_time(looks).await? {
+    let (unreadable, total) = (missing.len(), missing.len() + plans.len());
+    let mut told = clock();
+    let answered = |done| {
+        // The library's own files take no time: thousands of them would be as many messages.
+        if told.elapsed() >= Duration::from_millis(200) {
+            told = clock();
+            let _ = app.emit_to("main", "import-progress", (unreadable + done, total, &name));
+        }
+    };
+    let answers = tokio::select! {
+        answers = six_at_a_time(looks, answered) => answers?,
+        () = until_stopped() => return Err("canceled".into()),
+    };
+    for got in answers {
         match got {
             Ok(Got::Missing(label)) => missing.push(label),
             Ok(got) => found.push(got),
@@ -243,8 +268,29 @@ mod tests {
                 n
             }
         });
-        assert_eq!(tauri::async_runtime::block_on(six_at_a_time(looks)).unwrap(), (0..14).collect::<Vec<_>>());
+        assert_eq!(tauri::async_runtime::block_on(six_at_a_time(looks, |_| {})).unwrap(), (0..14).collect::<Vec<_>>());
         assert_eq!(most.load(Ordering::SeqCst), 6);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn each_song_is_counted_as_it_is_answered_and_cancel_ends_those_under_way() {
+        let (finished, mut counts) = (Arc::new(AtomicUsize::new(0)), Vec::new());
+        // The 9th never comes back in time: the network is gone.
+        let looks = (0..14).map(|n| {
+            let finished = finished.clone();
+            async move {
+                tokio::time::sleep(Duration::from_secs(if n < 8 { 14 - n } else { 60 })).await;
+                finished.fetch_add(1, Ordering::SeqCst);
+                n
+            }
+        });
+        tokio::select! {
+            _ = six_at_a_time(looks, |done| counts.push(done)) => panic!("not over yet"),
+            () = tokio::time::sleep(Duration::from_secs(30)) => {}
+        }
+        assert_eq!(counts, (1..=8).collect::<Vec<_>>());
+        tokio::time::sleep(Duration::from_secs(120)).await;
+        assert_eq!(finished.load(Ordering::SeqCst), 8);
     }
 
     #[tokio::test(start_paused = true)]

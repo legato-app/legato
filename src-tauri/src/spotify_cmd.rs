@@ -30,6 +30,7 @@ pub struct SpotifyImport {
 }
 
 /// Public Spotify playlist or album link → imported playlist, no account. Each track gets its YouTube version (playback).
+/// Progress and Cancel: `links::import_link`'s.
 #[tauri::command]
 pub async fn import_spotify_link(app: tauri::AppHandle, state: State<'_, AppState>, url: String) -> CmdResult<SpotifyImport> {
     use music_connectors::spotify_embed;
@@ -37,19 +38,27 @@ pub async fn import_spotify_link(app: tauri::AppHandle, state: State<'_, AppStat
     if url.len() > 2048 {
         return Err("Link too long".into());
     }
+    let _running = links::begin()?;
     let list = spotify_embed::fetch(spotify_embed::EMBED, url.trim()).await.map_err(err)?;
     // The embed stops at 100.
     let truncated = list.kind == "playlist" && list.tracks.len() >= spotify_embed::EMBED_MAX;
     // Each song's YouTube version, signed in or not: YouTube Music's songs, then a music video (`youtube_version`). Signed
     // out, imports used to come in with nothing playable (2026-10-30).
     let together = songlist::Together::default();
+    let total = list.tracks.len();
     let looks = list.tracks.into_iter().map(|t| {
         let (app, together) = (app.clone(), together.clone());
         async move { together.look(youtube_version(&app.state::<AppState>(), &t)).await.map(|answer| answer.song).map_err(|e| (t, e)) }
     });
     let (mut unsearched, mut why_unsearched) = (0, None);
-    let tracks: Vec<Track> = songlist::six_at_a_time(looks)
-        .await?
+    let answered = |done| {
+        let _ = app.emit_to("main", "import-progress", [done, total]);
+    };
+    let answers = tokio::select! {
+        answers = songlist::six_at_a_time(looks, answered) => answers?,
+        () = links::until_stopped() => return Err("canceled".into()),
+    };
+    let tracks: Vec<Track> = answers
         .into_iter()
         .map(|answer| {
             answer.unwrap_or_else(|(song, e)| {

@@ -192,7 +192,7 @@ interface State {
   showImport: () => void
   endImport: () => void
   /** Add music, a list of songs. True when a playlist came out of it. */
-  importSongList: (name: string, text: string | null, path: string | null) => Promise<boolean>
+  importSongList: (name: string, text: string | null, path: string | null) => Promise<boolean | 'canceled'>
   /** Settings › General › Notifications, set by app/settings: errors and toasts with a button only; time × scale. */
   toastPrefs: { important: boolean; scale: number }
   /** Toast for 4 s (with a button 6 s, error 8 s), times toastPrefs.scale. Returns its id (0: not shown). */
@@ -251,6 +251,29 @@ export const useStore = create<State>((set, get) => {
       running--
       set({ busy: running > 0 })
     }
+  }
+
+  /** An import behind a toast that counts its songs, with a way out (`counted` writes it). Undefined: it failed, the error line
+   *  says why. */
+  async function cancelable<Result>(first: string, counted: (done: number, total: number, name?: string) => string, job: () => Promise<Result>): Promise<Result | 'canceled' | undefined> {
+    let canceled = false
+    let result: Result | undefined
+    const shown = get().notify(first, { sticky: true, action: { label: tr('Cancel'), run: () => ((canceled = true), void api.importLinkStop()) } })
+    const off = api.onImportProgress((done, total, name) => get().notify(counted(done, total, name), { sticky: true, id: shown }))
+    await run(async () => {
+      try {
+        result = await job()
+      } catch (e) {
+        // Canceled, whatever the request still on its way then fails with.
+        if (canceled || String(e) === 'canceled') return void (canceled = true)
+        throw e
+      }
+    })
+    void off.then((f) => f())
+    get().dismissToast(shown)
+    if (!canceled || result !== undefined) return result
+    get().notify(tr('Import canceled'), { kind: 'info' })
+    return 'canceled'
   }
 
   /** Asked later: true while the user is still where they were, no other page opened nor search made. */
@@ -427,9 +450,13 @@ export const useStore = create<State>((set, get) => {
     },
     async importSongList(name, text, path) {
       const waited = samePlace()
-      get().notify(tr('Importing your list… (finding each song on YouTube)'))
-      let r: Awaited<ReturnType<typeof api.importSongList>> | undefined
-      if (!(await run(async () => (r = await api.importSongList(name, text, path)))) || !r) return false
+      const r = await cancelable(
+        tr('Importing your list… (finding each song on YouTube)'),
+        (done, total, list = '') => tr('Importing “{name}”… {done} of {total}', { name: list, done, total }),
+        () => api.importSongList(name, text, path),
+      )
+      if (!r) return false
+      if (r === 'canceled') return r
       if (r.playlistId === null) {
         get().notify(r.unsearched ? leftUnsearched(r) : trn(r.songs, 'None of the {n} song was found on YouTube', 'None of the {n} songs were found on YouTube'), { kind: 'error' })
         return false
@@ -442,9 +469,13 @@ export const useStore = create<State>((set, get) => {
     },
     async importSpotify(url) {
       const waited = samePlace()
-      get().notify(tr('Importing from Spotify… (finding each song on YouTube)'))
-      let r: Awaited<ReturnType<typeof api.importSpotifyLink>> | undefined
-      if (!(await run(async () => (r = await api.importSpotifyLink(url)))) || !r) return 'lost'
+      const r = await cancelable(
+        tr('Importing from Spotify… (finding each song on YouTube)'),
+        (done, total) => tr('Importing from {service}… {done} of {total}', { service: 'Spotify', done, total }),
+        () => api.importSpotifyLink(url),
+      )
+      if (!r) return 'lost'
+      if (r === 'canceled') return r
       const missing = r.tracks - r.playable - r.unsearched
       const done = trn(r.tracks, 'Imported “{name}”: {n} song', 'Imported “{name}”: {n} songs', { name: r.name })
       const lost = missing ? ` · ${trn(missing, '{n} without a YouTube version', '{n} without a YouTube version')}` : ''
@@ -457,33 +488,21 @@ export const useStore = create<State>((set, get) => {
     async importLink(url, from) {
       const waited = samePlace()
       const service = from === 'deezer' ? 'Deezer' : 'Apple Music'
-      let canceled = false
-      // Up to 3000 searches: a toast that counts them, with a way out.
-      const cancel = { label: tr('Cancel'), run: () => ((canceled = true), void api.importLinkStop()) }
       // A YouTube playlist's songs are there already: nothing to find.
-      const shown = get().notify(from === 'youtubeList' ? tr('Importing…') : tr('Importing from {service}… (finding each song on YouTube)', { service }), { sticky: true, action: cancel })
-      const off = api.onImportProgress((done, total) => from !== 'youtubeList' && get().notify(tr('Importing from {service}… {done} of {total}', { service, done, total }), { sticky: true, id: shown }))
-      let r: Awaited<ReturnType<typeof api.importLink>> | undefined
+      const first = from === 'youtubeList' ? tr('Importing…') : tr('Importing from {service}… (finding each song on YouTube)', { service })
+      const counted = (done: number, total: number) => (from === 'youtubeList' ? first : tr('Importing from {service}… {done} of {total}', { service, done, total }))
       let single = false
-      const ok = await run(async () => {
-        try {
-          r = await api.importLink(url)
-        } catch (e) {
-          // Canceled, whatever the request still on its way then fails with.
-          if (canceled || String(e) === 'canceled') return void (canceled = true)
+      const r = await cancelable(first, counted, () =>
+        api.importLink(url).catch((e) => {
           // A short link that leads to one song: that song is added instead.
-          if (String(e).startsWith(SINGLE_SONG)) return void (single = true)
-          throw e
-        }
-      })
-      void off.then((f) => f())
-      get().dismissToast(shown)
+          if (!String(e).startsWith(SINGLE_SONG)) throw e
+          single = true
+          return undefined
+        }),
+      )
+      if (r === 'canceled') return r
       if (single) return (await get().addLink(url)) === undefined ? 'lost' : 'came'
-      if (canceled && !r) {
-        get().notify(tr('Import canceled'), { kind: 'info' })
-        return 'canceled'
-      }
-      if (!ok || !r) return 'lost'
+      if (!r) return 'lost'
       if (r.playlistId === null) {
         get().notify(r.unsearched ? leftUnsearched(r) : trn(r.songs, 'None of the {n} song was found on YouTube', 'None of the {n} songs were found on YouTube'), { kind: 'error' })
         return 'lost'
