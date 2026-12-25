@@ -647,6 +647,10 @@ body:has([data-recap-story]) :is([data-toasts], [data-menu]) {
 .playing-bars[data-moving='false'] > i {
   animation-play-state: paused;
 }
+/* Under Now Playing nobody sees the page's: without a graphics card, three moving bars cost as much as all the rest drawn. */
+:root:has([data-now-playing]) .playing-bars:not([data-now-playing] *) > i {
+  animation-play-state: paused;
+}
 @keyframes playing-bar {
   from {
     transform: scaleY(0.25);

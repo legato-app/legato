@@ -4,10 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FileTags, LibraryTrack } from '../../shared/api'
 
 vi.mock('../../app/settings', () => import('../../app/settingsForTests'))
-const readTags = vi.hoisted(() => vi.fn())
+const { readTags, albumInfo } = vi.hoisted(() => ({ readTags: vi.fn(), albumInfo: vi.fn() }))
 vi.mock('../../shared/api', async (actual) => {
   const real = await actual<typeof import('../../shared/api')>()
-  return { ...real, api: { ...real.api, readTags } }
+  return { ...real, api: { ...real.api, readTags, albumInfo } }
 })
 const { byPlace, inAlbumOrder, placedRows, useAlbumPlaces } = await import('./albumOrder')
 
@@ -15,7 +15,10 @@ const song = (id: number, ids: LibraryTrack['ids'] = { local: `C:/m/${id}.flac` 
 const tags = (track: number | null, disc: number | null = null) => ({ track, disc }) as FileTags
 const ids = (tracks: LibraryTrack[]) => tracks.map((t) => t.id)
 
-beforeEach(() => void readTags.mockReset())
+beforeEach(() => {
+  readTags.mockReset()
+  albumInfo.mockReset().mockResolvedValue(null)
+})
 
 describe('an album of local files', () => {
   it('goes by disc then track number, the songs without one after, as they were', async () => {
@@ -32,6 +35,16 @@ describe('an album of local files', () => {
     readTags.mockImplementation(async () => { throw new Error('gone') })
     const files = [song(2), song(1)]
     expect(await inAlbumOrder(files)).toBe(files)
+  })
+
+  it('goes by the catalog’s list once its page has shown it, asked of what is kept only', async () => {
+    readTags.mockResolvedValue([tags(1), tags(2), tags(3)])
+    const slot = (number: number, libraryId: number | null) => ({ disc: 1, number, track: song(90 + number), libraryId })
+    albumInfo.mockResolvedValue({ year: 2020, slots: [slot(1, 3), slot(2, null), slot(3, 1)] })
+    expect(ids(await inAlbumOrder([song(1), song(2), song(3)]))).toEqual([3, 1, 2])
+    expect(albumInfo).toHaveBeenCalledWith('Band', 'Seasons', [1, 2, 3], expect.any(String), true)
+    albumInfo.mockRejectedValue(new Error('no'))
+    expect(ids(await inAlbumOrder([song(3), song(2), song(1)]))).toEqual([3, 2, 1])
   })
 
   it('a slow disk or a network share: the songs are not waited for long, in the library’s order', async () => {

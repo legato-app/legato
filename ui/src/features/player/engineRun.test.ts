@@ -315,8 +315,24 @@ describe('a file that can’t be played', () => {
     expect(said()).toEqual([])
     expect(useStore.getState().error).toBeUndefined()
     await songEnds()
-    expect(said()).toEqual([[lacks, { kind: 'error' }]])
+    expect(said()).toEqual([[`“Song 2”: ${lacks}`, { kind: 'error' }]])
     expect(p().now?.trackId).toBe(3)
+  })
+
+  it('a music server’s song cut midway is not one heard to the end', async () => {
+    const recorded = vi.spyOn(api, 'recordPlay').mockResolvedValue(undefined as never)
+    const path = 'server:s1:b'
+    p().playTracks([{ ...local(2), ids: { server: 's1:b' } }, local(3)], 0)
+    await settle()
+    recorded.mockClear()
+    for (engine.position = 500; engine.position <= 40_000; engine.position += 500) report()
+    engine.position = 0
+    engine.items = engine.items.filter((item) => item !== path)
+    report([{ path, why: 'Your music server cut the connection' }])
+    expect(recorded.mock.calls).toMatchObject([[{ trackId: 2, completed: false }]])
+    expect(useStore.getState().error).toBe('“Song 2”: Your music server cut the connection')
+    expect(p().now?.trackId).toBe(3)
+    useStore.setState({ error: undefined })
   })
 
   it('of a run left behind: never said', async () => {

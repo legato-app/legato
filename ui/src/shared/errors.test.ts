@@ -161,6 +161,14 @@ describe('words no listener can read', () => {
     expect(plainKind(raw)).toMatch(/^This file can’t be played/)
   })
 
+  it('names your music server’s song that stopped, whatever its title looks like', () => {
+    const raw = '“Timed out: 429”: Your music server cut the connection'
+    expect(explain(raw)).toEqual({ text: '“Timed out: 429”: Your music server stopped sending this song: check your network, then play it again', detail: raw })
+    expect(plainKind(raw)).toMatch(/^Your music server stopped/)
+    // A toast explains it once more.
+    expect(explain('“Song”: Your music server said: No such file').text).toBe('“Song”: Your music server answered: “No such file”')
+  })
+
   it('keeps what your music server says: only its own words tell what to do', () => {
     const raw = 'Your music server said: Artist not found (code 0)'
     expect(explain(raw)).toEqual({ text: 'Your music server answered: “Artist not found”', detail: raw })

@@ -1563,15 +1563,16 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (via === 'youtube' || s.run !== engineRun) return
     const metBefore = refusedAhead.filter((song) => song.run === s.run)
     refusedAhead = metBefore
-    for (const { path, why } of s.refused) {
-      if (serverDown(why)) serverDownAt = Date.now()
+    for (const { path, why: words } of s.refused) {
+      if (serverDown(words)) serverDownAt = Date.now()
+      const why = withSong(path, words)
       // Met in advance, as another song plays: a word when its turn comes. (A preview has no path here, and nothing after it.)
       if (path !== get().now?.path && via !== 'preview') {
         refusedAhead = [...refusedAhead, { run: s.run, path, why }]
         continue
       }
-      // Not a second of it heard: no listen.
-      if ([0, get().startAt].includes(get().positionMs)) endListen(false)
+      // Cut there: heard as far as it went, not to its end.
+      endListen(false)
       if (via === 'local') sayRefused(why)
       else useStore.setState({ error: why })
     }
@@ -1744,6 +1745,11 @@ let serverDownAt = 0
 
 // The songs the engine refused in advance, and the run they were in.
 let refusedAhead: (Refused & { run: number })[] = []
+/** A file's error starts with its path; a server's words name no song, and need none when they are about the server. */
+function withSong(path: string, words: string) {
+  const song = path.startsWith(SERVER_PATH) && !serverDown(words) ? usePlayer.getState().list.find((listed) => playsFrom(listed, path)) : undefined
+  return song ? `“${song.title}”: ${words}` : words
+}
 const sayRefused = (why: string) => useStore.getState().notify(why, { kind: 'error' })
 /** The turn of these came. */
 function sayPassed(songs: typeof refusedAhead) {
