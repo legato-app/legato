@@ -19,6 +19,7 @@ mod server {
     use sha2::{Digest, Sha256};
     use std::io::Write;
     use std::net::{Ipv4Addr, TcpListener, TcpStream};
+    use std::sync::Arc;
     use std::time::Duration;
 
     /// The whole page's script. Messages go through only between the app (its parent) and YouTube (its frame); the
@@ -49,20 +50,20 @@ document.body.append(player)
     }
 
     fn serve(listener: TcpListener) {
+        let open = Arc::default();
         for stream in listener.incoming() {
             let Ok(stream) = stream else {
                 std::thread::sleep(Duration::from_millis(200));
                 continue;
             };
             // A thread each: a connection opened ahead and left silent holds up no other.
-            let _ = std::thread::Builder::new().name("embed-relay-ask".into()).spawn(move || answer(stream));
+            crate::remote::answer_apart(&open, "embed-relay-ask", move || drop(answer(stream)));
         }
     }
 
     fn answer(mut stream: TcpStream) -> std::io::Result<()> {
-        stream.set_read_timeout(Some(Duration::from_secs(10)))?;
         stream.set_write_timeout(Some(Duration::from_secs(10)))?;
-        let head = crate::remote::read_head(&mut stream)?;
+        let head = crate::remote::read_head(&mut stream, Duration::from_secs(10))?;
         stream.write_all(response(&head).as_bytes())
     }
 
@@ -102,6 +103,21 @@ mod tests {
         stream.read_to_string(&mut served).unwrap();
         assert_eq!(served, response("GET /embed HTTP/1.1"));
         assert!(!served.contains("abc123"), "the request stays out of the page");
+    }
+
+    #[test]
+    fn a_crowd_of_silent_connections_is_not_kept() {
+        let host = start().unwrap();
+        let address = host.strip_prefix("http://").unwrap();
+        let mut crowd: Vec<_> = (0..12).map(|_| TcpStream::connect(address).unwrap()).collect();
+        // The last one: closed at once (0 bytes or a reset), not after the time a silent one is given.
+        let last = crowd.last_mut().unwrap();
+        last.set_read_timeout(Some(std::time::Duration::from_secs(3))).unwrap();
+        let closed = match last.read(&mut [0u8; 1]) {
+            Ok(read) => read == 0,
+            Err(error) => error.kind() == std::io::ErrorKind::ConnectionReset,
+        };
+        assert!(closed);
     }
 
     #[test]
