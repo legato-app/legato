@@ -19,8 +19,8 @@ changes; older versions are in git. Updated 2026-12-25.
   elsewhere, the user's own servers, and the dependencies (Vite, Next.js, the release action, whose
   first real run went well: every file signed, every update address checked).
 - **In `platforms` since**: a video that only plays on its own page, errors in plain words, clearer settings, rustls 0.23.49,
-  rusqlite 0.44, serde-saphyr 3.1. **In review**: `work/tags` (an edited file keeps every field Legato doesn't know; lofty
-  only reads from there on) and `work/selfstart` (a pause or a Play that got lost).
+  rusqlite 0.44, serde-saphyr 3.1, pauses and Plays that got lost, and song info written by our own editors
+  (`crates/core/src/filetags/`: an edited file keeps every field Legato doesn't know; lofty only reads).
 - **Not merged, on purpose**: `work/site2` (a new website, for the owner's eyes first).
   `work/proto` and `work/search-design` hold prototypes, rewritten since: never merge them.
 - **Shipped untried on purpose** (the owner's call): all of it was tested in code, in the demo and on GitHub, never on real
@@ -36,7 +36,7 @@ changes; older versions are in git. Updated 2026-12-25.
 
 ## Next, in order
 
-1. **Merge `work/tags` and `work/selfstart`** once reviewed. Then zbus 6, by hand, with a trial on Linux.
+1. **zbus 6**, by hand, with a trial on Linux.
 2. **The owner tries the app**: "New since v1.3.113" first, the music in the background before all.
 3. **The website**: the owner looks at `work/site2`, then it is merged.
 4. **Waiting on purpose**: `work/heard` (songs played outside the library count for what comes next; **schema 29**,

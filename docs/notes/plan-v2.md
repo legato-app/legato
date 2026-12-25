@@ -326,6 +326,10 @@ line when it was seen working; a failure becomes a line above. What only a perso
 - [ ] **Files from elsewhere**: an old `.m3u` with accents; a Russian or Japanese one in an old encoding is refused with
   what to do; a playlist of more than 2,000 songs comes in whole.
 - [ ] **The user's own server**, a test one: emptied or its drive away, the songs stay and Settings › Accounts says so.
+- [ ] **Song info**, on copies: the title, the cover and the lyrics of an MP3, a FLAC and an M4A changed, then the file
+  opened in Explorer and another player; the same while Legato plays it.
+- [ ] **Quick presses**: Pause, Play and Next in a hurry on files and on YouTube songs; a YouTube song paused right after
+  its click on a slow connection stays paused.
 - [ ] **Links and questions**: a playlist link canceled, tried again, then Back; a double click on a delete button.
 - [ ] **On a phone**: a link shared into Legato, a song shared out of it, the icon's shortcuts, the heart on the lock screen.
 
