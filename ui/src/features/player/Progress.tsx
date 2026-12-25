@@ -161,9 +161,9 @@ export function SeekBar({ className = '' }: { className?: string }) {
         if (e.button !== 0) return
         put(press(String(usePlayer.getState().playId), pos))
         // Released anywhere (outside the bar, outside the window) or focus lost: the drag ends.
-        const finish = () => {
+        const finish = (event: Event) => {
           end.current()
-          const r = release(live.current, String(usePlayer.getState().playId))
+          const r = release(live.current, String(usePlayer.getState().playId), event.type === 'pointercancel')
           put(r.drag)
           if (r.seek !== null) usePlayer.getState().seek(r.seek)
         }

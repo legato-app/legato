@@ -31,6 +31,11 @@ describe('seek bar drag', () => {
     expect(release(d, 'song-1')).toEqual({ drag: null, seek: 61_000 })
   })
 
+  // Dec 2026, a phone: a swipe that began on the bar scrolls the page, and the song jumped.
+  it('a press the browser takes back seeks nowhere', () => {
+    expect(release(move(press('song-1', 10_000), 120_000).drag, 'song-1', true)).toEqual({ drag: null, seek: null })
+  })
+
   it('release with no drag does nothing', () => {
     expect(release(null, 'song-1')).toEqual({ drag: null, seek: null })
   })
