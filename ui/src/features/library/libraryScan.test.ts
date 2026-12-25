@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { startTempoScan } from './tempoScan'
+import { startLibraryScan } from './libraryScan'
 
-describe('tempo estimation schedule', () => {
+describe('the library scan schedule', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
   it('waits two minutes, goes on every 15 s while songs wait, then rests', async () => {
     const left = [2, 0]
     const scan = vi.fn(async () => left.shift() ?? 0)
-    const stop = startTempoScan(() => true, scan)
+    const stop = startLibraryScan(() => true, scan)
     await vi.advanceTimersByTimeAsync(119_000)
     expect(scan).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(2_000)
@@ -23,7 +23,7 @@ describe('tempo estimation schedule', () => {
   it('does nothing while off, and stops for good when cleaned up', async () => {
     const scan = vi.fn(async () => 0)
     let on = false
-    const stop = startTempoScan(() => on, scan)
+    const stop = startLibraryScan(() => on, scan)
     await vi.advanceTimersByTimeAsync(130_000)
     expect(scan).not.toHaveBeenCalled()
     stop()
