@@ -228,6 +228,38 @@ describe('a song clicked while another one of the list plays', () => {
   })
 })
 
+it('the engine pauses by itself, its output stopped: shown paused, Play goes on from there', async () => {
+  await playing([1, 2])
+  engine.position = 40_000
+  p().onLocal({ run: lastRun(), path: pathOf(1), positionMs: 40_000, durationMs: 200_000, paused: true, upcoming: [], error: null, refused: [], ended: false, trimEndMs: null })
+  expect(p()).toMatchObject({ playing: false, positionMs: 40_000, now: { trackId: 1 } })
+  vi.mocked(api.player).mockClear()
+  p().toggle()
+  expect(vi.mocked(api.player).mock.calls.map(([cmd]) => cmd.type)).toContain('toggle')
+  report()
+  expect(p()).toMatchObject({ playing: true, positionMs: 40_000 })
+  expect(engine.plays).toHaveLength(1)
+})
+
+it('the word about a sound output goes once one plays again, any other stays', async () => {
+  const error = () => useStore.getState().error
+  const at = (positionMs: number) => ((engine.position = positionMs), report())
+  await playing([1, 2])
+  at(40_000)
+  useStore.setState({ error: "The sound output doesn't answer" })
+  report()
+  expect(error()).toBeDefined()
+  // Sent further on, still without a sound.
+  at(90_000)
+  expect(error()).toBeDefined()
+  at(90_250)
+  expect(error()).toBeUndefined()
+  useStore.setState({ error: 'Your music server cut the connection' })
+  at(90_500)
+  expect(error()).toBeDefined()
+  useStore.setState({ error: undefined })
+})
+
 describe('a file that can’t be played', () => {
   const why = 'The format of the data has not been recognized.'
   const said = () => vi.mocked(useStore.getState().notify).mock.calls
@@ -249,6 +281,15 @@ describe('a file that can’t be played', () => {
     expect(p()).toMatchObject({ index: 2, playing: true, now: { trackId: 3 } })
     await songEnds()
     expect(said()).toHaveLength(1)
+  })
+
+  it('met at launch, in the queue come back paused: nothing, launch after launch', async () => {
+    p().resume({ list: [1, 2, 3].map((id) => local(id)), index: 0, order: [0, 1, 2], shuffle: false, repeat: 'off', positionMs: 5_000, paused: true })
+    await settle()
+    refused(2)
+    report()
+    expect(said()).toEqual([])
+    expect(p()).toMatchObject({ index: 0, playing: false, now: { trackId: 1 } })
   })
 
   it('met in advance, then another song is clicked: never said', async () => {
@@ -315,8 +356,24 @@ describe('a file that can’t be played', () => {
     expect(said()).toEqual([])
     expect(useStore.getState().error).toBeUndefined()
     await songEnds()
-    expect(said()).toEqual([[lacks, { kind: 'error' }]])
+    expect(said()).toEqual([[`“Song 2”: ${lacks}`, { kind: 'error' }]])
     expect(p().now?.trackId).toBe(3)
+  })
+
+  it('a music server’s song cut midway is not one heard to the end', async () => {
+    const recorded = vi.spyOn(api, 'recordPlay').mockResolvedValue(undefined as never)
+    const path = 'server:s1:b'
+    p().playTracks([{ ...local(2), ids: { server: 's1:b' } }, local(3)], 0)
+    await settle()
+    recorded.mockClear()
+    for (engine.position = 500; engine.position <= 40_000; engine.position += 500) report()
+    engine.position = 0
+    engine.items = engine.items.filter((item) => item !== path)
+    report([{ path, why: 'Your music server cut the connection' }])
+    expect(recorded.mock.calls).toMatchObject([[{ trackId: 2, completed: false }]])
+    expect(useStore.getState().error).toBe('“Song 2”: Your music server cut the connection')
+    expect(p().now?.trackId).toBe(3)
+    useStore.setState({ error: undefined })
   })
 
   it('of a run left behind: never said', async () => {

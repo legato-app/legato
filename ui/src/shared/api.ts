@@ -270,7 +270,8 @@ export const api = {
   /** The server picked: its best address, its token in the keychain. */
   plexPick: (id: string) => invoke<ServerStatus>('plex_pick', { id }),
   /** Year and every song of an album from the Apple catalog, with which ones you have. Null = not in the store. */
-  albumInfo: (artist: string, album: string, trackIds: number[], country: string) => invoke<AlbumInfo | null>('album_info', { artist, album, trackIds, country }),
+  /** `keptOnly`: null rather than a request, when the answer isn't kept. */
+  albumInfo: (artist: string, album: string, trackIds: number[], country: string, keptOnly = false) => invoke<AlbumInfo | null>('album_info', { artist, album, trackIds, country, keptOnly }),
   /** YouTube versions for tracks with no full source (1 search each, daily budget). */
   findVersions: (ids: number[]) => invoke<FindReport>('find_versions', { ids }),
   /** Real covers for Apple tracks (1 batched lookup). Returns tracks updated. */
@@ -329,6 +330,8 @@ export const api = {
   lastfmDiscoveries: () => invoke<Track[]>('lastfm_discoveries'),
   /** Each local song's tags, for Edit song info to start from. */
   readTags: (trackIds: number[]) => invoke<FileTags[]>('read_tags', { trackIds }),
+  /** A picture file picked for a cover, small, as a `data:` address; null when it can't be drawn. */
+  pickedCover: (path: string) => invoke<string | null>('picked_cover', { path }),
   /** Edit song info › Look up on MusicBrainz: the releases a song is on (one request; its title and artist sent). */
   songReleases: (title: string, artist: string, album: string, durationMs: number | null) => invoke<SongRelease[]>('song_releases', { title, artist, album, durationMs }),
   /** A local song's lyrics (LRC or plain) saved into its file: the .lrc beside it, else its tags (tags.rs). */
@@ -609,6 +612,8 @@ export const api = {
   detectStop: () => invoke<void>('detect_stop'),
   /** While listening: seconds so far, microphone level 0..1. */
   onDetect: (cb: (seconds: number, level: number) => void) => listen<[number, number]>('detect', (e) => cb(e.payload[0], e.payload[1])),
+  /** A local song's own lyrics, from its file alone (no network): what Edit lyrics opens with when none show. */
+  fileLyrics: (trackId: number) => invoke<Lyrics | null>('file_lyrics', { trackId }),
   /** Lyrics of a song (LRCLIB, then YouTube Music's own when signed in), cached. null = none found. */
   lyrics: (ask: LyricsAsk) => invoke<Lyrics | null>('lyrics', { ask }),
   /** Every lyrics found for the song, best match first (the source picker): asked online on the click, not cached. */

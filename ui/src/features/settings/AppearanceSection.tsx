@@ -16,7 +16,7 @@ import { usePhone } from '../../shared/phone'
 import { startArranging } from '../../app/arrangeDraft'
 import { ask } from '../../shared/ui/Ask'
 import { offered } from '../../shared/liteCuts'
-import { groupDef } from './catalog'
+import { groupDef, labelOf } from './catalog'
 import { Group, PageOf, Row } from './SettingsRows'
 
 /** Applied on "Apply" only: zooming while dragging moves the slider under the pointer. */
@@ -235,11 +235,11 @@ export function Appearance() {
           </Row>
           <Row setting="sidebarCounts" label={msg('Counts in the sidebar')} preview={<CountsScene sidebarCounts={s.sidebarCounts} />} toggle />
           <Row setting="motion" label={msg('Animations')} sub={tr('Pages, menus, Now Playing and covers move a little. Off: nothing moves')} preview={<MotionScene motion={s.motion} />} toggle />
-          <Row setting="menuLayout" label={msg('Right-click menus')} sub={tr('How much a right-click menu shows. Standard puts the rare items under More…; Full detail shows everything.')}>
+          <Row setting="menuLayout" label={msg('Right-click menus')} sub={tr('How much a menu shows. Standard puts the rare items under More…; Full detail shows everything.')}>
             {/* One above the other: side by side they left the row's words no room. */}
             <div className="flex max-w-full flex-col items-end gap-1.5 @max-lg:items-start">
               <Segmented
-                label={tr('Right-click menus')}
+                label={tr(labelOf('Right-click menus'))}
                 value={s.menuLayout.preset}
                 onChange={(preset) => update({ menuLayout: { ...s.menuLayout, preset } })}
                 options={[

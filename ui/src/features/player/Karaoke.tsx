@@ -202,11 +202,11 @@ export function Karaoke() {
             <span dir="ltr" className="shrink-0 text-xs text-ink-3 tabular-nums">{(flash || fix.offset !== 0 || fix.rate !== 1) && fixLabel(fix)}</span>
           </div>
           <div dir="ltr" className="flex items-center gap-3 text-xs text-ink-2">
-            <TimeText part="elapsed" className="w-10" />
+            <TimeText part="elapsed" className="min-w-10" />
             <div className="min-w-0 flex-1">
               <SeekBar />
             </div>
-            <TimeText part="total" className="w-10 text-end" />
+            <TimeText part="total" className="min-w-10 text-end" />
           </div>
           {/* Keys only: no keyboard on the phone. */}
           <p className="text-center text-[0.6875rem] text-ink-3 phone:hidden">{tr('← → move the lyrics · Esc leaves')}</p>

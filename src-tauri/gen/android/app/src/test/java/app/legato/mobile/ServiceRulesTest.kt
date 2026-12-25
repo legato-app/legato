@@ -31,6 +31,17 @@ class ServiceRulesTest {
   }
 
   @Test
+  fun androidsSoundIsAskedForAsASongStartsNotAgainWhileItPlays() {
+    assertTrue(ServiceRules.asksSound("play", ""))
+    // Back from a pause of Android's (a call), or the next song found.
+    assertTrue(ServiceRules.asksSound("play", "keep"))
+    // Another player just took it: the page hasn't paused yet.
+    assertFalse(ServiceRules.asksSound("play", "play"))
+    assertFalse(ServiceRules.asksSound("keep", "play"))
+    assertFalse(ServiceRules.asksSound("", "play"))
+  }
+
+  @Test
   fun aWidgetsButtonWithNoAppBehindItStartsNothing() {
     assertTrue(ServiceRules.unanswered("play", false, false))
     assertFalse(ServiceRules.unanswered("play", true, false))

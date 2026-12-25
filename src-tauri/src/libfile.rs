@@ -71,7 +71,7 @@ pub async fn library_file_import(app: AppHandle, state: State<'_, AppState>, pat
     let _running = links::begin()?;
     let own = songlist::own_files(&state)?;
     let lists = picked.len();
-    let mut report = SpotifyLibraryImport { playlist_id: None, lists: 0, songs: 0, playable: 0, failed: Vec::new(), unsearched: 0 };
+    let mut report = SpotifyLibraryImport { playlist_id: None, lists: 0, songs: 0, playable: 0, failed: Vec::new(), unsearched: 0, why_unsearched: None };
     for (n, list) in picked.iter().enumerate() {
         if links::stopped() {
             break;
@@ -82,7 +82,7 @@ pub async fn library_file_import(app: AppHandle, state: State<'_, AppState>, pat
         };
         let (mut slots, mut asked) = (Vec::with_capacity(total), Vec::new());
         for e in &list.songs {
-            let track = match playfile::plan(e, None, &own, youtube::video_id) {
+            let track = match playfile::plan(e, None, &own, youtube::video_id, |song| songlist::own_song(&state, song)) {
                 Some(Plan::Own(id)) => {
                     slots.push(Slot::Own(id));
                     continue;
@@ -97,19 +97,16 @@ pub async fn library_file_import(app: AppHandle, state: State<'_, AppState>, pat
         }
         let (before, mine) = (report.playable, slots.len() - asked.len());
         tell(mine, before + mine, 0, None);
-        let Some(links::Found { tracks, unsearched }) = links::find_on_youtube(&app, &asked, |step| tell(mine + step.done, before + mine + step.found, step.wait_secs, step.song)).await? else { break };
-        let id = save(&state, &list.name, &slots, &tracks)?;
-        report.unsearched += unsearched;
-        // Saved only now, so remembered only now. YouTube's refusals left some unsearched: can't tell which.
-        if unsearched == 0 {
-            for song in tracks.iter().filter(|t| !links::has_version(t) && !state.lib().not_found_lately(t).unwrap_or(true)) {
-                links::note_search(&state, song);
-            }
-        }
+        let Some(found) = links::find_on_youtube(&app, &asked, |step| tell(mine + step.done, before + mine + step.found, step.wait_secs, step.song)).await? else { break };
+        let id = save(&state, &list.name, &slots, &found.tracks)?;
+        // Saved only now, so remembered only now.
+        links::note_not_found(|| state.lib(), &found);
+        report.unsearched += found.unsearched;
+        report.why_unsearched = report.why_unsearched.or(found.why_unsearched);
         report.playlist_id.get_or_insert(id);
         report.lists += 1;
         report.songs += slots.len();
-        report.playable += mine + tracks.iter().filter(|t| links::has_version(t)).count();
+        report.playable += mine + found.tracks.iter().filter(|t| links::has_version(t)).count();
     }
     if links::stopped() {
         return Err("canceled".into());

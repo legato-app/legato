@@ -81,6 +81,10 @@ describe('pairing two devices, sending files to one', () => {
   })
 
   // The shell's `err()` writes an error with its causes ("{:#}"): the log keeps them, the screen never shows them.
+  it('speaks of a device, not of a PC, when the sync folder is the trouble: a phone shows it too', () => {
+    for (const raw of ['Enter the sync password on this PC', 'This sync folder had a password', "The sync folder's sync.json can't be read"]) expect(explain(raw).text, raw).not.toMatch(/\bPCs?\b/)
+  })
+
   it('shows no system words when the shell gives the cause too', () => {
     const cause = 'Connection refused (os error 111)'
     for (const text of ['The other device stopped answering', 'Unreachable', "Can't use the local network", 'Bad intro', 'Damaged sync data']) {
@@ -126,6 +130,7 @@ describe('words no listener can read', () => {
     ['song.flac: Error opening the stream with the OS: Permission denied. Grant the required access.', 'This sound output can’t be opened'],
     ['Could not list supported configs for the device. Maybe its disconnected?', 'This sound output can’t be opened'],
     ["The sound output doesn't answer", 'This sound output can’t be opened'],
+    ["The system's sound isn't answering: Error opening the stream with the OS: Host is down (os error 112)", 'The system’s sound isn’t answering'],
     ['malformed stream: riff', 'This file can’t be played'],
     // 112 is a full disk on Windows, a host that is down on Linux.
     ['Host is down (os error 112)', 'Connection cut'],
@@ -159,6 +164,14 @@ describe('words no listener can read', () => {
     expect(explain(raw).text).toBe('song one.flac: This file can’t be played: it is damaged, or in a format Legato doesn’t know')
     expect(explain('/home/me/song.mp3: No such file or directory (os error 2)').text).toMatch(/^song\.mp3: This file or folder isn’t there/)
     expect(plainKind(raw)).toMatch(/^This file can’t be played/)
+  })
+
+  it('names your music server’s song that stopped, whatever its title looks like', () => {
+    const raw = '“Timed out: 429”: Your music server cut the connection'
+    expect(explain(raw)).toEqual({ text: '“Timed out: 429”: Your music server stopped sending this song: check your network, then play it again', detail: raw })
+    expect(plainKind(raw)).toMatch(/^Your music server stopped/)
+    // A toast explains it once more.
+    expect(explain('“Song”: Your music server said: No such file').text).toBe('“Song”: Your music server answered: “No such file”')
   })
 
   it('keeps what your music server says: only its own words tell what to do', () => {

@@ -127,6 +127,7 @@ pub fn hide(app: &AppHandle) {
 /// Back on screen (tray, second launch, global shortcut): woken first, then shown and focused.
 pub fn show(app: &AppHandle) {
     wake(app);
+    crate::webview_watch::load_again(app);
     *HIDDEN.lock().unwrap() = None;
     *HELD.lock().unwrap() = None;
     set_visible(app, true);

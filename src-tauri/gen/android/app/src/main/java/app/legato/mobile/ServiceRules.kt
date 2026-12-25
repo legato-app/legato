@@ -21,4 +21,8 @@ object ServiceRules {
   // Playing, or music on its way (the next song loading, the network to come back): the CPU stays awake to start it.
   fun keepsAwake(playing: Boolean, wanted: Boolean, lastMusic: Long, now: Long): Boolean =
     playing || (wanted && now - lastMusic < QUIET_MS)
+
+  // Android's sound (audio focus) is asked for as a song of our own engine starts, never again while it plays: lost to
+  // another player, a second ask would take it back before the page has paused. `need`: media.ts `soundNeed`.
+  fun asksSound(need: String, before: String): Boolean = need == "play" && before != "play"
 }

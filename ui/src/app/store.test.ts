@@ -103,6 +103,20 @@ describe('an import that ends', () => {
     expect(useStore.getState().toasts.map((toast) => toast.text)).toContain('Songs left out, too many to look up at once: 500')
   })
 
+  it('says the network is down, never that YouTube has none of a list it was not asked about', async () => {
+    const list = vi.spyOn(api, 'importSongList')
+    const said = async (unsearched: number, whyUnsearched?: string) => {
+      list.mockResolvedValue({ playlistId: null, name: 'Road', songs: 2, found: 0, missing: [], unsearched, whyUnsearched, leftOut: 0 })
+      useStore.setState({ toasts: [] })
+      await useStore.getState().importSongList('', null, 'C:\\road.m3u')
+      return useStore.getState().toasts.at(-1)?.text
+    }
+    expect(await said(2, 'error sending request for url (https://music.youtube.com/): client error (Connect): dns error')).toBe('No internet connection: check your network, then try again.')
+    expect(await said(2, 'YouTube search → 500 Internal Server Error')).toMatch(/trouble right now: try again later\.$/)
+    expect(await said(2)).toMatch(/^YouTube limited the searches/)
+    expect(await said(0)).toBe('None of the 2 songs were found on YouTube')
+  })
+
   it('opens its playlist while the user waits for it, and says it last', async () => {
     const { view, toasts } = await importing(() => {}, true)
     expect(view).toEqual({ name: 'playlist', id: 9 })

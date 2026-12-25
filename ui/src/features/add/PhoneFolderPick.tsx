@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '../../shared/api'
 import { tr } from '../../shared/i18n/i18n'
 import { openAppInfo } from './phoneMic'
-import { FOLDER_UNREADABLE, MUSIC_REFUSED, pickPhoneFolder } from './phoneMusic'
+import { FOLDER_UNREADABLE, MUSIC_REFUSED, onceAllowed, pickPhoneFolder } from './phoneMusic'
 
 /** Why the phone's songs can't be read: no permission (with Android's app info), or a folder with no path Legato reads. */
 export type PhoneProblem = 'refused' | 'unreadable' | null
@@ -13,6 +13,7 @@ export type PhoneProblem = 'refused' | 'unreadable' | null
  */
 export function usePhoneFolderPick(folders: string[], run: (change: () => Promise<unknown>) => Promise<unknown>) {
   const [problem, setProblem] = useState<PhoneProblem>(null)
+  useEffect(() => (problem === 'refused' ? onceAllowed(() => setProblem(null)) : undefined), [problem])
   const pick = async () => {
     const picked = await pickPhoneFolder()
     if (picked === 'cancel') return

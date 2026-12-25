@@ -56,6 +56,7 @@ import { msg, tr } from '../../shared/i18n/i18n'
 import { RoomFloats, RoomPill } from '../rooms/RoomPill'
 import { inRoom, useRoom } from '../rooms/room'
 import { offered } from '../../shared/liteCuts'
+import { phoneApp } from '../../shared/platform'
 
 /** Seek bar drawn like a tuner dial: ticks, major every 5, accent needle. A time axis: left to right in every language. */
 function TunerScale({ value, max, onChange }: { value: number; max: number; onChange: (v: number) => void }) {
@@ -77,7 +78,8 @@ const viaSource: Record<Via, Source> = { local: 'local', server: 'server', youtu
 
 /** Where the sound comes from: one small icon. Switching source: right-click › Play via. */
 function SourceBadge({ via }: { via: Via }) {
-  const hint = tr('Playing from {source} · right-click to switch source', { source: tr(viaLabel[via]) })
+  const source = tr(viaLabel[via])
+  const hint = phoneApp ? tr('Playing from {source}', { source }) : tr('Playing from {source} · right-click to switch source', { source })
   return (
     <span role="img" title={hint} aria-label={hint} className="grid size-7 shrink-0 place-items-center text-ink-3">
       <SourceIcon source={viaSource[via]} size={15} />
@@ -549,9 +551,9 @@ export function NowPlaying() {
 
       <div ref={volumeWheelRef} className="flex shrink-0 flex-col gap-3 pt-6 short:gap-1 short:pt-2">
         <div dir="ltr" className="flex items-center gap-3 text-xs text-ink-2">
-          <TimeText part="elapsed" className="w-10" />
+          <TimeText part="elapsed" className="min-w-10" />
           <div className="min-w-0 flex-1">{tuner ? <Tuner /> : <SeekBar />}</div>
-          <TimeText part="total" className="w-10 text-end" />
+          <TimeText part="total" className="min-w-10 text-end" />
         </div>
         {/* Side columns may shrink (small window): the volume bar narrows instead of running into the transport. */}
         {/* Phone layout: the transport on its own row first, the rest under it; no volume (the phone's buttons). */}

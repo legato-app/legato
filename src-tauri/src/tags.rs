@@ -83,6 +83,20 @@ pub async fn read_tags(state: State<'_, AppState>, track_ids: Vec<i64>) -> CmdRe
     tauri::async_runtime::spawn_blocking(move || files.iter().map(|f| file_tags(f)).collect()).await.map_err(err)
 }
 
+/// A picture file picked for a cover, bounded.
+fn picked_picture(path: &str) -> CmdResult<Vec<u8>> {
+    if std::fs::metadata(path).map_err(err)?.len() > music_core::themefile::MAX_IMAGE as u64 {
+        return Err("Picture too big (15 MB max)".into());
+    }
+    std::fs::read(path).map_err(err)
+}
+
+/// The picture picked in Edit song info, small, shown before it is saved. None: it can't be drawn, its name says it.
+#[tauri::command]
+pub async fn picked_cover(path: String) -> CmdResult<Option<String>> {
+    tauri::async_runtime::spawn_blocking(move || Ok(music_core::artcache::preview(&picked_picture(&path)?))).await.map_err(err)?
+}
+
 #[tauri::command]
 pub async fn edit_tags(state: State<'_, AppState>, track_ids: Vec<i64>, tags: Tags) -> CmdResult<Saved> {
     // Trust boundary: text that goes into the files and the library, bounded; numbers bounded; a picture file, bounded.
@@ -103,11 +117,7 @@ pub async fn edit_tags(state: State<'_, AppState>, track_ids: Vec<i64>, tags: Ta
         return Err("Numbers go up to 9999".into());
     }
     let files = files(&state, &track_ids)?;
-    let cover = match &tags.cover_path {
-        Some(p) if std::fs::metadata(p).map_err(err)?.len() > music_core::themefile::MAX_IMAGE as u64 => return Err("Picture too big (15 MB max)".into()),
-        Some(p) => Some(std::fs::read(p).map_err(err)?),
-        None => None,
-    };
+    let cover = tags.cover_path.as_deref().map(picked_picture).transpose()?;
     let mut edit = TagEdit { title, artist, album, album_artist, genre, year: tags.year, track: tags.track, track_total: None, disc: tags.disc, bpm: tags.bpm, key, cover, remove_cover: tags.remove_cover };
     let (count, number) = (files.len() as u32, tags.number);
     // Each file read back as the scan would read it: its library row follows what the file now says.

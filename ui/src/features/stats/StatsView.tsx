@@ -2,13 +2,12 @@ import { ChartBar, Play } from '@phosphor-icons/react'
 import { artistName } from '../../shared/artistName'
 import { useShallow } from 'zustand/react/shallow'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useSettings } from '../../app/settings'
+import { usePlaysOnClick } from '../../app/oneClick'
 import { useStore } from '../../app/store'
 import { api, type Play as Listen } from '../../shared/api'
 import { trackArt } from '../../shared/art'
 import { formatCount } from '../../shared/format'
 import { tr, trn, dateLocale } from '../../shared/i18n/i18n'
-import { usePhone } from '../../shared/phone'
 import { onMenu } from '../../shared/ui/ContextMenu'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { LoadFailed } from '../../shared/ui/LoadFailed'
@@ -66,8 +65,7 @@ export function StatsView() {
   const { tracks, go } = useStore(useShallow(({ tracks, go }) => ({ tracks, go })))
   const play = usePlayer((s) => s.playTracks)
   const [period, setPeriod] = useState<Period>('4w')
-  const phone = usePhone()
-  const single = useSettings((s) => s.settings.clickToPlay === 'single') || phone
+  const single = usePlaysOnClick()
   const [history, setHistory] = useState<Listen[] | null>(null)
   const [failed, setFailed] = useState(false)
   // The span whose story is on screen.

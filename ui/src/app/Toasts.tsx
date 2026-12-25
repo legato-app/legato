@@ -41,7 +41,7 @@ export function Toasts() {
         return (
           <div key={t.id} data-brand={t.guarded || undefined} role={t.kind === 'error' ? 'alert' : 'status'} className="toast pointer-events-auto flex max-w-[min(560px,100%)] items-center gap-3 rounded-lg border border-line bg-raised py-2 pe-2 ps-3.5 text-[0.8125rem] text-ink shadow-pop">
             <Icon size={18} weight="fill" style={{ color }} className="shrink-0" />
-            <span className="min-w-0 flex-1 py-0.5">{t.text}</span>
+            <span className="min-w-0 flex-1 py-0.5 break-words">{t.text}</span>
             {t.action && (
               <button
                 onClick={() => {

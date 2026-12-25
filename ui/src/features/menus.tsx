@@ -1,5 +1,5 @@
 /** Right-click menus, one builder per kind of thing (track, playlist, album, artist, player, app). Built when opened: fresh state. */
-import { UsersThree, Devices, DotsThree, ArrowCounterClockwise, ArrowsClockwise, ArrowsOutSimple, ArrowSquareOut, ClipboardText, Layout, Copy, CopySimple, Disc, DownloadSimple, ChartBar, Eye, EyeSlash, MusicNotesSimple, FolderOpen, FolderSimple, FolderSimplePlus, FrameCorners, PushPin, PushPinSlash, Info, Power, ImageSquare, Gear, Link, Timer, SpeakerHifi, Users, ListBullets, ListPlus, MagnifyingGlass, MicrophoneStage, MinusCircle, Moon, Palette, Gradient, Gauge, Equalizer, FlipVertical, Pause, PencilSimple, PictureInPicture, Play, Playlist, Plus, PlusCircle, Prohibit, PuzzlePiece, Queue, Books, Microphone, Television, Radio, Repeat, Scales, ShareNetwork, Shuffle, SlidersHorizontal, Sparkle, Star, SortAscending, SkipBack, SkipForward, SpeakerHigh, SpeakerSlash, Swatches, ThumbsDown, Trash, UploadSimple, VinylRecord, BookmarkSimple, Alarm, ArrowsIn, Question, SquaresFour, X } from '@phosphor-icons/react'
+import { UsersThree, Devices, DotsThree, ArrowCounterClockwise, ArrowDown, ArrowsClockwise, ArrowsOutSimple, ArrowUp, ArrowSquareOut, ClipboardText, Layout, Copy, CopySimple, Disc, DownloadSimple, ChartBar, Eye, EyeSlash, MusicNotesSimple, FolderOpen, FolderSimple, FolderSimplePlus, FrameCorners, PushPin, PushPinSlash, Info, Power, ImageSquare, Gear, Link, Timer, SpeakerHifi, Users, ListBullets, ListPlus, MagnifyingGlass, MicrophoneStage, MinusCircle, Moon, Palette, Gradient, Gauge, Equalizer, FlipVertical, Pause, PencilSimple, PictureInPicture, Play, Playlist, Plus, PlusCircle, Prohibit, PuzzlePiece, Queue, Books, Microphone, Television, Radio, Repeat, Scales, ShareNetwork, Shuffle, SlidersHorizontal, Sparkle, Star, SortAscending, SkipBack, SkipForward, SpeakerHigh, SpeakerSlash, Swatches, ThumbsDown, Trash, UploadSimple, VinylRecord, BookmarkSimple, Alarm, ArrowsIn, Question, SquaresFour, X } from '@phosphor-icons/react'
 import { ArrowLeft, ArrowRight } from '../shared/ui/directional'
 import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
 import { useSettings } from '../app/settings'
@@ -288,6 +288,14 @@ function coverMenu(p: LibraryPlaylist): MenuEntry {
   }
 }
 
+/** A phone shows no sidebar whose Playlists title brings it back: undone there, or from the playlist's own menu. */
+function hidePlaylist(playlist: LibraryPlaylist) {
+  const key = playlistKey(playlist)
+  setHidden(key, true)
+  if (phoneApp) app().notify(tr('{name} hidden', { name: playlist.name }), { action: { label: tr('Undo'), run: () => setHidden(key, false) } })
+  else app().notify(tr('{name} hidden · right-click Playlists to show it again', { name: playlist.name }))
+}
+
 /** Playlists title in the sidebar: new playlist, hidden ones back. */
 export function playlistsMenu(): MenuEntry[] {
   const off = hidden()
@@ -354,12 +362,24 @@ function addRemoteTo(t: LibraryTrack): MenuEntry | false {
   }
 }
 
+/** The phone: a song of Up next moved without dragging it, a finger scrolls the list and a screen reader has no pointer. */
+function queueMoves(index?: number): MenuEntry[] {
+  if (!phoneApp || index === undefined) return []
+  const { order, move } = player()
+  const place = order.indexOf(index)
+  return [
+    { label: tr('Move up'), icon: <ArrowUp size={16} />, disabled: place < 1, onSelect: () => move(index, order[place - 1]) },
+    { label: tr('Move down'), icon: <ArrowDown size={16} />, disabled: place < 0 || place === order.length - 1, onSelect: () => move(index, order[place + 1]) },
+  ]
+}
+
 /** Song from a recommendation (not in the library): play, queue, add, links. */
-function remoteMenu(t: LibraryTrack, play: () => void): MenuEntry[] {
+function remoteMenu(t: LibraryTrack, play: () => void, moves: MenuEntry[]): MenuEntry[] {
   return [
     { label: tr('Play'), icon: <Play size={16} />, onSelect: () => play() },
     { label: tr('Play next'), icon: <Queue size={16} />, onSelect: () => player().enqueue([t], true) },
     { label: tr('Add to queue'), icon: <ListPlus size={16} />, onSelect: () => player().enqueue([t], false) },
+    ...moves,
     { label: tr('Start radio'), icon: <Radio size={16} />, onSelect: () => void startRadio(t) },
     '-',
     addToLibraryItem([t]),
@@ -499,7 +519,7 @@ export function trackMenu(t: LibraryTrack, ctx: { list?: LibraryTrack[]; index?:
   t = ownOf(t)
   // A row of Up next plays on in the queue, whatever is typed on the page behind.
   const play = (via?: Via) => (ctx.queueIndex === undefined ? void playSong(list, index, { via }) : player().playTracks(list, index, via))
-  if (isRemote(t)) return remoteMenu(t, play)
+  if (isRemote(t)) return remoteMenu(t, play, queueMoves(ctx.queueIndex))
   const playable = canPlay(t)
   const go = app().go
   return shaped('track', [
@@ -507,6 +527,7 @@ export function trackMenu(t: LibraryTrack, ctx: { list?: LibraryTrack[]; index?:
     { id: 'playNext', label: tr('Play next'), icon: <Queue size={16} />, disabled: !playable, onSelect: () => player().enqueue([t], true) },
     { id: 'addToQueue', label: tr('Add to queue'), icon: <ListPlus size={16} />, disabled: !playable, onSelect: () => player().enqueue([t], false) },
     ctx.queueIndex !== undefined && { id: 'removeFromQueue', label: tr('Remove from queue'), icon: <MinusCircle size={16} />, onSelect: () => player().dequeue(ctx.queueIndex!) },
+    ...queueMoves(ctx.queueIndex),
     tag('playVia', playVia(t, play)),
     vias(t).length > 0 && { id: 'startRadio', label: tr('Start radio'), icon: <Radio size={16} />, onSelect: () => void startRadio(t) },
     vias(t).length > 0 && { id: 'startMix', label: tr('Start a mix from this song'), icon: <Sparkle size={16} />, onSelect: () => void startMix(t) },
@@ -769,7 +790,7 @@ export function playlistMenu(p: LibraryPlaylist): MenuEntry[] {
     remote && { id: 'copyLink', label: tr('Copy link'), icon: <Link size={16} />, onSelect: () => copyText(remote, tr('Link copied')) },
     remote && { id: 'openYtm', label: tr('Open in YouTube Music'), icon: <ArrowSquareOut size={16} />, onSelect: () => openUrl(remote).catch(notifyError) },
     '-',
-    { id: 'hide', label: tr('Hide playlist'), icon: <EyeSlash size={16} />, onSelect: () => (setHidden(playlistKey(p), true), app().notify(tr('{name} hidden · right-click Playlists to show it again', { name: p.name }))) },
+    hidden().has(key) ? { id: 'hide', label: tr('Show playlist'), icon: <Eye size={16} />, onSelect: () => setHidden(key, false) } : { id: 'hide', label: tr('Hide playlist'), icon: <EyeSlash size={16} />, onSelect: () => hidePlaylist(p) },
     p.custom && {
       id: 'delete',
       label: tr('Delete…'),

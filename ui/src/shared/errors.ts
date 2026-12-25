@@ -8,9 +8,17 @@ export interface Explained {
   detail?: string
 }
 
+// Linux, its sound server away (player output.rs): the system's own words after it, which can be the network's.
+const SOUND_AWAY = /system's sound isn't answering/
+const NO_OUTPUT = /(no|any) output device/i
+const OUTPUT_HELD = /error opening the stream|could not start playing the stream|failed to get the config for the given device|could not list supported configs|sound output doesn't answer/i
+/** About the sound output, so over once one plays. */
+export const outputFailed = (error: string) => SOUND_AWAY.test(error) || NO_OUTPUT.test(error) || OUTPUT_HELD.test(error)
+
 // Network failures as Rust (reqwest, Windows sockets) and the webview word them. "Too Many Requests" is HTTP's own
 // casing: the explanation below says it in lowercase, so explaining twice changes nothing.
 const KINDS: [RegExp, string][] = [
+  [SOUND_AWAY, msg('The system’s sound isn’t answering: the music goes on by itself once it’s back')],
   // Changes sent to a YouTube Music account (connectors ytmusic/, src-tauri ytm_*.rs): before the network's words, which
   // may follow. The service's name goes in front (`SERVICE`) when Rust starts with it.
   [/^YouTube Music gave no clear answer/, msg('No clear answer: the playlist may have been made. Look there, or sync, before trying again.')],
@@ -46,9 +54,9 @@ const KINDS: [RegExp, string][] = [
   [/^Pair this device (first|again)|^This device isn't paired/, msg('This device is no longer paired with that one: pair them again')],
   [/^Sync file from a newer version/, msg('The other device runs a newer Legato: update this one')],
   // The shared folder (core syncmode.rs `Manifest`).
-  [/^Enter the sync password on this PC/, msg('This PC doesn’t have this sync folder’s password: enter it to sync again')],
-  [/^This sync folder had a password/, msg('This sync folder had a password and has none any more: nothing is read or written here until you join it again. Join only if one of your PCs was set up that way.')],
-  [/^The sync folder's sync\.json can't be read/, msg('The sync folder’s file sync.json can’t be read. Give the folder time to finish syncing. If it stays this way, delete that file, then stop syncing and set it up again on each PC.')],
+  [/^Enter the sync password on this PC/, msg('This device doesn’t have this sync folder’s password: enter it to sync again')],
+  [/^This sync folder had a password/, msg('This sync folder had a password and has none any more: nothing is read or written here until you join it again. Join only if one of your devices was set up that way.')],
+  [/^The sync folder's sync\.json can't be read/, msg('The sync folder’s file sync.json can’t be read. Give the folder time to finish syncing. If it stays this way, delete that file, then stop syncing and set it up again on each device.')],
   [/^(Handshake failed|Frame too big|Bad (intro|frame|reply|first message)|No ack|Damaged sync data)/, msg('The two devices didn’t understand each other: update Legato on both, then pair them again')],
   [/^That device said no: it forgot this one/, msg('The other device said no: pair the two again, or check that it can receive files')],
   [/^That device can't receive files/, msg('That device can’t receive files: update Legato on it (a phone needs Android 11 or newer)')],
@@ -73,7 +81,7 @@ const KINDS: [RegExp, string][] = [
   // Cast to speakers and lyrics translation (connectors dlna.rs, translate.rs, src-tauri cast.rs).
   [/^Only songs from your files or your music server can be cast/, msg('Only songs from your files or your music server can be cast.')],
   [/^This kind of file cannot be cast/, msg('This kind of file cannot be cast to a speaker')],
-  [/^This PC has no address on a local network/, msg('This PC has no address on a local network')],
+  [/^This PC has no address on a local network/, phoneApp ? msg('This phone has no address on a local network') : msg('This PC has no address on a local network')],
   [/^Not an address on this network|^A song is only handed out/, msg('The speaker’s address is not on your local network, so nothing was sent')],
   [/^This device cannot play from the network/, msg('This device cannot play from the network')],
   [/ refused (SetAVTransportURI|Play|Pause|Stop|Seek|SetVolume) \(/, msg('The speaker refused the command')],
@@ -187,9 +195,9 @@ const KINDS: [RegExp, string][] = [
   [/^The sync folder (is gone|can't be read)|^This folder can't be found/, msg('This folder can’t be found: check that it is still there and that the app that syncs it is running')],
   [/^Open at startup /, msg('Open at startup isn’t available in this version of Legato')],
   [/^Updates (only run|install) /, msg('Updates only work in the installed app')],
-  [/(no|any) output device/i, msg('No sound output: turn on a speaker or headphones, then play again')],
+  [NO_OUTPUT, msg('No sound output: turn on a speaker or headphones, then play again')],
   // rodio's words, the system's own after them ("Permission denied" there is no file's).
-  [/error opening the stream|could not start playing the stream|failed to get the config for the given device|could not list supported configs|sound output doesn't answer/i, msg('This sound output can’t be opened: another app may be keeping it for itself. Close that app, or pick another output')],
+  [OUTPUT_HELD, msg('This sound output can’t be opened: another app may be keeping it for itself. Close that app, or pick another output')],
   [/^That output device isn't there/, msg('That output device isn’t there any more: pick another one')],
   [/^an (import|export) is already running/, msg('Already under way: let it finish first')],
   [/^Last\.fm was already asked today/, msg('Already asked today: new suggestions tomorrow')],
@@ -252,12 +260,17 @@ export const rawOf = (error: unknown) => (error instanceof Error ? error.message
 // A local file named first ("C:\\Music\\song.flac: …", player lib.rs): its name stays, its folders go.
 const FILE = /^(?:[A-Za-z]:)?[\\/](?:[^:\n]*[\\/])?([^\\/:\n]+\.\w{2,5}): /
 
+/** Its song named first (the player's store): the title is no part of the error. */
+const SONG = /^“(.+?)”: (?=Your music server)/
+
 // Your music server's own words (connectors subsonic.rs, servers.rs), its code left out: they alone say what went wrong.
 const SERVER_SAID = /^Your music server said: ([^]+?)(?: \(code -?\d+\))?$/
 
 /** A raw error, or the same text when it's already in plain words (most of the app's own errors are). */
 export function explain(error: unknown): Explained {
   const raw = rawOf(error)
+  const song = SONG.exec(raw)
+  if (song) return { text: `${tr('“{title}”', { title: song[1] })}: ${explain(raw.slice(song[0].length)).text}`, detail: raw }
   const words = SERVER_SAID.exec(raw)?.[1]
   if (words) return { text: tr('Your music server answered: “{words}”', { words }), detail: raw }
   const known = KINDS.find(([re]) => re.test(raw))?.[1] ?? (TECHNICAL.test(raw) ? UNEXPLAINED : undefined)
@@ -269,7 +282,7 @@ export function explain(error: unknown): Explained {
 /** A known failure in plain English, service first ("Spotify: No internet connection…"); undefined for any other text. Never
  * translated: the diagnostics log is read by whoever fixes the bug, whatever the interface's language. */
 export function plainKind(error: unknown): string | undefined {
-  const raw = rawOf(error)
+  const raw = rawOf(error).replace(SONG, '')
   const kind = KINDS.find(([re]) => re.test(raw))
   if (!kind) return undefined
   const service = SERVICE.exec(raw)?.[1]

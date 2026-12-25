@@ -26,6 +26,11 @@ pub fn refused(error: &str) -> bool {
     error.contains("429 Too Many Requests") || (error.contains("403 Forbidden") && error.contains("Sorry"))
 }
 
+/// No answer at all for this long (offline, YouTube in trouble): the rest waits for another import too.
+const SILENT: Duration = Duration::from_secs(60);
+/// Two songs that fail, a long page read between them, are not a silence.
+const SILENT_SEARCHES: usize = 3;
+
 /// Between two requests of a long run on YouTube Music's web API (likes, an account's pages and playlists): a person's
 /// pace, the API being unofficial.
 pub const PERSON_PACE: Duration = Duration::from_millis(400);
@@ -38,13 +43,15 @@ pub struct Pace {
     resume: Option<Instant>,
     /// First refusal since the last answer.
     since: Option<Instant>,
-    /// All of them, for the log.
+    /// Searches that failed since the last answer: how many, the first, the last.
+    silence: Option<(usize, Instant, Instant)>,
+    /// All the refusals, for the log.
     pub refusals: usize,
 }
 
 impl Default for Pace {
     fn default() -> Self {
-        Pace { gap: GAP, last: None, wait: FIRST_WAIT, resume: None, since: None, refusals: 0 }
+        Pace { gap: GAP, last: None, wait: FIRST_WAIT, resume: None, since: None, silence: None, refusals: 0 }
     }
 }
 
@@ -63,12 +70,24 @@ impl Pace {
         !self.waiting(now) && self.last.is_none_or(|at| now.saturating_duration_since(at) >= self.gap)
     }
 
+    /// `ready`, for a search nobody waits for yet: none for a minute after one that failed.
+    pub fn ready_ahead(&self, now: Instant) -> bool {
+        self.ready(now) && self.silence.is_none_or(|(_, _, last)| now.duration_since(last) >= SILENT)
+    }
+
     /// A search starts.
     pub fn started(&mut self, now: Instant) {
         self.last = Some(now);
     }
 
+    /// No answer, not even a refusal: says nothing of the song, nor of Google's mood.
+    pub fn failed(&mut self, now: Instant) {
+        let (searches, first, _) = self.silence.unwrap_or((0, now, now));
+        self.silence = Some((searches + 1, first, now));
+    }
+
     pub fn answered(&mut self, now: Instant) {
+        self.silence = None;
         // Sent before the refusal: says nothing about now.
         if self.waiting(now) {
             return;
@@ -78,6 +97,7 @@ impl Pace {
 
     pub fn refused(&mut self, now: Instant) {
         self.refusals += 1;
+        self.silence = None;
         // Already waiting.
         if self.waiting(now) {
             return;
@@ -95,7 +115,8 @@ impl Pace {
     }
 
     pub fn gave_up(&self, now: Instant) -> bool {
-        self.since.is_some_and(|at| now.duration_since(at) >= GIVE_UP)
+        let silent = self.silence.is_some_and(|(searches, first, last)| searches >= SILENT_SEARCHES && last.duration_since(first) >= SILENT);
+        silent || self.since.is_some_and(|at| now.duration_since(at) >= GIVE_UP)
     }
 }
 
@@ -493,5 +514,28 @@ mod tests {
         pace.refused(now);
         pace.answered(now + SECOND);
         assert!(pace.gave_up(now + GIVE_UP));
+    }
+
+    #[test]
+    fn a_minute_without_an_answer_ends_a_run_and_one_failure_the_lookups_ahead() {
+        let (start, second) = (Instant::now(), Duration::from_secs);
+        let mut pace = Pace::default();
+        pace.failed(start);
+        assert!(pace.ready(start) && !pace.ready_ahead(start + second(59)) && pace.ready_ahead(start + second(60)));
+        // One more after a long page read: two songs that fail, no silence.
+        pace.failed(start + second(300));
+        assert!(!pace.gave_up(start + second(300)));
+        pace.failed(start + second(303));
+        assert!(pace.gave_up(start + second(303)));
+        // An answer, or a refusal, which has its own wait.
+        for heard in [Pace::answered, Pace::refused] {
+            let mut pace = Pace::default();
+            for n in 0..30 {
+                pace.failed(start + second(n * 2));
+            }
+            heard(&mut pace, start + second(59));
+            pace.failed(start + second(62));
+            assert!(!pace.gave_up(start + second(62)));
+        }
     }
 }

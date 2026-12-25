@@ -4,6 +4,7 @@ import { preloadPip } from '../../app/pages'
 import { useSettings } from '../../app/settings'
 import { api } from '../../shared/api'
 import { phoneApp } from '../../shared/platform'
+import { dropFocus } from '../../shared/ui/dropFocus'
 import { useCoverFull } from './coverFull'
 import { useKaraoke } from './karaokeMode'
 import { minimizeStep } from './pipMinimize'
@@ -36,7 +37,7 @@ export async function openPip(minimized = false) {
     const { pipPlace, pipClassicPlace, pipClassic: classic } = useSettings.getState().settings
     usePip.setState({ on: true, classic })
     // A field behind it (the search box) must not keep the keyboard.
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    dropFocus()
     unkey = vizFullKeys(() => void closePip())
     await api.pip(true, classic ? pipClassicPlace : pipPlace, classic)
     fromMinimize = minimized

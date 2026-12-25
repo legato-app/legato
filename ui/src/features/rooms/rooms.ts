@@ -184,7 +184,7 @@ async function find(song: RoomSong, now: boolean): Promise<RoomFind> {
     const f = await pending
     if (f.kind !== 'later' || !now) return f
   }
-  const ask = api.roomResolve(song, now).catch((): RoomFind => ({ kind: 'missing' }))
+  const ask = api.roomResolve(song, now).catch((): RoomFind => ({ kind: 'later' }))
   asking.set(key, ask)
   try {
     const f = await ask

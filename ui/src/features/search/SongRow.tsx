@@ -1,12 +1,11 @@
 import { CheckCircle, Play, PlusCircle } from '@phosphor-icons/react'
 import { useState, type ReactNode } from 'react'
-import { useSettings } from '../../app/settings'
+import { usePlaysOnClick } from '../../app/oneClick'
 import type { SearchHit } from '../../shared/api'
 import { trackArt } from '../../shared/art'
 import { artistName } from '../../shared/artistName'
 import { formatDuration } from '../../shared/format'
 import { tr } from '../../shared/i18n/i18n'
-import { usePhone } from '../../shared/phone'
 import { Button } from '../../shared/ui/Button'
 import { onMenu, openMenu } from '../../shared/ui/ContextMenu'
 import { RoundButton } from '../../shared/ui/controls'
@@ -82,8 +81,7 @@ export function SongRow({ found, onPlay, onPick, sub, extra, onAdded }: { found:
   const { own, hit } = found
   const song = songOf(found)
   const row = rowOf(found)
-  const phone = usePhone()
-  const single = useSettings((s) => s.settings.clickToPlay === 'single') || phone
+  const single = usePlaysOnClick()
   const queued = row ?? remoteTrack(trackOf(hit!)).id
   const playing = usePlayer((s) => s.now?.trackId === queued)
   const { add, busy } = useAdd(hit, onAdded)

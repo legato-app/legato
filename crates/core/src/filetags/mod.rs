@@ -7,7 +7,7 @@ mod id3;
 mod mp4;
 mod ogg;
 mod vorbis;
-mod wav;
+pub(crate) mod wav;
 #[cfg(test)]
 pub(crate) mod tests;
 

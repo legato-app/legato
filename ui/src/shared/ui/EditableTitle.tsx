@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { tr } from '../i18n/i18n'
+import { leaveOnKey } from './dropFocus'
 
 /** A page's name, clicked to rename it. Saves on Enter / blur, Escape cancels. */
 export function EditableTitle({ name, onRename }: { name: string; onRename: (name: string) => void }) {
@@ -10,10 +11,10 @@ export function EditableTitle({ name, onRename }: { name: string; onRename: (nam
         {name}
       </button>
     )
-  const save = () => {
-    const typed = draft.trim()
+  const save = (text: string) => {
+    const typed = text.trim()
     if (typed && typed !== name) onRename(typed)
     setDraft(null)
   }
-  return <input autoFocus value={draft} maxLength={100} aria-label={tr('Playlist name')} onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => (e.key === 'Enter' ? save() : e.key === 'Escape' && setDraft(null))} className="w-full bg-transparent outline-none" />
+  return <input autoFocus value={draft} maxLength={100} aria-label={tr('Playlist name')} onChange={(e) => setDraft(e.target.value)} onBlur={(e) => save(e.target.value)} onKeyDown={leaveOnKey} className="w-full bg-transparent outline-none" />
 }

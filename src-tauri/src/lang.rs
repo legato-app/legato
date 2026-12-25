@@ -15,6 +15,8 @@ const FRENCH: &[(&str, &str)] = &[
     ("Previous", "Précédent"),
     ("Show Legato", "Afficher Legato"),
     ("Quit", "Quitter"),
+    ("Legato's window stopped working several times in a row, so the music was stopped.", "La fenêtre de Legato a cessé de fonctionner plusieurs fois de suite : la musique a été arrêtée."),
+    ("Load it again", "La recharger"),
 ];
 
 /// Language code from the UI; true when it changed. Unknown codes = English.
@@ -38,7 +40,7 @@ mod tests {
     #[test]
     fn every_shell_word_has_its_french() {
         // Texts passed to lang::tr in the shell's own files.
-        for file in [include_str!("tray.rs"), include_str!("thumbbar.rs")] {
+        for file in [include_str!("tray.rs"), include_str!("thumbbar.rs"), include_str!("webview_watch.rs")] {
             for part in file.split("lang::tr(\"").skip(1) {
                 let word = &part[..part.find('"').unwrap()];
                 assert!(FRENCH.iter().any(|(k, _)| *k == word), "no French for {word:?}");

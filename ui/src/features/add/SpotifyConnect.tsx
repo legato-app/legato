@@ -196,7 +196,7 @@ export function SpotifyFileRow() {
         <Details>
           <div className="flex max-w-prose flex-col gap-1.5 text-ink-2">
             <p>{tr('Spotify sends it a few days after you ask for your data in its privacy settings. An Exportify file works too.')}</p>
-            <p>{tr('In Spotify’s app, Ctrl+A then Ctrl+C in a list copies its songs as links: they work here too, private lists and Liked Songs included.')}</p>
+            {!phoneApp && <p>{tr('In Spotify’s app, Ctrl+A then Ctrl+C in a list copies its songs as links: they work here too, private lists and Liked Songs included.')}</p>}
           </div>
         </Details>
       }

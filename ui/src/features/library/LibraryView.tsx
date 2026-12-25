@@ -45,6 +45,7 @@ import { ColumnBrowser, SharePanel } from '../../app/pages'
 import { browserEntry, useBrowse } from './browserPicks'
 import { msg, tr, trn } from '../../shared/i18n/i18n'
 import { withoutBooks } from '../books/books'
+import { phoneApp } from '../../shared/platform'
 
 // The playlist page's header is drawn on a wall of its covers (loaded with the page, not at launch).
 const PlaylistBackdrop = lazy(() => import('./PlaylistBanner').then((m) => ({ default: m.PlaylistBackdrop })))
@@ -347,7 +348,7 @@ export function SongsView() {
                 <p className="text-base text-ink">{tr('Your library is empty')}</p>
                 <p>{tr('Import your YouTube Music playlists: sign in with Google in Accounts, they come in on their own.')}</p>
                 <Button onClick={() => go({ name: 'settings', section: 'sources' })}>{tr('Import from YouTube Music')}</Button>
-                <p className="text-xs">{tr('Or add a music folder in Accounts, paste a YouTube or Spotify playlist link (Ctrl+V), or search in Add music.')}</p>
+                <p className="text-xs">{phoneApp ? tr('Or add a music folder in Accounts, paste a YouTube or Spotify playlist link, or search in Add music.') : tr('Or add a music folder in Accounts, paste a YouTube or Spotify playlist link (Ctrl+V), or search in Add music.')}</p>
               </div>
             ) : (
               tr('No matching songs.')

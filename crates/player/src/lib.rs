@@ -3,6 +3,7 @@
 pub mod export;
 pub mod http;
 pub mod key;
+mod lengths;
 pub mod level;
 mod live;
 #[cfg(feature = "detector")]
@@ -36,6 +37,8 @@ use std::time::{Duration, Instant};
 
 /// An output that asks for no sound this long is stuck: a real one asks several times a second.
 const STILL: Duration = Duration::from_secs(5);
+/// One that said it stopped, on Windows: time for `unplug.rs` (src-tauri) to say headphones left.
+const LEFT: Duration = Duration::from_secs(1);
 /// A song without an output looks for one this often.
 const OUTPUT_RETRY: Duration = Duration::from_secs(1);
 /// A seek is answered within a block of sound; a server's bytes that take longer are not waited for.
@@ -237,6 +240,8 @@ struct Engine {
     pulse: Option<Pulse>,
     /// Outputs opened again in a row because the one before went still (`revive`).
     revived: u32,
+    /// When this output, stopped, was paused until the user says so (`hold`).
+    held: Option<Instant>,
     /// The output device the user picked (None: the system's default).
     device_name: Option<String>,
     player: Option<rodio::Player>,
@@ -317,6 +322,10 @@ impl Engine {
             }
             Command::UsualLoudness { file, server } => (self.usual_file, self.usual_server) = (file, server),
             Command::Toggle => {
+                // Sent before the interface saw that pause: it meant the same.
+                if self.held.is_some_and(|at| at.elapsed() < LEFT) && self.paused.load(Ordering::Relaxed) {
+                    return Ok(());
+                }
                 if let Some(paused) = &mut self.stranded {
                     *paused = !*paused;
                 } else if self.player.is_some() {
@@ -400,6 +409,7 @@ impl Engine {
             self.queue.jump(0);
         }
         self.device = None;
+        self.held = None;
     }
 
     /// The song left without an output goes on in the one there is now. None: it waits, its place kept.
@@ -408,7 +418,8 @@ impl Engine {
     }
 
     /// An output that went still without a word (`Pulse`): opened again, the song where it was. One that never asks
-    /// for more than its buffer either: said once, then tried less and less often.
+    /// for more than its buffer either: said once, then tried less and less often. On Windows, one that said it stopped
+    /// too, and only ever in the same device (`Output::again`): paused first (`held`) if that could be the speakers now.
     fn revive(&mut self, now: Instant) -> Result<()> {
         let (Some(pulse), Some(_), Some(output)) = (&mut self.pulse, &self.player, &self.device) else { return Ok(()) };
         let still = pulse.still(now);
@@ -417,19 +428,52 @@ impl Engine {
         if pulse.asked() >= STILL.as_secs() * u64::from(rate.get()) * u64::from(channels.get()) {
             self.revived = 0;
         }
-        // Windows: headphones picked here that leave never hand their song to the speakers (`Output::lost`).
-        if self.device.as_ref().is_some_and(Output::left) {
+        let wait = if output.left() { LEFT } else { STILL };
+        // Paused: nobody waits for it. Play finds it at once.
+        if still < wait * 2u32.pow(self.revived.min(4)) || self.paused.load(Ordering::Relaxed) || self.queue.current().is_none() {
             return Ok(());
         }
-        // Paused: nobody waits for it. Play finds it at once.
-        if still < STILL * 2u32.pow(self.revived.min(4)) || self.paused.load(Ordering::Relaxed) || self.queue.current().is_none() {
+        if self.held.is_none() && output.jack() {
+            self.hold(now);
             return Ok(());
+        }
+        let next = output.stays().then(|| output.again());
+        if matches!(next, Some(Ok(None))) {
+            // Its device isn't there. The default's leaving is `unplug.rs`' to tell: only waited for.
+            if !output.picked() {
+                pulse.anew(now);
+                return Ok(());
+            }
+            // One picked: a Bluetooth headset may be back in a moment, then nobody else tells.
+            if self.held.is_none() {
+                if still >= STILL {
+                    self.hold(now);
+                }
+                return Ok(());
+            }
         }
         eprintln!("audio output still for {} s: opened again", still.as_secs());
         self.revived += 1;
-        self.handle(Command::Reopen)?;
+        match next {
+            // The one picked is gone, and Play was pressed since: the default one, as after any headphones unplugged.
+            None | Some(Ok(None)) => self.handle(Command::Reopen)?,
+            Some(Ok(next)) => {
+                self.strand();
+                self.device = next;
+                self.find_output()?;
+            }
+            // Held by another app.
+            Some(Err(_)) => pulse.anew(now),
+        }
         anyhow::ensure!(self.revived != 2, "The sound output doesn't answer");
         Ok(())
+    }
+
+    /// Paused here, the interface sees it in the status: only Play sends the song on.
+    fn hold(&mut self, now: Instant) {
+        eprintln!("audio output stopped: paused");
+        self.held = Some(now);
+        self.paused.store(true, Ordering::Relaxed);
     }
 
     /// The stream says its device is gone (`Output::lost`): what plays moves as for `Reopen`. No output to be had: said
@@ -514,7 +558,7 @@ impl Engine {
                     Err(TryRecvError::Disconnected) => Err(anyhow::anyhow!("Your music server failed")),
                     Ok(opened) => opened,
                 },
-                (None, Some((label, bytes))) if *label == path => contained(|| Ok(Opened { source: Box::new(Decoder::try_from(Cursor::new(bytes.clone()))?), failed: Failed::default(), stream: None })),
+                (None, Some((label, bytes))) if *label == path => contained(|| Ok(Opened { source: Box::new(open_bytes(bytes.clone())?), failed: Failed::default(), stream: None })),
                 _ if http::is_remote(&path) => {
                     // Too many still waiting for a server: a later round, once one has given up or no skip came.
                     if Arc::strong_count(&self.openings) <= OPENINGS || self.asked.is_some_and(|at| at.elapsed() >= OPENING_WAIT) {
@@ -522,7 +566,7 @@ impl Engine {
                     }
                     return;
                 }
-                _ => contained(|| Ok(Opened { source: Box::new(Decoder::try_from(File::open(&path)?)?), failed: Failed::default(), stream: None })),
+                _ => contained(|| Ok(Opened { source: Box::new(open_file(&path)?), failed: Failed::default(), stream: None })),
             };
             self.opening = None;
             match opened {
@@ -600,7 +644,10 @@ impl Engine {
         let Some(p) = &self.player else { return };
         // Counted first: a song that ends meanwhile has said why by the time it is asked.
         let left = p.len();
-        for (path, song) in self.queue.loaded().iter().zip(&self.loaded) {
+        // Only of a song that is over: a server's bytes are read well ahead, what came before a cut still plays, and a seek
+        // may bring the rest.
+        let over = self.loaded.len().saturating_sub(left);
+        for (path, song) in self.queue.loaded().iter().zip(&self.loaded).take(over) {
             if let Some(why) = song.failed.lock().unwrap().take() {
                 self.refused.push(Refused { path: path.clone(), why });
             }
@@ -731,9 +778,19 @@ pub(crate) fn measure_whole<T, R: Read + Seek>(mut src: Decoder<R>, read: impl F
     whole(&mut src, most_samples(channels, rate), |samples| read(samples, channels, rate))
 }
 
+/// A local file's decoder.
+pub(crate) fn open_file(path: &Path) -> Result<Decoder<std::io::BufReader<File>>> {
+    Ok(Decoder::try_from(lengths::checked(File::open(path)?)?)?)
+}
+
+/// The decoder of a song held in memory.
+pub(crate) fn open_bytes(bytes: Arc<[u8]>) -> Result<Decoder<Cursor<Arc<[u8]>>>> {
+    Ok(Decoder::try_from(lengths::checked(Cursor::new(bytes))?)?)
+}
+
 /// A local file decoded from its start, with its channel count and sample rate: what the scans of its first part read.
 pub(crate) fn decode_file(path: &std::path::Path) -> Result<(Decoder<std::io::BufReader<File>>, usize, u32)> {
-    let src = Decoder::try_from(File::open(path)?)?;
+    let src = open_file(path)?;
     let (channels, rate) = format_of(&src)?;
     Ok((src, channels, rate))
 }
@@ -741,6 +798,7 @@ pub(crate) fn decode_file(path: &std::path::Path) -> Result<(Decoder<std::io::Bu
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::AtomicU32;
     use output::Null;
 
     /// 8 kHz mono 16-bit WAV: `lead` s of silence, `music` s of a tone, `tail` s of silence.
@@ -903,6 +961,116 @@ mod tests {
         let mut e = stuck(&path, 0);
         e.revived = 1;
         assert_eq!(rounds(&mut e, now, 12), ["The sound output doesn't answer"]);
+        let _ = std::fs::remove_file(path);
+    }
+
+    /// Windows: the stream said it stopped, and `again` is what opening its device again gives.
+    fn stopped(path: &Path, again: fn() -> Result<Option<Output>>) -> Engine {
+        let mut e = stuck(path, STUCK_RATE as usize * 2 * 6);
+        set_again(&mut e, again);
+        e
+    }
+
+    fn set_again(e: &mut Engine, again: fn() -> Result<Option<Output>>) {
+        let Some(Output::Null(null)) = &mut e.device else { panic!("the silent output") };
+        null.again = Some(again);
+    }
+
+    #[test]
+    fn an_output_that_stopped_goes_on_in_the_same_device_where_the_song_was() {
+        let path = wav("same-device", 0, 12, 0);
+        let now = Instant::now();
+        let mut e = stopped(&path, || Ok(Some(Output::Null(Null::open()))));
+        assert!(rounds(&mut e, now, 1).is_empty());
+        assert!(on_the_stuck_one(&e), "headphones may be leaving");
+        assert!(rounds(&mut e, now + Duration::from_secs(1), 1).is_empty());
+        assert!(!on_the_stuck_one(&e));
+        std::thread::sleep(Duration::from_millis(300));
+        e.tick();
+        let on = e.status();
+        assert!(!on.paused && (5_900..7_500).contains(&on.position_ms), "{on:?}");
+
+        // Paused, it stays paused; Play goes on.
+        let mut e = stopped(&path, || Ok(Some(Output::Null(Null::open()))));
+        e.handle(Command::Toggle).unwrap();
+        rounds(&mut e, now, 30);
+        assert!(on_the_stuck_one(&e) && e.status().paused);
+        e.handle(Command::Toggle).unwrap();
+        rounds(&mut e, now + Duration::from_secs(30), 1);
+        assert!(!on_the_stuck_one(&e) && !e.status().paused);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn headphones_that_left_keep_their_song_until_they_are_back() {
+        let path = wav("left", 0, 12, 0);
+        let now = Instant::now();
+        let mut e = stopped(&path, || Ok(None));
+        assert!(rounds(&mut e, now, 60).is_empty(), "nothing said");
+        assert!(on_the_stuck_one(&e), "never another output");
+        set_again(&mut e, || Ok(Some(Output::Null(Null::open()))));
+        assert!(rounds(&mut e, now + Duration::from_secs(60), 2).is_empty());
+        assert!(!on_the_stuck_one(&e), "back: at once");
+        let _ = std::fs::remove_file(path);
+    }
+
+    fn null(e: &mut Engine) -> &mut Null {
+        let Some(Output::Null(null)) = &mut e.device else { panic!("the silent output") };
+        null
+    }
+
+    #[test]
+    fn a_jack_that_may_be_the_speakers_too_plays_again_only_once_asked() {
+        let path = wav("one-output", 0, 12, 0);
+        let now = Instant::now();
+        let mut e = stopped(&path, || Ok(Some(Output::Null(Null::open()))));
+        null(&mut e).jack = true;
+        assert!(rounds(&mut e, now, 60).is_empty());
+        assert!(on_the_stuck_one(&e) && e.status().paused, "the headphones may be off");
+        // The pause for headphones unplugged, sent before the interface saw this one.
+        e.held = Some(Instant::now());
+        e.handle(Command::Toggle).unwrap();
+        assert!(e.status().paused);
+        e.held = now.checked_sub(LEFT);
+        e.handle(Command::Toggle).unwrap();
+        assert!(rounds(&mut e, now + Duration::from_secs(60), 1).is_empty());
+        assert!(!on_the_stuck_one(&e) && !e.status().paused && e.held.is_none(), "Play: the next stop pauses again");
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn headphones_picked_here_that_left_pause_after_a_moment_and_play_finds_another_output() {
+        let path = wav("picked", 0, 12, 0);
+        let now = Instant::now();
+        let mut e = stopped(&path, || Ok(None));
+        null(&mut e).picked = true;
+        rounds(&mut e, now, 5);
+        assert!(!e.status().paused, "a headset may come back");
+        rounds(&mut e, now + Duration::from_secs(5), 60);
+        assert!(on_the_stuck_one(&e) && e.status().paused, "nothing but Play may move it");
+        e.held = now.checked_sub(LEFT);
+        e.handle(Command::Toggle).unwrap();
+        rounds(&mut e, now + Duration::from_secs(65), 1);
+        assert!(!on_the_stuck_one(&e) && !e.status().paused);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn an_output_another_app_holds_is_said_once_and_tried_less_and_less_often() {
+        static TRIED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let path = wav("held", 0, 12, 0);
+        let now = Instant::now();
+        let mut e = stopped(&path, || {
+            TRIED.fetch_add(1, Ordering::Relaxed);
+            anyhow::bail!("busy")
+        });
+        assert_eq!(rounds(&mut e, now, 64), ["The sound output doesn't answer"]);
+        // After 1, 2, 4, 8 s, then every 16.
+        assert_eq!(TRIED.load(Ordering::Relaxed), 7);
+        assert!(on_the_stuck_one(&e) && !e.status().paused && e.status().path.as_ref() == Some(&path));
+        set_again(&mut e, || Ok(Some(Output::Null(Null::open()))));
+        assert!(rounds(&mut e, now + Duration::from_secs(64), 16).is_empty());
+        assert!(!on_the_stuck_one(&e), "freed");
         let _ = std::fs::remove_file(path);
     }
 
@@ -1288,8 +1456,62 @@ mod tests {
         PathBuf::from(format!("server:s1:{key}"))
     }
 
+    /// Gives the first three of twelve seconds, then the connection is cut; back again after `back` more tries.
+    struct Cuts {
+        file: Vec<u8>,
+        asked: AtomicU32,
+        back: u32,
+    }
+
+    impl http::Fetch for Cuts {
+        fn get(&self, _: &str, from: u64, _: bool) -> std::io::Result<http::Reply> {
+            let tries = self.asked.fetch_add(1, Ordering::SeqCst);
+            if tries > 0 && tries <= self.back {
+                // Not found: given up at once, no wait between tries for the test to race.
+                return Err(http::refused(404));
+            }
+            let (from, len) = (from as usize, self.file.len());
+            let body = self.file[from..if tries == 0 { len / 4 } else { len }].to_vec();
+            Ok(http::Reply { status: 206, content_length: Some((len - from) as u64), content_range: Some(format!("bytes {from}-{}/{len}", len - 1)), content_type: None, body: Box::new(Cursor::new(body)) })
+        }
+    }
+
+    fn cut(name: &str, back: u32) -> (Arc<Cuts>, Player) {
+        let whole = wav(name, 0, 12, 0);
+        let server = Arc::new(Cuts { file: std::fs::read(&whole).unwrap(), asked: AtomicU32::new(0), back });
+        let _ = std::fs::remove_file(whole);
+        let player = Player::spawn();
+        player.send(Command::Remote { fetch: http::Remote(server.clone()) });
+        player.send(Command::Play { paths: vec![song("cut")], run: 0 });
+        (server, player)
+    }
+
+    #[test]
+    fn a_server_song_cut_midway_is_said_once_what_came_of_it_has_played() {
+        let (_server, player) = cut("cut-midway", u32::MAX);
+        let mut last = 0;
+        let over = soon(&player, |s| {
+            last = last.max(s.position_ms);
+            !s.refused.is_empty()
+        });
+        assert_eq!(over.refused, [Refused { path: song("cut"), why: "Your music server no longer has this song (HTTP 404)".into() }]);
+        assert!(last > 1_500, "said at {last} ms, three seconds had come");
+        assert!(soon(&player, |s| s.ended).refused.is_empty(), "said once");
+    }
+
+    #[test]
+    fn a_server_song_sent_back_after_a_cut_plays_on_without_a_word() {
+        // Given up: the stream waits for a seek.
+        let (server, player) = cut("cut-back", 1);
+        soon(&player, |_| server.asked.load(Ordering::SeqCst) == 2);
+        std::thread::sleep(Duration::from_millis(100));
+        player.send(Command::Seek { ms: 10_500 });
+        let over = soon(&player, |s| s.ended || !s.refused.is_empty());
+        assert!(over.refused.is_empty(), "{over:?}");
+    }
+
     /// Waits for a status, well before the slowest server here answers.
-    fn soon(player: &Player, what: impl Fn(&Status) -> bool) -> Status {
+    fn soon(player: &Player, mut what: impl FnMut(&Status) -> bool) -> Status {
         let start = Instant::now();
         loop {
             let status = player.status();

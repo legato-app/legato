@@ -1,4 +1,12 @@
 import { create } from 'zustand'
+import { tr } from '../../shared/i18n/i18n'
+import { phoneApp } from '../../shared/platform'
+
+/** What the setting "Scan QR codes with the webcam" does. A phone scans a device's or a room's code without it. */
+export const webcamScanSays = () =>
+  phoneApp
+    ? tr('Lets Add music scan a friend’s QR code. The camera is asked for only when you press it; nothing is recorded and no picture leaves this phone.')
+    : tr('Adds a Scan with the webcam button to Add a device and Listening rooms, and lets Add music scan a friend’s QR code. The camera is asked for only when you press it; nothing is recorded and no picture leaves this PC.')
 
 /** The text of a QR code in one camera frame (RGBA pixels), or null. jsQR loads on first use, so nothing is paid until a scan. */
 export async function readFrame(data: Uint8ClampedArray, width: number, height: number): Promise<string | null> {

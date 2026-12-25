@@ -89,13 +89,14 @@ fn mp3(version: u8, song: Song) -> Vec<u8> {
 
 fn wav(song: Song) -> Vec<u8> {
     let chunk = |name: &[u8; 4], body: &[u8]| [&name[..], &(body.len() as u32).to_le_bytes(), body, &vec![0; body.len() % 2]].concat();
+    let info = [&b"INFO"[..], &chunk(b"ICMT", b"kept"), &chunk(b"INAM", format!("{}\0", song.title).as_bytes()), &chunk(b"IENG", b"odd")].concat();
     let body = [
         &b"WAVE"[..],
         &chunk(b"fmt ", &[1, 0, 1, 0, 0x40, 0x1f, 0, 0, 0x80, 0x3e, 0, 0, 2, 0, 16, 0]),
         &chunk(b"bext", b"a broadcast's own data"),
         &chunk(b"id3 ", &id3_tag(4, song, 0)),
         &chunk(b"data", &[7; 1600]),
-        &chunk(b"LIST", b"INFOICMT\x04\0\0\0kept"),
+        &chunk(b"LIST", &info),
         &chunk(b"cue ", &[0; 4]),
     ]
     .concat();
@@ -435,6 +436,120 @@ fn a_wav_without_its_size_or_with_unknown_data_after_its_tag_is_refused() {
     assert!(retitled(FileType::Wav, &[&b"RIFF"[..], &(body.len() as u32).to_le_bytes(), &body].concat()).is_none());
 }
 
+/// A WAV of an INFO block, and of a tag when there is one.
+fn info_wav(info: &[(&[u8; 4], &[u8])], tag: Option<&[u8]>) -> Vec<u8> {
+    let chunk = |name: &[u8; 4], body: &[u8]| [&name[..], &(body.len() as u32).to_le_bytes(), body, &vec![0; body.len() % 2]].concat();
+    let info = [b"INFO".to_vec(), info.iter().flat_map(|(name, value)| chunk(name, value)).collect()].concat();
+    let body = [
+        &b"WAVE"[..],
+        &chunk(b"fmt ", &[1, 0, 1, 0, 0x40, 0x1f, 0, 0, 0x80, 0x3e, 0, 0, 2, 0, 16, 0]),
+        &chunk(b"LIST", &info),
+        &chunk(b"data", &[7; 1601]),
+        &tag.map_or(Vec::new(), |tag| chunk(b"id3 ", tag)),
+    ]
+    .concat();
+    [&b"RIFF"[..], &(body.len() as u32).to_le_bytes(), &body].concat()
+}
+
+/// ID3 wins; what it doesn't say is INFO's, whatever wrote it.
+#[test]
+fn a_wav_s_info_says_what_its_tag_does_not() {
+    let folder = tempfile::tempdir().unwrap();
+    let tag = id3::edited(&[], &change(Field::Title, "The tag's"), false).unwrap();
+    let info: [(&[u8; 4], &[u8]); 5] = [(b"INAM", b"The block's\0"), (b"IART", b"Beyonc\xe9\0"), (b"IPRT", b"3/9\0"), (b"ICRD", b"1999-05-02\0"), (b"IPRD", b" \0")];
+    let shown = file_tags(&written(folder.path(), "both.wav", &info_wav(&info, Some(&tag))));
+    let wanted = crate::local::FileTags { title: Some("The tag's".into()), artist: Some("Beyoncé".into()), track: Some(3), track_total: Some(9), year: Some(1999), ..Default::default() };
+    assert_eq!(shown, wanted);
+    let alone = file_tags(&written(folder.path(), "alone.wav", &info_wav(&info, None)));
+    assert_eq!(alone, crate::local::FileTags { title: Some("The block's".into()), ..wanted });
+    // The library reads the same.
+    assert_eq!(crate::local::read_song(&folder.path().join("both.wav")).track.artist, "Beyoncé");
+    // Russian, in its own code page: not misread.
+    let other = file_tags(&written(folder.path(), "other.wav", &info_wav(&[(b"IART", b"\xca\xe8\xed\xee \xe3\xf0\xf3\xef\xef\xe0 \xea\xf0\xee\xe2\xe8\0")], Some(&tag))));
+    assert_eq!(other.artist, None);
+}
+
+/// What changes in the tag changes in INFO where it says it already: nothing is added there, nothing else touched.
+#[test]
+fn a_wav_s_info_follows_its_tag() {
+    let folder = tempfile::tempdir().unwrap();
+    let tag = |changes: &[(Field, &str)]| id3::edited(&[], &Changes { fields: changes.iter().map(|(field, value)| (*field, Some(value.to_string()))).collect(), cover: None }, false).unwrap();
+    let old = tag(&[(Field::Title, "Old")]);
+    type Info<'a> = Vec<(&'a [u8; 4], &'a [u8])>;
+    let cases: [(&str, Info, TagEdit, &[u8], Info); 7] = [
+        (
+            "numbers and a year, longer and shorter",
+            vec![(b"INAM", b"Old\0"), (b"ISFT", b"Rec"), (b"IPRT", b"3/9\0"), (b"ICRD", b"1999-05-02\0")],
+            TagEdit { title: Some("A longer one".into()), track: Some(4), year: Some(2001), genre: Some("Rock".into()), ..Default::default() },
+            &tag(&[(Field::Title, "A longer one"), (Field::Genre, "Rock"), (Field::Track, "4"), (Field::Year, "2001")]),
+            vec![(b"INAM", b"A longer one\0"), (b"ISFT", b"Rec"), (b"IPRT", b"4/9\0"), (b"ICRD", b"2001\0")],
+        ),
+        ("written twice", vec![(b"INAM", b"Old\0"), (b"ICMT", b"kept"), (b"INAM", b"Older\0")], TagEdit { title: Some("New".into()), ..Default::default() }, &tag(&[(Field::Title, "New")]), vec![(b"INAM", b"New\0"), (b"ICMT", b"kept")]),
+        ("Western stays Western", vec![(b"INAM", b"Old\0"), (b"IART", b"Beyonc\xe9\0")], TagEdit { title: Some("L\u{2019}été".into()), ..Default::default() }, &tag(&[(Field::Title, "L\u{2019}été")]), vec![(b"INAM", b"L\x92\xe9t\xe9\0"), (b"IART", b"Beyonc\xe9\0")]),
+        ("what it can't hold goes", vec![(b"INAM", b"Old\0"), (b"IART", b"Beyonc\xe9\0")], TagEdit { title: Some("夜".into()), ..Default::default() }, &tag(&[(Field::Title, "夜")]), vec![(b"IART", b"Beyonc\xe9\0")]),
+        ("what would be misread goes", vec![(b"INAM", b"Old\0"), (b"IART", b"Beyonc\xe9\0")], TagEdit { title: Some("Ã©".into()), ..Default::default() }, &tag(&[(Field::Title, "Ã©")]), vec![(b"IART", b"Beyonc\xe9\0")]),
+        ("UTF-8 stays UTF-8", vec![(b"INAM", b"Old\0"), (b"IART", "Beyoncé\0".as_bytes())], TagEdit { title: Some("夜".into()), ..Default::default() }, &tag(&[(Field::Title, "夜")]), vec![(b"INAM", "夜\0".as_bytes()), (b"IART", "Beyoncé\0".as_bytes())]),
+        ("another code page, plain letters only", vec![(b"INAM", b"\xd2\xfb\0"), (b"IART", b"\xca\xe8\xed\xee\0"), (b"IPRD", b"\xc0\xeb\xfc\xe1\xee\xec\0")], TagEdit { title: Some("New".into()), artist: Some("Été".into()), ..Default::default() }, &tag(&[(Field::Title, "New"), (Field::Artist, "Été")]), vec![(b"INAM", b"New\0"), (b"IPRD", b"\xc0\xeb\xfc\xe1\xee\xec\0")]),
+    ];
+    for (name, before, edit, tag, after) in cases {
+        let path = written(folder.path(), "a.wav", &info_wav(&before, Some(&old)));
+        write_tags(&path, &edit).unwrap_or_else(|e| panic!("{name}: {e:#}"));
+        assert_same(name, &path, &info_wav(&after, Some(tag)));
+        assert_eq!(file_tags(&path).title, edit.title, "{name}");
+    }
+    // Taken off: from both, INFO doesn't bring it back.
+    let path = written(folder.path(), "a.wav", &info_wav(&[(b"IPRD", b"Record\0"), (b"INAM", b"Old\0")], None));
+    write_tags(&path, &TagEdit { album: Some(String::new()), ..Default::default() }).unwrap();
+    assert_same("taken off", &path, &info_wav(&[(b"INAM", b"Old\0")], Some(&old)));
+    // A block not made of fields is left as it is, the tag is written all the same.
+    let broken = |tag: &[u8]| info_wav(&[(b"INAM", b"Old\0"), (b"\0\x01\0\0", b"?")], Some(tag));
+    let changes = change(Field::Title, "New");
+    let new = applied(&broken(&old), &plan(&mut Cursor::new(broken(&old)), FileType::Wav, &changes, true).unwrap()).unwrap();
+    assert!(new == broken(&tag(&[(Field::Title, "New")])));
+}
+
+/// All its fields taken off: an empty block, still read. A number taken off leaves its total.
+#[test]
+fn a_wav_s_info_can_lose_all_it_says() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = written(folder.path(), "a.wav", &info_wav(&[(b"INAM", b"Old\0"), (b"IPRT", b"3/9\0")], None));
+    write_tags(&path, &TagEdit { track: Some(0), ..Default::default() }).unwrap();
+    assert_eq!(file_tags(&path), crate::local::FileTags { title: Some("Old".into()), track_total: Some(9), ..Default::default() });
+    let path = written(folder.path(), "b.wav", &info_wav(&[(b"IPRD", b"Record\0")], None));
+    write_tags(&path, &TagEdit { album: Some(String::new()), ..Default::default() }).unwrap();
+    assert_same("empty", &path, &info_wav(&[], None));
+    assert_eq!(file_tags(&path), crate::local::FileTags::default());
+}
+
+/// A damaged block is edited as fast as any other.
+#[test]
+fn a_wav_s_damaged_info_is_edited_at_once() {
+    let mut info: Vec<(&[u8; 4], &[u8])> = vec![(b"INAM", b"New"); 80_000];
+    info.push((b"IART", b"Old"));
+    let changes = Changes { fields: vec![(Field::Title, Some("New".into())), (Field::Artist, Some("Me".into()))], cover: None };
+    let old = info_wav(&info, None);
+    let new = applied(&old, &plan(&mut Cursor::new(&old), FileType::Wav, &changes, false).unwrap()).unwrap();
+    info[80_000].1 = b"Me\0";
+    let tag = id3::edited(&[], &changes, false).unwrap();
+    assert!(new == info_wav(&info, Some(&tag)));
+}
+
+/// The last chunk's filler byte may be missing: the new tag still starts at an even place.
+#[test]
+fn a_wav_that_ends_on_an_odd_info_takes_a_tag_after_it() {
+    let info = [&b"INFOINAM"[..], &4u32.to_le_bytes(), b"Old\0", b"ISFT", &3u32.to_le_bytes(), b"Rec"].concat();
+    let body = [&b"WAVEdata\x02\0\0\0\x07\x07LIST"[..], &(info.len() as u32).to_le_bytes(), &info].concat();
+    let old = [&b"RIFF"[..], &(body.len() as u32).to_le_bytes(), &body].concat();
+    assert_eq!(old.len() % 2, 1);
+    for title in ["New", "Longer"] {
+        let new = applied(&old, &plan(&mut Cursor::new(&old), FileType::Wav, &change(Field::Title, title), false).unwrap()).unwrap();
+        let at = new.windows(4).position(|name| name == b"id3 ").unwrap();
+        assert_eq!((at % 2, new[at - 1], new[at - 2]), (0, 0, b'c'), "{title}");
+        assert_eq!(u32::from_le_bytes(new[4..8].try_into().unwrap()) as usize + 8, new.len());
+        assert!(plan(&mut Cursor::new(&new), FileType::Wav, &Changes::default(), true).unwrap().is_empty());
+    }
+}
+
 /// The reader takes any file it doesn't know for an MP3 as soon as two bytes in it look like one.
 #[test]
 fn a_file_that_is_no_mp3_or_has_two_tags_gets_no_tag_put_first() {
@@ -584,7 +699,9 @@ fn a_link_to_a_song_stays_a_link() {
 /// One sample of each kind, for `fuzz`.
 pub(crate) fn samples() -> Vec<(FileType, Vec<u8>)> {
     let kinds = [FileType::Mpeg, FileType::Mpeg, FileType::Mpeg, FileType::Wav, FileType::Flac, FileType::Vorbis, FileType::Opus, FileType::Mp4];
-    kinds.into_iter().zip(FILES.map(|(_, build)| build(OLD))).collect()
+    let tag = id3::edited(&[], &change(Field::Title, "Old"), false).unwrap();
+    let info: [(&[u8; 4], &[u8]); 4] = [(b"INAM", b"Old\0"), (b"IART", b"Beyonc\xe9\0"), (b"ITRK", b"3/9"), (b"INAM", b"Older\0")];
+    kinds.into_iter().zip(FILES.map(|(_, build)| build(OLD))).chain([(FileType::Wav, info_wav(&info, Some(&tag)))]).collect()
 }
 
 /// An edit of everything, planned and applied in memory: the new bytes, None when it is refused.

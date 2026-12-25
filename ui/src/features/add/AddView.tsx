@@ -22,6 +22,7 @@ import { phoneFolders } from './phoneMusic'
 import { PhoneProblemNote, pickLabel, usePhoneFolderPick } from './PhoneFolderPick'
 import { SpotifyConnect, SpotifyFileRow } from './SpotifyConnect'
 import { labelOf } from '../settings/catalog'
+import { scanWebcam, webcamScanSays } from '../share/webcam'
 import { useWatchedFolders } from './useWatchedFolders'
 
 /** A list of songs kept in a file (.txt / .csv / a playlist file): each found on YouTube, like a pasted one. */
@@ -48,11 +49,10 @@ function ScanCode() {
   const scan = async () => {
     const { settings, update } = useSettings.getState()
     if (!settings.webcamScan) {
-      const body = tr('Adds a Scan with the webcam button to Add a device and Listening rooms, and lets Add music scan a friend’s QR code. The camera is asked for only when you press it; nothing is recorded and no picture leaves this PC.')
+      const body = webcamScanSays()
       if (!(await ask({ title: tr(labelOf('Scan QR codes with the webcam')), body, ok: tr('Turn on') }))) return
       update({ webcamScan: true })
     }
-    const { scanWebcam } = await import('../share/webcam')
     const code = await scanWebcam()
     if (code) useStore.setState({ incoming: code.trim() })
   }

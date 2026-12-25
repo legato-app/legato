@@ -9,7 +9,7 @@ import { normalisation } from '../shared/theme/normalisation'
 
 /**
  * What waits for the first screen (Rust side: src-tauri/src/deferred.rs): the updates' notice and install, Last.fm, ListenBrainz, your music server's plays, Sync Mode's
- * messages, plugins, YouTube Music's 15-minute sync, the phone remote, a phone's songs scanned again, the local files' loudness measured, the local files' lyrics read once, the offline copies' list, the taskbar's Jump List, the songs' search forms, the alarm, listening rooms, then the other pages preloaded when idle. Loaded now, not at launch. Their listeners are in before the ready signal, so a plugin that starts
+ * messages, plugins, YouTube Music's 15-minute sync, the phone remote, a phone's songs scanned again, sliders left alone by a swipe, the local files' loudness measured, the local files' lyrics read once, the offline copies' list, the taskbar's Jump List, the songs' search forms, the alarm, listening rooms, then the other pages preloaded when idle. Loaded now, not at launch. Their listeners are in before the ready signal, so a plugin that starts
  * right after it misses no call. The signal goes whatever happens here: a broken module must not hold the update rounds
  * (Rust also starts them after a few seconds). None of these modules may be imported by what draws the first screen, or it
  * waits for nothing (`deferred.test.ts`): what the shell reads of one lives in a file of its own (`loopPoints.ts`). Returns cleanup.
@@ -32,6 +32,7 @@ export function startDeferred(): () => void {
     ['Auto sync', () => import('../features/sources/autosync').then((m) => m.startAutoSync())],
     ['Phone remote', () => import('../features/remote/remote').then((m) => m.startRemote())],
     ['Streaming overlay', () => import('../features/remote/remote').then((m) => m.startOverlay())],
+    ['Sliders under a swipe', () => import('../shared/ui/sliderSwipe').then((m) => m.startSliderSwipe())],
     ['Phone songs', () => import('../features/add/phoneMusic').then((m) => m.startPhoneMusic())],
     ['Jump List', () => import('../features/home/jumpList').then((m) => m.startJumpList())],
     ['Opened links', () => import('../features/share/openedLink').then((m) => m.startOpenedLinks())],

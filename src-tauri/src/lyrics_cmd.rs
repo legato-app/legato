@@ -41,6 +41,23 @@ pub fn from_ytm(l: YtLyrics, speed: bool) -> Lyrics {
     }
 }
 
+/// A local file's own lyrics (its tag, or the LRC beside it), and whether the file is there.
+async fn in_file(path: String) -> CmdResult<(bool, Option<Lyrics>)> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = std::path::Path::new(&path);
+        (path.is_file(), music_core::local::lyrics(path).as_deref().and_then(lyrics::from_file))
+    })
+    .await
+    .map_err(err)
+}
+
+/// Edit lyrics before the others have answered: what the song's file says, no network.
+#[tauri::command]
+pub async fn file_lyrics(state: State<'_, AppState>, track_id: i64) -> CmdResult<Option<Lyrics>> {
+    let path = state.lib().local_path(track_id).map_err(err)?.ok_or("Only your own music files can be edited")?;
+    Ok(in_file(path).await?.1)
+}
+
 /// The song's own lyrics: its local file's (its tag, or the LRC beside it), else its music server's (OpenSubsonic,
 /// Jellyfin). Not cached: they may change. A server out of reach: None, the other sources come.
 pub async fn own_lyrics(state: &AppState, ask: &LyricsAsk) -> CmdResult<Option<Lyrics>> {
@@ -50,13 +67,8 @@ pub async fn own_lyrics(state: &AppState, ask: &LyricsAsk) -> CmdResult<Option<L
     // unplugged drive or a server out of reach says nothing.
     let mut all_read = None;
     if let Some(path) = file {
-        let (there, own) = tauri::async_runtime::spawn_blocking(move || {
-            let path = std::path::Path::new(&path);
-            (path.is_file(), music_core::local::lyrics(path))
-        })
-        .await
-        .map_err(err)?;
-        if let Some(l) = own.as_deref().and_then(lyrics::from_file) {
+        let (there, own) = in_file(path).await?;
+        if let Some(l) = own {
             return Ok(Some(l));
         }
         all_read = Some(there);

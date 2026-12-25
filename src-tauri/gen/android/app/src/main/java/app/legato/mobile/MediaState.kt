@@ -25,6 +25,8 @@ object MediaState {
   @Volatile var likeLabel: String? = null
   // The user expects music, sound or not at this instant (media.ts `musicWanted`).
   @Volatile var wanted = false
+  // What our own engine needs of Android's sound (media.ts `soundNeed`): "play", "keep", or "" for nothing.
+  @Volatile var sound = ""
   // The last moment there was music, or some was asked for (elapsedRealtime ms, 0 = never).
   @Volatile var lastMusic = 0L
   @Volatile var positionMs = 0L
@@ -85,6 +87,7 @@ object MediaState {
         playing = o.optBoolean("playing", false)
         loading = o.optBoolean("loading", false)
         wanted = o.optBoolean("wanted", false)
+        sound = o.optString("sound", "")
         liked = o.optBoolean("liked", false)
         likeLabel = if (o.has("likeLabel")) o.getString("likeLabel") else null
         lastMusic = ServiceRules.lastMusic(lastMusic, SystemClock.elapsedRealtime(), wasPlaying, playing, wasWanted, wanted)
@@ -98,7 +101,7 @@ object MediaState {
     onChange?.invoke()
   }
 
-  // A button: play, pause, next, previous, like, or seek:<ms>.
+  // A button: play, pause, next, previous, like, or seek:<ms>. Or what became of Android's sound: sound:<…> (PlaybackService).
   fun toPage(action: String) {
     try {
       page?.postMessage(action)

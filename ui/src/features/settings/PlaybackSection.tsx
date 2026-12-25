@@ -12,6 +12,8 @@ import { offered } from '../../shared/liteCuts'
 import { Group, Row } from './SettingsRows'
 import { SoundGroup, VisualizerGroup } from './SoundGroup'
 import { AlarmGroup } from './AlarmGroup'
+import { phoneApp } from '../../shared/platform'
+import { webcamScanSays } from '../share/webcam'
 
 const freshLabels: Record<number, string> = { 0: msg('No wait'), 1: msg('A day'), 7: msg('A week'), 30: msg('A month') }
 const gapLabels: Record<number, string> = { 0: msg('Any time'), 3: msg('After 3 songs'), 10: msg('After 10 songs') }
@@ -58,7 +60,7 @@ export function PlaybackSection() {
       </Group>
       <Group title={msg('Volume and output')}>
         <div className="rounded-xl border border-line bg-raised">
-          <Row setting="eqPerDevice" label={msg('Equalizer per output device')} sub={tr('Adds Equalizer for this output to the player\'s menu: one preset per output device, applied while it is in use (remembered on this PC)')} toggle />
+          <Row setting="eqPerDevice" label={msg('Equalizer per output device')} sub={phoneApp ? tr('Adds Equalizer for this output to the player\'s menu: one preset per output device, applied while it is in use (remembered on this phone)') : tr('Adds Equalizer for this output to the player\'s menu: one preset per output device, applied while it is in use (remembered on this PC)')} toggle />
           <Row setting="volumePerSource" label={msg('Volume per source')} toggle />
           <Row setting="volumePerDevice" label={msg('Volume per output device')} toggle />
         </div>
@@ -66,18 +68,18 @@ export function PlaybackSection() {
       <Group title={msg('Song details')}>
         <div className="rounded-xl border border-line bg-raised">
           <Row setting="translateLyrics" label={msg('Translate lyrics')} sub={tr('Adds Translate… under the lyrics: after you agree each time, the words are sent to MyMemory, a public translation service')} toggle />
-          <Row setting="tempoScan" label={msg('Estimate tempo')} sub={tr('For local songs with no tempo or key in their tags: a few files at a time, in the background, from their first seconds; fills the BPM and Key columns, never over a tag; nothing leaves the PC')} toggle />
+          <Row setting="tempoScan" label={msg('Estimate tempo')} sub={tr('For local songs with no tempo or key in their tags: a few files at a time, in the background, from their first seconds; fills the BPM and Key columns, never over a tag; nothing is sent anywhere')} toggle />
         </div>
       </Group>
       <Group title={msg('Casting and pairing')}>
         <div className="rounded-xl border border-line bg-raised">
-          <Row setting="castSpeakers" label={msg('Cast to speakers')} sub={tr('Adds Cast to speakers… to the player\'s menu: speakers and TVs on your local network (DLNA / UPnP) play songs from your files or your music server, which this PC hands them over your network')} toggle />
-          <Row setting="webcamScan" label={msg('Scan QR codes with the webcam')} sub={tr('Adds a Scan with the webcam button to Add a device and Listening rooms, and lets Add music scan a friend’s QR code. The camera is asked for only when you press it; nothing is recorded and no picture leaves this PC.')} toggle />
+          <Row setting="castSpeakers" label={msg('Cast to speakers')} sub={phoneApp ? tr('Adds Cast to speakers… to the player\'s menu: speakers and TVs on your local network (DLNA / UPnP) play songs from your files or your music server, which this phone hands them over your network') : tr('Adds Cast to speakers… to the player\'s menu: speakers and TVs on your local network (DLNA / UPnP) play songs from your files or your music server, which this PC hands them over your network')} toggle />
+          <Row setting="webcamScan" label={msg('Scan QR codes with the webcam')} sub={webcamScanSays()} toggle />
         </div>
       </Group>
       <Group title={msg('Auto-DJ')}>
         <div className="rounded-xl border border-line bg-raised">
-          <Row setting="blockedArtists" label={msg('Artists never played')} sub={tr('Radio, mixes and autoplay pass over them; add one from an artist’s right-click menu. A song you pick still plays')}>
+          <Row setting="blockedArtists" label={msg('Artists never played')} sub={phoneApp ? tr('Radio, mixes and autoplay pass over them; hold an artist to add one. A song you pick still plays') : tr('Radio, mixes and autoplay pass over them; add one from an artist’s right-click menu. A song you pick still plays')}>
             {s.blockedArtists.length ? (
               <ul className="flex flex-col gap-1.5">
                 {s.blockedArtists.map((name) => (

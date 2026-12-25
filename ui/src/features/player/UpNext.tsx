@@ -22,6 +22,7 @@ import { queueItems, queueRows, type QueueRow } from './queue'
 import { canPlay, fileTitle, useNowTrack, usePlayer } from './store'
 import { tr } from '../../shared/i18n/i18n'
 import { grownRow, useTextZoom } from '../../shared/textZoom'
+import { phoneApp } from '../../shared/platform'
 
 /** Right-click on the panel (not on a row): the whole queue. Loaded on the first one. */
 const queueMenu = (onHide: () => void) => import('./queueMenu').then((m) => m.queueMenu(onHide))
@@ -206,7 +207,7 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
                     e.preventDefault()
                     move(r.i, n)
                   }}
-                  title={movable ? tr('Drag to change the order (Alt+↑ / Alt+↓)') : undefined}
+                  title={movable && !phoneApp ? tr('Drag to change the order (Alt+↑ / Alt+↓)') : undefined}
                   className={`flex h-full w-full items-center gap-3 rounded-lg px-2 text-start ${r.current && !bare ? 'bg-raised' : 'enabled:hover:bg-raised'} ${r.played ? 'opacity-55 hover:opacity-100' : ''} ${movable ? 'cursor-grab active:cursor-grabbing' : ''}`}
                 >
                   {movable && <DotsSixVertical size={12} className="absolute start-0 text-ink-3 opacity-0 group-hover:opacity-100" />}

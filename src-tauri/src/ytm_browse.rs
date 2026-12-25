@@ -45,9 +45,9 @@ pub struct AlbumInfo {
 }
 
 /// Album page details from the Apple catalog: year, every song in order, which ones you have (`track_ids` = your songs
-/// of this album). None = not found in the store.
+/// of this album). None = not found in the store, or with `kept_only` not asked lately: no request then.
 #[tauri::command]
-pub async fn album_info(state: State<'_, AppState>, artist: String, album: String, track_ids: Vec<i64>, country: String) -> CmdResult<Option<AlbumInfo>> {
+pub async fn album_info(state: State<'_, AppState>, artist: String, album: String, track_ids: Vec<i64>, country: String, kept_only: bool) -> CmdResult<Option<AlbumInfo>> {
     use music_connectors::itunes;
     // Trust boundary: names go into an Apple search.
     if artist.trim().is_empty() || album.trim().is_empty() || artist.len() > 300 || album.len() > 300 {
@@ -57,6 +57,7 @@ pub async fn album_info(state: State<'_, AppState>, artist: String, album: Strin
     let key = format!("{artist}\0{album}\0{country}");
     let found = match state.cache.albums.get(&key) {
         Some(hit) => hit,
+        None if kept_only => return Ok(None),
         None => state.cache.albums.put(&key, itunes::album(hosts::get().itunes, hosts::get().itunes_lookup, &artist, &album, &country).await.map_err(err)?),
     };
     let Some(a) = found.as_ref() else { return Ok(None) };

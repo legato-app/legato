@@ -80,19 +80,36 @@ remote control was removed on 2026-11-25).
   on the new device at the same place, paused or not (nothing playing: the next play opens it). WebView2 follows the
   default on its own.
 - Elsewhere (2026-12-24) the engine follows its own stream (`Output::lost`): Android ends it each time the sound moves
-  (headphones, Bluetooth), and the engine then does what `Reopen` does. Windows keeps to `unplug.rs`: a device picked
-  in Legato that leaves is not followed there. On both, no output to be had is said once; the song keeps its place and
-  looks for one every second while it isn't paused. A radio station starts again live, never sought.
+  (headphones, Bluetooth), and the engine then does what `Reopen` does. Windows keeps to `unplug.rs` to change device: one
+  picked in Legato that leaves is waited for 5 s, then the engine pauses, and Play goes on in the default one. On both, no output to be had is said once;
+  the song keeps its place and looks for one every second while it isn't paused. A radio station starts again live, never
+  sought.
+- Linux, no usual output while a sound server is there or was (PipeWire's or PulseAudio's socket): it is waited for, and the
+  card is never opened directly over it (`awaits_server`). Two exceptions, any other output rather than none: bare ALSA, and
+  a PC where the usual way has not worked once in 10 s.
 - An output that goes still without an error (Linux after underruns on a busy processor, Dec 2026) is opened again after
   5 s without a sample asked, the song where it was (`output::Pulse`, `Engine::revive`): never while paused, while a
   server is waited for, nor after the PC slept. A second in a row that takes no more than its
   buffer is said once, then tried less and less often.
+- Windows ends a stream whose device is still there: its format changed, the audio service restarted, another app took it
+  for itself. The song goes on after 1 s in that same device, by its endpoint id (`Output::again`), and in no other: it
+  must be active and, unless picked, still the default (`goes_on`). Bluetooth, USB, HDMI, DisplayPort and S/PDIF only: on
+  the PC's own sound card the jack and the speakers can be ONE output, and Windows documents nothing that tells a plug
+  pulled from a format changed, so there the engine pauses (`Engine::hold`) and Play goes on. Held by another app: tried after 1, 2, 4, 8, then every
+  16 s, said once. An output that goes still without a word on Windows follows the same rule after its 5 s.
 - Calls: the same thread registers for the default output's ducking notifications (`IAudioVolumeDuckNotification`,
   every session's: none of ours changes) and moves them with the default. A communications stream opening (Teams,
   Skype) → `audio-call` true, closing → false. Setting `pauseOnCall` (off by default: Windows already lowers the
   music): paused with the pause fade, played on at the end unless the music was played or changed meanwhile.
   Unchecked: whether Windows still says it with its Communications setting on Do nothing, or for a call on another
   device.
+- Android's sound (audio focus, Dec 2026): `PlaybackService.kt` asks for it as a song of our engine starts (files, servers,
+  stations, previews) and gives it back once nothing plays nor is to come (`media.ts` `soundNeed`). Taken for a moment (a call, a voice
+  message): paused, played on after, unless paused, unplugged or changed meanwhile. Taken for good: paused. A voice over the
+  music: ours is lowered by us, since Android never lowers an AAudio player by itself. `pauseOnCall` is Windows' only. Played during a
+  call: it starts as the call ends. A call longer than the service's 10 quiet minutes: the song stays paused.
+  YouTube's player is Chromium's, which asks, pauses and goes on by itself (its `AudioFocusDelegate.java`). Android sees two
+  players, each taking the sound from the other: ours is given back as a video becomes the current song, before it plays.
 - Limit: headphones and speakers on one endpoint (Realtek jack retasking) change no endpoint, so no event.
 - Keep the screen on (Settings › Playback › Screen, setting `keepScreenOn`, off, this PC only; 2026-11-05, Liner has
   it): `features/player/screenAwake.ts` holds the page's screen wake lock while a song plays, through
@@ -311,7 +328,10 @@ We still pin the policy on the iframe: a meta tag or header added later can't br
   The decoder strips encoder padding (gapless option on by default). The queue logic (`Queue`) has unit tests.
 - An unreadable file is skipped; the song playing before it goes on to its end. Each status names
   the ones met since the last (`refused`: path and why, this run's only). Met in advance, a file or a music server's song
-  is said once, in a toast, as its turn comes (`refusedAhead`, store.ts).
+  is said once, in a toast, as its turn comes (`refusedAhead`, store.ts). A song cut midway is said once what came of it
+  has played, not as the connection drops: the server is asked once more there, and a seek may bring the rest. It counts as heard as far as it went.
+  The lengths a local file says its tags and tables have are checked before the decoder reads them (`lengths.rs`, a few KB read
+  for most songs, covers jumped over): one longer than the file is refused as damaged.
   A decoder that panics on a damaged file ends that song alone, at the opening (`contained`) or mid-song (`live::Guarded`,
   on the sound thread); the panic hook logs it as any other. The scans (silences, loudness) read such a file as unreadable.
 - IPC: `player` (`play`, `toggle`, `seek`, `next`, `prev`, `volume`, `stop`) and `player_status`, polled 4 times a second by the PlayerBar.
@@ -879,7 +899,10 @@ known. The remote control of the user's Spotify app (Spotify Connect) was remove
   evening). So `music_core::searchpace::Pace` runs one search at a time, 3 s apart (20 a minute at most); a refusal waits
   5 min (10 min the next time), the song goes back in line, the gap doubles for the rest of the run (up to 15 s), and 15
   min of nothing but refusals ends the search, two searches into a block at most: an import later finishes it. Never
-  around a refusal: no other endpoint, no CAPTCHA, no faster retry. A song truly not found (a real
+  around a refusal: no other endpoint, no CAPTCHA, no faster retry. A search that fails (no network, a time-out, YouTube in
+  trouble) writes nothing down: the song stays unsearched, the import says why, and a minute without an answer (three
+  searches at least) ends the search, for all the lists of that import, a pasted list too. The songs ahead in a listening room
+  wait a minute after a failure. A song truly not found (a real
   answer, no match) goes in `not_found` (schema v14, a cache, not synced): an import leaves it alone for 30 days, and Songs
   not found (`features/library/NotFoundView.tsx`, in the sidebar when there are some, and on the import's last screen) lists
   them, to find by hand or search again with the import's screen and pace. Liked Songs joins Liked Music,

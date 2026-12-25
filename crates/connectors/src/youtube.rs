@@ -77,6 +77,11 @@ pub async fn track_from_link(link: &str, oembed: &str, known: impl Fn(&str) -> b
     Ok(track)
 }
 
+/// oEmbed answered that there is nothing to name: the video is private, gone, or no video. Any other error says nothing of it.
+pub fn no_such_video(error: &str) -> bool {
+    error.contains("→ 4") && !crate::refused(error)
+}
+
 /// May this video play in an embed? oEmbed answers 401 when its owner turned embedding off (or it's private): false.
 /// Any other answer about the video (fine, removed) = true: the embed itself says the rest. An error: not known.
 pub async fn embeddable(id: &str, oembed: &str) -> Result<bool> {
@@ -84,7 +89,7 @@ pub async fn embeddable(id: &str, oembed: &str) -> Result<bool> {
     let url = Url::parse_with_params(oembed, &[("url", watch.as_str()), ("format", "json")])?;
     match ask_aside(&refusals(oembed), "YouTube link", crate::http().get(url)).await {
         Err(e) if e.to_string().contains("→ 401") => Ok(false),
-        Err(e) if e.to_string().contains("→ 4") && !crate::refused(&e.to_string()) => Ok(true),
+        Err(e) if no_such_video(&e.to_string()) => Ok(true),
         answer => answer.map(|_| true),
     }
 }

@@ -27,6 +27,7 @@ import { bindLiveFrame, onEndHeard, onLeadHeard } from './live'
 import { closeWatch, openWatch, sendWatch, watching } from './watch'
 import { ytPost, type YtUpdate } from './youtube'
 import { tr } from '../../shared/i18n/i18n'
+import { explain, outputFailed } from '../../shared/errors'
 import { offline } from '../../shared/online'
 import { note, report } from '../../shared/diag'
 import { linuxApp, phoneApp } from '../../shared/platform'
@@ -262,11 +263,15 @@ export const bindFrame = (el: HTMLIFrameElement | null) => void (frame = el)
 /** Told each seek asked of the player (plugins' `seek` event). */
 export const seekListeners = new Set<(ms: number) => void>()
 const stopTail = (t: PlayerState['tail']) => t && { ...t, done: true }
-// Songs not found are left alone; lookups stop a while once YouTube refuses one (never around it).
+// Songs not found are left alone; lookups stop a while once YouTube refuses one (never around it), and a minute once several
+// in a row got no answer (`findError`): a queue on repeat would ask for ever.
 let nfOf: number[] | undefined
 let nfSet: ReadonlySet<number> = new Set()
 let findOff = 0
 const REFUSED_MS = 5 * 60_000
+let findError: unknown
+let unanswered = 0
+const UNANSWERED_MAX = 3
 /** The songs not found, as a set built once per list. */
 function notFoundSet() {
   const { notFound } = useStore.getState()
@@ -274,11 +279,16 @@ function notFoundSet() {
   return nfSet
 }
 // Looked up this session with nothing to play in the end (not found, the video belongs to another song's row, its own row is
-// gone): not asked again and again.
-const foundNothing = new Set<string>()
+// gone): not asked again and again. A lookup that failed (no network…) said nothing of the song: a minute only, its error kept.
+const foundNothing = new Map<string, { until: number; error?: unknown }>()
+const FAILED_MS = 60_000
 // By its name too: a song removed from the library gives its id to the next one added.
 const lookedUpAs = (t: LibraryTrack) => `${t.id} ${t.artist} ${t.title}`
-const findable = (t: LibraryTrack) => Date.now() >= findOff && toFind(t, notFoundSet()) && !foundNothing.has(lookedUpAs(t))
+function lookedUp(t: LibraryTrack) {
+  const vain = foundNothing.get(lookedUpAs(t))
+  return vain && Date.now() < vain.until ? vain : undefined
+}
+const findable = (t: LibraryTrack) => Date.now() >= findOff && toFind(t, notFoundSet()) && !lookedUp(t)
 /** Plays here, or will once its YouTube version is looked up (Against Liner 13). */
 export const canPlay = (t: LibraryTrack) => vias(t).length > 0 || findable(t)
 // The queue passes over it: nothing to play it with, or longer than Skip long songs (known lengths only).
@@ -431,6 +441,16 @@ function stopRamp() {
   gainNow = 1
   pauseFading = false
 }
+// Another app speaks over the phone's music (a navigation's voice): Android can't lower our engine's sound, so we do.
+// Chromium lowers YouTube's by itself.
+const LOWERED = 0.2
+let lowered = false
+export function lowerSound(on: boolean) {
+  if (on === lowered) return
+  lowered = on
+  usePlayer.getState().applyVolume()
+}
+
 function ramp(gain: (t: number) => number, ms: number, done?: () => void) {
   clearInterval(rampTimer)
   pauseFading = false
@@ -614,15 +634,19 @@ function findNow(t: LibraryTrack): Promise<boolean | undefined> {
 }
 
 async function askYoutube(t: LibraryTrack): Promise<boolean | undefined> {
+  let error: unknown
   const found = await api.findNow(t.id).catch((e) => {
-    if (/Too Many Requests/.test(String(e))) findOff = Date.now() + REFUSED_MS
+    error = e
+    const refused = /Too Many Requests/.test(String(e))
+    if (refused || ++unanswered >= UNANSWERED_MAX) [findOff, findError, unanswered] = [Date.now() + (refused ? REFUSED_MS : FAILED_MS), refused ? undefined : e, 0]
     report('warn', 'playback', 'youtube: a song not found yet could not be looked up', String(e))
     return undefined
   })
   await useStore.getState().refreshChanged().catch(() => undefined)
+  if (found !== undefined) unanswered = 0
   // Rust says a video was found, not that this song's row got it (tracks.rs, `links_another_song`).
   const plays = isFull(fresh(t))
-  if (!plays && Date.now() >= findOff) foundNothing.add(lookedUpAs(t))
+  if (!plays && Date.now() >= findOff) foundNothing.set(lookedUpAs(t), { until: found === undefined ? Date.now() + FAILED_MS : Infinity, error })
   return found && plays
 }
 
@@ -698,7 +722,10 @@ function placeBack() {
 /** The queue's song `t` can't play from anywhere: said, then the queue moves on. Restored paused (`hold`): the next one waits, paused. */
 function passUnplayable(t: LibraryTrack, hold = false): void {
   const { notify } = useStore.getState()
-  if (Date.now() < findOff && toFind(t, notFoundSet())) notify(`YouTube: ${tr('Too many requests for now: wait a few minutes, then try again.')}`, { kind: 'error' })
+  const off = Date.now() < findOff && toFind(t, notFoundSet())
+  const error = lookedUp(t)?.error ?? (off ? findError : undefined)
+  if (error) notify(explain(error).text, { kind: 'error' })
+  else if (off) notify(`YouTube: ${tr('Too many requests for now: wait a few minutes, then try again.')}`, { kind: 'error' })
   else notify(tr('“{title}” wasn’t found on YouTube: skipped', { title: t.title }), { kind: 'info' })
   // In a room, the next song is the host's: nothing is on its way any more.
   if (held) return usePlayer.setState({ awaitedId: -1 })
@@ -1446,7 +1473,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   applyVolume(force = false) {
     const { now, volume, positionMs, durationMs, fadeIn, fadeFrom } = get()
     const via = now?.via
-    const value = Math.round(volume * fadeGain(positionMs, durationMs, { ...songFade(get()), in: fadeIn }, true, fadeFrom) * gainNow * 100) / 100
+    const value = Math.round(volume * fadeGain(positionMs, durationMs, { ...songFade(get()), in: fadeIn }, true, fadeFrom) * gainNow * (lowered && via !== 'youtube' ? LOWERED : 1) * 100) / 100
     if (!force && value === sent) return
     sent = value
     if (via === 'youtube') yt('setVolume', Math.round(value * 100))
@@ -1563,15 +1590,16 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (via === 'youtube' || s.run !== engineRun) return
     const metBefore = refusedAhead.filter((song) => song.run === s.run)
     refusedAhead = metBefore
-    for (const { path, why } of s.refused) {
-      if (serverDown(why)) serverDownAt = Date.now()
+    for (const { path, why: words } of s.refused) {
+      if (serverDown(words)) serverDownAt = Date.now()
+      const why = withSong(path, words)
       // Met in advance, as another song plays: a word when its turn comes. (A preview has no path here, and nothing after it.)
       if (path !== get().now?.path && via !== 'preview') {
         refusedAhead = [...refusedAhead, { run: s.run, path, why }]
         continue
       }
-      // Not a second of it heard: no listen.
-      if ([0, get().startAt].includes(get().positionMs)) endListen(false)
+      // Cut there: heard as far as it went, not to its end.
+      endListen(false)
       if (via === 'local') sayRefused(why)
       else useStore.setState({ error: why })
     }
@@ -1632,6 +1660,9 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       ...(moved && { index: i, playId: get().playId + 1, fadeIn: albumGoesOnAt(get(), i) ? 0 : get().fade.in, fadeFrom: skip && s.positionMs > 600 ? s.positionMs : 0, now: { title: list[i].title, artist: list[i].artist, trackId: list[i].id, via: viaOfPath(s.path!), path: s.path! } }),
       ...(s.path && !now?.trackId && s.path !== now?.path && { now: { title: fileTitle(s.path), artist: tr('Local file'), path: s.path, via: 'local' }, playId: get().playId + 1 }),
     })
+    // An output plays again: the word about it goes. A bigger step is a seek, which needs no sound.
+    const step = s.positionMs - was.positionMs
+    if (!s.error && step > 0 && step < 1500 && outputFailed(useStore.getState().error ?? '')) useStore.setState({ error: undefined })
     if (s.path) get().applyVolume()
     // Past the music's end, silence left: over, as for a video (once per song).
     if (s.durationMs && songMs && songMs < s.durationMs && !s.paused && s.positionMs >= songMs && get().now?.path === s.path) songOver()
@@ -1744,6 +1775,11 @@ let serverDownAt = 0
 
 // The songs the engine refused in advance, and the run they were in.
 let refusedAhead: (Refused & { run: number })[] = []
+/** A file's error starts with its path; a server's words name no song, and need none when they are about the server. */
+function withSong(path: string, words: string) {
+  const song = path.startsWith(SERVER_PATH) && !serverDown(words) ? usePlayer.getState().list.find((listed) => playsFrom(listed, path)) : undefined
+  return song ? `“${song.title}”: ${words}` : words
+}
 const sayRefused = (why: string) => useStore.getState().notify(why, { kind: 'error' })
 /** The turn of these came. */
 function sayPassed(songs: typeof refusedAhead) {

@@ -61,6 +61,18 @@ impl Library {
         Ok(None)
     }
 
+    /// The library's song of this title, artist and length that plays from something: a file, the user's server or YouTube.
+    /// The same version of it too: the title's key says nothing of a "(Official Live Video)". Several: the closest length.
+    pub fn find_playable(&self, t: &Track) -> Result<Option<i64>> {
+        let versions = crate::matching::bracketed_versions(&t.title);
+        let mut named = self.db.prepare_cached(&format!(
+            "SELECT {TRACK_COLS} FROM tracks t WHERE match_key = ?1 AND EXISTS (SELECT 1 FROM track_ids i WHERE i.track_id = t.id AND i.source IN ('local', 'server', 'youtube'))"
+        ))?;
+        let rows = named.query_map([match_key(&t.title, &t.artist)], to_track)?.collect::<rusqlite::Result<Vec<_>>>()?;
+        let same = rows.into_iter().filter(|row| same_track(&row.track, t) && versions == crate::matching::bracketed_versions(&row.track.title));
+        Ok(same.min_by_key(|row| row.track.duration_ms.zip(t.duration_ms).map_or(u32::MAX, |(a, b)| a.abs_diff(b))).map(|row| row.id))
+    }
+
     /// A song's YouTube version found after its list was saved. Removed by the user: stays out.
     pub fn add_version(&self, t: &Track) -> Result<()> {
         if !self.is_removed(t)? {

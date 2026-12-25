@@ -306,6 +306,9 @@ const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   add_bookmark: addMark,
   delete_bookmark: dropMark,
   lyrics,
+  // No file here: an array, what the other commands get, isn't one of these.
+  file_lyrics: () => null,
+  picked_cover: () => null,
   viz_start: ({ frames, fine, wave }) => startFrames(frames as Frames, fine === true, wave === true),
   player_levels: levels,
   viz_stop: stopFrames,
