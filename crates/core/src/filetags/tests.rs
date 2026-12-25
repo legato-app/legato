@@ -468,6 +468,22 @@ fn a_flac_with_an_id3_tag_first_shows_its_new_cover() {
     assert_eq!(picture(&path).unwrap().0, png(*b"new!"));
 }
 
+/// A copy with one byte of sound changed, cut or too long never takes the original's place.
+#[test]
+fn a_copy_that_is_not_the_original_but_for_its_tags_is_found_out() {
+    for (kind, old) in samples() {
+        let splices = plan(&mut Cursor::new(&old[..]), kind, &change(Field::Title, "New"), true).unwrap();
+        let new = applied(&old, &splices).unwrap();
+        let proven = |copy: &[u8]| prove(&mut Cursor::new(&old[..]), &mut Cursor::new(copy), &splices, kind);
+        proven(&new).unwrap_or_else(|e| panic!("{kind:?}: {e:#}"));
+        let mut noisy = new.clone();
+        noisy[new.len() - 3] ^= 1;
+        assert!(proven(&noisy).is_err(), "{kind:?}");
+        assert!(proven(&new[..new.len() - 1]).is_err(), "{kind:?}");
+        assert!(proven(&[&new[..], b"x"].concat()).is_err(), "{kind:?}");
+    }
+}
+
 /// One sample of each kind, for `fuzz`.
 pub(crate) fn samples() -> Vec<(FileType, Vec<u8>)> {
     let kinds = [FileType::Mpeg, FileType::Mpeg, FileType::Mpeg, FileType::Wav, FileType::Flac, FileType::Vorbis, FileType::Opus, FileType::Mp4];
@@ -479,6 +495,8 @@ pub(crate) fn edited(kind: FileType, bytes: &[u8]) -> Option<Vec<u8>> {
     let fields = [Field::Title, Field::Artist, Field::AlbumArtist, Field::Track, Field::TrackTotal, Field::Disc, Field::Tempo, Field::Key, Field::Lyrics];
     let changes = Changes { fields: fields.map(|f| (f, Some("120".to_string()))).to_vec(), cover: Some(Some(Cover { bytes: png(*b"new!"), mime: "image/png" })) };
     let new = applied(bytes, &plan(&mut Cursor::new(bytes), kind, &changes, false).ok()?)?;
+    // What the app asks of a copy before it takes the original's place.
+    assert!(plan(&mut Cursor::new(&new), kind, &Changes::default(), false).unwrap().is_empty(), "{kind:?}");
     Some(new)
 }
 

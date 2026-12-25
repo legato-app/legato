@@ -361,7 +361,11 @@ fn has_part_twin(path: &Path) -> bool {
 }
 
 fn found(path: PathBuf, meta: Option<std::fs::Metadata>, out: &mut Vec<(PathBuf, Stamp)>) {
-    out.push((path, (meta.as_ref().map_or(0, |m| m.len()), meta.and_then(|m| m.modified().ok()))));
+    out.push((path, meta.map_or((0, None), |m| stamp(&m))));
+}
+
+fn stamp(meta: &std::fs::Metadata) -> Stamp {
+    (meta.len(), meta.modified().ok())
 }
 
 /// The folders the user's list keeps: absolute ones, a new one only if it exists now. A folder already in the saved list
@@ -715,6 +719,13 @@ impl FileTags {
     }
 }
 
+/// What the app shows of a file, the lyrics included.
+fn fields_of(file: &TaggedFile) -> Vec<(Field, Option<String>)> {
+    let mut fields = tags_of(file).fields().to_vec();
+    fields.push((Field::Lyrics, tag_lyrics(file).map(|text| text.trim().to_string())));
+    fields
+}
+
 /// `write` fills a file next to `path`, which then takes its place: a failure leaves the original untouched and nothing
 /// beside it. Not an audio extension: the folder watcher ignores it.
 fn swapped(path: &Path, write: impl FnOnce(&Path) -> anyhow::Result<()>) -> anyhow::Result<()> {
@@ -730,9 +741,9 @@ fn rewrite(path: &Path, mut changes: Changes) -> anyhow::Result<()> {
     // One at a time: two edits of a song would share its copy.
     static WRITING: Mutex<()> = Mutex::new(());
     let _alone = held(&WRITING);
+    let unedited = stamp(&std::fs::metadata(path)?);
     let file = recognised(path)?;
-    let mut shown = tags_of(&file).fields().to_vec();
-    shown.push((Field::Lyrics, tag_lyrics(&file).map(|text| text.trim().to_string())));
+    let shown = fields_of(&file);
     changes.fields.retain(|asked| !shown.contains(asked));
     if changes.fields.is_empty() && changes.cover.is_none() {
         return Ok(());
@@ -744,9 +755,9 @@ fn rewrite(path: &Path, mut changes: Changes) -> anyhow::Result<()> {
             return Ok(());
         }
         // The new main tag hides the old kind (ID3v1, APE, INFO) from the app: it opens with what that one says.
-        for (field, value) in shown {
-            if value.is_some() && field != Field::Lyrics && changes.of(field).is_none() {
-                changes.fields.push((field, value));
+        for (field, value) in &shown {
+            if value.is_some() && *field != Field::Lyrics && changes.of(*field).is_none() {
+                changes.fields.push((*field, value.clone()));
             }
         }
     }
@@ -764,11 +775,17 @@ fn rewrite(path: &Path, mut changes: Changes) -> anyhow::Result<()> {
         written.set_len(end)?;
         written.sync_all()?;
         drop(written);
-        // Read back before it takes the original's place.
-        let after = tags_of(&recognised(copy)?).fields();
-        let names = [Field::Title, Field::Artist, Field::Album, Field::AlbumArtist];
-        let kept = changes.fields.iter().filter(|(field, value)| value.is_some() && names.contains(field)).all(|asked| after.contains(asked));
+        let mut written = std::io::BufReader::new(std::fs::File::open(copy)?);
+        crate::filetags::prove(&mut original, &mut written, &splices, file.file_type())?;
+        drop(written);
+        // Another tag of the file can hide the edited one.
+        let after = fields_of(&recognised(copy)?);
+        // A genre asked as a number is shown by its name: another one than before is enough.
+        let genre_changed = !after.iter().any(|field| field.0 == Field::Genre && shown.contains(field));
+        let kept = changes.fields.iter().all(|asked| after.contains(asked) || (asked.0 == Field::Genre && genre_changed));
         anyhow::ensure!(kept, crate::filetags::DAMAGED);
+        // Saved by another program in the meantime: its work is not undone.
+        anyhow::ensure!(stamp(&std::fs::metadata(path)?) == unedited, "Another program changed this file: try again");
         // Not every disk lets a file held open be replaced.
         drop(original);
         Ok(())
