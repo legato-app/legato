@@ -5,7 +5,7 @@
 
 use anyhow::Result;
 use rodio::mixer::{Mixer, mixer};
-use rodio::{ChannelCount, DeviceSinkBuilder, MixerDeviceSink, SampleRate, Source};
+use rodio::{ChannelCount, DeviceSinkBuilder, DeviceSinkError, MixerDeviceSink, SampleRate, Source};
 use std::num::NonZero;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -20,8 +20,16 @@ const ROUND_SAMPLES: usize = 882 * 2;
 /// The mixer the engine plays into.
 pub enum Output {
     /// With the flag its stream raises once its device is gone.
-    Device(MixerDeviceSink, Arc<AtomicBool>),
+    Device(MixerDeviceSink, Arc<AtomicBool>, Option<On>),
     Null(Null),
+}
+
+/// The device an output opened (Windows only: `Output::again`).
+#[derive(Clone)]
+pub struct On {
+    id: rodio::cpal::DeviceId,
+    /// Picked in Legato, not the system's default.
+    picked: bool,
 }
 
 impl Output {
@@ -35,10 +43,21 @@ impl Output {
             return Ok(Self::Null(Null::open()));
         }
         // A named device that is gone (unplugged since): the default one, as before.
-        let builder = match name.and_then(find) {
+        let named = name.and_then(find);
+        let on = on(named.as_ref());
+        let builder = match named {
             Some(device) => DeviceSinkBuilder::from_device(device),
             None => DeviceSinkBuilder::from_default_device(),
         };
+        match builder.and_then(|builder| Self::stream(builder, on)) {
+            Ok(output) => Ok(output),
+            Err(e) if name.is_some_and(|name| find(name).is_some()) => Err(e.into()),
+            // rodio's own last resorts: the default's other formats, then any other device. Not told when it goes.
+            Err(_) => Ok(Self::Device(DeviceSinkBuilder::open_default_sink()?, Arc::default(), None)),
+        }
+    }
+
+    fn stream(builder: DeviceSinkBuilder, on: Option<On>) -> Result<Self, DeviceSinkError> {
         let lost = Arc::new(AtomicBool::new(false));
         let flag = lost.clone();
         let mut line = Line::default();
@@ -50,12 +69,38 @@ impl Output {
                 flag.store(true, Ordering::Relaxed);
             }
         };
-        match builder.and_then(|b| b.with_error_callback(heard).open_stream()) {
-            Ok(sink) => Ok(Self::Device(sink, lost)),
-            Err(e) if name.is_some_and(|name| find(name).is_some()) => Err(e.into()),
-            // rodio's own last resorts: the default's other formats, then any other device. Not told when it goes.
-            Err(_) => Ok(Self::Device(DeviceSinkBuilder::open_default_sink()?, Arc::default())),
+        Ok(Self::Device(builder.with_error_callback(heard).open_stream()?, lost, on))
+    }
+
+    /// Does it stay on its own device when it stops? On Windows: a song must not leave headphones for the speakers here,
+    /// only by `unplug.rs` (src-tauri), once the interface was told to pause.
+    pub fn stays(&self) -> bool {
+        match self {
+            Self::Device(_, _, on) => on.is_some(),
+            #[cfg(test)]
+            Self::Null(null) => null.again.is_some(),
+            #[cfg(not(test))]
+            Self::Null(_) => false,
         }
+    }
+
+    /// The same device opened again, never another; None while it isn't there to go on with.
+    pub fn again(&self) -> Result<Option<Self>> {
+        use rodio::DeviceTrait;
+        use rodio::cpal::traits::HostTrait;
+        #[cfg(test)]
+        if let Self::Null(Null { again: Some(again), .. }) = self {
+            return again();
+        }
+        let Self::Device(_, _, Some(on)) = self else { return Ok(None) };
+        let host = rodio::cpal::default_host();
+        let default = host.default_output_device().and_then(|device| device.id().ok());
+        // Only active devices are listed: none that is unplugged, none while the audio service restarts.
+        let device = host.device_by_id(&on.id);
+        if !goes_on(device.is_some(), on.picked, default.as_ref() == Some(&on.id)) {
+            return Ok(None);
+        }
+        device.map(|device| Ok(Self::stream(DeviceSinkBuilder::from_device(device)?, Some(on.clone()))?)).transpose()
     }
 
     /// Its device is gone: this stream plays nothing more, another must be opened.
@@ -66,20 +111,23 @@ impl Output {
 
     /// The stream said its device left.
     pub fn left(&self) -> bool {
-        matches!(self, Self::Device(_, left) if left.load(Ordering::Relaxed))
+        match self {
+            Self::Device(_, left, _) => left.load(Ordering::Relaxed),
+            Self::Null(_) => self.stays(),
+        }
     }
 
     /// What its mixer plays in.
     pub fn format(&self) -> (ChannelCount, SampleRate) {
         match self {
-            Self::Device(device, _) => (device.config().channel_count(), device.config().sample_rate()),
+            Self::Device(device, ..) => (device.config().channel_count(), device.config().sample_rate()),
             Self::Null(null) => null.format,
         }
     }
 
     pub fn mixer(&self) -> &Mixer {
         match self {
-            Self::Device(device, _) => device.mixer(),
+            Self::Device(device, ..) => device.mixer(),
             Self::Null(null) => &null.mixer,
         }
     }
@@ -131,6 +179,8 @@ const LOOK: Duration = Duration::from_secs(2);
 /// 2026), the stream alive, nothing taken from it ever again.
 pub struct Pulse {
     count: Arc<AtomicU64>,
+    /// Where `asked` counts from.
+    from: u64,
     seen: u64,
     since: Instant,
     looked: Instant,
@@ -138,16 +188,21 @@ pub struct Pulse {
 
 impl Pulse {
     pub fn new(now: Instant) -> Self {
-        Self { count: Arc::default(), seen: 0, since: now, looked: now }
+        Self { count: Arc::default(), from: 0, seen: 0, since: now, looked: now }
     }
 
     pub fn of<S: Source>(&self, sound: S) -> Asked<S> {
         Asked { sound, count: self.count.clone() }
     }
 
-    /// Samples asked since it was opened.
+    /// Samples asked since it was opened, or `anew`.
     pub fn asked(&self) -> u64 {
-        self.count.load(Ordering::Relaxed) / 2
+        self.count.load(Ordering::Relaxed).wrapping_sub(self.from) / 2
+    }
+
+    /// Nothing better to be had now: waited for from here again.
+    pub fn anew(&mut self, now: Instant) {
+        (self.from, self.since) = (self.seen, now);
     }
 
     /// For how long nothing was asked, as far as the engine saw.
@@ -177,10 +232,31 @@ impl Line {
 }
 
 /// Does this stream error end it for good? Android ends the stream each time the sound moves (headphones, Bluetooth), and
-/// a device can leave anywhere.
+/// a device can leave anywhere. Windows says `DeviceNotAvailable` too for a device still there whose format changed or that
+/// another app took for itself, `HostUnavailable` when its audio service stops.
 fn ends(error: rodio::cpal::ErrorKind) -> bool {
-    use rodio::cpal::ErrorKind::{DeviceNotAvailable, StreamInvalidated};
-    error == DeviceNotAvailable || (cfg!(any(windows, target_os = "android")) && error == StreamInvalidated)
+    use rodio::cpal::ErrorKind::{DeviceNotAvailable, HostUnavailable, StreamInvalidated};
+    error == DeviceNotAvailable || (cfg!(any(windows, target_os = "android")) && error == StreamInvalidated) || (cfg!(windows) && error == HostUnavailable)
+}
+
+/// May a song whose output stopped go on in the device it was on? Only if that one is still there, and, unless it was
+/// picked, still the default: Windows can name the speakers before it says the headphones left.
+fn goes_on(there: bool, picked: bool, default: bool) -> bool {
+    there && (picked || default)
+}
+
+/// The device about to be opened: the one picked, else the default.
+fn on(named: Option<&rodio::Device>) -> Option<On> {
+    use rodio::DeviceTrait;
+    use rodio::cpal::traits::HostTrait;
+    if !cfg!(windows) {
+        return None;
+    }
+    let id = match named {
+        Some(device) => device.id(),
+        None => rodio::cpal::default_host().default_output_device()?.id(),
+    };
+    Some(On { id: id.ok()?, picked: named.is_some() })
 }
 
 fn find(name: &str) -> Option<rodio::Device> {
@@ -209,6 +285,9 @@ pub struct Null {
     mixer: Mixer,
     format: (ChannelCount, SampleRate),
     stop: Arc<AtomicBool>,
+    /// As an output that stopped on Windows: what opening its device again gives.
+    #[cfg(test)]
+    pub again: Option<fn() -> Result<Option<Output>>>,
 }
 
 impl Null {
@@ -229,14 +308,20 @@ impl Null {
                 std::thread::sleep((start + ROUND * rounds).saturating_duration_since(Instant::now()));
             }
         });
-        Self { mixer, format: (CHANNELS, RATE), stop }
+        Self {
+            mixer,
+            format: (CHANNELS, RATE),
+            stop,
+            #[cfg(test)]
+            again: None,
+        }
     }
 
     /// One the test drains itself, sample by sample, in the format it picks.
     #[cfg(test)]
     pub fn by_hand(channels: ChannelCount, rate: SampleRate) -> (Self, rodio::mixer::MixerSource) {
         let (mixer, source) = mixer(channels, rate);
-        (Self { mixer, format: (channels, rate), stop: Arc::default() }, source)
+        (Self { mixer, format: (channels, rate), stop: Arc::default(), again: None }, source)
     }
 
     /// As a device that leaves: no more sound is taken.
@@ -297,6 +382,18 @@ pub(crate) mod tests {
         // Waiting for a server's bytes, a sample half made: the output is well.
         pulse.count.fetch_add(1, Ordering::Relaxed);
         (0..100).for_each(|tenth| assert_eq!(pulse.still(at(36_020 + tenth)), Duration::ZERO));
+    }
+
+    #[test]
+    fn a_song_goes_on_only_in_the_device_it_was_on() {
+        // Its format changed, the audio service restarted.
+        assert!(goes_on(true, false, true));
+        assert!(goes_on(true, true, false));
+        // Unplugged, or a Bluetooth headset gone for two seconds.
+        assert!(!goes_on(false, false, false));
+        assert!(!goes_on(false, true, true));
+        // Headphones that leave: the speakers are the default first.
+        assert!(!goes_on(true, false, false));
     }
 
     #[test]

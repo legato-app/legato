@@ -80,13 +80,18 @@ remote control was removed on 2026-11-25).
   on the new device at the same place, paused or not (nothing playing: the next play opens it). WebView2 follows the
   default on its own.
 - Elsewhere (2026-12-24) the engine follows its own stream (`Output::lost`): Android ends it each time the sound moves
-  (headphones, Bluetooth), and the engine then does what `Reopen` does. Windows keeps to `unplug.rs`: a device picked
-  in Legato that leaves is not followed there. On both, no output to be had is said once; the song keeps its place and
-  looks for one every second while it isn't paused. A radio station starts again live, never sought.
+  (headphones, Bluetooth), and the engine then does what `Reopen` does. Windows keeps to `unplug.rs` to change device: one
+  picked in Legato that leaves is waited for, never followed to the speakers. On both, no output to be had is said once;
+  the song keeps its place and looks for one every second while it isn't paused. A radio station starts again live, never
+  sought.
 - An output that goes still without an error (Linux after underruns on a busy processor, Dec 2026) is opened again after
   5 s without a sample asked, the song where it was (`output::Pulse`, `Engine::revive`): never while paused, while a
   server is waited for, nor after the PC slept. A second in a row that takes no more than its
   buffer is said once, then tried less and less often.
+- Windows ends a stream whose device is still there: its format changed, the audio service restarted, another app took it
+  for itself. The song goes on after 1 s in that same device, by its endpoint id (`Output::again`), and in no other: it
+  must be active and, unless picked, still the default (`goes_on`). Held by another app: tried after 1, 2, 4, 8, then every
+  16 s, said once. An output that goes still without a word on Windows follows the same rule after its 5 s.
 - Calls: the same thread registers for the default output's ducking notifications (`IAudioVolumeDuckNotification`,
   every session's: none of ours changes) and moves them with the default. A communications stream opening (Teams,
   Skype) → `audio-call` true, closing → false. Setting `pauseOnCall` (off by default: Windows already lowers the
