@@ -15,6 +15,7 @@ import { trackMenu } from '../menus'
 import { playWhenReady } from '../player/playWhenReady'
 import { remoteTrack, usePlayer } from '../player/store'
 import { listUrl } from './lists'
+import { subscribersText } from './subscribers'
 
 /** Songs shown of a shelf that holds only songs. */
 const ROW = 12
@@ -64,7 +65,7 @@ export function YouTubeShelf({ shelf, menu }: { shelf: Shelf; menu?: () => MenuE
     if (channel) {
       const open = () => go({ name: 'artist', artist: it.title, channel })
       const face = <Cover artist title={it.title} art={it.art ? [remoteArt(it.art)] : []} size={176} />
-      return <MediaCard key={i} round title={it.title} sub={it.subtitle} art={face} onOpen={open} menu={() => [{ label: tr('Go to artist'), icon: <MicrophoneStage size={16} />, onSelect: open }]} />
+      return <MediaCard key={i} round title={it.title} sub={subscribersText(it.subtitle) ?? it.subtitle} art={face} onOpen={open} menu={() => [{ label: tr('Go to artist'), icon: <MicrophoneStage size={16} />, onSelect: open }]} />
     }
     const list = it.list!
     // A radio is made up as it plays: no page, a click starts it.

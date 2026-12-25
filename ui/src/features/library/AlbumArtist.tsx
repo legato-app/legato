@@ -41,6 +41,7 @@ import { useExplicit } from './useExplicit'
 import { isFollowed } from './followed'
 import { AccountToggle } from '../ytm/AccountToggle'
 import { NoAnswer, useAnswer } from '../ytm/answer'
+import { subscribersText } from '../ytm/subscribers'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { usePageParts } from '../../shared/ui/usePageParts'
 import { PlayAll, ShuffleRound, totalTime } from './LibraryView'
@@ -406,7 +407,7 @@ function ArtistPage({ artist, channel }: { artist: string; channel?: string }) {
   const walk: MenuEntry[] = shown.length ? ['-', { label: tr('Walk to another artist…'), icon: <MicrophoneStage size={16} />, onSelect: () => void import('./artistWalk').then((m) => m.walkFrom(artist)) }, neverArtistItem(artist)] : [neverArtistItem(artist)]
   const facts = [
     ...(shown.length ? [trn(shown.length, '{n} song', '{n} songs'), trn(disco.albums.length + disco.singles.length, '{n} album', '{n} albums'), totalTime(shown)] : []),
-    yt?.subscribers && tr('{n} subscribers', { n: yt.subscribers }),
+    subscribersText(yt?.subscribers),
     ytHidden.length > 0 && trn(ytHidden.length, '{n} explicit song hidden', '{n} explicit songs hidden'),
   ].filter(Boolean)
   const header = (
