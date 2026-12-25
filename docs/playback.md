@@ -251,7 +251,8 @@ We still pin the policy on the iframe: a meta tag or header added later can't br
 - It never waits for a music server (2026-12-24): a server song is opened on a thread of its own, one at a time in the
   queue's order, and put in the sink when it is ready. A skip, a stop, another song or a cut queue drops the receiver:
   a late answer reaches nobody. Meanwhile the status already gives the new song, at 0 or where a seek asked it to start,
-  and a pause holds. Eight songs at most are being opened, given up ones included: skips on a stalled server wait there.
+  and a pause holds. Eight songs at most are being opened, given up ones included: skips on a stalled server wait there,
+  a second at most for the song they stop on.
 - A seek is an order left in its own song, done by the sound thread, no longer waited for after half a second. The pause
   is ours for that (`land`): rodio's own seek has to be waited for, for ever on a dead output. A song given up closes its
   stream (`http::Closer`), so the sound thread never waits for a server on its behalf.
