@@ -45,12 +45,34 @@ describe('understand', () => {
     expect(understand('Daft Punk - One More Time\r\n\r\nM83 - Midnight City\n')).toMatchObject({ kind: 'songs', count: 2 })
     expect(understand(TRACKS.join('\n'))).toMatchObject({ kind: 'songs', count: 2 })
     expect(understand(TRACKS.join(' '))).toMatchObject({ kind: 'songs', count: 2 })
+    expect(understand([...TRACKS, TRACKS[0]].join('\n'))).toMatchObject({ kind: 'songs', count: 2, spotify: true })
+    // One Spotify link among names: the names are the list, not that one song.
+    expect(understand(`a - b\nc - d\n${TRACKS[0]}`)).toMatchObject({ kind: 'songs', count: 3, spotify: false })
   })
 
   it('takes the one playlist link out of a message, and refuses several rather than drop one', () => {
     expect(understand(`Listen to this!\n${PLAYLIST}`)).toMatchObject({ kind: 'list', text: PLAYLIST })
     expect(understand(`${PLAYLIST}\n${PLAYLIST}`)).toMatchObject({ kind: 'list', text: PLAYLIST })
     expect(kind(`${PLAYLIST}\nhttps://deezer.com/album/12`)).toBe('several')
+    expect(understand('For you\nhttps://cdn.discordapp.com/attachments/1/2/a.lmix')).toMatchObject({ kind: 'discord', text: 'https://cdn.discordapp.com/attachments/1/2/a.lmix' })
+  })
+
+  it('takes the song’s link a phone shares under its title, and leaves a longer list a list', () => {
+    const song = 'https://youtu.be/5NV6Rdv1a3I'
+    expect(understand(`Daft Punk - Get Lucky\n${song}`)).toMatchObject({ kind: 'song', text: song, brand: 'youtube' })
+    expect(understand(`a - b\nc - d\n${song}`)).toMatchObject({ kind: 'songs', count: 3 })
+  })
+
+  it('takes several YouTube songs at once, and refuses other services’ rather than leave them out', () => {
+    expect(understand('https://youtu.be/5NV6Rdv1a3I\nhttps://www.youtube.com/watch?v=FGBhQbmPwH8')).toMatchObject({ kind: 'songs', count: 2 })
+    expect(kind('https://youtu.be/5NV6Rdv1a3I\nhttps://soundcloud.com/forss/flickermood')).toBe('several')
+    expect(kind('https://tidal.com/browse/track/77646169\nhttps://www.deezer.com/track/3135556')).toBe('several')
+  })
+
+  it('does not call a channel, a page or a SoundCloud playlist a song', () => {
+    for (const text of ['https://www.youtube.com/@daftpunk', 'https://music.youtube.com/channel/UCabc', 'https://soundcloud.com/forss/sets/soulhack']) expect(kind(text), text).toBe('unknown')
+    expect(kind('https://soundcloud.com/forss/flickermood?in=forss/sets/soulhack')).toBe('song')
+    for (const text of ['https://www.youtube.com/watch?list=PL1&v=5NV6Rdv1a3I', 'https://youtube.com/shorts/5NV6Rdv1a3I']) expect(kind(text), text).toBe('song')
   })
 
   it('says an address it can’t open is one, and leaves words with dots, slashes or a site’s name to the search', () => {
@@ -66,6 +88,12 @@ describe('wording', () => {
   it('names the service whose songs are looked for on YouTube, and not YouTube’s own', () => {
     expect(wording({ kind: 'list', text: '', brand: 'deezer' }).says).toBe('A Deezer list: its songs are found on YouTube')
     expect(wording({ kind: 'list', text: '', brand: 'youtube' }).says).toBe('A YouTube playlist: it comes in whole')
+  })
+
+  it('says how many songs a list longer than the import brings', () => {
+    expect(wording({ kind: 'songs', text: '', count: 2000, spotify: false }).says).toBe('A list of 2,000 songs: each one is found on YouTube')
+    expect(wording({ kind: 'songs', text: '', count: 5000, spotify: false }).says).toBe('A long list: only its first 2,000 songs come in, each one found on YouTube')
+    expect(wording({ kind: 'songs', text: '', count: 2500, spotify: true }).says).toContain('A list of 2,500 songs')
   })
 
   it('refuses only what cannot be added', () => {
