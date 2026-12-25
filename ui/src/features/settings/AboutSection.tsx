@@ -65,7 +65,7 @@ function Row({ label: name, sub, children }: { label: string; sub?: ReactNode; c
         <p className="text-[0.8125rem] font-medium">{tr(name)}</p>
         {sub && <div className="text-xs text-ink-2">{sub}</div>}
       </div>
-      {children && <div className="flex shrink-0 flex-wrap items-center gap-4">{children}</div>}
+      {children && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-4">{children}</div>}
     </div>
   )
 }

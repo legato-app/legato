@@ -61,7 +61,7 @@ function ThemeCard({ t, on, onClick, badge, peek }: { t: Theme; on: boolean; onC
         <ThemeThumb t={t} />
       </span>
       <span className="flex items-center gap-1.5 text-xs font-medium">
-        {on && <Led on />} <span className="flex-1 truncate">{t.name}</span>
+        {on && <Led on />} <span className="line-clamp-2 min-w-0 flex-1 wrap-break-word">{t.name}</span>
         <span dir="auto" className="font-mono text-[0.6875rem] text-ink-3">{badge ?? t.accent}</span>
       </span>
       {t.layout && t.layout.v > LAYOUT_API && <span className="text-xs text-ink-3">{tr('Its layout needs a newer Legato')}</span>}
