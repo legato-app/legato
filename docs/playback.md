@@ -9,7 +9,26 @@ remote control was removed on 2026-11-25).
 - Each track plays through its best source (`sources.ts`): **local file, then full YouTube, then Apple Music 30 s preview**.
   Tracks with none of these are skipped.
 - "Play via" in Now Playing switches the current track to another of its sources.
-- Consecutive local files go to the engine as one run, so they stay gapless. When the run ends (`Status.ended`), the store moves on.
+- Consecutive local and server songs go to the engine as one run, in play order, so they stay gapless (not with Shuffle, Repeat
+  one or the sleep timer at the end of the song; a song too long for Skip long songs is left out). When the run ends
+  (`Status.ended`), the store moves on.
+- The queue decides what comes next, not the run: whenever the run's next song is no longer the queue's (`endStaleRun`, called on
+  any change of the order, the list, Repeat, Skip long songs or the sleep timer), it sends `truncate`. The engine keeps the song
+  that plays, uncut, and the store starts the next one: only that one change of song isn't gapless.
+- A newer choice wins over a slow answer: similar songs asked for as Up next ran out, a song being looked up on YouTube and a
+  preview being downloaded each note the store's `seq`, bumped by every play, and an answer to an older one is dropped. While a
+  picked song is looked up, the end of the song still playing starts nothing else.
+- A song found on YouTube plays only if its own row got the video (`findNow`): it may have been folded into another row, which
+  plays instead (`keptId`), or the video belongs to another song. Then its preview, else a word and the next song
+  (`passUnplayable`); it isn't looked up again this session. A play asked for on a source that is gone takes the best one left.
+  Nothing after it either: the queue's place goes back to the song in the bar, the one Play starts again. One search per song at a time.
+- A song's end counts once per play (`overId`): YouTube says it twice (`onStateChange`, `infoDelivery`). Played again by hand after
+  its end, the next one counts. While a file is being measured before it starts, the video before it is no longer listened to.
+- Once the engine's run has ended (the sleep timer, the end of the queue, a server that didn't answer), it holds nothing: Play gives
+  it the song again (`endedOn`), from its start if it had ended.
+- A play replaces the queue. If songs still to come had been queued by hand, or the queue moved or trimmed by hand (`madeByHand`,
+  kept in the session as `added` and `arranged`), a toast's Undo gives it back: order, Shuffle, song and place (`offerQueueBack`, one level, gone once
+  that new queue is itself replaced).
 - Engine status lags commands: the store ignores statuses until the engine reports one of the paths it was just given.
 - "Find full versions" (`find_versions`): for tracks that only preview (or don't play), one YouTube search each, within the daily
   budget of 100, cached for the session. Matching = ISRC, then title + artist + duration.
@@ -18,11 +37,11 @@ remote control was removed on 2026-11-25).
 
 - `Transport.tsx` (shuffle, previous, play, next, repeat) is the same in the bar, Now Playing and the mini player.
 - Play order lives in the store (`order`, `queue.ts`): shuffle = current track first, the rest Fisher–Yates; repeat one
-  replays on a natural end only (a manual Next still moves on). Gapless local runs are only built in list order without
-  repeat one; turning shuffle or repeat one on mid-run sends `truncate`: the engine keeps the current file and stops the
-  preloaded next one before its first sample (stop flag per source), then the store picks what's next.
+  replays on a natural end only (a manual Next still moves on). `truncate`: the engine keeps the current file and stops the
+  preloaded next one before its first sample (stop flag per source).
 - Now Playing sizes the video (16:9) or cover (square) to the space left with container query units, so the controls stay on
-  screen at any window size. The background takes a flat tint from the cover (`ambient.ts`: canvas average weighted to
+  screen at any window size; a panel opens beside it and never changes its size, and its column is never under YouTube's 356 px
+  for a video. The background takes a flat tint from the cover (`ambient.ts`: canvas average weighted to
   colorful pixels; the tint is pushed darker or lighter until the theme's muted text keeps AA 4.5).
 - Mini player: on top of the right panel by default (`SidePanel.tsx`, user's pick 2026-10-29: the sidebar shows
   the library only; the docked card at the sidebar's foot was removed 2026-11-18, a stored "sidebar" reads as the panel) or a floating card above the bar
@@ -54,10 +73,15 @@ remote control was removed on 2026-11-25).
   was the default up to 2 s before counts too. Told once per device until it comes back. Another device leaving, or a
   default picked by hand, pauses nothing.
 - `features/player/unplug.ts`: setting `pauseOnUnplug` (Settings › Playback › Headphones and calls, on by default) and
-  something playing → `pauseNow` (no pause fade: not a moment out of the speakers), notice with Play.
+  something playing → `pauseNow` (no pause fade: not a moment out of the speakers), notice with Play. The phone the same
+  (`PlaybackService.kt` hears `ACTION_AUDIO_BECOMING_NOISY` while it runs, and tells the page "unplugged").
 - A new default (picked by hand, or the speakers taking over) → engine `Command::Reopen`: the playing file reloaded
   on the new device at the same place, paused or not (nothing playing: the next play opens it). WebView2 follows the
   default on its own.
+- Elsewhere (2026-12-24) the engine follows its own stream (`Output::lost`): Android ends it each time the sound moves
+  (headphones, Bluetooth), and the engine then does what `Reopen` does. Windows keeps to `unplug.rs`: a device picked
+  in Legato that leaves is not followed there. On both, no output to be had is said once; the song keeps its place and
+  looks for one every second while it isn't paused. A radio station starts again live, never sought.
 - Calls: the same thread registers for the default output's ducking notifications (`IAudioVolumeDuckNotification`,
   every session's: none of ours changes) and moves them with the default. A communications stream opening (Teams,
   Skype) → `audio-call` true, closing → false. Setting `pauseOnCall` (off by default: Windows already lowers the
@@ -85,7 +109,8 @@ Songs started in the last 24 h (play stats) come after all the others, spread th
 
 ## Cover art
 
-- `tracks.art` holds an https URL; local files' covers are read from their tags on demand (`local::picture`).
+- `tracks.art` holds an https URL; local files' covers are read from their tags on demand (`local::picture`), their
+  thumbnails kept in `art/` too, by the picture's hash: an album's songs share one.
 - The UI loads `http://art.localhost/<encoded URL>` or `/local/<track id>` (Tauri `art` URI scheme, `src-tauri/src/art.rs`).
   Rust fetches only from i.ytimg.com, yt3.ggpht.com, *.googleusercontent.com, *.mzstatic.com (redirects too),
   keeps images in `art/` in the app data folder (500 MB by default, a setting; least recently used out first, on a
@@ -178,12 +203,26 @@ Songs started in the last 24 h (play stats) come after all the others, spread th
   Chromium never starts its video: the page is held `visible` until the music moves (`hold_page`).
   A stopped or cued embed that reports "playing" is stopped again (2026-11-27, `tailReport`): YouTube ignores a stop
   while a video starts. The watch page takes over mid-overlap: the tail finishes its fade out.
+- Asleep in the tray (`background.rs`): the page starts each next song, whatever plays it, so it is suspended only once
+  music is not wanted, never for a silence. `musicWanted` (`media.ts`, sent with each `media_update`): asked to play (a video
+  still loading included), more on its way by itself (`awaitedId`: the network to come back, the next song looked up,
+  similar songs asked for), a call to end, a listening room followed, or a cast. Not wanted for a minute and hidden long enough: it
+  sleeps. Stop, a pause key, the sleep timer or headphones unplugged call off what is on its way (`pauseNow`), and an answer that
+  lands while paused starts nothing (`pausedMeanwhile`; played again before it, it does). A preview, a file or another upload
+  still being fetched loads, paused. A call puts it off until it ends (`onItsWay`). A room's listener: the host's song loads, paused.
+  An update waits for the same quiet (`updates.ts`). The diagnostics log says "the hidden page is put to sleep" and "is woken", with how long, and "time to sound"
+  adds "page hidden" when a song started in a page Chromium counts as hidden. "The music has waited over a minute for"
+  the network, a video that is loading, or the next song with none loading: written by the page, so it was awake.
+  The phone's twin (`PlaybackService.kt`, its rules in `ServiceRules.kt`): off screen, the service stays until there has
+  been no music for 10 minutes (a pause, a call, a tunnel), and the CPU and Wi-Fi locks are held while music plays or is
+  wanted, 10 minutes at most without a sound. A video loading shows as playing at speed 0 on the lock screen. The
+  log says when the service stopped, and whether music was still wanted.
 - Early endings (2026-10-28, Settings › Playback › Fades, on by default): videos that run on after their song
   (silence, a silent end screen). `live.js` listens (levels only when nothing else needs the sound: the element keeps
   its own sound) and reports `end` once the sound stayed under −50 LUFS for 2 s within the video's last 25 s. The
   playing song is over there (paused if nothing follows, so the silence never ends it twice); the overlap's tail is
   stopped. The end is kept per video (`player/ends.ts`, localStorage like `still.ts`, 3000 videos) and becomes the
-  song's length on later plays: fades, overlap, Adaptive Sound's hold, times shown. Limit: 2 s of silence then a final
+  song's length on later plays: fades, overlap, Volume normalisation's hold, times shown. Limit: 2 s of silence then a final
   part within the last 25 s ends at the silence. Local files: see Skip silence below.
 - Skip non-music parts (2026-10-31, Settings › Playback, off by default: a new third party, so the user opts in).
   SponsorBlock's community segments, category `music_offtopic`, action `skip` only. `crates/connectors/src/sponsorblock.rs`:
@@ -243,13 +282,26 @@ We still pin the policy on the iframe: a meta tag or header added later can't br
 
 - rodio 0.23 (symphonia decoding): mp3, flac, wav, ogg/vorbis, m4a/m4b/aac.
 - The engine runs on a dedicated thread that owns the audio output (the cpal stream isn't `Send` on every platform).
-  It receives commands over a channel and checks for track ends every 100 ms.
+  It receives commands over a channel and checks for track ends every 100 ms while a song is loaded (asleep otherwise).
+- It never waits for a music server (2026-12-24): a server song is opened on a thread of its own, one at a time in the
+  queue's order, and put in the sink when it is ready. A skip, a stop, another song or a cut queue drops the receiver:
+  a late answer reaches nobody. Meanwhile the status already gives the new song, at 0 or where a seek asked it to start,
+  and a pause holds. Eight songs at most are being opened, given up ones included: skips on a stalled server wait there,
+  a second at most for the song they stop on.
+- A seek is an order left in its own song, done by the sound thread, no longer waited for after half a second. The pause
+  is ours for that (`land`): rodio's own seek has to be waited for, for ever on a dead output. A song given up closes its
+  stream (`http::Closer`), so the sound thread never waits for a server on its behalf.
 - Gapless: as soon as a track starts, the next one is appended to the rodio `Player`, which chains sources with no gap.
   The decoder strips encoder padding (gapless option on by default). The queue logic (`Queue`) has unit tests.
-- An unreadable file is skipped and the error is shown.
+- An unreadable file is skipped and the error is shown once; the song playing before it goes on to its end.
+  A decoder that panics on a damaged file ends that song alone, at the opening (`contained`) or mid-song (`live::Guarded`,
+  on the sound thread); the panic hook logs it as any other. The scans (silences, loudness) read such a file as unreadable.
 - IPC: `player` (`play`, `toggle`, `seek`, `next`, `prev`, `volume`, `stop`) and `player_status`, polled 4 times a second by the PlayerBar.
 - Input: music folders (Settings › Accounts › Local files, watched: `src-tauri/src/folders.rs`), or audio files dropped on
-  the window.
+  the window. One scan at a time (`music_core::local::mirror`), the newest folder list winning. At launch, after the first
+  screen, names, sizes and dates are compared with the last scan's (`mirror_changed`): no tag is read and the library is
+  not written when nothing changed. A folder that does not read, or an empty one at any depth (an unplugged drive), keeps
+  its songs; Rescan empties the ones inside a watched folder. A known song whose file refuses to be read or is only online (OneDrive) keeps what it has.
 - Live processing chain on every file: see Live processing below.
 - Limits: no opus; position obtained by polling, not events.
 - Skip silence (2026-10-31, Settings › Playback, off by default: hidden tracks and gapless albums mean their silence).
@@ -266,21 +318,7 @@ We still pin the policy on the iframe: a meta tag or header added later can't br
   measured (failed, not yet): the song plays as it is. YouTube: `live.js` reports `lead` when the music began after 2 s
   or more of silence from the video's very start; kept per video (`ends.ts` `song-starts`), the next play seeks there
   once (never a loop). The first play of a video can't know.
-- Volume levelling (2026-11-01, Settings › Playback › Sound processing: Off / Song / Album, off by default: it changes
-  how the files sound). Each local file gets a gain to -14 LUFS, the level Spotify, YouTube and Tidal play at, so a
-  file sits with the streamed songs around it (ReplayGain's own -18 would leave it 4 dB quieter). From its ReplayGain
-  tags when a scanner wrote them (`music_core::local::replay_gain`: ID3 TXXX in any case, Vorbis, MP4 freeform, APE;
-  tag gain + 4 dB), else from its loudness measured once: `music_dsp::loudness` (BS.1770-4 integrated loudness with the
-  standard's own K-weighting, 400 ms blocks every 100 ms, gates at -70 LUFS and 10 LU under; mono counts as both
-  speakers), run in the same background decode as the silence scan (`music_player::level::analyse`), cached in SQLite
-  `loudness` by path and modified time. Album: the album gain of the tags, else the song's own (a measure has no album).
-  A boost stops before the peak passes -1 dBFS (never turned into a cut) and at +12 dB. `local_prepare` gets both jobs:
-  tags and caches answer before the song starts (play waits 400 ms at most), the rest after the background decode.
-  The engine (`Command::Level`, `Command::Gains`) gives each loaded file an atomic multiplier that `live.rs` applies
-  to decoded samples, before the live chain (its limiter sees the result): a song starts at its gain; a change glides
-  (0.15 s time constant). A gain that comes for the playing song after its first 3 s waits for the next play, unless
-  the setting moved in the last 5 s (so a first, untagged play is levelled only if its measure is quick). Unseen: real
-  tagged files from foobar2000 or MusicBee, a long file's measure time, how it sits next to YouTube by ear.
+- How loud each file is: measured in the same decode, for Volume normalisation (below).
 - **Bookmarks inside a song** (2026-11-05, right-click the player › Bookmarks): Bookmark this moment, or with a note
   (the moment taken before the dialog opens); the song's bookmarks in that submenu go back there, Remove a bookmark takes
   one off. Small grey ticks above the seek bar (`Progress.tsx` `BookmarkMarks`). SQLite `bookmarks` (schema 18), 50 a
@@ -423,32 +461,24 @@ visualizer and the media panel apply.
   a format the engine can't read is asked again as the server's MP3 (`music/:/transcode/universal/start.mp3`, 320 kbit/s,
   not ranged: a seek reads again from 0 and skips). Covers: `photo/:/transcode` at 1200 px.
   The row says when only the relay answered.
-- Volume levelling (2026-11-11): a Subsonic server's own ReplayGain (OpenSubsonic's `replayGain` on `getSong`, the
-  tags its scanner read), asked once per song as it is about to play (`servers::gains`, with `local_prepare`) and
-  used like a file's tags. Jellyfin (2026-11-19): the item's `NormalizationGain` / `AlbumNormalizationGain`, taken as
-  gains to -18 LUFS. Plex (2026-11-27): the audio stream's `loudness` (taken as integrated LUFS) and `peak`, the gain
-  worked out to -18 LUFS; its own `gain` / `albumGain` are not used (their reference isn't documented), so no album
-  gain. A server or a song without any plays as it is. Untried on a real server.
-- Volume levelling across sources (2026-11-11): a YouTube song's integrated loudness as heard (live.js' levels, before
-  the gain and the element's volume) is measured on every play of 30 s or more (`ytLevel.ts`, vizLoud's BS.1770
-  count) and kept per video (localStorage `song-loudness`, this PC only); its later plays get `level` = -14 minus it,
-  boosts only (0..+9 dB, the limiter on): YouTube's own normalisation already turns loud videos down through the
-  element's volume, which comes after the measure. Levelling on puts YouTube's sound through processing (needs
-  "Process YouTube's sound"); Adaptive Sound, when on, levels instead (`level` ignored).
+- How loud its songs are, for Volume normalisation: Subsonic's ReplayGain (OpenSubsonic's `replayGain` on `getSong`), Jellyfin's
+  `NormalizationGain` / `AlbumNormalizationGain` (taken as gains to -18 LUFS), Plex's `loudness` and `peak` of the audio
+  stream (its own `gain` / `albumGain` are not used: their reference isn't documented), asked once per song as it is about to
+  play (`servers::ask_loudness`). Untried on a real server.
 - Not yet: the server's own search in the app's search (each connector has it: `Conn::search`), playlist edits sent
   back to Jellyfin and Plex (a Subsonic server takes adds and removals since 2026-11-11: `server_playlist_add`,
   `server_playlist_remove`, `updatePlaylist` in the background like YouTube Music's, undone here when refused). Tested with a local HTTP server in the
   tests (play, seek by range, a server without ranges, a dropped connection, transcoding asked again); never against a
   real Navidrome, Jellyfin or Plex.
 
-## Live processing (Adaptive Sound, moving cover; 2026-10-21)
+## Live processing (Volume normalisation, moving cover; 2026-10-21)
 
 Rule changed by the user (2026-10-20): the app may process **its own output, live**, for listening features. Still
 never: downloading, extracting, recording or exporting a platform's audio, or touching DRM.
 
 - **Local files and previews**: `crates/dsp` (`music-dsp`, pure Rust) in the native engine. `crates/player` `live.rs`
   wraps every decoded file in a rodio `Source` that runs blocks of 256 frames through the `Processor`: BS.1770 meter
-  (K-weighting, momentary 400 ms, short-term 3 s, true peak; the song's gated loudness), Adaptive Sound gain, peak limiter. Settings and levels go
+  (K-weighting, momentary 400 ms, short-term 3 s, true peak; the song's gated loudness), Volume normalisation's gain, peak limiter. Settings and levels go
   through one shared `Control` (mutex + version, `try_lock` on the audio thread: it never waits). IPC `player_live`,
   `player_levels`.
 - **YouTube**: `crates/shield` `live.js`, injected into the embed and the watch page. The video's sound is taken with
@@ -456,40 +486,44 @@ never: downloading, extracting, recording or exporting a platform's audio, or to
   analysis branch. Same formulas as the native chain. The page keeps its own mute (an instance `muted` property),
   the element's volume (the app's volume and fades) is applied in the gain. Any failure (sound blocked before a
   click, nothing captured yet) leaves the element its own sound: it is muted only once captured sound proves the capture works, and gets its sound back after 2 s of lost capture. Levels only (moving
-  cover, early endings, no Adaptive Sound or edits): `listen`, analysers alone (Chromium pulls them unconnected), the
+  cover, early endings, no normalisation or edits): `listen`, analysers alone (Chromium pulls them unconnected), the
   element never muted, its sound untouched. Switching modes attaches again. Messages: embed
   `postMessage` to the app's origin only; watch page `legato-live:` strings checked in Rust (`ytwatch.rs`).
 - **Volume mixer** (2026-10-23): YouTube's sound plays in WebView2's own processes, so Windows listed it as "Microsoft
   Edge WebView2". `src-tauri/src/mixer.rs` gives our WebView2 audio sessions (only processes this app started) Music
   App's name, icon and grouping every 3 s. Label only: the sound is never taken out of the player (no extraction).
-- **Adaptive Sound** (one steady gain per song since 2026-11-19; before, it followed the short-term loudness and
-  flattened a song: quiet verses up, choruses down; the owner wanted "the song as it is, only its volume steadied"):
-  gain = `target − the song's loudness so far`, integrated and gated as BS.1770 (every 100 ms the momentary loudness
-  counts if over −70 LUFS and over the loudness so far − 10 dB: silence, fade-outs and quiet passages don't), clamped
-  −12..+9 dB, 0.6 s glide for the first 3 s then 2.5 s. An average over the whole song barely moves once it has started
-  (test: a song whose verses are 12 dB under its choruses keeps those 12 dB; the gain moves under 1.5 dB after 24 s).
-  No compression, no EQ. Held while the app fades the song out (`ending`) and before anything was heard. A new song
-  starts from the last one's gain; a YouTube song heard before (its loudness kept by `ytLevel.ts`, measured while
-  levelling or Adaptive Sound is on) starts at its own (`gain`, used once by the next track; across the two embeds of
-  an overlap the app sends it). Limiter (ceiling 0.97) only while boosting: off, the sound is bit-identical (test).
-  Targets: Quiet −20, Normal −14, Loud −11 LUFS. With Volume levelling: local files come in levelled (the engine's gain
-  before the processor), Adaptive Sound measures that and lands on its target all the same; YouTube's `level` is
-  ignored while it is on. Settings › Sound processing: one switch and the level (the player bar's switch and line went,
-  2026-11-19).
-- **Adaptive Sound's head start** (2026-12-16; the owner asked for "no big highs or lows"). Measured from nothing, a
-  song's first seconds set its gain: a quiet intro was brought up, then turned down 6 dB and more once the song came in
-  (test `a_known_song_keeps_its_quiet_intro_quiet`). Now a loudness known before the song plays counts as 20 s of it
-  already heard (`PRIOR_S`, twins in `processor.rs` and `live.js`), and the gain starts on it instead of the last song's.
-  Taken in the song's first 3 s only. Where it comes from: a local or server file, its levelling gain (ReplayGain tags,
-  else its measure, the same cache; asked for while Adaptive Sound is on, levelling off or not), as it comes out
-  levelled (`FileLevel`); a YouTube video, its loudness from an earlier play (`ytLevel.ts`), else the figure YouTube's
-  own player gives for it (`playerConfig.audioConfig`, read in the page by `live.js`: no request of ours). Unknown: as
-  before, from the last song's gain.
+- **Volume normalisation** (2026-12-25; it took the place of Volume levelling and Adaptive Sound; the design and its reasons:
+  `docs/notes/ideas/volume.md`). Off by default; levels Quiet −20, Normal −14, Loud −11 LUFS. Every song gets one gain, `level −
+  its loudness`, from its first sample to its last: no compression, no EQ, nothing inside a song moves. `processor.rs` and the
+  `lv:` block of `live.js` are twins, constants included.
+  - *Known before it plays*: the gain is fixed (`Processor::expect`, live.js `learn`; the first figure stays). A file: its ReplayGain
+    tags, else its own measure (`music_dsp::loudness`, BS.1770-4 over the whole file, table `loudness` by path and modified time).
+    A server's song: its server's figure, else a play heard through (same table, modified 0). A YouTube video: the figure kept
+    for it (`loudness.ts`, localStorage `song-loudness`, this PC only), else the one YouTube's own player holds
+    (`playerConfig.audioConfig`, read in the page: no request of ours), else a play heard through (30 s and half the song at least).
+    A preview: measured from its bytes before it plays.
+  - *Not known*: measured as it plays, from a guess: the median of what this library knows of the source (files, servers, YouTube; 20
+    figures at least), else −11 LUFS. It counts as 2 s already heard (0.3 s once the song is heard louder). Never raised over its own volume before
+    10 s are heard; taken to be at least as loud as its loudest 3 s less 2 dB. 0.3 s glide during the first 3 s of music, then 0.3 dB a second
+    up and 0.5 down at most, 2 down while it is heard 2 dB over the level. Held while the app fades the song out.
+  - *Ahead*: `local_prepare` gets the next four songs of the queue, also behind a video; then the rest of the album playing; then
+    `loudness_scan`, the library, 3 files every 15 s in Windows' background mode, on mains only, never on the phone, never a file
+    kept online only (it would download it).
+  - *Albums*: neighbours of one album in Up next, shuffle off (`albumRun`, the rule of "No fade within an album"), share one
+    loudness: the tags' album gain, else the mean energy of its songs once all are known (`level::to_play`). Who had picked Album in
+    Volume levelling keeps the tags' album gain everywhere.
+  - *Peaks*: a boost stops 6 dB over full scale at the song's highest peak and at +12 dB (peak unknown, YouTube: +9); the limiter
+    (ceiling 0.97, only while boosting) takes that peak down. Off: bit-identical (test).
+  - *YouTube's own cut*: YouTube turns loud videos down through the element's volume. While normalising, live.js takes the app's volume
+    from the player (`getVolume()`) instead, or a loud video would be turned down twice. It never writes the element's volume.
+  - *Offered once* to who has it off, after 50 songs listened to (`normaliseOffer.ts`; `normaliseOffered`, synced).
+  - *Settings*: no new key for the setting itself. `shared/theme/normalisation.ts` reads `adaptiveSound`, `adaptiveLevel` and `levelling`, so an older
+    version on another PC or profile keeps working both ways.
 - **CPU** (2026-10-28): every recursive state (filters, reverb, echo, compressor, meter) puts values under −400 dB
   to 0. Decaying into denormal floats once the music stopped, the meter cost 1.4 s of CPU per minute of silence
   (21 ms from a clean start) and the reverb 3.3 s (77 ms); now ~35 and ~100 ms. Biquads clear both states together
-  (one alone made the pair grow back). Adaptive Sound's target is worked out once per 256 frames, the gain still
-  glides per frame: 600 s of music 1.43 s → 0.49 s of CPU.
+  (one alone made the pair grow back). Volume normalisation's gain is worked out once per 256 frames, and
+  ramped over them: 600 s of music 1.43 s → 0.49 s of CPU.
 - **Moving cover**: scale from the momentary loudness, up fast and down slow (`player/pulse.ts`), transform only,
   none with reduced motion or Animations off.
 - UI: `player/live.ts` (settings out, levels in, only from what plays now), `liveSync.ts`.
@@ -599,8 +633,8 @@ never: downloading, extracting, recording or exporting a platform's audio, or to
   - **Curve** (a look, 2026-11-04): left and right as two smooth lines (`wavePath`) with a soft glow (`shadowBlur`,
     none with reduced motion) and faint areas, left in the visualizer's colour, right in the accent (the text colour
     when the visualizer is the accent: `ink2`, `secondOf` in `VizCanvas.tsx`); each side its own scene (`sceneR`).
-  - **Loudness meter** (a look, 2026-11-04): EBU R128 numbers of the song as heard, from the levels Adaptive Sound
-    already measures, not the frames: the song's own loudness after the Live Editor, before Adaptive Sound's gain and
+  - **Loudness meter** (a look, 2026-11-04): EBU R128 numbers of the song as heard, from the levels Volume normalisation
+    already measures, not the frames: the song's own loudness after the Live Editor, before the normalisation's gain and
     the volume. `loudFeed.ts` subscribes to `useLive` while a meter is drawn and the song plays (its count asks
     `liveSync.ts` for the levels: the native poll, or YouTube's frame listening), one count per song whichever view
     shows it, started over at a new song. `vizLoud.ts` (pure, tested) takes one momentary value per 100 ms of play
@@ -766,9 +800,9 @@ never: downloading, extracting, recording or exporting a platform's audio, or to
 Edit the playing song live; written from scratch, Audacity's ideas as inspiration only (no code read or copied).
 
 - **Order**: speed / tempo / pitch → EQ (bass shelf 100 Hz, 10 bands an octave apart: 32 Hz shelf, 64 Hz to 8k peaks, 16k shelf; older 5-band edits read onto them) →
-  distortion → compressor → stereo width (M/S) → echo → reverb → 3D → balance → Adaptive Sound → limiter. Native: `crates/dsp`
+  distortion → compressor → stereo width (M/S) → echo → reverb → 3D → balance → Volume normalisation → limiter. Native: `crates/dsp`
   `chain.rs` + `stretch.rs`, run by `crates/player` `live.rs`. YouTube: the same graph in `live.js` from Chromium's
-  nodes, built on the first edit (2026-10-28: Adaptive Sound alone ran its 144 nodes, two reverbs and an HRTF panner
+  nodes, built on the first edit (2026-10-28: normalising alone ran its 144 nodes, two reverbs and an HRTF panner
   included, now 15 nodes), faded in over a direct path that then stays silent.
 - **Speed** moves time and pitch together (slowed, nightcore), **tempo** only time, **pitch** only pitch.
   Native: WSOLA time stretch (Hann windows, 50 % overlap, normalized cross-correlation search) then a Catmull-Rom
@@ -780,7 +814,7 @@ Edit the playing song live; written from scratch, Audacity's ideas as inspiratio
   −6..−30 dB, ratio 1..8, make-up gain).
 - **3D sound**: Woodworth interaural delay, Brown–Duda head shadow, elevation tilt, distance (level and a small room).
   Turning (period 2–30 s) makes an "8D" song. YouTube: Chromium's HRTF panner. For headphones.
-- **Limiter**: on whenever effects are on (a bass boost can clip with no gain from Adaptive Sound); untouched songs
+- **Limiter**: on whenever effects are on (a bass boost can clip with no gain from Volume normalisation); untouched songs
   still pass bit for bit.
 - **Saved**: numbers only (`edits` table, SQLite v9), never audio. Per song: `t:<track id>` (library), `yt:<video>`
   (recommendations), `f:<path>` (files opened outside the library). Several versions per song, one active (plays
@@ -850,7 +884,7 @@ known. The remote control of the user's Spotify app (Spotify Connect) was remove
   request of ours: the window opens on Spotify's sign-in page,
   `crates/shield/src/spotify.js` (injected in that window only) reads the rows the page draws and posts them on WebView2's message channel; `crates/connectors/src/spotify_page.rs` checks sender, shape and
   sizes. The window stays on top while reading (Chromium stops drawing a hidden window). Each song then goes through
-  `with_youtube`, like a link import, and the list is saved under the same id, so a second import refreshes it. Cancel
+  `youtube_version`, like a link import, and the list is saved under the same id, so a second import refreshes it. Cancel
   keeps the lists already saved. A row exists only once loaded, so the reader never scrolls past the last one (a long list loads in parts, and a
   stretch it skips never draws). A list that fails, reads empty or comes out short of the count its page gives is named
   at the end, never saved over the old copy. The library column has no links: a row's kind is in its ids
@@ -860,16 +894,19 @@ known. The remote control of the user's Spotify app (Spotify Connect) was remove
 - **Public playlists and albums by link**, no account
   (`crates/connectors/src/spotify_embed.rs`): the official embed page (`open.spotify.com/embed/<kind>/<id>`) carries the
   list in its `__NEXT_DATA__` JSON (first 100 tracks). Each track is matched to YouTube Music's songs, then to a music
-  video on normal YouTube (`with_youtube`, 6 at a time), and plays through the YouTube embed. Signed out, YouTube
+  video on normal YouTube (`youtube_version`, 6 at a time), and plays through the YouTube embed. Signed out, YouTube
   Music's public catalog answers (2026-10-30: before, a signed-out import came in with nothing playable). Saved as an
   imported Spotify playlist; importing again refreshes it. Paste the link anywhere (Ctrl+V) or in Add music.
 - **Deezer and Apple Music links** (2026-10-31), same flow, metadata only (no audio, no preview URL kept). The connectors
   give a name, a cover and the songs (`crates/connectors/src/deezer.rs`, `itunes.rs` `link_list`, shared `LinkList`);
-  `src-tauri/src/links.rs` (`import_link`) matches each song to YouTube with `with_youtube`, like the Spotify import, and
+  `src-tauri/src/links.rs` (`import_link`) matches each song to YouTube with `youtube_version`, like the Spotify import, and
   puts the ones found in a **new playlist of yours** (not a synced one: a new library source would break the other PCs
   of Sync Mode that do not know it). The toast says "12 of 13 songs found". While it matches (up to 3000 searches, 6 at a time)
   the command emits `import-progress` `[searched, total]` after each batch: a toast that stays reads "Importing from Deezer…
   120 of 300", with a Cancel that calls `import_link_stop` (nothing is made, "Import canceled"). One import runs at a time.
+  - YouTube (2026-12-24): a playlist's link (`youtube::playlist_id`) is read by `YouTubeMusic::playlist`, as a visitor or with
+    the session; its songs are YouTube's already, so nothing is searched. A `watch` link that names a video stays that song's
+    link, and a mix (`RD…`) is refused, being made up again at each request.
   - Deezer: `api.deezer.com/playlist|album/{id}` for the name, then `/tracks?index=&limit=100`, page by page, ISRC
     included. Quota (50 requests / 5 s) comes as HTTP 200 with an `error` object (code 4): wait and try again, 4 times.
     Private or removed lists answer code 800 or 200. `link.deezer.com/s/…` short links: one redirect, read in Rust and
@@ -879,7 +916,7 @@ known. The remote control of the user's Spotify app (Spotify Connect) was remove
     matters, region-only albums come back empty otherwise. Playlists have no keyless API: the public page's
     `serialized-server-data` JSON (editorial `pl.<hex>` and users' `pl.u-…` alike; around 100 songs at most on the page,
     the toast says when the list is longer). The page URL is built from the store and the id, never from the pasted
-    text. If the layout changes the error says so in plain words and points to Import a list of songs. Single-song links
+    text. If the layout changes the error says so in plain words and says to paste the songs as text in Add music. Single-song links
     (`/song/`, `?i=`) are refused in plain words.
   - Base URLs live in `src-tauri/src/hosts.rs` (the e2e build sends them to a dead port or the mock). Covers: exact hosts
     `cdn-images.dzcdn.net`, `e-cdns-images.dzcdn.net` and `*.mzstatic.com` in the `art` allowlist.

@@ -83,10 +83,20 @@ export const pl: Copy = {
     head: ['Źródło', 'Jak gra'],
     rows: [
       ['YouTube Music i YouTube', 'We własnym odtwarzaczu YouTube, z widocznym filmem: w prawym panelu albo w dużym rozmiarze w Teraz odtwarzane.'],
-      ['Spotify', 'Tylko playlisty: linki do publicznych playlist albo Połącz Spotify sprowadzają twoje listy, a utwory grają z YouTube.'],
-      ['Apple Music', 'Wyszukiwanie w katalogu i 30-sekundowe fragmenty, bez konta. Cały utwór gra z YouTube, gdy aplikacja go tam znajdzie. Połącz Apple Music przenosi twoje własne playlisty.'],
+      ['Spotify', 'Tylko playlisty: ich utwory grają z YouTube.'],
+      ['Apple Music', 'Cały utwór gra z YouTube, gdy aplikacja go tam znajdzie.'],
       ['Twoje pliki', 'Własny odtwarzacz aplikacji: bez przerw, na twoim komputerze.'],
-      ['Twój serwer muzyki', 'Ten sam odtwarzacz, strumieniowany z twojego serwera Jellyfin, Plex, Navidrome, Airsonic, Gonic lub Ampache: bez przerw, z przewijaniem, z efektami Live Editora. Format, którego aplikacja nie odczyta, przychodzi jako MP3 zrobione przez twój serwer (serwery Jellyfin i Subsonic). Playlisty i albumy można zachować offline, skopiowane z serwera na urządzenie (serwery Jellyfin i Subsonic).'],
+      ['Twój serwer muzyki', 'Ten sam odtwarzacz, strumieniowany z twojego serwera: bez przerw, z przewijaniem, z efektami Live Editora. Format, którego aplikacja nie odczyta, przychodzi jako MP3 zrobione przez twój serwer (serwery Jellyfin i Subsonic). Playlisty i albumy można zachować offline, skopiowane z serwera na urządzenie (serwery Jellyfin i Subsonic).'],
+    ],
+    connect: [
+      ['YouTube Music', 'Logowanie przez Google, na stronie samego Google. Kilka kont.'],
+      ['Spotify', 'Dodaj muzykę › Spotify, albo eksport danych samego Spotify, albo wklej linki do publicznych playlist.'],
+      ['Apple Music', 'Wyszukiwanie w katalogu, 30-sekundowe fragmenty i linki do publicznych playlist lub albumów, bez konta. Dla twoich własnych playlist: Dodaj muzykę › Apple Music.'],
+      ['Twoje pliki', 'Dodaj swoje foldery z muzyką albo upuść foldery i utwory z Eksploratora na okno; zmiany w nich pojawiają się na bieżąco.'],
+      ['Twój serwer muzyki', 'Jellyfin, Plex albo Navidrome, Airsonic, Gonic, Ampache i inne serwery zgodne z Subsonic, w Ustawienia › Konta: adres serwera Subsonic lub Jellyfin, twój użytkownik i hasło; Plex przez Zaloguj się przez Plex, na stronie samego Plex. Jego utwory, albumy i playlisty dołączają do twojej biblioteki i grają w aplikacji.'],
+      ['Deezer', 'Wklej link do publicznej playlisty lub albumu: utwory przychodzą i grają z YouTube. Bez konta.'],
+      ['SoundCloud', 'Wklej link do utworu: przychodzi i gra z YouTube. Bez konta; SoundCloud udostępnia utwory z playlisty tylko zarejestrowanym aplikacjom.'],
+      ['Inne aplikacje', 'Pliki playlist (M3U, XSPF, CSV) i plik biblioteki iTunes lub MusicBee: utwory z twojego komputera przychodzą takie, jakie są, pozostałe grają z YouTube.'],
     ],
   },
   privacy: {
@@ -94,17 +104,6 @@ export const pl: Copy = {
     intro: 'Nic, dopóki nie połączysz serwisu albo nie włączysz funkcji. Bez serwera, bez konta u nas.',
     head: ['Co', 'Dokąd trafia'],
     english: 'Ta tabela zostaje po angielsku: to jedyne źródło informacji o tym, co wysyła aplikacja.',
-    services: 'Łączenie serwisów',
-    rows: [
-      ['YouTube Music', 'Logowanie przez Google, na stronie samego Google. Kilka kont.'],
-      ['Spotify', 'Dodaj muzykę › Połącz Spotify, albo eksport danych samego Spotify, albo wklej linki do publicznych playlist.'],
-      ['Apple Music', 'Wyszukiwanie w katalogu, 30-sekundowe fragmenty i linki do publicznych playlist lub albumów, bez konta. Dla twoich własnych playlist: Dodaj muzykę › Połącz Apple Music.'],
-      ['Deezer', 'Wklej link do publicznej playlisty lub albumu: utwory przychodzą i grają z YouTube. Bez konta.'],
-      ['SoundCloud', 'Wklej link do utworu: przychodzi i gra z YouTube. Bez konta; SoundCloud udostępnia utwory z playlisty tylko zarejestrowanym aplikacjom.'],
-      ['Twój serwer muzyki', 'Jellyfin, Plex albo Navidrome, Airsonic, Gonic, Ampache i inne serwery zgodne z Subsonic, w Ustawienia › Konta: adres serwera Subsonic lub Jellyfin, twój użytkownik i hasło; Plex przez Zaloguj się przez Plex, na stronie samego Plex. Jego utwory, albumy i playlisty dołączają do twojej biblioteki i grają w aplikacji.'],
-      ['Twoje pliki', 'Dodaj swoje foldery z muzyką albo upuść foldery i utwory z Eksploratora na okno; zmiany w nich pojawiają się na bieżąco.'],
-      ['Inne aplikacje', 'Pliki playlist (M3U, XSPF, CSV) i plik biblioteki iTunes lub MusicBee: utwory z twojego komputera przychodzą takie, jakie są, pozostałe grają z YouTube.'],
-    ],
   },
   start: {
     title: 'Na start',
@@ -147,5 +146,6 @@ export const pl: Copy = {
     ],
   },
   community: { title: 'Dołącz do społeczności', text: 'Pytania, pomysły, pomoc i wieści od innych słuchaczy i od autora, na GitHub Discussions.', discussions: 'GitHub Discussions' },
+  notFound: { title: 'Nie znaleziono strony', text: 'Pod tym adresem nic nie ma. Może zawiera literówkę albo strona została przeniesiona.', home: 'Przejdź do strony głównej' },
   footer: { community: 'Społeczność', legal: 'Informacje prawne', code: 'Kod źródłowy dostępny. Darmowy w użyciu. Kod na [GitHubie].', releases: 'Wydania', docs: 'Dokumentacja dla programistów', license: 'Licencja', notices: 'Licencje stron trzecich', font: 'Licencja czcionki', marks: 'Spotify, YouTube i Apple Music są znakami towarowymi ich właścicieli.', unaffiliated: 'Spotify jest znakiem towarowym Spotify AB. Legato nie jest powiązane ze Spotify ani przez nie popierane.' },
 }

@@ -20,6 +20,12 @@ export const LANGS: { code: string; name: string }[] = [
   { code: 'zh', name: '中文（简体）' },
 ]
 
+/** The published site, whole (GitHub Pages; its folder is next.config.ts' base path). */
+export const SITE = 'https://legato-app.github.io/legato/'
+
+/** A language's page, whole: for what is read out of the site, or at any depth of it. */
+export const addressOf = (code: string) => SITE + (code === 'en' ? '' : `${code}/`)
+
 /** From a page in `from` to the one in `to`: relative, so the base path stays out of it. */
 export const pageOf = (from: string, to: string) => (from === 'en' ? '' : '../') + (to === 'en' ? '' : `${to}/`) || './'
 

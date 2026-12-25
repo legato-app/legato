@@ -83,10 +83,20 @@ export const zh: Copy = {
     head: ['来源', '怎么播放'],
     rows: [
       ['YouTube Music 和 YouTube', '在 YouTube 自己的播放器里，视频保持可见：在右侧面板，或在正在播放里放大。'],
-      ['Spotify', '仅限歌单：公开歌单链接或“连接 Spotify”导入你的歌单，歌曲从 YouTube 播放。'],
-      ['Apple Music', '曲库搜索和 30 秒试听，不需要账号。应用在 YouTube 上找到的歌会完整播放。连接 Apple Music 可以导入你自己的歌单。'],
+      ['Spotify', '仅限歌单：歌曲从 YouTube 播放。'],
+      ['Apple Music', '应用在 YouTube 上找到的歌会完整播放。'],
       ['你的文件', '应用自己的播放器：无缝播放，在你的电脑上。'],
-      ['你的音乐服务器', '同一个播放器，从你的 Jellyfin、Plex、Navidrome、Airsonic、Gonic 或 Ampache 服务器串流：无缝、可拖动进度、支持 Live Editor 的效果。应用读不了的格式，会以服务器转出的 MP3 送来（Jellyfin 和 Subsonic 服务器）。播放列表和专辑可以离线保存，从你的服务器复制到设备上（Jellyfin 和 Subsonic 服务器）。'],
+      ['你的音乐服务器', '同一个播放器，从你的服务器串流：无缝、可拖动进度、支持 Live Editor 的效果。应用读不了的格式，会以服务器转出的 MP3 送来（Jellyfin 和 Subsonic 服务器）。播放列表和专辑可以离线保存，从你的服务器复制到设备上（Jellyfin 和 Subsonic 服务器）。'],
+    ],
+    connect: [
+      ['YouTube Music', '在 Google 自己的页面上用 Google 登录。支持多个账号。'],
+      ['Spotify', '添加音乐 › Spotify，或 Spotify 自己的数据导出，或粘贴公开歌单链接。'],
+      ['Apple Music', '曲库搜索、30 秒试听、公开歌单或专辑链接，不需要账号。你自己的歌单：添加音乐 › Apple Music。'],
+      ['你的文件', '添加你的音乐文件夹，或从资源管理器把文件夹和歌曲拖到窗口上；里面的变化会即时显示。'],
+      ['你的音乐服务器', 'Jellyfin、Plex，或 Navidrome、Airsonic、Gonic、Ampache 等兼容 Subsonic 的服务器，在 设置 › 账号 里：Subsonic 或 Jellyfin 服务器的地址、你的用户名和密码；Plex 用 使用 Plex 登录，在 Plex 自己的页面上。服务器的歌曲、专辑和歌单会并入你的音乐库，在应用里播放。'],
+      ['Deezer', '粘贴公开歌单或专辑链接：歌曲导入后从 YouTube 播放。不需要账号。'],
+      ['SoundCloud', '粘贴一首歌的链接：导入后从 YouTube 播放。不需要账号；SoundCloud 只把歌单里的歌曲提供给注册过的应用。'],
+      ['其他应用', '歌单文件（M3U、XSPF、CSV）以及 iTunes 或 MusicBee 的音乐库文件：电脑上有的歌原样导入，其余的从 YouTube 播放。'],
     ],
   },
   privacy: {
@@ -94,17 +104,6 @@ export const zh: Copy = {
     intro: '在你连接服务或打开某个功能之前，什么都不会。没有服务器，也没有我们的账号。',
     head: ['什么', '去哪里'],
     english: '这张表保持英文，因为它是应用发送了什么的唯一依据。',
-    services: '连接服务',
-    rows: [
-      ['YouTube Music', '在 Google 自己的页面上用 Google 登录。支持多个账号。'],
-      ['Spotify', '添加音乐 › 连接 Spotify，或 Spotify 自己的数据导出，或粘贴公开歌单链接。'],
-      ['Apple Music', '曲库搜索、30 秒试听、公开歌单或专辑链接，不需要账号。你自己的歌单：添加音乐 › 连接 Apple Music。'],
-      ['Deezer', '粘贴公开歌单或专辑链接：歌曲导入后从 YouTube 播放。不需要账号。'],
-      ['SoundCloud', '粘贴一首歌的链接：导入后从 YouTube 播放。不需要账号；SoundCloud 只把歌单里的歌曲提供给注册过的应用。'],
-      ['你的音乐服务器', 'Jellyfin、Plex，或 Navidrome、Airsonic、Gonic、Ampache 等兼容 Subsonic 的服务器，在 设置 › 账号 里：Subsonic 或 Jellyfin 服务器的地址、你的用户名和密码；Plex 用 使用 Plex 登录，在 Plex 自己的页面上。服务器的歌曲、专辑和歌单会并入你的音乐库，在应用里播放。'],
-      ['你的文件', '添加你的音乐文件夹，或从资源管理器把文件夹和歌曲拖到窗口上；里面的变化会即时显示。'],
-      ['其他应用', '歌单文件（M3U、XSPF、CSV）以及 iTunes 或 MusicBee 的音乐库文件：电脑上有的歌原样导入，其余的从 YouTube 播放。'],
-    ],
   },
   start: {
     title: '开始使用',
@@ -147,5 +146,6 @@ export const zh: Copy = {
     ],
   },
   community: { title: '加入社区', text: '来自其他听众和作者的提问、想法、帮助和消息，在 GitHub Discussions 上。', discussions: 'GitHub Discussions' },
+  notFound: { title: '找不到页面', text: '这个地址没有内容。可能是地址写错了，或者页面已经移走。', home: '前往首页' },
   footer: { community: '社区', legal: '法律信息', code: '源码公开。免费使用。代码在 [GitHub] 上。', releases: '版本发布', docs: '开发者文档', license: '许可证', notices: '第三方许可证', font: '字体许可证', marks: 'Spotify、YouTube 和 Apple Music 是其各自所有者的商标。', unaffiliated: 'Spotify 是 Spotify AB 的商标。Legato 与 Spotify 没有关联，也未获其认可。' },
 }

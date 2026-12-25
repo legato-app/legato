@@ -7,6 +7,7 @@ describe('explain', () => {
     const raw = 'error sending request for url (https://music.youtube.com/youtubei/v1/search?prettyPrint=false): error trying to connect: dns error: No such host is known. (os error 11001)'
     expect(explain(raw)).toEqual({ text: 'No internet connection: check your network, then try again.', detail: raw })
     expect(explain('YouTube Music: error sending request for url (https://x): operation timed out').text).toBe('YouTube Music: The service took too long to answer: try again in a moment.')
+    expect(explain('YouTube Music refused a moment ago: asked again in a few minutes').text).toBe('YouTube Music: Too many requests for now: wait a few minutes, then try again.')
     expect(explain('YouTube Music search → 429 Too Many Requests').text).toBe('YouTube Music: Too many requests for now: wait a few minutes, then try again.')
     expect(explain('Spotify → 503 Service Unavailable').text).toBe('Spotify: The service is having trouble right now: try again later.')
     expect(explain(new Error('Failed to fetch')).text).toBe('No internet connection: check your network, then try again.')
@@ -34,8 +35,17 @@ describe('explain', () => {
   })
 
   it('says what works instead of a private Spotify playlist', () => {
-    expect(explain("This Spotify playlist is private or doesn't exist").text).toBe("This Spotify playlist is private or doesn't exist: private playlists and Liked Songs come in with Add music › Connect Spotify")
+    expect(explain("This Spotify playlist is private or doesn't exist").text).toBe("This Spotify playlist is private or doesn't exist: private playlists and Liked Songs come in with Add music › Spotify")
     expect(explain("This Spotify album is private or doesn't exist").text).toBe("This Spotify album was removed, or isn't available in your country")
+  })
+
+  it('has words for what a change on a YouTube Music account can answer', () => {
+    // As Rust says it: whether the playlist was made is unknown, whatever the network's own words after it.
+    expect(explain('YouTube Music gave no clear answer: the playlist may have been made: YouTube Music playlist/create → 503 Service Unavailable').text).toBe('YouTube Music: No clear answer: the playlist may have been made. Look there, or sync, before trying again.')
+    const rust = ['crates/connectors/src/ytmusic.rs', 'crates/connectors/src/ytmusic/playlist_edit.rs', 'crates/connectors/src/ytmusic/follow.rs', 'src-tauri/src/ytm_accounts.rs', 'src-tauri/src/ytm_browse.rs', 'src-tauri/src/ytm_playlist.rs', 'src-tauri/src/ytm_follow.rs'].map((file) => readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8').split('#[cfg(test)]')[0]).join('')
+    const said = [...rust.matchAll(/"((?:YouTube Music (?:gave no|refused to (?:make|change)|doesn't show|didn't say)|The YouTube Music account changed|That Google account|Changes made here|Done on YouTube|A YouTube Music playlist holds)[^"]*)"/g)].map((match) => match[1])
+    expect(new Set(said).size).toBeGreaterThanOrEqual(11)
+    expect(said.filter((text) => explain(text).detail === undefined)).toEqual([])
   })
 
   it('changes nothing the second time', () => {
@@ -61,7 +71,7 @@ describe('pairing two devices, sending files to one', () => {
       ['crates/connectors/src/devices.rs', ['Wrong code', 'The other device said no', 'The other device stopped answering', 'Unreachable', 'Another device answers there', 'Another device', 'No device is showing a code on this network', 'Not on this network', "Can't use the local network", 'Bad intro', 'No ack', 'Handshake failed']],
       ['crates/connectors/src/nearby.rs', ['Frame too big']],
       ['crates/connectors/src/files.rs', ['The connection was cut', 'Not on the same local link', 'Bad frame', 'Bad reply', 'Bad first message']],
-      ['crates/core/src/syncmode.rs', ['This device syncs another profile: nothing was merged', 'Sync file from a newer version of the app: update this PC', 'Damaged sync data']],
+      ['crates/core/src/syncmode.rs', ['This device syncs another profile: nothing was merged', 'Sync file from a newer version of the app: update this PC', 'Damaged sync data', 'Enter the sync password on this PC', 'This sync folder had a password', "The sync folder's sync.json can't be read"]],
       ['src-tauri/src/syncmode.rs', ['Only the first profile pairs with other devices for now']],
     ]
     for (const [file, said] of texts) expect(said.filter((text) => !rust(file).includes(`"${text}`))).toEqual([])

@@ -1,8 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { arrangeParts, DEFAULT_LAYOUT, COLUMNS, headerLayout, orderColumns, PAGE_PARTS, pagePartIds, PART_GROUPS, layoutOn, layoutRegions, layoutSummary, resolveLayout, sanitizeLayout, withHiddenParts, withoutLayout, withPluginPanels, withThemeSlots, type Layout } from './layout'
+import { arrangeParts, DEFAULT_LAYOUT, COLUMNS, headerLayout, orderColumns, PAGE_PARTS, pagePartIds, PART_GROUPS, layoutOn, settingsColumns, layoutRegions, layoutSummary, resolveLayout, sanitizeLayout, withHiddenParts, withoutLayout, withPluginPanels, withThemeSlots, type Layout } from './layout'
 
 const resolve = (raw: unknown) => resolveLayout(sanitizeLayout(raw) ?? undefined)
 const draw = (raw: unknown, playerOpen = false) => layoutRegions(resolve(raw), playerOpen)
+
+describe('settingsColumns', () => {
+  const columns = (raw: unknown) => settingsColumns(draw(raw).regions)
+
+  it('puts the sections where the sidebar is and leaves out the right panel', () => {
+    expect(columns(undefined)).toEqual({ left: ['sidebar'], right: [] })
+    expect(columns({ v: 1, regions: { left: ['sidePanel'], right: ['plugin:abc', 'sidebar'] } })).toEqual({ left: [], right: ['plugin:abc', 'sidebar'] })
+  })
+
+  it('shows them on the left when a theme hides the sidebar: they are the way back', () => {
+    expect(columns({ v: 1, regions: { left: ['brand'] }, hidden: ['sidebar'] })).toEqual({ left: ['sidebar', 'brand'], right: [] })
+  })
+})
 
 describe('layoutRegions', () => {
   it('draws the app’s own arrangement in today’s order, with no reordering', () => {
@@ -94,8 +107,16 @@ describe('a page’s parts', () => {
   it('keeps known parts, never hides a fixed one, new ones at their default place', () => {
     const got = sanitizeLayout({ v: 1, pages: { album: { order: ['more', 'credits'], hidden: ['tracks', 'more'] }, artist: { hidden: ['mostPlayed', 'topSongs', 'links', 'about'] }, home: { hidden: ['more'] } } })!
     expect(got.pages).toEqual({ album: { order: ['more'], hidden: ['more'] }, artist: { hidden: ['about'] } })
-    expect(arrangeParts({ order: ['shelves', 'mostPlayed'] }, pagePartIds('artist'))).toEqual(['shelves', 'mostPlayed', 'topSongs', 'discography', 'about', 'links'])
+    expect(arrangeParts({ order: ['shelves', 'mostPlayed'] }, pagePartIds('artist'))).toEqual(['shelves', 'fans', 'mostPlayed', 'topSongs', 'discography', 'about', 'links'])
     for (const page of Object.keys(PAGE_PARTS) as (keyof typeof PAGE_PARTS)[]) expect(arrangeParts(undefined, pagePartIds(page))).toEqual(PAGE_PARTS[page].map((part) => part.id))
+  })
+
+  it('hides the fans with the shelves for a theme from before they were a block', () => {
+    const artist = (choice: unknown) => sanitizeLayout({ v: 1, pages: { artist: choice } })!.pages!.artist!.hidden
+    expect(artist({ hidden: ['shelves'] })).toEqual(['shelves', 'fans'])
+    expect(artist({ order: ['shelves', 'topSongs'], hidden: ['shelves', 'about'] })).toEqual(['shelves', 'about', 'fans'])
+    expect(artist({ order: ['shelves', 'fans'], hidden: ['shelves'] })).toEqual(['shelves'])
+    expect(artist({ hidden: ['about'] })).toEqual(['about'])
   })
 
   it('says which pages change', () => {

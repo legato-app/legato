@@ -3,7 +3,7 @@ import { ArrangePart } from '../../app/ArrangePart'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { waitFailed } from '../../shared/loadTimes'
 import { CaretLeft } from '../../shared/ui/directional'
-import { PlayingBars, PlayingMark } from '../player/PlayingMark'
+import { PlayingMark } from '../player/PlayingMark'
 import { artistName } from '../../shared/artistName'
 import { useShallow } from 'zustand/react/shallow'
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -15,7 +15,6 @@ import { useCoverTint } from '../player/coverTint'
 import { fold, formatCount, formatDuration, region } from '../../shared/format'
 import { tr, trn } from '../../shared/i18n/i18n'
 import { pop } from '../../shared/motion'
-import { Button } from '../../shared/ui/Button'
 import { onMenu, openMenu, type MenuEntry } from '../../shared/ui/ContextMenu'
 import { LedChip, RoundButton } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
@@ -39,6 +38,11 @@ import { photoOf, useArtistPicture } from './artistPicture'
 import { ArtistLinks } from './ArtistLinks'
 import { HiddenExplicit } from './HiddenVideos'
 import { useExplicit } from './useExplicit'
+import { isFollowed } from './followed'
+import { AccountToggle } from '../ytm/AccountToggle'
+import { NoAnswer, useAnswer } from '../ytm/answer'
+import { subscribersText } from '../ytm/subscribers'
+import { EmptyState } from '../../shared/ui/EmptyState'
 import { usePageParts } from '../../shared/ui/usePageParts'
 import { PlayAll, ShuffleRound, totalTime } from './LibraryView'
 import { TrackTable } from './TrackTable'
@@ -49,7 +53,7 @@ function Section({ title, side, children }: { title: ReactNode; side?: ReactNode
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-end justify-between gap-4">
-        <h2 className="flex items-center gap-4 text-[1.375rem] leading-7 font-bold">{title}</h2>
+        <h2 className="flex items-center gap-4 text-[1.375rem] leading-tight font-bold">{title}</h2>
         {side}
       </div>
       {children}
@@ -113,7 +117,7 @@ function AlbumRow({ list, i, number }: { list: LibraryTrack[]; i: number; number
           )}
         </span>
         {playable && (
-          <RoundButton label={tr('Play {title}', { title: t.title })} kind="plain" size="xs" className="-my-1 -me-1.5 sr-only text-ink! group-hover:not-sr-only group-hover:grid group-focus-within:not-sr-only group-focus-within:grid" onClick={() => play(list, i)}>
+          <RoundButton label={tr('Play {title}', { title: t.title })} kind="plain" size="xs" className="absolute -my-1 -me-1.5 sr-only text-ink! group-hover:not-sr-only group-hover:grid group-focus-within:not-sr-only group-focus-within:grid" onClick={() => play(list, i)}>
             <Play weight="fill" size={12} />
           </RoundButton>
         )}
@@ -146,9 +150,9 @@ function SongRow({ list, i, cover, extra, sub, number }: { list: LibraryTrack[];
   const playable = canPlay(t)
   const phone = usePhone()
   return (
-    <li onContextMenu={onMenu(() => trackMenu(t, { list, index: i }))} onClick={() => phone && playable && play(list, i)} onDoubleClick={() => playable && play(list, i)} className="group flex h-13 items-center gap-4 rounded-md px-3 hover:bg-raised phone:gap-3 phone:px-0">
+    <li onContextMenu={onMenu(() => trackMenu(t, { list, index: i }))} onClick={() => phone && playable && play(list, i)} onDoubleClick={() => playable && play(list, i)} className="group flex min-h-13 items-center gap-4 rounded-md px-3 hover:bg-raised phone:gap-3 phone:px-0">
       <span className="flex w-6 shrink-0 justify-end text-xs text-ink-3 tabular-nums">
-        <span className={playable ? 'group-hover:hidden group-focus-within:hidden' : ''}>{on ? <PlayingBars className="text-accent-ink" /> : (number ?? i + 1)}</span>
+        <span className={playable ? 'group-hover:hidden group-focus-within:hidden' : ''}>{on ? <PlayingMark /> : (number ?? i + 1)}</span>
         {playable && (
           <button aria-label={tr('Play {title}', { title: t.title })} onClick={() => play(list, i)} className="sr-only text-ink group-hover:not-sr-only group-focus-within:not-sr-only">
             <Play size={13} weight="fill" />
@@ -157,7 +161,7 @@ function SongRow({ list, i, cover, extra, sub, number }: { list: LibraryTrack[];
       </span>
       {cover && <Cover title={t.album ?? t.title} art={trackArt(t)} size={40} />}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className={`truncate text-[0.8125rem] font-semibold ${on ? 'text-accent-ink' : ''}`}>{t.title}</span>
+        <span className="truncate text-[0.8125rem] font-semibold">{t.title}</span>
         {sub && <span className="truncate text-xs text-ink-2">{sub}</span>}
       </span>
       {extra}
@@ -186,7 +190,7 @@ function MissingRow({ track, number }: { track: Track; number: number }) {
     <li onClick={() => phone && void play()} onDoubleClick={() => void play()} className={`group grid h-10 items-center gap-4 rounded-md px-2 text-ink-3 hover:bg-raised ${PHONE_GRID}`} style={ALBUM_GRID}>
       <span className="flex justify-end text-[0.8125rem] tabular-nums">
         <span className="group-hover:hidden group-focus-within:hidden">{number}</span>
-        <RoundButton label={tr('Play {title}', { title: track.title })} kind="plain" size="xs" className="-my-1 -me-1.5 sr-only text-ink! group-hover:not-sr-only group-hover:grid group-focus-within:not-sr-only group-focus-within:grid" onClick={() => void play()}>
+        <RoundButton label={tr('Play {title}', { title: track.title })} kind="plain" size="xs" className="absolute -my-1 -me-1.5 sr-only text-ink! group-hover:not-sr-only group-hover:grid group-focus-within:not-sr-only group-focus-within:grid" onClick={() => void play()}>
           <Play weight="fill" size={12} />
         </RoundButton>
       </span>
@@ -241,14 +245,14 @@ export function AlbumView({ album, artist }: { album: string; artist: string }) 
             <ul className="flex flex-col">
               {page.rows.map((r, k) => (
                 <Fragment key={k}>
-                  {page.discs > 1 && (k === 0 || page.rows[k - 1].disc !== r.disc) && <li className="kicker px-2 pt-4 pb-1">{tr('Disc {n}', { n: r.disc })}</li>}
+                  {page.discs > 1 && (k === 0 || page.rows[k - 1].disc !== r.disc) && <li className="kicker group-title px-2 pt-4 pb-1">{tr('Disc {n}', { n: r.disc })}</li>}
                   {'mine' in r ? <AlbumRow list={ordered} i={ordered.indexOf(r.mine)} number={r.number} /> : <MissingRow track={r.missing} number={r.number} />}
                 </Fragment>
               ))}
             </ul>
             {page.extras.length > 0 && (
               <div className="pt-6">
-                <h2 className="kicker px-2 pb-1">{tr('Also in your library')}</h2>
+                <h2 className="kicker group-title px-2 pb-1">{tr('Also in your library')}</h2>
                 <ul className="flex flex-col">
                   {page.extras.map((t) => (
                     <AlbumRow key={t.id} list={ordered} i={ordered.indexOf(t)} />
@@ -281,39 +285,43 @@ export function AlbumView({ album, artist }: { album: string; artist: string }) 
   }
   return (
     // From the pane's edges (-mx-6 -mt-5): room for the band (PageHeader).
-    <div className="-mx-6 -mt-5 flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-5 pb-8 phone:-mx-4 phone:-mt-3 phone:px-4 phone:pt-3">
+    <div className="relative -mx-6 -mt-5 flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-5 pb-8 phone:-mx-4 phone:-mt-3 phone:px-4 phone:pt-3">
       <PageHeader
         onContextMenu={onMenu(albumMenu)}
-        art={<Cover title={album} art={firstArt(shown)} size={200} eager className="border-0" />}
+        art={(size) => <Cover title={album} art={firstArt(shown)} size={size} eager className="border-0" />}
         tint={tint}
         kicker={tr('Album')}
         title={album}
         sub={
           <span className="flex flex-col gap-1.5">
-            <span className="flex items-center gap-2">
-              <button onClick={toArtist} className="font-semibold text-ink hover:underline">
-                {artistName(artist)}
-              </button>
-              {info?.year && <>· {info.year}</>} · {missing ? tr('{n} of {total} songs', { n: shown.length, total: shown.length + missing }) : trn(shown.length, '{n} song', '{n} songs')} · {totalTime(shown)}
-            </span>
-            <KeptProgress target={{ album, artist }} />
-            {/* The phone: one line of detail; the sources are on each row's menu. */}
-            {from.length > 0 && (
-              <span className="flex flex-wrap items-center gap-x-3 gap-y-1 phone:hidden">
+            <span className="flex min-w-0 items-center gap-1.5 phone:flex-wrap phone:gap-y-0.5">
+              {/* The dot stays with the name: never first on a phone's second line. */}
+              <span className="flex min-w-0 gap-1">
+                <button onClick={toArtist} className="min-w-0 truncate font-semibold text-ink hover:underline">
+                  {artistName(artist)}
+                </button>
+                ·
+              </span>
+              <span className="shrink-0">
+                {info?.year && <>{info.year} · </>}{missing ? tr('{n} of {total} songs', { n: shown.length, total: shown.length + missing }) : trn(shown.length, '{n} song', '{n} songs')} · {totalTime(shown)}
+              </span>
+              {/* The phone: one line of detail; the sources are on each row's menu. */}
+              <span className="ms-1 flex shrink-0 items-center gap-1.5 phone:hidden">
                 {from.map((s) => (
-                  <span key={s} className="flex items-center gap-1.5">
-                    <SourceIcon source={s} size={13} /> {tr(sourceLabel[s])}
+                  <span key={s} role="img" aria-label={tr(sourceLabel[s])} title={tr(sourceLabel[s])}>
+                    <SourceIcon source={s} size={14} />
                   </span>
                 ))}
               </span>
-            )}
+            </span>
+            <KeptProgress target={{ album, artist }} />
           </span>
         }
         actions={
           <>
             <PlayAll tracks={ordered} />
             <ShuffleRound tracks={ordered} />
-            <AddToPlaylist trackIds={ordered.map((t) => t.id)} label={tr('Add {n} songs to a playlist', { n: shown.length })} />
+            <AddToPlaylist trackIds={ordered.map((t) => t.id)} label={tr('Add {n} songs to a playlist', { n: shown.length })} size="md" />
             <KeepButton target={{ album, artist }} name={album} />
             <RoundButton label={tr('More')} kind="plain" onClick={(e) => openMenu(e, albumMenu())}>
               <DotsThree size={20} weight="bold" />
@@ -330,27 +338,29 @@ export function AlbumView({ album, artist }: { album: string; artist: string }) 
   )
 }
 
-/** The artist's YouTube Music page (public, signed in or not). undefined = loading, null = none there. */
-/** `titles`: songs of this artist you have: the page found by the name must show one of them (two artists can share a name). `video`: one of them on YouTube, for an uploader channel that has no catalogue page. */
-function useYtmArtist(artist: string, titles: string[], video?: string) {
-  const [page, setPage] = useState<YtmArtist | null>()
+/** Followed on the account or not: only once the account has said so, so never signed out. */
+function FollowButton({ page, followId }: { page: YtmArtist; followId: string }) {
+  const signedIn = useStore((s) => s.status.youtube.connected)
+  const [followed, setFollowed] = useState<boolean>()
   useEffect(() => {
     let live = true
-    setPage(undefined)
-    api.ytmArtist(artist, titles, video).then(
-      (p) => live && setPage(p),
-      () => (waitFailed('artist'), live && setPage(null)),
-    )
+    setFollowed(undefined)
+    if (signedIn) api.ytmFollowed().then((list) => live && setFollowed(isFollowed(list, page)), () => {})
     return () => void (live = false)
-  }, [artist])
-  return page
+  }, [signedIn, page])
+  if (followed === undefined) return null
+  return <AccountToggle on={followed} yes={tr('Following')} no={tr('Follow')} change={(on) => api.ytmFollow(followId, on)} />
 }
+
+const NONE: LibraryTrack[] = []
 
 /**
  * An artist in sections: your most played, YouTube Music's top songs (every song on demand), the discography (albums,
- * singles and EPs), then the artist's YouTube Music shelves: albums, videos, playlists they're on, their own playlists.
+ * singles and EPs), then the artist's YouTube Music shelves: albums, videos, playlists they're on, their own playlists,
+ * and the artists their fans like. `channel`: their YouTube Music page's id when the way here knew it, asked with no
+ * search; a name alone is searched, and the page found must show one of the songs you have (two artists can share it).
  */
-export function ArtistView({ artist }: { artist: string }) {
+function ArtistPage({ artist, channel }: { artist: string; channel?: string }) {
   const { tracks: every, stats } = useStore(useShallow(({ tracks, stats }) => ({ tracks, stats })))
   const clean = useExplicit(every)
   const tracks = clean.kept
@@ -360,12 +370,17 @@ export function ArtistView({ artist }: { artist: string }) {
   const [kind, setKind] = useState<'albums' | 'singles'>('albums')
   const shown = useMemo(() => tracks.filter((t) => fold(primaryArtist(t.artist)) === fold(artist)), [tracks, artist])
   // The most played first: the songs most likely on the artist's own page.
-  const yt = useYtmArtist(
-    artist,
-    [...shown].sort((a, b) => (stats[b.id]?.[0] ?? 0) - (stats[a.id]?.[0] ?? 0)).slice(0, 12).map((t) => t.title),
-    shown.find((t) => t.ids.youtube)?.ids.youtube,
-  )
-  const ytSongs = useMemo(() => (yt?.songs ?? []).map(remoteTrack), [yt])
+  const byName = () =>
+    api.ytmArtist(
+      artist,
+      [...shown].sort((a, b) => (stats[b.id]?.[0] ?? 0) - (stats[a.id]?.[0] ?? 0)).slice(0, 12).map((t) => t.title),
+      // An uploader has no page to find by name: one of their songs leads to it.
+      shown.find((t) => t.ids.youtube)?.ids.youtube,
+    )
+  // undefined = loading, null = no page there.
+  const { answer: yt, error, retry } = useAnswer(channel ?? `name:${artist}`, () => (channel ? api.ytmChannel(channel) : byName()))
+  const { kept: ytSongs, hidden: ytHidden } = useExplicit(useMemo(() => (yt?.songs ?? []).map(remoteTrack), [yt]))
+  const { kept: everyKept } = useExplicit(everySong ?? NONE)
   const hiddenHere = useMemo(() => clean.hidden.filter((t) => fold(primaryArtist(t.artist)) === fold(artist)), [clean, artist])
   const top = useMemo(() => [...shown].sort((a, b) => (stats[b.id]?.[0] ?? 0) - (stats[a.id]?.[0] ?? 0)).slice(0, 5), [shown, stats])
   const disco = useMemo(() => discography(tracks, artist), [tracks, artist])
@@ -383,26 +398,44 @@ export function ArtistView({ artist }: { artist: string }) {
   }
   // The same picture as the round one beside the name on the big title; else the first song's cover, or YouTube Music's own.
   const picture = useArtistPicture(artist, yt?.art)
-  const photo = photoOf(picture, shown.length || !yt?.art ? firstArt(shown) : [remoteArt(yt.art)])
+  const own = yt?.art ? [remoteArt(yt.art)] : []
+  // Opened by its channel: that page's picture, never the one kept for the name (a namesake's).
+  const photo = channel ? (own.length ? own : firstArt(shown)) : photoOf(picture, shown.length ? firstArt(shown) : own)
   const tint = useCoverTint(photo[0])
   const parts = usePageParts('artist')
   // Only an artist of the library has a walk (it follows what you listen to together).
   const walk: MenuEntry[] = shown.length ? ['-', { label: tr('Walk to another artist…'), icon: <MicrophoneStage size={16} />, onSelect: () => void import('./artistWalk').then((m) => m.walkFrom(artist)) }, neverArtistItem(artist)] : [neverArtistItem(artist)]
+  const facts = [
+    ...(shown.length ? [trn(shown.length, '{n} song', '{n} songs'), trn(disco.albums.length + disco.singles.length, '{n} album', '{n} albums'), totalTime(shown)] : []),
+    subscribersText(yt?.subscribers),
+    ytHidden.length > 0 && trn(ytHidden.length, '{n} explicit song hidden', '{n} explicit songs hidden'),
+  ].filter(Boolean)
   const header = (
     <PageHeader
       onContextMenu={onMenu(() => tracksMenu(playable, walk))}
-      art={<Cover artist title={artist} art={photo} size={168} eager className="rounded-full! border-0" />}
+      art={(size) => <Cover artist title={artist} art={photo} size={size} eager className="rounded-full! border-0" />}
       tint={tint}
       kicker={tr('Artist')}
       title={artistName(artist)}
-      sub={shown.length ? `${trn(shown.length, '{n} song', '{n} songs')} · ${trn(disco.albums.length + disco.singles.length, '{n} album', '{n} albums')} · ${totalTime(shown)}` : undefined}
+      // Each fact whole on its line, its dot after it.
+      sub={facts.map((fact, at) => (
+        <Fragment key={at}>
+          <span className="inline-block">
+            {fact}
+            {at < facts.length - 1 && ' ·'}
+          </span>{' '}
+        </Fragment>
+      ))}
       actions={
         <>
           <PlayAll tracks={playable} />
           <ShuffleRound tracks={playable} />
-          <Button variant="ghost" onClick={() => void startRadioFrom(playable, artistName(artist))}>
-            <Radio size={16} /> {tr('Radio')}
-          </Button>
+          {playable.length > 0 && (
+            <RoundButton label={tr('Radio')} kind="plain" onClick={() => void startRadioFrom(playable, artistName(artist))}>
+              <Radio size={22} />
+            </RoundButton>
+          )}
+          {yt?.followId && <FollowButton key={yt.followId} page={yt} followId={yt.followId} />}
           <RoundButton label={tr('More')} kind="plain" onClick={(e) => openMenu(e, tracksMenu(playable, walk))}>
             <DotsThree size={20} weight="bold" />
           </RoundButton>
@@ -463,7 +496,12 @@ export function ArtistView({ artist }: { artist: string }) {
       </Section>
     ),
     links: <ArtistLinks artist={artist} />,
-    shelves: <PageBoundary fallback={null}>{yt?.shelves.map((s) => <YouTubeShelf key={s.title} shelf={s} />)}</PageBoundary>,
+    shelves: <PageBoundary fallback={null}>{yt?.shelves.map((s) => <YouTubeShelf key={s.title} shelf={s} of={artistName(artist)} />)}</PageBoundary>,
+    fans: yt && yt.fans.length > 0 && (
+      <PageBoundary fallback={null}>
+        <YouTubeShelf shelf={{ title: tr('Fans might also like'), items: yt.fans, more: null }} />
+      </PageBoundary>
+    ),
   }
   if (all)
     return (
@@ -472,20 +510,27 @@ export function ArtistView({ artist }: { artist: string }) {
         <button onClick={() => setAll(null)} className="mb-2 flex w-fit items-center gap-1 text-xs font-semibold text-ink-2 hover:text-ink">
           <CaretLeft size={11} weight="bold" /> {tr('Back to {artist}', { artist: artistName(artist) })}
         </button>
-        {all === 'mine' ? <TrackTable tracks={shown} empty={tr('No songs.')} /> : <TrackTable tracks={everySong ?? []} empty={everySong ? tr('No songs.') : <LoadingMark kind="artistSongs" />} />}
+        {all === 'mine' ? <TrackTable tracks={shown} empty={tr('No songs.')} /> : <TrackTable tracks={everyKept} empty={everySong ? tr('No songs.') : <LoadingMark kind="artistSongs" />} />}
       </>
     )
   return (
-    <div className="-mx-6 -mt-5 flex min-h-0 flex-1 flex-col gap-9 overflow-y-auto px-6 pt-5 pb-8 phone:-mx-4 phone:-mt-3 phone:gap-7 phone:px-4 phone:pt-3">
+    <div className="relative -mx-6 -mt-5 flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-5 pb-8 phone:-mx-4 phone:-mt-3 phone:px-4 phone:pt-3">
       {header}
-      <HiddenExplicit tracks={hiddenHere} />
-      {parts.map((part) => (
-        <ArrangePart key={part} owner="artist" part={part}>
-          {blocks[part]}
-        </ArrangePart>
-      ))}
-      {/* None of their songs here: nothing under the name until YouTube Music's page is in. */}
-      {!shown.length && yt === undefined && <LoadingMark kind="artist" />}
+      <div className="flex flex-1 flex-col gap-9 pt-3 phone:gap-7">
+        <HiddenExplicit tracks={hiddenHere} />
+        {parts.map((part) => (
+          <ArrangePart key={part} owner="artist" part={part}>
+            {blocks[part]}
+          </ArrangePart>
+        ))}
+        {/* None of their songs here: nothing under the name until YouTube Music's page is in. */}
+        {!shown.length && !error && yt === undefined && <LoadingMark kind="ytm" />}
+        {error && <NoAnswer error={error} retry={retry} />}
+        {!playable.length && (yt === null || yt?.shelves.length === 0) && <EmptyState icon={MicrophoneStage} text={tr('No songs.')} />}
+      </div>
     </div>
   )
 }
+
+/** One artist's page leads to another's: a list opened on the last one doesn't stay under the new name. */
+export const ArtistView = (artist: { artist: string; channel?: string }) => <ArtistPage key={artist.channel ?? artist.artist} {...artist} />

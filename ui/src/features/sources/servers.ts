@@ -1,20 +1,10 @@
-import { create } from 'zustand'
 import { useStore } from '../../app/store'
-import { api, type ServerStatus } from '../../shared/api'
+import { api } from '../../shared/api'
 import { counts } from './listenbrainzRules'
 import { onListenEnd } from '../player/listens'
 import { usePlayer } from '../player/store'
 import { sampling } from '../player/sample'
-
-/** Your music servers (Settings › Accounts): what Rust says, and which one syncs now. */
-export const useServers = create<{ list: ServerStatus[]; syncing: string | null; refresh: () => Promise<void> }>((set) => ({
-  list: [],
-  syncing: null,
-  refresh: async () => set({ list: await api.serverStatus().catch(() => []) }),
-}))
-
-/** A server's playlist that takes adds and removals from here: a signed-in Subsonic kind's (Jellyfin, Plex: not yet). */
-export const takesEdits = (p: { custom: boolean; source: string; sourceId: string }) => !p.custom && p.source === 'server' && useServers.getState().list.some((s) => s.kind === 'subsonic' && p.sourceId.startsWith(`${s.key}:`))
+import { useServers } from './serverStore'
 
 /** One server read whole into the library, then the library and the row refreshed. Returns the songs, or throws. */
 export async function syncServer(key: string) {

@@ -1,9 +1,9 @@
 import { useStore } from '../../app/store'
 import { api, type LibraryTrack } from '../../shared/api'
 import { FROM_KINDS, type FromKind } from './fromLabel'
-import type { Repeat } from './queue'
+import { placeIn, type Repeat } from './queue'
 import type { Via } from './sources'
-import { remoteTrack, usePlayer } from './store'
+import { heldByRoom, remoteTrack, usePlayer } from './store'
 
 /** Saved playback: library queue as ids (dropped files are not kept). */
 export interface Session {
@@ -14,6 +14,8 @@ export interface Session {
   order: number[]
   /** List indexes the user queued (Up next's "Next added by you"): kept with the order only. */
   added?: number[]
+  /** List indexes whose place the user made, by a move or a removal before them: playing over them offers the queue back (store.ts). */
+  arranged?: number[]
   shuffle: boolean
   repeat: Repeat
   positionMs: number
@@ -36,7 +38,7 @@ const MAX_IDS = 10_000
 const MAX_REMOTE = 150
 
 /** What to save from the player, or null when nothing from the library plays. */
-export function snapshot(p: { now?: { trackId?: number; via: Via }; list: LibraryTrack[]; index: number; order: number[]; added?: number[]; shuffle: boolean; repeat: Repeat; positionMs: number; volume: number; playing?: boolean; from?: string; fromKind?: FromKind; fromId?: number }): Session | null {
+export function snapshot(p: { now?: { trackId?: number; via: Via }; list: LibraryTrack[]; index: number; order: number[]; added?: number[]; arranged?: number[]; shuffle: boolean; repeat: Repeat; positionMs: number; volume: number; playing?: boolean; from?: string; fromKind?: FromKind; fromId?: number }): Session | null {
   if (!p.now?.trackId || !p.list.length) return null
   // Huge queues: keep a window around the current track.
   const from = Math.max(0, Math.min(p.index - MAX_IDS / 2, p.list.length - MAX_IDS))
@@ -44,16 +46,17 @@ export function snapshot(p: { now?: { trackId?: number; via: Via }; list: Librar
   const order = from || list.length < p.list.length ? [] : p.order
   // shortcut: remote songs far from the current one are dropped (session size cap), keep more if queues grow huge.
   const remote = list.filter((t, i) => t.id < 0 && Math.abs(i - (p.index - from)) <= MAX_REMOTE)
-  return { ids: list.map((t) => t.id), remote, index: p.index - from, order, added: order.length ? (p.added ?? []) : [], shuffle: p.shuffle, repeat: p.repeat, positionMs: Math.round(p.positionMs), via: p.now.via, volume: p.volume, paused: p.playing === false, from: p.from, fromKind: p.fromKind, fromId: p.fromId }
+  const { via, positionMs } = placeIn(p)
+  return { ids: list.map((t) => t.id), remote, index: p.index - from, order, added: order.length ? (p.added ?? []) : [], arranged: order.length ? (p.arranged ?? []) : [], shuffle: p.shuffle, repeat: p.repeat, positionMs: Math.round(positionMs), via, volume: p.volume, paused: p.playing === false, from: p.from, fromKind: p.fromKind, fromId: p.fromId }
 }
 
 type Player = ReturnType<typeof usePlayer.getState>
 
 /** The player as `resume` takes it, to give a queue back as it was (memory only). Null: nothing loaded. */
-export function queueBack(p: Pick<Player, 'now' | 'list' | 'index' | 'order' | 'added' | 'shuffle' | 'repeat' | 'positionMs' | 'playing' | 'from' | 'fromKind' | 'fromId'>): Parameters<Player['resume']>[0] | null {
+export function queueBack(p: Pick<Player, 'now' | 'list' | 'index' | 'order' | 'added' | 'arranged' | 'shuffle' | 'repeat' | 'positionMs' | 'playing' | 'from' | 'fromKind' | 'fromId'>): Parameters<Player['resume']>[0] | null {
   if (!p.now || !p.list.length) return null
-  const { list, index, order, added, shuffle, repeat, positionMs, from, fromKind, fromId } = p
-  return { list, index, order, added, shuffle, repeat, positionMs, via: p.now.via, paused: !p.playing, from, fromKind, fromId }
+  const { list, index, order, added, arranged, shuffle, repeat, from, fromKind, fromId } = p
+  return { list, index, order, added, arranged, shuffle, repeat, ...placeIn(p), paused: !p.playing, from, fromKind, fromId }
 }
 
 const isInt = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0
@@ -72,7 +75,7 @@ function remoteBack(v: unknown): [number, LibraryTrack][] {
  * Stored session → queue on today's library. Tracks deleted since are dropped; the current one gone = nothing to
  * resume (volume still comes back).
  */
-export function restore(raw: unknown, tracks: LibraryTrack[]): { volume: number; queue: { list: LibraryTrack[]; index: number; order: number[]; added: number[]; shuffle: boolean; repeat: Repeat; positionMs: number; via?: Via; paused: boolean; from?: string; fromKind?: FromKind; fromId?: number } | null } | null {
+export function restore(raw: unknown, tracks: LibraryTrack[]): { volume: number; queue: { list: LibraryTrack[]; index: number; order: number[]; added: number[]; arranged: number[]; shuffle: boolean; repeat: Repeat; positionMs: number; via?: Via; paused: boolean; from?: string; fromKind?: FromKind; fromId?: number } | null } | null {
   if (!raw || typeof raw !== 'object') return null
   const r = raw as Record<string, unknown>
   const volume = typeof r.volume === 'number' && r.volume >= 0 && r.volume <= 1 ? r.volume : 1
@@ -90,7 +93,7 @@ export function restore(raw: unknown, tracks: LibraryTrack[]): { volume: number;
   // Same tracks as saved: saved shuffle order still fits, else rebuilt by the player.
   const order = list.length === ids.length && Array.isArray(r.order) && r.order.every(isInt) ? (r.order as number[]) : []
   // What the user queued plays next only in that order: without it, they're part of the list again.
-  const added = order.length && Array.isArray(r.added) ? r.added.filter((i): i is number => isInt(i) && i < list.length) : []
+  const inOrder = (saved: unknown) => (order.length && Array.isArray(saved) ? saved.filter((i): i is number => isInt(i) && i < list.length) : [])
   const via = (['local', 'server', 'youtube', 'preview'] as const).find((v) => v === r.via)
   // The words as saved: a playlist renamed since keeps its old name, as it does while it plays.
   const from = typeof r.from === 'string' && r.from ? r.from : undefined
@@ -98,7 +101,7 @@ export function restore(raw: unknown, tracks: LibraryTrack[]): { volume: number;
   const fromId = from && isInt(r.fromId) ? r.fromId : undefined
   return {
     volume,
-    queue: { list, index, order, added, shuffle: r.shuffle === true, repeat: r.repeat === 'all' || r.repeat === 'one' ? r.repeat : 'off', positionMs: isInt(r.positionMs) ? r.positionMs : 0, via, paused: r.paused === true, from, fromKind, fromId },
+    queue: { list, index, order, added: inOrder(r.added), arranged: inOrder(r.arranged), shuffle: r.shuffle === true, repeat: r.repeat === 'all' || r.repeat === 'one' ? r.repeat : 'off', positionMs: isInt(r.positionMs) ? r.positionMs : 0, via, paused: r.paused === true, from, fromKind, fromId },
   }
 }
 
@@ -126,6 +129,7 @@ export async function resumeSession(enabled: boolean, start: Start = 'launch') {
 
 /** Resume asked for (the phone's icon shortcut): what is loaded plays on, else the last queue, whatever the settings. */
 export async function playLastSession() {
+  if (heldByRoom()) return
   if (usePlayer.getState().now) return usePlayer.getState().setPlaying(true)
   const queue = restore(await api.loadSession().catch(() => null), useStore.getState().tracks)?.queue
   if (queue) usePlayer.getState().resume({ ...queue, paused: false })

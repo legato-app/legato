@@ -1,17 +1,18 @@
-import { ArrowDown, ArrowUp, ArrowUUpLeft, CalendarStar, ChartBar, ClockCounterClockwise, DotsSixVertical, EyeSlash, ListPlus, MusicNotes, Play, Playlist, PlusCircle, Shuffle, SlidersHorizontal, Sparkle, YoutubeLogo } from '@phosphor-icons/react'
+import { ArrowDown, ArrowUp, ArrowUUpLeft, CalendarStar, ChartBar, ClockCounterClockwise, DotsSixVertical, EyeSlash, MusicNotes, Play, Playlist, PlusCircle, SlidersHorizontal, Sparkle, YoutubeLogo } from '@phosphor-icons/react'
 import { ArrangePart } from '../../app/ArrangePart'
 import { ArrowRight } from '../../shared/ui/directional'
 import { artistName } from '../../shared/artistName'
 import { useShallow } from 'zustand/react/shallow'
-import { openUrl } from '@tauri-apps/plugin-opener'
 import { Fragment, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { usePageParts } from '../../shared/ui/usePageParts'
+import { useSeen } from '../../shared/ui/useSeen'
 import { useSettings } from '../../app/settings'
 import { playlistSongs, useStore } from '../../app/store'
-import { api, playlistKey, type HomeItem, type LibraryTrack, type ListRef, type Mix, type NewRelease, type Play as PlayRow, type Shelf, type YtmHome } from '../../shared/api'
+import { api, playlistKey, type LibraryPlaylist, type LibraryTrack, type Mix, type NewRelease, type Shelf, type YtmHome } from '../../shared/api'
 import { remoteArt, trackArt } from '../../shared/art'
+import { openRelease } from './openRelease'
 import { releaseCover } from './releaseCover'
-import { locale, msg, tr, trn, dateLocale } from '../../shared/i18n/i18n'
+import { msg, tr, trn, dateLocale } from '../../shared/i18n/i18n'
 import { onMenu, type MenuEntry } from '../../shared/ui/ContextMenu'
 import { LedChip, RoundButton, Toggle } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
@@ -22,49 +23,39 @@ import { moveHome, placeHome, type HomeFilter, type HomeSectionId } from '../../
 import { dragSource, useDrag, useDropTarget } from '../../shared/ui/drag'
 import { primaryArtist, type Sort } from '../library/filter'
 import { PlaylistCover } from '../library/PlaylistCover'
-import { trackMenu, tracksMenu } from '../menus'
+import { playlistMenu, tracksMenu } from '../menus'
 import { MixCard, mixSongs } from '../mixes/MixesView'
 import { useMixes } from '../mixes/useMixes'
 import { mixTitle } from '../mixes/words'
 import { averageColor } from '../player/ambient'
 import { discoveryCandidates } from '../player/discovery'
+import { fromPlaylist } from '../player/fromLabel'
 import { Backdrop } from '../player/Backdrop'
 import { useBackdrop } from '../player/immersive'
 import { playWhenReady } from '../player/playWhenReady'
-import { remoteTrack, useNowTrack, usePlayer } from '../player/store'
+import { useNowTrack, usePlayer } from '../player/store'
 import { WaysIn } from '../welcome/WaysIn'
 import { BASE_DIM, homeVeil, parseColor } from './homeVeil'
+import { homeOrder } from './homeOrder'
+import { cameEmpty, newAlbums } from './newAlbums'
+import { PickUp, PickUpWait, useLeftOff } from './PickUp'
 import { jumpLists, useOpenedLists, type OpenedList } from './recentLists'
-import { weekOf } from './week'
+import { HomeWeek } from './YourWeek'
 import { youtubeHome } from './youtubeHome'
+import { PlayAll, SongList } from './SongList'
 import { recapDue } from '../stats/recapOffer'
 import { phoneApp } from '../../shared/platform'
-import { notifyError } from '../../app/notifyError'
 import { withoutBooks } from '../books/books'
+import { YouTubeShelf } from '../ytm/YouTubeShelf'
+import { moodName } from '../ytm/words'
 
 const ROW = 12
 
-// Your playlists as a carousel of banners (loaded with Home's section, not at launch).
-const BannerCarousel = lazy(() => import('../library/PlaylistBanner').then((m) => ({ default: m.BannerCarousel })))
 // A recap just come due: its card.
 const HomeRecap = lazy(() => import('../stats/HomeRecap'))
 
 /** Over the flowing background the list does not end in a hard line under the chips or at the bottom: it fades out over 20 px (a static mask, nothing redrawn), with the room above it that the fade needs. */
 const FADE_EDGES = 'pt-5 [mask-image:linear-gradient(to_bottom,transparent,#000_20px,#000_calc(100%-24px),transparent)]'
-
-/** YouTube Music's mood chips come in English (requests use hl=en): the interface's language here. */
-const MOODS: Record<string, string> = {
-  Relax: msg('Relax'),
-  Sleep: msg('Sleep'),
-  Sad: msg('Sad'),
-  Energize: msg('Energize'),
-  'Feel good': msg('Feel good'),
-  Party: msg('Party'),
-  Commute: msg('Commute'),
-  Romance: msg('Romance'),
-  Focus: msg('Focus'),
-  Workout: msg('Workout'),
-}
 
 /** The action at the end of a quiet line (sign in, try again). */
 const QuietLink = ({ label, onClick }: { label: string; onClick: () => void }) => (
@@ -73,48 +64,14 @@ const QuietLink = ({ label, onClick }: { label: string; onClick: () => void }) =
   </button>
 )
 
-function PlayAll({ tracks }: { tracks: LibraryTrack[] }) {
-  return (
-    // The phone keeps the icon: the section's title needs the room.
-    <button onClick={() => usePlayer.getState().playTracks(tracks, 0)} className="flex items-center gap-1.5 rounded-full border border-line px-3.5 py-1.5 text-[0.8125rem] font-medium transition hover:bg-raised phone:p-2">
-      <Play size={12} weight="fill" /> <span className="phone:sr-only">{tr('Play all')}</span>
-    </button>
-  )
-}
-
-/** Songs as rows (YouTube Music's Quick picks layout): a click plays the list from there. */
-function SongList({ tracks }: { tracks: LibraryTrack[] }) {
-  const play = usePlayer((s) => s.playTracks)
-  return (
-    <ul className="-mx-2 grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-x-4">
-      {tracks.map((t, i) => (
-        <li key={t.id} onContextMenu={onMenu(() => trackMenu(t, { list: tracks, index: i }))}>
-          <button onClick={() => play(tracks, i)} className="group flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-start transition-colors hover:bg-raised">
-            <span className="relative shrink-0">
-              <Cover title={t.album ?? t.title} art={trackArt(t)} size={48} />
-              <span aria-hidden className="absolute inset-0 grid place-items-center rounded-cover bg-black/45 text-white opacity-0 group-hover:opacity-100">
-                <Play weight="fill" size={18} />
-              </span>
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-sm font-medium">{t.title}</span>
-              <span className="truncate text-[0.8125rem] text-ink-2">{t.album ? `${artistName(t.artist)} · ${t.album}` : artistName(t.artist)}</span>
-            </span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 /** Shortcut tile (Media/Tile): cover left, name; play button on hover. The phone has no hover: the name takes its room
  * and two lines (a press and hold gives Play). */
 function JumpTile({ art, title, onOpen, onPlay, menu }: { art: ReactNode; title: string; onOpen: () => void; onPlay: () => void; menu: () => MenuEntry[] }) {
   return (
-    <div onContextMenu={onMenu(menu)} className="group flex h-14 items-center gap-3 overflow-hidden rounded-md bg-raised pe-2 transition-colors group-data-[flow=on]/home:bg-raised/60 hover:bg-line phone:gap-2">
-      <button onClick={onOpen} className="flex h-full min-w-0 flex-1 items-center gap-3 text-start phone:gap-2.5">
+    <div onContextMenu={onMenu(menu)} className="group flex min-h-14 items-center gap-3 overflow-hidden rounded-md bg-raised pe-2 transition-colors group-data-[flow=on]/home:bg-raised/60 hover:bg-line phone:gap-2">
+      <button onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-start phone:gap-2.5">
         <span className="grid size-14 shrink-0 place-items-center overflow-hidden">{art}</span>
-        <span className="truncate text-sm font-medium phone:line-clamp-2 phone:text-[0.8125rem] phone:leading-4 phone:whitespace-normal">{title}</span>
+        <span className="truncate text-sm font-medium phone:line-clamp-2 phone:text-[0.8125rem] phone:leading-[1.23] phone:whitespace-normal">{title}</span>
       </button>
       <RoundButton label={tr('Play {title}', { title })} kind="primary" size="sm" className="opacity-0 group-hover:opacity-100 focus:opacity-100 phone:hidden" onClick={onPlay}>
         <Play weight="fill" size={14} />
@@ -123,17 +80,29 @@ function JumpTile({ art, title, onOpen, onPlay, menu }: { art: ReactNode; title:
   )
 }
 
-/** Shortcut tiles on top of Home: Songs, then the lists opened lately (playlists, albums, artists, mixes), filled from what you played. */
+/** From its first song, as if from its page. */
+const playPlaylist = (p: LibraryPlaylist) =>
+  void playWhenReady(playlistSongs(p.id), (songs) => usePlayer.getState().playTracks(songs, 0, undefined, undefined, fromPlaylist(p)))
+
+const everPlayed = (stats: Record<number, [number, number, number?]>) => Object.values(stats).some(([, last]) => last > 0)
+
+/**
+ * The top of Home: what was left half-way, then the lists opened lately (playlists, albums, artists, mixes), filled from
+ * what you played. Nothing left half-way: Songs and one more list take its place.
+ */
 function Shortcuts({ tracks, mixes }: { tracks: LibraryTrack[]; mixes?: Mix[] }) {
   const { stats, playlists, go } = useStore(useShallow(({ stats, playlists, go }) => ({ stats, playlists, go })))
   const opened = useOpenedLists((s) => s.list)
   const play = usePlayer((s) => s.playTracks)
   const lists = useMemo(() => jumpLists(opened, { tracks, stats, playlists, mixIds: mixes?.map((m) => m.id) }), [opened, tracks, stats, playlists, mixes])
+  const left = useLeftOff()
+  // Nothing ever played: nothing to wait for.
+  const [played] = useState(() => everPlayed(stats))
   const open = (extra: MenuEntry[], songs: LibraryTrack[]) => (): MenuEntry[] => tracksMenu(songs, ['-', ...extra])
   const tile = (l: OpenedList) => {
     if (l.kind === 'playlist') {
       const p = playlists.find((x) => x.id === l.id)!
-      const playIt = () => void playWhenReady(playlistSongs(p.id))
+      const playIt = () => playPlaylist(p)
       const openIt = () => go({ name: 'playlist', id: p.id })
       return <JumpTile key={`p${p.id}`} art={<PlaylistCover p={p} size={56} />} title={p.name} onOpen={openIt} onPlay={playIt} menu={() => [{ label: tr('Play'), icon: <Play size={16} />, onSelect: playIt }, { label: tr('Open'), icon: <ArrowRight size={16} />, onSelect: openIt }]} />
     }
@@ -151,9 +120,17 @@ function Shortcuts({ tracks, mixes }: { tracks: LibraryTrack[]; mixes?: Mix[] })
       return <JumpTile key={`a${l.album}\u0000${l.artist}`} art={<Cover title={l.album} art={trackArt(songs[0])} size={56} className="rounded-none! border-0!" />} title={l.album} onOpen={openIt} onPlay={() => play(songs, 0)} menu={open([{ label: tr('Open'), icon: <ArrowRight size={16} />, onSelect: openIt }], songs)} />
     }
     const cover = songs.find((t) => t.art) ?? songs[0]
-    const openIt = () => go({ name: 'artist', artist: l.artist })
+    const openIt = () => go({ name: 'artist', artist: l.artist, channel: l.channel })
     return <JumpTile key={`r${l.artist}`} art={<Cover artist title={l.artist} art={trackArt(cover)} size={44} className="rounded-full!" />} title={artistName(l.artist)} onOpen={openIt} onPlay={() => play(songs, 0)} menu={open([{ label: tr('Open'), icon: <ArrowRight size={16} />, onSelect: openIt }], songs)} />
   }
+  // One large thing, four quiet ones: under it, or stacked beside it when the page is wide. Songs is the library's first row.
+  if (left || (left === undefined && played))
+    return (
+      <div className="grid grid-cols-2 gap-2 *:first:col-span-2 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] @3xl:grid-rows-4 @3xl:*:first:col-span-1">
+        {left ? <PickUp left={left} /> : <PickUpWait />}
+        {lists.filter((l) => l.kind !== 'playlist' || l.id !== left?.playlistId).slice(0, 4).map(tile)}
+      </div>
+    )
   const openSongs = () => go({ name: 'songs' })
   // 3 columns × 2 rows as in the mockup; 2 columns when the page is narrow.
   return (
@@ -171,148 +148,6 @@ function Shortcuts({ tracks, mixes }: { tracks: LibraryTrack[]; mixes?: Mix[] })
       />
       {lists.map(tile)}
     </div>
-  )
-}
-
-/** "2 hr 05 min", "40 min". */
-const hours = (ms: number) => {
-  const min = Math.round(ms / 60_000)
-  return min >= 60 ? tr('{h} hr {m} min', { h: Math.floor(min / 60), m: String(min % 60).padStart(2, '0') }) : tr('{m} min', { m: min })
-}
-
-/** The last 7 days from your play history: time heard, per day, your top artist and song. Local only. */
-function YourWeek() {
-  const tracks = useStore((s) => s.tracks)
-  const go = useStore((s) => s.go)
-  const [plays, setPlays] = useState<PlayRow[]>()
-  useEffect(() => {
-    let live = true
-    api.recentPlays(Math.floor(Date.now() / 1000) - 14 * 86_400).then(
-      (p) => live && setPlays(p),
-      () => live && setPlays([]),
-    )
-    return () => {
-      live = false
-    }
-  }, [])
-  const week = useMemo(() => plays && weekOf(plays, tracks), [plays, tracks])
-  if (!week) return <span className="h-36 animate-pulse rounded-lg bg-raised" aria-busy />
-  if (!week.total) return <p className="text-sm text-ink-2">{tr('Nothing played in the last 7 days. Your listening time shows up here.')}</p>
-  const max = Math.max(...week.days)
-  const diff = week.total - week.before
-  const narrow = new Intl.DateTimeFormat(locale(), { weekday: 'narrow' })
-  const long = new Intl.DateTimeFormat(locale(), { weekday: 'long' })
-  const { topArtist, topSong } = week
-  const same = Math.abs(diff) < 60_000
-  const tile = 'flex min-w-0 items-center gap-3 rounded-md border border-line-soft p-3 text-start transition-colors hover:bg-raised'
-  // Three blocks centred on one line (user's request 2026-10-23): time, days, then top artist and song share the rest.
-  return (
-    <div className="flex flex-wrap items-center gap-x-10 gap-y-5 rounded-lg border border-line bg-panel p-5 group-data-[flow=on]/home:bg-panel/55">
-      <div className="flex flex-col gap-2">
-        <span className="text-[2rem] leading-none font-bold tracking-[-0.01em]">{hours(week.total)}</span>
-        {/* Grey either way: sky blue only marks playback (docs/design.md). */}
-        <span className="flex w-fit items-center gap-1 rounded-full bg-raised px-2 py-0.5 text-xs font-medium text-ink-2">
-          {!same && (diff > 0 ? <ArrowUp size={11} weight="bold" /> : <ArrowDown size={11} weight="bold" />)}
-          {same ? tr('Same as last week') : diff > 0 ? tr('{time} more than last week', { time: hours(diff) }) : tr('{time} less than last week', { time: hours(-diff) })}
-        </span>
-        <span className="text-xs text-ink-3">{tr('About {time} a day', { time: hours(week.total / 7) })}</span>
-      </div>
-      <ul className="flex h-24 items-end gap-2" aria-label={tr('Time heard per day')}>
-        {week.days.map((ms, i) => (
-          <li key={i} title={`${long.format(week.starts[i])} · ${hours(ms)}`} className="group flex h-full flex-col items-center justify-end gap-1.5">
-            <span className={`w-7 rounded-md transition-colors ${i === 6 ? 'bg-ink' : 'bg-line group-hover:bg-ink-3'}`} style={{ height: Math.max(ms ? 4 : 2, Math.round((ms / max) * 72)) }} />
-            <span className={`text-[0.625rem] uppercase ${i === 6 ? 'font-semibold text-ink' : 'text-ink-3'}`}>{narrow.format(week.starts[i])}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="grid min-w-0 flex-1 basis-72 grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-2">
-        {topArtist && (
-          <button onClick={() => go({ name: 'artist', artist: topArtist.name })} onContextMenu={onMenu(() => tracksMenu(tracks.filter((t) => primaryArtist(t.artist) === topArtist.name), [{ id: 'goToArtist', label: tr('Go to artist'), onSelect: () => go({ name: 'artist', artist: topArtist.name }) }, '-']))} className={tile}>
-            <Cover artist title={topArtist.name} art={trackArt(topArtist.cover)} size={48} className="rounded-full!" />
-            <span className="flex min-w-0 flex-col">
-              <span className="text-[0.6875rem] text-ink-3">{tr('Top artist')}</span>
-              <span className="truncate text-sm font-semibold">{topArtist.name}</span>
-              <span className="text-xs text-ink-2">{hours(topArtist.ms)}</span>
-            </span>
-          </button>
-        )}
-        {topSong && (
-          <button onClick={() => usePlayer.getState().playTracks([topSong.track], 0)} onContextMenu={onMenu(() => trackMenu(topSong.track))} className={tile}>
-            <Cover title={topSong.track.album ?? topSong.track.title} art={trackArt(topSong.track)} size={48} />
-            <span className="flex min-w-0 flex-col">
-              <span className="text-[0.6875rem] text-ink-3">{tr('Top song')}</span>
-              <span className="truncate text-sm font-semibold">{topSong.track.title}</span>
-              <span className="truncate text-xs text-ink-2">
-                {artistName(topSong.track.artist)} · {trn(topSong.plays, '{n} play', '{n} plays')}
-              </span>
-            </span>
-          </button>
-        )}
-      </div>
-    </div>
-  )
-}
-
-/** YouTube Music page of a list (Open in YouTube Music). */
-function listUrl(l: ListRef) {
-  if (l.type === 'radio') return l.videoId ? `https://music.youtube.com/watch?v=${l.videoId}&list=${l.playlistId}` : `https://music.youtube.com/playlist?list=${l.playlistId}`
-  return l.id.startsWith('VL') ? `https://music.youtube.com/playlist?list=${l.id.slice(2)}` : `https://music.youtube.com/browse/${l.id}`
-}
-
-/** One shelf of YouTube Music's home (or an artist's page): songs as a list (Quick picks), lists as cards that load their songs first. */
-export function YouTubeShelf({ shelf, menu }: { shelf: Shelf; menu?: () => MenuEntry[] }) {
-  const play = usePlayer((s) => s.playTracks)
-  const enqueue = usePlayer((s) => s.enqueue)
-  const [busy, setBusy] = useState<number | null>(null)
-  const songs = useMemo(() => shelf.items.flatMap((it) => (it.track ? [remoteTrack(it.track)] : [])), [shelf])
-  const sub = (
-    <>
-      <SourceIcon source="youtube" size={12} /> {tr('From YouTube Music')}
-    </>
-  )
-  if (songs.length === shelf.items.length)
-    return (
-      <Section title={shelf.title} sub={sub} menu={menu} action={<PlayAll tracks={songs} />}>
-        <SongList tracks={songs.slice(0, ROW)} />
-      </Section>
-    )
-  const load = async (i: number, list: ListRef) => {
-    setBusy(i)
-    try {
-      return (await api.ytmList(list)).map(remoteTrack)
-    } catch (e) {
-      notifyError(e)
-      return []
-    } finally {
-      setBusy((now) => (now === i ? null : now))
-    }
-  }
-  const playList = (i: number, list: ListRef, shuffle = false) =>
-    playWhenReady(load(i, list), (tracks) => {
-      usePlayer.setState({ shuffle })
-      play(tracks, shuffle ? Math.floor(Math.random() * tracks.length) : 0)
-    })
-  const card = (it: HomeItem, i: number) => {
-    const art = <Cover title={it.title} art={it.art ? [remoteArt(it.art)] : []} size={176} />
-    if (it.track) {
-      const t = remoteTrack(it.track)
-      const at = songs.findIndex((s) => s.id === t.id)
-      return <MediaCard key={i} title={it.title} sub={it.subtitle} art={art} onOpen={() => play(songs, at)} onPlay={() => play(songs, at)} menu={() => trackMenu(t, { list: songs, index: at })} />
-    }
-    const list = it.list!
-    const entries = (): MenuEntry[] => [
-      { label: tr('Play'), icon: <Play size={16} />, onSelect: () => void playList(i, list) },
-      { label: tr('Shuffle play'), icon: <Shuffle size={16} />, onSelect: () => void playList(i, list, true) },
-      { label: tr('Add to queue'), icon: <ListPlus size={16} />, onSelect: () => void load(i, list).then((t) => t.length && enqueue(t, false)) },
-      '-',
-      { label: tr('Open in YouTube Music'), icon: <SourceIcon source="youtube" size={14} />, onSelect: () => void openUrl(listUrl(list)).catch(() => {}) },
-    ]
-    return <MediaCard key={i} title={it.title} sub={it.subtitle} art={art} busy={busy === i} onOpen={() => void playList(i, list)} onPlay={() => void playList(i, list)} menu={entries} />
-  }
-  return (
-    <Section title={shelf.title} sub={sub} menu={menu}>
-      <CardRow>{shelf.items.map(card)}</CardRow>
-    </Section>
   )
 }
 
@@ -370,7 +205,7 @@ function useNewReleases(on: boolean) {
 }
 
 /** Recommendations of the connected services. Spotify closed its recommendations API to new apps (Nov 2024). */
-function ServiceShelves({ home, error, retry, menu }: { home?: YtmHome; error?: string; retry: () => void; menu: () => MenuEntry[] }) {
+function ServiceShelves({ home, error, retry, menu, first }: { home?: YtmHome; error?: string; retry: () => void; menu: () => MenuEntry[]; first: boolean }) {
   if (error)
     return (
       <p className="flex items-center gap-2 text-xs text-ink-3">
@@ -380,13 +215,11 @@ function ServiceShelves({ home, error, retry, menu }: { home?: YtmHome; error?: 
     )
   if (!home)
     return (
-      <div className="flex flex-col gap-3 overflow-hidden" aria-busy>
-        <span className="h-7 w-48 animate-pulse rounded-md bg-raised" />
-        <div className="flex gap-6 pt-2">
-          {Array.from({ length: 6 }, (_, i) => (
-            <span key={i} className="size-[176px] shrink-0 animate-pulse rounded-cover bg-raised" />
-          ))}
-        </div>
+      // First on the page, it holds the whole height: nobody knows how many shelves come, and what is under them must not move.
+      <div className={`flex shrink-0 flex-col gap-8 overflow-hidden ${first ? 'h-full' : ''}`} aria-busy>
+        {Array.from({ length: first ? 5 : 1 }, (_, shelf) => (
+          <ShelfWait key={shelf} />
+        ))}
       </div>
     )
   return (
@@ -411,6 +244,40 @@ function NewForYou({ home }: { home: YtmHome }) {
   )
 }
 
+/** As tall as the shelf it waits for (its title and the line under it, a cover, a card's three lines of text): what is
+ *  under it stays where it is. */
+const ShelfWait = () => (
+  <div className="flex shrink-0 flex-col gap-3 overflow-hidden">
+    <span className="mb-[calc(1.375rem-6px)] h-8 w-48 animate-pulse rounded-md bg-raised" />
+    <div className="flex gap-6 pt-1 pb-[5.5rem]">
+      {Array.from({ length: 6 }, (_, i) => (
+        <span key={i} className="size-[176px] shrink-0 animate-pulse rounded-cover bg-raised" />
+      ))}
+    </div>
+  </div>
+)
+
+/** Signed out: YouTube Music's new albums, asked once this part of Home is in view. No answer: nothing. `first`: above the
+ *  rest, it holds its place while it waits. */
+function NewAlbums({ first, menu }: { first?: boolean; menu: () => MenuEntry[] }) {
+  const { place, seen } = useSeen()
+  const [shelf, setShelf] = useState<Shelf | null>()
+  // Nothing came last time: no place held for it, what is under it would only jump.
+  const [hold] = useState(() => first && !cameEmpty())
+  useEffect(() => {
+    if (!seen) return
+    let live = true
+    newAlbums().then((found) => live && setShelf(found), () => live && setShelf(null))
+    return () => void (live = false)
+  }, [seen])
+  if (shelf === null) return null
+  return (
+    <div ref={place} className="shrink-0">
+      {shelf ? <YouTubeShelf shelf={shelf} menu={menu} /> : hold && <ShelfWait />}
+    </div>
+  )
+}
+
 const sectionLabels: Record<HomeSectionId, string> = {
   quick: msg('Jump back in'),
   week: msg('Your week'),
@@ -430,7 +297,7 @@ const sectionHints: Record<HomeSectionId, string> = {
   recent: msg('What you played lately'),
   playlists: msg('Your own and imported playlists'),
   youtube: msg('Shelves from YouTube Music, when signed in'),
-  releases: msg('Albums and singles of the last two months by the artists you play most; their names go to MusicBrainz'),
+  releases: msg('The last two months, by the artists you play most or follow; their names go to MusicBrainz'),
   added: msg('Newest songs in your library'),
 }
 
@@ -520,6 +387,12 @@ export function HomeView() {
   const ytSection = sections.some((x) => x.id === 'youtube' && x.on)
   const yt = useYtmHome(ytOn && ytSection, mood)
   const releases = useNewReleases(sections.some((x) => x.id === 'releases' && x.on))
+  const [opening, setOpening] = useState<string>()
+  const openIt = (release: NewRelease) => {
+    if (opening) return
+    setOpening(release.id)
+    void openRelease(release).finally(() => setOpening(undefined))
+  }
   const releaseCovers = useSettings((s) => s.settings.releaseCovers)
   const homeFlow = useSettings((s) => s.settings.homeFlow && s.settings.motion)
   const coverOf = (id: string) => {
@@ -529,12 +402,22 @@ export function HomeView() {
   const moods = ytOn && ytSection ? yt.moods.filter((m) => m.title !== 'Podcasts') : []
   // YouTube Music picked, then signed out: everything again.
   const filter: HomeFilter = homeFilter === 'youtube' && !(ytOn && ytSection) ? 'all' : homeFilter
+  // As Home opened: the page doesn't rearrange itself at the end of a first song.
+  const [plays] = useState(() => everPlayed(stats))
+  const ordered = homeOrder(sections, { plays, signedIn: ytOn })
+  const signedOutShelf = !ytOn && ytSection && filter === 'all'
+  // Nothing played yet on a Home nobody arranged: what is new comes first, as the recommendations do signed in.
+  const newFirst = signedOutShelf && ordered !== sections
   const visible = (id: HomeSectionId) => (mood ? id === 'youtube' : filter === 'library' ? id !== 'youtube' : filter === 'youtube' ? id === 'youtube' : true)
   const music = useMemo(() => withoutBooks(tracks), [tracks])
   const recent = useMemo(() => music.filter((t) => stats[t.id]?.[1]).sort((a, b) => stats[b.id][1] - stats[a.id][1]).slice(0, ROW), [music, stats])
   const added = useMemo(() => [...music].sort((a, b) => b.added - a.added).slice(0, ROW), [music])
   const shown = useMemo(() => playlists.filter((p) => !hidden.includes(playlistKey(p))).slice(0, ROW), [playlists, hidden])
 
+  const hideEntry = (id: HomeSectionId): MenuEntry => ({ label: tr('Hide this section'), icon: <EyeSlash size={16} />, onSelect: () => update({ homeSections: useSettings.getState().settings.homeSections.map((x) => (x.id === id ? { ...x, on: false } : x)) }) })
+  const customizeEntry = (): MenuEntry => ({ label: tr('Customize Home'), icon: <SlidersHorizontal size={16} />, onSelect: () => setCustomizing(true) })
+  // Signed out, its place isn't one of the sections': hidden with YouTube Music's, never moved.
+  const newAlbumsMenu = () => [hideEntry('youtube'), '-' as const, customizeEntry()]
   // Moves skip hidden sections: one press = one visible place.
   const menuFor =
     (id: HomeSectionId) =>
@@ -544,11 +427,11 @@ export function HomeView() {
       const up = list.findLastIndex((x, j) => j < i && x.on)
       const down = list.findIndex((x, j) => j > i && x.on)
       return [
-        { label: tr('Hide this section'), icon: <EyeSlash size={16} />, onSelect: () => update({ homeSections: list.map((x) => (x.id === id ? { ...x, on: false } : x)) }) },
+        hideEntry(id),
         { label: tr('Move up'), icon: <ArrowUp size={16} />, disabled: up < 0, onSelect: () => update({ homeSections: placeHome(list, id, up) }) },
         { label: tr('Move down'), icon: <ArrowDown size={16} />, disabled: down < 0, onSelect: () => update({ homeSections: placeHome(list, id, down + 1) }) },
         '-',
-        { label: tr('Customize Home'), icon: <SlidersHorizontal size={16} />, onSelect: () => setCustomizing(true) },
+        customizeEntry(),
       ]
     }
   const pick = (f: HomeFilter) => {
@@ -563,7 +446,7 @@ export function HomeView() {
     quick: () => <Shortcuts tracks={music} mixes={mixes} />,
     week: () => (
       <Section title={tr('Your week')} onAll={() => go({ name: 'stats' })} menu={menuFor('week')}>
-        <YourWeek />
+        <HomeWeek />
       </Section>
     ),
     mixes: () =>
@@ -585,20 +468,22 @@ export function HomeView() {
       ),
     playlists: () =>
       shown.length > 0 && (
-        <Section title={tr('Browse your playlists')} menu={menuFor('playlists')}>
-            <Suspense fallback={null}>
-              <BannerCarousel playlists={shown} open={(p) => go({ name: 'playlist', id: p.id })} />
-            </Suspense>
+        <Section title={tr('Your playlists')} menu={menuFor('playlists')}>
+          <CardRow>
+            {shown.map((p) => (
+              <MediaCard key={p.id} title={p.name} sub={trn(p.trackCount, '{n} song', '{n} songs')} art={<PlaylistCover p={p} size={176} big />} onOpen={() => go({ name: 'playlist', id: p.id })} onPlay={() => playPlaylist(p)} menu={() => playlistMenu(p)} />
+            ))}
+          </CardRow>
         </Section>
       ),
-    // A card looks the release up in the search (YouTube plays it): no search of ours until the user asks.
+    // A card opens the release's page on YouTube Music: no search of ours until the user asks.
     releases: () =>
       releases && (
         <Section title={tr('New from your artists')} sub={tr(sectionHints.releases)} menu={menuFor('releases')}>
           {releases.length ? (
             <CardRow>
               {releases.slice(0, ROW).map((r) => (
-                <MediaCard key={r.id} title={r.title} sub={`${r.artist} · ${new Date(`${r.date}T00:00:00`).toLocaleDateString(dateLocale())}`} art={<Cover title={r.title} art={coverOf(r.id)} size={176} />} onOpen={() => useStore.getState().searchFor(`${r.artist} ${r.title}`)} />
+                <MediaCard key={r.id} title={r.title} sub={`${r.artist} · ${new Date(`${r.date}T00:00:00`).toLocaleDateString(dateLocale())}`} art={<Cover title={r.title} art={coverOf(r.id)} size={176} className={opening === r.id ? 'animate-pulse' : ''} />} onOpen={() => openIt(r)} />
               ))}
             </CardRow>
           ) : (
@@ -606,7 +491,7 @@ export function HomeView() {
           )}
         </Section>
       ),
-    youtube: () => ytOn && <ServiceShelves home={yt.home} error={yt.error} retry={yt.retry} menu={menuFor('youtube')} />,
+    youtube: () => ytOn && <ServiceShelves home={yt.home} error={yt.error} retry={yt.retry} menu={menuFor('youtube')} first={ordered[0].id === 'youtube'} />,
     added: () =>
       added.length > 0 && (
         <Section title={tr('Recently added')} onAll={songsBy('added-new')} menu={menuFor('added')}>
@@ -626,7 +511,7 @@ export function HomeView() {
           {ytOn && ytSection && <LedChip on={!mood && filter === 'youtube'} label="YouTube Music" onClick={() => pick('youtube')} />}
           {moods.length > 0 && <span aria-hidden className="mx-1 h-5 w-px bg-line" />}
           {moods.map((m) => (
-            <LedChip key={m.params} on={mood === m.params} label={tr(MOODS[m.title] ?? m.title)} onClick={() => setMood(mood === m.params ? null : m.params)} />
+            <LedChip key={m.params} on={mood === m.params} label={moodName(m.title)} onClick={() => setMood(mood === m.params ? null : m.params)} />
           ))}
         </div>
         <RoundButton label={tr('Customize Home')} kind="plain" size="sm" onClick={() => setCustomizing(true)}>
@@ -636,7 +521,7 @@ export function HomeView() {
     ),
     // Cards' padding reaches 12 px out (CardRow): room for it, or the row would scroll the page sideways.
     sections: (
-      <div className={`@container stagger -mx-3 flex min-h-0 flex-1 flex-col gap-5.5 overflow-y-auto px-3 pb-8 ${homeFlow ? FADE_EDGES : ''}`}>
+      <div className={`@container stagger -mx-3 flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto px-3 pb-8 ${homeFlow ? FADE_EDGES : ''}`}>
         {due.length > 0 && !mood && filter !== 'youtube' && (
           <Suspense fallback={null}>
             <HomeRecap due={due} />
@@ -648,7 +533,8 @@ export function HomeView() {
             <WaysIn />
           </Section>
         )}
-        {sections
+        {newFirst && <NewAlbums first menu={newAlbumsMenu} />}
+        {ordered
           .filter((x) => (x.on || (mood && x.id === 'youtube')) && visible(x.id) && !(empty && (x.id === 'quick' || x.id === 'week')))
           .map((x) => (
             <Fragment key={x.id}>{sec[x.id]()}</Fragment>
@@ -661,12 +547,15 @@ export function HomeView() {
             </button>
           </p>
         )}
-        {/* Signed out: one quiet line at the bottom, not a card in the middle. */}
-        {!ytOn && ytSection && filter === 'all' && (
-          <p className="flex items-center gap-2 text-xs text-ink-3">
-            <SourceIcon source="youtube" size={13} /> {tr('Sign in to YouTube Music to see its recommendations here too.')}
-            <QuietLink label={tr('Sign in')} onClick={() => go({ name: 'settings', section: 'sources' })} />
-          </p>
+        {/* Signed out: what is new for everyone, then one quiet line at the bottom, not a card in the middle. */}
+        {signedOutShelf && (
+          <>
+            {!newFirst && <NewAlbums menu={newAlbumsMenu} />}
+            <p className="flex items-center gap-2 text-xs text-ink-3">
+              <SourceIcon source="youtube" size={13} /> {tr('Sign in to YouTube Music to see its recommendations here too.')}
+              <QuietLink label={tr('Sign in')} onClick={() => go({ name: 'settings', section: 'sources' })} />
+            </p>
+          </>
         )}
       </div>
     ),

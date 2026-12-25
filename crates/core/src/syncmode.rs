@@ -19,10 +19,12 @@ use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 pub const FORMAT: u32 = 1;
+const NEWER_FORMAT: &str = "Sync file from a newer version of the app: update this PC";
 /// Settings that describe this PC, not the user: never synced (the update channel too: one PC can be the Beta one; the
 /// phone remote: a server on this PC's network).
 /// Also the window and tray, global keys, microphone and Discord: one device's own. And the animations: how much a PC can
@@ -88,6 +90,13 @@ pub struct NowSnap {
     pub paused: bool,
 }
 
+impl NowSnap {
+    /// Without what moves by itself while the song plays (saved every few seconds): no news for the other PCs.
+    pub fn settled(self) -> Self {
+        if self.paused { self } else { Self { position_ms: 0, at: 0, ..self } }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlaylistSnap {
@@ -133,6 +142,11 @@ impl Snapshot {
     pub fn is_of(&self, uid: &str) -> Result<()> {
         ensure!(self.profile_uid() == uid, OTHER_PROFILE);
         Ok(())
+    }
+
+    /// Its settings win over no other PC's: the one that sends it joins that PC (`Library::join`).
+    pub fn settings_give_way(&mut self) {
+        self.settings.values_mut().for_each(|setting| setting.at = 0);
     }
 
     /// Tracks (indexes) its made-up mixes hold, only YouTube can play and nothing of the user's names: no other list,
@@ -280,18 +294,62 @@ impl Merged {
     }
 }
 
+impl std::ops::AddAssign for Merged {
+    fn add_assign(&mut self, more: Self) {
+        self.playlists += more.playlists;
+        self.deleted += more.deleted;
+        self.songs += more.songs;
+        self.removed += more.removed;
+        self.plays += more.plays;
+        self.edits += more.edits;
+        self.settings += more.settings;
+    }
+}
+
 /// Track rows → snapshot indexes, built as rows are met.
 #[derive(Default)]
 struct Refs {
     tracks: Vec<TrackRef>,
     index: HashMap<i64, u32>,
+    /// Songs read ahead (`read_all`), not met yet.
+    ahead: HashMap<i64, TrackRef>,
 }
 
 impl Refs {
+    /// The whole library read ahead: two passes, not two statements per song.
+    fn read_all(lib: &Library) -> Result<Self> {
+        let mut ahead = HashMap::new();
+        let mut songs = lib.db.prepare_cached("SELECT id, title, artist, album, duration_ms, isrc, art FROM tracks")?;
+        for row in songs.query_map([], |r| Ok((r.get(0)?, TrackRef { title: r.get(1)?, artist: r.get(2)?, album: r.get(3)?, duration_ms: r.get(4)?, isrc: r.get(5)?, ids: BTreeMap::new(), art: r.get(6)? })))? {
+            let (id, song) = row?;
+            ahead.insert(id, song);
+        }
+        // By row, as `of` meets one song's: of two ids from one source, the last one travels.
+        let mut ids = lib.db.prepare_cached("SELECT track_id, source, source_id FROM track_ids WHERE source != 'local' ORDER BY rowid")?;
+        for row in ids.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))? {
+            let (id, source, source_id) = row?;
+            if let (Some(song), Ok(source)) = (ahead.get_mut(&id), serde_json::from_value::<Source>(Value::String(source))) {
+                song.ids.insert(source, source_id);
+            }
+        }
+        Ok(Self { ahead, ..Self::default() })
+    }
+
     fn of(&mut self, lib: &Library, id: i64) -> Result<u32> {
         if let Some(i) = self.index.get(&id) {
             return Ok(*i);
         }
+        let song = match self.ahead.remove(&id) {
+            Some(song) => song,
+            None => Self::read_one(lib, id)?,
+        };
+        let i = self.tracks.len() as u32;
+        self.tracks.push(song);
+        self.index.insert(id, i);
+        Ok(i)
+    }
+
+    fn read_one(lib: &Library, id: i64) -> Result<TrackRef> {
         let (title, artist, album, duration_ms, isrc, art) = lib.db.query_row("SELECT title, artist, album, duration_ms, isrc, art FROM tracks WHERE id = ?1", [id], |r| {
             Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
         })?;
@@ -303,10 +361,7 @@ impl Refs {
                 ids.insert(s, sid);
             }
         }
-        let i = self.tracks.len() as u32;
-        self.tracks.push(TrackRef { title, artist, album, duration_ms, isrc, ids, art });
-        self.index.insert(id, i);
-        Ok(i)
+        Ok(TrackRef { title, artist, album, duration_ms, isrc, ids, art })
     }
 }
 
@@ -366,14 +421,17 @@ impl Library {
     }
 
     /// Interface settings saved: each top-level key that changed gets `now` (newest change wins on merge). A key the saved
-    /// settings didn't hold yet gets none: an update's new default never beats another PC's choice.
+    /// settings didn't hold yet gets none: an update's new default never beats another PC's choice. Nor does what an update
+    /// moves in the saved ones (`defaultsVersion` goes up, `sanitize` in theme.ts): it keeps the time it had.
     pub fn save_ui_settings(&self, new: &Value, now: i64) -> Result<()> {
         let old = self.setting("ui")?.unwrap_or(Value::Null);
         let mut times = self.times()?;
+        let version = |ui: &Value| ui.get("defaultsVersion").and_then(Value::as_i64);
+        let updated = version(&old).is_some_and(|before| version(new) > Some(before));
         if let Some(new) = new.as_object() {
             for (k, v) in new {
                 // The very first save stamps everything: nothing says which values the user picked.
-                if old.get(k) != Some(v) && (old.is_null() || old.get(k).is_some()) {
+                if old.get(k) != Some(v) && (old.is_null() || (old.get(k).is_some() && !updated)) {
                     times.insert(format!("ui.{k}"), now.into());
                 }
             }
@@ -455,9 +513,19 @@ impl Library {
         self.find(&t)
     }
 
+    /// Quick to read, and the same as long as `snapshot` would say the same (its time and `NowSnap::settled` aside). It
+    /// counts every row written whatever its table, but the session's (read here instead) and this device's sync config: a
+    /// table a snapshot comes to read can't be forgotten.
+    pub fn snapshot_mark(&self) -> Result<(u64, Option<NowSnap>)> {
+        Ok((self.db.total_changes() - self.versions.unsent(), self.now_snap(&mut Refs::default())?.map(NowSnap::settled)))
+    }
+
     /// Everything this PC holds that other PCs should get.
     pub fn snapshot(&self, device: &str, device_name: &str, accounts: Accounts, secrets: Option<Secrets>) -> Result<Snapshot> {
-        let mut refs = Refs::default();
+        self.snapshot_from(Refs::read_all(self)?, device, device_name, accounts, secrets)
+    }
+
+    fn snapshot_from(&self, mut refs: Refs, device: &str, device_name: &str, accounts: Accounts, secrets: Option<Secrets>) -> Result<Snapshot> {
         let mut playlists = Vec::new();
         let mut list_keys = HashMap::new();
         {
@@ -610,23 +678,11 @@ impl Library {
         Ok(())
     }
 
-    /// Takes another PC's snapshot in: newest change wins per item, deletions spread.
-    /// A backup added to this library (Settings › General › Add from a backup): what it holds that this one doesn't comes
-    /// in as another PC's would (Sync Mode's merge), nothing here goes, and a list both hold stays as it is here, the
-    /// songs added to it joining. What this PC removed stays removed, and made-up mixes stay out. `settings`: its
-    /// interface settings replace these (this PC's own excepted), stamped `now` so they travel. The backup is only read:
-    /// an older one is brought up to date in a copy.
-    pub fn merge_backup(&self, from: &std::path::Path, settings: bool, now: i64) -> Result<Merged> {
-        let source = open_backup(from)?;
-        let folder = self.backup_work_folder(now);
-        std::fs::create_dir_all(&folder)?;
-        let taken = (|| -> Result<Snapshot> {
-            let copy = folder.join("library.db");
-            copy_to(&source, &copy)?;
-            Library::open(&copy)?.snapshot("backup", "backup", Accounts::default(), None)
-        })();
-        let _ = std::fs::remove_dir_all(&folder);
-        let mut added = taken?;
+    /// A backup (`read_backup`) added to this library (Settings › General › Add from a backup): what it holds that this
+    /// one doesn't comes in as another PC's would (Sync Mode's merge), nothing here goes, and a list both hold stays as it
+    /// is here, the songs added to it joining. What this PC removed stays removed, and made-up mixes stay out. `settings`:
+    /// its interface settings replace these (this PC's own excepted), stamped `now` so they travel.
+    pub fn merge_backup(&self, mut added: Snapshot, settings: bool, now: i64) -> Result<Merged> {
         // Its removals and the song it was playing stay in it.
         added.gone.clear();
         added.removed.clear();
@@ -645,16 +701,20 @@ impl Library {
         self.merge(&added)
     }
 
-    /// Where `merge_backup` brings its copy up to date: beside the library, the folder every system lets the app write
-    /// in (Android refuses the system's temporary one). A library held in memory has no such folder.
-    fn backup_work_folder(&self, now: i64) -> std::path::PathBuf {
-        let beside = self.db.path().filter(|path| !path.is_empty()).and_then(|path| std::path::Path::new(path).parent());
-        beside.map_or_else(std::env::temp_dir, std::path::Path::to_path_buf).join(format!("legato-add-backup-{}-{now}", std::process::id()))
+    /// Takes another PC's snapshot in: newest change wins per item, deletions spread.
+    pub fn merge(&self, s: &Snapshot) -> Result<Merged> {
+        ensure!(s.format == FORMAT, NEWER_FORMAT);
+        self.tx(|| self.merge_in(s))
     }
 
-    pub fn merge(&self, s: &Snapshot) -> Result<Merged> {
-        ensure!(s.format == FORMAT, "Sync file from a newer version of the app: update this PC");
-        self.tx(|| self.merge_in(s))
+    /// `merge` for a PC that joins the one `s` is from (`take_others_settings`): its settings give way with the merge or
+    /// not at all. What it sent went through `Snapshot::settings_give_way`.
+    pub fn join(&self, s: &Snapshot) -> Result<Merged> {
+        ensure!(s.format == FORMAT, NEWER_FORMAT);
+        self.tx(|| {
+            self.take_others_settings()?;
+            self.merge_in(s)
+        })
     }
 
     fn merge_in(&self, s: &Snapshot) -> Result<Merged> {
@@ -674,7 +734,9 @@ impl Library {
                 }
                 "removed" => {
                     let Some((source, id)) = g.key.split_once(':') else { continue };
-                    self.db.execute("DELETE FROM removed WHERE source = ?1 AND source_id = ?2 AND at < ?3", params![source, id, g.at])?;
+                    if self.db.execute("DELETE FROM removed WHERE source = ?1 AND source_id = ?2 AND at < ?3", params![source, id, g.at])? > 0 {
+                        crate::sync::read_again(self, None)?;
+                    }
                 }
                 "edit" => {
                     m.edits += self.db.execute("DELETE FROM edits WHERE uid = ?1 AND updated * 1000 < ?2", params![g.key, g.at])?;
@@ -783,6 +845,8 @@ impl Library {
                         ins.execute(params![id, pos as i64, t])?;
                     }
                     self.db.execute("UPDATE playlists SET updated = ?2 WHERE id = ?1", params![id, p.updated])?;
+                    // That PC's copy may be older than what this one read from the service.
+                    crate::sync::read_again(self, Some(&p.key))?;
                     m.playlists += 1;
                     id
                 }
@@ -829,8 +893,12 @@ impl Library {
 
         // 6. Listening history: every listen once.
         let cleared = self.gone_at("history", "")?;
+        // Older than all this PC keeps: dropped here once, it must not come back at each merge to be dropped again.
+        let oldest = self.oldest_play_kept()?.unwrap_or(i64::MIN);
+        // Nor one dated beyond any clock: a damaged file.
+        let left_out = |started: i64| started < oldest || started.checked_mul(1000).is_none_or(|at| at < cleared);
         for (i, started, listened, completed) in &s.plays {
-            if started * 1000 < cleared {
+            if left_out(*started) {
                 continue;
             }
             let Some(t) = row(*i, &mut m)? else { continue };
@@ -839,13 +907,13 @@ impl Library {
                 params![t, started, listened, completed],
             )?;
         }
-        self.db.execute("DELETE FROM plays WHERE id IN (SELECT id FROM plays ORDER BY started_at DESC LIMIT -1 OFFSET 50000)", [])?;
+        self.drop_oldest_plays()?;
         // Where each was started, filled in where this PC doesn't know: a known one is never replaced. The lists' ids by
         // their keys, read once: one file can name a list for thousands of plays.
         let lists: HashMap<String, i64> = self.db.prepare("SELECT source || ':' || source_id, id FROM playlists")?.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
         let mut fill = self.db.prepare_cached("UPDATE plays SET from_kind = ?3, from_id = ?4, from_name = ?5 WHERE track_id = ?1 AND started_at = ?2 AND from_kind IS NULL")?;
         for (i, started, kind, name) in &s.play_from {
-            if started * 1000 < cleared || kind.len() > 20 || name.as_ref().is_some_and(|name| name.chars().count() > 300) {
+            if left_out(*started) || kind.len() > 20 || name.as_ref().is_some_and(|name| name.chars().count() > 300) {
                 continue;
             }
             let Some(t) = row(*i, &mut m)? else { continue };
@@ -862,7 +930,8 @@ impl Library {
 
         // 7. Live Editor versions and presets.
         for e in &s.edits {
-            if e.updated * 1000 <= self.gone_at("edit", &e.uid)? {
+            let gone = self.gone_at("edit", &e.uid)?;
+            if e.updated.checked_mul(1000).is_none_or(|at| at <= gone) {
                 continue;
             }
             let song = match e.song.as_deref().and_then(|s| s.strip_prefix("t#")).map(str::parse::<u32>) {
@@ -948,6 +1017,22 @@ impl Library {
         }
         Ok(true)
     }
+}
+
+/// What the backup at `from` holds, for `Library::merge_backup`: apart, since a big one takes a while to copy and bring up
+/// to date, and the open library (at `library`) needs no lock for it. The backup is only read, an older one brought up to
+/// date in a copy: beside the library, the folder every system lets the app write in (Android refuses the temporary one).
+pub fn read_backup(from: &Path, library: &Path, now: i64) -> Result<Snapshot> {
+    let source = open_backup(from)?;
+    let folder = library.with_file_name(format!("legato-add-backup-{}-{now}", std::process::id()));
+    std::fs::create_dir_all(&folder)?;
+    let taken = (|| {
+        let copy = folder.join("library.db");
+        copy_to(&source, &copy)?;
+        Library::open(&copy)?.snapshot("backup", "backup", Accounts::default(), None)
+    })();
+    let _ = std::fs::remove_dir_all(&folder);
+    taken
 }
 
 /// Snapshot → file bytes: gzip'd JSON, sealed when a key is given.
@@ -1045,6 +1130,17 @@ fn open(key: &Key, sealed: &[u8]) -> Result<Vec<u8>> {
     cipher.decrypt(&Nonce::from(nonce), &sealed[12..]).map_err(|_| anyhow!("Wrong password, or a damaged file"))
 }
 
+/// Written beside, on the disk, then put in place: a power cut leaves the last file, never an empty or half one.
+pub fn replace_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut part = path.as_os_str().to_owned();
+    part.push(".tmp");
+    let mut file = std::fs::File::create(&part)?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    drop(file);
+    std::fs::rename(&part, path)
+}
+
 /// The sync folder's description (`sync.json`): protected or not; if so, the salt and a check to verify a password.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1060,10 +1156,37 @@ pub struct Manifest {
 /// What a protected folder's `check` seals to prove the password. A label inside folders already written (it cannot be
 /// resealed without the password), not shown anywhere: its old wording stays on purpose (2026-11-13).
 const CHECK: &[u8] = b"music-app-sync";
+const MANIFEST: &str = "sync.json";
 
 impl Manifest {
     pub fn plain() -> Self {
         Self { format: FORMAT, protected: false, salt: None, check: None }
+    }
+
+    /// The one in `folder`; None: nobody syncs there yet. One that is there but can't be read (still arriving, damaged) is
+    /// an error, never taken for none: a new one written over it would lock every other PC out.
+    pub fn read(folder: &Path) -> Result<Option<Self>> {
+        match std::fs::read(folder.join(MANIFEST)) {
+            Ok(bytes) => serde_json::from_slice(&bytes).map(Some).context("The sync folder's sync.json can't be read"),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error).context("The sync folder can't be read"),
+        }
+    }
+
+    pub fn write(&self, folder: &Path) -> Result<()> {
+        Ok(replace_file(&folder.join(MANIFEST), &serde_json::to_vec_pretty(self)?)?)
+    }
+
+    /// The key a round uses, from the one this PC keeps (None: a folder without a password). Any other pair stops the round
+    /// before a file is read or written: with another key every file would look damaged and nobody could read this PC's; and a
+    /// folder that lost its password may be someone else's doing, this PC's library must not go there in clear by itself.
+    pub fn round_key(&self, kept: Option<Key>) -> Result<Option<Key>> {
+        match (self.protected, kept) {
+            (true, Some(key)) if self.opens_with(&key) => Ok(Some(key)),
+            (true, _) => bail!("Enter the sync password on this PC"),
+            (false, Some(_)) => bail!("This sync folder had a password and has none now"),
+            (false, None) => Ok(None),
+        }
     }
 
     /// New protected folder: fresh salt, the key, and a check sealed with it.
@@ -1079,10 +1202,17 @@ impl Manifest {
     pub fn unlock(&self, password: &str) -> Result<Key> {
         use base64::Engine;
         let b64 = base64::engine::general_purpose::STANDARD;
-        let (Some(salt), Some(check)) = (&self.salt, &self.check) else { bail!("This sync folder has no password") };
+        let (Some(salt), Some(_)) = (&self.salt, &self.check) else { bail!("This sync folder has no password") };
         let key = derive_key(password, &b64.decode(salt)?, KEY_COST)?;
-        ensure!(open(&key, &b64.decode(check)?).ok().as_deref() == Some(CHECK), "Wrong password");
+        ensure!(self.opens_with(&key), "Wrong password");
         Ok(key)
+    }
+
+    /// `key` is this folder's.
+    pub fn opens_with(&self, key: &Key) -> bool {
+        use base64::Engine;
+        let check = self.check.as_ref().and_then(|check| base64::engine::general_purpose::STANDARD.decode(check).ok());
+        check.and_then(|check| open(key, &check).ok()).as_deref() == Some(CHECK)
     }
 }
 
@@ -1164,6 +1294,81 @@ pub const FILE_EXT: &str = "legatosync";
 /// A PC's file in the sync folder: its id, filesystem-safe.
 pub fn device_file(device: &str) -> Option<String> {
     (device.len() == 32 && device.bytes().all(|b| b.is_ascii_hexdigit())).then(|| format!("{device}.{FILE_EXT}"))
+}
+
+/// The other PCs' files in the sync folder.
+pub fn other_files(folder: &Path, me: &str) -> Vec<PathBuf> {
+    let mine = device_file(me);
+    let mut files: Vec<PathBuf> = std::fs::read_dir(folder)
+        .map(|entries| {
+            entries
+                .filter_map(Result::ok)
+                .map(|entry| entry.path())
+                .filter(|path| path.extension().is_some_and(|x| x == FILE_EXT))
+                .filter(|path| path.file_name().and_then(|n| n.to_str()).is_some_and(|n| Some(n) != mine.as_deref()))
+                .collect()
+        })
+        .unwrap_or_default();
+    files.sort();
+    files
+}
+
+/// A file nobody could read counts as unreadable once it stayed the same this long (ms): before, the cloud may still be
+/// writing it.
+const STILL_WRITTEN: i64 = 150_000;
+
+/// Another PC's file no round can read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unreadable {
+    /// Its name in the folder (`device_file`).
+    pub file: String,
+    pub error: String,
+}
+
+/// What the folder's rounds know of the other PCs' files. They are only ever read.
+#[derive(Debug, Default)]
+pub struct OtherFiles {
+    /// Merged already: path → modified time.
+    merged: HashMap<PathBuf, SystemTime>,
+    /// Not readable: path → modified time and size, and since when (unix ms).
+    failing: HashMap<PathBuf, (SystemTime, usize, i64)>,
+}
+
+impl OtherFiles {
+    /// The files that changed are handed to `take`. One that can't be read or taken in keeps no other from it: it is
+    /// tried again at each round, and told of once `STILL_WRITTEN` has passed.
+    pub fn round(&mut self, folder: &Path, me: &str, key: Option<&Key>, now: i64, mut take: impl FnMut(&Snapshot) -> Result<Merged>) -> (Merged, Vec<Unreadable>) {
+        let (mut total, mut unreadable) = (Merged::default(), Vec::new());
+        let paths = other_files(folder, me);
+        self.failing.retain(|path, _| paths.contains(path));
+        for path in paths {
+            let Ok(modified) = std::fs::metadata(&path).and_then(|m| m.modified()) else { continue };
+            if self.merged.get(&path) == Some(&modified) {
+                continue;
+            }
+            // OneDrive may still be writing it: next round.
+            let Ok(bytes) = std::fs::read(&path) else { continue };
+            match decode(&bytes, key).and_then(|s| take(&s)) {
+                Ok(merged) => {
+                    total += merged;
+                    self.failing.remove(&path);
+                    self.merged.insert(path, modified);
+                }
+                Err(error) => {
+                    let since = match self.failing.get(&path) {
+                        Some((at, size, since)) if (*at, *size) == (modified, bytes.len()) => *since,
+                        _ => now,
+                    };
+                    if now - since >= STILL_WRITTEN {
+                        let file = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                        unreadable.push(Unreadable { file, error: error.to_string() });
+                    }
+                    self.failing.insert(path, (modified, bytes.len(), since));
+                }
+            }
+        }
+        (total, unreadable)
+    }
 }
 
 /// New PC id (32 hex chars).
@@ -1314,6 +1519,135 @@ mod tests {
             eprintln!("merge of 50,000 plays with origins, {pass}: {:?}", start.elapsed());
         }
         assert_eq!(b.db.query_row("SELECT count(*) FROM plays WHERE from_kind IS NOT NULL", [], |r| r.get::<_, i64>(0))?, 50_000);
+        Ok(())
+    }
+
+    /// A listen as every PC knows it: the song's id on YouTube, when.
+    fn listens(lib: &Library) -> Result<Vec<(String, i64)>> {
+        let mut stmt = lib.db.prepare("SELECT i.source_id, p.started_at FROM plays p JOIN track_ids i ON i.track_id = p.track_id ORDER BY p.started_at, i.source_id")?;
+        Ok(stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?)
+    }
+
+    #[test]
+    fn two_pcs_at_the_listens_cap_end_with_the_same_ones_and_stay_there() -> Result<()> {
+        let (a, b) = (Library::in_memory()?, Library::in_memory()?);
+        for library in [&a, &b] {
+            library.tx(|| (0..500).try_for_each(|n| library.upsert_track(&song(&format!("Song {n}"), &format!("id{n}"))).map(drop)))?;
+        }
+        // Each at the cap over the same months. Every fourth second is on both, with another song: the cut falls in such ties.
+        let fill = "INSERT INTO plays (track_id, started_at, listened_ms, completed) WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 49999) SELECT (SELECT min(id) FROM tracks) + (i + ?1) % 500, 1000 + i * 40 + (i % 4 != 0) * ?1, 180000, 1 FROM n";
+        a.db.execute(fill, [0])?;
+        b.db.execute(fill, [7])?;
+        a.merge(&snap(&b))?;
+        b.merge(&snap(&a))?;
+        let same = listens(&a)?;
+        assert!(same.len() >= 50_000 && same == listens(&b)?, "{} and {}", same.len(), listens(&b)?.len());
+        // A listen on each drops the oldest there. The other PC's file still holds what was dropped: it neither comes back nor
+        // counts as news, and nothing more leaves.
+        for (library, at) in [(&a, 9_000_000), (&b, 9_000_100)] {
+            let id = library.find(&song("Song 3", "id3"))?.unwrap();
+            library.record_play(&Play { track_id: id, started_at: at, listened_ms: 60_000, completed: true, ..Default::default() })?;
+        }
+        assert_eq!(a.merge(&snap(&b))?.plays, 1);
+        assert_eq!(b.merge(&snap(&a))?.plays, 1);
+        let same = listens(&a)?;
+        assert!(same == listens(&b)?);
+        assert_eq!(same.last().unwrap().1, 9_000_100);
+        let before = (a.versions.history(), b.versions.history());
+        assert!(!a.merge(&snap(&b))?.any() && !b.merge(&snap(&a))?.any());
+        assert_eq!((a.versions.history(), b.versions.history()), before, "nothing written");
+        // A smaller library that kept older listens, from before: its file brings none of them, nor its songs only they name.
+        let c = Library::in_memory()?;
+        let old = c.upsert_track(&Track { ids: BTreeMap::new(), ..song("Only there", "") })?;
+        c.record_play(&Play { track_id: old, started_at: 10, listened_ms: 60_000, completed: true, from_kind: Some("album".into()), from_name: Some("Harbour".into()), ..Default::default() })?;
+        assert!(!a.merge(&snap(&c))?.any());
+        Ok(())
+    }
+
+    #[test]
+    fn the_mark_moves_with_everything_a_snapshot_says_and_nothing_else() -> Result<()> {
+        let library = Library::in_memory()?;
+        let x = library.upsert_track(&song("X", "x1"))?;
+        let y = library.upsert_track(&song("Y", "y1"))?;
+        let list = library.edit_playlist(PlaylistEdit::Create { name: "Gym".into() })?.unwrap();
+        library.save_playlist(Source::Youtube, "PL1", "Imported", &[song("X", "x1")])?;
+        let imported = library.playlists()?.into_iter().find(|p| p.name == "Imported").unwrap().id;
+        let session = |index: usize, position: u64, paused: bool| library.set_setting("session", &serde_json::json!({ "ids": [x, y], "index": index, "positionMs": position, "at": 1_000 + position, "paused": paused }));
+        // What a round compares: the snapshot without its time.
+        let said = || {
+            let s = snap(&library);
+            serde_json::to_string(&Snapshot { at: 0, now: s.now.clone().map(NowSnap::settled), ..s }).unwrap()
+        };
+        session(0, 1_000, false)?;
+        let changes: [(&str, &dyn Fn() -> Result<()>); 15] = [
+            ("a rating", &|| library.set_rating(x, 8)),
+            ("a preference", &|| library.set_pref(x, Some(Pref::Less))),
+            ("a listen", &|| library.record_play(&Play { track_id: x, started_at: 1_000, listened_ms: 1, completed: true, ..Default::default() })),
+            ("a song in a playlist", &|| library.edit_playlist(PlaylistEdit::Add { id: list, track_ids: vec![x] }).map(drop)),
+            ("a song added to an imported playlist", &|| library.edit_playlist(PlaylistEdit::Add { id: imported, track_ids: vec![y] }).map(drop)),
+            ("a playlist deleted", &|| library.edit_playlist(PlaylistEdit::Delete { id: list }).map(drop)),
+            ("a Live Editor version", &|| library.save_edit(None, Some(&format!("t:{x}")), "Slow", "{}", 5).map(drop)),
+            ("a setting", &|| library.save_ui_settings(&serde_json::json!({ "theme": "dark" }), 1_000)),
+            ("a shared row without its time", &|| library.set_setting("ytm_accounts", &serde_json::json!(["a"]))),
+            ("a deletion alone", &|| library.gone("playlist", "youtube:PL9")),
+            ("a pause", &|| session(0, 2_000, true)),
+            ("a move while paused", &|| session(0, 3_000, true)),
+            ("the next song", &|| session(1, 0, false)),
+            ("history cleared", &|| library.clear_history()),
+            ("a song removed", &|| library.remove_track(x)),
+        ];
+        for (what, change) in changes {
+            let before = (library.snapshot_mark()?, said());
+            assert_eq!(library.snapshot_mark()?, before.0, "reading moves nothing");
+            change()?;
+            assert_ne!(said(), before.1, "{what} travels");
+            assert_ne!(library.snapshot_mark()?, before.0, "{what} is seen");
+        }
+        let before = (library.snapshot_mark()?, said());
+        for position in 1..5 {
+            session(1, position * 5_000, false)?;
+            library.set_setting("sync", &serde_json::json!({ "peers": [position] }))?;
+        }
+        assert!(!library.merge(&snap(&library))?.any());
+        assert_eq!((library.snapshot_mark()?, said()), before, "a song playing, a sync noted, a merge with nothing new");
+        Ok(())
+    }
+
+    /// The songs read all at once and one by one, as before Dec 2026: the same file to the byte, or every synced PC would
+    /// see a change that isn't one.
+    #[test]
+    fn a_snapshot_is_the_same_with_its_songs_read_at_once() -> Result<()> {
+        let library = Library::in_memory()?;
+        let all_ids = [(Source::Youtube, "zz"), (Source::Apple, "1"), (Source::Spotify, "s"), (Source::Local, "C:/a.mp3")];
+        let full = Track { album: Some("Harbour".into()), isrc: Some("AAAAA0000001".into()), art: Some("https://example.invalid/a.jpg".into()), ids: all_ids.map(|(s, id)| (s, id.to_string())).into(), ..song("Full", "") };
+        let full = library.upsert_track(&full)?;
+        // Two more ids from one source on one song, neither in alphabetical order; a source this version doesn't know.
+        for (source, id) in [("youtube", "mm"), ("youtube", "aa"), ("future", "f1")] {
+            library.db.execute("INSERT INTO track_ids (source, source_id, track_id) VALUES (?1, ?2, ?3)", params![source, id, full])?;
+        }
+        let bare = library.upsert_track(&Track { duration_ms: None, ..song("Bare", "b1") })?;
+        let file = library.upsert_track(&Track { ids: BTreeMap::from([(Source::Local, "C:/f.mp3".into())]), ..song("File", "") })?;
+        let unused = library.upsert_track(&Track { ids: BTreeMap::from([(Source::Local, "C:/u.mp3".into())]), ..song("File nothing names", "") })?;
+        let played = library.upsert_track(&Track { ids: BTreeMap::from([(Source::Local, "C:/p.mp3".into())]), ..song("Playing", "") })?;
+        let list = library.edit_playlist(PlaylistEdit::Create { name: "Gym".into() })?.unwrap();
+        library.edit_playlist(PlaylistEdit::Add { id: list, track_ids: vec![file, bare] })?;
+        library.save_playlist(Source::Youtube, "PL1", "Imported", &[song("Y", "y1")])?;
+        let imported = library.playlists()?.into_iter().find(|p| p.name == "Imported").unwrap().id;
+        library.edit_playlist(PlaylistEdit::Add { id: imported, track_ids: vec![full] })?;
+        library.set_rating(file, 7)?;
+        library.set_pref(bare, Some(Pref::Never))?;
+        library.record_play(&Play { track_id: file, started_at: 1_000, listened_ms: 60_000, completed: true, from_kind: Some("playlist".into()), from_id: Some(list), ..Default::default() })?;
+        library.save_edit(None, Some(&format!("t:{full}")), "Slow", "{}", 5)?;
+        // A version of a song gone since: left out both ways.
+        library.save_edit(None, Some("t:9999"), "Lost", "{}", 5)?;
+        library.set_setting("session", &serde_json::json!({ "ids": [played], "index": 0, "positionMs": 5, "at": 1_700 }))?;
+        let written = |refs| -> Result<String> {
+            let s = library.snapshot_from(refs, &"a".repeat(32), "PC", Accounts::default(), None)?;
+            Ok(serde_json::to_string(&Snapshot { at: 0, ..s })?)
+        };
+        let (at_once, one_by_one) = (written(Refs::read_all(&library)?)?, written(Refs::default())?);
+        assert_eq!(at_once, one_by_one);
+        assert!(at_once.contains("\"Playing\"") && at_once.contains("\"aa\"") && !at_once.contains("nothing names"), "{unused}: {at_once}");
         Ok(())
     }
 
@@ -1811,6 +2145,23 @@ mod tests {
     }
 
     #[test]
+    fn dates_beyond_any_clock_are_left_out_the_rest_comes() -> Result<()> {
+        let (a, b) = (Library::in_memory()?, Library::in_memory()?);
+        let x = a.upsert_track(&song("X", "x1"))?;
+        a.record_play(&Play { track_id: x, started_at: 1_000, listened_ms: 1, completed: true, ..Default::default() })?;
+        a.save_edit(None, None, "Slow", "{}", 5)?;
+        let mut sent = snap(&a);
+        for started in [i64::MAX, i64::MIN] {
+            sent.plays.push((0, started, 1, true));
+            sent.play_from.push((0, started, "album".into(), None));
+            sent.edits.push(EditSnap { uid: format!("far{started}"), updated: started, ..sent.edits[0].clone() });
+        }
+        let merged = b.merge(&sent)?;
+        assert_eq!((merged.plays, merged.edits), (1, 1));
+        Ok(())
+    }
+
+    #[test]
     fn a_live_push_carries_only_the_changes_and_merges_like_the_snapshot() -> Result<()> {
         let a = Library::in_memory()?;
         let b = Library::in_memory()?;
@@ -2029,6 +2380,59 @@ mod tests {
         Ok(())
     }
 
+    /// Home's layout as v12 saved it by default, as v13 moves it (the week off), and as someone arranged it.
+    fn home(sections: &str) -> Value {
+        sections.split(' ').map(|section| serde_json::json!({ "id": section.trim_start_matches('-'), "on": !section.starts_with('-') })).collect()
+    }
+    const HOME_V12: &str = "quick week mixes recent playlists youtube -releases added";
+    const HOME_V13: &str = "quick -week mixes recent playlists youtube added -releases";
+    const HOME_WEEK_BACK: &str = "quick week mixes recent playlists youtube added -releases";
+    const HOME_ARRANGED: &str = "week quick mixes recent playlists youtube -releases added";
+
+    fn save_home(library: &Library, version: i64, sections: &str, at: i64) {
+        library.save_ui_settings(&serde_json::json!({ "homeSections": home(sections), "defaultsVersion": version }), at).unwrap();
+    }
+
+    fn home_of(library: &Library) -> Value {
+        library.setting("ui").unwrap().unwrap()["homeSections"].clone()
+    }
+
+    #[test]
+    fn an_updates_move_of_a_default_never_beats_what_another_pc_arranged() {
+        let (updated, older) = (Library::in_memory().unwrap(), Library::in_memory().unwrap());
+        save_home(&updated, 12, HOME_V12, 10);
+        save_home(&older, 12, HOME_V12, 10);
+        // Arranged on the PC still on v12, not synced yet; then the other one updates, later.
+        save_home(&older, 12, HOME_ARRANGED, 20);
+        save_home(&updated, 13, HOME_V13, 30);
+        older.merge(&snap(&updated)).unwrap();
+        assert_eq!(home_of(&older), home(HOME_ARRANGED));
+        updated.merge(&snap(&older)).unwrap();
+        assert_eq!(home_of(&updated), home(HOME_ARRANGED));
+    }
+
+    #[test]
+    fn two_synced_pcs_on_two_versions_keep_their_own_default_home_until_one_changes_it() {
+        let (updated, older) = (Library::in_memory().unwrap(), Library::in_memory().unwrap());
+        save_home(&older, 12, HOME_V12, 10);
+        save_home(&updated, 12, HOME_V12, 5);
+        updated.merge(&snap(&older)).unwrap();
+        save_home(&updated, 13, HOME_V13, 30);
+        for _ in 0..2 {
+            older.merge(&snap(&updated)).unwrap();
+            updated.merge(&snap(&older)).unwrap();
+        }
+        assert_eq!((home_of(&older), home_of(&updated)), (home(HOME_V12), home(HOME_V13)));
+        // The week put back on the updated PC: it travels, and the older version's next save (another key) leaves it.
+        save_home(&updated, 13, HOME_WEEK_BACK, 40);
+        older.merge(&snap(&updated)).unwrap();
+        older.save_ui_settings(&serde_json::json!({ "homeSections": home_of(&older), "defaultsVersion": 12, "theme": "dark" }), 50).unwrap();
+        updated.merge(&snap(&older)).unwrap();
+        assert_eq!((home_of(&older), home_of(&updated)), (home(HOME_WEEK_BACK), home(HOME_WEEK_BACK)));
+        // The version stays each PC's own: what comes from the older one never makes the step run again.
+        assert_eq!(updated.setting("ui").unwrap().unwrap()["defaultsVersion"], 13);
+    }
+
     #[test]
     fn a_new_lite_never_turns_a_full_apps_animations_off_nor_takes_them_back() -> Result<()> {
         let full = Library::in_memory()?;
@@ -2051,6 +2455,26 @@ mod tests {
         }
         full.merge(&older)?;
         assert_eq!(full.setting("ui")?.unwrap()["motion"], true);
+        Ok(())
+    }
+
+    #[test]
+    fn a_pc_that_joins_keeps_its_settings_times_until_the_merge_is_done() -> Result<()> {
+        let shown = Library::in_memory()?;
+        let joins = Library::in_memory()?;
+        shown.save_ui_settings(&serde_json::json!({ "theme": "dark" }), 10)?;
+        joins.save_ui_settings(&serde_json::json!({ "theme": "light" }), 20)?;
+        let mut sent = snap(&joins);
+        sent.settings_give_way();
+        assert_eq!(shown.merge(&sent)?.settings, 0, "nothing of it wins there");
+        // The connection cut now: nothing changed here. A snapshot that can't be merged neither.
+        let mut broken = snap(&shown);
+        broken.library.push(999);
+        assert!(joins.join(&broken).is_err());
+        assert!(joins.join(&Snapshot { format: FORMAT + 1, ..snap(&shown) }).is_err());
+        assert_eq!(snap(&joins).settings["ui.theme"], Stamped { value: "light".into(), at: 20 });
+        joins.join(&snap(&shown))?;
+        assert_eq!(snap(&joins).settings["ui.theme"], Stamped { value: "dark".into(), at: 10 });
         Ok(())
     }
 
@@ -2166,7 +2590,8 @@ mod tests {
         library.db.execute("UPDATE playlists SET updated = 1", [])?;
         library.save_ui_settings(&serde_json::json!({ "theme": "light", "customThemes": [], "zoom": 100 }), 20)?;
 
-        let merged = library.merge_backup(&file, false, 1_000)?;
+        let add = |settings, now| library.merge_backup(read_backup(&file, &dir.join("library.db"), now)?, settings, now);
+        let merged = add(false, 1_000)?;
         assert_eq!((merged.plays, merged.settings, merged.deleted, merged.removed), (2, 0, 0, 0));
         assert_eq!(names(&library), ["Only in the backup", "Shared, renamed here"]);
         let titles: Vec<String> = library.tracks()?.into_iter().map(|row| row.track.title).collect();
@@ -2176,24 +2601,21 @@ mod tests {
         assert_eq!(library.setting("ui")?.unwrap()["theme"], "light");
 
         // With its settings: its themes back, this PC's own kept, stamped now so they travel.
-        let merged = library.merge_backup(&file, true, 2_000)?;
+        let merged = add(true, 2_000)?;
         // The theme and the themes change; the zoom is this PC's own.
         assert_eq!((merged.plays, merged.settings, merged.deleted), (0, 2, 0));
         let ui = library.setting("ui")?.unwrap();
         assert_eq!((ui["theme"].as_str(), ui["customThemes"][0]["id"].as_str(), ui["zoom"].as_i64()), (Some("custom-night"), Some("custom-night"), Some(100)));
         assert_eq!(snap(&library).settings["ui.theme"].at, 2_000);
         // Again: nothing changes, and nothing is said to; the newer time is still taken.
-        assert_eq!(library.merge_backup(&file, true, 2_500)?.settings, 0);
+        assert_eq!(add(true, 2_500)?.settings, 0);
         assert_eq!(snap(&library).settings["ui.theme"].at, 2_500);
         assert_eq!(std::fs::read(&file)?, before);
 
         std::fs::write(dir.join("not.legato"), "hello")?;
-        assert!(library.merge_backup(&dir.join("not.legato"), false, 3_000).is_err());
-        // The copy is made beside the library (a phone refuses the temporary folder), and leaves with the merge.
-        let work = library.backup_work_folder(4_000);
-        assert_eq!(std::fs::canonicalize(work.parent().unwrap())?, std::fs::canonicalize(&dir)?);
+        assert!(read_backup(&dir.join("not.legato"), &dir.join("library.db"), 3_000).is_err());
+        // The copy made beside the library left once read.
         assert!(std::fs::read_dir(&dir)?.all(|entry| !entry.unwrap().file_name().to_string_lossy().starts_with("legato-add-backup")));
-        assert_eq!(Library::in_memory()?.backup_work_folder(4_000).parent().map(std::path::Path::to_path_buf), Some(std::env::temp_dir().components().collect()));
         drop(library);
         std::fs::remove_dir_all(&dir)?;
         Ok(())
@@ -2231,6 +2653,86 @@ mod tests {
         assert!(decode(&plain, Some(&key)).is_err());
         assert!(decode(b"MASYNC\x00garbage", None).is_err());
         assert_eq!(unpack(&pack(&s)?)?, s);
+        Ok(())
+    }
+
+    #[test]
+    fn a_round_stops_on_another_key_or_a_password_gone() -> Result<()> {
+        let (manifest, key) = Manifest::protected("correct horse")?;
+        assert_eq!(manifest.round_key(Some(key))?, Some(key));
+        assert!(manifest.round_key(Some([7; 32])).is_err(), "set up again with another password");
+        assert!(manifest.round_key(None).is_err());
+        assert!(Manifest::plain().round_key(Some(key)).is_err(), "set up again without a password");
+        assert_eq!(Manifest::plain().round_key(None)?, None);
+        Ok(())
+    }
+
+    #[test]
+    fn a_folder_description_half_arrived_is_not_an_empty_folder() -> Result<()> {
+        let folder = tempfile::tempdir()?;
+        assert_eq!(Manifest::read(folder.path())?, None);
+        let (manifest, _) = Manifest::protected("correct horse")?;
+        manifest.write(folder.path())?;
+        assert_eq!(Manifest::read(folder.path())?, Some(manifest));
+        let path = folder.path().join(MANIFEST);
+        let whole = std::fs::read(&path)?;
+        for part in [&whole[..whole.len() / 2], &[]] {
+            std::fs::write(&path, part)?;
+            assert!(Manifest::read(folder.path()).is_err(), "{} bytes", part.len());
+        }
+        // As versions before Dec 2026 wrote it.
+        std::fs::write(&path, r#"{ "format": 1, "protected": false }"#)?;
+        assert_eq!(Manifest::read(folder.path())?, Some(Manifest::plain()));
+        assert_eq!(std::fs::read_dir(folder.path())?.count(), 1, "nothing left beside");
+        Ok(())
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_stops_no_other_and_is_left_as_it_is() -> Result<()> {
+        let folder = tempfile::tempdir()?;
+        let at = |device: char| folder.path().join(device_file(&device.to_string().repeat(32)).unwrap());
+        let me = "e".repeat(32);
+        let from = |title: &str, id: &str| -> Result<Vec<u8>> {
+            let library = Library::in_memory()?;
+            library.upsert_track(&song(title, id))?;
+            encode(&snap(&library), None)
+        };
+        // First by name: half a file. Then a good one, a newer app's, one sealed in a folder without a password; this PC's own.
+        let whole = from("Late", "l1")?;
+        let half = whole[..whole.len() / 2].to_vec();
+        let newer = encode(&Snapshot { format: FORMAT + 1, ..snap(&Library::in_memory()?) }, None)?;
+        let sealed = encode(&snap(&Library::in_memory()?), Some(&[7; 32]))?;
+        for (device, bytes) in [('a', &half), ('b', &from("Good", "g1")?), ('c', &newer), ('d', &sealed), ('e', &half)] {
+            std::fs::write(at(device), bytes)?;
+        }
+        let library = Library::in_memory()?;
+        let titles = || -> Result<Vec<String>> {
+            let mut titles: Vec<String> = library.tracks()?.into_iter().map(|row| row.track.title).collect();
+            titles.sort();
+            Ok(titles)
+        };
+        let mut files = OtherFiles::default();
+        let mut round = |now| files.round(folder.path(), &me, None, now, |s| library.merge(s));
+
+        let (merged, unreadable) = round(0);
+        assert_eq!((merged.songs, titles()?), (1, vec!["Good".to_string()]));
+        assert!(unreadable.is_empty(), "OneDrive may still be writing them: {unreadable:?}");
+        assert!(round(60_000).1.is_empty());
+        let names: Vec<String> = round(STILL_WRITTEN).1.into_iter().map(|u| u.file).collect();
+        assert_eq!(names, ['a', 'c', 'd'].map(|d| device_file(&d.to_string().repeat(32)).unwrap()));
+        assert_eq!((std::fs::read(at('a'))?, std::fs::read(at('c'))?, std::fs::read(at('d'))?), (half, newer, sealed), "never rewritten");
+        // More of it came, still not all: the wait starts again. Then the whole file: merged, and no longer told of.
+        std::fs::write(at('a'), &whole[..whole.len() - 4])?;
+        assert_eq!(round(STILL_WRITTEN + 1).1.len(), 2);
+        std::fs::write(at('a'), &whole)?;
+        let (merged, unreadable) = round(STILL_WRITTEN + 2);
+        assert_eq!((merged.songs, unreadable.len()), (1, 2));
+        assert_eq!(titles()?, ["Good", "Late"]);
+        // Read once: the next round merges nothing again. A file gone from the folder is told of no more.
+        std::fs::remove_file(at('c'))?;
+        std::fs::remove_file(at('d'))?;
+        let (merged, unreadable) = round(3 * STILL_WRITTEN);
+        assert!(!merged.any() && unreadable.is_empty());
         Ok(())
     }
 

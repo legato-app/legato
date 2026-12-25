@@ -6,7 +6,8 @@ import { offered } from '../../shared/liteCuts'
 import { onScreen } from '../../shared/screen'
 import { loadSong, useEditor } from '../editor/editor'
 import { warnIfSyncBlocked } from './networkBlocked'
-import { startPickup } from './pickup'
+import { unreadableText } from './merged'
+import { startPickup } from './startPickup'
 
 /**
  * Sync Mode in the interface (mounted once): another PC's changes reload what they touched. OneDrive on this PC and
@@ -20,6 +21,9 @@ export function startSyncMode(): () => void {
     void useStore.getState().refreshChanged()
     // Edits from a full app stay in Lite's library, unread.
     if (m.edits && offered('liveEditor')) void loadSong(useEditor.getState().song)
+  })
+  const unreadable = api.onSyncUnreadable((names) => {
+    for (const name of names) useStore.getState().notify(unreadableText(name), { kind: 'info' })
   })
   void api
     .syncStatus()
@@ -42,5 +46,6 @@ export function startSyncMode(): () => void {
     offScreen()
     pickup()
     void off.then((f) => f())
+    void unreadable.then((f) => f())
   }
 }

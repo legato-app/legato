@@ -6,12 +6,14 @@ use crate::remote::private;
 use crate::syncmode::device_file;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::net::{IpAddr, SocketAddrV4};
+use std::net::{IpAddr, SocketAddr, SocketAddrV4};
 
 /// Longest name kept from another device.
 const NAME_MAX: usize = 60;
 /// Most addresses in a QR link, or kept per device.
 pub const ADDRS_MAX: usize = 4;
+/// Addresses taken from what mDNS says of one device: anyone on the network may announce a long list.
+const HEARD_MAX: usize = 12;
 /// Reached this recently (ms): here, whatever mDNS says.
 pub const HERE_FOR: i64 = 3 * 60_000;
 /// No stamp heard: an automatic sync anyway after this (ms).
@@ -22,6 +24,13 @@ pub const ROUND_EVERY: i64 = 60_000;
 pub const ROUND_SOON: i64 = 5_000;
 /// ...once the changes here have settled this long (a slider dragged is one change, not twenty).
 pub const SETTLE: i64 = 2_000;
+/// A device that answers at its address but isn't heard is asked again this often (ms): about as often as mDNS asks after
+/// one it hears.
+const STILL_EVERY: i64 = 2 * 60_000;
+/// Every trusted device is asked this often while the user looks at the list (ms).
+const LOOKED_EVERY: i64 = 10_000;
+/// The list was read this recently (ms): the user looks at it (the page reads it every 10 s).
+const LOOKED_FOR: i64 = 15_000;
 pub const PAIR_LINK: &str = "legato://pair?";
 /// mDNS words' version: another one is not ours to read.
 const VERSION: &str = "2";
@@ -146,7 +155,8 @@ impl Heard {
 /// `gap` after it (`change_gap`) when a change here (the last one at `changed`) has settled. Times in ms.
 pub fn round_now(now: i64, last: i64, changed: Option<i64>, woke: bool, gap: i64) -> bool {
     let since = now.saturating_sub(last);
-    since >= ROUND_EVERY || (since >= ROUND_SOON && woke) || (since >= gap && changed.is_some_and(|at| now - at >= SETTLE))
+    // Negative: the clock was set back.
+    !(0..ROUND_EVERY).contains(&since) || (since >= ROUND_SOON && woke) || (since >= gap && changed.is_some_and(|at| now - at >= SETTLE))
 }
 
 /// The wait before a round a change here wakes, once a new change is seen `quiet` ms after the one before: back to
@@ -167,6 +177,94 @@ pub fn live_now(recent: &mut Vec<i64>, now: i64) -> bool {
         recent.push(now);
     }
     go
+}
+
+/// A trusted device asked directly, at its last addresses, whether it is there (`wire::answers`): mDNS is slow to notice
+/// one that left without a word, and hears nothing where multicast is blocked.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Asked {
+    /// Last asked (unix ms); 0 = something changed, ask now.
+    at: i64,
+    /// Asked without an answer, in a row.
+    missed: u32,
+    /// It answered, and is still taken to be there.
+    answered: bool,
+}
+
+/// What an answer, or none, changes in the list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Turn {
+    Came,
+    Left,
+    Same,
+}
+
+impl Asked {
+    /// Ask now? One heard on mDNS: once as it shows up (so that it knows of this one too). One that isn't: 5 s after a
+    /// miss, then twice as long each time up to 10 minutes; every 2 minutes while it answers. `looked` = when the user last
+    /// read the list: every 10 s then.
+    pub fn due(&self, heard: bool, looked: i64, now: i64) -> bool {
+        let wait = match self.missed {
+            _ if heard => i64::MAX,
+            0 => STILL_EVERY,
+            n => (ROUND_SOON << (n - 1).min(7)).min(PULL_EVERY),
+        };
+        let wait = if now - looked < LOOKED_FOR { wait.min(LOOKED_EVERY) } else { wait };
+        // In the future: the clock was set back.
+        self.at == 0 || self.at > now || now - self.at >= wait
+    }
+
+    pub fn asking(&mut self, now: i64) {
+        self.at = now;
+    }
+
+    /// Two misses in a row and it left: one lost packet is no departure.
+    pub fn heard_back(&mut self, answer: bool) -> Turn {
+        let was = self.answered;
+        self.missed = if answer { 0 } else { self.missed.saturating_add(1) };
+        self.answered = answer || (was && self.missed < 2);
+        match (was, self.answered) {
+            (false, true) => Turn::Came,
+            (true, false) => Turn::Left,
+            _ => Turn::Same,
+        }
+    }
+
+    /// This device moved, woke or came back on screen: asked now, the short waits first.
+    pub fn again(&mut self) {
+        (self.at, self.missed) = (0, 0);
+    }
+
+    /// Answered when last asked: worth a sync though mDNS doesn't hear it.
+    pub fn there(&self) -> bool {
+        self.answered && self.missed == 0
+    }
+
+    /// mDNS says it left. True when it didn't answer directly either: it did. Else one direct question decides.
+    pub fn lost(&mut self) -> bool {
+        let left = self.missed > 0;
+        if left {
+            self.answered = false;
+        } else {
+            *self = Asked { at: 0, missed: 1, answered: true };
+        }
+        left
+    }
+
+    /// It just asked after this one: asked back, unless that was done a moment ago (never a ping-pong).
+    pub fn asked_us(&mut self, now: i64) -> bool {
+        let back = now - self.at >= ROUND_SOON;
+        if back {
+            self.at = 0;
+        }
+        back
+    }
+}
+
+/// A wait of `ROUND_SOON` at most, from `before` to `now` on the clock, took far longer: the device slept, or the system
+/// froze the app (a phone).
+pub fn slept(before: i64, now: i64) -> bool {
+    now - before >= 3 * ROUND_SOON
 }
 
 /// This device's mDNS TXT words.
@@ -230,8 +328,8 @@ pub fn is_code(code: &str) -> bool {
 }
 
 /// Both automatic: the bigger id starts too once a sync has been due here this long without the other starting it (a
-/// phone asleep in the background, ms).
-pub const GRACE: i64 = 30_000;
+/// phone asleep in the background, ms). Twice what an awake one takes at most (`ROUND_SOON`).
+pub const GRACE: i64 = 2 * ROUND_SOON;
 
 /// Starts an automatic sync with a trusted device: only when this one syncs automatically, and when both do, the smaller
 /// id (one sync, not two crossing), or this one after `waited` (ms due here) reached `GRACE`.
@@ -258,7 +356,8 @@ pub struct Peer {
     /// This device's stamp at the last send.
     #[serde(default)]
     pub sent: Option<String>,
-    /// It no longer knows this device (forgot it): pair again.
+    /// It said it no longer knows this device (forgot it): pair again. Asked again now and then (`tries`): a sync that
+    /// works clears it.
     #[serde(default)]
     pub refused: bool,
     /// The file wire its last intro said it speaks (`Intro::files`): 0 = it can't receive files (an older Legato, a phone).
@@ -267,14 +366,38 @@ pub struct Peer {
 }
 
 impl Peer {
-    /// An automatic sync is due: its stamp moved since the last merge, this one's since the last send, or it says no
-    /// stamp and the last sync is 10 minutes old.
+    /// An automatic sync is due: its stamp moved since the last merge, this one's since the last send, it says no stamp
+    /// and the last sync is 10 minutes old, or it said no last time.
     pub fn due(&self, theirs: Option<&str>, mine: &str, now: i64) -> bool {
         if self.refused {
-            return false;
+            return true;
         }
         let pull = theirs.is_none() && self.synced.is_none_or(|t| now - t >= PULL_EVERY);
         pull || theirs.is_some_and(|t| self.merged.as_deref() != Some(t)) || self.sent.as_deref() != Some(mine)
+    }
+
+    /// One due may be tried now: each round when it is `there` (heard, or it answers: `Asked`), not when it is away. One
+    /// that said no isn't asked whether it is there: every 10 minutes at most, `last` tried then.
+    pub fn tries(&self, there: bool, last: Option<i64>, now: i64) -> bool {
+        if !self.refused {
+            return there;
+        }
+        (there || !self.addrs.is_empty()) && last.is_none_or(|t| t > now || now - t >= PULL_EVERY)
+    }
+
+    /// Where to try it, in order: where it last `answered`, where mDNS hears it, where it was last reached. Private ones.
+    /// Answered at an address mDNS no longer names, it has moved: the new ones first, a try at the old one waits for long.
+    pub fn addresses(&self, heard: &[SocketAddr], answered: Option<SocketAddr>) -> Vec<SocketAddr> {
+        let heard = &heard[..heard.len().min(HEARD_MAX)];
+        let first = answered.filter(|a| heard.is_empty() || heard.contains(a));
+        let reached = self.addrs.iter().filter_map(|a| a.parse().ok());
+        let mut out = Vec::new();
+        for addr in first.into_iter().chain(heard.iter().copied()).chain(answered).chain(reached) {
+            if private(addr.ip()) && !out.contains(&addr) {
+                out.push(addr);
+            }
+        }
+        out
     }
 
     /// `addr` first, the oldest dropped past 4.
@@ -463,6 +586,71 @@ mod tests {
         assert!(live_now(&mut recent, 60_000), "a minute after the first: pushed again");
     }
 
+    /// Asks a device every second as the loop does, `answer` saying whether it is there: when it was asked.
+    fn asks(asked: &mut Asked, heard: bool, looked: i64, secs: std::ops::Range<i64>, answer: impl Fn(i64) -> bool) -> Vec<i64> {
+        let mut out = Vec::new();
+        for s in secs {
+            if asked.due(heard, looked, s * 1000) {
+                asked.asking(s * 1000);
+                asked.heard_back(answer(s));
+                out.push(s);
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn a_device_not_heard_is_asked_after_seconds_then_minutes() {
+        let mut a = Asked::default();
+        assert_eq!(asks(&mut a, false, 0, 100..2_500, |_| false), [100, 105, 115, 135, 175, 255, 415, 735, 1_335, 1_935]);
+        assert!(!a.there());
+        a.again();
+        assert_eq!(asks(&mut a, false, 0, 2_500..2_516, |_| false), [2_500, 2_505, 2_515], "this device moved or woke: at once, the short waits again");
+        // It is back, nothing heard (multicast blocked): seen at the next try, then a light check.
+        assert_eq!(asks(&mut a, false, 0, 2_516..2_780, |_| true), [2_535, 2_655, 2_775]);
+        assert!(a.there());
+    }
+
+    #[test]
+    fn a_device_heard_is_asked_once_unless_the_list_is_looked_at() {
+        let mut a = Asked::default();
+        assert_eq!(asks(&mut a, true, 0, 100..10_000, |_| true), [100], "no traffic while mDNS hears it");
+        assert_eq!(asks(&mut a, true, 10_000_000, 10_000..10_040, |_| true), [10_000, 10_010], "looked at: every 10 s, until 15 s after");
+    }
+
+    #[test]
+    fn a_device_leaves_after_two_misses_or_one_once_mdns_lost_it() {
+        let mut a = Asked::default();
+        assert_eq!(a.heard_back(true), Turn::Came);
+        assert_eq!((a.heard_back(false), a.heard_back(true)), (Turn::Same, Turn::Same), "one lost packet");
+        assert_eq!((a.heard_back(false), a.heard_back(false), a.heard_back(false)), (Turn::Same, Turn::Left, Turn::Same));
+        assert!(a.lost(), "mDNS and the direct question agree");
+        a.heard_back(true);
+        a.asking(1_000);
+        assert!(!a.lost() && a.due(false, 0, 1_001) && !a.there(), "asked at once, no sync meanwhile");
+        assert_eq!((a.heard_back(true), a.there()), (Turn::Same, true), "multicast lost, the device still there");
+        assert!(!a.lost());
+        assert_eq!(a.heard_back(false), Turn::Left);
+    }
+
+    #[test]
+    fn a_question_is_asked_back_never_in_a_loop() {
+        let mut a = Asked::default();
+        assert_eq!(asks(&mut a, false, 0, 100..800, |_| false).last(), Some(&735));
+        assert!(a.asked_us(800_000) && a.due(false, 0, 800_000), "it is there: no waiting for the next try");
+        a.asking(800_000);
+        a.heard_back(false);
+        assert!(!a.asked_us(800_000 + ROUND_SOON - 1), "asked a moment ago");
+        assert!(!a.due(false, 0, 860_000), "it can't be reached from here: the long waits stay");
+    }
+
+    #[test]
+    fn a_long_gap_between_two_ticks_is_a_sleep() {
+        assert!(!slept(1_000, 3_000) && !slept(1_000, 6_000), "a tick, a slow one");
+        assert!(slept(1_000, 61_000));
+        assert!(!slept(61_000, 1_000), "the clock set back");
+    }
+
     #[test]
     fn one_side_starts() {
         assert!(starts(A, true, B, true, 0) && !starts(B, true, A, true, 0), "both automatic: the smaller id");
@@ -484,7 +672,49 @@ mod tests {
         assert!(!p.due(None, "bbbbbbbbbbbb", 1_000 + PULL_EVERY - 1), "no stamp heard, synced lately");
         assert!(p.due(None, "bbbbbbbbbbbb", 1_000 + PULL_EVERY), "no stamp heard for 10 minutes");
         p.refused = true;
-        assert!(!p.due(Some("cccccccccccc"), "dddddddddddd", 2_000), "it forgot us: pair again first");
+        assert!(p.due(Some("aaaaaaaaaaaa"), "bbbbbbbbbbbb", 2_000), "it said no: asked again, even with nothing moved");
+    }
+
+    #[test]
+    fn a_device_there_is_tried_each_round_one_that_said_no_every_ten_minutes() {
+        let mut p = peer(B, "Phone");
+        assert!(p.tries(true, Some(1_000), 1_001), "there: each round");
+        p.refused = true;
+        assert!(!p.tries(false, None, 1_000), "no address known");
+        p.reached_at("192.168.1.2:47822");
+        for there in [true, false] {
+            assert!(!p.tries(there, Some(1_000), 999 + PULL_EVERY));
+            assert!(p.tries(there, Some(1_000), 1_000 + PULL_EVERY));
+        }
+        p.refused = false;
+        assert!(!p.tries(false, None, 1_000), "away");
+    }
+
+    #[test]
+    fn a_clock_set_back_stops_neither_the_rounds_nor_the_questions() {
+        let (before, now) = (10_000_000, 10_000_000 - 3_600_000);
+        assert!(round_now(now, before, None, false, ROUND_SOON));
+        let mut asked = Asked::default();
+        asked.asking(before);
+        assert!(asked.due(false, 0, now));
+        let mut p = peer(B, "Phone");
+        p.reached_at("192.168.1.2:47822");
+        p.refused = true;
+        assert!(p.tries(false, Some(before), now));
+    }
+
+    #[test]
+    fn a_device_is_tried_where_it_is_now_before_where_it_was() {
+        let at = |host: u8| SocketAddr::from(([192, 168, 1, host], 47822));
+        let mut p = peer(B, "Pixel");
+        p.reached_at("192.168.1.9:47822");
+        p.reached_at("8.8.8.8:47822");
+        assert_eq!(p.addresses(&[], None), [at(9)], "only this network's");
+        assert_eq!(p.addresses(&[], Some(at(7))), [at(7), at(9)], "mDNS hears nothing: where it answered");
+        assert_eq!(p.addresses(&[at(5), at(7)], Some(at(7))), [at(7), at(5), at(9)], "on two adapters: the one that answers");
+        assert_eq!(p.addresses(&[at(5)], Some(at(7))), [at(5), at(7), at(9)], "it moved");
+        let long: Vec<SocketAddr> = (20..220).map(at).collect();
+        assert_eq!(p.addresses(&long, None).len(), HEARD_MAX + 1);
     }
 
     #[test]

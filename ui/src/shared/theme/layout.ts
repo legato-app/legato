@@ -95,16 +95,17 @@ export interface HeaderChoice {
  *  no menu else reaches) moves but never hides. */
 export const PAGE_PARTS = {
   album: [{ id: 'tracks', fixed: true }, { id: 'more' }],
-  artist: [{ id: 'mostPlayed', fixed: true }, { id: 'topSongs', fixed: true }, { id: 'discography' }, { id: 'about' }, { id: 'links', fixed: true }, { id: 'shelves' }],
+  artist: [{ id: 'mostPlayed', fixed: true }, { id: 'topSongs', fixed: true }, { id: 'discography' }, { id: 'about' }, { id: 'links', fixed: true }, { id: 'shelves' }, { id: 'fans' }],
   songs: [{ id: 'toolbar', fixed: true }, { id: 'browser', fixed: true }, { id: 'list', fixed: true }],
   albums: [{ id: 'toolbar', fixed: true }, { id: 'list', fixed: true }],
   artists: [{ id: 'toolbar', fixed: true }, { id: 'list', fixed: true }],
   // Home's sections have their own order (the theme's `look`, then the user's).
   home: [{ id: 'chips', fixed: true }, { id: 'sections', fixed: true }],
-  // Now Playing on the PC: the cover's side, the title block, the buttons right of the transport.
+  // Now Playing on the PC: the cover's side, the title block, then the panels' tabs under it (Up next, Lyrics, Sound)
+  // with the buttons right of the transport.
   nowPlayingColumns: [{ id: 'cover', fixed: true }, { id: 'words', fixed: true }],
   nowPlaying: [{ id: 'from' }, { id: 'title', fixed: true }, { id: 'artists', fixed: true }, { id: 'album' }, { id: 'readout' }, { id: 'lyrics' }, { id: 'next' }],
-  nowPlayingControls: [{ id: 'room', fixed: true }, { id: 'lyrics', fixed: true }, { id: 'upNext', fixed: true }, { id: 'sound', fixed: true }, { id: 'more', fixed: true }, { id: 'volume', fixed: true }],
+  nowPlayingControls: [{ id: 'room', fixed: true }, { id: 'upNext', fixed: true }, { id: 'lyrics', fixed: true }, { id: 'sound', fixed: true }, { id: 'more', fixed: true }, { id: 'volume', fixed: true }],
 } as const
 export type PartedPage = keyof typeof PAGE_PARTS
 export const pagePartIds = (page: PartedPage): string[] => PAGE_PARTS[page].map((part) => part.id)
@@ -209,12 +210,17 @@ export function headerLayout(raw: unknown): HeaderChoice | undefined {
   return Object.keys(header).length ? header : undefined
 }
 
+/** Dec 2026: "Fans might also like" was one of the artist page's `shelves`. A choice that hides them and never names it is
+ *  from before, and hid it too. */
+export const beforeFans = (artist: PartsChoice | undefined) => !!artist?.hidden?.includes('shelves') && !artist.hidden.includes('fans') && !artist.order?.includes('fans')
+
 function sanitizePages(raw: unknown): Pages | undefined {
   const given = record(raw)
   const header = headerLayout(given?.header)
   const parted = (Object.keys(PAGE_PARTS) as PartedPage[]).flatMap((page) => {
     const hideable = PAGE_PARTS[page].filter((part) => !('fixed' in part)).map((part) => part.id)
     const choice = partsChoice(given?.[page], pagePartIds(page), hideable)
+    if (page === 'artist' && beforeFans(choice)) choice!.hidden!.push('fans')
     return choice ? [[page, choice]] : []
   })
   const columns = knownList<string>(record(given?.lists)?.columns, MOVABLE_COLUMNS)
@@ -303,6 +309,14 @@ export function layoutRegions({ regions, hidden }: Pick<Placement, 'regions' | '
     playerBarHidden,
     ...(!inPlace && { order: Object.fromEntries(column.map((block, index) => [block, index])) }),
   }
+}
+
+/** The columns while Settings is open: its sections stand where the sidebar does (on the left when a theme hides it: they are
+ *  the way back), the right panel steps aside. */
+export function settingsColumns({ left, right }: Pick<ShellRegions['regions'], 'left' | 'right'>): { left: Surface[]; right: Surface[] } {
+  const without = (surfaces: Surface[]) => surfaces.filter((surface) => surface !== 'sidePanel')
+  const shown = left.includes('sidebar') || right.includes('sidebar')
+  return { left: [...(shown ? [] : ['sidebar' as const]), ...without(left)], right: without(right) }
 }
 
 /** The warning's list is read at a glance. */

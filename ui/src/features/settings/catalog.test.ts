@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { CATEGORIES, categoryOf, groupDef, GROUPS, labelOf, missingLabels, SETTINGS } from './catalog'
+import { CATEGORIES, categoryOf, groupDef, GROUPS, labelOf, missingLabels, pageShown, SETTINGS } from './catalog'
 import { DESKTOP_ONLY, PHONE_ONLY } from './desktopOnly'
 import { pageSource } from './pageSource'
 import { PHONE_FOLDED } from './phoneFold'
@@ -19,7 +19,7 @@ const BEFORE = [
   'Apple Music', 'Local files', 'Your music server', 'Block ads and trackers', 'The app', 'App windows', 'Automatic updates', 'App status', 'About', 'Third-party licenses',
   'Copy diagnostics', 'Smart shuffle', 'Variety', 'Songs heard lately', 'Your ratings count', 'Alarm', 'Same artist again', 'Pause during calls', 'Keep the screen on', 'Phone remote',
   'Streaming overlay', 'Visualizer on the overlay', 'Pause when headphones disconnect', 'No fade within an album', 'Advanced fade', 'Fade in after a skip', 'Fade on pause and play',
-  'Sound processing', 'Adaptive Sound', 'Adaptive Sound level', 'Volume levelling', 'Moving cover', 'Visualizer', 'Visualizer style', 'Meter face', 'Spectrogram colors',
+  'Sound processing', 'Volume normalisation', 'Moving cover', 'Visualizer', 'Visualizer style', 'Meter face', 'Spectrogram colors',
   'Visualizer preset', 'Preset colors', 'Visualizer weighting', 'Visualizer color', 'Visualizer gradient', 'Visualizer bands', 'Visualizer reflection',
   'Visualizer behind Now Playing', 'Visualizer in the mini player', "Process YouTube's sound", 'Background blur', 'Background dimming', 'Background motion',
   'Flowing background behind Home', 'Flowing background', 'Mix covers', 'Open at startup', 'Keep running in the notification area', 'Picture-in-picture on minimize',
@@ -56,6 +56,12 @@ describe('settings catalog', () => {
     expect(new Set(GROUPS.map((g) => g.id)).size).toBe(GROUPS.length)
     expect(new Set(SETTINGS.map((s) => s.id)).size).toBe(SETTINGS.length)
     expect(new Set(rows).size).toBe(rows.length)
+  })
+
+  it('a link opens the page its setting is on, wherever the caller thought it was', () => {
+    expect(pageShown('playback', 'Alarm')).toBe('features')
+    expect(pageShown('about')).toBe('about')
+    expect(pageShown('shortcuts', 'Play / pause')).toBe('shortcuts')
   })
 
   it('a setting moved to another group is still found by the old group’s name', () => {

@@ -2,6 +2,7 @@
 
 use super::*;
 use music_connectors::ytmusic::{YouTubeMusic, remove_from_owner};
+use music_core::library::now_ms;
 
 /// "It's music" (true) / "Not music" (false) from the user, None = back to the app's guess.
 #[tauri::command]
@@ -138,6 +139,7 @@ pub async fn remove_from_playlist(state: State<'_, AppState>, id: i64, track_id:
     {
         return Err(NOT_SENT.into());
     }
+    let since = now_ms();
     let removed = state.lib().remove_from_imported(id, track_id).map_err(err)?;
     let app = state.app.clone();
     push::later(async move {
@@ -152,7 +154,8 @@ pub async fn remove_from_playlist(state: State<'_, AppState>, id: i64, track_id:
             None => {
                 // Playlist id carries no account: try each, the owner takes it.
                 let remote = playlist.source_id.split('~').next().unwrap_or(&playlist.source_id).to_string();
-                remove_from_owner(&accounts, &remote, &videos).await.map_err(|e| refusal(Some(err(e)), "Only playlists you own on YouTube Music can be changed."))
+                let gone = remove_from_owner(&accounts, &remote, &videos).await;
+                gone.map(|songs| count_changed(&st, &playlist.source_id, -(songs as i64), since)).map_err(|e| refusal(Some(err(e)), "Only playlists you own on YouTube Music can be changed."))
             }
         };
         if let Err(reason) = sent {
@@ -188,8 +191,7 @@ pub async fn add_to_youtube(state: State<'_, AppState>, id: i64, track_ids: Vec<
         if p.source != Source::Youtube || p.custom {
             return Err("Not a YouTube Music playlist".into());
         }
-        let tracks = lib.tracks().map_err(err)?;
-        let videos: Vec<(i64, String)> = track_ids.iter().filter_map(|t| tracks.iter().find(|x| x.id == *t).and_then(|x| x.track.ids.get(&Source::Youtube).map(|v| (*t, v.clone())))).collect();
+        let videos: Vec<(i64, String)> = library_rows(&lib, &track_ids)?.into_iter().filter_map(|mut song| Some((song.id, song.track.ids.remove(&Source::Youtube)?))).collect();
         let there: HashSet<String> = lib.playlist_tracks(id).map_err(err)?.into_iter().filter_map(|t| t.track.ids.get(&Source::Youtube).cloned()).collect();
         (p, videos, there)
     };
@@ -210,13 +212,14 @@ pub async fn add_to_youtube(state: State<'_, AppState>, id: i64, track_ids: Vec<
         return Err(NOT_SENT.into());
     }
     let added: Vec<i64> = videos.iter().map(|(t, _)| *t).collect();
+    let since = now_ms();
     state.lib().add_sent_songs(id, &added).map_err(err)?;
     report.added = added.len();
     let app = state.app.clone();
     push::later(async move {
         let st = app.state::<AppState>();
         let ids: Vec<String> = videos.iter().map(|(_, v)| v.clone()).collect();
-        let (taken, reason) = send_to_youtube(&st, &playlist.source_id, accounts, &ids).await;
+        let (taken, reason) = send_to_youtube(&st, &playlist.source_id, accounts, &ids, since).await;
         let lost: Vec<i64> = videos.iter().filter(|(_, v)| !taken.contains(v)).map(|(t, _)| *t).collect();
         if lost.is_empty() {
             return;
@@ -237,9 +240,14 @@ pub async fn add_to_youtube(state: State<'_, AppState>, id: i64, track_ids: Vec<
     Ok(report)
 }
 
+/// The account took it: an automatic sync needn't read the list for that. Not kept: it is read once more.
+fn count_changed(state: &AppState, source_id: &str, by: i64, since: i64) {
+    let _ = service_sync::count_changed_here(&state.lib(), Source::Youtube, source_id, by, since);
+}
+
 /// Songs into a YouTube Music playlist (Liked Music: liked with its account): the videos taken (added, or there
-/// already), and why the others weren't.
-async fn send_to_youtube(st: &AppState, source_id: &str, accounts: Vec<YouTubeMusic>, ids: &[String]) -> (HashSet<String>, Option<String>) {
+/// already), and why the others weren't. `since`: when they were put in it here.
+async fn send_to_youtube(st: &AppState, source_id: &str, accounts: Vec<YouTubeMusic>, ids: &[String], since: i64) -> (HashSet<String>, Option<String>) {
     match liked_key(source_id) {
         Some(key) => {
             let key = key.as_str();
@@ -248,7 +256,7 @@ async fn send_to_youtube(st: &AppState, source_id: &str, accounts: Vec<YouTubeMu
             })
             .await;
             match liked {
-                Ok(()) => (ids.iter().cloned().collect(), None),
+                Ok(liked) => (liked.taken.into_iter().collect(), liked.stopped.map(err).or_else(|| liked.refused.into_iter().next().map(|(_, said)| said))),
                 Err(e) => (HashSet::new(), Some(err(e))),
             }
         }
@@ -267,7 +275,10 @@ async fn send_to_youtube(st: &AppState, source_id: &str, accounts: Vec<YouTubeMu
                 }
             }
             match done {
-                Some(r) => (r.added.into_iter().chain(r.already).collect(), r.refused),
+                Some(r) => {
+                    count_changed(st, source_id, r.added.len() as i64, since);
+                    (r.added.into_iter().chain(r.already).collect(), r.refused)
+                }
                 None => (HashSet::new(), Some(refusal(last, "Only playlists you own on YouTube Music can take new songs."))),
             }
         }
@@ -299,7 +310,7 @@ pub async fn resend_to_youtube(state: &AppState) -> anyhow::Result<()> {
             continue;
         }
         let ids: Vec<String> = videos.iter().map(|(_, video)| video.clone()).collect();
-        let (taken, reason) = send_to_youtube(state, &playlist.source_id, accounts, &ids).await;
+        let (taken, reason) = send_to_youtube(state, &playlist.source_id, accounts, &ids, now_ms()).await;
         let reason = reason.unwrap_or_else(|| "YouTube Music refused".into());
         let lib = state.lib();
         for (track_id, video) in videos {

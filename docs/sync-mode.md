@@ -47,25 +47,22 @@ notice at start: "OneDrive is on this PC: sync…?", then Settings › Sync Mode
 Layout: `<folder>\Legato Sync\sync.json` (protected or not, salt, check) and one `<pc id>.legatosync` per PC
 (gzip'd JSON, sealed or not). Each PC writes only its own file (temp file, then rename), so OneDrive never has to
 merge one and never makes "conflict copies". Every minute (and at start, and on "Sync now"): other PCs' files that
-changed are merged; this PC's file is written again only if its content changed (hash without its time), so two PCs
-never ping-pong. "Another folder…" takes any folder the PCs share (another cloud folder, a NAS, a USB stick).
-
-## Two PCs on the same network (the other way asked for)
-
-Proposed and built: **one PC shows a 6-digit code, the other types it**; both snapshots are swapped in one session
-and both PCs merge. Same machinery as playlist sharing (`connectors` `nearby`: mDNS, SPAKE2, ChaCha20-Poly1305), its
-own service name and identity, 64 MB limit, 10-minute offer, 5 wrong codes and it closes.
-
-Why this rather than an export file: both directions in one step instead of a file per direction; nothing left on a
-stick or in a mail; the code seals everything, secrets included; no stale copy to import by mistake. A file still
-works for those who want it: any folder (USB stick, NAS) can be the sync folder.
+changed are merged; this PC's file is written again only if its content changed (hash without its time; `Library::snapshot_mark`, a count of the rows written, says that nothing did
+without building it: the same for the network's stamp below), so two PCs
+never ping-pong. A file that can't be read (half arrived, damaged, a newer app's, sealed or not when the folder is the
+other way) keeps no other from syncing nor this PC's from being written (`sm::OtherFiles`): it is left as it is and tried
+again at each round, and after 2 min 30 unchanged (until then the cloud may still be writing it) a message names its PC
+once (`sync-unreadable`; the config row remembers PCs' names and that it was said), Settings › Sync Mode as long as it
+lasts. A key that isn't the folder's, or a folder that lost its password, stops the round before anything is read or
+written (`Manifest::round_key`), until the user enters the password or joins again from Settings (the library never goes there
+in clear by itself). A `sync.json` that can't be read is never taken for a new folder (`Manifest::read`). "Another folder…" takes any folder the PCs share (another cloud folder, a NAS, a USB stick).
 
 ## Your devices on the same network (v2, 2026-11-02)
 
 The owner's ask (2026-11-02): a phone with a PC as well as two PCs, either way round, with a code or a QR code; the
 devices listed with their kind and whether they are here; trusted devices that never ask for the code again; a sync
-each time two of them share a network. In the interface this replaces the one-off swap above, which still answers an
-older Legato's code ("Enter a code" falls back to it when no new device offers one).
+each time two of them share a network. It replaced the first way (2026-10-21), a one-off swap under a code: a code only
+pairs with the device that shows it, and no setting here gives way before that.
 
 - **Sync over the network** (per device, off until used): the device announces itself on the local network (mDNS
   `_legato._tcp`: its random sync id, name, system and form, a stamp; nothing else), listens on TCP 47822 (another
@@ -78,15 +75,16 @@ older Legato's code ("Enter a code" falls back to it when no new device offers o
   channel is sealed).
 - **Trusted devices**: later syncs need no code: SPAKE2 keyed by the pair key, its identity bound to both ids (nothing
   to guess, a fresh session key each time). "Forget" deletes the key here; the other side's next try fails and shows
-  "Pair again".
+  "Pair again"; it asks again every 10 minutes (`Peer::tries`), and a sync that works clears it. A connection cut midway
+  is not a refusal.
 - **Sync automatically** (per device, on by default): every minute, and seconds after a change here (a counter of
   library, history and shared settings writes (`sync_times`; not the session nor the sync config), looked at every 2 s; the round waits 2 s of quiet
   and runs 5 s after the last at the earliest, that gap doubling up to a minute while changes keep coming, back to 5 s
   after a quiet minute: `dv::change_gap`), after a trusted device shows up or its stamp or automatic flag changes
   (`dv::round_now`, `Heard::wakes`). Its stamp (TXT `s`: 12 hex of SHA-256 of its snapshot without its time) is compared: a sync runs when the other's stamp
   changed since the last merge, or this one's since the last send. When both sync automatically, the smaller id starts, and the other
-  after 30 s due with nothing from it (`dv::GRACE`). The app back on screen, or leaving it, syncs at once (`devices_wake`); on
-  Android the silent playback service lingers 30 s off screen so that round ends before the app is frozen.
+  after 10 s due with nothing from it (`dv::GRACE`). The app back on screen, or leaving it, syncs at once (`devices_wake`); on
+  Android the playback service lingers off screen (30 s, or 10 minutes after the last music) so that round ends before the app is frozen.
   Off: "Sync now" only. Every 10 minutes a sync runs anyway when a stamp can't be heard.
 - **Live** (2026-11-19, the owner's ask: "tu fais un truc et sync instantanée"): a change here (the library tells of
   each write, `Versions::on_change`: no polling) is pushed, once the library has been still 300 ms, to every trusted
@@ -102,8 +100,25 @@ older Legato's code ("Enter a code" falls back to it when no new device offers o
   here goes on to the others and once back to its sender, who merges nothing (never skipped: a change made here
   meanwhile goes with it).
 - **Here or not**: on this network = resolved by mDNS and not withdrawn, or reached in the last 3 minutes; else "Not on
-  this network" with the last sync. The last addresses are kept per device and tried when mDNS hears nothing (Wi-Fi
-  that drops multicast, Android without its multicast lock).
+  this network" with the last sync. All of it runs in Rust (`devices.rs` `spawn`), right after the first screen: a window
+  minimised, in the tray or suspended changes nothing, a phone goes on until Android freezes the app.
+- **Looking again** (`look_again`, Dec 2026): on a new address of this device (mdns-sd compares them every 5 s:
+  `Event::Moved`), on waking (a 2 s wait of the loop that took 15 s: `dv::slept`, a phone's app unfrozen too), and as the
+  app comes back on screen. The device announces itself again and mDNS asks after the others from its shortest delay.
+  Both are needed: mDNS asks at 1, 2, 4 s... up to an hour apart, and once a silent device's records ran out (2 minutes)
+  its questions still name that device as known, so it doesn't answer them (half an hour to an hour), while the device
+  itself, back from sleep, announced nothing. Either one cures it (tried with a suspended process, Dec 2026).
+- **Asked directly** (`dv::Asked`, `wire::answers`): the last addresses are kept per device (4 at most, private ones), and
+  each trusted device is asked there whether it is here: a sync's hello, its one-byte answer, closed. Any version answers
+  it. Asked once as mDNS hears it, and at each new look; one mDNS doesn't hear (Wi-Fi that drops multicast, a "public"
+  network) after 5, 10, 20 s... up to 10 minutes while it is silent, every 2 minutes while it answers; every 10 s while
+  the list is on screen. A trusted device that is asked and hears nothing of the other asks back, so one side hearing is
+  enough. mDNS losing one that answered last time: asked before it is said gone. No proof of identity: only the dot
+  and the start of a sync, which has its own handshake, depend on it.
+- **Leaving**: the app closing says goodbye on mDNS (`devices::leave`). A device gone without a word (asleep, its Wi-Fi
+  off) is noticed as its records run out, 2 minutes at most, or in about 15 s while the list is on screen.
+- **At rest**: a trusted device that is heard costs nothing more than mDNS itself; the loop wakes every 2 s, and not at
+  all while the network is off or no device is paired.
 - **Wire**: frames of a 4-byte length and bytes. A hello in clear (1 KB at most): `{"v":2,"op":"pair"}` or
   `{"v":2,"op":"sync","from":<id>,"to":<id>}` (or `"op":"live"`, above). After the handshake every message is sealed (ChaCha20-Poly1305, a
   counter nonce per direction). The server's intro first (id, name, system, form, port, trust; 4 KB at most), then the
@@ -126,7 +141,9 @@ trusted sync, presence), `src-tauri` `devices.rs` (listener, presence, the auto 
 Newest change wins, per item: a whole playlist (its `updated`), a setting key, a removed song, a preference, a Live
 Editor version. Deletions are remembered (`sync_gone`: playlist, removed-then-added-back, edit, history cleared) so a
 PC that missed them deletes too instead of bringing things back. Listening history is a union (one listen = song +
-start time). Ties keep what's here. Clocks come from each PC (Windows keeps them in time).
+start time) of the 50,000 newest by date (`history::drop_oldest_plays`, after a listen here as after a merge; those of the
+last second kept all stay, so every PC keeps the same ones). A listen older than that is never taken in again. Ties keep
+what's here. Clocks come from each PC (Windows keeps them in time).
 
 Spotify disconnected with "remove" (2026-11-27): each song that left is recorded (`import-left`, `spotify:<id>`). Every
 merge then takes it from the other PCs by the disconnect's own rule: it stays where that PC has a play, a rating, a
@@ -148,8 +165,7 @@ portable keys and back.
 
 - `crates/core` `syncmode.rs`: snapshot, merge, sealing, manifest, OneDrive folders; `library.rs` v10 (change times,
   `sync_gone`, random custom ids, edit uids); `history.rs` (preference and rating times, history clears remembered).
-- `crates/connectors` `nearby.rs`: `sync_serve` / `sync_join` (the one-off swap; an older Legato's code); `devices.rs`:
-  the devices sync's wire and mDNS presence. `crates/core` `devices.rs`: kinds, the QR link, who starts, the rows.
+- `crates/connectors` `devices.rs`: the devices sync's wire and mDNS presence. `crates/core` `devices.rs`: kinds, the QR link, who starts, the rows.
 - `src-tauri` `syncmode.rs`: config (`sync` row: PC id, folder, asked), keychain key, minute timer, commands, events
   `sync` (merged: the UI reloads) and `sync-pickup` (another PC's last song; `sync_pickup` for one that came
   before the interface listened). Snapshots read WebView2 cookies: async commands only. Its config row also holds the
@@ -164,7 +180,7 @@ portable keys and back.
 
 Unit: merge both ways, newest wins and deletions spread, removed songs / preferences / ratings / cleared history, Live Editor
 versions across different row ids, settings per key with this PC's own kept, playlist keys translated, sealing and
-wrong password and downgrade, OneDrive variables, network swap and wrong code. Live (2026-10-21, the user's library
+wrong password and downgrade, OneDrive variables, pairing and wrong code. Live (2026-10-21, the user's library
 of 2,944 songs): protected folder set up in 1.1 s, snapshot 287 KB sealed, a round 0.2 s; another PC's identical file
 merged in 0.4 s with nothing written; a playlist made "on another PC" arrived; network sync with itself over mDNS in
 3.9 s. Not tested: two real PCs through a real OneDrive account.

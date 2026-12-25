@@ -16,7 +16,7 @@ use spake2::{Ed25519Group, Identity, Password, Spake2};
 use std::fmt;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{Semaphore, mpsc, watch};
@@ -35,8 +35,12 @@ const STEP: Duration = Duration::from_secs(10);
 const AT_ONCE: usize = 4;
 /// A listener silent this long (it pings every tick) is gone; a host too (it ticks).
 pub const SILENT: Duration = Duration::from_millis(3 * rm::TICK_MS as u64);
-/// One reaction per listener this often at most (ms): no flood.
-const REACT_GAP: i64 = 400;
+/// One reaction per listener this often at most: no flood.
+const REACT_GAP: Duration = Duration::from_millis(400);
+/// Pings answered: this many at once (a listener sends three 300 ms apart, a poor network may bring them together), then
+/// one per gap (it sends one every `TICK_MS`).
+const PINGS: u32 = 3;
+const PING_GAP: Duration = Duration::from_millis(100);
 /// The host's word after the opening.
 const GO: u8 = 1;
 const FULL: u8 = 3;
@@ -327,6 +331,30 @@ impl Drop for Host {
     }
 }
 
+/// Lets `burst` through at once, then one per `gap`. On `Instant`: this PC's clock set back holds nothing up.
+struct Pace {
+    gap: Duration,
+    burst: u32,
+    /// Everything let through so far is paid for then.
+    paid: Instant,
+}
+
+impl Pace {
+    fn new(gap: Duration, burst: u32) -> Self {
+        Self { gap, burst, paid: Instant::now() }
+    }
+
+    fn lets(&mut self) -> bool {
+        let now = Instant::now();
+        let from = self.paid.max(now);
+        let go = from - now < self.gap * self.burst;
+        if go {
+            self.paid = from + self.gap;
+        }
+        go
+    }
+}
+
 async fn serve(room: Arc<Mutex<Room>>, mut s: impl Stream, permit: tokio::sync::OwnedSemaphorePermit) {
     let Ok(Ok(raw)) = timeout(STEP, read_frame_max(&mut s, OPENING_MAX)).await else { return };
     let Ok(open) = serde_json::from_slice::<Opening>(&raw) else { return };
@@ -382,22 +410,23 @@ async fn serve(room: Arc<Mutex<Room>>, mut s: impl Stream, permit: tokio::sync::
         }
         let _ = seal.w.shutdown().await;
     });
-    let mut last_react = 0;
+    let (mut reactions, mut pings) = (Pace::new(REACT_GAP, 1), Pace::new(PING_GAP, PINGS));
     loop {
         let Ok(Ok(raw)) = timeout(SILENT, opener.recv()).await else { break };
         match ToHost::read(&raw) {
             Some(ToHost::Ping { sent }) => {
+                if !pings.lets() {
+                    continue;
+                }
                 let r = room.lock().unwrap();
                 if let (Some(m), Some(bytes)) = (r.members.iter().find(|m| m.id == id), rm::encode(&ToListener::Pong { sent, at: now_ms() })) {
                     let _ = m.tx.send(bytes);
                 }
             }
             Some(ToHost::React { reaction }) => {
-                let t = now_ms();
-                if t - last_react < REACT_GAP {
+                if !reactions.lets() {
                     continue;
                 }
-                last_react = t;
                 let r = room.lock().unwrap();
                 r.broadcast(&ToListener::React { from: name.clone(), reaction }, Some(id));
                 let _ = r.events.send(HostEvent::React { from: name.clone(), reaction });
@@ -640,6 +669,32 @@ mod tests {
         b.link.leave().await;
         assert_eq!(event(&mut ev).await, HostEvent::Left("Laptop".into()));
         assert_eq!(next(&mut a.messages).await, ToListener::People { people: vec!["Phone".into()] });
+    }
+
+    #[tokio::test]
+    async fn a_listeners_first_three_pings_are_answered_even_together() {
+        let (_host, addr, _ev) = host().await;
+        let mut a = join(&[addr], CODE, "Phone").await.unwrap();
+        for sent in 0..3 {
+            a.link.send(ToHost::Ping { sent });
+        }
+        for asked in 0..3 {
+            assert!(matches!(next(&mut a.messages).await, ToListener::Pong { sent, .. } if sent == asked));
+        }
+    }
+
+    #[tokio::test]
+    async fn pings_sent_all_at_once_get_a_few_answers() {
+        let (_host, addr, _ev) = host().await;
+        let mut a = join(&[addr], CODE, "Phone").await.unwrap();
+        for sent in 0..1000 {
+            a.link.send(ToHost::Ping { sent });
+        }
+        let mut answers = 0;
+        while let Ok(Some(ToListener::Pong { .. })) = timeout(Duration::from_secs(1), a.messages.recv()).await {
+            answers += 1;
+        }
+        assert!((1..100).contains(&answers), "{answers}");
     }
 
     #[tokio::test]

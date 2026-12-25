@@ -66,7 +66,10 @@ Per library song, from `plays`, `track_prefs`, ratings, likes (same definitions 
   x0.3.
 - near: the 8 songs heard most often right before or after it, 30 min apart at most, skips passed over (`taste_signals`).
 - playlists: in one of yours +1.5, imported ones less (`mixes`, the Mixes page only).
-- heard in the last 20 h: x0.6 (cooldown, as `mixes`); the last 24 h go last in Shuffle.
+- heard in the last 20 h: x0.6 (cooldown); the last 24 h go last in Shuffle. The mixes that turn daily (daily, artists, genres,
+  "Like …", tempo, Supermix) rest a song longer: x (1 - 0.75 e^(-days since heard / 4)), and the day's draw multiplies its score by
+  0.78 to 1.28 (added, it moved no favourite; wider, a playlist's song passed a new like). The day turns at the listener's midnight, for the draw and for what was heard. What plays today counts from tomorrow: the mix stays what it was, no other radio asked. Their radios are asked from one of each mix's first 3 songs, another each day
+  (2026-12-24: Daily Mix 1 was 8 or 9 songs in 10 the day before's).
 All numbers are first guesses, never heard by ear; they live in one table at the top of `score.ts` (`K`) and of `shuffle.ts`.
 
 ## Taste profile
@@ -77,16 +80,18 @@ saturates (`tanh`), one song adds at most a fixed share, so one liked video neve
 The profile is rebuilt at start and every 20 plays, kept in memory, never written anywhere new.
 
 ## Candidates, score, diversity
-1. Candidates: the library (one cheap pass over 10 000 songs, no per-song call), the seed's YouTube Music radio when signed
-   in (already requested, nothing new), for a mix from a song the co-listening neighbours of its artist (`mixes` graph).
+1. Candidates: the library (one cheap pass over 10 000 songs, no per-song call), the seed's YouTube Music radio, signed in or
+   out. A radio's song you have is your row of it, once (`ownRow`: the same id on a service, never the names; another upload
+   counts as another song). For a mix from a song the co-listening neighbours of its artist (`mixes` graph).
 2. Score = fit x preference, x Less, x cooldown, x 0.3 per early skip of its artist in the queue (two at most). Fit = 0.05 +
    0.6 x the session profile's features (0..1 over the candidates) + 0.5 x the share of the queue it is played next to + 0.35
    x the same for its artist + a radio row 0.9 / (1 + 0.04 x its place). Multiplied, not added: a favourite that fits nothing
    stays near the floor, so it never pushes out what fits (it still fills in when nothing else is left). The long profile is
    part of the preference, not of the fit. Standardised to z-scores so the weights below do not depend on the library's size.
-3. Exploration dose by variety: Alike 10 %, Balanced 20 %, Adventurous 35 % of the slots go to explore picks: songs with
-   middle fit (same genre or decade, another artist) and few plays, or never played; picked by weighted sampling,
-   not the top. Hard floor: never 0, whatever the setting.
+3. Exploration dose by variety: Alike 10 %, Balanced 20 %, Adventurous 35 % of the slots go to explore picks: a
+   radio's songs the library lacks, by an artist it lacks first; no radio (offline, a refusal): library songs with middle fit
+   and few plays. Untagged libraries have no "same genre", so their middle is any style: that is why a radio's songs come
+   first (2026-12-24). Picked by weighted sampling, not the top. Hard floor: never 0, whatever the setting.
 4. Diversity re-rank (greedy MMR, lambda 0.7): next pick = score - 0.3 x its similarity to the last 4 chosen. Caps: the same
    artist at most 2 in any 10 picks (3 for a mix from a song, whose seed artist gets 4), never twice in a row while another
    artist is left, same album at most 2 in 10.
@@ -127,18 +132,29 @@ counted by song, and the last verdict by song (skipped early, heard to the end).
 the signals:
 - Shuffle: an early skip moves that artist's songs out of the next 10 (`steered`, the moved ones right after); a second skip of
   the same artist this session sends all of theirs to the end. Songs you queued yourself stay put.
-- The app's own picks, Shuffle off (2026-11-18, lot 64): the songs added when Up next runs out, a mix from a song's songs and the
-  Auto-DJ's are marked as picks (`store.ts` `markPicks`, by id, forgotten when a new queue plays). An early skip of one moves that
+- The app's own picks, Shuffle off (2026-11-18, lot 64): the songs added when Up next runs out, a mix from a song's songs, a
+  radio's and the Auto-DJ's are marked as picks (`store.ts` `markPicks`, by id, forgotten when a new queue plays). An early skip of one moves that
   artist's OTHER picks out of the next 10 and a second skip sends them to the end (the same `steered`). Never moved: what you
-  queued, a playlist's own songs (not picks), the parts of a split video.
+  queued, a playlist's own songs (not picks), the parts of a split video. A song you don't have counts the same (`onVerdict`,
+  2026-12-24: most picks are such songs and their skips did nothing); with Shuffle on, only your own songs' skips move the order.
 - The taste: the session's skips count as recent skips (the larger of the two, so a reload does not count them twice).
 - After Up next and in a mix: a queue song skipped early no longer shapes the queue's profile and cuts its artist's songs (x0.3
   each, two at most); one heard to the end counts 1.5 times.
 
 ## After Up next runs out
 Always: the "Then, similar songs" switch goes (the stored value is ignored). The queue's session profile + the long profile
-score the candidates, dose and re-rank above, 15 songs at a time (as `autoplay.ts` does). The Auto-DJ keeps its own picks.
+score the candidates, dose and re-rank above, 15 songs at a time (as `autoplay.ts` does). The radios asked are those of the
+last 3 songs heard, in the order they were heard (Shuffle too), the ones skipped early left out; all skipped: the last 3.
+The Auto-DJ keeps its own picks.
 A queue the user ended on purpose (Stop, a one-song play with repeat off) is still a stop: only a run-out adds songs.
+
+## Start radio
+YouTube Music's radio of the song in its own order, the public one when signed out (2026-12-24): one request, on the press.
+Refused or empty: the library's songs that fit (`songsThatFit`), nothing asked again.
+
+## A song played from a search
+Words typed (top bar, Search page, a page's own filter) and ONE song played: `playSong.ts` plays it at once, then puts 15 songs
+like it behind (`similarForQueue`, one radio asked). Criteria alone, Play all, Shuffle, a selection of several: the list plays.
 
 ## A mix from a song
 `mixFromSong(seed)`: 30 songs. The seed first. Candidates: same-style neighbourhood = shared genre or decade or artist, the
@@ -163,6 +179,10 @@ input and seed = same mixes).
 - The signals are cached in a small store (refreshed every 20 plays); Shuffle reads the cache, so toggling it stays instant.
 
 ## Never
+An artist never played again (`blockedArtists`) and a song "Never in mixes" stay out of everything the app picks: Start radio,
+after Up next, a mix from a song, Shuffle's redraw, New for you (`yourTaste().never`, `radio.ts`), the Auto-DJ and focus sessions
+(the artists: `withoutBlocked`), the Mixes page (Rust). A song you play yourself, or a list of yours, still plays them.
+
 No new network request, host or field sent: the website's privacy rows (`PRIVACY`, `SERVICES`) stay true; the only outside
 call is the YouTube Music radio the app already makes. No new data written beyond what plays and prefs already store. No
 audio is downloaded, recorded or analysed from a platform; only local files' tags and `crates/dsp` results are read.
@@ -232,7 +252,7 @@ rules still hold for every lookup. No script ever runs real requests in bulk; te
    replayed song rises, and a pair skipped twice is no longer a neighbour.
 4. *Related artists* Done 2026-11-19 (night run): `Artist.related` (the "Fans might also like" names, 6 at most, empty when absent, `home.rs`), `crowd.ts` `fansOf` (top 5 songs of the first 2, one request each, a refusal ends it), used by `startMix` when the seed is on YouTube; tests in `home.rs`, `crowd.test.ts`, `feel.test.ts`. Not for Up next's end. Original: keep "Fans might also like" in `artist_page` (it must fail empty), used by mixes. Measure: a
    parser fixture plus a `feel` case.
-5. *Discovery from Home* Done 2026-11-19 (night run): a "New for you" button above YouTube Music's shelves on Home (`HomeView.tsx` `NewForYou`) starts 20 songs from the shelves that the library does not hold (`discovery.ts`), ranked by `rankPicks` against the last 3 songs played, with the explore dose and the reasons; tests in `discovery.test.ts` and `feel.test.ts` (the off-style songs stay out of the first 10 even when the shelves lead with them). No new request. Original: (signed in): the shelves' songs, ranked by our score with the explore dose, in a "New for you"
+5. *Discovery from Home* Done 2026-11-19 (night run): a "New for you" button above YouTube Music's shelves on Home (`HomeView.tsx` `NewForYou`) starts 20 songs from the shelves that the library does not hold (`discovery.ts`), ranked by `rankPicks` against the last 3 songs played (2026-12-24: nothing played yet, the shelves' order leads), with the explore dose and the reasons; tests in `discovery.test.ts` and `feel.test.ts` (the off-style songs stay out of the first 10 even when the shelves lead with them). No new request. Original: (signed in): the shelves' songs, ranked by our score with the explore dose, in a "New for you"
    mix. Measure: a Home fixture where an off-style song stays out of the first 10.
 6. *Exploration as a bandit* Done 2026-11-25: the explore slots' dose is the variety's times 2θ, θ a Thompson draw from
    Beta(5 + heard, 5 + skipped early) of this session's explore picks ("new"), each count capped at 20, at most half the slots,

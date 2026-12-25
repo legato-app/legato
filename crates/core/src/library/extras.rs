@@ -167,6 +167,24 @@ impl Library {
         Ok(())
     }
 
+    /// How loud the songs measured so far usually are, LUFS (their median): the servers' songs, or the files. None: too few.
+    pub fn usual_loudness(&self, server: bool) -> Result<Option<f32>> {
+        const ENOUGH: usize = 20;
+        let mut stmt = self.db.prepare("SELECT lufs FROM loudness WHERE lufs IS NOT NULL AND (path LIKE 'server:%') = ?1 ORDER BY lufs")?;
+        let figures: Vec<f64> = stmt.query_map([server], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        Ok((figures.len() >= ENOUGH).then(|| figures[figures.len() / 2] as f32))
+    }
+
+    /// Files of the library nobody measured the loudness of, picked at random, `limit` at most. None once as many are kept
+    /// as the cache holds: one more would push another out, for ever.
+    pub fn unmeasured_local(&self, limit: usize) -> Result<Vec<String>> {
+        let mut stmt = self.db.prepare(
+            "SELECT i.source_id FROM track_ids i WHERE i.source = 'local' AND (SELECT COUNT(*) FROM loudness) < ?1
+             AND NOT EXISTS (SELECT 1 FROM loudness l WHERE l.path = i.source_id) ORDER BY RANDOM() LIMIT ?2",
+        )?;
+        Ok(stmt.query_map(params![SILENCE_KEEP, limit as i64], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// A local file's shape for the seek bar, when it was measured with this `modified` time.
     pub fn cached_waveform(&self, path: &str, modified: i64) -> Result<Option<Vec<u8>>> {
         Ok(self.db.query_row("SELECT shape FROM waveform WHERE path = ?1 AND modified = ?2", params![path, modified], |r| r.get(0)).optional()?)

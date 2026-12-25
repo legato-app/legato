@@ -106,6 +106,8 @@ describe('the typed invoke wrappers match the Rust commands', () => {
     expect(cmds.size).toBeGreaterThan(200)
     expect(reg.size).toBeGreaterThan(200)
     expect(found.length).toBeGreaterThan(200)
+    // Every call read: none in a form this test can't see.
+    expect(found.length).toBe(readFileSync(join(ROOT, 'ui/src/shared/api.ts'), 'utf8').match(/\binvoke[<(]/g)?.length)
   })
 
   it('reads known commands the way Tauri names their arguments', () => {

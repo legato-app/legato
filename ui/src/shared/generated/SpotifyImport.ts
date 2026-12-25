@@ -6,6 +6,10 @@ export type SpotifyImport = { playlistId: number, name: string, tracks: number,
  */
 playable: number, 
 /**
+ * Tracks Google's refusal left unsearched.
+ */
+unsearched: number, 
+/**
  * Only the embed's first 100 came in (a longer playlist).
  */
 truncated: boolean, };

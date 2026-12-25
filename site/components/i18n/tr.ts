@@ -83,10 +83,20 @@ export const tr: Copy = {
     head: ['Kaynak', 'Nasıl çalar'],
     rows: [
       ['YouTube Music ve YouTube', 'YouTube’un kendi oynatıcısında, videosu görünür halde: sağ panelde ya da Şimdi çalıyor’da büyük.'],
-      ['Spotify', 'Yalnızca çalma listeleri: herkese açık liste bağlantıları ya da Spotify’ı bağla listelerini getirir; şarkılar YouTube’dan çalar.'],
-      ['Apple Music', 'Katalog araması ve 30 saniyelik önizlemeler, hesapsız. Uygulama şarkının tamamını YouTube’da bulursa oradan çalar. Apple Music’i bağla kendi çalma listelerini getirir.'],
+      ['Spotify', 'Yalnızca çalma listeleri: şarkıları YouTube’dan çalar.'],
+      ['Apple Music', 'Uygulama şarkının tamamını YouTube’da bulursa oradan çalar.'],
       ['Dosyaların', 'Uygulamanın kendi oynatıcısı: boşluksuz, bilgisayarında.'],
-      ['Müzik sunucun', 'Aynı oynatıcı, Jellyfin, Plex, Navidrome, Airsonic, Gonic ya da Ampache sunucundan akışla: boşluksuz, ileri sarılabilir, Live Editor efektleriyle. Uygulamanın okuyamadığı bir biçim, sunucunun yaptığı MP3 olarak gelir (Jellyfin ve Subsonic sunucuları). Çalma listeleri ve albümler çevrimdışı saklanabilir; sunucundan cihaza kopyalanır (Jellyfin ve Subsonic sunucuları).'],
+      ['Müzik sunucun', 'Aynı oynatıcı, sunucundan akışla: boşluksuz, ileri sarılabilir, Live Editor efektleriyle. Uygulamanın okuyamadığı bir biçim, sunucunun yaptığı MP3 olarak gelir (Jellyfin ve Subsonic sunucuları). Çalma listeleri ve albümler çevrimdışı saklanabilir; sunucundan cihaza kopyalanır (Jellyfin ve Subsonic sunucuları).'],
+    ],
+    connect: [
+      ['YouTube Music', 'Google ile giriş, Google’ın kendi sayfasında. Birden çok hesap.'],
+      ['Spotify', 'Müzik ekle › Spotify, ya da Spotify’ın kendi veri dışa aktarımı, ya da herkese açık çalma listesi bağlantıları yapıştır.'],
+      ['Apple Music', 'Katalog araması, 30 saniyelik önizlemeler ve herkese açık çalma listesi ya da albüm bağlantıları, hesapsız. Kendi çalma listelerin için: Müzik ekle › Apple Music.'],
+      ['Dosyaların', 'Müzik klasörlerini ekle ya da Dosya Gezgini’nden klasörleri ve şarkıları pencereye bırak; içlerindeki değişiklikler anında görünür.'],
+      ['Müzik sunucun', 'Jellyfin, Plex ya da Navidrome, Airsonic, Gonic, Ampache ve diğer Subsonic uyumlu sunucular, Ayarlar › Hesaplar’da: bir Subsonic ya da Jellyfin sunucusunun adresi, kullanıcı adın ve şifren; Plex için Plex ile giriş yap, Plex’in kendi sayfasında. Şarkıları, albümleri ve çalma listeleri kitaplığına katılır ve uygulamada çalar.'],
+      ['Deezer', 'Herkese açık bir çalma listesi ya da albüm bağlantısı yapıştır: şarkıları gelir ve YouTube’dan çalar. Hesapsız.'],
+      ['SoundCloud', 'Bir şarkının bağlantısını yapıştır: gelir ve YouTube’dan çalar. Hesapsız; SoundCloud bir çalma listesinin şarkılarını yalnızca kayıtlı uygulamalarla paylaşır.'],
+      ['Diğer uygulamalar', 'Çalma listesi dosyaları (M3U, XSPF, CSV) ve iTunes ya da MusicBee kitaplık dosyası: bilgisayarındaki şarkılar olduğu gibi gelir, diğerleri YouTube’dan çalar.'],
     ],
   },
   privacy: {
@@ -94,17 +104,6 @@ export const tr: Copy = {
     intro: 'Bir servis bağlayana ya da bir özelliği açana kadar hiçbir şey. Sunucu yok, bizde hesap yok.',
     head: ['Ne', 'Nereye gider'],
     english: 'Bu tablo İngilizce kalır: uygulamanın ne gönderdiğinin tek başvuru kaynağıdır.',
-    services: 'Servisleri bağlamak',
-    rows: [
-      ['YouTube Music', 'Google ile giriş, Google’ın kendi sayfasında. Birden çok hesap.'],
-      ['Spotify', 'Müzik ekle › Spotify’ı bağla, ya da Spotify’ın kendi veri dışa aktarımı, ya da herkese açık çalma listesi bağlantıları yapıştır.'],
-      ['Apple Music', 'Katalog araması, 30 saniyelik önizlemeler ve herkese açık çalma listesi ya da albüm bağlantıları, hesapsız. Kendi çalma listelerin için: Müzik ekle › Apple Music’i bağla.'],
-      ['Deezer', 'Herkese açık bir çalma listesi ya da albüm bağlantısı yapıştır: şarkıları gelir ve YouTube’dan çalar. Hesapsız.'],
-      ['SoundCloud', 'Bir şarkının bağlantısını yapıştır: gelir ve YouTube’dan çalar. Hesapsız; SoundCloud bir çalma listesinin şarkılarını yalnızca kayıtlı uygulamalarla paylaşır.'],
-      ['Müzik sunucun', 'Jellyfin, Plex ya da Navidrome, Airsonic, Gonic, Ampache ve diğer Subsonic uyumlu sunucular, Ayarlar › Hesaplar’da: bir Subsonic ya da Jellyfin sunucusunun adresi, kullanıcı adın ve şifren; Plex için Plex ile giriş yap, Plex’in kendi sayfasında. Şarkıları, albümleri ve çalma listeleri kitaplığına katılır ve uygulamada çalar.'],
-      ['Dosyaların', 'Müzik klasörlerini ekle ya da Dosya Gezgini’nden klasörleri ve şarkıları pencereye bırak; içlerindeki değişiklikler anında görünür.'],
-      ['Diğer uygulamalar', 'Çalma listesi dosyaları (M3U, XSPF, CSV) ve iTunes ya da MusicBee kitaplık dosyası: bilgisayarındaki şarkılar olduğu gibi gelir, diğerleri YouTube’dan çalar.'],
-    ],
   },
   start: {
     title: 'Başlarken',
@@ -147,5 +146,6 @@ export const tr: Copy = {
     ],
   },
   community: { title: 'Topluluğa katıl', text: 'Diğer dinleyicilerden ve yazardan sorular, fikirler, yardım ve haberler, GitHub Discussions’da.', discussions: 'GitHub Discussions' },
+  notFound: { title: 'Sayfa bulunamadı', text: 'Bu adreste bir şey yok. Adres yanlış yazılmış ya da sayfa taşınmış olabilir.', home: 'Ana sayfaya git' },
   footer: { community: 'Topluluk', legal: 'Yasal', code: 'Kaynağı erişilebilir. Kullanımı ücretsiz. Kod [GitHub]’da.', releases: 'Sürümler', docs: 'Geliştiriciler için belgeler', license: 'Lisans', notices: 'Üçüncü taraf lisansları', font: 'Yazı tipi lisansı', marks: 'Spotify, YouTube ve Apple Music, sahiplerinin ticari markalarıdır.', unaffiliated: 'Spotify, Spotify AB’nin ticari markasıdır. Legato’nun Spotify ile bir bağlantısı yoktur ve Spotify tarafından onaylanmamıştır.' },
 }

@@ -83,10 +83,20 @@ export const ja: Copy = {
     head: ['ソース', '再生のしかた'],
     rows: [
       ['YouTube Music と YouTube', 'YouTube 自身のプレーヤーで、動画を表示したまま：右のパネル、または再生中で大きく。'],
-      ['Spotify', 'プレイリストのみ：公開プレイリストのリンク、または Spotify に接続でリストを取り込み、曲は YouTube から再生します。'],
-      ['Apple Music', 'カタログ検索と 30 秒の試聴、アカウント不要。アプリが YouTube で見つけた曲はフルで再生。Apple Music を接続で自分のプレイリストを取り込めます。'],
+      ['Spotify', 'プレイリストのみ：曲は YouTube から再生します。'],
+      ['Apple Music', 'アプリが YouTube で見つけた曲はフルで再生。'],
       ['手元のファイル', 'アプリ自身のプレーヤー：ギャップレス、PC 上で。'],
-      ['自分の音楽サーバー', '同じプレーヤーで、Jellyfin、Plex、Navidrome、Airsonic、Gonic、Ampache のサーバーからストリーミング：ギャップレス、シーク可、Live Editor のエフェクト付き。アプリが読めない形式は、サーバーが作る MP3 で届きます（Jellyfin と Subsonic のサーバー）。プレイリストやアルバムはサーバーから端末にコピーして、オフラインで保存できます（Jellyfin と Subsonic のサーバー）。'],
+      ['自分の音楽サーバー', '同じプレーヤーで、自分のサーバーからストリーミング：ギャップレス、シーク可、Live Editor のエフェクト付き。アプリが読めない形式は、サーバーが作る MP3 で届きます（Jellyfin と Subsonic のサーバー）。プレイリストやアルバムはサーバーから端末にコピーして、オフラインで保存できます（Jellyfin と Subsonic のサーバー）。'],
+    ],
+    connect: [
+      ['YouTube Music', 'Google 自身のページで Google にサインイン。複数のアカウントに対応。'],
+      ['Spotify', '音楽を追加 › Spotify、または Spotify 自身のデータエクスポート、または公開プレイリストのリンクを貼り付け。'],
+      ['Apple Music', 'カタログ検索、30 秒の試聴、公開プレイリストやアルバムのリンク、アカウント不要。自分のプレイリストは：音楽を追加 › Apple Music。'],
+      ['手元のファイル', '音楽フォルダーを追加するか、エクスプローラーからフォルダーや曲をウィンドウにドロップ。中の変更はすぐに反映されます。'],
+      ['自分の音楽サーバー', 'Jellyfin、Plex、または Navidrome、Airsonic、Gonic、Ampache などの Subsonic 互換サーバーを 設定 › アカウント で：Subsonic か Jellyfin サーバーのアドレス、ユーザー名とパスワード。Plex は Plex でサインイン、Plex 自身のページで。サーバーの曲、アルバム、プレイリストがライブラリに加わり、アプリで再生されます。'],
+      ['Deezer', '公開プレイリストやアルバムのリンクを貼り付けると、曲が取り込まれ YouTube から再生されます。アカウント不要。'],
+      ['SoundCloud', '曲のリンクを貼り付けると、取り込まれて YouTube から再生されます。アカウント不要。SoundCloud はプレイリストの曲を登録済みのアプリにしか渡しません。'],
+      ['ほかのアプリ', 'プレイリストファイル（M3U、XSPF、CSV）と iTunes や MusicBee のライブラリファイル：PC にある曲はそのまま、それ以外は YouTube から再生します。'],
     ],
   },
   privacy: {
@@ -94,17 +104,6 @@ export const ja: Copy = {
     intro: 'サービスを接続するか機能をオンにするまで、何も出ません。私たちのサーバーもアカウントもありません。',
     head: ['何が', 'どこへ'],
     english: 'この表は英語のままです。アプリが何を送るかを示す唯一の基準だからです。',
-    services: 'サービスの接続',
-    rows: [
-      ['YouTube Music', 'Google 自身のページで Google にサインイン。複数のアカウントに対応。'],
-      ['Spotify', '音楽を追加 › Spotify に接続、または Spotify 自身のデータエクスポート、または公開プレイリストのリンクを貼り付け。'],
-      ['Apple Music', 'カタログ検索、30 秒の試聴、公開プレイリストやアルバムのリンク、アカウント不要。自分のプレイリストは：音楽を追加 › Apple Music を接続。'],
-      ['Deezer', '公開プレイリストやアルバムのリンクを貼り付けると、曲が取り込まれ YouTube から再生されます。アカウント不要。'],
-      ['SoundCloud', '曲のリンクを貼り付けると、取り込まれて YouTube から再生されます。アカウント不要。SoundCloud はプレイリストの曲を登録済みのアプリにしか渡しません。'],
-      ['自分の音楽サーバー', 'Jellyfin、Plex、または Navidrome、Airsonic、Gonic、Ampache などの Subsonic 互換サーバーを 設定 › アカウント で：Subsonic か Jellyfin サーバーのアドレス、ユーザー名とパスワード。Plex は Plex でサインイン、Plex 自身のページで。サーバーの曲、アルバム、プレイリストがライブラリに加わり、アプリで再生されます。'],
-      ['手元のファイル', '音楽フォルダーを追加するか、エクスプローラーからフォルダーや曲をウィンドウにドロップ。中の変更はすぐに反映されます。'],
-      ['ほかのアプリ', 'プレイリストファイル（M3U、XSPF、CSV）と iTunes や MusicBee のライブラリファイル：PC にある曲はそのまま、それ以外は YouTube から再生します。'],
-    ],
   },
   start: {
     title: 'はじめかた',
@@ -147,5 +146,6 @@ export const ja: Copy = {
     ],
   },
   community: { title: 'コミュニティに参加', text: '他のリスナーや作者からの質問、アイデア、ヘルプ、お知らせを GitHub Discussions で。', discussions: 'GitHub Discussions' },
+  notFound: { title: 'ページが見つかりません', text: 'このアドレスには何もありません。入力ミスか、ページが移動した可能性があります。', home: 'ホームページへ' },
   footer: { community: 'コミュニティ', legal: '法的情報', code: 'ソース公開。無料で使えます。コードは [GitHub] に。', releases: 'リリース', docs: '開発者向けドキュメント', license: 'ライセンス', notices: 'サードパーティーのライセンス', font: 'フォントのライセンス', marks: 'Spotify、YouTube、Apple Music は各所有者の商標です。', unaffiliated: 'Spotify は Spotify AB の商標です。Legato は Spotify と提携しておらず、Spotify の承認も受けていません。' },
 }

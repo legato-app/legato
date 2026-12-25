@@ -15,6 +15,21 @@ describe('reading the settings again', () => {
   })
 })
 
+describe('settings an older version saved', () => {
+  const updated = async (raw: unknown) => (await firstRead(() => Promise.resolve(raw))).updated
+
+  it('are told apart, to be saved once with this version’s defaults', async () => {
+    expect(await updated({ defaultsVersion: 12 })).toBe(true)
+    const { settings } = await firstRead(() => Promise.resolve({ defaultsVersion: 12 }))
+    expect(await updated(settings)).toBe(false)
+  })
+
+  it('are neither a first launch’s nor a failed read’s: nothing to save', async () => {
+    expect(await updated(null)).toBe(false)
+    expect((await firstRead(() => Promise.reject(new Error('the library is busy')))).updated).toBe(false)
+  })
+})
+
 describe('a change made after the first read', () => {
   const failed = () => firstRead(() => Promise.reject(new Error('the library is busy')))
 

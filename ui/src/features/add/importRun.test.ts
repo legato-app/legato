@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SpotifyProgress } from '../../shared/api'
-import { advance, card, CARDS, newRun, secondsLeft, share, summary, timeLeft, waitLeft, type ImportRun } from './importRun'
+import { advance, card, CARDS, newRun, notRead, secondsLeft, share, summary, timeLeft, waitLeft, type ImportRun } from './importRun'
 
 const step = (over: Partial<SpotifyProgress> = {}): SpotifyProgress => ({ name: 'A list', list: 1, lists: 2, matching: true, done: 0, total: 10, allDone: 0, allTotal: 0, playable: 0, searched: 0, toSearch: 0, waitSecs: 0, song: null, ...over })
 const song = (title: string, playable = true) => ({ title, artist: 'A', cover: null, playable })
@@ -100,6 +100,15 @@ describe('the import screen', () => {
 
   it('ends a search again without speaking of lists', () => {
     expect(summary({ playlistId: null, lists: 0, songs: 12, playable: 5, failed: [], unsearched: 0 })).toBe('5 of 12 songs found on YouTube')
+    // Its songs come from YouTube: nothing to find.
+    expect(summary({ playlistId: null, lists: 3, songs: 12, playable: 12, failed: [], unsearched: 0 }, 'youtube')).toBe('Imported “YouTube Music”: 12 songs')
+    expect(summary({ playlistId: 1, lists: 1, songs: 12, playable: 12, failed: ['Road trip'], unsearched: 0 }, 'youtube')).toBe('Imported “YouTube Music”: 12 songs. What’s missing is asked for again at the next sync.')
+  })
+
+  it('names a few of the lists left out, YouTube Music’s cut short ones among them', () => {
+    const end = { playlistId: 1, lists: 2, songs: 10, playable: 10, failed: ['a', 'b', 'c', 'd'], unsearched: 0 }
+    expect(notRead(end)).toBe('Not read: a, b, c…')
+    expect(notRead({ ...end, failed: ['a', 'b'] }, 'youtube')).toBe('Missing or incomplete: a, b')
   })
 
   it('ends by saying what YouTube left unsearched', () => {

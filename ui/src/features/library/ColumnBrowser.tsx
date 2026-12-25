@@ -1,9 +1,10 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useId, useMemo, useRef } from 'react'
+import { useEffect, useId, useMemo, useRef } from 'react'
 import type { LibraryTrack } from '../../shared/api'
 import { artistName } from '../../shared/artistName'
 import { fold, formatCount } from '../../shared/format'
 import { tr, trn } from '../../shared/i18n/i18n'
+import { grownRow, useTextZoom } from '../../shared/textZoom'
 import { onMenu } from '../../shared/ui/ContextMenu'
 import { dragSource } from '../../shared/ui/drag'
 import { tracksMenu } from '../menus'
@@ -36,7 +37,9 @@ function Pane<G extends { tracks: LibraryTrack[] }>({ label, all, column, name, 
   const anchor = useRef<string | null>(null)
   const typed = useRef({ text: '', at: 0 })
   const keys = useMemo(() => column.items.map((g) => g.key), [column.items])
-  const v = useVirtualizer({ count: keys.length + 1, getScrollElement: () => box.current, estimateSize: () => ROW, overscan: 8 })
+  const rowHeight = grownRow(ROW, useTextZoom())
+  const v = useVirtualizer({ count: keys.length + 1, getScrollElement: () => box.current, estimateSize: () => rowHeight, overscan: 8 })
+  useEffect(() => v.measure(), [rowHeight, v])
   // Row 0 = All. The keyboard's row: the last one clicked while still picked, else the first picked, else All.
   const last = anchor.current !== null && column.on.has(anchor.current) ? anchor.current : [...column.on][0]
   const cursor = last === undefined ? 0 : keys.indexOf(last) + 1
@@ -48,7 +51,7 @@ function Pane<G extends { tracks: LibraryTrack[] }>({ label, all, column, name, 
   }
   const onKey = (e: React.KeyboardEvent) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return
-    const page = Math.max(1, Math.floor((box.current?.clientHeight ?? ROW) / ROW) - 1)
+    const page = Math.max(1, Math.floor((box.current?.clientHeight ?? rowHeight) / rowHeight) - 1)
     const moves: Record<string, number> = { ArrowDown: cursor + 1, ArrowUp: cursor - 1, Home: 0, End: keys.length, PageDown: cursor + page, PageUp: cursor - page }
     if (e.key in moves) {
       e.preventDefault()
@@ -100,11 +103,11 @@ function Pane<G extends { tracks: LibraryTrack[] }>({ label, all, column, name, 
                 onDoubleClick={(e) => !e.ctrlKey && !e.shiftKey && play(tracks)}
                 onContextMenu={onMenu(() => tracksMenu(tracks))}
                 onPointerDown={dragSource(
-                  () => (tracks.length ? { kind: 'tracks', ids: tracks.map((t) => t.id) } : null),
+                  () => (tracks.length ? { kind: 'tracks', songs: tracks } : null),
                   () => (g ? name(g) : trn(tracks.length, '{n} song', '{n} songs')),
                 )}
                 className={`absolute inset-x-1 flex items-center gap-2 rounded-md px-2 text-[0.8125rem] select-none ${on ? 'bg-line font-medium' : 'hover:bg-raised'}`}
-                style={{ height: ROW, transform: `translateY(${r.start}px)` }}
+                style={{ height: rowHeight, transform: `translateY(${r.start}px)` }}
               >
                 <span className="min-w-0 flex-1 truncate">
                   {g ? name(g) : tr('All')}

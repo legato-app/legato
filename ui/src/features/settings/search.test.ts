@@ -15,6 +15,10 @@ describe('settings search', () => {
     expect(startup(true)).not.toContain('Open at startup')
   })
 
+  it('finds the sidebar’s entries by each page’s name', () => {
+    for (const page of ['home', 'explore', 'mixes', 'radio', 'stats', 'history', 'add music']) expect(labels(page), page).toContain('Sidebar entries')
+  })
+
   it('finds by label or keyword, every word must match', () => {
     expect(labels('fade')[0]).toBe('Fade between songs')
     expect(labels('crossfade')).toContain('Fade between songs')
@@ -26,6 +30,10 @@ describe('settings search', () => {
     expect(labels('adventurous')).toContain('Variety')
     expect(labels('zzz')).toEqual([])
     expect(labels('  ')).toEqual([])
+  })
+
+  it('finds Volume normalisation by the names of the two settings it replaced', () => {
+    for (const old of ['adaptive sound', 'volume levelling', 'replaygain', 'normalize', 'agc', 'lufs']) expect(labels(old), old).toContain('Volume normalisation')
   })
 
   it('ignores case and accents', () => {
@@ -53,6 +61,8 @@ describe('settings search', () => {
       expect(labels('langue')).toContain('Language')
       expect(labels('micro')).toContain('Voice search')
       expect(labels('fade')[0]).toBe('Fade between songs')
+      // The names Volume normalisation's two older settings had.
+      for (const old of ['son adaptatif', 'nivellement du volume', 'normalisation', 'adaptive sound']) expect(labels(old), old).toContain('Volume normalisation')
     })
   })
 })

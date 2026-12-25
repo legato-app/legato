@@ -40,6 +40,8 @@ pub struct Versions {
     history: AtomicU64,
     /// Shared settings saved (their `sync_times` row written, `Library::set_setting`).
     settings: AtomicU64,
+    /// Rows written that no sync sends (`Library::snapshot_mark`): this device's own, the session.
+    unsent: AtomicU64,
     on_change: std::sync::Mutex<Option<OnChange>>,
 }
 
@@ -82,6 +84,14 @@ impl Versions {
     pub fn setting_written(&self) {
         self.settings.fetch_add(1, Ordering::Relaxed);
         self.told();
+    }
+
+    pub fn unsent_written(&self) {
+        self.unsent.fetch_add(1, Ordering::Relaxed);
+    }
+
+    pub fn unsent(&self) -> u64 {
+        self.unsent.load(Ordering::Relaxed)
     }
 
     /// Moves when anything the devices sync sends may have changed (a cheap look, no snapshot built).
@@ -278,6 +288,11 @@ impl<V> Ttl<V> {
         value
     }
 
+    /// `put`, only when `value` says something: nothing found, or a shape nobody knows, is asked again next time.
+    pub fn put_unless(&self, empty: bool, key: &str, value: V) -> Arc<V> {
+        if empty { Arc::new(value) } else { self.put(key, value) }
+    }
+
     pub fn clear(&self) {
         self.inner.lock().unwrap().clear();
     }
@@ -372,6 +387,8 @@ mod tests {
         t.put("b", 2);
         t.put("c", 3);
         assert_eq!((t.get("a"), t.get("c").as_deref()), (None, Some(&3)));
+        assert_eq!((*t.put_unless(true, "d", 0), t.get("d")), (0, None), "nothing found: asked again");
+        assert_eq!((*t.put_unless(false, "d", 4), t.get("d").as_deref()), (4, Some(&4)));
         let gone: Ttl<u8> = Ttl::new(Duration::ZERO, 2);
         gone.put("a", 1);
         assert!(gone.get("a").is_none());

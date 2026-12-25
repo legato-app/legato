@@ -83,10 +83,20 @@ export const id: Copy = {
     head: ['Sumber', 'Cara diputar'],
     rows: [
       ['YouTube Music dan YouTube', 'Di pemutar YouTube sendiri, videonya terlihat: di panel kanan, atau besar di Sedang diputar.'],
-      ['Spotify', 'Hanya playlist: tautan playlist publik, atau Hubungkan Spotify membawa daftarmu masuk, dan lagunya diputar dari YouTube.'],
-      ['Apple Music', 'Pencarian katalog dan cuplikan 30 detik, tanpa akun. Lagu lengkapnya diputar dari YouTube kalau aplikasi menemukannya di sana. Hubungkan Apple Music membawa playlist-mu sendiri masuk.'],
+      ['Spotify', 'Hanya playlist: lagunya diputar dari YouTube.'],
+      ['Apple Music', 'Lagu lengkapnya diputar dari YouTube kalau aplikasi menemukannya di sana.'],
       ['File-mu', 'Pemutar aplikasi sendiri: tanpa jeda, di PC-mu.'],
-      ['Server musikmu', 'Pemutar yang sama, di-stream dari server Jellyfin, Plex, Navidrome, Airsonic, Gonic, atau Ampache-mu: tanpa jeda, bisa digeser, dengan efek Live Editor. Format yang tidak bisa dibaca aplikasi datang sebagai MP3 buatan servermu (server Jellyfin dan Subsonic). Playlist dan album bisa disimpan untuk offline, disalin dari servermu ke perangkat (server Jellyfin dan Subsonic).'],
+      ['Server musikmu', 'Pemutar yang sama, di-stream dari servermu: tanpa jeda, bisa digeser, dengan efek Live Editor. Format yang tidak bisa dibaca aplikasi datang sebagai MP3 buatan servermu (server Jellyfin dan Subsonic). Playlist dan album bisa disimpan untuk offline, disalin dari servermu ke perangkat (server Jellyfin dan Subsonic).'],
+    ],
+    connect: [
+      ['YouTube Music', 'Masuk dengan Google, di halaman Google sendiri. Beberapa akun.'],
+      ['Spotify', 'Tambah musik › Spotify, atau ekspor data Spotify sendiri, atau tempel tautan playlist publik.'],
+      ['Apple Music', 'Pencarian katalog, cuplikan 30 detik, dan tautan playlist atau album publik, tanpa akun. Untuk playlist-mu sendiri: Tambah musik › Apple Music.'],
+      ['File-mu', 'Tambahkan folder musikmu, atau seret folder dan lagu dari File Explorer ke jendela; perubahan di dalamnya langsung muncul.'],
+      ['Server musikmu', 'Jellyfin, Plex, atau Navidrome, Airsonic, Gonic, Ampache, dan server lain yang kompatibel dengan Subsonic, di Pengaturan › Akun: alamat server Subsonic atau Jellyfin, nama pengguna dan kata sandimu; Plex dengan Login dengan Plex, di halaman Plex sendiri. Lagu, album, dan playlist-nya bergabung ke koleksimu dan diputar di aplikasi.'],
+      ['Deezer', 'Tempel tautan playlist atau album publik: lagunya masuk dan diputar dari YouTube. Tanpa akun.'],
+      ['SoundCloud', 'Tempel tautan lagu: lagu itu masuk dan diputar dari YouTube. Tanpa akun; SoundCloud hanya membagikan lagu dalam playlist kepada aplikasi terdaftar.'],
+      ['Aplikasi lain', 'File playlist (M3U, XSPF, CSV) dan file koleksi iTunes atau MusicBee: lagu yang ada di PC-mu masuk apa adanya, yang lain diputar dari YouTube.'],
     ],
   },
   privacy: {
@@ -94,17 +104,6 @@ export const id: Copy = {
     intro: 'Tidak ada, sampai kamu menghubungkan layanan atau menyalakan fitur. Tanpa server, tanpa akun di kami.',
     head: ['Apa', 'Ke mana'],
     english: 'Tabel ini tetap dalam bahasa Inggris: inilah satu-satunya acuan tentang apa yang dikirim aplikasi.',
-    services: 'Menghubungkan layanan',
-    rows: [
-      ['YouTube Music', 'Masuk dengan Google, di halaman Google sendiri. Beberapa akun.'],
-      ['Spotify', 'Tambah musik › Hubungkan Spotify, atau ekspor data Spotify sendiri, atau tempel tautan playlist publik.'],
-      ['Apple Music', 'Pencarian katalog, cuplikan 30 detik, dan tautan playlist atau album publik, tanpa akun. Untuk playlist-mu sendiri: Tambah musik › Hubungkan Apple Music.'],
-      ['Deezer', 'Tempel tautan playlist atau album publik: lagunya masuk dan diputar dari YouTube. Tanpa akun.'],
-      ['SoundCloud', 'Tempel tautan lagu: lagu itu masuk dan diputar dari YouTube. Tanpa akun; SoundCloud hanya membagikan lagu dalam playlist kepada aplikasi terdaftar.'],
-      ['Server musikmu', 'Jellyfin, Plex, atau Navidrome, Airsonic, Gonic, Ampache, dan server lain yang kompatibel dengan Subsonic, di Pengaturan › Akun: alamat server Subsonic atau Jellyfin, nama pengguna dan kata sandimu; Plex dengan Login dengan Plex, di halaman Plex sendiri. Lagu, album, dan playlist-nya bergabung ke koleksimu dan diputar di aplikasi.'],
-      ['File-mu', 'Tambahkan folder musikmu, atau seret folder dan lagu dari File Explorer ke jendela; perubahan di dalamnya langsung muncul.'],
-      ['Aplikasi lain', 'File playlist (M3U, XSPF, CSV) dan file koleksi iTunes atau MusicBee: lagu yang ada di PC-mu masuk apa adanya, yang lain diputar dari YouTube.'],
-    ],
   },
   start: {
     title: 'Mulai',
@@ -147,5 +146,6 @@ export const id: Copy = {
     ],
   },
   community: { title: 'Gabung dengan komunitas', text: 'Pertanyaan, ide, bantuan, dan kabar dari pendengar lain dan penulisnya, di GitHub Discussions.', discussions: 'GitHub Discussions' },
+  notFound: { title: 'Halaman tidak ditemukan', text: 'Tidak ada apa-apa di alamat ini. Mungkin salah ketik, atau halamannya sudah pindah.', home: 'Ke halaman utama' },
   footer: { community: 'Komunitas', legal: 'Legal', code: 'Sumber bisa dilihat. Gratis dipakai. Kode di [GitHub].', releases: 'Rilis', docs: 'Dokumen untuk pengembang', license: 'Lisensi', notices: 'Lisensi pihak ketiga', font: 'Lisensi font', marks: 'Spotify, YouTube, dan Apple Music adalah merek dagang pemiliknya.', unaffiliated: 'Spotify adalah merek dagang Spotify AB. Legato tidak berafiliasi dengan atau didukung oleh Spotify.' },
 }

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { api, type LibraryPlaylist, type LibraryTrack, type PlaylistEdit, type Service, type SourceStatus, type SpotifyProgress, type SpotifyLibraryImport, type SyncReport, type Track } from '../shared/api'
+import { api, type LibraryPlaylist, type LibraryTrack, type ListRef, type PlaylistEdit, type Service, type SourceStatus, type SpotifyProgress, type SpotifyLibraryImport, type SyncReport, type Track, type YtmLibraryPart, type YtmMore } from '../shared/api'
 import type { Filter, GroupSize, GroupSort, PlayStats, Sort } from '../features/library/filter'
 import { explain } from '../shared/errors'
 import { starsText } from '../shared/format'
@@ -7,7 +7,7 @@ import { addsSong, linkKind } from '../features/welcome/firstRun'
 import { waitFailed } from '../shared/loadTimes'
 import { tr, trn } from '../shared/i18n/i18n'
 import { noteList } from '../features/home/recentLists'
-import { advance, BEAT, newRun, summary, type ImportKind, type ImportRun } from '../features/add/importRun'
+import { advance, BEAT, leftUnsearched, newRun, notRead, summary, type ImportKind, type ImportRun } from '../features/add/importRun'
 import { patchLibrary } from './libraryPatch'
 import { followMergedSongs } from '../features/player/mergedSongs'
 import type { RecapSpan } from '../features/stats/recap'
@@ -32,7 +32,8 @@ export type View =
   | { name: 'books' }
   /** recap = its story opens at once (Home's card). */
   | { name: 'stats'; recap?: RecapSpan }
-  | { name: 'history' }
+  /** youtube = the account's, on YouTube Music. */
+  | { name: 'history'; youtube?: boolean }
   | { name: 'smart'; id: string }
   | { name: 'notFound' }
   | { name: 'health' }
@@ -41,7 +42,15 @@ export type View =
   | { name: 'albums' }
   | { name: 'album'; album: string; artist: string }
   | { name: 'artists' }
-  | { name: 'artist'; artist: string }
+  /** channel = their YouTube Music page (`UC…`), when the way here knew it: no search by name. */
+  | { name: 'artist'; artist: string; channel?: string }
+  /** An album or a playlist of YouTube Music, not in the library; title and art = its card's, shown while it loads. */
+  | { name: 'ytmList'; list: ListRef; title: string; art?: string }
+  /** The page behind a shelf's "Show all", or a mood. */
+  | { name: 'ytmMore'; title: string; more: YtmMore }
+  | { name: 'explore' }
+  /** What the account saved on YouTube Music; `part` it opens on: albums by default. */
+  | { name: 'ytmLibrary'; part?: YtmLibraryPart }
   | { name: 'playlist'; id: number }
   /** focus = setting label to scroll to and highlight (settings search). */
   | { name: 'settings'; section: SettingsSection; focus?: string }
@@ -52,6 +61,8 @@ export interface Toast {
   text: string
   kind: 'ok' | 'removed' | 'info' | 'error'
   action?: { label: string; run: () => void }
+  /** A job still running: with a button, newer toasts never push it out (it may be the only way to stop it). */
+  sticky?: boolean
   /** A theme's CSS can't hide it (`data-brand`): the way back from a theme just applied. */
   guarded?: boolean
 }
@@ -70,12 +81,20 @@ export interface ToastOptions {
   sticky?: boolean
   /** Out of a theme's reach, and up for 15 s. */
   guarded?: boolean
-  /** Says it again in the toast with this id (kept, with its button) instead of adding one; gone by now: nothing. */
+  /** Says it again in the toast with this id instead of adding one; gone by now: nothing. Sticky: its button stays; not
+   *  any more: the job ended, the toast is an ordinary one from here. */
   id?: number
 }
 
 const MAX_TOASTS = 3
 let toastId = 0
+
+/** The running jobs' toasts with a button and the latest others (one at least) up to MAX_TOASTS. */
+function roomFor(toasts: Toast[]): Toast[] {
+  const passing = toasts.filter((t) => !t.sticky || !t.action)
+  const latest = passing.slice(-Math.max(1, MAX_TOASTS - (toasts.length - passing.length)))
+  return toasts.filter((t) => !passing.includes(t) || latest.includes(t))
+}
 
 interface State {
   view: View
@@ -151,8 +170,8 @@ interface State {
   addLink: (url: string) => Promise<number | undefined>
   /** Public Spotify playlist / album link: import it and open it. */
   importSpotify: (url: string) => Promise<void>
-  /** A Deezer or Apple Music playlist / album link: a playlist of yours with the songs found on YouTube. */
-  importLink: (url: string, from: 'deezer' | 'apple') => Promise<void>
+  /** A Deezer, Apple Music or YouTube playlist / album link: a playlist of yours with the songs found on YouTube. */
+  importLink: (url: string, from: 'deezer' | 'apple' | 'youtubeList') => Promise<void>
   /** Spotify's ticked lists, by `job` (Exportify's file or Spotify's page): the import screen (features/add/ImportScreen). */
   /** On the import screen: Spotify's lists by default, else Apple Music's, the songs not found or a shared list. */
   importSpotifyLists: (job: () => Promise<SpotifyLibraryImport>, kind?: ImportKind) => Promise<void>
@@ -162,7 +181,7 @@ interface State {
   hideImport: () => void
   showImport: () => void
   endImport: () => void
-  /** Add › Import a list of songs. True when a playlist came out of it. */
+  /** Add music, a list of songs. True when a playlist came out of it. */
   importSongList: (name: string, text: string | null, path: string | null) => Promise<boolean>
   /** Settings › General › Notifications, set by app/settings: errors and toasts with a button only; time × scale. */
   toastPrefs: { important: boolean; scale: number }
@@ -185,6 +204,8 @@ let importToast = 0
 const importText = (p: SpotifyProgress | undefined, kind: ImportKind) => {
   if (!p) return tr('Importing…')
   const { list, lists, name, done, total } = p
+  // Its songs need no search: the lists count.
+  if (kind === 'youtube') return tr('Importing “{name}”… {done} of {total}', { name, done: list, total: lists })
   // None names a service: the songs not found searched again, a list shared with Legato, an app's library file.
   if (kind === 'again') return tr('Searching YouTube… {done} of {total}', { done: p.searched, total: p.toSearch })
   if (kind === 'shared' || kind === 'file') return tr('Importing “{name}”… {done} of {total}', { name, done, total })
@@ -200,8 +221,11 @@ const importText = (p: SpotifyProgress | undefined, kind: ImportKind) => {
 export const pageQuery = (s: State) => (s.scoped ? s.query : '')
 
 export const useStore = create<State>((set, get) => {
+  // Actions at work: a short one ending during a sync of minutes must not say the sync is over, or another one starts.
+  let running = 0
   /** Run action: busy flag, error capture, reload (whole, or what changed). Returns success. */
   async function run(fn: () => Promise<unknown>, whole = true): Promise<boolean> {
+    running++
     set({ busy: true, error: undefined })
     try {
       await fn()
@@ -210,9 +234,25 @@ export const useStore = create<State>((set, get) => {
       set({ error: String(e) })
       return false
     } finally {
-      await (whole ? get().refresh() : get().refreshChanged())
-      set({ busy: false })
+      // The read after it failed: the action went through or not all the same, and its own error comes first.
+      await (whole ? get().refresh() : get().refreshChanged()).catch((e) => set({ error: get().error ?? String(e) }))
+      running--
+      set({ busy: running > 0 })
     }
+  }
+
+  /** Asked later: true while the user is still where they were, no other page opened nor search made. */
+  function samePlace() {
+    const { view, search } = get()
+    return () => get().view === view && get().search?.n === search?.n
+  }
+
+  /** The playlist an import made: opened if the user waited for it, else offered in the toast. Called last: the import's
+   *  other messages would push its Open out. */
+  function showImported(id: number, said: string, waited: boolean) {
+    const open = () => openPlaylist(id)
+    if (waited) open()
+    get().notify(said, waited ? {} : { action: { label: tr('Open'), run: open } })
   }
 
   // Latest playlist page asked: a slow answer for the previous one must not land on this one.
@@ -352,7 +392,7 @@ export const useStore = create<State>((set, get) => {
     async sync({ auto = false } = {}) {
       let report: SyncReport | undefined
       await run(async () => {
-        report = await api.sync()
+        report = await api.sync(auto)
         set({ lastSync: { at: Date.now(), report, auto } })
       })
       if (report && !report.errors.length && !auto) get().notify(tr('Playlists imported: {n}', { n: report.playlists }))
@@ -367,36 +407,40 @@ export const useStore = create<State>((set, get) => {
       return added[0]
     },
     async importSongList(name, text, path) {
+      const waited = samePlace()
       get().notify(tr('Importing your list… (finding each song on YouTube)'))
       let r: Awaited<ReturnType<typeof api.importSongList>> | undefined
       if (!(await run(async () => (r = await api.importSongList(name, text, path)))) || !r) return false
       if (r.playlistId === null) {
-        get().notify(trn(r.songs, 'None of the {n} song was found on YouTube', 'None of the {n} songs were found on YouTube'), { kind: 'error' })
+        get().notify(r.unsearched ? leftUnsearched(r.unsearched) : trn(r.songs, 'None of the {n} song was found on YouTube', 'None of the {n} songs were found on YouTube'), { kind: 'error' })
         return false
       }
-      get().notify(tr('Imported “{name}”: {found} of {songs} songs', { name: r.name, found: r.found, songs: r.songs }))
-      if (r.missing.length) get().notify(tr('Not found: {songs}', { songs: r.missing.slice(0, 3).join(', ') + (r.songs - r.found > 3 ? '…' : '') }), { kind: 'info' })
-      get().go({ name: 'playlist', id: r.playlistId })
+      if (r.unsearched) get().notify(leftUnsearched(r.unsearched), { kind: 'info' })
+      else if (r.missing.length) get().notify(tr('Not found: {songs}', { songs: r.missing.slice(0, 3).join(', ') + (r.songs - r.found > 3 ? '…' : '') }), { kind: 'info' })
+      showImported(r.playlistId, tr('Imported “{name}”: {found} of {songs} songs', { name: r.name, found: r.found, songs: r.songs }), waited())
       return true
     },
     async importSpotify(url) {
+      const waited = samePlace()
       get().notify(tr('Importing from Spotify… (finding each song on YouTube)'))
       let r: Awaited<ReturnType<typeof api.importSpotifyLink>> | undefined
       if (!(await run(async () => (r = await api.importSpotifyLink(url)))) || !r) return
-      const missing = r.tracks - r.playable
+      const missing = r.tracks - r.playable - r.unsearched
       const done = trn(r.tracks, 'Imported “{name}”: {n} song', 'Imported “{name}”: {n} songs', { name: r.name })
       const lost = missing ? ` · ${trn(missing, '{n} without a YouTube version', '{n} without a YouTube version')}` : ''
-      get().notify(done + lost)
+      if (r.unsearched) get().notify(leftUnsearched(r.unsearched), { kind: 'info' })
       // Spotify's embed shows 100 songs at most.
       if (r.truncated) get().notify(tr('Only the first 100 songs came in: Connect Spotify, in Add music, imports the whole playlist.'), { kind: 'info', action: { label: tr('Connect Spotify'), run: () => get().go({ name: 'add' }) } })
-      get().go({ name: 'playlist', id: r.playlistId })
+      showImported(r.playlistId, done + lost, waited())
     },
     async importLink(url, from) {
+      const waited = samePlace()
       const service = from === 'deezer' ? 'Deezer' : 'Apple Music'
       // Up to 3000 searches: a toast that counts them, with a way out.
       const cancel = { label: tr('Cancel'), run: () => void api.importLinkStop() }
-      const shown = get().notify(tr('Importing from {service}… (finding each song on YouTube)', { service }), { sticky: true, action: cancel })
-      const off = api.onImportProgress((done, total) => get().notify(tr('Importing from {service}… {done} of {total}', { service, done, total }), { sticky: true, id: shown }))
+      // A YouTube playlist's songs are there already: nothing to find.
+      const shown = get().notify(from === 'youtubeList' ? tr('Importing…') : tr('Importing from {service}… (finding each song on YouTube)', { service }), { sticky: true, action: cancel })
+      const off = api.onImportProgress((done, total) => from !== 'youtubeList' && get().notify(tr('Importing from {service}… {done} of {total}', { service, done, total }), { sticky: true, id: shown }))
       let r: Awaited<ReturnType<typeof api.importLink>> | undefined
       let canceled = false
       let single = false
@@ -416,14 +460,14 @@ export const useStore = create<State>((set, get) => {
       if (canceled) return void get().notify(tr('Import canceled'), { kind: 'info' })
       if (!ok || !r) return
       if (r.playlistId === null) {
-        get().notify(trn(r.songs, 'None of the {n} song was found on YouTube', 'None of the {n} songs were found on YouTube'), { kind: 'error' })
+        get().notify(r.unsearched ? leftUnsearched(r.unsearched) : trn(r.songs, 'None of the {n} song was found on YouTube', 'None of the {n} songs were found on YouTube'), { kind: 'error' })
         return
       }
-      get().notify(trn(r.songs, 'Imported “{name}”: {found} of {n} song found', 'Imported “{name}”: {found} of {n} songs found', { name: r.name, found: r.found }))
-      if (r.missing.length) get().notify(tr('Not found: {songs}', { songs: r.missing.slice(0, 3).join(', ') + (r.songs - r.found > 3 ? '…' : '') }), { kind: 'info' })
+      if (r.unsearched) get().notify(leftUnsearched(r.unsearched), { kind: 'info' })
+      else if (r.missing.length) get().notify(tr('Not found: {songs}', { songs: r.missing.slice(0, 3).join(', ') + (r.songs - r.found > 3 ? '…' : '') }), { kind: 'info' })
       // The link showed (or Apple's page listed) fewer songs than the list has.
       if (r.total > r.songs) get().notify(tr('Only {n} of the {total} songs came in: the link shows no more.', { n: r.songs, total: r.total }), { kind: 'info' })
-      get().go({ name: 'playlist', id: r.playlistId })
+      showImported(r.playlistId, trn(r.songs, 'Imported “{name}”: {found} of {n} song found', 'Imported “{name}”: {found} of {n} songs found', { name: r.name, found: r.found }), waited())
     },
     async importSpotifyLists(job, kind) {
       set({ importRun: newRun(kind) })
@@ -448,12 +492,11 @@ export const useStore = create<State>((set, get) => {
         // A list saved: the library has it while the searches go on.
         if (p.matching && p.list !== listShown) {
           listShown = p.list
-          get().refresh().catch(() => undefined)
+          get().refreshChanged().catch(() => undefined)
         }
       })
       let r: SpotifyLibraryImport | undefined
       let canceled = false
-      // A failed refresh after it says nothing about the import: its end still shows.
       const ok = await run(async () => {
         try {
           r = await job()
@@ -461,7 +504,7 @@ export const useStore = create<State>((set, get) => {
           if (String(e) !== 'canceled') throw e
           canceled = true
         }
-      }).catch(() => !!r)
+      })
       void off.then((f) => f())
       void offDoubt.then((f) => f())
       clearTimeout(timer)
@@ -476,8 +519,8 @@ export const useStore = create<State>((set, get) => {
       // Hidden: the app is in use, the news is a toast.
       set({ importRun: undefined })
       const id = r.playlistId
-      get().notify(summary(r), id === null ? {} : { action: { label: tr('Open'), run: () => get().go({ name: 'playlist', id }) } })
-      if (r.failed.length) get().notify(tr('Not read: {lists}', { lists: r.failed.slice(0, 3).join(', ') + (r.failed.length > 3 ? '…' : '') }), { kind: 'error' })
+      if (r.failed.length) get().notify(notRead(r, kind), { kind: 'error' })
+      get().notify(summary(r, kind), id === null ? {} : { action: { label: tr('Open'), run: () => openPlaylist(id) } })
     },
     hideImport() {
       const run = get().importRun
@@ -496,14 +539,14 @@ export const useStore = create<State>((set, get) => {
       if (important && kind !== 'error' && !action && again === undefined) return 0
       // Errors often come raw from Rust (notify(String(e))): said in plain words when it's a network failure.
       const text = kind === 'error' ? explain(said).text : said
+      const id = again ?? ++toastId
       if (again !== undefined) {
-        set({ toasts: get().toasts.map((t) => (t.id === again ? { ...t, text } : t)) })
-        return again
+        set({ toasts: get().toasts.map((t) => (t.id !== again ? t : sticky ? { ...t, text } : { ...t, text, kind, action, sticky })) })
+      } else {
+        // Same text again: replace, don't stack. Not the removals: each has its own Undo.
+        const rest = get().toasts.filter((t) => t.text !== text || (t.kind === 'removed' && t.action))
+        set({ toasts: roomFor([...rest, { id, text, kind, action, sticky, guarded }]) })
       }
-      const id = ++toastId
-      // Same text again: replace, don't stack.
-      const rest = get().toasts.filter((t) => t.text !== text)
-      set({ toasts: [...rest, { id, text, kind, action, guarded }].slice(-MAX_TOASTS) })
       if (!sticky) setTimeout(() => get().dismissToast(id), (guarded ? 15_000 : kind === 'error' ? 8000 : action ? 6000 : 4000) * scale)
       return id
     },
@@ -533,6 +576,12 @@ export const useStore = create<State>((set, get) => {
     },
   }
 })
+
+/** From a toast's Open: nothing when the playlist was deleted since. */
+export function openPlaylist(id: number) {
+  const { raw, go } = useStore.getState()
+  if (raw.playlists.some((p) => p.id === id)) go({ name: 'playlist', id })
+}
 
 /** A playlist's songs as its page shows them: the account's Liked Music with yours folded in. */
 export async function playlistSongs(id: number): Promise<LibraryTrack[]> {

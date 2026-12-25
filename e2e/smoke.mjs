@@ -2,7 +2,7 @@
 // loopback mock, no audio device) and walks a new user's first minutes through its real window, over WebView2's
 // DevTools port (scripts/cdp.mjs):
 //   launch       fresh data: the welcome comes first
-//   welcome      Get started, Add folder (the demo songs this script writes), Start listening
+//   welcome      Add folder (the demo songs this script writes), Start listening
 //   songs        the library lists the three songs
 //   play         a local song plays 3 s: the engine's position moves, sound goes through the live chain
 //   viz          the visualizer's stream (viz_start): ~60 frames a second of 1/6-octave bands, the song's own band lit, quiet after viz_stop
@@ -221,9 +221,9 @@ const rowWith = (text) => `(() => {
   return { x, y, free: !!top && el.contains(top) }
 })()`
 
-/** The search box of the Add music page (its page has a section; the top bar has not). */
+/** The field of the Add music page, the only text box there. */
 const ADD_BOX = `(() => {
-  const el = [...document.querySelectorAll('input[aria-label=Search]')].find((e) => e.closest('section'))
+  const el = document.querySelector('main textarea')
   if (!el) return null
   const r = el.getBoundingClientRect()
   return r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null
@@ -458,9 +458,6 @@ async function walk(o, dataDirs) {
 
     await step('welcome', async () => {
       await page.answerFolderPicker(DEMO)
-      await page.press('Get started')
-      // Home behind it says the same: the dialog's own second page is what is waited for.
-      await page.waitDialog('Bring your music')
       await page.press('Add folder')
       await page.waitText(`${DEMO_SONGS.length} songs in your library`, 20000)
       const folders = await page.invoke('local_folders')
@@ -667,6 +664,8 @@ async function walk(o, dataDirs) {
 
     await step('search', async () => {
       const query = 'paper lanterns'
+      // The walk is in Settings, whose sections stand in the sidebar's place.
+      await page.press('Back to your music')
       await page.press('Home')
       await page.clickAt(SEARCH_BOX, 'search box')
       await app.cdp.send('Input.insertText', { text: query })
@@ -674,7 +673,7 @@ async function walk(o, dataDirs) {
       await app.cdp.enter()
       await page.waitText('Tidewater')
       const tabs = (await app.cdp.evaluate("[...document.querySelectorAll('[role=tab]')].map((t) => t.innerText)")).map(flat)
-      for (const want of ['YouTube Music 2', 'YouTube 3', 'Apple Music 2']) if (!tabs.includes(want)) throw new Error(`no "${want}" among ${JSON.stringify(tabs)}`)
+      for (const want of ['All', 'Songs', 'Artists', 'Albums', 'Playlists', 'Videos']) if (!tabs.includes(want)) throw new Error(`no "${want}" among ${JSON.stringify(tabs)}`)
       const buttons = await app.cdp.evaluate("[...document.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') || '')")
       for (const title of ['Paper Lanterns', 'Night Bus', 'Tidewater']) if (!buttons.includes(`Play ${title}`)) throw new Error(`no result "${title}"`)
       // Not music (a tutorial): kept out of the list until asked.
@@ -697,9 +696,9 @@ async function walk(o, dataDirs) {
 
     await step('links', async () => {
       const waitText = (text) => page.waitText(text, 20000)
-      // A Deezer playlist link typed in Add music's box: two songs read, one of them on YouTube.
+      // A Deezer playlist link typed in Add music's field: two songs read, one of them on YouTube.
       await page.press('Add music')
-      await page.clickAt(ADD_BOX, 'Add music search box')
+      await page.clickAt(ADD_BOX, 'Add music field')
       await app.cdp.send('Input.insertText', { text: DEEZER_LINK })
       await app.cdp.enter()
       await waitText('Importing from Deezer… 0 of 2')
@@ -735,7 +734,8 @@ async function walk(o, dataDirs) {
       await page.press('Next', { scope: 'transport' })
       await sleep(1000)
       await page.press('History', { scope: 'sidebar' })
-      await page.waitUntil(String.raw`/\bToday\b/.test(document.body.innerText) && [...document.querySelectorAll('[role=listitem]')].some((row) => row.innerText.includes(${JSON.stringify(first.title)}))`, `History does not list ${first.title} under Today`)
+      // Dec 2026: midnight can fall between the play and this page.
+      await page.waitUntil(String.raw`/\b(Today|Yesterday)\b/.test(document.body.innerText) && [...document.querySelectorAll('[role=listitem]')].some((row) => row.innerText.includes(${JSON.stringify(first.title)}))`, `History does not list ${first.title} under Today or Yesterday`)
       await shot('13-history')
     })
 
@@ -784,7 +784,7 @@ async function walk(o, dataDirs) {
       await app.cdp.enter()
       const { title } = PASTED_SONG
       await page.waitUntil(`!!document.querySelector(${JSON.stringify(`button[aria-label="Play ${title}"]`)})`, `the pasted link's song "${title}" is not the search result`, 20000)
-      if ((await page.text()).includes('No results.')) throw new Error('the search says "No results." beside the pasted link\'s song')
+      if ((await page.text()).includes('Nothing found')) throw new Error('the search says "Nothing found" beside the pasted link\'s song')
       await shot('15-pasted')
       await page.press(playlist, { scope: 'sidebar' })
       await page.waitUntil(`${ROWS}.some((row) => row.includes(${JSON.stringify(title)}))`, `the pasted song did not land in ${playlist}`)
@@ -851,6 +851,8 @@ async function walk(o, dataDirs) {
 
     await step('relaunch', async () => {
       app = await launch(mock, errors)
+      // It reopens on Settings, where the walk quit: the sidebar comes back with the music.
+      await new Page(app.cdp).press('Back to your music')
       // The count fills in once the library is read: a first look says 0. 3 demo songs, the 2 the imports found, the pasted one.
       await app.cdp.waitFor(String.raw`/All your songs\s*·\s*6\b/.test(document.body.innerText)`, { timeout: 15000 }).catch(() => {
         throw new Error('the library lost its songs')

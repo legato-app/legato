@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useStore } from '../../app/store'
 import { api, type SpotifyList, type SpotifyPick } from '../../shared/api'
 import { tr } from '../../shared/i18n/i18n'
-import { Button } from '../../shared/ui/Button'
+import { Button, type ButtonVariant } from '../../shared/ui/Button'
 import { Card } from './Card'
 import { firstPageStep, PageReadDialogs, usePageRead, type PageStep } from './pageRead'
 
@@ -15,7 +15,7 @@ const AGREED = 'apple-rules-read'
  * signs in there, its playlists are read (against Apple's terms, the dialog says so; src-tauri/src/apple_web.rs) and
  * ticked here, each song then found on YouTube. Its button goes where Spotify's does: Add music, Settings › Accounts.
  */
-export function AppleImport({ label, className }: { label: string; className?: string }) {
+export function AppleImport({ label, variant }: { label: string; variant?: ButtonVariant }) {
   const [step, setStep] = useState<PageStep>()
   const [lists, setLists] = useState<SpotifyList[]>([])
 
@@ -46,7 +46,7 @@ export function AppleImport({ label, className }: { label: string; className?: s
 
   return (
     <>
-      <Button className={className} onClick={() => (firstPageStep(AGREED) === 'rules' ? setStep('rules') : signIn())}>
+      <Button variant={variant} onClick={() => (firstPageStep(AGREED) === 'rules' ? setStep('rules') : signIn())}>
         {label}
       </Button>
       <PageReadDialogs
@@ -71,8 +71,8 @@ export function AppleImport({ label, className }: { label: string; className?: s
 
 export function AppleConnect() {
   return (
-    <Card icon={AppleLogo} title={tr('Connect Apple Music')}>
-      <AppleImport className="mt-auto self-start" label={tr('Connect')} />
+    <Card icon={AppleLogo} title="Apple Music" sub={tr('Your playlists and favorites')}>
+      <AppleImport variant="ghost" label={tr('Connect')} />
     </Card>
   )
 }

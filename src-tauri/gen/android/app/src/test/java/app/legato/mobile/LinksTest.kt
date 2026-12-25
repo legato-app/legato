@@ -1,8 +1,13 @@
 package app.legato.mobile
 
 import androidx.webkit.JavaScriptReplyProxy
+import java.io.File
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LinksTest {
@@ -23,6 +28,27 @@ class LinksTest {
     assertNull(Links.message(send, null, "a".repeat(30_001)))
     assertNull(Links.message("android.intent.action.MAIN", "legato://playlist/ABC", "https://youtu.be/x"))
     assertNull(Links.message(null, null, null))
+  }
+
+  @Test
+  fun eachSharedPictureHasAnAddressOfItsOwn() {
+    val folder = File("shared")
+    assertNotEquals(Links.pictureIn(folder), Links.pictureIn(folder))
+    assertEquals("legato.png", Links.pictureIn(folder).name)
+  }
+
+  @Test
+  fun aSharedPictureStaysADay() {
+    val folder = Files.createTempDirectory("shared").toFile()
+    val picture = Links.pictureIn(folder)
+    picture.parentFile!!.mkdirs()
+    picture.writeText("a picture")
+    val shared = picture.parentFile!!.lastModified()
+    Links.forgetPictures(folder, shared + 60_000)
+    assertTrue(picture.exists())
+    Links.forgetPictures(folder, shared + 25 * 60 * 60 * 1000L)
+    assertFalse(picture.parentFile!!.exists())
+    folder.delete()
   }
 
   private class Page : JavaScriptReplyProxy() {

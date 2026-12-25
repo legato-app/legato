@@ -1,4 +1,4 @@
-import type { LibraryPlaylist, LibraryTrack, LyricsAsk, Play, PlayerCommand, PlayerStatus, RoomStatus, SearchHit, Source } from '../../ui/src/shared/api'
+import type { HomeItem, LibraryPlaylist, LibraryTrack, ListRef, LyricsAsk, Play, PlayerCommand, PlayerStatus, RoomStatus, SearchHit, Shelf, Source, YtmCharts, YtmListPage, YtmMore, YtmMorePage } from '../../ui/src/shared/api'
 import { emit } from './tauri'
 import { levels, startFrames, stopFrames, type Frames } from './viz'
 
@@ -60,6 +60,8 @@ export const TRACKS: LibraryTrack[] = ALBUMS.flatMap((a, n) => a.songs.map((titl
   ...(SOURCES[i % SOURCES.length].includes('local') ? { genre: TAGS[n % TAGS.length][0], year: TAGS[n % TAGS.length][1] } : {}),
 }))
 
+const ON_YOUTUBE = TRACKS.filter((t) => t.ids.youtube)
+
 const PLAYLISTS: LibraryPlaylist[] = LISTS.map((name, i) => ({ id: i + 1, source: i % 2 ? 'spotify' : 'youtube', sourceId: `demo-${i + 1}`, name, trackCount: 9 + i, custom: false, newestFirst: false, orderManual: false }))
 const inList = (id: number) => [...TRACKS.slice(id * 11), ...TRACKS].filter((t) => t.id % 3 !== id % 3).slice(0, 8 + id)
 
@@ -85,6 +87,33 @@ function search({ query }: Record<string, unknown>) {
   const more: SearchHit[] = CATALOG.filter((c) => c.title.toLowerCase().includes(word)).map((c, i) => ({ title: c.title, artist: c.artist, album: c.album, durationMs: seconds(c.title) * 1000, isrc: null, ids: { [c.from === 'apple' ? 'apple' : 'youtube']: `demo-found-${i}` }, art: `demo:${c.n}`, libraryId: null, from: [c.from] }))
   return { hits: [...more, ...known], errors: [] }
 }
+
+// YouTube Music's pages (Explore, a mood, a chart, an album): the same invented albums and songs, a few at a time.
+const item = (title: string, subtitle: string, n: number, more: Partial<HomeItem>): HomeItem => ({ title, subtitle, art: `demo:${n}`, track: null, list: null, channel: null, by: [], ...more })
+const albumItem = (n: number) => item(ALBUMS[n].title, `${n % 4 === 3 ? 'EP' : 'Album'} • ${ALBUMS[n].artist}`, n, { list: { type: 'browse', id: `MPREdemo${n}` }, by: [{ name: ALBUMS[n].artist, channel: null }] })
+const songItem = (track: LibraryTrack) => item(track.title, track.artist, Number(track.art?.replace('demo:', '')), { track })
+const mixItem = (name: string, n: number) => item(name, 'Playlist • Legato demo', n, { list: { type: 'browse', id: `VLPLdemo${n}` } })
+const NEW_ALBUMS = 'FEmusic_new_releases_albums'
+const MOODS = ['Chill', 'Commute', 'Energize', 'Feel good', 'Focus', 'Party', 'Relax', 'Romance', 'Sad', 'Sleep']
+const GENRES = ['Ambient', 'Electronic', 'Folk', 'Indie', 'Jazz', 'Pop', 'Rock', 'Synth-pop']
+const moods = (titles: string[]) => titles.map((title) => ({ title, params: `demo${title.replace(/\W/g, '')}` }))
+
+function chart({ country }: Record<string, unknown>): YtmCharts {
+  // Another country, other songs.
+  const from = String(country).charCodeAt(0) % 20
+  return { country: String(country), countries: [...new Set(['ZZ', 'BR', 'DE', 'FR', 'GB', 'JP', 'US', String(country)])], shelves: [{ title: 'Trending', items: TRACKS.slice(from, from + 12).map(songItem), more: null }] }
+}
+function morePage({ more }: Record<string, unknown>): YtmMorePage {
+  if ((more as YtmMore).id === NEW_ALBUMS) return { shelves: [{ title: '', items: ALBUMS.map((_, n) => albumItem(n)), more: null }], next: null }
+  return { shelves: [{ title: '', items: LISTS.map((name, n) => mixItem(name, n + 5)), more: null }], next: null }
+}
+function listPage({ list }: Record<string, unknown>): YtmListPage {
+  const { id } = list as Extract<ListRef, { type: 'browse' }>
+  const n = Number(/\d+$/.exec(id)?.[0] ?? 0) % ALBUMS.length
+  const album = id.startsWith('MPRE')
+  return { title: album ? ALBUMS[n].title : (LISTS[n - 5] ?? LISTS[0]), kind: album ? 'Album' : 'Playlist', by: album ? [{ name: ALBUMS[n].artist, channel: null }] : [], year: album ? TAGS[n][1] : null, about: null, art: `demo:${n}`, tracks: album ? TRACKS.filter((t) => t.album === ALBUMS[n].title) : inList(n), complete: true, saveId: null, saved: null, account: null, shelves: [] }
+}
+const newAlbums: Shelf = { title: 'New albums & singles', items: [8, 3, 6, 7, 1, 9, 4, 10].map(albumItem), more: { id: NEW_ALBUMS } }
 
 // Written for this page.
 const VERSES = ['Pier lights out along the bay', 'The last boat took the tide away', 'I kept your name in the radio hum', 'Counting the waves till the morning comes', 'Salt on my hands and the dial turned low', "Nobody's listening, so here we go", "Slow down, slow down, the harbour's asleep", 'Some things are easier not to keep']
@@ -246,7 +275,7 @@ const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   sources_status: () => [['youtube', { configured: true, connected: true }]],
   // The app's first window, a little less sidebar: titles read whole.
   // The page's language (?lang=, from the site's other languages): the interface speaks it too.
-  load_settings: () => ({ defaultsVersion: 9, welcomed: true, language: shot.get('lang') ?? 'en', reopen: false, startView: 'songs', songSort: 'added-old', columns: ['album', 'sources', 'duration'], sidebarWidth: 240, theme: shot.get('theme') ?? 'system' }),
+  load_settings: () => ({ defaultsVersion: 9, welcomed: true, normaliseOffered: true, language: shot.get('lang') ?? 'en', reopen: false, startView: 'songs', songSort: 'added-old', columns: ['album', 'sources', 'duration'], sidebarWidth: 240, theme: shot.get('theme') ?? 'system' }),
   load_session: () => ({ ids: TRACKS.map((t) => t.id), remote: [], index: OPENING, order: ORDER, added: ADDED, shuffle: false, repeat: 'off', positionMs: 84_000, via: 'local', volume: 0.8, paused: true }),
   update_status: () => ({ current: 'demo', lastCheck: null, lastUpdate: null, justUpdated: true, state: 'idle' }),
   player: ({ cmd }) => player(cmd as PlayerCommand),
@@ -291,11 +320,22 @@ const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   autostart: () => false,
   desktop_support: () => ({ tray: true, keychain: true, selfUpdate: true }),
   ytm_home: () => ({ shelves: [], moods: [] }),
+  // YouTube Music's other pages: the shape a page expects, nothing in it. The lists (Related, history, followed) are `answer`'s own.
+  ytm_page: listPage,
+  ytm_list: (args) => listPage(args).tracks,
+  ytm_search: () => ({ top: null, sections: [], corrected: null, next: null }),
+  ytm_explore: () => ({ shelves: [newAlbums] }),
+  ytm_moods: () => [{ title: 'Moods & moments', moods: moods(MOODS) }, { title: 'Genres', moods: moods(GENRES) }],
+  ytm_charts: chart,
+  ytm_more: morePage,
+  ytm_library: () => ({ items: [], next: null }),
+  ytm_history: () => [{ title: 'Today', tracks: ON_YOUTUBE.slice(4, 10) }, { title: 'Yesterday', tracks: ON_YOUTUBE.slice(0, 7) }, { title: 'Last week', tracks: ON_YOUTUBE.slice(8, 20) }],
+  ytm_playlist_details: () => ({ name: '', description: '', privacy: 'private', owned: false }),
   shield_status: () => ({ enabled: false, blocked: 0 }),
   edit_draft: () => null,
   // Settings: nothing set up.
   ytm_accounts: () => ({ signedIn: false, accounts: [], picked: [] }),
-  sync_status: () => ({ onedrive: [], folder: null, protected: false, asked: false, deviceName: 'This PC', devices: [], last: null, error: null }),
+  sync_status: () => ({ onedrive: [], folder: null, protected: false, passwordGone: false, asked: false, deviceName: 'This PC', devices: [], last: null, error: null, unreadable: [] }),
   sync_directions: () => ({}),
   // Sync Mode › Your devices: two invented ones, one here (an empty answer broke the page).
   devices_status: () => ({
@@ -352,7 +392,7 @@ const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
 }
 
 // What needs an account, the network or the PC: said plainly, never faked.
-const REFUSED = new Set(['add_link', 'add_to_youtube', 'add_track', 'album_info', 'alternative_videos', 'clear_art_cache', 'clear_history', 'clear_storage', 'detect_song', 'edit_tags', 'export_cover', 'export_edit', 'export_theme', 'export_youtube', 'find_versions', 'import_link', 'import_song_list', 'import_spotify_link', 'import_theme', 'lastfm_connect', 'merge_duplicates', 'nearby_receive', 'nearby_send', 'open_licenses', 'open_windows_settings', 'play_preview', 'plex_pick', 'plugin_install', 'rescan_local', 'resolve_track', 'restart_app', 'save_background', 'save_cover', 'server_scrobble', 'server_sign_in', 'server_sign_out', 'server_star', 'server_sync', 'set_local_folders', 'share_import', 'share_playlist', 'share_preview', 'share_read_image', 'spotify_export_open', 'spotify_import', 'spotify_song', 'spotify_web_open', 'spotify_web_sign_out', 'sync_all', 'sync_join', 'sync_now', 'sync_offer', 'sync_setup', 'update_check', 'update_install', 'voice_listen', 'ytm_artist', 'ytm_list', 'ytm_sign_in', 'ytm_sign_out', 'ytwatch_open'])
+const REFUSED = new Set(['add_link', 'add_to_youtube', 'add_track', 'album_info', 'alternative_videos', 'clear_art_cache', 'clear_history', 'clear_storage', 'detect_song', 'device_offer', 'device_pair', 'device_sync', 'edit_tags', 'export_cover', 'export_edit', 'export_theme', 'export_youtube', 'find_versions', 'import_link', 'import_song_list', 'import_spotify_link', 'import_theme', 'lastfm_connect', 'merge_duplicates', 'nearby_receive', 'nearby_send', 'open_licenses', 'open_windows_settings', 'play_preview', 'plex_pick', 'plugin_install', 'rescan_local', 'resolve_track', 'restart_app', 'save_background', 'save_cover', 'server_scrobble', 'server_sign_in', 'server_sign_out', 'server_star', 'server_sync', 'set_local_folders', 'share_import', 'share_playlist', 'share_preview', 'share_read_image', 'spotify_export_open', 'spotify_import', 'spotify_song', 'spotify_web_open', 'spotify_web_sign_out', 'sync_all', 'sync_join', 'sync_now', 'sync_offer', 'sync_setup', 'update_check', 'update_install', 'voice_listen', 'ytm_artist', 'ytm_follow', 'ytm_import', 'ytm_list', 'ytm_playlist_create', 'ytm_playlist_save', 'ytm_save', 'ytm_sign_in', 'ytm_sign_out', 'ytwatch_open'])
 
 /** What Rust would say; a list, for all the commands no screen here reads. */
 export function answer(cmd: string, args: Record<string, unknown>) {

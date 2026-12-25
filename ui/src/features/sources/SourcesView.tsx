@@ -1,4 +1,4 @@
-import { ArrowsClockwise, DeviceMobile, FolderPlus, GoogleLogo, HardDrives, ShieldCheck, SignOut, SpinnerGap, UserPlus, Warning, X } from '@phosphor-icons/react'
+import { ArrowsClockwise, BookmarkSimple, DeviceMobile, FolderPlus, GoogleLogo, HardDrives, ShieldCheck, SignOut, SpinnerGap, UserPlus, Warning, X } from '@phosphor-icons/react'
 import { useShallow } from 'zustand/react/shallow'
 import { open } from '@tauri-apps/plugin-dialog'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -13,7 +13,7 @@ import { PhoneProblemNote, pickLabel, usePhoneFolderPick } from '../add/PhoneFol
 import { SpotifyImport } from '../add/SpotifyConnect'
 import { useScan } from '../library/scanProgress'
 import { accountKey, api, type Direction, type PlexPin, type PlexServer, type ServerExposure, type ServerKind, type ServerStatus, type YtmAccount } from '../../shared/api'
-import { useGoogleAccounts } from './google'
+import { useGoogleAccounts, useListRead } from './google'
 import { useDesktopSupport } from '../../shared/desktopSupport'
 import { timeAgo, formatCount } from '../../shared/format'
 import { Button } from '../../shared/ui/Button'
@@ -27,7 +27,8 @@ import { ask } from '../../shared/ui/Ask'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { useLastfm } from './lastfm'
 import { useListenbrainz } from './listenbrainz'
-import { syncServer, useServers } from './servers'
+import { syncServer } from './servers'
+import { useServers } from './serverStore'
 import { explain } from '../../shared/errors'
 import { labelOf } from '../settings/catalog'
 import { offered } from '../../shared/liteCuts'
@@ -302,6 +303,7 @@ function ListenbrainzRow() {
 function GoogleAccounts() {
   const { refresh, sync, busy, lastSync } = useStore(useShallow(({ refresh, sync, busy, lastSync }) => ({ refresh, sync, busy, lastSync })))
   const { data, waiting, load, signIn } = useGoogleAccounts()
+  const read = useListRead()
   const autoSync = useSettings((s) => s.settings.autoSync)
   const updateSettings = useSettings((s) => s.update)
   const [dirs, setDir] = useDirections()
@@ -365,7 +367,7 @@ function GoogleAccounts() {
           <div className="ms-13 @max-lg:ms-0 flex items-center gap-3 rounded-lg bg-recess px-3 py-2.5">
             <div className="flex-1">
               <p className="text-[0.8125rem] font-medium">{tr('Playlists and Liked Music')}</p>
-              <p className="text-xs text-ink-2">{busy ? tr('Importing…') : lastSync ? tr('Last import {when}: {n} playlists', { when: timeAgo(lastSync.at), n: lastSync.report.playlists }) : null}</p>
+              <p className="text-xs text-ink-2">{busy ? (read ? tr('List {list} of {lists}: {name}', { list: read.list, lists: read.lists, name: read.name }) : tr('Importing…')) : lastSync ? tr('Last import {when}: {n} playlists', { when: timeAgo(lastSync.at), n: lastSync.report.playlists }) : null}</p>
             </div>
             <Button disabled={busy || !data.picked.length} onClick={() => void sync()}>
               <ArrowsClockwise size={14} className={busy ? 'animate-spin' : ''} /> {tr('Import playlists now')}
@@ -377,7 +379,10 @@ function GoogleAccounts() {
             </div>
             <Toggle label={tr(labelOf('Update every 15 minutes'))} checked={autoSync} onChange={(on) => updateSettings({ autoSync: on })} />
           </div>
-          <div className="ms-13 @max-lg:ms-0 flex gap-2">
+          <div className="ms-13 @max-lg:ms-0 flex flex-wrap gap-2">
+            <Button variant="ghost" onClick={() => useStore.getState().go({ name: 'ytmLibrary' })}>
+              <BookmarkSimple size={14} /> {tr('Saved on YouTube Music')}
+            </Button>
             <Button variant="ghost" onClick={() => signIn(true)}>
               <UserPlus size={14} /> {waiting ? tr('Waiting for Google…') : tr('Add another Google account')}
             </Button>

@@ -204,6 +204,68 @@ fn imported_mirror_takes_tracks_custom_edit_still_refuses() -> Result<()> {
 }
 
 #[test]
+fn many_rows_leave_a_playlist_in_one_edit_and_come_back_where_they_were() -> Result<()> {
+    let lib = Library::in_memory()?;
+    let id = lib.edit_playlist(PlaylistEdit::Create { name: "Road".into() })?.unwrap();
+    let ids: Vec<i64> = (1..=4).map(|n| lib.upsert_track(&song(n))).collect::<Result<_>>()?;
+    let [a, b, c, d] = ids[..] else { unreachable!() };
+    // One song twice: only the row picked goes.
+    lib.edit_playlist(PlaylistEdit::Add { id, track_ids: vec![a, b, a, c, d] })?;
+    lib.edit_playlist(PlaylistEdit::RemoveMany { id, rows: vec![(4, d), (0, a), (1, b)] })?;
+    assert_eq!(lib.playlist_orders()?[&id], vec![a, c]);
+    lib.edit_playlist(PlaylistEdit::PutBack { id, rows: vec![(0, a), (1, b), (4, d)] })?;
+    assert_eq!(lib.playlist_orders()?[&id], vec![a, b, a, c, d]);
+    // Shorter since: at its end.
+    lib.edit_playlist(PlaylistEdit::RemoveMany { id, rows: vec![(1, b), (2, a), (3, c), (4, d)] })?;
+    lib.edit_playlist(PlaylistEdit::PutBack { id, rows: vec![(4, d)] })?;
+    assert_eq!(lib.playlist_orders()?[&id], vec![a, d]);
+    // A service's playlist: refused, as one row is.
+    let theirs = lib.save_playlist(Source::Youtube, "PL1", "Mix", &[song(1), song(2)])?;
+    assert!(lib.edit_playlist(PlaylistEdit::RemoveMany { id: theirs, rows: vec![(0, lib.playlist_orders()?[&theirs][0])] }).is_err());
+    assert_eq!(lib.playlist_orders()?[&theirs].len(), 2);
+    Ok(())
+}
+
+#[test]
+fn rows_that_moved_since_they_were_picked_are_not_removed() -> Result<()> {
+    let lib = Library::in_memory()?;
+    let id = lib.edit_playlist(PlaylistEdit::Create { name: "Road".into() })?.unwrap();
+    let ids: Vec<i64> = (1..=4).map(|n| lib.upsert_track(&song(n))).collect::<Result<_>>()?;
+    lib.edit_playlist(PlaylistEdit::Add { id, track_ids: ids.clone() })?;
+    let picked = vec![(0, ids[0]), (1, ids[1])];
+    lib.edit_playlist(PlaylistEdit::RemoveMany { id, rows: picked.clone() })?;
+    // Asked again before the list on screen followed: the songs now in those rows stay, and so on past the end.
+    for stale in [picked, vec![(0, ids[2]), (1, ids[1])], vec![(3, ids[3])]] {
+        assert!(lib.edit_playlist(PlaylistEdit::RemoveMany { id, rows: stale }).unwrap_err().to_string().starts_with("This playlist has just changed"));
+        assert_eq!(lib.playlist_orders()?[&id], ids[2..]);
+    }
+    Ok(())
+}
+
+#[test]
+fn undo_puts_back_the_songs_still_in_the_library() -> Result<()> {
+    let lib = Library::in_memory()?;
+    let id = lib.edit_playlist(PlaylistEdit::Create { name: "Road".into() })?.unwrap();
+    let ids: Vec<i64> = (1..=4).map(|n| lib.upsert_track(&song(n))).collect::<Result<_>>()?;
+    lib.edit_playlist(PlaylistEdit::Add { id, track_ids: ids.clone() })?;
+    let rows = vec![(0, ids[0]), (2, ids[2])];
+    lib.edit_playlist(PlaylistEdit::RemoveMany { id, rows: rows.clone() })?;
+    lib.remove_track(ids[0])?;
+    // Merged into another meanwhile (Find duplicates, a sync): that one takes its row.
+    let kept = lib.upsert_track(&song(5))?;
+    lib.merge_tracks(kept, &[ids[2]])?;
+    lib.edit_playlist(PlaylistEdit::PutBack { id, rows })?;
+    assert_eq!(lib.playlist_orders()?[&id], vec![ids[1], kept, ids[3]]);
+    // Merged into a song the list has: once, as a merge leaves it.
+    let rows = vec![(1, kept)];
+    lib.edit_playlist(PlaylistEdit::RemoveMany { id, rows: rows.clone() })?;
+    lib.merge_tracks(ids[3], &[kept])?;
+    lib.edit_playlist(PlaylistEdit::PutBack { id, rows })?;
+    assert_eq!(lib.playlist_orders()?[&id], vec![ids[1], ids[3]]);
+    Ok(())
+}
+
+#[test]
 fn a_song_the_service_already_has_is_never_marked_as_added_here() -> Result<()> {
     let lib = Library::in_memory()?;
     let pid = lib.save_playlist(Source::Spotify, "p1", "Road trip", &[song(1)])?;
@@ -230,8 +292,7 @@ fn a_song_added_here_to_an_imported_playlist_stays_through_its_imports_and_alone
     assert_eq!(lib.playlists()?.into_iter().find(|p| p.id == pid).unwrap().added, Some(vec![mine]));
     // The service's songs stay read-only; the one added here leaves for good.
     assert!(lib.edit_playlist(PlaylistEdit::RemoveTrack { id: pid, track_id: order[0] }).is_err());
-    assert!(lib.edit_playlist(PlaylistEdit::Remove { id: pid, position: 0 }).is_err());
-    lib.edit_playlist(PlaylistEdit::Remove { id: pid, position: 2 })?;
+    lib.edit_playlist(PlaylistEdit::RemoveTrack { id: pid, track_id: mine })?;
     lib.save_playlist(Source::Spotify, "p1", "Road trip", &[song(1), song(2)])?;
     assert_eq!(lib.playlist_orders()?[&pid].len(), 2);
     assert_eq!(lib.playlists()?.into_iter().find(|p| p.id == pid).unwrap().added, None);
@@ -1222,7 +1283,7 @@ fn custom_playlist_lifecycle() -> Result<()> {
     let id = lib.edit_playlist(PlaylistEdit::Create { name: "  Road trip ".into() })?.unwrap();
     lib.edit_playlist(PlaylistEdit::Add { id, track_ids: vec![a, b, a] })?;
     lib.edit_playlist(PlaylistEdit::Move { id, from: 2, to: 0 })?;
-    lib.edit_playlist(PlaylistEdit::Remove { id, position: 1 })?;
+    lib.edit_playlist(PlaylistEdit::RemoveMany { id, rows: vec![(1, a)] })?;
     assert_eq!(lib.playlist_tracks(id)?.iter().map(|t| t.id).collect::<Vec<_>>(), vec![a, b]);
     lib.edit_playlist(PlaylistEdit::Rename { id, name: "Route".into() })?;
     let p = lib.playlists()?.into_iter().find(|p| p.id == id).unwrap();
@@ -1752,6 +1813,18 @@ fn sponsor_cache_keeps_the_empty_answer_too() -> Result<()> {
 }
 
 #[test]
+fn the_usual_loudness_is_the_median_of_a_source_once_enough_is_measured() -> Result<()> {
+    let lib = Library::in_memory()?;
+    for i in 0..30 {
+        lib.save_loudness(&format!("C:\\Music\\{i}.mp3"), 1, Some(if i < 20 { -9.0 } else { -25.0 }), 1.0)?;
+        lib.save_loudness(&format!("C:\\Music\\silent-{i}.mp3"), 1, None, 0.0)?;
+    }
+    lib.save_loudness("server:s1:a", 0, Some(-14.0), 1.0)?;
+    assert_eq!((lib.usual_loudness(false)?, lib.usual_loudness(true)?), (Some(-9.0), None));
+    Ok(())
+}
+
+#[test]
 fn loudness_cache_is_by_path_and_modified_time() -> Result<()> {
     let lib = Library::in_memory()?;
     assert_eq!(lib.cached_loudness("a.flac", 5)?, None);
@@ -1761,6 +1834,23 @@ fn loudness_cache_is_by_path_and_modified_time() -> Result<()> {
     assert_eq!(lib.cached_loudness("a.flac", 6)?, None);
     lib.save_loudness("a.flac", 6, None, 0.0)?;
     assert_eq!(lib.cached_loudness("a.flac", 6)?, Some((None, 0.0)));
+    Ok(())
+}
+
+#[test]
+fn unmeasured_files_are_the_librarys_own_not_yet_in_the_cache() -> Result<()> {
+    let lib = Library::in_memory()?;
+    let file = |n: u32| LocalSong { track: Track { ids: [(Source::Local, format!("C:/Music/{n}.flac"))].into(), ..song(n) }, genre: None, year: None, bpm: None, key: None, chapters: 0, lyrics: None };
+    lib.replace_local(&[file(1), file(2), file(3)])?;
+    // Measured by an older version, silent or not: known.
+    lib.save_loudness("C:/Music/1.flac", 5, Some(-9.0), 1.0)?;
+    let mut todo = lib.unmeasured_local(10)?;
+    todo.sort();
+    assert_eq!(todo, ["C:/Music/2.flac", "C:/Music/3.flac"]);
+    assert_eq!(lib.unmeasured_local(1)?.len(), 1);
+    lib.save_loudness("C:/Music/2.flac", 5, None, 0.0)?;
+    lib.save_loudness("C:/Music/3.flac", 5, Some(-12.0), 1.0)?;
+    assert!(lib.unmeasured_local(10)?.is_empty());
     Ok(())
 }
 
@@ -2041,7 +2131,7 @@ fn per_song_statements_skip_whole_scans_at_50k_songs() -> Result<()> {
     let mine = op!("new playlist", lib.edit_playlist(PlaylistEdit::Create { name: "Mine".into() })?).expect("new id");
     op!("add 500", lib.edit_playlist(PlaylistEdit::Add { id: mine, track_ids: (1..=500).map(|i| i * 97).collect() })?);
     op!("move", lib.edit_playlist(PlaylistEdit::Move { id: mine, from: 0, to: 400 })?);
-    op!("remove one", lib.edit_playlist(PlaylistEdit::Remove { id: mine, position: 10 })?);
+    op!("remove one", lib.edit_playlist(PlaylistEdit::RemoveMany { id: mine, rows: vec![(10, 12 * 97)] })?);
     op!("remove a song from", lib.edit_playlist(PlaylistEdit::RemoveTrack { id: mine, track_id: 970 })?);
     op!("like", lib.add_likes(&[scale_song(30_000)])?);
     // Songs leaving: removed, merged, local files gone, a playlist synced again.

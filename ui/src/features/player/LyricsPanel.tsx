@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, CaretLeft, CaretRight, MicrophoneStage, MusicNotesSimple, PencilSimple, Queue, Timer } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, CaretLeft, CaretRight, DotsThreeVertical, MicrophoneStage, MusicNotesSimple, PencilSimple } from '@phosphor-icons/react'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { waitFailed } from '../../shared/loadTimes'
 import { CaretRight as HideCaret } from '../../shared/ui/directional'
@@ -7,13 +7,16 @@ import { createPortal } from 'react-dom'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
 import { api, type Lyrics } from '../../shared/api'
-import { openMenuAt } from '../../shared/ui/ContextMenu'
+import { onMenu, openMenu, openMenuAt, type MenuEntry } from '../../shared/ui/ContextMenu'
 import { Button } from '../../shared/ui/Button'
 import { RoundButton } from '../../shared/ui/controls'
 import { Dialog } from '../../shared/ui/Dialog'
+import { FIELD } from '../../shared/ui/Field'
+import { playerMenu } from '../menusLater'
 import { songKey } from './effects'
 import { glideFrom, GLIDE, LEAD_MS } from './karaokeLines'
-import { applyFix, fixesWith, fixFromTaps, fixLabel, lineAt, lyricsAsk, NO_FIX, peekLine, toLrc, withBreaks, type LyricsFix } from './lyricsAt'
+import { applyFix, fixFromTaps, fixLabel, lineAt, lyricsAsk, peekLine, toLrc, withBreaks } from './lyricsAt'
+import { fixesWith, NO_FIX, type LyricsFix } from './lyricsFix'
 import { toggleKaraoke } from './karaokeMode'
 import { positionNow, usePosition } from './Progress'
 import { useNowTrack, usePlayer } from './store'
@@ -238,7 +241,7 @@ function LyricsEditor({ text: first, onSave, onClose }: { text: string; onSave: 
         spellCheck={false}
         rows={16}
         maxLength={80_000}
-        className="min-h-60 resize-y rounded-md border border-line bg-bg px-3 py-2 font-mono text-xs leading-relaxed outline-none focus:border-ink-3"
+        className={`${FIELD} h-auto! min-h-60 resize-y py-2 font-mono text-xs! leading-relaxed`}
       />
       <p className="text-[0.6875rem] text-ink-3">
         {tr('A line starting with a time like [01:02.50] is synced to it.')} {tr('Written into the file: other players see it too. The sound stays as it is.')}
@@ -258,9 +261,9 @@ function LyricsEditor({ text: first, onSave, onClose }: { text: string; onSave: 
 /**
  * Now Playing › Lyrics, beside the cover. LRCLIB first (synced when it can be, stretched for slowed /
  * sped up versions), YouTube Music's own when signed in (src-tauri lyrics), cached on disk. heading = what heads the
- * panel instead of "Lyrics" (the main window's tabs, which also reach Up next).
+ * panel instead of "Lyrics" (the main window's tabs).
  */
-export function LyricsPanel({ onHide, onUpNext, className = CARD, heading }: { onHide: () => void; onUpNext: () => void; className?: string; heading?: ReactNode }) {
+export function LyricsPanel({ onHide, className = CARD, heading }: { onHide: () => void; className?: string; heading?: ReactNode }) {
   const now = usePlayer((s) => s.now)
   const signedIn = useStore((s) => s.status.youtube.connected)
   const { mine, key, durationMs, ask, retry } = useNowLyrics()
@@ -335,50 +338,30 @@ export function LyricsPanel({ onHide, onUpNext, className = CARD, heading }: { o
   }
 
   const l = mine?.lyrics
+  // One More beside the panel's name, as Up next has; on a right-click too, before the player's own menu.
+  const tools: MenuEntry[] = [
+    fileId !== null && l && { label: tr('Edit lyrics'), icon: <PencilSimple size={16} />, onSelect: () => setEditing({ id: fileId, song, text: shown(l) }) },
+    fileId !== null && l && !l.lines.length && !!l.plain && { label: tr('Time them by tapping along'), checked: !!timing, onSelect: () => setTiming(timing ? null : { id: fileId, song }) },
+    !!l?.lines.length && song && {
+      label: tr('Fix the timing'),
+      checked: tuning,
+      onSelect: () => {
+        taps.current = []
+        setTuning(!tuning)
+      },
+    },
+  ]
+  const more: MenuEntry[] = [
+    ...tools,
+    offered('karaoke') && { label: tr('Karaoke'), icon: <MicrophoneStage size={16} />, onSelect: toggleKaraoke },
+  ]
   return (
-    <aside data-waits="" aria-label={tr('Lyrics')} className={`flex min-h-0 flex-col gap-2 ${className}`}>
-      <div className="flex items-center gap-2 px-1">
+    <aside data-waits="" aria-label={tr('Lyrics')} onContextMenu={onMenu(async () => [...tools, '-', ...(await playerMenu())])} className={`flex min-h-0 flex-col gap-2 ${className}`}>
+      <div className="flex items-center gap-1 px-1">
         <span className="flex min-w-0 flex-1 items-center text-[0.8125rem] font-semibold">{heading ?? tr('Lyrics')}</span>
-        {fileId !== null && l && (
-          <RoundButton label={tr('Edit lyrics')} kind="plain" size="sm" onClick={() => setEditing({ id: fileId, song, text: shown(l) })}>
-            <PencilSimple size={14} />
-          </RoundButton>
-        )}
-        {fileId !== null && l && !l.lines.length && !!l.plain && (
-          <RoundButton
-            label={tr('Time them by tapping along')}
-            kind="plain"
-            size="sm"
-            aria-pressed={!!timing}
-            className={timing ? 'bg-ink! text-bg!' : ''}
-            onClick={() => setTiming(timing ? null : { id: fileId, song })}
-          >
-            <Timer size={14} />
-          </RoundButton>
-        )}
-        {!!l?.lines.length && song && (
-          <RoundButton
-            label={tr('Fix the timing')}
-            kind="plain"
-            size="sm"
-            aria-pressed={tuning}
-            className={tuning ? 'bg-ink! text-bg!' : ''}
-            onClick={() => {
-              taps.current = []
-              setTuning(!tuning)
-            }}
-          >
-            <Timer size={14} />
-          </RoundButton>
-        )}
-        {offered('karaoke') && (
-          <RoundButton label={tr('Karaoke')} kind="plain" size="sm" onClick={toggleKaraoke}>
-            <MicrophoneStage size={14} />
-          </RoundButton>
-        )}
-        {!heading && (
-          <RoundButton label={tr('Show Up next instead')} kind="plain" size="sm" onClick={onUpNext}>
-            <Queue size={14} />
+        {more.some(Boolean) && (
+          <RoundButton label={tr('More')} kind="plain" size="sm" onClick={(e) => openMenu(e, more)}>
+            <DotsThreeVertical size={14} weight="bold" />
           </RoundButton>
         )}
         <RoundButton label={tr('Hide lyrics')} kind="plain" size="sm" onClick={onHide}>

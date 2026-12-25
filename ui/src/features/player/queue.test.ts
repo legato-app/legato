@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { insertAt, keepQueued, moveInOrder, nextIndex, playOrder, queued, queueItems, queueRows, repeatsAhead, tooLong } from './queue'
+import { insertAt, keepQueued, moveAfter, moveInOrder, nextIndex, playOrder, queued, queueItems, queueRows, repeatsAhead, tooLong } from './queue'
 import { moveToSlot } from '../../shared/order'
 
 describe('playOrder', () => {
@@ -92,6 +92,14 @@ describe('moveInOrder', () => {
     expect(moveInOrder([5, 6, 7, 8], 6, 8)).toEqual([5, 7, 8, 6])
     expect(moveInOrder([5, 6, 7], 6, 6)).toEqual([5, 6, 7])
     expect(moveInOrder([5, 6, 7], 9, 6)).toEqual([5, 6, 7])
+  })
+})
+
+describe('moveAfter', () => {
+  it('puts a song right after another, from before it, after it or outside the order', () => {
+    expect(moveAfter([0, 9, 1, 2], 1, 0)).toEqual([0, 1, 9, 2])
+    expect(moveAfter([1, 0, 2], 1, 0)).toEqual([0, 1, 2])
+    expect(moveAfter([0, 2], 1, 0)).toEqual([0, 1, 2])
   })
 })
 

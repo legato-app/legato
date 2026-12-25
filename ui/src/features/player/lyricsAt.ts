@@ -1,4 +1,5 @@
 import type { LibraryTrack, LyricsAsk } from '../../shared/api'
+import type { LyricsFix } from './lyricsFix'
 import type { NowPlaying } from './store'
 
 /** What to ask the lyrics of what plays with. Its file or its music server's copy playing: the song's own lyrics first. */
@@ -30,10 +31,6 @@ export function peekLine(lines: { ms: number; text: string }[], plain: string | 
 
 /** A synced line (lines only: a source that times words gives its first word's time); endMs when the source gives it (YouTube Music), else guessed. */
 export type Timed = { ms: number; text: string; endMs?: number | null }
-
-/** Timing fixed by hand: song time = lyric time × rate + offset (ms). */
-export type LyricsFix = { offset: number; rate: number }
-export const NO_FIX: LyricsFix = { offset: 0, rate: 1 }
 
 /** Lines moved to the song's own time. */
 export function applyFix<T extends Timed>(lines: T[], fix: LyricsFix): T[] {
@@ -82,14 +79,6 @@ export function withBreaks(lines: Timed[], durationMs: number | null): Timed[] {
     const next = i + 1 < lines.length ? lines[i + 1].ms : durationMs
     if (next !== null && next - end >= BREAK_MS) out.push({ ms: end, text: '' })
   })
-  return out
-}
-
-/** The saved fixes (settings `lyricsSync`) with this song's replaced; null or a fix that changes nothing takes it out. */
-export function fixesWith(all: Record<string, LyricsFix>, song: string, fix: LyricsFix | null): Record<string, LyricsFix> {
-  const out = { ...all }
-  if (fix && (fix.offset || fix.rate !== 1)) out[song] = fix
-  else delete out[song]
   return out
 }
 

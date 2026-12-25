@@ -10,7 +10,7 @@ it('hides and shows entries once each, in the sidebar order', () => {
 })
 
 it('knows which entry a page belongs to', () => {
-  expect([navOf('mix'), navOf('radio'), navOf('add'), navOf('songs'), navOf('settings')]).toEqual(['mixes', 'radio', 'add', null, null])
+  expect([navOf('explore'), navOf('mix'), navOf('radio'), navOf('add'), navOf('songs'), navOf('settings')]).toEqual(['explore', 'mixes', 'radio', 'add', null, null])
 })
 
 it('keeps everything visible by default and only entries that exist from a saved file', () => {

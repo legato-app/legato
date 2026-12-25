@@ -46,6 +46,7 @@ pub fn open(app: &AppHandle, add_account: bool) -> tauri::Result<()> {
             let back = w.url().is_ok_and(|u| u.host_str() == Some("music.youtube.com"));
             if back && session(&app).is_some() {
                 if let Some(s) = app.try_state::<crate::AppState>() {
+                    s.cache.forget_account();
                     s.cache.status.clear();
                 }
                 let _ = w.close();
@@ -54,6 +55,13 @@ pub fn open(app: &AppHandle, add_account: bool) -> tauri::Result<()> {
         }
     });
     Ok(())
+}
+
+/// Waits until the sign-in window is gone.
+pub async fn closed(app: &AppHandle) {
+    while app.get_webview_window(LABEL).is_some() {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
 }
 
 /// The hidden refresh page never asks for a passkey: Google's sign-in page started one on a PC with Windows Hello, and

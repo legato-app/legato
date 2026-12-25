@@ -1,5 +1,6 @@
 import type { View } from '../../app/store'
 import type { Play } from '../../shared/api'
+import { isAlbum } from '../ytm/lists'
 
 /** What a queue was started from: the page's kind, for the icon beside its name in Now Playing's "From …". */
 export const FROM_KINDS = ['playlist', 'album', 'artist', 'songs', 'radio', 'mix', 'walk', 'dj'] as const
@@ -13,10 +14,14 @@ export function contextOf(view: View, playlists: { id: number; name: string }[],
     return name ? { from: name, kind: 'playlist', id: view.id } : undefined
   }
   if (view.name === 'album') return { from: view.album, kind: 'album' }
+  if (view.name === 'ytmList') return { from: view.title, kind: isAlbum(view.list) ? 'album' : 'playlist' }
   if (view.name === 'artist') return { from: view.artist, kind: 'artist' }
   if (view.name === 'songs') return { from: words.songs, kind: 'songs' }
   return undefined
 }
+
+/** `playTracks`' start for a playlist played from elsewhere than its page: the player and the history know which one it is. */
+export const fromPlaylist = (p: { id: number; name: string }) => ({ source: { from: p.name, fromKind: FROM_PLAYLIST, fromId: p.id } })
 
 /** What a play keeps of where its queue was started. */
 export type PlaySource = Pick<Play, 'fromKind' | 'fromId' | 'fromName'>

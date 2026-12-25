@@ -14,6 +14,14 @@ mod pictures;
 mod storage;
 mod ytm_accounts;
 mod ytm_browse;
+mod ytm_explore;
+mod ytm_follow;
+mod ytm_history;
+mod ytm_library;
+mod ytm_page;
+mod ytm_playlist;
+mod ytm_related;
+mod ytm_search;
 mod library_edits;
 mod sharing;
 mod lyrics_cmd;
@@ -22,6 +30,7 @@ mod apple_web;
 mod art;
 mod autostart;
 mod background;
+mod quiet;
 mod backup;
 mod deferred;
 mod desktop;
@@ -139,7 +148,7 @@ mod ytwatch;
 use anyhow::Context;
 use music_connectors::lrclib::Lrclib;
 use music_connectors::oauth::Opener;
-use music_connectors::ytmusic::{Account, Artist, Home, ListRef, YouTubeMusic, YtLyrics, valid_mood};
+use music_connectors::ytmusic::{self, Account, Artist, Home, ListRef, YouTubeMusic, YtLyrics, valid_mood};
 use music_connectors::ytweb::YouTubeWeb;
 use music_core::cache::{Memo, Stats, Ttl};
 use music_core::history::{Play, Pref};
@@ -150,12 +159,12 @@ use music_core::musicness::Musicness;
 use music_core::search::{self, Hit};
 use music_core::model::{Connector, SecretStore, Source, Track};
 use music_core::share::{self, Item, Shared};
-use catalog_search::{store, today, video_search, youtube_link, yt_search};
+use catalog_search::{store, video_search, youtube_link, yt_search};
 use library_cmd::{folders, loose_files, rescan};
 use library_edits::AddReport;
 use listening::unix_now;
 use sources::SourceStatus;
-use versions::{playable_hit, with_youtube, youtube_version};
+use versions::{library_rows, playable_hit, youtube_version};
 use sharing::NearbyState;
 use ytm_accounts::{NOT_SENT, ytm_key};
 use spotify_web::{SpotifyLibraryImport, SpotifyProgress, SpotifySong};
@@ -165,7 +174,7 @@ use music_shield::Shield;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::ipc::Response;
@@ -183,6 +192,9 @@ fn err(e: impl Into<anyhow::Error>) -> String {
 fn signed_out(e: &anyhow::Error) -> bool {
     e.to_string().starts_with(music_connectors::ytmusic::SIGNED_OUT)
 }
+
+/// Library settings row, this device's own: when Google's last wait ends (unix ms, `music_connectors::go_on_waiting`).
+const GOOGLE_WAIT: &str = "google_wait";
 
 /// A YouTube Music call with the picked accounts. Refused as signed out: session refreshed, then once more.
 async fn with_ytm<T, F, Fut>(state: &AppState, f: F) -> anyhow::Result<T>
@@ -311,6 +323,40 @@ struct Caches {
     albums: Ttl<Option<music_connectors::itunes::Album>>,
     /// Video → may it play in an embed (oEmbed).
     embeds: Ttl<bool>,
+    /// YouTube Music's pages opened in the app: a list, a search (scope, page and words), Explore and what it leads to.
+    ytm_pages: Ttl<ytmusic::ListPage>,
+    ytm_searches: Ttl<ytmusic::YtmSearch>,
+    ytm_explore: Ttl<ytmusic::Explore>,
+    ytm_moods: Ttl<Vec<ytmusic::MoodGroup>>,
+    ytm_charts: Ttl<ytmusic::Charts>,
+    ytm_more: Ttl<ytmusic::MorePage>,
+    /// Video → its Related tab.
+    ytm_related: Ttl<Vec<ytmusic::Shelf>>,
+    /// The account's own: what it saved (part and page), who it follows, its listening history.
+    ytm_library: Ttl<ytmusic::LibraryPage>,
+    ytm_followed: Ttl<Vec<ytmusic::ArtistLink>>,
+    ytm_history: Ttl<Vec<ytmusic::HistoryDay>>,
+}
+
+impl Caches {
+    /// Another account, or none: what was read with the last one goes.
+    fn forget_account(&self) {
+        ytm_browse::ACCOUNT_CHANGES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.radios.clear();
+        self.youtube.clear();
+        self.home.clear();
+        self.lists.clear();
+        self.ytm_pages.clear();
+        self.ytm_searches.clear();
+        self.ytm_explore.clear();
+        self.ytm_moods.clear();
+        self.ytm_charts.clear();
+        self.ytm_more.clear();
+        self.ytm_related.clear();
+        self.ytm_library.clear();
+        self.ytm_followed.clear();
+        self.ytm_history.clear();
+    }
 }
 
 impl Default for Caches {
@@ -331,6 +377,16 @@ impl Default for Caches {
             presence_artists: Ttl::new(Duration::from_secs(30 * 60), 32),
             albums: Ttl::new(Duration::from_secs(24 * 3600), 64),
             embeds: Ttl::new(Duration::from_secs(24 * 3600), 2000),
+            ytm_pages: Ttl::new(Duration::from_secs(15 * 60), 30),
+            ytm_searches: Ttl::new(Duration::from_secs(15 * 60), 60),
+            ytm_explore: Ttl::new(Duration::from_secs(6 * 3600), 1),
+            ytm_moods: Ttl::new(Duration::from_secs(6 * 3600), 1),
+            ytm_charts: Ttl::new(Duration::from_secs(6 * 3600), 8),
+            ytm_more: Ttl::new(Duration::from_secs(6 * 3600), 60),
+            ytm_related: Ttl::new(Duration::from_secs(6 * 3600), 100),
+            ytm_library: Ttl::new(Duration::from_secs(15 * 60), 60),
+            ytm_followed: Ttl::new(Duration::from_secs(30 * 60), 1),
+            ytm_history: Ttl::new(Duration::from_secs(5 * 60), 1),
         }
     }
 }
@@ -611,9 +667,14 @@ fn hold_page(app: tauri::AppHandle) {
 }
 
 /// Tray and Windows media panel. Same track as last call: play state and timeline only (cover not fetched again).
-/// Cover: local file's own (track_id), else `art` URL through the cache.
+/// Cover: local file's own (track_id), else `art` URL through the cache. `wanted`: the user expects music, sound or not
+/// at this instant (`background.rs`). `turn`: async commands may swap, one that a newer overtook says nothing any more.
 #[tauri::command]
-async fn media_update(app: tauri::AppHandle, state: State<'_, AppState>, now: Option<media::NowPlaying>, track_id: Option<i64>, art: Option<String>) -> CmdResult<()> {
+async fn media_update(app: tauri::AppHandle, state: State<'_, AppState>, now: Option<media::NowPlaying>, track_id: Option<i64>, art: Option<String>, wanted: bool, turn: u32) -> CmdResult<()> {
+    static LAST_TURN: AtomicU32 = AtomicU32::new(0);
+    if LAST_TURN.try_update(Ordering::Relaxed, Ordering::Relaxed, |last| media::newer(last, turn).then_some(turn)).is_err() {
+        return Ok(());
+    }
     remote::set_now(now.as_ref(), track_id, art.as_deref());
     let playing_artist = now.as_ref().map(|n| (n.artist.clone(), n.youtube));
     // Another artist: a Discord presence that got here first may be waiting for their picture.
@@ -621,9 +682,9 @@ async fn media_update(app: tauri::AppHandle, state: State<'_, AppState>, now: Op
         discord::fill_picture(&app);
     }
     let playing = now.as_ref().is_some_and(|n| n.playing);
-    background::set_playing(playing);
+    background::set_wanted(wanted);
     background::played(&app, playing, now.as_ref().map_or(0, |n| n.position_ms));
-    thumbbar::set_playing(playing);
+    thumbbar::set_playing(now.as_ref().is_some_and(|n| n.asked));
     if let Some(tray) = &state.tray {
         tray.update(now.as_ref()).map_err(err)?;
     }
@@ -681,7 +742,7 @@ async fn ytwatch_close(state: State<'_, AppState>) -> CmdResult<()> {
     ytwatch::close(&state.app).map_err(err)
 }
 
-/// Live processing of what the native engine plays (local files, previews): Adaptive Sound, and later the Live Editor.
+/// Live processing of what the native engine plays (local files, previews): Volume normalisation, and later the Live Editor.
 #[tauri::command]
 fn player_live(state: State<AppState>, settings: music_player::LiveSettings) {
     state.player.set_live(settings);
@@ -914,6 +975,14 @@ pub fn run() {
             });
 
             app.manage(AppState { app: app.handle().clone(), lib: Mutex::new(lib), store: profile::secrets(app.handle(), &root), open, player: Player::spawn(), shield, art: music_connectors::art::ArtCache::new(root.join("art"), storage::DEFAULT_ART_CAP_MB << 20), cache: Caches::default(), nearby: Arc::new(Mutex::new(NearbyState::Idle)), nearby_task: Mutex::default(), media, media_last: Mutex::default(), tray, playing_artist: Mutex::default(), discord: discord::Discord::spawn() });
+            // Google refused shortly before the last close: its wait goes on.
+            let handle = app.handle().clone();
+            let until = app.state::<AppState>().lib().setting_as(GOOGLE_WAIT).unwrap_or(0);
+            music_connectors::go_on_waiting(until, move |until| {
+                if let Err(e) = handle.state::<AppState>().lib().set_setting_as(GOOGLE_WAIT, &until) {
+                    diag::warn("youtube", "Google's wait couldn't be written down", &format!("{e:#}"));
+                }
+            });
             // The output device picked in the player menu.
             outputs::apply(&app.state::<AppState>());
             // Reads the library's settings: after AppState.
@@ -938,10 +1007,349 @@ pub fn run() {
             deferred::arm(app.handle());
             Ok(())
         })
-        .invoke_handler(unless_locked(tauri::generate_handler![deferred::app_ready, sources::sources_status, sources::remove_spotify_imports, sources::spotify_key_retire, sources::sync_all, library_cmd::library, library_cmd::library_changes, library_cmd::playlist_tracks, player, player_status, edit_playlist, library_cmd::add_link, catalog_search::search_catalogs, catalog_search::search_suggestions, versions::add_track, versions::pick_version, versions::backfill_art, versions::find_versions, versions::play_preview, sharing::share_playlist, sharing::song_code, sharing::share_preview, sharing::share_song, sharing::share_read_image, sharing::share_import, sharing::nearby_send, sharing::nearby_status, sharing::nearby_stop, sharing::nearby_receive, listening::record_play, recent_plays, play_history, history_page, listening::mixes, listening::taste_signals, library_edits::set_track_pref, listening::block_find, listening::artist_path, library_edits::set_rating, library_edits::set_music, library_edits::set_explicit, library_edits::clear_history, library_edits::export_youtube, spotify_cmd::ytm_sign_in, ytm_accounts::ytm_sign_out, spotify_cmd::spotify_web_open, spotify_cmd::spotify_web_status, spotify_cmd::spotify_web_sign_out, spotify_cmd::import_spotify_link, links::import_link, links::import_link_stop, links::spotify_song, links::not_found, links::not_found_search, links::find_now, spotify_web::spotify_lists, spotify_web::spotify_import, spotify_web::spotify_web_close, spotify_export::spotify_export_open, spotify_export::spotify_export_close, spotify_export::spotify_export_file, spotify_export::spotify_export_import, spotify_paste::import_spotify_tracks, apple_web::apple_web_open, apple_web::apple_web_status, apple_web::apple_lists, apple_web::apple_import, apple_web::apple_web_close, ytm_accounts::ytm_accounts, ytm_accounts::set_ytm_accounts, ytm_accounts::sync_directions, ytm_accounts::set_sync_direction, library_cmd::local_folders, library_cmd::cover_layouts, library_cmd::set_cover_layout, library_cmd::set_local_folders, library_cmd::count_songs, library_cmd::picked_folder, library_cmd::rescan_local, folders::add_dropped, health::library_health, load_settings, save_settings, shield_status, set_shield, net_today, system_accent, restart_app, autostart, set_autostart, desktop::desktop_support, #[cfg(desktop)] profile::profile_switch, #[cfg(desktop)] profile::profile_list, #[cfg(desktop)] profile::profile_add, #[cfg(desktop)] profile::profile_edit, #[cfg(desktop)] profile::profile_code, #[cfg(desktop)] profile::profile_unlock, #[cfg(desktop)] profile::profile_remove, hold_page, media_update, #[cfg(not(feature = "lite"))] remote::remote_start, #[cfg(not(feature = "lite"))] remote::remote_stop, #[cfg(not(feature = "lite"))] remote::remote_queue, #[cfg(not(feature = "lite"))] remote::overlay_start, #[cfg(not(feature = "lite"))] remote::overlay_stop, #[cfg(not(feature = "lite"))] remote::overlay_bars, load_session, save_session, library_edits::add_to_youtube, pictures::save_cover, pictures::export_cover, pictures::save_picture, versions::alternative_videos, versions::embed_refused, play_stats, storage::cache_stats, storage::art_cache_size, storage::set_art_cache_cap, storage::clear_art_cache, storage::storage, storage::clear_storage, open_licenses, update_status, update_check, update_install, ytm_browse::ytm_home, ytm_browse::ytm_list, ytm_browse::ytm_artist, ytm_browse::ytm_channel, ytm_browse::album_info, #[cfg(all(desktop, not(feature = "lite")))] discord_login::discord_login_status, #[cfg(all(desktop, not(feature = "lite")))] discord_login::discord_login_connect, #[cfg(all(desktop, not(feature = "lite")))] discord_login::discord_login_disconnect, artist_picture, discover::new_releases, discover::artist_links, discover::song_credits, discover::artist_bio, library_edits::remove_from_playlist, library_edits::remove_from_library, library_edits::merge_duplicates, versions::resolve_track, set_global_shortcuts, player_live, editor::player_effects, player_levels, #[cfg(not(feature = "lite"))] viz::viz_start, #[cfg(not(feature = "lite"))] viz::viz_page, #[cfg(not(feature = "lite"))] viz::viz_stop, #[cfg(not(feature = "lite"))] viz::viz_stats, prepare::local_prepare, prepare::song_ends, prepare::local_waveform, sponsor::sponsor_segments, #[cfg(not(feature = "lite"))] editor::export_edit, #[cfg(not(feature = "lite"))] editor::export_stop, #[cfg(not(feature = "lite"))] editor::edits, #[cfg(not(feature = "lite"))] editor::save_edit, #[cfg(not(feature = "lite"))] editor::delete_edit, #[cfg(not(feature = "lite"))] editor::activate_edit, #[cfg(not(feature = "lite"))] editor::edit_draft, #[cfg(not(feature = "lite"))] editor::save_edit_draft, voice_listen, voice_stop, open_windows_settings, #[cfg(not(feature = "lite"))] detector::detector_status, #[cfg(not(feature = "lite"))] detector::set_detector_token, #[cfg(not(feature = "lite"))] detector::detect_song, #[cfg(not(feature = "lite"))] detector::detect_stop, lastfm::lastfm_status, lastfm::lastfm_connect, lastfm::lastfm_disconnect, lastfm::lastfm_now_playing, lastfm::lastfm_scrobble, lastfm::lastfm_discoveries, listenbrainz::listenbrainz_status, listenbrainz::listenbrainz_connect, listenbrainz::listenbrainz_disconnect, listenbrainz::listenbrainz_now_playing, listenbrainz::listenbrainz_submit, servers::server_status, servers::server_exposure, servers::server_sign_in, servers::server_sign_out, servers::server_sync, servers::server_star, servers::server_scrobble, servers::server_playlist_add, servers::server_playlist_create, servers::server_playlist_remove, servers::server_playlist_rename, offline::offline_estimate, offline::offline_sync, offline::offline_status, plex::plex_sign_in, plex::plex_wait, plex::plex_cancel, plex::plex_pick, lyrics_cmd::lyrics, lyrics_cmd::translate_lyrics, lyrics_cmd::lyrics_choices, lyrics_cmd::lyrics_pick, lyrics_cmd::search_lyrics, lyrics_cmd::lyrics_backfill, alarm::set_alarm, bookmarks::add_bookmark, bookmarks::bookmarks, bookmarks::delete_bookmark, jumplist::jump_pending, protocol::link_pending, discord_drop::discord_take, #[cfg(not(feature = "lite"))] lmix::lmix_read, #[cfg(not(feature = "lite"))] lmix::lmix_write, #[cfg(not(feature = "lite"))] lmix::lmix_link, #[cfg(not(feature = "lite"))] lmix::lmix_from_link, radio::radio_search, radio::radio_suggest, radio::radio_kept, radio::radio_keep, #[cfg(not(feature = "lite"))] podcast::podcast_feed, #[cfg(not(feature = "lite"))] podcast::podcast_kept, tempo::tempo_scan, cast::cast_scan, cast::cast_play, cast::cast_control, cast::cast_status, cast::cast_volume, outputs::output_devices, outputs::set_output_device, #[cfg(not(feature = "lite"))] podcast::podcast_keep, #[cfg(not(feature = "lite"))] podcast::podcast_import, #[cfg(not(feature = "lite"))] podcast::podcast_export, jumplist::set_jump_list, set_ui_language, embed_relay::embed_host, ytwatch_open, ytwatch_place, ytwatch_cmd, ytwatch_close, syncmode::sync_status, syncmode::sync_probe, syncmode::sync_setup, syncmode::sync_stop, syncmode::sync_now, syncmode::sync_dismiss, syncmode::sync_pickup, devices::devices_status, devices::devices_network, devices::devices_auto, devices::device_offer, devices::device_offer_stop, devices::device_pair, devices::device_sync, devices::device_forget, devices::devices_wake, filesend::files_send, filesend::files_answer, filesend::files_cancel, filesend::files_folder, #[cfg(not(feature = "lite"))] rooms::room_status, #[cfg(not(feature = "lite"))] rooms::room_start, #[cfg(not(feature = "lite"))] rooms::room_end, #[cfg(all(desktop, not(feature = "lite")))] rooms::room_open_internet, #[cfg(not(feature = "lite"))] rooms::room_host_now, #[cfg(not(feature = "lite"))] rooms::room_host_next, #[cfg(not(feature = "lite"))] rooms::room_react, #[cfg(not(feature = "lite"))] rooms::rooms_nearby, #[cfg(not(feature = "lite"))] rooms::room_join, #[cfg(not(feature = "lite"))] rooms::room_leave, #[cfg(not(feature = "lite"))] rooms::room_resolve, #[cfg(all(desktop, not(feature = "lite")))] plugins::plugins_list, #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_inspect, #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_install, #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_adopt_discord, #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_set, #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_uninstall, #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_reset, #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_reply, #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_event, #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_quiz, #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_input, #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_frame, #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_log, #[cfg(all(desktop, not(feature = "lite")))] theme_code::theme_code_review, #[cfg(all(desktop, not(feature = "lite")))] theme_code::theme_code_allow, #[cfg(all(desktop, not(feature = "lite")))] theme_code::theme_code_forget, #[cfg(all(desktop, not(feature = "lite")))] theme_code::theme_code_start, #[cfg(all(desktop, not(feature = "lite")))] theme_code::theme_code_stop, #[cfg(all(desktop, not(feature = "lite")))] theme_code::theme_code_running, #[cfg(all(desktop, not(feature = "lite")))] theme_code::theme_code_event, themes::save_background, themes::forget_background, themes::export_theme, themes::import_theme, themes::read_preset, themes::write_preset, tags::edit_tags, tags::read_tags, tags::track_chapters, tags::youtube_chapters, tags::write_lyrics, tags::song_releases, songlist::import_song_list, songlist::export_playlist_file, backup::library_backup, backup::library_restore, backup::library_merge_backup, libfile::library_file_lists, libfile::library_file_import, picked::picked_in, picked::picked_temp, picked::picked_out, #[cfg(desktop)] pip::pip, diag::diag_log, diag::diag_report, diag::diag_save]))
+        .invoke_handler(unless_locked(tauri::generate_handler![
+            deferred::app_ready,
+            sources::sources_status,
+            sources::remove_spotify_imports,
+            sources::spotify_key_retire,
+            sources::sync_all,
+            sources::ytm_import,
+            library_cmd::library,
+            library_cmd::library_changes,
+            library_cmd::playlist_tracks,
+            library_cmd::add_link,
+            library_cmd::local_folders,
+            library_cmd::cover_layouts,
+            library_cmd::set_cover_layout,
+            library_cmd::set_local_folders,
+            library_cmd::count_songs,
+            library_cmd::picked_folder,
+            library_cmd::rescan_local,
+            player,
+            player_status,
+            edit_playlist,
+            recent_plays,
+            play_history,
+            history_page,
+            load_settings,
+            save_settings,
+            shield_status,
+            set_shield,
+            net_today,
+            system_accent,
+            restart_app,
+            autostart,
+            set_autostart,
+            hold_page,
+            media_update,
+            load_session,
+            save_session,
+            play_stats,
+            open_licenses,
+            update_status,
+            update_check,
+            update_install,
+            artist_picture,
+            set_global_shortcuts,
+            player_live,
+            player_levels,
+            voice_listen,
+            voice_stop,
+            open_windows_settings,
+            set_ui_language,
+            ytwatch_open,
+            ytwatch_place,
+            ytwatch_cmd,
+            ytwatch_close,
+            catalog_search::search_catalogs,
+            catalog_search::search_suggestions,
+            versions::add_track,
+            versions::pick_version,
+            versions::backfill_art,
+            versions::find_versions,
+            versions::play_preview,
+            versions::alternative_videos,
+            versions::embed_refused,
+            versions::resolve_track,
+            sharing::share_playlist,
+            sharing::song_code,
+            sharing::share_preview,
+            sharing::share_song,
+            sharing::share_read_image,
+            sharing::share_import,
+            sharing::nearby_send,
+            sharing::nearby_status,
+            sharing::nearby_stop,
+            sharing::nearby_receive,
+            listening::record_play,
+            listening::mixes,
+            listening::taste_signals,
+            listening::block_find,
+            listening::artist_path,
+            library_edits::set_track_pref,
+            library_edits::set_rating,
+            library_edits::set_music,
+            library_edits::set_explicit,
+            library_edits::clear_history,
+            library_edits::export_youtube,
+            library_edits::add_to_youtube,
+            library_edits::remove_from_playlist,
+            library_edits::remove_from_library,
+            library_edits::merge_duplicates,
+            spotify_cmd::ytm_sign_in,
+            spotify_cmd::spotify_web_open,
+            spotify_cmd::spotify_web_status,
+            spotify_cmd::spotify_web_sign_out,
+            spotify_cmd::import_spotify_link,
+            ytm_accounts::ytm_sign_out,
+            ytm_accounts::ytm_accounts,
+            ytm_accounts::set_ytm_accounts,
+            ytm_accounts::sync_directions,
+            ytm_accounts::set_sync_direction,
+            links::import_link,
+            links::import_link_stop,
+            links::spotify_song,
+            links::not_found,
+            links::not_found_search,
+            links::find_now,
+            spotify_web::spotify_lists,
+            spotify_web::spotify_import,
+            spotify_web::spotify_web_close,
+            spotify_export::spotify_export_open,
+            spotify_export::spotify_export_close,
+            spotify_export::spotify_export_file,
+            spotify_export::spotify_export_import,
+            spotify_paste::import_spotify_tracks,
+            apple_web::apple_web_open,
+            apple_web::apple_web_status,
+            apple_web::apple_lists,
+            apple_web::apple_import,
+            apple_web::apple_web_close,
+            folders::add_dropped,
+            health::library_health,
+            desktop::desktop_support,
+            #[cfg(desktop)] profile::profile_switch,
+            #[cfg(desktop)] profile::profile_list,
+            #[cfg(desktop)] profile::profile_add,
+            #[cfg(desktop)] profile::profile_edit,
+            #[cfg(desktop)] profile::profile_code,
+            #[cfg(desktop)] profile::profile_unlock,
+            #[cfg(desktop)] profile::profile_remove,
+            #[cfg(not(feature = "lite"))] remote::remote_start,
+            #[cfg(not(feature = "lite"))] remote::remote_stop,
+            #[cfg(not(feature = "lite"))] remote::remote_queue,
+            #[cfg(not(feature = "lite"))] remote::overlay_start,
+            #[cfg(not(feature = "lite"))] remote::overlay_stop,
+            #[cfg(not(feature = "lite"))] remote::overlay_bars,
+            pictures::save_cover,
+            pictures::export_cover,
+            pictures::save_picture,
+            storage::cache_stats,
+            storage::art_cache_size,
+            storage::set_art_cache_cap,
+            storage::clear_art_cache,
+            storage::storage,
+            storage::clear_storage,
+            ytm_browse::ytm_home,
+            ytm_browse::ytm_list,
+            ytm_browse::ytm_artist,
+            ytm_browse::ytm_channel,
+            ytm_explore::ytm_explore,
+            ytm_explore::ytm_moods,
+            ytm_explore::ytm_charts,
+            ytm_explore::ytm_more,
+            ytm_follow::ytm_follow,
+            ytm_follow::ytm_followed,
+            ytm_history::ytm_history,
+            ytm_library::ytm_library,
+            ytm_page::ytm_page,
+            ytm_page::ytm_save,
+            ytm_playlist::ytm_playlist_details,
+            ytm_playlist::ytm_playlist_save,
+            ytm_playlist::ytm_playlist_create,
+            ytm_related::ytm_related,
+            ytm_search::ytm_search,
+            ytm_browse::album_info,
+            #[cfg(all(desktop, not(feature = "lite")))] discord_login::discord_login_status,
+            #[cfg(all(desktop, not(feature = "lite")))] discord_login::discord_login_connect,
+            #[cfg(all(desktop, not(feature = "lite")))] discord_login::discord_login_disconnect,
+            discover::new_releases,
+            discover::artist_links,
+            discover::song_credits,
+            discover::artist_bio,
+            editor::player_effects,
+            #[cfg(not(feature = "lite"))] editor::export_edit,
+            #[cfg(not(feature = "lite"))] editor::export_stop,
+            #[cfg(not(feature = "lite"))] editor::edits,
+            #[cfg(not(feature = "lite"))] editor::save_edit,
+            #[cfg(not(feature = "lite"))] editor::delete_edit,
+            #[cfg(not(feature = "lite"))] editor::activate_edit,
+            #[cfg(not(feature = "lite"))] editor::edit_draft,
+            #[cfg(not(feature = "lite"))] editor::save_edit_draft,
+            #[cfg(not(feature = "lite"))] viz::viz_start,
+            #[cfg(not(feature = "lite"))] viz::viz_page,
+            #[cfg(not(feature = "lite"))] viz::viz_stop,
+            #[cfg(not(feature = "lite"))] viz::viz_stats,
+            prepare::local_prepare,
+            prepare::song_ends,
+            prepare::local_waveform,
+            prepare::keep_loudness,
+            prepare::loudness_scan,
+            sponsor::sponsor_segments,
+            #[cfg(not(feature = "lite"))] detector::detector_status,
+            #[cfg(not(feature = "lite"))] detector::set_detector_token,
+            #[cfg(not(feature = "lite"))] detector::detect_song,
+            #[cfg(not(feature = "lite"))] detector::detect_stop,
+            lastfm::lastfm_status,
+            lastfm::lastfm_connect,
+            lastfm::lastfm_disconnect,
+            lastfm::lastfm_now_playing,
+            lastfm::lastfm_scrobble,
+            lastfm::lastfm_discoveries,
+            listenbrainz::listenbrainz_status,
+            listenbrainz::listenbrainz_connect,
+            listenbrainz::listenbrainz_disconnect,
+            listenbrainz::listenbrainz_now_playing,
+            listenbrainz::listenbrainz_submit,
+            servers::server_status,
+            servers::server_exposure,
+            servers::server_sign_in,
+            servers::server_sign_out,
+            servers::server_sync,
+            servers::server_star,
+            servers::server_scrobble,
+            servers::server_playlist_add,
+            servers::server_playlist_create,
+            servers::server_playlist_remove,
+            servers::server_playlist_rename,
+            offline::offline_estimate,
+            offline::offline_sync,
+            offline::offline_status,
+            plex::plex_sign_in,
+            plex::plex_wait,
+            plex::plex_cancel,
+            plex::plex_pick,
+            lyrics_cmd::lyrics,
+            lyrics_cmd::translate_lyrics,
+            lyrics_cmd::lyrics_choices,
+            lyrics_cmd::lyrics_pick,
+            lyrics_cmd::search_lyrics,
+            lyrics_cmd::lyrics_backfill,
+            alarm::set_alarm,
+            bookmarks::add_bookmark,
+            bookmarks::bookmarks,
+            bookmarks::delete_bookmark,
+            jumplist::jump_pending,
+            jumplist::set_jump_list,
+            protocol::link_pending,
+            discord_drop::discord_take,
+            #[cfg(not(feature = "lite"))] lmix::lmix_read,
+            #[cfg(not(feature = "lite"))] lmix::lmix_write,
+            #[cfg(not(feature = "lite"))] lmix::lmix_link,
+            #[cfg(not(feature = "lite"))] lmix::lmix_from_link,
+            radio::radio_search,
+            radio::radio_suggest,
+            radio::radio_kept,
+            radio::radio_keep,
+            #[cfg(not(feature = "lite"))] podcast::podcast_feed,
+            #[cfg(not(feature = "lite"))] podcast::podcast_kept,
+            #[cfg(not(feature = "lite"))] podcast::podcast_keep,
+            #[cfg(not(feature = "lite"))] podcast::podcast_import,
+            #[cfg(not(feature = "lite"))] podcast::podcast_export,
+            tempo::tempo_scan,
+            cast::cast_scan,
+            cast::cast_play,
+            cast::cast_control,
+            cast::cast_status,
+            cast::cast_volume,
+            outputs::output_devices,
+            outputs::set_output_device,
+            embed_relay::embed_host,
+            syncmode::sync_status,
+            syncmode::sync_probe,
+            syncmode::sync_setup,
+            syncmode::sync_stop,
+            syncmode::sync_now,
+            syncmode::sync_dismiss,
+            syncmode::sync_pickup,
+            devices::devices_status,
+            devices::devices_network,
+            devices::devices_auto,
+            devices::device_offer,
+            devices::device_offer_stop,
+            devices::device_pair,
+            devices::device_sync,
+            devices::device_forget,
+            devices::devices_wake,
+            filesend::files_send,
+            filesend::files_answer,
+            filesend::files_cancel,
+            filesend::files_folder,
+            #[cfg(not(feature = "lite"))] rooms::room_status,
+            #[cfg(not(feature = "lite"))] rooms::room_start,
+            #[cfg(not(feature = "lite"))] rooms::room_end,
+            #[cfg(all(desktop, not(feature = "lite")))] rooms::room_open_internet,
+            #[cfg(not(feature = "lite"))] rooms::room_host_now,
+            #[cfg(not(feature = "lite"))] rooms::room_host_next,
+            #[cfg(not(feature = "lite"))] rooms::room_react,
+            #[cfg(not(feature = "lite"))] rooms::rooms_nearby,
+            #[cfg(not(feature = "lite"))] rooms::room_join,
+            #[cfg(not(feature = "lite"))] rooms::room_leave,
+            #[cfg(not(feature = "lite"))] rooms::room_resolve,
+            #[cfg(all(desktop, not(feature = "lite")))] plugins::plugins_list,
+            #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_inspect,
+            #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_install,
+            #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_adopt_discord,
+            #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_set,
+            #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_uninstall,
+            #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_reset,
+            #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_reply,
+            #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_event,
+            #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_quiz,
+            #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_input,
+            #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_frame,
+            #[cfg(all(desktop, not(feature = "lite")))] plugins::plugin_log,
+            #[cfg(all(desktop, not(feature = "lite")))] theme_code::theme_code_review,
+            #[cfg(all(desktop, not(feature = "lite")))] theme_code::theme_code_allow,
+            #[cfg(all(desktop, not(feature = "lite")))] theme_code::theme_code_forget,
+            #[cfg(all(desktop, not(feature = "lite")))] theme_code::theme_code_start,
+            #[cfg(all(desktop, not(feature = "lite")))] theme_code::theme_code_stop,
+            #[cfg(all(desktop, not(feature = "lite")))] theme_code::theme_code_running,
+            #[cfg(all(desktop, not(feature = "lite")))] theme_code::theme_code_event,
+            themes::save_background,
+            themes::forget_background,
+            themes::export_theme,
+            themes::import_theme,
+            themes::read_preset,
+            themes::write_preset,
+            tags::edit_tags,
+            tags::read_tags,
+            tags::track_chapters,
+            tags::youtube_chapters,
+            tags::write_lyrics,
+            tags::song_releases,
+            songlist::import_song_list,
+            songlist::export_playlist_file,
+            backup::library_backup,
+            backup::library_restore,
+            backup::library_merge_backup,
+            libfile::library_file_lists,
+            libfile::library_file_import,
+            picked::picked_in,
+            picked::picked_temp,
+            picked::picked_out,
+            #[cfg(desktop)] pip::pip,
+            diag::diag_log,
+            diag::diag_report,
+            diag::diag_save,
+        ]))
         .build(context)
         .expect("error while running tauri application")
-        .run(|_, _| {});
+        .run(|app, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                devices::leave(app);
+            }
+        });
 }
 
 #[cfg(test)]
@@ -953,7 +1361,7 @@ mod tests {
     #[test]
     fn an_unchecked_presence_page_is_invisible_to_the_checked_lookups() {
         let c = Caches::default();
-        let page = Artist { name: "Strano".into(), art: Some("https://x/y".into()), songs: vec![], all_songs: None, shelves: vec![], about: None, related: vec![] };
+        let page = Artist { name: "Strano".into(), art: Some("https://x/y".into()), ..Default::default() };
         for key in ["strano", "", "a|b", "STRANO".to_lowercase().as_str()] {
             c.presence_artists.put(key, Some(page.clone()));
             assert!(c.artists.get(key).is_none(), "{key:?}");
@@ -963,6 +1371,50 @@ mod tests {
         c.artists.put("other", Some(page));
         assert!(c.presence_artists.get("other").is_none() && c.artists.get("other").is_some());
     }
+
+    #[test]
+    fn another_account_finds_nothing_of_the_last_one() {
+        fn fill<'a, V>(cache: &'a Ttl<V>, value: V) -> Box<dyn Fn() -> bool + 'a> {
+            cache.put("key", value);
+            Box::new(|| cache.get("key").is_some())
+        }
+        let c = Caches::default();
+        let private = [
+            fill(&c.youtube, vec![]),
+            fill(&c.home, Home { shelves: vec![], moods: vec![] }),
+            fill(&c.lists, vec![]),
+            fill(&c.radios, vec![]),
+            fill(&c.ytm_pages, ytmusic::ListPage::default()),
+            fill(&c.ytm_searches, ytmusic::YtmSearch { top: None, sections: vec![], corrected: None, next: None }),
+            fill(&c.ytm_explore, ytmusic::Explore { shelves: vec![] }),
+            fill(&c.ytm_moods, vec![]),
+            fill(&c.ytm_charts, ytmusic::Charts { country: "ZZ".into(), countries: vec![], shelves: vec![] }),
+            fill(&c.ytm_more, ytmusic::MorePage { shelves: vec![], next: None }),
+            fill(&c.ytm_related, vec![]),
+            fill(&c.ytm_library, ytmusic::LibraryPage { items: vec![], next: None }),
+            fill(&c.ytm_followed, vec![]),
+            fill(&c.ytm_history, vec![]),
+        ];
+        // Asked without the account.
+        let public = [fill(&c.artists, None), fill(&c.albums, None)];
+        assert!(private.iter().chain(&public).all(|kept| kept()));
+        c.forget_account();
+        assert_eq!(private.iter().position(|kept| kept()), None);
+        assert!(public.iter().all(|kept| kept()));
+        // An answer on its way meanwhile is the last account's: dropped, the next one is the new account's.
+        let asked = |changes: bool| {
+            let ask = async {
+                if changes {
+                    c.forget_account();
+                }
+                Ok(1)
+            };
+            tauri::async_runtime::block_on(ytm_browse::ask_quietly(ask))
+        };
+        assert!(asked(true).unwrap_err().contains("account changed"));
+        assert_eq!(asked(false), Ok(1));
+    }
+
     use crate::versions::checked_hit;
 
     /// CLAUDE.md: a sync command runs on the window's thread, so one that locks the library freezes the app (a sync

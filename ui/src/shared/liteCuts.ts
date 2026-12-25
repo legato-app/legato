@@ -25,7 +25,7 @@ export interface Cut {
 }
 
 export const LITE_CUTS = {
-  // The effects go with the editor: Lite plays songs without their saved edits. The per-output equalizer and levelling stay.
+  // The effects go with the editor: Lite plays songs without their saved edits. The per-output equalizer and Volume normalisation stay.
   liveEditor: { pages: ['editor'], menuItems: ['liveEditor', 'shareMix', 'copyMixLink', 'practiceSpeed'] },
   // The loudness meter is one of its looks.
   visualizer: {

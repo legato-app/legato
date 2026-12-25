@@ -22,9 +22,9 @@ src-tauri/              thin shell: commands, keychain, webview hooks, media pan
 | Crate | Role |
 |---|---|
 | `music-core` | Track model, matching (ISRC, then title + artist + duration), SQLite library with versioned migrations, sync, Sync Mode between PCs (snapshot, merge, sealing), local file scan (tags read on a few threads, covers skipped, a rescan reads only files whose size or date changed; missing tags filled from the file name, "01 - Artist - Title", so untagged files link to the same song from other services), listening history and mixes, share codes, search merging and the music / not music classifier, Exportify's files (`spotify_export`), the pace of an import's searches (`searchpace`), the log of hosts talked to today (`netlog`, Settings › Privacy), the rules of listening rooms (`rooms`: messages, clock, drift), personal server accounts and ids (`server`: keys, addresses, the plain-http exposure). No Tauri, no network. |
-| `music-connectors` | One module per service. Shared OAuth PKCE loopback (Discord), Spotify's public embeds and the messages of Connect Spotify's and Connect Apple Music's pages, YouTube Music web session, normal YouTube search, iTunes catalog and Apple Music album / playlist links, Deezer playlist / album links (public API), LRCLIB lyrics (a server song's own come first, OpenSubsonic's or Jellyfin's; the source picker scores each found, `lyrics::score`, and keeps a pick per song, `lyrics::pick_key`), SponsorBlock segments (hash prefix, opt-in), AudD song recognition (user's token), Last.fm, ListenBrainz (user's token), personal music servers (`subsonic`: Navidrome, Airsonic, Gonic, Ampache, token auth; `jellyfin`: its access token; `plex`: PIN sign-in on plex.tv, then the server alone; one door for the three, `servers::Conn`), Discord IPC, nearby sharing and Sync Mode's network swap (mDNS + SPAKE2), listening rooms on the local network (`rooms`: SPAKE2 per listener, sealed frames; [rooms.md](rooms.md)), image cache. One HTTP client for all of them (`connectors::http()`: connections and TLS sessions reused; a client per call cost a new connection per request). Every client takes `Noted` as its resolver: each host it connects to is noted in `music_core::netlog`. Base URLs are injectable for tests. |
+| `music-connectors` | One module per service. Shared OAuth PKCE loopback (Discord), Spotify's public embeds and the messages of Connect Spotify's and Connect Apple Music's pages, YouTube Music web session, normal YouTube search, iTunes catalog and Apple Music album / playlist links, Deezer playlist / album links (public API), LRCLIB lyrics (a server song's own come first, OpenSubsonic's or Jellyfin's; the source picker scores each found, `lyrics::score`, and keeps a pick per song, `lyrics::pick_key`), SponsorBlock segments (hash prefix, opt-in), AudD song recognition (user's token), Last.fm, ListenBrainz (user's token), personal music servers (`subsonic`: Navidrome, Airsonic, Gonic, Ampache, token auth; `jellyfin`: its access token; `plex`: PIN sign-in on plex.tv, then the server alone; one door for the three, `servers::Conn`), Discord IPC, nearby sharing (`nearby`) and the sync between your devices (`devices`), both mDNS + SPAKE2, listening rooms on the local network (`rooms`: SPAKE2 per listener, sealed frames; [rooms.md](rooms.md)), image cache. One HTTP client for all of them (`connectors::http()`: connections and TLS sessions reused; a client per call cost a new connection per request). Every client takes `Noted` as its resolver: each host it connects to is noted in `music_core::netlog`. Base URLs are injectable for tests. |
 | `music-player` | Native playback of local files, music server songs (`http.rs`: range requests into a bounded read-ahead buffer, retries; the engine sees `server:` paths, never URLs) and previews (rodio, symphonia) on its own thread, with a gapless queue, through the live processing chain. Live Editor export of local files (WAV). Music Detector clips from the microphone or what the PC plays (WASAPI loopback), memory only. |
-| `music-dsp` | Live audio processing, pure Rust: biquads, BS.1770 loudness meter, Adaptive Sound gain, limiter, the Live Editor's effects (EQ, compressor, width, echo, reverb, 3D) and speed / tempo / pitch (WSOLA), shared `Control`. |
+| `music-dsp` | Live audio processing, pure Rust: biquads, BS.1770 loudness meter, Volume normalisation's gain, limiter, the Live Editor's effects (EQ, compressor, width, echo, reverb, 3D) and speed / tempo / pitch (WSOLA), shared `Control`. |
 | `music-shield` | Ad and tracker blocking with Brave's adblock engine, plus the scripts for the app's web windows: YouTube's player (`live.js` and its neighbours), Spotify's page (`spotify.js`), Apple Music's (`apple.js`), Exportify's (`exportify.js`). For Linux, the same lists as a WebKit content blocker (`content_blocker.rs`). |
 | `music-plugins` | Third-party plugins: one QuickJS runtime per plugin (64 MB, 1 s per run, no DOM, network or files), manifest and permissions checked in Rust, HTTPS gateway to approved public hosts. Author guide: `docs/plugins.md`. |
 | `src-tauri` | IPC commands (`lib.rs`, and per feature: `detector.rs`, `editor.rs`, `themes.rs`, `syncmode.rs`, `plugins.rs`, `links.rs`, `spotify_web.rs`, `spotify_export.rs`, `apple_web.rs`), OS keychain, the webview's shield (WebView2's request hook, a WebKitGTK content filter on Linux), the OS media panel (MPRIS on Linux), tray icon, window background, voice search through Windows' speech recognition (`speech.rs`). No business logic. |
@@ -39,7 +39,7 @@ src-tauri/              thin shell: commands, keychain, webview hooks, media pan
   animated one's first frame; the original, asked whole, still moves); rules in `crates/core/src/artcache.rs`.
 - **Secrets in the OS keychain** (`keyring`). Settings and the library are local (SQLite).
 - **Legal playback only.** Official players and the user's own files; no audio extraction. Live processing of what
-  plays (Adaptive Sound…) is allowed; downloading, recording or exporting a platform's audio never is. See
+  plays (Volume normalisation…) is allowed; downloading, recording or exporting a platform's audio never is. See
   [playback.md](playback.md).
 - **Settings schema.** One typed schema (`ui/src/shared/theme/theme.ts`), sanitized on load. Changing a default for
   everyone bumps `DEFAULTS_VERSION`.
@@ -114,7 +114,14 @@ differs from the commit.
 - Images: a 64 MB memory LRU in front of the 300 MB disk cache; the same image asked by many rows at once is read or
   downloaded once.
 - Network answers (YouTube Music and Apple searches) for 30 minutes; sign-in state for 30 seconds, cleared on
-  sign-in, sign-out, connect and disconnect.
+  sign-in, sign-out, connect and disconnect. The account's YouTube Music history (History › YouTube Music): 5 minutes,
+  read only, never in the library, Stats or the mixes.
+- The automatic sync of the accounts (every 15 minutes when on, `core/src/sync.rs`) reads Liked Music, then only the
+  playlists whose song count, said by the account's list of playlists, changed since they were last read whole, or isn't
+  said, or that were last read over 24 hours ago. A count doesn't show a song put in another's place nor a new order:
+  those come in at most 24 hours late, or at once with Import playlists now or Sync library, which read everything. Songs
+  sent or removed from Legato move the known count, so they cause no read. For 30 unchanged playlists, Liked Music among
+  them: 2 requests at least instead of 31.
 
 ## Interface
 
@@ -143,8 +150,10 @@ differs from the commit.
 - YouTube plays in one persistent embedded player that switches videos instead of reloading.
 - Playback state is saved and restored on launch (`session.ts`), as is the last screen (`app/screen.ts`).
 - Launch order: window background (`window_bg.rs`), library (opened in `setup`: the window's colour and the shield switch
-  come from its settings), UI, then the UI's `app_ready` (`src-tauri/src/deferred.rs`), then the plugins and the update and
-  Sync Mode rounds; in the page, Discord, Last.fm, ListenBrainz, Sync Mode's messages and the plugin host (`app/deferred.ts`), then
+  come from its settings), UI, then the UI's `app_ready` (`src-tauri/src/deferred.rs`), then the plugins, the update and
+  Sync Mode rounds and, on a computer, the local folders' changes since the last run (a file or album folder that is gone
+  leaves the library; one under a folder that doesn't read stays, and under one that holds nothing at all, maybe an absent
+  drive's, until the user's Rescan); in the page, Discord, Last.fm, ListenBrainz, Sync Mode's messages and the plugin host (`app/deferred.ts`), then
   the other pages preloaded when idle. A timer starts the Rust side after 8 s anyway (a hidden start at login does
   not paint, a broken build never says ready: an update must still be able to repair it); a gate lets it run once, a
   page reload included. The shield's lists load right away, in their own task: the first YouTube request, a resumed
@@ -160,7 +169,8 @@ one. Google sets the speed of those unofficial searches: the library is asked fi
 search, `music_core::searchpace` paces the rest, and a song truly missing goes in `not_found` instead of being searched
 at every import. A song still waiting plays all the same: the player asks for it (`links::find_now`), the running
 import searches it next at the same pace (else one search at the rooms' pace), and the song after the one playing is
-asked 5 s in. Not found: skipped. Details: [playback.md](playback.md).
+asked 5 s in. Not found: skipped. Every request to YouTube, from any feature, goes through `google::ask` in the
+connectors: once Google refuses one, none is sent for 5 minutes (longer if it refuses again), a restart of the app included. Details: [playback.md](playback.md).
 
 ## Updates
 
@@ -231,7 +241,8 @@ more, a phone leaving and coming back, errors shown in its alert and a top-level
 
 `src-tauri/src/background.rs`: closing the window keeps the app in the notification area (Settings › General, on by
 default), music playing. Hidden, the WebView2 controller is set invisible (no painting, page `hidden`) and its memory
-target low; after 5 minutes hidden with nothing playing it is suspended, and woken before the tray, a global shortcut,
+target low; after 5 minutes hidden, and one with no music wanted (paused, the queue over: `musicWanted`, not the
+silence between two songs), it is suspended, and woken before the tray, a global shortcut,
 a media key or showing the window reach it: the page is then held `visible` until the music moves (a hidden page
 stayed frozen after `Resume()`, the key was lost). A second launch shows the running one (single instance). Quit in
 the tray menu is the only exit. Measured: WebView2 working set 867 MB shown → 96 MB hidden, music on.

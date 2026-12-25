@@ -21,7 +21,7 @@ use tauri::{AppHandle, Emitter, State};
 const PORT: u16 = 47821;
 /// Keychain entry of the link's secret: this PC's own (Sync Mode carries named secrets only, not this one).
 const TOKEN: &str = "phone_remote_token";
-/// Phones served at once: a page asks once a second, a handful is plenty.
+/// Connections served at once: a phone's page asks once a second, a handful is plenty.
 const MAX_OPEN: usize = 8;
 /// Songs of Up next shown on the phone.
 const MAX_NEXT: usize = 30;
@@ -164,11 +164,15 @@ fn fill(page: &str, labels: &HashMap<String, String>) -> String {
     out
 }
 
-/// Request line and headers, at most `MAX_HEAD` bytes. Bodies are never needed: everything is in the query.
-pub(crate) fn read_head(stream: &mut TcpStream) -> std::io::Result<String> {
+/// Request line and headers, at most `MAX_HEAD` bytes, whole within `limit` however slowly they come. Bodies are never
+/// needed: everything is in the query.
+pub(crate) fn read_head(stream: &mut TcpStream, limit: Duration) -> std::io::Result<String> {
+    let end = Instant::now() + limit;
     let mut head = Vec::with_capacity(1024);
     let mut chunk = [0u8; 1024];
     while head.len() < remote::MAX_HEAD && !head.windows(4).any(|w| w == b"\r\n\r\n") {
+        let left = end.checked_duration_since(Instant::now()).filter(|left| !left.is_zero()).ok_or(std::io::ErrorKind::TimedOut)?;
+        stream.set_read_timeout(Some(left))?;
         let n = stream.read(&mut chunk)?;
         if n == 0 {
             break;
@@ -221,9 +225,8 @@ fn frames(mut stream: TcpStream, ask: &dyn Fn(bool), stop: &AtomicBool) -> std::
 }
 
 fn answer(mut stream: TcpStream, app: &AppHandle, token: &str, this_pc: bool, stop: &AtomicBool) -> std::io::Result<()> {
-    stream.set_read_timeout(Some(Duration::from_secs(5)))?;
     stream.set_write_timeout(Some(Duration::from_secs(5)))?;
-    let head = read_head(&mut stream)?;
+    let head = read_head(&mut stream, Duration::from_secs(5))?;
     let none = || (204, String::new(), Vec::new());
     let route = remote::route(&head, token);
     let route = if remote::allowed(&route, PHONE.load(Ordering::Relaxed), OVERLAY.load(Ordering::Relaxed), this_pc) { route } else { Route::No(403) };
@@ -274,6 +277,22 @@ fn answer(mut stream: TcpStream, app: &AppHandle, token: &str, this_pc: bool, st
     stream.flush()
 }
 
+/// `work` on a thread of its own, unless `MAX_OPEN` of `open` run already: dropped, its connection closed unanswered.
+pub(crate) fn answer_apart(open: &Arc<AtomicUsize>, name: &str, work: impl FnOnce() + Send + 'static) {
+    if open.load(Ordering::Relaxed) >= MAX_OPEN {
+        return;
+    }
+    open.fetch_add(1, Ordering::Relaxed);
+    let done = open.clone();
+    let spawned = std::thread::Builder::new().name(name.into()).spawn(move || {
+        work();
+        done.fetch_sub(1, Ordering::Relaxed);
+    });
+    if spawned.is_err() {
+        open.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
 fn serve(listener: TcpListener, app: AppHandle, token: String, stop: Arc<AtomicBool>) {
     let open = Arc::new(AtomicUsize::new(0));
     for conn in listener.incoming() {
@@ -284,20 +303,10 @@ fn serve(listener: TcpListener, app: AppHandle, token: String, stop: Arc<AtomicB
             std::thread::sleep(Duration::from_millis(200));
             continue;
         };
-        // Other networks and a crowd of connections: closed unanswered.
+        // Other networks: closed unanswered.
         let Some(peer) = stream.peer_addr().ok().map(|a| a.ip()).filter(|ip| remote::private(*ip)) else { continue };
-        if open.load(Ordering::Relaxed) >= MAX_OPEN {
-            continue;
-        }
-        open.fetch_add(1, Ordering::Relaxed);
-        let (app, token, done, stop) = (app.clone(), token.clone(), open.clone(), stop.clone());
-        let spawned = std::thread::Builder::new().name("phone-remote-ask".into()).spawn(move || {
-            let _ = answer(stream, &app, &token, peer.is_loopback(), &stop);
-            done.fetch_sub(1, Ordering::Relaxed);
-        });
-        if spawned.is_err() {
-            open.fetch_sub(1, Ordering::Relaxed);
-        }
+        let (app, token, stop) = (app.clone(), token.clone(), stop.clone());
+        answer_apart(&open, "phone-remote-ask", move || drop(answer(stream, &app, &token, peer.is_loopback(), &stop)));
     }
 }
 
@@ -444,6 +453,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_request_is_whole_in_time_or_dropped() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let mut slow = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (mut served, _) = listener.accept().unwrap();
+        // A byte at a time, each well within the limit; ends once the other side hangs up.
+        let sender = std::thread::spawn(move || (0..60).take_while(|_| slow.write_all(b"x").map(|()| std::thread::sleep(Duration::from_millis(50))).is_ok()).count());
+        let start = Instant::now();
+        assert!(read_head(&mut served, Duration::from_millis(300)).is_err());
+        assert!(start.elapsed() < Duration::from_secs(2), "{:?}", start.elapsed());
+        drop(served);
+        sender.join().unwrap();
+    }
+
+    #[test]
     fn page_words_are_escaped() {
         let labels = HashMap::from([("Play".to_string(), "Lire <b>\"x\"</b>".to_string())]);
         assert_eq!(fill("<a aria-label=\"{{Play}}\">{{Pause}}</a>{{", &labels), "<a aria-label=\"Lire &lt;b&gt;&quot;x&quot;&lt;/b&gt;\">Pause</a>{{");
@@ -451,7 +474,7 @@ mod tests {
 
     #[test]
     fn state_moves_on_while_playing() {
-        let n = NowPlaying { title: "A".into(), artist: "B".into(), album: None, playing: false, position_ms: 5_000, duration_ms: Some(6_000), youtube: false };
+        let n = NowPlaying { title: "A".into(), artist: "B".into(), album: None, playing: false, asked: false, position_ms: 5_000, duration_ms: Some(6_000), youtube: false };
         set_now(Some(&n), None, Some("https://i.ytimg.com/vi/x/hq.jpg"));
         let first: serde_json::Value = serde_json::from_str(&state_json()).unwrap();
         assert_eq!((first["positionMs"].as_u64(), first["cover"].as_u64().is_some()), (Some(5_000), true));

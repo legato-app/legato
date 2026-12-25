@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { LibraryTrack } from '../../shared/api'
-import { bannerCovers, byIdOf, deepOf, hueOf, initialOf, LOOK_AT, pageOf, seedOf, TILT, wallGrid, wallSize, washOf } from './banner'
+import { bannerCovers, byIdOf, LOOK_AT, seedOf, TILT, wallGrid, wallSize } from './banner'
 
 vi.mock('@tauri-apps/api/core', () => ({ convertFileSrc: (p: string, s: string) => `http://${s}.localhost/${encodeURIComponent(p)}`, invoke: vi.fn() }))
 
@@ -14,39 +14,10 @@ describe('playlist banners', () => {
     expect(bannerCovers(undefined, byId)).toEqual([])
     expect(bannerCovers([2], byId)).toEqual([])
   })
-
-  it('a name keeps its hue and its initial; one with no letter has a mark all the same', () => {
-    expect(hueOf('Road trip')).toBe(hueOf('Road trip'))
-    expect(hueOf('Road trip')).toBeLessThan(360)
-    expect(hueOf('')).toBe(0)
-    expect([initialOf('  été 2024'), initialOf('日本'), initialOf('★★'), initialOf('')]).toEqual(['É', '日', '?', '?'])
-  })
-
-  it('the wash under the name is deep enough for white text, on any cover', () => {
-    const lum = (css: string) => {
-      const [r, g, b] = css.match(/\d+/g)!.map((n) => {
-        const c = Number(n) / 255
-        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-      })
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b
-    }
-    for (const dark of [false, true]) for (const rgb of [[255, 255, 255], [255, 255, 0], [0, 200, 255], [250, 40, 40]] as [number, number, number][]) expect(1.05 / (lum(deepOf(rgb, dark)) + 0.05)).toBeGreaterThanOrEqual(4.5)
-    expect(washOf([10, 20, 30], 'x', true)).toMatch(/^linear-gradient\(to bottom, rgb\(10 20 30 \/ 0\.3\), rgb\(/)
-    expect(washOf(null, 'Road trip', false)).toContain(`hsl(${hueOf('Road trip')} `)
-  })
-
-  it('pages: where a scroller is, in either direction, and one page when all fits', () => {
-    expect(pageOf(0, 600, 1800)).toEqual({ page: 0, pages: 3 })
-    expect(pageOf(610, 600, 1800)).toEqual({ page: 1, pages: 3 })
-    expect(pageOf(-1180, 600, 1800)).toEqual({ page: 2, pages: 3 })
-    expect(pageOf(5000, 600, 1800).page).toBe(2)
-    expect(pageOf(0, 600, 500)).toEqual({ page: 0, pages: 1 })
-    expect(pageOf(0, 0, 500)).toEqual({ page: 0, pages: 1 })
-  })
 })
 
 describe('banner sources', () => {
-  it('one map of the library for every tile, and a long playlist with no covers stops early', () => {
+  it('one map of the library for every wall, and a long playlist with no covers stops early', () => {
     const tracks = Array.from({ length: 3 }, (_, i) => ({ id: i + 1 }) as LibraryTrack)
     expect(byIdOf(tracks)).toBe(byIdOf(tracks))
     const none = Array.from({ length: 5000 }, (_, i) => i + 10)
@@ -55,11 +26,6 @@ describe('banner sources', () => {
     spy.get = (id: number) => (seen.push(id), undefined)
     expect(bannerCovers(none, spy)).toEqual([])
     expect(seen.length).toBe(LOOK_AT)
-  })
-
-  it('a header wash is deepest on the text side, a tile wash at the bottom', () => {
-    expect(washOf([10, 20, 30], 'x', false, 'start')).toMatch(/^linear-gradient\(to right, rgb\(4 8 12\) 0%, rgb\(4 8 12\) 38%, rgb\(10 20 30 \/ 0\.3\) 100%\)$/)
-    expect(washOf(null, 'x', true, 'bottom')).toMatch(/^linear-gradient\(to bottom, hsl\(/)
   })
 
   it('the wall: no cells without covers, neighbours never the same cover, every cover used when the cells allow', () => {

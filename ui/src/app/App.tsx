@@ -2,11 +2,10 @@ import { CaretDown, DotsThree, Gear, PuzzlePiece, Warning, WifiSlash, X } from '
 import { CaretLeft, CaretRight } from '../shared/ui/directional'
 import { lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { AddonsView, AddView, AlbumsView, AlbumView, ArtistsView, ArtistView, BlindTest, CoverScreen, HealthView, PipScreen, HistoryView, HomeView, ImportDialog, ImportScreen, Karaoke, MixesView, MixView, BooksView, NotFoundView, OnScreenKeyboard, PodcastsView, TvHome, RadioView, NowPlaying, PlaylistView, PluginColumn, preloadHome, ThemeSlot, RoomDialog, SearchView, SettingsView, ShareDialog, SmartView, SongsView, StatsView, VizScreen, Welcome } from './pages'
+import { AccountLibrary, AddonsView, AddView, AlbumsView, AlbumView, ArtistsView, ArtistView, BlindTest, CoverScreen, ExploreView, HealthView, PipScreen, HistoryView, HomeView, ImportDialog, ImportScreen, Karaoke, ListView, MixesView, MixView, MoreView, BooksView, NotFoundView, OnScreenKeyboard, PodcastsView, TvHome, RadioView, NowPlaying, PlaylistView, PluginColumn, preloadHome, ThemeSlot, RoomDialog, SearchView, SettingsNav, SettingsView, ShareDialog, SmartView, SongsView, StatsView, VizScreen, Welcome } from './pages'
 // Up next running out: similar songs (registers itself with the player).
 import '../features/player/autoplay'
 import { appMenu, navMenu } from '../features/menusLater'
-import { startUpdates } from '../features/update/updates'
 import { startDeferred } from './deferred'
 import { PageBoundary } from './PageBoundary'
 import { LoadingMark } from '../shared/ui/LoadingMark'
@@ -44,22 +43,22 @@ import { useOnline } from '../shared/online'
 import { usePhone } from '../shared/phone'
 import { region } from '../shared/format'
 import { ContextMenuHost, onMenu, openMenu, type MenuEntry } from '../shared/ui/ContextMenu'
-import { CastHost, CreditsHost, DuplicatesHost, EditInfoHost } from '../features/library/dialogs'
+import { CastHost, CreditsHost, DuplicatesHost, EditInfoHost, PlaylistDetailsHost } from '../features/library/dialogs'
 import { shouldWelcome } from '../features/welcome/firstRun'
-import { openLink } from '../features/share/openLink'
 import { Logo } from '../shared/ui/Logo'
 import { searchShift } from './searchShift'
 import { useSettings } from './settings'
-import { dropLayout, useNowPlayingPages, useShellLayout } from './shellLayout'
+import { dropLayout, useNowPlayingPages, useSettingsSpace, useShellLayout } from './shellLayout'
 import { useArrangeDraft } from './arrangeDraft'
 import { ArrangePart } from './ArrangePart'
 import { LayoutBoundary } from './LayoutBoundary'
 import { useCodeClasses } from './themeCodeOutput'
-import { arrangeParts, DEFAULT_LAYOUT, layoutRegions, PART_GROUPS, pluginOf, slotOf, type PartsChoice, type Surface } from '../shared/theme/layout'
+import { arrangeParts, DEFAULT_LAYOUT, layoutRegions, PART_GROUPS, pluginOf, settingsColumns, slotOf, type PartsChoice, type Surface } from '../shared/theme/layout'
 import { restoreScreen, startClosingPlayerOnNavigate, startScreenSaving } from './screen'
 import { comeback } from './comeback'
 import { startShortcuts } from './shortcuts'
 import { useStore, type View } from './store'
+import { notifyError } from './notifyError'
 import { pushNotice } from './pushNotice'
 import { Toasts } from './Toasts'
 import { PhoneTabs } from './PhoneTabs'
@@ -222,7 +221,9 @@ function TopBar({ brand, bare, order, choice }: { brand: boolean; bare: boolean;
 function Alerts() {
   const { lastSync, error, dismissError } = useStore(useShallow((s) => ({ lastSync: s.lastSync, error: s.error, dismissError: s.dismissError })))
   // The 15-minute sync refused by Google says nothing: it waits and tries later on its own.
-  const errors = lastSync && !(lastSync.auto && lastSync.report.refused) ? lastSync.report.errors : []
+  const errors = lastSync && !(lastSync.auto && lastSync.report.refused) ? [...lastSync.report.errors] : []
+  const givenUp = lastSync?.report.likesGivenUp
+  if (givenUp) errors.push(trn(givenUp, 'YouTube Music won’t take {n} like: the song stays in your Liked Music here', 'YouTube Music won’t take {n} likes: the songs stay in your Liked Music here'))
   if (!error && !errors.length) return null
   // Raw network failures in plain words, Rust's message one click away.
   const said = error ? explain(error) : undefined
@@ -311,7 +312,7 @@ export function App() {
         if (s.reopen || start !== 'launch') restoreScreen()
         const lib = useStore.getState()
         if (shouldWelcome(s.welcomed, lib.tracks.length, lib.playlists.length)) setWelcome(true)
-        if (exact && u?.lastUpdate) useStore.getState().notify(tr('Version {version} installed', { version: u.lastUpdate.to }), { action: { label: tr('What’s new'), run: () => useStore.getState().go({ name: 'settings', section: 'about', focus: 'Updates' }) } })
+        if (exact && u?.lastUpdate) useStore.getState().notify(tr('Version {version} installed', { version: u.lastUpdate.to }), { action: { label: tr('What’s new'), run: () => useStore.getState().go({ name: 'settings', section: 'about' }) } })
       })
       .catch(() => {})
       // Links from other apps, once the screen is back: it would take the place of what they open.
@@ -333,7 +334,6 @@ export function App() {
   useEffect(() => installLocalNetworkNotice(), [])
   useEffect(() => watchMinimize(), [])
   useEffect(() => startShortcuts(), [])
-  useEffect(() => startUpdates(), [])
   // Watched local folders changed: the library shows it.
   useEffect(() => {
     const off = api.onLocalChanged(() => void useStore.getState().refreshChanged())
@@ -362,7 +362,8 @@ export function App() {
     const onPaste = (e: ClipboardEvent) => {
       // Target may be document itself (nothing focused): not an Element.
       if (e.target instanceof Element && e.target.closest('input, textarea, [contenteditable]')) return
-      openLink(e.clipboardData?.getData('text').trim() ?? '')
+      const text = e.clipboardData?.getData('text').trim()
+      if (text) void import('../features/share/openLink').then((m) => m.openLink(text)).catch(notifyError)
     }
     document.addEventListener('paste', onPaste)
     return () => document.removeEventListener('paste', onPaste)
@@ -373,6 +374,8 @@ export function App() {
   const arranging = useArrangeDraft((state) => !!state.draft)
   const nowPlayingPages = useNowPlayingPages(placement.pages)
   const shell = layoutRegions(placement, full)
+  const inSettings = useSettingsSpace()
+  const columns = inSettings ? settingsColumns(shell.regions) : shell.regions
   // Open wide, the library stands in for the page: only with a sidebar to hold it.
   const sidebarShown = shell.regions.left.includes('sidebar') || shell.regions.right.includes('sidebar')
   // A part that throws under a theme's layout drops it (LayoutBoundary).
@@ -390,6 +393,14 @@ export function App() {
   // The columns keep off the window's edge when no bar is under them.
   const nothingUnder = !shell.regions.bottom.some((surface) => surface !== 'playerBar' || !shell.playerBarHidden)
   const column = (surface: Surface, side: 'left' | 'right') => {
+    if (surface === 'sidebar' && inSettings) {
+      return part(
+        surface,
+        <PageBoundary>
+          <SettingsNav fixedWidth={placement.sizes.sidebar} />
+        </PageBoundary>,
+      )
+    }
     if (surface === 'sidebar') return part(surface, <Sidebar side={side} fixedWidth={placement.sizes.sidebar} choice={placement.parts.sidebar} />)
     const plugin = pluginOf(surface)
     if (plugin) {
@@ -418,9 +429,9 @@ export function App() {
     <div className="flex h-full flex-col bg-recess transition-colors duration-700" style={appTint}>
       {shell.regions.top.map(bar)}
       <div className={`flex min-h-0 flex-1 gap-2 px-2 phone:px-0 ${nothingUnder ? 'pb-2' : ''}`} style={{ order: shell.order?.main }}>
-        {shell.regions.left.map((surface) => column(surface, 'left'))}
+        {columns.left.map((surface) => column(surface, 'left'))}
         {/* Your library open wide takes the page's place (kept, hidden: it comes back as it was). */}
-        <main className={`flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg bg-bg phone:rounded-none ${libraryWide && sidebarShown ? 'hidden' : ''}`}>
+        <main className={`flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg bg-bg phone:rounded-none ${libraryWide && sidebarShown && !inSettings ? 'hidden' : ''}`}>
           <Alerts />
           {/* New page: a short rise (styles.css .page-in), not when only its details change. Its padding is what a
               page band undoes to reach the pane's edges (PageHeader). */}
@@ -441,7 +452,7 @@ export function App() {
                 {view.name === 'tv' && <TvHome />}
                 {view.name === 'books' && <BooksView />}
                 {view.name === 'stats' && <StatsView />}
-                {view.name === 'history' && <HistoryView />}
+                {view.name === 'history' && <HistoryView youtube={view.youtube} />}
                 {view.name === 'smart' && <SmartView id={view.id} />}
                 {view.name === 'notFound' && <NotFoundView />}
                 {view.name === 'health' && <HealthView />}
@@ -450,8 +461,12 @@ export function App() {
                 {view.name === 'albums' && <AlbumsView />}
                 {view.name === 'album' && <AlbumView album={view.album} artist={view.artist} />}
                 {view.name === 'artists' && <ArtistsView />}
-                {view.name === 'artist' && <ArtistView artist={view.artist} />}
+                {view.name === 'artist' && <ArtistView artist={view.artist} channel={view.channel} />}
                 {view.name === 'playlist' && <PlaylistView id={view.id} />}
+                {view.name === 'ytmList' && <ListView list={view.list} title={view.title} art={view.art} />}
+                {view.name === 'ytmMore' && <MoreView title={view.title} more={view.more} />}
+                {view.name === 'explore' && <ExploreView />}
+                {view.name === 'ytmLibrary' && <AccountLibrary part={view.part} />}
                 {view.name === 'settings' && <SettingsView section={view.section} />}
                 {view.name === 'addons' && <AddonsView />}
               </PageBoundary>
@@ -459,7 +474,7 @@ export function App() {
             )}
           </div>
         </main>
-        {shell.regions.right.map((surface) => column(surface, 'right'))}
+        {columns.right.map((surface) => column(surface, 'right'))}
       </div>
       {shell.regions.bottom.map(bar)}
       {/* Here whatever the layout (a moved video frame reloads): shown above by its flex order. */}
@@ -519,6 +534,7 @@ export function App() {
       <ProfileDialogs />
       <WebcamScan />
       <EditInfoHost />
+      <PlaylistDetailsHost />
       <CastHost />
       <CreditsHost />
       <ContextMenuHost fallback={appMenu} />

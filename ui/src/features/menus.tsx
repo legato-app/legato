@@ -15,28 +15,33 @@ import type { MenuEntry } from '../shared/ui/ContextMenu'
 import { shapeMenu, type MenuKind } from '../shared/ui/menuShape'
 import { labelOf, SETTINGS_SECTIONS } from './settings/catalog'
 import { SourceIcon } from '../shared/ui/SourceIcon'
-import { takesEdits, useServers } from './sources/servers'
+import { takesEdits, useServers } from './sources/serverStore'
 import { holds, playingFrom, removalHere } from './library/holding'
 import { navOf, withHidden } from './sidebar/navHidden'
 import { isStation } from './radio/station'
-import { clearLoop, markLoop, useLoop } from './player/abLoop'
+import { clearLoop, markLoop } from './player/abLoop'
+import { useLoop } from './player/loopPoints'
 import { toggleMetronome, useMetronome } from './player/metronome'
 import { layoutOf, setCoverLayout, useCoverLayouts, type CoverLayout } from './library/coverLayouts'
 import { shownMode } from './library/covers'
-import { addToPlaylist, markMusic, markNotExplicit, removeFromPlaylist, removePositions, removeTrackFromPlaylist, songs } from './library/edits'
+import { addToPlaylist, addToYoutubePlaylist, markMusic, markNotExplicit, removeRows, removeTrackFromPlaylist, songs } from './library/edits'
 import { ownLiked, youtubeLiked } from './library/likedMusic'
+import { newPlaylist, newYoutubePlaylist } from './library/newPlaylist'
+import { libraryRows } from './library/libraryRows'
 import { addsHere } from './library/addTo'
-import { editInfo, findDuplicates, openCast, showCredits } from './library/dialogs'
+import { editInfo, editPlaylistDetails, findDuplicates, openCast, showCredits } from './library/dialogs'
+import { hasDetails } from './ytm/playlistChange'
 import { repeatedRows } from './library/duplicates'
 import { PlaylistCover as PlaylistIcon } from './library/PlaylistCover'
 import { primaryArtist } from './library/filter'
-import { isFull, viaLabel, vias } from './player/sources'
+import { isFull, viaLabel, vias, type Via } from './player/sources'
 import { bypass, deletePreset, deleteVersion, playVersion, presetEffects, reset, setEffects, useEditor } from './editor/editor'
 import { PRACTICE, practiceNow, practicePatch } from './editor/practice'
 import { mixSong } from './editor/mixSong'
 import { loadPlugins, pluginCommands, runCommand } from './plugins/host'
 import { canPlay, isRemote, nowTrack, remoteTrack, usePlayer } from './player/store'
 import { startAutoDj } from './player/autoDj'
+import { playSong } from './player/playSong'
 import { startMix, startRadio, startRadioFrom } from './player/radio'
 import { chaptersMenu } from './player/chapters'
 import { sleepMenu } from './player/sleep'
@@ -69,7 +74,9 @@ import { sendableDevices } from './filesend/sendable'
 import { copyText } from '../app/copyText'
 import { canShareOut, shareOut } from '../shared/phoneShare'
 import { shufflePlay } from './player/shufflePlay'
-import { addToYoutubePlaylist, writable } from './library/playlistDrop'
+import { fromPlaylist } from './player/fromLabel'
+import { ownRow } from './library/ownRow'
+import { writable } from './library/playlistDrop'
 
 const app = () => useStore.getState()
 const player = () => usePlayer.getState()
@@ -161,11 +168,16 @@ const copyList = (tracks: LibraryTrack[]) => copyText(tracks.map((t) => `${t.art
 /** Finder and copy for any list of songs (user's request 2026-10-23: duplicate finder from every right-click). */
 function listTools(tracks: LibraryTrack[], scope: { name?: string; playlistId?: number } = {}): MenuEntry[] {
   if (tracks.length < 2) return []
+  // The finder merges library rows: a recommendation has none.
+  const own = tracks.filter((t) => !isRemote(t))
   return [
-    { id: 'findDuplicates', label: tr('Find duplicates'), icon: <CopySimple size={16} />, onSelect: () => findDuplicates({ ...scope, ids: tracks.map((t) => t.id) }) },
+    own.length > 1 && { id: 'findDuplicates', label: tr('Find duplicates'), icon: <CopySimple size={16} />, onSelect: () => findDuplicates({ ...scope, ids: own.map((t) => t.id) }) },
     { id: 'copyList', label: tr('Copy song list'), icon: <ClipboardText size={16} />, onSelect: () => copyList(tracks) },
   ]
 }
+
+/** A new playlist that lives on the account, with these songs: absent signed out. */
+const onYoutube = (songs?: () => number[] | Promise<number[]>): MenuEntry => app().status.youtube.connected && { label: tr('New playlist on YouTube Music…'), icon: <SourceIcon source="youtube" size={14} />, onSelect: () => void newYoutubePlaylist(songs) }
 
 const hidden = () => new Set(useSettings.getState().settings.hiddenPlaylists)
 const setHidden = (key: string, hide: boolean) => {
@@ -179,8 +191,10 @@ const setHidden = (key: string, hide: boolean) => {
  * menus; the row and Now Playing buttons open it alone.
  */
 export function addToItems(ids: () => number[] | Promise<number[]>, only?: LibraryTrack): MenuEntry[] {
-  const add = async (id: number) => addToPlaylist(id, await ids())
-  const addYoutube = async (p: LibraryPlaylist) => addToYoutubePlaylist(p, await ids())
+  // The songs may have to be looked up or added first: a failure there is said too.
+  const put = (send: (ids: number[]) => Promise<void>) => Promise.resolve().then(ids).then(send).catch(notifyError)
+  const add = (id: number) => put((rows) => addToPlaylist(id, rows))
+  const addYoutube = (p: LibraryPlaylist) => put((rows) => addToYoutubePlaylist(p, rows))
   const off = hidden()
   const shown = app().playlists.filter((p) => !off.has(playlistKey(p)))
   const youtube = shown.filter(writable)
@@ -196,6 +210,7 @@ export function addToItems(ids: () => number[] | Promise<number[]>, only?: Libra
           if (id !== null) await add(id)
         },
       },
+      onYoutube(ids),
       '-',
       // One song: a playlist already holding it is checked, and a click takes it out.
       ...shown.filter((p) => p.custom).map((p) => {
@@ -216,7 +231,7 @@ export function addToItems(ids: () => number[] | Promise<number[]>, only?: Libra
 
 /** "Add to playlist ›". */
 function addTo(tracks: () => LibraryTrack[] | Promise<LibraryTrack[]>, only?: LibraryTrack): MenuEntry {
-  return { label: tr('Add to playlist'), icon: <ListPlus size={16} />, items: addToItems(async () => (await tracks()).map((t) => t.id), only) }
+  return { label: tr('Add to playlist'), icon: <ListPlus size={16} />, items: addToItems(async () => libraryRows(await tracks()), only) }
 }
 
 const orderLabels: Record<PlaylistCover['order'], string> = { playlist: msg('Playlist order'), recent: msg('Recently added'), title: msg('Title'), artist: msg('Artist'), album: msg('Album'), duration: msg('Longest first') }
@@ -279,11 +294,9 @@ export function playlistsMenu(): MenuEntry[] {
     {
       label: tr('New playlist'),
       icon: <Plus size={16} />,
-      onSelect: async () => {
-        const id = await app().editPlaylist({ type: 'create', name: tr('New playlist') })
-        if (id !== null) app().go({ name: 'playlist', id })
-      },
+      onSelect: () => void newPlaylist(),
     },
+    onYoutube(),
     '-',
     {
       label: tr('Hidden playlists') + (gone.length ? ` · ${gone.length}` : ''),
@@ -298,29 +311,28 @@ export function playlistsMenu(): MenuEntry[] {
   ]
 }
 
-function playVia(t: LibraryTrack, list: LibraryTrack[], index: number): MenuEntry {
+function playVia(t: LibraryTrack, play: (via: Via) => void): MenuEntry {
   const ways = vias(t)
-  return ways.length > 1 && { label: tr('Play via'), icon: <SpeakerHigh size={16} />, items: ways.map((v) => ({ label: tr(viaLabel[v]), onSelect: () => player().playTracks(list, index, v) })) }
+  return ways.length > 1 && { label: tr('Play via'), icon: <SpeakerHigh size={16} />, items: ways.map((v) => ({ label: tr(viaLabel[v]), onSelect: () => play(v) })) }
 }
 
-/** Library row of a recommendation once added (same YouTube, Apple or Spotify id), else the song itself. */
-function ownOf(t: LibraryTrack): LibraryTrack {
-  if (!isRemote(t)) return t
-  const same = (x: LibraryTrack) => (['youtube', 'apple', 'spotify'] as const).some((s) => t.ids[s] && x.ids[s] === t.ids[s])
-  return app().tracks.find(same) ?? t
-}
+/** Library row of a recommendation once added, else the song itself. */
+const ownOf = (t: LibraryTrack) => ownRow(t, app().tracks)
 
-/** Recommendation → library (then it can go in playlists). */
-const addToLibraryItem = (t: LibraryTrack): MenuEntry => ({
-  label: tr('Add to library'),
-  icon: <Plus size={16} />,
-  onSelect: () =>
-    api
-      .addTrack(t)
-      .then(() => app().refreshChanged())
-      .then(() => app().notify(tr('Added “{title}” to your library', { title: t.title })))
-      .catch(notifyError),
-})
+/** Recommendations → library (then they can go in playlists); none left to add: absent. */
+export function addToLibraryItem(tracks: LibraryTrack[]): MenuEntry {
+  const fresh = tracks.map(ownOf).filter(isRemote)
+  return (
+    fresh.length > 0 && {
+      label: tr('Add to library'),
+      icon: <Plus size={16} />,
+      onSelect: () =>
+        libraryRows(fresh)
+          .then(() => app().notify(fresh.length === 1 ? tr('Added “{title}” to your library', { title: fresh[0].title }) : trn(fresh.length, 'Added {n} song', 'Added {n} songs')))
+          .catch(notifyError),
+    }
+  )
+}
 
 /**
  * "Add to playlist ›" for a song that isn't in the library yet (a recommendation, a YouTube result playing): a playlist
@@ -333,23 +345,22 @@ function addRemoteTo(t: LibraryTrack): MenuEntry | false {
     label: tr('Add to playlist'),
     icon: <ListPlus size={16} />,
     items: addToItems(async () => {
-      const id = await api.addTrack(t)
-      await app().refreshChanged()
+      const ids = await libraryRows([t])
       app().notify(tr('Added “{title}” to your library too', { title: t.title }))
-      return [id]
+      return ids
     }),
   }
 }
 
 /** Song from a recommendation (not in the library): play, queue, add, links. */
-function remoteMenu(t: LibraryTrack, list: LibraryTrack[], index: number): MenuEntry[] {
+function remoteMenu(t: LibraryTrack, play: () => void): MenuEntry[] {
   return [
-    { label: tr('Play'), icon: <Play size={16} />, onSelect: () => player().playTracks(list, index) },
+    { label: tr('Play'), icon: <Play size={16} />, onSelect: () => play() },
     { label: tr('Play next'), icon: <Queue size={16} />, onSelect: () => player().enqueue([t], true) },
     { label: tr('Add to queue'), icon: <ListPlus size={16} />, onSelect: () => player().enqueue([t], false) },
     { label: tr('Start radio'), icon: <Radio size={16} />, onSelect: () => void startRadio(t) },
     '-',
-    addToLibraryItem(t),
+    addToLibraryItem([t]),
     addRemoteTo(t),
     '-',
     // A song a mix discovered has no library row to hold "never": it is remembered by title and artist.
@@ -364,7 +375,7 @@ function remoteMenu(t: LibraryTrack, list: LibraryTrack[], index: number): MenuE
 function removeFromThisPlaylist(t: LibraryTrack, playlistId?: number, position?: number): MenuEntry {
   const here = removalHere(app().playlists.find((p) => p.id === playlistId), t.id, position)
   if (!here || playlistId === undefined) return false
-  return { label: tr('Remove from this playlist'), icon: <MinusCircle size={16} />, onSelect: () => void (here === 'song' ? removeTrackFromPlaylist(playlistId, t.id) : removeFromPlaylist(playlistId, here.row)) }
+  return { label: tr('Remove from this playlist'), icon: <MinusCircle size={16} />, onSelect: () => void (here === 'song' ? removeTrackFromPlaylist(playlistId, t.id) : removeRows(playlistId, [[here.row, t.id]])) }
 }
 
 /**
@@ -484,15 +495,17 @@ export function trackMenu(t: LibraryTrack, ctx: { list?: LibraryTrack[]; index?:
   const index = ctx.index ?? 0
   // Added since: library actions (playlists) from now on.
   t = ownOf(t)
-  if (isRemote(t)) return remoteMenu(t, list, index)
+  // A row of Up next plays on in the queue, whatever is typed on the page behind.
+  const play = (via?: Via) => (ctx.queueIndex === undefined ? void playSong(list, index, { via }) : player().playTracks(list, index, via))
+  if (isRemote(t)) return remoteMenu(t, play)
   const playable = canPlay(t)
   const go = app().go
   return shaped('track', [
-    { id: 'play', label: tr('Play'), icon: <Play size={16} />, disabled: !playable, onSelect: () => player().playTracks(list, index) },
+    { id: 'play', label: tr('Play'), icon: <Play size={16} />, disabled: !playable, onSelect: () => play() },
     { id: 'playNext', label: tr('Play next'), icon: <Queue size={16} />, disabled: !playable, onSelect: () => player().enqueue([t], true) },
     { id: 'addToQueue', label: tr('Add to queue'), icon: <ListPlus size={16} />, disabled: !playable, onSelect: () => player().enqueue([t], false) },
     ctx.queueIndex !== undefined && { id: 'removeFromQueue', label: tr('Remove from queue'), icon: <MinusCircle size={16} />, onSelect: () => player().dequeue(ctx.queueIndex!) },
-    tag('playVia', playVia(t, list, index)),
+    tag('playVia', playVia(t, play)),
     vias(t).length > 0 && { id: 'startRadio', label: tr('Start radio'), icon: <Radio size={16} />, onSelect: () => void startRadio(t) },
     vias(t).length > 0 && { id: 'startMix', label: tr('Start a mix from this song'), icon: <Sparkle size={16} />, onSelect: () => void startMix(t) },
     '-',
@@ -660,8 +673,8 @@ export function playlistMenu(p: LibraryPlaylist): MenuEntry[] {
   const pinned = pinnedPlaylists.includes(key)
   const remote = ytImport && `https://music.youtube.com/playlist?list=${p.sourceId.split('~')[0]}`
   return shaped('playlist', [
-    { id: 'play', label: tr('Play'), icon: <Play size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then((t) => player().playTracks(t, 0), notifyError) },
-    { id: 'shuffle', label: tr('Shuffle play'), icon: <Shuffle size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then(shufflePlay, notifyError) },
+    { id: 'play', label: tr('Play'), icon: <Play size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then((t) => player().playTracks(t, 0, undefined, undefined, fromPlaylist(p)), notifyError) },
+    { id: 'shuffle', label: tr('Shuffle play'), icon: <Shuffle size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then((t) => shufflePlay(t, fromPlaylist(p)), notifyError) },
     { id: 'playNext', label: tr('Play next'), icon: <Queue size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then((t) => player().enqueue(t, true), notifyError) },
     { id: 'addToQueue', label: tr('Add to queue'), icon: <ListPlus size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then((t) => player().enqueue(t, false), notifyError) },
     { id: 'startRadio', label: tr('Start radio'), icon: <Radio size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then((t) => startRadioFrom(t, p.name), notifyError) },
@@ -688,7 +701,7 @@ export function playlistMenu(p: LibraryPlaylist): MenuEntry[] {
         id: 'removeRepeated',
         label: tr('Remove repeated songs'),
         icon: <MinusCircle size={16} />,
-        onSelect: () => void removePositions(p.id, repeatedRows(app().orders[p.id] ?? [])),
+        onSelect: () => void removeRows(p.id, repeatedRows(app().orders[p.id] ?? [])),
       },
     { id: 'copyList', label: tr('Copy song list'), icon: <ClipboardText size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then(copyList, notifyError) },
     { id: 'saveFile', label: tr('Save as file…'), icon: <DownloadSimple size={16} />, disabled: !p.trackCount, onSelect: () => void savePlaylistFile(p).catch(notifyError) },
@@ -712,6 +725,8 @@ export function playlistMenu(p: LibraryPlaylist): MenuEntry[] {
         else void api.serverPlaylistRename(p.id, name).then(() => app().refreshChanged(), notifyError)
       },
     },
+    // Greyed out signed out, as the export.
+    hasDetails(p) && { id: 'editYtm', label: tr('Edit on YouTube Music…'), icon: <PencilSimple size={16} />, disabled: !status.youtube.connected, onSelect: () => editPlaylistDetails(p.id) },
     {
       id: 'duplicate',
       label: p.custom ? tr('Duplicate') : tr('Duplicate as custom playlist'),
@@ -837,7 +852,7 @@ export function playerMenu({ controls = true }: { controls?: boolean } = {}): Me
     !phoneApp && { id: 'alarm', label: tr('Alarm…'), icon: <Alarm size={16} />, onSelect: () => (setFull(false), app().go({ name: 'settings', section: 'playback', focus: 'Alarm' })) },
     { id: 'miniPlayer', label: tr('Mini player'), icon: <PictureInPicture size={16} />, checked: mini || !!video, disabled: !!video, onSelect: () => useSettings.getState().update({ miniPlayer: !mini }) },
     '-',
-    t && tag('playVia', playVia(t, list, index)),
+    t && tag('playVia', playVia(t, (via) => player().playTracks(list, index, via))),
     t && tag('addTo', addTo(() => [t], t)),
     t && tag('removeFromPlaylist', removeFromPlayingList(t)),
     t && tag('rate', rateItem(t)),
@@ -851,7 +866,7 @@ export function playerMenu({ controls = true }: { controls?: boolean } = {}): Me
     t?.album && { id: 'goToAlbum', label: tr('Go to album'), icon: <Disc size={16} />, onSelect: () => (setFull(false), app().go({ name: 'album', album: t.album!, artist: primaryArtist(t.artist) })) },
     t && { id: 'goToArtist', label: tr('Go to artist'), icon: <MicrophoneStage size={16} />, onSelect: () => (setFull(false), app().go({ name: 'artist', artist: primaryArtist(t.artist) })) },
     lib && tag('saveCover', saveCoverItem(lib)),
-    lib && isRemote(lib) && tag('addToLibrary', addToLibraryItem(lib)),
+    lib && isRemote(lib) && tag('addToLibrary', addToLibraryItem([lib])),
     lib && isRemote(lib) && tag('addTo', addRemoteTo(lib)),
     '-',
     video && { id: 'copyVideoUrl', label: tr('Copy video URL'), icon: <Link size={16} />, onSelect: () => copyText(`https://youtu.be/${video}`, tr('Video URL copied')) },
@@ -1084,12 +1099,12 @@ function outputItem(): MenuEntry | false {
 }
 
 export function appMenu(): MenuEntry[] {
-  const { back, fwd, goBack, goForward, go, sync, editPlaylist, status } = app()
+  const { back, fwd, goBack, goForward, go, sync, status, busy } = app()
   return shaped('app', [
     { id: 'back', label: tr('Back'), icon: <ArrowLeft size={16} />, disabled: !back.length, onSelect: goBack },
     { id: 'forward', label: tr('Forward'), icon: <ArrowRight size={16} />, disabled: !fwd.length, onSelect: goForward },
     '-',
-    { id: 'sync', label: tr('Sync library'), icon: <ArrowsClockwise size={16} />, disabled: !status.youtube.connected, onSelect: () => void sync() },
+    { id: 'sync', label: tr('Sync library'), icon: <ArrowsClockwise size={16} />, disabled: !status.youtube.connected || busy, onSelect: () => void sync() },
     useSettings.getState().settings.livingRoom && useSettings.getState().settings.tvHome && { id: 'tvHome', label: tr('TV home'), icon: <Television size={16} />, onSelect: () => go({ name: 'tv' }) },
     useSettings.getState().settings.podcasts && { id: 'podcasts', label: tr('Podcasts'), icon: <Microphone size={16} />, onSelect: () => go({ name: 'podcasts' }) },
     useSettings.getState().settings.booksPage && { id: 'audiobooks', label: tr('Audiobooks'), icon: <Books size={16} />, onSelect: () => go({ name: 'books' }) },
@@ -1099,10 +1114,7 @@ export function appMenu(): MenuEntry[] {
       id: 'newPlaylist',
       label: tr('New playlist'),
       icon: <Plus size={16} />,
-      onSelect: async () => {
-        const id = await editPlaylist({ type: 'create', name: tr('New playlist') })
-        if (id !== null) go({ name: 'playlist', id })
-      },
+      onSelect: () => void newPlaylist(),
     },
     '-',
     player().now && { id: 'nowPlaying', label: tr('Now playing'), icon: <ArrowsOutSimple size={16} />, onSelect: () => player().setFull(true) },

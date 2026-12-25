@@ -19,7 +19,7 @@ describe('Shuffle reads the taste store', () => {
   const meanPlace = (ids: number[]) => {
     let sum = 0
     for (let r = 0; r < 40; r++) {
-      usePlayer.setState({ list, index: 0, order: [], shuffle: false, smartShuffle: true, shuffleVariety: 'alike' })
+      usePlayer.setState({ list, index: 0, order: list.map((_, i) => i), shuffle: false, smartShuffle: true, shuffleVariety: 'alike' })
       usePlayer.getState().toggleShuffle()
       const { order } = usePlayer.getState()
       sum += ids.reduce((s, id) => s + order.indexOf(id - 1), 0) / ids.length

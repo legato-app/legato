@@ -1,6 +1,7 @@
 //! YouTube Music's pages in the app: home, an album, a list, an artist.
 
 use super::*;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// YouTube Music's home shelves (its recommendations for the first picked account) and its mood chips; `mood` = a
 /// chip's params, the home filtered to it. Empty when signed out.
@@ -15,7 +16,7 @@ pub async fn ytm_home(state: State<'_, AppState>, mood: Option<String>) -> CmdRe
         return Ok((*hit).clone());
     }
     let Some(yt) = state.ytm() else { return Ok(Home { shelves: Vec::new(), moods: Vec::new() }) };
-    let home = yt.home((!key.is_empty()).then_some(key.as_str())).await.map_err(err)?;
+    let home = ask_quietly(yt.home((!key.is_empty()).then_some(key.as_str()))).await?;
     Ok((*state.cache.home.put(&key, home)).clone())
 }
 
@@ -54,7 +55,7 @@ pub async fn album_info(state: State<'_, AppState>, artist: String, album: Strin
         None => state.cache.albums.put(&key, itunes::album(hosts::get().itunes, hosts::get().itunes_lookup, &artist, &album, &country).await.map_err(err)?),
     };
     let Some(a) = found.as_ref() else { return Ok(None) };
-    let mine: Vec<_> = state.lib().tracks().map_err(err)?.into_iter().filter(|t| track_ids.contains(&t.id)).collect();
+    let mine = library_rows(&state.lib(), &track_ids)?;
     let catalog: Vec<Track> = a.songs.iter().map(|s| s.track.clone()).collect();
     let copies: Vec<Track> = mine.iter().map(|t| t.track.clone()).collect();
     let slots = music_core::matching::album_slots(&catalog, &copies);
@@ -68,6 +69,68 @@ pub async fn album_info(state: State<'_, AppState>, artist: String, album: Strin
 /// Mixes' radios and a mix's related artists included.
 pub(crate) static LISTS_QUIET: std::sync::Mutex<music_core::searchpace::Quiet> = std::sync::Mutex::new(music_core::searchpace::Quiet::new());
 
+/// Moves when the YouTube Music account changes (`Caches::forget_account`).
+pub(crate) static ACCOUNT_CHANGES: AtomicU64 = AtomicU64::new(0);
+
+/// One read on YouTube Music, behind the refusal rule every read and change shares. An answer that lands after the
+/// account changed was the last one's: an error, so no cache keeps it.
+pub(crate) async fn ask_quietly<T>(ask: impl Future<Output = anyhow::Result<T>>) -> CmdResult<T> {
+    let account = ACCOUNT_CHANGES.load(Ordering::Relaxed);
+    let answer = music_connectors::ytmusic::quietly(&LISTS_QUIET, ask).await.map_err(err)?;
+    if ACCOUNT_CHANGES.load(Ordering::Relaxed) != account {
+        return Err("The YouTube Music account changed: try again".into());
+    }
+    Ok(answer)
+}
+
+/// Asked just before a change goes out, a session refreshed in between included. `session`: `ACCOUNT_CHANGES` when the
+/// account was looked at.
+pub(crate) fn same_account(session: u64) -> anyhow::Result<()> {
+    anyhow::ensure!(ACCOUNT_CHANGES.load(Ordering::Relaxed) == session, "The YouTube Music account changed: try again");
+    Ok(())
+}
+
+const SIGN_IN: &str = "Sign in to YouTube Music first (Settings › Accounts)";
+
+/// `ask_quietly` with the first picked account, its session refreshed once when it went stale. Signed out: an error.
+pub(crate) async fn ask_account<T, F, Fut>(state: &AppState, ask: F) -> CmdResult<T>
+where
+    F: Fn(YouTubeMusic) -> Fut,
+    Fut: Future<Output = anyhow::Result<T>>,
+{
+    ask_quietly(as_first(state, ask)).await
+}
+
+async fn as_first<T, F, Fut>(state: &AppState, ask: F) -> anyhow::Result<T>
+where
+    F: Fn(YouTubeMusic) -> Fut,
+    Fut: Future<Output = anyhow::Result<T>>,
+{
+    let first = |accounts: Vec<YouTubeMusic>| {
+        let asked = accounts.into_iter().next().map(&ask);
+        async move { asked.context(SIGN_IN)?.await }
+    };
+    with_ytm(state, first).await
+}
+
+/// The same for a change the user makes (done is done, whatever the account is by then): refused when that account's direction (Settings › Accounts › Sync) sends nothing.
+pub(crate) async fn change_account<T, F, Fut>(state: &AppState, change: F) -> CmdResult<T>
+where
+    F: Fn(YouTubeMusic) -> Fut,
+    Fut: Future<Output = anyhow::Result<T>>,
+{
+    let session = ACCOUNT_CHANGES.load(Ordering::Relaxed);
+    let account = state.ytm().ok_or(SIGN_IN)?;
+    if !state.direction(&ytm_key(&account)).pushes() {
+        return Err(NOT_SENT.into());
+    }
+    let change = |account| {
+        let sent = same_account(session).map(|()| change(account));
+        async move { sent?.await }
+    };
+    music_connectors::ytmusic::quietly(&LISTS_QUIET, as_first(state, change)).await.map_err(err)
+}
+
 /// Songs of a home card's playlist, album or radio: played without importing it.
 #[tauri::command]
 pub async fn ytm_list(state: State<'_, AppState>, list: ListRef) -> CmdResult<Vec<Track>> {
@@ -80,8 +143,7 @@ pub async fn ytm_list(state: State<'_, AppState>, list: ListRef) -> CmdResult<Ve
         return Ok((*hit).clone());
     }
     // Signed out: public lists (an artist's albums and playlists) still open.
-    let yt = state.ytm_or_public();
-    let tracks = yt.list_tracks_quiet(&list, &LISTS_QUIET).await.map_err(err)?;
+    let tracks = ask_quietly(state.ytm_or_public().list_tracks(&list)).await?;
     Ok((*state.cache.lists.put(&key, tracks)).clone())
 }
 

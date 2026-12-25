@@ -3,16 +3,22 @@ import { useShallow } from 'zustand/react/shallow'
 import { useMemo, useState } from 'react'
 import { useStore } from '../../app/store'
 import { type Source } from '../../shared/api'
+import { trackArt } from '../../shared/art'
 import { starsText } from '../../shared/format'
 import { msg, tr, trn } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
 import { onMenu, openMenu } from '../../shared/ui/ContextMenu'
 import { RoundButton, Segmented } from '../../shared/ui/controls'
+import { Cover } from '../../shared/ui/Cover'
+import { CoverGrid } from '../../shared/ui/CoverGrid'
+import { EmptyState } from '../../shared/ui/EmptyState'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { SMART_FIELDS, type SmartField, type SmartList, type SmartRule } from '../../shared/theme/theme'
 import { tracksMenu } from '../menus'
-import { PlayAll, ShuffleRound, totalTime } from '../library/LibraryView'
+import { coverTracks } from '../library/covers'
+import { Facts, PlayAll, ShuffleRound, totalTime } from '../library/LibraryView'
 import { TrackTable } from '../library/TrackTable'
+import { useCoverTint } from '../player/coverTint'
 import { smartTracks } from './rules'
 import { saveSmart, smartMenu, useSmartList } from './actions'
 import { FIELD } from '../../shared/ui/Field'
@@ -99,12 +105,12 @@ function RuleRow({ rule, onChange, onRemove }: { rule: SmartRule; onChange: (r: 
 function Editor({ list }: { list: SmartList }) {
   const set = (patch: Partial<SmartList>) => saveSmart({ ...list, ...patch })
   return (
-    <div className="mb-5 flex flex-col gap-4 rounded-xl border border-line bg-raised p-4">
+    <div className="mb-5 flex flex-col gap-4 rounded-lg border border-line bg-raised p-4">
       <label className="flex flex-col gap-1.5">
         <span className="text-xs text-ink-2">{tr('Name')}</span>
-        <input value={list.name} onChange={(e) => set({ name: e.target.value })} className={`${FIELD} w-80`} />
+        <input value={list.name} onChange={(e) => set({ name: e.target.value })} className={`${FIELD} w-80 max-w-full`} />
       </label>
-      <div className="flex items-center gap-3 text-[0.8125rem]">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.8125rem]">
         <span>{tr('Songs that match')}</span>
         <Segmented label={tr('Match')} value={list.match} onChange={(match) => set({ match })} options={[{ value: 'all', label: tr('every rule') }, { value: 'any', label: tr('any rule') }]} />
       </div>
@@ -138,25 +144,25 @@ export function SmartView({ id }: { id: string }) {
   const { tracks, stats } = useStore(useShallow(({ tracks, stats }) => ({ tracks, stats })))
   const [editing, setEditing] = useState(false)
   const songs = useMemo(() => (list ? smartTracks(list, tracks, stats) : []), [list, tracks, stats])
-  if (!list) return <p className="py-16 text-center text-ink-3">{tr('This smart playlist was deleted.')}</p>
+  const arts = useMemo(() => coverTracks(songs.map((t) => t.id), new Map(songs.map((t) => [t.id, t])), 'playlist', 4).map(trackArt), [songs])
+  const tint = useCoverTint(arts[0]?.[0])
+  if (!list) return <EmptyState icon={Lightning} text={tr('This smart playlist was deleted.')} />
   const ids = songs.map((t) => t.id)
   const edit = () => setEditing((e) => !e)
   return (
     <>
       <PageHeader
         onContextMenu={onMenu(() => [...smartMenu(list, ids, edit), '-', ...tracksMenu(songs)])}
+        art={(size) => (arts.length === 4 ? <CoverGrid arts={arts} size={size} /> : <Cover title={list.name} art={arts[0]} size={size} eager />)}
+        tint={tint}
         kicker={tr('Smart playlist')}
-        title={
-          <span className="flex items-center gap-3">
-            <Lightning size={26} weight="fill" /> {list.name || tr('Smart playlist')}
-          </span>
-        }
-        sub={`${trn(songs.length, '{n} song', '{n} songs')} · ${totalTime(songs)} · ${tr('Updates by itself as you add and play songs')}`}
+        title={list.name || tr('Smart playlist')}
+        sub={<Facts tracks={songs} note={tr('Updates by itself as you add and play songs')}>{`${trn(songs.length, '{n} song', '{n} songs')} · ${totalTime(songs)}`}</Facts>}
         actions={
           <>
             <PlayAll tracks={songs} />
             <ShuffleRound tracks={songs} />
-            <Button variant={editing ? 'accent' : 'ghost'} onClick={edit}>
+            <Button variant={editing ? 'primary' : 'ghost'} onClick={edit}>
               <PencilSimple size={15} /> {editing ? tr('Done') : tr('Edit rules')}
             </Button>
             <RoundButton label={tr('More')} kind="plain" onClick={(e) => openMenu(e, smartMenu(list, ids))}>
@@ -166,7 +172,7 @@ export function SmartView({ id }: { id: string }) {
         }
       />
       {editing && <Editor list={list} />}
-      <TrackTable tracks={songs} empty={tr('No song matches these rules yet.')} />
+      {songs.length ? <TrackTable tracks={songs} empty={null} /> : <EmptyState icon={Lightning} text={tr('No song matches these rules yet.')} />}
     </>
   )
 }

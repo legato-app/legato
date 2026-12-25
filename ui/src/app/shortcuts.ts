@@ -5,14 +5,15 @@ import { toggleKaraoke, useKaraoke } from '../features/player/karaokeMode'
 import { togglePip, usePip } from '../features/player/pipMode'
 import { toggleVizFull, useVizFull } from '../features/player/vizFull'
 import { nudgeVolume } from '../features/player/volume'
+import { isStation } from '../features/radio/station'
 import { api } from '../shared/api'
 import { accelerator, bindings, comboOf, OFFERED_ACTIONS, type ActionId, type Combo } from './keys'
 import { useSettings } from './settings'
 import { useStore } from './store'
 import { toggleFullscreen } from './fullscreen'
-import { cycleLoop } from '../features/player/abLoop'
 import { useVoiceAsk } from '../features/search/voiceRun'
 import { startArranging } from './arrangeDraft'
+import { notifyError } from './notifyError'
 
 const player = () => usePlayer.getState()
 // A full screen on top (the visualizer's, the cover display) or picture-in-picture: the other screens' keys wait for Esc.
@@ -38,7 +39,9 @@ export const RUN: Record<ActionId, () => void> = {
   previous: () => player().step(-1),
   stop: () => {
     player().setPlaying(false)
-    player().seek(0)
+    // A radio station is live: no start to go back to (the engine refuses the seek with an error).
+    const track = nowTrack()
+    if (!track || !isStation(track)) player().seek(0)
   },
   forward: () => seekBy(10_000),
   back10: () => seekBy(-10_000),
@@ -60,7 +63,8 @@ export const RUN: Record<ActionId, () => void> = {
   coverFull: () => !useVizFull.getState().open && !useKaraoke.getState().open && !pipOn() && toggleCoverFull(),
   // Not from a full screen (pipMode.ts).
   pip: togglePip,
-  loop: cycleLoop,
+  // Loaded after the first screen (deferred.ts): a press before that waits for it.
+  loop: () => void import('../features/player/abLoop').then((m) => m.cycleLoop()).catch(notifyError),
   search: () => !onTop() && document.querySelector<HTMLInputElement>('[data-search]')?.focus(),
   voice: () => !onTop() && useVoiceAsk.setState((s) => ({ n: s.n + 1 })),
   settings: () => !onTop() && useStore.getState().go({ name: 'settings', section: 'shortcuts' }),
@@ -73,15 +77,15 @@ export const RUN: Record<ActionId, () => void> = {
 
 // Fields where keys type text. Range inputs and checkboxes are not: they must not swallow the app's shortcuts.
 const TEXT = 'input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=color]):not([type=button]), textarea, select, [contenteditable]'
-const inText = (target: EventTarget | null) => target instanceof Element && !!target.closest(TEXT)
+export const inText = (target: EventTarget | null) => target instanceof Element && !!target.closest(TEXT)
 // Sliders keep their arrows (no modifier); menus keep theirs.
 const ownsArrows = (target: EventTarget | null) => target instanceof Element && !!target.closest('input[type=range], [role="slider"], [role="menu"], [role="menuitem"]')
 
 /**
  * Space presses a control reached by keyboard (:focus-visible), or anything in a dialog. Track lists ([data-list])
- * leave it to play / pause.
+ * and a search's results ([data-space-pauses]) leave it to play / pause.
  */
-const ownsSpace = (target: EventTarget | null) => target instanceof HTMLElement && target !== document.body && !target.matches('[data-list]') && (target.matches(':focus-visible') || !!target.closest('[role="dialog"]'))
+export const ownsSpace = (target: EventTarget | null) => target instanceof HTMLElement && target !== document.body && !target.matches('[data-list], [data-space-pauses]') && (target.matches(':focus-visible') || !!target.closest('[role="dialog"]'))
 
 /** Global shortcuts the OS refused (another app holds them), for Settings › Shortcuts. */
 export const useGlobalShortcuts = create<{ failed: ActionId[] }>(() => ({ failed: [] }))

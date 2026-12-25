@@ -1,9 +1,10 @@
-import { ArrowSquareOut, CaretDown, DotsThree, EyeSlash, Heart, ImageSquare, MagicWand, MonitorPlay, Queue, Quotes, SlidersHorizontal, ThumbsDown } from '@phosphor-icons/react'
+import { ArrowSquareOut, CaretDown, DotsThree, EyeSlash, Graph, Heart, ImageSquare, MagicWand, MonitorPlay, Queue, Quotes, SlidersHorizontal, ThumbsDown } from '@phosphor-icons/react'
 import { ArrangePart } from '../../app/ArrangePart'
 import { artistName } from '../../shared/artistName'
 import { pop } from '../../shared/motion'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
@@ -15,14 +16,15 @@ import { coverGlow, HIDEABLE_PARTS, type HideablePart, type Settings } from '../
 import { Button } from '../../shared/ui/Button'
 import { onMenu, openMenu, type MenuEntry } from '../../shared/ui/ContextMenu'
 import { usePhone } from '../../shared/phone'
-import { RoundButton, Segmented } from '../../shared/ui/controls'
+import { showPicked } from '../../shared/ui/showPicked'
+import { LedChip, RoundButton, Segmented } from '../../shared/ui/controls'
 import { lessLikeThis, toggleLike, useLiked } from './like'
 import { Cover } from '../../shared/ui/Cover'
 import { SourceIcon } from '../../shared/ui/SourceIcon'
 import { playerMenu, vizMenu } from '../menus'
 import { useAmbient, useCoverHue } from './ambient'
 import { Backdrop } from './Backdrop'
-import { useBackdrop } from './immersive'
+import { useBackdrop, useReadableDim } from './immersive'
 import { FromTag } from './FromTag'
 import { VolumeControl } from './PlayerBar'
 import { SleepButton } from './SleepButton'
@@ -31,25 +33,26 @@ import { viaLabel, type Via } from './sources'
 import { useStill } from './still'
 import { flipped, showsCover, stageShow, type Show, type SongPick } from './stageShow'
 import { ArtistLine } from './ArtistLine'
-import { FitTitle } from './FitTitle'
-import { ArtistLink } from './ArtistLink'
-import { isRemote, useNowTrack, usePlayer, useVideoSlot } from './store'
+import { FitTitle } from '../../shared/ui/FitTitle'
+import { useNowVideo } from './relatedSong'
+import { isRemote, nextUp, useNowTrack, usePlayer, useVideoSlot } from './store'
 import { volumeWheelRef } from './volume'
 import { Transport } from './Transport'
 import { UpNext } from './UpNext'
 import { AddToPlaylist } from '../library/AddToPlaylist'
 import { LyricsPanel, useSungLine } from './LyricsPanel'
 import { songKey } from './effects'
+import { titleLines } from './titleParts'
 import { PageBoundary } from '../../app/PageBoundary'
 import { usePageParts } from '../../shared/ui/usePageParts'
-import { EditorPanel } from '../../app/pages'
+import { EditorPanel, RelatedPanel } from '../../app/pages'
 import { useVideoBox } from './videoBox'
 import { VideoSlot } from './VideoSlot'
 import { usePulse } from './pulse'
 import { RING_COVER, ringFits } from './vizDraw'
 import { openVizFull } from './vizFull'
 import { RadialRing, VizBackdrop, Visualizer } from './Visualizer'
-import { tr } from '../../shared/i18n/i18n'
+import { msg, tr } from '../../shared/i18n/i18n'
 import { RoomFloats, RoomPill } from '../rooms/RoomPill'
 import { inRoom, useRoom } from '../rooms/room'
 import { offered } from '../../shared/liteCuts'
@@ -76,7 +79,7 @@ const viaSource: Record<Via, Source> = { local: 'local', server: 'server', youtu
 function SourceBadge({ via }: { via: Via }) {
   const hint = tr('Playing from {source} · right-click to switch source', { source: tr(viaLabel[via]) })
   return (
-    <span title={hint} aria-label={hint} className="grid size-7 place-items-center text-ink-3">
+    <span role="img" title={hint} aria-label={hint} className="grid size-7 shrink-0 place-items-center text-ink-3">
       <SourceIcon source={viaSource[via]} size={15} />
     </span>
   )
@@ -86,7 +89,7 @@ function SourceBadge({ via }: { via: Via }) {
  * Video or cover, as big as the space allows without pushing the controls off screen. YouTube in cover mode (user's
  * choice 2026-10-16, against YouTube's terms like the shield): the embed keeps playing over the cover, fully transparent.
  */
-function Stage({ video, cover, track, title, youtubeId, pulse, wantRing, onRing }: { video: boolean; cover: boolean; track?: LibraryTrack; title: string; youtubeId?: string; pulse: boolean; wantRing: boolean; onRing: (on: boolean) => void }) {
+function Stage({ video, cover, track, title, youtubeId, pulse, wantRing, onRing, className }: { video: boolean; cover: boolean; track?: LibraryTrack; title: string; youtubeId?: string; pulse: boolean; wantRing: boolean; onRing: (on: boolean) => void; className: string }) {
   const big = video && !cover
   // Cover moving with the music (Advanced, off by default).
   const coverEl = useRef<HTMLSpanElement>(null)
@@ -136,7 +139,7 @@ function Stage({ video, cover, track, title, youtubeId, pulse, wantRing, onRing 
   const fit = { width: ring ? `min(${RING_COVER * 100}cqw, ${RING_COVER * 100}cqh)` : `min(100cqw, 100cqh * ${ratio})`, aspectRatio: String(ratio) }
   return (
     // w-full: parent centers its children; without it the box shrinks to nothing and cq units go to 0.
-    <div ref={area} className="relative grid min-h-50 w-full flex-1 place-items-center" style={{ containerType: 'size' }}>
+    <div ref={area} className={`relative grid min-h-50 w-full flex-1 place-items-center ${ring ? '' : className}`} style={{ containerType: 'size' }}>
       {ring && (
         <div onContextMenu={onMenu(vizMenu)} onDoubleClick={openVizFull} className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" style={{ width: 'min(100cqw, 100cqh)', aspectRatio: '1' }}>
           <RadialRing />
@@ -160,6 +163,9 @@ function Stage({ video, cover, track, title, youtubeId, pulse, wantRing, onRing 
 /** Settings Now Playing reads. */
 const pick = ({ tuner, tint, immersive, backdropBlur, backdropDim, backdropMotion, stage, upNext, volume, coverPulse, visualizer, motion, lyrics, editor, readout }: Settings) => ({ tuner, tint, immersive, backdropBlur, backdropDim, backdropMotion, stage, upNext, volume, coverPulse, visualizer, motion, lyrics, editor, readout })
 
+/** Over the cover's picture the quieter inks don't read: every text takes the full one, its size and weight tell it apart. */
+const ON_BACKDROP = { ['--ink-2' as string]: 'var(--ink)', ['--ink-3' as string]: 'var(--ink)' }
+
 /** Tuner dial on the smooth clock: Now Playing itself doesn't re-render on every position report. */
 function Tuner() {
   const durationMs = usePlayer((s) => s.durationMs)
@@ -169,15 +175,69 @@ function Tuner() {
 }
 
 
-type PanelId = 'upNext' | 'lyrics' | 'editor'
+type PanelId = 'upNext' | 'lyrics' | 'editor' | 'related'
 
-/** Lyrics, Up next, Sound (the Live Editor): an icon each, Fill when its panel is open beside the cover; again closes it. */
-function PanelToggle({ id, label, icon: Icon, active }: { id: PanelId; label: string; icon: typeof Queue; active: PanelId | null }) {
-  const on = active === id
+/** Related is open: for this run only, the others are settings. It sends each song's id: never before it is asked for. */
+const useRelated = create(() => ({ open: false }))
+
+/** Opens one, closing the others; null closes them all. */
+function showPanel(id: PanelId | null) {
+  const pressed = document.activeElement
+  const byKeyboard = !!pressed?.matches(':focus-visible')
+  const openTab = () => document.querySelector<HTMLElement>('[data-now-playing] [role=tab][aria-selected=true]')
+  const closing = openTab()
+  useSettings.getState().update({ upNext: id === 'upNext', lyrics: id === 'lyrics', editor: id === 'editor' })
+  useRelated.setState({ open: id === 'related' })
+  // What was pressed may go away with it (a panel's Hide, the next song's line): the keyboard goes on from the tab.
+  if (byKeyboard) requestAnimationFrame(() => pressed?.isConnected || (openTab() ?? closing)?.focus())
+}
+const hidePanel = () => showPanel(null)
+
+/** By their part in the theme's layout (`nowPlayingControls`), in the phone's order. Sound is the Live Editor. */
+const PANELS: Record<string, { id: PanelId; label: string; icon: typeof Queue }> = {
+  lyrics: { id: 'lyrics', label: msg('Lyrics'), icon: Quotes },
+  upNext: { id: 'upNext', label: msg('Up next'), icon: Queue },
+  sound: { id: 'editor', label: msg('Sound'), icon: SlidersHorizontal },
+  related: { id: 'related', label: msg('Related'), icon: Graph },
+}
+const partOf = (panel: PanelId) => (panel === 'editor' ? 'sound' : panel)
+const offeredPanel = (part: string) => part in PANELS && (part !== 'sound' || offered('liveEditor'))
+/** Only a song YouTube has gets the Related tab; open, it stays from one song to the next. */
+const useRelatedOffered = (active: PanelId | null) => !!useNowVideo() || active === 'related'
+
+/** The phone, under the thumb: an icon each, Fill when its panel is open in the cover's place; again closes it. */
+function PanelToggles({ active }: { active: PanelId | null }) {
+  const related = useRelatedOffered(active)
+  return Object.keys(PANELS).filter((part) => offeredPanel(part) && (part !== 'related' || related)).map((part) => {
+    const { id, label, icon: Icon } = PANELS[part]
+    const on = active === id
+    return (
+      <RoundButton key={id} label={tr(label)} aria-pressed={on} kind="plain" size="md" className={on ? 'text-ink!' : ''} onClick={(e) => (showPanel(on ? null : id), pop(e.currentTarget))}>
+        <Icon size={22} weight={on ? 'fill' : 'regular'} />
+      </RoundButton>
+    )
+  })
+}
+
+/** The PC, under the song's name: a chip each, its panel opening below; again closes it. */
+function PanelTabs({ active }: { active: PanelId | null }) {
+  const parts = usePageParts('nowPlayingControls').filter(offeredPanel)
+  const related = useRelatedOffered(active)
+  const tabs = useRef<HTMLSpanElement>(null)
+  useEffect(() => showPicked(tabs.current), [active])
   return (
-    <RoundButton label={label} aria-pressed={on} kind="plain" size="md" className={on ? 'text-ink!' : ''} onClick={(e) => (useSettings.getState().update(on ? { upNext: false, lyrics: false, editor: false } : { upNext: id === 'upNext', lyrics: id === 'lyrics', editor: id === 'editor' }), pop(e.currentTarget))}>
-      <Icon size={22} weight={on ? 'fill' : 'regular'} />
-    </RoundButton>
+    <span ref={tabs} role="tablist" aria-label={tr('Show')} className={`no-scrollbar z-1 col-start-1 row-start-1 -m-2 flex gap-1.5 justify-self-start overflow-x-auto p-2 ${active && active !== 'editor' ? 'max-w-[calc(100%-4.5rem)]' : 'max-w-[calc(100%+1rem)]'}`}>
+      {parts.map((part) => {
+        const { id, label } = PANELS[part]
+        return (
+          <ArrangePart key={part} owner="nowPlayingControls" part={part}>
+            <LedChip on={active === id} label={tr(label)} onClick={() => showPanel(active === id ? null : id)} />
+          </ArrangePart>
+        )
+      })}
+      {/* No part of the themes' layouts yet: always last. */}
+      {related && <LedChip on={active === 'related'} label={tr(PANELS.related.label)} onClick={() => showPanel(active === 'related' ? null : 'related')} />}
+    </span>
   )
 }
 
@@ -186,28 +246,24 @@ function LyricsPeek() {
   const line = useSungLine()
   if (!line.trim()) return null
   return (
-    <button onClick={() => useSettings.getState().update({ lyrics: true, upNext: false, editor: false })} title={tr('Lyrics')} className="-mx-2 flex w-fit max-w-full flex-col gap-1 rounded-md p-2 text-start transition hover:bg-raised">
-      <span className="text-sm font-medium">{tr('Lyrics')}</span>
-      <span className="line-clamp-2 text-sm text-ink-2">{line}</span>
+    <button onClick={() => showPanel('lyrics')} title={tr('Lyrics')} className="-mx-2 w-fit max-w-full shrink-0 rounded-md p-2 text-start transition hover:bg-raised [@container(height<12.5rem)]:hidden">
+      <span className="line-clamp-2 text-[1.625rem] leading-[max(36px,1.18em)] font-bold text-ink-2">{line}</span>
     </button>
   )
 }
 
-/**
- * The height the big title may take: the window's, less what the rest of the words column, the top bar and the seek row
- * and controls need (about 32 rem with every part shown, measured in the demo).
- */
-const titleRoom = () => window.innerHeight - 32 * parseFloat(getComputedStyle(document.documentElement).fontSize)
+/** The height the big title may take: a share of the window's, a panel open or not, so opening one never resizes it. */
+const titleRoom = () => window.innerHeight * 0.135
 
 /** What plays after this one; a click opens Up next. */
 function NextLine() {
   const next = usePlayer((s) => {
-    const at = s.order.indexOf(s.index)
-    return at >= 0 && at + 1 < s.order.length ? s.list[s.order[at + 1]] : undefined
+    const i = nextUp(s)
+    return i === null ? undefined : s.list[i]
   })
   if (!next) return null
   return (
-    <button onClick={() => useSettings.getState().update({ upNext: true, lyrics: false, editor: false })} title={tr('Up next')} className="-mx-2 flex w-fit max-w-full flex-col gap-2 rounded-md p-2 text-start transition hover:bg-raised">
+    <button onClick={() => showPanel('upNext')} title={tr('Up next')} className="-mx-2 flex w-fit max-w-full shrink-0 flex-col gap-2 rounded-md p-2 text-start transition hover:bg-raised [@container(height<5.5rem)]:hidden">
       <span className="text-sm font-medium">{tr('Then')}</span>
       <span className="flex min-w-0 items-center gap-3">
         <Cover title={next.album ?? next.title} art={trackArt(next)} size={40} />
@@ -220,23 +276,23 @@ function NextLine() {
   )
 }
 
-/** The album, as the artists are drawn (`ArtistLine`): bold, its cover on the right; a click opens its page. */
-function AlbumLine({ track, album }: { track: LibraryTrack; album: string }) {
+/** The album, beside the artists: a long one is cut, or goes under them when they leave it less than 8 rem. A click opens its page. */
+function AlbumName({ track, album }: { track: LibraryTrack; album: string }) {
   const open = () => {
     usePlayer.getState().setFull(false)
     useStore.getState().go({ name: 'album', album, artist: primaryArtist(track.artist) })
   }
   return (
-    <button type="button" title={tr('Go to album')} onClick={open} className="group flex w-fit max-w-full items-center gap-2.5 text-start text-base font-bold hover:text-ink">
-      <span className="min-w-0 truncate group-hover:underline">{album}</span>
-      <Cover title={album} art={trackArt(track)} size={32} className="shadow-[0_2px_10px_var(--shadow)]" />
+    <button type="button" title={tr('Go to album')} onClick={open} className="w-fit max-w-fit min-w-0 grow basis-32 truncate text-start text-base text-ink-2 hover:text-ink hover:underline">
+      {album}
     </button>
   )
 }
 
 /**
- * Whole window (docs/design.md): the cover's flat tint, cover or video on the left, the title big on the right (or a
- * panel there: Up next, lyrics, the Live Editor, the title then over the controls), controls across the bottom.
+ * Whole window (docs/design.md): the cover's flat tint, cover or video on the left, the title big on the right, controls
+ * across the bottom. Up next, the lyrics, the Live Editor or Related open under the title (the phone: in the cover's place), and
+ * nothing else moves.
  */
 export function NowPlaying() {
   const now = usePlayer((s) => s.now)
@@ -251,6 +307,7 @@ export function NowPlaying() {
   // Saved on by the full app, Lite leaves them as they are and draws nothing.
   const showVisualizer = visualizer && offered('visualizer')
   const showEditor = editor && offered('liveEditor')
+  const related = useRelated((s) => s.open)
   const look = useSettings((s) => s.settings.visualizerStyle)
   const vizBackdrop = useSettings((s) => s.settings.visualizerBackdrop)
   // The Radial look's ring is around the cover (Stage): then the strip under it stays away.
@@ -263,6 +320,7 @@ export function NowPlaying() {
   // Auto: a still-image upload shows as a cover.
   const still = useStill(now?.via === 'youtube' ? now.youtubeId : undefined)
   const backdrop = useBackdrop(immersive && track ? trackArt(track)[0] : undefined, backdropBlur)
+  const dim = useReadableDim(backdrop, backdropDim, theme)
   const phone = usePhone()
   // The phone's pick for the song in front of it (stageShow.ts): never saved.
   const [songPick, setSongPick] = useState<SongPick>()
@@ -284,7 +342,7 @@ export function NowPlaying() {
   const video = now.via === 'youtube'
   // A file, a preview: its YouTube version, if it has one, can show the video.
   const ytVersion = !video && !!track?.ids.youtube
-  const panel: PanelId | null = showEditor ? 'editor' : lyrics ? 'lyrics' : upNext ? 'upNext' : null
+  const panel: PanelId | null = showEditor ? 'editor' : lyrics ? 'lyrics' : upNext ? 'upNext' : related ? 'related' : null
   const song = songKey(now)
   // Every song (user's pick 2026-10-23): Video on a file or a preview switches to its YouTube version, same spot.
   const show = stageShow({ phone, saved: stage, pick: songPick, song, video })
@@ -307,12 +365,6 @@ export function NowPlaying() {
     '-',
     ...playerMenu({ controls: false }),
   ]
-  const source = (
-    <span className="flex items-center gap-2 text-[0.8125rem] text-ink-2">
-      <SourceIcon source={viaSource[now.via]} size={15} />
-      {tr('Playing from {source}', { source: tr(viaLabel[now.via]) })}
-    </span>
-  )
   // Right-click on a part the user may hide: Hide, then the player's own menu.
   const hideMenu = (part: string) => {
     const hideable = HIDEABLE_PARTS.find((id) => id === part)
@@ -322,49 +374,58 @@ export function NowPlaying() {
   // The theme's order of the title block (PC).
   const titleBlocks: Record<string, ReactNode> = {
     from: from && <FromTag />,
-    title: <FitTitle title={now.title} floor={28} room={titleRoom} className="pb-1 text-[clamp(2.5rem,5.5vw,5.5rem)] leading-[1.05] font-black tracking-[-0.02em]" />,
-    artists: <ArtistLine now={now} className="text-[1.375rem] leading-7 font-bold" />,
-    album: track?.album && <AlbumLine track={track} album={track.album} />,
-    readout: readout && source,
+    title: <FitTitle title={now.title} floor={24} room={titleRoom} className="-ms-[0.04em] shrink-0 pb-0.5 text-[clamp(2.5rem,5.5vw,5.5rem)] leading-[1.05] font-black tracking-[-0.02em]" />,
+    artists: <ArtistLine now={now} className="text-lg font-bold" />,
+    album: track?.album && <AlbumName track={track} album={track.album} />,
+    readout: readout && <SourceBadge via={now.via} />,
     lyrics: <LyricsPeek />,
     next: <NextLine />,
   }
+  // The PC's; the phone has More in its top bar, its own volume buttons.
   const controls: Record<string, ReactNode> = {
-    room: <RoomPill className="me-1 max-w-40 phone:hidden" />,
-    lyrics: <PanelToggle id="lyrics" label={tr('Lyrics')} icon={Quotes} active={panel} />,
-    upNext: <PanelToggle id="upNext" label={tr('Up next')} icon={Queue} active={panel} />,
-    sound: offered('liveEditor') && <PanelToggle id="editor" label={tr('Sound')} icon={SlidersHorizontal} active={panel} />,
-    // Karaoke (K), Cover display (C), Less like this and the rest: one More (a calm player, plan-v2 › U2). The phone
-    // has its own in its top bar.
+    room: <RoomPill className="me-1 max-w-40" />,
+    // Karaoke (K), Cover display (C), Less like this and the rest: one More (a calm player, plan-v2 › U2).
     more: (
-      <RoundButton label={tr('More')} kind="plain" size="md" className="phone:hidden" onClick={(e) => openMenu(e, more(), { place: 'above' })}>
+      <RoundButton label={tr('More')} kind="plain" size="md" onClick={(e) => openMenu(e, more(), { place: 'above' })}>
         <DotsThree size={22} weight="bold" />
       </RoundButton>
     ),
     volume: (
-      <span className="flex min-w-0 flex-col items-end gap-1 phone:hidden">
+      <span className="flex min-w-0 flex-col items-end gap-1">
         <VolumeControl big />
         {volumeMode === 'knob' && <span className="kicker">{tr('Volume')}</span>}
       </span>
     ),
   }
-  // The cover left (the app's way) or right: the panel's fixed width follows it.
+  const { head, foot } = titleLines(titleParts)
+  const titlePart = (part: string) => (
+    <div key={part} className={`contents ${part === 'from' ? 'short:hidden' : ''}`} onContextMenu={hideMenu(part)}>
+      <ArrangePart owner="nowPlaying" part={part}>
+        {titleBlocks[part]}
+      </ArrangePart>
+    </div>
+  )
+  // The cover left (the app's way) or right, against the window's edge.
   const coverRight = columns[0] === 'words'
-  const panelWidth = panel === 'editor' ? '400px' : panel === 'upNext' ? '360px' : 'minmax(0,1fr)'
-  const gridColumns = coverRight ? `${panelWidth} minmax(0,1fr)` : `minmax(0,1fr) ${panelWidth}`
+  // The cover's side: half the window (less half the gap), or a square as tall as the row. The least: YouTube's
+  // 356 × 200 for its video (docs/playback.md), in px: a bigger text takes no room from the words. Nothing here
+  // depends on the panel.
+  const coverWidth = coverShown ? 'max(200px, min(50cqw - 24px, 100cqh))' : 'max(356px, 50cqw - 24px)'
+  const gridColumns = coverRight ? `minmax(0,1fr) ${coverWidth}` : `${coverWidth} minmax(0,1fr)`
 
   const stageColumn = (
-    <section className={`flex min-h-0 min-w-0 flex-col items-center gap-4 ${panel ? 'phone:hidden' : ''}`}>
+    <section className={`flex min-h-0 min-w-0 flex-col items-center gap-4 ${coverRight ? 'sm:items-end' : 'sm:items-start'} ${panel ? 'phone:hidden' : ''}`}>
       {/* The phone: in More (one main thing on screen, the cover). The PC: only with a video to pick (a file with no
-          YouTube version has Auto and Cover alike); always in More too. */}
-      {!phone && (video || ytVersion) && <Segmented quiet className="glass" label={tr('Show')} value={show} onChange={pickShow} options={showOptions} />}
-      <Stage video={video} cover={showsCover(show, still)} track={track} title={now.title} youtubeId={now.youtubeId} pulse={coverPulse && offered('visualizer') && motion} wantRing={showVisualizer && motion && look === 'radial'} onRing={setRing} />
+          YouTube version has Auto and Cover alike); always in More too, alone there on a phone on its side: the video needs
+          its 200 px over the seek bar. */}
+      {!phone && (video || ytVersion) && <Segmented quiet className="glass short:hidden" label={tr('Show')} value={show} onChange={pickShow} options={showOptions} />}
+      <Stage video={video} cover={showsCover(show, still)} track={track} title={now.title} youtubeId={now.youtubeId} pulse={coverPulse && offered('visualizer') && motion} wantRing={showVisualizer && motion && look === 'radial'} onRing={setRing} className={coverRight ? 'sm:items-start sm:justify-items-end' : 'sm:items-start sm:justify-items-start'} />
       {showVisualizer && motion && !ring && <Visualizer />}
       {now.via === 'preview' && (
         <div className="flex items-center justify-center gap-4">
           <span className="kicker">{tr('30-second preview')}</span>
           {now.page && (
-            <Button variant="link" className="text-xs" onClick={() => openUrl(now.page!)}>
+            <Button variant="link" className="text-xs!" onClick={() => openUrl(now.page!)}>
               {tr('Listen on Apple Music')} <ArrowSquareOut size={13} />
             </Button>
           )}
@@ -372,16 +433,24 @@ export function NowPlaying() {
       )}
     </section>
   )
-  const wordsColumn = panel === 'editor' ? (
-    <PageBoundary>
-      <EditorPanel onHide={() => update({ editor: false })} />
-    </PageBoundary>
-  ) : panel === 'lyrics' ? (
-    // No card here: the lines on the backdrop, as the title is (the owner's ask 2026-11-07: a box read as a menu).
-    <LyricsPanel className="py-1" onHide={() => update({ lyrics: false })} onUpNext={() => update({ lyrics: false, upNext: true })} />
-  ) : panel === 'upNext' ? (
-    <UpNext bare onHide={() => update({ upNext: false })} />
-  ) : (
+  // The PC's tabs stand over the panel's first line: a chip unseen holds their height there, whatever the text's size.
+  const panelHeading = phone ? undefined : <span aria-hidden className="invisible"><LedChip on={false} label={tr('Show')} onClick={hidePanel} /></span>
+  const openPanel =
+    panel === 'editor' ? (
+      <PageBoundary>
+        <EditorPanel onHide={hidePanel} />
+      </PageBoundary>
+    ) : panel === 'lyrics' ? (
+      // No card here: the lines on the backdrop, as the title is (the owner's ask 2026-11-07: a box read as a menu).
+      <LyricsPanel className={phone ? 'py-1' : 'flex-1'} heading={panelHeading} onHide={hidePanel} />
+    ) : panel === 'upNext' ? (
+      <UpNext bare heading={panelHeading} onHide={hidePanel} />
+    ) : panel === 'related' ? (
+      <PageBoundary>
+        <RelatedPanel className={phone ? 'py-1' : 'flex-1'} heading={panelHeading} onHide={hidePanel} />
+      </PageBoundary>
+    ) : null
+  const wordsColumn = (
     // Display XL (docs/design.md), smaller in a small window or for a long video title (`FitTitle`).
     phone ? (
       // The phone: title and artist on the left, the heart beside them; album, lyrics and Up next one tap away.
@@ -404,25 +473,39 @@ export function NowPlaying() {
         )}
       </div>
     ) : (
-      // safe: too tall, the words run down, never up off the window. A webview without `safe` keeps the plain center.
-      // Taller than their row (a short window, a very long title): they scroll in it, never over the seek bar, fading
-      // out over the bottom padding (empty when they fit).
-      <div className="flex min-h-0 min-w-0 flex-col justify-center justify-center-safe gap-4 overflow-y-auto pb-8 [mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] [scrollbar-width:thin]">
-        {titleParts.map((part) => (
-          <div key={part} className="contents" onContextMenu={hideMenu(part)}>
-            <ArrangePart owner="nowPlaying" part={part}>
-              {titleBlocks[part]}
-            </ArrangePart>
-          </div>
-        ))}
+      // Taller than their row (a very low window, a very big text): they scroll in it, never over the seek bar.
+      <div className="-m-2 flex min-h-0 min-w-0 max-w-3xl flex-col gap-2 overflow-y-auto p-2 [scrollbar-width:thin]">
+        {head.map((line) =>
+          line.length > 1 ? (
+            // A phone on its side: the panel takes this line too, the title stays.
+            <div key={line[0]} className={`flex min-w-0 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1 ${panel ? 'short:hidden' : ''}`}>
+              {line.map(titlePart)}
+            </div>
+          ) : (
+            titlePart(line[0])
+          ),
+        )}
+        <div className="mt-3 grid min-h-28 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]">
+          <PanelTabs active={panel} />
+          {panel ? (
+            <div role="tabpanel" aria-label={tr(PANELS[partOf(panel)].label)} className={`slide-in col-start-1 flex min-h-0 flex-col ${panel === 'editor' ? 'row-start-2 pt-3' : '-mx-1 row-span-2 row-start-1'}`} style={{ container: 'panel / size' }}>
+              {openPanel}
+            </div>
+          ) : (
+            // The peeks, down to the cover's foot; those the room is too low for step aside (their tab stays).
+            <div className="row-start-2 mt-3 flex min-h-0 flex-col justify-end gap-5" style={{ containerType: 'size' }}>
+              {foot.map(titlePart)}
+            </div>
+          )}
+        </div>
       </div>
     )
   )
 
   return (
     // Whole window, under the see-through top bar (logo, Close player and window buttons stay on top, z-30).
-    <div role="dialog" data-now-playing="" aria-label={tr('Now playing')} onContextMenu={onMenu(playerMenu)} className="np-in fixed inset-0 z-20 isolate flex flex-col overflow-hidden bg-bg px-10 pt-17 pb-7 text-ink transition-colors duration-500 phone:px-5 phone:pt-[max(0.5rem,env(safe-area-inset-top))] phone:pb-[max(1rem,env(safe-area-inset-bottom))]" style={ambient}>
-      {immersive && <Backdrop url={backdrop} dim={backdropDim} motion={backdropMotion} />}
+    <div role="dialog" data-now-playing="" aria-label={tr('Now playing')} onContextMenu={onMenu(playerMenu)} className="np-in fixed inset-0 z-20 isolate flex flex-col overflow-hidden bg-bg px-10 pt-17 pb-7 short:pb-1 text-ink transition-colors duration-500 phone:px-5 phone:pt-[max(0.5rem,env(safe-area-inset-top))] phone:pb-[max(1rem,env(safe-area-inset-bottom))]" style={backdrop ? ON_BACKDROP : ambient}>
+      {immersive && <Backdrop url={backdrop} dim={dim} motion={backdropMotion} />}
       {showVisualizer && vizBackdrop && motion && <VizBackdrop />}
 
       {/* The phone: its own bar in place of the app's (hidden under it): close, where it plays from, More. */}
@@ -450,23 +533,21 @@ export function NowPlaying() {
         </header>
       )}
 
-      {/* Phone layout: one column, the cover over the song; an open panel (lyrics, Up next, sound) takes the cover's place. */}
-      {/* grid-rows-1: the row is the room left, not the words' height, else the cover's column runs over the seek bar. */}
-      <div className={`grid min-h-0 flex-1 grid-cols-(--columns) grid-rows-1 gap-12 phone:grid-cols-1 phone:gap-4 ${panel ? 'phone:grid-rows-1' : 'phone:grid-rows-[minmax(0,1fr)_auto]'}`} style={{ ['--columns' as string]: gridColumns }}>
-        {columns.map((column) => (
-          <ArrangePart key={column} owner="nowPlayingColumns" part={column}>
-            {column === 'cover' ? stageColumn : wordsColumn}
-          </ArrangePart>
-        ))}
+      {/* The box the columns are measured by (`coverWidth`). */}
+      <div className="flex min-h-0 flex-1 flex-col" style={{ containerType: 'size' }}>
+        {/* Phone layout: one column, the cover over the song; an open panel (lyrics, Up next, sound) takes the cover's place. */}
+        {/* grid-rows-1: the row is the room left, not the words' height, else the cover's column runs over the seek bar. */}
+        <div className="grid min-h-0 flex-1 grid-cols-(--columns) grid-rows-1 gap-12 phone:grid-cols-1 phone:grid-rows-[minmax(0,1fr)_auto] phone:gap-4" style={{ ['--columns' as string]: gridColumns }}>
+          {phone && openPanel}
+          {columns.map((column) => (
+            <ArrangePart key={column} owner="nowPlayingColumns" part={column}>
+              {column === 'cover' ? stageColumn : wordsColumn}
+            </ArrangePart>
+          ))}
+        </div>
       </div>
 
-      <div ref={volumeWheelRef} className="flex shrink-0 flex-col gap-3 pt-6">
-        {panel && (
-          <div className="min-w-0">
-            <FitTitle title={now.title} floor={18} className="text-[2rem] leading-tight font-black tracking-[-0.02em] phone:text-xl" />
-            <ArtistLink now={now} className="block w-fit max-w-full truncate text-base font-medium" />
-          </div>
-        )}
+      <div ref={volumeWheelRef} className="flex shrink-0 flex-col gap-3 pt-6 short:gap-1 short:pt-2">
         <div dir="ltr" className="flex items-center gap-3 text-xs text-ink-2">
           <TimeText part="elapsed" className="w-10" />
           <div className="min-w-0 flex-1">{tuner ? <Tuner /> : <SeekBar />}</div>
@@ -482,8 +563,7 @@ export function NowPlaying() {
                 <Heart size={22} weight={liked ? 'fill' : 'regular'} />
               </RoundButton>
             )}
-            {track && !isRemote(track) && <AddToPlaylist trackIds={[track.id]} label={tr('Add {title} to a playlist', { title: track.title })} />}
-            {readout && panel && <SourceBadge via={now.via} />}
+            {track && !isRemote(track) && <AddToPlaylist size="md" trackIds={[track.id]} label={tr('Add {title} to a playlist', { title: track.title })} />}
           </span>
           <span className="phone:justify-self-center">
             <Transport size="lg" />
@@ -491,11 +571,15 @@ export function NowPlaying() {
           <div className="flex min-w-0 items-center justify-end gap-1 phone:justify-around">
             {/* While a timer runs: the bar's moon is under this screen. */}
             <SleepButton />
-            {controlParts.map((part) => (
-              <ArrangePart key={part} owner="nowPlayingControls" part={part}>
-                {controls[part]}
-              </ArrangePart>
-            ))}
+            {phone ? (
+              <PanelToggles active={panel} />
+            ) : (
+              controlParts.filter((part) => part in controls).map((part) => (
+                <ArrangePart key={part} owner="nowPlayingControls" part={part}>
+                  {controls[part]}
+                </ArrangePart>
+              ))
+            )}
           </div>
         </div>
       </div>

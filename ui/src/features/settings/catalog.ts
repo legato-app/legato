@@ -13,17 +13,18 @@ import { isCutSection } from '../../shared/liteCuts'
 
 export type Category = SettingsSection
 
-export const CATEGORIES: { id: Category; label: string }[] = [
+/** `apart`: a little air before it in Settings' own column (the app, then its music, then the rest). */
+export const CATEGORIES: { id: Category; label: string; apart?: true }[] = [
   { id: 'general', label: msg('General') },
   { id: 'playback', label: msg('Playback') },
   { id: 'appearance', label: msg('Appearance') },
   { id: 'player', label: msg('Player') },
   { id: 'features', label: msg('Features') },
-  { id: 'devices', label: msg('Devices') },
+  { id: 'devices', label: msg('Devices'), apart: true },
   { id: 'library', label: msg('Library and storage') },
   { id: 'sources', label: msg('Accounts') },
   { id: 'sync', label: msg('Sync Mode') },
-  { id: 'privacy', label: msg('Privacy') },
+  { id: 'privacy', label: msg('Privacy'), apart: true },
   { id: 'shortcuts', label: msg('Shortcuts') },
   { id: 'about', label: msg('About') },
 ]
@@ -150,7 +151,7 @@ export const SETTINGS: SettingDef[] = [
   { id: msg('Hide explicit songs'), in: 'Lists and navigation', keywords: msg('explicit lyrics parental clean children kids family') },
   { id: msg('Whole app in the cover’s color'), label: msg('App in cover color'), in: 'Player', keywords: msg('tint ambient background color theme cover everywhere') },
   { id: msg('Play with'), in: 'Clicks', keywords: msg('single double click row') },
-  { id: msg('Sidebar entries'), in: 'Lists and navigation', keywords: msg('hide show menu left home mixes radio stats add music sections') },
+  { id: msg('Sidebar entries'), in: 'Lists and navigation', keywords: msg('hide show menu left home explore mixes radio stats history add music sections') },
   { id: msg('Counts in the sidebar'), label: msg('Sidebar counts'), in: 'Lists and navigation', keywords: msg('numbers songs') },
   { id: msg('Add a profile'), in: 'Profiles', keywords: msg('account person user code lock') },
   { id: msg('Open on'), in: 'Starting and closing', keywords: msg('start screen launch home') },
@@ -202,9 +203,8 @@ export const SETTINGS: SettingDef[] = [
   { id: msg('Fade in after a skip'), label: msg('Fade after skip'), in: 'Fades', keywords: msg('fade manual next pick') },
   { id: msg('Fade on pause and play'), label: msg('Fade on pause'), in: 'Fades', keywords: msg('fade pause unpause smooth glide') },
   { id: msg('Sound processing'), in: 'Sound processing', keywords: msg('audio live effects dsp') },
-  { id: msg('Adaptive Sound'), in: 'Sound processing', keywords: msg('loudness normalize normalization volume level even agc auto gain lufs') },
-  { id: msg('Adaptive Sound level'), in: 'Sound processing', keywords: msg('loudness target quiet normal loud lufs') },
-  { id: msg('Volume levelling'), in: 'Sound processing', keywords: msg('replaygain replay gain loudness normalize normalization volume level same lufs album track r128') },
+  // Took the place of Adaptive Sound and Volume levelling: their names still find it.
+  { id: msg('Volume normalisation'), in: 'Sound processing', keywords: msg('adaptive sound level volume levelling leveling normalize normalization loudness even same quiet normal loud target agc auto gain replaygain replay gain album track lufs r128') },
   { id: msg('Moving cover'), in: 'Visualizer', keywords: msg('animation pulse beat visualizer artwork react music'), was: 'Sound processing' },
   { id: msg('Visualizer'), in: 'Visualizer', keywords: msg('spectrum bars equalizer analyzer frequencies audio visualiser music moving'), was: 'Sound processing' },
   { id: msg('Visualizer style'), in: 'Visualizer', keywords: msg('bars mirror peaks wave curve radial circle particles vu needles meter spectrogram waterfall oscilloscope scope vectorscope goniometer stereo phase correlation loudness lufs look ppm programme terrain 3d landscape'), was: 'Sound processing' },
@@ -270,6 +270,13 @@ export function categoryOf(id: string): Category | undefined {
   const s = SETTINGS.find((e) => e.id === id)
   const where = s ? s.in : id
   return GROUP.get(where)?.category ?? (CATEGORY_IDS.has(where) ? (where as Category) : undefined)
+}
+
+/** The page shown for a section and the setting to bring into sight (`focus`): the setting's own, wherever the caller thought
+ *  it was. One this build leaves out (a screen saved elsewhere): General. */
+export function pageShown(section: Category, focus?: string): Category {
+  const page = (focus && categoryOf(focus)) || section
+  return isCutSection(page) ? 'general' : page
 }
 
 const LABEL = new Map<string, string>([...GROUPS, ...SETTINGS].filter((e) => e.label).map((e) => [e.id, e.label!]))

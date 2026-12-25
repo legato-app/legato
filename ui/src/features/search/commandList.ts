@@ -13,6 +13,7 @@ import { isCutPage } from '../../shared/liteCuts'
 /** Pages the sidebar and the top bar open, with words people may type for them. */
 const PAGES: [View, string, string?][] = [
   [{ name: 'home' }, msg('Home')],
+  [{ name: 'explore' }, msg('Explore')],
   [{ name: 'songs' }, msg('Songs'), msg('library all tracks liked')],
   [{ name: 'albums' }, msg('Albums')],
   [{ name: 'artists' }, msg('Artists')],

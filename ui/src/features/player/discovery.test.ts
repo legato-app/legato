@@ -3,9 +3,9 @@ import type { HomeItem, LibraryTrack, Shelf } from '../../shared/api'
 import { discoveryCandidates } from './discovery'
 
 const song = (n: number, extra: Partial<LibraryTrack> = {}): LibraryTrack => ({ id: n, added: 0, addedAt: null, title: `S${n}`, artist: `A${n}`, album: null, durationMs: 1, isrc: null, ids: { youtube: `v${n}` }, ...extra })
-const item = (n: number): HomeItem => ({ title: `S${n}`, subtitle: '', art: null, track: song(n), list: null }) as HomeItem
-const list = (title: string): HomeItem => ({ title, subtitle: '', art: null, track: null, list: { type: 'browse', id: 'VLx' } }) as HomeItem
-const shelf = (title: string, items: HomeItem[]): Shelf => ({ title, items }) as Shelf
+const item = (n: number): HomeItem => ({ title: `S${n}`, subtitle: '', art: null, track: song(n), list: null, channel: null, by: [] })
+const list = (title: string): HomeItem => ({ title, subtitle: '', art: null, track: null, list: { type: 'browse', id: 'VLx' }, channel: null, by: [] })
+const shelf = (title: string, items: HomeItem[]): Shelf => ({ title, items, more: null })
 
 describe('what Home offers', () => {
   it('the shelves’ songs, once each, in place order; playlists and albums are not songs; what the library already holds is not new', () => {

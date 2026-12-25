@@ -11,6 +11,19 @@ export interface Explained {
 // Network failures as Rust (reqwest, Windows sockets) and the webview word them. "Too Many Requests" is HTTP's own
 // casing: the explanation below says it in lowercase, so explaining twice changes nothing.
 const KINDS: [RegExp, string][] = [
+  // Changes sent to a YouTube Music account (connectors ytmusic/, src-tauri ytm_*.rs): before the network's words, which
+  // may follow. The service's name goes in front (`SERVICE`) when Rust starts with it.
+  [/^YouTube Music gave no clear answer/, msg('No clear answer: the playlist may have been made. Look there, or sync, before trying again.')],
+  [/^YouTube Music refused to (make|change)/, msg('This change was refused')],
+  [/^YouTube Music doesn't show this playlist/, msg('This playlist was deleted, or belongs to an account you don’t sync')],
+  [/^YouTube Music didn't say who sees/, msg('The service is having trouble right now: try again later.')],
+  [/^The YouTube Music account changed/, msg('The YouTube Music account changed in the meantime: open this again')],
+  [/^That Google account isn't synced/, msg('That Google account isn’t synced any more')],
+  [/^Changes made here aren't sent/, msg('Changes made here aren’t sent to this YouTube Music account (Settings › Accounts)')],
+  [/^Done on YouTube Music, not here/, msg('Done on YouTube Music, but not here: the next sync brings it')],
+  [/^A YouTube Music playlist holds/, msg('A YouTube Music playlist holds 5000 songs at most')],
+  // A playlist's rows picked, then moved by another edit or a sync (crates/core playlists.rs ROWS_MOVED).
+  [/^This playlist has just changed/, msg('This playlist has just changed: nothing was removed, try again')],
   // Pairing two devices, syncing with one and sending files to it (connectors devices.rs, files.rs, core syncmode.rs,
   // src-tauri devices.rs, filesend.rs).
   [/^Wrong code$/, msg('Wrong code')],
@@ -30,6 +43,10 @@ const KINDS: [RegExp, string][] = [
   [/^That device no longer knows this one/, msg('It forgot this device: pair again')],
   [/^Pair this device (first|again)|^This device isn't paired/, msg('This device is no longer paired with that one: pair them again')],
   [/^Sync file from a newer version/, msg('The other device runs a newer Legato: update this one')],
+  // The shared folder (core syncmode.rs `Manifest`).
+  [/^Enter the sync password on this PC/, msg('This PC doesn’t have this sync folder’s password: enter it to sync again')],
+  [/^This sync folder had a password/, msg('This sync folder had a password and has none any more: nothing is read or written here until you join it again. Join only if one of your PCs was set up that way.')],
+  [/^The sync folder's sync\.json can't be read/, msg('The sync folder’s file sync.json can’t be read. Give the folder time to finish syncing. If it stays this way, delete that file, then stop syncing and set it up again on each PC.')],
   [/^(Handshake failed|Frame too big|Bad (intro|frame|reply|first message)|No ack|Damaged sync data)/, msg('The two devices didn’t understand each other: update Legato on both, then pair them again')],
   [/^That device said no: it forgot this one/, msg('The other device said no: pair the two again, or check that it can receive files')],
   [/^That device can't receive files/, msg('That device can’t receive files: update Legato on it (a phone needs Android 11 or newer)')],
@@ -101,19 +118,20 @@ const KINDS: [RegExp, string][] = [
   [/^Music server: sync direction is Off/, msg('Sync direction is Off: nothing comes in (Settings › Accounts)')],
   [/dns error|no such host|error trying to connect|tcp connect error|network is unreachable|os error (10050|10051|10065|11001|11004)|failed to fetch/i, msg('No internet connection: check your network, then try again.')],
   [/timed out|deadline has elapsed|os error 10060/i, msg('The service took too long to answer: try again in a moment.')],
-  [/\b429\b|Too Many Requests|→ 403 Forbidden[^]*Sorry/, msg('Too many requests for now: wait a few minutes, then try again.')],
+  [/\b429\b|Too Many Requests|refused a moment ago|→ 403 Forbidden[^]*Sorry/, msg('Too many requests for now: wait a few minutes, then try again.')],
   [/→ 5\d\d\b|\b50[0234] (Internal Server Error|Bad Gateway|Service Unavailable|Gateway Timeout)/i, msg('The service is having trouble right now: try again later.')],
-  // Pasted Deezer / Apple Music links (crates/connectors deezer.rs, itunes.rs): said by Rust in English, shown in the user's language.
+  // Pasted Deezer / Apple Music / YouTube playlist links (crates/connectors deezer.rs, itunes.rs): said by Rust in English, shown in the user's language.
   [/^This playlist is private or doesn't exist/, msg("This playlist is private or doesn't exist")],
   // Spotify's public embed (spotify_embed.rs) can't see a private list: what works instead.
-  [/^This Spotify playlist is private or doesn't exist/, msg("This Spotify playlist is private or doesn't exist: private playlists and Liked Songs come in with Add music › Connect Spotify")],
+  [/^This Spotify playlist is private or doesn't exist/, msg("This Spotify playlist is private or doesn't exist: private playlists and Liked Songs come in with Add music › Spotify")],
   [/^This Spotify album is private or doesn't exist/, msg("This Spotify album was removed, or isn't available in your country")],
   [/^This album was removed, or isn't available in its store/, msg("This album was removed, or isn't available in its store")],
   [/^That link is a single song: paste a playlist or album link/, msg('That link is a single song: paste a playlist or album link')],
+  [/^This link is a YouTube mix/, msg('This link is a YouTube mix, made up anew each time: only a playlist can be imported')],
   [/^This playlist has no songs/, msg('This playlist has no songs')],
   [/^This Deezer link doesn't lead to a playlist or an album/, msg("This Deezer link doesn't lead to a playlist or an album")],
   [/^Deezer is busy right now/, msg('Deezer is busy right now: try again in a minute')],
-  // Add music › Connect Spotify › Open Spotify's data export (crates/core spotify_export.rs).
+  // Add music › Spotify data export (crates/core spotify_export.rs).
   [/^No Spotify lists in that file/, msg("No Spotify lists in that file: it should come from Exportify or Spotify's data export")],
   // Spotify's copied song links (src-tauri spotify_paste.rs).
   [/^No Spotify song links in that text/, msg('No Spotify song links in that text')],
@@ -145,7 +163,7 @@ const KINDS: [RegExp, string][] = [
   [/^No playlists in that library file/, msg('No playlists in that library file')],
   // Connect Spotify with the account set to Off (src-tauri lib.rs). The page is named only where its Spotify row is.
   [/^Spotify: sync direction is Off/, !phoneApp && offered('playerPageImports') ? msg('Sync direction is Off: nothing comes in (Settings › Accounts)') : msg('Sync direction is Off: nothing comes in')],
-  [/^Apple changed its page/, msg('Apple changed its page: paste the songs as text instead (Add music › Import a list of songs)')],
+  [/^Apple changed its page/, msg('Apple changed its page: paste the songs as text instead (in Add music)')],
 ]
 
 /** A service named first, as Rust prefixes its errors ("YouTube Music: …"): it stays in front of the explanation. */

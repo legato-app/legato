@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, ChartBar, ClockCounterClockwise, Disc, DotsThree, FolderSimple, FolderSimpleDashed, FolderSimplePlus, House, Lightning, MagnifyingGlass, MusicNotes, Plus, PlusCircle, PushPin, Radio, SortAscending } from '@phosphor-icons/react'
+import { ArrowDownLeft, ArrowUpRight, ChartBar, ClockCounterClockwise, Compass, Disc, DotsThree, FolderSimple, FolderSimpleDashed, FolderSimplePlus, House, Lightning, MagnifyingGlass, MusicNotes, Plus, PlusCircle, PushPin, Radio, SortAscending } from '@phosphor-icons/react'
 import { useCodeClasses } from '../../app/themeCodeOutput'
 import { ArrangePart } from '../../app/ArrangePart'
 import { useArrangeDraft } from '../../app/arrangeDraft'
@@ -6,6 +6,7 @@ import { artistName } from '../../shared/artistName'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useSettings } from '../../app/settings'
+import { notifyError } from '../../app/notifyError'
 import { useStore, type View } from '../../app/store'
 import { playlistKey, type LibraryPlaylist } from '../../shared/api'
 import { trackArt } from '../../shared/art'
@@ -21,21 +22,26 @@ import { arrangeParts, PART_GROUPS, type PartsChoice } from '../../shared/theme/
 import { byOpened, useOpenedLists } from '../home/recentLists'
 import { PlaylistCover } from '../library/PlaylistCover'
 import { folderMenu, navMenu, playlistMenu, playlistsMenu } from '../menusLater'
+import { newPlaylist, newYoutubePlaylist } from '../library/newPlaylist'
+import { libraryRows } from '../library/libraryRows'
 import { canDropOn, dropOn } from '../library/playlistDrop'
 import { arrange, type PlaylistRow } from './arrange'
 import { newFolder, toggleFolder } from './folderActions'
+import { SourceIcon } from '../../shared/ui/SourceIcon'
 import { useDrag, useDropTarget } from '../../shared/ui/drag'
 import { usePlayer } from '../player/store'
 import { groupAlbums, groupArtists } from '../library/filter'
 import { compareText, msg, tr, trn } from '../../shared/i18n/i18n'
 import { newSmartList, smartTracks } from '../smart/rules'
-import { saveSmart, smartMenu } from '../smart/actions'
 import { withoutBooks } from '../books/books'
+
+/** Loaded when a smart playlist is made or right-clicked. */
+const smartActions = () => import('../smart/actions')
 
 /** Home, Mixes, Stats, Add music: icon Regular at rest, Fill when on (docs/design.md). */
 function NavItem({ on, icon: Icon, label, onClick, onContextMenu }: { on: boolean; icon: typeof House; label: string; onClick: () => void; onContextMenu?: (e: React.MouseEvent) => void }) {
   return (
-    <button aria-current={on ? 'page' : undefined} onClick={onClick} onContextMenu={onContextMenu} className={`flex h-10 w-full items-center gap-4 rounded-md px-3 text-start phone:h-12 phone:gap-3 text-[0.9375rem] font-medium transition ${on ? 'text-ink' : 'text-ink-2 hover:text-ink'}`}>
+    <button aria-current={on ? 'page' : undefined} onClick={onClick} onContextMenu={onContextMenu} className={`flex min-h-10 w-full items-center gap-4 rounded-md px-3 text-start phone:min-h-12 phone:gap-3 text-[0.9375rem] font-medium transition ${on ? 'text-ink' : 'text-ink-2 hover:text-ink'}`}>
       <Icon key={String(on)} size={22} weight={on ? 'fill' : 'regular'} className={on ? 'icon-in' : ''} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
     </button>
@@ -72,8 +78,8 @@ function LibItem({ e }: { e: Entry }) {
       ? {
           accepts: (d) => d.kind === 'tracks' || d.kind === 'queue',
           drop: (d) => {
-            const ids = d.kind === 'tracks' ? d.ids : d.kind === 'queue' ? [usePlayer.getState().list[d.i]?.id].filter((x) => x !== undefined) : []
-            if (ids.length) dropOn(p, ids)
+            const songs = d.kind === 'tracks' ? d.songs : d.kind === 'queue' ? [usePlayer.getState().list[d.i] ?? []].flat() : []
+            if (songs.length) void libraryRows(songs).then((ids) => dropOn(p, ids), notifyError)
           },
         }
       : null,
@@ -132,7 +138,7 @@ const dot = (a: string, b: string) => (b ? `${a} · ${b}` : a)
  * complain of first). Settings and Add-ons are in the top bar.
  */
 export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; fixedWidth?: number; choice?: PartsChoice }) {
-  const { view, go, tracks, playlists, editPlaylist } = useStore(useShallow((s) => ({ view: s.view, go: s.go, tracks: s.tracks, playlists: s.playlists, editPlaylist: s.editPlaylist })))
+  const { view, go, tracks, playlists } = useStore(useShallow((s) => ({ view: s.view, go: s.go, tracks: s.tracks, playlists: s.playlists })))
   const [kind, setKind] = useState<Kind | null>(null)
   const codeClasses = useCodeClasses('sidebar')
   const is = (name: View['name']) => view.name === name
@@ -151,18 +157,14 @@ export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; 
   const pinned = useSettings((s) => s.settings.pinnedPlaylists)
   const folders = useSettings((s) => s.settings.playlistFolders)
   const rows = useMemo(() => arrange(shown, playlistKey, pinned, order === 'name' ? [...folders].sort((a, b) => compareText(a.name, b.name)) : folders), [shown, pinned, folders, order])
-  const create = async () => {
-    const id = await editPlaylist({ type: 'create', name: tr('New playlist') })
-    if (id !== null) go({ name: 'playlist', id })
-  }
   const createSmart = () => {
     const list = newSmartList(tr('Smart playlist'))
-    saveSmart(list)
-    go({ name: 'smart', id: list.id })
+    void smartActions().then((m) => (m.saveSmart(list), go({ name: 'smart', id: list.id }))).catch(notifyError)
   }
   const smart = useSettings((s) => s.settings.smartLists)
   const notFound = useStore((s) => s.notFound.length)
   const stats = useStore((s) => s.stats)
+  const youtubeOn = useStore((s) => s.status.youtube.connected)
   const smartSongs = useMemo(() => new Map(smart.map((l) => [l.id, smartTracks(l, tracks, stats).map((t) => t.id)])), [smart, tracks, stats])
   const albums = useMemo(() => (kind === 'albums' ? groupAlbums(withoutBooks(tracks)).sort((a, b) => compareText(a.album, b.album)) : []), [kind, tracks])
   const artists = useMemo(() => (kind === 'artists' ? groupArtists(withoutBooks(tracks)).sort((a, b) => compareText(a.artist, b.artist)) : []), [kind, tracks])
@@ -213,7 +215,7 @@ export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; 
               const p = r.p
               return { key: `pl-${p.id}`, on: view.name === 'playlist' && view.id === p.id, art: <PlaylistCover p={p} size={art} big />, label: p.name, sub: dot(tr('Playlist'), songs(p.trackCount)), to: { name: 'playlist', id: p.id }, menu: () => playlistMenu(p), playlist: p, depth: r.depth, pinned: r.pinned }
             }),
-            ...smart.map((l) => ({ key: `sm-${l.id}`, on: view.name === 'smart' && view.id === l.id, art: tile(<Lightning size={grid ? 64 : 22} weight="fill" />, 'bg-raised text-ink'), label: l.name || tr('Smart playlist'), sub: dot(tr('Smart playlist'), songs(smartSongs.get(l.id)?.length ?? 0)), to: { name: 'smart', id: l.id } as View, menu: () => smartMenu(l, smartSongs.get(l.id) ?? []) })),
+            ...smart.map((l) => ({ key: `sm-${l.id}`, on: view.name === 'smart' && view.id === l.id, art: tile(<Lightning size={grid ? 64 : 22} weight="fill" />, 'bg-raised text-ink'), label: l.name || tr('Smart playlist'), sub: dot(tr('Smart playlist'), songs(smartSongs.get(l.id)?.length ?? 0)), to: { name: 'smart', id: l.id } as View, menu: () => smartActions().then((m) => m.smartMenu(l, smartSongs.get(l.id) ?? [])) })),
             ...(!kind && notFound ? [{ key: 'not-found', on: is('notFound'), art: tile(<MagnifyingGlass size={grid ? 64 : 22} weight="bold" />, 'bg-raised text-ink-2'), label: tr('Songs not found'), sub: dot(tr('YouTube'), songs(notFound)), to: { name: 'notFound' } as View, menu: () => navMenu({ name: 'notFound' }) }] : []),
           ]
 
@@ -222,6 +224,7 @@ export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; 
   const navEntry = (item: Settings['hiddenNav'][number], label: string, icon: ReactNode): MenuEntry | false => !navOff.includes(item) && { label, icon, onSelect: () => go({ name: item }) }
   const hiddenNavEntries = (): MenuEntry[] => [
     navEntry('home', tr('Home'), <House size={16} />),
+    navEntry('explore', tr('Explore'), <Compass size={16} />),
     navEntry('mixes', tr('Mixes'), <Disc size={16} />),
     navEntry('radio', tr('Radio'), <Radio size={16} />),
     navEntry('stats', tr('Stats'), <ChartBar size={16} />),
@@ -229,10 +232,11 @@ export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; 
     navEntry('add', tr('Add music'), <PlusCircle size={16} />),
   ]
   const blocks: Record<string, ReactNode> = {
-    // The phone: Home and Mixes are tabs; Stats and Add music side by side.
+    // The phone: Home, Mixes and Radio are tabs; the others two by two.
     nav: (
       <nav className="flex shrink-0 flex-col rounded-lg bg-panel p-2 phone:grid phone:grid-cols-2 phone:gap-1">
         {!phone && !navOff.includes('home') && <NavItem on={is('home')} icon={House} label={tr('Home')} onClick={() => go({ name: 'home' })} onContextMenu={onMenu(() => navMenu({ name: 'home' }))} />}
+        {!navOff.includes('explore') && <NavItem on={is('explore')} icon={Compass} label={tr('Explore')} onClick={() => go({ name: 'explore' })} onContextMenu={onMenu(() => navMenu({ name: 'explore' }))} />}
         {!phone && !navOff.includes('mixes') && <NavItem on={is('mixes') || is('mix')} icon={Disc} label={tr('Mixes')} onClick={() => go({ name: 'mixes' })} onContextMenu={onMenu(() => navMenu({ name: 'mixes' }))} />}
         {!phone && !navOff.includes('radio') && <NavItem on={is('radio')} icon={Radio} label={tr('Radio')} onClick={() => go({ name: 'radio' })} onContextMenu={onMenu(() => navMenu({ name: 'radio' }))} />}
         {!navOff.includes('stats') && <NavItem on={is('stats')} icon={ChartBar} label={tr('Stats')} onClick={() => go({ name: 'stats' })} onContextMenu={onMenu(() => navMenu({ name: 'stats' }))} />}
@@ -244,7 +248,8 @@ export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; 
     library: (
       <section aria-label={tr('Library')} className="group/lib flex min-h-0 flex-1 flex-col rounded-lg bg-panel">
         <div onContextMenu={onMenu(playlistsMenu)} className="flex shrink-0 items-center gap-1 pt-3 pe-2 ps-4">
-          <h2 className="flex-1 text-base font-medium">{tr('Library')}</h2>
+          {/* A large text or a long word is cut, never the buttons pushed out over the page. */}
+          <h2 className="min-w-0 flex-1 truncate text-base font-medium">{tr('Library')}</h2>
           {/* Expand and Sort under the pointer or the keyboard (a calm sidebar, plan-v2 › U2); open wide and the phone: shown. */}
           <RoundButton label={wide ? tr('Collapse library') : tr('Expand library')} aria-pressed={wide} kind="plain" size="sm" className={`${wide ? 'nudge-l' : 'nudge-r'} ${wide ? '' : calm} phone:hidden`} onClick={() => update({ libraryWide: !wide })}>
             {wide ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}
@@ -257,7 +262,7 @@ export function Sidebar({ side, fixedWidth, choice }: { side: 'left' | 'right'; 
               <DotsThree size={18} weight="bold" />
             </RoundButton>
           )}
-          <RoundButton label={tr('New playlist')} kind="plain" size="sm" onClick={(e) => openMenu(e, [{ label: tr('New playlist'), icon: <Plus size={16} />, onSelect: () => void create() }, { label: tr('New smart playlist'), icon: <Lightning size={16} />, onSelect: createSmart }, { label: tr('Describe a playlist…'), icon: <MagnifyingGlass size={16} />, onSelect: () => void import('../smart/describeAction').then((m) => m.describeSmart()) }, { label: tr('New folder'), icon: <FolderSimplePlus size={16} />, onSelect: () => void newFolder() }])}>
+          <RoundButton label={tr('New playlist')} kind="plain" size="sm" onClick={(e) => openMenu(e, [{ label: tr('New playlist'), icon: <Plus size={16} />, onSelect: () => void newPlaylist() }, youtubeOn && { label: tr('New playlist on YouTube Music…'), icon: <SourceIcon source="youtube" size={14} />, onSelect: () => void newYoutubePlaylist() }, { label: tr('New smart playlist'), icon: <Lightning size={16} />, onSelect: createSmart }, { label: tr('Describe a playlist…'), icon: <MagnifyingGlass size={16} />, onSelect: () => void import('../smart/describeAction').then((m) => m.describeSmart()) }, { label: tr('New folder'), icon: <FolderSimplePlus size={16} />, onSelect: () => void newFolder() }])}>
             <Plus size={18} />
           </RoundButton>
         </div>

@@ -159,6 +159,7 @@ describe('mock network', () => {
     const body = (method: string, pathname: string, query = '') => JSON.parse(answer(method, pathname, new URLSearchParams(query)).body)
     expect(JSON.stringify(body('POST', '/youtube/search'))).toContain('videoRenderer')
     expect(JSON.stringify(body('POST', '/ytmusic/search'))).toContain('musicResponsiveListItemRenderer')
+    expect(body('POST', '/ytmusic/browse')).toEqual({})
     expect(body('GET', '/itunes/search').results).toHaveLength(2)
     expect(body('GET', '/itunes/lookup').results).toEqual([])
     expect(body('GET', '/itunes/lookup', 'id=1440857781').results).toHaveLength(3)
@@ -180,7 +181,8 @@ describe('mock network', () => {
     // The walk's own search keeps the default results, at once.
     expect(search('youtube', 'paper lanterns')).toMatchObject({ delay: 0 })
     expect(search('youtube', 'paper lanterns').body).toContain('Paper Lanterns')
-    expect(search('ytmusic', 'paper lanterns').body).toContain('musicResponsiveListItemRenderer')
+    expect(search('ytmusic', 'paper lanterns').body).toContain('MUSIC_PAGE_TYPE_PLAYLIST')
+    expect(answer('POST', '/ytmusic/search', new URLSearchParams(), { query: 'paper lanterns', params: 'songs' }).body).toContain('Tidewater')
   })
 
   it('says "not found" the way LRCLIB does, and to anything it does not know', () => {

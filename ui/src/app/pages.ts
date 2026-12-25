@@ -29,12 +29,20 @@ const load = {
   playlist: () => import('../features/library/LibraryView').then((m) => ({ default: m.PlaylistView })),
   album: () => import('../features/library/AlbumArtist').then((m) => ({ default: m.AlbumView })),
   artist: () => import('../features/library/AlbumArtist').then((m) => ({ default: m.ArtistView })),
+  ytmList: () => import('../features/ytm/ListView').then((m) => ({ default: m.ListView })),
+  ytmMore: () => import('../features/ytm/MoreView').then((m) => ({ default: m.MoreView })),
+  explore: () => import('../features/ytm/ExploreView').then((m) => ({ default: m.ExploreView })),
+  ytmLibrary: () => import('../features/ytm/AccountLibrary').then((m) => ({ default: m.AccountLibrary })),
+  playlistDetails: () => import('../features/ytm/PlaylistDetailsDialog').then((m) => ({ default: m.PlaylistDetailsDialog })),
+  related: () => import('../features/player/RelatedPanel').then((m) => ({ default: m.RelatedPanel })),
   notFound: () => import('../features/library/NotFoundView').then((m) => ({ default: m.NotFoundView })),
   health: () => import('../features/library/HealthView').then((m) => ({ default: m.HealthView })),
   settings: () => import('../features/settings/SettingsView').then((m) => ({ default: m.SettingsView })),
+  // With the page (one chunk): both show at once.
+  settingsNav: () => import('../features/settings/SettingsView').then((m) => ({ default: m.SettingsNav })),
   addons: unlessCut('addons', () => import('../features/addons/AddonsView').then((m) => ({ default: m.AddonsView }))),
   editor: unlessCut('editor', () => import('../features/editor/EditorPanel').then((m) => ({ default: m.EditorPanel }))),
-  shelf: () => import('../features/home/HomeView').then((m) => ({ default: m.YouTubeShelf })),
+  shelf: () => import('../features/ytm/YouTubeShelf').then((m) => ({ default: m.YouTubeShelf })),
   karaoke: unlessCut('karaoke', () => import('../features/player/Karaoke').then((m) => ({ default: m.Karaoke }))),
   vizScreen: unlessCut('vizScreen', () => import('../features/player/VizScreen').then((m) => ({ default: m.VizScreen }))),
   coverScreen: () => import('../features/player/CoverScreen').then((m) => ({ default: m.CoverScreen })),
@@ -42,6 +50,7 @@ const load = {
   pluginColumn: unlessCut('pluginColumn', () => import('../features/plugins/PluginColumn').then((m) => ({ default: m.PluginColumn }))),
   themeSlot: unlessCut('themeSlot', () => import('../features/settings/ThemeSlot').then((m) => ({ default: m.ThemeSlot }))),
   share: () => import('../features/share/ShareDialog').then((m) => ({ default: m.ShareDialog })),
+  roomPill: () => import('../features/rooms/RoomPillButton').then((m) => ({ default: m.RoomPillButton })),
   room: unlessCut('room', () => import('../features/rooms/RoomDialog').then((m) => ({ default: m.RoomDialog }))),
   welcome: () => import('../features/welcome/Welcome').then((m) => ({ default: m.Welcome })),
   nowPlaying: () => import('../features/player/NowPlaying').then((m) => ({ default: m.NowPlaying })),
@@ -55,6 +64,8 @@ const load = {
   cast: () => import('../features/player/CastDialog').then((m) => ({ default: m.CastDialog })),
   credits: () => import('../features/library/CreditsDialog').then((m) => ({ default: m.CreditsDialog })),
   editInfo: () => import('../features/library/EditInfo').then((m) => ({ default: m.EditInfo })),
+  profileForms: () => import('../features/profiles/ProfileForms').then((m) => ({ default: m.ProfileForms })),
+  lockScreen: () => import('../features/profiles/LockScreen').then((m) => ({ default: m.LockScreen })),
 }
 
 type Load<P> = () => Promise<{ default: ComponentType<P> }>
@@ -99,9 +110,16 @@ export const ArtistsView = page(load.artists)
 export const PlaylistView = page(load.playlist)
 export const AlbumView = page(load.album)
 export const ArtistView = page(load.artist)
+export const ListView = page(load.ytmList)
+export const MoreView = page(load.ytmMore)
+export const ExploreView = page(load.explore)
+export const AccountLibrary = page(load.ytmLibrary)
+export const PlaylistDetailsDialog = page(load.playlistDetails)
+export const RelatedPanel = page(load.related)
 export const NotFoundView = page(load.notFound)
 export const HealthView = page(load.health)
 export const SettingsView = page(load.settings)
+export const SettingsNav = page(load.settingsNav)
 export const AddonsView = page(load.addons)
 export const EditorPanel = page(load.editor)
 export const YouTubeShelf = page(load.shelf)
@@ -113,6 +131,7 @@ export const PluginColumn = page(load.pluginColumn)
 export const ThemeSlot = page(load.themeSlot)
 export const ShareDialog = page(load.share)
 export const RoomDialog = page(load.room)
+export const RoomPillButton = page(load.roomPill)
 export const Welcome = page(load.welcome)
 export const NowPlaying = page(load.nowPlaying)
 export const LyricsPanel = page(load.lyrics)
@@ -122,6 +141,8 @@ export const ImportScreen = page(load.importScreen)
 export const DuplicatesDialog = page(load.duplicates)
 export const EditInfo = page(load.editInfo)
 export const CreditsDialog = page(load.credits)
+export const ProfileForms = page(load.profileForms)
+export const LockScreen = page(load.lockScreen)
 export const CastDialog = page(load.cast)
 export const ColumnBrowser = page(load.columnBrowser)
 export const SharePanel = page(load.sharePanel)
