@@ -1,6 +1,6 @@
 /**
  * The loudness meter's numbers (the Loudness meter look), pure. EBU R128 over what the meter heard of the song, from the
- * levels Adaptive Sound already measures (live.ts: momentary loudness, K-weighted over 400 ms, and the true peak), one
+ * levels Volume normalisation already measures (live.ts: momentary loudness, K-weighted over 400 ms, and the true peak), one
  * value every 100 ms of play. Short-term = the last 3 s of them; integrated = all of them, gated at -70 LUFS then 10 LU
  * under their mean (BS.1770); loudness range = the short-term values, gated at -70 then 20 LU under their mean, 10th to
  * 95th percentile (EBU Tech 3342). Histograms of 0.1 LU: a three-hour mix costs what a song does.

@@ -22,7 +22,7 @@ whatever file holds it. The search, the phone's folds and the Lite cuts all read
 Rules followed:
 - A page is about one thing a user would look for: Appearance had 13 groups, half about the player.
 - What moves with the music (moving cover, visualizer) is a look, not sound processing: its own group on Player.
-  Sound processing keeps what changes the sound (Adaptive Sound, levelling, YouTube's sound).
+  Sound processing keeps what changes the sound (Volume normalisation, YouTube's sound).
 - A page that is gone answers through `validScreen`'s `moved` map (`shield` → `privacy`), so a screen saved by an
   older version reopens. A new page is saved as the page an older version knew (`storedView`: Player as Appearance,
   the real page beside it), so a switch back to Stable never opens a page it doesn't have.

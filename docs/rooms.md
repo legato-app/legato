@@ -48,7 +48,7 @@ Host to listener (`ToListener`): Welcome (room, host, people, now, next), Now (s
 a sequence bumped on a new song or a seek), Next (Up next's first 3 songs), Tick (position every 5 s), Pong (for the
 clock), React (who, which), People, End.
 
-Listener to host (`ToHost`): Hello (their device name), Ping (every 5 s, 3 quick ones at first), React (one per 0.4 s
+Listener to host (`ToHost`): Hello (their device name), Ping (every 5 s, 3 quick ones at first; answered once per 0.1 s at most), React (one per 0.4 s
 at most), Leave.
 
 Reactions are a fixed set of six (heart, fire, laugh, clap, party, wow); no free text travels.

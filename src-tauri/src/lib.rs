@@ -30,6 +30,7 @@ mod apple_web;
 mod art;
 mod autostart;
 mod background;
+mod quiet;
 mod backup;
 mod deferred;
 mod desktop;
@@ -741,7 +742,7 @@ async fn ytwatch_close(state: State<'_, AppState>) -> CmdResult<()> {
     ytwatch::close(&state.app).map_err(err)
 }
 
-/// Live processing of what the native engine plays (local files, previews): Adaptive Sound, and later the Live Editor.
+/// Live processing of what the native engine plays (local files, previews): Volume normalisation, and later the Live Editor.
 #[tauri::command]
 fn player_live(state: State<AppState>, settings: music_player::LiveSettings) {
     state.player.set_live(settings);
@@ -1192,6 +1193,8 @@ pub fn run() {
             prepare::local_prepare,
             prepare::song_ends,
             prepare::local_waveform,
+            prepare::keep_loudness,
+            prepare::loudness_scan,
             sponsor::sponsor_segments,
             #[cfg(not(feature = "lite"))] detector::detector_status,
             #[cfg(not(feature = "lite"))] detector::set_detector_token,

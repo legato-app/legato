@@ -195,7 +195,7 @@ async fn named_by_oembed(videos: &[(usize, String)], oembed: &str, artists: &Arc
 /// with "canceled", nothing made.
 #[tauri::command]
 pub async fn share_import(app: tauri::AppHandle, state: State<'_, AppState>, code: String, country: String, password: Option<String>) -> CmdResult<SpotifyLibraryImport> {
-    use music_connectors::{itunes, youtube};
+    use music_connectors::itunes;
     let shared = read_share(code, password).await?.ok_or(share::WRONG_PASSWORD)?;
     let _running = links::begin()?;
     let country = store(&country);
@@ -219,7 +219,7 @@ pub async fn share_import(app: tauri::AppHandle, state: State<'_, AppState>, cod
     let apple_found = if apple.is_empty() { Vec::new() } else { itunes::lookup(hosts::get().itunes_lookup, &apple, &country).await.unwrap_or_default() };
     // Bare video ids: keyless oEmbed per video.
     let bare: Vec<(usize, String)> = shared.items.iter().zip(&songs).enumerate().filter_map(|(i, (item, s))| if let (Item::Youtube { id, .. }, None) = (item, s) { Some((i, id.clone())) } else { None }).collect();
-    let (named, mut unsearched) = named_by_oembed(&bare, youtube::OEMBED, &artists).await.ok_or("canceled")?;
+    let (named, mut unsearched) = named_by_oembed(&bare, hosts::get().youtube_oembed, &artists).await.ok_or("canceled")?;
     for (i, song) in named {
         songs[i] = Some(song);
     }

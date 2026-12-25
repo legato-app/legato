@@ -2,7 +2,7 @@
 //! 6-digit code (pairing) or from the pair key (trusted), then sealed messages: both intros, both snapshots, an ack.
 //! Presence over mDNS (`_legato._tcp`). Kinds and rules: `music_core::devices`; shell: `src-tauri` `devices.rs`.
 
-use crate::nearby::{read_frame_max, write_frame};
+use crate::nearby::{MAX_TRIES, read_frame_max, write_frame};
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce};
@@ -321,18 +321,32 @@ async fn pair_at(addr: SocketAddr, code: &str, mine: &Intro) -> Result<Paired> {
     answered(done.await)
 }
 
-/// Pairs with the device showing `code`, its addresses in turn. Stops at a wrong code: another address of the same
-/// device would only spend another try.
-pub async fn pair(addrs: &[SocketAddr], code: &str, mine: &Intro) -> Result<Paired> {
+/// Asks each device in turn, its addresses in turn: the first a typed code is right for. A wrong one is over with that
+/// device (another of its addresses would only spend another try), not with the others, `MAX_TRIES` in all.
+pub(crate) async fn right_one<T, F: Future<Output = Result<T>>>(devices: &[Vec<SocketAddr>], ask: impl Fn(SocketAddr) -> F) -> Result<T> {
     let mut last = anyhow!("No device is showing a code on this network");
-    for addr in addrs {
-        match pair_at(*addr, code, mine).await {
-            Ok(p) => return Ok(p),
-            Err(e) if e.is::<WrongCode>() => return Err(e),
-            Err(e) => last = e,
+    let mut wrong = 0;
+    for addrs in devices {
+        for addr in addrs {
+            match ask(*addr).await {
+                Ok(answer) => return Ok(answer),
+                Err(e) if e.is::<WrongCode>() => {
+                    wrong += 1;
+                    break;
+                }
+                Err(e) => last = e,
+            }
+        }
+        if wrong == MAX_TRIES {
+            break;
         }
     }
-    Err(last)
+    Err(if wrong > 0 { WrongCode.into() } else { last })
+}
+
+/// Pairs with the device showing `code`, among those showing one (each with its addresses).
+pub async fn pair(devices: &[Vec<SocketAddr>], code: &str, mine: &Intro) -> Result<Paired> {
+    right_one(devices, |addr| pair_at(addr, code, mine)).await
 }
 
 async fn sync_at(addr: SocketAddr, me: &str, peer: &str, key: &[u8; 32], mine: &Intro, live: bool) -> Result<(Session, Intro)> {
@@ -341,8 +355,8 @@ async fn sync_at(addr: SocketAddr, me: &str, peer: &str, key: &[u8; 32], mine: &
     let done = timeout(STEP, async {
         let k = spake(&mut s, key, &sync_id(me, peer)).await?;
         let mut session = Session::new(s, &k, false)?;
-        // Its intro won't open: it kept another key (paired again elsewhere). As good as forgotten.
-        let theirs = checked(&session.recv(INTRO_MAX).await.map_err(|_| Refused)?)?;
+        // Its intro won't open: it kept another key (paired again elsewhere). As good as forgotten. Gone meanwhile isn't.
+        let theirs = checked(&session.recv(INTRO_MAX).await.map_err(|e| if e.is::<WrongCode>() { Refused.into() } else { e })?)?;
         ensure!(theirs.card.id == peer, "Another device");
         session.send(&serde_json::to_vec(mine)?).await?;
         Ok((session, theirs))
@@ -467,7 +481,7 @@ mod tests {
             (p.theirs, p.key, theirs)
         })
         .await;
-        let p = pair(&[addr], "042917", &intro(B, "Phone", false)).await.unwrap();
+        let p = pair(&[vec![addr]], "042917", &intro(B, "Phone", false)).await.unwrap();
         assert_eq!(p.theirs, intro(A, "Tower", true));
         let key = p.key;
         assert_eq!(p.session.swap(b"phone snapshot").await.unwrap(), b"tower snapshot");
@@ -480,7 +494,7 @@ mod tests {
     #[tokio::test]
     async fn a_wrong_code_fails_on_both_sides() {
         let (addr, server) = listen(|inc| async move { inc.pair("042917", &intro(A, "Tower", true)).await.err().unwrap() }).await;
-        let e = pair(&[addr], "111111", &intro(B, "Phone", true)).await.err().unwrap();
+        let e = pair(&[vec![addr]], "111111", &intro(B, "Phone", true)).await.err().unwrap();
         assert!(e.is::<WrongCode>(), "{e}");
         assert!(server.await.unwrap().is::<WrongCode>(), "the listener counts a try");
     }
@@ -488,20 +502,30 @@ mod tests {
     #[tokio::test]
     async fn no_code_shown_is_a_refusal() {
         let (addr, server) = listen(|inc| inc.refuse()).await;
-        let e = pair(&[addr], "042917", &intro(B, "Phone", true)).await.err().unwrap();
+        let e = pair(&[vec![addr]], "042917", &intro(B, "Phone", true)).await.err().unwrap();
         assert!(e.is::<Refused>(), "{e}");
         server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_code_reaches_its_device_among_several_showing_one() {
+        let (other, wrong) = listen(|inc| async move { inc.pair("111111", &intro(A, "Tower", true)).await.err() }).await;
+        let (addr, server) = listen(|inc| async move { inc.pair("042917", &intro(A, "Laptop", true)).await.unwrap().theirs.card.name }).await;
+        // The other one on two adapters: its second address is no second try.
+        let p = pair(&[vec![other, other], vec![addr]], "042917", &intro(B, "Phone", true)).await.unwrap();
+        assert_eq!((p.theirs.card.name.as_str(), server.await.unwrap().as_str()), ("Laptop", "Phone"));
+        assert!(wrong.await.unwrap().unwrap().is::<WrongCode>());
     }
 
     #[tokio::test]
     async fn a_connection_gone_is_said_in_words() {
         // Regression guard: the pairing dialog showed Rust's own "unexpected end of file" (Dec 2026, Linux).
         let (addr, server) = listen(|inc| async move { drop(inc) }).await;
-        let e = pair(&[addr], "042917", &intro(B, "Phone", true)).await.err().unwrap();
+        let e = pair(&[vec![addr]], "042917", &intro(B, "Phone", true)).await.err().unwrap();
         assert_eq!(e.to_string(), "The other device stopped answering", "gone right after the hello");
         server.await.unwrap();
         let (addr, server) = listen(|inc| async move { drop(inc.pair("042917", &intro(A, "Tower", true)).await.unwrap()) }).await;
-        let p = pair(&[addr], "042917", &intro(B, "Phone", true)).await.unwrap();
+        let p = pair(&[vec![addr]], "042917", &intro(B, "Phone", true)).await.unwrap();
         server.await.unwrap();
         assert_eq!(p.session.swap(b"phone snapshot").await.unwrap_err().to_string(), "The other device stopped answering", "gone before its snapshot");
     }
@@ -510,8 +534,14 @@ mod tests {
     async fn a_port_nobody_listens_on_is_unreachable_in_words() {
         // Bound, then let go: the system refuses the connection.
         let addr = TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap();
-        let e = pair(&[addr], "042917", &intro(B, "Phone", true)).await.err().unwrap();
+        let e = pair(&[vec![addr]], "042917", &intro(B, "Phone", true)).await.err().unwrap();
         assert_eq!(e.to_string(), "Unreachable");
+    }
+
+    #[tokio::test]
+    async fn a_code_with_no_device_showing_one_is_said_in_words() {
+        let e = pair(&[], "042917", &intro(B, "Phone", true)).await.err().unwrap();
+        assert_eq!(e.to_string(), "No device is showing a code on this network");
     }
 
     #[tokio::test]
@@ -584,6 +614,19 @@ mod tests {
         let e = sync(&[addr], B, A, &[2u8; 32], &intro(B, "Phone", false)).await.err().unwrap();
         assert!(e.is::<Refused>(), "{e}");
         assert!(server.await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn a_trusted_device_gone_midway_has_not_forgotten() {
+        let (addr, server) = listen(|mut inc| async move {
+            inc.s.write_u8(GO).await.unwrap();
+            spake(&mut inc.s, &[7u8; 32], &sync_id(A, B)).await.unwrap();
+        })
+        .await;
+        let e = sync(&[addr], B, A, &[7u8; 32], &intro(B, "Phone", false)).await.err().unwrap();
+        assert!(!e.is::<Refused>(), "{e}");
+        assert_eq!(e.to_string(), "The other device stopped answering");
+        server.await.unwrap();
     }
 
     #[tokio::test]

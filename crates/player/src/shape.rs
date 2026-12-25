@@ -1,5 +1,5 @@
 //! A local song's shape for the seek bar (Settings › Appearance › Progress bar › Song's shape): how loud it is along the
-//! song, measured in the same decode as the silence scan and the levelling (`level::analyse`), kept by the shell. Local
+//! song, measured in the same decode as the silence scan and the loudness (`level::analyse`), kept by the shell. Local
 //! files only: a stream's audio is never taken for it.
 
 /// Points across a song.

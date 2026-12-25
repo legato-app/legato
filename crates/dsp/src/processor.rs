@@ -1,25 +1,43 @@
-//! The chain one source plays through: meter, Adaptive Sound gain, peak limiter. Blocks of interleaved frames.
+//! The chain one source plays through: meter, Volume normalisation's gain, peak limiter. Blocks of interleaved frames.
 //!
-//! Adaptive Sound (2026-11-19, the owner: the song as it is, only its volume steadied at the chosen level): ONE gain per
-//! song, `target - the song's loudness so far` (integrated and gated as BS.1770: silence and passages 10 dB under it don't
-//! count), clamped to -12..+9 dB. It settles in the first seconds, then hardly moves (an average over the whole song), so
-//! a quiet verse stays quieter than its chorus: no compression, no EQ. Held during the app's fade out (fades are the
-//! app's). A peak limiter right after keeps a boosted song from clipping; at the levels offered it almost never acts.
-//!
-//! Head start (2026-12-16, the owner: no big highs or lows): a song whose loudness is known before it plays (a file's
-//! measure or tags, a video heard before or YouTube's own figure) starts at its gain, and that loudness counts as
-//! `PRIOR_S` of it already heard: a quiet intro is no longer brought up, then turned down when the song comes in.
+//! Volume normalisation (docs/notes/ideas/volume.md; the owner: the song as it is, only its volume steadied at the chosen
+//! level): ONE gain per song, `target - the song's loudness`. Known before it plays (`expect`: its tags, its server, a
+//! measure): that gain from its first sample to its last, nothing moves. Unknown: measured as it plays, from a cautious
+//! guess; settled in the first seconds, then too slow to be heard as a move. No compression, no EQ. A peak limiter right after
+//! keeps a boosted song from clipping, and a boost stops where the limiter would be heard.
 
 use crate::control::{Control, Levels, Live};
-use crate::{Meter, db_to_gain};
+use crate::{Meter, db_to_gain, gain_to_db};
 
-const MAX_CUT_DB: f32 = -12.0;
-const MAX_BOOST_DB: f32 = 9.0;
-/// Gain time constant, seconds; quicker while a song (or a seek) is new, so it settles in its first seconds.
-const GLIDE_S: f32 = 2.5;
-const GLIDE_START_S: f32 = 0.6;
+const MAX_CUT_DB: f32 = -24.0;
+const MAX_BOOST_DB: f32 = 12.0;
+/// A boost may push the song's highest peak this far over full scale, for the limiter to take down: more would be heard
+/// on every drum hit.
+const LIMITED_DB: f32 = 6.0;
+/// The most a song whose peak isn't known is raised. Twin: live.js `MAX_BOOST`.
+const BOOST_UNKNOWN_DB: f32 = 9.0;
+/// A song nothing is known of starts on a guess: how loud its source's songs usually are (`usually`), else a commercial
+/// master. The guess counts as `USUAL_S` of the song heard, less once the song is heard louder. Twins of all below: live.js.
+const USUAL_LUFS: f32 = -11.0;
+const USUAL_S: f32 = 2.0;
+const USUAL_LOUD_S: f32 = 0.3;
+/// Such a song isn't raised over its own volume before this much of it is heard, seconds: a quiet start is most often an
+/// intro.
+const NO_BOOST_S: f32 = 10.0;
+/// It is at least as loud as its loudest 3 s less this, dB: what came before a chorus no longer hides it.
+/// Forgotten slowly, dB a second: one loud jingle doesn't keep a station low.
+const CHORUS_DB: f32 = 2.0;
+const CHORUS_FADE: f32 = 0.05;
+/// Gain time constant in the first `START_S` of music (and after the setting moved), seconds; then a pace too slow to be
+/// heard as a move, dB a second.
+const GLIDE_S: f32 = 0.3;
 const START_S: f32 = 3.0;
-/// BS.1770 gates: blocks under -70 LUFS, or 10 dB under the loudness so far, don't count. Twin: live.js `gate`.
+const RISE: f32 = 0.3;
+const FALL: f32 = 0.5;
+/// Heard this far over the level, it comes down faster: the loud part is what is noticed.
+const TOO_LOUD_DB: f32 = 2.0;
+const FALL_LOUD: f32 = 2.0;
+/// BS.1770 gates: blocks under -70 LUFS, or 10 dB under what was heard so far, don't count. Twin: live.js `gate`.
 const ABSOLUTE_GATE_LUFS: f32 = -70.0;
 const RELATIVE_GATE_DB: f32 = 10.0;
 /// The momentary loudness is taken into the song's this often, seconds.
@@ -31,8 +49,21 @@ const RELEASE_S: f32 = 0.12;
 const REPORT_S: f32 = 0.02;
 /// Frames per gain step (the target is worked out once per step).
 const STEP_FRAMES: usize = 256;
-/// A loudness known before the song plays counts as this much of it heard, seconds. Twin: live.js `PRIOR_S`.
-pub const PRIOR_S: f32 = 20.0;
+
+/// How loud a song is known to be before it plays: LUFS, and its peak (1.0 = full scale) when that is known too.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Known {
+    pub lufs: f32,
+    pub peak: Option<f32>,
+}
+
+impl Known {
+    /// The song's gain to `target` LUFS, dB.
+    pub fn gain_db(self, target: f32) -> f32 {
+        let most = self.peak.map_or(BOOST_UNKNOWN_DB, |peak| (LIMITED_DB - gain_to_db(peak)).clamp(0.0, MAX_BOOST_DB));
+        (target - self.lufs).clamp(MAX_CUT_DB, most)
+    }
+}
 
 #[derive(Debug, Clone)]
 pub struct Processor {
@@ -41,15 +72,20 @@ pub struct Processor {
     meter: Meter,
     live: Live,
     seen: u64,
-    /// Adaptive gain now, dB.
+    /// The normalisation gain now, dB.
     gain_db: f32,
-    glide: f32,
-    glide_start: f32,
-    /// Nothing processed yet: the gain starts where the last song's ended.
+    /// Seconds of music left during which the gain glides instead of creeping.
+    hurry: f32,
+    /// Nothing heard yet: the gain lands where it belongs at once.
     fresh: bool,
-    /// The loudness the song is known to have, LUFS, until taken in (`expect`); taken: None and `prior_taken`.
-    prior: Option<f32>,
-    prior_taken: bool,
+    /// Something went out, silence included: from here a gain that lands is ramped over one step, no click.
+    begun: bool,
+    /// How loud the song is known to be (`expect`): its gain is fixed from there.
+    known: Option<Known>,
+    /// How loud this source's songs usually are, LUFS.
+    usual: f32,
+    /// The song's loudest 3 s so far, LUFS.
+    loudest: f32,
     /// The song's loudness so far: momentary mean squares of the blocks that passed the gates, summed, and how many.
     gated: f64,
     blocks: u32,
@@ -74,11 +110,12 @@ impl Processor {
             live: Live::default(),
             seen: 0,
             gain_db: 0.0,
-            glide: 1.0 - (-1.0 / (GLIDE_S * r)).exp(),
-            glide_start: 1.0 - (-1.0 / (GLIDE_START_S * r)).exp(),
+            hurry: START_S,
             fresh: true,
-            prior: None,
-            prior_taken: false,
+            begun: false,
+            known: None,
+            usual: USUAL_LUFS,
+            loudest: -120.0,
             gated: 0.0,
             blocks: 0,
             since_block: 0,
@@ -100,35 +137,39 @@ impl Processor {
         (self.blocks > 0).then(|| lufs(self.gated / self.blocks as f64))
     }
 
-    /// The song's loudness as it comes in here is known (LUFS): its head start. Taken once, in its first seconds only
-    /// (a measure that comes later is no better than what was heard by then).
-    pub fn expect(&mut self, lufs: f32) {
-        if !self.prior_taken && lufs.is_finite() && lufs > ABSOLUTE_GATE_LUFS {
-            self.prior = Some(lufs);
+    /// How loud the song is, learned before it plays or a moment in. The first answer stays: a song has one gain.
+    pub fn expect(&mut self, known: Known) {
+        if self.known.is_some() || !known.lufs.is_finite() || known.lufs <= ABSOLUTE_GATE_LUFS {
+            return;
+        }
+        self.known = Some(known);
+        if self.blocks == 0 {
+            self.fresh = true;
+        } else if self.hurry > 0.0 {
+            self.hurry = START_S;
         }
     }
 
-    /// The known loudness into the song's, as `PRIOR_S` of blocks; before anything played, the gain starts on it.
-    fn take_prior(&mut self) {
-        let Some(lufs) = self.prior.take() else { return };
-        self.prior_taken = true;
-        if self.meter.heard_s() >= START_S {
-            return;
-        }
-        let blocks = (PRIOR_S / BLOCK_S) as u32;
-        self.gated += blocks as f64 * 10f64.powf((lufs as f64 + 0.691) / 10.0);
-        self.blocks += blocks;
-        if self.live.adaptive && self.meter.heard_s() == 0.0 {
-            self.gain_db = (self.live.target_lufs - lufs).clamp(MAX_CUT_DB, MAX_BOOST_DB);
-        }
+    /// How loud this source's songs usually are, LUFS: where a song nobody knows starts.
+    pub fn usually(&mut self, lufs: f32) {
+        self.usual = if lufs.is_finite() { lufs.clamp(-30.0, -5.0) } else { USUAL_LUFS };
+    }
+
+    /// What plays now passes the gates: the song itself, not a silence, a break or its fade out.
+    fn counts(&self) -> bool {
+        let m = self.meter.momentary_lufs();
+        m > ABSOLUTE_GATE_LUFS && self.integrated_lufs().is_none_or(|i| m > i - RELATIVE_GATE_DB)
     }
 
     /// One block's momentary loudness into the song's, if it passes the gates.
     fn gate(&mut self) {
-        let m = self.meter.momentary_lufs();
-        if m > ABSOLUTE_GATE_LUFS && self.integrated_lufs().is_none_or(|i| m > i - RELATIVE_GATE_DB) {
-            self.gated += 10f64.powf((m as f64 + 0.691) / 10.0);
+        if self.counts() {
+            self.gated += power(self.meter.momentary_lufs());
             self.blocks += 1;
+        }
+        self.loudest -= CHORUS_FADE * BLOCK_S;
+        if self.meter.short_full() {
+            self.loudest = self.loudest.max(self.meter.short_lufs());
         }
     }
 
@@ -137,11 +178,48 @@ impl Processor {
         if !self.live.adaptive {
             return 0.0;
         }
-        // The app fading the song out, or nothing heard yet: hold (2026-10-28: the gain rose under the fade out and
-        // the next song started from it, loud).
-        match self.integrated_lufs() {
-            Some(i) if !self.live.ending => (self.live.target_lufs - i).clamp(MAX_CUT_DB, MAX_BOOST_DB),
-            _ => self.gain_db,
+        let target = self.live.target_lufs;
+        if let Some(known) = self.known {
+            return known.gain_db(target);
+        }
+        let gain = Known { lufs: self.guess(), peak: None }.gain_db(target);
+        if self.heard_s() < NO_BOOST_S { gain.min(0.0) } else { gain }
+    }
+
+    /// Seconds of the song that passed the gates.
+    fn heard_s(&self) -> f32 {
+        self.blocks as f32 * BLOCK_S
+    }
+
+    /// How loud an unknown song is taken to be, LUFS: the usual and what was heard, weighed by time, in dB.
+    fn guess(&self) -> f32 {
+        let heard = self.integrated_lufs().unwrap_or(self.usual);
+        let weight = if heard > self.usual { USUAL_LOUD_S } else { USUAL_S };
+        ((self.usual * weight + heard * self.heard_s()) / (weight + self.heard_s())).max(self.loudest - CHORUS_DB)
+    }
+
+    /// The gain `span` seconds on.
+    fn steer(&mut self, span: f32) {
+        let want = self.wanted_db();
+        let on = self.live.adaptive;
+        if self.fresh || (!on && self.hurry == 0.0) {
+            self.gain_db = want;
+            if !on {
+                self.hurry = 0.0;
+            }
+        // The app fading an unknown song out: hold (2026-10-28: the gain rose under the fade out).
+        } else if !(on && self.live.ending && self.known.is_none()) {
+            let left = want - self.gain_db;
+            // Never raised in a silence or a break: what follows would come back louder.
+            let rise = if self.counts() { RISE } else { 0.0 };
+            let too_loud = self.known.is_none() && self.meter.momentary_lufs() + self.gain_db > self.live.target_lufs + TOO_LOUD_DB;
+            let fall = if too_loud { FALL_LOUD } else { FALL };
+            self.gain_db += if self.hurry > 0.0 { left * (1.0 - (-span / GLIDE_S).exp()) } else { left.clamp(-fall * span, rise * span) };
+        }
+        self.fresh = false;
+        // Silence before the music doesn't use up the first seconds.
+        if !on || self.meter.momentary_lufs() > ABSOLUTE_GATE_LUFS {
+            self.hurry = (self.hurry - span).max(0.0);
         }
     }
 
@@ -154,12 +232,12 @@ impl Processor {
     pub fn process(&mut self, block: &mut [f32], control: &Control) {
         if let Some((v, live)) = control.newer(self.seen) {
             self.seen = v;
+            // The setting moved: heard now, not at the unnoticed pace.
+            if (live.adaptive, live.target_lufs) != (self.live.adaptive, self.live.target_lufs) {
+                self.hurry = START_S;
+            }
             self.live = live;
         }
-        if std::mem::take(&mut self.fresh) && self.live.adaptive {
-            self.gain_db = control.last_gain().unwrap_or(0.0).clamp(MAX_CUT_DB, MAX_BOOST_DB);
-        }
-        self.take_prior();
         let step = STEP_FRAMES * self.channels;
         for part in block.chunks_mut(step) {
             self.run(part, control);
@@ -169,13 +247,13 @@ impl Processor {
     }
 
     fn run(&mut self, block: &mut [f32], control: &Control) {
-        // Loudness windows move over 400 ms and more: the target once per step (~5 ms), not per frame (2 logs, a pow).
-        // The gain still glides frame by frame: its curve over the step in closed form, the linear gain interpolated.
+        // Loudness windows move over 400 ms and more: the gain is worked out once per step (~5 ms), not per frame (2 logs,
+        // a pow), and interpolated over its frames.
         let frames = block.len() / self.channels;
-        let want = self.wanted_db();
-        let glide = if self.meter.heard_s() < START_S { self.glide_start } else { self.glide };
-        let from = db_to_gain(self.gain_db);
-        self.gain_db = want + (self.gain_db - want) * (1.0 - glide).powi(frames as i32);
+        let before = self.gain_db;
+        self.steer(frames as f32 / self.rate as f32);
+        // A song starts on its gain, no ramp to it.
+        let from = db_to_gain(if std::mem::replace(&mut self.begun, true) { before } else { self.gain_db });
         let step = (db_to_gain(self.gain_db) - from) / frames.max(1) as f32;
         for (i, frame) in block.chunks_exact_mut(self.channels).enumerate() {
             self.meter.frame(frame);
@@ -204,6 +282,11 @@ impl Processor {
         self.meter.reset();
         self.limit = 1.0;
     }
+}
+
+/// LUFS → mean square (BS.1770).
+fn power(lufs: f32) -> f64 {
+    10f64.powf((lufs as f64 + 0.691) / 10.0)
 }
 
 /// Mean square → LUFS (BS.1770), as the meter.
@@ -261,22 +344,6 @@ mod tests {
         assert!(out.iter().all(|x| x.abs() <= CEILING + 1e-4));
     }
 
-    #[test]
-    fn quiet_and_loud_songs_end_up_alike() {
-        let c = Control::default();
-        c.set(Live { adaptive: true, target_lufs: -14.0, ..Live::default() });
-        let level = |amp: f32| {
-            let mut p = Processor::new(48_000, 2);
-            let mut out = tone(amp, 20.0, 48_000);
-            p.process(&mut out, &c);
-            gain_to_db(rms(&out[out.len() - 48_000..]))
-        };
-        let (quiet, loud) = (level(0.05), level(0.6));
-        // 21.6 dB apart at the source; about 3.5 once adapted (the boost stops at +9 dB).
-        assert!((loud - quiet).abs() < 4.0, "loud {loud} quiet {quiet}");
-        assert!(level(0.6) <= gain_to_db(CEILING));
-    }
-
     /// A song whose verses are 12 dB under its choruses, 8 s each.
     fn verses_and_choruses(secs: usize) -> Vec<f32> {
         (0..secs / 8).flat_map(|i| tone(if i % 2 == 0 { 0.1 } else { 0.4 }, 8.0, 48_000)).collect()
@@ -314,15 +381,16 @@ mod tests {
     }
 
     #[test]
-    fn songs_of_different_loudness_both_land_on_the_level_asked() {
+    fn an_unknown_song_comes_closer_the_longer_it_plays() {
         let c = Control::default();
         c.set(Live { adaptive: true, target_lufs: -14.0, ..Live::default() });
-        for amp in [0.1, 0.4] {
+        // A usual master is there after a minute; a very quiet one, held back by the first guess, still 2 dB under.
+        for (amp, near) in [(0.4, 0.3), (0.1, 2.0)] {
             let mut p = Processor::new(48_000, 2);
-            let mut out = tone(amp, 20.0, 48_000);
+            let mut out = tone(amp, 60.0, 48_000);
             p.process(&mut out, &c);
             let heard = p.integrated_lufs().unwrap() + p.gain_db;
-            assert!((heard + 14.0).abs() < 0.3, "{amp}: {heard}");
+            assert!((heard + 14.0).abs() < near, "{amp}: {heard}");
         }
     }
 
@@ -336,72 +404,175 @@ mod tests {
         assert!(out.iter().all(|x| x.abs() <= 1.0));
     }
 
-    #[test]
-    fn settles_within_the_first_seconds_and_carries_on() {
+    fn at(target_lufs: f32) -> Control {
         let c = Control::default();
-        c.set(Live { adaptive: true, target_lufs: -14.0, ..Live::default() });
-        let mut p = Processor::new(48_000, 2);
-        let mut quiet = tone(0.05, 2.0, 48_000);
-        p.process(&mut quiet, &c);
-        // About -26 LUFS: wants the full +9 dB, nearly there after 2 s.
-        assert!(p.gain_db > 7.5, "{}", p.gain_db);
-        // Next song: starts from there, not from 0.
-        let mut next = Processor::new(48_000, 2);
-        let mut first = tone(0.05, 0.01, 48_000);
-        next.process(&mut first, &c);
-        assert!(next.gain_db > 7.5, "{}", next.gain_db);
+        c.set(Live { adaptive: true, target_lufs, ..Live::default() });
+        c
     }
 
-    /// The gain's lowest and highest over a song played in 1 s parts, its loudness known first or not.
-    fn gain_span(song: &[f32], known: Option<f32>) -> (f32, f32) {
-        let c = Control::default();
-        c.set(Live { adaptive: true, target_lufs: -14.0, ..Live::default() });
+    fn whole(song: &[f32]) -> f32 {
         let mut p = Processor::new(48_000, 2);
-        if let Some(lufs) = known {
-            p.expect(lufs);
-        }
-        let (mut low, mut high) = (f32::MAX, f32::MIN);
-        for part in song.chunks(48_000 * 2) {
-            p.process(&mut part.to_vec(), &c);
-            (low, high) = (low.min(p.gain_db), high.max(p.gain_db));
-        }
-        (low, high)
+        p.process(&mut song.to_vec(), &Control::default());
+        p.integrated_lufs().unwrap()
+    }
+
+    /// The gain at each tenth of a second of `song`, its loudness known from `known.0` tenths on.
+    fn gains(song: &[f32], known: Option<(usize, Known)>, c: &Control) -> Vec<f32> {
+        let mut p = Processor::new(48_000, 2);
+        song.chunks(9_600)
+            .enumerate()
+            .map(|(i, part)| {
+                if let Some((_, k)) = known.filter(|(from, _)| i >= *from) {
+                    p.expect(k);
+                }
+                p.process(&mut part.to_vec(), c);
+                p.gain_db
+            })
+            .collect()
+    }
+
+    fn span(gains: &[f32]) -> f32 {
+        gains.iter().fold(f32::MIN, |m, x| m.max(*x)) - gains.iter().fold(f32::MAX, |m, x| m.min(*x))
+    }
+
+    /// The most the gain moves in any second.
+    fn quickest(gains: &[f32]) -> f32 {
+        gains.windows(11).map(|w| (w[10] - w[0]).abs()).fold(0.0, f32::max)
+    }
+
+    /// 8 s of a quiet intro (18 dB under), then the song.
+    fn quiet_intro() -> Vec<f32> {
+        [tone(0.05, 8.0, 48_000), tone(0.4, 12.0, 48_000)].concat()
     }
 
     #[test]
-    fn a_known_song_keeps_its_quiet_intro_quiet() {
-        // 8 s of a quiet intro (18 dB under), then the song.
-        let song: Vec<f32> = [tone(0.05, 8.0, 48_000), tone(0.4, 30.0, 48_000)].concat();
-        let whole = {
+    fn a_known_song_has_one_gain_from_its_first_sample_to_its_last() {
+        for (target, song) in [(-20.0, verses_and_choruses(16)), (-14.0, quiet_intro()), (-11.0, tone(0.8, 5.0, 48_000))] {
+            let known = Known { lufs: whole(&song), peak: Some(0.4) };
+            let g = gains(&song, Some((0, known)), &at(target));
+            assert_eq!(span(&g), 0.0);
+            assert!((g[0] + known.lufs - target).abs() < 0.01, "{} for {target}", g[0]);
+        }
+        // Its very first sample too: no ramp up to it.
+        let mut p = Processor::new(48_000, 2);
+        p.expect(Known { lufs: -8.0, peak: None });
+        let src = tone(0.4, 0.1, 48_000);
+        let mut out = src.clone();
+        p.process(&mut out, &at(-14.0));
+        assert!(out.iter().zip(&src).all(|(o, s)| (o - s * db_to_gain(-6.0)).abs() < 1e-5));
+    }
+
+    #[test]
+    fn an_unknown_song_settles_then_moves_too_slowly_to_be_heard() {
+        for song in [tone(0.45, 40.0, 48_000), tone(0.1, 40.0, 48_000)] {
+            let g = gains(&song, None, &at(-14.0));
+            assert!(quickest(&g[40..]) <= FALL + 0.01, "{}", quickest(&g[40..]));
+        }
+        // A chorus far louder than what came before: down faster, never up.
+        for song in [quiet_intro(), verses_and_choruses(80)] {
+            let g = gains(&song, None, &at(-14.0));
+            assert!(quickest(&g[40..]) <= FALL_LOUD + 0.01, "{}", quickest(&g[40..]));
+            assert!(g[40..].windows(11).all(|w| w[10] - w[0] <= RISE + 0.01));
+        }
+        // A usual master: near its level in 3 s. A quiet intro is not brought up.
+        for amp in [0.4, 0.3, 0.25] {
+            let song = tone(amp, 4.0, 48_000);
+            let heard = whole(&song) + gains(&song, None, &at(-14.0))[30];
+            assert!((heard + 14.0).abs() < 2.5, "{amp}: {heard}");
+        }
+        assert!(gains(&quiet_intro(), None, &at(-14.0))[..80].iter().all(|g| *g < 0.5));
+    }
+
+    /// Seconds an unknown song plays 3 dB and more over the level, by its loudness each tenth.
+    fn too_loud(song: &[f32], levels: impl Fn(usize) -> f32) -> f32 {
+        gains(song, None, &at(-14.0)).iter().enumerate().filter(|(i, gain)| levels(*i) + **gain > -11.0).count() as f32 / 10.0
+    }
+
+    #[test]
+    fn an_unknown_song_is_close_soon_and_its_first_chorus_is_not_far_too_loud_for_long() {
+        // 20 dB of range between songs, alone: the quiet one no longer waits for half a minute.
+        let quiet = tone(0.12, 30.0, 48_000);
+        let heard = whole(&quiet) + *gains(&quiet, None, &at(-14.0)).last().unwrap();
+        assert!((heard + 14.0).abs() < 1.5, "{heard}");
+        // A quiet minute's start (18 dB under), then the song.
+        let (intro, chorus) = (tone(0.05, 10.0, 48_000), tone(0.4, 20.0, 48_000));
+        let (low, high) = (whole(&intro), whole(&chorus));
+        let long = too_loud(&[intro, chorus].concat(), |i| if i < 100 { low } else { high });
+        assert!(long < 6.0, "{long} s");
+    }
+
+    #[test]
+    fn an_unknown_song_starts_as_its_source_is_usually_loud() {
+        for (usual, gain) in [(-9.0, -5.0), (-13.0, -1.0), (-20.0, 0.0), (f32::NAN, -3.0)] {
             let mut p = Processor::new(48_000, 2);
-            p.process(&mut song.clone(), &Control::default());
-            p.integrated_lufs().unwrap()
-        };
-        let (low, high) = gain_span(&song, None);
-        assert!(high - low > 6.0, "unknown: the intro brought up, then down: {low}..{high}");
-        let (low, high) = gain_span(&song, Some(whole));
-        assert!(high - low < 1.5, "known: {low}..{high}");
-        assert!((low - (-14.0 - whole)).abs() < 1.5, "on its gain from the start: {low}, wanted {}", -14.0 - whole);
+            p.usually(usual);
+            p.process(&mut [0.0; 512], &at(-14.0));
+            assert!((p.gain_db - gain).abs() < 1e-4, "{usual}: {}", p.gain_db);
+        }
     }
 
     #[test]
-    fn a_known_song_starts_on_its_own_gain_not_the_last_ones() {
-        let c = Control::default();
-        c.set(Live { adaptive: true, target_lufs: -14.0, ..Live::default() });
-        let mut loud = Processor::new(48_000, 2);
-        loud.process(&mut tone(0.9, 5.0, 48_000), &c);
-        assert!(loud.gain_db < -3.0, "{}", loud.gain_db);
-        let mut next = Processor::new(48_000, 2);
-        next.expect(-20.0);
-        next.process(&mut tone(0.1, 0.01, 48_000), &c);
-        assert!((next.gain_db - 6.0).abs() < 0.5, "{}", next.gain_db);
-        // Known too late (after its first seconds): passed over.
-        let mut late = Processor::new(48_000, 2);
-        late.process(&mut tone(0.1, 4.0, 48_000), &c);
-        let blocks = late.blocks;
-        late.expect(-40.0);
-        late.process(&mut tone(0.1, 0.01, 48_000), &c);
-        assert!(late.blocks <= blocks + 1);
+    fn a_loudness_learned_late_comes_in_without_a_jump_and_stays() {
+        let song = tone(0.1, 60.0, 48_000);
+        let known = Known { lufs: whole(&song), peak: Some(0.1) };
+        // A second in: reached in the first seconds. Ten seconds in: at the unnoticed pace.
+        let soon = gains(&song, Some((10, known)), &at(-14.0));
+        assert!((soon[45] + known.lufs + 14.0).abs() < 0.2, "{}", soon[45]);
+        let late = gains(&song, Some((100, known)), &at(-14.0));
+        assert!(quickest(&late[40..]) <= RISE + 0.01);
+        assert!((late[599] + known.lufs + 14.0).abs() < 0.05, "{}", late[599]);
+        // A second figure for the song that plays: too late, it has its gain.
+        let mut p = Processor::new(48_000, 2);
+        p.expect(known);
+        p.expect(Known { lufs: -5.0, peak: None });
+        assert_eq!(p.known, Some(known));
+    }
+
+    #[test]
+    fn a_boost_stops_where_the_limiter_would_be_heard() {
+        let gain = |lufs, peak| Known { lufs, peak }.gain_db(-14.0);
+        // Room above it, or one peak at full scale: the level is reached all the same.
+        assert_eq!(gain(-20.0, Some(0.2)), 6.0);
+        assert!((gain(-20.0, Some(1.0)) - 6.0).abs() < 1e-3);
+        // Further, it would flatten the song: 6 dB over at most, 12 dB in all, 9 when the peak isn't known.
+        assert!((gain(-26.0, Some(1.0)) - 6.0).abs() < 1e-3);
+        assert_eq!(gain(-40.0, Some(0.01)), 12.0);
+        assert_eq!(gain(-40.0, None), 9.0);
+        // A cut has no such limit; a peak over full scale never turns a boost into one.
+        assert_eq!(gain(-5.0, Some(1.0)), -9.0);
+        assert_eq!(gain(-20.0, Some(3.0)), 0.0);
+    }
+
+    #[test]
+    fn a_quiet_song_with_one_high_peak_reaches_the_level_that_peak_alone_held() {
+        let mut song = tone(0.1, 10.0, 48_000);
+        let click = 5 * 48_000 * 2;
+        song[click..click + 2].fill(1.0);
+        let known = Known { lufs: whole(&tone(0.1, 10.0, 48_000)), peak: Some(1.0) };
+        let mut p = Processor::new(48_000, 2);
+        p.expect(known);
+        let mut out = song.clone();
+        p.process(&mut out, &at(-14.0));
+        assert!(out.iter().all(|x| x.abs() <= CEILING + 1e-4));
+        // Half a second either side, at the full +6 dB.
+        for around in [click - 48_000, click + 48_000] {
+            let gain = gain_to_db(rms(&out[around..around + 9_600]) / rms(&song[around..around + 9_600]));
+            assert!((gain - known.gain_db(-14.0)).abs() < 0.1, "{gain}");
+        }
+    }
+
+    #[test]
+    fn switched_off_mid_song_it_is_untouched_again_in_a_few_seconds() {
+        let c = at(-14.0);
+        let mut p = Processor::new(48_000, 2);
+        p.expect(Known { lufs: -8.0, peak: None });
+        p.process(&mut tone(0.4, 5.0, 48_000), &c);
+        c.set(Live::default());
+        p.process(&mut tone(0.4, 3.5, 48_000), &c);
+        let src = tone(0.4, 1.0, 48_000);
+        let mut out = src.clone();
+        p.process(&mut out, &c);
+        assert_eq!(out, src);
     }
 
     #[test]
@@ -414,7 +585,7 @@ mod tests {
         let before = p.gain_db;
         let mut silence = vec![0.0; 48_000 * 2 * 5];
         p.process(&mut silence, &c);
-        assert!((p.gain_db - before).abs() < 1.5, "{} → {}", before, p.gain_db);
+        assert!((p.gain_db - before).abs() < 0.5, "{} → {}", before, p.gain_db);
     }
 
     #[test]
