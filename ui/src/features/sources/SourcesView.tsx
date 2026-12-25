@@ -1,4 +1,4 @@
-import { ArrowsClockwise, DeviceMobile, FolderPlus, GoogleLogo, HardDrives, ShieldCheck, SignOut, SpinnerGap, UserPlus, Warning, X } from '@phosphor-icons/react'
+import { ArrowsClockwise, BookmarkSimple, DeviceMobile, FolderPlus, GoogleLogo, HardDrives, ShieldCheck, SignOut, SpinnerGap, UserPlus, Warning, X } from '@phosphor-icons/react'
 import { useShallow } from 'zustand/react/shallow'
 import { open } from '@tauri-apps/plugin-dialog'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -378,7 +378,10 @@ function GoogleAccounts() {
             </div>
             <Toggle label={tr(labelOf('Update every 15 minutes'))} checked={autoSync} onChange={(on) => updateSettings({ autoSync: on })} />
           </div>
-          <div className="ms-13 @max-lg:ms-0 flex gap-2">
+          <div className="ms-13 @max-lg:ms-0 flex flex-wrap gap-2">
+            <Button variant="ghost" onClick={() => useStore.getState().go({ name: 'ytmLibrary' })}>
+              <BookmarkSimple size={14} /> {tr('Saved on YouTube Music')}
+            </Button>
             <Button variant="ghost" onClick={() => signIn(true)}>
               <UserPlus size={14} /> {waiting ? tr('Waiting for Google…') : tr('Add another Google account')}
             </Button>
