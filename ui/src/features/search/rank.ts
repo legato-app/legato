@@ -1,7 +1,7 @@
 import type { HomeItem, LibraryPlaylist, LibraryTrack, SearchHit } from '../../shared/api'
 import type { AlbumGroup, ArtistGroup } from '../library/filter'
 import { formOf, searchForm, wordsOf } from './match'
-import type { LibraryMatches } from './results'
+import { itemKey, type LibraryMatches } from './results'
 
 /** One song of the results: yours, or a catalog's. Yours stands for both. */
 export type Found = { own: LibraryTrack; hit?: undefined } | { hit: SearchHit; own?: undefined }
@@ -143,4 +143,32 @@ export function topOfAll(q: string, lib: LibraryMatches, { sung, songs, videos, 
   const all = [...songs, ...videos]
   const song = (video && all.find((found) => songOf(found).ids.youtube === video)) || all[0]
   return song && { song }
+}
+
+/** A result shown as a card: everything but a song. */
+export type Card = Exclude<Top, { song: Found }>
+
+export function cardKey(card: Card): string {
+  if ('artist' in card) return `artist ${card.artist.artist}`
+  if ('album' in card) return `album ${card.album.album}\u0000${card.album.artist}`
+  return 'playlist' in card ? `playlist ${card.playlist.id}` : itemKey(card.item)
+}
+export const sameCard = (top: Top, card: Card) => !('song' in top) && cardKey(top) === cardKey(card)
+
+/** `songs` in the order they were first shown, new ones at the end: one added to the library since doesn't jump to the top. */
+export function keepOrder(songs: Found[], shown: Found[]): Found[] {
+  if (songs === shown) return songs
+  const places = new Map(shown.flatMap((found, at) => idsOf(found).map((id) => [id, at] as const)))
+  const placeOf = (found: Found) => Math.min(...idsOf(found).map((id) => places.get(id) ?? shown.length))
+  return songs
+    .map((found) => ({ found, place: placeOf(found) }))
+    .sort((a, b) => a.place - b.place)
+    .map(({ found }) => found)
+}
+
+/** The hits that are none of these songs. */
+export function newIn(hits: SearchHit[], songs: Found[]): Found[] {
+  if (!hits.length) return []
+  const listed = new Set(songs.flatMap(idsOf))
+  return hits.map((hit) => ({ hit })).filter((found) => !idsOf(found).some((id) => listed.has(id)))
 }

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '../../app/store'
 import { api, type HomeItem, type SearchHit, type SearchResults, type YtmSearch } from '../../shared/api'
 import type { Kind } from './results'
-import { answerRequest, cardsOf, foundNothing, lookIn, markAdded, openKind, readMore, takeFocus, TOP_WAITS, useSearchPage } from './searchPage'
+import { answerRequest, cardsOf, foundNothing, lookIn, markAdded, openKind, readMore, takeFocus, useSearchPage } from './searchPage'
 
 const settle = () => new Promise((done) => setTimeout(done))
 const hit = (title: string): SearchHit => ({ title, artist: 'Artist', album: null, durationMs: null, isrc: null, ids: { youtube: title }, libraryId: null, from: ['youtube'] })
@@ -194,27 +194,6 @@ describe('YouTube Music’s own results', () => {
     lands.river(albums(['Tide']))
     await settle()
     expect(useSearchPage.getState().youtubeMusic).toMatchObject({ busy: false, mixed: albums(['Tide']) })
-  })
-
-  it('hold the top result back a moment only: a late answer no longer changes it', async () => {
-    vi.useFakeTimers()
-    vi.spyOn(api, 'searchCatalogs').mockResolvedValue(answer('night'))
-    let land: (found: YtmSearch) => void = () => {}
-    vi.mocked(api.ytmSearch).mockReturnValue(new Promise((done) => (land = done)))
-    searchFor('night')
-    showPage()
-    await vi.advanceTimersByTimeAsync(TOP_WAITS - 1)
-    expect(useSearchPage.getState().youtubeMusic?.topTaken).toBeUndefined()
-    await vi.advanceTimersByTimeAsync(1)
-    land(albums(['Tide']))
-    await vi.advanceTimersByTimeAsync(0)
-    expect(useSearchPage.getState().youtubeMusic).toMatchObject({ busy: false, topTaken: true, mixed: albums(['Tide']) })
-    // In time: theirs is the one shown.
-    vi.mocked(api.ytmSearch).mockResolvedValue(albums(['Tide']))
-    searchAgain('river')
-    await vi.advanceTimersByTimeAsync(TOP_WAITS)
-    expect(useSearchPage.getState().youtubeMusic).toMatchObject({ q: 'river', busy: false })
-    expect(useSearchPage.getState().youtubeMusic?.topTaken).toBeUndefined()
   })
 
   it('open one kind with one request, then one a page, each result once, until the end', async () => {

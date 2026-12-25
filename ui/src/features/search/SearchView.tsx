@@ -1,346 +1,92 @@
 import { SlidersHorizontal } from '@phosphor-icons/react'
-import { LoadingMark } from '../../shared/ui/LoadingMark'
-import { ArrowLeft } from '../../shared/ui/directional'
-import { artistName } from '../../shared/artistName'
-import { useShallow } from 'zustand/react/shallow'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useSettings } from '../../app/settings'
-import { playlistSongs, useStore, type VersionPick } from '../../app/store'
-import { api, type HomeItem, type LibraryPlaylist, type LibraryTrack, type LyricHit, type Origin, type SearchHit } from '../../shared/api'
-import { trackArt } from '../../shared/art'
-import { explain } from '../../shared/errors'
-import { formatCount, formatDuration } from '../../shared/format'
+import { useStore, type VersionPick } from '../../app/store'
+import { api, type LibraryTrack, type Origin, type SearchHit } from '../../shared/api'
+import { artistName } from '../../shared/artistName'
+import { formatCount } from '../../shared/format'
 import { msg, tr, trn } from '../../shared/i18n/i18n'
-import { Button } from '../../shared/ui/Button'
-import { onMenu, openMenu } from '../../shared/ui/ContextMenu'
 import { usePhone } from '../../shared/phone'
+import { Button } from '../../shared/ui/Button'
+import { openMenu } from '../../shared/ui/ContextMenu'
 import { LedChip, RoundButton, Toggle } from '../../shared/ui/controls'
-import { Cover } from '../../shared/ui/Cover'
+import { ArrowLeft } from '../../shared/ui/directional'
+import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { PageHeader } from '../../shared/ui/PageHeader'
-import { CardRow, MediaCard, Section } from '../../shared/ui/Section'
-import { unofficial, videoKind } from '../add/kind'
-import { AddToPlaylist } from '../library/AddToPlaylist'
-import { filterTracks, groupAlbums, groupArtists, type AlbumGroup, type ArtistGroup } from '../library/filter'
+import { Section } from '../../shared/ui/Section'
+import { filterTracks } from '../library/filter'
 import { HiddenExplicit, HiddenFold } from '../library/HiddenVideos'
-import { useExplicit } from '../library/useExplicit'
-import { PlaylistCover } from '../library/PlaylistCover'
 import { TrackTable } from '../library/TrackTable'
-import { hitMenu, playlistMenu, tracksMenu } from '../menus'
 import { playSong } from '../player/playSong'
 import { inFull, playWhenReady } from '../player/playWhenReady'
-import { remoteTrack, usePlayer } from '../player/store'
-import { isTextQuery } from '../welcome/firstRun'
+import { remoteTrack } from '../player/store'
 import { NoAnswer } from '../ytm/answer'
-import { YouTubeCard } from '../ytm/YouTubeCard'
+import { AllResults, IdentifiedSong, lyricsRow, songRow, videoCard, type Acts } from './AllResults'
 import { parseCriteria } from './criteria'
 import { EndlessGrid } from './EndlessGrid'
-import { certainTop, keyOf, rankSongs, topOfAll, type Found } from './rank'
-import { allFailed, beyondLibrary, countBy, errorOf, isSong, isVideo, itemKey, libraryMatches, type Kind, type LibraryMatches } from './results'
-import { answerRequest, cardsOf, foundNothing, inYouTubeMusic, lookIn, markFoundAdded, openKind, readMore, trackOf, useSearchPage, type From } from './searchPage'
-import { PickButton, SongRow, useAdd } from './SongRow'
-import { TopResult, WaitingTop } from './TopResult'
-import { Correction, KindEnd, YouTubeMusicRow } from './YouTubeMusicResults'
-import { withoutBooks } from '../books/books'
+import { cardKey, type Found } from './rank'
+import { CARD, ResultCard, VIDEO } from './ResultCard'
+import { countBy, errorOf, type Kind } from './results'
+import { answerRequest, lookIn, openKind, readMore, trackOf, useSearchPage, type From } from './searchPage'
+import { useAnswers, type Answers } from './useAnswers'
+import { Correction, KindEnd } from './YouTubeMusicResults'
 
-/** Rows and cards a section shows before its See all. */
-const FEW = 5
-const ROW = 6
-const CARD_WIDTH = 200
 /** How far from its end a kind's list asks for its next page, in px. */
 const NEAR_END = 600
-/** Card grids (Albums, Artists, Playlists tabs): past this, the library page takes over. */
-const MANY = 120
-
-/** YouTube result as a 16:9 card (thumbnails are 4:3 with bars: the crop drops them); grey on hover like Media/Card. */
-function VideoCard({ hit, onPlay, onPick }: { hit: SearchHit; onPlay: () => void; onPick?: () => Promise<void> }) {
-  const src = trackArt({ ...hit, id: hit.libraryId ?? undefined })[0]
-  const { add, busy } = useAdd(hit)
-  return (
-    <li onContextMenu={onMenu(() => hitMenu(hit, add, busy, onPlay))} className="min-w-0">
-      <button onClick={onPlay} className="flex w-full flex-col gap-2.5 rounded-lg p-3 text-start transition-colors hover:bg-raised">
-        <span className="relative block aspect-video overflow-hidden rounded-cover border border-line-soft bg-recess">
-          {src && <img src={src} alt="" loading="lazy" crossOrigin="anonymous" className="size-full object-cover" />}
-          {hit.durationMs && <span className="absolute end-1.5 bottom-1.5 rounded bg-black/80 px-1.5 text-[0.6875rem] text-white tabular-nums">{formatDuration(hit.durationMs)}</span>}
-        </span>
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="line-clamp-2 text-sm font-medium">{hit.title}</span>
-          <span className="truncate text-[0.8125rem] text-ink-3">{artistName(hit.artist)}</span>
-        </span>
-      </button>
-      {onPick && <PickButton onPick={onPick} className="mx-3" />}
-    </li>
-  )
-}
 
 /** Titles of the views behind each section's Show all. */
 const KINDS: Record<Exclude<Kind, 'all'>, string> = { songs: msg('Songs'), videos: msg('Videos'), albums: msg('Albums'), artists: msg('Artists'), playlists: msg('Playlists') }
 
-const NONE: LibraryMatches = { songs: [], artists: [], albums: [], playlists: [] }
-
 /**
- * Results of the top bar's search (the only search field): your library and the catalogs (YouTube, YouTube Music,
- * Apple Music), by type. Your library alone = no network. The line under the tabs says which services answered.
+ * Plays one result. Found by its words, it plays alone, songs like it after it; a search by criteria plays its list
+ * (playSong). A hit with no YouTube version gets one first (one search, nothing written) so it plays in full.
  */
+function playFound(found: Found, { library, tracks }: Answers, picking: boolean) {
+  const { q = '' } = useStore.getState().search ?? {}
+  // Another version is looked for: what is heard is that one, not the song of yours it could be.
+  const own = found.own ?? (picking ? undefined : tracks.find((t) => t.id === found.hit?.libraryId))
+  const start = (song: LibraryTrack) => {
+    const list = own && !parseCriteria(q).words ? library.songs : [song]
+    void playSong(list, list.indexOf(song), { text: q })
+  }
+  if (own || found.hit!.ids.youtube) return start(own ?? remoteTrack(trackOf(found.hit!)))
+  void playWhenReady(inFull(trackOf(found.hit!)).then((full) => [full]), ([full]) => start(full))
+}
+
+function endPick() {
+  const { search, go } = useStore.getState()
+  useStore.setState({ search: search && { ...search, pick: undefined } })
+  go({ name: 'notFound' })
+}
+
+/** Songs not found › Find this song: the picked result becomes that song's version (a library song merges into it). */
+const pickFor = (song: VersionPick) => ({ own, hit }: Found) => async () => {
+  try {
+    await (hit ? api.pickVersion(song.id, trackOf(hit)) : api.mergeTracks(song.id, [own.id]))
+    endPick()
+    await useStore.getState().refreshChanged()
+    useStore.getState().notify(tr('“{title}” plays from the version you picked', { title: song.title }))
+  } catch (error) {
+    useStore.setState({ error: String(error) })
+  }
+}
+
+/** Results of the top bar's search (the only search field): your library and the catalogs as one list a kind, the answer first. Your library alone = no network. */
 export function SearchView() {
   const request = useStore((s) => s.search)
-  const { tracks: every, playlists, orders, stats, go } = useStore(useShallow(({ tracks, playlists, orders, stats, go }) => ({ tracks, playlists, orders, stats, go })))
-  const clean = useExplicit(every)
-  const tracks = useMemo(() => withoutBooks(clean.kept), [clean])
-  const play = usePlayer((s) => s.playTracks)
   const rememberSearches = useSettings((s) => s.settings.rememberSearches)
-  const hideExplicit = useSettings((s) => s.settings.hideExplicit)
-  const q = request?.q ?? ''
-  const { scope, kind, only, hideCovers, results: res, busy, youtubeMusic, found, added, adding } = useSearchPage()
+  const { scope, kind, only, hideCovers, busy, found } = useSearchPage()
+  const answers = useAnswers()
   const [scroller, setScroller] = useState<HTMLElement | null>(null)
-  const setHideCovers = (hideCovers: boolean) => useSearchPage.setState({ hideCovers })
   const phone = usePhone()
   const everywhere = scope === 'everywhere'
 
-  // Before the paint: the last search's chips never show on a new one. The page stays as it was for a request already answered.
+  // Before the paint: the last search's results never show on a new one. The page stays as it was for a request already answered.
   const arriving = useRef(true)
   useLayoutEffect(() => {
     if (request) answerRequest(request, { arriving: arriving.current, remember: rememberSearches })
     arriving.current = false
   }, [request?.n]) // once per ask
-
-  const groups = useMemo(() => ({ artists: groupArtists(tracks), albums: groupAlbums(tracks) }), [tracks])
-  const lib = useMemo(() => {
-    const linked = added?.q === q ? tracks.find((t) => t.id === added.id) : undefined
-    return linked ? { ...NONE, songs: [linked] } : libraryMatches(tracks, playlists, q, groups, stats, orders)
-  }, [tracks, playlists, orders, q, groups, stats, added])
-  // Your songs whose lyrics, cached when they were shown, hold the text: "In the lyrics". Local, in both scopes.
-  const [sung, setSung] = useState<{ q: string; hits: LyricHit[] }>()
-  useEffect(() => {
-    // Lyrics know nothing of a song's playlist or year: with criteria typed, they are left out.
-    if (!q.trim() || !isTextQuery(q) || parseCriteria(q).found) return
-    let live = true
-    api.searchLyrics(q).then(
-      (hits) => live && setSung({ q, hits }),
-      () => {},
-    )
-    return () => {
-      live = false
-    }
-  }, [q])
-  // Not twice: a song whose name matched stays under "In your library".
-  const inLyrics = useMemo(() => {
-    if (sung?.q !== q) return []
-    const named = new Set(lib.songs.map((t) => t.id))
-    const byId = new Map(tracks.map((t) => [t.id, t]))
-    return sung.hits.flatMap((h) => {
-      const t = byId.get(h.trackId)
-      return t && !named.has(t.id) ? [{ own: t, line: h.line }] : []
-    })
-  }, [sung, q, lib, tracks])
-  const results = res?.q === q ? res.r : undefined
-  const beyond = youtubeMusic?.q === q && inYouTubeMusic({ scope, only }) ? youtubeMusic : undefined
-  // The songs or videos of the kind opened, page by page: after the catalogs' own hits.
-  const paged = useMemo(() => {
-    const items = (kind === 'songs' || kind === 'videos' ? beyond?.lists[kind]?.items : undefined) ?? []
-    if (!items.length) return []
-    const owned = new Map(every.flatMap((t) => (t.ids.youtube ? [[t.ids.youtube, t.id] as const] : [])))
-    return items.flatMap(({ track }): SearchHit[] => (track ? [{ ...track, libraryId: owned.get(track.ids.youtube!) ?? null, from: ['ytmusic'] }] : []))
-  }, [beyond, kind, every])
-  const hiddenIds = useMemo(() => new Set(clean.hidden.map((t) => t.id)), [clean])
-  const isExplicit = (h: SearchHit) => (h.libraryId ? hiddenIds.has(h.libraryId) : hideExplicit && !!h.explicit)
-  const wanted = (h: SearchHit) => !(hideCovers && h.ids.youtube && !h.ids.apple && unofficial(videoKind(h.title)))
-  const fromCatalogs = (results?.hits ?? []).filter((h) => (!only || h.from.includes(only)) && wanted(h))
-  const known = new Set(fromCatalogs.filter((h) => (kind === 'videos' ? isVideo(h) : isSong(h)) || h.musicness === 'notMusic' || isExplicit(h)).map((h) => h.ids.youtube))
-  const next = paged.filter((h) => wanted(h) && !known.has(h.ids.youtube))
-  const explicit = [...fromCatalogs, ...next].filter(isExplicit)
-  const kept = fromCatalogs.filter((h) => !isExplicit(h))
-  const music = kept.filter((h) => h.musicness !== 'notMusic')
-  const others = kept.filter((h) => h.musicness === 'notMusic')
-  const nextMusic = next.filter((h) => !isExplicit(h) && h.musicness !== 'notMusic')
-  const songs = [...music.filter(isSong), ...(kind === 'songs' ? nextMusic : [])]
-  const videos = [...music.filter(isVideo), ...(kind === 'videos' ? nextMusic : [])]
-  const counts = countBy(results?.hits ?? [])
-
-  const identified = useMemo(() => {
-    if (!found) return null
-    const same = (h: SearchHit) => (found.isrc && h.isrc === found.isrc) || (found.ids.apple && h.ids.apple === found.ids.apple)
-    const hit = results?.hits.find(same)
-    return hit ? { ...hit, libraryId: hit.libraryId ?? found.libraryId } : found
-  }, [found, results])
-  // Library id of the identified song, added on the way when needed (Add to playlist).
-  const identifiedIds = async () => {
-    if (identified?.libraryId) return [identified.libraryId]
-    const id = await api.addTrack(trackOf(identified!))
-    markFoundAdded(id)
-    await useStore.getState().refreshChanged()
-    return [id]
-  }
-
-  // A song found by its words plays alone, songs like it after it; a search by criteria plays its list (playSong). A hit with
-  // no YouTube version gets one first (one search, nothing written) so it plays in full.
-  const playFound = (found: Found) => {
-    const own = found.own ?? tracks.find((t) => t.id === found.hit.libraryId)
-    const start = (song: LibraryTrack) => {
-      const list = own && !parseCriteria(q).words ? lib.songs : [song]
-      void playSong(list, list.indexOf(song), { text: q })
-    }
-    if (own || found.hit!.ids.youtube) return start(own ?? remoteTrack(trackOf(found.hit!)))
-    void playWhenReady(inFull(trackOf(found.hit!)).then((full) => [full]), ([full]) => start(full))
-  }
-  // Songs not found › Find this song: the picked result becomes that song's version (a library song merges into it).
-  const pick = request?.pick
-  const endPick = () => {
-    const s = useStore.getState().search
-    useStore.setState({ search: s && { ...s, pick: undefined } })
-    go({ name: 'notFound' })
-  }
-  const picked = (p: VersionPick, done: Promise<void>) =>
-    done.then(
-      async () => {
-        endPick()
-        await useStore.getState().refreshChanged()
-        useStore.getState().notify(tr('“{title}” plays from the version you picked', { title: p.title }))
-      },
-      (e) => useStore.setState({ error: String(e) }),
-    )
-  const pickOf = pick ? ({ own, hit }: Found) => () => picked(pick, hit ? api.pickVersion(pick.id, trackOf(hit)) : own.id === pick.id ? Promise.resolve() : api.mergeTracks(pick.id, [own.id])) : undefined
-  const row = (found: Found, sub?: string) => <SongRow key={keyOf(found)} found={found} onPlay={() => playFound(found)} onPick={pickOf?.(found)} sub={sub} />
-  const hitRows = (list: SearchHit[]) => list.map((hit) => row({ hit }))
-
-  // A catalog's chip shows that catalog alone: your library's matches step aside.
-  const mine = only ? NONE : lib
-  const artistCard = (a: ArtistGroup, fill = false) => <MediaCard key={a.artist} round fill={fill} title={artistName(a.artist)} sub={trn(a.count, '{n} song', '{n} songs')} art={<Cover artist title={a.artist} art={trackArt(a.cover)} size={176} className="rounded-full!" />} onOpen={() => go({ name: 'artist', artist: a.artist })} onPlay={() => play(a.tracks, 0)} menu={() => tracksMenu(a.tracks)} />
-  const albumCard = (a: AlbumGroup, fill = false) => <MediaCard key={`${a.album}\u0000${a.artist}`} fill={fill} title={a.album} sub={artistName(a.artist)} art={<Cover title={a.album} art={trackArt(a.tracks[0])} size={176} />} onOpen={() => go({ name: 'album', album: a.album, artist: a.artist })} onPlay={() => play(a.tracks, 0)} menu={() => tracksMenu(a.tracks)} />
-  const playlistCard = (p: LibraryPlaylist, fill = false) => <MediaCard key={p.id} fill={fill} title={p.name} sub={trn(p.trackCount, '{n} song', '{n} songs')} art={<PlaylistCover p={p} size={176} big />} onOpen={() => go({ name: 'playlist', id: p.id })} onPlay={() => void playWhenReady(playlistSongs(p.id))} menu={() => playlistMenu(p)} />
-  // YouTube Music's own, under yours and never twice: a few of each, more once a kind is opened.
-  // Held until the catalogs have answered: their songs and videos stand above, and would push these down.
-  const settled = !busy || !!results
-  const [beyondArtists, beyondAlbums, beyondPlaylists] = useMemo(
-    () => (['artists', 'albums', 'playlists'] as const).map((of) => (settled ? beyondLibrary(cardsOf(beyond, of, kind), mine) : [])),
-    [beyond, kind, mine, settled],
-  )
-  // Library page filtered by the same text (its own token on).
-  const openPage = (name: 'songs' | 'albums' | 'artists') => {
-    go({ name })
-    useStore.getState().setQuery(q)
-  }
-  const tooMany = (n: number, name: 'albums' | 'artists') =>
-    n > MANY && (
-      <button onClick={() => openPage(name)} className="mt-4 text-sm font-medium text-ink-2 hover:text-ink">
-        {tr('See all {n} in {page}', { n: formatCount(n), page: tr(name === 'albums' ? 'Albums' : 'Artists') })}
-      </button>
-    )
-
-  // YouTube Music may still name an artist or an album: the card keeps its place, empty, a moment (TOP_WAITS), rather than change under a click.
-  const certain = certainTop(q, mine)
-  const topWaits = !certain && !!beyond?.busy && !beyond.mixed && !beyond.topTaken
-  const ranked = rankSongs(q, mine, everywhere ? songs : [])
-  const remoteTop = beyond?.topTaken && (songs.length || videos.length) ? null : beyond?.mixed?.top
-  const best = certain ?? topOfAll(q, mine, { sung: only ? [] : inLyrics, songs: ranked, videos: everywhere ? videos.map((hit) => ({ hit })) : [], remoteTop })
-  const pickBest = best && 'song' in best && pickOf?.(best.song)
-  const top = topWaits ? <WaitingTop /> : best && <TopResult key={request?.n} top={best} onPlay={playFound} pickButton={pickBest && <PickButton onPick={pickBest} />} />
-
-  const sungMine = only ? [] : inLyrics
-  const sungRows = (n: number) => sungMine.slice(0, n).map(({ own, line }) => row({ own }, `${tr('“{line}”', { line })} · ${artistName(own.artist)}`))
-  const anySongs = ranked.length > 0
-  const blank = adding !== q && !anySongs && !sungMine.length && !videos.length && !others.length && !mine.artists.length && !mine.albums.length && !mine.playlists.length && !identified && !explicit.length && !beyondArtists.length && !beyondAlbums.length && !beyondPlaylists.length && !(settled && best)
-  const nothing = !busy && !beyond?.busy && blank && foundNothing(q, scope, results)
-  // Offline, or every catalog refused: "No results" would be a lie.
-  const failure = nothing && everywhere && results && allFailed(results.errors, only) ? (beyond?.error ?? explain(errorOf(results.errors, only ?? 'ytmusic')!).text) : undefined
-
-  const explicitFold = everywhere && (
-    <HiddenFold key={`explicit-${request?.n}`} count={explicit.length} text={trn(explicit.length, '{n} explicit song hidden', '{n} explicit songs hidden')}>
-      <ul>{hitRows(explicit)}</ul>
-    </HiddenFold>
-  )
-
-  const all = (
-    <div className="flex flex-col gap-8">
-      {identified && (
-        <Section title={request?.found ? tr('Identified by AudD') : tr('Songs')}>
-          <ul>
-            <SongRow found={{ hit: identified }} onAdded={markFoundAdded} onPlay={() => playFound({ hit: identified })} extra={<AddToPlaylist trackIds={identifiedIds} label={tr('Add {title} to a playlist', { title: identified.title })} />} />
-          </ul>
-        </Section>
-      )}
-      {((top && settled) || anySongs) && (
-        <div className="flex flex-col gap-5 @4xl/results:grid @4xl/results:grid-cols-[18.75rem_minmax(0,1fr)] @4xl/results:gap-6">
-          {top}
-          {anySongs && (
-            <Section title={tr('Songs')} onAll={() => openKind('songs')} className="min-w-0">
-              <ul className="-mx-2 min-w-0 phone:mx-0">{ranked.slice(0, FEW).map((found) => row(found))}</ul>
-            </Section>
-          )}
-        </div>
-      )}
-      {sungMine.length > 0 && (
-        <Section title={tr('In the lyrics')}>
-          <ul>{sungRows(10)}</ul>
-        </Section>
-      )}
-      {everywhere && videos.length > 0 && (
-        <Section title={tr('Videos')} onAll={() => openKind('videos')}>
-          {/* One row, as many cards as fit the width (the rest wait behind Show all); their padding is the gap. */}
-          <ul className="-mx-3 -mt-2 grid auto-rows-[0] grid-cols-[repeat(auto-fill,minmax(220px,1fr))] grid-rows-[auto] overflow-hidden">
-            {videos.slice(0, 8).map((h) => (
-              <VideoCard key={Object.values(h.ids).join('|')} hit={h} onPlay={() => playFound({ hit: h })} onPick={pickOf?.({ hit: h })} />
-            ))}
-          </ul>
-        </Section>
-      )}
-      {mine.artists.length > 0 && (
-        <Section title={tr('Artists')} onAll={() => openKind('artists')}>
-          <CardRow>{mine.artists.slice(0, ROW).map((a) => artistCard(a))}</CardRow>
-        </Section>
-      )}
-      {mine.albums.length > 0 && (
-        <Section title={tr('Albums')} onAll={() => openKind('albums')}>
-          <CardRow>{mine.albums.slice(0, ROW).map((a) => albumCard(a))}</CardRow>
-        </Section>
-      )}
-      {mine.playlists.length > 0 && (
-        <Section title={tr('Playlists')} onAll={() => openKind('playlists')}>
-          <CardRow>{mine.playlists.slice(0, ROW).map((p) => playlistCard(p))}</CardRow>
-        </Section>
-      )}
-      <YouTubeMusicRow title={tr('Artists')} items={beyondArtists} onAll={() => openKind('artists')} />
-      <YouTubeMusicRow title={tr('Albums')} items={beyondAlbums} onAll={() => openKind('albums')} />
-      <YouTubeMusicRow title={tr('Playlists')} items={beyondPlaylists} onAll={() => openKind('playlists')} />
-      {everywhere && (
-        <HiddenFold key={request?.n} count={others.length}>
-          <ul>{hitRows(others)}</ul>
-        </HiddenFold>
-      )}
-      {explicitFold}
-    </div>
-  )
-
-  const shown = kind === 'videos' && !everywhere ? 'all' : kind
-  const songRows = (list: SearchHit[]) => scroller && <EndlessGrid scroller={scroller} items={list} render={(hit) => row({ hit })} />
-  // One kind of cards: yours, then YouTube Music's own, page after page.
-  const cards = (own: ReactNode[], items: HomeItem[], rest?: ReactNode) => {
-    const yours = own.length > 0 && (
-      <div>
-        <ul className="-mx-3 grid grid-cols-[repeat(auto-fill,minmax(min(200px,50%),1fr))]">{own}</ul>
-        {rest}
-      </div>
-    )
-    if (!beyond) return yours
-    return (
-      <div className="flex flex-col gap-6">
-        {yours && <Section title={tr('In your library')}>{yours}</Section>}
-        {items.length > 0 && scroller && (
-          <Section title={tr('From YouTube Music')}>
-            <div className="-mx-3">
-              <EndlessGrid scroller={scroller} items={items} cardWidth={CARD_WIDTH} render={(item) => <YouTubeCard key={itemKey(item)} item={item} fill />} />
-            </div>
-          </Section>
-        )}
-      </div>
-    )
-  }
-  const listed = { all: 1, songs: mine.songs.length + sungMine.length + songs.length, videos: videos.length, artists: mine.artists.length + beyondArtists.length, albums: mine.albums.length + beyondAlbums.length, playlists: mine.playlists.length + beyondPlaylists.length }[shown]
-  const from: From = !everywhere ? 'library' : (only ?? 'all')
-  // A catalog's chip: its count, or why it's missing (tooltip).
-  const chip = (o: Origin, name: string) => {
-    const error = results && errorOf(results.errors, o)
-    return <LedChip key={o} on={from === o} label={name} title={error} count={error ? tr('Failed') : results ? formatCount(counts[o]) : busy ? '…' : undefined} onClick={() => lookIn(o)} />
-  }
 
   if (!request)
     return (
@@ -350,14 +96,45 @@ export function SearchView() {
       </>
     )
 
-  // No page title (mockup): the text is in the search bar; chips pick where to look.
+  const { q, pick } = request
+  const { whole, explicit, notMusic, results, beyond, corrected } = answers
+  const acts: Acts = { play: (one) => playFound(one, answers, !!pick), pick: pick && pickFor(pick) }
+  const again = () => useStore.getState().searchFor(q, request.found, pick)
+  const shown = kind === 'videos' && !everywhere ? 'all' : kind
+  const cards = shown === 'artists' || shown === 'albums' || shown === 'playlists' ? [...whole.cards[shown].yours, ...whole.cards[shown].theirs] : []
+  const listed = { all: 1, songs: whole.songs.length + answers.below.lines.length, videos: whole.videos.length, artists: cards.length, albums: cards.length, playlists: cards.length }[shown]
+
+  const hitRows = (hits: SearchHit[]) => <ul>{hits.map((hit) => songRow(acts, { hit }))}</ul>
+  const explicitFold = (
+    <HiddenFold key="explicit" count={explicit.length} text={trn(explicit.length, '{n} explicit song hidden', '{n} explicit songs hidden')}>
+      {hitRows(explicit)}
+    </HiddenFold>
+  )
+  const notMusicFold = (
+    <HiddenFold key="not music" count={notMusic.length}>
+      {hitRows(notMusic)}
+    </HiddenFold>
+  )
+  // One line for the words read another way: YouTube Music's can be pressed. Come late, it is said at the page's foot.
+  const theirs = beyond?.mixed?.corrected
+  const said = !answers.waiting && (theirs ? <Correction corrected={theirs} /> : corrected && <p className="truncate">{tr('Showing results for “{q}”', { q: corrected })}</p>)
+
+  const from: From = !everywhere ? 'library' : (only ?? 'all')
+  const counts = countBy(results?.hits ?? [])
+  const setHideCovers = (hideCovers: boolean) => useSearchPage.setState({ hideCovers })
+  // A catalog's chip: its count, or why it's missing (tooltip).
+  const chip = (o: Origin, name: string) => {
+    const error = results && errorOf(results.errors, o)
+    return <LedChip key={o} on={from === o} label={name} title={error} count={error ? tr('Failed') : results ? formatCount(counts[o]) : busy ? '…' : undefined} onClick={() => lookIn(o)} />
+  }
+
   return (
     <>
       {/* The phone: the chips in one row scrolled sideways, the switch in a menu at its end (they took four rows). */}
       <div className="flex shrink-0 items-center justify-between gap-4 pb-4.5 phone:gap-1 phone:pb-3">
         <div role="tablist" aria-label={tr('Search in')} className="no-scrollbar flex flex-wrap items-center gap-2 phone:min-w-0 phone:flex-1 phone:flex-nowrap phone:overflow-x-auto">
           <LedChip on={from === 'all'} label={tr('All')} onClick={() => lookIn('all')} />
-          <LedChip on={from === 'library'} label={tr('Library')} count={formatCount(lib.songs.length)} onClick={() => lookIn('library')} />
+          <LedChip on={from === 'library'} label={tr('Library')} count={formatCount(answers.library.songs.length)} onClick={() => lookIn('library')} />
           {/* Signed out too: YouTube Music's public catalog (search_catalogs). */}
           {chip('ytmusic', 'YouTube Music')}
           {chip('youtube', 'YouTube')}
@@ -374,14 +151,6 @@ export function SearchView() {
           </RoundButton>
         )}
       </div>
-      {/* The words read another way: by your library (nothing spelled so, results.ts), then by YouTube Music. Its line is
-          kept from the start: that answer comes last, and must not push the results down. */}
-      {(shown === 'all' || mine.corrected) && (
-        <div role="status" className="-mt-2.5 mb-2 flex h-5 shrink-0 phone:-mt-1.5 items-center gap-4 text-[0.8125rem] text-ink-2">
-          {mine.corrected && <p className="min-w-0 truncate">{tr('In your library: results for “{q}”', { q: mine.corrected })}</p>}
-          {shown === 'all' && beyond?.mixed?.corrected && <Correction corrected={beyond.mixed.corrected} />}
-        </div>
-      )}
       {pick && (
         <div className="mb-4 flex shrink-0 items-center justify-between gap-4 rounded-lg border border-line bg-raised px-4 py-3">
           <p className="min-w-0 text-[0.8125rem] text-ink-2">{tr('Pick the version of “{title}” by {artist}: the playlists that hold it will play it.', { title: pick.title, artist: artistName(pick.artist) })}</p>
@@ -399,64 +168,75 @@ export function SearchView() {
           <h2 className="text-[1.375rem] leading-7 font-bold">{tr(KINDS[shown])}</h2>
         </div>
       )}
-
-      {q && <HiddenExplicit tracks={filterTracks(clean.hidden, q, 'all')} />}
+      {said && !answers.late && !answers.nothing && (
+        <div role="status" className="-mt-1 mb-3 flex shrink-0 text-[0.8125rem] text-ink-2">
+          {said}
+        </div>
+      )}
+      <HiddenExplicit tracks={filterTracks(answers.hiddenExplicit, q, 'all')} />
       {!everywhere && shown === 'songs' ? (
-        <TrackTable tracks={lib.songs} empty={tr('No results.')} />
-      ) : everywhere && ((busy && !results) || beyond?.busy) && blank ? (
+        <TrackTable tracks={answers.library.songs} empty={tr('No results.')} />
+      ) : answers.loading ? (
         <LoadingMark kind="search" />
       ) : (
         <div
-          key={shown}
+          key={`${shown} ${request.n}`}
           ref={setScroller}
           onScroll={({ currentTarget: box }) => box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_END && void readMore(shown)}
           className="-mx-3 min-h-0 flex-1 overflow-y-auto px-3 pb-8"
         >
-          {shown === 'all' && <div className="@container/results">{all}</div>}
-          {shown === 'songs' && (
-            <div className="flex flex-col gap-6">
-              {mine.songs.length > 0 && (
-                <Section title={tr('In your library')} onAll={mine.songs.length > 10 ? () => lookIn('library') : undefined}>
-                  <ul>
-                    {mine.songs.slice(0, 10).map((own) => row({ own }))}
-                  </ul>
-                </Section>
-              )}
-              {sungMine.length > 0 && (
-                <Section title={tr('In the lyrics')}>
-                  <ul>{sungRows(sungMine.length)}</ul>
-                </Section>
-              )}
-              {songs.length > 0 && (
-                <Section title={tr('Catalogs')}>
-                  {songRows(songs)}
-                </Section>
-              )}
-              {explicitFold}
-            </div>
-          )}
-          {shown === 'videos' && (
-            <div className="flex flex-col gap-3">
-              {songRows(videos)}
-              <HiddenFold key={request?.n} count={others.length}>
-                <ul>{hitRows(others)}</ul>
-              </HiddenFold>
-              {explicitFold}
-            </div>
-          )}
-          {shown === 'artists' && cards(mine.artists.slice(0, MANY).map((a) => artistCard(a, true)), beyondArtists, tooMany(mine.artists.length, 'artists'))}
-          {shown === 'albums' && cards(mine.albums.slice(0, MANY).map((a) => albumCard(a, true)), beyondAlbums, tooMany(mine.albums.length, 'albums'))}
-          {shown === 'playlists' && cards(mine.playlists.map((p) => playlistCard(p, true)), beyondPlaylists)}
-          {shown !== 'all' && beyond && <KindEnd kind={shown} none={!listed} />}
-          {nothing && !(shown !== 'all' && beyond) && (failure ? <NoAnswer error={failure} retry={() => useStore.getState().searchFor(q, request.found, pick)} /> : <p className="py-8 text-center text-ink-2">{tr('No results.')}</p>)}
-          {busy && !results && shown !== 'all' && <p className="py-8 text-center text-ink-2">{tr('Searching…')}</p>}
-          {/* Who else was asked, quietly at the bottom. */}
-          {everywhere && shown === 'all' && (
-            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-8 text-xs text-ink-3">
-              <span>Spotify · {tr('Search closed without Premium')}</span>
-              {beyond?.error && !failure && <span>{beyond.error}</span>}
-            </p>
-          )}
+          <div className="@container/results">
+            {answers.nothing && (answers.failure ? <NoAnswer error={answers.failure} retry={again} /> : <p className="py-8 text-center text-ink-2">{tr('No results.')}</p>)}
+            {shown === 'all' && !answers.nothing && (
+              <AllResults
+                answers={answers}
+                acts={acts}
+                again={again}
+                first={found && <IdentifiedSong found={found} results={results?.hits} title={request.found ? tr('Identified by AudD') : tr('Songs')} onPlay={acts.play} />}
+                folds={
+                  <>
+                    {notMusicFold}
+                    {explicitFold}
+                  </>
+                }
+              />
+            )}
+            {shown === 'songs' && scroller && (
+              <div className="flex flex-col gap-6">
+                {whole.songs.length > 0 && (
+                  <div className="-mx-2">
+                    <EndlessGrid scroller={scroller} items={whole.songs} render={(one) => songRow(acts, one)} />
+                  </div>
+                )}
+                {answers.below.lines.length > 0 && (
+                  <Section title={tr('In the lyrics')}>
+                    <ul className="-mx-2">{answers.below.lines.map((sung) => lyricsRow(acts, sung))}</ul>
+                  </Section>
+                )}
+                {explicitFold}
+              </div>
+            )}
+            {shown === 'videos' && scroller && (
+              <div className="flex flex-col gap-3">
+                <div className="-mx-3">
+                  <EndlessGrid scroller={scroller} items={whole.videos} cardWidth={VIDEO} render={(one) => videoCard(acts, one)} />
+                </div>
+                {notMusicFold}
+                {explicitFold}
+              </div>
+            )}
+            {cards.length > 0 && scroller && (
+              <div className="-mx-3">
+                <EndlessGrid scroller={scroller} items={cards} cardWidth={CARD} render={(card) => <ResultCard key={cardKey(card)} card={card} />} />
+              </div>
+            )}
+            {shown !== 'all' && !answers.nothing && (beyond ? <KindEnd kind={shown} none={!listed} /> : !listed && (answers.ready ? <p className="py-8 text-center text-ink-2">{tr('No results.')}</p> : <LoadingMark kind="search" />))}
+            {said && answers.late && (
+              <div role="status" className="flex pt-6 text-[0.8125rem] text-ink-2">
+                {said}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </>

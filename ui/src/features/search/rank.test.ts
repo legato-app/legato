@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { HomeItem, LibraryPlaylist, LibraryTrack, SearchHit } from '../../shared/api'
 import { groupAlbums, groupArtists } from '../library/filter'
-import { certainTop, keyOf, otherVersion, rankSongs, same, songOf, topOfAll, type Top } from './rank'
+import { certainTop, keepOrder, keyOf, newIn, otherVersion, rankSongs, same, songOf, topOfAll, type Top } from './rank'
 import { libraryMatches } from './results'
 
 const own = (id: number, title: string, artist: string, album: string | null = null): LibraryTrack => ({ id, title, artist, album, durationMs: 1, isrc: null, ids: { youtube: `v${id}` }, added: id, addedAt: null })
@@ -61,6 +61,13 @@ describe('the songs of a search', () => {
     const added = { own: own(9, 'Tide', 'Ines') }
     expect([same(found, added), keyOf(found) === keyOf(added), same(added, { own: LIBRARY[0] })]).toEqual([true, true, false])
   })
+})
+
+it('holds the order decided: a song added since stays in its place, what is new goes last', () => {
+  const [tide, dusk, rain] = ['Tide', 'Dusk', 'Rain'].map((title) => ({ hit: hit(title, 'Ines') }))
+  const added = { own: { ...own(9, 'Dusk', 'Ines'), ids: dusk.hit.ids } }
+  expect(keepOrder([added, rain, tide], [tide, dusk])).toEqual([tide, added, rain])
+  expect(newIn([dusk.hit, rain.hit], [tide, added])).toEqual([rain])
 })
 
 describe('the top result your library is sure of', () => {

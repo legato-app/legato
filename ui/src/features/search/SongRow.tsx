@@ -20,6 +20,17 @@ import { addHit, trackOf } from './searchPage'
 
 const SOURCES = ['youtube', 'apple', 'spotify', 'local', 'server'] as const
 
+/** Where a song will come: as tall, nothing said. */
+export const WaitingRow = () => (
+  <li aria-hidden data-wait className="flex min-h-14 items-center gap-3 px-2">
+    <span className="size-10 shrink-0 rounded-cover bg-raised" />
+    <span className="flex flex-1 flex-col gap-2">
+      <span className="h-3 w-2/5 rounded bg-raised" />
+      <span className="h-2.5 w-1/4 rounded bg-raised" />
+    </span>
+  </li>
+)
+
 /** Songs not found › Find this song: what replaces the rest on each result. */
 export function PickButton({ onPick, className = '' }: { onPick: () => Promise<void>; className?: string }) {
   const [busy, setBusy] = useState(false)

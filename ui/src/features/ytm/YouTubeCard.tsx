@@ -45,19 +45,19 @@ export function itemMenu(item: HomeItem, load = () => songsOf(item).catch((error
 
 const playList = (songs: Promise<LibraryTrack[]>, shuffle = false) => void playWhenReady(songs, (tracks) => usePlayer.getState().playTracks(tracks, shuffle ? Math.floor(Math.random() * tracks.length) : 0, undefined, shuffle))
 
-/** An artist, album, playlist, radio or song of YouTube Music. `songs`: the queue a song plays in; `fill`: MediaCard's. */
-export function YouTubeCard({ item, songs = [], fill }: { item: HomeItem; songs?: LibraryTrack[]; fill?: boolean }) {
+/** An artist, album, playlist, radio or song of YouTube Music. `songs`: the queue a song plays in; `fill`: MediaCard's; `sub`: its line instead of YouTube Music's, always in English. */
+export function YouTubeCard({ item, songs = [], fill, sub = item.subtitle }: { item: HomeItem; songs?: LibraryTrack[]; fill?: boolean; sub?: string }) {
   const play = usePlayer((s) => s.playTracks)
   const [busy, setBusy] = useState(false)
   const art = <Cover artist={!!item.channel} title={item.title} art={item.art ? [remoteArt(item.art)] : []} size={176} />
-  const card = { title: item.title, sub: item.subtitle, art, fill }
+  const card = { title: item.title, sub, art, fill }
   if (item.track) {
     const t = remoteTrack(item.track)
     const at = songs.findIndex((s) => s.id === t.id)
     return <MediaCard {...card} onOpen={() => play(songs, at)} onPlay={() => play(songs, at)} menu={() => trackMenu(t, { list: songs, index: at })} />
   }
   const open = pageOf(item)
-  if (item.channel) return <MediaCard {...card} sub={subscribersText(item.subtitle) ?? item.subtitle} round onOpen={open!} menu={() => itemMenu(item)} />
+  if (item.channel) return <MediaCard {...card} sub={subscribersText(item.subtitle) ?? sub} round onOpen={open!} menu={() => itemMenu(item)} />
   const load = async () => {
     setBusy(true)
     try {

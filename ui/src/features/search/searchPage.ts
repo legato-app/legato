@@ -9,7 +9,8 @@ import { dropOn, editable } from '../library/playlistDrop'
 import { isTextQuery, linkKind, songLink } from '../welcome/firstRun'
 import { parseCriteria } from './criteria'
 import { addRecent } from './recent'
-import { once, type Kind, type Scope } from './results'
+import type { Found, Top } from './rank'
+import { once, type Kind, type LibraryMatches, type Scope } from './results'
 import { lookUpSong } from './spotifySong'
 
 type SearchRequest = NonNullable<ReturnType<typeof useStore.getState>['search']>
@@ -31,10 +32,22 @@ interface YouTubeMusicFound {
   q: string
   busy: boolean
   mixed?: YtmSearch
-  /** Too slow for the top result: a song stands there, and must not change under a click. */
-  topTaken?: boolean
   error?: string
   lists: Partial<Record<Exclude<Kind, 'all'>, KindList>>
+}
+
+/** The order decided once the answers were in: kept, whatever comes after, so that nothing shown moves. */
+export interface Decision {
+  /** The request, and where it looks. */
+  key: string
+  top?: Top
+  songs: Found[]
+  /** Your library's cards then. */
+  mine: LibraryMatches
+  /** YouTube Music's own answer was still on its way. */
+  late: boolean
+  /** The top result was already shown as a row while waiting: the row stays. */
+  repeated: boolean
 }
 
 /** What the Search page shows, kept while another page is open: Back shows it again and asks nothing. */
@@ -55,6 +68,7 @@ interface SearchPage {
   added?: { q: string; id: number }
   /** The link still being added: "No results" would be early. */
   adding?: string
+  decision?: Decision
   /** A new search, whose top result has yet to take the focus. */
   toFocus?: boolean
 }
@@ -62,9 +76,6 @@ interface SearchPage {
 export const useSearchPage = create<SearchPage>(() => ({ answered: 0, scope: 'everywhere', kind: 'all', only: null, hideCovers: true, busy: false, found: null }))
 const page = useSearchPage.getState
 const show = useSearchPage.setState
-
-/** How long the top result waits for YouTube Music's once the songs are there, in ms. */
-export const TOP_WAITS = 1000
 
 // Latest ask only: a slow answer to the previous one must not land.
 let latest = 0
@@ -90,10 +101,7 @@ function searchCatalogs(q: string) {
   // Criteria (`in:`, `artist:`…) are for the library alone: the catalogs get the words left, none, no search.
   const words = parseCriteria(q).words
   if (!words) return
-  void ask(() => api.searchCatalogs(words, region()), (r) => {
-    show({ results: { q, r } })
-    setTimeout(() => keepFound(q, ({ busy, mixed }) => (busy && !mixed ? { topTaken: true } : {})), TOP_WAITS)
-  })
+  void ask(() => api.searchCatalogs(words, region()), (r) => show({ results: { q, r } }))
   void searchYouTubeMusic(q, words)
 }
 
@@ -220,6 +228,8 @@ export function lookIn(from: From) {
 /** A catalog's result now in the library: its row says so. */
 export const markAdded = (hit: SearchHit, libraryId: number) =>
   show(({ results }) => ({ results: results && { ...results, r: { ...results.r, hits: results.r.hits.map((h) => (h === hit ? { ...h, libraryId } : h)) } } }))
+
+export const keepDecision = (decision: Decision) => show({ decision })
 
 /** Whether the top result may take the focus: once a search, never on Back. */
 export function takeFocus(): boolean {
