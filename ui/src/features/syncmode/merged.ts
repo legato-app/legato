@@ -25,3 +25,8 @@ export function mergedText(m: Merged): string | null {
   const changes = mergedChanges(m)
   return changes ? tr('From your other device: {changes}', { changes }) : null
 }
+
+/** The device `name` whose file in the sync folder can't be read (the others still sync). */
+export function unreadableText(name: string): string {
+  return tr('The sync file of {name} can’t be read: its changes don’t arrive here. Open Legato there, in the same version as here, to write it again.', { name })
+}

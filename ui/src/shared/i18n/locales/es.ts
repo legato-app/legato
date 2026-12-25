@@ -199,7 +199,6 @@ const es: Record<string, string> = {
   'Hide up next': 'Ocultar la cola',
   'Nothing after this track.': 'Nada después de esta canción.',
   // Lyrics
-  'Show Up next instead': 'Mostrar la cola en su lugar',
   'Looking for lyrics…': 'Buscando la letra…',
   'Lyrics can’t be loaded right now.': 'No se puede cargar la letra ahora mismo.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'No se encontró letra para esta canción (buscado en LRCLIB y YouTube Music).',
@@ -882,6 +881,7 @@ const es: Record<string, string> = {
   'YouTube controls on the video': 'Controles de YouTube en el vídeo',
   "YouTube's own title, buttons and hover menu on the video. From the next track.": 'El título, los botones y el menú flotante de YouTube sobre el vídeo. Desde la siguiente canción.',
   'Search settings': 'Buscar en los ajustes',
+  'Back to your music': 'Volver a tu música',
   'No setting matches.': 'Ningún ajuste coincide.',
   // Settings search keywords (features/settings/search.ts)
   'language translation translate english french interface': 'idioma traducción traducir inglés francés español interfaz language',
@@ -1194,8 +1194,12 @@ const es: Record<string, string> = {
   'First sync…': 'Primera sincronización…',
   'Sync now': 'Sincronizar ahora',
   'Enter the password': 'Escribir la contraseña',
+  'This PC doesn’t have this sync folder’s password: enter it to sync again': 'Este PC no tiene la contraseña de esta carpeta de sincronización: escríbela para volver a sincronizar',
+  'This sync folder had a password and has none any more: nothing is read or written here until you join it again. Join only if one of your PCs was set up that way.': 'Esta carpeta de sincronización tenía contraseña y ya no la tiene: aquí no se lee ni se escribe nada hasta que vuelvas a unirte. Únete solo si uno de tus PC se configuró así.',
+  'The sync folder’s file sync.json can’t be read. Give the folder time to finish syncing. If it stays this way, delete that file, then stop syncing and set it up again on each PC.': 'No se puede leer el archivo sync.json de la carpeta de sincronización. Dale tiempo a la carpeta para terminar de sincronizarse. Si sigue igual, borra ese archivo, detén la sincronización y configúrala de nuevo en cada PC.',
   'Stop syncing on this PC': 'Dejar de sincronizar en este PC',
   'OneDrive is on this PC ({folder}). Each PC keeps its own file there; OneDrive carries them.': 'OneDrive está en este PC ({folder}). Cada PC guarda allí su propio archivo; OneDrive los lleva.',
+  'The sync file of {name} can’t be read: its changes don’t arrive here. Open Legato there, in the same version as here, to write it again.': 'No se puede leer el archivo de sincronización de {name}: sus cambios no llegan aquí. Abre Legato allí, en la misma versión que aquí, para que lo escriba de nuevo.',
   'OneDrive isn’t on this PC. Any folder your PCs share works the same way.': 'OneDrive no está en este PC. Cualquier carpeta que compartan tus PC funciona igual.',
   'Sync through OneDrive…': 'Sincronizar por OneDrive…',
   'Another folder…': 'Otra carpeta…',

@@ -199,7 +199,6 @@ const hi: Record<string, string> = {
   'Hide up next': 'आगे आने वाले छिपाएं',
   'Nothing after this track.': 'इस गाने के बाद कुछ नहीं।',
   // Lyrics
-  'Show Up next instead': 'इसके बजाय आगे आने वाले दिखाएं',
   'Looking for lyrics…': 'बोल ढूंढे जा रहे हैं…',
   'Lyrics can’t be loaded right now.': 'अभी बोल लोड नहीं हो सकते।',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'इस गाने के बोल नहीं मिले (LRCLIB और YouTube Music में खोजा गया)।',
@@ -882,6 +881,7 @@ const hi: Record<string, string> = {
   'YouTube controls on the video': 'वीडियो पर YouTube कंट्रोल',
   "YouTube's own title, buttons and hover menu on the video. From the next track.": 'वीडियो पर YouTube का अपना टाइटल, बटन और होवर मेन्यू। अगले ट्रैक से।',
   'Search settings': 'सेटिंग खोजें',
+  'Back to your music': 'अपने संगीत पर वापस जाएँ',
   'No setting matches.': 'कोई सेटिंग मेल नहीं खाती।',
   // Settings search keywords (features/settings/search.ts)
   'language translation translate english french interface': 'भाषा अनुवाद अंग्रेज़ी फ़्रेंच हिंदी इंटरफ़ेस language translation translate english french interface',
@@ -1194,8 +1194,12 @@ const hi: Record<string, string> = {
   'First sync…': 'पहला सिंक…',
   'Sync now': 'अभी सिंक करें',
   'Enter the password': 'पासवर्ड डालें',
+  'This PC doesn’t have this sync folder’s password: enter it to sync again': 'इस PC के पास इस सिंक फ़ोल्डर का पासवर्ड नहीं है: फिर से सिंक करने के लिए उसे डालें',
+  'This sync folder had a password and has none any more: nothing is read or written here until you join it again. Join only if one of your PCs was set up that way.': 'इस सिंक फ़ोल्डर का पासवर्ड था और अब नहीं है: जब तक आप इससे दोबारा नहीं जुड़ते, यहां कुछ भी पढ़ा या लिखा नहीं जाएगा। तभी जुड़ें जब आपका कोई PC इसी तरह सेट किया गया हो।',
+  'The sync folder’s file sync.json can’t be read. Give the folder time to finish syncing. If it stays this way, delete that file, then stop syncing and set it up again on each PC.': 'सिंक फ़ोल्डर की फ़ाइल sync.json पढ़ी नहीं जा सकती। फ़ोल्डर को सिंक पूरा करने का समय दें। अगर ऐसा ही रहे, तो उस फ़ाइल को हटाएं, फिर हर PC पर सिंक रोककर उसे दोबारा सेट करें।',
   'Stop syncing on this PC': 'इस PC पर सिंक बंद करें',
   'OneDrive is on this PC ({folder}). Each PC keeps its own file there; OneDrive carries them.': 'इस PC पर OneDrive है ({folder})। हर PC वहां अपनी फ़ाइल रखता है; OneDrive उन्हें ले जाता है।',
+  'The sync file of {name} can’t be read: its changes don’t arrive here. Open Legato there, in the same version as here, to write it again.': '{name} की सिंक फ़ाइल पढ़ी नहीं जा सकती: वहां के बदलाव यहां नहीं आते। उसे फिर से लिखने के लिए वहां Legato खोलें, उसी संस्करण में जो यहां है।',
   'OneDrive isn’t on this PC. Any folder your PCs share works the same way.': 'इस PC पर OneDrive नहीं है। आपके PC जो भी फ़ोल्डर शेयर करते हैं, वह ऐसे ही काम करता है।',
   'Sync through OneDrive…': 'OneDrive से सिंक करें…',
   'Another folder…': 'दूसरा फ़ोल्डर…',

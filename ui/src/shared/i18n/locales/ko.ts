@@ -199,7 +199,6 @@ const ko: Record<string, string> = {
   'Hide up next': '다음 곡 숨기기',
   'Nothing after this track.': '이 곡 다음에는 아무것도 없습니다.',
   // Lyrics
-  'Show Up next instead': '대신 다음 곡 표시',
   'Looking for lyrics…': '가사 찾는 중…',
   'Lyrics can’t be loaded right now.': '지금은 가사를 불러올 수 없습니다.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': '이 곡의 가사를 찾지 못했습니다 (LRCLIB와 YouTube Music을 검색함).',
@@ -882,6 +881,7 @@ const ko: Record<string, string> = {
   'YouTube controls on the video': '동영상 위 YouTube 컨트롤',
   "YouTube's own title, buttons and hover menu on the video. From the next track.": '동영상 위의 YouTube 자체 제목, 버튼, 호버 메뉴. 다음 곡부터 적용.',
   'Search settings': '설정 검색',
+  'Back to your music': '내 음악으로 돌아가기',
   'No setting matches.': '일치하는 설정이 없습니다.',
   // Settings search keywords (features/settings/search.ts)
   'language translation translate english french interface': '언어 번역 영어 프랑스어 한국어 인터페이스 language translation translate english french interface',
@@ -1194,8 +1194,12 @@ const ko: Record<string, string> = {
   'First sync…': '첫 동기화 중…',
   'Sync now': '지금 동기화',
   'Enter the password': '비밀번호 입력',
+  'This PC doesn’t have this sync folder’s password: enter it to sync again': '이 PC에 이 동기화 폴더의 비밀번호가 없습니다: 다시 동기화하려면 입력하세요',
+  'This sync folder had a password and has none any more: nothing is read or written here until you join it again. Join only if one of your PCs was set up that way.': '이 동기화 폴더에는 비밀번호가 있었지만 지금은 없습니다. 다시 참여할 때까지 여기서는 아무것도 읽거나 쓰지 않습니다. 내 PC 중 하나를 그렇게 설정한 경우에만 참여하세요.',
+  'The sync folder’s file sync.json can’t be read. Give the folder time to finish syncing. If it stays this way, delete that file, then stop syncing and set it up again on each PC.': '동기화 폴더의 sync.json 파일을 읽을 수 없습니다. 폴더가 동기화를 마칠 때까지 기다리세요. 계속 그러면 그 파일을 삭제한 다음 각 PC에서 동기화를 중지하고 다시 설정하세요.',
   'Stop syncing on this PC': '이 PC에서 동기화 중지',
   'OneDrive is on this PC ({folder}). Each PC keeps its own file there; OneDrive carries them.': '이 PC에 OneDrive가 있습니다 ({folder}). 각 PC가 그곳에 자기 파일을 두고, OneDrive가 옮깁니다.',
+  'The sync file of {name} can’t be read: its changes don’t arrive here. Open Legato there, in the same version as here, to write it again.': '{name}의 동기화 파일을 읽을 수 없어 그곳의 변경 사항이 여기에 오지 않습니다. 그곳에서 여기와 같은 버전의 Legato를 열면 파일이 다시 작성됩니다.',
   'OneDrive isn’t on this PC. Any folder your PCs share works the same way.': '이 PC에는 OneDrive가 없습니다. PC들이 공유하는 폴더라면 어떤 것이든 똑같이 쓸 수 있습니다.',
   'Sync through OneDrive…': 'OneDrive로 동기화…',
   'Another folder…': '다른 폴더…',

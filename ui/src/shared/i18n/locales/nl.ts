@@ -199,7 +199,6 @@ const nl: Record<string, string> = {
   'Hide up next': 'Wachtrij verbergen',
   'Nothing after this track.': 'Niets na dit nummer.',
   // Lyrics
-  'Show Up next instead': 'In plaats daarvan Hierna weergeven',
   'Looking for lyrics…': 'Songtekst zoeken…',
   'Lyrics can’t be loaded right now.': 'De songtekst kan nu niet worden geladen.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'Geen songtekst gevonden voor dit nummer (gezocht in LRCLIB en YouTube Music).',
@@ -882,6 +881,7 @@ const nl: Record<string, string> = {
   'YouTube controls on the video': 'YouTube-bediening op de video',
   "YouTube's own title, buttons and hover menu on the video. From the next track.": 'De eigen titel, knoppen en hovermenu van YouTube op de video. Vanaf het volgende nummer.',
   'Search settings': 'Instellingen zoeken',
+  'Back to your music': 'Terug naar je muziek',
   'No setting matches.': 'Geen instelling gevonden.',
   // Settings search keywords (features/settings/search.ts)
   'language translation translate english french interface': 'taal vertaling vertalen engels frans nederlands interface language translation',
@@ -1194,8 +1194,12 @@ const nl: Record<string, string> = {
   'First sync…': 'Eerste synchronisatie…',
   'Sync now': 'Nu synchroniseren',
   'Enter the password': 'Wachtwoord invoeren',
+  'This PC doesn’t have this sync folder’s password: enter it to sync again': 'Deze pc heeft het wachtwoord van deze synchronisatiemap niet: voer het in om weer te synchroniseren',
+  'This sync folder had a password and has none any more: nothing is read or written here until you join it again. Join only if one of your PCs was set up that way.': 'Deze synchronisatiemap had een wachtwoord en nu niet meer: hier wordt niets gelezen of geschreven tot je er weer aan deelneemt. Doe dat alleen als een van je pc’s zo is ingesteld.',
+  'The sync folder’s file sync.json can’t be read. Give the folder time to finish syncing. If it stays this way, delete that file, then stop syncing and set it up again on each PC.': 'Het bestand sync.json in de synchronisatiemap kan niet worden gelezen. Geef de map de tijd om klaar te zijn met synchroniseren. Blijft het zo, verwijder dat bestand, stop dan de synchronisatie en stel die op elke pc opnieuw in.',
   'Stop syncing on this PC': 'Stoppen met synchroniseren op deze pc',
   'OneDrive is on this PC ({folder}). Each PC keeps its own file there; OneDrive carries them.': 'OneDrive staat op deze pc ({folder}). Elke pc bewaart daar zijn eigen bestand; OneDrive brengt ze over.',
+  'The sync file of {name} can’t be read: its changes don’t arrive here. Open Legato there, in the same version as here, to write it again.': 'Het synchronisatiebestand van {name} kan niet worden gelezen: de wijzigingen daarvan komen hier niet aan. Open Legato daar, in dezelfde versie als hier, om het opnieuw te laten schrijven.',
   'OneDrive isn’t on this PC. Any folder your PCs share works the same way.': 'OneDrive staat niet op deze pc. Elke map die je pc\'s delen werkt op dezelfde manier.',
   'Sync through OneDrive…': 'Synchroniseren via OneDrive…',
   'Another folder…': 'Andere map…',

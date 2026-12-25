@@ -199,7 +199,6 @@ const tr: Record<string, string> = {
   'Hide up next': 'Sıradakini gizle',
   'Nothing after this track.': 'Bu şarkıdan sonra bir şey yok.',
   // Lyrics
-  'Show Up next instead': 'Bunun yerine sıradakini göster',
   'Looking for lyrics…': 'Şarkı sözleri aranıyor…',
   'Lyrics can’t be loaded right now.': 'Şarkı sözleri şu anda yüklenemiyor.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'Bu şarkı için söz bulunamadı (LRCLIB ve YouTube Music’te arandı).',
@@ -882,6 +881,7 @@ const tr: Record<string, string> = {
   'YouTube controls on the video': 'Videoda YouTube kontrolleri',
   "YouTube's own title, buttons and hover menu on the video. From the next track.": 'YouTube’un kendi başlığı, düğmeleri ve fareyle üzerine gelince açılan menüsü videoda. Bir sonraki şarkıdan itibaren.',
   'Search settings': 'Ayarlarda ara',
+  'Back to your music': 'Müziğine dön',
   'No setting matches.': 'Eşleşen ayar yok.',
   // Settings search keywords (features/settings/search.ts)
   'language translation translate english french interface': 'dil çeviri çevir ingilizce fransızca türkçe arayüz language',
@@ -1194,8 +1194,12 @@ const tr: Record<string, string> = {
   'First sync…': 'İlk eşitleme…',
   'Sync now': 'Şimdi eşitle',
   'Enter the password': 'Şifreyi gir',
+  'This PC doesn’t have this sync folder’s password: enter it to sync again': 'Bu bilgisayarda bu eşitleme klasörünün şifresi yok: yeniden eşitlemek için girin',
+  'This sync folder had a password and has none any more: nothing is read or written here until you join it again. Join only if one of your PCs was set up that way.': 'Bu eşitleme klasörünün şifresi vardı, artık yok: yeniden katılana kadar burada hiçbir şey okunmaz ve yazılmaz. Yalnızca bilgisayarlarınızdan biri böyle ayarlandıysa katılın.',
+  'The sync folder’s file sync.json can’t be read. Give the folder time to finish syncing. If it stays this way, delete that file, then stop syncing and set it up again on each PC.': 'Eşitleme klasöründeki sync.json dosyası okunamıyor. Klasöre eşitlemeyi bitirmesi için zaman tanıyın. Böyle kalırsa o dosyayı silin, sonra her bilgisayarda eşitlemeyi durdurup yeniden ayarlayın.',
   'Stop syncing on this PC': 'Bu bilgisayarda eşitlemeyi durdur',
   'OneDrive is on this PC ({folder}). Each PC keeps its own file there; OneDrive carries them.': 'OneDrive bu bilgisayarda ({folder}). Her bilgisayar orada kendi dosyasını tutar; OneDrive onları taşır.',
+  'The sync file of {name} can’t be read: its changes don’t arrive here. Open Legato there, in the same version as here, to write it again.': '{name} eşitleme dosyası okunamıyor: oradaki değişiklikler buraya gelmiyor. Yeniden yazılması için orada, buradakiyle aynı sürümde Legato’yu açın.',
   'OneDrive isn’t on this PC. Any folder your PCs share works the same way.': 'OneDrive bu bilgisayarda değil. Bilgisayarlarının paylaştığı herhangi bir klasör de aynı şekilde çalışır.',
   'Sync through OneDrive…': 'OneDrive üzerinden eşitle…',
   'Another folder…': 'Başka bir klasör…',

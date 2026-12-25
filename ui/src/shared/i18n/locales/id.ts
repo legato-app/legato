@@ -199,7 +199,6 @@ const id: Record<string, string> = {
   'Hide up next': 'Sembunyikan berikutnya',
   'Nothing after this track.': 'Tidak ada apa-apa setelah lagu ini.',
   // Lyrics
-  'Show Up next instead': 'Tampilkan antrean berikutnya',
   'Looking for lyrics…': 'Mencari lirik…',
   'Lyrics can’t be loaded right now.': 'Lirik tidak dapat dimuat sekarang.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'Lirik lagu ini tidak ditemukan (dicari di LRCLIB dan YouTube Music).',
@@ -882,6 +881,7 @@ const id: Record<string, string> = {
   'YouTube controls on the video': 'Kontrol YouTube di video',
   "YouTube's own title, buttons and hover menu on the video. From the next track.": 'Judul, tombol, dan menu hover milik YouTube di video. Mulai lagu berikutnya.',
   'Search settings': 'Cari pengaturan',
+  'Back to your music': 'Kembali ke musikmu',
   'No setting matches.': 'Tidak ada pengaturan yang cocok.',
   // Settings search keywords (features/settings/search.ts)
   'language translation translate english french interface': 'bahasa terjemahan terjemahkan inggris prancis indonesia antarmuka language',
@@ -1194,8 +1194,12 @@ const id: Record<string, string> = {
   'First sync…': 'Sinkronisasi pertama…',
   'Sync now': 'Sinkronkan sekarang',
   'Enter the password': 'Masukkan kata sandi',
+  'This PC doesn’t have this sync folder’s password: enter it to sync again': 'PC ini tidak punya kata sandi folder sinkronisasi ini: masukkan untuk menyinkronkan lagi',
+  'This sync folder had a password and has none any more: nothing is read or written here until you join it again. Join only if one of your PCs was set up that way.': 'Folder sinkronisasi ini dulu punya kata sandi dan sekarang tidak: tidak ada yang dibaca atau ditulis di sini sampai kamu bergabung lagi. Bergabunglah hanya jika salah satu PC-mu memang diatur begitu.',
+  'The sync folder’s file sync.json can’t be read. Give the folder time to finish syncing. If it stays this way, delete that file, then stop syncing and set it up again on each PC.': 'File sync.json di folder sinkronisasi tidak bisa dibaca. Beri folder waktu untuk selesai sinkron. Jika tetap begini, hapus file itu, lalu hentikan sinkronisasi dan atur lagi di setiap PC.',
   'Stop syncing on this PC': 'Hentikan sinkronisasi di PC ini',
   'OneDrive is on this PC ({folder}). Each PC keeps its own file there; OneDrive carries them.': 'OneDrive ada di PC ini ({folder}). Setiap PC menyimpan file-nya sendiri di sana; OneDrive yang membawanya.',
+  'The sync file of {name} can’t be read: its changes don’t arrive here. Open Legato there, in the same version as here, to write it again.': 'File sinkronisasi {name} tidak bisa dibaca: perubahannya tidak sampai ke sini. Buka Legato di sana, dengan versi yang sama seperti di sini, agar file itu ditulis ulang.',
   'OneDrive isn’t on this PC. Any folder your PCs share works the same way.': 'OneDrive tidak ada di PC ini. Folder apa pun yang dibagikan PC-mu bekerja dengan cara yang sama.',
   'Sync through OneDrive…': 'Sinkronkan melalui OneDrive…',
   'Another folder…': 'Folder lain…',

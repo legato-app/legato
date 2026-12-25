@@ -83,10 +83,20 @@ export const vi: Copy = {
     head: ['Nguồn', 'Cách phát'],
     rows: [
       ['YouTube Music và YouTube', 'Trong trình phát của chính YouTube, video hiển thị: ở khung bên phải, hoặc cỡ lớn trong Đang phát.'],
-      ['Spotify', 'Chỉ playlist: liên kết playlist công khai hoặc Kết nối Spotify đưa danh sách của bạn vào, và bài hát phát từ YouTube.'],
-      ['Apple Music', 'Tìm trong danh mục và đoạn nghe thử 30 giây, không cần tài khoản. Cả bài phát từ YouTube khi ứng dụng tìm thấy ở đó. Kết nối Apple Music đưa playlist của riêng bạn vào.'],
+      ['Spotify', 'Chỉ playlist: bài hát phát từ YouTube.'],
+      ['Apple Music', 'Cả bài phát từ YouTube khi ứng dụng tìm thấy ở đó.'],
       ['Tệp của bạn', 'Trình phát riêng của ứng dụng: liền mạch, trên PC của bạn.'],
-      ['Máy chủ nhạc của bạn', 'Cùng trình phát, phát trực tuyến từ máy chủ Jellyfin, Plex, Navidrome, Airsonic, Gonic hoặc Ampache của bạn: liền mạch, tua được, với hiệu ứng của Live Editor. Định dạng ứng dụng không đọc được sẽ đến dưới dạng MP3 do máy chủ của bạn tạo (máy chủ Jellyfin và Subsonic). Có thể lưu danh sách phát và album để nghe ngoại tuyến, chép từ máy chủ vào thiết bị (máy chủ Jellyfin và Subsonic).'],
+      ['Máy chủ nhạc của bạn', 'Cùng trình phát, phát trực tuyến từ máy chủ của bạn: liền mạch, tua được, với hiệu ứng của Live Editor. Định dạng ứng dụng không đọc được sẽ đến dưới dạng MP3 do máy chủ của bạn tạo (máy chủ Jellyfin và Subsonic). Có thể lưu danh sách phát và album để nghe ngoại tuyến, chép từ máy chủ vào thiết bị (máy chủ Jellyfin và Subsonic).'],
+    ],
+    connect: [
+      ['YouTube Music', 'Đăng nhập bằng Google, trên trang của chính Google. Nhiều tài khoản.'],
+      ['Spotify', 'Thêm nhạc › Kết nối Spotify, hoặc bản xuất dữ liệu của chính Spotify, hoặc dán liên kết playlist công khai.'],
+      ['Apple Music', 'Tìm trong danh mục, đoạn nghe thử 30 giây và liên kết playlist hoặc album công khai, không cần tài khoản. Với playlist của riêng bạn: Thêm nhạc › Kết nối Apple Music.'],
+      ['Tệp của bạn', 'Thêm thư mục nhạc, hoặc kéo thư mục và bài hát từ File Explorer thả vào cửa sổ; thay đổi trong đó hiện ra ngay.'],
+      ['Máy chủ nhạc của bạn', 'Jellyfin, Plex, hoặc Navidrome, Airsonic, Gonic, Ampache và các máy chủ tương thích Subsonic khác, trong Cài đặt › Tài khoản: địa chỉ máy chủ Subsonic hoặc Jellyfin, tên người dùng và mật khẩu của bạn; Plex với Đăng nhập bằng Plex, trên trang của chính Plex. Bài hát, album và playlist của nó vào thư viện của bạn và phát trong ứng dụng.'],
+      ['Deezer', 'Dán liên kết playlist hoặc album công khai: bài hát được đưa vào và phát từ YouTube. Không cần tài khoản.'],
+      ['SoundCloud', 'Dán liên kết một bài hát: bài được đưa vào và phát từ YouTube. Không cần tài khoản; SoundCloud chỉ chia sẻ bài trong playlist với ứng dụng đã đăng ký.'],
+      ['Ứng dụng khác', 'Tệp playlist (M3U, XSPF, CSV) và tệp thư viện iTunes hoặc MusicBee: bài có trên PC của bạn đến nguyên vẹn, các bài khác phát từ YouTube.'],
     ],
   },
   privacy: {
@@ -94,17 +104,6 @@ export const vi: Copy = {
     intro: 'Không gì cả, cho đến khi bạn kết nối một dịch vụ hoặc bật một tính năng. Không máy chủ, không tài khoản của chúng tôi.',
     head: ['Cái gì', 'Đi đâu'],
     english: 'Bảng này giữ nguyên tiếng Anh: đây là nguồn tham chiếu duy nhất về những gì ứng dụng gửi đi.',
-    services: 'Kết nối dịch vụ',
-    rows: [
-      ['YouTube Music', 'Đăng nhập bằng Google, trên trang của chính Google. Nhiều tài khoản.'],
-      ['Spotify', 'Thêm nhạc › Kết nối Spotify, hoặc bản xuất dữ liệu của chính Spotify, hoặc dán liên kết playlist công khai.'],
-      ['Apple Music', 'Tìm trong danh mục, đoạn nghe thử 30 giây và liên kết playlist hoặc album công khai, không cần tài khoản. Với playlist của riêng bạn: Thêm nhạc › Kết nối Apple Music.'],
-      ['Deezer', 'Dán liên kết playlist hoặc album công khai: bài hát được đưa vào và phát từ YouTube. Không cần tài khoản.'],
-      ['SoundCloud', 'Dán liên kết một bài hát: bài được đưa vào và phát từ YouTube. Không cần tài khoản; SoundCloud chỉ chia sẻ bài trong playlist với ứng dụng đã đăng ký.'],
-      ['Máy chủ nhạc của bạn', 'Jellyfin, Plex, hoặc Navidrome, Airsonic, Gonic, Ampache và các máy chủ tương thích Subsonic khác, trong Cài đặt › Tài khoản: địa chỉ máy chủ Subsonic hoặc Jellyfin, tên người dùng và mật khẩu của bạn; Plex với Đăng nhập bằng Plex, trên trang của chính Plex. Bài hát, album và playlist của nó vào thư viện của bạn và phát trong ứng dụng.'],
-      ['Tệp của bạn', 'Thêm thư mục nhạc, hoặc kéo thư mục và bài hát từ File Explorer thả vào cửa sổ; thay đổi trong đó hiện ra ngay.'],
-      ['Ứng dụng khác', 'Tệp playlist (M3U, XSPF, CSV) và tệp thư viện iTunes hoặc MusicBee: bài có trên PC của bạn đến nguyên vẹn, các bài khác phát từ YouTube.'],
-    ],
   },
   start: {
     title: 'Bắt đầu',
@@ -147,5 +146,6 @@ export const vi: Copy = {
     ],
   },
   community: { title: 'Tham gia cộng đồng', text: 'Câu hỏi, ý tưởng, trợ giúp và tin tức từ những người nghe khác và từ tác giả, trên GitHub Discussions.', discussions: 'GitHub Discussions' },
+  notFound: { title: 'Không tìm thấy trang', text: 'Không có gì ở địa chỉ này. Có thể địa chỉ bị gõ sai, hoặc trang đã chuyển đi.', home: 'Về trang chủ' },
   footer: { community: 'Cộng đồng', legal: 'Pháp lý', code: 'Xem được mã nguồn. Dùng miễn phí. Mã trên [GitHub].', releases: 'Bản phát hành', docs: 'Tài liệu cho nhà phát triển', license: 'Giấy phép', notices: 'Giấy phép bên thứ ba', font: 'Giấy phép phông chữ', marks: 'Spotify, YouTube và Apple Music là thương hiệu của chủ sở hữu tương ứng.', unaffiliated: 'Spotify là nhãn hiệu của Spotify AB. Legato không liên kết với Spotify và không được Spotify chứng thực.' },
 }

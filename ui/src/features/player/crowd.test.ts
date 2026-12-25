@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { LibraryTrack } from '../../shared/api'
-import { crowdOf, fansOf, mergeRadios, seedsOf } from './crowd'
+import { crowdOf, fansOf, inPlayOrder, keptSeeds, mergeRadios, seedsOf } from './crowd'
 
 const song = (n: number, video = `v${n}`): LibraryTrack => ({ id: -n, added: 0, addedAt: null, title: `S${n}`, artist: `A${n}`, album: null, durationMs: 1, isrc: null, ids: { youtube: video } })
+const videosOf = (songs: LibraryTrack[]) => songs.map((t) => t.ids.youtube)
 
 describe('seeds', () => {
   it('the last 3 distinct YouTube songs of the queue up to the playing one, latest first', () => {
@@ -12,6 +13,25 @@ describe('seeds', () => {
     expect(seedsOf([], 0, 3)).toEqual([])
     const local = { ...song(9), ids: { local: '/a.mp3' } }
     expect(seedsOf([local, song(1)], 1, 3).map((t) => t.ids.youtube)).toEqual(['v1'])
+  })
+})
+
+describe('what was skipped early asks for nothing', () => {
+  const q = [song(1), song(2), song(3), song(4), song(5)]
+  const skipping = (...ids: number[]) => (t: LibraryTrack) => ids.includes(-t.id)
+  it('the last 3 kept songs are the seeds, whatever was skipped after them', () => {
+    expect(videosOf(keptSeeds(q, 4, 3, skipping(4, 5)))).toEqual(['v3', 'v2', 'v1'])
+    expect(videosOf(keptSeeds(q, 4, 3, skipping()))).toEqual(['v5', 'v4', 'v3'])
+  })
+  it('all of them skipped: the last ones, as before', () => expect(videosOf(keptSeeds(q, 4, 3, () => true))).toEqual(['v5', 'v4', 'v3']))
+})
+
+describe('the queue as it was heard', () => {
+  const list = [song(1), song(2), song(3), song(4)]
+  it('Shuffle: its own order, the playing song last, a song taken out kept at the end', () => {
+    const { queue, at } = inPlayOrder(list, [2, 0, 3], 3)
+    expect(videosOf(queue)).toEqual(['v3', 'v1', 'v4', 'v2'])
+    expect(at).toBe(2)
   })
 })
 

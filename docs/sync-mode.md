@@ -47,8 +47,15 @@ notice at start: "OneDrive is on this PC: sync…?", then Settings › Sync Mode
 Layout: `<folder>\Legato Sync\sync.json` (protected or not, salt, check) and one `<pc id>.legatosync` per PC
 (gzip'd JSON, sealed or not). Each PC writes only its own file (temp file, then rename), so OneDrive never has to
 merge one and never makes "conflict copies". Every minute (and at start, and on "Sync now"): other PCs' files that
-changed are merged; this PC's file is written again only if its content changed (hash without its time), so two PCs
-never ping-pong. "Another folder…" takes any folder the PCs share (another cloud folder, a NAS, a USB stick).
+changed are merged; this PC's file is written again only if its content changed (hash without its time; `Library::snapshot_mark`, a count of the rows written, says that nothing did
+without building it: the same for the network's stamp below), so two PCs
+never ping-pong. A file that can't be read (half arrived, damaged, a newer app's, sealed or not when the folder is the
+other way) keeps no other from syncing nor this PC's from being written (`sm::OtherFiles`): it is left as it is and tried
+again at each round, and after 2 min 30 unchanged (until then the cloud may still be writing it) a message names its PC
+once (`sync-unreadable`; the config row remembers PCs' names and that it was said), Settings › Sync Mode as long as it
+lasts. A key that isn't the folder's, or a folder that lost its password, stops the round before anything is read or
+written (`Manifest::round_key`), until the user enters the password or joins again from Settings (the library never goes there
+in clear by itself). A `sync.json` that can't be read is never taken for a new folder (`Manifest::read`). "Another folder…" takes any folder the PCs share (another cloud folder, a NAS, a USB stick).
 
 ## Two PCs on the same network (the other way asked for)
 
@@ -86,7 +93,7 @@ older Legato's code ("Enter a code" falls back to it when no new device offers o
   (`dv::round_now`, `Heard::wakes`). Its stamp (TXT `s`: 12 hex of SHA-256 of its snapshot without its time) is compared: a sync runs when the other's stamp
   changed since the last merge, or this one's since the last send. When both sync automatically, the smaller id starts, and the other
   after 30 s due with nothing from it (`dv::GRACE`). The app back on screen, or leaving it, syncs at once (`devices_wake`); on
-  Android the silent playback service lingers 30 s off screen so that round ends before the app is frozen.
+  Android the playback service lingers off screen (30 s, or 10 minutes after the last music) so that round ends before the app is frozen.
   Off: "Sync now" only. Every 10 minutes a sync runs anyway when a stamp can't be heard.
 - **Live** (2026-11-19, the owner's ask: "tu fais un truc et sync instantanée"): a change here (the library tells of
   each write, `Versions::on_change`: no polling) is pushed, once the library has been still 300 ms, to every trusted
@@ -126,7 +133,9 @@ trusted sync, presence), `src-tauri` `devices.rs` (listener, presence, the auto 
 Newest change wins, per item: a whole playlist (its `updated`), a setting key, a removed song, a preference, a Live
 Editor version. Deletions are remembered (`sync_gone`: playlist, removed-then-added-back, edit, history cleared) so a
 PC that missed them deletes too instead of bringing things back. Listening history is a union (one listen = song +
-start time). Ties keep what's here. Clocks come from each PC (Windows keeps them in time).
+start time) of the 50,000 newest by date (`history::drop_oldest_plays`, after a listen here as after a merge; those of the
+last second kept all stay, so every PC keeps the same ones). A listen older than that is never taken in again. Ties keep
+what's here. Clocks come from each PC (Windows keeps them in time).
 
 Spotify disconnected with "remove" (2026-11-27): each song that left is recorded (`import-left`, `spotify:<id>`). Every
 merge then takes it from the other PCs by the disconnect's own rule: it stays where that PC has a play, a rating, a

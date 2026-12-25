@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
 import { api, type UpdateStatus } from '../../shared/api'
+import { musicWanted } from '../player/media'
 import { nextIndex } from '../player/queue'
 import { saveSessionAtNext, saveSessionNow, thawSession } from '../player/session'
 import { vias } from '../player/sources'
@@ -170,9 +171,9 @@ function startInstalling(): () => void {
   const touched = () => void (lastInput = Date.now())
   window.addEventListener('pointerdown', touched)
   window.addEventListener('keydown', touched)
-  const unsub = usePlayer.subscribe((s) => {
-    if (s.playing) lastSound = Date.now()
-  })
+  // Wanted, not heard: the network gone, a call, a cast are no quiet moment (the music would come back paused).
+  const listen = () => void (musicWanted() && (lastSound = Date.now()))
+  const unsub = usePlayer.subscribe(listen)
   // A song ended on its own: install there, the next song starts once the app is back (a few seconds of silence, never
   // a cut in a song).
   onSongEnd(() => {
@@ -187,10 +188,13 @@ function startInstalling(): () => void {
     return true
   })
   const look = setInterval(() => {
+    listen()
     const ready = useUpdate.getState().status?.state === 'ready'
     // Nor while a sample plays: the session saved would be the sample.
     if (!ready || !useSettings.getState().settings.autoUpdate || sampling()) return
-    if (quietNow(Date.now(), { playing: usePlayer.getState().playing, lastSound, lastInput })) void installUpdate()
+    if (!quietNow(Date.now(), { playing: musicWanted(), lastSound, lastInput })) return
+    note('update', 'a quiet moment: installing')
+    void installUpdate()
   }, LOOK_EVERY)
   return () => {
     clearInterval(look)

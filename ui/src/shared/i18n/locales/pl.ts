@@ -199,7 +199,6 @@ const pl: Record<string, string> = {
   'Hide up next': 'Ukryj kolejkę',
   'Nothing after this track.': 'Po tym utworze nic nie ma.',
   // Lyrics
-  'Show Up next instead': 'Pokaż zamiast tego kolejkę',
   'Looking for lyrics…': 'Szukanie tekstu…',
   'Lyrics can’t be loaded right now.': 'Nie można teraz wczytać tekstu.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'Nie znaleziono tekstu tego utworu (przeszukano LRCLIB i YouTube Music).',
@@ -882,6 +881,7 @@ const pl: Record<string, string> = {
   'YouTube controls on the video': 'Elementy sterujące YouTube na filmie',
   "YouTube's own title, buttons and hover menu on the video. From the next track.": 'Tytuł, przyciski i menu po najechaniu z YouTube na filmie. Od następnego utworu.',
   'Search settings': 'Szukaj w ustawieniach',
+  'Back to your music': 'Wróć do muzyki',
   'No setting matches.': 'Brak pasujących ustawień.',
   // Settings search keywords (features/settings/search.ts)
   'language translation translate english french interface': 'język tłumaczenie tłumacz angielski francuski polski interfejs language translation',
@@ -1194,8 +1194,12 @@ const pl: Record<string, string> = {
   'First sync…': 'Pierwsza synchronizacja…',
   'Sync now': 'Synchronizuj teraz',
   'Enter the password': 'Wpisz hasło',
+  'This PC doesn’t have this sync folder’s password: enter it to sync again': 'Ten komputer nie ma hasła do tego folderu synchronizacji: wpisz je, aby znów synchronizować',
+  'This sync folder had a password and has none any more: nothing is read or written here until you join it again. Join only if one of your PCs was set up that way.': 'Ten folder synchronizacji miał hasło, a teraz go nie ma: nic nie jest tu odczytywane ani zapisywane, dopóki nie dołączysz ponownie. Dołącz tylko wtedy, gdy jeden z twoich komputerów został tak skonfigurowany.',
+  'The sync folder’s file sync.json can’t be read. Give the folder time to finish syncing. If it stays this way, delete that file, then stop syncing and set it up again on each PC.': 'Nie można odczytać pliku sync.json w folderze synchronizacji. Daj folderowi czas na dokończenie synchronizacji. Jeśli nic się nie zmieni, usuń ten plik, a potem zatrzymaj synchronizację i skonfiguruj ją od nowa na każdym komputerze.',
   'Stop syncing on this PC': 'Przestań synchronizować na tym komputerze',
   'OneDrive is on this PC ({folder}). Each PC keeps its own file there; OneDrive carries them.': 'Na tym komputerze jest OneDrive ({folder}). Każdy komputer trzyma tam własny plik; OneDrive je przenosi.',
+  'The sync file of {name} can’t be read: its changes don’t arrive here. Open Legato there, in the same version as here, to write it again.': 'Nie można odczytać pliku synchronizacji z {name}: zmiany stamtąd tu nie docierają. Otwórz tam Legato w tej samej wersji co tutaj, aby zapisać go od nowa.',
   'OneDrive isn’t on this PC. Any folder your PCs share works the same way.': 'Na tym komputerze nie ma OneDrive. Każdy folder współdzielony przez twoje komputery działa tak samo.',
   'Sync through OneDrive…': 'Synchronizuj przez OneDrive…',
   'Another folder…': 'Inny folder…',

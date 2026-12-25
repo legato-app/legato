@@ -2,7 +2,7 @@
 
 use crate::library::Library;
 use anyhow::Result;
-use rusqlite::params;
+use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -120,7 +120,22 @@ impl Library {
             &format!("INSERT INTO plays ({PLAY_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, (SELECT id FROM playlists WHERE id = ?6), ?7)"),
             params![p.track_id, p.started_at, p.listened_ms, p.completed, p.from_kind, p.from_id, p.from_name],
         )?;
-        self.db.execute("DELETE FROM plays WHERE id <= (SELECT max(id) FROM plays) - ?1", [MAX_PLAYS])?;
+        self.drop_oldest_plays()
+    }
+
+    /// The start of the oldest listen kept once there are `MAX_PLAYS` (unix s); None: there is room. By date, never by row
+    /// id: a merge brings old listens in under new ids.
+    pub(crate) fn oldest_play_kept(&self) -> Result<Option<i64>> {
+        let sql = format!("SELECT started_at FROM plays ORDER BY started_at DESC LIMIT 1 OFFSET {}", MAX_PLAYS - 1);
+        Ok(self.db.prepare_cached(&sql)?.query_row([], |r| r.get(0)).optional()?)
+    }
+
+    /// Past the cap, the oldest listens go. Those of the last second kept all stay: picking some of them, two synced PCs
+    /// would pick different ones and hand them back to each other for ever.
+    pub(crate) fn drop_oldest_plays(&self) -> Result<()> {
+        if let Some(oldest) = self.oldest_play_kept()? {
+            self.db.prepare_cached("DELETE FROM plays WHERE started_at < ?1")?.execute([oldest])?;
+        }
         Ok(())
     }
 
@@ -381,6 +396,50 @@ mod tests {
         assert!(lib.record_play(&Play { track_id: 999, started_at: 1, listened_ms: 1, completed: true, ..Default::default() }).is_err(), "unknown track");
         lib.clear_history()?;
         assert!(lib.plays()?.is_empty());
+        Ok(())
+    }
+
+    /// Songs and `count` plays, one every 200 s from `from` on, straight in: what an import or a merge leaves, in that id order.
+    fn many_plays(lib: &Library, from: i64, count: i64) -> Result<()> {
+        lib.db.execute(
+            "INSERT INTO plays (track_id, started_at, listened_ms, completed) WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ?2 - 1) SELECT (SELECT min(id) FROM tracks), ?1 + i * 200, 180000, 1 FROM n",
+            params![from, count],
+        )?;
+        Ok(())
+    }
+
+    #[test]
+    fn the_cap_drops_the_oldest_listens_whatever_order_they_came_in() -> Result<()> {
+        let lib = Library::in_memory()?;
+        let song = track(&lib, "A", Source::Youtube, "a");
+        many_plays(&lib, 1_000_000, MAX_PLAYS)?;
+        // Another PC's, merged after: older ones, then some between this PC's.
+        many_plays(&lib, 100, 1_000)?;
+        many_plays(&lib, 5_000_100, 20_000)?;
+        let mut expected: Vec<i64> = lib.plays()?.iter().map(|p| p.started_at).collect();
+        lib.record_play(&Play { track_id: song, started_at: 20_000_000, listened_ms: 1000, ..Default::default() })?;
+        expected.push(20_000_000);
+        let newest = expected.split_off(expected.len() - MAX_PLAYS as usize);
+        let kept: Vec<i64> = lib.plays()?.iter().map(|p| p.started_at).collect();
+        assert!(kept == newest, "{} kept, from {}; {} expected, from {}", kept.len(), kept[0], newest.len(), newest[0]);
+        Ok(())
+    }
+
+    #[test]
+    fn listens_of_the_same_second_at_the_cap_stay_or_go_together() -> Result<()> {
+        let lib = Library::in_memory()?;
+        let [a, b, c] = ["a", "b", "c"].map(|k| track(&lib, k, Source::Youtube, k));
+        many_plays(&lib, 1_000, MAX_PLAYS - 2)?;
+        for song in [a, b, c] {
+            lib.db.execute("INSERT INTO plays (track_id, started_at, listened_ms, completed) VALUES (?1, 50, 1, 1)", [song])?;
+        }
+        let at_second = || lib.plays_since(0).map(|plays| plays.iter().filter(|p| p.started_at == 50).count());
+        let record = |at| lib.record_play(&Play { track_id: a, started_at: at, listened_ms: 1000, ..Default::default() });
+        // One place left for the three: which one another PC would keep can't be known, so all stay.
+        record(20_000_000)?;
+        assert_eq!(at_second()?, 3);
+        record(20_000_001)?;
+        assert_eq!((at_second()?, lib.plays()?.len()), (0, MAX_PLAYS as usize));
         Ok(())
     }
 

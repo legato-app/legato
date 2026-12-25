@@ -199,7 +199,6 @@ const sv: Record<string, string> = {
   'Hide up next': 'Dölj näst på tur',
   'Nothing after this track.': 'Inget efter den här låten.',
   // Lyrics
-  'Show Up next instead': 'Visa näst på tur i stället',
   'Looking for lyrics…': 'Letar efter låttext…',
   'Lyrics can’t be loaded right now.': 'Låttexten kan inte läsas in just nu.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'Ingen låttext hittades för den här låten (sökte i LRCLIB och YouTube Music).',
@@ -882,6 +881,7 @@ const sv: Record<string, string> = {
   'YouTube controls on the video': 'YouTube-kontroller på videon',
   "YouTube's own title, buttons and hover menu on the video. From the next track.": 'YouTubes egen titel, knappar och hovringsmeny på videon. Från nästa låt.',
   'Search settings': 'Sök i inställningarna',
+  'Back to your music': 'Tillbaka till din musik',
   'No setting matches.': 'Ingen inställning matchar.',
   // Settings search keywords (features/settings/search.ts)
   'language translation translate english french interface': 'språk översättning översätta engelska franska svenska gränssnitt language',
@@ -1194,8 +1194,12 @@ const sv: Record<string, string> = {
   'First sync…': 'Första synkningen…',
   'Sync now': 'Synka nu',
   'Enter the password': 'Ange lösenordet',
+  'This PC doesn’t have this sync folder’s password: enter it to sync again': 'Den här datorn har inte synkmappens lösenord: ange det för att synka igen',
+  'This sync folder had a password and has none any more: nothing is read or written here until you join it again. Join only if one of your PCs was set up that way.': 'Den här synkmappen hade ett lösenord men har inget längre: inget läses eller skrivs här förrän du går med igen. Gå bara med om en av dina datorer ställdes in så.',
+  'The sync folder’s file sync.json can’t be read. Give the folder time to finish syncing. If it stays this way, delete that file, then stop syncing and set it up again on each PC.': 'Synkmappens fil sync.json kan inte läsas. Ge mappen tid att synka klart. Om det förblir så, ta bort filen, stoppa sedan synkningen och ställ in den igen på varje dator.',
   'Stop syncing on this PC': 'Sluta synka på den här datorn',
   'OneDrive is on this PC ({folder}). Each PC keeps its own file there; OneDrive carries them.': 'OneDrive finns på den här datorn ({folder}). Varje dator har sin egen fil där; OneDrive för dem vidare.',
+  'The sync file of {name} can’t be read: its changes don’t arrive here. Open Legato there, in the same version as here, to write it again.': 'Synkfilen från {name} kan inte läsas: ändringarna därifrån kommer inte hit. Öppna Legato där, i samma version som här, så skrivs den på nytt.',
   'OneDrive isn’t on this PC. Any folder your PCs share works the same way.': 'OneDrive finns inte på den här datorn. Alla mappar som dina datorer delar fungerar på samma sätt.',
   'Sync through OneDrive…': 'Synka via OneDrive…',
   'Another folder…': 'En annan mapp…',

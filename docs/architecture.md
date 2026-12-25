@@ -143,8 +143,10 @@ differs from the commit.
 - YouTube plays in one persistent embedded player that switches videos instead of reloading.
 - Playback state is saved and restored on launch (`session.ts`), as is the last screen (`app/screen.ts`).
 - Launch order: window background (`window_bg.rs`), library (opened in `setup`: the window's colour and the shield switch
-  come from its settings), UI, then the UI's `app_ready` (`src-tauri/src/deferred.rs`), then the plugins and the update and
-  Sync Mode rounds; in the page, Discord, Last.fm, ListenBrainz, Sync Mode's messages and the plugin host (`app/deferred.ts`), then
+  come from its settings), UI, then the UI's `app_ready` (`src-tauri/src/deferred.rs`), then the plugins, the update and
+  Sync Mode rounds and, on a computer, the local folders' changes since the last run (a file or album folder that is gone
+  leaves the library; one under a folder that doesn't read stays, and under one that holds nothing at all, maybe an absent
+  drive's, until the user's Rescan); in the page, Discord, Last.fm, ListenBrainz, Sync Mode's messages and the plugin host (`app/deferred.ts`), then
   the other pages preloaded when idle. A timer starts the Rust side after 8 s anyway (a hidden start at login does
   not paint, a broken build never says ready: an update must still be able to repair it); a gate lets it run once, a
   page reload included. The shield's lists load right away, in their own task: the first YouTube request, a resumed
@@ -232,7 +234,8 @@ more, a phone leaving and coming back, errors shown in its alert and a top-level
 
 `src-tauri/src/background.rs`: closing the window keeps the app in the notification area (Settings › General, on by
 default), music playing. Hidden, the WebView2 controller is set invisible (no painting, page `hidden`) and its memory
-target low; after 5 minutes hidden with nothing playing it is suspended, and woken before the tray, a global shortcut,
+target low; after 5 minutes hidden, and one with no music wanted (paused, the queue over: `musicWanted`, not the
+silence between two songs), it is suspended, and woken before the tray, a global shortcut,
 a media key or showing the window reach it: the page is then held `visible` until the music moves (a hidden page
 stayed frozen after `Resume()`, the key was lost). A second launch shows the running one (single instance). Quit in
 the tray menu is the only exit. Measured: WebView2 working set 867 MB shown → 96 MB hidden, music on.

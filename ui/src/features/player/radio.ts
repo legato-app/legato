@@ -4,32 +4,58 @@ import { api, type LibraryTrack, type YtmHome } from '../../shared/api'
 import { tr } from '../../shared/i18n/i18n'
 import { songsThatFit } from '../library/fit'
 import { radioName, radioQueue, radioSeeds, shuffled } from './radioMix'
-import { K } from './score'
+import { K, type Taste } from './score'
 import type { Candidate } from './similarRank'
+import { playWhenReady } from './playWhenReady'
 import { playPicks, remoteTrack, usePlayer } from './store'
-import { crowdOf, fansOf, seedsOf } from './crowd'
+import { crowdOf, fansOf, keptSeeds } from './crowd'
 import { discoveryCandidates } from './discovery'
 import { primaryArtist } from '../library/filter'
+import { ownRow } from '../library/ownRow'
 import type { PickWhy } from './pickWhy'
 import { usePickWhy } from './pickWhyStore'
+import { session } from './listens'
 import { loadTaste, tasteFor, useTaste } from './taste'
-import { withoutBlocked } from './blockedArtists'
+
+/** The radios asked and not answered yet, by video: Next pressed meanwhile waits for the same answer (the app's cache only holds answers). */
+const waiting = new Map<string, ReturnType<typeof api.ytmList>>()
+
+/** A song's YouTube Music radio, the songs you have as your own rows: a rating, a "Never" or a skip on them counts, and none comes twice. */
+async function radioOf(video: string, library: LibraryTrack[]) {
+  let answer = waiting.get(video)
+  if (!answer) {
+    answer = api.ytmList({ type: 'radio', videoId: video, playlistId: `RDAMVM${video}` }).finally(() => waiting.delete(video))
+    waiting.set(video, answer)
+  }
+  return (await answer).map((t) => ownRow(remoteTrack(t), library))
+}
+
+/**
+ * Your taste as every pick made here reads it. Its `never` is the one place where "Never in mixes" and the artists you never want
+ * hold; the Auto-DJ and focus sessions, made without a taste, pass the artists through `withoutBlocked`, the Mixes page in Rust.
+ */
+async function yourTaste(): Promise<Taste> {
+  // The signals come from the taste store (loaded when idle; asked here only if it is still empty).
+  if (!useTaste.getState().loaded) await loadTaste()
+  return tasteFor(useStore.getState().stats, useTaste.getState().signals, useSettings.getState().settings.blockedArtists)
+}
 
 const keyOf = (t: LibraryTrack) => t.ids.youtube ?? `#${t.id}`
 
 /**
- * Songs like `seed` (last first): YouTube Music's radio from the last one when signed in, else songs of your library
- * that fit (today's mixes, same artists). Songs in `skip` (YouTube id or #library id) left out.
+ * Songs like `seed` (last first): YouTube Music's radio from the last one (the public one signed out), one request; refused or
+ * empty, songs of your library that fit (today's mixes, same artists). Songs in `skip` (YouTube id or #library id) left out.
  */
 export async function similarTo(seed: LibraryTrack[], skip: Set<string>, max: number): Promise<LibraryTrack[]> {
   const last = seed.at(-1)
   if (!last) return []
   const hide = useSettings.getState().settings.hideExplicit
-  const fresh = (t: LibraryTrack) => !skip.has(keyOf(t)) && !(hide && t.explicit)
-  const { status, tracks, stats } = useStore.getState()
+  const { never } = await yourTaste()
+  const fresh = (t: LibraryTrack) => !skip.has(keyOf(t)) && !(hide && t.explicit) && !never(t)
+  const { tracks, stats } = useStore.getState()
   const video = last.ids.youtube
-  if (status.youtube.connected && video) {
-    const radio = (await api.ytmList({ type: 'radio', videoId: video, playlistId: `RDAMVM${video}` }).catch(() => [])).map(remoteTrack).filter(fresh)
+  if (video) {
+    const radio = (await radioOf(video, tracks).catch(() => [])).filter(fresh)
     if (radio.length) return radio.slice(0, max)
   }
   const mixes = await api.mixes().catch(() => [])
@@ -41,15 +67,22 @@ export async function similarTo(seed: LibraryTrack[], skip: Set<string>, max: nu
 
 /** The radio plays, endless (autoplay.ts goes on with songs like the last few). */
 function playRadio(list: LibraryTrack[], name: string | undefined) {
-  usePlayer.getState().playTracks(list, 0)
-  if (usePlayer.getState().list === list) usePlayer.setState({ radio: true, fromKind: 'radio', from: name ? tr('{name} radio', { name }) : tr('Radio') })
+  // Its songs after the first are the app's picks: an early skip steers the rest of its artist (store.ts).
+  playPicks(list, new Map(), 1)
+  if (usePlayer.getState().list === list) nameRadio(name)
 }
 
+/** Up next and Now Playing say the queue is a radio, not the page it was started on. */
+export const nameRadio = (name: string | undefined) => usePlayer.setState({ radio: true, fromKind: 'radio', fromId: undefined, from: name ? tr('{name} radio', { name }) : tr('Radio') })
+
 /** Right-click › Start radio: the song, then songs like it. */
-export async function startRadio(t: LibraryTrack) {
-  const more = await similarTo([t], new Set([keyOf(t)]), 30)
-  if (!more.length) return useStore.getState().notify(tr('No similar songs found'))
-  playRadio([t, ...more], t.title)
+export const startRadio = (t: LibraryTrack) => playWhenReady(similarTo([t], new Set([keyOf(t)]), 30).then((more) => orNotice([t, ...more])), (list) => playRadio(list, t.title))
+
+/** The songs, or none and a notice when nothing goes with the first. */
+function orNotice(list: LibraryTrack[]): LibraryTrack[] {
+  if (list.length > 1) return list
+  useStore.getState().notify(tr('No similar songs found'))
+  return []
 }
 
 /**
@@ -57,32 +90,35 @@ export async function startRadio(t: LibraryTrack) {
  * most played ones, with its own songs mixed in, one in three.
  */
 export async function startRadioFrom(songs: LibraryTrack[], name = radioName(songs)) {
-  const { stats, notify } = useStore.getState()
+  const { stats } = useStore.getState()
   const seeds = radioSeeds(songs, (t) => stats[t.id]?.[0] ?? 0)
   const lead = seeds.at(-1)
   if (!lead) return
-  const more = await similarTo(seeds, new Set(songs.map(keyOf)), 30)
-  if (!more.length) return notify(tr('No similar songs found'))
-  // The song asked for leads, whoever sings it; what follows passes over blocked artists.
-  const { blockedArtists } = useSettings.getState().settings
-  playRadio(radioQueue(lead, withoutBlocked(more, blockedArtists), withoutBlocked(shuffled(songs.filter((t) => t !== lead)), blockedArtists)), name)
+  const queue = async () => {
+    const more = await similarTo(seeds, new Set(songs.map(keyOf)), 30)
+    // The song asked for leads, whoever sings it; what follows passes over blocked artists.
+    const { never } = await yourTaste()
+    return orNotice(more.length ? radioQueue(lead, more, shuffled(songs.filter((t) => t !== lead && !never(t)))) : [])
+  }
+  await playWhenReady(queue(), (list) => playRadio(list, name))
 }
 
 /** The local hour for the time-of-day signal, only once there are enough plays of history to read it from. */
 const timeOfDay = (stats: Record<number, [plays: number, last: number, stars?: number] | undefined>) => (Object.values(stats).reduce((n, s) => n + (s?.[0] ?? 0), 0) >= K.timeOfDay.minPlays ? new Date().getHours() : undefined)
 
-/** What a pick around `seeds` is made from: the library, the merged YouTube Music radios of the seeds, signed in or out (their votes and order count), your taste. At most one request per seed (3 for Up next's end, 1 for a mix), through the app's cache. */
-async function around(seeds: LibraryTrack[], extra: (t: LibraryTrack) => Promise<Candidate[]> = async () => []) {
+/** What a pick around `seeds` for `queue` is made from, nothing the queue holds: the library, the merged YouTube Music radios of the seeds, signed in or out (their votes and order count), your taste. At most one request per seed (3 for Up next's end, 1 for a mix), through the app's cache. */
+async function around(queue: LibraryTrack[], seeds: LibraryTrack[], extra: (t: LibraryTrack) => Promise<Candidate[]> = async () => []) {
   const { settings } = useSettings.getState()
   const { tracks, stats } = useStore.getState()
-  const fresh = (t: LibraryTrack) => !(settings.hideExplicit && t.explicit) && t.musicness !== 'notMusic'
-  const candidates: Candidate[] = tracks.filter(fresh).map((track) => ({ track }))
+  // A catalog song queued, then added to the library: its row is the same song.
+  const queued = new Set(queue.map((t) => ownRow(t, tracks).id))
+  const fresh = (t: LibraryTrack) => !queued.has(t.id) && !(settings.hideExplicit && t.explicit) && t.musicness !== 'notMusic'
   // The radios of the last songs, signed in or out (the public ones), merged: a song in several carries votes (crowd.ts).
-  const radios = await crowdOf(seeds.flatMap((t) => (t.ids.youtube ? [t.ids.youtube] : [])), async (video) => (await api.ytmList({ type: 'radio', videoId: video, playlistId: `RDAMVM${video}` })).map(remoteTrack).filter(fresh))
-  candidates.push(...radios, ...(await extra(seeds[0])).filter((c) => fresh(c.track)))
-  // Never in mixes and recent skips come from the taste store (loaded when idle; asked here only if it is still empty).
-  if (!useTaste.getState().loaded) await loadTaste()
-  return { candidates, library: tracks, taste: tasteFor(stats, useTaste.getState().signals, useSettings.getState().settings.blockedArtists), variety: settings.similarVariety, hour: timeOfDay(stats) }
+  const radios = await crowdOf(seeds.flatMap((t) => (t.ids.youtube ? [t.ids.youtube] : [])), async (video) => (await radioOf(video, tracks)).filter(fresh))
+  const extras = (await extra(seeds[0])).filter((c) => fresh(c.track))
+  // The library last: of a song in both, the ranking keeps the first, the one with its place in the radio.
+  const candidates: Candidate[] = [...radios, ...extras, ...tracks.filter(fresh).map((track) => ({ track }))]
+  return { candidates, library: tracks, taste: await yourTaste(), variety: settings.similarVariety, hour: timeOfDay(stats) }
 }
 
 /**
@@ -92,7 +128,7 @@ async function around(seeds: LibraryTrack[], extra: (t: LibraryTrack) => Promise
 export async function similarForQueue(list: LibraryTrack[], index: number, max: number): Promise<LibraryTrack[]> {
   const last = list[index]
   if (!last) return []
-  const { candidates, library, taste, variety, hour } = await around(seedsOf(list, index, 3))
+  const { candidates, library, taste, variety, hour } = await around(list, keptSeeds(list, index, 3, (t) => session.last.get(t.id) === -1))
   // Loaded when Up next runs out, not at launch.
   const { pickSimilar } = await import('./similarRank')
   const why = new Map<number, PickWhy>()
@@ -109,16 +145,19 @@ export async function startMix(seed: LibraryTrack) {
     if (!t.ids.youtube) return []
     const page = await api.ytmArtist(primaryArtist(t.artist), [t.title], t.ids.youtube).catch(() => null)
     // Their pages by channel id (the carousel's): the exact artist, never a namesake found by a search.
-    return fansOf(page?.related ?? [], async (id) => ((await api.ytmChannel(id))?.songs ?? []).map((s) => remoteTrack(s)))
+    return fansOf(page?.related ?? [], async (id) => ((await api.ytmChannel(id))?.songs ?? []).map((s) => ownRow(remoteTrack(s), useStore.getState().tracks)))
   }
-  const { candidates, library, taste, variety, hour } = await around([seed], fans)
-  const { mixFromSong } = await import('./songMix')
   const why = new Map<number, PickWhy>()
-  const list = mixFromSong({ seed, candidates, taste, variety, rand: Math.random, library, hour, why })
-  if (list.length < 2) return useStore.getState().notify(tr('No similar songs found'))
-  // Its songs after the seed are the app's picks: an early skip steers the rest of its artist (store.ts).
-  playPicks(list, why, 1)
-  if (usePlayer.getState().list === list) usePlayer.setState({ from: tr('{title} mix', { title: seed.title }), fromKind: 'mix', fromId: undefined })
+  const mix = async () => {
+    const { candidates, library, taste, variety, hour } = await around([seed], [seed], fans)
+    const { mixFromSong } = await import('./songMix')
+    return orNotice(mixFromSong({ seed, candidates, taste, variety, rand: Math.random, library, hour, why }))
+  }
+  await playWhenReady(mix(), (list) => {
+    // Its songs after the seed are the app's picks: an early skip steers the rest of its artist (store.ts).
+    playPicks(list, why, 1)
+    if (usePlayer.getState().list === list) usePlayer.setState({ from: tr('{title} mix', { title: seed.title }), fromKind: 'mix', fromId: undefined })
+  })
 }
 
 /**
@@ -129,13 +168,12 @@ export async function startDiscovery(home: YtmHome) {
   const { settings } = useSettings.getState()
   const { tracks, stats, notify } = useStore.getState()
   const candidates = discoveryCandidates(home.shelves, tracks).filter((c) => !(settings.hideExplicit && c.track.explicit))
-  // The queue the picks are made against: the last songs you played, most recent last.
+  // The queue the picks are made against: the last songs you played, most recent last (nothing played yet: none, the shelves' own order leads).
   const recent = tracks.filter((t) => (stats[t.id]?.[1] ?? 0) > 0).sort((a, b) => (stats[a.id]?.[1] ?? 0) - (stats[b.id]?.[1] ?? 0)).slice(-3)
-  if (!candidates.length || !recent.length) return notify(tr('No similar songs found'))
-  if (!useTaste.getState().loaded) await loadTaste()
+  if (!candidates.length) return notify(tr('No similar songs found'))
   const why = new Map<number, PickWhy>()
   const { pickSimilar } = await import('./similarRank')
-  const picks = pickSimilar(candidates, recent, recent.length - 1, tasteFor(stats, useTaste.getState().signals, useSettings.getState().settings.blockedArtists), settings.similarVariety, 20, Math.random, tracks, timeOfDay(stats), why)
+  const picks = pickSimilar(candidates, recent, recent.length - 1, await yourTaste(), settings.similarVariety, 20, Math.random, tracks, timeOfDay(stats), why)
   if (picks.length < 2) return notify(tr('No similar songs found'))
   playPicks(picks, why)
   if (usePlayer.getState().list === picks) usePlayer.setState({ from: tr('New for you'), fromKind: 'mix', fromId: undefined })

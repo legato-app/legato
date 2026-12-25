@@ -3,13 +3,14 @@
 //! dropped from Explorer join them (`add_dropped`).
 
 use crate::{AppState, CmdResult, err};
-use music_core::model::Source;
+use music_core::playfile::path_key;
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::Duration;
-use tauri::{Emitter, Manager, State};
+use tauri::{Emitter, State};
 
 /// Quiet this long after the last change: then one rescan.
 const SETTLE: Duration = Duration::from_secs(2);
@@ -53,9 +54,7 @@ pub fn watch(app: &tauri::AppHandle, dirs: &[String]) {
                     dirty = false;
                     let app = app.clone();
                     tauri::async_runtime::spawn(async move {
-                        let state = app.state::<AppState>();
-                        let dirs = crate::folders(&state.lib());
-                        if let Ok(n) = crate::rescan(&state, dirs).await {
+                        if let Ok(n) = crate::rescan(&app).await {
                             let _ = app.emit_to("main", "local-changed", n);
                         }
                     });
@@ -85,10 +84,10 @@ pub struct Dropped {
 pub async fn add_dropped(app: tauri::AppHandle, state: State<'_, AppState>, paths: Vec<String>) -> CmdResult<Dropped> {
     // Trust boundary: the OS's drop. Absolute paths only, bounded.
     let dropped: Vec<PathBuf> = paths.into_iter().take(1000).map(PathBuf::from).filter(|p| p.is_absolute()).collect();
-    let known = crate::songlist::own_files(&state)?;
-    let (mut dirs, mut loose) = {
+    let (known, mut dirs, mut loose) = {
         let lib = state.lib();
-        (crate::folders(&lib), crate::loose_files(&lib))
+        let known: HashSet<String> = lib.local_files().map_err(err)?.into_iter().map(|(_, file, _)| path_key(Path::new(&file))).collect();
+        (known, crate::folders(&lib), crate::loose_files(&lib))
     };
     let folders = music_core::local::take_drop(&dropped, &mut dirs, &mut loose);
     {
@@ -102,14 +101,20 @@ pub async fn add_dropped(app: tauri::AppHandle, state: State<'_, AppState>, path
     if folders > 0 {
         watch(&app, &dirs);
     }
-    crate::rescan(&state, dirs).await?;
-    let (mut added, mut paths) = (0, Vec::new());
-    for t in state.lib().tracks().map_err(err)? {
-        let Some(p) = t.track.ids.get(&Source::Local).filter(|p| dropped.iter().any(|d| Path::new(p).starts_with(d))) else { continue };
-        added += usize::from(!known.contains_key(&music_core::playfile::path_key(Path::new(p))));
-        paths.push(p.clone());
+    crate::rescan(&app).await?;
+    // Two files of one song are one song added.
+    let (mut added, mut paths) = (HashSet::new(), Vec::new());
+    for (song, file, _) in state.lib().local_files().map_err(err)? {
+        let path = Path::new(&file);
+        if !dropped.iter().any(|d| path.starts_with(d)) {
+            continue;
+        }
+        if !known.contains(&path_key(path)) {
+            added.insert(song);
+        }
+        paths.push(file);
     }
-    Ok(Dropped { folders, added, paths })
+    Ok(Dropped { folders, added: added.len(), paths })
 }
 
 #[cfg(test)]
