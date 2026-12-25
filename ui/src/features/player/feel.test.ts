@@ -6,6 +6,7 @@ import { discoveryCandidates } from './discovery'
 import type { PickWhy } from './pickWhy'
 import { endListen, progress, startListen } from './listens'
 import type { Candidate, Taste } from './score'
+import { seeded } from './seeded'
 import { pickSimilar } from './similarRank'
 import { mixFromSong } from './songMix'
 import { markPicks, playPicks, usePlayer } from './store'
@@ -17,12 +18,6 @@ vi.mock('@tauri-apps/api/core', () => ({ convertFileSrc: (p: string) => p, invok
 // no genre or year tags; "Fav" played every day and liked, 17 bands barely played, "Skippy" skipped again and again.
 const NOW = 1_800_000_000
 const DAY = 86_400
-const seeded = (seed: number) => () => {
-  seed = (seed + 0x6d2b79f5) | 0
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-}
 const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 const song = (id: number, artist: string): LibraryTrack => ({ id, added: id, addedAt: null, title: `Song ${id}`, artist, album: null, durationMs: 200_000, isrc: null, ids: { youtube: `v${id}` } })
 const bands = range(85).map((i) => song(101 + i, `Band ${1 + Math.floor(i / 5)}`))

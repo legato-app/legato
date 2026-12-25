@@ -7,7 +7,6 @@ use crate::spotify_web::{SpotifyLibraryImport, SpotifyPick, SpotifyProgress, Spo
 use crate::{AppState, CmdResult, err, links, songlist};
 use music_connectors::youtube;
 use music_core::itunes_xml::{self, List};
-use music_core::library::PlaylistEdit;
 use music_core::model::Track;
 use music_core::playfile::{self, Plan};
 use serde::Serialize;
@@ -55,20 +54,11 @@ enum Slot {
 /// A playlist of yours, the songs in the file's order.
 fn save(state: &AppState, name: &str, slots: &[Slot], found: &[Track]) -> CmdResult<i64> {
     let lib = state.lib();
-    let id = lib.edit_playlist(PlaylistEdit::Create { name: name.chars().take(100).collect() }).map_err(err)?.ok_or("Playlist not created")?;
-    let mut ids = Vec::with_capacity(slots.len());
-    for slot in slots {
-        ids.push(match slot {
-            Slot::Own(id) => *id,
-            Slot::Find(i) => {
-                // Asked for by hand: a song removed earlier comes back.
-                lib.unremove(&found[*i]).map_err(err)?;
-                lib.upsert_track(&found[*i]).map_err(err)?
-            }
-        });
-    }
-    lib.edit_playlist(PlaylistEdit::Add { id, track_ids: ids }).map_err(err)?;
-    Ok(id)
+    let songs = slots.iter().map(|slot| match slot {
+        Slot::Own(id) => Ok(*id),
+        Slot::Find(i) => lib.add_by_hand(&found[*i]),
+    });
+    lib.playlist_with(&name.chars().take(100).collect::<String>(), songs).map_err(err)
 }
 
 #[tauri::command]

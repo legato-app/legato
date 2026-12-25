@@ -155,8 +155,3 @@ export function dragSource(data: () => DragData | null, label: () => string) {
     window.addEventListener('keydown', esc, true)
   }
 }
-
-/** Accent line where a dragged item would land in list `target`: above row `index`, or below the last one. */
-export function useDropLine(target: string, index: number, last: boolean): 'above' | 'below' | null {
-  return useDrag((s) => (s.target !== target || s.slot === null ? null : s.slot === index ? 'above' : last && s.slot === index + 1 ? 'below' : null))
-}

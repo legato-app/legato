@@ -5,12 +5,6 @@ export function hueOf(name: string): number {
   return h
 }
 
-/** First letter or digit of a name, upper case ("?" when it has none): the mark of a tile without a picture. */
-export function initialOf(name: string): string {
-  const m = name.match(/[\p{L}\p{N}]/u)
-  return m ? m[0].toUpperCase() : '?'
-}
-
 /** A hue (degrees), saturation and lightness (0–1) as `#RRGGBB`. */
 export function hslHex(h: number, s: number, l: number): string {
   const a = s * Math.min(l, 1 - l)

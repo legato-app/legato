@@ -2,11 +2,7 @@ import { expect, it, vi } from 'vitest'
 import { api, type HomeItem } from '../../shared/api'
 
 vi.stubGlobal('window', Object.assign(new EventTarget(), { matchMedia: () => new EventTarget() }))
-vi.mock('../../app/settings', async () => {
-  const { create } = await import('zustand')
-  const { DEFAULTS } = await import('../../shared/theme/theme')
-  return { useSettings: create(() => ({ settings: DEFAULTS, update: () => {}, current: () => DEFAULTS })) }
-})
+vi.mock('../../app/settings', () => import('../../app/settingsForTests'))
 const { itemMenu } = await import('./YouTubeCard')
 
 const item = (more: Partial<HomeItem>): HomeItem => ({ title: 'Tide', subtitle: '', art: null, track: null, list: null, channel: null, by: [], ...more })

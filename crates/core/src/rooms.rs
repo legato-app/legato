@@ -25,10 +25,6 @@ const SHUT_MAX: i64 = 15 * 60_000;
 pub const UP_NEXT: usize = 3;
 /// Host's tick, and listener's ping (ms).
 pub const TICK_MS: i64 = 5_000;
-/// Off by more than this: seek (ms).
-pub const DRIFT_MS: i64 = 1_500;
-/// After a seek: left alone this long (ms), no seek loops while a player catches up.
-pub const SETTLE_MS: i64 = 4_000;
 /// Round trips kept for the clock offset.
 pub const SAMPLES: usize = 7;
 /// A round trip longer than this says nothing of the clocks (ms).
@@ -271,12 +267,6 @@ impl Clock {
     }
 }
 
-/// The drift rule: seek when the listener's player is off the room's by more than `DRIFT_MS`, not while a seek
-/// settles (until `quiet_until`). Its twin: `ui/src/features/rooms/roomFollow.ts` (keep them alike).
-pub fn should_seek(expected_ms: i64, actual_ms: i64, now: i64, quiet_until: i64) -> bool {
-    now >= quiet_until && (expected_ms - actual_ms).abs() > DRIFT_MS
-}
-
 /// Joins shut this long (ms) after the `n`th new code (from 0): a new code alone leaves guesses unlimited.
 pub fn shut_ms(n: u32) -> i64 {
     (SHUT_FIRST << n.min(6)).min(SHUT_MAX)
@@ -456,15 +446,6 @@ mod tests {
             c.add(i, i - 500, i);
         }
         assert_eq!(c.offset(), -500, "the oldest go");
-    }
-
-    #[test]
-    fn drift_seeks_past_the_threshold_then_waits() {
-        assert!(!should_seek(10_000, 9_000, 0, 0), "1 s off: left alone");
-        assert!(should_seek(10_000, 8_000, 0, 0));
-        assert!(should_seek(8_000, 10_000, 0, 0), "ahead too");
-        assert!(!should_seek(10_000, 0, 100, 100 + SETTLE_MS), "settling after a seek");
-        assert!(should_seek(10_000, 0, 100 + SETTLE_MS, 100 + SETTLE_MS));
     }
 
     #[test]

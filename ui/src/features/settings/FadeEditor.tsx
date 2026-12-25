@@ -6,7 +6,7 @@ import { Button } from '../../shared/ui/Button'
 import { Segmented, Toggle, barFill } from '../../shared/ui/controls'
 import { curveHints, curveLabels, curvePath, DEMO_GAP, demoLength, effectiveFade, shape, type Fade } from '../player/fade'
 import { usePlayer } from '../player/store'
-import { msg, tr } from '../../shared/i18n/i18n'
+import { msg, tr, trn } from '../../shared/i18n/i18n'
 import { labelOf } from './catalog'
 import { Row } from './SettingsRows'
 
@@ -75,7 +75,7 @@ export function FadeGraph({ fade, onChange, playhead }: { fade: Fade; onChange: 
       aria-valuemin={0}
       aria-valuemax={MAX}
       aria-valuenow={value}
-      aria-valuetext={tr('{n} seconds', { n: value })}
+      aria-valuetext={trn(value, '{n} second', '{n} seconds')}
       onKeyDown={keys(side)}
       onPointerDown={(e) => {
         e.stopPropagation()

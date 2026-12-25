@@ -684,6 +684,22 @@ fn removed_songs_stay_out_of_syncs_until_added_again() -> Result<()> {
 }
 
 #[test]
+fn a_playlist_made_of_songs_brings_back_a_removed_one_and_a_refused_name_writes_none() -> Result<()> {
+    let lib = Library::in_memory()?;
+    let gone = lib.upsert_track(&song(1))?;
+    lib.remove_track(gone)?;
+    assert!(lib.playlist_with("  ", [song(1)].iter().map(|t| lib.add_by_hand(t))).is_err());
+    assert!(lib.tracks()?.is_empty() && lib.playlists()?.is_empty());
+    let own = lib.upsert_track(&song(2))?;
+    let id = lib.playlist_with("Road", [Ok(own), lib.add_by_hand(&song(1))].into_iter())?;
+    assert_eq!(lib.playlist_tracks(id)?.iter().map(|t| t.track.title.as_str()).collect::<Vec<_>>(), ["Song 2", "Song 1"]);
+    // Back for good: a sync brings it again.
+    let synced = lib.save_playlist(Source::Youtube, "PL1", "Mix", &[song(1)])?;
+    assert_eq!(lib.playlist_tracks(synced)?.len(), 1);
+    Ok(())
+}
+
+#[test]
 fn local_files_keep_their_genre_and_year() -> Result<()> {
     let lib = Library::in_memory()?;
     let file = |genre: Option<&str>, year| LocalSong { track: Track { ids: [(Source::Local, "C:/Music/1.flac".into())].into(), ..song(1) }, genre: genre.map(Into::into), year, bpm: year.map(|_| 128), key: year.map(|_| "8A".to_string()), chapters: 0, lyrics: None };

@@ -5,11 +5,7 @@ import type { YtmListPage } from '../../shared/api'
 import type { MenuEntry } from '../../shared/ui/ContextMenu'
 
 vi.stubGlobal('window', Object.assign(new EventTarget(), { matchMedia: () => new EventTarget() }))
-vi.mock('../../app/settings', async () => {
-  const { create } = await import('zustand')
-  const { DEFAULTS } = await import('../../shared/theme/theme')
-  return { useSettings: create(() => ({ settings: DEFAULTS, update: () => {}, current: () => DEFAULTS })) }
-})
+vi.mock('../../app/settings', () => import('../../app/settingsForTests'))
 vi.mock('../../shared/phone', async (real) => ({ ...(await real<typeof import('../../shared/phone')>()), usePhone: () => false, useLow: () => false }))
 vi.mock('../library/TrackTable', () => ({ TrackTable: () => null }))
 let menu: () => MenuEntry[]

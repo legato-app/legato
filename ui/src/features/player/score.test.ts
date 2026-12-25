@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { LibraryTrack } from '../../shared/api'
 import { exploreSlots, hourWindow, K, longProfile, rankPicks, scoreAll, type Candidate, type Taste } from './score'
+import { seeded } from './seeded'
 
 vi.mock('@tauri-apps/api/core', () => ({ convertFileSrc: (p: string) => p, invoke: vi.fn() }))
 
@@ -8,12 +9,6 @@ const song = (id: number, artist: string, extra: Partial<LibraryTrack> = {}): Li
 const none: Taste = { rating: () => 0, plays: () => 0, skips: () => 0, never: () => false }
 const cands = (l: LibraryTrack[]): Candidate[] => l.map((track) => ({ track }))
 const ids = (l: LibraryTrack[]) => l.map((t) => t.id)
-const seeded = (seed: number) => () => {
-  seed = (seed + 0x6d2b79f5) | 0
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-}
 const queue = [song(1, 'Alpha', { genre: 'rock' }), song(2, 'Beta', { genre: 'rock' })]
 
 describe('the shared recommendation score', () => {

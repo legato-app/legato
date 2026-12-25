@@ -1,6 +1,7 @@
 //! Discord Rich Presence (plugins' `discord.set`): one thread owns the Discord connection. Newest update wins, sends spaced out
 //! (Discord allows 5 per 20 s), retried while Discord is closed.
 use music_connectors::discord::{self, Ipc, Pipe, Presence};
+use music_core::library::now_ms;
 use music_core::matching::first_artist;
 use music_core::searchpace::Sparse;
 use serde::Serialize;
@@ -8,7 +9,7 @@ use crate::{AppState, err, links, public_ytm};
 use music_connectors::ytmusic::Artist;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 
 const GAP: Duration = Duration::from_secs(4);
@@ -164,10 +165,6 @@ impl Discord {
     }
 }
 
-fn now_ms() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
-}
-
 fn run(rx: Receiver<Update>, status: Arc<Mutex<Status>>) {
     let mut conn: Option<(String, Ipc<Pipe>)> = None;
     let mut want: Option<Update> = None;
@@ -210,7 +207,7 @@ fn run(rx: Receiver<Update>, status: Arc<Mutex<Status>>) {
                     None => discord::connect(client_id).map(|ipc| (client_id.clone(), ipc)),
                 };
                 ready.and_then(|(id, mut ipc)| {
-                    let r = ipc.set_activity(std::process::id(), presence.as_ref().map(|p| discord::activity(p, now_ms())));
+                    let r = ipc.set_activity(std::process::id(), presence.as_ref().map(|p| discord::activity(p, now_ms() as u64)));
                     if r.is_ok() {
                         conn = Some((id, ipc));
                     }

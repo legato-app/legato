@@ -1,6 +1,6 @@
 //! A YouTube Music album's or playlist's page, and Save (into the account's library).
 
-use super::ytm_browse::{ask_quietly, change_account};
+use super::ytm_browse::{ask_quietly, change_account, kept};
 use super::*;
 use ytmusic::{ListPage, valid_id};
 
@@ -11,16 +11,8 @@ pub async fn ytm_page(state: State<'_, AppState>, list: ListRef) -> CmdResult<Li
     if !list.valid() || !matches!(list, ListRef::Browse { .. }) {
         return Err("Invalid list".into());
     }
-    let key = list.key();
-    if let Some(hit) = state.cache.ytm_pages.get(&key) {
-        return Ok((*hit).clone());
-    }
-    let page = ask_quietly(state.ytm_or_public().page(&list)).await?;
     // Cut short: asked whole again next time.
-    if !page.complete {
-        return Ok(page);
-    }
-    Ok((*state.cache.ytm_pages.put(&key, page)).clone())
+    kept(&state.cache.ytm_pages, &list.key(), |page| !page.complete, ask_quietly(async { state.ytm_or_public().page(&list).await })).await
 }
 
 /// `save_id`, `account`: the page's. Another account picked since then: refused, the page said what the last one saved.

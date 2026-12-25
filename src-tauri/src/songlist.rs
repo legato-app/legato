@@ -5,7 +5,6 @@
 
 use crate::{AppState, CmdResult, err, video_search, youtube_link, yt_search};
 use music_connectors::youtube;
-use music_core::library::PlaylistEdit;
 use music_core::model::{Source, Track};
 use music_core::musicness::Musicness;
 use music_core::playfile::{self, Plan};
@@ -148,20 +147,12 @@ pub async fn import_song_list(app: tauri::AppHandle, state: State<'_, AppState>,
         return Ok(report(None, 0));
     }
     let lib = state.lib();
-    let id = lib.edit_playlist(PlaylistEdit::Create { name: name.clone() }).map_err(err)?.ok_or("Playlist not created")?;
-    let mut ids = Vec::with_capacity(found.len());
-    for got in &found {
-        match got {
-            Got::Own(id) => ids.push(*id),
-            Got::Track(t) => {
-                // Asked for by hand: a song removed earlier comes back.
-                lib.unremove(t).map_err(err)?;
-                ids.push(lib.upsert_track(t).map_err(err)?);
-            }
-            Got::Missing(_) => {}
-        }
-    }
-    lib.edit_playlist(PlaylistEdit::Add { id, track_ids: ids }).map_err(err)?;
+    let songs = found.iter().filter_map(|got| match got {
+        Got::Own(id) => Some(Ok(*id)),
+        Got::Track(t) => Some(lib.add_by_hand(t)),
+        Got::Missing(_) => None,
+    });
+    let id = lib.playlist_with(&name, songs).map_err(err)?;
     Ok(report(Some(id), found.len()))
 }
 

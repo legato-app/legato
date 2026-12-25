@@ -5,11 +5,7 @@ import type { Effects } from '../../shared/api'
 import { NEUTRAL } from '../player/effects'
 
 vi.stubGlobal('window', Object.assign(new EventTarget(), { matchMedia: () => new EventTarget() }))
-vi.mock('../../app/settings', async () => {
-  const { create } = await import('zustand')
-  const { DEFAULTS } = await import('../../shared/theme/theme')
-  return { useSettings: create(() => ({ settings: DEFAULTS, update: () => {}, current: () => DEFAULTS })) }
-})
+vi.mock('../../app/settings', () => import('../../app/settingsForTests'))
 let effects: Effects
 vi.mock('./editor', async (real) => ({ ...(await real<typeof import('./editor')>()), useEditor: () => ({ song: 'song', effects, versions: [], presets: [], versionId: null, dirty: false }) }))
 let outputPreset: string | undefined

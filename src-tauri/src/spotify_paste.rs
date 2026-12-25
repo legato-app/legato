@@ -7,7 +7,6 @@ use crate::spotify_web::{SpotifyLibraryImport, SpotifyProgress, SpotifySong};
 use crate::{AppState, CmdResult, err, links};
 use music_connectors::linklist::MAX_TRACKS;
 use music_connectors::spotify_embed;
-use music_core::library::PlaylistEdit;
 use music_core::model::Track;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, State};
@@ -63,15 +62,7 @@ pub async fn import_spotify_tracks(app: AppHandle, state: State<'_, AppState>, n
     }
     let save = |known: &[Track]| -> anyhow::Result<i64> {
         let lib = state.lib();
-        let id = lib.edit_playlist(PlaylistEdit::Create { name: name.clone() })?.ok_or_else(|| anyhow::anyhow!("Playlist not created"))?;
-        let mut ids = Vec::with_capacity(known.len());
-        for t in known {
-            // Asked for by hand: a song removed earlier comes back.
-            lib.unremove(t)?;
-            ids.push(lib.upsert_track(t)?);
-        }
-        lib.edit_playlist(PlaylistEdit::Add { id, track_ids: ids })?;
-        Ok(id)
+        lib.playlist_with(&name, known.iter().map(|t| lib.add_by_hand(t)))
     };
     let Some((id, links::Found { tracks, unsearched })) = links::save_then_find(&app, &read, save, |step| tell(true, step.done, step.found, step.wait_secs, step.song)).await? else { return Err("canceled".into()) };
     let playable = tracks.iter().filter(|t| links::has_version(t)).count();
