@@ -22,7 +22,7 @@ import { SourceIcon } from '../../shared/ui/SourceIcon'
 import { playerMenu, vizMenu } from '../menus'
 import { useAmbient, useCoverHue } from './ambient'
 import { Backdrop } from './Backdrop'
-import { useBackdrop } from './immersive'
+import { useBackdrop, useReadableDim } from './immersive'
 import { FromTag } from './FromTag'
 import { VolumeControl } from './PlayerBar'
 import { SleepButton } from './SleepButton'
@@ -159,6 +159,9 @@ function Stage({ video, cover, track, title, youtubeId, pulse, wantRing, onRing,
 
 /** Settings Now Playing reads. */
 const pick = ({ tuner, tint, immersive, backdropBlur, backdropDim, backdropMotion, stage, upNext, volume, coverPulse, visualizer, motion, lyrics, editor, readout }: Settings) => ({ tuner, tint, immersive, backdropBlur, backdropDim, backdropMotion, stage, upNext, volume, coverPulse, visualizer, motion, lyrics, editor, readout })
+
+/** Over the cover's picture the quieter inks don't read: every text takes the full one, its size and weight tell it apart. */
+const ON_BACKDROP = { ['--ink-2' as string]: 'var(--ink)', ['--ink-3' as string]: 'var(--ink)' }
 
 /** Tuner dial on the smooth clock: Now Playing itself doesn't re-render on every position report. */
 function Tuner() {
@@ -300,6 +303,7 @@ export function NowPlaying() {
   // Auto: a still-image upload shows as a cover.
   const still = useStill(now?.via === 'youtube' ? now.youtubeId : undefined)
   const backdrop = useBackdrop(immersive && track ? trackArt(track)[0] : undefined, backdropBlur)
+  const dim = useReadableDim(backdrop, backdropDim, theme)
   const phone = usePhone()
   // The phone's pick for the song in front of it (stageShow.ts): never saved.
   const [songPick, setSongPick] = useState<SongPick>()
@@ -479,8 +483,8 @@ export function NowPlaying() {
 
   return (
     // Whole window, under the see-through top bar (logo, Close player and window buttons stay on top, z-30).
-    <div role="dialog" data-now-playing="" aria-label={tr('Now playing')} onContextMenu={onMenu(playerMenu)} className="np-in fixed inset-0 z-20 isolate flex flex-col overflow-hidden bg-bg px-10 pt-17 pb-7 short:pb-3 text-ink transition-colors duration-500 phone:px-5 phone:pt-[max(0.5rem,env(safe-area-inset-top))] phone:pb-[max(1rem,env(safe-area-inset-bottom))]" style={ambient}>
-      {immersive && <Backdrop url={backdrop} dim={backdropDim} motion={backdropMotion} />}
+    <div role="dialog" data-now-playing="" aria-label={tr('Now playing')} onContextMenu={onMenu(playerMenu)} className="np-in fixed inset-0 z-20 isolate flex flex-col overflow-hidden bg-bg px-10 pt-17 pb-7 short:pb-3 text-ink transition-colors duration-500 phone:px-5 phone:pt-[max(0.5rem,env(safe-area-inset-top))] phone:pb-[max(1rem,env(safe-area-inset-bottom))]" style={backdrop ? ON_BACKDROP : ambient}>
+      {immersive && <Backdrop url={backdrop} dim={dim} motion={backdropMotion} />}
       {showVisualizer && vizBackdrop && motion && <VizBackdrop />}
 
       {/* The phone: its own bar in place of the app's (hidden under it): close, where it plays from, More. */}

@@ -54,8 +54,9 @@ room; nothing removed, every feature one menu away (no fake buttons). The phone'
   the seek bar and the controls stay to the pixel, so nothing in their sizes may depend on the panel (`NowPlaying.tsx`).
   At rest the line being sung and the next song stand at the foot. Across the bottom the like and add-to-playlist, the
   transport, More and the volume; Less like this, Karaoke (K) and Cover display (C) are in More. The Show switch (Auto,
-  Video, Cover) shows only when there's a video to pick; it's in More too. In a low window the peeks, Up next's count,
-  then Variety step aside.
+  Video, Cover) shows only when there's a video to pick; it's in More too. In a low window (or with
+  a big text) the peeks, Up next's count, then Variety step aside. Over the immersive backdrop every text takes the
+  full ink, and the veil grows past the user's dimming until it reads at 4.5:1 (`useReadableDim`).
 - **Page headers:** a page without a band (Songs, Albums, Artists, Stats…) has a 40 px title, not Display L; a band
   (album, playlist, artist) keeps Display L. The playability pill is its LED and an i, the words in its tooltip and in
   the box it opens.
@@ -161,7 +162,7 @@ handle: Settings, Add-ons, dialogs, and under Now Playing all but it and the top
   - `artist`: `mostPlayed topSongs discography about links shelves` (hideable: discography, about, shelves).
   - `songs`: `toolbar browser list`; `albums`, `artists`: `toolbar list`; `home`: `chips sections` (order only).
   - `nowPlayingColumns`: `cover words` (order only); `nowPlaying`: `from title artists album readout lyrics next`
-    (hideable: from, album, readout, lyrics, next); `nowPlayingControls`: `room lyrics upNext sound more volume`
+    (hideable: from, album, readout, lyrics, next); `nowPlayingControls`: `room upNext lyrics sound more volume`
     (order only).
 - A part not named follows its usual neighbor. Hidden blocks are hidden content, not lost actions: hiding an artist's
   discography or an album's "More by" removes the page's own way to releases outside the library.
