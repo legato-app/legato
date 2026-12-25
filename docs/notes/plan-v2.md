@@ -25,9 +25,8 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 
 ## YouTube Music and YouTube
 
-- [ ] `S` **bug, A refused video and the cued player.** A video refused before, reached by an overlap or by Next into
-  the cued embed with Now Playing closed: no embed is bound yet, so `videoRect()` finds no place and another upload
-  plays instead of its watch page (read in `playOnWatchPage`, not reproduced).
+- [x] `S` **bug, A refused video and the cued player.** Next and an overlap were fine (the parked slot gives a place); the first
+  video of a session, after a file or restored paused, had none and another upload played. Fixed in `playOnWatchPage`.
 - [ ] `S` **Signed-out YouTube search**: check it on the owner's PC; if it still fails, read the error under the search.
 - [ ] `S` **Three questions from an installed log (2026-12-09)**: some starts say the last run ended without closing (a
   crash, a shutdown?); WebView2's browser process exited once; YouTube Music answered 401 to a playlist change (signed

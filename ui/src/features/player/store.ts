@@ -467,7 +467,7 @@ let others: { trackId: number; ids: string[] } | null = null
 // Songs skipped for failing since one last played (track ids): once they cover the queue, it stops.
 const failedRun = new Set<number>()
 
-/** Where the video shows: the slot, or the embed's own default spot (iframe box). */
+/** Where the video shows: the slot, or the embed's own default spot (iframe box). Null: neither is there yet. */
 function videoRect(): DOMRect | null {
   return useVideoSlot.getState().rect ?? frame?.getBoundingClientRect() ?? null
 }
@@ -476,7 +476,6 @@ function videoRect(): DOMRect | null {
  *  page on this system (Linux): another upload of the song. `embedFailed`: it answered with an error, nothing plays
  *  there. `why`: which path refused it, for the diagnostics log. */
 function playOnWatchPage(video: string, startMs: number, why: string, embedFailed = false) {
-  const rect = videoRect()
   const refusal = `the embed refused the video (${why})`
   // A phone has no watch page (ytwatch.rs: one webview per window): its every try failed, a second later (Dec 2026 log).
   if (!offered('watchPage') || phoneApp) {
@@ -488,9 +487,9 @@ function playOnWatchPage(video: string, startMs: number, why: string, embedFaile
   // the embed is the only player, the next upload loads into it.
   if (!embedFailed) ytPost(frame, 'command', 'pauseVideo')
   note('playback', `youtube: ${refusal}, playing it from its watch page`)
-  if (!rect) return void tryOtherUpload(video, tr('This video can’t play in apps'), 'no room for the watch page')
-  // Cover mode: made hidden, it plays unseen.
-  openWatch(video, startMs / 1000, useVideoSlot.getState().hidden ? null : rect).catch(() => tryOtherUpload(video, tr('This video can’t play in apps'), 'the watch page failed to open'))
+  // Cover mode: made hidden, it plays unseen. So is one with no place yet (the first video of a session, or after
+  // a file: neither slot nor embed is drawn): PlayerBar places it as it draws them.
+  openWatch(video, startMs / 1000, useVideoSlot.getState().hidden ? null : videoRect()).catch(() => tryOtherUpload(video, tr('This video can’t play in apps'), 'the watch page failed to open'))
   // The watch page can sit unstarted too (cookie wall, sign-in page): checked again, a little longer.
   watchForStuck(usePlayer.getState().playId, 15_000)
 }
