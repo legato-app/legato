@@ -464,14 +464,14 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
           </button>
           {now ? (
             // Mockup: artist · where it plays from (setting readout), details in the tooltip. The phone, and a bar too narrow
-            // for its text, keep the artist whole: Now Playing says the source.
+            // for its text, keep the artist whole: the source's icon alone, then nothing (Now Playing says it).
             <span className="flex max-w-full min-w-0 items-center gap-1 text-[0.8125rem] text-ink-2">
               {phone ? <span className="min-w-0 truncate">{artistName(now.artist)}</span> : <ArtistLink now={now} className="min-w-0 truncate" />}
               {readout && !phone && (
-                <span title={viaTitle(now.via, now.path)} className="flex shrink-0 items-center gap-1 @max-[10rem]/song:hidden">
+                <span title={viaTitle(now.via, now.path)} className="flex shrink-0 items-center gap-1 @max-[14rem]/song:hidden">
                   {now.artist && '· '}
                   <SourceIcon source={viaSource[now.via]} size={12} />
-                  {now.via === 'local' ? tr('Local file') : sourceLabel[viaSource[now.via]]}
+                  <span className="@max-[17rem]/song:sr-only">{now.via === 'local' ? tr('Local file') : sourceLabel[viaSource[now.via]]}</span>
                 </span>
               )}
             </span>
