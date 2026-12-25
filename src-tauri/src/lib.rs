@@ -921,8 +921,8 @@ pub fn run() {
             unplug::spawn(app.handle().clone());
             #[cfg(any(windows, target_os = "linux"))]
             shield::install(window.as_ref(), shield.clone())?;
-            // A WebView2 process that dies: logged, a dead renderer's page loaded again, a dead browser = app restarted.
-            #[cfg(windows)]
+            // A web process that dies: logged, the page loaded again; WebView2's dead browser = app restarted.
+            #[cfg(any(windows, target_os = "linux"))]
             let _ = webview_watch::install(app.handle(), window.as_ref());
             #[cfg(windows)]
             shield::browser_keys_off(window.as_ref())?;

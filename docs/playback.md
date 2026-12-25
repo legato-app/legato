@@ -83,6 +83,9 @@ remote control was removed on 2026-11-25).
   (headphones, Bluetooth), and the engine then does what `Reopen` does. Windows keeps to `unplug.rs`: a device picked
   in Legato that leaves is not followed there. On both, no output to be had is said once; the song keeps its place and
   looks for one every second while it isn't paused. A radio station starts again live, never sought.
+- An output that goes still without an error (Linux after underruns on a busy processor, Dec 2026) is opened again after
+  5 s without a sample asked, the song where it was (`output::Pulse`, `Engine::revive`): never while paused, while a
+  server is waited for, nor after the PC slept. A second in a row that never asks is said once.
 - Calls: the same thread registers for the default output's ducking notifications (`IAudioVolumeDuckNotification`,
   every session's: none of ours changes) and moves them with the default. A communications stream opening (Teams,
   Skype) → `audio-call` true, closing → false. Setting `pauseOnCall` (off by default: Windows already lowers the
@@ -292,7 +295,7 @@ We still pin the policy on the iframe: a meta tag or header added later can't br
 
 ## Local files: `crates/player`
 
-- rodio 0.23 (symphonia decoding): mp3, flac, wav, ogg/vorbis, m4a/m4b/aac.
+- rodio 0.23 (symphonia decoding): mp3, flac, wav, ogg/vorbis, m4a/m4b/aac, Apple Lossless in .m4a (2026-12-25).
 - The engine runs on a dedicated thread that owns the audio output (the cpal stream isn't `Send` on every platform).
   It receives commands over a channel and checks for track ends every 100 ms while a song is loaded (asleep otherwise).
 - It never waits for a music server (2026-12-24): a server song is opened on a thread of its own, one at a time in the
@@ -316,7 +319,8 @@ We still pin the policy on the iframe: a meta tag or header added later can't br
   not written when nothing changed. A folder that does not read, or an empty one at any depth (an unplugged drive), keeps
   its songs; Rescan empties the ones inside a watched folder. A known song whose file refuses to be read or is only online (OneDrive) keeps what it has.
 - Live processing chain on every file: see Live processing below.
-- Limits: no opus; position obtained by polling, not events.
+- Limits: no Opus (symphonia 0.5 has no decoder for it: `.opus` files are not listed); position obtained by polling, not
+  events.
 - Skip silence (2026-10-31, Settings › Playback, off by default: hidden tracks and gapless albums mean their silence).
   `crates/player/src/silence.rs` measures a file: RMS over 20 ms windows under −60 dBFS is silence; the music starts 50 ms
   before the first loud window, ends 200 ms after the last; under 0.3 s at the start or 1.5 s at the end is left alone.

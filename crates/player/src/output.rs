@@ -5,10 +5,10 @@
 
 use anyhow::Result;
 use rodio::mixer::{Mixer, mixer};
-use rodio::{ChannelCount, DeviceSinkBuilder, MixerDeviceSink, SampleRate};
+use rodio::{ChannelCount, DeviceSinkBuilder, MixerDeviceSink, SampleRate, Source};
 use std::num::NonZero;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 const CHANNELS: ChannelCount = NonZero::new(2).unwrap();
@@ -57,10 +57,13 @@ impl Output {
 
     /// Its device is gone: this stream plays nothing more, another must be opened.
     pub fn lost(&self) -> bool {
-        match self {
-            Self::Device(_, lost) => lost.load(Ordering::Relaxed),
-            Self::Null(null) => null.stop.load(Ordering::Relaxed),
-        }
+        // Windows' goes by `unplug.rs` (src-tauri), once the interface was told to pause.
+        cfg!(not(windows)) && self.left() || matches!(self, Self::Null(null) if null.stop.load(Ordering::Relaxed))
+    }
+
+    /// The stream said its device left.
+    pub fn left(&self) -> bool {
+        matches!(self, Self::Device(_, left) if left.load(Ordering::Relaxed))
     }
 
     /// What its mixer plays in.
@@ -79,11 +82,87 @@ impl Output {
     }
 }
 
+/// What the output takes its sound from, and a trace of its asking: odd while a sample is being made (a server can be
+/// waited for in there), even once it is handed over. An output that no longer asks leaves it even and still.
+pub struct Asked<S> {
+    sound: S,
+    count: Arc<AtomicU64>,
+}
+
+impl<S: Source> Iterator for Asked<S> {
+    type Item = f32;
+
+    #[inline]
+    fn next(&mut self) -> Option<f32> {
+        // The only writer: no need to add atomically.
+        let count = self.count.load(Ordering::Relaxed);
+        self.count.store(count.wrapping_add(1), Ordering::Relaxed);
+        let sample = self.sound.next();
+        self.count.store(count.wrapping_add(2), Ordering::Relaxed);
+        sample
+    }
+}
+
+impl<S: Source> Source for Asked<S> {
+    fn current_span_len(&self) -> Option<usize> {
+        self.sound.current_span_len()
+    }
+
+    fn channels(&self) -> ChannelCount {
+        self.sound.channels()
+    }
+
+    fn sample_rate(&self) -> SampleRate {
+        self.sound.sample_rate()
+    }
+
+    fn total_duration(&self) -> Option<Duration> {
+        self.sound.total_duration()
+    }
+}
+
+/// Looked at more rarely than this, the engine itself slept (the PC did) or had no processor: no verdict on the output.
+const LOOK: Duration = Duration::from_secs(2);
+
+/// Has the output stopped asking for sound? Some do without an error: Linux after underruns on a busy processor (Dec
+/// 2026), the stream alive, nothing taken from it ever again.
+pub struct Pulse {
+    count: Arc<AtomicU64>,
+    seen: u64,
+    since: Instant,
+    looked: Instant,
+}
+
+impl Pulse {
+    pub fn new(now: Instant) -> Self {
+        Self { count: Arc::default(), seen: 0, since: now, looked: now }
+    }
+
+    pub fn of<S: Source>(&self, sound: S) -> Asked<S> {
+        Asked { sound, count: self.count.clone() }
+    }
+
+    /// Never asked for a sample since it was opened.
+    pub fn never(&self) -> bool {
+        self.count.load(Ordering::Relaxed) == 0
+    }
+
+    /// For how long nothing was asked, as far as the engine saw.
+    pub fn still(&mut self, now: Instant) -> Duration {
+        let count = self.count.load(Ordering::Relaxed);
+        if count != self.seen || count % 2 == 1 || now.duration_since(self.looked) > LOOK {
+            self.since = now;
+        }
+        (self.seen, self.looked) = (count, now);
+        now.duration_since(self.since)
+    }
+}
+
 /// Does this stream error end it for good? Android ends the stream each time the sound moves (headphones, Bluetooth), and
-/// a device can leave anywhere. Windows never says so here: `unplug.rs` (src-tauri) does, once the interface was told to pause.
+/// a device can leave anywhere.
 fn ends(error: rodio::cpal::ErrorKind) -> bool {
     use rodio::cpal::ErrorKind::{DeviceNotAvailable, StreamInvalidated};
-    cfg!(not(windows)) && (error == DeviceNotAvailable || (cfg!(target_os = "android") && error == StreamInvalidated))
+    error == DeviceNotAvailable || (cfg!(any(windows, target_os = "android")) && error == StreamInvalidated)
 }
 
 fn find(name: &str) -> Option<rodio::Device> {
@@ -174,6 +253,32 @@ pub(crate) mod tests {
         let took = start.elapsed();
         assert!(took >= Duration::from_millis(400), "drained too fast: {took:?}");
         assert!(took < Duration::from_secs(3), "drained too slowly: {took:?}");
+    }
+
+    #[test]
+    fn an_output_is_still_only_when_it_asks_for_nothing_while_the_engine_looks() {
+        let start = Instant::now();
+        let at = |tenths: u32| start + Duration::from_millis(100) * tenths;
+        let mut pulse = Pulse::new(start);
+        let mut sound = pulse.of(SamplesBuffer::new(CHANNELS, RATE, vec![0.0; 100]));
+        assert!(pulse.never());
+        // It asks.
+        for tenth in 1..30 {
+            sound.next();
+            assert_eq!(pulse.still(at(tenth)), Duration::ZERO);
+        }
+        assert!(!pulse.never());
+        // It no longer does.
+        for tenth in 30..60 {
+            pulse.still(at(tenth));
+        }
+        assert_eq!(pulse.still(at(60)), Duration::from_millis(3_100));
+        // The PC slept an hour: counted from its waking.
+        assert_eq!(pulse.still(at(36_000)), Duration::ZERO);
+        assert_eq!(pulse.still(at(36_010)), Duration::from_secs(1));
+        // Waiting for a server's bytes, a sample half made: the output is well.
+        pulse.count.fetch_add(1, Ordering::Relaxed);
+        (0..100).for_each(|tenth| assert_eq!(pulse.still(at(36_020 + tenth)), Duration::ZERO));
     }
 
     #[test]
