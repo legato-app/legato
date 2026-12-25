@@ -106,10 +106,10 @@ export function EditInfo({ tracks, onClose }: { tracks: LibraryTrack[]; onClose:
     )
   return (
     <Dialog title={one ? tr('Edit song info') : trn(tracks.length, 'Edit info of {n} song', 'Edit info of {n} songs')} kicker={one ? first.ids.local?.split(/[\\/]/).pop() : undefined} onClose={onClose}>
-      <div className="flex gap-4 phone:flex-col">
-        <div className="flex w-28 shrink-0 flex-col gap-2 phone:w-full phone:flex-row phone:flex-wrap phone:items-center">
+      <div className="flex flex-wrap gap-4 phone:flex-col phone:flex-nowrap">
+        <div className="flex min-w-28 shrink-0 flex-col gap-2 phone:w-full phone:flex-row phone:flex-wrap phone:items-center">
           <Cover title={(one ? form?.title : form?.album) || first.title} art={cover === undefined ? trackArt(first) : cover?.preview ? [cover.preview] : []} size={112} />
-          {cover && <p className="truncate text-[0.6875rem] text-ink-2" title={cover.path}>{tr('New: {name}', { name: baseName(cover.path) })}</p>}
+          {cover && <p className="w-0 min-w-full truncate text-[0.6875rem] text-ink-2" title={cover.path}>{tr('New: {name}', { name: baseName(cover.path) })}</p>}
           <Button variant="ghost" onClick={() => void pick()}>
             <Image size={14} /> {tr('Cover…')}
           </Button>
@@ -120,7 +120,7 @@ export function EditInfo({ tracks, onClose }: { tracks: LibraryTrack[]; onClose:
           )}
         </div>
         {form ? (
-          <div className="flex min-w-64 flex-1 flex-col gap-3 phone:min-w-0">
+          <div className="flex min-w-0 flex-1 basis-52 flex-col gap-3 phone:basis-auto">
             {one && input('title', tr('Title'))}
             {input('artist', tr('Artist'))}
             {input('album', tr('Album'))}
@@ -174,7 +174,7 @@ export function EditInfo({ tracks, onClose }: { tracks: LibraryTrack[]; onClose:
             </p>
           </div>
         ) : (
-          <p className="flex min-w-64 flex-1 items-center text-sm text-ink-2 phone:min-w-0">{tr('Reading the files…')}</p>
+          <p className="flex min-w-0 flex-1 basis-52 items-center text-sm phone:basis-auto text-ink-2">{tr('Reading the files…')}</p>
         )}
       </div>
       <DialogFoot>

@@ -54,7 +54,8 @@ export function Dialog({ title, kicker, onClose, wide = false, children }: { tit
     <div className="fade-in fixed inset-0 z-40 grid place-items-center bg-[var(--shadow)] p-6 phone:place-items-end phone:p-0 phone:pt-10" onClick={onClose}>
       <div ref={box} role="dialog" data-modal aria-modal aria-label={title} onClick={(e) => e.stopPropagation()} className={`dialog-in flex max-h-full w-full ${wide ? 'max-w-180' : 'max-w-120'} flex-col gap-5 overflow-y-auto has-[>[data-foot]]:scroll-pb-40 rounded-xl border border-line bg-panel p-6 shadow-[0_24px_64px_var(--shadow)] phone:max-w-none phone:rounded-b-none phone:rounded-t-2xl phone:border-x-0 phone:border-b-0 phone:px-5 phone:pb-[max(1.5rem,env(safe-area-inset-bottom))]`}>
         <header className="flex items-start justify-between gap-4">
-          <div className="flex flex-col gap-1">
+          {/* A file name has no space to break at: it breaks anywhere rather than push Close out of the box. */}
+          <div className="flex min-w-0 flex-col gap-1 wrap-anywhere">
             {kicker && <p className="kicker">{kicker}</p>}
             <h2 className="text-xl font-bold tracking-tight">{title}</h2>
           </div>
