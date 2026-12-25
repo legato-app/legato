@@ -745,7 +745,7 @@ never: downloading, extracting, recording or exporting a platform's audio, or to
   - **Radial**: bars on a ring, mirrored left and right, low notes at the bottom rising to meet at the top
     (`ringBars`). It is drawn behind a round cover, never the strip: in Now Playing (`Stage`, `NowPlaying.tsx`) the
     cover turns round and shrinks to 66 % of the stage's square, the canvas fills that square behind it, only when the
-    stage is at least 330 CSS px, the art is square (within 6 %, so not a video frame with bars); the strip under the cover then stays away (one worker, not two). Elsewhere the strip shows the bars
+    stage is at least 320 CSS px (`ringFits`), any art cut square; the strip under the cover then stays away (one worker, not two). Elsewhere the strip shows the bars
     look. The full screen puts the round cover in the middle of the ring. Moving cover (`pulse.ts`, a setting) scales
     the cover element and so works with the ring unchanged; the ring's own step on a kick: Beats, above.
   - **VU needles**: two dials side by side, L and R, each a damped spring in closed form (`stepNeedle`: exact at any
