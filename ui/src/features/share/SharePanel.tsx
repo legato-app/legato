@@ -80,7 +80,7 @@ function Nearby({ id }: { id: number }) {
           <span className="font-mono text-[2.125rem] leading-none tracking-[0.12em] tabular-nums">
             {code.slice(0, 3)} {code.slice(3)}
           </span>
-          <span className="text-end text-xs text-ink-2">{status?.state === 'sent' ? tr('Sent.') : tr('On the other app: Add music › Import, type this code. Valid 10 min.')}</span>
+          <span className="text-end text-xs text-ink-2">{status?.state === 'sent' ? tr('Sent.') : tr('On the other app: type this code in Add music. Valid 10 min.')}</span>
         </div>
       )}
     </div>

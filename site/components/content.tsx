@@ -217,8 +217,8 @@ export const en: Copy = {
     ],
     connect: [
       ['YouTube Music', "Sign in with Google, on Google's own page. Several accounts."],
-      ['Spotify', "Add music › Connect Spotify or Spotify's own data export, or paste public playlist links."],
-      ['Apple Music', 'Catalog search and 30-second previews, and public playlist or album links, no account. For your own playlists: Add music › Connect Apple Music.'],
+      ['Spotify', "Add music › Spotify or Spotify's own data export, or paste public playlist links."],
+      ['Apple Music', 'Catalog search and 30-second previews, and public playlist or album links, no account. For your own playlists: Add music › Apple Music.'],
       ['Your files', 'Add your music folders, or drop folders and songs from Explorer onto the window; changes in them show up as they happen.'],
       ['Your music server', "Jellyfin, Plex, or Navidrome, Airsonic, Gonic, Ampache and other Subsonic-compatible servers, in Settings › Accounts: a Subsonic or Jellyfin server's address, your user and password; Plex with Sign in with Plex, on Plex's own page. Its songs, albums and playlists join your library and play in the app."],
       ['Deezer', 'Paste a public playlist or album link: its songs come in and play from YouTube. No account.'],

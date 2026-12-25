@@ -1,6 +1,6 @@
-import { SpotifyLogo } from '@phosphor-icons/react'
+import { CaretDown, SpotifyLogo } from '@phosphor-icons/react'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { notifyError } from '../../app/notifyError'
 import { useStore } from '../../app/store'
 import { api, type ExportTrouble, type SpotifyList, type SpotifyPick } from '../../shared/api'
@@ -8,9 +8,9 @@ import { pickFile } from '../../shared/files'
 import { msg, tr } from '../../shared/i18n/i18n'
 import { EXPORTIFY } from '../../shared/links'
 import { phoneApp } from '../../shared/platform'
-import { Button } from '../../shared/ui/Button'
+import { Button, type ButtonVariant } from '../../shared/ui/Button'
 import { Dialog } from '../../shared/ui/Dialog'
-import { Card } from './Card'
+import { Card, useInRows } from './Card'
 import { ExportifyGuide } from './ExportifyGuide'
 import { ListPick } from './ListPick'
 import { firstPageStep, PageReadDialogs, usePageRead, type PageStep } from './pageRead'
@@ -36,11 +36,11 @@ const TROUBLES: Record<Exclude<ExportTrouble, 'closed'>, string> = {
  * Spotify's own page read (against its rules, the dialog says so; src-tauri/src/spotify_web.rs), lists ticked here.
  * Its button goes wherever Spotify is offered: Add music, Settings › Accounts (a PC's).
  */
-export function SpotifyImport(props: { label: string; className?: string }) {
+export function SpotifyImport(props: { label: string; variant?: ButtonVariant }) {
   return offered('playerPageImports') ? <SpotifyPageImport {...props} /> : null
 }
 
-function SpotifyPageImport({ label, className }: { label: string; className?: string }) {
+function SpotifyPageImport({ label, variant }: { label: string; variant?: ButtonVariant }) {
   const [step, setStep] = useState<Step>()
   const [lists, setLists] = useState<SpotifyList[]>([])
   const [trouble, setTrouble] = useState<Exclude<ExportTrouble, 'closed'>>('down')
@@ -100,7 +100,7 @@ function SpotifyPageImport({ label, className }: { label: string; className?: st
 
   return (
     <>
-      <Button className={className} onClick={exportify}>
+      <Button variant={variant} onClick={exportify}>
         {label}
       </Button>
       {step === 'export' && (
@@ -150,7 +150,7 @@ function SpotifyPageImport({ label, className }: { label: string; className?: st
 }
 
 /** Spotify's own data export (its privacy settings, days to come) or an Exportify file kept from before: its lists ticked, then the same import as Exportify's window (src-tauri/src/spotify_export.rs). */
-function SpotifyFile() {
+function SpotifyFile({ label }: { label: string }) {
   const [lists, setLists] = useState<SpotifyList[]>()
   const [busy, setBusy] = useState(false)
   const close = () => {
@@ -177,42 +177,87 @@ function SpotifyFile() {
   return (
     <>
       <Button variant="ghost" disabled={busy} onClick={() => void pick()} title={tr('Spotify sends it a few days after you ask for your data in its privacy settings. An Exportify file works too.')}>
-        {busy ? tr('Reading the file…') : phoneApp ? tr('Choose the Exportify file…') : tr('Open Spotify’s data export…')}
+        {busy ? tr('Reading the file…') : label}
       </Button>
       {lists && <ListPick title={tr('Your Spotify lists')} lists={lists} onClose={close} onStart={start} />}
     </>
   )
 }
 
-/** What Exportify's way gives, said wherever it is offered. */
-export const ANY_ACCOUNT = msg('Import your playlists and Liked Songs, private ones too, with any free account.')
+/** The data export's own row in Add music (a phone has it beside Open Exportify). In every edition, so its details also
+ *  say Spotify's quicker way, by the field. */
+export function SpotifyFileRow() {
+  return (
+    <Card
+      icon={SpotifyLogo}
+      title={tr('Spotify data export')}
+      sub={tr('The file Spotify sends you, or Exportify’s')}
+      more={
+        <Details>
+          <div className="flex max-w-prose flex-col gap-1.5 text-ink-2">
+            <p>{tr('Spotify sends it a few days after you ask for your data in its privacy settings. An Exportify file works too.')}</p>
+            <p>{tr('In Spotify’s app, Ctrl+A then Ctrl+C in a list copies its songs as links: they work here too, private lists and Liked Songs included.')}</p>
+          </div>
+        </Details>
+      }
+    >
+      <SpotifyFile label={tr('Open a file…')} />
+    </Card>
+  )
+}
+
+function Details({ children }: { children: ReactNode }) {
+  return (
+    <details className="group/guide text-xs">
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-2 py-2 font-medium hover:text-ink [&::-webkit-details-marker]:hidden">
+        {tr('Details')} <CaretDown size={14} className="transition-transform group-open/guide:rotate-180" />
+      </summary>
+      {children}
+    </details>
+  )
+}
 
 /** A phone's Exportify way: a window of the app for it would cover the app with no way back (FromPc), so it opens in the
  *  browser, and the file saved there is picked here. */
-function PhoneExportify({ className = '' }: { className?: string }) {
+function PhoneSpotify() {
   return (
-    <>
-      <span className={`flex flex-wrap gap-2 ${className}`}>
-        <Button onClick={() => void openUrl(EXPORTIFY).catch(notifyError)}>{tr('Open Exportify')}</Button>
-        <SpotifyFile />
-      </span>
-      <p className="text-xs text-ink-3">{tr('Exportify is a free open-source tool, not ours. It opens in your browser: sign in with Spotify there, export your lists to a file, then come back here and choose that file.')}</p>
-      <ExportifyGuide />
-    </>
+    <Card
+      icon={SpotifyLogo}
+      title="Spotify"
+      sub={tr('Your playlists and Liked Songs, any account')}
+      more={
+        <>
+          <p className="text-xs text-ink-3">{tr('Exportify is a free open-source tool, not ours. It opens in your browser: sign in with Spotify there, export your lists to a file, then come back here and choose that file.')}</p>
+          {/* Folded: four pictures would push the phone's own ways off the screen. */}
+          <Details>
+            <ExportifyGuide />
+          </Details>
+        </>
+      }
+    >
+      <Button variant="ghost" onClick={() => void openUrl(EXPORTIFY).catch(notifyError)}>
+        {tr('Open Exportify')}
+      </Button>
+      <SpotifyFile label={tr('Choose the Exportify file…')} />
+    </Card>
   )
 }
 
 export function SpotifyConnect() {
+  const inRows = useInRows()
+  if (phoneApp) return <PhoneSpotify />
+  if (inRows)
+    return (
+      <Card icon={SpotifyLogo} title="Spotify" sub={tr('Your playlists and Liked Songs, any account')}>
+        <SpotifyImport variant="ghost" label={tr('Connect')} />
+      </Card>
+    )
   return (
-    <Card icon={SpotifyLogo} title={tr('Connect Spotify')} sub={tr(ANY_ACCOUNT)}>
-      {phoneApp ? (
-        <PhoneExportify className="mt-auto" />
-      ) : (
-        <span className="mt-auto flex flex-wrap gap-2">
-          <SpotifyImport label={tr('Connect')} />
-          <SpotifyFile />
-        </span>
-      )}
+    <Card icon={SpotifyLogo} title={tr('Connect Spotify')} sub={tr('Import your playlists and Liked Songs, private ones too, with any free account.')}>
+      <span className="mt-auto flex flex-wrap gap-2">
+        <SpotifyImport label={tr('Connect')} />
+        <SpotifyFile label={tr('Open Spotify’s data export…')} />
+      </span>
     </Card>
   )
 }
