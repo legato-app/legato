@@ -11,6 +11,9 @@ const plainLetters = (css: string) =>
 
 const ADDRESS_IN_QUOTES = /["']\s*(?:[a-z][a-z0-9+.-]*:(?!image\/)|\/\/)/i
 
+/** A function whose value is written elsewhere: what it puts in an `image-set()` can't be read there. */
+const FROM_ELSEWHERE = /(?:\b(?:var|attr|env|if|inherit)|--[^\s(),"']+)\(/i
+
 /** Every escape read, then what an address leaves out or reads as a slash: only to look for one, never written back. */
 const asAddress = (css: string) =>
   css
@@ -41,7 +44,7 @@ function withoutImageSets(css: string) {
   for (let found = opening.exec(css); found; found = opening.exec(css)) {
     const end = endOfFunction(css, opening.lastIndex)
     const set = css.slice(found.index, end)
-    kept += css.slice(from, found.index) + (ADDRESS_IN_QUOTES.test(asAddress(set)) ? 'none' : set)
+    kept += css.slice(from, found.index) + (ADDRESS_IN_QUOTES.test(asAddress(set)) || FROM_ELSEWHERE.test(set) ? 'none' : set)
     from = opening.lastIndex = end
   }
   return kept + css.slice(from)

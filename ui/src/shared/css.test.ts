@@ -57,6 +57,14 @@ describe('cleanCss', () => {
     expect(cleanCss(kept)).toBe(kept)
   })
 
+  it('drops an image-set() that takes its address from elsewhere', () => {
+    for (const from of ['var(--a)', 'VAR(--a)', 'v\\61r(--a)', 'attr(title)', '--mine()']) {
+      expect(cleanCss(`.b{background:image-set(${from} 1x)}`), from).toBe('.b{background:none}')
+    }
+    const kept = '.b{color:var(--a);background:image-set(url(data:image/png;base64,AA) calc(1x * 2))}'
+    expect(cleanCss(kept)).toBe(kept)
+  })
+
   it('gives nothing for text that never settles', () => {
     const nested = '@im'.repeat(50) + '@import;' + 'port;'.repeat(50)
     expect(cleanCss(nested)).toBe('')
