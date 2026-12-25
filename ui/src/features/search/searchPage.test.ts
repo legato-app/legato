@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '../../app/store'
 import { api, type HomeItem, type SearchHit, type SearchResults, type YtmSearch } from '../../shared/api'
+import { waitFailed } from '../../shared/loadTimes'
 import type { Kind } from './results'
-import { answerRequest, cardsOf, foundNothing, lookIn, markAdded, openKind, readMore, setHideCovers, takeFocus, useSearchPage } from './searchPage'
+import { again, answerRequest, cardsOf, foundNothing, lookIn, markAdded, openKind, readMore, setHideCovers, takeFocus, useSearchPage } from './searchPage'
+
+vi.mock('../../shared/loadTimes', async (real) => ({ ...(await real<typeof import('../../shared/loadTimes')>()), waitFailed: vi.fn() }))
 
 const settle = () => new Promise((done) => setTimeout(done))
 const hit = (title: string): SearchHit => ({ title, artist: 'Artist', album: null, durationMs: null, isrc: null, ids: { youtube: title }, libraryId: null, from: ['youtube'] })
@@ -97,6 +100,30 @@ describe('Back to the Search page', () => {
     searchAgain(SONG)
     await settle()
     expect(useSearchPage.getState()).toMatchObject({ failed: undefined, added: { q: SONG, id: 7 } })
+  })
+
+  it('asks again for the playlist the link was pasted in, and doesn’t learn a failed wait', async () => {
+    useStore.setState({ view: { name: 'playlist', id: 3 }, scoped: true, go: (view) => useStore.setState({ view }) })
+    addLink.mockResolvedValueOnce(undefined)
+    searchFor('https://youtu.be/dQw4w9WgXcQ')
+    showPage()
+    await settle()
+    expect(waitFailed).toHaveBeenLastCalledWith('link')
+    again()
+    expect(useStore.getState().search).toMatchObject({ n: 2, into: 3 })
+  })
+
+  it('waits for the last ask of a link pasted twice, whatever the first one brought', async () => {
+    let end = (_came: boolean) => {}
+    importSpotify.mockResolvedValueOnce(false).mockImplementationOnce(() => new Promise((came) => (end = came)))
+    searchFor(SPOTIFY_LIST)
+    showPage()
+    searchAgain(SPOTIFY_LIST)
+    await settle()
+    expect(useSearchPage.getState()).toMatchObject({ adding: SPOTIFY_LIST, failed: undefined })
+    end(true)
+    await settle()
+    expect(useSearchPage.getState()).toMatchObject({ adding: undefined, failed: undefined })
   })
 
   it('looks everywhere again for a new search from another page, keeps the place for one made on the page', () => {

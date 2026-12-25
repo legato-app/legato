@@ -121,7 +121,7 @@ interface State {
   /** `pick`: a song not found whose version the user picks among the results (Songs not found › Find this song). */
   /** `into`: the playlist the search bar was scoped to when asked (a song's link pasted there goes into it too). */
   search: { q: string; n: number; found?: Track; pick?: VersionPick; into?: number } | null
-  searchFor: (q: string, found?: Track, pick?: VersionPick) => void
+  searchFor: (q: string, found?: Track, pick?: VersionPick, into?: number) => void
   /** Bumped by "Identify a song" (mic menu): the Music Detector on the Add music page starts listening. */
   identify: number
   identifySong: () => void
@@ -371,9 +371,9 @@ export const useStore = create<State>((set, get) => {
     },
     setQuery: (query) => set({ query }),
     setScoped: (scoped) => set({ scoped }),
-    searchFor: (q, found, pick) => {
+    searchFor: (q, found, pick, asked) => {
       const { view, scoped } = get()
-      const into = scoped && view.name === 'playlist' ? view.id : undefined
+      const into = asked ?? (scoped && view.name === 'playlist' ? view.id : undefined)
       set({ search: { q, n: (get().search?.n ?? 0) + 1, found, pick, into }, query: q })
       if (get().view.name !== 'search') get().go({ name: 'search' })
     },

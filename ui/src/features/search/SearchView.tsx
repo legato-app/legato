@@ -24,7 +24,7 @@ import { moveOnArrows } from './moves'
 import { cardKey, type Found } from './rank'
 import { CARD, ResultCard, VIDEO } from './ResultCard'
 import { SearchFilters } from './SearchFilters'
-import { answerRequest, lookIn, readMore, trackOf, useSearchPage } from './searchPage'
+import { again, answerRequest, lookIn, readMore, trackOf, useSearchPage } from './searchPage'
 import { useAnswers, type Answers } from './useAnswers'
 import { Correction, KindEnd } from './YouTubeMusicResults'
 
@@ -114,7 +114,6 @@ export function SearchView() {
   const { q, pick } = request
   const { whole, explicit, notMusic, results, beyond, corrected } = answers
   const acts: Acts = { play: (one) => playFound(one, answers, !!pick), pick: pick && pickFor(pick) }
-  const again = () => useStore.getState().searchFor(q, request.found, pick)
   const shown = kind === 'videos' && !everywhere ? 'all' : kind
   const cards = shown === 'artists' || shown === 'albums' || shown === 'playlists' ? [...whole.cards[shown].yours, ...whole.cards[shown].theirs] : []
   const listed = { all: 1, songs: whole.songs.length + whole.lines.length, videos: whole.videos.length, artists: cards.length, albums: cards.length, playlists: cards.length }[shown]

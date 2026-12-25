@@ -173,6 +173,7 @@ function lookUp(q: string) {
   void ask(
     () =>
       lookUpSong(q.trim()).catch((error) => {
+        waitFailed('link')
         show({ failed: q })
         throw error
       }),
@@ -180,11 +181,13 @@ function lookUp(q: string) {
   )
 }
 
-/** Runs what a pasted link asks for; the page waits, then says when nothing came. */
+/** Runs what a pasted link asks for; the page waits, then says when nothing came. Asked again meanwhile, it waits for the last one. */
 async function bring(link: string, job: Promise<boolean>) {
+  const request = page().answered
   show({ adding: link })
   const came = await job
-  if (page().adding === link) show({ adding: undefined, failed: came ? undefined : link })
+  if (!came) waitFailed('link')
+  if (page().answered === request) show({ adding: undefined, failed: came ? undefined : link })
 }
 
 async function addSong(link: string, into?: number) {
@@ -234,6 +237,12 @@ export function answerRequest({ n, q, found, into }: SearchRequest, { arriving, 
   // A song named by the Music Detector isn't something you typed.
   if (remember && !found) addRecent(q)
   if (page().scope === 'everywhere') searchCatalogs(q)
+}
+
+/** The request on the page, asked once more, for the same playlist (`into`). */
+export function again() {
+  const { q, found, pick, into } = useStore.getState().search!
+  useStore.getState().searchFor(q, found, pick, into)
 }
 
 export function setHideCovers(hideCovers: boolean) {
