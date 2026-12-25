@@ -1229,6 +1229,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     } catch (e) {
       if (mine !== seq) return
       useStore.setState({ error: String(e) })
+      // The engine holds nothing: Play asks again.
+      endedOn = get().playId
       set({ playing: false })
     }
   },

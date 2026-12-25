@@ -474,3 +474,16 @@ it('Previous once the last file opened from outside the library is over: it play
   expect(p()).toMatchObject({ playing: true, now: { path: pathOf(1) } })
   expect(engine.plays).toHaveLength(2)
 })
+
+it('a preview that could not be had: Play asks for it again', async () => {
+  const preview = vi.spyOn(api, 'playPreview').mockRejectedValueOnce('no network').mockResolvedValue('page')
+  p().playTracks([{ ...local(1), ids: { apple: '1' } }], 0)
+  void p().playAt(0, 'preview')
+  await settle()
+  expect(p().playing).toBe(false)
+  preview.mockClear()
+  p().toggle()
+  await settle()
+  expect(preview).toHaveBeenCalledOnce()
+  expect(p().playing).toBe(true)
+})
