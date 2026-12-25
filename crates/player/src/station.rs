@@ -371,4 +371,18 @@ mod tests {
         assert_eq!(cut(&[0xff, 0xf1]), [[0xff, 0xf1]]);
         assert_eq!(cut(&[]), [[0u8; 0]]);
     }
+
+    #[test]
+    fn a_steady_station_is_heard_to_the_sample_as_its_decoder_alone_gives_it() {
+        for (case, sent) in [("MP3", MP3), ("AAC", AAC)] {
+            // Joined in the middle of a frame.
+            let sent = &sent.repeat(20)[100..];
+            let connection = Connections(Mutex::new([sent.to_vec()].into()));
+            let (stream, _) = Stream::open_live(Arc::new(connection), "radio:x", Arc::default()).unwrap();
+            let alone: Vec<f32> = Decoder::builder().with_data(stream).build().unwrap().collect();
+            let heard: Vec<f32> = station(&[&[sent]]).source.collect();
+            assert!(alone.len() > 44_100 * 2 * 15, "{case}: {}", alone.len());
+            assert!(heard == alone, "{case}: {} samples for {}", heard.len(), alone.len());
+        }
+    }
 }
