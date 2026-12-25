@@ -379,10 +379,22 @@ export function NowPlaying() {
     const hide = (id: HideablePart) => update({ hiddenParts: [...useSettings.getState().settings.hiddenParts, id] })
     return hideable && onMenu(() => [{ label: tr('Hide'), icon: <EyeSlash size={16} />, onSelect: () => hide(hideable) }, '-', ...playerMenu()])
   }
+  const heart = track && (
+    <RoundButton label={liked ? tr('Remove from Liked Music') : tr('Add to Liked Music')} aria-pressed={liked} kind="plain" size="md" onClick={(e) => (void toggleLike(track), pop(e.currentTarget))} className={liked ? 'text-ink!' : ''}>
+      <Heart size={24} weight={liked ? 'fill' : 'regular'} />
+    </RoundButton>
+  )
   // The theme's order of the title block (PC).
   const titleBlocks: Record<string, ReactNode> = {
     from: from && <FromTag />,
-    title: <FitTitle title={now.title} floor={24} room={titleRoom} className="-ms-[0.04em] shrink-0 pb-0.5 text-[clamp(2.5rem,5.5vw,5.5rem)] leading-[1.05] font-black tracking-[-0.02em]" />,
+    title: (
+      // The heart and Add to a playlist beside the song they are about, as on the phone (the owner, 2026-12-25).
+      <div className="flex min-w-0 shrink-0 items-center gap-1">
+        <FitTitle title={now.title} floor={24} room={titleRoom} className="-ms-[0.04em] me-2 min-w-0 flex-1 pb-0.5 text-[clamp(2.5rem,5.5vw,5.5rem)] leading-[1.05] font-black tracking-[-0.02em]" />
+        {heart}
+        {track && !isRemote(track) && <AddToPlaylist size="md" trackIds={[track.id]} label={tr('Add {title} to a playlist', { title: track.title })} />}
+      </div>
+    ),
     artists: <ArtistLine now={now} className="text-lg font-bold" />,
     album: track?.album && <AlbumName track={track} album={track.album} />,
     readout: readout && <SourceBadge via={now.via} />,
@@ -474,11 +486,7 @@ export function NowPlaying() {
             )}
           </div>
         </div>
-        {track && (
-          <RoundButton label={liked ? tr('Remove from Liked Music') : tr('Add to Liked Music')} aria-pressed={liked} kind="plain" size="md" onClick={(e) => (void toggleLike(track), pop(e.currentTarget))} className={liked ? 'text-ink!' : ''}>
-            <Heart size={24} weight={liked ? 'fill' : 'regular'} />
-          </RoundButton>
-        )}
+        {heart}
       </div>
     ) : (
       // Taller than their row (a very low window, a very big text): they scroll in it, never over the seek bar.
@@ -565,14 +573,8 @@ export function NowPlaying() {
         {/* Phone layout: the transport on its own row first, the rest under it; no volume (the phone's buttons). */}
         {/* The phone: the transport, then Lyrics, Up next and Sound spread under the thumb; the rest in More. */}
         <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center phone:grid-cols-1 phone:gap-y-3">
-          <span className="flex min-w-0 items-center gap-1 phone:hidden">
-            {track && (
-              <RoundButton label={liked ? tr('Remove from Liked Music') : tr('Add to Liked Music')} aria-pressed={liked} kind="plain" size="md" onClick={(e) => (void toggleLike(track), pop(e.currentTarget))} className={liked ? 'text-ink!' : ''}>
-                <Heart size={22} weight={liked ? 'fill' : 'regular'} />
-              </RoundButton>
-            )}
-            {track && !isRemote(track) && <AddToPlaylist size="md" trackIds={[track.id]} label={tr('Add {title} to a playlist', { title: track.title })} />}
-          </span>
+          {/* The transport stays in the window's middle: nothing on its left. */}
+          <span className="phone:hidden" />
           <span className="phone:justify-self-center">
             <Transport size="lg" />
           </span>
