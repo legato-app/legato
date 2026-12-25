@@ -16,6 +16,7 @@ const FRENCH: &[(&str, &str)] = &[
     ("Show Legato", "Afficher Legato"),
     ("Quit", "Quitter"),
     ("Legato's window stopped working several times in a row, so the music was stopped.", "La fenêtre de Legato a cessé de fonctionner plusieurs fois de suite : la musique a été arrêtée."),
+    ("Legato's window didn't open properly.", "La fenêtre de Legato ne s'est pas ouverte correctement."),
     ("Load it again", "La recharger"),
 ];
 

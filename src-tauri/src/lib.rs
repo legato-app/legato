@@ -786,6 +786,11 @@ fn stop_with(text: &str) -> ! {
 /// The commands, refused while the open profile waits for its code (`profile`).
 fn unless_locked(commands: impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static) -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     move |invoke| {
+        // Asked as the interface comes up (App.tsx). Under a code only the lock screen shows: any of its commands.
+        #[cfg(desktop)]
+        if invoke.message.webview_ref().label() == "main" && (invoke.message.command() == "update_status" || profile::refuses(invoke.message.webview_ref().app_handle(), "update_status")) {
+            webview_watch::came_up();
+        }
         if profile::refuses(invoke.message.webview_ref().app_handle(), invoke.message.command()) {
             invoke.resolver.reject("This profile is locked");
             return true;
@@ -1002,6 +1007,8 @@ pub fn run() {
             folders::watch(app.handle(), &dirs);
             // Plugins, update and Sync Mode rounds: when the UI says ready, or after a few seconds.
             deferred::arm(app.handle());
+            #[cfg(desktop)]
+            webview_watch::watch_for_blank(app.handle());
             Ok(())
         })
         .invoke_handler(unless_locked(tauri::generate_handler![

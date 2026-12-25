@@ -3,6 +3,8 @@
 //! staying empty under the user (`Reloads`: not for ever), and WebView2's dead browser process restarts the app once (Nov
 //! 2026: the window stayed frozen on its last frame, every webview gone with it, until the user killed the app).
 //! Given up on, its last picture looks alive with nothing behind it: the music stops, a box of the system's says so.
+//! The page is what installs updates: given up on, or never up at all, Rust does it (`update::Rescue`), or a bad version
+//! would stay for ever.
 //! Linux (Dec 2026): WebKitGTK's web process, the same. macOS: Tauri loads the page again by itself. Android:
 //! `MainActivity.pageGone`.
 
@@ -15,6 +17,9 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind, Me
 /// A page that dies as it loads would blink for ever: this many reloads in `RELOADS_WITHIN`, no more.
 const RELOADS_MOST: usize = 3;
 const RELOADS_WITHIN: Duration = Duration::from_secs(60);
+/// An interface not there this long after the start won't come.
+#[cfg(desktop)]
+const BLANK: Duration = Duration::from_secs(60);
 
 /// When the page was loaded again after its process died, and whether it is left dead now.
 #[derive(Default)]
@@ -26,6 +31,9 @@ struct Reloads {
 static RELOADS: Mutex<Reloads> = Mutex::new(Reloads { at: Vec::new(), given_up: false });
 /// The box is on screen: the tray's Show may have loaded a page that died again under it.
 static BOX_OPEN: AtomicBool = AtomicBool::new(false);
+/// The interface came up once (`lib.rs` `unless_locked`).
+#[cfg(desktop)]
+static UP: AtomicBool = AtomicBool::new(false);
 
 #[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 impl Reloads {
@@ -43,6 +51,16 @@ impl Reloads {
     fn asked(&mut self) -> bool {
         self.given_up && std::mem::take(self).given_up
     }
+
+    /// The time to come up is over: given up on, unless it is up, or given up on already.
+    fn blank(&mut self, up: bool) -> bool {
+        !up && !std::mem::replace(&mut self.given_up, true)
+    }
+
+    /// Only slow, unless its process died too often since.
+    fn came_up(&mut self) {
+        self.given_up &= !self.at.is_empty();
+    }
 }
 
 /// The page's process just died: load it again? No: the music stops, and the user is asked.
@@ -51,12 +69,34 @@ fn died(app: &AppHandle) -> bool {
     let again = RELOADS.lock().unwrap().again(Instant::now());
     if !again {
         crate::diag::error("webview", "the page's process keeps dying, not loading it again", "");
-        tauri::async_runtime::spawn(give_up(app.clone()));
+        let words = crate::lang::tr("Legato's window stopped working several times in a row, so the music was stopped.");
+        tauri::async_runtime::spawn(give_up(app.clone(), words));
     }
     again
 }
 
-async fn give_up(app: AppHandle) {
+/// The interface is there.
+#[cfg(desktop)]
+pub fn came_up() {
+    if !UP.swap(true, Ordering::Relaxed) {
+        RELOADS.lock().unwrap().came_up();
+    }
+}
+
+/// At the end of setup. A page whose process lives but whose interface failed as it loaded says nothing to anyone.
+#[cfg(desktop)]
+pub fn watch_for_blank(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(BLANK).await;
+        if RELOADS.lock().unwrap().blank(UP.load(Ordering::Relaxed)) {
+            crate::diag::error("webview", "the page never came up", "");
+            give_up(app, crate::lang::tr("Legato's window didn't open properly.")).await;
+        }
+    });
+}
+
+async fn give_up(app: AppHandle, words: &'static str) {
     let state = app.state::<crate::AppState>();
     state.player.send(music_player::Command::Stop);
     let _ = crate::ytwatch::close(&app);
@@ -64,13 +104,20 @@ async fn give_up(app: AppHandle) {
     let _ = crate::media_update(app.clone(), app.state(), None, None, None, false, 1).await;
     // A plugin hears of a stop from the page alone: its song would stay on Discord.
     state.discord.send(crate::discord::Update::Off);
+    ask(&app, words);
+    // Behind the box, which never waits for the network.
+    #[cfg(desktop)]
+    crate::update::look_for_rescue(&app).await;
+}
+
+fn ask(app: &AppHandle, words: &'static str) {
     if BOX_OPEN.swap(true, Ordering::Relaxed) {
         return;
     }
     let quit = crate::lang::tr("Quit");
     let answered = app.clone();
     app.dialog()
-        .message(crate::lang::tr("Legato's window stopped working several times in a row, so the music was stopped."))
+        .message(words)
         .title(crate::identity::PRODUCT)
         .kind(MessageDialogKind::Error)
         .buttons(MessageDialogButtons::OkCancelCustom(crate::lang::tr("Load it again").into(), quit.into()))
@@ -79,7 +126,14 @@ async fn give_up(app: AppHandle) {
             match answer {
                 // Closed without a choice too: the plugin gives the second button's words then.
                 MessageDialogResult::Custom(label) if label == quit => crate::background::quit(&answered),
-                MessageDialogResult::Custom(_) => crate::background::show(&answered),
+                MessageDialogResult::Custom(_) => {
+                    // Not over a page the tray's Show brought back meanwhile.
+                    #[cfg(desktop)]
+                    if RELOADS.lock().unwrap().given_up {
+                        crate::update::install_rescue(&answered);
+                    }
+                    crate::background::show(&answered);
+                }
                 _ => {}
             }
         });
@@ -199,6 +253,22 @@ mod tests {
         assert!(reloads.again(at(72)) && !reloads.asked());
         // Now and then, all day long.
         assert!((2..100).all(|minutes| reloads.again(at(minutes * 60 + 20))));
+    }
+
+    #[test]
+    fn a_page_that_never_came_up_is_given_up_on_once() {
+        let mut reloads = Reloads::default();
+        assert!(!reloads.blank(true) && !reloads.given_up);
+        assert!(reloads.blank(false) && reloads.given_up);
+        // Its process died too often first: said already.
+        assert!(!reloads.blank(false));
+        // Only slow: a window shown later doesn't load it again under the music.
+        reloads.came_up();
+        assert!(!reloads.asked());
+        let now = Instant::now();
+        assert_eq!([0; 4].map(|_| reloads.again(now)), [true, true, true, false]);
+        reloads.came_up();
+        assert!(reloads.asked());
     }
 
     #[test]
