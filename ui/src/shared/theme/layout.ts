@@ -95,7 +95,7 @@ export interface HeaderChoice {
  *  no menu else reaches) moves but never hides. */
 export const PAGE_PARTS = {
   album: [{ id: 'tracks', fixed: true }, { id: 'more' }],
-  artist: [{ id: 'mostPlayed', fixed: true }, { id: 'topSongs', fixed: true }, { id: 'discography' }, { id: 'about' }, { id: 'links', fixed: true }, { id: 'shelves' }],
+  artist: [{ id: 'mostPlayed', fixed: true }, { id: 'topSongs', fixed: true }, { id: 'discography' }, { id: 'about' }, { id: 'links', fixed: true }, { id: 'shelves' }, { id: 'fans' }],
   songs: [{ id: 'toolbar', fixed: true }, { id: 'browser', fixed: true }, { id: 'list', fixed: true }],
   albums: [{ id: 'toolbar', fixed: true }, { id: 'list', fixed: true }],
   artists: [{ id: 'toolbar', fixed: true }, { id: 'list', fixed: true }],
@@ -210,12 +210,17 @@ export function headerLayout(raw: unknown): HeaderChoice | undefined {
   return Object.keys(header).length ? header : undefined
 }
 
+/** Dec 2026: "Fans might also like" was one of the artist page's `shelves`. A choice that hides them and never names it is
+ *  from before, and hid it too. */
+export const beforeFans = (artist: PartsChoice | undefined) => !!artist?.hidden?.includes('shelves') && !artist.hidden.includes('fans') && !artist.order?.includes('fans')
+
 function sanitizePages(raw: unknown): Pages | undefined {
   const given = record(raw)
   const header = headerLayout(given?.header)
   const parted = (Object.keys(PAGE_PARTS) as PartedPage[]).flatMap((page) => {
     const hideable = PAGE_PARTS[page].filter((part) => !('fixed' in part)).map((part) => part.id)
     const choice = partsChoice(given?.[page], pagePartIds(page), hideable)
+    if (page === 'artist' && beforeFans(choice)) choice!.hidden!.push('fans')
     return choice ? [[page, choice]] : []
   })
   const columns = knownList<string>(record(given?.lists)?.columns, MOVABLE_COLUMNS)

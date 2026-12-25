@@ -29,6 +29,7 @@ mod playlist_edit;
 mod related;
 mod search;
 pub use explore::{Charts, Explore, MoodGroup, MorePage, valid_country};
+pub use follow::TOO_MANY_FOLLOWED;
 pub use history::HistoryDay;
 pub use home::{Artist, ArtistLink, Home, HomeItem, ListRef, Mood, More, Shelf, quietly, valid_channel, valid_id, valid_mood, valid_token};
 pub use library::{LibraryPage, LibraryPart};

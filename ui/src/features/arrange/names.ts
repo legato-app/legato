@@ -26,7 +26,7 @@ export const PART_NAMES: Record<PartOwner, Record<string, string>> = {
   topbar: { history: msg('Back and forward'), search: msg('Search'), offline: msg('Offline'), addons: msg('Add-ons') },
   sidebar: { nav: msg('Menu'), library: msg('Library') },
   album: { tracks: msg('Songs'), more: msg('More albums') },
-  artist: { mostPlayed: msg('Your most played'), topSongs: msg('Top songs'), discography: msg('Discography'), about: msg('About'), links: msg('Links'), shelves: msg('From YouTube Music') },
+  artist: { mostPlayed: msg('Your most played'), topSongs: msg('Top songs'), discography: msg('Discography'), about: msg('About'), links: msg('Links'), shelves: msg('From YouTube Music'), fans: msg('Fans might also like') },
   songs: { toolbar: msg('Buttons'), browser: msg('Column browser'), list: msg('Songs') },
   albums: { toolbar: msg('Buttons'), list: msg('Albums') },
   artists: { toolbar: msg('Buttons'), list: msg('Artists') },
