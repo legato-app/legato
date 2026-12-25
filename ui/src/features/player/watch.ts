@@ -23,6 +23,12 @@ export function embedStarts(video: string, playing: boolean): boolean {
   return playing && !watching(video)
 }
 
+/** Play or Pause pressed while the embed's page loaded went nowhere: what to tell it now. Null: its address (`autoplay`) already says so. */
+export function missedCommand(autoplay: boolean, starts: boolean): 'playVideo' | 'pauseVideo' | null {
+  if (autoplay === starts) return null
+  return starts ? 'playVideo' : 'pauseVideo'
+}
+
 /** An embed's report while the watch page plays its video: not the song's (its error 150 would drop the watch page for
  *  another upload). Started anyway (YouTube ignores a pause while a video starts): paused. */
 export function embedReport(video: string, u: YtUpdate): 'pass' | 'drop' | 'pause' {

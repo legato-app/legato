@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WatchReport } from '../../shared/api'
-import { embedReport, embedStarts, physical, useWatch, watchCommand, watchUpdate, watchWish } from './watch'
+import { embedReport, embedStarts, missedCommand, physical, useWatch, watchCommand, watchUpdate, watchWish } from './watch'
 
 /** What the shell sends: every field there, null when the page said nothing. */
 const report = (r: Partial<WatchReport>): WatchReport => ({ state: null, time: null, duration: null, videoId: null, error: null, reason: null, click: false, ready: false, cropped: false, ...r })
@@ -47,6 +47,14 @@ describe('watch page (blocked embeds)', () => {
     expect(embedStarts('abcdefghijk', true)).toBe(false)
     expect(embedStarts('otherotherx', true)).toBe(true)
     useWatch.setState({ video: null })
+  })
+
+  it('tells an embed just loaded what was pressed as it loaded', () => {
+    // Restored paused, then played; started, then paused.
+    expect(missedCommand(false, true)).toBe('playVideo')
+    expect(missedCommand(true, false)).toBe('pauseVideo')
+    expect(missedCommand(true, true)).toBeNull()
+    expect(missedCommand(false, false)).toBeNull()
   })
 
   it('ignores the embed while the watch page plays its video', () => {

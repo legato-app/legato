@@ -29,7 +29,7 @@ import { DOWN_MS, retryWait } from './ytDown'
 import { useCoverFull } from './coverFull'
 import { useKaraoke } from './karaokeMode'
 import { useVizFull } from './vizFull'
-import { closeWatch, cropWatch, embedReport, embedStarts, placeWatch, sendWatch, useUnderOverlay, useWatch, watchUpdate, watchWish } from './watch'
+import { closeWatch, cropWatch, embedReport, embedStarts, missedCommand, placeWatch, sendWatch, useUnderOverlay, useWatch, watchUpdate, watchWish } from './watch'
 import { frameAround } from '../../shared/artbox'
 import { bindLiveFrame, sendLive } from './live'
 import { useLiveSync } from './liveSync'
@@ -267,11 +267,15 @@ function YouTubeFrame({ relay, frameKey, videoId, tail = false, idle = false, cu
         clearTimeout(stall.current)
         if (!tail) stall.current = setTimeout(() => !heard.current && markDown(true), DOWN_MS)
         ytPost(e.currentTarget, 'listening')
-        // Skipped ahead while the embed loaded: catch up. An embed made to cue the next song waits.
-        if (!tail && shown.current !== videoId) {
-          shown.current = videoId
+        // An embed made to cue the next song waits.
+        if (!tail) {
           const asked = usePlayer.getState()
-          loadVideo(e.currentTarget, videoId, { start: asked.startAt / 1000, autoplay: embedStarts(videoId, asked.playing) })
+          const starts = embedStarts(videoId, asked.playing)
+          const missed = missedCommand(src.autoplay, starts)
+          // Skipped ahead while the embed loaded: catch up.
+          if (shown.current !== videoId) loadVideo(e.currentTarget, videoId, { start: asked.startAt / 1000, autoplay: starts })
+          else if (missed) ytPost(e.currentTarget, 'command', missed)
+          shown.current = videoId
         }
         usePlayer.getState().applyVolume(true)
         sendLive()
