@@ -158,8 +158,8 @@ export function VoiceSearch() {
                   {tr('Or say “{next}”, “{pause}”, “{louder}”, or “{play}” and a playlist’s name', { next: first(PHRASES.next), pause: first(PHRASES.pause), louder: first(PHRASES.louder), play: first(PLAY_WORDS) })}
                 </p>
                 <span className="relative grid size-18 place-items-center">
-                  <span aria-hidden className="absolute inset-0 animate-ping rounded-full bg-accent opacity-30" />
-                  <span className="relative grid size-18 place-items-center rounded-full bg-accent text-bg">
+                  <span aria-hidden className="absolute inset-0 animate-ping rounded-full bg-ink opacity-30" />
+                  <span className="relative grid size-18 place-items-center rounded-full bg-ink text-bg">
                     <Microphone size={30} weight="fill" />
                   </span>
                 </span>

@@ -189,7 +189,7 @@ export function Detector({ onFound }: { onFound: (t: Track) => void }) {
               {input === 'mic' ? tr('Listening… {n} s', { n: Math.max(0, Math.ceil(SECONDS - listening.seconds)) }) : tr('Listening to this PC… {n} s', { n: Math.max(0, Math.ceil(SECONDS - listening.seconds)) })}
             </p>
             <span className="h-1 overflow-hidden rounded-full bg-line">
-              <span className="block h-full rounded-full bg-accent transition-[width] duration-100" style={{ width: `${Math.min(100, (listening.seconds / SECONDS) * 100)}%` }} />
+              <span className="block h-full rounded-full bg-ink transition-[width] duration-100" style={{ width: `${Math.min(100, (listening.seconds / SECONDS) * 100)}%` }} />
             </span>
             <span className="flex items-center gap-2 text-ink-3" title={heard}>
               <Heard size={13} />

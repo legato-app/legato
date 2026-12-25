@@ -85,7 +85,7 @@ export function FadeGraph({ fade, onChange, playhead }: { fade: Fade; onChange: 
       }}
       className="cursor-ew-resize outline-none [&:focus-visible>circle:last-child]:stroke-ink"
     >
-      <text x={hx} y={y(1) - 12} textAnchor="middle" className="fill-ink font-mono text-[0.6875rem] font-semibold">
+      <text x={hx} y={y(1) - 12} textAnchor="middle" className="fill-ink font-mono text-xs font-semibold">
         {value} s
       </text>
       <circle cx={hx} cy={y(1)} r={14} fill="transparent" />
@@ -97,31 +97,31 @@ export function FadeGraph({ fade, onChange, playhead }: { fade: Fade; onChange: 
     <svg
       ref={svg}
       viewBox={`0 0 ${W} ${H}`}
-      className="w-full touch-none select-none"
+      className="w-full touch-none overflow-visible select-none"
       onPointerMove={move}
       onPointerUp={() => setDrag(null)}
       onPointerLeave={() => !drag && setHover(null)}
       role="group"
       aria-label={tr('Volume of both songs around a song change')}
     >
-      {/* Grid: volume lines, second ticks. */}
+      {/* Grid: volume lines, second ticks. Texts are 12 units: the drawing is a little under its 640 in the card, 11 px at least there. */}
       {[0, 0.5, 1].map((g) => (
         <g key={g}>
           <line x1={L0} x2={W - 16} y1={y(g)} y2={y(g)} className="stroke-line-soft" strokeDasharray={g === 0 ? undefined : '3 4'} />
-          <text x={L0 - 8} y={y(g) + 3.5} textAnchor="end" className="fill-ink-3 font-mono text-[0.625rem]">
+          <text x={L0 - 5} y={y(g) + 3.5} textAnchor="end" className="fill-ink-3 font-mono text-xs">
             {g === 0 ? '0' : pct(g)}
           </text>
         </g>
       ))}
       {Array.from({ length: MAX + 1 }, (_, i) => i * 2 - MAX).map((s) => (
-        <text key={s} x={x(s)} y={BASE + 16} textAnchor="middle" className="fill-ink-3 font-mono text-[0.625rem]">
+        <text key={s} x={x(s)} y={BASE + 16} textAnchor="middle" className="fill-ink-3 font-mono text-xs">
           {s < 0 ? `−${-s}` : s ? `+${s}` : '0'}
         </text>
       ))}
-      <text x={L0} y={12} className="fill-ink-3 text-[0.625rem]">
+      <text x={L0} y={12} className="fill-ink-3 text-xs">
         {tr('Song ends')}
       </text>
-      <text x={W - 16} y={12} textAnchor="end" className="fill-ink-3 text-[0.625rem]">
+      <text x={W - 16} y={12} textAnchor="end" className="fill-ink-3 text-xs">
         {tr('Next song')}
       </text>
       {/* End of the song. */}
@@ -138,7 +138,7 @@ export function FadeGraph({ fade, onChange, playhead }: { fade: Fade; onChange: 
           <line x1={x(hover.t)} x2={x(hover.t)} y1={TOP} y2={BASE} className="stroke-ink-3" strokeDasharray="2 3" />
           <circle cx={x(hover.t)} cy={y(hover.out)} r={4} className="fill-accent" />
           <circle cx={x(hover.t)} cy={y(hover.in)} r={4} className="fill-ink" />
-          <text x={x(hover.t) + (hover.t < 0 ? 8 : -8)} y={TOP + 10} textAnchor={hover.t < 0 ? 'start' : 'end'} className="fill-ink font-mono text-[0.625rem]">
+          <text x={x(hover.t) + (hover.t < 0 ? 8 : -8)} y={TOP + 10} textAnchor={hover.t < 0 ? 'start' : 'end'} className="fill-ink font-mono text-xs">
             {`${hover.t < 0 ? '−' : '+'}${Math.abs(hover.t).toFixed(1)} s · ${pct(hover.out)} (${db(hover.out)}) · ${pct(hover.in)} (${db(hover.in)})`}
           </text>
         </g>
