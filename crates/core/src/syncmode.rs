@@ -9,6 +9,7 @@
 use crate::library::{Library, is_made_up_mix, now_ms, copy_to, open_backup};
 use crate::model::{Source, Track};
 use crate::profiles::MAIN_UID;
+use crate::ytm_accounts;
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce};
@@ -40,7 +41,7 @@ pub const LOCAL_SETTINGS: [&str; 36] = [
 /// Library settings row holding when each interface setting last changed (unix ms).
 pub(crate) const TIMES: &str = "sync_times";
 /// Other library settings rows that travel (key → its stamp in TIMES).
-const SHARED_ROWS: [&str; 3] = ["ytm_accounts", crate::sync::DIRECTIONS, crate::cover_layouts::ROW];
+const SHARED_ROWS: [&str; 3] = [ytm_accounts::ROW, crate::sync::DIRECTIONS, crate::cover_layouts::ROW];
 /// Unpacked snapshot limit: a hostile file can't fill memory.
 const MAX_SNAPSHOT: u64 = 64 << 20;
 const MAGIC: &[u8; 6] = b"MASYNC";
@@ -450,6 +451,11 @@ impl Library {
         times.insert(key.to_string(), now.into());
         self.set_setting(key, value)?;
         self.set_setting(TIMES, &Value::Object(times))
+    }
+
+    /// When a shared settings row was last changed, here or on another PC (unix ms, 0 = never).
+    pub(crate) fn shared_setting_time(&self, key: &str) -> Result<i64> {
+        Ok(self.times()?.get(key).and_then(Value::as_i64).unwrap_or(0))
     }
 
     /// This PC joins others' sync: its settings count as never changed (no time, so 0 when they travel) and theirs win. The
@@ -980,6 +986,7 @@ impl Library {
         let here_keys: HashMap<String, String> = self.playlist_keys()?.into_iter().map(|(id, key)| (key, format!("custom:{id}"))).collect();
         let mut ui_changed = false;
         let mut times_changed = false;
+        let mut received_accounts = None;
         for (k, st) in &s.settings {
             let mine = times.get(k).and_then(Value::as_i64).unwrap_or(0);
             if st.at <= mine {
@@ -994,8 +1001,18 @@ impl Library {
                 let differs = ui.insert(name.to_string(), value.clone()) != Some(value);
                 ui_changed |= differs;
                 differs
+            } else if k == ytm_accounts::ROW {
+                // After the loop: it saves its own time, once its accounts are found here.
+                received_accounts = Some(st);
+                continue;
             } else if SHARED_ROWS.contains(&k.as_str()) {
-                let value = if PLAYLIST_KEYED.contains(&k.as_str()) { swap_playlist_keys(&st.value, &here_keys) } else { st.value.clone() };
+                let value = if PLAYLIST_KEYED.contains(&k.as_str()) {
+                    swap_playlist_keys(&st.value, &here_keys)
+                } else if k == crate::sync::DIRECTIONS {
+                    self.directions_from(s, &st.value)?
+                } else {
+                    st.value.clone()
+                };
                 let differs = self.setting(k)?.as_ref() != Some(&value);
                 if differs {
                     self.set_setting(k, &value)?;
@@ -1015,6 +1032,9 @@ impl Library {
         }
         if times_changed {
             self.set_setting(TIMES, &Value::Object(times))?;
+        }
+        if let Some(row) = received_accounts {
+            m.settings += usize::from(self.receive_accounts(s, row, self.shared_setting_time(crate::sync::DIRECTIONS)?)?);
         }
         // Last: what this file brought of the user's (plays, ratings, lists) holds its songs.
         m.deleted += self.drop_left_imports()?;
@@ -1281,6 +1301,7 @@ pub fn changes_since(s: &Snapshot, since: i64) -> Snapshot {
             EditSnap { song, ..e.clone() }
         })
         .collect();
+    let directions_moved = s.settings.get(crate::sync::DIRECTIONS).is_some_and(|st| st.at > since);
     Snapshot {
         format: s.format,
         device: s.device.clone(),
@@ -1295,7 +1316,8 @@ pub fn changes_since(s: &Snapshot, since: i64) -> Snapshot {
         plays,
         play_from,
         edits,
-        settings: s.settings.iter().filter(|(_, st)| st.at > since).map(|(k, st)| (k.clone(), st.clone())).collect(),
+        // The accounts go with the directions: those are by this PC's numbers.
+        settings: s.settings.iter().filter(|(k, st)| st.at > since || (directions_moved && *k == ytm_accounts::ROW)).map(|(k, st)| (k.clone(), st.clone())).collect(),
         accounts: s.accounts.clone(),
         secrets: None,
         now: None,
