@@ -165,7 +165,7 @@ use music_shield::Shield;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::ipc::Response;
@@ -611,9 +611,14 @@ fn hold_page(app: tauri::AppHandle) {
 }
 
 /// Tray and Windows media panel. Same track as last call: play state and timeline only (cover not fetched again).
-/// Cover: local file's own (track_id), else `art` URL through the cache.
+/// Cover: local file's own (track_id), else `art` URL through the cache. `wanted`: the user expects music, sound or not
+/// at this instant (`background.rs`). `turn`: async commands may swap, one that a newer overtook says nothing any more.
 #[tauri::command]
-async fn media_update(app: tauri::AppHandle, state: State<'_, AppState>, now: Option<media::NowPlaying>, track_id: Option<i64>, art: Option<String>) -> CmdResult<()> {
+async fn media_update(app: tauri::AppHandle, state: State<'_, AppState>, now: Option<media::NowPlaying>, track_id: Option<i64>, art: Option<String>, wanted: bool, turn: u32) -> CmdResult<()> {
+    static LAST_TURN: AtomicU32 = AtomicU32::new(0);
+    if LAST_TURN.try_update(Ordering::Relaxed, Ordering::Relaxed, |last| media::newer(last, turn).then_some(turn)).is_err() {
+        return Ok(());
+    }
     remote::set_now(now.as_ref(), track_id, art.as_deref());
     let playing_artist = now.as_ref().map(|n| (n.artist.clone(), n.youtube));
     // Another artist: a Discord presence that got here first may be waiting for their picture.
@@ -621,9 +626,9 @@ async fn media_update(app: tauri::AppHandle, state: State<'_, AppState>, now: Op
         discord::fill_picture(&app);
     }
     let playing = now.as_ref().is_some_and(|n| n.playing);
-    background::set_playing(playing);
+    background::set_wanted(wanted);
     background::played(&app, playing, now.as_ref().map_or(0, |n| n.position_ms));
-    thumbbar::set_playing(playing);
+    thumbbar::set_playing(now.as_ref().is_some_and(|n| n.asked));
     if let Some(tray) = &state.tray {
         tray.update(now.as_ref()).map_err(err)?;
     }

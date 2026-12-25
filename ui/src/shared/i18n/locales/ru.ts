@@ -197,7 +197,6 @@ const ru: Record<string, string> = {
   'Hide up next': 'Скрыть очередь',
   'Nothing after this track.': 'После этого трека ничего нет.',
   // Lyrics
-  'Show Up next instead': 'Показать очередь',
   'Looking for lyrics…': 'Ищем текст…',
   'Lyrics can’t be loaded right now.': 'Сейчас не удаётся загрузить текст.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'Текст этой песни не найден (искали в LRCLIB и YouTube Music).',
@@ -880,6 +879,7 @@ const ru: Record<string, string> = {
   'YouTube controls on the video': 'Элементы управления YouTube на видео',
   "YouTube's own title, buttons and hover menu on the video. From the next track.": 'Собственные название, кнопки и меню при наведении YouTube на видео. Со следующего трека.',
   'Search settings': 'Поиск в настройках',
+  'Back to your music': 'Вернуться к музыке',
   'No setting matches.': 'Нет подходящих настроек.',
   // Settings search keywords (features/settings/search.ts)
   'language translation translate english french interface': 'язык перевод перевести английский французский русский интерфейс language',

@@ -19,3 +19,22 @@ export function withNewest(shown: Play[], newest: Play[], pageSize: number): Pla
   if (!last || newest.length < pageSize) return newest
   return [...newest, ...shown.filter((play) => play.startedAt < last.startedAt)]
 }
+
+/** The page as its answers left it. `more`: older plays remain. `failed`: what the last answer couldn't read. */
+export interface Loaded {
+  plays: Play[] | null
+  more: boolean
+  failed: 'newest' | 'older' | null
+}
+
+/** After an answer: the newest plays or an older page, `page` null when it couldn't be read. What is shown stays. */
+export function answered(was: Loaded, asked: 'newest' | 'older', page: Play[] | null, pageSize: number): Loaded {
+  if (!page) return { ...was, failed: asked }
+  const full = page.length >= pageSize
+  if (asked === 'older') return { plays: [...(was.plays ?? []), ...page], more: full, failed: null }
+  return { plays: withNewest(was.plays ?? [], page, pageSize), more: full && was.more, failed: null }
+}
+
+/** Whether the list's end asks for an older page: not again right after one that failed (it would ask without end), but
+ *  once the newest plays have been asked for since. */
+export const wantsOlder = ({ plays, more, failed }: Loaded) => !!plays?.length && more && failed !== 'older'

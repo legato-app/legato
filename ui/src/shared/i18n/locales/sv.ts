@@ -197,7 +197,6 @@ const sv: Record<string, string> = {
   'Hide up next': 'Dölj näst på tur',
   'Nothing after this track.': 'Inget efter den här låten.',
   // Lyrics
-  'Show Up next instead': 'Visa näst på tur i stället',
   'Looking for lyrics…': 'Letar efter låttext…',
   'Lyrics can’t be loaded right now.': 'Låttexten kan inte läsas in just nu.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'Ingen låttext hittades för den här låten (sökte i LRCLIB och YouTube Music).',
@@ -880,6 +879,7 @@ const sv: Record<string, string> = {
   'YouTube controls on the video': 'YouTube-kontroller på videon',
   "YouTube's own title, buttons and hover menu on the video. From the next track.": 'YouTubes egen titel, knappar och hovringsmeny på videon. Från nästa låt.',
   'Search settings': 'Sök i inställningarna',
+  'Back to your music': 'Tillbaka till din musik',
   'No setting matches.': 'Ingen inställning matchar.',
   // Settings search keywords (features/settings/search.ts)
   'language translation translate english french interface': 'språk översättning översätta engelska franska svenska gränssnitt language',

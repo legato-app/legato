@@ -197,7 +197,6 @@ const pt: Record<string, string> = {
   'Hide up next': 'Ocultar a fila',
   'Nothing after this track.': 'Nada depois desta faixa.',
   // Lyrics
-  'Show Up next instead': 'Mostrar a fila no lugar',
   'Looking for lyrics…': 'Procurando a letra…',
   'Lyrics can’t be loaded right now.': 'Não é possível carregar a letra agora.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'Nenhuma letra encontrada para esta música (buscado no LRCLIB e no YouTube Music).',
@@ -880,6 +879,7 @@ const pt: Record<string, string> = {
   'YouTube controls on the video': 'Controles do YouTube no vídeo',
   "YouTube's own title, buttons and hover menu on the video. From the next track.": 'O título, os botões e o menu ao passar o mouse do próprio YouTube no vídeo. A partir da próxima faixa.',
   'Search settings': 'Buscar nas configurações',
+  'Back to your music': 'Voltar para sua música',
   'No setting matches.': 'Nenhuma configuração corresponde.',
   // Settings search keywords (features/settings/search.ts)
   'language translation translate english french interface': 'idioma tradução traduzir inglês francês português interface language translation',

@@ -197,7 +197,6 @@ const zh: Record<string, string> = {
   'Hide up next': '隐藏接下来播放',
   'Nothing after this track.': '这首歌之后没有内容了。',
   // Lyrics
-  'Show Up next instead': '改为显示接下来播放',
   'Looking for lyrics…': '正在查找歌词…',
   'Lyrics can’t be loaded right now.': '暂时无法加载歌词。',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': '未找到这首歌的歌词（已搜索 LRCLIB 和 YouTube Music）。',
@@ -880,6 +879,7 @@ const zh: Record<string, string> = {
   'YouTube controls on the video': '视频上的 YouTube 控件',
   "YouTube's own title, buttons and hover menu on the video. From the next track.": '视频上 YouTube 自己的标题、按钮和悬停菜单。从下一首开始生效。',
   'Search settings': '搜索设置',
+  'Back to your music': '返回你的音乐',
   'No setting matches.': '没有匹配的设置。',
   // Settings search keywords (features/settings/search.ts)
   'language translation translate english french interface': '语言 翻译 英语 法语 中文 界面 language translation translate english french interface',

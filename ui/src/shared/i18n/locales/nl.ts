@@ -197,7 +197,6 @@ const nl: Record<string, string> = {
   'Hide up next': 'Wachtrij verbergen',
   'Nothing after this track.': 'Niets na dit nummer.',
   // Lyrics
-  'Show Up next instead': 'In plaats daarvan Hierna weergeven',
   'Looking for lyrics…': 'Songtekst zoeken…',
   'Lyrics can’t be loaded right now.': 'De songtekst kan nu niet worden geladen.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'Geen songtekst gevonden voor dit nummer (gezocht in LRCLIB en YouTube Music).',
@@ -880,6 +879,7 @@ const nl: Record<string, string> = {
   'YouTube controls on the video': 'YouTube-bediening op de video',
   "YouTube's own title, buttons and hover menu on the video. From the next track.": 'De eigen titel, knoppen en hovermenu van YouTube op de video. Vanaf het volgende nummer.',
   'Search settings': 'Instellingen zoeken',
+  'Back to your music': 'Terug naar je muziek',
   'No setting matches.': 'Geen instelling gevonden.',
   // Settings search keywords (features/settings/search.ts)
   'language translation translate english french interface': 'taal vertaling vertalen engels frans nederlands interface language translation',

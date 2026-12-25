@@ -39,6 +39,13 @@ export const onListenEnd = (f: Listener) => {
   return () => void listeners.delete(f)
 }
 
+/** Told every verdict, a catalog song's too: for this session alone, nothing stored or sent (the queue's steering, store.ts). */
+const verdicts = new Set<(play: Play) => void>()
+export const onVerdict = (f: (play: Play) => void) => {
+  verdicts.add(f)
+  return () => void verdicts.delete(f)
+}
+
 /** Under this, not finished: an early skip (Rust's `mixes::SKIP_MS`). */
 export const SKIP_MS = 30_000
 
@@ -74,6 +81,7 @@ export function endListen(ended: boolean) {
     if (play.completed) session.explored.hits++
     else if (play.listenedMs < SKIP_MS) session.explored.misses++
   }
+  for (const f of verdicts) f(play)
   if (remote) return
   api.recordPlay(play).catch(() => {})
   for (const f of listeners) f(play, durationMs)

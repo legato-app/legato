@@ -197,7 +197,6 @@ const it: Record<string, string> = {
   'Hide up next': 'Nascondi la coda',
   'Nothing after this track.': 'Niente dopo questo brano.',
   // Lyrics
-  'Show Up next instead': 'Mostra invece la coda',
   'Looking for lyrics…': 'Cerco il testo…',
   'Lyrics can’t be loaded right now.': 'Il testo non può essere caricato ora.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'Nessun testo trovato per questo brano (cercato su LRCLIB e YouTube Music).',
@@ -880,6 +879,7 @@ const it: Record<string, string> = {
   'YouTube controls on the video': 'Controlli di YouTube sul video',
   "YouTube's own title, buttons and hover menu on the video. From the next track.": 'Il titolo, i pulsanti e il menu al passaggio del mouse di YouTube sul video. Dal brano successivo.',
   'Search settings': 'Cerca nelle impostazioni',
+  'Back to your music': 'Torna alla tua musica',
   'No setting matches.': 'Nessuna impostazione corrisponde.',
   // Settings search keywords (features/settings/search.ts)
   'language translation translate english french interface': 'lingua traduzione tradurre inglese francese italiano interfaccia language translation',

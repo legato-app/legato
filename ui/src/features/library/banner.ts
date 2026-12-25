@@ -67,15 +67,14 @@ export function deepOf(rgb: [number, number, number], dark: boolean): string {
 }
 
 /**
- * The wash over the wall, from the covers' average colour (or the name's hue without one): clear at one end, deep where the
- * text is so white text reads. `bottom`: a tile, the name at the bottom. `start`: a page's header, the text at the start side
- * (the left; the header mirrors it in right-to-left), the covers showing through on the far side.
+ * The wash over a tile's wall, from the covers' average colour (or the name's hue without one): clear at the top, deep at the
+ * bottom so the name's white text reads.
  */
-export function washOf(rgb: [number, number, number] | null, name: string, dark: boolean, to: 'bottom' | 'start' = 'bottom'): string {
+export function washOf(rgb: [number, number, number] | null, name: string, dark: boolean): string {
   const hsl = (l: number) => `hsl(${hueOf(name)} 55% ${l}%)`
   const deep = rgb ? deepOf(rgb, dark) : hsl(dark ? 20 : 26)
   const light = rgb ? `rgb(${rgb.map((v) => clamp(v)).join(' ')} / 0.3)` : hsl(dark ? 36 : 42)
-  return to === 'bottom' ? `linear-gradient(to bottom, ${light}, ${deep})` : `linear-gradient(to right, ${deep} 0%, ${deep} 38%, ${light} 100%)`
+  return `linear-gradient(to bottom, ${light}, ${deep})`
 }
 
 /**

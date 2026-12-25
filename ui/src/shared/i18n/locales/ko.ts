@@ -197,7 +197,6 @@ const ko: Record<string, string> = {
   'Hide up next': '다음 곡 숨기기',
   'Nothing after this track.': '이 곡 다음에는 아무것도 없습니다.',
   // Lyrics
-  'Show Up next instead': '대신 다음 곡 표시',
   'Looking for lyrics…': '가사 찾는 중…',
   'Lyrics can’t be loaded right now.': '지금은 가사를 불러올 수 없습니다.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': '이 곡의 가사를 찾지 못했습니다 (LRCLIB와 YouTube Music을 검색함).',
@@ -880,6 +879,7 @@ const ko: Record<string, string> = {
   'YouTube controls on the video': '동영상 위 YouTube 컨트롤',
   "YouTube's own title, buttons and hover menu on the video. From the next track.": '동영상 위의 YouTube 자체 제목, 버튼, 호버 메뉴. 다음 곡부터 적용.',
   'Search settings': '설정 검색',
+  'Back to your music': '내 음악으로 돌아가기',
   'No setting matches.': '일치하는 설정이 없습니다.',
   // Settings search keywords (features/settings/search.ts)
   'language translation translate english french interface': '언어 번역 영어 프랑스어 한국어 인터페이스 language translation translate english french interface',

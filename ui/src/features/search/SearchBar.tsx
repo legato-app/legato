@@ -11,7 +11,7 @@ import { lang, tr, trn } from '../../shared/i18n/i18n'
 import { Cover } from '../../shared/ui/Cover'
 import { groupAlbums, groupArtists } from '../library/filter'
 import { PlaylistCover } from '../library/PlaylistCover'
-import { usePlayer } from '../player/store'
+import { playSong } from '../player/playSong'
 import { matchCommands, type Command } from './commands'
 import { clearRecent, forgetRecent, useRecent } from './recent'
 import { completeToken, joinChips, parseCriteria, playlistsNamed, playlistToken, splitChips } from './criteria'
@@ -216,7 +216,7 @@ export function SearchBar({ children }: { children?: ReactNode }) {
         })),
       })
     for (const a of lib.artists.slice(0, 1)) items.push({ key: `a:${a.artist}`, run: pick(() => go({ name: 'artist', artist: a.artist })), node: row(<Cover title={a.artist} art={trackArt(a.cover)} size={36} className="rounded-full!" />, artistName(a.artist), `${tr('Artist')} · ${trn(a.count, '{n} song', '{n} songs')}`) })
-    lib.songs.slice(0, 3).forEach((t, i) => items.push({ key: `s:${t.id}`, run: pick(() => usePlayer.getState().playTracks(lib.songs, i)), node: row(<Cover title={t.album ?? t.title} art={trackArt(t)} size={36} />, t.title, `${tr('Song')} · ${artistName(t.artist)}`, <span className="font-mono text-[0.6875rem] text-ink-3">{formatDuration(t.durationMs)}</span>) }))
+    lib.songs.slice(0, 3).forEach((t, i) => items.push({ key: `s:${t.id}`, run: pick(() => void playSong(lib.songs, i, { text })), node: row(<Cover title={t.album ?? t.title} art={trackArt(t)} size={36} />, t.title, `${tr('Song')} · ${artistName(t.artist)}`, <span className="font-mono text-[0.6875rem] text-ink-3">{formatDuration(t.durationMs)}</span>) }))
     for (const a of lib.albums.slice(0, 1)) items.push({ key: `b:${a.album}\u0000${a.artist}`, run: pick(() => go({ name: 'album', album: a.album, artist: a.artist })), node: row(<Cover title={a.album} art={trackArt(a.tracks[0])} size={36} />, a.album, `${tr('Album')} · ${artistName(a.artist)}`) })
     for (const p of lib.playlists.slice(0, 1)) items.push({ key: `p:${p.id}`, run: pick(() => go({ name: 'playlist', id: p.id })), node: row(<PlaylistCover p={p} size={36} />, p.name, `${tr('Playlist')} · ${trn(p.trackCount, '{n} song', '{n} songs')}`) })
     if (items.length) sections.push({ label: tr('In your library'), items })

@@ -74,6 +74,11 @@ describe('what felt horrible, fixed', () => {
     }
   })
 
+  // Shuffle measured well (Dec 2026): what steers the app's own picks must not move it. A change on purpose writes these places anew.
+  it('the order for a given draw is the one it was', () => {
+    expect(shuffled(library, 1).slice(0, 25).map((t) => t.id)).toEqual([101, 164, 123, 148, 13, 118, 184, 178, 174, 11, 113, 102, 163, 143, 12, 146, 139, 116, 176, 7, 171, 122, 132, 128, 3])
+  })
+
   it('songs you keep skipping come late', () => {
     const places = range(20).flatMap((s) => {
       const order = shuffled(library, s + 1).map((t) => t.id)
@@ -208,7 +213,7 @@ describe('an early skip of a pick, shuffle off', () => {
   const skip = (t: LibraryTrack) => {
     const { list } = usePlayer.getState()
     usePlayer.setState({ index: list.findIndex((x) => x.id === t.id), now: { title: 't', artist: 'a', trackId: t.id, via: 'youtube' } as never })
-    startListen(t.id, 200_000)
+    startListen(t.id, 200_000, t.id < 0)
     progress(1000)
     progress(4000)
     endListen(false)
@@ -257,6 +262,22 @@ describe('an early skip of a pick, shuffle off', () => {
     markPicks(mix.slice(1).map((t) => t.id))
     skip(picks[0])
     expect(nextTen().some((t) => t.artist === 'Artist A')).toBe(false)
+  })
+
+  it('a song you don’t have, skipped early, steers like one of yours; with Shuffle on it moves nothing', () => {
+    const catalog = picks.map((t) => ({ ...t, id: -t.id }))
+    const play = (shuffle: boolean) => {
+      usePlayer.setState({ list: catalog, index: 0, order: catalog.map((_, i) => i), added: [], shuffle, smartShuffle: true })
+      markPicks([])
+      markPicks(catalog.map((t) => t.id))
+      const before = usePlayer.getState().order
+      skip(catalog[0])
+      return before
+    }
+    play(false)
+    expect(nextTen().filter((t) => t.artist === 'Artist A')).toEqual([])
+    const before = play(true)
+    expect(usePlayer.getState().order).toEqual(before)
   })
 
   it('a song that is not a pick moves nothing', () => {
@@ -331,6 +352,36 @@ describe('every pick carries one reason', () => {
     expect(skipped).toBeLessThan(news({ hits: 0, misses: 0 }))
     expect(heard).toBeGreaterThan(news({ hits: 0, misses: 0 }))
     expect(skipped).toBeGreaterThanOrEqual(8)
+  })
+})
+
+// "Something new for you" (Dec 2026): in a big library without tags it drew library songs of any style.
+describe('something new', () => {
+  const queue = bands.slice(0, 3)
+  const big = [...library, ...range(600).map((i) => song(1001 + i, `Other ${i % 120}`))]
+  const own = big.map((track) => ({ track }))
+  const held = new Set(big.map((t) => t.artist))
+  const news = (candidates: Candidate[], seed: number) => {
+    const why = new Map<number, PickWhy>()
+    const out = pickSimilar(candidates, queue, 2, mine, 'balanced', 15, seeded(seed), big, undefined, why)
+    return out.filter((t) => why.get(t.id)?.kind === 'new')
+  }
+
+  it('is a song of the radio, not in the library, by an artist it lacks', () => {
+    for (let s = 1; s <= 10; s++) {
+      const found = news([...own, ...radio], s)
+      expect(found.length, `seed ${s}`).toBeGreaterThan(0)
+      expect(found.filter((t) => t.id > 0 || held.has(t.artist)), `seed ${s}`).toEqual([])
+    }
+  })
+
+  it('is by an artist you have when the radio brings no other, and still not a song you have', () => {
+    const known: Candidate[] = range(30).map((i) => ({ track: { ...song(-(400 + i), `Band ${1 + (i % 10)}`), ids: { youtube: `k${i}` } }, rank: i }))
+    for (let s = 1; s <= 10; s++) expect(news([...own, ...known], s).filter((t) => t.id > 0), `seed ${s}`).toEqual([])
+  })
+
+  it('comes from the library when no radio answers', () => {
+    for (let s = 1; s <= 5; s++) expect(news(own, s).length, `seed ${s}`).toBeGreaterThan(0)
   })
 })
 

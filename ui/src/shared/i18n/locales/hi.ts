@@ -197,7 +197,6 @@ const hi: Record<string, string> = {
   'Hide up next': 'आगे आने वाले छिपाएं',
   'Nothing after this track.': 'इस गाने के बाद कुछ नहीं।',
   // Lyrics
-  'Show Up next instead': 'इसके बजाय आगे आने वाले दिखाएं',
   'Looking for lyrics…': 'बोल ढूंढे जा रहे हैं…',
   'Lyrics can’t be loaded right now.': 'अभी बोल लोड नहीं हो सकते।',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'इस गाने के बोल नहीं मिले (LRCLIB और YouTube Music में खोजा गया)।',
@@ -880,6 +879,7 @@ const hi: Record<string, string> = {
   'YouTube controls on the video': 'वीडियो पर YouTube कंट्रोल',
   "YouTube's own title, buttons and hover menu on the video. From the next track.": 'वीडियो पर YouTube का अपना टाइटल, बटन और होवर मेन्यू। अगले ट्रैक से।',
   'Search settings': 'सेटिंग खोजें',
+  'Back to your music': 'अपने संगीत पर वापस जाएँ',
   'No setting matches.': 'कोई सेटिंग मेल नहीं खाती।',
   // Settings search keywords (features/settings/search.ts)
   'language translation translate english french interface': 'भाषा अनुवाद अंग्रेज़ी फ़्रेंच हिंदी इंटरफ़ेस language translation translate english french interface',

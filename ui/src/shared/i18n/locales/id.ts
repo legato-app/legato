@@ -197,7 +197,6 @@ const id: Record<string, string> = {
   'Hide up next': 'Sembunyikan berikutnya',
   'Nothing after this track.': 'Tidak ada apa-apa setelah lagu ini.',
   // Lyrics
-  'Show Up next instead': 'Tampilkan antrean berikutnya',
   'Looking for lyrics…': 'Mencari lirik…',
   'Lyrics can’t be loaded right now.': 'Lirik tidak dapat dimuat sekarang.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'Lirik lagu ini tidak ditemukan (dicari di LRCLIB dan YouTube Music).',
@@ -880,6 +879,7 @@ const id: Record<string, string> = {
   'YouTube controls on the video': 'Kontrol YouTube di video',
   "YouTube's own title, buttons and hover menu on the video. From the next track.": 'Judul, tombol, dan menu hover milik YouTube di video. Mulai lagu berikutnya.',
   'Search settings': 'Cari pengaturan',
+  'Back to your music': 'Kembali ke musikmu',
   'No setting matches.': 'Tidak ada pengaturan yang cocok.',
   // Settings search keywords (features/settings/search.ts)
   'language translation translate english french interface': 'bahasa terjemahan terjemahkan inggris prancis indonesia antarmuka language',

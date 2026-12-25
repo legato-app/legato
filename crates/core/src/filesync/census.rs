@@ -92,13 +92,13 @@ pub fn is_recall(attributes: u32) -> bool {
 }
 
 #[cfg(windows)]
-fn recalled_online(_: &Path, meta: &Metadata) -> bool {
+pub(crate) fn recalled_online(_: &Path, meta: &Metadata) -> bool {
     use std::os::windows::fs::MetadataExt;
     is_recall(meta.file_attributes())
 }
 
 #[cfg(not(windows))]
-fn recalled_online(_: &Path, _: &Metadata) -> bool {
+pub(crate) fn recalled_online(_: &Path, _: &Metadata) -> bool {
     false
 }
 

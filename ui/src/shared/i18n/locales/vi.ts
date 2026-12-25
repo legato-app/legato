@@ -197,7 +197,6 @@ const vi: Record<string, string> = {
   'Hide up next': 'Ẩn danh sách tiếp theo',
   'Nothing after this track.': 'Không có gì sau bài này.',
   // Lyrics
-  'Show Up next instead': 'Hiện Tiếp theo thay thế',
   'Looking for lyrics…': 'Đang tìm lời bài hát…',
   'Lyrics can’t be loaded right now.': 'Hiện không tải được lời bài hát.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'Không tìm thấy lời cho bài hát này (đã tìm trên LRCLIB và YouTube Music).',
@@ -880,6 +879,7 @@ const vi: Record<string, string> = {
   'YouTube controls on the video': 'Điều khiển YouTube trên video',
   "YouTube's own title, buttons and hover menu on the video. From the next track.": 'Tiêu đề, nút và menu khi di chuột của chính YouTube trên video. Từ bài tiếp theo.',
   'Search settings': 'Tìm trong cài đặt',
+  'Back to your music': 'Quay lại nhạc của bạn',
   'No setting matches.': 'Không có cài đặt nào khớp.',
   // Settings search keywords (features/settings/search.ts)
   'language translation translate english french interface': 'ngôn ngữ dịch tiếng anh tiếng pháp tiếng việt giao diện language translation translate english french interface',

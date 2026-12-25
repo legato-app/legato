@@ -586,7 +586,8 @@ export const api = {
   /** Picture-in-picture (pipMode.ts, desktop): the window small and above the others (`classic`: the strip's size), at `place` (its last: physical x, y, width, height) when still on a screen; off: back as it was, giving the small one's place. */
   pip: (on: boolean, place: [number, number, number, number] | null, classic = false) => invoke<[number, number, number, number] | null>('pip', { on, place, classic }),
   /** Windows media panel; null = nothing playing. Cover: local file's (trackId), else `art` URL. */
-  mediaUpdate: (now: MediaNow | null, trackId: number | null, art: string | null) => invoke<void>('media_update', { now, trackId, art }),
+  /** `turn` counts from 1 in each page. */
+  mediaUpdate: (now: MediaNow | null, trackId: number | null, art: string | null, wanted: boolean, turn: number) => invoke<void>('media_update', { now, trackId, art, wanted, turn }),
   /** Phone remote: `labels` = the page's words in the interface's language, keyed by the English text. */
   remoteStart: (labels: Record<string, string>, fresh: boolean) => invoke<RemoteLink>('remote_start', { labels, fresh }),
   remoteStop: () => invoke<void>('remote_stop'),

@@ -1,27 +1,52 @@
 import { listen } from '@tauri-apps/api/event'
+import { useStore } from '../../app/store'
 import { api, type LibraryTrack, type MediaNow } from '../../shared/api'
 import { sizedArt, trackArt } from '../../shared/art'
-import { nowTrack, type NowPlaying, usePlayer } from './store'
+import { useRoom } from '../rooms/room'
+import { useCasting } from './castStore'
+import { tr } from '../../shared/i18n/i18n'
+import { note, report } from '../../shared/diag'
+import { offline } from '../../shared/online'
+import { nowTrack, type NowPlaying, sounding, usePlayer } from './store'
 import { sampling, useSample } from './sample'
 
 /** Windows media panel / tray payload. Library row gives album and cover. */
-export function mediaNow(now: NowPlaying | undefined, playing: boolean, track?: LibraryTrack, positionMs = 0, durationMs: number | null = null): MediaNow | null {
+export function mediaNow(now: NowPlaying | undefined, playing: boolean, track?: LibraryTrack, positionMs = 0, durationMs: number | null = null, asked = playing): MediaNow | null {
   if (!now) return null
-  return { title: now.title, artist: now.artist, album: track?.album ?? null, playing, positionMs: Math.max(0, Math.round(positionMs)), durationMs: durationMs && Math.round(durationMs), youtube: now.via === 'youtube' }
+  return { title: now.title, artist: now.artist, album: track?.album ?? null, playing, asked, positionMs: Math.max(0, Math.round(positionMs)), durationMs: durationMs && Math.round(durationMs), youtube: now.via === 'youtube' }
+}
+
+/**
+ * The user expects music, whether or not there is sound at this instant: asked to play (a video still loading
+ * included), more on its way by itself, a call to end, a listening room's next song, or a speaker that follows the queue
+ * from here. The page is what starts the next song, so the tray never suspends it then.
+ */
+export function musicWanted(): boolean {
+  const { playing, awaitedId, callId, playId } = usePlayer.getState()
+  const { status, own } = useRoom.getState()
+  return playing || awaitedId === playId || callId === playId || (status?.role === 'listener' && !own) || useCasting.getState().device !== null
+}
+
+/** Music on its way for this long is said in the diagnostics log, with what it waits for. */
+const LONG_WAIT_MS = 60_000
+
+/** What the music waits for, in the log's words; null: it plays, or none is on its way. */
+function waitsFor(): string | null {
+  const { playing, awaitedId, bufferingId, playId } = usePlayer.getState()
+  if (awaitedId === playId) return offline() ? 'the network' : 'the next song, and no song is loading'
+  return playing && bufferingId === playId ? 'a video that is loading' : null
 }
 
 /** Media keys and panel buttons; toggle comes from the tray menu. */
 export type MediaKey = 'play' | 'pause' | 'toggle' | 'next' | 'previous' | 'stop' | 'like'
 
-/** Media key → store action. Play / pause only act when they change something. */
-export function keyAction(key: MediaKey, playing: boolean): 'toggle' | 'next' | 'prev' | 'like' | null {
+/** Media key → store action. Play only acts when it changes something. */
+export function keyAction(key: Exclude<MediaKey, 'pause' | 'stop'>, playing: boolean): 'toggle' | 'next' | 'prev' | 'like' | null {
   if (key === 'like') return 'like'
   if (key === 'next') return 'next'
   if (key === 'previous') return 'prev'
   if (key === 'toggle') return 'toggle'
-  if (key === 'play') return playing ? null : 'toggle'
-  // pause, stop: our player has no stop, pausing keeps the queue.
-  return playing ? 'toggle' : null
+  return playing ? null : 'toggle'
 }
 
 /** Last pushed state, to decide whether position changed beyond normal playback. */
@@ -37,15 +62,16 @@ export interface Pushed {
 export function needsPush(last: Pushed | null, info: MediaNow | null, now: number): boolean {
   if (!last || !last.info || !info) return last?.info !== info
   const a = last.info
-  if (a.title !== info.title || a.artist !== info.artist || a.album !== info.album || a.playing !== info.playing || a.durationMs !== info.durationMs || a.youtube !== info.youtube) return true
+  if (a.title !== info.title || a.artist !== info.artist || a.album !== info.album || a.playing !== info.playing || a.asked !== info.asked || a.durationMs !== info.durationMs || a.youtube !== info.youtube) return true
   const expected = a.positionMs + (a.playing ? now - last.at : 0)
   return Math.abs(info.positionMs - expected) > 2000 || (info.playing && now - last.at > 10_000)
 }
 
-/** The phone's notification and lock screen (Android's MediaSession, `MainActivity.kt`): what plays, as JSON. */
-export function phoneMessage(info: MediaNow | null): string {
-  if (!info) return '{}'
-  return JSON.stringify({ title: info.title, artist: info.artist, playing: info.playing, positionMs: info.positionMs, durationMs: info.durationMs ?? -1 })
+/** The phone's notification and lock screen (Android's MediaSession, `MainActivity.kt`): what plays, as JSON. `wanted`:
+ *  `musicWanted`; `liked`: its heart (its button named here, in the app's language). */
+export function phoneMessage(info: MediaNow | null, wanted = false, liked = false): string {
+  if (!info) return JSON.stringify({ wanted })
+  return JSON.stringify({ title: info.title, artist: info.artist, playing: info.playing, loading: info.asked && !info.playing, wanted, liked, likeLabel: liked ? tr('Remove from Liked Music') : tr('Add to Liked Music'), positionMs: info.positionMs, durationMs: info.durationMs ?? -1 })
 }
 
 /** The queue for the phone's home-screen widget (`Widgets.kt`): the current song and what follows in play order, 30 rows at most, each with its index in the list (`play:<i>` plays it). */
@@ -65,7 +91,7 @@ export function missingThumbs<T extends { id: number }>(list: readonly T[], orde
   return order.slice(from, from + max).flatMap((i) => (list[i] && !asked.has(list[i].id) ? [list[i]] : []))
 }
 
-/** A button of the phone's notification and widgets: play, pause, next, previous, seek:<ms> or play:<list index>. */
+/** A button of the phone's notification and widgets: play, pause, next, previous, like, seek:<ms> or play:<list index>. */
 export function phoneButton(text: string): { key: MediaKey } | { seek: number } | { play: number } | null {
   if (text.startsWith('seek:')) {
     const ms = Number(text.slice(5))
@@ -75,7 +101,7 @@ export function phoneButton(text: string): { key: MediaKey } | { seek: number } 
     const i = Number(text.slice(5))
     return Number.isInteger(i) && i >= 0 ? { play: i } : null
   }
-  return ['play', 'pause', 'next', 'previous'].includes(text) ? { key: text as MediaKey } : null
+  return ['play', 'pause', 'next', 'previous', 'like'].includes(text) ? { key: text as MediaKey } : null
 }
 
 /**
@@ -122,6 +148,11 @@ export function startMedia(): () => void {
   const phone = (window as unknown as { LegatoMedia?: PhoneBridge }).LegatoMedia
   let last: Pushed | null = null
   let lastTrack: number | undefined
+  // Told beside the song: music wanted, and the phone's heart.
+  let lastShown = ''
+  // Counts the updates sent: Rust drops one that a newer one overtook.
+  let turn = 0
+  let isLiked: ((t: LibraryTrack) => boolean) | undefined
   // The widget's queue follows the list, its order and the song, not the position (a sample shows nothing).
   const askedThumbs = new Set<number>()
   const sendQueue = () => {
@@ -137,24 +168,29 @@ export function startMedia(): () => void {
     }
   }
   const push = () => {
-    const { playing: asked, positionMs, durationMs, playId, bufferingId } = usePlayer.getState()
+    const state = usePlayer.getState()
+    const { playing: asked, positionMs, durationMs } = state
     // A video waiting for data plays nothing: the phone's notification holds its bar still too.
-    const playing = asked && bufferingId !== playId
+    const playing = sounding(state)
     // A sample: Windows' media panel and the phone's notification would give a blind test's song away.
     const now = sampling() ? undefined : usePlayer.getState().now
     const track = now && nowTrack()
-    const info = mediaNow(now, playing, track, positionMs, durationMs)
+    const info = mediaNow(now, playing, track, positionMs, durationMs, asked)
     const at = Date.now()
     const fresh = now?.trackId !== lastTrack
     // New track: always (same title twice in a row is still a new item).
-    if (!fresh && !needsPush(last, info, at)) return
+    const liked = !!track && !!isLiked?.(track)
+    const wanted = musicWanted()
+    const shown = `${wanted} ${liked}`
+    if (!fresh && shown === lastShown && !needsPush(last, info, at)) return
+    lastShown = shown
     last = { info, at }
     lastTrack = now?.trackId
     if (!phone) {
-      void api.mediaUpdate(info, track?.ids.local ? track.id : null, track?.art ?? null).catch(() => {})
+      void api.mediaUpdate(info, track?.ids.local ? track.id : null, track?.art ?? null, wanted, ++turn).catch(() => {})
       return
     }
-    phone.postMessage(phoneMessage(info))
+    phone.postMessage(phoneMessage(info, wanted, liked))
     sendQueue()
     // Its cover follows, unless another song came first; then a bigger one for the disc widget (it draws at the widget's real size).
     if (fresh && info) {
@@ -168,11 +204,24 @@ export function startMedia(): () => void {
       })
     }
   }
+  let longWait: ReturnType<typeof setTimeout> | undefined
+  const followWait = () => {
+    if (!waitsFor()) {
+      clearTimeout(longWait)
+      longWait = undefined
+    } else longWait ??= setTimeout(() => {
+      const what = waitsFor()
+      if (what) report('warn', 'playback', `the music has waited over a minute for ${what}`)
+    }, LONG_WAIT_MS)
+  }
   const unsub = usePlayer.subscribe((s, prev) => {
+    followWait()
     if (s.list !== prev.list || s.order !== prev.order || s.index !== prev.index) sendQueue()
-    if (s.now !== prev.now || s.playing !== prev.playing || s.positionMs !== prev.positionMs || s.durationMs !== prev.durationMs || s.bufferingId !== prev.bufferingId) push()
+    if (s.now !== prev.now || s.playing !== prev.playing || s.positionMs !== prev.positionMs || s.durationMs !== prev.durationMs || s.bufferingId !== prev.bufferingId || s.awaitedId !== prev.awaitedId || s.callId !== prev.callId) push()
   })
   const offBlind = useSample.subscribe(push)
+  const offRoom = useRoom.subscribe(push)
+  const offCast = useCasting.subscribe(push)
   const run = (action: ReturnType<typeof keyAction>) => {
     const p = usePlayer.getState()
     if (action === 'like') {
@@ -182,17 +231,28 @@ export function startMedia(): () => void {
     } else if (action === 'toggle') p.toggle()
     else if (action) p.step(action === 'next' ? 1 : -1)
   }
-  const offKey = listen<MediaKey>('media-key', ({ payload }) => {
+  const press = (key: MediaKey) => {
     const p = usePlayer.getState()
-    run(keyAction(payload, p.playing))
-  })
+    // Our player has no stop: pausing keeps the queue. Also calls off music on its way.
+    if (key === 'pause' || key === 'stop') p.setPlaying(false)
+    else run(keyAction(key, p.playing))
+  }
+  const offKey = listen<MediaKey>('media-key', ({ payload }) => press(payload))
   const offSeek = listen<number>('media-seek', ({ payload }) => {
     if (usePlayer.getState().now) usePlayer.getState().seek(payload)
   })
+  let offLibrary = () => {}
   if (phone) {
+    void import('./like').then((m) => {
+      isLiked = m.isLiked
+      push()
+    })
+    offLibrary = useStore.subscribe((s, prev) => void (s.raw !== prev.raw && push()))
     phone.onmessage = (e) => {
       const b = typeof e.data === 'string' ? phoneButton(e.data) : null
       const p = usePlayer.getState()
+      if (e.data === 'stopped') note('background', `the phone's playback service stopped, music ${musicWanted() ? 'still wanted' : 'not asked for'}`)
+      if (e.data === 'unplugged') void import('./unplug').then((m) => m.pauseUnplugged())
       if (!b) return
       if ('seek' in b) {
         if (p.now) p.seek(b.seek)
@@ -200,7 +260,7 @@ export function startMedia(): () => void {
         // A row of the queue widget: only a song still at that place.
         if (p.list[b.play] && !sampling()) void p.playAt(b.play)
       } else {
-        run(keyAction(b.key, p.playing))
+        press(b.key)
       }
     }
     push()
@@ -208,7 +268,11 @@ export function startMedia(): () => void {
   return () => {
     if (phone) phone.onmessage = null
     unsub()
+    clearTimeout(longWait)
     offBlind()
+    offRoom()
+    offCast()
+    offLibrary()
     void offKey.then((f) => f())
     void offSeek.then((f) => f())
   }

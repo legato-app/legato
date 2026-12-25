@@ -13,17 +13,20 @@ import { bannerCovers, byIdOf, initialOf, pageOf, seedOf, wallGrid, wallSize, wa
 
 /** Playlists as banners, always (loaded with the playlist page and Home, not at launch): a wall of the playlist's covers under a colour taken from them. Covers come through the `art` scheme, nothing from the network. */
 
-/** The covers of a playlist and the wash over them (the first cover's colour; the name's hue until it is read, or without a cover). */
-function useBanner(p: LibraryPlaylist, to: 'bottom' | 'start' = 'bottom') {
+/** The covers of a playlist's wall, and what orders them. */
+function useWall(p: LibraryPlaylist) {
   const ids = useStore((s) => s.orders[p.id])
   const tracks = useStore((s) => s.tracks)
+  const seed = seedOf(p.id)
+  const arts = useMemo(() => bannerCovers(ids, byIdOf(tracks), undefined, seed).map((t) => trackArt(t)[0]), [ids, tracks, seed])
+  return { arts, seed }
+}
+
+/** The wash over a tile's wall: the first cover's colour; the name's hue until it is read, or without a cover. */
+function useWash(first: string | undefined, name: string) {
   useSettings((s) => s.settings.theme)
   useSettings((s) => s.systemDark)
   const dark = useSettings.getState().current().dark
-  const arts = useMemo(() => {
-    return bannerCovers(ids, byIdOf(tracks), undefined, seedOf(p.id)).map((t) => trackArt(t)[0])
-  }, [ids, tracks, p.id])
-  const first = arts[0]
   const [rgb, setRgb] = useState<[number, number, number] | null>(null)
   useEffect(() => {
     let live = true
@@ -33,7 +36,7 @@ function useBanner(p: LibraryPlaylist, to: 'bottom' | 'start' = 'bottom') {
       live = false
     }
   }, [first])
-  return { arts, seed: seedOf(p.id), wash: washOf(rgb, p.name, dark, to) }
+  return washOf(rgb, name, dark)
 }
 
 /**
@@ -80,9 +83,10 @@ function Wall({ arts, rows, seed, fixed }: { arts: string[]; rows: number; seed:
 /** A tile's size (the phone's 240 px wide one shows less of the same wall). */
 const TILE = { w: 280, h: 140 }
 
-/** One tile: the wall (or, without covers, the plain wash and the name's first letter), the wash, the name in white capitals. */
+/** One tile: the wall (or, without covers, the plain wash and the name's first letter), the wash, the name in white. */
 function Face({ p }: { p: LibraryPlaylist }) {
-  const { arts, seed, wash } = useBanner(p)
+  const { arts, seed } = useWall(p)
+  const wash = useWash(arts[0], p.name)
   return (
     <>
       <Wall arts={arts} rows={3} seed={seed} fixed={TILE} />
@@ -93,13 +97,13 @@ function Face({ p }: { p: LibraryPlaylist }) {
         </span>
       )}
       <span className="absolute inset-0 grid place-items-center px-5 text-center">
-        <span className="line-clamp-2 text-lg font-extrabold tracking-[0.08em] break-words text-white uppercase [text-shadow:0_1px_8px_rgb(0_0_0/0.55)]">{p.name}</span>
+        <span className="line-clamp-2 text-xl font-bold break-words text-white [text-shadow:0_1px_8px_rgb(0_0_0/0.55)]">{p.name}</span>
       </span>
     </>
   )
 }
 
-/** "Browse your playlists": tiles in a row that snaps, arrows at both ends, a dot for each page. */
+/** "Browse your playlists": tiles in a row that snaps, arrows over both ends (a finger swipes), a dot for each page. */
 export function BannerCarousel({ playlists, open }: { playlists: LibraryPlaylist[]; open: (p: LibraryPlaylist) => void }) {
   const list = useRef<HTMLUListElement>(null)
   const [at, setAt] = useState({ page: 0, pages: 1 })
@@ -124,20 +128,20 @@ export function BannerCarousel({ playlists, open }: { playlists: LibraryPlaylist
   }
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="flex items-center gap-2">
-        <RoundButton label={tr('Show previous playlists')} kind="plain" disabled={at.page === 0} onClick={() => move(at.page - 1)}>
+      <div className="relative">
+        <RoundButton label={tr('Show previous playlists')} kind="soft" className="absolute start-2 top-1/2 z-10 -translate-y-1/2 disabled:invisible phone:hidden" disabled={at.page === 0} onClick={() => move(at.page - 1)}>
           <CaretLeft size={18} className="rtl:rotate-180" />
         </RoundButton>
-        <ul ref={list} className="no-scrollbar flex min-w-0 flex-1 snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth py-1 motion-reduce:scroll-auto">
+        <ul ref={list} className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth py-1 motion-reduce:scroll-auto">
           {playlists.map((p) => (
             <li key={p.id} onContextMenu={onMenu(() => playlistMenu(p))} className="shrink-0 snap-start">
-              <button onClick={() => open(p)} aria-label={p.name} className="group relative block h-[140px] w-[280px] overflow-hidden rounded-2xl bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent phone:w-[240px]">
+              <button onClick={() => open(p)} aria-label={p.name} className="group relative block h-[140px] w-[280px] overflow-hidden rounded-lg bg-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink phone:w-[240px]">
                 <Face p={p} />
               </button>
             </li>
           ))}
         </ul>
-        <RoundButton label={tr('Show next playlists')} kind="plain" disabled={at.page >= at.pages - 1} onClick={() => move(at.page + 1)}>
+        <RoundButton label={tr('Show next playlists')} kind="soft" className="absolute end-2 top-1/2 z-10 -translate-y-1/2 disabled:invisible phone:hidden" disabled={at.page >= at.pages - 1} onClick={() => move(at.page + 1)}>
           <CaretRight size={18} className="rtl:rotate-180" />
         </RoundButton>
       </div>
@@ -153,18 +157,14 @@ export function BannerCarousel({ playlists, open }: { playlists: LibraryPlaylist
 }
 
 /**
- * What a playlist page's header is drawn on (PageHeader `backdrop`): the wall of its covers under a wash that is deepest on the
- * text's side, mirrored in right-to-left. The header keeps its own height and content; its text goes white over this.
+ * What a playlist page's band is drawn on (PageHeader `backdrop`): the wall of its covers as a watermark in the band's tint,
+ * fading out towards the words, mirrored in right-to-left. Faint enough for every band's text to keep the same ink.
  */
 export function PlaylistBackdrop({ p }: { p: LibraryPlaylist }) {
-  const { arts, seed, wash } = useBanner(p, 'start')
-  // The far side fades into the page's colour: the right edge, and more in its bottom corner (on the phone, where the title spans the width, no fade). Mirrored in right-to-left.
+  const { arts, seed } = useWall(p)
   return (
-    <span
-      className="absolute inset-0 [mask-composite:intersect] [mask-image:linear-gradient(to_right,#000_72%,transparent),radial-gradient(ellipse_60%_100%_at_100%_100%,transparent,#000_90%)] [-webkit-mask-composite:source-in] phone:[mask-image:none] rtl:[mask-image:linear-gradient(to_left,#000_72%,transparent),radial-gradient(ellipse_60%_100%_at_0%_100%,transparent,#000_90%)] phone:rtl:[mask-image:none]"
-    >
+    <span className="absolute inset-0 opacity-12 [mask-image:linear-gradient(to_left,#000,transparent_78%)] rtl:[mask-image:linear-gradient(to_right,#000,transparent_78%)]">
       <Wall arts={arts} rows={4} seed={seed} />
-      <span aria-hidden className="absolute inset-0 rtl:-scale-x-100" style={{ background: wash }} />
     </span>
   )
 }

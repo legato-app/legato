@@ -16,6 +16,10 @@ import { tr } from './i18n/tr'
 import { uk } from './i18n/uk'
 import { vi } from './i18n/vi'
 import { zh } from './i18n/zh'
+import { addressOf, LANGS } from './langs'
 
 /** Every language's page text (build time only: a page takes its own). */
 export const COPIES: Record<string, Copy> = { en, fr, es, de, it, pt, nl, pl, sv, tr, ru, uk, hi, id, vi, ja, ko, zh }
+
+/** Every language's page, by its html lang: what each of them says of the others (hreflang), and the sitemap too. */
+export const ALTERNATES = Object.fromEntries([...LANGS.map(({ code }) => [COPIES[code].lang, addressOf(code)]), ['x-default', addressOf('en')]])

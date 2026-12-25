@@ -197,7 +197,6 @@ const fr: Record<string, string> = {
   'Hide up next': 'Masquer la file',
   'Nothing after this track.': 'Rien après ce titre.',
   // Lyrics
-  'Show Up next instead': 'Afficher la file à la place',
   'Looking for lyrics…': 'Recherche des paroles…',
   'Lyrics can’t be loaded right now.': 'Impossible de charger les paroles pour le moment.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'Aucune parole trouvée pour ce titre (recherche dans LRCLIB et YouTube Music).',
@@ -887,7 +886,8 @@ const fr: Record<string, string> = {
   'Off: hidden even when your Google account shows them': 'Désactivé : masqués même si votre compte Google les affiche',
   'YouTube controls on the video': 'Commandes YouTube sur la vidéo',
   "YouTube's own title, buttons and hover menu on the video. From the next track.": 'Le titre, les boutons et le menu de survol de YouTube sur la vidéo. À partir du titre suivant.',
-  'Search settings': 'Rechercher dans les paramètres',
+  'Search settings': 'Rechercher un réglage',
+  'Back to your music': 'Revenir à votre musique',
   'No setting matches.': 'Aucun paramètre ne correspond.',
   // Settings search keywords (features/settings/search.ts)
   'language translation translate english french interface': 'langue traduction traduire anglais français interface',

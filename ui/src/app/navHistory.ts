@@ -16,7 +16,8 @@ export function scrollKey(v: View): string {
   return JSON.stringify(v)
 }
 
-/** The stack after going from `current` to `next`: unchanged when it is the same page (a tab tapped twice), else `current` on top, the last `MAX_BACK` kept. */
+/** The stack after going from `current` to `next`: unchanged when it is the same page (a tab tapped twice), else `current` on top, the last `MAX_BACK` kept.
+ *  Settings is one place, whatever its section: Back leaves it for the page one came from. */
 export function pushView(back: View[], current: View, next: View): View[] {
-  return sameView(current, next) ? back : [...back, current].slice(-MAX_BACK)
+  return sameView(current, next) || (current.name === 'settings' && next.name === 'settings') ? back : [...back, current].slice(-MAX_BACK)
 }

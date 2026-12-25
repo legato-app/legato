@@ -1,4 +1,4 @@
-import { Play, Prohibit, ThumbsDown } from '@phosphor-icons/react'
+import { Disc, DotsThree, Play, Prohibit, ThumbsDown } from '@phosphor-icons/react'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { ArrowRight } from '../../shared/ui/directional'
 import { useMemo, useState } from 'react'
@@ -9,16 +9,21 @@ import { trackArt } from '../../shared/art'
 import { hueOf } from '../../shared/hue'
 import { Button } from '../../shared/ui/Button'
 import { Led, RoundButton } from '../../shared/ui/controls'
+import { onMenu, openMenu } from '../../shared/ui/ContextMenu'
 import { Cover } from '../../shared/ui/Cover'
 import { CoverGrid } from '../../shared/ui/CoverGrid'
+import { EmptyState } from '../../shared/ui/EmptyState'
+import { LoadFailed } from '../../shared/ui/LoadFailed'
 import { PageHeader } from '../../shared/ui/PageHeader'
-import { MediaCard } from '../../shared/ui/Section'
+import { MediaCard, Section } from '../../shared/ui/Section'
 import { coverTracks } from '../library/covers'
 import { musicOnly } from '../library/filter'
 import { HiddenExplicit, HiddenVideos } from '../library/HiddenVideos'
 import { useExplicit } from '../library/useExplicit'
+import { ShuffleRound, totalTime } from '../library/LibraryView'
 import { TrackTable } from '../library/TrackTable'
 import { tracksMenu } from '../menus'
+import { useCoverTint } from '../player/coverTint'
 import { isRemote, remoteTrack, usePlayer } from '../player/store'
 import { msg, tr, trn } from '../../shared/i18n/i18n'
 import { coverStyleFor } from './coverStyle'
@@ -150,43 +155,37 @@ export function MixesView() {
   const phone = usePhone()
   const discoveries = useSettings((s) => s.settings.lastfmDiscoveries)
   const header = (
-    <PageHeader kicker={phoneApp ? tr('For you · made on this phone from what you play') : tr('For you · made on this PC from what you play')} title={tr('Mixes')} actions={<>{discoveries && <DiscoveriesButton />}{!phone && <ResetHistory onDone={reload} />}</>} />
+    <PageHeader title={tr('Mixes')} sub={phoneApp ? tr('For you · made on this phone from what you play') : tr('For you · made on this PC from what you play')} actions={<>{discoveries && <DiscoveriesButton />}{!phone && <ResetHistory onDone={reload} />}</>} />
   )
-  if (waiting)
+  if (!mixes)
     return (
       <>
         {header}
-        <LoadingMark kind="mixes" />
+        {waiting ? <LoadingMark kind="mixes" /> : <LoadFailed onRetry={reload} />}
       </>
     )
   return (
     <>
       {header}
       <div className="-mx-3 min-h-0 flex-1 overflow-y-auto px-3 pb-6">
-        {mixes && mixes.length === 0 && (
-          <div className="flex flex-col items-center gap-2 py-16 text-center text-ink-2">
-            <p className="text-base text-ink">{tr('No mixes yet')}</p>
-            <p>{tr('Play some music, or make a playlist: mixes appear after a few listens and change every day.')}</p>
-          </div>
-        )}
-        <div className="flex flex-col gap-10">
+        {!mixes.length && <EmptyState icon={Disc} title={tr('No mixes yet')} text={tr('Play some music, or make a playlist: mixes appear after a few listens and change every day.')} />}
+        <div className="flex flex-col gap-8">
           {SECTIONS.map(({ kind, title }) => {
-            const list = mixes?.filter((m) => m.kind === kind) ?? []
+            const list = mixes.filter((m) => m.kind === kind)
             if (!list.length) return null
             return (
-              <section key={kind} className="flex flex-col gap-3">
-                <h2 className="text-[1.375rem] leading-7 font-bold">{tr(title)}</h2>
+              <Section key={kind} title={tr(title)}>
                 {/* Cards' own padding is the gap (shared/ui/Section MediaCard); the phone scrolls them sideways, as Home does. */}
                 <ul className="stagger -mx-3 -mt-2 flex flex-wrap phone:snap-x phone:flex-nowrap phone:overflow-x-auto">
                   {list.map((m) => (
                     <MixCard key={m.id} mix={m} />
                   ))}
                 </ul>
-              </section>
+              </Section>
             )
           })}
         </div>
-        {mixes && mixes.length > 0 && <p className="mt-8 max-w-160 text-xs text-ink-2">{phoneApp ? tr('Built from your plays (full listens count more, skips count against), your playlists, your saves on YouTube Music and Spotify, what you play back to back and the time of day. To find new songs, a few of your favorites go to YouTube Music for their radio; your history stays on this phone. On a mix, use “Less like this” or “Never in mixes” to steer it.') : tr('Built from your plays (full listens count more, skips count against), your playlists, your saves on YouTube Music and Spotify, what you play back to back and the time of day. To find new songs, a few of your favorites go to YouTube Music for their radio; your history stays on this computer. On a mix, use “Less like this” or “Never in mixes” to steer it.')}</p>}
+        {mixes.length > 0 && <p className="mt-8 max-w-160 text-xs text-ink-2">{phoneApp ? tr('Built from your plays (full listens count more, skips count against), your playlists, your saves on YouTube Music and Spotify, what you play back to back and the time of day. To find new songs, a few of your favorites go to YouTube Music for their radio; your history stays on this phone. On a mix, use “Less like this” or “Never in mixes” to steer it.') : tr('Built from your plays (full listens count more, skips count against), your playlists, your saves on YouTube Music and Spotify, what you play back to back and the time of day. To find new songs, a few of your favorites go to YouTube Music for their radio; your history stays on this computer. On a mix, use “Less like this” or “Never in mixes” to steer it.')}</p>}
         {phone && (
           <div className="mt-3">
             <ResetHistory onDone={reload} />
@@ -205,47 +204,61 @@ export function MixView({ id }: { id: string }) {
   const clean = useExplicit(all)
   const { kept: tracks, hidden } = useMemo(() => musicOnly(clean.kept), [clean])
   const play = usePlayer((s) => s.playTracks)
+  const tint = useCoverTint(tracks[0] && trackArt(tracks[0])[0])
   const steer = (t: LibraryTrack, pref: 'less' | 'never') =>
     api
       .setTrackPref(t.id, pref)
       .then(reload)
       .catch((e) => useStore.setState({ error: String(e) }))
-  if (!mixes) return waiting ? <LoadingMark kind="mixes" /> : null
-  if (!mix) return <p className="py-10 text-center text-ink-2">{tr('This mix isn’t available today.')}</p>
+  if (!mixes) return waiting ? <LoadingMark kind="mixes" /> : <LoadFailed onRetry={reload} />
+  if (!mix) return <EmptyState icon={Disc} text={tr('This mix isn’t available today.')} />
   return (
     <>
       <PageHeader
-        art={<MixCover mix={mix} tracks={tracks} size={150} />}
-        kicker={`${tr('Mix')} · ${trn(tracks.length, '{n} track', '{n} tracks')}`}
+        onContextMenu={onMenu(() => tracksMenu(tracks))}
+        art={(size) => <MixCover mix={mix} tracks={tracks} size={size} />}
+        tint={tint}
+        kicker={tr('Mix')}
         title={mixTitle(mix)}
-        sub={mixReason(mix)}
+        sub={`${trn(tracks.length, '{n} song', '{n} songs')} · ${totalTime(tracks)} · ${mixReason(mix)}`}
         actions={
           tracks.length > 0 && (
-            <RoundButton label={tr('Play mix')} kind="primary" size="lg" onClick={() => play(tracks, 0)}>
-              <Play weight="fill" size={20} />
-            </RoundButton>
-          )
-        }
-      />
-      <HiddenVideos tracks={hidden} />
-      <HiddenExplicit tracks={clean.hidden} />
-      <TrackTable
-        tracks={tracks}
-        empty={tr('Nothing left in this mix.')}
-        rowActions={(t) =>
-          // Songs new to you: not in the library, nothing to steer.
-          !isRemote(t) && (
             <>
-              <RoundButton label={tr('Less like {title}', { title: t.title })} kind="plain" size="xs" onClick={() => steer(t, 'less')}>
-                <ThumbsDown size={13} />
+              <RoundButton label={tr('Play mix')} kind="primary" size="lg" onClick={() => play(tracks, 0)}>
+                <Play weight="fill" size={20} />
               </RoundButton>
-              <RoundButton label={tr('Never put {title} in mixes', { title: t.title })} kind="plain" size="xs" onClick={() => steer(t, 'never')}>
-                <Prohibit size={13} />
+              <ShuffleRound tracks={tracks} />
+              <RoundButton label={tr('More')} kind="plain" onClick={(e) => openMenu(e, tracksMenu(tracks))}>
+                <DotsThree size={20} weight="bold" />
               </RoundButton>
             </>
           )
         }
       />
+      <HiddenVideos tracks={hidden} />
+      <HiddenExplicit tracks={clean.hidden} />
+      {tracks.length ? (
+        <TrackTable
+          tracks={tracks}
+          empty={null}
+          rowActionCount={2}
+          rowActions={(t) =>
+            // Songs new to you: not in the library, nothing to steer.
+            !isRemote(t) && (
+              <>
+                <RoundButton label={tr('Less like {title}', { title: t.title })} kind="plain" size="xs" onClick={() => steer(t, 'less')}>
+                  <ThumbsDown size={13} />
+                </RoundButton>
+                <RoundButton label={tr('Never put {title} in mixes', { title: t.title })} kind="plain" size="xs" onClick={() => steer(t, 'never')}>
+                  <Prohibit size={13} />
+                </RoundButton>
+              </>
+            )
+          }
+        />
+      ) : (
+        <EmptyState icon={Disc} text={tr('Nothing left in this mix.')} />
+      )}
     </>
   )
 }

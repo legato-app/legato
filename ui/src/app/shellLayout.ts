@@ -56,9 +56,18 @@ export function turnLayoutsOff() {
   useStore.getState().notify(tr('Themes no longer arrange the app'), { kind: 'info', action: { label: tr('Undo'), run: () => turn(true) } })
 }
 
-/** No right panel to open (a narrow window, a theme without it): what it holds is Now Playing's and the floating card's. */
+/** Settings is a space of its own: its sections in the sidebar's place, no right panel. Not on a phone, nor while the app is
+ *  arranged (its usual columns are what one arranges). */
+export function useSettingsSpace() {
+  const open = useStore((state) => state.view.name === 'settings')
+  const arranging = useArrangeDraft((state) => state.draft !== null)
+  return !usePhone() && open && !arranging
+}
+
+/** No right panel to open (a narrow window, Settings, a theme without it): what it holds is Now Playing's and the floating card's. */
 export function useSidePanelAway() {
   const narrow = useNarrow()
   const hidden = useShellLayout().hidden.includes('sidePanel')
-  return narrow || hidden
+  const settings = useSettingsSpace()
+  return narrow || hidden || settings
 }

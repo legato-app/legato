@@ -8,7 +8,7 @@ import { curveHints, curveLabels, curvePath, DEMO_GAP, demoLength, effectiveFade
 import { usePlayer } from '../player/store'
 import { msg, tr } from '../../shared/i18n/i18n'
 import { labelOf } from './catalog'
-import { ROW, ROW_TEXT } from './rowStyle'
+import { Row } from './SettingsRows'
 
 // Graph geometry (viewBox units). One time line, 0 = end of the song; the next one starts as the fade out does (X).
 const W = 640
@@ -261,18 +261,10 @@ export function FadeEditor() {
         <Side side="in" fade={f} set={set} />
       </div>
       <div className="rounded-xl border border-line bg-raised">
-        <div data-setting="Fade in after a skip" className={ROW}>
-          <div className={ROW_TEXT}>
-            <p className="text-[0.8125rem] font-medium">{tr(labelOf('Fade in after a skip'))}</p>
-            <p className="text-xs text-ink-2">{tr('Songs you pick yourself fade in too, not only the ones that follow on their own')}</p>
-          </div>
+        <Row label={msg('Fade in after a skip')} sub={tr('Songs you pick yourself fade in too, not only the ones that follow on their own')}>
           <Toggle label={tr(labelOf('Fade in after a skip'))} checked={f.skip} onChange={(skip) => set({ skip })} />
-        </div>
-        <div data-setting="Fade on pause and play" className="flex items-center gap-4 px-4 py-3">
-          <div className="flex-1">
-            <p className="text-[0.8125rem] font-medium">{tr(labelOf('Fade on pause and play'))}</p>
-            <p className="text-xs text-ink-2">{tr('Volume glides down before a pause and back up after')}</p>
-          </div>
+        </Row>
+        <Row label={msg('Fade on pause and play')} sub={tr('Volume glides down before a pause and back up after')}>
           <Segmented
             label={tr(labelOf('Fade on pause and play'))}
             value={String(f.pause)}
@@ -284,7 +276,7 @@ export function FadeEditor() {
               { value: '1000', label: '1 s' },
             ]}
           />
-        </div>
+        </Row>
       </div>
     </div>
   )
