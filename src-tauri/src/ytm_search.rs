@@ -21,5 +21,9 @@ pub async fn ytm_search(state: State<'_, AppState>, query: String, scope: Search
         SearchScope::All => ask_quietly(ytm.search_all(query)).await?,
         _ => ask_quietly(ytm.search_scope(query, scope, next.as_deref())).await?,
     };
+    // Nothing, or a shape nobody knows: asked again by the next search.
+    if found.top.is_none() && found.sections.is_empty() {
+        return Ok(found);
+    }
     Ok((*state.cache.ytm_searches.put(&key, found)).clone())
 }
