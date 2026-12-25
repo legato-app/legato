@@ -465,6 +465,13 @@ impl Presence {
     pub fn withdraw(&self, id: &str) {
         let _ = self.daemon.unregister(&format!("{}.{SERVICE}", instance(id)));
     }
+
+    /// Says goodbye and ends. Waits for the goodbye to be out (a moment): the app is closing.
+    pub fn leave(&self) {
+        if let Ok(done) = self.daemon.shutdown() {
+            let _ = done.recv_timeout(Duration::from_millis(300));
+        }
+    }
 }
 
 impl Drop for Presence {
@@ -732,6 +739,30 @@ mod tests {
         };
         assert_eq!((before, after), (3, 5), "asked again at once, then a second later");
         assert_eq!(said, [], "nobody there");
+    }
+
+    #[tokio::test]
+    async fn a_device_is_heard_as_it_arrives_and_gone_as_it_leaves() {
+        let (stays, events) = on_loopback(5462);
+        let again = Notify::new();
+        let (said, mut hear) = tokio::sync::mpsc::unbounded_channel();
+        let words = music_core::devices::txt(&intro(B, "Phone", true).card, false, true, None);
+        let seen = async {
+            let (arrives, _events) = on_loopback(5462);
+            arrives.announce(B, PORT, &words).unwrap();
+            let Some(Event::Heard(h, _)) = hear.recv().await else { panic!("not heard") };
+            assert_eq!(h.card.id, B);
+            arrives.leave();
+            while let Some(e) = hear.recv().await {
+                if e == Event::Gone(B.into()) {
+                    return;
+                }
+            }
+        };
+        tokio::select! {
+            _ = stays.hear(events, &again, |e| drop(said.send(e))) => panic!("it stopped hearing"),
+            seen = timeout(STEP, seen) => seen.expect("heard, then gone, within seconds"),
+        }
     }
 
     #[test]

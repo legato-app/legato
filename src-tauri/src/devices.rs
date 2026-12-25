@@ -316,6 +316,14 @@ fn stop(app: &AppHandle) {
     inner.port = 0;
 }
 
+/// The app closes: the others are told, or they would show this device as here for two minutes more.
+pub fn leave(app: &AppHandle) {
+    let presence = app.try_state::<Devices>().and_then(|d| d.inner.lock().unwrap().presence.take());
+    if let Some(p) = presence {
+        p.leave();
+    }
+}
+
 /// This device's mDNS words, again (code shown or not, automatic or not, stamp).
 fn announce(app: &AppHandle) {
     let state = app.state::<AppState>();

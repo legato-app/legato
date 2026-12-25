@@ -123,6 +123,8 @@ older Legato's code ("Enter a code" falls back to it when no new device offers o
   the list is on screen. A trusted device that is asked and hears nothing of the other asks back, so one side hearing is
   enough. mDNS losing one that answered last time: asked before it is said gone. No proof of identity: only the dot
   and the start of a sync, which has its own handshake, depend on it.
+- **Leaving**: the app closing says goodbye on mDNS (`devices::leave`). A device gone without a word (asleep, its Wi-Fi
+  off) is noticed as its records run out, 2 minutes at most, or in about 15 s while the list is on screen.
 - **At rest**: a trusted device that is heard costs nothing more than mDNS itself; the loop wakes every 2 s, and not at
   all while the network is off or no device is paired.
 - **Wire**: frames of a 4-byte length and bytes. A hello in clear (1 KB at most): `{"v":2,"op":"pair"}` or
