@@ -81,6 +81,10 @@ describe('pairing two devices, sending files to one', () => {
   })
 
   // The shell's `err()` writes an error with its causes ("{:#}"): the log keeps them, the screen never shows them.
+  it('speaks of a device, not of a PC, when the sync folder is the trouble: a phone shows it too', () => {
+    for (const raw of ['Enter the sync password on this PC', 'This sync folder had a password', "The sync folder's sync.json can't be read"]) expect(explain(raw).text, raw).not.toMatch(/\bPCs?\b/)
+  })
+
   it('shows no system words when the shell gives the cause too', () => {
     const cause = 'Connection refused (os error 111)'
     for (const text of ['The other device stopped answering', 'Unreachable', "Can't use the local network", 'Bad intro', 'Damaged sync data']) {
