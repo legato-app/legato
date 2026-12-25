@@ -380,7 +380,9 @@ impl Engine {
     fn strand(&mut self) {
         if self.player.is_some() && self.queue.current().is_some() {
             self.stranded = Some(self.paused.load(Ordering::Relaxed));
-            self.seek_to = Some(self.position_ms()).filter(|ms| *ms > 0);
+            // A seek the output left without taking says where, else the song's own time.
+            let asked = self.loaded.front().and_then(|song| song.seek.lock().unwrap().take()).map(|(at, _)| at.as_millis() as u64);
+            self.seek_to = Some(asked.unwrap_or_else(|| self.position_ms())).filter(|ms| *ms > 0);
             self.player = None;
             self.loaded.clear();
             self.opening = None;
@@ -1075,6 +1077,21 @@ mod tests {
         // Another server's, a station, a copy kept on this device: none of them waits for the one that stalls.
         player.send(Command::Play { paths: vec![PathBuf::from("server:s2:b")], start: 0 });
         soon(&player, |s| s.position_ms > 0);
+    }
+
+    #[test]
+    fn a_seek_on_an_output_that_died_holds_on_the_next_one() {
+        let path = wav("dead-seek", 0, 8, 0);
+        let mut e = Engine { volume: 1.0, ..Default::default() };
+        e.handle(Command::Play { paths: vec![path.clone()], start: 0 }).unwrap();
+        unplug(&e);
+        std::thread::sleep(Duration::from_millis(200));
+        e.handle(Command::Seek { ms: 5_000 }).unwrap();
+        e.handle(Command::Reopen).unwrap();
+        let status = reach(&mut e, |s| s.position_ms > 0);
+        assert!(status.position_ms >= 5_000, "{status:?}");
+        e.handle(Command::Stop).unwrap();
+        let _ = std::fs::remove_file(path);
     }
 
     #[test]
