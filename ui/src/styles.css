@@ -366,9 +366,9 @@ code {
     transform: scale(0.96);
   }
 }
-/* A new page: content rises a little. */
+/* A new page: content rises a little. Backwards, as .dialog-in: a page's own dialogs are the window's, not the page's. */
 .page-in {
-  animation: page-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: page-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 /* Now Playing comes up from the player bar. */
 .np-in {
