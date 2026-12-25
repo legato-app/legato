@@ -282,7 +282,7 @@ impl Subsonic {
 
     pub async fn playlists(&self) -> Result<Vec<PlaylistRef>> {
         let r = self.call("getPlaylists", &[], LIST_TIMEOUT).await?;
-        Ok(list(r.get("playlists").and_then(|p| p.get("playlist"))).into_iter().filter_map(|p| Some(PlaylistRef { id: text(p, "id")?, name: text(p, "name").unwrap_or_else(|| "Playlist".into()) })).collect())
+        Ok(list(r.get("playlists").and_then(|p| p.get("playlist"))).into_iter().filter_map(|p| Some(PlaylistRef { id: text(p, "id")?, name: text(p, "name").unwrap_or_else(|| "Playlist".into()), songs: None })).collect())
     }
 
     pub async fn playlist(&self, id: &str) -> Result<Vec<Track>> {

@@ -1,6 +1,6 @@
 import { ClockCounterClockwise } from '@phosphor-icons/react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
 import { api, type LibraryTrack } from '../../shared/api'
@@ -9,6 +9,7 @@ import { artistName } from '../../shared/artistName'
 import { tr, trn, dateLocale } from '../../shared/i18n/i18n'
 import { usePhone } from '../../shared/phone'
 import { useTextZoom } from '../../shared/textZoom'
+import { LedChip } from '../../shared/ui/controls'
 import { onMenu } from '../../shared/ui/ContextMenu'
 import { Cover } from '../../shared/ui/Cover'
 import { EmptyState } from '../../shared/ui/EmptyState'
@@ -21,6 +22,7 @@ import { playContext } from '../player/fromLabel'
 import { FromLine } from '../player/FromTag'
 import { PlayingMark } from '../player/PlayingMark'
 import { usePlayer } from '../player/store'
+import { AccountHistory } from '../ytm/AccountHistory'
 import { historyRows, type HistoryRow } from './days'
 import { answered, latestOnly, type Loaded, wantsOlder } from './loading'
 import { ResetHistory } from './ResetHistory'
@@ -30,8 +32,22 @@ const PAGE = 200
 const DAY_HEIGHT = 44
 const PLAY_HEIGHT = 56
 
+/** Legato's own history or, signed in, YouTube Music's (`youtube`): a chip for each. */
+export function HistoryView({ youtube = false }: { youtube?: boolean }) {
+  const signedIn = useStore((s) => s.status.youtube.connected)
+  const go = useStore((s) => s.go)
+  // Signed out with the account's open: the way back stays.
+  const tabs = (signedIn || youtube) && (
+    <div role="tablist" aria-label={tr('History')} className="flex shrink-0 items-center gap-2 pb-4.5">
+      <LedChip on={!youtube} label="Legato" onClick={() => youtube && go({ name: 'history' })} />
+      <LedChip on={youtube} label="YouTube Music" onClick={() => !youtube && go({ name: 'history', youtube: true })} />
+    </div>
+  )
+  return youtube ? <AccountHistory tabs={tabs} /> : <OwnHistory tabs={tabs} />
+}
+
 /** What you listened to, newest first, day by day. All from this device's history, the one the mixes read. */
-export function HistoryView() {
+function OwnHistory({ tabs }: { tabs: ReactNode }) {
   const tracks = useStore((s) => s.tracks)
   const playlists = useStore((s) => s.playlists)
   const play = usePlayer((s) => s.playTracks)
@@ -109,11 +125,14 @@ export function HistoryView() {
   }
 
   const header = (
-    <PageHeader
-      title={tr('History')}
-      actions={!!plays?.length && <ResetHistory onDone={() => load(null)} />}
-      onContextMenu={onMenu(() => navMenu({ name: 'history' }))}
-    />
+    <>
+      <PageHeader
+        title={tr('History')}
+        actions={!!plays?.length && <ResetHistory onDone={() => load(null)} />}
+        onContextMenu={onMenu(() => navMenu({ name: 'history' }))}
+      />
+      {tabs}
+    </>
   )
   // Nothing to show, and not because nothing was played (a first page of songs since removed counts too).
   if (!plays || (!rows.length && failed === 'older'))

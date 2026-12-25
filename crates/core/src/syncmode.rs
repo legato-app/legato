@@ -734,7 +734,9 @@ impl Library {
                 }
                 "removed" => {
                     let Some((source, id)) = g.key.split_once(':') else { continue };
-                    self.db.execute("DELETE FROM removed WHERE source = ?1 AND source_id = ?2 AND at < ?3", params![source, id, g.at])?;
+                    if self.db.execute("DELETE FROM removed WHERE source = ?1 AND source_id = ?2 AND at < ?3", params![source, id, g.at])? > 0 {
+                        crate::sync::read_again(self, None)?;
+                    }
                 }
                 "edit" => {
                     m.edits += self.db.execute("DELETE FROM edits WHERE uid = ?1 AND updated * 1000 < ?2", params![g.key, g.at])?;
@@ -843,6 +845,8 @@ impl Library {
                         ins.execute(params![id, pos as i64, t])?;
                     }
                     self.db.execute("UPDATE playlists SET updated = ?2 WHERE id = ?1", params![id, p.updated])?;
+                    // That PC's copy may be older than what this one read from the service.
+                    crate::sync::read_again(self, Some(&p.key))?;
                     m.playlists += 1;
                     id
                 }
