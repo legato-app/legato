@@ -20,6 +20,7 @@ import { AllResults, IdentifiedSong, lyricsRow, songRow, videoCard, type Acts } 
 import { BeforeSearch } from './BeforeSearch'
 import { parseCriteria } from './criteria'
 import { EndlessGrid } from './EndlessGrid'
+import { moveOnArrows } from './moves'
 import { cardKey, type Found } from './rank'
 import { CARD, ResultCard, VIDEO } from './ResultCard'
 import { SearchFilters } from './SearchFilters'
@@ -94,7 +95,7 @@ export function SearchView() {
 
   if (!request)
     return (
-      <div className="@container/results -mx-3 min-h-0 flex-1 overflow-y-auto px-3">
+      <div onKeyDown={moveOnArrows} className="@container/results -mx-3 min-h-0 flex-1 overflow-y-auto px-3">
         <BeforeSearch artists={answers.artists} />
       </div>
     )
@@ -147,6 +148,7 @@ export function SearchView() {
         <div
           key={`${shown} ${request.n}`}
           ref={setScroller}
+          onKeyDown={moveOnArrows}
           onScroll={({ currentTarget: box }) => box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_END && void readMore(shown)}
           className="-mx-3 min-h-0 flex-1 overflow-y-auto px-3 pb-8"
         >
