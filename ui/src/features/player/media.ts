@@ -286,6 +286,9 @@ export function startMedia(): () => void {
       } else if ('play' in b) {
         // A row of the queue widget: only a song still at that place.
         if (p.list[b.play] && !sampling()) void p.playAt(b.play)
+      } else if (b.key === 'play' && !p.now && !sampling()) {
+        // A widget at rest shows the last song: Play brings it back.
+        void import('./session').then((m) => m.playLastSession())
       } else {
         press(b.key)
       }

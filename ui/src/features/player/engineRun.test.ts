@@ -346,6 +346,55 @@ describe('a file that can’t be played', () => {
     expect(p().now?.trackId).toBe(5)
   })
 
+  describe('Previous leads to it', () => {
+    /** The engine as it is on the phone: the files `bad` never open, the run goes on without them. */
+    async function plays(bad: number[]) {
+      const paths = bad.map(pathOf)
+      for (let met = [0]; met.length; ) {
+        met = []
+        while (paths.includes(engine.items[engine.at])) met.push(engine.at++)
+        report(met.map((at) => ({ path: engine.items[at], why })))
+        await settle()
+      }
+      engine.position = 5000
+      report()
+      engine.position = 0
+    }
+
+    it('goes back past it, and past the one before if it can’t play either', async () => {
+      await playing([1, 2, 3, 4], 3)
+      p().step(-1)
+      await settle()
+      await plays([2, 3])
+      expect(p()).toMatchObject({ index: 0, playing: true, now: { trackId: 1 } })
+      expect(said()).toHaveLength(2)
+    })
+
+    it('nothing before it plays: the song Previous was pressed on again', async () => {
+      await playing([1, 2, 3], 2)
+      p().step(-1)
+      await settle()
+      await plays([1, 2])
+      expect(p()).toMatchObject({ index: 2, playing: true, now: { trackId: 3 } })
+      usePlayer.setState({ repeat: 'all' })
+      p().step(-1)
+      await settle()
+      await plays([1, 2])
+      expect(p().now?.trackId).toBe(3)
+    })
+
+    it('one that began to play and breaks off later: the next song', async () => {
+      await playing([1, 2, 3], 2)
+      p().step(-1)
+      await settle()
+      await plays([])
+      engine.at++
+      report([{ path: pathOf(2), why }])
+      await settle()
+      expect(p()).toMatchObject({ index: 2, now: { trackId: 3 } })
+    })
+  })
+
   it('a music server’s song: at its turn too, no banner while another one plays', async () => {
     const lacks = "Your music server doesn't have this item"
     const path = 'server:s1:b'

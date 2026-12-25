@@ -61,6 +61,10 @@ object Links {
     return kept.getString(KEY, null) ?: UUID.randomUUID().toString().also { kept.edit().putString(KEY, it).apply() }
   }
 
+  /** Legato opened on a place of the icon's shortcuts ("resume" plays the last song from where it stopped). */
+  fun place(context: Context, place: String): Intent =
+    Intent(context, MainActivity::class.java).setAction(GO).putExtra(PLACE, place).putExtra(KEY, key(context))
+
   // Written at each start, in the phone's language. Not an XML file: it would name one package, and the trial has its own.
   fun shortcuts(context: Context) {
     val places = listOf(
@@ -74,7 +78,7 @@ object Links {
           .setShortLabel(context.getString(label))
           .setIcon(Icon.createWithResource(context, icon))
           .setRank(rank)
-          .setIntent(Intent(context, MainActivity::class.java).setAction(GO).putExtra(PLACE, place).putExtra(KEY, key(context)))
+          .setIntent(place(context, place))
           .build()
       }
     } catch (e: Exception) {
