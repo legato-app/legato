@@ -737,7 +737,8 @@ async function walk(o, dataDirs) {
       await page.press('Next', { scope: 'transport' })
       await sleep(1000)
       await page.press('History', { scope: 'sidebar' })
-      await page.waitUntil(String.raw`/\bToday\b/.test(document.body.innerText) && [...document.querySelectorAll('[role=listitem]')].some((row) => row.innerText.includes(${JSON.stringify(first.title)}))`, `History does not list ${first.title} under Today`)
+      // Dec 2026: midnight can fall between the play and this page.
+      await page.waitUntil(String.raw`/\b(Today|Yesterday)\b/.test(document.body.innerText) && [...document.querySelectorAll('[role=listitem]')].some((row) => row.innerText.includes(${JSON.stringify(first.title)}))`, `History does not list ${first.title} under Today or Yesterday`)
       await shot('13-history')
     })
 
