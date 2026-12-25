@@ -7,6 +7,7 @@
 //! `MainActivity.pageGone`.
 
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
@@ -23,6 +24,8 @@ struct Reloads {
 }
 
 static RELOADS: Mutex<Reloads> = Mutex::new(Reloads { at: Vec::new(), given_up: false });
+/// The box is on screen: the tray's Show may have loaded a page that died again under it.
+static BOX_OPEN: AtomicBool = AtomicBool::new(false);
 
 #[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 impl Reloads {
@@ -59,6 +62,9 @@ async fn give_up(app: AppHandle) {
     let _ = crate::ytwatch::close(&app);
     // What the page would say of a stop: the tray, the media panel and the phone remote show no song any more.
     let _ = crate::media_update(app.clone(), app.state(), None, None, None, false, 1).await;
+    if BOX_OPEN.swap(true, Ordering::Relaxed) {
+        return;
+    }
     let quit = crate::lang::tr("Quit");
     let answered = app.clone();
     app.dialog()
@@ -66,11 +72,14 @@ async fn give_up(app: AppHandle) {
         .title(crate::identity::PRODUCT)
         .kind(MessageDialogKind::Error)
         .buttons(MessageDialogButtons::OkCancelCustom(crate::lang::tr("Load it again").into(), quit.into()))
-        .show_with_result(move |answer| match answer {
-            MessageDialogResult::Custom(label) if label == quit => crate::background::quit(&answered),
-            MessageDialogResult::Custom(_) => crate::background::show(&answered),
-            // Closed without a choice (Linux says "Quit" then): the tray's Show loads the page.
-            _ => {}
+        .show_with_result(move |answer| {
+            BOX_OPEN.store(false, Ordering::Relaxed);
+            match answer {
+                // Closed without a choice too: the plugin gives the second button's words then.
+                MessageDialogResult::Custom(label) if label == quit => crate::background::quit(&answered),
+                MessageDialogResult::Custom(_) => crate::background::show(&answered),
+                _ => {}
+            }
         });
 }
 
