@@ -11,7 +11,7 @@ import { Dialog } from '../../shared/ui/Dialog'
 import { SourceIcon } from '../../shared/ui/SourceIcon'
 import { bestCopy, duplicateGroups, repeatedRows } from './duplicates'
 import type { DupeScope } from './dialogs'
-import { removePositions } from './edits'
+import { removeRows } from './edits'
 import { notifyError } from '../../app/notifyError'
 
 /** One group: pick the copy to keep (the best one already picked), merge the others into it. */
@@ -80,7 +80,7 @@ export function DuplicatesDialog({ scope, onClose }: { scope: DupeScope; onClose
   }
   const dropRepeats = async () => {
     setBusy(true)
-    await removePositions(scope.playlistId!, repeats)
+    await removeRows(scope.playlistId!, repeats)
     setBusy(false)
   }
   return (

@@ -385,3 +385,7 @@ films and the Blender scene stay with their own work, `docs/landing.md`). Judged
 2. Get started: the downloads as one card per system (Windows with Lite, Linux by format, Android's APK, until now only
    in the footer) instead of lines of links under the button. No new sentence: the cards reuse the copy's texts.
 3. What's next: only what hasn't shipped, checked against the plan and the releases.
+
+Made shorter, 2026-12-25 (the hero untouched, no information lost): a chapter scrolls 100 svh (`STAGE` in `Story.tsx`), each
+source is said once, on one card (how it comes in, how it plays), the community's card stands beside the questions. A
+wrong address gets `site/app/global-not-found.tsx`, the sitemap is made from the pages (`site/app/sitemap.ts`).

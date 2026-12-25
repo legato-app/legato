@@ -27,6 +27,7 @@ import { PlaylistCover } from '../library/PlaylistCover'
 import { TrackTable } from '../library/TrackTable'
 import { hitMenu, playlistMenu, trackMenu, tracksMenu } from '../menus'
 import { inFull, playWhenReady } from '../player/playWhenReady'
+import { shufflePlay } from '../player/shufflePlay'
 import { remoteTrack, usePlayer } from '../player/store'
 import { isTextQuery } from '../welcome/firstRun'
 import { parseCriteria } from './criteria'
@@ -347,7 +348,7 @@ export function SearchView() {
         `${tr('Artist')} · ${trn(topArtist.count, '{n} song', '{n} songs')}`,
         true,
         <>
-          <RoundButton label={tr('Shuffle play')} onClick={() => (usePlayer.setState({ shuffle: true }), play(topArtist.tracks, Math.floor(Math.random() * topArtist.tracks.length)))}>
+          <RoundButton label={tr('Shuffle play')} onClick={() => shufflePlay(topArtist.tracks)}>
             <Shuffle size={16} />
           </RoundButton>
           <RoundButton label={tr('Play {title}', { title: topArtist.artist })} kind="primary" size="lg" onClick={() => play(topArtist.tracks, 0)}>

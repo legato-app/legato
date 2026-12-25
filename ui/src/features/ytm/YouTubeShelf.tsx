@@ -52,10 +52,7 @@ export function YouTubeShelf({ shelf, menu }: { shelf: Shelf; menu?: () => MenuE
     }
   }
   const playList = (i: number, list: ListRef, shuffle = false) =>
-    playWhenReady(load(i, list), (tracks) => {
-      usePlayer.setState({ shuffle })
-      play(tracks, shuffle ? Math.floor(Math.random() * tracks.length) : 0)
-    })
+    playWhenReady(load(i, list), (tracks) => play(tracks, shuffle ? Math.floor(Math.random() * tracks.length) : 0, undefined, shuffle))
   const card = (it: HomeItem, i: number) => {
     const art = <Cover title={it.title} art={it.art ? [remoteArt(it.art)] : []} size={176} />
     if (it.track) {

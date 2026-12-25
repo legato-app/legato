@@ -83,9 +83,9 @@ object Widgets {
       views.setViewVisibility(id, View.VISIBLE)
       views.setInt(id, "setColorFilter", context.getColor(R.color.widget_text))
     }
-    views.setImageViewResource(R.id.widget_play, if (MediaState.playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
+    views.setImageViewResource(R.id.widget_play, if (MediaState.asked) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
     views.setOnClickPendingIntent(R.id.widget_previous, button(context, "previous", 11))
-    views.setOnClickPendingIntent(R.id.widget_play, button(context, if (MediaState.playing) "pause" else "play", 12))
+    views.setOnClickPendingIntent(R.id.widget_play, button(context, if (MediaState.asked) "pause" else "play", 12))
     views.setOnClickPendingIntent(R.id.widget_next, button(context, "next", 13))
     return views
   }
@@ -118,8 +118,8 @@ object Widgets {
       views.setViewVisibility(id, View.VISIBLE)
       views.setInt(id, "setColorFilter", context.getColor(R.color.widget_text))
     }
-    views.setImageViewResource(R.id.widget_play, if (MediaState.playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
-    views.setOnClickPendingIntent(R.id.widget_play, button(context, if (MediaState.playing) "pause" else "play", 22))
+    views.setImageViewResource(R.id.widget_play, if (MediaState.asked) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
+    views.setOnClickPendingIntent(R.id.widget_play, button(context, if (MediaState.asked) "pause" else "play", 22))
     views.setOnClickPendingIntent(R.id.widget_next, button(context, "next", 23))
     return views
   }
@@ -238,7 +238,7 @@ class QueueRows(private val context: Context) : RemoteViewsService.RemoteViewsFa
     if (thumb != null) views.setImageViewBitmap(R.id.widget_cover, Widgets.clipped(thumb, 112, false)) else views.setImageViewResource(R.id.widget_cover, R.drawable.widget_cover_empty)
     // The first row is the song playing: lit, and a tap on it plays or pauses.
     views.setTextColor(R.id.widget_title, if (position == 0) context.getColor(R.color.widget_accent) else context.getColor(R.color.widget_text))
-    val action = if (position == 0) (if (MediaState.playing) "pause" else "play") else "play:" + row.index
+    val action = if (position == 0) (if (MediaState.asked) "pause" else "play") else "play:" + row.index
     views.setOnClickFillInIntent(R.id.widget_row, Intent().putExtra(PlaybackService.ACTION, action))
     return views
   }

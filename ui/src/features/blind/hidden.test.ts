@@ -14,6 +14,6 @@ it("Windows' media panel never shows the song a blind test plays, and gets it ba
   usePlayer.setState({ now: { title: 'Secret', artist: 'A', trackId: 3, via: 'local' }, playing: true })
   expect(mediaUpdate.mock.calls.every((c: unknown[]) => c[0] === null)).toBe(true)
   closeBlind()
-  expect(mediaUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Secret' }), null, null)
+  expect(mediaUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Secret' }), null, null, true, expect.any(Number))
   stop()
 })

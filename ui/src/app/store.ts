@@ -60,6 +60,8 @@ export interface Toast {
   text: string
   kind: 'ok' | 'removed' | 'info' | 'error'
   action?: { label: string; run: () => void }
+  /** A job still running: with a button, newer toasts never push it out (it may be the only way to stop it). */
+  sticky?: boolean
   /** A theme's CSS can't hide it (`data-brand`): the way back from a theme just applied. */
   guarded?: boolean
 }
@@ -78,12 +80,20 @@ export interface ToastOptions {
   sticky?: boolean
   /** Out of a theme's reach, and up for 15 s. */
   guarded?: boolean
-  /** Says it again in the toast with this id (kept, with its button) instead of adding one; gone by now: nothing. */
+  /** Says it again in the toast with this id instead of adding one; gone by now: nothing. Sticky: its button stays; not
+   *  any more: the job ended, the toast is an ordinary one from here. */
   id?: number
 }
 
 const MAX_TOASTS = 3
 let toastId = 0
+
+/** The running jobs' toasts with a button and the latest others (one at least) up to MAX_TOASTS. */
+function roomFor(toasts: Toast[]): Toast[] {
+  const passing = toasts.filter((t) => !t.sticky || !t.action)
+  const latest = passing.slice(-Math.max(1, MAX_TOASTS - (toasts.length - passing.length)))
+  return toasts.filter((t) => !passing.includes(t) || latest.includes(t))
+}
 
 interface State {
   view: View
@@ -220,9 +230,24 @@ export const useStore = create<State>((set, get) => {
       set({ error: String(e) })
       return false
     } finally {
-      await (whole ? get().refresh() : get().refreshChanged())
+      // The read after it failed: the action went through or not all the same, and its own error comes first.
+      await (whole ? get().refresh() : get().refreshChanged()).catch((e) => set({ error: get().error ?? String(e) }))
       set({ busy: false })
     }
+  }
+
+  /** Asked later: true while the user is still where they were, no other page opened nor search made. */
+  function samePlace() {
+    const { view, search } = get()
+    return () => get().view === view && get().search?.n === search?.n
+  }
+
+  /** The playlist an import made: opened if the user waited for it, else offered in the toast. Called last: the import's
+   *  other messages would push its Open out. */
+  function showImported(id: number, said: string, waited: boolean) {
+    const open = () => openPlaylist(id)
+    if (waited) open()
+    get().notify(said, waited ? {} : { action: { label: tr('Open'), run: open } })
   }
 
   // Latest playlist page asked: a slow answer for the previous one must not land on this one.
@@ -377,6 +402,7 @@ export const useStore = create<State>((set, get) => {
       return added[0]
     },
     async importSongList(name, text, path) {
+      const waited = samePlace()
       get().notify(tr('Importing your list… (finding each song on YouTube)'))
       let r: Awaited<ReturnType<typeof api.importSongList>> | undefined
       if (!(await run(async () => (r = await api.importSongList(name, text, path)))) || !r) return false
@@ -384,24 +410,24 @@ export const useStore = create<State>((set, get) => {
         get().notify(trn(r.songs, 'None of the {n} song was found on YouTube', 'None of the {n} songs were found on YouTube'), { kind: 'error' })
         return false
       }
-      get().notify(tr('Imported “{name}”: {found} of {songs} songs', { name: r.name, found: r.found, songs: r.songs }))
       if (r.missing.length) get().notify(tr('Not found: {songs}', { songs: r.missing.slice(0, 3).join(', ') + (r.songs - r.found > 3 ? '…' : '') }), { kind: 'info' })
-      get().go({ name: 'playlist', id: r.playlistId })
+      showImported(r.playlistId, tr('Imported “{name}”: {found} of {songs} songs', { name: r.name, found: r.found, songs: r.songs }), waited())
       return true
     },
     async importSpotify(url) {
+      const waited = samePlace()
       get().notify(tr('Importing from Spotify… (finding each song on YouTube)'))
       let r: Awaited<ReturnType<typeof api.importSpotifyLink>> | undefined
       if (!(await run(async () => (r = await api.importSpotifyLink(url)))) || !r) return
       const missing = r.tracks - r.playable
       const done = trn(r.tracks, 'Imported “{name}”: {n} song', 'Imported “{name}”: {n} songs', { name: r.name })
       const lost = missing ? ` · ${trn(missing, '{n} without a YouTube version', '{n} without a YouTube version')}` : ''
-      get().notify(done + lost)
       // Spotify's embed shows 100 songs at most.
       if (r.truncated) get().notify(tr('Only the first 100 songs came in: Connect Spotify, in Add music, imports the whole playlist.'), { kind: 'info', action: { label: tr('Connect Spotify'), run: () => get().go({ name: 'add' }) } })
-      get().go({ name: 'playlist', id: r.playlistId })
+      showImported(r.playlistId, done + lost, waited())
     },
     async importLink(url, from) {
+      const waited = samePlace()
       const service = from === 'deezer' ? 'Deezer' : 'Apple Music'
       // Up to 3000 searches: a toast that counts them, with a way out.
       const cancel = { label: tr('Cancel'), run: () => void api.importLinkStop() }
@@ -429,11 +455,10 @@ export const useStore = create<State>((set, get) => {
         get().notify(trn(r.songs, 'None of the {n} song was found on YouTube', 'None of the {n} songs were found on YouTube'), { kind: 'error' })
         return
       }
-      get().notify(trn(r.songs, 'Imported “{name}”: {found} of {n} song found', 'Imported “{name}”: {found} of {n} songs found', { name: r.name, found: r.found }))
       if (r.missing.length) get().notify(tr('Not found: {songs}', { songs: r.missing.slice(0, 3).join(', ') + (r.songs - r.found > 3 ? '…' : '') }), { kind: 'info' })
       // The link showed (or Apple's page listed) fewer songs than the list has.
       if (r.total > r.songs) get().notify(tr('Only {n} of the {total} songs came in: the link shows no more.', { n: r.songs, total: r.total }), { kind: 'info' })
-      get().go({ name: 'playlist', id: r.playlistId })
+      showImported(r.playlistId, trn(r.songs, 'Imported “{name}”: {found} of {n} song found', 'Imported “{name}”: {found} of {n} songs found', { name: r.name, found: r.found }), waited())
     },
     async importSpotifyLists(job, kind) {
       set({ importRun: newRun(kind) })
@@ -463,7 +488,6 @@ export const useStore = create<State>((set, get) => {
       })
       let r: SpotifyLibraryImport | undefined
       let canceled = false
-      // A failed refresh after it says nothing about the import: its end still shows.
       const ok = await run(async () => {
         try {
           r = await job()
@@ -471,7 +495,7 @@ export const useStore = create<State>((set, get) => {
           if (String(e) !== 'canceled') throw e
           canceled = true
         }
-      }).catch(() => !!r)
+      })
       void off.then((f) => f())
       void offDoubt.then((f) => f())
       clearTimeout(timer)
@@ -486,8 +510,8 @@ export const useStore = create<State>((set, get) => {
       // Hidden: the app is in use, the news is a toast.
       set({ importRun: undefined })
       const id = r.playlistId
-      get().notify(summary(r, kind), id === null ? {} : { action: { label: tr('Open'), run: () => get().go({ name: 'playlist', id }) } })
       if (r.failed.length) get().notify(tr('Not read: {lists}', { lists: r.failed.slice(0, 3).join(', ') + (r.failed.length > 3 ? '…' : '') }), { kind: 'error' })
+      get().notify(summary(r, kind), id === null ? {} : { action: { label: tr('Open'), run: () => openPlaylist(id) } })
     },
     hideImport() {
       const run = get().importRun
@@ -506,14 +530,14 @@ export const useStore = create<State>((set, get) => {
       if (important && kind !== 'error' && !action && again === undefined) return 0
       // Errors often come raw from Rust (notify(String(e))): said in plain words when it's a network failure.
       const text = kind === 'error' ? explain(said).text : said
+      const id = again ?? ++toastId
       if (again !== undefined) {
-        set({ toasts: get().toasts.map((t) => (t.id === again ? { ...t, text } : t)) })
-        return again
+        set({ toasts: get().toasts.map((t) => (t.id !== again ? t : sticky ? { ...t, text } : { ...t, text, kind, action, sticky })) })
+      } else {
+        // Same text again: replace, don't stack. Not the removals: each has its own Undo.
+        const rest = get().toasts.filter((t) => t.text !== text || (t.kind === 'removed' && t.action))
+        set({ toasts: roomFor([...rest, { id, text, kind, action, sticky, guarded }]) })
       }
-      const id = ++toastId
-      // Same text again: replace, don't stack.
-      const rest = get().toasts.filter((t) => t.text !== text)
-      set({ toasts: [...rest, { id, text, kind, action, guarded }].slice(-MAX_TOASTS) })
       if (!sticky) setTimeout(() => get().dismissToast(id), (guarded ? 15_000 : kind === 'error' ? 8000 : action ? 6000 : 4000) * scale)
       return id
     },
@@ -543,6 +567,12 @@ export const useStore = create<State>((set, get) => {
     },
   }
 })
+
+/** From a toast's Open: nothing when the playlist was deleted since. */
+export function openPlaylist(id: number) {
+  const { raw, go } = useStore.getState()
+  if (raw.playlists.some((p) => p.id === id)) go({ name: 'playlist', id })
+}
 
 /** A playlist's songs as its page shows them: the account's Liked Music with yours folded in. */
 export async function playlistSongs(id: number): Promise<LibraryTrack[]> {
