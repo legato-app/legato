@@ -4,15 +4,15 @@ Open work only. Tick a line when it lands, with its date; a clean-up drops ticke
 idea stays until it ships or the owner drops it (their word, 2026-10-31). Sizes: `S` one session, `M` a few, `L` many
 (designed before it is built). Inside a theme, what a listener gains most comes first.
 
-Stable is v1.3.113 (2026-12-21), Beta v1.3.780 (2026-12-25). Where the work stands: [handoff.md](handoff.md). The plan as it was before this
+Stable is v1.3.113 (2026-12-21), Beta v1.3.909 (2026-12-25). Where the work stands: [handoff.md](handoff.md). The plan as it was before this
 clean-up (2026-12-24), with every shipped line and each choice made on the way:
 `git show v1.3.113:docs/notes/plan-v2.md`. Code comments that name a section not found here ("Theme code", "Back in the
 app", "Against Liner › U2"…) mean that version. The longer specs are in [ideas/](ideas/README.md).
 
 ## Next
 
-1. The owner's trials of Beta v1.3.780 ("To try in the real app").
-2. The next Beta: the Rust updates that need code, what the owner's trials find.
+1. The owner's trials of Beta v1.3.909 ("To try in the real app").
+2. The next Beta: `work/next` ([handoff.md](handoff.md)), zbus 6, what the owner's trials find.
 3. What waits for the next library migration: songs played without being in the library remembered on the device.
 4. The bugs marked "bug" below, then each theme from its top.
 
@@ -46,6 +46,11 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 
 ## Playback and sound
 
+- [ ] `M` **Two files overlap in a crossfade**: today they fade out, then in; only YouTube to YouTube overlaps, though the
+  setting's picture shows it for all. Drafted on `work/overlap`; the owner's choice: finish it, or correct the picture.
+- [ ] `M` **Opus files** listed and played: built on `work/opus`, its decoder crate is weeks old: the owner's choice.
+- [ ] `S` **bug, A radio station that changes its format midway**: silent in MP3, off pitch in AAC, until it is played again.
+- [ ] `S` **The phone, a call over ten minutes** off screen leaves the song paused once it ends.
 - [ ] `L` **Sonic analysis, ours and local**: energy, brightness and mood, from local files and from what plays live
   (measured, never extracted), stored per song, to feed similar songs, song radio and sweet fades. Built, off by default
   (Estimate tempo): tempo and key of local files, into empty fields only (`crates/player` `tempo`, `key`). Real songs

@@ -8,8 +8,8 @@ changes; older versions are in git. Updated 2026-12-25.
 
 ## Where things stand
 
-- **Stable v1.3.113** (2026-12-21) is what most people have; points for the next Stable count from it. **Beta v1.3.780**
-  (2026-12-25, b0fd0a95) is the second of the day; points for the next Beta count from it.
+- **Stable v1.3.113** (2026-12-21) is what most people have; points for the next Stable count from it. **Beta v1.3.909**
+  (2026-12-25, 180390ec) is the third of the day; points for the next Beta count from it.
 - **The push of 2026-12-24 is in Beta v1.3.646**, each branch reviewed by another session: YouTube Music (a page for
   every album, playlist and artist, Explore, Related, the account's playlists made and edited from here, the first
   import), a new search page, Home, Settings, Add music, Now Playing and one header for every list, Volume normalisation in
@@ -18,9 +18,16 @@ changes; older versions are in git. Updated 2026-12-25.
   language's plural forms, Russian and Ukrainian that say "вы", code said twice, lists, accounts and files that come from
   elsewhere, the user's own servers, and the dependencies (Vite, Next.js, the release action, whose
   first real run went well: every file signed, every update address checked).
-- **In `platforms` since**: a video that only plays on its own page, errors in plain words, clearer settings, rustls 0.23.49,
-  rusqlite 0.44, serde-saphyr 3.1, pauses and Plays that got lost, and song info written by our own editors
-  (`crates/core/src/filetags/`: an edited file keeps every field Legato doesn't know; lofty only reads).
+- **Beta v1.3.909 is the first one tried on a real machine before it went out** (Linux, network cut, made-up music). It
+  mends what that trial found in the released versions: songs at the wrong pitch after one of another sample rate, the
+  wrong title after a click, a black window, a sound output gone without a word. Also: song info written by our own
+  editors (`crates/core/src/filetags/`: an edited file keeps every field Legato doesn't know; lofty only reads), pauses and
+  Plays that got lost, Apple Lossless, albums in track order, shortcuts by what a key types, errors in plain words.
+- **For the next one, on `work/next`** (each lot reviewed): a server's song that survives a short network cut, imports that
+  tell "no network" from "not on YouTube", Windows outputs that come back, WAV's INFO, lyrics offline, the phone's calls
+  and other players (tried on the emulator).
+- **Built, the owner's choice first**: `work/opus` (Opus files; its decoder crate dates from 2026-12-01), `work/overlap` (a real
+  overlap between two files: a draft, about 700 lines once done).
 - **Not merged, on purpose**: `work/site2` (a new website, for the owner's eyes first).
   `work/proto` and `work/search-design` hold prototypes, rewritten since: never merge them.
 - **Shipped untried on purpose** (the owner's call): all of it was tested in code, in the demo and on GitHub, never on real
@@ -84,6 +91,9 @@ the choices:
   measure on a big library). The 50,000-play merge takes 0.44 s (`98fdddb4`).
 
 ## Traps
+- **A debug build says nothing about sound or CPU**: it decodes a 192 kHz file at 1.7 times real time, a release at 50. The
+  Linux trial package is built as a release for that reason.
+- **After a merge, check each expected commit** with `git merge-base --is-ancestor`: a branch has more than its last known one.
 - Light local checks: vitest per file with `--maxWorkers=1`; one cargo command at a time with `CARGO_BUILD_JOBS=2`.
   No bench, no `pnpm build`, no e2e while the machine is in use.
 - **Worktrees sharing one target folder give wrong Rust results**, green or red: cargo names their crates alike and
@@ -124,5 +134,5 @@ builder's work is reviewed by the other model before a push.
 ## History
 
 Rename to Legato (2026-10-29); Stable 1.2.10 (2026-11-14); organization moved to `legato-app` (2026-11-25); Stable
-v1.2.629 (2026-11-29); Beta v1.2.963 (2026-12-05); Stable v1.3.113 (2026-12-21); Betas v1.3.646 and v1.3.780 (2026-12-25). The rest
+v1.2.629 (2026-11-29); Beta v1.2.963 (2026-12-05); Stable v1.3.113 (2026-12-21); Betas v1.3.646, v1.3.780 and v1.3.909 (2026-12-25). The rest
 is in the release notes and `git log`.
