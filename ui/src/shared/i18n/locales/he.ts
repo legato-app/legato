@@ -2290,6 +2290,8 @@ const he: Record<string, string> = {
   'Picture-in-picture on / off': 'תמונה בתוך תמונה פועלת / כבויה',
   'Back to the full window (Esc)': 'חזרה לחלון המלא (Esc)',
   'In your library: results for “{q}”': 'בספרייה שלכם: תוצאות עבור «{q}»',
+  'Showing results for “{q}”': 'מוצגות תוצאות עבור «{q}»',
+  'Did you mean “{q}”?': 'האם התכוונתם ל-«{q}»?',
   'Legato {version} is available': 'Legato {version} זמינה',
   'Install update': 'התקנת העדכון',
   'Couldn’t download the update': 'לא ניתן היה להוריד את העדכון',

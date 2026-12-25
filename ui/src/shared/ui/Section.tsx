@@ -44,21 +44,24 @@ export function CardRow({ children }: { children: ReactNode }) {
   return <ul className="stagger -mx-3 -mt-2 flex snap-x overflow-x-auto">{children}</ul>
 }
 
-/** Media/Card: cover, title, line under; grey on hover with the sky blue play button on the cover. busy = loading its songs. */
-export function MediaCard({ title, sub, art, round, onOpen, onPlay, menu, busy }: { title: string; sub: string; art: ReactNode; round?: boolean; onOpen: () => void; onPlay?: () => void; menu?: () => MenuEntry[]; busy?: boolean }) {
+/** Media/Card: cover, title, line under; grey on hover with the sky blue play button on the cover. busy = loading its songs. fill = as wide as its grid's column, not a CardRow's 200 px. */
+export function MediaCard({ title, sub, art, round, fill, onOpen, onPlay, menu, busy }: { title: string; sub: string; art: ReactNode; round?: boolean; fill?: boolean; onOpen: () => void; onPlay?: () => void; menu?: () => MenuEntry[]; busy?: boolean }) {
   return (
-    <li onContextMenu={menu && onMenu(menu)} className="group relative flex w-[200px] shrink-0 snap-start rounded-lg p-3 transition-colors hover:bg-raised">
+    <li onContextMenu={menu && onMenu(menu)} className={`group relative flex rounded-lg p-3 transition-colors hover:bg-raised ${fill ? 'min-w-0' : 'w-[200px] shrink-0 snap-start'}`}>
       <button onClick={onOpen} className="flex min-w-0 flex-1 flex-col gap-2.5 text-start">
-        <span className={`grid size-[176px] overflow-hidden ${round ? 'rounded-full' : 'rounded-cover'}`}>{art}</span>
+        <span className={`grid overflow-hidden ${fill ? 'aspect-square w-full *:size-full!' : 'size-[176px]'} ${round ? 'rounded-full' : 'rounded-cover'}`}>{art}</span>
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="truncate text-base font-medium">{title}</span>
           <span className="line-clamp-2 text-[0.8125rem] text-ink-3">{sub}</span>
         </span>
       </button>
       {onPlay && (
-        <RoundButton label={tr('Play {title}', { title })} kind="primary" size="md" className={`absolute top-[138px] end-[22px] shadow-[0_8px_16px_rgb(0_0_0/0.3)] ${busy ? '' : 'translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 focus:translate-y-0 focus:opacity-100'}`} onClick={onPlay}>
-          {busy ? <SpinnerGap size={16} className="animate-spin" /> : <Play weight="fill" size={16} />}
-        </RoundButton>
+        // Over the cover's bottom right, whatever the card's width.
+        <span className="pointer-events-none absolute inset-x-3 top-3 aspect-square">
+          <RoundButton label={tr('Play {title}', { title })} kind="primary" size="md" className={`pointer-events-auto absolute end-2.5 bottom-2.5 shadow-[0_8px_16px_rgb(0_0_0/0.3)] ${busy ? '' : 'translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 focus:translate-y-0 focus:opacity-100'}`} onClick={onPlay}>
+            {busy ? <SpinnerGap size={16} className="animate-spin" /> : <Play weight="fill" size={16} />}
+          </RoundButton>
+        </span>
       )}
     </li>
   )

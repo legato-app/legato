@@ -2349,6 +2349,8 @@ const sv: Record<string, string> = {
   'Picture-in-picture on / off': 'Bild-i-bild på / av',
   'Back to the full window (Esc)': 'Tillbaka till hela fönstret (Esc)',
   'In your library: results for “{q}”': 'I ditt bibliotek: resultat för ”{q}”',
+  'Showing results for “{q}”': 'Visar resultat för ”{q}”',
+  'Did you mean “{q}”?': 'Menade du ”{q}”?',
   'Legato {version} is available': 'Legato {version} finns tillgänglig',
   'Install update': 'Installera uppdateringen',
   'Couldn’t download the update': 'Det gick inte att ladda ned uppdateringen',

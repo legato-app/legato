@@ -530,7 +530,7 @@ const fr: Record<string, string> = {
   'Less like {title}': 'Moins comme {title}',
   'Never put {title} in mixes': 'Ne jamais mettre {title} dans les mix',
   // Home
-  'From YouTube Music': 'Depuis YouTube Music',
+  'From YouTube Music': 'Sur YouTube Music',
   'Sign in to YouTube Music to see its recommendations here too.': 'Connectez-vous à YouTube Music pour voir aussi ses recommandations ici.',
   'Sign in': 'Se connecter',
   'YouTube Music recommendations unavailable: {error}': 'Recommandations YouTube Music indisponibles : {error}',
@@ -2349,6 +2349,8 @@ const fr: Record<string, string> = {
   'Picture-in-picture on / off': 'Image dans l’image activée / désactivée',
   'Back to the full window (Esc)': 'Revenir à la fenêtre entière (Échap)',
   'In your library: results for “{q}”': 'Dans votre bibliothèque : résultats pour « {q} »',
+  'Showing results for “{q}”': 'Résultats pour « {q} »',
+  'Did you mean “{q}”?': 'Vouliez-vous dire « {q} » ?',
   'Legato {version} is available': 'Legato {version} est disponible',
   'Install update': 'Installer la mise à jour',
   'Couldn’t download the update': 'Impossible de télécharger la mise à jour',

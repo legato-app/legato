@@ -2349,6 +2349,8 @@ const hi: Record<string, string> = {
   'Picture-in-picture on / off': 'पिक्चर-इन-पिक्चर चालू / बंद',
   'Back to the full window (Esc)': 'पूरी विंडो पर वापस जाएँ (Esc)',
   'In your library: results for “{q}”': 'आपकी लाइब्रेरी में: “{q}” के परिणाम',
+  'Showing results for “{q}”': '“{q}” के नतीजे दिखाए जा रहे हैं',
+  'Did you mean “{q}”?': 'क्या आपका मतलब “{q}” था?',
   'Legato {version} is available': 'Legato {version} उपलब्ध है',
   'Install update': 'अपडेट इंस्टॉल करें',
   'Couldn’t download the update': 'अपडेट डाउनलोड नहीं हो सका',

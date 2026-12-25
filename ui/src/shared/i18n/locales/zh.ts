@@ -2349,6 +2349,8 @@ const zh: Record<string, string> = {
   'Picture-in-picture on / off': '画中画 开 / 关',
   'Back to the full window (Esc)': '返回完整窗口 (Esc)',
   'In your library: results for “{q}”': '在你的音乐库中：“{q}”的结果',
+  'Showing results for “{q}”': '显示的是“{q}”的结果',
+  'Did you mean “{q}”?': '你是不是要找“{q}”？',
   'Legato {version} is available': 'Legato {version} 现已可用',
   'Install update': '安装更新',
   'Couldn’t download the update': '无法下载更新',

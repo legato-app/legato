@@ -2290,6 +2290,8 @@ const ar: Record<string, string> = {
   'Picture-in-picture on / off': 'تشغيل / إيقاف صورة داخل صورة',
   'Back to the full window (Esc)': 'العودة إلى النافذة الكاملة (Esc)',
   'In your library: results for “{q}”': 'في مكتبتك: نتائج «{q}»',
+  'Showing results for “{q}”': 'عرض نتائج «{q}»',
+  'Did you mean “{q}”?': 'هل تقصد «{q}»؟',
   'Legato {version} is available': 'الإصدار {version} من Legato متاح',
   'Install update': 'تثبيت التحديث',
   'Couldn’t download the update': 'تعذّر تنزيل التحديث',
