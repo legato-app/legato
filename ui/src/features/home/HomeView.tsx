@@ -215,7 +215,7 @@ function useNewReleases(on: boolean) {
 }
 
 /** Recommendations of the connected services. Spotify closed its recommendations API to new apps (Nov 2024). */
-function ServiceShelves({ home, error, retry, menu }: { home?: YtmHome; error?: string; retry: () => void; menu: () => MenuEntry[] }) {
+function ServiceShelves({ home, error, retry, menu, first }: { home?: YtmHome; error?: string; retry: () => void; menu: () => MenuEntry[]; first: boolean }) {
   if (error)
     return (
       <p className="flex items-center gap-2 text-xs text-ink-3">
@@ -225,13 +225,18 @@ function ServiceShelves({ home, error, retry, menu }: { home?: YtmHome; error?: 
     )
   if (!home)
     return (
-      <div className="flex flex-col gap-3 overflow-hidden" aria-busy>
-        <span className="h-7 w-48 animate-pulse rounded-md bg-raised" />
-        <div className="flex gap-6 pt-2">
-          {Array.from({ length: 6 }, (_, i) => (
-            <span key={i} className="size-[176px] shrink-0 animate-pulse rounded-cover bg-raised" />
-          ))}
-        </div>
+      // First on the page, it holds the whole height: nobody knows how many shelves come, and what is under them must not move.
+      <div className={`flex shrink-0 flex-col gap-8 overflow-hidden ${first ? 'h-full' : ''}`} aria-busy>
+        {Array.from({ length: first ? 5 : 1 }, (_, shelf) => (
+          <div key={shelf} className="flex shrink-0 flex-col gap-3">
+            <span className="h-7 w-48 animate-pulse rounded-md bg-raised" />
+            <div className="flex gap-6 pt-2">
+              {Array.from({ length: 6 }, (_, i) => (
+                <span key={i} className="size-[176px] shrink-0 animate-pulse rounded-cover bg-raised" />
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
     )
   return (
@@ -456,7 +461,7 @@ export function HomeView() {
           )}
         </Section>
       ),
-    youtube: () => ytOn && <ServiceShelves home={yt.home} error={yt.error} retry={yt.retry} menu={menuFor('youtube')} />,
+    youtube: () => ytOn && <ServiceShelves home={yt.home} error={yt.error} retry={yt.retry} menu={menuFor('youtube')} first={ordered[0].id === 'youtube'} />,
     added: () =>
       added.length > 0 && (
         <Section title={tr('Recently added')} onAll={songsBy('added-new')} menu={menuFor('added')}>
