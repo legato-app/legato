@@ -9,6 +9,12 @@ export const textZoom = (rootPx: number, scale: number) => Math.max(1, rootPx / 
  *  stays, so as many rows as possible are still on screen. */
 export const grownRow = (px: number, zoom: number) => Math.round(px * (1 + 0.6 * (zoom - 1)))
 
+// The widest a digit gets at the app's own sizes, px: 0.8125rem of text at its largest setting.
+const DIGIT = 8.6
+
+/** The column of a list's numbers, 1 to `last`: `least` px, or the room its longest one takes in a larger text. */
+export const numberColumn = (last: number, least: number, zoom: number) => Math.max(least, Math.ceil(String(last).length * DIGIT * zoom))
+
 // A letter 1 rem tall, watched. A letter, not a box in rem: a phone's text size (WebView's text zoom) grows only what is
 // written, a length in rem stays as it was.
 function listen(changed: () => void) {

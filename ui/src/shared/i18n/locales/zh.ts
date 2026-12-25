@@ -808,6 +808,7 @@ const zh: Record<string, string> = {
   'Pause during calls': '通话时暂停',
   'A Teams or Skype call starts: the music pauses, and plays on when the call ends. Off: Windows lowers it, as set in its sound settings': 'Teams 或 Skype 通话开始时音乐暂停，通话结束后继续播放。关闭时，Windows 会按其声音设置降低音量',
   'Paused for a call: the music plays on when it ends': '因通话暂停：通话结束后继续播放',
+  'Plays after the call': '通话结束后播放',
   'call teams skype meeting communications ducking lower volume pause': '通话 teams skype 会议 通信 降低音量 暂停',
   'Screen': '屏幕',
   'Keep the screen on': '保持屏幕常亮',

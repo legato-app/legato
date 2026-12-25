@@ -74,6 +74,7 @@ export function ShortcutsSection() {
   const set = (id: ActionId, kind: 'keys' | 'global', combo: Combo | null) => {
     const def = ACTIONS.find((a) => a.id === id)![kind]
     const next = { ...custom[id] }
+    if (kind === 'keys') delete next.typed
     if (combo === def) delete next[kind]
     else next[kind] = combo
     update({ shortcuts: { ...custom, [id]: next } })

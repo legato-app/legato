@@ -224,7 +224,9 @@ size), a sync that merged something (the counts), a change of audio output (neve
 `src-tauri/src/webview_watch.rs` logs a WebView2 process that dies: a dead renderer reloads the page, a dead browser
 process restarts the app once (no webview survives it; an env mark stops a second restart, so a broken WebView2 never loops).
 WebKitGTK's dead web process reloads the page too (Linux); three reloads a minute at most, on both. Then
-the music stops and a system box asks: load the page again (three more tries) or quit; the tray's Show loads it too. macOS: Tauri's own reload.
+the music stops and a system box asks: load the page again (three more tries) or quit; the tray's Show loads it too. The page
+is what installs updates, so once it is given up on, or when the interface isn't up after two minutes (a window blank since the start), Rust looks once at
+the channel's feed (automatic updates on), and "Load it again" installs what is downloaded (`update.rs` `Rescue`), never a version already tried. macOS: Tauri's own reload.
 On Android a dead page process builds the activity again (`MainActivity.pageGone`, hooked into wry's client from
 `.cargo/config.toml`), a second within a minute ends the app as Android would; `MainActivity.kt` writes those lines itself,
 with a Java crash's and why Android ended the last run.

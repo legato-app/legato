@@ -808,6 +808,7 @@ const vi: Record<string, string> = {
   'Pause during calls': 'Tạm dừng khi có cuộc gọi',
   'A Teams or Skype call starts: the music pauses, and plays on when the call ends. Off: Windows lowers it, as set in its sound settings': 'Cuộc gọi Teams hoặc Skype bắt đầu: nhạc tạm dừng và phát tiếp khi cuộc gọi kết thúc. Tắt: Windows giảm âm lượng theo cài đặt âm thanh của nó',
   'Paused for a call: the music plays on when it ends': 'Đã tạm dừng vì cuộc gọi: nhạc sẽ phát tiếp khi cuộc gọi kết thúc',
+  'Plays after the call': 'Phát sau cuộc gọi',
   'call teams skype meeting communications ducking lower volume pause': 'cuộc gọi teams skype cuộc họp liên lạc giảm âm lượng tạm dừng',
   'Screen': 'Màn hình',
   'Keep the screen on': 'Giữ màn hình luôn bật',

@@ -19,7 +19,7 @@ import { FROM_PLAYLIST } from '../player/fromLabel'
 import { loadPlaces } from '../player/listens'
 import { load as loadPoints } from '../player/resumeLong'
 import { restore } from '../player/session'
-import { canPlay, usePlayer } from '../player/store'
+import { canPlay, usePlayButton, usePlayer } from '../player/store'
 import { hours } from '../stats/stats'
 import { leftInSession, leftOff, type LeftOff, type Loaded } from './leftOff'
 import { playLeftOff, songInPlayer } from './playLeftOff'
@@ -87,7 +87,8 @@ export function PickUp({ left }: { left: LeftOff }) {
   const playlist = useStore((s) => s.playlists.find((one) => one.id === left.playlistId))
   const shuffle = usePlayer((s) => s.shuffle)
   const current = usePlayer((s) => songInPlayer(left, s))
-  const playing = usePlayer((s) => current !== undefined && s.playing)
+  const button = usePlayButton()
+  const pauses = current !== undefined && button.pauses
   const on = left.songs.findIndex((song) => song.id === current)
   const at = on < 0 ? left.at : on
   const song = left.songs[at]
@@ -139,8 +140,8 @@ export function PickUp({ left }: { left: LeftOff }) {
           {second && <span>{second}</span>}
         </p>
         <div className="mt-auto flex items-center gap-4 pe-1">
-          <RoundButton label={playing ? tr('Pause') : tr('Play {title}', { title })} kind="primary" size="lg" onClick={play}>
-            {playing ? <Pause weight="fill" size={18} /> : <Play weight="fill" size={18} />}
+          <RoundButton label={pauses ? button.label : tr('Play {title}', { title })} kind="primary" size="lg" onClick={play}>
+            {pauses ? <Pause weight="fill" size={18} /> : <Play weight="fill" size={18} />}
           </RoundButton>
           {placed && (
             <>

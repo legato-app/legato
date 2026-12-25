@@ -35,7 +35,7 @@ import { all, follow, NONE, pick, picked, pickedRows, rowsTakeKey, step, type Se
 import { tr, trn, dateLocale } from '../../shared/i18n/i18n'
 import { pop } from '../../shared/motion'
 import { usePhone, useShort } from '../../shared/phone'
-import { useTextZoom } from '../../shared/textZoom'
+import { numberColumn, useTextZoom } from '../../shared/textZoom'
 import { fitColumns } from './fitColumns'
 import { KeptMark } from '../offline/KeepOffline'
 
@@ -177,7 +177,8 @@ export function TrackTable({ tracks, headings, empty, editId, playlistId = editI
   const ordered = orderColumns(useContext(PageLayout).lists?.columns, fit.columns)
   const lead = phone ? [] : ordered.filter((c) => c !== 'duration')
   const tail = !phone && ordered.includes('duration') ? (['duration'] as const) : []
-  const grid = { gridTemplateColumns: phone ? '24px minmax(0,1fr) max-content' : ['32px', 'minmax(0,2fr)', ...(artistCol ? ['minmax(0,1fr)'] : []), ...lead.map((c) => width[c]), tight ? '1.75rem' : rowActions && !rowActionCount ? 'max-content' : `${actionsWidth}px`, ...tail.map((c) => width[c])].join(' ') }
+  const number = `${numberColumn(tracks.length, phone ? 24 : 32, zoom)}px`
+  const grid = { gridTemplateColumns: phone ? `${number} minmax(0,1fr) max-content` : [number, 'minmax(0,2fr)', ...(artistCol ? ['minmax(0,1fr)'] : []), ...lead.map((c) => width[c]), tight ? '1.75rem' : rowActions && !rowActionCount ? 'max-content' : `${actionsWidth}px`, ...tail.map((c) => width[c])].join(' ') }
   // A compact row grown to two lines takes comfort's cover with its height.
   const cover = density === 'compact' && artistCol ? 28 : density === 'airy' ? 46 : 36
   const cell = (t: LibraryTrack, c: Column) =>

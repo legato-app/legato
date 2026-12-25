@@ -808,6 +808,7 @@ const ja: Record<string, string> = {
   'Pause during calls': '通話中は一時停止',
   'A Teams or Skype call starts: the music pauses, and plays on when the call ends. Off: Windows lowers it, as set in its sound settings': 'Teams や Skype の通話が始まると音楽を一時停止し、通話が終わると再開します。オフのときは、Windows がサウンド設定に従って音量を下げます',
   'Paused for a call: the music plays on when it ends': '通話のため一時停止しました。通話が終わると再開します',
+  'Plays after the call': '通話が終わったら再生します',
   'call teams skype meeting communications ducking lower volume pause': '通話 teams skype 会議 通信 音量を下げる 一時停止',
   'Screen': '画面',
   'Keep the screen on': '画面をオンのままにする',

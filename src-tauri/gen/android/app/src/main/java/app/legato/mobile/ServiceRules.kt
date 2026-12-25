@@ -7,8 +7,20 @@ object ServiceRules {
   // a playback service. Past it the service goes, and the phone sleeps.
   const val QUIET_MS = 10 * 60_000L
 
-  // A widget's button after Android ended the app: a new process, no page to answer it and no service of its own.
-  fun unanswered(action: String?, running: Boolean, pageThere: Boolean): Boolean = action != null && !running && !pageThere
+  // After Android ended the app: a new process, no page and no service of its own. Started by a widget's button, or by
+  // Android itself (`restarted`: START_STICKY, a second or so after).
+  fun unanswered(action: String?, restarted: Boolean, running: Boolean, pageThere: Boolean): Boolean = (action != null || restarted) && !running && !pageThere
+
+  // Of those buttons, the ones that ask for music: only the page can play, so Legato opens.
+  fun opens(action: String?): Boolean = action != null && action != "pause"
+
+  // What a widget's play / pause button asks (`live`: the service is up and a song is loaded). Null: no page to ask, the
+  // button opens Legato on the last song.
+  fun playButton(live: Boolean, asked: Boolean, pageThere: Boolean): String? = when {
+    live && asked -> "pause"
+    live || pageThere -> "play"
+    else -> null
+  }
 
   // The last moment music was there or asked for, after what the page just said.
   fun lastMusic(before: Long, now: Long, wasPlaying: Boolean, playing: Boolean, wasWanted: Boolean, wanted: Boolean): Long =

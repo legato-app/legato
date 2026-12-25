@@ -387,7 +387,7 @@ describe('Android’s sound taken from a song of our engine', () => {
   const pressed: [string, () => void][] = [
     ['a pause in the app, the notification or the lock screen', () => press('pause')],
     ['headphones unplugged', () => pauseUnplugged()],
-    ['Play, then Pause', () => (player().toggle(), player().toggle())],
+    ['Play in its first second, meant as Pause,', () => player().toggle()],
     ['another player started for good', () => phoneSound('lost')],
   ]
   /** A file plays, a second in. */

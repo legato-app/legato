@@ -141,7 +141,7 @@ export function StatsView() {
             {/* relative: the hidden play button (sr-only) counts in its row, else the page gets a second, empty scroll. */}
             {s.topSongs.map((r, i) => (
               <li key={r.item.id} onContextMenu={onMenu(() => trackMenu(r.item, { list: songs, index: i }))} onClick={() => single && play(songs, i)} onDoubleClick={() => !single && play(songs, i)} className="group relative flex min-h-13 items-center gap-3.5 rounded-md px-2 hover:bg-raised">
-                <span className="w-5 shrink-0 text-end text-xs text-ink-3 tabular-nums">
+                <span className="min-w-5 shrink-0 text-end text-xs text-ink-3 tabular-nums">
                   <span className="group-focus-within:hidden group-hover:hidden">{i + 1}</span>
                   <button aria-label={tr('Play {title}', { title: r.item.title })} onClick={(e) => (e.stopPropagation(), play(songs, i))} className="sr-only text-ink group-hover:not-sr-only focus:not-sr-only">
                     <Play size={13} weight="fill" />
@@ -162,7 +162,7 @@ export function StatsView() {
             {s.topArtists.map((r, i) => (
               <li key={r.item.name}>
                 <button onClick={() => go({ name: 'artist', artist: r.item.name })} className="flex min-h-13 w-full items-center gap-3.5 rounded-md px-2 text-start hover:bg-raised">
-                  <span className="w-5 shrink-0 text-end text-xs text-ink-3 tabular-nums">{i + 1}</span>
+                  <span className="min-w-5 shrink-0 text-end text-xs text-ink-3 tabular-nums">{i + 1}</span>
                   <Cover title={r.item.name} art={trackArt(r.item.cover)} size={40} className="rounded-full!" />
                   <span className="min-w-0 flex-1 truncate text-[0.8125rem] font-semibold">{r.item.name}</span>
                   <span className="shrink-0 text-xs text-ink-3 tabular-nums">{hours(r.ms)}</span>

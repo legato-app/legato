@@ -808,6 +808,7 @@ const sv: Record<string, string> = {
   'Pause during calls': 'Pausa under samtal',
   'A Teams or Skype call starts: the music pauses, and plays on when the call ends. Off: Windows lowers it, as set in its sound settings': 'Ett Teams- eller Skype-samtal börjar: musiken pausas och fortsätter när samtalet är slut. Av: Windows sänker den enligt sina ljudinställningar',
   'Paused for a call: the music plays on when it ends': 'Pausad för ett samtal: musiken fortsätter när det är slut',
+  'Plays after the call': 'Spelas efter samtalet',
   'call teams skype meeting communications ducking lower volume pause': 'samtal teams skype möte kommunikation sänka volym paus',
   'Screen': 'Skärm',
   'Keep the screen on': 'Håll skärmen på',

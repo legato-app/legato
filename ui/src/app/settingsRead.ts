@@ -1,4 +1,24 @@
 import { sanitize, type Settings } from '../shared/theme/theme'
+import { byWhatTheyType } from './keys'
+
+/** What each key of the user's keyboard types, where the browser says it (Chromium's). */
+interface KeyboardApi {
+  getLayoutMap: () => Promise<ReadonlyMap<string, string>>
+}
+
+/** The saved settings, checked, their shortcuts by what the keys type here. */
+async function checked(raw: unknown): Promise<Settings> {
+  const settings = sanitize(raw)
+  const keyboard = (navigator as Navigator & { keyboard?: KeyboardApi }).keyboard
+  if (!keyboard || !Object.values(settings.shortcuts).some((binding) => binding?.keys)) return settings
+  // v13 (Dec 2026) is the first defaults version whose shortcuts may be saved by what they type.
+  const old = ((raw as Partial<Settings> | null)?.defaultsVersion ?? 0) < 13
+  // Never waited for long, the settings come first; longer the one time an older version's are read: saved as v13 without
+  // it, nothing would tell them apart any more.
+  const layout = await Promise.race([keyboard.getLayoutMap(), new Promise<null>((done) => setTimeout(done, old ? 5_000 : 500, null))]).catch(() => null)
+  if (!layout) return settings
+  return { ...settings, shortcuts: byWhatTheyType(settings.shortcuts, layout, old) }
+}
 
 /**
  * The launch's read. A failed one gives the defaults and `read` false: what must never be taken for the user's own.
@@ -7,7 +27,7 @@ import { sanitize, type Settings } from '../shared/theme/theme'
 export async function firstRead(load: () => Promise<unknown>) {
   let read = true
   const raw = await load().catch(() => ((read = false), null))
-  const settings = sanitize(raw)
+  const settings = await checked(raw)
   const before = (raw as Partial<Settings> | null)?.defaultsVersion
   return { settings, read, updated: before !== undefined && before < settings.defaultsVersion }
 }
@@ -33,5 +53,5 @@ export function savingOverRead(say: () => void) {
  */
 export async function whenSettingsRead(load: () => Promise<unknown>, take: (saved: Settings) => unknown) {
   const raw = await load().catch(() => null)
-  if (raw !== null) await take(sanitize(raw))
+  if (raw !== null) await take(await checked(raw))
 }

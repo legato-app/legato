@@ -808,6 +808,7 @@ const es: Record<string, string> = {
   'Pause during calls': 'Pausar durante las llamadas',
   'A Teams or Skype call starts: the music pauses, and plays on when the call ends. Off: Windows lowers it, as set in its sound settings': 'Empieza una llamada de Teams o Skype: la música se pausa y sigue cuando termina la llamada. Desactivado: Windows la baja, según su configuración de sonido',
   'Paused for a call: the music plays on when it ends': 'En pausa por una llamada: la música sigue cuando termine',
+  'Plays after the call': 'Suena después de la llamada',
   'call teams skype meeting communications ducking lower volume pause': 'llamada teams skype reunión comunicaciones atenuar bajar volumen pausa',
   'Screen': 'Pantalla',
   'Keep the screen on': 'Mantener la pantalla encendida',

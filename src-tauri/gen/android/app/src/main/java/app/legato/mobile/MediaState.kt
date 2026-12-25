@@ -1,5 +1,6 @@
 package app.legato.mobile
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.SystemClock
@@ -15,8 +16,11 @@ class QueueRow(val index: Int, val title: String, val artist: String, val key: L
 object MediaState {
   @Volatile var title: String? = null
   @Volatile var artist: String? = null
+  // Said in the artist's place while a call lasts and the song waits for its end, in the app's language.
+  @Volatile var waiting: String? = null
+  val line get() = waiting ?: artist ?: ""
   @Volatile var playing = false
-  // Asked to play, its video still loading or waiting for data: no sound yet.
+  // Asked to play, its video still loading or waiting for data, or a call to end: no sound yet.
   @Volatile var loading = false
   // What a play / pause button shows and does: Pause.
   val asked get() = playing || loading
@@ -47,10 +51,15 @@ object MediaState {
 
   val pageThere get() = page != null
 
+  /** The activity is over, its page with it. */
+  fun pageGone() {
+    page = null
+  }
+
   fun thumb(key: Long): Bitmap? = synchronized(thumbs) { thumbs[key] }
 
   // A message from the page: {} clears (nothing playing); {"cover": base64} follows each new song ("" = none).
-  fun fromPage(json: String, reply: JavaScriptReplyProxy) {
+  fun fromPage(context: Context, json: String, reply: JavaScriptReplyProxy) {
     page = reply
     try {
       val o = JSONObject(json)
@@ -65,9 +74,11 @@ object MediaState {
       } else if (o.has("cover")) {
         val data = Base64.decode(o.getString("cover"), Base64.DEFAULT)
         cover = if (data.isEmpty()) null else BitmapFactory.decodeByteArray(data, 0, data.size)
+        LastSong.keepCover(context, data, false)
       } else if (o.has("big")) {
         val data = Base64.decode(o.getString("big"), Base64.DEFAULT)
         big = if (data.isEmpty()) null else BitmapFactory.decodeByteArray(data, 0, data.size)
+        LastSong.keepCover(context, data, true)
       } else if (o.has("thumb")) {
         val t = o.getJSONObject("thumb")
         val data = Base64.decode(t.getString("d"), Base64.DEFAULT)
@@ -75,19 +86,23 @@ object MediaState {
         if (bitmap != null) synchronized(thumbs) { thumbs[t.getLong("k")] = bitmap }
       } else {
         val next = if (o.has("title")) o.getString("title") else null
+        val by = if (o.has("artist")) o.getString("artist") else null
+        // Nothing playing keeps the last one: it's still what Play would bring back.
+        if (next != null && (next != title || by != artist)) LastSong.keep(context, next, by)
         // Another song: the last one's cover goes until its own comes.
         if (next != title) {
           cover = null
           big = null
         }
         title = next
-        artist = if (o.has("artist")) o.getString("artist") else null
+        artist = by
         val wasPlaying = playing
         val wasWanted = wanted
         playing = o.optBoolean("playing", false)
         loading = o.optBoolean("loading", false)
         wanted = o.optBoolean("wanted", false)
         sound = o.optString("sound", "")
+        waiting = if (o.has("waiting")) o.getString("waiting") else null
         liked = o.optBoolean("liked", false)
         likeLabel = if (o.has("likeLabel")) o.getString("likeLabel") else null
         lastMusic = ServiceRules.lastMusic(lastMusic, SystemClock.elapsedRealtime(), wasPlaying, playing, wasWanted, wanted)

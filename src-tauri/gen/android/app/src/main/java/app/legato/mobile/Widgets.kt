@@ -20,9 +20,17 @@ import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 
 // Home-screen widgets. They only draw what `MediaState` already holds (what the page said is playing, its cover from the
-// art cache): no network, no secret. Their buttons send the notification's actions to PlaybackService, which hands them to
-// the page. Nothing is placed, nothing changes: a provider with no widget on the screen is never asked to draw.
+// art cache), at rest the last song (`LastSong`): no network, no secret. Their buttons send the notification's actions to
+// PlaybackService, which hands them to the page; without a page, Play opens Legato on that song. Nothing is placed, nothing changes: a provider with no widget on the screen is never asked to draw.
 object Widgets {
+  /** Is one of ours on a screen? */
+  fun placed(context: Context): Boolean = try {
+    val manager = AppWidgetManager.getInstance(context)
+    listOf(RectangleWidget::class.java, DiscWidget::class.java, QueueWidget::class.java).any { manager.getAppWidgetIds(ComponentName(context, it)).isNotEmpty() }
+  } catch (e: Exception) {
+    false
+  }
+
   /** Every widget redrawn from what plays now (PlaybackService calls it on each change). */
   fun refresh(context: Context) {
     val manager = AppWidgetManager.getInstance(context)
@@ -61,11 +69,14 @@ object Widgets {
     }
   }
 
-  /** The widget for the song playing now; nothing playing: the app's name, and a tap opens the app. */
+  /** A song is loaded, and the service is up to answer the buttons. */
+  private val live get() = MediaState.running && MediaState.title != null
+
+  /** The widget for the song playing now, or at rest the last one and Play; no song yet: the app's name, and a tap opens the app. */
   fun rectangle(context: Context): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.widget_rectangle)
     views.setOnClickPendingIntent(R.id.widget_root, open(context))
-    val title = MediaState.title.takeIf { MediaState.running }
+    val title = if (live) MediaState.title else LastSong.title(context)
     val buttons = intArrayOf(R.id.widget_previous, R.id.widget_play, R.id.widget_next)
     if (title == null) {
       views.setTextViewText(R.id.widget_title, context.getString(R.string.app_name))
@@ -75,17 +86,13 @@ object Widgets {
       return views
     }
     views.setTextViewText(R.id.widget_title, title)
-    views.setTextViewText(R.id.widget_artist, MediaState.artist ?: "")
-    val cover = MediaState.cover
+    views.setTextViewText(R.id.widget_artist, if (live) MediaState.line else LastSong.artist(context))
+    val cover = if (live) MediaState.cover else LastSong.cover(context)
     // The cover as a disc (the app's cover shape for a record), clipped in the bitmap itself.
     if (cover != null) views.setImageViewBitmap(R.id.widget_cover, clipped(cover, 192, true)) else views.setImageViewResource(R.id.widget_cover, R.drawable.widget_cover_empty_round)
-    for (id in buttons) {
-      views.setViewVisibility(id, View.VISIBLE)
-      views.setInt(id, "setColorFilter", context.getColor(R.color.widget_text))
-    }
-    views.setImageViewResource(R.id.widget_play, if (MediaState.asked) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
+    show(context, views, buttons)
     views.setOnClickPendingIntent(R.id.widget_previous, button(context, "previous", 11))
-    views.setOnClickPendingIntent(R.id.widget_play, button(context, if (MediaState.asked) "pause" else "play", 12))
+    playButton(context, views, 12)
     views.setOnClickPendingIntent(R.id.widget_next, button(context, "next", 13))
     return views
   }
@@ -98,30 +105,40 @@ object Widgets {
     views.setRemoteAdapter(R.id.widget_list, rows)
     views.setEmptyView(R.id.widget_list, R.id.widget_empty)
     // A template the rows fill in (their action): it has to be mutable, and it names PlaybackService, never anything else.
-    val template = PendingIntent.getService(context, 30, Intent(context, PlaybackService::class.java), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    val template = PendingIntent.getForegroundService(context, 30, Intent(context, PlaybackService::class.java), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     views.setPendingIntentTemplate(R.id.widget_list, template)
     views.setOnClickPendingIntent(R.id.widget_empty, open(context))
     return views
   }
 
-  /** The widget as a record: the cover as the label of a vinyl; play and next. Nothing playing: a bare record, a tap opens the app. */
+  /** The widget as a record: the cover as the label of a vinyl; play and next, at rest play only. No song yet: a bare record, a tap opens the app. */
   fun disc(context: Context, side: Int): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.widget_disc)
     views.setOnClickPendingIntent(R.id.widget_root, open(context))
-    views.setImageViewBitmap(R.id.widget_cover, record((MediaState.big ?: MediaState.cover).takeIf { MediaState.running }, side))
+    views.setImageViewBitmap(R.id.widget_cover, record(if (live) MediaState.big ?: MediaState.cover else LastSong.cover(context), side))
     val buttons = intArrayOf(R.id.widget_play, R.id.widget_next)
-    if (MediaState.title == null || !MediaState.running) {
+    if (!live && LastSong.title(context) == null) {
       for (id in buttons) views.setViewVisibility(id, View.GONE)
       return views
     }
-    for (id in buttons) {
-      views.setViewVisibility(id, View.VISIBLE)
-      views.setInt(id, "setColorFilter", context.getColor(R.color.widget_text))
-    }
-    views.setImageViewResource(R.id.widget_play, if (MediaState.asked) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
-    views.setOnClickPendingIntent(R.id.widget_play, button(context, if (MediaState.asked) "pause" else "play", 22))
+    show(context, views, buttons)
+    playButton(context, views, 22)
     views.setOnClickPendingIntent(R.id.widget_next, button(context, "next", 23))
     return views
+  }
+
+  /** The buttons of a widget with a song: at rest Play alone, no queue is there to step through. */
+  private fun show(context: Context, views: RemoteViews, buttons: IntArray) {
+    for (id in buttons) {
+      views.setViewVisibility(id, if (live || id == R.id.widget_play) View.VISIBLE else View.GONE)
+      views.setInt(id, "setColorFilter", context.getColor(R.color.widget_text))
+    }
+  }
+
+  private fun playButton(context: Context, views: RemoteViews, code: Int) {
+    val action = ServiceRules.playButton(live, MediaState.asked, MediaState.pageThere)
+    views.setImageViewResource(R.id.widget_play, if (action == "pause") android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
+    views.setOnClickPendingIntent(R.id.widget_play, if (action != null) button(context, action, code) else PendingIntent.getActivity(context, code, Links.place(context, "resume"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
   }
 
   /**
@@ -188,9 +205,9 @@ object Widgets {
     return out
   }
 
-  /** The player's notification buttons, the same actions. */
+  /** The player's notification buttons, the same actions. A foreground start: Android refuses any other once Legato is closed, and takes this one from a widget. */
   fun button(context: Context, action: String, code: Int): PendingIntent =
-    PendingIntent.getService(context, code, Intent(context, PlaybackService::class.java).putExtra(PlaybackService.ACTION, action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    PendingIntent.getForegroundService(context, code, Intent(context, PlaybackService::class.java).putExtra(PlaybackService.ACTION, action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
   fun open(context: Context): PendingIntent = PendingIntent.getActivity(context, 10, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
 
@@ -203,8 +220,17 @@ object Widgets {
   }
 }
 
+/** What the three kinds share: the last song is kept on the phone from the first one placed to the last one removed. */
+abstract class SongWidget : AppWidgetProvider() {
+  override fun onEnabled(context: Context) = LastSong.start(context)
+
+  override fun onDisabled(context: Context) {
+    if (!Widgets.placed(context)) LastSong.forget(context)
+  }
+}
+
 /** The queue widget: what plays and what follows, a tap plays that song. */
-class QueueWidget : AppWidgetProvider() {
+class QueueWidget : SongWidget() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     for (id in appWidgetIds) appWidgetManager.updateAppWidget(id, Widgets.queueHead(context, id))
   }
@@ -217,11 +243,14 @@ class QueueService : RemoteViewsService() {
 
 class QueueRows(private val context: Context) : RemoteViewsService.RemoteViewsFactory {
   private var rows: List<QueueRow> = emptyList()
+  private var atRest = false
 
   override fun onCreate() {}
 
   override fun onDataSetChanged() {
-    rows = if (MediaState.running) MediaState.queue else emptyList()
+    // At rest the last song alone: a tap plays it (PlaybackService opens Legato when no page is there).
+    atRest = !MediaState.running
+    rows = if (atRest) listOfNotNull(LastSong.title(context)?.let { QueueRow(0, it, LastSong.artist(context), -1L) }) else MediaState.queue
   }
 
   override fun onDestroy() {}
@@ -234,11 +263,11 @@ class QueueRows(private val context: Context) : RemoteViewsService.RemoteViewsFa
     views.setTextViewText(R.id.widget_title, row.title)
     views.setTextViewText(R.id.widget_artist, row.artist)
     // Its cover, a rounded square (a placeholder until the page's small cover comes).
-    val thumb = MediaState.thumb(row.key)
+    val thumb = if (atRest) LastSong.cover(context) else MediaState.thumb(row.key)
     if (thumb != null) views.setImageViewBitmap(R.id.widget_cover, Widgets.clipped(thumb, 112, false)) else views.setImageViewResource(R.id.widget_cover, R.drawable.widget_cover_empty)
     // The first row is the song playing: lit, and a tap on it plays or pauses.
     views.setTextColor(R.id.widget_title, if (position == 0) context.getColor(R.color.widget_accent) else context.getColor(R.color.widget_text))
-    val action = if (position == 0) (if (MediaState.asked) "pause" else "play") else "play:" + row.index
+    val action = if (position == 0) (if (MediaState.asked && !atRest) "pause" else "play") else "play:" + row.index
     views.setOnClickFillInIntent(R.id.widget_row, Intent().putExtra(PlaybackService.ACTION, action))
     return views
   }
@@ -253,7 +282,7 @@ class QueueRows(private val context: Context) : RemoteViewsService.RemoteViewsFa
 }
 
 /** The disc widget (the cover as a record, play and next). */
-class DiscWidget : AppWidgetProvider() {
+class DiscWidget : SongWidget() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     for (id in appWidgetIds) appWidgetManager.updateAppWidget(id, Widgets.disc(context, Widgets.discSide(context, appWidgetManager, id)))
   }
@@ -265,7 +294,7 @@ class DiscWidget : AppWidgetProvider() {
 }
 
 /** The rectangle widget (cover on the left, song, previous / play / next). */
-class RectangleWidget : AppWidgetProvider() {
+class RectangleWidget : SongWidget() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     appWidgetManager.updateAppWidget(appWidgetIds, Widgets.rectangle(context))
   }
