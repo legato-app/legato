@@ -777,7 +777,7 @@ const id: Record<string, string> = {
   'Sound processing': 'Pemrosesan suara',
   'Every song plays as loud as the others, wherever it comes from. Nothing changes inside a song, and an album played in order keeps its quiet songs quiet.': 'Setiap lagu diputar sekeras lagu lainnya, dari mana pun asalnya. Tidak ada yang berubah di dalam lagu, dan album yang diputar berurutan tetap menjaga lagu pelannya pelan.',
   'Volume normalisation': 'Normalisasi volume',
-  'Some songs louder than others? Volume normalisation plays them all as loud.': 'Ada lagu yang lebih keras dari yang lain? Normalisasi volume memutar semuanya sama keras.',
+  'Some songs louder than others? Volume normalisation plays them all at the same volume.': 'Ada lagu yang lebih keras dari yang lain? Normalisasi volume memutar semuanya sama keras.',
   'Moving cover': 'Sampul bergerak',
   'In Now Playing, the cover swells and settles with the music': 'Di pemutar, sampul mengembang dan mereda mengikuti musik',
   'Needs Animations on (Appearance)': 'Perlu Animasi aktif (Tampilan)',

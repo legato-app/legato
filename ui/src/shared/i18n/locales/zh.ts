@@ -777,7 +777,7 @@ const zh: Record<string, string> = {
   'Sound processing': '声音处理',
   'Every song plays as loud as the others, wherever it comes from. Nothing changes inside a song, and an album played in order keeps its quiet songs quiet.': '无论来自哪里，每首歌都一样响。歌曲内部没有任何变化，按顺序播放的专辑中安静的歌依然安静。',
   'Volume normalisation': '音量标准化',
-  'Some songs louder than others? Volume normalisation plays them all as loud.': '有些歌比别的更响？音量标准化让它们播放得一样响。',
+  'Some songs louder than others? Volume normalisation plays them all at the same volume.': '有些歌比别的更响？音量标准化让它们播放得一样响。',
   'Moving cover': '动态封面',
   'In Now Playing, the cover swells and settles with the music': '在正在播放中，封面随音乐起伏',
   'Needs Animations on (Appearance)': '需要开启动画（外观）',

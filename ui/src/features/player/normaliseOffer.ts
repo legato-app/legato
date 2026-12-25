@@ -32,7 +32,7 @@ export function startNormaliseOffer(): () => void {
     stop()
     const { update } = useSettings.getState()
     update({ normaliseOffered: true })
-    useStore.getState().notify(tr('Some songs louder than others? Volume normalisation plays them all as loud.'), {
+    useStore.getState().notify(tr('Some songs louder than others? Volume normalisation plays them all at the same volume.'), {
       kind: 'info',
       sticky: true,
       action: { label: tr('Turn on'), run: () => update(normalise(DEFAULTS.adaptiveLevel)) },

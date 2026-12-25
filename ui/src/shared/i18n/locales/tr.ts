@@ -777,7 +777,7 @@ const tr: Record<string, string> = {
   'Sound processing': 'Ses işleme',
   'Every song plays as loud as the others, wherever it comes from. Nothing changes inside a song, and an album played in order keeps its quiet songs quiet.': 'Nereden gelirse gelsin her şarkı diğerleri kadar yüksek çalar. Şarkının içinde hiçbir şey değişmez ve sırayla çalınan bir albümün sakin şarkıları sakin kalır.',
   'Volume normalisation': 'Ses seviyesi normalleştirme',
-  'Some songs louder than others? Volume normalisation plays them all as loud.': 'Bazı şarkılar diğerlerinden daha mı yüksek? Ses seviyesi normalleştirme hepsini aynı yükseklikte çalar.',
+  'Some songs louder than others? Volume normalisation plays them all at the same volume.': 'Bazı şarkılar diğerlerinden daha mı yüksek? Ses seviyesi normalleştirme hepsini aynı yükseklikte çalar.',
   'Moving cover': 'Hareketli kapak',
   'In Now Playing, the cover swells and settles with the music': 'Oynatıcıda kapak müzikle birlikte şişer ve yatışır',
   'Needs Animations on (Appearance)': 'Animasyonların açık olması gerekir (Görünüm)',

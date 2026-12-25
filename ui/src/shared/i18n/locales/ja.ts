@@ -777,7 +777,7 @@ const ja: Record<string, string> = {
   'Sound processing': 'サウンド処理',
   'Every song plays as loud as the others, wherever it comes from. Nothing changes inside a song, and an album played in order keeps its quiet songs quiet.': 'どこから再生しても、すべての曲が同じ音量で流れます。曲の中の強弱は変わらず、順番に再生したアルバムでは静かな曲は静かなままです。',
   'Volume normalisation': '音量の正規化',
-  'Some songs louder than others? Volume normalisation plays them all as loud.': '曲によって音量が違いますか？「音量の正規化」ですべて同じ音量で再生できます。',
+  'Some songs louder than others? Volume normalisation plays them all at the same volume.': '曲によって音量が違いますか？「音量の正規化」ですべて同じ音量で再生できます。',
   'Moving cover': '動くカバー',
   'In Now Playing, the cover swells and settles with the music': '再生中の画面で、カバーが音楽に合わせて膨らんだり落ち着いたりします',
   'Needs Animations on (Appearance)': 'アニメーションをオンにする必要があります（外観）',

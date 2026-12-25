@@ -777,7 +777,7 @@ const ru: Record<string, string> = {
   'Sound processing': 'Обработка звука',
   'Every song plays as loud as the others, wherever it comes from. Nothing changes inside a song, and an album played in order keeps its quiet songs quiet.': 'Все песни звучат одинаково громко, откуда бы они ни были. Внутри песни ничего не меняется, а в альбоме, который играет по порядку, тихие песни остаются тихими.',
   'Volume normalisation': 'Нормализация громкости',
-  'Some songs louder than others? Volume normalisation plays them all as loud.': 'Одни песни громче других? Нормализация громкости играет их все одинаково громко.',
+  'Some songs louder than others? Volume normalisation plays them all at the same volume.': 'Одни песни громче других? Нормализация громкости играет их все одинаково громко.',
   'Moving cover': 'Живая обложка',
   'In Now Playing, the cover swells and settles with the music': 'В плеере обложка пульсирует в такт музыке',
   'Needs Animations on (Appearance)': 'Нужны включённые анимации (Оформление)',
