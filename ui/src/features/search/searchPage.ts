@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { notifyError } from '../../app/notifyError'
-import { useStore } from '../../app/store'
+import { useStore, type LinkEnd } from '../../app/store'
 import { api, type HomeItem, type LyricHit, type Origin, type SearchHit, type SearchResults, type Track, type YtmSearch } from '../../shared/api'
 import { explain } from '../../shared/errors'
 import { region } from '../../shared/format'
@@ -71,6 +71,8 @@ interface SearchPage {
   adding?: string
   /** The link that brought nothing: the page says so. */
   failed?: string
+  /** Because its import was canceled. */
+  canceled?: boolean
   decision?: Decision
   /** The lines of your lyrics that hold the text: kept with the rest, so that Back finds the page whole. */
   lyrics?: { q: string; hits: LyricHit[] }
@@ -182,22 +184,22 @@ function lookUp(q: string) {
 }
 
 /** Runs what a pasted link asks for; the page waits, then says when nothing came. Asked again meanwhile, it waits for the last one. */
-async function bring(link: string, job: Promise<boolean>) {
+async function bring(link: string, job: Promise<LinkEnd>) {
   const request = page().answered
   show({ adding: link })
-  const came = await job
-  if (!came) waitFailed('link')
-  if (page().answered === request) show({ adding: undefined, failed: came ? undefined : link })
+  const end = await job
+  if (end !== 'came') waitFailed('link')
+  if (page().answered === request) show({ adding: undefined, failed: end === 'came' ? undefined : link, canceled: end === 'canceled' })
 }
 
-async function addSong(link: string, into?: number) {
+async function addSong(link: string, into?: number): Promise<LinkEnd> {
   const id = await useStore.getState().addLink(link.trim())
-  if (id === undefined) return false
+  if (id === undefined) return 'lost'
   show({ added: { q: link, id } })
   // Pasted while the bar searched a playlist the user can edit: into it too.
   const playlist = useStore.getState().playlists.find((p) => p.id === into)
   if (playlist && editable(playlist)) dropOn(playlist, [id])
-  return true
+  return 'came'
 }
 
 /** Results kept while another page was open: a song deleted from the library there can be added again. */
@@ -225,6 +227,7 @@ export function answerRequest({ n, q, found, into }: SearchRequest, { arriving, 
     busy: false,
     adding: undefined,
     failed: undefined,
+    canceled: false,
     found: found ? { ...found, libraryId: libraryIdOf((ids, isrc) => (found.isrc && isrc === found.isrc) || (found.ids.apple && ids.apple === found.ids.apple)), musicness: 'music', from: [] } : null,
     ...(arriving && { scope: 'everywhere' }),
   })

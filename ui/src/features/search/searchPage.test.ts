@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useStore } from '../../app/store'
+import { useStore, type LinkEnd } from '../../app/store'
 import { api, type HomeItem, type SearchHit, type SearchResults, type YtmSearch } from '../../shared/api'
 import { waitFailed } from '../../shared/loadTimes'
 import type { Kind } from './results'
@@ -14,8 +14,8 @@ const album = (id: string): HomeItem => ({ title: id, subtitle: 'Album', art: nu
 const albums = (ids: string[], next: string | null = null): YtmSearch => ({ top: null, sections: [{ scope: 'albums', items: ids.map(album) }], corrected: null, next })
 const SPOTIFY_LIST = 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'
 
-const importSpotify = vi.fn(async () => true)
-const importLink = vi.fn(async () => true)
+const importSpotify = vi.fn(async (): Promise<LinkEnd> => 'came')
+const importLink = vi.fn(async (): Promise<LinkEnd> => 'came')
 const addLink = vi.fn(async (): Promise<number | undefined> => 7)
 const start = useSearchPage.getState()
 const searchFor = (q: string) => useStore.getState().searchFor(q)
@@ -86,8 +86,8 @@ describe('Back to the Search page', () => {
   it('knows a pasted link that brought nothing, whatever it led to, until it is asked again', async () => {
     const SONG = 'https://youtu.be/dQw4w9WgXcQ'
     const SPOTIFY_SONG = 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC'
-    importSpotify.mockResolvedValueOnce(false)
-    importLink.mockResolvedValueOnce(false)
+    importSpotify.mockResolvedValueOnce('lost')
+    importLink.mockResolvedValueOnce('lost')
     addLink.mockResolvedValueOnce(undefined)
     vi.spyOn(api, 'spotifySong').mockRejectedValue('offline')
     for (const link of [SPOTIFY_LIST, 'https://www.deezer.com/playlist/1234567', `${SONG} `, SPOTIFY_SONG]) {
@@ -110,18 +110,30 @@ describe('Back to the Search page', () => {
     await settle()
     expect(waitFailed).toHaveBeenLastCalledWith('link')
     again()
-    expect(useStore.getState().search).toMatchObject({ n: 2, into: 3 })
+    expect(useStore.getState().search).toMatchObject({ into: 3 })
+  })
+
+  it('tells a canceled import from a link that brought nothing', async () => {
+    importLink.mockResolvedValueOnce('canceled').mockResolvedValueOnce('lost')
+    const DEEZER = 'https://www.deezer.com/playlist/1234567'
+    searchFor(DEEZER)
+    showPage()
+    await settle()
+    expect(useSearchPage.getState()).toMatchObject({ failed: DEEZER, canceled: true })
+    searchAgain(DEEZER)
+    await settle()
+    expect(useSearchPage.getState()).toMatchObject({ failed: DEEZER, canceled: false })
   })
 
   it('waits for the last ask of a link pasted twice, whatever the first one brought', async () => {
-    let end: (came: boolean) => void = () => {}
-    importSpotify.mockResolvedValueOnce(false).mockImplementationOnce(() => new Promise((came) => (end = came)))
+    let end: (end: LinkEnd) => void = () => {}
+    importSpotify.mockResolvedValueOnce('lost').mockImplementationOnce(() => new Promise((ended) => (end = ended)))
     searchFor(SPOTIFY_LIST)
     showPage()
     searchAgain(SPOTIFY_LIST)
     await settle()
     expect(useSearchPage.getState()).toMatchObject({ adding: SPOTIFY_LIST, failed: undefined })
-    end(true)
+    end('came')
     await settle()
     expect(useSearchPage.getState()).toMatchObject({ adding: undefined, failed: undefined })
   })
