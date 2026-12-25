@@ -831,7 +831,7 @@ mod tests {
         let mut e = Engine { volume: 1.0, ..Default::default() };
         let (output, mut sound) = Null::by_hand(2.try_into().unwrap(), STUCK_RATE.try_into().unwrap());
         e.device = Some(Output::Null(output));
-        e.handle(Command::Play { paths: vec![path.to_path_buf()], start: 0 }).unwrap();
+        e.handle(Command::Play { paths: vec![path.to_path_buf()], run: 0 }).unwrap();
         assert_eq!(sound.by_ref().take(asked).count(), asked);
         // Held on to: the stream is alive.
         std::mem::forget(sound);
