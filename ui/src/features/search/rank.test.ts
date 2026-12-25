@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { HomeItem, LibraryPlaylist, LibraryTrack, SearchHit } from '../../shared/api'
 import { groupAlbums, groupArtists } from '../library/filter'
-import { certainTop, keepOrder, keyOf, knownAsTyped, newIn, otherVersion, rankSongs, same, songOf, topOfAll, type Top } from './rank'
+import { certainTop, isAmong, keepOrder, keyOf, knownAsTyped, newIn, otherVersion, rankSongs, same, songOf, topOfAll, type Top } from './rank'
 import { libraryMatches } from './results'
 
 const own = (id: number, title: string, artist: string, album: string | null = null): LibraryTrack => ({ id, title, artist, album, durationMs: 1, isrc: null, ids: { youtube: `v${id}` }, added: id, addedAt: null })
@@ -100,6 +100,11 @@ describe('the top result your library is sure of', () => {
     ['the last boat took the tide', 'nothing'],
   ])('%s: %s', (q, expected) => expect(certain(q)).toBe(expected))
   it('reads the words with their typos fixed', () => expect(certain('harbour lihgts')).toBe('album Harbour Lights'))
+})
+
+it('tells a top result already shown as a row from one that never was', () => {
+  const [tide, dusk] = ['Tide', 'Dusk'].map((title) => ({ hit: hit(title, 'Ines') }))
+  expect([isAmong({ song: tide }, [dusk, tide]), isAmong({ song: tide }, [dusk]), isAmong(undefined, [tide])]).toEqual([true, false, false])
 })
 
 describe('the top result once every answer is in', () => {

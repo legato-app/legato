@@ -160,6 +160,9 @@ export function topOfAll(q: string, lib: LibraryMatches, { sung, songs, videos, 
   return song && { song }
 }
 
+/** Whether the top result is one of these rows. */
+export const isAmong = (top: Top | undefined, rows: Found[]) => !!top && 'song' in top && rows.some((row) => same(row, top.song))
+
 /** A result shown as a card: everything but a song. */
 export type Card = Exclude<Top, { song: Found }>
 

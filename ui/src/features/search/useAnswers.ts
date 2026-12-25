@@ -10,7 +10,7 @@ import { groupAlbums, groupArtists } from '../library/filter'
 import { useExplicit } from '../library/useExplicit'
 import { isTextQuery } from '../welcome/firstRun'
 import { parseCriteria } from './criteria'
-import { certainTop, keepOrder, knownAsTyped, newIn, obviousSongs, rankSongs, same, sameCard, topOfAll, type Card, type Found, type Sung } from './rank'
+import { certainTop, isAmong, keepOrder, knownAsTyped, newIn, obviousSongs, rankSongs, same, sameCard, topOfAll, type Card, type Found, type Sung } from './rank'
 import { allFailed, beyondLibrary, errorOf, hitOf, isSong, isVideo, libraryMatches, type LibraryMatches } from './results'
 import { cardsOf, foundNothing, inYouTubeMusic, keepDecision, useSearchPage, type Decision } from './searchPage'
 
@@ -140,7 +140,7 @@ export function useAnswers() {
   }, [guessed, key])
   const decide = (): Decision => {
     const top = found ? undefined : topOfAll(q, mine, { sung: only ? [] : (sung ?? []), songs: ranked, videos: clips, remoteTop: mixed?.top })
-    return { key, top, songs: ranked, mine, late: !complete, repeated: early === key }
+    return { key, top, songs: ranked, mine, late: !complete, repeated: early === key && isAmong(top, obvious) }
   }
   const decision = kept ?? (ready ? decide() : undefined)
   useLayoutEffect(() => {
