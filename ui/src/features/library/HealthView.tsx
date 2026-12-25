@@ -79,6 +79,7 @@ export function HealthView() {
           </div>
           <TrackTable
             tracks={shown}
+            rowActionCount={group === 'broken' ? 2 : 1}
             rowActions={(t) =>
               editing ? (
                 <RoundButton label={tr('Edit song info')} kind="plain" size="xs" onClick={() => editInfo([t])}>

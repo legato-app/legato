@@ -241,6 +241,7 @@ export function MixView({ id }: { id: string }) {
         <TrackTable
           tracks={tracks}
           empty={null}
+          rowActionCount={2}
           rowActions={(t) =>
             // Songs new to you: not in the library, nothing to steer.
             !isRemote(t) && (
