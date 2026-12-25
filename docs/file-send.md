@@ -18,7 +18,7 @@ the same wire.
   overwrite) and `DiskAsk` (what this folder already has is not asked for, a file deleted since is; no room =
   declined before the user is asked).
 - **Linking**: the receiving folder is one of the library's folders, so its own scan links each file to the song already
-  there (title, artist, length), as for any file the user adds.
+  there (title, artist, length), as for any file the user adds. Nothing is received through a folder that is a link.
 
 ## New
 

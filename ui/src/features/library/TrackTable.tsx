@@ -11,7 +11,7 @@ import { ArrangePart } from '../../app/ArrangePart'
 import { useSettings } from '../../app/settings'
 import type { LibraryTrack, Source } from '../../shared/api'
 import { formatCount, formatDuration } from '../../shared/format'
-import { COLUMNS, TEXT_SCALES, type Column } from '../../shared/theme/theme'
+import { COLUMNS, type Column } from '../../shared/theme/theme'
 import type { Sort } from './filter'
 import { RoundButton } from '../../shared/ui/controls'
 import { trackArt } from '../../shared/art'
@@ -80,9 +80,9 @@ const headSorts: Partial<Record<Column | 'title', [Sort, Sort]>> = { title: ['ti
  */
 export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActions, rowActionCount = 0, sort, onSort, askedFor, footer }: { tracks: LibraryTrack[]; empty: React.ReactNode; editId?: number; playlistId?: number; rowActions?: (t: LibraryTrack) => React.ReactNode; rowActionCount?: number; sort?: Sort; onSort?: (s: Sort) => void; askedFor?: string; footer?: React.ReactNode }) {
   const scroller = useRef<HTMLDivElement>(null)
-  const { density, columns, listCovers, clickToPlay, textSize } = useSettings(useShallow((s) => ({ density: s.settings.density, columns: s.settings.columns, listCovers: s.settings.listCovers, clickToPlay: s.settings.clickToPlay, textSize: s.settings.textSize })))
+  const { density, columns, listCovers, clickToPlay } = useSettings(useShallow((s) => ({ density: s.settings.density, columns: s.settings.columns, listCovers: s.settings.listCovers, clickToPlay: s.settings.clickToPlay })))
   // Rows are laid out in px: they grow with a text made larger from outside (the system's), or its lines would run into the next row.
-  const zoom = useTextZoom(TEXT_SCALES[textSize])
+  const zoom = useTextZoom()
   const play = playSong
   const editPlaylist = useStore((s) => s.editPlaylist)
   const playingId = usePlayer((s) => s.now?.trackId)

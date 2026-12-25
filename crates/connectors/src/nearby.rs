@@ -1,13 +1,16 @@
 //! Nearby share: same network, 6-digit code, no server. mDNS finds senders, SPAKE2 turns the code into a key,
 //! ChaCha20-Poly1305 seals the payload. Wrong code = receiver can't decrypt; sender gives up after a few tries.
-//! Two kinds: playlist share (one way) and Sync Mode (both PCs' snapshots swapped in one session).
+//! A playlist, one way. Devices that sync have their own wire (`devices.rs`).
 
+use crate::devices::{WrongCode, right_one};
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce};
 use mdns_sd::{ServiceDaemon, ServiceEvent, ServiceInfo};
+use music_core::remote::private;
 use spake2::{Ed25519Group, Identity, Password, Spake2};
-use std::net::SocketAddr;
+use std::collections::HashMap;
+use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -15,13 +18,8 @@ use tokio::time::timeout;
 
 pub const SERVICE: &str = "_legato._tcp.local.";
 const ID: &[u8] = b"legato-nearby-v1";
-/// Sync Mode: its own service and identity (a share receiver never spends a sync offer's tries), bigger payloads.
-pub const SYNC_SERVICE: &str = "_legatosync._tcp.local.";
-const SYNC_ID: &[u8] = b"legato-sync-v1";
-const SYNC_MAX_FRAME: u32 = 64 << 20;
-const SYNC_STEP: Duration = Duration::from_secs(60);
-/// Online guesses allowed per offer: 5 in 1,000,000.
-const MAX_TRIES: usize = 5;
+/// Wrong codes allowed, per offer and per code typed: 5 guesses in 1,000,000.
+pub(crate) const MAX_TRIES: usize = 5;
 const OFFER_TTL: Duration = Duration::from_secs(600);
 const STEP: Duration = Duration::from_secs(10);
 const MAX_FRAME: u32 = 4 << 20;
@@ -51,11 +49,7 @@ pub(crate) async fn read_frame_max<S: AsyncRead + Unpin>(s: &mut S, max: u32) ->
 
 /// Both sides: exchange SPAKE2 messages, derive the session key.
 async fn handshake(s: &mut TcpStream, code: &str) -> Result<ChaCha20Poly1305> {
-    handshake_as(s, code, ID).await
-}
-
-async fn handshake_as(s: &mut TcpStream, code: &str, id: &[u8]) -> Result<ChaCha20Poly1305> {
-    let (spake, msg) = Spake2::<Ed25519Group>::start_symmetric(&Password::new(code.as_bytes()), &Identity::new(id));
+    let (spake, msg) = Spake2::<Ed25519Group>::start_symmetric(&Password::new(code.as_bytes()), &Identity::new(ID));
     write_frame(s, &msg).await?;
     let key = spake.finish(&read_frame(s).await?).map_err(|e| anyhow!("Handshake failed: {e:?}"))?;
     ChaCha20Poly1305::new_from_slice(&key).map_err(|_| anyhow!("Bad key"))
@@ -72,74 +66,9 @@ async fn send_over(s: &mut TcpStream, code: &str, payload: &[u8]) -> Result<()> 
 
 async fn receive_over(s: &mut TcpStream, code: &str) -> Result<Vec<u8>> {
     let cipher = handshake(s, code).await?;
-    let data = cipher.decrypt(&Nonce::default(), read_frame(s).await?.as_slice()).map_err(|_| anyhow!("Wrong code"))?;
+    let data = cipher.decrypt(&Nonce::default(), read_frame(s).await?.as_slice()).map_err(|_| WrongCode)?;
     s.write_u8(1).await?;
     Ok(data)
-}
-
-/// Sync, offering side: its snapshot out (nonce 0), the other's back (nonce 1), then an ack.
-async fn swap_serve(s: &mut TcpStream, code: &str, mine: &[u8]) -> Result<Vec<u8>> {
-    let cipher = handshake_as(s, code, SYNC_ID).await?;
-    write_frame(s, &cipher.encrypt(&nonce(0), mine).map_err(|_| anyhow!("Encrypt failed"))?).await?;
-    let theirs = cipher.decrypt(&nonce(1), read_frame_max(s, SYNC_MAX_FRAME).await?.as_slice()).map_err(|_| anyhow!("Wrong code"))?;
-    s.write_u8(1).await?;
-    Ok(theirs)
-}
-
-/// Sync, joining side (typed the code).
-async fn swap_join(s: &mut TcpStream, code: &str, mine: &[u8]) -> Result<Vec<u8>> {
-    let cipher = handshake_as(s, code, SYNC_ID).await?;
-    let theirs = cipher.decrypt(&nonce(0), read_frame_max(s, SYNC_MAX_FRAME).await?.as_slice()).map_err(|_| anyhow!("Wrong code"))?;
-    write_frame(s, &cipher.encrypt(&nonce(1), mine).map_err(|_| anyhow!("Encrypt failed"))?).await?;
-    ensure!(s.read_u8().await? == 1, "No ack");
-    Ok(theirs)
-}
-
-/// One key per session, two messages: one nonce each.
-fn nonce(n: u8) -> Nonce {
-    let mut b = [0u8; 12];
-    b[11] = n;
-    Nonce::from(b)
-}
-
-async fn sync_serve_on(listener: TcpListener, code: &str, mine: &[u8], ttl: Duration) -> Result<Vec<u8>> {
-    let deadline = tokio::time::Instant::now() + ttl;
-    for _ in 0..MAX_TRIES {
-        let (mut s, _) = tokio::time::timeout_at(deadline, listener.accept()).await.map_err(|_| anyhow!("Code expired: start again"))??;
-        if let Ok(Ok(theirs)) = timeout(SYNC_STEP, swap_serve(&mut s, code, mine)).await {
-            return Ok(theirs);
-        }
-    }
-    bail!("Too many wrong codes: start again")
-}
-
-/// Sync Mode: offer this PC's snapshot under `code`; returns the other PC's once it joined.
-pub async fn sync_serve(code: &str, mine: &[u8]) -> Result<Vec<u8>> {
-    let listener = TcpListener::bind("0.0.0.0:0").await?;
-    let port = listener.local_addr()?.port();
-    let mdns = Advert(ServiceDaemon::new()?);
-    let name = format!("legato-sync-{}", rand::random_range(0..u32::MAX));
-    mdns.0.register(ServiceInfo::new(SYNC_SERVICE, &name, &format!("{name}.local."), "", port, None)?.enable_addr_auto())?;
-    sync_serve_on(listener, code, mine, OFFER_TTL).await
-}
-
-async fn sync_join_at(peers: &[SocketAddr], code: &str, mine: &[u8]) -> Result<Vec<u8>> {
-    for addr in peers {
-        if let Ok(Ok(mut s)) = timeout(STEP, TcpStream::connect(addr)).await
-            && let Ok(Ok(theirs)) = timeout(SYNC_STEP, swap_join(&mut s, code, mine)).await
-        {
-            return Ok(theirs);
-        }
-    }
-    bail!("Wrong code, or the other PC stopped waiting")
-}
-
-/// Sync Mode: join the PC showing `code`; both snapshots swapped.
-pub async fn sync_join(code: &str, mine: &[u8]) -> Result<Vec<u8>> {
-    ensure!(code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit()), "The code has 6 digits");
-    let peers = browse(SYNC_SERVICE).await?;
-    ensure!(!peers.is_empty(), "No PC with Legato is waiting to sync on this network");
-    sync_join_at(&peers, code, mine).await
 }
 
 /// Accept loop: done on first successful receiver, error after MAX_TRIES failures or TTL.
@@ -174,45 +103,48 @@ pub async fn serve(code: &str, payload: &[u8]) -> Result<()> {
     serve_on(listener, code, payload, OFFER_TTL).await
 }
 
-async fn receive_from(peers: &[SocketAddr], code: &str) -> Result<Vec<u8>> {
-    for addr in peers {
-        if let Ok(Ok(mut s)) = timeout(STEP, TcpStream::connect(addr)).await
-            && let Ok(Ok(data)) = timeout(STEP, receive_over(&mut s, code)).await
-        {
-            return Ok(data);
-        }
-    }
-    bail!("Wrong code, or the sender stopped sharing")
+async fn receive_from(senders: &[Vec<SocketAddr>], code: &str) -> Result<Vec<u8>> {
+    let ask = |addr| async move {
+        let mut s = timeout(STEP, TcpStream::connect(addr)).await??;
+        timeout(STEP, receive_over(&mut s, code)).await?
+    };
+    right_one(senders, ask).await.map_err(|_| anyhow!("Wrong code, or the sender stopped sharing"))
 }
 
 /// Find senders on the network (3 s) and fetch the payload with `code`.
 pub async fn receive(code: &str) -> Result<Vec<u8>> {
     ensure!(code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit()), "The code has 6 digits");
-    let peers = browse(SERVICE).await?;
-    ensure!(!peers.is_empty(), "No PC with Legato is sharing on this network");
-    receive_from(&peers, code).await
+    let senders = browse().await?;
+    ensure!(!senders.is_empty(), "No PC with Legato is sharing on this network");
+    receive_from(&senders, code).await
 }
 
-/// Offers of one kind on the network (3 s of mDNS).
-async fn browse(service: &'static str) -> Result<Vec<SocketAddr>> {
+/// Offers on the network (3 s of mDNS), each with its private addresses.
+async fn browse() -> Result<Vec<Vec<SocketAddr>>> {
     let mdns = Advert(ServiceDaemon::new()?);
-    let events = mdns.0.browse(service)?;
-    let peers = tokio::task::spawn_blocking(move || {
+    let events = mdns.0.browse(SERVICE)?;
+    let senders = tokio::task::spawn_blocking(move || {
         let end = std::time::Instant::now() + Duration::from_secs(3);
-        let mut peers = Vec::new();
+        // By name: a sender is heard again as its addresses come in.
+        let mut senders = HashMap::new();
         while let Some(left) = end.checked_duration_since(std::time::Instant::now()) {
             match events.recv_timeout(left) {
-                Ok(ServiceEvent::ServiceResolved(info)) => peers.extend(info.get_addresses_v4().into_iter().map(|ip| SocketAddr::from((ip, info.get_port())))),
+                Ok(ServiceEvent::ServiceResolved(info)) => {
+                    let addrs: Vec<SocketAddr> = info.get_addresses_v4().into_iter().filter(|ip| private(IpAddr::V4(*ip))).map(|ip| SocketAddr::from((ip, info.get_port()))).collect();
+                    if !addrs.is_empty() {
+                        senders.insert(info.get_fullname().to_string(), addrs);
+                    }
+                }
                 Ok(_) => {}
                 Err(_) => break,
             }
         }
-        peers
+        senders.into_values().collect()
     })
     .await
     .context("mDNS browse failed")?;
     drop(mdns);
-    Ok(peers)
+    Ok(senders)
 }
 
 #[cfg(test)]
@@ -228,7 +160,7 @@ mod tests {
     #[tokio::test]
     async fn right_code_gets_payload() {
         let (addr, server) = offer("123456", OFFER_TTL).await;
-        assert_eq!(receive_from(&[addr], "123456").await.unwrap(), b"playlist bytes");
+        assert_eq!(receive_from(&[vec![addr]], "123456").await.unwrap(), b"playlist bytes");
         server.await.unwrap().unwrap();
     }
 
@@ -236,25 +168,35 @@ mod tests {
     async fn wrong_codes_fail_then_offer_closes() {
         let (addr, server) = offer("123456", OFFER_TTL).await;
         for _ in 0..MAX_TRIES {
-            assert!(receive_from(&[addr], "654321").await.is_err());
+            assert!(receive_from(&[vec![addr]], "654321").await.is_err());
         }
         assert!(server.await.unwrap().unwrap_err().to_string().contains("Too many"));
+    }
+
+    #[tokio::test]
+    async fn a_typed_code_stops_after_five_wrong_answers() {
+        let mut addrs = Vec::new();
+        for _ in 0..MAX_TRIES {
+            addrs.push(vec![offer("654321", OFFER_TTL).await.0]);
+        }
+        let (last, server) = offer("123456", OFFER_TTL).await;
+        addrs.push(vec![last]);
+        assert!(receive_from(&addrs, "123456").await.is_err());
+        assert!(!server.is_finished(), "never reached");
+        assert_eq!(receive_from(&addrs[1..], "123456").await.unwrap(), b"playlist bytes", "one wrong code fewer");
+    }
+
+    #[tokio::test]
+    async fn a_sender_on_several_adapters_is_one_wrong_answer() {
+        let (other, _server) = offer("654321", OFFER_TTL).await;
+        let (addr, _) = offer("123456", OFFER_TTL).await;
+        assert_eq!(receive_from(&[vec![other; MAX_TRIES], vec![addr]], "123456").await.unwrap(), b"playlist bytes");
     }
 
     #[tokio::test]
     async fn offer_expires() {
         let (_, server) = offer("123456", Duration::from_millis(50)).await;
         assert!(server.await.unwrap().unwrap_err().to_string().contains("expired"));
-    }
-
-    #[tokio::test]
-    async fn sync_swaps_both_snapshots_and_rejects_wrong_codes() {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let addr = listener.local_addr().unwrap();
-        let server = tokio::spawn(async move { sync_serve_on(listener, "246810", b"server snapshot", OFFER_TTL).await });
-        assert!(sync_join_at(&[addr], "111111", b"intruder").await.is_err());
-        assert_eq!(sync_join_at(&[addr], "246810", b"client snapshot").await.unwrap(), b"server snapshot");
-        assert_eq!(server.await.unwrap().unwrap(), b"client snapshot");
     }
 
     #[test]

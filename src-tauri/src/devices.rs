@@ -6,7 +6,7 @@ use crate::syncmode;
 use crate::{AppState, CmdResult, err};
 use music_connectors::devices::{self as wire, Event, Hello, Intro, Paired, Presence, Refused, Session, WrongCode};
 use music_connectors::nearby;
-use music_core::devices::{self as dv, Card, Form, Heard, Os, PairLink, Peer, Row};
+use music_core::devices::{self as dv, Asked, Card, Form, Heard, Os, PairLink, Peer, Row, Turn};
 use music_core::library::now_ms;
 use music_core::remote::private;
 use music_core::syncmode::{self as sm, Merged, Snapshot};
@@ -23,7 +23,6 @@ use tokio::sync::{Notify, Semaphore};
 const KEY: &str = "sync_peer_";
 const OFFER_TTL: i64 = 10 * 60_000;
 const MAX_TRIES: u8 = 5;
-const FIRST: Duration = Duration::from_secs(20);
 /// How often the loop looks for a change here (a counter read, no snapshot): `dv::round_now` decides.
 const TICK: Duration = Duration::from_secs(2);
 /// mDNS needs a moment to hear the others once started.
@@ -42,6 +41,8 @@ pub struct Devices {
     running: tokio::sync::Mutex<()>,
     /// A trusted device showed up: the automatic round runs now.
     wake: Notify,
+    /// mDNS asks after the others again, now (`look_again`).
+    again: Notify,
     /// Something changed here (`Versions::on_change`): the live push goes.
     changed: Notify,
 }
@@ -53,7 +54,13 @@ struct Inner {
     heard: HashMap<String, (Heard, Vec<SocketAddr>)>,
     /// Last reached over TCP (unix ms), by id.
     reached: HashMap<String, i64>,
-    /// Last automatic try of a device mDNS doesn't hear (unix ms).
+    /// Trusted devices asked directly whether they are there, by id (`ask_around`).
+    asked: HashMap<String, Asked>,
+    /// Where each last answered: the first address tried.
+    answers_at: HashMap<String, SocketAddr>,
+    /// The user last read the list (unix ms).
+    looked: i64,
+    /// Last automatic try, by id (unix ms): one that said no waits (`Peer::tries`).
     tried: HashMap<String, i64>,
     /// Since when a sync with a trusted device has been due here and the other was the one to start it (unix ms).
     due_since: HashMap<String, i64>,
@@ -185,11 +192,15 @@ fn emit(app: &AppHandle) {
     let _ = app.emit_to("main", "devices", ());
 }
 
+/// `looking`: the list is on screen, so each device is asked every few seconds whether it is there (`Asked::due`).
 #[tauri::command]
-pub async fn devices_status(state: State<'_, AppState>, devices: State<'_, Devices>) -> CmdResult<Status> {
+pub async fn devices_status(state: State<'_, AppState>, devices: State<'_, Devices>, looking: bool) -> CmdResult<Status> {
     let c = syncmode::config(&state);
     let me = me(&state);
-    let inner = devices.inner.lock().unwrap();
+    let mut inner = devices.inner.lock().unwrap();
+    if looking {
+        inner.looked = now_ms();
+    }
     let heard: Vec<Heard> = inner.heard.values().map(|(h, _)| h.clone()).collect();
     let rows = dv::rows(&me.id, &c.peers, &heard, |id| inner.reached.get(id).copied(), now_ms());
     let offer = inner.offer.as_ref().filter(|o| o.until > now_ms()).map(|o| view(&me.id, inner.port, o));
@@ -251,20 +262,23 @@ async fn start(app: &AppHandle) -> CmdResult<()> {
             return Err(err(e));
         }
     };
+    let presence = Arc::new(presence);
     {
         let mut inner = devices.inner.lock().unwrap();
         inner.port = port;
-        inner.presence = Some(Arc::new(presence));
+        inner.presence = Some(presence.clone());
         inner.heard.clear();
+        inner.asked.clear();
         inner.error = None;
     }
     announce(app);
     let a = app.clone();
     let hear = tauri::async_runtime::spawn(async move {
-        while let Ok(e) = events.recv_async().await {
-            if let Some(ev) = wire::event(e) {
-                heard(&a, ev);
-            }
+        if let Err(e) = presence.hear(events, &dev(&a).again, |ev| heard(&a, ev)).await
+            // Taken by `leave`: the app closes.
+            && dev(&a).inner.lock().unwrap().presence.is_some()
+        {
+            crate::diag::warn("devices", "stopped hearing the others", &e.to_string());
         }
     });
     let a = app.clone();
@@ -307,6 +321,14 @@ fn stop(app: &AppHandle) {
     inner.port = 0;
 }
 
+/// The app closes: the others are told, or they would show this device as here for two minutes more.
+pub fn leave(app: &AppHandle) {
+    let presence = app.try_state::<Devices>().and_then(|d| d.inner.lock().unwrap().presence.take());
+    if let Some(p) = presence {
+        p.leave();
+    }
+}
+
 /// This device's mDNS words, again (code shown or not, automatic or not, stamp).
 fn announce(app: &AppHandle) {
     let state = app.state::<AppState>();
@@ -324,6 +346,9 @@ fn announce(app: &AppHandle) {
 }
 
 fn heard(app: &AppHandle, ev: Event) {
+    if ev == Event::Moved {
+        return look_again(app);
+    }
     let c = syncmode::config(&app.state::<AppState>());
     let devices = dev(app);
     let mut inner = devices.inner.lock().unwrap();
@@ -333,16 +358,26 @@ fn heard(app: &AppHandle, ev: Event) {
                 return;
             }
             let id = h.card.id.clone();
-            let wakes = h.wakes(inner.heard.get(&id).map(|(old, _)| old));
-            inner.heard.insert(id.clone(), (h, addrs));
+            let old = inner.heard.insert(id.clone(), (h.clone(), addrs)).map(|(old, _)| old);
+            // Just back: greeted once, so that it knows of this one even if it didn't hear it.
+            if old.is_none() && !inner.asked.get(&id).is_some_and(Asked::there) {
+                inner.asked.remove(&id);
+            }
             // A trusted device new here, or whose library moved: the round runs now, not in a minute.
-            if wakes && c.peers.iter().any(|p| p.card.id == id) {
+            if h.wakes(old.as_ref()) && c.peers.iter().any(|p| p.card.id == id) {
                 devices.wake.notify_one();
             }
         }
         Event::Gone(id) => {
             inner.heard.remove(&id);
+            if c.peers.iter().any(|p| p.card.id == id) {
+                if inner.asked.entry(id.clone()).or_default().lost() {
+                    inner.reached.remove(&id);
+                }
+                devices.wake.notify_one();
+            }
         }
+        Event::Moved => {}
     }
     drop(inner);
     emit(app);
@@ -393,7 +428,7 @@ async fn answer(app: &AppHandle, s: TcpStream) {
             match inc.pair(&code, &Intro { card, port, trust, files: crate::filesend::files_word() }).await {
                 Ok(p) => {
                     close_offer(app);
-                    let out = paired(app, p, trust).await;
+                    let out = paired(app, p, trust, false).await;
                     let _ = app.emit_to("main", "device-offer", syncmode::logged("offering", out));
                 }
                 Err(e) if e.is::<WrongCode>() => wrong_try(app),
@@ -406,8 +441,10 @@ async fn answer(app: &AppHandle, s: TcpStream) {
             }
             let Some(key) = key_of(&state, &from) else { return inc.refuse().await };
             let id = card.id.clone();
-            if let Ok((session, theirs)) = inc.sync(&id, &key, &Intro { card, port, trust: true, files: crate::filesend::files_word() }).await {
-                let _ = syncmode::logged("device", swap(app, session, &theirs).await);
+            match inc.sync(&id, &key, &Intro { card, port, trust: true, files: crate::filesend::files_word() }).await {
+                Ok((session, theirs)) => drop(syncmode::logged("device", swap(app, session, &theirs, false).await)),
+                // Only asked whether this one is here (`wire::answers`).
+                Err(_) => asked_by(app, &from),
             }
         }
         Hello::Live { from, to } => {
@@ -431,6 +468,91 @@ async fn answer(app: &AppHandle, s: TcpStream) {
     }
 }
 
+/// Trusted `id` asked whether this one is here. Neither heard nor known to be there: asked back now.
+fn asked_by(app: &AppHandle, id: &str) {
+    let devices = dev(app);
+    let mut inner = devices.inner.lock().unwrap();
+    if inner.heard.contains_key(id) {
+        return;
+    }
+    let asked = inner.asked.entry(id.to_string()).or_default();
+    if !asked.there() && asked.asked_us(now_ms()) {
+        devices.wake.notify_one();
+    }
+}
+
+/// This device moved to another network, woke up, or is back on screen: it says it is here, asks mDNS after the others
+/// again, and asks each trusted device directly.
+fn look_again(app: &AppHandle) {
+    let devices = dev(app);
+    {
+        let mut inner = devices.inner.lock().unwrap();
+        inner.asked.values_mut().for_each(Asked::again);
+        inner.tried.clear();
+    }
+    announce(app);
+    devices.again.notify_one();
+    devices.wake.notify_one();
+}
+
+/// Asks the trusted devices due whether they are there (`Asked::due`), each on its own: none holds the others up.
+fn ask_around(app: &AppHandle, peers: &[Peer]) {
+    let now = now_ms();
+    for peer in peers.iter().filter(|p| !p.refused) {
+        let id = &peer.card.id;
+        let addrs = addresses(app, peer);
+        {
+            let mut inner = dev(app).inner.lock().unwrap();
+            let (heard, looked) = (inner.heard.contains_key(id), inner.looked);
+            let asked = inner.asked.entry(id.clone()).or_default();
+            if addrs.is_empty() || !asked.due(heard, looked, now) {
+                continue;
+            }
+            asked.asking(now);
+        }
+        let (app, id) = (app.clone(), id.clone());
+        tauri::async_runtime::spawn(async move {
+            let me = syncmode::config(&app.state::<AppState>()).device;
+            let at = wire::answers(&addrs, &me, &id).await;
+            answered(&app, &id, at);
+        });
+    }
+}
+
+/// What a trusted device asked directly said: its address, or nothing.
+fn answered(app: &AppHandle, id: &str, at: Option<SocketAddr>) {
+    let devices = dev(app);
+    let turn = {
+        let mut inner = devices.inner.lock().unwrap();
+        let heard = inner.heard.contains_key(id);
+        let turn = inner.asked.entry(id.to_string()).or_default().heard_back(at.is_some());
+        match at {
+            Some(at) => {
+                inner.reached.insert(id.to_string(), now_ms());
+                inner.answers_at.insert(id.to_string(), at);
+            }
+            None if heard => {
+                if let Some(p) = &inner.presence {
+                    p.check(id);
+                }
+            }
+            None if turn == Turn::Left => {
+                inner.reached.remove(id);
+            }
+            None => {}
+        }
+        if heard { Turn::Same } else { turn }
+    };
+    if turn == Turn::Came {
+        // There, and mDNS didn't say so: it asks again (its stamp and the live pushes come that way), and the round runs.
+        devices.again.notify_one();
+        devices.wake.notify_one();
+    }
+    if turn != Turn::Same {
+        emit(app);
+    }
+}
+
 /// A trusted device's live push merged here. Its secrets and its playing song are no business of a push.
 async fn taken(app: &AppHandle, session: Session, theirs: &Intro) -> CmdResult<Merged> {
     let bytes = session.take().await.map_err(err)?;
@@ -440,7 +562,7 @@ async fn taken(app: &AppHandle, session: Session, theirs: &Intro) -> CmdResult<M
         anyhow::ensure!(s.device == from, "Another device");
         // Pushed on from here too (a third device), and back once: that one merges nothing and writes nothing. Never
         // skipped: a change made here meanwhile would go with it (2026-11-19, crossing changes).
-        syncmode::take(&a, &Snapshot { secrets: None, now: None, ..s })
+        syncmode::take(&a, &Snapshot { secrets: None, now: None, ..s }, false)
     })
     .await
     .map_err(err)?
@@ -507,8 +629,8 @@ async fn push_live(app: &AppHandle) {
     }
 }
 
-/// Pairing done, either side: the key kept when both trust, then the snapshots swapped.
-async fn paired(app: &AppHandle, p: Paired, trust: bool) -> CmdResult<Merged> {
+/// Pairing done, either side: the key kept when both trust, then the snapshots swapped. `joins`: see `swap`.
+async fn paired(app: &AppHandle, p: Paired, trust: bool, joins: bool) -> CmdResult<Merged> {
     if trust && p.theirs.trust {
         let state = app.state::<AppState>();
         state.store.save(&format!("{KEY}{}", p.theirs.card.id), &hex(&p.key)).map_err(err)?;
@@ -517,8 +639,10 @@ async fn paired(app: &AppHandle, p: Paired, trust: bool) -> CmdResult<Merged> {
             c.peers.push(Peer { card: p.theirs.card.clone(), added: now_ms(), synced: None, addrs: vec![], merged: None, sent: None, refused: false, files: p.theirs.files });
             c.network = true;
         })?;
+        // The first one paired starts the rounds (`spawn`).
+        dev(app).wake.notify_one();
     }
-    let swapped = swap(app, p.session, &p.theirs).await;
+    let swapped = swap(app, p.session, &p.theirs, joins).await;
     // Another profile's device: not kept as paired, every round with it would be refused.
     if swapped.as_ref().is_err_and(|error| error == sm::OTHER_PROFILE) {
         forget(&app.state::<AppState>(), &p.theirs.card.id)?;
@@ -526,15 +650,19 @@ async fn paired(app: &AppHandle, p: Paired, trust: bool) -> CmdResult<Merged> {
     swapped
 }
 
-/// Both snapshots swapped and merged; the device's row brought up to date.
-async fn swap(app: &AppHandle, session: Session, theirs: &Intro) -> CmdResult<Merged> {
+/// Both snapshots swapped and merged; the device's row brought up to date. `joins`: this device's settings give way to
+/// the other's, once those are here: a swap cut before leaves them as they were.
+async fn swap(app: &AppHandle, session: Session, theirs: &Intro, joins: bool) -> CmdResult<Merged> {
     // Before anything of this library is sent.
     syncmode::network_profile(app)?;
     let addr = session.peer_addr();
     let a = app.clone();
     let (mine, sent, sent_at) = tauri::async_runtime::spawn_blocking(move || {
         let state = a.state::<AppState>();
-        let s = syncmode::snapshot(&state, &syncmode::config(&state).device, true)?;
+        let mut s = syncmode::snapshot(&state, &syncmode::config(&state).device, true)?;
+        if joins {
+            s.settings_give_way();
+        }
         anyhow::Ok((sm::pack(&s)?, stamp_of(&s), s.at))
     })
     .await
@@ -545,7 +673,7 @@ async fn swap(app: &AppHandle, session: Session, theirs: &Intro) -> CmdResult<Me
     let (merged, got) = tauri::async_runtime::spawn_blocking(move || {
         let s = sm::unpack(&bytes)?;
         let got = stamp_of(&s);
-        syncmode::take(&a, &s).map(|m| (m, got))
+        syncmode::take(&a, &s, joins).map(|m| (m, got))
     })
     .await
     .map_err(err)?
@@ -574,16 +702,11 @@ async fn swap(app: &AppHandle, session: Session, theirs: &Intro) -> CmdResult<Me
     Ok(merged)
 }
 
-/// Where to reach a trusted device: what mDNS heard, then where it was last reached.
+/// Where to reach a trusted device (`Peer::addresses`).
 pub(crate) fn addresses(app: &AppHandle, peer: &Peer) -> Vec<SocketAddr> {
     let inner = dev(app).inner.lock().unwrap();
-    let mut out: Vec<SocketAddr> = inner.heard.get(&peer.card.id).map(|(_, a)| a.clone()).unwrap_or_default();
-    for a in peer.addrs.iter().filter_map(|a| a.parse::<SocketAddr>().ok()).filter(|a| private(a.ip())) {
-        if !out.contains(&a) {
-            out.push(a);
-        }
-    }
-    out
+    let heard = inner.heard.get(&peer.card.id).map_or(&[][..], |(_, addrs)| addrs);
+    peer.addresses(heard, inner.answers_at.get(&peer.card.id).copied())
 }
 
 /// Syncs with trusted `peer` now.
@@ -600,7 +723,7 @@ async fn sync_with(app: &AppHandle, peer: &Peer) -> CmdResult<Merged> {
     let port = devices.inner.lock().unwrap().port;
     let id = card.id.clone();
     match wire::sync(&addrs, &id, &peer.card.id, &key, &Intro { card, port, trust: true, files: crate::filesend::files_word() }).await {
-        Ok((session, theirs)) => swap(app, session, &theirs).await,
+        Ok((session, theirs)) => swap(app, session, &theirs, false).await,
         Err(e) if e.is::<Refused>() => {
             syncmode::change_config(&state, |c| c.peers.iter_mut().filter(|p| p.card.id == peer.card.id).for_each(|p| p.refused = true))?;
             emit(app);
@@ -655,8 +778,7 @@ pub async fn device_offer_stop(app: AppHandle, code: String) -> CmdResult<()> {
     Ok(())
 }
 
-/// Pairs with the device showing `code` (heard on the network), or the one a scanned QR code names (`link`). No new
-/// device showing it: an older Legato's code (the one-off swap).
+/// Pairs with the device showing `code` (heard on the network), or the one a scanned QR code names (`link`).
 #[tauri::command]
 pub async fn device_pair(app: AppHandle, state: State<'_, AppState>, code: String, link: Option<String>, trust: bool) -> CmdResult<Merged> {
     syncmode::logged("pairing", pair(app, &state, code, link, trust).await)
@@ -667,10 +789,10 @@ async fn pair(app: AppHandle, state: &AppState, code: String, link: Option<Strin
     syncmode::network_profile(&app)?;
     let was_on = !dev(&app).tasks.lock().unwrap().is_empty();
     on(&app).await?;
-    let (code, addrs) = match link.as_deref() {
+    let (code, showing) = match link.as_deref() {
         Some(text) => {
             let l = PairLink::parse(text).ok_or("This isn't a Legato pairing code")?;
-            (l.code, l.hosts.into_iter().map(SocketAddr::V4).collect::<Vec<_>>())
+            (l.code, vec![l.hosts.into_iter().map(SocketAddr::V4).collect()])
         }
         None => {
             let code = code.trim().to_string();
@@ -681,24 +803,18 @@ async fn pair(app: AppHandle, state: &AppState, code: String, link: Option<Strin
                 tokio::time::sleep(HEAR).await;
             }
             let inner = dev(&app).inner.lock().unwrap();
-            let addrs: Vec<SocketAddr> = inner.heard.values().filter(|(h, _)| h.offering).flat_map(|(_, a)| a.clone()).collect();
-            (code, addrs)
+            let showing: Vec<Vec<SocketAddr>> = inner.heard.values().filter(|(h, _)| h.offering).map(|(_, a)| a.clone()).collect();
+            (code, showing)
         }
     };
-    // This device joins the one showing the code: that one's settings win, unless this one syncs or did
-    // (`settings_by_code`). Before any snapshot leaves (an older Legato's swap included).
-    let config = syncmode::config(state);
-    if music_core::syncmode::settings_by_code(config.folder.is_some(), !config.peers.is_empty(), config.left_a_sync) == music_core::syncmode::OwnSettings::TakeOthers {
-        state.lib().take_others_settings().map_err(err)?;
-        crate::profile::take_others_settings(&app);
-    }
-    if addrs.is_empty() {
-        return syncmode::join(app, state, code).await.map_err(|_| "No device is showing a code on this network".to_string());
-    }
     let card = me(state);
     let port = dev(&app).inner.lock().unwrap().port;
-    let p = wire::pair(&addrs, &code, &Intro { card, port, trust, files: crate::filesend::files_word() }).await.map_err(err)?;
-    paired(&app, p, trust).await
+    let p = wire::pair(&showing, &code, &Intro { card, port, trust, files: crate::filesend::files_word() }).await.map_err(err)?;
+    // This device joins the one showing the code: that one's settings win, unless this one syncs or did
+    // (`settings_by_code`).
+    let config = syncmode::config(state);
+    let joins = sm::settings_by_code(config.folder.is_some(), !config.peers.is_empty(), config.left_a_sync) == sm::OwnSettings::TakeOthers;
+    paired(&app, p, trust, joins).await
 }
 
 /// "Sync now" with one trusted device.
@@ -708,12 +824,10 @@ pub async fn device_sync(app: AppHandle, state: State<'_, AppState>, id: String)
     syncmode::logged("device", sync_with(&app, &peer).await)
 }
 
-/// The app is back on screen (a phone woken): the round runs now, and devices mDNS doesn't hear are tried again at once.
+/// The app is back on screen, or leaves it (a phone).
 #[tauri::command]
 pub async fn devices_wake(app: AppHandle) -> CmdResult<()> {
-    let devices = dev(&app);
-    devices.inner.lock().unwrap().tried.clear();
-    devices.wake.notify_one();
+    look_again(&app);
     Ok(())
 }
 
@@ -734,11 +848,11 @@ fn forget(state: &AppState, id: &str) -> CmdResult<()> {
     state.store.set(&format!("{KEY}{id}"), None).map_err(err)
 }
 
-/// At start (network on: listening and heard), then the automatic round every minute, or seconds after a change here
-/// or on a trusted device (`dv::round_now`).
+/// After the first screen (`deferred.rs`; network on: listening and heard), then the automatic round every minute, or
+/// seconds after a change here or on a trusted device (`dv::round_now`). In Rust alone: a window minimised, in the tray or
+/// suspended changes nothing. Asleep while the network is off or no device is paired.
 pub fn spawn(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(FIRST).await;
         if syncmode::config(&app.state::<AppState>()).network
             && let Err(e) = start(&app).await
         {
@@ -770,10 +884,18 @@ pub fn spawn(app: AppHandle) {
                 push_live(&a).await;
             }
         });
-        let (mut seen, mut changed, mut woke, mut last) = (v.changes(), None, false, i64::MIN);
+        // The first round `ROUND_SOON` after the start: it builds a snapshot, the app is still opening.
+        let (mut seen, mut changed, mut woke, mut last) = (v.changes(), None, false, now_ms());
         // Changes that keep coming (an import, a scan) space the rounds out (`dv::change_gap`).
         let (mut gap, mut last_change) = (dv::ROUND_SOON, i64::MIN);
         loop {
+            let peers = syncmode::config(&app.state::<AppState>()).peers;
+            if peers.is_empty() || dev(&app).tasks.lock().unwrap().is_empty() {
+                dev(&app).wake.notified().await;
+                woke = true;
+                continue;
+            }
+            ask_around(&app, &peers);
             if dv::round_now(now_ms(), last, changed, woke, gap) {
                 auto_round(&app).await;
                 v = versions(&app);
@@ -783,7 +905,12 @@ pub fn spawn(app: AppHandle) {
                 // What the round itself wrote (a merge) is no change to send back.
                 (seen, changed, woke, last) = (v.changes(), None, false, now_ms());
             }
+            // shortcut: a sleep in the middle of a round goes unseen here, mDNS's own clock then says who left.
+            let before = now_ms();
             woke |= tokio::time::timeout(TICK, dev(&app).wake.notified()).await.is_ok();
+            if dv::slept(before, now_ms()) {
+                look_again(&app);
+            }
             let count = v.changes();
             if count != seen {
                 let at = now_ms();
@@ -833,11 +960,11 @@ async fn auto_round(app: &AppHandle) {
     }
     let now = now_ms();
     for peer in &c.peers {
-        let (heard, auto, theirs) = {
+        let (heard, there, auto, theirs) = {
             let inner = dev(app).inner.lock().unwrap();
             match inner.heard.get(&peer.card.id) {
-                Some((h, _)) => (true, h.auto, h.stamp.clone()),
-                None => (false, false, None),
+                Some((h, _)) => (true, true, h.auto, h.stamp.clone()),
+                None => (false, inner.asked.get(&peer.card.id).is_some_and(Asked::there), false, None),
             }
         };
         if !peer.due(theirs.as_deref(), &mine, now) {
@@ -861,10 +988,9 @@ async fn auto_round(app: &AppHandle) {
             }
             continue;
         }
-        // Not heard (mDNS quiet, or away): its last addresses, every 10 minutes at most.
-        if !heard {
+        {
             let mut inner = dev(app).inner.lock().unwrap();
-            if peer.addrs.is_empty() || inner.tried.get(&peer.card.id).is_some_and(|t| now - t < dv::PULL_EVERY) {
+            if !peer.tries(there, inner.tried.get(&peer.card.id).copied(), now) {
                 continue;
             }
             inner.tried.insert(peer.card.id.clone(), now);

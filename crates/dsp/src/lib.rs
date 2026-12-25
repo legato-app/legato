@@ -25,7 +25,7 @@ pub use effects::Effects;
 pub use stretch::TimeStage;
 pub use control::{Control, Levels, Live};
 pub use meter::Meter;
-pub use processor::Processor;
+pub use processor::{Known, Processor};
 
 /// Under -400 dB: 0. Filters and feedback loops decay through denormal floats once the music stops, and the CPU runs
 /// those ~50× slower (2026-10-28: 60 s of silence after a song cost the meter 1.4 s instead of 21 ms, the reverb

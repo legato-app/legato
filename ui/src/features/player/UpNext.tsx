@@ -20,6 +20,7 @@ import { fileFormat } from './PlayerBar'
 import { queueItems, queueRows, type QueueRow } from './queue'
 import { canPlay, fileTitle, useNowTrack, usePlayer } from './store'
 import { tr } from '../../shared/i18n/i18n'
+import { grownRow, useTextZoom } from '../../shared/textZoom'
 
 /** Right-click on the panel (not on a row): the whole queue. Loaded on the first one. */
 const queueMenu = (onHide: () => void) => import('./queueMenu').then((m) => m.queueMenu(onHide))
@@ -34,6 +35,8 @@ export const CARD = 'rounded-2xl border border-line-soft bg-[color-mix(in_srgb,v
  *  steps aside, then Variety (also in Settings). */
 const LOW = 'sm:[@container_panel_(height<19rem)]:hidden'
 const VERY_LOW = 'sm:[@container_panel_(height<11rem)]:hidden'
+/** On the phone, a text half as large again leaves one song in sight beside Variety. */
+const PHONE_ZOOM = 1.5
 
 /** Rows of the queue panel: library queue in play order, or dropped files (current + engine queue). */
 function useRows(): QueueRow[] {
@@ -85,7 +88,11 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
     },
     [items, rows],
   )
-  const v = useVirtualizer({ count: items.length, getScrollElement: () => scroller.current, estimateSize: (n) => ('head' in items[n] ? HEAD : ROW), getItemKey: itemKey, overscan: 8 })
+  // Rows are laid out in px: they grow with a text made larger from outside, as the song lists' do.
+  const zoom = useTextZoom()
+  const [row, head] = [grownRow(ROW, zoom), grownRow(HEAD, zoom)]
+  const v = useVirtualizer({ count: items.length, getScrollElement: () => scroller.current, estimateSize: (n) => ('head' in items[n] ? head : row), getItemKey: itemKey, overscan: 8 })
+  useEffect(() => v.measure(), [row, v])
   const current = rows.findIndex((r) => r.current)
   const nowAt = items.findIndex((x) => 'head' in x && x.head === 'now')
   const clearAdded = () => {
@@ -115,10 +122,10 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
   const dropAt = useDrag((s) => (s.target === 'queue' ? s.slot : null))
   const drag = useDrag((s) => (s.data?.kind === 'queue' ? s.data.i : null))
   // New song: bring Now playing to the top, history above it within reach. In Now Playing, which names the song itself,
-  // what comes after it.
+  // what comes after it. Again when the rows' height changes: the same place is another song then.
   useEffect(() => {
     if (nowAt >= 0) v.scrollToIndex(bare ? nowAt + 2 : nowAt, { align: 'start' })
-  }, [nowAt, v, bare])
+  }, [nowAt, v, bare, row])
 
   return (
     <aside onContextMenu={onMenu(() => queueMenu(onHide))} className={`flex min-h-0 flex-col gap-2 ${bare ? 'flex-1 phone:py-1' : className}`}>
@@ -152,7 +159,7 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
             const it = items[item.index]
             if ('head' in it)
               return (
-                <li key={`head-${it.head}`} className="absolute inset-x-0 flex items-end justify-between gap-2 px-2 pb-1.5" style={{ top: item.start, height: HEAD }}>
+                <li key={`head-${it.head}`} className="absolute inset-x-0 flex items-end justify-between gap-2 px-2 pb-1.5" style={{ top: item.start, height: head }}>
                   <span className="truncate text-sm font-medium">{heads[it.head]}</span>
                   {it.head === 'mine' && (
                     <button onClick={clearAdded} className="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium text-ink-2 hover:bg-raised hover:text-ink">
@@ -184,7 +191,7 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
                   () => title,
                 )}
                 className={`group absolute inset-x-0 ${drag === r.i ? 'opacity-40' : ''} ${line}`}
-                style={{ top: item.start, height: ROW }}
+                style={{ top: item.start, height: row }}
                 onContextMenu={t ? onMenu(() => trackMenu(t, { list, index: r.i, queueIndex: r.i })) : undefined}
               >
                 <button
@@ -241,7 +248,7 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
         </div>
       ) : (
         // The right panel is too narrow for one line in most languages: the choices go under their name.
-        <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-t border-line-soft px-1 pt-2.5 ${bare ? VERY_LOW : ''}`}>
+        <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-t border-line-soft px-1 pt-2.5 ${bare ? VERY_LOW : ''} ${zoom >= PHONE_ZOOM ? 'phone:hidden' : ''}`}>
           <span className="text-[0.6875rem] text-ink-3">{tr('Variety')}</span>
           <Segmented
             label={tr('Variety')}

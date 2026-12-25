@@ -11,8 +11,10 @@ app", "Against Liner › U2"…) mean that version. The longer specs are in [ide
 
 ## Next
 
-> PLACEHOLDER: the orchestrator fills this section from the audits of 2026-12-24 (what to build first, in order). Until
-> then: the bugs marked "bug" below, then each theme from its top.
+1. The Beta that ends the push of 2026-12-24, then the owner's trials ("To try in the real app").
+2. YouTube Music: the account's history in Legato's, a lighter sync of the account.
+3. What waits for the next library migration: songs played without being in the library remembered on the device.
+4. The bugs marked "bug" below, then each theme from its top.
 
 ### Roadmap
 
@@ -45,10 +47,6 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 
 ## Playback and sound
 
-- [ ] `L` **One volume normalisation that works** (the owner, 2026-12-25: what they want of Adaptive Sound is normalisation,
-  and Volume levelling isn't good enough). One setting in place of the two: each song as it is, at the same loudness as
-  the others from its first second and first play, whatever the source; no swell, nothing else changed. The two settings
-  users have today carry over.
 - [ ] `L` **Sonic analysis, ours and local**: energy, brightness and mood, from local files and from what plays live
   (measured, never extracted), stored per song, to feed similar songs, song radio and sweet fades. Built, off by default
   (Estimate tempo): tempo and key of local files, into empty fields only (`crates/player` `tempo`, `key`). Real songs
@@ -149,10 +147,8 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 
 ## Linux
 
-- [ ] `M` **bug, Some videos stay at state -1 and are then skipped for good.** Trial of 2026-12-16 in a VM: 2 of 8 songs
-  of a playlist never started, the same two each time, though Windows plays them. They land in the player's `blocked`
-  list (saved), so every later play says "already blocked". On Linux a -1 must not count as a refusal, as on a phone
-  since 2026-12-17 (`store.ts`, `if (!phoneApp) block(id)`); then find why WebKitGTK leaves them at -1.
+- [ ] `M` **bug, Some videos stay at state -1** (2 songs of 8 in a VM, 2026-12-16, though Windows plays them). They are
+  no longer skipped for good: tried again at the next play, on another upload. Left: why WebKitGTK leaves them there.
 - [ ] `M` **bug, YouTube songs fail** (seen 2026-11-29, 2026-11-30 and 2026-12-05 on Debian and Mint VMs: error 150 on
   first uploads, "stuck after a reload, state -1"). Accepted as a known problem for Betas (the owner, 2026-12-01).
   Leads, none proven: the relay page (`embed_relay.rs`), WebKitGTK's autoplay rule, a frame inside a frame, third-party
@@ -182,12 +178,6 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 
 ## Sync, devices and sharing
 
-- [ ] `M` **Paired devices found in seconds, in the background too** (the owner, 2026-12-25): listening starts 20 s after
-  launch, a device not heard is tried again after 10 minutes, and nothing reacts to a new network or a PC waking up.
-- [ ] `S` **bug, "Send to a device" never shows for a device that is here.** `trustedDevices`
-  (`features/filesend/transferText.ts:6`) keeps `!row.here`, and `here` means "on this network now": the entry shows
-  only for a paired device that is away, and its test locks that in. Keep `trusted && !refused`, with `here` if the
-  entry should show only when the device can be reached.
 - [ ] `L` **Sync Mode carries every local file between the user's devices** (the owner, 2026-12-01), as fast as
   possible. The design, the owner's answers and what is built: [file-send.md](../file-send.md) › The automatic half. The
   wire and the disk half are built and used by file sending; the automatic sync itself has no shell, interface or phone
@@ -210,8 +200,7 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 - [ ] `L` **Listening rooms over the internet, no server of ours** ([rooms.md](../rooms.md) › Over the internet): built
   for desktops. Left: that try, then the phone (`aws-lc` on Android's NDK, untried).
 - [ ] `M` **Sharing**: a one-off code that works between two networks (wormhole words, through a public relay: the
-  owner's word needed), and the share import reading a QR code with the webcam (it reads an image file today; pairing
-  and rooms scan already).
+  owner's word needed).
 - [ ] `S` **Share page**: no covers and no player yet (covers would load from YouTube's host for the visitor).
 - [ ] `M` **Sign in with Discord, for a profile**: built, optional and off by default, shown as not verified. Left: the
   bot's signature that would prove it, a server of ours, so the owner's call against the serverless rule.
@@ -237,13 +226,6 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 
 ## Themes, plugins and layout
 
-- [ ] `S` **bug, The logo guard cuts a theme's code for a false reason.** `checkBrand` (`themeCodeHost.ts`) counts
-  `LoadingMark` (`data-brand`, mid-page) as Legato's logo: text landing over it while a page loads gives "covered
-  Legato's logo" (seen twice with `examples/themes/now-glow`). Leave the loading mark out, or check once it is gone; a
-  test beside `brandCover.test.ts`.
-- [ ] `S` **bug, Appearance says "comes with code you haven't allowed"** right after "Allow its code" in the import
-  dialog: `ThemeCodeStatus.tsx` reads its review once per `[id, script, allowed]`, which the import's yes doesn't
-  change. Right once the page is opened again.
 - [ ] `M` **Theme and plugin gallery without a server**: one `index.json` in a GitHub repository (name, kind, url,
   sha256, size), browsed from Add-ons, a download refused when its hash differs, then the usual import or permission
   review; authors submit by pull request. Needs the owner's repository and their rules (who may publish, pinned
@@ -326,6 +308,19 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 Built and tested in code, never driven for real; all of it is in Stable v1.3.113 unless a line says otherwise. Tick a
 line when it was seen working; a failure becomes a line above. What only a person can judge (by ear, by eye) is said so.
 
+### New since v1.3.113 (the push of 2026-12-24)
+
+- [ ] **Volume normalisation** (it replaces Adaptive Sound and Volume levelling): the line under "playing" below, and a song
+  never heard that starts quietly.
+- [ ] **Paired devices**: Legato closed then opened on one, the other sees it within seconds, also from the tray; a PC
+  asleep three minutes then woken; a phone left fifteen minutes; Wi-Fi off and on.
+- [ ] **Your own queue**: a list played over it, then Undo; songs added by hand kept.
+- [ ] **YouTube Music**, on an account: an album's and a playlist's page, Save; an artist's page, Follow; one search that
+  finds artists, albums and playlists.
+- [ ] **Home, Settings, Add music and Now Playing** as redesigned, on the PC and the phone.
+- [ ] **A large text** (Android's text size at its maximum): no line runs into another.
+- [ ] **On a phone**: a link shared into Legato, a song shared out of it, the icon's shortcuts, the heart on the lock screen.
+
 ### On a PC: first, what changed most
 
 - [ ] **Theme code**: import `examples/themes/now-glow`, allow its code, change page and song, Take back; hold Shift at
@@ -352,8 +347,9 @@ line when it was seen working; a failure becomes a line above. What only a perso
 
 ### On a PC: playing
 
-- [ ] **Adaptive Sound**, by ear: a quiet start and a loud chorus stay so, with no swell; a quiet song then a loud one
-  come out about as loud; Quiet and Loud move the whole song; a local song with a quiet intro played twice.
+- [ ] **Volume normalisation**, by ear: a loud video, a quiet file and a server's song in a row come out as loud, from the first
+  second; a quiet start and a loud chorus stay so, with no swell; Quiet and Loud move the whole song; an album played in order
+  keeps its quiet songs quiet, shuffled it doesn't.
 - [ ] **Shuffle and what follows**, by ear: a playlist of a few artists (none twice in a row, today's songs last);
   Shuffle on in a radio or a mix draws other songs, off brings back the old ones; mixes from a song, "New for you", the
   reason shown in Up next; Never play this artist again.
@@ -447,7 +443,7 @@ line when it was seen working; a failure becomes a line above. What only a perso
 - [ ] **Video**: a real video plays, a still upload shows its cover, the top bar's tap flips it; no video over the
   lists; a Wi-Fi without internet says so and the song starts once it is back.
 - [ ] **Resting**: screen off, extras rest; an update waits for the song's end; nothing plays by itself at launch;
-  Adaptive Sound as on a PC.
+  Volume normalisation as on a PC.
 
 ### Two devices
 
@@ -457,7 +453,7 @@ line when it was seen working; a failure becomes a line above. What only a perso
 - [ ] **Titles turned right after a merge** (`f0ef47ba`), one from an older PC included.
 - [ ] **Songs removed with Spotify** on one PC leave the other; hidden entries and settings travel as said.
 - [ ] **A Legato link** opened on another PC: its videos come in named, no search; a password asked.
-- [ ] **Send files** between a PC and a phone, both ways, once the "here" bug above is fixed; the landing folder.
+- [ ] **Send files** between a PC and a phone, both ways; the landing folder.
 - [ ] **Listening rooms** on one Wi-Fi: seen within 3 s, code and QR, a wrong code said, 1.5 s of drift at most, a
   host's own file found on YouTube on the other side, Catch up, reactions, the end heard; Windows' firewall refused; a
   phone's screen off. Then over the internet.
@@ -468,7 +464,7 @@ line when it was seen working; a failure becomes a line above. What only a perso
 - [ ] **Navidrome** ([development.md](../development.md) › Your music server): sign-in and its errors, the first sync's
   length, seek, gapless, a like as a star, a play counted past half, playlist edits and renames, Wi-Fi cut mid-song, an
   opus file, Sign out.
-- [ ] **Jellyfin**: the same; the device named in its Dashboard; a play counted once, not twice; volume levelling.
+- [ ] **Jellyfin**: the same; the device named in its Dashboard; a play counted once, not twice; Volume normalisation.
 - [ ] **Plex**: sign-in through the browser, several servers, the relay away from home and back; a like as 5 stars.
 - [ ] **Keep offline**: a playlist kept, the network cut, the copy plays; what a server removes leaves.
 - [ ] **Cast** on a real speaker or TV, a server's song too, and Windows' firewall prompt. **Stream Deck** with the real

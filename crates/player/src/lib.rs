@@ -13,7 +13,7 @@ pub mod shape;
 pub mod silence;
 pub mod tempo;
 
-pub use level::{Gain, Level};
+pub use level::{Known, SongLoudness};
 pub use music_dsp::{Effects, Levels, Live as LiveSettings, tap::Tap, viz};
 pub use output::devices as output_devices;
 pub use queue::Queue;
@@ -34,10 +34,6 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-/// A levelling gain for the playing song is still taken this far in (a measure just done), or this soon after the
-/// setting moved; later it waits for the next play: no level change mid-song nobody asked for.
-const LEVEL_EARLY_MS: u64 = 3_000;
-const LEVEL_MOVED: Duration = Duration::from_secs(5);
 /// A song without an output looks for one this often.
 const OUTPUT_RETRY: Duration = Duration::from_secs(1);
 /// A seek is answered within a block of sound; a server's bytes that take longer are not waited for.
@@ -60,11 +56,12 @@ pub enum Command {
     /// Rust-side only: measured silence of files (cache or fresh), used when they play.
     #[serde(skip)]
     Trims { list: Vec<(PathBuf, Trim)> },
-    /// Volume levelling (Settings › Playback): which gain plays, from the next block (gliding).
-    Level { mode: Level },
-    /// Rust-side only: files' levelling gains (tags or a measure), used when they play.
+    /// Rust-side only: how loud songs are (or the album each plays in), for Volume normalisation when they play.
     #[serde(skip)]
-    Gains { list: Vec<(PathBuf, Gain)> },
+    Loudness { list: Vec<(PathBuf, Known)> },
+    /// Rust-side only: how loud the songs measured so far usually are, LUFS, for the next ones nobody knows.
+    #[serde(skip)]
+    UsualLoudness { file: Option<f32>, server: Option<f32> },
     Toggle,
     Seek { ms: u64 },
     Next,
@@ -147,7 +144,7 @@ impl Player {
         Self { tx, status, control }
     }
 
-    /// Live processing (Adaptive Sound…): applies to what plays now and next.
+    /// Live processing (Volume normalisation…): applies to what plays now and next.
     pub fn set_live(&self, live: LiveSettings) {
         self.control.set(live);
     }
@@ -198,8 +195,8 @@ struct Loaded {
     duration_ms: Option<u64>,
     /// Set = source ends at once, sink moves past it.
     stop: Arc<AtomicBool>,
-    /// Levelling multiplier, read by its source block by block.
-    level: Arc<live::FileLevel>,
+    /// How loud it is, read by its source block by block.
+    loudness: live::FileLoudness,
     seek: SeekOrder,
     failed: Failed,
     _stream: Option<http::Closer>,
@@ -237,11 +234,11 @@ struct Engine {
     skip_silence: bool,
     /// Silence measured per file (set by the shell before a song plays).
     trims: HashMap<PathBuf, Trim>,
-    level: Level,
-    /// When the levelling setting last moved.
-    level_moved: Option<Instant>,
-    /// Levelling gains per file (set by the shell before a song plays).
-    gains: HashMap<PathBuf, Gain>,
+    /// How loud each song is (set by the shell before it plays).
+    loudness: HashMap<PathBuf, Known>,
+    /// How loud songs usually are: the files', the servers'.
+    usual_file: Option<f32>,
+    usual_server: Option<f32>,
     /// Opens server songs; none until the shell sets it.
     remote: Option<http::Remote>,
 }
@@ -274,18 +271,19 @@ impl Engine {
                     let _ = self.seek(ms);
                 }
             }
-            Command::Level { mode } => {
-                self.level = mode;
-                self.level_moved = Some(Instant::now());
-                self.relevel();
-            }
-            Command::Gains { list } => {
-                if self.gains.len() > 500 {
-                    self.gains.clear();
+            Command::Loudness { list } => {
+                if self.loudness.len() > 500 {
+                    self.loudness.clear();
                 }
-                self.gains.extend(list);
-                self.relevel();
+                self.loudness.extend(list);
+                // One that already plays by its loudness keeps it (`Processor::expect`).
+                for (path, song) in self.queue.loaded().iter().zip(&self.loaded) {
+                    if let Some(known) = self.loudness.get(path) {
+                        *song.loudness.lock().unwrap() = Some(*known);
+                    }
+                }
             }
+            Command::UsualLoudness { file, server } => (self.usual_file, self.usual_server) = (file, server),
             Command::Toggle => {
                 if let Some(paused) = &mut self.stranded {
                     *paused = !*paused;
@@ -347,27 +345,6 @@ impl Engine {
             }
         }
         Ok(())
-    }
-
-    /// Multiplier for `path` now (1 without a known gain).
-    fn factor(&self, path: &std::path::Path) -> f32 {
-        self.gains.get(path).map_or(1.0, |g| g.factor(self.level))
-    }
-
-    /// Loudness of `path` as it comes out levelled, LUFS, when known: Adaptive Sound's head start.
-    fn loudness(&self, path: &std::path::Path) -> Option<f32> {
-        self.gains.get(path).map(|g| g.loudness(self.level))
-    }
-
-    /// Loaded files take their gain now: the next ones always, the playing one only early on or right after the setting
-    /// moved.
-    fn relevel(&self) {
-        let early = self.position_ms() < LEVEL_EARLY_MS || self.level_moved.is_some_and(|t| t.elapsed() < LEVEL_MOVED);
-        for (i, (path, song)) in self.queue.loaded().iter().zip(&self.loaded).enumerate() {
-            if i > 0 || early {
-                song.level.set(self.factor(path), self.loudness(path));
-            }
-        }
     }
 
     /// Song time of the current song; one still being opened is where it will start.
@@ -498,12 +475,13 @@ impl Engine {
         }
         let duration_ms = source.total_duration().map(|d| d.as_millis() as u64);
         let stop = Arc::new(AtomicBool::new(false));
-        let level = Arc::new(live::FileLevel::new(self.factor(path), self.loudness(path)));
+        let loudness = Arc::new(Mutex::new(self.loudness.get(path).copied()));
+        let usual = if http::is_remote(path) { self.usual_server } else { self.usual_file };
         let seek = SeekOrder::default();
         let (flag, paused, order) = (stop.clone(), self.paused.clone(), seek.clone());
         let decoder = live::Guarded::new(source, failed.clone(), unplayable(path, DAMAGED));
         // Through the live chain. Checked from first sample on: a source dropped before it starts never plays.
-        p.append(live::Live::new(decoder, self.control.clone()).levelled(level.clone()).pausable(false).stoppable().periodic_access(Duration::from_millis(5), move |s| {
+        p.append(live::Live::new(decoder, self.control.clone()).normalised(loudness.clone()).usually(usual).pausable(false).stoppable().periodic_access(Duration::from_millis(5), move |s| {
             if flag.load(Ordering::Relaxed) {
                 s.stop()
             }
@@ -514,7 +492,7 @@ impl Engine {
                 let _ = answer.send(s.inner_mut().try_seek(at));
             }
         }));
-        self.loaded.push_back(Loaded { duration_ms, stop, level, seek, failed, _stream: stream });
+        self.loaded.push_back(Loaded { duration_ms, stop, loudness, seek, failed, _stream: stream });
         self.queue.added();
         if first {
             self.begin();
@@ -787,26 +765,23 @@ mod tests {
     }
 
     #[test]
-    fn a_song_plays_at_its_levelling_gain_and_a_late_one_waits_for_the_next_play() {
-        let (a, b) = (wav("level-a", 0, 8, 0), wav("level-b", 0, 2, 0));
+    fn songs_queued_take_their_loudness_as_it_is_learned() {
+        let (a, b) = (wav("loud-a", 0, 8, 0), wav("loud-b", 0, 2, 0));
         let mut e = Engine { volume: 1.0, ..Default::default() };
         e.device = Some(Output::Null(Null::open()));
-        let half = Gain { track_db: -6.0206, track_peak: 1.0, album: None };
-        e.handle(Command::Level { mode: Level::Track }).unwrap();
-        e.handle(Command::Gains { list: vec![(a.clone(), half)] }).unwrap();
+        let known = |lufs| Known { lufs, peak: None };
+        e.handle(Command::Loudness { list: vec![(a.clone(), known(-8.0))] }).unwrap();
         e.handle(Command::Play { paths: vec![a.clone(), b.clone()], start: 0 }).unwrap();
-        let now = |e: &Engine, i: usize| e.loaded[i].level.factor();
-        assert!((now(&e, 0) - 0.5).abs() < 1e-3 && now(&e, 1) == 1.0);
-        // Adaptive Sound's head start: the song as it comes out levelled, -14; the other one unknown.
-        assert!((e.loaded[0].level.loudness().unwrap() + 14.0).abs() < 1e-2 && e.loaded[1].level.loudness().is_none());
-        // 4 s in, the setting moved long ago: a new gain for the playing song waits; the next song takes its own.
-        e.level_moved = None;
-        e.handle(Command::Seek { ms: 4_000 }).unwrap();
-        e.handle(Command::Gains { list: vec![(a.clone(), Gain { track_db: -12.0, ..half }), (b.clone(), half)] }).unwrap();
-        assert!((now(&e, 0) - 0.5).abs() < 1e-3 && (now(&e, 1) - 0.5).abs() < 1e-3);
-        // The setting turned off: at once, the playing song too.
-        e.handle(Command::Level { mode: Level::Off }).unwrap();
-        assert_eq!((now(&e, 0), now(&e, 1)), (1.0, 1.0));
+        let now = |e: &Engine, i: usize| *e.loaded[i].loudness.lock().unwrap();
+        assert_eq!((now(&e, 0), now(&e, 1)), (Some(known(-8.0)), None));
+        // The next one, already in the sink: before it starts.
+        e.handle(Command::Loudness { list: vec![(b.clone(), known(-20.0))] }).unwrap();
+        assert_eq!((now(&e, 0), now(&e, 1)), (Some(known(-8.0)), Some(known(-20.0))));
+        // The list grew past what is kept: the songs in the sink keep theirs.
+        let others = |from: usize| (from..from + 501).map(|i| (PathBuf::from(format!("other-{i}")), known(-10.0))).collect();
+        e.handle(Command::Loudness { list: others(0) }).unwrap();
+        e.handle(Command::Loudness { list: others(1_000) }).unwrap();
+        assert_eq!((now(&e, 0), now(&e, 1)), (Some(known(-8.0)), Some(known(-20.0))));
         e.handle(Command::Stop).unwrap();
         let _ = (std::fs::remove_file(a), std::fs::remove_file(b));
     }
