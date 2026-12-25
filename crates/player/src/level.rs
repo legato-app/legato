@@ -71,19 +71,21 @@ impl Gain {
 
 /// One full decode of a local file: where its music is, how loud it is, and its shape for the seek bar.
 pub fn analyse(path: &Path) -> Result<(Trim, Loudness, Vec<u8>)> {
-    let (src, channels, rate) = crate::decode_file(path)?;
-    let mut meter = Integrated::new(rate, channels);
-    let mut shape = Shape::new(rate, channels);
-    let trim = silence::scan(
-        src.inspect(|&x| {
-            meter.push(x);
-            shape.push(x);
-        }),
-        channels,
-        rate,
-        false,
-    );
-    Ok((trim, meter.result(), shape.finish(shape::POINTS)))
+    crate::contained(|| {
+        let (src, channels, rate) = crate::decode_file(path)?;
+        let mut meter = Integrated::new(rate, channels);
+        let mut shape = Shape::new(rate, channels);
+        let trim = silence::scan(
+            src.inspect(|&x| {
+                meter.push(x);
+                shape.push(x);
+            }),
+            channels,
+            rate,
+            false,
+        );
+        Ok((trim, meter.result(), shape.finish(shape::POINTS)))
+    })
 }
 
 #[cfg(test)]

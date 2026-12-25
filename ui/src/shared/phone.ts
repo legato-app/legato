@@ -20,9 +20,16 @@ export const isPhone = phone.get
 /** For what CSS can't switch (a list for a grid, other controls): re-renders when the width crosses 640 px. */
 export const usePhone = () => useSyncExternalStore(phone.listen, phone.get)
 
+/** Low window, not a phone (the smallest one, a small laptop), as the `low:` variant (styles.css): a page's band is smaller. */
+export const LOW = '(width >= 640px) and (height <= 700px)'
+const low = media(LOW)
+export const isLow = low.get
+export const useLow = () => useSyncExternalStore(low.listen, low.get)
+
 /** Low screen (a phone on its side), as the `short:` variant (styles.css). Never a desktop window. */
 export const SHORT = '(height < 420px)'
 const short = media(SHORT)
+export const isShort = short.get
 export const useShort = () => useSyncExternalStore(short.listen, short.get)
 
 /**

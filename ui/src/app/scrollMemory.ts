@@ -27,6 +27,12 @@ export function scroller(): HTMLElement | null {
   return best
 }
 
+/** A page that shows something else without being drawn anew (another section of Settings) starts at its top: every box from
+ *  `inner` up to `main`, whichever scrolls at this width. Before `restoreScroll`, which waits for a frame. */
+export function scrollToTop(inner: HTMLElement | null) {
+  for (let box = inner; box && box.localName !== 'main'; box = box.parentElement) box.scrollTop = 0
+}
+
 /** Called as `view` is left. A page scrolled to the top forgets its entry. */
 export function rememberScroll(view: View) {
   const top = scroller()?.scrollTop ?? 0

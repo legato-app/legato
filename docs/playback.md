@@ -77,6 +77,10 @@ remote control was removed on 2026-11-25).
 - A new default (picked by hand, or the speakers taking over) → engine `Command::Reopen`: the playing file reloaded
   on the new device at the same place, paused or not (nothing playing: the next play opens it). WebView2 follows the
   default on its own.
+- Elsewhere (2026-12-24) the engine follows its own stream (`Output::lost`): Android ends it each time the sound moves
+  (headphones, Bluetooth), and the engine then does what `Reopen` does. Windows keeps to `unplug.rs`: a device picked
+  in Legato that leaves is not followed there. On both, no output to be had is said once; the song keeps its place and
+  looks for one every second while it isn't paused. A radio station starts again live, never sought.
 - Calls: the same thread registers for the default output's ducking notifications (`IAudioVolumeDuckNotification`,
   every session's: none of ours changes) and moves them with the default. A communications stream opening (Teams,
   Skype) → `audio-call` true, closing → false. Setting `pauseOnCall` (off by default: Windows already lowers the
@@ -104,7 +108,8 @@ Songs started in the last 24 h (play stats) come after all the others, spread th
 
 ## Cover art
 
-- `tracks.art` holds an https URL; local files' covers are read from their tags on demand (`local::picture`).
+- `tracks.art` holds an https URL; local files' covers are read from their tags on demand (`local::picture`), their
+  thumbnails kept in `art/` too, by the picture's hash: an album's songs share one.
 - The UI loads `http://art.localhost/<encoded URL>` or `/local/<track id>` (Tauri `art` URI scheme, `src-tauri/src/art.rs`).
   Rust fetches only from i.ytimg.com, yt3.ggpht.com, *.googleusercontent.com, *.mzstatic.com (redirects too),
   keeps images in `art/` in the app data folder (500 MB by default, a setting; least recently used out first, on a
@@ -201,7 +206,9 @@ Songs started in the last 24 h (play stats) come after all the others, spread th
   music is not wanted, never for a silence. `musicWanted` (`media.ts`, sent with each `media_update`): asked to play (a video
   still loading included), more on its way by itself (`awaitedId`: the network to come back, the next song looked up,
   similar songs asked for), a call to end, a listening room followed, or a cast. Not wanted for a minute and hidden long enough: it
-  sleeps. Stop, a pause key, the sleep timer or headphones unplugged call off what is on its way (`pauseNow`).
+  sleeps. Stop, a pause key, the sleep timer or headphones unplugged call off what is on its way (`pauseNow`), and an answer that
+  lands while paused starts nothing (`pausedMeanwhile`; played again before it, it does). A preview, a file or another upload
+  still being fetched loads, paused. A call puts it off until it ends (`onItsWay`). A room's listener: the host's song loads, paused.
   An update waits for the same quiet (`updates.ts`). The diagnostics log says "the hidden page is put to sleep" and "is woken", with how long, and "time to sound"
   adds "page hidden" when a song started in a page Chromium counts as hidden. "The music has waited over a minute for"
   the network, a video that is loading, or the next song with none loading: written by the page, so it was awake.
@@ -274,13 +281,26 @@ We still pin the policy on the iframe: a meta tag or header added later can't br
 
 - rodio 0.23 (symphonia decoding): mp3, flac, wav, ogg/vorbis, m4a/m4b/aac.
 - The engine runs on a dedicated thread that owns the audio output (the cpal stream isn't `Send` on every platform).
-  It receives commands over a channel and checks for track ends every 100 ms.
+  It receives commands over a channel and checks for track ends every 100 ms while a song is loaded (asleep otherwise).
+- It never waits for a music server (2026-12-24): a server song is opened on a thread of its own, one at a time in the
+  queue's order, and put in the sink when it is ready. A skip, a stop, another song or a cut queue drops the receiver:
+  a late answer reaches nobody. Meanwhile the status already gives the new song, at 0 or where a seek asked it to start,
+  and a pause holds. Eight songs at most are being opened, given up ones included: skips on a stalled server wait there,
+  a second at most for the song they stop on.
+- A seek is an order left in its own song, done by the sound thread, no longer waited for after half a second. The pause
+  is ours for that (`land`): rodio's own seek has to be waited for, for ever on a dead output. A song given up closes its
+  stream (`http::Closer`), so the sound thread never waits for a server on its behalf.
 - Gapless: as soon as a track starts, the next one is appended to the rodio `Player`, which chains sources with no gap.
   The decoder strips encoder padding (gapless option on by default). The queue logic (`Queue`) has unit tests.
-- An unreadable file is skipped and the error is shown.
+- An unreadable file is skipped and the error is shown once; the song playing before it goes on to its end.
+  A decoder that panics on a damaged file ends that song alone, at the opening (`contained`) or mid-song (`live::Guarded`,
+  on the sound thread); the panic hook logs it as any other. The scans (silences, loudness) read such a file as unreadable.
 - IPC: `player` (`play`, `toggle`, `seek`, `next`, `prev`, `volume`, `stop`) and `player_status`, polled 4 times a second by the PlayerBar.
 - Input: music folders (Settings › Accounts › Local files, watched: `src-tauri/src/folders.rs`), or audio files dropped on
-  the window.
+  the window. One scan at a time (`music_core::local::mirror`), the newest folder list winning. At launch, after the first
+  screen, names, sizes and dates are compared with the last scan's (`mirror_changed`): no tag is read and the library is
+  not written when nothing changed. A folder that does not read, or an empty one at any depth (an unplugged drive), keeps
+  its songs; Rescan empties the ones inside a watched folder. A known song whose file refuses to be read or is only online (OneDrive) keeps what it has.
 - Live processing chain on every file: see Live processing below.
 - Limits: no opus; position obtained by polling, not events.
 - Skip silence (2026-10-31, Settings › Playback, off by default: hidden tracks and gapless albums mean their silence).

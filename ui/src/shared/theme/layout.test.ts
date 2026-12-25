@@ -1,8 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { arrangeParts, DEFAULT_LAYOUT, COLUMNS, headerLayout, orderColumns, PAGE_PARTS, pagePartIds, PART_GROUPS, layoutOn, layoutRegions, layoutSummary, resolveLayout, sanitizeLayout, withHiddenParts, withoutLayout, withPluginPanels, withThemeSlots, type Layout } from './layout'
+import { arrangeParts, DEFAULT_LAYOUT, COLUMNS, headerLayout, orderColumns, PAGE_PARTS, pagePartIds, PART_GROUPS, layoutOn, settingsColumns, layoutRegions, layoutSummary, resolveLayout, sanitizeLayout, withHiddenParts, withoutLayout, withPluginPanels, withThemeSlots, type Layout } from './layout'
 
 const resolve = (raw: unknown) => resolveLayout(sanitizeLayout(raw) ?? undefined)
 const draw = (raw: unknown, playerOpen = false) => layoutRegions(resolve(raw), playerOpen)
+
+describe('settingsColumns', () => {
+  const columns = (raw: unknown) => settingsColumns(draw(raw).regions)
+
+  it('puts the sections where the sidebar is and leaves out the right panel', () => {
+    expect(columns(undefined)).toEqual({ left: ['sidebar'], right: [] })
+    expect(columns({ v: 1, regions: { left: ['sidePanel'], right: ['plugin:abc', 'sidebar'] } })).toEqual({ left: [], right: ['plugin:abc', 'sidebar'] })
+  })
+
+  it('shows them on the left when a theme hides the sidebar: they are the way back', () => {
+    expect(columns({ v: 1, regions: { left: ['brand'] }, hidden: ['sidebar'] })).toEqual({ left: ['sidebar', 'brand'], right: [] })
+  })
+})
 
 describe('layoutRegions', () => {
   it('draws the app’s own arrangement in today’s order, with no reordering', () => {

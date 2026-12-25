@@ -26,6 +26,7 @@ import { useExplicit } from '../library/useExplicit'
 import { PlaylistCover } from '../library/PlaylistCover'
 import { TrackTable } from '../library/TrackTable'
 import { hitMenu, playlistMenu, trackMenu, tracksMenu } from '../menus'
+import { playSong } from '../player/playSong'
 import { inFull, playWhenReady } from '../player/playWhenReady'
 import { shufflePlay } from '../player/shufflePlay'
 import { remoteTrack, usePlayer } from '../player/store'
@@ -158,7 +159,7 @@ function LibraryRow({ list, i, onPick, sub }: { list: LibraryTrack[]; i: number;
         <SourceIcon key={s} source={s} size={13} brand />
       ))}
       ms={t.durationMs}
-      onPlay={() => usePlayer.getState().playTracks(list, i)}
+      onPlay={() => void playSong(list, i)}
       menu={() => trackMenu(t, { list, index: i })}
       right={onPick ? <PickButton onPick={() => onPick(t)} /> : <InLibrary />}
     />
@@ -273,8 +274,10 @@ export function SearchView() {
   const playHit = (h: SearchHit, list: SearchHit[]) => {
     const queue = list.map((x) => tracks.find((t) => t.id === x.libraryId) ?? remoteTrack(trackOf(x)))
     const i = list.indexOf(h)
-    if (tracks.includes(queue[i]) || h.ids.youtube) return play(queue, i)
-    void playWhenReady(inFull(trackOf(h)).then((full) => queue.map((t, k) => (k === i ? full : t))), (songs) => play(songs, i))
+    // The words as they are now: the page may be left while a version is looked up.
+    const start = (songs: LibraryTrack[]) => void playSong(songs, i, { text: q })
+    if (tracks.includes(queue[i]) || h.ids.youtube) return start(queue)
+    void playWhenReady(inFull(trackOf(h)).then((full) => queue.map((t, k) => (k === i ? full : t))), start)
   }
   // Songs not found › Find this song: the picked result becomes that song's version (a library song merges into it).
   const pick = request?.pick
@@ -364,7 +367,7 @@ export function SearchView() {
           <p className={display}>{t.title}</p>,
           `${tr('Song')} · ${artistName(t.artist)}`,
           !!topSong || !!topHit?.libraryId,
-          <RoundButton label={tr('Play {title}', { title: t.title })} kind="primary" size="lg" onClick={() => (topSong ? play(mine.songs, 0) : playHit(topHit!, songs.length ? songs : videos))}>
+          <RoundButton label={tr('Play {title}', { title: t.title })} kind="primary" size="lg" onClick={() => (topSong ? void playSong(mine.songs, 0) : playHit(topHit!, songs.length ? songs : videos))}>
             <Play size={22} weight="fill" />
           </RoundButton>,
         )

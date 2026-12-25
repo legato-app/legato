@@ -15,6 +15,19 @@ export function seedsOf(queue: readonly LibraryTrack[], index: number, max: numb
   return out
 }
 
+/** The seeds among what was not skipped early (a skip says "not this"); every one skipped: the last ones all the same. */
+export function keptSeeds(queue: readonly LibraryTrack[], index: number, max: number, skipped: (t: LibraryTrack) => boolean): LibraryTrack[] {
+  const kept = queue.slice(0, index + 1).filter((t) => !skipped(t))
+  const seeds = seedsOf(kept, kept.length - 1, max)
+  return seeds.length ? seeds : seedsOf(queue, index, max)
+}
+
+/** A queue as it was heard (Shuffle plays its list in another order), what was taken out of it at the end; `at` = the playing song. */
+export function inPlayOrder(list: readonly LibraryTrack[], order: readonly number[], index: number): { queue: LibraryTrack[]; at: number } {
+  const placed = new Set(order)
+  return { queue: [...order.map((i) => list[i]), ...list.filter((_, i) => !placed.has(i))], at: order.indexOf(index) }
+}
+
 /** Several radios as one pool: a song in more than one gets a vote each (the crowd's "played together") and keeps its best place. */
 export function mergeRadios(radios: readonly (readonly LibraryTrack[])[]): Candidate[] {
   const by = new Map<string, Candidate>()
