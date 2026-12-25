@@ -115,7 +115,8 @@ older Legato's code ("Enter a code" falls back to it when no new device offers o
   `Event::Moved`), on waking (a 2 s wait of the loop that took 15 s: `dv::slept`, a phone's app unfrozen too), and as the
   app comes back on screen. The device announces itself again and mDNS asks after the others from its shortest delay.
   Both are needed: mDNS asks at 1, 2, 4 s... up to an hour apart, and once a silent device's records ran out (2 minutes)
-  it is not asked after again for up to 75 minutes, while the device itself, back from sleep, announced nothing.
+  its questions still name that device as known, so it doesn't answer them (half an hour to an hour), while the device
+  itself, back from sleep, announced nothing. Either one cures it (tried with a suspended process, Dec 2026).
 - **Asked directly** (`dv::Asked`, `wire::answers`): the last addresses are kept per device (4 at most, private ones), and
   each trusted device is asked there whether it is here: a sync's hello, its one-byte answer, closed. Any version answers
   it. Asked once as mDNS hears it, and at each new look; one mDNS doesn't hear (Wi-Fi that drops multicast, a "public"
