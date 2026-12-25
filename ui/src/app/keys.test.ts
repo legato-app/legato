@@ -43,6 +43,13 @@ describe('combos', () => {
     expect(actionOf(press('Comma', { key: '<', ctrlKey: true, shiftKey: true }), bound)).toBe('stop')
   })
 
+  it('Caps Lock on AZERTY types the comma’s "?": Settings opens all the same', () => {
+    const bound = new Map([['Ctrl+Comma', 'settings'], ['Ctrl+IntlBackslash', 'mute']] as const)
+    expect(actionOf(press('KeyM', { key: '?', ctrlKey: true, keyCode: 188 }), bound)).toBe('settings')
+    // UK's extra key, saved by its place, types a mark another key has on a US keyboard.
+    expect(actionOf(press('IntlBackslash', { key: '\\', ctrlKey: true, keyCode: 220 }), bound)).toBe('mute')
+  })
+
   it('a global one is a key the system holds under the same name', () => {
     const held = (code: string, key: string, keyCode: number, mods: Partial<Keys> = {}) => globalCombo(press(code, { key, keyCode, ctrlKey: true, ...mods }))
     expect(held('Semicolon', 'm', 77)).toBe('Ctrl+KeyM')

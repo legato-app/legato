@@ -156,7 +156,14 @@ const MARK_KEY_CODES: Record<string, number> = { Semicolon: 186, Equal: 187, Com
 export function actionOf(e: Keys, bound: ReadonlyMap<Combo, ActionId>): ActionId | undefined {
   const combo = comboOf(e)
   if (!combo) return undefined
-  return bound.get(combo) ?? (OTHER_MARK.test(keyName(e)) && !e.code.startsWith('Key') ? bound.get(withModifiers(e, e.code)) : undefined)
+  const otherMark = OTHER_MARK.test(keyName(e))
+  const byPlace = e.code.startsWith('Intl') || (otherMark && !e.code.startsWith('Key'))
+  return (
+    bound.get(combo) ??
+    (byPlace ? bound.get(withModifiers(e, e.code)) : undefined) ??
+    // AZERTY with Caps Lock: its comma key types "?".
+    (otherMark && e.keyCode === MARK_KEY_CODES.Comma ? bound.get(withModifiers(e, 'Comma')) : undefined)
+  )
 }
 
 /** The combo to register everywhere, by the name the system holds this key under (Shift may make it type another mark).
