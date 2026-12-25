@@ -192,7 +192,7 @@ impl Site {
             };
             let total = read.tracks.len();
             let to_list = |known: &[Track]| (self.save)(state, &pick.id, pick.name.trim(), known, read.complete);
-            let Some((id, links::Found { tracks, unsearched, why_unsearched })) = links::save_then_find(app, &read.tracks, to_list, |step| tell(true, step.done, total, before + step.found, step.wait_secs, step.song)).await? else { break };
+            let Some((id, links::Found { tracks, unsearched, why_unsearched, .. })) = links::save_then_find(app, &read.tracks, to_list, |step| tell(true, step.done, total, before + step.found, step.wait_secs, step.song)).await? else { break };
             report.unsearched += unsearched;
             report.why_unsearched = report.why_unsearched.or(why_unsearched);
             report.playlist_id.get_or_insert(id);

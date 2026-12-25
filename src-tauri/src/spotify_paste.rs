@@ -64,7 +64,7 @@ pub async fn import_spotify_tracks(app: AppHandle, state: State<'_, AppState>, n
         let lib = state.lib();
         lib.playlist_with(&name, known.iter().map(|t| lib.add_by_hand(t)))
     };
-    let Some((id, links::Found { tracks, unsearched, why_unsearched })) = links::save_then_find(&app, &read, save, |step| tell(true, step.done, step.found, step.wait_secs, step.song)).await? else { return Err("canceled".into()) };
+    let Some((id, links::Found { tracks, unsearched, why_unsearched, .. })) = links::save_then_find(&app, &read, save, |step| tell(true, step.done, step.found, step.wait_secs, step.song)).await? else { return Err("canceled".into()) };
     let playable = tracks.iter().filter(|t| links::has_version(t)).count();
     Ok(SpotifyLibraryImport { playlist_id: Some(id), lists: 1, songs: total, playable, failed: Vec::new(), unsearched, why_unsearched })
 }

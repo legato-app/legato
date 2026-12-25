@@ -14,7 +14,7 @@ use music_core::model::{Source, Track};
 use music_core::searchpace::{Line, Pace};
 use serde::Serialize;
 use std::collections::VecDeque;
-use std::sync::Mutex;
+use std::sync::{LazyLock, Mutex};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use tauri::{Emitter, Manager, State};
@@ -129,12 +129,21 @@ impl Drop for Running {
     }
 }
 
+/// How the running import searches, all its lists together: what Google or the network said holds for the next one.
+static PACE: LazyLock<Mutex<Pace>> = LazyLock::new(Mutex::default);
+
+/// Now, on the clock the tests can run ahead.
+pub fn clock() -> Instant {
+    tokio::time::Instant::now().into_std()
+}
+
 /// The one import at a time starts; `import_link_stop` is what ends it.
 pub fn begin() -> Result<Running, String> {
     if BUSY.swap(true, Ordering::AcqRel) {
         return Err("an import is already running".into());
     }
     STOP.store(false, Ordering::Relaxed);
+    *PACE.lock().unwrap() = Pace::default();
     Ok(Running)
 }
 
@@ -170,10 +179,9 @@ pub struct Found {
     pub tracks: Vec<Track>,
     pub unsearched: usize,
     pub why_unsearched: Option<String>,
+    /// Places in `tracks` of the songs searched in vain.
+    pub not_found: Vec<usize>,
 }
-
-/// No search answered for this long (offline, YouTube in trouble): the rest waits for another import.
-const SILENT: Duration = Duration::from_secs(60);
 
 pub fn has_version(t: &Track) -> bool {
     t.ids.contains_key(&Source::Youtube)
@@ -239,12 +247,24 @@ pub async fn save_then_find(app: &tauri::AppHandle, read: &[Track], save: impl F
 
 /// `out[todo]` searched, whatever was said of them before. A song the player wants meanwhile goes first (Against Liner
 /// 13): the same pace, so no quicker, and no second search of it later.
-async fn search(app: &tauri::AppHandle, mut out: Vec<Track>, todo: Vec<usize>, progress: impl Fn(Searched)) -> Result<Option<Found>, String> {
+async fn search(app: &tauri::AppHandle, out: Vec<Track>, todo: Vec<usize>, progress: impl Fn(Searched)) -> Result<Option<Found>, String> {
+    let doubt = |doubt: ImportDoubt| {
+        let _ = app.emit("import-doubt", doubt);
+    };
+    let look = |song: Track| {
+        let app = app.clone();
+        async move { youtube_version(&app.state::<AppState>(), &song).await }
+    };
+    search_with(&PACE, out, todo, progress, doubt, look).await
+}
+
+async fn search_with<Look: Future<Output = CmdResult<Answer>> + Send + 'static>(pace: &Mutex<Pace>, mut out: Vec<Track>, todo: Vec<usize>, progress: impl Fn(Searched), doubt: impl Fn(ImportDoubt), look: impl Fn(Track) -> Look) -> Result<Option<Found>, String> {
     let mut done = out.len() - todo.len();
     let mut found = out.iter().filter(|t| has_version(t)).count();
     progress(Searched { done, found, song: out.iter().rfind(|t| has_version(t)), wait_secs: 0 });
     let mut line = Line::new(&out, todo);
-    let mut pace = Pace::default();
+    let refusals = pace.lock().unwrap().refusals;
+    let wait_secs = || pace.lock().unwrap().wait_left(clock()).as_secs_f32().ceil() as u32;
     let mut running = tokio::task::JoinSet::new();
     let (door, mut wanted) = mpsc::unbounded_channel();
     *WANTED.lock().unwrap() = Some(door);
@@ -254,21 +274,21 @@ async fn search(app: &tauri::AppHandle, mut out: Vec<Track>, todo: Vec<usize>, p
     let mut asked: VecDeque<(Track, Reply)> = VecDeque::new();
     let mut asking: Option<Reply> = None;
     let mut searching = None;
-    // Songs whose search failed, since when none answers, and what the first one said.
-    let (mut failed, mut silent_since, mut why_unsearched) = (Vec::new(), None::<Instant>, None);
+    // Songs whose search failed, and what the first one said.
+    let (mut failed, mut why_unsearched) = (Vec::new(), None);
     loop {
         if stopped() {
             return Ok(None);
         }
-        let now = Instant::now();
-        if pace.gave_up(now) || silent_since.is_some_and(|since| now.duration_since(since) >= SILENT) {
+        let now = clock();
+        if pace.lock().unwrap().gave_up(now) {
             break;
         }
         while let Ok((song, reply)) = wanted.try_recv() {
             let said = match out.iter().position(|t| same_track(t, &song)) {
                 Some(i) if line.is_settled(i) => Ok(out[i].clone()),
                 // Never around a refusal: not now.
-                _ if !pace.wait_left(now).is_zero() => Err(REFUSED.to_string()),
+                _ if !pace.lock().unwrap().wait_left(now).is_zero() => Err(REFUSED.to_string()),
                 Some(i) if searching == Some(i) || line.first(i) => {
                     owed.push((i, reply));
                     continue;
@@ -280,16 +300,16 @@ async fn search(app: &tauri::AppHandle, mut out: Vec<Track>, todo: Vec<usize>, p
             };
             let _ = reply.send(said);
         }
-        if running.is_empty() && pace.ready(now) {
+        if running.is_empty() && pace.lock().unwrap().ready(now) {
             let next = match asked.pop_front() {
                 Some((song, reply)) => Some((None, song, Some(reply))),
                 None => line.pop().map(|i| (Some(i), out[i].clone(), None)),
             };
             if let Some((i, song, reply)) = next {
-                pace.started(now);
+                pace.lock().unwrap().started(now);
                 (searching, asking) = (i, reply);
-                let app = app.clone();
-                running.spawn(async move { (i, youtube_version(&app.state::<AppState>(), &song).await) });
+                let look = look(song);
+                running.spawn(async move { (i, look.await) });
             }
         }
         let Some(ended) = running.join_next().await else {
@@ -301,12 +321,10 @@ async fn search(app: &tauri::AppHandle, mut out: Vec<Track>, todo: Vec<usize>, p
         };
         searching = None;
         let (i, answer) = ended.map_err(err)?;
-        let wait_secs = |pace: &Pace| pace.wait_left(Instant::now()).as_secs_f32().ceil() as u32;
+        note_answer(&mut pace.lock().unwrap(), &answer);
         let answer = match answer {
             Ok(answer) => answer,
-            // Nothing learned of this song, nor of Google's mood.
             Err(e) if e != REFUSED => {
-                silent_since.get_or_insert_with(Instant::now);
                 for reply in asking.take().into_iter().chain(owed.extract_if(.., |(j, _)| Some(*j) == i).map(|(_, reply)| reply)) {
                     let _ = reply.send(Err(e.clone()));
                 }
@@ -315,9 +333,6 @@ async fn search(app: &tauri::AppHandle, mut out: Vec<Track>, todo: Vec<usize>, p
                 continue;
             }
             Err(_) => {
-                pace.refused(Instant::now());
-                // Google answered: its wait is the pace's.
-                silent_since = None;
                 if let Some(i) = i {
                     line.again(i);
                 }
@@ -325,15 +340,13 @@ async fn search(app: &tauri::AppHandle, mut out: Vec<Track>, todo: Vec<usize>, p
                 for reply in asking.take().into_iter().chain(owed.drain(..).map(|(_, r)| r)).chain(asked.drain(..).map(|(_, r)| r)) {
                     let _ = reply.send(Err(REFUSED.to_string()));
                 }
-                progress(Searched { done, found, song: None, wait_secs: wait_secs(&pace) });
+                progress(Searched { done, found, song: None, wait_secs: wait_secs() });
                 continue;
             }
         };
-        pace.answered(Instant::now());
-        silent_since = None;
         // A doubtful match: the import screen offers it to check (Against Liner 9), the song as the import has it.
         if i.is_some() && !answer.doubt.is_empty() {
-            let _ = app.emit("import-doubt", ImportDoubt { song: answer.song.clone(), candidates: answer.doubt });
+            doubt(ImportDoubt { song: answer.song.clone(), candidates: answer.doubt });
         }
         if let Some(reply) = asking.take() {
             let _ = reply.send(Ok(answer.song.clone()));
@@ -347,11 +360,12 @@ async fn search(app: &tauri::AppHandle, mut out: Vec<Track>, todo: Vec<usize>, p
             for (_, reply) in owed.extract_if(.., |(j, _)| *j == at) {
                 let _ = reply.send(Ok(out[at].clone()));
             }
-            progress(Searched { done, found, song: Some(&out[at]), wait_secs: wait_secs(&pace) });
+            progress(Searched { done, found, song: Some(&out[at]), wait_secs: wait_secs() });
         }
     }
-    if pace.refusals > 0 {
-        crate::diag::warn("import", "YouTube refused searches", &format!("{} refused, {done} answered", pace.refusals));
+    let refused = pace.lock().unwrap().refusals - refusals;
+    if refused > 0 {
+        crate::diag::warn("import", "YouTube refused searches", &format!("{refused} refused, {done} answered"));
     }
     // Gave up: so does the player.
     for reply in owed.into_iter().map(|(_, r)| r).chain(asked.into_iter().map(|(_, r)| r)) {
@@ -359,7 +373,8 @@ async fn search(app: &tauri::AppHandle, mut out: Vec<Track>, todo: Vec<usize>, p
     }
     // Another song's answer may have brought back one of the failed.
     failed.retain(|&i| !line.is_settled(i));
-    Ok((!stopped()).then_some(Found { tracks: out, unsearched: line.left() + running.len() + failed.len(), why_unsearched }))
+    let not_found = (0..out.len()).filter(|&i| line.is_settled(i) && !has_version(&out[i])).collect();
+    Ok((!stopped()).then_some(Found { unsearched: line.left() + running.len() + failed.len(), why_unsearched, not_found, tracks: out }))
 }
 
 /// A song of the library with no way to play yet, wanted now by the player (Against Liner 13): its YouTube version looked
@@ -384,11 +399,11 @@ pub async fn find_now(app: tauri::AppHandle, state: State<'_, AppState>, track_i
 }
 
 /// What a search says of Google's mood: an answer, a refusal, or (it failed) nothing.
-pub fn note_answer(pace: &mut Pace, answer: &CmdResult<Answer>) {
+pub fn note_answer<T>(pace: &mut Pace, answer: &CmdResult<T>) {
     match answer {
-        Ok(_) => pace.answered(Instant::now()),
-        Err(e) if e == REFUSED => pace.refused(Instant::now()),
-        Err(_) => {}
+        Ok(_) => pace.answered(clock()),
+        Err(e) if e == REFUSED => pace.refused(clock()),
+        Err(_) => pace.failed(clock()),
     }
 }
 
@@ -464,7 +479,7 @@ pub async fn import_link(app: tauri::AppHandle, state: State<'_, AppState>, url:
     let progress = |step: Searched| {
         let _ = app.emit_to("main", "import-progress", [step.done, total]);
     };
-    let Found { tracks, unsearched, why_unsearched } = find_on_youtube(&app, &list.tracks, progress).await?.ok_or("canceled")?;
+    let Found { tracks, unsearched, why_unsearched, .. } = find_on_youtube(&app, &list.tracks, progress).await?.ok_or("canceled")?;
     let (found, missing): (Vec<_>, Vec<_>) = tracks.into_iter().partition(|t| t.ids.contains_key(&Source::Youtube));
     let missing: Vec<String> = missing.iter().map(|t| format!("{} – {}", t.artist, t.title)).collect();
     let name: String = list.name.trim().chars().take(100).collect();
@@ -481,4 +496,54 @@ pub async fn import_link(app: tauri::AppHandle, state: State<'_, AppState>, url:
 #[tauri::command]
 pub fn import_link_stop() {
     STOP.store(true, Ordering::Relaxed);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+    use std::sync::atomic::AtomicUsize;
+
+    /// A list searched with `said` for the nth lookup's answer: what is found, how many were asked, in how long.
+    async fn searched(pace: &Mutex<Pace>, songs: usize, said: impl Fn(usize) -> Result<(), &'static str>) -> (Found, usize, Duration) {
+        let list: Vec<Track> = (0..songs).map(|n| Track { title: format!("Song {n}"), artist: "Glass Harbour".into(), ..Default::default() }).collect();
+        let (asked, start) = (Arc::new(AtomicUsize::new(0)), clock());
+        let look = |song: Track| {
+            let said = said(asked.fetch_add(1, Ordering::Relaxed));
+            async move { said.map(|()| Answer { song, seen: Vec::new(), doubt: Vec::new() }).map_err(String::from) }
+        };
+        let found = search_with(pace, list, (0..songs).collect(), |_| {}, |_| {}, look).await.unwrap().unwrap();
+        (found, asked.load(Ordering::Relaxed), clock() - start)
+    }
+
+    /// One test: the running search's door (`WANTED`) is one for the app.
+    #[tokio::test(start_paused = true)]
+    async fn an_import_that_gets_no_answer_asks_little_and_forgets_nothing_it_learned() {
+        const DOWN: &str = "error sending request for url (https://music.youtube.com/): dns error";
+        // Nothing answers: a minute, then its next lists aren't asked for.
+        let pace = Mutex::default();
+        let (found, asked, took) = searched(&pace, 5_000, |_| Err(DOWN)).await;
+        assert_eq!((found.unsearched, found.why_unsearched.as_deref(), found.not_found.len()), (5_000, Some(DOWN), 0));
+        assert!(asked <= 21 && took <= Duration::from_secs(62), "{asked} in {took:?}");
+        let (found, asked, _) = searched(&pace, 200, |_| Err(DOWN)).await;
+        assert_eq!((found.unsearched, asked), (200, 0));
+
+        // Google refuses: two searches into a block, 15 minutes, none for the next list.
+        let pace = Mutex::default();
+        let (found, asked, took) = searched(&pace, 5_000, |_| Err(REFUSED)).await;
+        assert_eq!((found.unsearched, found.why_unsearched, asked), (5_000, None, 2));
+        assert!(took >= Duration::from_secs(15 * 60));
+        assert_eq!(searched(&pace, 200, |_| Err(REFUSED)).await.1, 0);
+
+        // Failures among refusals never hurry the next search.
+        let pace = Mutex::default();
+        let (_, asked, took) = searched(&pace, 5_000, |n| Err(if n % 2 == 0 { REFUSED } else { DOWN })).await;
+        assert!(asked <= 4 && took >= Duration::from_secs(15 * 60), "{asked} in {took:?}");
+
+        // One hiccup in a long list: that song alone is left, the others are known not to be there.
+        let pace = Mutex::default();
+        let (found, asked, took) = searched(&pace, 5_000, |n| if n == 40 { Err(DOWN) } else { Ok(()) }).await;
+        assert_eq!((found.unsearched, found.not_found.len(), asked), (1, 4_999, 5_000));
+        assert!(took >= Duration::from_secs(3 * 4_999));
+    }
 }

@@ -42,9 +42,10 @@ pub async fn import_spotify_link(app: tauri::AppHandle, state: State<'_, AppStat
     let truncated = list.kind == "playlist" && list.tracks.len() >= spotify_embed::EMBED_MAX;
     // Each song's YouTube version, signed in or not: YouTube Music's songs, then a music video (`youtube_version`). Signed
     // out, imports used to come in with nothing playable (2026-10-30).
+    let together = songlist::Together::default();
     let looks = list.tracks.into_iter().map(|t| {
-        let app = app.clone();
-        async move { youtube_version(&app.state::<AppState>(), &t).await.map(|answer| answer.song).map_err(|e| (t, e)) }
+        let (app, together) = (app.clone(), together.clone());
+        async move { together.look(youtube_version(&app.state::<AppState>(), &t)).await.map(|answer| answer.song).map_err(|e| (t, e)) }
     });
     let (mut unsearched, mut why_unsearched) = (0, None);
     let tracks: Vec<Track> = songlist::six_at_a_time(looks)
