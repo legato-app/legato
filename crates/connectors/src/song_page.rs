@@ -4,7 +4,7 @@
 //! Last.fm and Musixmatch links name the song in their path: nothing is asked. Only the hosts in `SERVICES` are asked,
 //! redirects included: a pasted text never makes the app reach another one.
 
-use crate::linklist::{REQUEST_TIMEOUT, capped_text};
+use crate::linklist::{REQUEST_TIMEOUT, capped_text, pasted_url};
 use anyhow::{Result, bail, ensure};
 use music_core::model::Track;
 use music_core::musicness::Musicness;
@@ -87,17 +87,9 @@ fn service_of(url: &Url) -> Option<&'static Service> {
     SERVICES.iter().find(|s| host_of(s, &host) && path.len() > 1 && (s.paths.is_empty() || s.paths.iter().any(|p| path.contains(p))) && !(s.name == "Amazon Music" && album_only))
 }
 
-fn parse(text: &str) -> Option<Url> {
-    let text = text.trim();
-    if text.is_empty() || text.len() > 2048 || text.contains(char::is_whitespace) {
-        return None;
-    }
-    Url::parse(text).ok().filter(|u| u.has_host()).or_else(|| Url::parse(&format!("https://{text}")).ok())
-}
-
 /// The service's name when the pasted text is one of its song links, the link alone.
 pub fn service(text: &str) -> Option<&'static str> {
-    parse(text).as_ref().and_then(service_of).map(|s| s.name)
+    pasted_url(text).as_ref().and_then(service_of).map(|s| s.name)
 }
 
 /// What a page names: the song's title and artist, or one line to split.
@@ -112,7 +104,7 @@ enum Named {
 /// The song a link names, best reading first. A second one when the page's line could be read both ways round: the
 /// shell searches it only when the first finds nothing.
 async fn read(text: &str) -> Result<Vec<Track>> {
-    let url = parse(text).filter(|u| service_of(u).is_some()).ok_or_else(|| anyhow::anyhow!(NOT_A_SONG))?;
+    let url = pasted_url(text).filter(|u| service_of(u).is_some()).ok_or_else(|| anyhow::anyhow!(NOT_A_SONG))?;
     let service = service_of(&url).ok_or_else(|| anyhow::anyhow!(NOT_A_SONG))?;
     // Last.fm and Musixmatch name the song in the link: nothing to ask.
     if let Some(named) = from_path(&url) {
@@ -385,7 +377,7 @@ mod tests {
 
     #[test]
     fn names_a_song_from_its_link_alone_where_the_path_says_it() {
-        let named = |link: &str| from_path(&parse(link).unwrap());
+        let named = |link: &str| from_path(&pasted_url(link).unwrap());
         assert_eq!(named("https://www.last.fm/music/Daft+Punk/_/One+More+Time"), Some(Named::Apart { title: "One More Time".into(), artist: "Daft Punk".into() }));
         assert_eq!(named("https://www.last.fm/music/Sigur+R%C3%B3s/_/Hopp%C3%ADpolla"), Some(Named::Apart { title: "Hoppípolla".into(), artist: "Sigur Rós".into() }));
         assert_eq!(named("https://www.musixmatch.com/lyrics/Daft-Punk/One-More-Time"), Some(Named::Apart { title: "One More Time".into(), artist: "Daft Punk".into() }));

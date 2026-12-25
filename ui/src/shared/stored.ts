@@ -23,6 +23,15 @@ export function writeStored(key: string, value: unknown) {
   }
 }
 
+/** Keeps `value` for `id` in `known` (stored under `key`), as its newest; past `most`, the oldest are forgotten. */
+export function keepNewest<Value>(key: string, known: Record<string, Value>, id: string, value: Value, most = 3000) {
+  delete known[id]
+  known[id] = value
+  const ids = Object.keys(known)
+  for (const old of ids.slice(0, Math.max(0, ids.length - most))) delete known[old]
+  writeStored(key, known)
+}
+
 export function removeStored(key: string) {
   try {
     localStorage.removeItem(key)

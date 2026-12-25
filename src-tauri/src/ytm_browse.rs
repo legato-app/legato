@@ -1,6 +1,8 @@
 //! YouTube Music's pages in the app: home, an album, a list, an artist.
 
 use super::*;
+use std::collections::BTreeMap;
+use std::sync::Weak;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// YouTube Music's home shelves (its recommendations for the first picked account) and its mood chips; `mood` = a
@@ -15,9 +17,12 @@ pub async fn ytm_home(state: State<'_, AppState>, mood: Option<String>) -> CmdRe
     if let Some(hit) = state.cache.home.get(&key) {
         return Ok((*hit).clone());
     }
-    let Some(yt) = state.ytm() else { return Ok(Home { shelves: Vec::new(), moods: Vec::new() }) };
-    let home = ask_quietly(yt.home((!key.is_empty()).then_some(key.as_str()))).await?;
-    Ok((*state.cache.home.put(&key, home)).clone())
+    if state.ytm().is_none() {
+        return Ok(Home { shelves: Vec::new(), moods: Vec::new() });
+    }
+    // The account of this one's turn: it may change while another asks for the same page.
+    let home = async { state.ytm().context(SIGN_IN)?.home((!key.is_empty()).then_some(key.as_str())).await };
+    kept(&state.cache.home, &key, |_| false, ask_quietly(home)).await
 }
 
 /// One slot of an album page: catalog song, and your copy when you have it.
@@ -83,6 +88,34 @@ pub(crate) async fn ask_quietly<T>(ask: impl Future<Output = anyhow::Result<T>>)
     Ok(answer)
 }
 
+type Turn = tokio::sync::Mutex<()>;
+
+/// The turn of what `page` asks: held by whoever asks for it now.
+fn turn(page: String) -> Arc<Turn> {
+    static TURNS: Mutex<BTreeMap<String, Weak<Turn>>> = Mutex::new(BTreeMap::new());
+    let mut turns = TURNS.lock().unwrap();
+    turns.retain(|_, turn| turn.strong_count() > 0);
+    if let Some(turn) = turns.get(&page).and_then(Weak::upgrade) {
+        return turn;
+    }
+    let turn = Arc::default();
+    turns.insert(page, Arc::downgrade(&turn));
+    turn
+}
+
+/// The answer kept, else `ask`'s: one request however many want it at once (Home then Explore, two windows). `empty`:
+/// nothing in it, or a shape nobody knows: asked again next time.
+pub(crate) async fn kept<T: Clone>(answers: &Ttl<T>, key: &str, empty: fn(&T) -> bool, ask: impl Future<Output = CmdResult<T>>) -> CmdResult<T> {
+    // Its cache's address: the same key in another cache is another page.
+    let turn = turn(format!("{answers:p}/{key}"));
+    let _mine = turn.lock().await;
+    if let Some(hit) = answers.get(key) {
+        return Ok((*hit).clone());
+    }
+    let answer = ask.await?;
+    Ok((*answers.put_unless(empty(&answer), key, answer)).clone())
+}
+
 /// Asked just before a change goes out, a session refreshed in between included. `session`: `ACCOUNT_CHANGES` when the
 /// account was looked at.
 pub(crate) fn same_account(session: u64) -> anyhow::Result<()> {
@@ -138,13 +171,8 @@ pub async fn ytm_list(state: State<'_, AppState>, list: ListRef) -> CmdResult<Ve
     if !list.valid() {
         return Err("Invalid list".into());
     }
-    let key = list.key();
-    if let Some(hit) = state.cache.lists.get(&key) {
-        return Ok((*hit).clone());
-    }
     // Signed out: public lists (an artist's albums and playlists) still open.
-    let tracks = ask_quietly(state.ytm_or_public().list_tracks(&list)).await?;
-    Ok((*state.cache.lists.put(&key, tracks)).clone())
+    kept(&state.cache.lists, &list.key(), |_| false, ask_quietly(async { state.ytm_or_public().list_tracks(&list).await })).await
 }
 
 /// Library setting holding the channels found for artists that are no catalogue artist (`music_core::channels`).
@@ -154,14 +182,18 @@ const CHANNELS: &str = "ytChannels";
 /// its songs, on YouTube), the channel that song's byline links (an uploader such as a small producer's channel), kept for next time.
 /// Public pages, asked without the account. Same pacing as before: the callers' (`artist_picture`'s turn, its 6-hour miss, a refusal ends it).
 pub(crate) async fn artist_page_for(state: &AppState, name: &str, titles: &[String], video: Option<String>) -> anyhow::Result<Option<Artist>> {
-    let mut kept: std::collections::BTreeMap<String, String> = state.lib().setting_as(CHANNELS).unwrap_or_default();
-    let id = kept.get(&music_core::channels::key(name)).cloned();
+    let channels = |lib: &Library| lib.setting_as::<BTreeMap<String, String>>(CHANNELS).unwrap_or_default();
+    let id = channels(&state.lib()).remove(&music_core::channels::key(name));
     let (page, found) = public_ytm().artist_or_channel(name, titles, id.as_deref(), video.as_deref()).await?;
-    if let Some(found) = found
-        && music_core::channels::remember(&mut kept, name, &found)
-        && let Ok(v) = serde_json::to_value(&kept)
-    {
-        let _ = state.lib().set_setting(CHANNELS, &v);
+    if let Some(found) = found {
+        // Read again: another artist's may have been kept while this one was asked.
+        let lib = state.lib();
+        let mut kept = channels(&lib);
+        if music_core::channels::remember(&mut kept, name, &found)
+            && let Ok(v) = serde_json::to_value(&kept)
+        {
+            let _ = lib.set_setting(CHANNELS, &v);
+        }
     }
     Ok(page)
 }
@@ -176,11 +208,9 @@ pub async fn ytm_artist(state: State<'_, AppState>, name: String, titles: Option
         return Err("Invalid artist".into());
     }
     let key = name.to_lowercase();
-    if let Some(hit) = state.cache.artists.get(&key) {
-        return Ok((*hit).clone());
-    }
-    let page = music_connectors::ytmusic::quietly(&LISTS_QUIET, artist_page_for(&state, &name, &crate::song_titles(titles), video)).await.map_err(err)?;
-    Ok((*state.cache.artists.put(&key, page)).clone())
+    let titles = crate::song_titles(titles);
+    let page = async { music_connectors::ytmusic::quietly(&LISTS_QUIET, artist_page_for(&state, &name, &titles, video)).await.map_err(err) };
+    kept(&state.cache.artists, &key, |_| false, page).await
 }
 
 /// An artist's page by its channel (`UC…`, from another page's "Fans might also like"): one `browse`, no search by name.
@@ -192,9 +222,30 @@ pub async fn ytm_channel(state: State<'_, AppState>, id: String) -> CmdResult<Op
         return Err("Invalid channel".into());
     }
     let key = format!("channel:{id}");
-    if let Some(hit) = state.cache.artists.get(&key) {
-        return Ok((*hit).clone());
+    let page = async { music_connectors::ytmusic::quietly(&LISTS_QUIET, public_ytm().channel(&id)).await.map_err(err) };
+    kept(&state.cache.artists, &key, |_| false, page).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_page_wanted_twice_at_once_is_asked_once() {
+        let answers = Ttl::new(Duration::from_secs(60), 4);
+        let asked = AtomicU32::new(0);
+        let read = |key: &'static str, answer: Vec<u8>| {
+            kept(&answers, key, |found: &Vec<u8>| found.is_empty(), async {
+                asked.fetch_add(1, Ordering::Relaxed);
+                tokio::task::yield_now().await;
+                Ok(answer)
+            })
+        };
+        tauri::async_runtime::block_on(async {
+            let (home, explore) = tokio::join!(read("one", vec![1]), read("one", vec![2]));
+            assert_eq!((home, explore, asked.load(Ordering::Relaxed)), (Ok(vec![1]), Ok(vec![1]), 1));
+            let (first, second) = tokio::join!(read("empty", vec![]), read("empty", vec![3]));
+            assert_eq!((first, second, asked.load(Ordering::Relaxed)), (Ok(vec![]), Ok(vec![3]), 3), "nothing found isn't kept");
+        });
     }
-    let page = music_connectors::ytmusic::quietly(&LISTS_QUIET, public_ytm().channel(&id)).await.map_err(err)?;
-    Ok((*state.cache.artists.put(&key, page)).clone())
 }

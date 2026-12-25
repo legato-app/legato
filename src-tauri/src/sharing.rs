@@ -266,15 +266,7 @@ pub async fn share_import(app: tauri::AppHandle, state: State<'_, AppState>, cod
         None
     } else {
         let lib = state.lib();
-        let id = lib.edit_playlist(PlaylistEdit::Create { name: name.clone() }).map_err(err)?.ok_or("Playlist not created")?;
-        let mut ids = Vec::with_capacity(found.len());
-        for t in &found {
-            // Asked for by hand: a song removed earlier comes back.
-            lib.unremove(t).map_err(err)?;
-            ids.push(lib.upsert_track(t).map_err(err)?);
-        }
-        lib.edit_playlist(PlaylistEdit::Add { id, track_ids: ids }).map_err(err)?;
-        Some(id)
+        Some(lib.playlist_with(&name, found.iter().map(|t| lib.add_by_hand(t))).map_err(err)?)
     };
     Ok(SpotifyLibraryImport { playlist_id, lists: 0, songs: total, playable: found.len(), failed: Vec::new(), unsearched })
 }

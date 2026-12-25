@@ -1,11 +1,10 @@
 import type { RoomNow, RoomSong } from '../../shared/api'
 
-// A listener follows the room: pure rules, no player here (rooms.ts applies them). The drift rule's twin is
-// `music_core::rooms::should_seek` (keep them alike).
+// A listener follows the room: pure rules, no player here (rooms.ts applies them).
 
-/** Off by more than this: seek (ms). `music_core::rooms::DRIFT_MS`. */
+/** Off by more than this: seek (ms). */
 export const DRIFT_MS = 1500
-/** After a load or a seek: left alone this long (ms), no seek loops while a player catches up. `SETTLE_MS`. */
+/** After a load or a seek: left alone this long (ms), no seek loops while a player catches up. */
 export const SETTLE_MS = 4000
 
 /** One key per song: its YouTube id, else ISRC, else title and artist. */

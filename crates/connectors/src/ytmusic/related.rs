@@ -26,8 +26,8 @@ impl YouTubeMusic {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ytmusic::quietly;
-    use mockito::{Matcher, Mock, Server, ServerGuard};
+    use crate::ytmusic::{quietly, testing::asks};
+    use mockito::{Mock, Server, ServerGuard};
     use music_core::searchpace::Quiet;
     use std::sync::Mutex;
 
@@ -41,7 +41,7 @@ mod tests {
     }
 
     async fn answers(s: &mut ServerGuard, path: &str, asked: Value, status: usize, body: &Value, times: usize) -> Mock {
-        s.mock("POST", path).match_query(Matcher::Any).match_body(Matcher::PartialJson(asked)).with_status(status).with_body(body.to_string()).expect(times).create_async().await
+        asks(s, path, asked).with_status(status).with_body(body.to_string()).expect(times).create_async().await
     }
 
     #[tokio::test]

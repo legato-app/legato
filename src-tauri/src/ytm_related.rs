@@ -1,6 +1,6 @@
 //! The Related tab beside Up next and Lyrics.
 
-use super::ytm_browse::ask_quietly;
+use super::ytm_browse::{ask_quietly, kept};
 use super::*;
 use ytmusic::{Shelf, valid_id};
 
@@ -11,13 +11,5 @@ pub async fn ytm_related(state: State<'_, AppState>, video: String) -> CmdResult
     if !valid_id(&video) {
         return Err("Invalid video".into());
     }
-    if let Some(hit) = state.cache.ytm_related.get(&video) {
-        return Ok((*hit).clone());
-    }
-    let shelves = ask_quietly(state.ytm_or_public().related_to(&video)).await?;
-    // Nothing, or a shape nobody knows: asked again next time.
-    if shelves.is_empty() {
-        return Ok(shelves);
-    }
-    Ok((*state.cache.ytm_related.put(&video, shelves)).clone())
+    kept(&state.cache.ytm_related, &video, |shelves| shelves.is_empty(), ask_quietly(async { state.ytm_or_public().related_to(&video).await })).await
 }

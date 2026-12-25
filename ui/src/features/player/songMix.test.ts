@@ -1,18 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { LibraryTrack } from '../../shared/api'
 import type { Taste } from './score'
+import { seeded } from './seeded'
 import { keyClash, MIX_LEN, mixFromSong } from './songMix'
 
 vi.mock('@tauri-apps/api/core', () => ({ convertFileSrc: (p: string) => p, invoke: vi.fn() }))
 
 const KEYS = ['C', 'G', 'D', 'Am', 'Em', 'F', 'Dm']
 const song = (id: number, extra: Partial<LibraryTrack> = {}): LibraryTrack => ({ id, added: id, addedAt: null, title: `Song ${id}`, artist: `Artist ${id % 40}`, album: `Album ${id}`, durationMs: null, isrc: null, ids: {}, genre: 'rock', year: 1995, ...extra })
-const seeded = (seed: number) => () => {
-  seed = (seed + 0x6d2b79f5) | 0
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-}
 const none: Taste = { rating: () => 0, plays: () => 0, skips: () => 0, never: () => false }
 // A library of 200 rock songs with tempo spread over 70-170 and keys in step, all near the seed in style.
 const lib = Array.from({ length: 200 }, (_, i) => song(i + 1, { bpm: 70 + ((i * 7) % 100), key: KEYS[i % KEYS.length] }))

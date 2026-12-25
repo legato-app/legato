@@ -62,7 +62,8 @@ impl YouTubeMusic {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mockito::{Matcher, Server, ServerGuard};
+    use crate::ytmusic::testing::{asks, signed_in};
+    use mockito::{Server, ServerGuard};
 
     fn row(name: &str, id: &str) -> Value {
         json!({ "musicResponsiveListItemRenderer": { "navigationEndpoint": { "browseEndpoint": { "browseId": id } }, "flexColumns": [{ "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": name }] } } }, { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "1.2M subscribers" }] } } }] } })
@@ -73,11 +74,7 @@ mod tests {
     }
 
     async fn browse(s: &mut ServerGuard, asked: Value, answer: Value) -> mockito::Mock {
-        s.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(asked)).with_body(answer.to_string()).expect(1).create_async().await
-    }
-
-    fn account(s: &ServerGuard) -> YouTubeMusic {
-        YouTubeMusic::with_api(&s.url(), "SAPISID=abc; other=1").unwrap()
+        asks(s, "/browse", asked).with_body(answer.to_string()).expect(1).create_async().await
     }
 
     const FIRST: &str = "FEmusic_library_corpus_artists";
@@ -85,17 +82,17 @@ mod tests {
     #[tokio::test]
     async fn follow_and_unfollow_send_the_artist_and_a_refusal_is_an_error() {
         let mut s = Server::new_async().await;
-        let body = |id: &str| Matcher::PartialJson(json!({ "channelIds": [id] }));
-        let on = s.mock("POST", "/subscription/subscribe").match_query(Matcher::Any).match_body(body("UC1")).with_body(r#"{"actions":[]}"#).expect(1).create_async().await;
-        let off = s.mock("POST", "/subscription/unsubscribe").match_query(Matcher::Any).match_body(body("UC1")).with_body("{}").expect(1).create_async().await;
-        s.mock("POST", "/subscription/subscribe").match_query(Matcher::Any).match_body(body("UCrefused")).with_body(r#"{"status":"STATUS_FAILED"}"#).create_async().await;
-        let limited = s.mock("POST", "/subscription/subscribe").match_query(Matcher::Any).match_body(body("UClimited")).with_status(429).with_body("Sorry").expect(1).create_async().await;
-        account(&s).follow("UC1", true).await.unwrap();
-        account(&s).follow("UC1", false).await.unwrap();
+        let body = |id: &str| json!({ "channelIds": [id] });
+        let on = asks(&mut s, "/subscription/subscribe", body("UC1")).with_body(r#"{"actions":[]}"#).expect(1).create_async().await;
+        let off = asks(&mut s, "/subscription/unsubscribe", body("UC1")).with_body("{}").expect(1).create_async().await;
+        asks(&mut s, "/subscription/subscribe", body("UCrefused")).with_body(r#"{"status":"STATUS_FAILED"}"#).create_async().await;
+        let limited = asks(&mut s, "/subscription/subscribe", body("UClimited")).with_status(429).with_body("Sorry").expect(1).create_async().await;
+        signed_in(&s).follow("UC1", true).await.unwrap();
+        signed_in(&s).follow("UC1", false).await.unwrap();
         on.assert_async().await;
         off.assert_async().await;
-        assert!(account(&s).follow("UCrefused", true).await.unwrap_err().to_string().contains("refused"));
-        assert!(account(&s).follow("UClimited", true).await.unwrap_err().to_string().contains("429"));
+        assert!(signed_in(&s).follow("UCrefused", true).await.unwrap_err().to_string().contains("refused"));
+        assert!(signed_in(&s).follow("UClimited", true).await.unwrap_err().to_string().contains("429"));
         limited.assert_async().await;
     }
 
@@ -107,7 +104,7 @@ mod tests {
         let one = browse(&mut s, json!({ "browseId": FIRST }), first).await;
         let two = browse(&mut s, json!({ "continuation": "T2" }), json!({ "continuationContents": { "musicShelfContinuation": { "contents": [row("Lantern Coast", "UC3"), row("No Page", "odd")] } } })).await;
         let link = |name: &str, channel: Option<&str>| ArtistLink { name: name.into(), channel: channel.map(String::from) };
-        assert_eq!(account(&s).followed().await.unwrap(), [link("Glass Harbour", Some("UC1")), link("Tidewater", Some("UC2")), link("Lantern Coast", Some("UC3")), link("No Page", None)]);
+        assert_eq!(signed_in(&s).followed().await.unwrap(), [link("Glass Harbour", Some("UC1")), link("Tidewater", Some("UC2")), link("Lantern Coast", Some("UC3")), link("No Page", None)]);
         one.assert_async().await;
         two.assert_async().await;
     }
@@ -117,8 +114,8 @@ mod tests {
         for cut in [json!({}), json!({ "musicShelfContinuation": { "contents": [], "continuations": next("T2") } })] {
             let mut s = Server::new_async().await;
             browse(&mut s, json!({ "browseId": FIRST }), json!({ "musicShelfRenderer": { "contents": [row("Glass Harbour", "UC1")], "continuations": next("T2") } })).await;
-            s.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "continuation": "T2" }))).with_body(cut.to_string()).create_async().await;
-            assert!(account(&s).followed().await.is_err(), "{cut}");
+            asks(&mut s, "/browse", json!({ "continuation": "T2" })).with_body(cut.to_string()).create_async().await;
+            assert!(signed_in(&s).followed().await.is_err(), "{cut}");
         }
     }
 
@@ -129,7 +126,7 @@ mod tests {
         for (answer, nobody) in [(message, true), (json!({ "gridRenderer": { "items": [] } }), true), (sign_in, false), (json!(null), false), (json!([4, "x"]), false), (json!({ "contents": 3 }), false)] {
             let mut s = Server::new_async().await;
             browse(&mut s, json!({ "browseId": FIRST }), answer.clone()).await;
-            assert_eq!(account(&s).followed().await.ok(), nobody.then(Vec::new), "{answer}");
+            assert_eq!(signed_in(&s).followed().await.ok(), nobody.then(Vec::new), "{answer}");
         }
         assert!(artists(&json!({ "musicTwoRowItemRenderer": [], "musicResponsiveListItemRenderer": { "flexColumns": 3 } })).is_empty());
     }

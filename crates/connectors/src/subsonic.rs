@@ -5,7 +5,7 @@
 //! plays back. Audio: `stream.view` as the server keeps it (raw), or its transcoding to MP3 at a max bit rate.
 
 pub use crate::servers::{Body, Streamed};
-use crate::servers::{COVER_SIZE, LIST_TIMEOUT, NO_DOWNLOADS, base_of, content_type, file_to_keep, http, note, reach};
+use crate::servers::{COVER_SIZE, LIST_TIMEOUT, NO_DOWNLOADS, base_of, content_type, file_to_keep, http, note, reach, text};
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use md5::{Digest, Md5};
 use music_core::local::ReplayGain;
@@ -115,14 +115,6 @@ fn gain_of(rg: &Value) -> Option<ReplayGain> {
     let num = |k: &str, range: std::ops::RangeInclusive<f64>| rg.get(k).and_then(Value::as_f64).filter(|v| range.contains(v)).map(|v| v as f32);
     let peak = |k| num(k, 0.000_01..=10.0);
     Some(ReplayGain { track_db: num("trackGain", -60.0..=60.0)?, track_peak: peak("trackPeak"), album: num("albumGain", -60.0..=60.0).map(|db| (db, peak("albumPeak"))) })
-}
-
-fn text(v: &Value, k: &str) -> Option<String> {
-    match v.get(k)? {
-        Value::String(s) if !s.trim().is_empty() => Some(s.trim().to_string()),
-        Value::Number(n) => Some(n.to_string()),
-        _ => None,
-    }
 }
 
 impl Subsonic {
