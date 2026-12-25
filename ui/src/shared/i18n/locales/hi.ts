@@ -2478,6 +2478,7 @@ const hi: Record<string, string> = {
   'Sign out of your music server?': 'अपने म्यूज़िक सर्वर से साइन आउट करें?',
   'Its songs and playlists leave your library on this phone. Your server keeps everything.': 'इसके गाने और प्लेलिस्ट इस फ़ोन पर आपकी लाइब्रेरी से हट जाते हैं। आपका सर्वर सब कुछ रखता है।',
   'Its songs and playlists leave your library on this PC. Your server keeps everything.': 'इसके गाने और प्लेलिस्ट इस पीसी पर आपकी लाइब्रेरी से हट जाते हैं। आपका सर्वर सब कुछ रखता है।',
+  'Legato also forgets the plays and ratings of the songs you have only there.': 'Legato उन गानों के प्ले और रेटिंग भी भूल जाता है जो आपके पास सिर्फ़ वहीं हैं।',
   'Last sync {when} · {playlists}': 'पिछला सिंक {when} · {playlists}',
   'Last sync {when}': 'पिछला सिंक {when}',
   'your music server': 'आपके म्यूज़िक सर्वर',

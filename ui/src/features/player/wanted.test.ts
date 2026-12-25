@@ -312,6 +312,7 @@ describe('music is not wanted', () => {
     playing()
     player().toggle()
     usePlayer.setState((s) => ({ callId: s.playId }))
+    player().onYoutube({ state: 2, time: 61 })
     await wait(6_000)
     player().onYoutube({ state: 1, time: 61 })
     player().onYoutube({ state: 2, time: 62 })

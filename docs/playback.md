@@ -165,6 +165,13 @@ Songs started in the last 24 h (play stats) come after all the others, spread th
   `PlayerBar` places it as it draws them. Before, another upload was searched for, at each launch for a song restored paused.
   Paused before its video starts: muted until the pause has taken, and paused again however late the page starts. Opened with
   no network: the page holds an error and says nothing, so it opens again once the network is back, or on Play.
+- A pause holds (2026-12-25, `playsByItself` in `store.ts`; embed and watch page alike): YouTube ignores a pause while a
+  video loads or waits for data, then plays it, however late. Until it says it is paused, a "playing" nobody asked for is
+  paused again; after that, one comes from YouTube's own controls (Settings) and counts. The watch page has none: always
+  paused again. An embed not there yet when the pause came cues its video. A song that ends as it is paused leaves the
+  next one waiting, paused. A pause of the app's own (a call, a count-in, the Music Detector) ends in `playOnLater`:
+  any Stop, pause or unplug meanwhile calls it off. A file's engine always obeys, a report later: while paused by hand its
+  "playing" is a word of before (`onLocal`), and nothing is toggled while the next file is still measured (`measuring`).
 - Watch page hardened (2026-10-23): it asks to play again while the app wants playing and YouTube leaves the video
   cued (autoplay off on the account), finds the player by class if `#movie_player` moves, gets the app's pause state when
   ready, and a page that hasn't started 15 s after opening counts as refused (cookie wall, sign-in page).

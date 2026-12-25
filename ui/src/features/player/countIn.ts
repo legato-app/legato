@@ -3,8 +3,7 @@ import { tr } from '../../shared/i18n/i18n'
 import { askText } from '../../shared/ui/Ask'
 import { useEditor } from '../editor/editor'
 import { beatPeriod, clickAt, parseTempo } from './metronome'
-import { songKey } from './effects'
-import { usePlayer } from './store'
+import { playOnLater, usePlayer } from './store'
 
 /** Beats counted in. */
 export const COUNT_BEATS = 4
@@ -21,8 +20,8 @@ export async function countInPlay(known?: number) {
   if (bpm === null) return
   const p = usePlayer.getState()
   if (!p.now) return
-  const song = songKey(p.now)
   if (p.playing) p.pauseNow()
+  const play = playOnLater()
   // At the speed the song is heard (the Live Editor's), as the metronome does.
   const { clicks, start } = countInTimes(beatPeriod(bpm, useEditor.getState().effects))
   const ctx = new AudioContext()
@@ -32,8 +31,6 @@ export async function countInPlay(known?: number) {
   useStore.getState().notify(tr('Counting in at {bpm} BPM', { bpm }))
   setTimeout(() => {
     void ctx.close()
-    // Another song, or the player started by hand meanwhile: nothing to start.
-    const now = usePlayer.getState()
-    if (songKey(now.now) === song) now.setPlaying(true)
+    play()
   }, (start + 0.1) * 1000)
 }

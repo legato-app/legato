@@ -2478,6 +2478,7 @@ const tr: Record<string, string> = {
   'Sign out of your music server?': 'Müzik sunucundan çıkış yapılsın mı?',
   'Its songs and playlists leave your library on this phone. Your server keeps everything.': 'Şarkıları ve çalma listeleri bu telefondaki kitaplığından çıkar. Sunucun her şeyi tutar.',
   'Its songs and playlists leave your library on this PC. Your server keeps everything.': 'Şarkıları ve çalma listeleri bu bilgisayardaki kitaplığından çıkar. Sunucun her şeyi tutar.',
+  'Legato also forgets the plays and ratings of the songs you have only there.': 'Legato, yalnızca orada olan şarkıların dinlenmelerini ve puanlarını da unutur.',
   'Last sync {when} · {playlists}': 'Son eşitleme {when} · {playlists}',
   'Last sync {when}': 'Son eşitleme {when}',
   'your music server': 'müzik sunucun',
