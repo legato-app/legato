@@ -2566,6 +2566,7 @@ const ar: Record<string, string> = {
   'Sign out of your music server?': 'هل تريد تسجيل الخروج من خادم الموسيقى؟',
   'Its songs and playlists leave your library on this phone. Your server keeps everything.': 'تغادر أغانيه وقوائم تشغيله مكتبتك على هذا الهاتف. يحتفظ خادمك بكل شيء.',
   'Its songs and playlists leave your library on this PC. Your server keeps everything.': 'تغادر أغانيه وقوائم تشغيله مكتبتك على هذا الحاسوب. يحتفظ خادمك بكل شيء.',
+  'Legato also forgets the plays and ratings of the songs you have only there.': 'ينسى Legato أيضًا تشغيلات وتقييمات الأغاني التي لا توجد لديك إلا هناك.',
   'Last sync {when} · {playlists}': 'آخر مزامنة {when} · {playlists}',
   'Last sync {when}': 'آخر مزامنة {when}',
   'your music server': 'خادم الموسيقى لديك',

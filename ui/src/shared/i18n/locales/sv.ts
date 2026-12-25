@@ -2478,6 +2478,7 @@ const sv: Record<string, string> = {
   'Sign out of your music server?': 'Logga ut från din musikserver?',
   'Its songs and playlists leave your library on this phone. Your server keeps everything.': 'Dess låtar och spellistor försvinner ur ditt bibliotek på den här telefonen. Servern behåller allt.',
   'Its songs and playlists leave your library on this PC. Your server keeps everything.': 'Dess låtar och spellistor försvinner ur ditt bibliotek på den här datorn. Servern behåller allt.',
+  'Legato also forgets the plays and ratings of the songs you have only there.': 'Legato glömmer också spelningarna och betygen för de låtar du bara har där.',
   'Last sync {when} · {playlists}': 'Senast synkad {when} · {playlists}',
   'Last sync {when}': 'Senast synkad {when}',
   'your music server': 'din musikserver',

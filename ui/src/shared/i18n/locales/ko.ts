@@ -2478,6 +2478,7 @@ const ko: Record<string, string> = {
   'Sign out of your music server?': '음악 서버에서 로그아웃할까요?',
   'Its songs and playlists leave your library on this phone. Your server keeps everything.': '이 휴대폰의 라이브러리에서 서버의 노래와 재생목록이 빠집니다. 서버에는 모두 남아 있습니다.',
   'Its songs and playlists leave your library on this PC. Your server keeps everything.': '이 PC의 라이브러리에서 서버의 노래와 재생목록이 빠집니다. 서버에는 모두 남아 있습니다.',
+  'Legato also forgets the plays and ratings of the songs you have only there.': '그곳에만 있는 노래의 재생 횟수와 평점도 Legato에서 지워집니다.',
   'Last sync {when} · {playlists}': '마지막 동기화 {when} · {playlists}',
   'Last sync {when}': '마지막 동기화 {when}',
   'your music server': '내 음악 서버',
