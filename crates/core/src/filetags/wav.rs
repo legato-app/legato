@@ -10,7 +10,8 @@ pub(super) fn plan<R: Read + Seek>(file: &mut R, size: u64, changes: &Changes, h
     ensure!(&head[..4] == b"RIFF" && &head[8..] == b"WAVE", DAMAGED);
     let riff = u64::from(u32::from_le_bytes([head[4], head[5], head[6], head[7]]));
     let end = riff + 8;
-    ensure!(end <= size, DAMAGED);
+    // A recording cut short says no size.
+    ensure!((12..=size).contains(&end), DAMAGED);
     let mut found = None;
     let mut at = 12;
     while at + 8 <= end {
@@ -27,7 +28,8 @@ pub(super) fn plan<R: Read + Seek>(file: &mut R, size: u64, changes: &Changes, h
     }
     ensure!(found.is_some() || !has_tag, DAMAGED);
     let (at, length, name, old) = found.unwrap_or((end, 0, *b"id3 ", Vec::new()));
-    let old = &old[..id3::length(&old)?];
+    let (old, filler) = old.split_at(id3::length(&old)?);
+    ensure!(filler.iter().all(|&b| b == 0), DAMAGED);
     let tag = id3::edited(old, changes, false)?;
     let mut bytes = Vec::new();
     if !tag.is_empty() {

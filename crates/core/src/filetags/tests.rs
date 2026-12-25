@@ -424,6 +424,17 @@ fn a_damaged_ogg_page_stays_known_as_damaged() {
     assert_eq!(pages(&new).last().unwrap()[22..26], last[22..26]);
 }
 
+#[test]
+fn a_wav_without_its_size_or_with_unknown_data_after_its_tag_is_refused() {
+    let mut cut_short = wav(OLD);
+    cut_short[4..8].fill(0);
+    assert!(retitled(FileType::Wav, &cut_short).is_none());
+
+    let tag = [id3_tag(4, OLD, 0), b"what is this".to_vec()].concat();
+    let body = [&b"WAVEid3 "[..], &(tag.len() as u32).to_le_bytes(), &tag].concat();
+    assert!(retitled(FileType::Wav, &[&b"RIFF"[..], &(body.len() as u32).to_le_bytes(), &body].concat()).is_none());
+}
+
 /// The reader takes any file it doesn't know for an MP3 as soon as two bytes in it look like one.
 #[test]
 fn a_file_that_is_no_mp3_or_has_two_tags_gets_no_tag_put_first() {
