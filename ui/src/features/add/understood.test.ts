@@ -36,6 +36,16 @@ describe('understand', () => {
     expect(kind('https://cdn.discordapp.com/attachments/1/2/a.lmix')).toBe('discord')
   })
 
+  it('says a YouTube playlist’s link is a list that comes in whole, and a video opened from one a song', () => {
+    const list = 'https://music.youtube.com/playlist?list=PLabc-1_2&si=x'
+    for (const text of [list, 'https://www.youtube.com/watch?list=PLabc-1_2', `Listen to this!\n${list}`]) {
+      const found = understand(text)!
+      expect(found, text).toMatchObject({ kind: 'list', brand: 'youtube' })
+      expect([wording(found).says, isRefused(found)], text).toEqual(['A YouTube playlist: it comes in whole', false])
+    }
+    expect(kind('https://www.youtube.com/watch?v=5NV6Rdv1a3I&list=PLabc-1_2')).toBe('song')
+  })
+
   it('tells a friend’s code from a song with digits', () => {
     expect([kind('123456'), kind('123 456')]).toEqual(['code', 'code'])
     expect([kind('1999'), kind('1234567')]).toEqual(['words', 'words'])
@@ -110,6 +120,9 @@ describe('addUnderstood', () => {
     expect(store.searchFor).toHaveBeenCalledExactlyOnceWith('AC/DC')
     await add(PLAYLIST)
     expect(store.importSpotify).toHaveBeenCalledExactlyOnceWith(PLAYLIST)
+    const youtube = 'https://www.youtube.com/playlist?list=PLabc-1_2'
+    await add(youtube)
+    expect(store.importLink).toHaveBeenCalledExactlyOnceWith(youtube, 'youtubeList')
     store.importSongList.mockResolvedValue(true)
     expect(await add('a - b\nc - d', 'Mine')).toBe(true)
     expect(store.importSongList).toHaveBeenCalledExactlyOnceWith('Mine', 'a - b\nc - d', null)
