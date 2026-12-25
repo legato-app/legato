@@ -1270,10 +1270,10 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   setPlaying(on) {
-    const { playing, awaitedId, playId } = get()
+    const { playing, awaitedId, callId, playId } = get()
     if (playing !== on) get().toggle()
-    // Stopped by hand while music is on its way (the next song looked up, the network): it doesn't start by itself.
-    else if (!on && awaitedId === playId) get().pauseNow()
+    // Stopped by hand while music is on its way (the next song looked up, the network, a call to end): it doesn't start by itself.
+    else if (!on && (awaitedId === playId || callId === playId)) get().pauseNow()
   },
 
   pauseNow() {

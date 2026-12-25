@@ -5,6 +5,7 @@ import { NO_FADE } from './fade'
 import { startMedia } from './media'
 import { startSleep, stopSleep } from './sleep'
 import { bindFrame, usePlayer } from './store'
+import { pauseUnplugged, startCallPause } from './unplug'
 
 // A pause holds until Play is pressed, whatever YouTube or the queue does meanwhile; a Play is never lost either.
 const heard = vi.hoisted(() => new Map<string, (event: { payload: unknown }) => void>())
@@ -243,4 +244,21 @@ it('the sleep timer stops the music at its end, even paused and played again as 
   expect(player().playing).toBe(true)
   await wait(2 * 60_000)
   expect(player().playing).toBe(false)
+})
+
+describe('a pause of the app’s own, its end awaited', () => {
+  const calledOff: [string, () => void][] = [
+    ['Stop or a pause key', () => press('stop')],
+    ['headphones unplugged', () => pauseUnplugged()],
+    ['Play, then Pause', () => (player().toggle(), player().toggle())],
+  ]
+
+  it.each(calledOff)('a call: %s meanwhile, its end starts nothing', (_way, pressed) => {
+    startCallPause()
+    playing()
+    heard.get('audio-call')!({ payload: true })
+    pressed()
+    heard.get('audio-call')!({ payload: false })
+    expect(player().playing).toBe(false)
+  })
 })
