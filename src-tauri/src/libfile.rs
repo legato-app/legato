@@ -97,18 +97,16 @@ pub async fn library_file_import(app: AppHandle, state: State<'_, AppState>, pat
         }
         let (before, mine) = (report.playable, slots.len() - asked.len());
         tell(mine, before + mine, 0, None);
-        let Some(links::Found { tracks, unsearched, why_unsearched, not_found }) = links::find_on_youtube(&app, &asked, |step| tell(mine + step.done, before + mine + step.found, step.wait_secs, step.song)).await? else { break };
-        let id = save(&state, &list.name, &slots, &tracks)?;
-        report.unsearched += unsearched;
-        report.why_unsearched = report.why_unsearched.or(why_unsearched);
+        let Some(found) = links::find_on_youtube(&app, &asked, |step| tell(mine + step.done, before + mine + step.found, step.wait_secs, step.song)).await? else { break };
+        let id = save(&state, &list.name, &slots, &found.tracks)?;
         // Saved only now, so remembered only now.
-        for song in not_found {
-            links::note_search(&state, &tracks[song]);
-        }
+        links::note_not_found(|| state.lib(), &found);
+        report.unsearched += found.unsearched;
+        report.why_unsearched = report.why_unsearched.or(found.why_unsearched);
         report.playlist_id.get_or_insert(id);
         report.lists += 1;
         report.songs += slots.len();
-        report.playable += mine + tracks.iter().filter(|t| links::has_version(t)).count();
+        report.playable += mine + found.tracks.iter().filter(|t| links::has_version(t)).count();
     }
     if links::stopped() {
         return Err("canceled".into());

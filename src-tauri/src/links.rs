@@ -9,11 +9,13 @@ use crate::versions::{Answer, REFUSED};
 use crate::ytm_browse::LISTS_QUIET;
 use crate::{AppState, CmdResult, err, hosts, library_rows, with_ytm, youtube_version};
 use music_connectors::{deezer, itunes, linklist::LinkList, song_page, soundcloud, spotify_embed, youtube, ytmusic::quietly};
+use music_core::library::Library;
 use music_core::matching::{merge_tracks, same_track};
 use music_core::model::{Source, Track};
 use music_core::searchpace::{Line, Pace};
 use serde::Serialize;
 use std::collections::VecDeque;
+use std::ops::Deref;
 use std::sync::{LazyLock, Mutex};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -191,6 +193,13 @@ pub fn has_version(t: &Track) -> bool {
 pub fn note_search(state: &AppState, song: &Track) {
     let lib = state.lib();
     let _ = if has_version(song) { lib.add_version(song) } else { lib.mark_not_found(song) };
+}
+
+/// The songs of a finished search that YouTube doesn't have, whatever else was left unsearched. Lock per song, as below.
+pub fn note_not_found<Lib: Deref<Target = Library>>(lib: impl Fn() -> Lib, found: &Found) {
+    for &song in &found.not_found {
+        let _ = lib().mark_not_found(&found.tracks[song]);
+    }
 }
 
 /// Fills in the versions the library knows. Lock per song: the interface reads the library meanwhile.
@@ -514,6 +523,17 @@ mod tests {
         };
         let found = search_with(pace, list, (0..songs).collect(), |_| {}, |_| {}, look).await.unwrap().unwrap();
         (found, asked.load(Ordering::Relaxed), clock() - start)
+    }
+
+    #[test]
+    fn songs_searched_in_vain_are_remembered_even_when_others_were_left_unsearched() {
+        let lib = Library::in_memory().unwrap();
+        let tracks: Vec<Track> = ["Low Tide", "Pier", "Harbour Lights"].map(|title| Track { title: title.into(), artist: "Glass Harbour".into(), ..Default::default() }).into();
+        for track in &tracks {
+            lib.add_by_hand(track).unwrap();
+        }
+        note_not_found(|| &lib, &Found { tracks: tracks.clone(), unsearched: 1, why_unsearched: Some("timed out".into()), not_found: vec![0, 2] });
+        assert_eq!([0, 1, 2].map(|n| lib.not_found_lately(&tracks[n]).unwrap()), [true, false, true]);
     }
 
     /// One test: the running search's door (`WANTED`) is one for the app.

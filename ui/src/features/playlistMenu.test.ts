@@ -8,7 +8,7 @@ const { api } = await import('../shared/api')
 const { useSettings } = await import('../app/settings')
 const { useStore } = await import('../app/store')
 const { usePlayer } = await import('./player/store')
-const { playlistMenu, playlistsMenu } = await import('./menus')
+const { playlistMenu, playlistsMenu, trackMenu } = await import('./menus')
 
 const song = (id: number): LibraryTrack => ({ id, added: 0, addedAt: null, title: `Song ${id}`, artist: 'Glass Harbour', album: null, durationMs: 200_000, isrc: null, ids: { youtube: `video${id}` } })
 const playlist = (more: Partial<LibraryPlaylist> = {}) => ({ id: 4, name: 'Road trip', source: 'youtube', sourceId: 'PLroad', custom: false, trackCount: 2, ...more }) as LibraryPlaylist
@@ -48,4 +48,19 @@ it('a hidden playlist’s own menu shows it again', () => {
   expect(labels(playlistMenu(playlist()))).not.toContain('Hide playlist')
   press('Show playlist', playlistMenu(playlist()))
   expect(useSettings.getState().settings.hiddenPlaylists).toEqual([])
+})
+
+// Dec 2026: a finger's drag scrolls Up next, and a screen reader has none: the row's menu moves it, a song outside the library too.
+it('a song of Up next moves by its menu, in the order it plays', () => {
+  const [one, two, away] = [song(1), song(2), { ...song(3), id: -3 }]
+  const list = [one, two, away]
+  usePlayer.setState({ list, order: [2, 0, 1], index: 2, added: [], arranged: [] })
+  const menu = (queueIndex: number) => trackMenu(list[queueIndex], { list, index: queueIndex, queueIndex })
+  press('Move up', menu(1))
+  expect(usePlayer.getState().order).toEqual([2, 1, 0])
+  press('Move down', menu(2))
+  expect(usePlayer.getState().order).toEqual([1, 2, 0])
+  const closed = (queueIndex: number) => (menu(queueIndex) as (MenuItem | '-' | false)[]).flatMap((entry) => (entry && entry !== '-' && entry.label.startsWith('Move ') && entry.disabled ? [entry.label] : []))
+  expect([closed(1), closed(2), closed(0)]).toEqual([['Move up'], [], ['Move down']])
+  expect(labels(trackMenu(one, { list }))).not.toContain('Move up')
 })

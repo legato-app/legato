@@ -13,7 +13,7 @@ import { remoteArt, trackArt } from '../../shared/art'
 import { openRelease } from './openRelease'
 import { releaseCover } from './releaseCover'
 import { msg, tr, trn, dateLocale } from '../../shared/i18n/i18n'
-import { onMenu, type MenuEntry } from '../../shared/ui/ContextMenu'
+import { onMenu, openMenuAt, type MenuEntry } from '../../shared/ui/ContextMenu'
 import { LedChip, RoundButton, Toggle } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
 import { Dialog } from '../../shared/ui/Dialog'
@@ -343,15 +343,27 @@ function CustomizeHome({ onClose }: { onClose: () => void }) {
             {dropAt === i && <span aria-hidden className="absolute inset-x-2 -top-[5px] h-0.5 rounded-full bg-ink" />}
             {dropAt === i + 1 && i === list.length - 1 && <span aria-hidden className="absolute inset-x-2 -bottom-[5px] h-0.5 rounded-full bg-ink" />}
             <button
-              aria-label={tr('Move {section} (Alt+↑ / Alt+↓)', { section: tr(sectionLabels[x.id]) })}
-              title={tr('Drag to change the order (Alt+↑ / Alt+↓)')}
+              aria-label={phoneApp ? tr('Move {part}', { part: tr(sectionLabels[x.id]) }) : tr('Move {section} (Alt+↑ / Alt+↓)', { section: tr(sectionLabels[x.id]) })}
+              title={phoneApp ? undefined : tr('Drag to change the order (Alt+↑ / Alt+↓)')}
+              aria-haspopup="menu"
+              // A finger's drag starts here (elsewhere it scrolls); a press, a screen reader's too, offers the two moves.
+              onClick={(e) =>
+                openMenuAt(
+                  e.currentTarget,
+                  [
+                    { label: tr('Move up'), icon: <ArrowUp size={16} />, disabled: i === 0, onSelect: () => update({ homeSections: moveHome(list, x.id, -1) }) },
+                    { label: tr('Move down'), icon: <ArrowDown size={16} />, disabled: i === list.length - 1, onSelect: () => update({ homeSections: moveHome(list, x.id, 1) }) },
+                  ],
+                  'below',
+                )
+              }
               onKeyDown={(e) => {
                 const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0
                 if (!d || !e.altKey) return
                 e.preventDefault()
                 update({ homeSections: moveHome(list, x.id, d) })
               }}
-              className="grid h-9 w-5 shrink-0 place-items-center rounded text-ink-3 hover:text-ink"
+              className="grid h-9 w-5 shrink-0 touch-none place-items-center rounded text-ink-3 hover:text-ink phone:w-9"
             >
               <DotsSixVertical size={16} weight="bold" />
             </button>

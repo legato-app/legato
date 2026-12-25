@@ -76,6 +76,12 @@ export function FadeGraph({ fade, onChange, playhead }: { fade: Fade; onChange: 
 
   // Preview time → x. One song can't overlap itself: the preview plays the fade out, then the fade in from its start.
   const head = playhead === null ? null : x(playhead < fade.out ? playhead - fade.out : Math.max(0, playhead - fade.out - DEMO_GAP) - fade.out)
+  const grab = (side: 'out' | 'in') => (e: ReactPointerEvent) => {
+    e.stopPropagation()
+    svg.current?.setPointerCapture(e.pointerId)
+    setDrag(side)
+    setHover(null)
+  }
   const handle = (side: 'out' | 'in', hx: number, value: number) => (
     <g
       role="slider"
@@ -86,12 +92,7 @@ export function FadeGraph({ fade, onChange, playhead }: { fade: Fade; onChange: 
       aria-valuenow={value}
       aria-valuetext={trn(value, '{n} second', '{n} seconds')}
       onKeyDown={keys(side)}
-      onPointerDown={(e) => {
-        e.stopPropagation()
-        svg.current?.setPointerCapture(e.pointerId)
-        setDrag(side)
-        setHover(null)
-      }}
+      onPointerDown={grab(side)}
       className="cursor-ew-resize outline-none [&:focus-visible>circle:last-child]:stroke-ink"
     >
       {/* Side by side, never on each other: the fade in's dot is at the fade out's or after it. Inside the card at its end. */}
@@ -104,67 +105,73 @@ export function FadeGraph({ fade, onChange, playhead }: { fade: Fade; onChange: 
   )
 
   return (
-    <svg
-      ref={svg}
-      viewBox={`0 0 ${width} ${H}`}
-      // Time goes left to right in every language: a right-to-left page would turn the labels' anchors around.
-      style={{ direction: 'ltr' }}
-      className="mt-3 w-full touch-none overflow-visible select-none"
-      onPointerMove={move}
-      onPointerUp={() => setDrag(null)}
-      onPointerLeave={() => !drag && setHover(null)}
-      role="group"
-      aria-label={tr('Volume of both songs around a song change')}
-    >
-      {/* Grid: volume lines, second ticks. */}
-      {[0, 0.5, 1].map((g) => (
-        <g key={g}>
-          <line x1={L0} x2={width - 16} y1={y(g)} y2={y(g)} className="stroke-line-soft" strokeDasharray={g === 0 ? undefined : '3 4'} />
-          <text x={L0 - 5} y={y(g) + 3.5} textAnchor="end" fontSize={12} className="fill-ink-3 font-mono">
-            {g === 0 ? '0' : pct(g)}
+    <div className="relative mt-3" style={{ direction: 'ltr' }}>
+      <svg
+        ref={svg}
+        viewBox={`0 0 ${width} ${H}`}
+        // Time goes left to right in every language: a right-to-left page would turn the labels' anchors around.
+        className="block w-full touch-pan-y overflow-visible select-none"
+        onPointerMove={move}
+        onPointerUp={() => setDrag(null)}
+        onPointerCancel={() => setDrag(null)}
+        onPointerLeave={() => !drag && setHover(null)}
+        role="group"
+        aria-label={tr('Volume of both songs around a song change')}
+      >
+        {/* Grid: volume lines, second ticks. */}
+        {[0, 0.5, 1].map((g) => (
+          <g key={g}>
+            <line x1={L0} x2={width - 16} y1={y(g)} y2={y(g)} className="stroke-line-soft" strokeDasharray={g === 0 ? undefined : '3 4'} />
+            <text x={L0 - 5} y={y(g) + 3.5} textAnchor="end" fontSize={12} className="fill-ink-3 font-mono">
+              {g === 0 ? '0' : pct(g)}
+            </text>
+          </g>
+        ))}
+        {Array.from({ length: (2 * MAX) / step + 1 }, (_, i) => i * step - MAX).map((s) => (
+          <text key={s} x={x(s)} y={BASE + 16} textAnchor="middle" fontSize={12} className="fill-ink-3 font-mono">
+            {s < 0 ? `−${-s}` : s ? `+${s}` : '0'}
           </text>
-        </g>
+        ))}
+        {/* Text twice as large on a phone: no room for both, the cards under the graph name the two colours. */}
+        {width >= 240 && (
+          <>
+            <text x={L0} y={12} fontSize={12} className="fill-ink-3">
+              {tr('Song ends')}
+            </text>
+            <text x={width - 16} y={12} textAnchor="end" fontSize={12} className="fill-ink-3">
+              {tr('Next song')}
+            </text>
+          </>
+        )}
+        {/* End of the song. */}
+        <line x1={x(0)} x2={x(0)} y1={TOP} y2={BASE} className="stroke-ink-3" strokeDasharray="2 3" />
+
+        {/* Curves: filled under, lines on top. */}
+        <path d={`${outLine}L${x(0)},${y(0)}L${x(-MAX)},${y(0)}Z`} className="fill-accent" fillOpacity={0.14} />
+        <path d={`${inLine}L${x(MAX)},${y(0)}L${start},${y(0)}Z`} className="fill-ink" fillOpacity={0.08} />
+        <path d={outLine} fill="none" className="stroke-accent" strokeWidth={2.5} strokeLinejoin="round" />
+        <path d={inLine} fill="none" className="stroke-ink" strokeWidth={2.5} strokeLinejoin="round" />
+
+        {hover && !drag && (
+          <g pointerEvents="none">
+            <line x1={x(hover.t)} x2={x(hover.t)} y1={TOP} y2={BASE} className="stroke-ink-3" strokeDasharray="2 3" />
+            <circle cx={x(hover.t)} cy={y(hover.out)} r={4} className="fill-accent" />
+            <circle cx={x(hover.t)} cy={y(hover.in)} r={4} className="fill-ink" />
+            <text x={narrow ? width / 2 : x(hover.t) + (hover.t < 0 ? 8 : -8)} y={TOP + 14} textAnchor={narrow ? 'middle' : hover.t < 0 ? 'start' : 'end'} fontSize={12} strokeWidth={4} className="fill-ink stroke-raised font-mono [paint-order:stroke]">
+              {[`${hover.t < 0 ? '−' : '+'}${Math.abs(hover.t).toFixed(1)} s`, ...[hover.out, hover.in].map((gain) => (narrow ? pct(gain) : `${pct(gain)} (${db(gain)})`))].join(' · ')}
+            </text>
+          </g>
+        )}
+        {head !== null && <line x1={head} x2={head} y1={TOP - 6} y2={BASE} className="stroke-accent" strokeWidth={2} pointerEvents="none" />}
+
+        {handle('out', start, fade.out)}
+        {handle('in', x(fade.in - fade.out), fade.in)}
+      </svg>
+      {/* The dots again, for a finger: nothing drawn inside an SVG can keep the page from scrolling (touch-action). */}
+      {(['out', 'in'] as const).map((side) => (
+        <span key={side} aria-hidden onPointerDown={grab(side)} style={{ insetInlineStart: `${((side === 'out' ? start : x(fade.in - fade.out)) / width) * 100}%`, top: `${(y(1) / H) * 100}%` }} className="absolute size-9 -translate-1/2 cursor-ew-resize touch-none rounded-full" />
       ))}
-      {Array.from({ length: (2 * MAX) / step + 1 }, (_, i) => i * step - MAX).map((s) => (
-        <text key={s} x={x(s)} y={BASE + 16} textAnchor="middle" fontSize={12} className="fill-ink-3 font-mono">
-          {s < 0 ? `−${-s}` : s ? `+${s}` : '0'}
-        </text>
-      ))}
-      {/* Text twice as large on a phone: no room for both, the cards under the graph name the two colours. */}
-      {width >= 240 && (
-        <>
-          <text x={L0} y={12} fontSize={12} className="fill-ink-3">
-            {tr('Song ends')}
-          </text>
-          <text x={width - 16} y={12} textAnchor="end" fontSize={12} className="fill-ink-3">
-            {tr('Next song')}
-          </text>
-        </>
-      )}
-      {/* End of the song. */}
-      <line x1={x(0)} x2={x(0)} y1={TOP} y2={BASE} className="stroke-ink-3" strokeDasharray="2 3" />
-
-      {/* Curves: filled under, lines on top. */}
-      <path d={`${outLine}L${x(0)},${y(0)}L${x(-MAX)},${y(0)}Z`} className="fill-accent" fillOpacity={0.14} />
-      <path d={`${inLine}L${x(MAX)},${y(0)}L${start},${y(0)}Z`} className="fill-ink" fillOpacity={0.08} />
-      <path d={outLine} fill="none" className="stroke-accent" strokeWidth={2.5} strokeLinejoin="round" />
-      <path d={inLine} fill="none" className="stroke-ink" strokeWidth={2.5} strokeLinejoin="round" />
-
-      {hover && !drag && (
-        <g pointerEvents="none">
-          <line x1={x(hover.t)} x2={x(hover.t)} y1={TOP} y2={BASE} className="stroke-ink-3" strokeDasharray="2 3" />
-          <circle cx={x(hover.t)} cy={y(hover.out)} r={4} className="fill-accent" />
-          <circle cx={x(hover.t)} cy={y(hover.in)} r={4} className="fill-ink" />
-          <text x={narrow ? width / 2 : x(hover.t) + (hover.t < 0 ? 8 : -8)} y={TOP + 14} textAnchor={narrow ? 'middle' : hover.t < 0 ? 'start' : 'end'} fontSize={12} strokeWidth={4} className="fill-ink stroke-raised font-mono [paint-order:stroke]">
-            {[`${hover.t < 0 ? '−' : '+'}${Math.abs(hover.t).toFixed(1)} s`, ...[hover.out, hover.in].map((gain) => (narrow ? pct(gain) : `${pct(gain)} (${db(gain)})`))].join(' · ')}
-          </text>
-        </g>
-      )}
-      {head !== null && <line x1={head} x2={head} y1={TOP - 6} y2={BASE} className="stroke-accent" strokeWidth={2} pointerEvents="none" />}
-
-      {handle('out', start, fade.out)}
-      {handle('in', x(fade.in - fade.out), fade.in)}
-    </svg>
+    </div>
   )
 }
 

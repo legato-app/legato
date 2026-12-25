@@ -2,14 +2,8 @@ import { Backspace } from '@phosphor-icons/react'
 import { useEffect, useRef } from 'react'
 import { tr } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
+import { putValue } from '../../shared/ui/fieldValue'
 import { closeOsk, press, ROWS, useOsk, type Press } from './osk'
-
-/** Types into a field the way the page's own typing does: the value set natively, then an input event the page hears. */
-function put(el: HTMLInputElement | HTMLTextAreaElement, value: string) {
-  const set = Object.getOwnPropertyDescriptor(el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, 'value')?.set
-  set?.call(el, value)
-  el.dispatchEvent(new Event('input', { bubbles: true }))
-}
 
 /** Living-room mode's keyboard: a grid of buttons at the bottom, walked with the arrows or a pad, typing into the field Enter was pressed on. */
 export function OnScreenKeyboard() {
@@ -19,7 +13,7 @@ export function OnScreenKeyboard() {
     first.current?.focus()
   }, [target])
   if (!target) return null
-  const type = (p: Press) => put(target, press(target.value, p))
+  const type = (p: Press) => putValue(target, press(target.value, p))
   const done = (submit: boolean) => {
     closeOsk()
     target.focus()
