@@ -17,6 +17,9 @@ const RATE: SampleRate = NonZero::new(44_100).unwrap();
 const ROUND: Duration = Duration::from_millis(20);
 const ROUND_SAMPLES: usize = 882 * 2;
 
+/// An output opened the usual way since the start.
+static OPENED: AtomicBool = AtomicBool::new(false);
+
 /// The mixer the engine plays into.
 pub enum Output {
     /// With the flag its stream raises once its device is gone.
@@ -51,8 +54,14 @@ impl Output {
             }
         };
         match builder.and_then(|b| b.with_error_callback(heard).open_stream()) {
-            Ok(sink) => Ok(Self::Device(sink, lost)),
+            Ok(sink) => {
+                OPENED.store(true, Ordering::Relaxed);
+                Ok(Self::Device(sink, lost))
+            }
             Err(e) if name.is_some_and(|name| find(name).is_some()) => Err(e.into()),
+            // Linux, the sound server gone for a moment: waited for (`follow_output`). Dec 2026: the last resort below took the
+            // sound card itself, and no other app had sound until Legato quit.
+            Err(e) if cfg!(target_os = "linux") && OPENED.load(Ordering::Relaxed) => Err(e.into()),
             // rodio's own last resorts: the default's other formats, then any other device. Not told when it goes.
             Err(_) => Ok(Self::Device(DeviceSinkBuilder::open_default_sink()?, Arc::default())),
         }
