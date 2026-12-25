@@ -147,7 +147,7 @@ const KINDS: [RegExp, string][] = [
   [/^No playlists in that library file/, msg('No playlists in that library file')],
   // Connect Spotify with the account set to Off (src-tauri lib.rs). The page is named only where its Spotify row is.
   [/^Spotify: sync direction is Off/, !phoneApp && offered('playerPageImports') ? msg('Sync direction is Off: nothing comes in (Settings › Accounts)') : msg('Sync direction is Off: nothing comes in')],
-  [/^Apple changed its page/, msg('Apple changed its page: paste the songs as text instead (Add music › Import a list of songs)')],
+  [/^Apple changed its page/, msg('Apple changed its page: paste the songs as text instead (in Add music)')],
 ]
 
 /** A service named first, as Rust prefixes its errors ("YouTube Music: …"): it stays in front of the explanation. */

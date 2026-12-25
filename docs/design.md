@@ -56,6 +56,9 @@ room; nothing removed, every feature one menu away (no fake buttons). The phone'
   the box it opens.
 - **Top bar:** Back and Forward are drawn only when they can go somewhere (their place kept, the search doesn't move);
   the search's shortcut keys show under the pointer only (Settings › Shortcuts lists them).
+- **Add music:** one large field takes a link, a list, a friend's code or words to search, typed, pasted or dropped, and
+  says under it what it understood; nothing is asked of anyone before its button, the only black one on the page. The
+  sources are quiet rows under it (an icon, a name, a line, an outlined button), without a box so the field stands out.
 - **Sidebar:** the library's Expand and Sort buttons show under the pointer or on keyboard focus (always when open
   wide, on a touch screen and on the phone); New playlist (+) stays.
 
@@ -94,7 +97,7 @@ arranged for a thumb). Liner's calm is the spirit, never its look. The rules:
 - **List rows:** 56 px at least, two lines (title; artist or one detail), the menu's ⋯ at the end, a tap plays.
 - **Dialogs are sheets** too (`shared/ui/Dialog.tsx`): the full width from the bottom edge, rounded on top, their
   buttons above the system bar.
-- **Add music:** one card per row, the icon beside its title; the sources' LEDs stay in Settings › Accounts.
+- **Add music:** the PC's page, narrow: the field first, each source's buttons under its words, Enter a new line.
 - **Mixes:** Reset history at the page's foot, under the explanation, not beside the title.
 - **Full screens** (Karaoke, Cover display, visualizer) show no keyboard hints: a phone has no Esc or arrows.
 - **The video's place:** a YouTube song's video shows in Now Playing only (Show: Auto, Video, Cover); elsewhere the
