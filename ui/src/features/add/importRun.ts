@@ -99,8 +99,17 @@ export function card(seen: Seen, newest: number): CSSProperties {
 /** Songs Google's refusal left unsearched: the import says so instead of "not found". */
 export const leftUnsearched = (n: number) => trn(n, 'YouTube limited the searches: import again later for the {n} song left', 'YouTube limited the searches: import again later for the {n} songs left')
 
+/** The lists an import left out, a few of them by name; YouTube Music's may have come in without all their songs. */
+export function notRead({ failed }: SpotifyLibraryImport, kind?: ImportKind) {
+  const lists = failed.slice(0, 3).join(', ') + (failed.length > 3 ? '…' : '')
+  return kind === 'youtube' ? tr('Missing or incomplete: {lists}', { lists }) : tr('Not read: {lists}', { lists })
+}
+
 export function summary(r: SpotifyLibraryImport, kind?: ImportKind) {
-  if (kind === 'youtube') return trn(r.songs, 'Imported “{name}”: {n} song', 'Imported “{name}”: {n} songs', { name: 'YouTube Music' })
+  if (kind === 'youtube') {
+    const imported = trn(r.songs, 'Imported “{name}”: {n} song', 'Imported “{name}”: {n} songs', { name: 'YouTube Music' })
+    return r.failed.length ? `${imported}. ${tr('What’s missing is asked for again at the next sync.')}` : imported
+  }
   const said = !r.lists ? tr('{found} of {songs} songs found on YouTube', { found: r.playable, songs: r.songs }) : trn(r.lists, 'Imported {n} list from Spotify: {found} of {songs} songs playable', 'Imported {n} lists from Spotify: {found} of {songs} songs playable', { found: r.playable, songs: r.songs })
   return r.unsearched ? `${said}. ${leftUnsearched(r.unsearched)}` : said
 }

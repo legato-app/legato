@@ -1,5 +1,5 @@
 use crate::library::{Library, now_ms};
-use crate::model::{Connector, PlaylistRef, Source};
+use crate::model::{Connector, PlaylistRef, Source, Track};
 use crate::searchpace::{PERSON_PACE, refused};
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
@@ -60,6 +60,28 @@ pub struct SyncReport {
     pub refused: bool,
     /// Likes YouTube Music refused once too often: not sent any more, said at that sync only.
     pub likes_given_up: usize,
+    /// The lists that couldn't be read, by name, `OTHER_LISTS` for those the account didn't even show.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub missed: Vec<String>,
+    /// The lists that came in without all their songs, by name.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub partial: Vec<String>,
+}
+
+/// In `SyncReport::missed`: the account's own list of lists was cut short. The interface has its words for it.
+pub const OTHER_LISTS: &str = "Its other playlists";
+
+/// A list `sync` just brought in.
+pub struct ListRead<'a> {
+    /// Its row in the library.
+    pub id: i64,
+    /// Its place among all the accounts' lists, from 1.
+    pub list: usize,
+    pub lists: usize,
+    pub name: &'a str,
+    pub tracks: &'a [Track],
 }
 
 /// Google refused this address (`searchpace::refused`): one line for the account, in words, not its HTML page.
@@ -84,12 +106,15 @@ fn oldest_read_first(lib: &Library, source: Source, lists: &mut [PlaylistRef]) -
     Ok(read_at)
 }
 
-/// Import every playlist of connected services.
-/// Library lock held only for writes, never across network await. Google refusing an account: its other lists aren't
-/// asked for, every request would be refused too and keep the block going (never around it: `searchpace`). A playlist
-/// the account's list doesn't show stays here: only the songs of a list read whole are ever taken out.
-pub async fn sync(lib: &Mutex<Library>, connectors: &[&dyn Connector]) -> SyncReport {
+/// Import every playlist of connected services: every account's lists first, so their number is known from the start.
+/// Library lock held only for writes, never across network await. Google refusing: nothing more is asked, for any account,
+/// every request would be refused too and keep the block going (never around it: `searchpace`). A playlist the account's
+/// list doesn't show stays here: only the songs of a list read whole are ever taken out.
+/// `on_list`: told each list once it is saved.
+pub async fn sync(lib: &Mutex<Library>, connectors: &[&dyn Connector], on_list: &(dyn Fn(ListRead) + Sync)) -> SyncReport {
     let mut report = SyncReport::default();
+    let mut to_read: Vec<(&dyn Connector, PlaylistRef)> = Vec::new();
+    let mut read_at = BTreeMap::new();
     for c in connectors.iter().filter(|c| c.is_connected()) {
         let source = c.source();
         let (mut playlists, failure) = match c.list_playlists().await {
@@ -101,33 +126,52 @@ pub async fn sync(lib: &Mutex<Library>, connectors: &[&dyn Connector]) -> SyncRe
             if refused(&said) {
                 report.refused = true;
                 report.errors.push(refused_line(source));
-                continue;
+                report.missed.extend(to_read.into_iter().map(|(_, list)| list.name).chain(playlists.into_iter().map(|list| list.name)));
+                report.missed.push(OTHER_LISTS.into());
+                return report;
             }
+            report.missed.push(OTHER_LISTS.into());
             // Cut short: said, and the lists that were read still come in.
             report.errors.push(format!("{}: {said}", source.as_str()));
         }
         // The dates only choose the order: unreadable, the account's own.
-        let mut read_at = oldest_read_first(&lib.lock().unwrap(), source, &mut playlists).unwrap_or_default();
-        for (place, p) in playlists.into_iter().enumerate() {
-            if place > 0 {
-                tokio::time::sleep(PERSON_PACE).await;
+        read_at = oldest_read_first(&lib.lock().unwrap(), source, &mut playlists).unwrap_or_default();
+        // A list two accounts saved: read once.
+        playlists.retain(|list| !to_read.iter().any(|(_, known)| known.id == list.id));
+        to_read.extend(playlists.into_iter().map(|list| (*c, list)));
+    }
+    for (place, (c, p)) in to_read.iter().enumerate() {
+        let source = c.source();
+        if place > 0 {
+            tokio::time::sleep(PERSON_PACE).await;
+        }
+        let saved = match c.read_playlist(&p.id).await {
+            Ok(read) => {
+                let lib = lib.lock().unwrap();
+                read_at.insert(list_key(source, &p.id), now_ms());
+                let id = lib.save_playlist_read(source, &p.id, &p.name, &read.tracks, read.complete);
+                id.and_then(|id| lib.set_setting_as(READ_AT, &read_at).map(|()| (id, read)))
             }
-            let saved = match c.read_playlist(&p.id).await {
-                Ok(read) => {
-                    let lib = lib.lock().unwrap();
-                    read_at.insert(list_key(source, &p.id), now_ms());
-                    lib.save_playlist_read(source, &p.id, &p.name, &read.tracks, read.complete).and_then(|_| lib.set_setting_as(READ_AT, &read_at))
+            Err(e) => Err(e),
+        };
+        match saved {
+            Ok((id, read)) => {
+                report.playlists += 1;
+                // Without any song it may just be empty: YouTube Music's page doesn't tell.
+                if !read.complete && !read.tracks.is_empty() {
+                    report.partial.push(p.name.clone());
                 }
-                Err(e) => Err(e),
-            };
-            match saved {
-                Ok(_) => report.playlists += 1,
-                Err(e) if refused(&format!("{e:#}")) => {
-                    report.errors.push(refused_line(source));
-                    report.refused = true;
-                    break;
-                }
-                Err(e) => report.errors.push(format!("{} \"{}\": {e:#}", source.as_str(), p.name)),
+                on_list(ListRead { id, list: place + 1, lists: to_read.len(), name: &p.name, tracks: &read.tracks });
+            }
+            Err(e) if refused(&format!("{e:#}")) => {
+                report.errors.push(refused_line(source));
+                report.refused = true;
+                report.missed.extend(to_read[place..].iter().map(|(_, list)| list.name.clone()));
+                break;
+            }
+            Err(e) => {
+                report.errors.push(format!("{} \"{}\": {e:#}", source.as_str(), p.name));
+                report.missed.push(p.name.clone());
             }
         }
     }
@@ -136,8 +180,8 @@ pub async fn sync(lib: &Mutex<Library>, connectors: &[&dyn Connector]) -> SyncRe
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::model::{PlaylistRead, PlaylistsRead, Track};
+    use super::{sync as sync_told, *};
+    use crate::model::{PlaylistRead, PlaylistsRead};
     use anyhow::bail;
     use async_trait::async_trait;
     use std::collections::BTreeMap;
@@ -152,6 +196,10 @@ mod tests {
 
     fn account(playlists: Vec<(&'static str, Vec<Track>)>) -> Fake {
         Fake { source: Source::Youtube, connected: true, playlists, asked: Mutex::default() }
+    }
+
+    async fn sync(lib: &Mutex<Library>, connectors: &[&dyn Connector]) -> SyncReport {
+        sync_told(lib, connectors, &|_| ()).await
     }
 
     /// A list's one song.
@@ -294,5 +342,44 @@ mod tests {
         let lib = Mutex::new(Library::in_memory().unwrap());
         let off = Fake { connected: false, ..account(vec![("PL1", vec![])]) };
         assert_eq!(sync(&lib, &[&off]).await, SyncReport::default());
+    }
+
+    /// The lists told, in order; what the sync says.
+    async fn told(accounts: &[&dyn Connector]) -> (Vec<String>, SyncReport) {
+        let lib = Mutex::new(Library::in_memory().unwrap());
+        let seen = Mutex::new(Vec::new());
+        let on_list = |read: ListRead| {
+            // Saved, and the library free: whoever watches may read it.
+            let here = lib.try_lock().unwrap().playlist_tracks(read.id).unwrap().len();
+            seen.lock().unwrap().push(format!("{}/{} {} {here}/{}", read.list, read.lists, read.name, read.tracks.len()));
+        };
+        let report = sync_told(&lib, accounts, &on_list).await;
+        (seen.into_inner().unwrap(), report)
+    }
+
+    #[tokio::test]
+    async fn each_list_is_told_once_saved_counted_over_every_account() {
+        // "a" is saved in both.
+        let (first, second) = (account(vec![("a", one("a1")), ("b", [one("b1"), one("b2")].concat())]), account(vec![("a", one("a1")), ("c", one("c1"))]));
+        assert_eq!(told(&[&first, &second]).await.0, ["1/3 youtube a 1/1", "2/3 youtube b 2/2", "3/3 youtube c 1/1"]);
+    }
+
+    #[tokio::test]
+    async fn google_refusing_one_account_is_not_asked_for_another() {
+        let (first, second) = (account(vec![("a", one("a1")), ("sorry", vec![])]), account(vec![("c", one("c1"))]));
+        let (_, report) = told(&[&first, &second]).await;
+        assert_eq!((second.asked.into_inner().unwrap(), report.errors.len()), (vec![], 1));
+        assert_eq!(report.missed, ["youtube sorry", "youtube c"]);
+    }
+
+    #[tokio::test]
+    async fn the_lists_left_out_are_named() {
+        let (seen, report) = told(&[&account(vec![("a", one("a1")), ("broken", vec![]), ("sorry", vec![]), ("d", one("d1"))])]).await;
+        assert_eq!(seen, ["1/4 youtube a 1/1"], "what came before the refusal stays");
+        assert_eq!(report.missed, ["youtube broken", "youtube sorry", "youtube d"]);
+        let (seen, report) = told(&[&account(vec![("a", one("a1")), ("cut", vec![])])]).await;
+        assert_eq!((seen.len(), report.missed), (1, vec![OTHER_LISTS.to_string()]), "cut short: said");
+        let (_, report) = told(&[&account(vec![("a", one("a1")), ("half", one("h1")), ("half empty", vec![])])]).await;
+        assert_eq!((report.playlists, report.partial), (3, vec!["youtube half".to_string()]), "read in part: said, an empty one isn't");
     }
 }

@@ -17,5 +17,9 @@ pub async fn ytm_library(state: State<'_, AppState>, part: LibraryPart, next: Op
         return Ok((*hit).clone());
     }
     let page = ask_account(&state, |account| async move { account.library(part, next).await }).await?;
+    // Nothing saved yet: asked again next time, the user may have just saved their first.
+    if page.items.is_empty() {
+        return Ok(page);
+    }
     Ok((*state.cache.ytm_library.put(&key, page)).clone())
 }

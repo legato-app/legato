@@ -1,19 +1,22 @@
 import { ImportDoubts } from './ImportDoubts'
-import { AppleLogo, CheckCircle, FileAudio, ShareNetwork, SpotifyLogo } from '@phosphor-icons/react'
+import { AppleLogo, CheckCircle, FileAudio, ShareNetwork, SpotifyLogo, YoutubeLogo } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
+import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
 import { api } from '../../shared/api'
 import { remoteArt } from '../../shared/art'
 import { artistName } from '../../shared/artistName'
 import { tr, trn } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
+import { Toggle } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
 import { Dialog } from '../../shared/ui/Dialog'
-import { card, secondsLeft, share, summary, timeLeft, waitLeft, type ImportKind, type ImportRun, type Seen } from './importRun'
+import { labelOf } from '../settings/catalog'
+import { card, notRead, secondsLeft, share, summary, timeLeft, waitLeft, type ImportKind, type ImportRun, type Seen } from './importRun'
 
 function Deck({ seen, kind }: { seen: Seen[]; kind: ImportKind }) {
   const newest = seen.at(-1)?.seq ?? 0
-  const Icon = kind === 'shared' ? ShareNetwork : kind === 'apple' ? AppleLogo : kind === 'file' ? FileAudio : SpotifyLogo
+  const Icon = kind === 'shared' ? ShareNetwork : kind === 'apple' ? AppleLogo : kind === 'file' ? FileAudio : kind === 'youtube' ? YoutubeLogo : SpotifyLogo
   return (
     <div aria-hidden className="relative -mx-6 h-40 phone:-mx-4 overflow-hidden">
       {seen.length === 0 && (
@@ -48,14 +51,29 @@ function Timing({ run }: { run: ImportRun }) {
   )
 }
 
-/** An import (Spotify's or Apple Music's lists, a shared list, an app's library file, the songs not found): songs landing one by one, every list counted. Hide leaves a toast and the app free. */
+/** The first sign-in's import is done: the same again every 15 minutes, off until said yes. */
+function KeepUpToDate() {
+  const autoSync = useSettings((s) => s.settings.autoSync)
+  const update = useSettings((s) => s.update)
+  return (
+    <div className="flex items-center gap-4 rounded-lg bg-recess px-3 py-2.5">
+      <div className="flex-1">
+        <p className="text-[0.8125rem] font-medium">{tr('Keep YouTube Music up to date?')}</p>
+        <p className="text-xs text-ink-2">{tr('Legato can bring in what changes in your YouTube Music playlists and Liked Music every 15 minutes while it’s open. You can change this in Settings › Accounts.')}</p>
+      </div>
+      <Toggle label={tr(labelOf('Update every 15 minutes'))} checked={autoSync} onChange={(on) => update({ autoSync: on })} />
+    </div>
+  )
+}
+
+/** An import (YouTube Music's, Spotify's or Apple Music's lists, a shared list, an app's library file, the songs not found): songs landing one by one, every list counted. Hide leaves a toast and the app free. */
 export function ImportScreen() {
   const run = useStore((s) => s.importRun)
   const notFound = useStore((s) => s.notFound.length)
   if (!run || run.hidden) return null
   const { hideImport, endImport, go } = useStore.getState()
   const { progress: p, result, kind } = run
-  const importing = kind === 'shared' ? tr('Importing a shared playlist') : kind === 'apple' ? tr('Importing from Apple Music') : kind === 'file' ? tr('Importing a library file') : tr('Importing from Spotify')
+  const importing = kind === 'shared' ? tr('Importing a shared playlist') : kind === 'apple' ? tr('Importing from Apple Music') : kind === 'file' ? tr('Importing a library file') : kind === 'youtube' ? tr('Importing from YouTube Music') : tr('Importing from Spotify')
   const open = () => {
     endImport()
     if (result?.playlistId != null) go({ name: 'playlist', id: result.playlistId })
@@ -77,7 +95,8 @@ export function ImportScreen() {
             <CheckCircle size={20} weight="fill" className="pop-in shrink-0" />
             {summary(result, kind)}
           </p>
-          {result.failed.length > 0 && <p className="text-sm text-ink-2">{tr('Not read: {lists}', { lists: result.failed.slice(0, 3).join(', ') + (result.failed.length > 3 ? '…' : '') })}</p>}
+          {result.failed.length > 0 && <p className="text-sm text-ink-2">{notRead(result, kind)}</p>}
+          {kind === 'youtube' && <KeepUpToDate />}
           {run.doubts.length > 0 && <ImportDoubts doubts={run.doubts} />}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={endImport}>
@@ -93,9 +112,9 @@ export function ImportScreen() {
         </>
       ) : (
         <>
-          <div className="flex min-w-0 flex-col items-center text-center">
-            <p className="w-full truncate text-sm font-medium">{song?.title ?? '\u00a0'}</p>
-            <p className="w-full truncate text-[0.8125rem] text-ink-2">{song ? artistName(song.artist) : '\u00a0'}</p>
+          <div className="flex min-w-0 flex-col items-center">
+            <p className="w-full truncate text-center text-sm font-medium">{song?.title ?? '\u00a0'}</p>
+            <p className="w-full truncate text-center text-[0.8125rem] text-ink-2">{song ? artistName(song.artist) : '\u00a0'}</p>
           </div>
           <div className="flex flex-col gap-2">
             <div role="progressbar" aria-label={importing} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share(p) * 100)} className="h-1 overflow-hidden rounded-full bg-line">
@@ -108,6 +127,7 @@ export function ImportScreen() {
             <p className="min-h-4 text-xs text-ink-3 tabular-nums">{[p?.playable ? trn(p.playable, '{n} song playable', '{n} songs playable') : '', searching ? trn(p.toSearch - p.searched, '{n} song left to look up', '{n} songs left to look up') : ''].filter(Boolean).join(' · ')}</p>
             {/* Lists saved before their searches (Against Liner 13): the player looks a song up as it comes up. */}
             {p?.matching && (kind === 'spotify' || kind === 'apple') && <p className="text-xs text-ink-2">{tr('Your lists are already in your library: play them now, a song not found yet is looked up when its turn comes.')}</p>}
+            {p && kind === 'youtube' && <p className="text-xs text-ink-2">{tr('What’s already in can be played now: Hide, and the rest comes in on its own.')}</p>}
             <Timing run={run} />
           </div>
           <div className="flex justify-end gap-2">

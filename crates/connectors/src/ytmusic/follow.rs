@@ -7,10 +7,10 @@ use serde_json::{Value, json};
 /// `followed` gave up: more than `MAX_PAGES` of them.
 pub const TOO_MANY_FOLLOWED: &str = "Too many followed artists to read them all";
 
-/// The page's list, or the next part of it.
+/// A library page's list, or the next part of it.
 const LISTS: [&str; 5] = ["musicShelfRenderer", "gridRenderer", "musicShelfContinuation", "gridContinuation", "appendContinuationItemsAction"];
 
-fn list(page: &Value) -> Option<&Value> {
+pub(super) fn list(page: &Value) -> Option<&Value> {
     LISTS.iter().find_map(|kind| all(page, kind).into_iter().next())
 }
 
@@ -29,8 +29,8 @@ fn artists(list: &Value) -> Vec<ArtistLink> {
         .collect()
 }
 
-/// The page says in words that nobody is followed (not that a sign-in is missing).
-fn says_nobody(page: &Value) -> bool {
+/// The page says in words that it holds nothing (not that a sign-in is missing).
+pub(super) fn says_nothing(page: &Value) -> bool {
     !all(page, "messageRenderer").is_empty() && all(page, "signInEndpoint").is_empty()
 }
 
@@ -45,7 +45,7 @@ impl YouTubeMusic {
     /// artist isn't followed when they are.
     pub async fn followed(&self) -> Result<Vec<ArtistLink>> {
         let mut page = self.call("browse", json!({ "browseId": "FEmusic_library_corpus_artists" })).await?;
-        if list(&page).is_none() && says_nobody(&page) {
+        if list(&page).is_none() && says_nothing(&page) {
             return Ok(Vec::new());
         }
         let mut found = Vec::new();

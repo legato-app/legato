@@ -141,7 +141,7 @@ pub fn stopped() -> bool {
 }
 
 /// Checks for Cancel while YouTube makes the import wait.
-const WAITING: Duration = Duration::from_millis(250);
+pub const WAITING: Duration = Duration::from_millis(250);
 
 /// A match an import made that its length doesn't back (`matching::doubtful`): the song with the video picked, and the
 /// choice (that video first, then other YouTube results). Event `import-doubt`.

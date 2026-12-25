@@ -7,7 +7,7 @@ import { addsSong, linkKind } from '../features/welcome/firstRun'
 import { waitFailed } from '../shared/loadTimes'
 import { tr, trn } from '../shared/i18n/i18n'
 import { noteList } from '../features/home/recentLists'
-import { advance, BEAT, leftUnsearched, newRun, summary, type ImportKind, type ImportRun } from '../features/add/importRun'
+import { advance, BEAT, leftUnsearched, newRun, notRead, summary, type ImportKind, type ImportRun } from '../features/add/importRun'
 import { patchLibrary } from './libraryPatch'
 import { followMergedSongs } from '../features/player/mergedSongs'
 import type { RecapSpan } from '../features/stats/recap'
@@ -491,7 +491,7 @@ export const useStore = create<State>((set, get) => {
         // A list saved: the library has it while the searches go on.
         if (p.matching && p.list !== listShown) {
           listShown = p.list
-          get().refresh().catch(() => undefined)
+          get().refreshChanged().catch(() => undefined)
         }
       })
       let r: SpotifyLibraryImport | undefined
@@ -518,7 +518,7 @@ export const useStore = create<State>((set, get) => {
       // Hidden: the app is in use, the news is a toast.
       set({ importRun: undefined })
       const id = r.playlistId
-      if (r.failed.length) get().notify(tr('Not read: {lists}', { lists: r.failed.slice(0, 3).join(', ') + (r.failed.length > 3 ? '…' : '') }), { kind: 'error' })
+      if (r.failed.length) get().notify(notRead(r, kind), { kind: 'error' })
       get().notify(summary(r, kind), id === null ? {} : { action: { label: tr('Open'), run: () => openPlaylist(id) } })
     },
     hideImport() {
