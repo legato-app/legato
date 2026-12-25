@@ -1,6 +1,7 @@
 // Builds ui/src/shared/i18n/locales/<code>.ts from translations keyed by fr.ts line numbers.
 // Usage: node scripts/i18n-fill.mjs <code> <Name> <lines.txt>...   (each line: "<fr.ts line>|<translation>")
 // Keys and comments come from fr.ts as written, so a key can't be mistyped; missing lines are listed and fail.
+// The plural forms a language has beyond French's (`'{n} songs_few'`) are added by hand after: i18n.test.ts lists them.
 // A new locale file unseen by the tests? Vitest caches import.meta.glob: delete node_modules/.vitest-cache.
 import { readFileSync, writeFileSync } from 'node:fs'
 
