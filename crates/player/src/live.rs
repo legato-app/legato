@@ -4,8 +4,10 @@
 //! with a speed change, rodio's own count of samples played would be wrong).
 
 use music_dsp::{Chain, Control, Effects, Known, Processor, TimeStage};
+use rodio::conversions::{ChannelCountConverter, SampleRateConverter};
 use rodio::source::SeekError;
 use rodio::{ChannelCount, SampleRate, Source};
+use std::iter::Fuse;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -208,7 +210,7 @@ impl<S: Source> Iterator for Live<S> {
 
 impl<S: Source> Source for Live<S> {
     fn current_span_len(&self) -> Option<usize> {
-        // Decoders keep one format per file: the whole rest is one span.
+        // Decoders keep one format per file: the whole rest is one span. The next song's format: `Fitted`.
         None
     }
 
@@ -238,6 +240,55 @@ impl<S: Source> Source for Live<S> {
         self.proc.reset();
         self.control.set_position_ms(pos.as_millis() as u64);
         Ok(())
+    }
+}
+
+/// A song in the output's own rate and channels. rodio's queue passes on the playing song's endless span, so the mixer
+/// kept the first song's format for all those after it (Dec 2026: a 48 kHz file after a 44.1 kHz one played too low and
+/// too slow, a mono one an octave up): every song enters the queue in the one format it never has to look at again.
+pub struct Fitted<S: Source> {
+    /// Until its first sample: the converter reads ahead, which is the sound thread's to do, once this song's turn comes.
+    waiting: Option<S>,
+    playing: Option<ChannelCountConverter<SampleRateConverter<Fuse<S>>>>,
+    channels: ChannelCount,
+    rate: SampleRate,
+    duration: Option<Duration>,
+}
+
+impl<S: Source> Fitted<S> {
+    pub fn new(song: S, (channels, rate): (ChannelCount, SampleRate)) -> Self {
+        Self { duration: song.total_duration(), waiting: Some(song), playing: None, channels, rate }
+    }
+}
+
+impl<S: Source> Iterator for Fitted<S> {
+    type Item = f32;
+
+    #[inline]
+    fn next(&mut self) -> Option<f32> {
+        if let Some(song) = self.waiting.take() {
+            let (channels, rate) = (song.channels(), song.sample_rate());
+            self.playing = Some(ChannelCountConverter::new(SampleRateConverter::new(song.fuse(), rate, self.rate, channels), channels, self.channels));
+        }
+        self.playing.as_mut()?.next()
+    }
+}
+
+impl<S: Source> Source for Fitted<S> {
+    fn current_span_len(&self) -> Option<usize> {
+        None
+    }
+
+    fn channels(&self) -> ChannelCount {
+        self.channels
+    }
+
+    fn sample_rate(&self) -> SampleRate {
+        self.rate
+    }
+
+    fn total_duration(&self) -> Option<Duration> {
+        self.duration
     }
 }
 

@@ -21,7 +21,7 @@ pub use silence::Trim;
 
 use anyhow::Result;
 use output::Output;
-use rodio::source::SeekError;
+use rodio::source::{SeekError, Zero};
 use rodio::{Decoder, Source};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
@@ -402,11 +402,16 @@ impl Engine {
         self.opening = None;
         self.asked = Some(Instant::now());
         self.seek_to = at;
-        if self.device.is_none() {
-            self.device = Some(Output::open(self.device_name.as_deref())?);
-        }
+        let output = match &mut self.device {
+            Some(output) => output,
+            none => none.insert(Output::open(self.device_name.as_deref())?),
+        };
         self.stranded = None;
-        let p = rodio::Player::connect_new(self.device.as_ref().unwrap().mixer());
+        let (channels, rate) = output.format();
+        let (p, sounds) = rodio::Player::new();
+        // One silent frame first: the mixer takes the queue's format from it, an empty queue would say one channel at 48 kHz.
+        p.append(Zero::new_samples(channels, rate, channels.get() as usize));
+        output.mixer().add(sounds);
         p.set_volume(self.volume);
         // A new one: the old player's songs keep theirs.
         self.paused = Arc::new(AtomicBool::new(paused));
@@ -468,7 +473,7 @@ impl Engine {
 
     /// The song the queue wanted is open: into the sink.
     fn land(&mut self, path: &Path, Opened { source, failed, stream }: Opened) {
-        let Some(p) = &self.player else { return };
+        let (Some(p), Some(output)) = (&self.player, &self.device) else { return };
         let first = self.loaded.is_empty();
         if first {
             self.control.set_position_ms(0);
@@ -481,7 +486,7 @@ impl Engine {
         let (flag, paused, order) = (stop.clone(), self.paused.clone(), seek.clone());
         let decoder = live::Guarded::new(source, failed.clone(), unplayable(path, DAMAGED));
         // Through the live chain. Checked from first sample on: a source dropped before it starts never plays.
-        p.append(live::Live::new(decoder, self.control.clone()).normalised(loudness.clone()).usually(usual).pausable(false).stoppable().periodic_access(Duration::from_millis(5), move |s| {
+        let song = live::Live::new(decoder, self.control.clone()).normalised(loudness.clone()).usually(usual).pausable(false).stoppable().periodic_access(Duration::from_millis(5), move |s| {
             if flag.load(Ordering::Relaxed) {
                 s.stop()
             }
@@ -491,7 +496,8 @@ impl Engine {
             if let Some((at, answer)) = asked {
                 let _ = answer.send(s.inner_mut().try_seek(at));
             }
-        }));
+        });
+        p.append(live::Fitted::new(song, output.format()));
         self.loaded.push_back(Loaded { duration_ms, stop, loudness, seek, failed, _stream: stream });
         self.queue.added();
         if first {
@@ -693,6 +699,81 @@ mod tests {
         let mut bytes = std::fs::read(path).unwrap();
         bytes[24..28].copy_from_slice(&rate.to_le_bytes());
         std::fs::write(path, bytes).unwrap();
+    }
+
+    /// Songs of half a second reached by themselves, each in another format: rate, channels. The left side sounds 440 Hz, the
+    /// right one 880 (one channel: 440 on both).
+    const FORMATS: [(u32, u16); 9] = [(44_100, 2), (48_000, 2), (44_100, 1), (96_000, 2), (44_100, 2), (8_000, 1), (22_050, 2), (48_000, 1), (48_000, 2)];
+
+    fn tones(name: &str) -> Vec<PathBuf> {
+        let tone = |(i, (rate, channels)): (usize, (u32, u16))| {
+            let samples: Vec<u8> = (0..rate / 2).flat_map(|frame| (1..=channels).map(move |side| (((frame as f32 * 440.0 * side as f32 / rate as f32 * std::f32::consts::TAU).sin() * 8_000.0) as i16).to_le_bytes())).flatten().collect();
+            let head = [&b"RIFF"[..], &(36 + samples.len() as u32).to_le_bytes(), b"WAVEfmt ", &16u32.to_le_bytes(), &1u16.to_le_bytes(), &channels.to_le_bytes(), &rate.to_le_bytes()].concat();
+            let rest = [&(rate * 2 * channels as u32).to_le_bytes()[..], &(2 * channels).to_le_bytes(), &16u16.to_le_bytes(), b"data", &(samples.len() as u32).to_le_bytes(), &samples].concat();
+            let path = std::env::temp_dir().join(format!("legato-tones-{}-{name}-{i}.wav", std::process::id()));
+            std::fs::write(&path, [head, rest].concat()).unwrap();
+            path
+        };
+        FORMATS.into_iter().enumerate().map(tone).collect()
+    }
+
+    /// What `side` of the output sounds in `heard` (whole frames), Hz: its rises through zero.
+    fn pitch(heard: &[f32], side: usize, channels: usize, rate: u32) -> f32 {
+        let level: Vec<f32> = heard.iter().skip(side).step_by(channels).copied().collect();
+        level.windows(2).filter(|pair| pair[0] <= 0.0 && pair[1] > 0.0).count() as f32 * rate as f32 / level.len() as f32
+    }
+
+    #[test]
+    fn songs_of_other_rates_and_channels_follow_each_other_at_their_own_pitch_and_length() {
+        use music_dsp::Live as Settings;
+        let paths = tones("formats");
+        let shaped = Effects { bass: 6.0, eq: [3.0; 10], compress: 0.5, ..Effects::default() };
+        let fast = Effects { speed: 1.25, ..Effects::default() };
+        let plain = (false, Effects::default(), 1.0);
+        // Every output with no stage on, then every stage.
+        let cases = [
+            (2u16, 44_100u32, plain),
+            (2, 48_000, plain),
+            (1, 48_000, plain),
+            (6, 48_000, plain),
+            (8, 96_000, plain),
+            (2, 48_000, (true, shaped, 1.0)),
+            (2, 44_100, (false, fast, 1.25)),
+            (2, 48_000, (true, fast, 1.25)),
+        ];
+        for (channels, rate, (adaptive, effects, speed)) in cases {
+            let case = format!("{channels} channels at {rate} Hz, normalised {adaptive}, speed {speed}");
+            let mut e = Engine { volume: 1.0, ..Default::default() };
+            let (output, mut sound) = Null::by_hand(channels.try_into().unwrap(), rate.try_into().unwrap());
+            e.device = Some(Output::Null(output));
+            e.control.set(Settings { adaptive, ..Settings::default() });
+            e.control.set_effects(effects);
+            let _bands = e.control.tap().listen();
+            e.handle(Command::Play { paths: paths.clone(), start: 0 }).unwrap();
+            let channels = channels as usize;
+            let mut heard = Vec::new();
+            while !e.status().ended {
+                assert!(heard.len() < rate as usize * channels * 30, "{case}: never ends");
+                // 20 ms, as a device asks for them.
+                heard.extend((0..rate as usize / 50 * channels).map(|_| sound.next().unwrap_or(0.0)));
+                e.tick();
+            }
+            let song = rate as f32 / 2.0 / speed;
+            let last = heard.iter().rposition(|x| x.abs() > 1e-4).unwrap() as f32 / channels as f32;
+            assert!((last / song - FORMATS.len() as f32).abs() < 0.12, "{case}: {} songs long", last / song);
+            for (i, format) in FORMATS.iter().enumerate() {
+                let at = |part: f32| ((i as f32 + part) * song) as usize * channels;
+                let middle = &heard[at(0.25)..at(0.75)];
+                for side in 0..channels.min(2) {
+                    let want = if side == 1 && format.1 == 2 { 880.0 } else { 440.0 } * speed;
+                    let got = pitch(middle, side, channels, rate);
+                    assert!((got / want - 1.0).abs() < 0.02, "{case}: song {i} {format:?}, side {side}: {got} Hz for {want}");
+                }
+                // A stereo song has nothing for the other speakers.
+                assert!((2..channels).all(|side| middle.iter().skip(side).step_by(channels).all(|x| *x == 0.0)), "{case}: song {i}, out of its place");
+            }
+        }
+        paths.iter().for_each(|path| drop(std::fs::remove_file(path)));
     }
 
     #[test]
