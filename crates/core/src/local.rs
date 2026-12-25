@@ -664,9 +664,10 @@ fn tags_of(file: &TaggedFile) -> FileTags {
         album_artist: text(tag.get_string(ItemKey::AlbumArtist)),
         genre: text(tag.get_string(ItemKey::Genre)),
         year: tag.get_string(ItemKey::RecordingDate).and_then(year_of),
-        track: tag.track(),
-        track_total: tag.track_total(),
-        disc: tag.disk(),
+        // 0 = taken off, its total left there ("0/12").
+        track: tag.track().filter(|n| *n > 0),
+        track_total: tag.track_total().filter(|n| *n > 0),
+        disc: tag.disk().filter(|n| *n > 0),
         bpm: tag.get_string(ItemKey::IntegerBpm).or_else(|| tag.get_string(ItemKey::Bpm)).and_then(bpm_of),
         key: text(tag.get_string(ItemKey::InitialKey)).filter(|k| k.chars().count() <= 12),
     }

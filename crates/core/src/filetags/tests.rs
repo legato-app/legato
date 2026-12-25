@@ -507,6 +507,19 @@ fn a_new_cover_comes_before_the_other_pictures() {
     }
 }
 
+/// "3/12" with its number taken off is no song number 0.
+#[test]
+fn a_number_taken_off_is_shown_as_none_though_its_total_stays() {
+    let folder = tempfile::tempdir().unwrap();
+    for (name, build) in FILES {
+        let path = written(folder.path(), name, &build(OLD));
+        write_tags(&path, &TagEdit { track: Some(3), track_total: Some(12), ..Default::default() }).unwrap();
+        write_tags(&path, &TagEdit { track: Some(0), ..Default::default() }).unwrap();
+        let shown = file_tags(&path);
+        assert_eq!((shown.track, shown.track_total), (None, Some(12)), "{name}");
+    }
+}
+
 /// An Opus named .ogg, as some programs save it: its tags are read, and an edit shows.
 #[test]
 fn an_opus_named_ogg_shows_its_tags() {
