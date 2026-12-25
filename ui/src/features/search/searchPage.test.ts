@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '../../app/store'
-import { api, type SearchHit, type SearchResults } from '../../shared/api'
-import { answerRequest, foundNothing, lookIn, markAdded, useSearchPage } from './searchPage'
+import { api, type HomeItem, type SearchHit, type SearchResults, type YtmSearch } from '../../shared/api'
+import { answerRequest, foundNothing, lookIn, markAdded, openKind, readMore, useSearchPage } from './searchPage'
 
 const settle = () => new Promise((done) => setTimeout(done))
 const hit = (title: string): SearchHit => ({ title, artist: 'Artist', album: null, durationMs: null, isrc: null, ids: { youtube: title }, libraryId: null, from: ['youtube'] })
 const answer = (title: string): SearchResults => ({ hits: [hit(title)], errors: [] })
+const album = (id: string): HomeItem => ({ title: id, subtitle: 'Album', art: null, track: null, list: { type: 'browse', id: `MPRE${id}` }, channel: null, by: [] })
+const albums = (ids: string[], next: string | null = null): YtmSearch => ({ top: null, sections: [{ scope: 'albums', items: ids.map(album) }], corrected: null, next })
 const SPOTIFY_LIST = 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'
 
 const importSpotify = vi.fn(async () => {})
@@ -22,8 +24,9 @@ const searchAgain = (q: string) => {
 }
 
 beforeEach(() => {
-  useSearchPage.setState({ ...start, results: undefined, added: undefined, adding: undefined }, true)
+  useSearchPage.setState({ ...start, results: undefined, youtubeMusic: undefined, added: undefined, adding: undefined }, true)
   useStore.setState({ search: null, error: undefined, importSpotify, importLink, addLink })
+  vi.spyOn(api, 'ytmSearch').mockResolvedValue(albums([]))
 })
 afterEach(() => {
   vi.restoreAllMocks()
@@ -125,6 +128,114 @@ describe('the catalogs', () => {
     expect(search).toHaveBeenCalledTimes(1)
     searchAgain('night')
     expect(search).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('YouTube Music’s own results', () => {
+  const kinds = () => vi.mocked(api.ytmSearch).mock.calls.map(([, scope, next]) => [scope, next])
+  const shownAlbums = () => useSearchPage.getState().youtubeMusic?.lists.albums?.items.map((item) => item.title)
+
+  it('cost one request a search, none on Back, for the library alone, or while a song’s version is picked', async () => {
+    vi.spyOn(api, 'searchCatalogs').mockResolvedValue(answer('night'))
+    searchFor('artist:Nobody night')
+    showPage()
+    await settle()
+    showPage()
+    expect(vi.mocked(api.ytmSearch).mock.calls).toEqual([['night', 'all']])
+    lookIn('library')
+    searchAgain('river')
+    useStore.getState().searchFor('river', undefined, { id: 1, title: 'River', artist: 'Artist' })
+    showPage()
+    await settle()
+    expect(api.ytmSearch).toHaveBeenCalledTimes(1)
+    expect(useSearchPage.getState().youtubeMusic).toMatchObject({ q: 'river', busy: false })
+  })
+
+  it('failing leave the catalogs’ results, are said and not asked again by themselves', async () => {
+    vi.spyOn(api, 'searchCatalogs').mockResolvedValue(answer('night'))
+    vi.mocked(api.ytmSearch).mockRejectedValue('YouTube Music search → 429 Too Many Requests Sorry')
+    searchFor('night')
+    showPage()
+    await settle()
+    lookIn('ytmusic')
+    lookIn('all')
+    expect(api.ytmSearch).toHaveBeenCalledTimes(1)
+    expect(useStore.getState().error).toBeUndefined()
+    const { results, youtubeMusic } = useSearchPage.getState()
+    expect(results?.r.hits).toHaveLength(1)
+    expect(youtubeMusic).toMatchObject({ busy: false, error: expect.stringContaining('Too many requests') })
+  })
+
+  it('never land on the search made since', async () => {
+    vi.spyOn(api, 'searchCatalogs').mockResolvedValue(answer('x'))
+    const lands: Record<string, (found: YtmSearch) => void> = {}
+    vi.mocked(api.ytmSearch).mockImplementation((q) => new Promise((done) => (lands[q] = done)))
+    searchFor('night')
+    showPage()
+    searchAgain('river')
+    lands.night(albums(['late']))
+    await settle()
+    expect(useSearchPage.getState().youtubeMusic).toEqual({ q: 'river', busy: true, lists: {} })
+    lands.river(albums(['Tide']))
+    await settle()
+    expect(useSearchPage.getState().youtubeMusic).toMatchObject({ busy: false, mixed: albums(['Tide']) })
+  })
+
+  it('open one kind with one request, then one a page, each result once, until the end', async () => {
+    vi.spyOn(api, 'searchCatalogs').mockResolvedValue(answer('night'))
+    searchFor('night')
+    showPage()
+    await settle()
+    vi.mocked(api.ytmSearch).mockClear()
+    vi.mocked(api.ytmSearch).mockResolvedValueOnce(albums(['a', 'b'], 'p2')).mockResolvedValueOnce(albums(['b', 'c'], 'p3')).mockResolvedValueOnce(albums(['a', 'c'], 'p4'))
+    openKind('albums')
+    // Scrolled while the page is on its way.
+    void readMore('albums')
+    await settle()
+    openKind('all')
+    openKind('albums')
+    lookIn('ytmusic')
+    await settle()
+    expect(kinds()).toEqual([['albums', undefined]])
+    await readMore('albums')
+    expect(shownAlbums()).toEqual(['a', 'b', 'c'])
+    // Nothing new in a page: the list ends there.
+    await readMore('albums')
+    await readMore('albums')
+    expect(kinds()).toEqual([['albums', undefined], ['albums', 'p2'], ['albums', 'p3']])
+    expect(shownAlbums()).toEqual(['a', 'b', 'c'])
+  })
+
+  it('refused midway wait for a press, the pages read kept', async () => {
+    vi.spyOn(api, 'searchCatalogs').mockResolvedValue(answer('night'))
+    searchFor('night')
+    showPage()
+    await settle()
+    vi.mocked(api.ytmSearch).mockResolvedValueOnce(albums(['a'], 'p2')).mockRejectedValueOnce('refused').mockResolvedValueOnce(albums(['b']))
+    openKind('albums')
+    await settle()
+    await readMore('albums')
+    vi.mocked(api.ytmSearch).mockClear()
+    await readMore('albums')
+    openKind('albums')
+    expect(api.ytmSearch).not.toHaveBeenCalled()
+    expect(useSearchPage.getState().youtubeMusic?.lists.albums).toMatchObject({ error: 'refused', items: [{ title: 'a' }] })
+    await readMore('albums', true)
+    expect(kinds()).toEqual([['albums', 'p2']])
+    expect(shownAlbums()).toEqual(['a', 'b'])
+  })
+
+  it('are not asked for a kind under another catalog’s chip, then once back under theirs', async () => {
+    vi.spyOn(api, 'searchCatalogs').mockResolvedValue(answer('night'))
+    searchFor('night')
+    showPage()
+    await settle()
+    vi.mocked(api.ytmSearch).mockClear()
+    lookIn('youtube')
+    openKind('videos')
+    expect(api.ytmSearch).not.toHaveBeenCalled()
+    lookIn('all')
+    expect(kinds()).toEqual([['videos', undefined]])
   })
 })
 
