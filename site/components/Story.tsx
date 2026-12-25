@@ -40,8 +40,10 @@ const LAST = CHAPTER_SCENES.length
 // The last stage has no next one to scroll into: room for its screen to finish.
 const TAIL = 0.25
 const BLACK = STAGES.findIndex((s) => 'black' in s)
-// The hero's 3D move comes before stage 0, in stages of scroll: `at` runs from -INTRO, the move done at 0.
-const INTRO = 1.5
+// How far a chapter scrolls, in svh.
+const STAGE = 100
+// The hero's 3D move comes before stage 0, 195 svh of it: `at` runs from -INTRO, the move done at 0.
+const INTRO = 195 / STAGE
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
 const smooth = (t: number) => t * t * (3 - 2 * t)
@@ -520,8 +522,8 @@ export function Story() {
 
   const windowProps = { at, move, take, ready, live: taken, heroFit, onReady: () => setReady(true), onLeave: back }
   return (
-    <section ref={section} style={{ ['--stages' as string]: INTRO + LAST + TAIL }} className="story:relative story:-mt-[78px] story:h-[calc(100svh+var(--stages)*130svh)]">
-      {mode && CHAPTER_SCENES.map(({ scene }, n) => <span key={scene} id={`chapter-${scene}`} style={{ top: `${(INTRO + n + 1) * 130}svh` }} className="absolute" />)}
+    <section ref={section} style={{ ['--travel' as string]: `${(INTRO + LAST + TAIL) * STAGE}svh` }} className="story:relative story:-mt-[78px] story:h-[calc(100svh+var(--travel))]">
+      {mode && CHAPTER_SCENES.map(({ scene }, n) => <span key={scene} id={`chapter-${scene}`} style={{ top: `${(INTRO + n + 1) * STAGE}svh` }} className="absolute" />)}
       <motion.div data-black={black || undefined} style={mode ? { perspective, zIndex } : undefined} className="text-ink story:sticky story:top-0 story:h-svh story:overflow-hidden">
         {/* The playback blue's light behind the window: the app's one colour, nothing else on the page glows. */}
         <motion.div aria-hidden style={{ opacity: glow }} className="pointer-events-none absolute hidden pinned:block top-[8%] right-[-12%] size-[min(70vw,980px)] rounded-full bg-accent/18 blur-[150px]" />

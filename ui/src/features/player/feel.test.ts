@@ -48,7 +48,7 @@ const all: Candidate[] = [...library.map((track) => ({ track })), ...radio]
 /** Shuffle on, through the player, with `list[0]` playing. */
 function shuffled(list: LibraryTrack[], seed: number): LibraryTrack[] {
   vi.spyOn(Math, 'random').mockImplementation(seeded(seed))
-  usePlayer.setState({ list, index: 0, order: [], added: [], shuffle: false, smartShuffle: true, shuffleVariety: 'balanced' })
+  usePlayer.setState({ list, index: 0, order: list.map((_, i) => i), added: [], shuffle: false, smartShuffle: true, shuffleVariety: 'balanced' })
   usePlayer.getState().toggleShuffle()
   return usePlayer.getState().order.map((i) => list[i])
 }

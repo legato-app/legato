@@ -1,4 +1,4 @@
-import { MagnifyingGlass, Plus } from '@phosphor-icons/react'
+import { Plus } from '@phosphor-icons/react'
 import { artistName } from '../../shared/artistName'
 import { useMemo, useState } from 'react'
 import { useStore } from '../../app/store'
@@ -8,6 +8,7 @@ import { tr } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
 import { onMenu } from '../../shared/ui/ContextMenu'
 import { Cover } from '../../shared/ui/Cover'
+import { SearchField } from '../../shared/ui/Field'
 import { trackMenu } from '../menus'
 import { useMixes } from '../mixes/useMixes'
 import { mixTitle } from '../mixes/words'
@@ -36,10 +37,7 @@ export function SongsThatFit({ id, songs }: { id: number; songs: LibraryTrack[] 
       <div className="flex flex-wrap items-center justify-between gap-3">
         {/* Dec 2026, less text: each row says why it fits (same artist, in a mix). */}
         <h2 className="text-[0.9375rem] font-semibold">{tr('Songs that fit')}</h2>
-        <label className="flex h-9 w-72 items-center gap-2 rounded-full border border-line bg-bg px-3.5 focus-within:border-accent-ink">
-          <MagnifyingGlass size={15} className="shrink-0 text-ink-3" />
-          <input id={FIT_FIELD} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQ('')} placeholder={tr('Find songs to add')} aria-label={tr('Find songs to add')} className="min-w-0 flex-1 bg-transparent text-[0.8125rem] outline-none placeholder:text-ink-3" />
-        </label>
+        <SearchField id={FIT_FIELD} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQ('')} placeholder={tr('Find songs to add')} aria-label={tr('Find songs to add')} className="w-72 max-w-full" />
       </div>
       {rows.map(({ track, why }) => (
         <div key={track.id} onContextMenu={onMenu(() => trackMenu(track))} className="flex items-center gap-3.5">
@@ -48,7 +46,7 @@ export function SongsThatFit({ id, songs }: { id: number; songs: LibraryTrack[] 
             <span className="truncate text-[0.8125rem] font-semibold">{track.title}</span>
             <span className="truncate text-xs text-ink-2">{why}</span>
           </span>
-          <Button variant="ghost" className="px-3.5! py-1.5! text-xs" onClick={() => void addToPlaylist(id, [track.id])}>
+          <Button variant="ghost" className="px-3.5! py-1.5! text-xs!" onClick={() => void addToPlaylist(id, [track.id])}>
             <Plus size={13} /> {tr('Add')}
           </Button>
         </div>

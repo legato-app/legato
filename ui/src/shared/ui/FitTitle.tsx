@@ -1,12 +1,13 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { fitSize, floorFor } from './fitSize'
 
 /**
- * A song's name, whole: at the size its classes give while it holds in two lines, else smaller by just enough (a long
+ * A song's or a list's name, whole: at the size its classes give while it holds in two lines, else smaller by just enough (a long
  * word too). Down to `floor` px, then it takes the lines it needs. Never cut.
  * `room`: the height in px the window leaves it; shorter than that, it shrinks too. A stable function.
+ * `children`: what draws the name instead of plain text (a button that renames it).
  */
-export function FitTitle({ title, floor, room, className }: { title: string; floor: number; room?: () => number; className: string }) {
+export function FitTitle({ title, floor, room, className, level: Heading = 'h2', children = title }: { title: string; floor: number; room?: () => number; className: string; level?: 'h1' | 'h2'; children?: ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null)
   useLayoutEffect(() => {
     const element = heading.current!
@@ -47,8 +48,8 @@ export function FitTitle({ title, floor, room, className }: { title: string; flo
     }
   }, [title, floor, room, className])
   return (
-    <h2 ref={heading} className={className}>
-      {title}
-    </h2>
+    <Heading ref={heading} className={className}>
+      {children}
+    </Heading>
   )
 }

@@ -21,7 +21,6 @@ export const DESKTOP_ONLY: ReadonlySet<string> = new Set([
   'Volume per output device',
   'Music Detector',
   'Pause during calls',
-  'Pause when headphones disconnect',
   // Android stops a background app's timers: a phone's alarm needs its AlarmManager.
   'Alarm',
   // A phone has one profile. Its group is left out of the page itself (GeneralSection), so only the row is listed.

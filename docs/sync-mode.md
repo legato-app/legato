@@ -86,7 +86,7 @@ older Legato's code ("Enter a code" falls back to it when no new device offers o
   (`dv::round_now`, `Heard::wakes`). Its stamp (TXT `s`: 12 hex of SHA-256 of its snapshot without its time) is compared: a sync runs when the other's stamp
   changed since the last merge, or this one's since the last send. When both sync automatically, the smaller id starts, and the other
   after 30 s due with nothing from it (`dv::GRACE`). The app back on screen, or leaving it, syncs at once (`devices_wake`); on
-  Android the silent playback service lingers 30 s off screen so that round ends before the app is frozen.
+  Android the playback service lingers off screen (30 s, or 10 minutes after the last music) so that round ends before the app is frozen.
   Off: "Sync now" only. Every 10 minutes a sync runs anyway when a stamp can't be heard.
 - **Live** (2026-11-19, the owner's ask: "tu fais un truc et sync instantanée"): a change here (the library tells of
   each write, `Versions::on_change`: no polling) is pushed, once the library has been still 300 ms, to every trusted

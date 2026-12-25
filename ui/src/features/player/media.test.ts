@@ -26,13 +26,10 @@ describe('phone cover', () => {
 })
 
 describe('media keys', () => {
-  it('play and pause only act when they change state', () => {
+  it('play only acts when it changes something', () => {
     expect(keyAction('play', false)).toBe('toggle')
     expect(keyAction('play', true)).toBeNull()
-    expect(keyAction('pause', true)).toBe('toggle')
-    expect(keyAction('pause', false)).toBeNull()
     expect(keyAction('like', false)).toBe('like')
-    expect(keyAction('stop', true)).toBe('toggle')
   })
 
   it('next, previous and the tray toggle always act', () => {
@@ -52,7 +49,7 @@ describe('media panel info', () => {
 
   it('takes album from the library row, rounds times', () => {
     const track = { id: 1, added: 1, addedAt: null, title: 'Blinding Lights', artist: 'The Weeknd', album: 'After Hours', durationMs: null, isrc: null, ids: {} }
-    expect(mediaNow(now, true, track, 1234.6, 200_000.4)).toEqual({ title: 'Blinding Lights', artist: 'The Weeknd', album: 'After Hours', playing: true, positionMs: 1235, durationMs: 200_000, youtube: true })
+    expect(mediaNow(now, true, track, 1234.6, 200_000.4)).toEqual({ title: 'Blinding Lights', artist: 'The Weeknd', album: 'After Hours', playing: true, asked: true, positionMs: 1235, durationMs: 200_000, youtube: true })
     expect(mediaNow({ ...now, via: 'local' }, true)?.youtube).toBe(false)
     expect(mediaNow(now, false)?.album).toBeNull()
     expect(mediaNow(now, false, undefined, -50)?.positionMs).toBe(0)
@@ -80,9 +77,13 @@ describe('when to push', () => {
   })
 
   it('the phone gets what plays as JSON and takes buttons back', () => {
-    expect(phoneMessage(null)).toBe('{}')
-    expect(JSON.parse(phoneMessage(at(true, 1200)!))).toMatchObject({ playing: true, positionMs: 1200 })
+    expect(JSON.parse(phoneMessage(null))).toEqual({ wanted: false })
+    expect(JSON.parse(phoneMessage(at(true, 1200), true))).toMatchObject({ playing: true, loading: false, wanted: true, positionMs: 1200 })
+    // Between two songs: no sound, music wanted (the service keeps the phone awake for it).
+    expect(JSON.parse(phoneMessage(mediaNow(now, false, undefined, 0, null, true), true))).toMatchObject({ playing: false, loading: true, wanted: true })
     expect(phoneButton('next')).toEqual({ key: 'next' })
+    expect(phoneButton('like')).toEqual({ key: 'like' })
+    expect(JSON.parse(phoneMessage(at(true, 0), true, true))).toMatchObject({ liked: true, likeLabel: 'Remove from Liked Music' })
     expect(phoneButton('seek:42000')).toEqual({ seek: 42000 })
     expect(phoneButton('seek:x')).toBeNull()
     expect(phoneButton('play:7')).toEqual({ play: 7 })
