@@ -37,6 +37,7 @@ import { useNowTrack, usePlayer } from '../player/store'
 import { WaysIn } from '../welcome/WaysIn'
 import { BASE_DIM, homeVeil, parseColor } from './homeVeil'
 import { homeOrder } from './homeOrder'
+import { cameEmpty, newAlbums } from './newAlbums'
 import { PickUp, PickUpWait, useLeftOff } from './PickUp'
 import { jumpLists, useOpenedLists, type OpenedList } from './recentLists'
 import { HomeWeek } from './YourWeek'
@@ -46,7 +47,7 @@ import { recapDue } from '../stats/recapOffer'
 import { phoneApp } from '../../shared/platform'
 import { withoutBooks } from '../books/books'
 import { YouTubeShelf } from '../ytm/YouTubeShelf'
-import { moodName, NEW_ALBUMS } from '../ytm/words'
+import { moodName } from '../ytm/words'
 
 const ROW = 12
 
@@ -243,10 +244,12 @@ function NewForYou({ home }: { home: YtmHome }) {
   )
 }
 
+/** As tall as the shelf it waits for (its title and the line under it, a cover, a card's three lines of text): what is
+ *  under it stays where it is. */
 const ShelfWait = () => (
   <div className="flex shrink-0 flex-col gap-3 overflow-hidden">
-    <span className="h-7 w-48 animate-pulse rounded-md bg-raised" />
-    <div className="flex gap-6 pt-2">
+    <span className="mb-[calc(1.375rem-6px)] h-8 w-48 animate-pulse rounded-md bg-raised" />
+    <div className="flex gap-6 pt-1 pb-[5.5rem]">
       {Array.from({ length: 6 }, (_, i) => (
         <span key={i} className="size-[176px] shrink-0 animate-pulse rounded-cover bg-raised" />
       ))}
@@ -256,20 +259,21 @@ const ShelfWait = () => (
 
 /** Signed out: YouTube Music's new albums, asked once this part of Home is in view. No answer: nothing. `first`: above the
  *  rest, it holds its place while it waits. */
-function NewAlbums({ first }: { first?: boolean }) {
+function NewAlbums({ first, menu }: { first?: boolean; menu: () => MenuEntry[] }) {
   const { place, seen } = useSeen()
   const [shelf, setShelf] = useState<Shelf | null>()
+  // Nothing came last time: no place held for it, what is under it would only jump.
+  const [hold] = useState(() => first && !cameEmpty())
   useEffect(() => {
     if (!seen) return
     let live = true
-    const show = (found?: Shelf) => live && setShelf(found ?? null)
-    api.ytmExplore().then((explore) => show(explore.shelves.find(({ more }) => more?.id === NEW_ALBUMS)), () => show())
+    newAlbums().then((found) => live && setShelf(found), () => live && setShelf(null))
     return () => void (live = false)
   }, [seen])
   if (shelf === null) return null
   return (
     <div ref={place} className="shrink-0">
-      {shelf ? <YouTubeShelf shelf={shelf} /> : first && <ShelfWait />}
+      {shelf ? <YouTubeShelf shelf={shelf} menu={menu} /> : hold && <ShelfWait />}
     </div>
   )
 }
@@ -410,6 +414,10 @@ export function HomeView() {
   const added = useMemo(() => [...music].sort((a, b) => b.added - a.added).slice(0, ROW), [music])
   const shown = useMemo(() => playlists.filter((p) => !hidden.includes(playlistKey(p))).slice(0, ROW), [playlists, hidden])
 
+  const hideEntry = (id: HomeSectionId): MenuEntry => ({ label: tr('Hide this section'), icon: <EyeSlash size={16} />, onSelect: () => update({ homeSections: useSettings.getState().settings.homeSections.map((x) => (x.id === id ? { ...x, on: false } : x)) }) })
+  const customizeEntry = (): MenuEntry => ({ label: tr('Customize Home'), icon: <SlidersHorizontal size={16} />, onSelect: () => setCustomizing(true) })
+  // Signed out, its place isn't one of the sections': hidden with YouTube Music's, never moved.
+  const newAlbumsMenu = () => [hideEntry('youtube'), '-' as const, customizeEntry()]
   // Moves skip hidden sections: one press = one visible place.
   const menuFor =
     (id: HomeSectionId) =>
@@ -419,11 +427,11 @@ export function HomeView() {
       const up = list.findLastIndex((x, j) => j < i && x.on)
       const down = list.findIndex((x, j) => j > i && x.on)
       return [
-        { label: tr('Hide this section'), icon: <EyeSlash size={16} />, onSelect: () => update({ homeSections: list.map((x) => (x.id === id ? { ...x, on: false } : x)) }) },
+        hideEntry(id),
         { label: tr('Move up'), icon: <ArrowUp size={16} />, disabled: up < 0, onSelect: () => update({ homeSections: placeHome(list, id, up) }) },
         { label: tr('Move down'), icon: <ArrowDown size={16} />, disabled: down < 0, onSelect: () => update({ homeSections: placeHome(list, id, down + 1) }) },
         '-',
-        { label: tr('Customize Home'), icon: <SlidersHorizontal size={16} />, onSelect: () => setCustomizing(true) },
+        customizeEntry(),
       ]
     }
   const pick = (f: HomeFilter) => {
@@ -525,7 +533,7 @@ export function HomeView() {
             <WaysIn />
           </Section>
         )}
-        {newFirst && <NewAlbums first />}
+        {newFirst && <NewAlbums first menu={newAlbumsMenu} />}
         {ordered
           .filter((x) => (x.on || (mood && x.id === 'youtube')) && visible(x.id) && !(empty && (x.id === 'quick' || x.id === 'week')))
           .map((x) => (
@@ -542,7 +550,7 @@ export function HomeView() {
         {/* Signed out: what is new for everyone, then one quiet line at the bottom, not a card in the middle. */}
         {signedOutShelf && (
           <>
-            {!newFirst && <NewAlbums />}
+            {!newFirst && <NewAlbums menu={newAlbumsMenu} />}
             <p className="flex items-center gap-2 text-xs text-ink-3">
               <SourceIcon source="youtube" size={13} /> {tr('Sign in to YouTube Music to see its recommendations here too.')}
               <QuietLink label={tr('Sign in')} onClick={() => go({ name: 'settings', section: 'sources' })} />
