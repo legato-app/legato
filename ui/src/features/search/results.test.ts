@@ -101,6 +101,9 @@ describe('YouTube Music beside the library', () => {
   it('leaves out the artists shown from the library, whatever the case or accents', () => {
     expect(left(item('DAFT PUNK', { channel: 'UC1' }), item('Daft Punk Tribute', { channel: 'UC2' }))).toEqual(['Daft Punk Tribute'])
   })
+  it('hides one artist a name: another one called the same is still found', () => {
+    expect(beyondLibrary([item('Daft Punk', { channel: 'UC1' }), item('Daft Punk', { channel: 'UC2' })], mine).map((it) => it.channel)).toEqual(['UC2'])
+  })
   it('leaves out an album of yours by its name and artist, linked or only written', () => {
     expect(left(album('Random Access Memories', '1', { by: daft }), album('random access memories', '2', { subtitle: 'Album • Daft Punk • 2013' }), album('Random Access Memories', '3', { by: [{ name: 'Somebody Else', channel: null }] }), album('Discovery', '4', { by: daft }))).toEqual(['Random Access Memories', 'Discovery'])
   })

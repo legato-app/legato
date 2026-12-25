@@ -134,7 +134,7 @@ export function once(items: HomeItem[]): HomeItem[] {
 
 /**
  * YouTube Music's artists, albums or playlists without the ones the library's matches (`mine`) already show: an artist by
- * name, an album by name and artist, a playlist by its id, as strangers name theirs alike.
+ * name (the first of that name: two may share it), an album by name and artist, a playlist by its id, as strangers name theirs alike.
  */
 export function beyondLibrary(items: HomeItem[], mine: LibraryMatches): HomeItem[] {
   if (!items.length) return items
@@ -144,7 +144,8 @@ export function beyondLibrary(items: HomeItem[], mine: LibraryMatches): HomeItem
   // An album whose line links no artist still names them there.
   const named = (line: string) => line.split(' • ').map((name) => name.trim())
   return items.filter((item) => {
-    if (item.channel) return !artists.has(fold(primaryArtist(item.title)))
+    // Taken out once hidden: the next one of that name is somebody else.
+    if (item.channel) return !artists.delete(fold(primaryArtist(item.title)))
     if (!item.list || !isAlbum(item.list)) return !playlists.has(itemKey(item))
     const by = item.by.length ? item.by.map((artist) => artist.name) : named(item.subtitle)
     return !by.some((artist) => albums.has(albumKey(item.title, primaryArtist(artist))))
