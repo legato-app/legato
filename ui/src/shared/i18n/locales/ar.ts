@@ -1912,6 +1912,7 @@ const ar: Record<string, string> = {
   'Saved on YouTube Music': 'المحفوظ في YouTube Music',
   'Nothing saved yet': 'لا شيء محفوظ بعد',
   'Sign in to YouTube Music': 'سجّل الدخول إلى YouTube Music',
+  'Missing or incomplete: {lists}': 'ناقصة أو غير مكتملة: {lists}',
   'Importing from Apple Music': 'الاستيراد من Apple Music',
   'apple itunes import playlists favorite songs sign in': 'apple itunes استيراد قوائم تشغيل أغانٍ مفضّلة تسجيل دخول',
   'Your playlists are read on Apple Music’s own page, signed in there, and their songs play through YouTube.': 'تُقرأ قوائم تشغيلك على صفحة Apple Music نفسها، بتسجيل دخول هناك، وتُشغَّل أغانيها عبر YouTube.',

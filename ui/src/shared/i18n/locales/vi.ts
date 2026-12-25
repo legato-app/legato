@@ -1971,6 +1971,7 @@ const vi: Record<string, string> = {
   'Saved on YouTube Music': 'Đã lưu trên YouTube Music',
   'Nothing saved yet': 'Chưa lưu gì',
   'Sign in to YouTube Music': 'Đăng nhập vào YouTube Music',
+  'Missing or incomplete: {lists}': 'Thiếu hoặc chưa đầy đủ: {lists}',
   'Importing from Apple Music': 'Đang nhập từ Apple Music',
   'apple itunes import playlists favorite songs sign in': 'apple itunes nhập danh sách phát bài hát yêu thích đăng nhập',
   'Your playlists are read on Apple Music’s own page, signed in there, and their songs play through YouTube.': 'Danh sách phát được đọc trên trang riêng của Apple Music, nơi bạn đã đăng nhập, và bài hát phát qua YouTube.',

@@ -1971,6 +1971,7 @@ const sv: Record<string, string> = {
   'Saved on YouTube Music': 'Sparat på YouTube Music',
   'Nothing saved yet': 'Inget sparat än',
   'Sign in to YouTube Music': 'Logga in på YouTube Music',
+  'Missing or incomplete: {lists}': 'Saknas eller är ofullständiga: {lists}',
   'Importing from Apple Music': 'Importerar från Apple Music',
   'apple itunes import playlists favorite songs sign in': 'apple itunes importera spellistor favoritlåtar logga in',
   'Your playlists are read on Apple Music’s own page, signed in there, and their songs play through YouTube.': 'Dina spellistor läses på Apple Musics egen sida, där du är inloggad, och låtarna spelas via YouTube.',

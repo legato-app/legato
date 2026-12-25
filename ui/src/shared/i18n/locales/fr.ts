@@ -1971,6 +1971,7 @@ const fr: Record<string, string> = {
   'Saved on YouTube Music': 'Enregistrés sur YouTube Music',
   'Nothing saved yet': 'Rien d’enregistré pour l’instant',
   'Sign in to YouTube Music': 'Connectez-vous à YouTube Music',
+  'Missing or incomplete: {lists}': 'Manquantes ou incomplètes : {lists}',
   'Importing from Apple Music': 'Import depuis Apple Music',
   'apple itunes import playlists favorite songs sign in': 'apple itunes importer playlists morceaux favoris connexion',
   'Your playlists are read on Apple Music’s own page, signed in there, and their songs play through YouTube.': 'Vos playlists sont lues sur la page d’Apple Music, où vous êtes connecté, et leurs titres jouent via YouTube.',

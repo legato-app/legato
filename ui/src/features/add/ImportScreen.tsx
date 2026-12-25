@@ -12,7 +12,7 @@ import { Toggle } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
 import { Dialog } from '../../shared/ui/Dialog'
 import { labelOf } from '../settings/catalog'
-import { card, secondsLeft, share, summary, timeLeft, waitLeft, type ImportKind, type ImportRun, type Seen } from './importRun'
+import { card, notRead, secondsLeft, share, summary, timeLeft, waitLeft, type ImportKind, type ImportRun, type Seen } from './importRun'
 
 function Deck({ seen, kind }: { seen: Seen[]; kind: ImportKind }) {
   const newest = seen.at(-1)?.seq ?? 0
@@ -95,7 +95,7 @@ export function ImportScreen() {
             <CheckCircle size={20} weight="fill" className="pop-in shrink-0" />
             {summary(result, kind)}
           </p>
-          {result.failed.length > 0 && <p className="text-sm text-ink-2">{tr('Not read: {lists}', { lists: result.failed.slice(0, 3).join(', ') + (result.failed.length > 3 ? '…' : '') })}</p>}
+          {result.failed.length > 0 && <p className="text-sm text-ink-2">{notRead(result, kind)}</p>}
           {kind === 'youtube' && <KeepUpToDate />}
           {run.doubts.length > 0 && <ImportDoubts doubts={run.doubts} />}
           <div className="flex justify-end gap-2">

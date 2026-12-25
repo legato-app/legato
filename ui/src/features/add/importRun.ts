@@ -99,6 +99,12 @@ export function card(seen: Seen, newest: number): CSSProperties {
 /** Songs Google's refusal left unsearched: the import says so instead of "not found". */
 export const leftUnsearched = (n: number) => trn(n, 'YouTube limited the searches: import again later for the {n} song left', 'YouTube limited the searches: import again later for the {n} songs left')
 
+/** The lists an import left out, a few of them by name; YouTube Music's may have come in without all their songs. */
+export function notRead({ failed }: SpotifyLibraryImport, kind?: ImportKind) {
+  const lists = failed.slice(0, 3).join(', ') + (failed.length > 3 ? '…' : '')
+  return kind === 'youtube' ? tr('Missing or incomplete: {lists}', { lists }) : tr('Not read: {lists}', { lists })
+}
+
 export function summary(r: SpotifyLibraryImport, kind?: ImportKind) {
   if (kind === 'youtube') {
     const imported = trn(r.songs, 'Imported “{name}”: {n} song', 'Imported “{name}”: {n} songs', { name: 'YouTube Music' })

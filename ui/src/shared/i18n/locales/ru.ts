@@ -1971,6 +1971,7 @@ const ru: Record<string, string> = {
   'Saved on YouTube Music': 'Сохранённое в YouTube Music',
   'Nothing saved yet': 'Пока ничего не сохранено',
   'Sign in to YouTube Music': 'Войдите в YouTube Music',
+  'Missing or incomplete: {lists}': 'Отсутствуют или неполные: {lists}',
   'Importing from Apple Music': 'Импорт из Apple Music',
   'apple itunes import playlists favorite songs sign in': 'apple itunes импорт плейлисты избранные песни вход',
   'Your playlists are read on Apple Music’s own page, signed in there, and their songs play through YouTube.': 'Плейлисты читаются на собственной странице Apple Music, где выполнен вход, а их песни играют через YouTube.',

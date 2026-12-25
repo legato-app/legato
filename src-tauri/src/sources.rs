@@ -59,15 +59,26 @@ pub async fn remove_spotify_imports(app: tauri::AppHandle, state: State<'_, AppS
     Ok(())
 }
 
-/// The accounts' playlists, each told to `on_list` once saved.
-async fn read_accounts(state: &AppState, on_list: &(dyn Fn(ListRead) -> bool + Sync)) -> SyncReport {
+/// What `read` says, or nothing as soon as `stopped`: it is dropped where it waits for an answer, a list being saved whole or not at all.
+async fn unless_stopped(read: impl Future<Output = SyncReport>, stopped: fn() -> bool) -> SyncReport {
+    let mut read = std::pin::pin!(read);
+    loop {
+        tokio::select! {
+            report = &mut read => return report,
+            () = tokio::time::sleep(links::WAITING) => if stopped() { return SyncReport::default() },
+        }
+    }
+}
+
+/// The accounts' playlists, each told to `on_list` once saved, until `stopped`.
+async fn read_accounts(state: &AppState, on_list: &(dyn Fn(ListRead) + Sync), stopped: fn() -> bool) -> SyncReport {
     // Songs YouTube Music refused earlier, before its playlists are read again.
     if let Err(e) = library_edits::resend_to_youtube(state).await {
         diag::warn("push", "Songs waiting for YouTube Music weren't sent", &format!("{e:#}"));
     }
-    let report = sync_once(state, on_list).await;
+    let report = unless_stopped(sync_once(state, on_list), stopped).await;
     // Stale Google session: refreshed, then the whole sync once more.
-    if report.errors.iter().any(|e| e.contains(SIGNED_OUT)) && ytm::refresh(&state.app).await { sync_once(state, on_list).await } else { report }
+    if report.errors.iter().any(|e| e.contains(SIGNED_OUT)) && ytm::refresh(&state.app).await { unless_stopped(sync_once(state, on_list), stopped).await } else { report }
 }
 
 /// A list brought in, as every import tells its own (`spotify-import`). `songs`: those brought in so far.
@@ -84,9 +95,8 @@ pub async fn sync_all(state: State<'_, AppState>) -> CmdResult<SyncReport> {
         if !links::importing() {
             tell_list(&state.app, &read, 0);
         }
-        true
     };
-    let mut report = read_accounts(&state, &on_list).await;
+    let mut report = read_accounts(&state, &on_list, || false).await;
     // Your music servers, when not read for a while.
     let (lists, errors) = servers::sync_due(&state).await;
     report.playlists += lists;
@@ -108,20 +118,17 @@ async fn send_own_likes(state: &AppState, report: &mut SyncReport) {
 }
 
 /// The first sign-in's import of the account's playlists, told list by list like every import (`spotify-import` events).
-/// The same reads as a sync. `import_link_stop` ends it with "canceled" after the list being read: those saved stay.
+/// The same reads as a sync. `import_link_stop` ends it with "canceled": the lists saved stay.
 #[tauri::command]
 pub async fn ytm_import(state: State<'_, AppState>) -> CmdResult<SpotifyLibraryImport> {
     let _running = links::begin()?;
-    // Each list's row and its songs: a list read again after a refreshed session counts once.
-    let saved = Mutex::new(Vec::<(i64, usize)>::new());
+    let saved = Mutex::new(Saved::default());
     let on_list = |read: ListRead| {
         let mut saved = saved.lock().unwrap();
-        saved.retain(|(id, _)| *id != read.id);
-        saved.push((read.id, read.tracks.len()));
-        tell_list(&state.app, &read, saved.iter().map(|(_, songs)| songs).sum());
-        !links::stopped()
+        saved.add(&read);
+        tell_list(&state.app, &read, saved.songs.len());
     };
-    let mut report = read_accounts(&state, &on_list).await;
+    let mut report = read_accounts(&state, &on_list, links::stopped).await;
     if links::stopped() {
         return Err("canceled".into());
     }
@@ -130,13 +137,31 @@ pub async fn ytm_import(state: State<'_, AppState>) -> CmdResult<SpotifyLibraryI
     first_import(saved.into_inner().unwrap(), report)
 }
 
-/// What the import screen ends on. Nothing came in: why.
-fn first_import(saved: Vec<(i64, usize)>, report: SyncReport) -> CmdResult<SpotifyLibraryImport> {
-    if saved.is_empty() && !report.missed.is_empty() {
+/// What an import brought in, each once: a list read again after a refreshed session, a song in several lists.
+#[derive(Default)]
+struct Saved {
+    /// Their rows, in the order they came.
+    lists: Vec<i64>,
+    /// Their videos.
+    songs: HashSet<String>,
+}
+
+impl Saved {
+    fn add(&mut self, read: &ListRead) {
+        if !self.lists.contains(&read.id) {
+            self.lists.push(read.id);
+        }
+        self.songs.extend(read.tracks.iter().filter_map(|track| track.ids.get(&Source::Youtube).cloned()));
+    }
+}
+
+/// What the import screen ends on, the lists missing or cut short named. Nothing came in: why.
+fn first_import(saved: Saved, report: SyncReport) -> CmdResult<SpotifyLibraryImport> {
+    if saved.lists.is_empty() && !report.missed.is_empty() {
         return Err(report.errors.into_iter().next().unwrap_or_default());
     }
-    let songs = saved.iter().map(|(_, songs)| songs).sum();
-    Ok(SpotifyLibraryImport { playlist_id: saved.first().map(|(id, _)| *id), lists: saved.len(), songs, playable: songs, failed: report.missed, unsearched: 0 })
+    let songs = saved.songs.len();
+    Ok(SpotifyLibraryImport { playlist_id: saved.lists.first().copied(), lists: saved.lists.len(), songs, playable: songs, failed: [report.missed, report.partial].concat(), unsearched: 0 })
 }
 
 /// A sync's failures in the diagnostics log: the part that failed in the message, the text (it names playlists and
@@ -150,7 +175,7 @@ pub fn log_sync_errors(report: &SyncReport) {
     }
 }
 
-async fn sync_once(state: &AppState, on_list: &(dyn Fn(ListRead) -> bool + Sync)) -> SyncReport {
+async fn sync_once(state: &AppState, on_list: &(dyn Fn(ListRead) + Sync)) -> SyncReport {
     // Accounts set to send only (or off) bring nothing in.
     let youtube: Vec<_> = state.ytm_all().into_iter().filter(|y| state.direction(&ytm_key(y)).pulls()).collect();
     let all: Vec<&dyn Connector> = youtube.iter().map(|c| c as &dyn Connector).collect();
@@ -266,11 +291,26 @@ mod tests {
     #[test]
     fn a_first_import_names_what_it_left_out_and_is_an_error_when_nothing_came_in() {
         let report = |missed: &[&str]| SyncReport { errors: vec!["youtube: Google is refusing".into()], missed: missed.iter().map(|name| name.to_string()).collect(), ..Default::default() };
-        let part = first_import(vec![(4, 30), (5, 12)], report(&["Road trip"])).unwrap();
-        assert_eq!((part.playlist_id, part.lists, part.songs, part.playable, part.failed), (Some(4), 2, 42, 42, vec!["Road trip".to_string()]));
-        assert_eq!(first_import(vec![], report(&["Road trip"])).err().as_deref(), Some("youtube: Google is refusing"));
+        let song = |video: &str| Track { ids: BTreeMap::from([(Source::Youtube, video.to_string())]), ..Default::default() };
+        let mut saved = Saved::default();
+        // Liked too, and the first list read again after a refreshed session: each song and list once.
+        for (id, tracks) in [(4, [song("a"), song("b")]), (5, [song("b"), song("c")]), (4, [song("a"), song("b")])] {
+            saved.add(&ListRead { id, list: 1, lists: 2, name: "", tracks: &tracks });
+        }
+        let part = first_import(saved, SyncReport { partial: vec!["Long one".into()], ..report(&["Road trip"]) }).unwrap();
+        assert_eq!((part.playlist_id, part.lists, part.songs, part.playable), (Some(4), 2, 3, 3));
+        assert_eq!(part.failed, ["Road trip", "Long one"]);
+        assert_eq!(first_import(Saved::default(), report(&["Road trip"])).err().as_deref(), Some("youtube: Google is refusing"));
         // Nothing on the account, or a like refused after it: no error of the import's.
-        assert_eq!(first_import(vec![], report(&[])).unwrap().lists, 0);
+        assert_eq!(first_import(Saved::default(), report(&[])).unwrap().lists, 0);
+    }
+
+    #[tokio::test]
+    async fn cancel_ends_an_import_that_waits_for_an_answer() {
+        let never = unless_stopped(std::future::pending(), || true);
+        assert_eq!(tokio::time::timeout(std::time::Duration::from_secs(20), never).await.expect("ended"), SyncReport::default());
+        let read = async { SyncReport { playlists: 2, ..Default::default() } };
+        assert_eq!(unless_stopped(read, || false).await.playlists, 2);
     }
 
     #[test]

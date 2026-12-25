@@ -1912,6 +1912,7 @@ const he: Record<string, string> = {
   'Saved on YouTube Music': 'שמורים ב-YouTube Music',
   'Nothing saved yet': 'עדיין לא נשמר דבר',
   'Sign in to YouTube Music': 'התחברו ל-YouTube Music',
+  'Missing or incomplete: {lists}': 'חסרות או חלקיות: {lists}',
   'Importing from Apple Music': 'ייבוא מ-Apple Music',
   'apple itunes import playlists favorite songs sign in': 'apple itunes ייבוא רשימות השמעה שירים אהובים התחברות',
   'Your playlists are read on Apple Music’s own page, signed in there, and their songs play through YouTube.': 'רשימות ההשמעה שלכם נקראות בדף של Apple Music עצמו, עם התחברות שם, והשירים שלהן מתנגנים דרך YouTube.',

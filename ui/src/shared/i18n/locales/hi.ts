@@ -1971,6 +1971,7 @@ const hi: Record<string, string> = {
   'Saved on YouTube Music': 'YouTube Music पर सेव किए गए',
   'Nothing saved yet': 'अभी कुछ सेव नहीं है',
   'Sign in to YouTube Music': 'YouTube Music में साइन इन करें',
+  'Missing or incomplete: {lists}': 'छूटी हुई या अधूरी: {lists}',
   'Importing from Apple Music': 'Apple Music से इंपोर्ट हो रहा है',
   'apple itunes import playlists favorite songs sign in': 'apple itunes इंपोर्ट प्लेलिस्ट पसंदीदा गाने साइन इन',
   'Your playlists are read on Apple Music’s own page, signed in there, and their songs play through YouTube.': 'आपकी प्लेलिस्ट Apple Music के अपने पेज पर, वहीं साइन इन करके, पढ़ी जाती हैं, और उनके गाने YouTube के ज़रिए बजते हैं।',

@@ -1971,6 +1971,7 @@ const id: Record<string, string> = {
   'Saved on YouTube Music': 'Tersimpan di YouTube Music',
   'Nothing saved yet': 'Belum ada yang disimpan',
   'Sign in to YouTube Music': 'Masuk ke YouTube Music',
+  'Missing or incomplete: {lists}': 'Hilang atau tidak lengkap: {lists}',
   'Importing from Apple Music': 'Mengimpor dari Apple Music',
   'apple itunes import playlists favorite songs sign in': 'apple itunes impor playlist lagu favorit masuk',
   'Your playlists are read on Apple Music’s own page, signed in there, and their songs play through YouTube.': 'Playlist Anda dibaca di halaman Apple Music sendiri, dengan masuk di sana, dan lagunya diputar lewat YouTube.',
