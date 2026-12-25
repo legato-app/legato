@@ -62,7 +62,7 @@ fn decode(path: &Path, first_only: bool) -> Result<Trim> {
             let cap = (rate as u64 * LEAD_SCAN_MS / 1000) as usize * channels;
             return Ok(scan(src.take(cap), channels, rate, true));
         }
-        Ok(scan(src, channels, rate, false))
+        crate::measure_whole(src, |samples, channels, rate| scan(samples, channels, rate, false))
     })
 }
 
