@@ -808,6 +808,7 @@ const ko: Record<string, string> = {
   'Pause during calls': '통화 중 일시정지',
   'A Teams or Skype call starts: the music pauses, and plays on when the call ends. Off: Windows lowers it, as set in its sound settings': 'Teams나 Skype 통화가 시작되면 음악을 일시정지하고, 통화가 끝나면 이어서 재생합니다. 끄면 Windows가 소리 설정에 따라 볼륨을 낮춥니다',
   'Paused for a call: the music plays on when it ends': '통화 때문에 일시정지됨: 통화가 끝나면 이어서 재생합니다',
+  'Plays after the call': '통화가 끝나면 재생',
   'call teams skype meeting communications ducking lower volume pause': '통화 teams skype 회의 통신 볼륨 낮추기 일시정지',
   'Screen': '화면',
   'Keep the screen on': '화면 켜 두기',

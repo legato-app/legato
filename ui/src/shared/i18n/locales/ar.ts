@@ -838,6 +838,7 @@ const ar: Record<string, string> = {
   'Pause during calls': 'إيقاف مؤقت أثناء المكالمات',
   'A Teams or Skype call starts: the music pauses, and plays on when the call ends. Off: Windows lowers it, as set in its sound settings': 'تبدأ مكالمة Teams أو Skype: تتوقف الموسيقى مؤقتًا، وتُستأنف عند انتهاء المكالمة. إيقاف: يخفضها Windows وفق إعدادات الصوت لديه',
   'Paused for a call: the music plays on when it ends': 'تم الإيقاف المؤقت بسبب مكالمة: تُستأنف الموسيقى عند انتهائها',
+  'Plays after the call': 'يُشغَّل بعد المكالمة',
   'call teams skype meeting communications ducking lower volume pause': 'مكالمة teams skype اجتماع اتصالات خفض خفض الصوت إيقاف مؤقت',
   'Screen': 'الشاشة',
   'Keep the screen on': 'إبقاء الشاشة قيد التشغيل',

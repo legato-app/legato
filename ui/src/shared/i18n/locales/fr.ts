@@ -816,6 +816,7 @@ const fr: Record<string, string> = {
   'Pause during calls': 'Pause pendant les appels',
   'A Teams or Skype call starts: the music pauses, and plays on when the call ends. Off: Windows lowers it, as set in its sound settings': 'Un appel Teams ou Skype commence : la musique se met en pause et reprend à la fin de l’appel. Désactivé : Windows la baisse, selon ses paramètres de son',
   'Paused for a call: the music plays on when it ends': 'En pause pour un appel : la musique reprend à la fin',
+  'Plays after the call': 'Reprend après l’appel',
   'call teams skype meeting communications ducking lower volume pause': 'appel teams skype réunion communications atténuation baisser volume pause',
   'Screen': 'Écran',
   'Keep the screen on': 'Garder l’écran allumé',

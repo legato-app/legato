@@ -808,6 +808,7 @@ const tr: Record<string, string> = {
   'Pause during calls': 'Aramalarda duraklat',
   'A Teams or Skype call starts: the music pauses, and plays on when the call ends. Off: Windows lowers it, as set in its sound settings': 'Bir Teams veya Skype araması başlarsa müzik duraklar, arama bitince devam eder. Kapalı: Windows ses ayarlarına göre sesini kısar',
   'Paused for a call: the music plays on when it ends': 'Arama için duraklatıldı: arama bitince müzik devam eder',
+  'Plays after the call': 'Aramadan sonra çalar',
   'call teams skype meeting communications ducking lower volume pause': 'arama çağrı teams skype toplantı iletişim ses kısma duraklat',
   'Screen': 'Ekran',
   'Keep the screen on': 'Ekranı açık tut',

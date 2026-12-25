@@ -5,7 +5,7 @@ import { tr } from '../../shared/i18n/i18n'
 import { Cover } from '../../shared/ui/Cover'
 import { asksPicture, fetchPicture, pictureKey, usePictures } from '../library/artistPicture'
 import { allArtists } from '../library/filter'
-import { usePlayer, type NowPlaying } from './store'
+import { usePlayer, waitsForCall, type NowPlaying } from './store'
 
 /**
  * The big title's artists (the owner's ask 2026-11-07): each name, its round picture on its right once known; a click
@@ -25,10 +25,12 @@ export function ArtistLine({ now, className = '' }: { now: NowPlaying; className
       fetchPicture(name, ripe, [now.title, ...mine.map((t) => t.title)], now.youtubeId ?? mine.find((t) => t.ids.youtube)?.ids.youtube)
     }
   }, [names, ripe, now.title, now.youtubeId, tracks])
+  const waiting = usePlayer(waitsForCall)
   const open = (artist: string) => {
     usePlayer.getState().setFull(false)
     useStore.getState().go({ name: 'artist', artist })
   }
+  if (waiting) return <div className={className}>{tr('Plays after the call')}</div>
   return (
     <div className={`flex max-w-full flex-wrap items-center gap-x-5 gap-y-2 ${className}`}>
       {names.map((name) => {

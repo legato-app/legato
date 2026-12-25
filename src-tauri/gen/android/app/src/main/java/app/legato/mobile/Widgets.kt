@@ -86,7 +86,7 @@ object Widgets {
       return views
     }
     views.setTextViewText(R.id.widget_title, title)
-    views.setTextViewText(R.id.widget_artist, if (live) MediaState.artist ?: "" else LastSong.artist(context))
+    views.setTextViewText(R.id.widget_artist, if (live) MediaState.line else LastSong.artist(context))
     val cover = if (live) MediaState.cover else LastSong.cover(context)
     // The cover as a disc (the app's cover shape for a record), clipped in the bitmap itself.
     if (cover != null) views.setImageViewBitmap(R.id.widget_cover, clipped(cover, 192, true)) else views.setImageViewResource(R.id.widget_cover, R.drawable.widget_cover_empty_round)

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { useShallow } from 'zustand/react/shallow'
 import { useStore } from '../../app/store'
 import { api, type Chapter, type LibraryTrack, type PlayerCommand, type PlayerStatus, type Refused, type Track } from '../../shared/api'
 import { markBroken } from '../library/broken'
@@ -121,6 +122,8 @@ interface PlayerState {
   awaitedId: number
   /** The play (`playId`) paused for a call, played on when the call ends (`unplug.ts`). Another play's id = none. */
   callId: number
+  /** With `callId`: Play was pressed during the call (a phone), see `waitsForCall`. */
+  callAsked: boolean
   /** Restored paused (after an update): the first item loads without playing. */
   hold: boolean
   /**
@@ -187,6 +190,16 @@ interface PlayerState {
 
 /** Sound comes out now: asked to play, and no video still loading. */
 export const sounding = ({ playing, playId, bufferingId }: Pick<PlayerState, 'playing' | 'playId' | 'bufferingId'>) => playing && bufferingId !== playId
+
+/** Play pressed during a phone's call: the song starts as the call ends, a second press takes that back. */
+export const waitsForCall = ({ playing, playId, callId, callAsked }: Pick<PlayerState, 'playing' | 'playId' | 'callId' | 'callAsked'>) => !playing && callAsked && callId === playId
+
+/** What every play button says, and whether it shows (and does) Pause. */
+export function playButton(p: PlayerState): { label: string; pauses: boolean } {
+  if (waitsForCall(p)) return { label: tr('Plays after the call'), pauses: true }
+  return { label: p.playing ? tr('Pause') : tr('Play'), pauses: p.playing }
+}
+export const usePlayButton = () => usePlayer(useShallow(playButton))
 
 // Songs from recommendations play without joining the library: negative ids, one per video for the session.
 const remoteIds = new Map<string, number>()
@@ -699,13 +712,23 @@ export function onItsWay(): (() => void) | undefined {
   if (asking === seq) return () => step(1, true)
 }
 
+/** Until then (ms), a press of Play is a Pause pressed too late: a phone's call has just paused the song itself. */
+let pauseMeantUntil = 0
+const LATE_PRESS_MS = 1_000
+
 /** The pause just made is the app's own (a call, a count-in, the Music Detector): what comes back plays the music on, unless
- *  it was played, paused, unplugged or changed meanwhile (`callId`). `start`: instead of Play. */
-export function playOnLater(start?: () => void): () => void {
-  usePlayer.setState((s) => ({ callId: s.playId }))
+ *  it was played, paused, unplugged or changed meanwhile (`callId`). `start`: instead of Play. `phoneCall`: it came by
+ *  itself, or Play was pressed during it. */
+export function playOnLater(start?: () => void, phoneCall?: 'came' | 'pressed'): () => void {
+  usePlayer.setState((s) => ({ callId: s.playId, callAsked: phoneCall === 'pressed' }))
+  pauseMeantUntil = phoneCall === 'came' ? Date.now() + LATE_PRESS_MS : 0
   return () => {
     const p = usePlayer.getState()
-    if (!p.playing && p.callId === p.playId) (start ?? p.toggle)()
+    if (p.playing || p.callId !== p.playId) return
+    // The end of the call isn't a press.
+    pauseMeantUntil = 0
+    usePlayer.setState({ callAsked: false })
+    ;(start ?? p.toggle)()
   }
 }
 
@@ -1058,6 +1081,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   bufferingId: -1,
   awaitedId: -1,
   callId: -1,
+  callAsked: false,
   hold: false,
   tail: null,
   frameKey: 0,
@@ -1288,8 +1312,9 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   toggle() {
-    const { now, playing, fade } = get()
+    const { now, playing, fade, playId, callId } = get()
     if (!now) return
+    if (waitsForCall(get()) || (!playing && callId === playId && Date.now() < pauseMeantUntil)) return get().pauseNow()
     // The engine's run is over (the sleep timer, the end of the queue, a server that didn't answer): it holds nothing, so
     // Play gives it the song again, from its start if it had ended.
     if (!playing && endedOn === get().playId) {
@@ -1334,6 +1359,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
 
   setPlaying(on) {
     const { playing, awaitedId, callId, playId } = get()
+    if (on && waitsForCall(get())) return
+    if (on) pauseMeantUntil = 0
     if (playing !== on) get().toggle()
     // Stopped by hand while music is on its way (the next song looked up, the network, a call to end): it doesn't start by itself.
     else if (!on && (awaitedId === playId || callId === playId)) get().pauseNow()

@@ -154,7 +154,7 @@ class PlaybackService : Service() {
         // Played during a call: Android gives it as the call ends.
         AudioManager.AUDIOFOCUS_REQUEST_DELAYED -> {
           holdsSound = true
-          MediaState.toPage("sound:away")
+          MediaState.toPage("sound:later")
         }
         // Refused (Android 15 on: neither on screen nor in the foreground yet): asked again at the page's next word.
         else -> return
@@ -204,7 +204,7 @@ class PlaybackService : Service() {
       it.setMetadata(
         MediaMetadata.Builder().apply {
           putString(MediaMetadata.METADATA_KEY_TITLE, title ?: getString(R.string.app_name))
-          putString(MediaMetadata.METADATA_KEY_ARTIST, MediaState.artist ?: "")
+          putString(MediaMetadata.METADATA_KEY_ARTIST, MediaState.line)
           if (MediaState.durationMs > 0) putLong(MediaMetadata.METADATA_KEY_DURATION, MediaState.durationMs)
           if (cover != null) putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, cover)
         }.build()
@@ -229,7 +229,7 @@ class PlaybackService : Service() {
       .setOngoing(true)
       .setVisibility(Notification.VISIBILITY_PUBLIC)
     if (title != null) {
-      b.setContentText(MediaState.artist ?: "")
+      b.setContentText(MediaState.line)
       if (cover != null) b.setLargeIcon(cover)
       b.addAction(button(android.R.drawable.ic_media_previous, getString(R.string.widget_previous), "previous", 1))
         .addAction(if (MediaState.asked) button(android.R.drawable.ic_media_pause, getString(R.string.widget_play_pause), "pause", 2) else button(android.R.drawable.ic_media_play, getString(R.string.widget_play_pause), "play", 3))

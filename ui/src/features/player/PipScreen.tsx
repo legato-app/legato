@@ -19,7 +19,7 @@ import { closePip, usePip } from './pipMode'
 import { MiniViz } from './MiniViz'
 import { SeekBar, TimeText, usePosition } from './Progress'
 import { useStill } from './still'
-import { useNowTrack, usePlayer } from './store'
+import { useNowTrack, usePlayButton, usePlayer } from './store'
 import { Transport } from './Transport'
 import { VideoSlot } from './VideoSlot'
 
@@ -33,7 +33,7 @@ const BLUR = 24
  */
 export function PipScreen() {
   const now = usePlayer((s) => s.now)
-  const playing = usePlayer((s) => s.playing)
+  const { label, pauses } = usePlayButton()
   const toggle = usePlayer((s) => s.toggle)
   const step = usePlayer((s) => s.step)
   const track = useNowTrack()
@@ -99,8 +99,8 @@ export function PipScreen() {
           <RoundButton label={tr('Previous')} kind="plain" size="sm" onClick={() => step(-1)}>
             <SkipBack size={16} weight="fill" />
           </RoundButton>
-          <RoundButton label={playing ? tr('Pause') : tr('Play')} kind="primary" size="sm" onClick={toggle}>
-            {playing ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" />}
+          <RoundButton label={label} kind="primary" size="sm" onClick={toggle}>
+            {pauses ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" />}
           </RoundButton>
           <RoundButton label={tr('Next')} kind="plain" size="sm" onClick={() => step(1)}>
             <SkipForward size={16} weight="fill" />
