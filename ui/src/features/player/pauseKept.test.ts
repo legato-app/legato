@@ -1,0 +1,108 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useStore } from '../../app/store'
+import { api, type LibraryTrack } from '../../shared/api'
+import { NO_FADE } from './fade'
+import { startMedia } from './media'
+import { bindFrame, usePlayer } from './store'
+
+// A pause holds until Play is pressed, whatever YouTube or the queue does meanwhile; a Play is never lost either.
+const heard = vi.hoisted(() => new Map<string, (event: { payload: unknown }) => void>())
+vi.mock('@tauri-apps/api/event', () => ({ listen: (name: string, told: (event: { payload: unknown }) => void) => (heard.set(name, told), Promise.resolve(() => {})) }))
+vi.mock('../../app/settings', () => ({ useSettings: { getState: () => ({ settings: { pauseOnCall: true, pauseOnUnplug: true } }) } }))
+
+const song = (id: number): LibraryTrack => ({ id, added: 0, addedAt: null, title: `Song ${id}`, artist: 'Artist', album: null, durationMs: null, isrc: null, ids: { youtube: `video${id}` } })
+const player = usePlayer.getState
+const says = (update: Parameters<ReturnType<typeof player>['onYoutube']>[0]) => player().onYoutube(update)
+const wait = (ms = 0) => vi.advanceTimersByTimeAsync(ms)
+const press = (key: string) => heard.get('media-key')!({ payload: key })
+
+const toEmbed = vi.fn<(message: string) => void>()
+const embed = { contentWindow: { postMessage: toEmbed } } as unknown as HTMLIFrameElement
+/** Play and pause sent to the embed since the last look. */
+const asked = () => toEmbed.mock.calls.splice(0).map(([message]) => JSON.parse(message).func as string).filter((name) => name === 'playVideo' || name === 'pauseVideo')
+
+let stop: () => void
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.stubGlobal('window', new EventTarget())
+  vi.stubGlobal('navigator', { onLine: true })
+  vi.spyOn(api, 'alternativeVideos').mockResolvedValue([])
+  vi.spyOn(api, 'player').mockResolvedValue(undefined as never)
+  useStore.setState({ notify: vi.fn(() => 0), dismissToast: vi.fn(), tracks: [], notFound: [] })
+  usePlayer.setState({ now: undefined, tail: null, playing: false, hold: false, repeat: 'off', shuffle: false, skipLong: 0, fade: NO_FADE })
+  bindFrame(embed)
+  toEmbed.mockClear()
+  stop = startMedia()
+})
+afterEach(() => {
+  stop()
+  bindFrame(null)
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+/** Song 1 of the queue, a minute in. */
+function playing(...queue: LibraryTrack[]) {
+  player().playTracks(queue.length ? queue : [song(1), song(2)], 0)
+  says({ state: 1, time: 0 })
+  says({ state: 1, time: 60 })
+  asked()
+}
+
+describe('a video that plays later than its pause, however late, is paused again', () => {
+  const pauses: [string, () => void][] = [
+    ['the button', () => player().toggle()],
+    ['a pause key', () => press('pause')],
+    ['the phone remote', () => press('toggle')],
+    ['headphones unplugged', () => player().pauseNow()],
+  ]
+
+  it.each(pauses)('paused while it loads: %s', async (_way, pause) => {
+    player().playTracks([song(1)], 0)
+    says({ state: -1 })
+    pause()
+    await wait(9_000)
+    asked()
+    for (const time of [0, 0.2, 1.2]) says({ state: 1, time })
+    expect(player().playing).toBe(false)
+    expect(asked()).toEqual(['pauseVideo', 'pauseVideo', 'pauseVideo'])
+    says({ state: 2, time: 1.3 })
+    player().toggle()
+    says({ state: 1, time: 1.4 })
+    expect(player().playing).toBe(true)
+  })
+
+  it.each(pauses)('paused while it waits for data midway: %s', async (_way, pause) => {
+    playing()
+    says({ state: 3, time: 61 })
+    pause()
+    await wait(9_000)
+    says({ state: 1, time: 61 })
+    expect(player().playing).toBe(false)
+  })
+
+  it('paused during an overlap, before the next song has its embed: both stay quiet', async () => {
+    usePlayer.setState({ fade: { ...NO_FADE, out: 8, in: 8 } })
+    player().playTracks([song(1), song(2)], 0)
+    says({ state: 1, time: 1, duration: 200 })
+    says({ time: 193 })
+    expect(player()).toMatchObject({ now: { youtubeId: 'video2' }, tail: { videoId: 'video1', done: false } })
+    player().toggle()
+    expect(player().tail).toMatchObject({ done: true })
+    bindFrame(embed)
+    await wait(9_000)
+    says({ state: 1, time: 0 })
+    expect(player().playing).toBe(false)
+    expect(asked()).toEqual(['pauseVideo'])
+  })
+
+  it('once YouTube said it is paused, a play from its own controls counts', async () => {
+    playing()
+    player().toggle()
+    says({ state: 2, time: 61 })
+    await wait(9_000)
+    says({ state: 1, time: 61 })
+    expect(player().playing).toBe(true)
+  })
+})

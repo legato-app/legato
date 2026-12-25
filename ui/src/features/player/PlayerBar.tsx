@@ -121,9 +121,9 @@ function YouTubeFrame({ relay, frameKey, videoId, tail = false, idle = false, cu
     el.src = el.src
   }
   // First video and options at mount: changing src later would reload the embed.
-  // hold = restored paused (after an update): cued, not playing.
+  // Paused (restored so after an update, or before the embed was there): cued, not playing.
   // `page` counts the iframes: a new one is built only after a player error (an iframe of its own leaves no history).
-  const [src, setSrc] = useState(() => ({ page: 0, first: videoId, controls: useSettings.getState().settings.youtubeControls, start: usePlayer.getState().startAt / 1000, autoplay: !tail && embedStarts(videoId, usePlayer.getState().hold) }))
+  const [src, setSrc] = useState(() => ({ page: 0, first: videoId, controls: useSettings.getState().settings.youtubeControls, start: usePlayer.getState().startAt / 1000, autoplay: !tail && embedStarts(videoId, usePlayer.getState().playing) }))
   const shown = useRef(videoId)
   const captionsOff = useRef<string | null>(null)
   const isTail = useRef(tail)
@@ -228,9 +228,9 @@ function YouTubeFrame({ relay, frameKey, videoId, tail = false, idle = false, cu
     shown.current = videoId
     usePlayer.getState().applyVolume(true)
     sendLive()
-    // Restored paused (hold): cued, as the first video of a new embed is.
-    const { hold, startAt } = usePlayer.getState()
-    const next = { start: startAt / 1000, autoplay: embedStarts(videoId, hold) }
+    // Paused: cued, as the first video of a new embed is.
+    const asked = usePlayer.getState()
+    const next = { start: asked.startAt / 1000, autoplay: embedStarts(videoId, asked.playing) }
     if (loadVideo(frame.current, videoId, { ...next, failed: failed.current })) return
     ready.current = false
     setSrc((last) => ({ ...last, ...next, page: last.page + 1, first: videoId }))
@@ -270,8 +270,8 @@ function YouTubeFrame({ relay, frameKey, videoId, tail = false, idle = false, cu
         // Skipped ahead while the embed loaded: catch up. An embed made to cue the next song waits.
         if (!tail && shown.current !== videoId) {
           shown.current = videoId
-          const { hold, startAt } = usePlayer.getState()
-          loadVideo(e.currentTarget, videoId, { start: startAt / 1000, autoplay: embedStarts(videoId, hold) })
+          const asked = usePlayer.getState()
+          loadVideo(e.currentTarget, videoId, { start: asked.startAt / 1000, autoplay: embedStarts(videoId, asked.playing) })
         }
         usePlayer.getState().applyVolume(true)
         sendLive()

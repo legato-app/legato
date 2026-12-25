@@ -508,11 +508,21 @@ let heard = false
 // New video asked: the embed still reports the old one for a moment (late times, its duration). Ignored until a time
 // near the new start comes, else the fade in jumps to full volume (review 2026-10-23: skips started loud).
 let ytFresh = false
-// When the user last paused (0 = playing since, or a new song). YouTube ignores a pause while a video is still
-// starting, then plays it anyway: a "playing" that soon after is paused again (later, one from YouTube's own controls
-// counts).
+// When the user last paused (0 = playing since, or a new song).
 let pausedAt = 0
+// YouTube said, since then, that the video rests. It ignores a pause while a video loads, then plays it anyway, however
+// late: until it rests, a "playing" nobody asked for is paused again. Later, one comes from YouTube's own controls.
+let rested = false
+// A pause just sent: a word of before it may still come.
 const PAUSE_HOLD_MS = 5000
+/** Paused by hand or restored paused, and the video that says it plays was not started from YouTube's own controls. */
+function playsByItself(): boolean {
+  const { hold, awaitedId, playId, now } = usePlayer.getState()
+  if (!hold && !pausedAt) return false
+  if (Date.now() - pausedAt < PAUSE_HOLD_MS) return true
+  // Its watch page has no controls of its own. Paused for the network only (pauseIfOffline): it may come back by itself.
+  return watching(now?.youtubeId) || (!rested && awaitedId !== playId)
+}
 /** The current play was paused by hand, or restored paused: whatever it waited for (a file, a preview, another upload) loads without a sound. */
 const paused = () => usePlayer.getState().hold || pausedAt > 0
 // Play waits this long for a local file's silence scan and loudness, then starts it as it is.
@@ -1074,6 +1084,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     reachedAuto = auto
     // The last song's pause isn't this one's.
     pausedAt = 0
+    rested = false
     // Watch page belongs to one video: anything else plays elsewhere.
     if (how !== 'youtube') closeWatch()
     // A catalog song: no history (not in the library), only this session's verdict (its skip steers the picks).
@@ -1212,6 +1223,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     }
     set({ playing: !playing, awaitedId: -1, callId: -1, ...(playing && { tail: stopTail(get().tail) }) })
     pausedAt = playing ? Date.now() : 0
+    rested = false
     // Played before its video started (restored paused, paused as it loaded): watched again. Refused by Google
     // meanwhile: loaded again now, the press asks for it.
     if (!playing && now.via === 'youtube' && get().positionMs <= get().startAt) {
@@ -1248,6 +1260,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (!now || !playing) {
       // A video that ended plays again when it is sent anywhere (the Stop shortcut, to its start): paused again.
       pausedAt = Date.now()
+      rested = false
       return set({ awaitedId: -1, callId: -1 })
     }
     // A fade running (play's, the sleep timer's) stops here.
@@ -1255,6 +1268,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     gainNow = 1
     set({ hold: false, playing: false, awaitedId: -1, tail: stopTail(get().tail) })
     pausedAt = Date.now()
+    rested = false
     if (now.via === 'youtube') yt('pauseVideo')
     else if (!enginePaused) send({ type: 'toggle' })
     get().applyVolume(true)
@@ -1415,10 +1429,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       // -1, 5: loading, nothing heard yet.
       followBuffering(u.state === 3 || u.state === -1 || u.state === 5)
     }
-    // Paused as its watch page loaded: its first "playing" is that late start, however long the page took (no controls of its own there).
-    if (u.state === 1 && !get().playing && pausedAt && get().positionMs <= get().startAt && watching(now?.youtubeId)) pausedAt = Date.now()
-    // Paused (or restored paused) while it was starting, and YouTube plays it anyway: paused again.
-    if (u.state === 1 && !get().playing && (get().hold || Date.now() - pausedAt < PAUSE_HOLD_MS)) {
+    if (u.state === 2) rested = true
+    if (u.state === 1 && !get().playing && (get().hold || playsByItself())) {
       yt('pauseVideo')
       u = { ...u, state: undefined }
     }

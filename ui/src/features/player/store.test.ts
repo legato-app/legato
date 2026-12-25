@@ -348,6 +348,7 @@ describe('pause while a YouTube video starts', () => {
     usePlayer.getState().toggle()
     usePlayer.getState().onYoutube({ state: 1, time: 0.2 })
     expect(usePlayer.getState().playing).toBe(false)
+    usePlayer.getState().onYoutube({ state: 2, time: 0.3 })
     const now = Date.now()
     vi.spyOn(Date, 'now').mockReturnValue(now + 6_000)
     usePlayer.getState().onYoutube({ state: 1, time: 3 })
