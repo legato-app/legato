@@ -10,11 +10,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 #[serde(rename_all = "camelCase", default)]
 #[ts(export, rename = "LiveSettings")]
 pub struct Live {
-    /// Adaptive Sound: every song brought to the same loudness, then the volume knob on top.
+    /// Volume normalisation: every song brought to the same loudness, then the volume knob on top.
     pub adaptive: bool,
     /// Loudness songs are brought to, LUFS (streaming services use about -14).
     pub target_lufs: f32,
-    /// The app fades the song out now: Adaptive Sound holds its gain (the fade is the app's).
+    /// The app fades the song out now: a normalisation gain still settling holds (the fade is the app's).
     pub ending: bool,
 }
 
@@ -44,7 +44,7 @@ pub struct Levels {
     pub short: f32,
     /// True peak (BS.1770-4: 4x oversampled), 1 = full scale, above it an intersample over (falls about 20 dB a second).
     pub peak: f32,
-    /// Gain Adaptive Sound applies, dB (0 when off).
+    /// Gain Volume normalisation applies, dB (off: 0, or what YouTube itself takes off its video).
     pub gain: f32,
 }
 
@@ -129,10 +129,6 @@ impl Control {
         *self.levels.lock().unwrap() = Levels { fast: -120.0, momentary: -120.0, short: -120.0, peak: 0.0, gain: 0.0 };
     }
 
-    /// Audio thread: Adaptive Sound's gain at the end of the last song (the next one starts there), if readable now.
-    pub(crate) fn last_gain(&self) -> Option<f32> {
-        self.levels.try_lock().ok().map(|l| l.gain)
-    }
 }
 
 #[cfg(test)]

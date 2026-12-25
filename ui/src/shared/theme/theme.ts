@@ -7,7 +7,6 @@ import { LITE } from '../edition'
 import { COLUMNS, sanitizeLayout, SIDEBAR_MAX, SIDEBAR_MIN, type Column, type Layout } from './layout'
 import { DEFAULT_MENU_LAYOUT, readLayout, type MenuLayout } from '../ui/menuShape'
 import type { GroupSort, Sort } from '../../features/library/filter'
-import type { Levelling } from '../generated/Levelling'
 import type { SystemAccent } from '../generated/SystemAccent'
 
 export const PALETTE_KEYS = ['bg', 'panel', 'raised', 'recess', 'line', 'lineSoft', 'ink', 'ink2', 'ink3', 'ink4', 'accent', 'onAccent', 'ledOff'] as const
@@ -110,8 +109,11 @@ export { COLUMNS, type Column }
 const SORTS: readonly Sort[] = ['manual', 'added-new', 'added-old', 'most-played', 'recently-played', 'rating', 'title', 'title-desc', 'artist', 'album', 'year', 'year-new', 'genre', 'bpm', 'bpm-fast', 'duration', 'duration-short', 'random', 'recent']
 const GROUP_SORTS: readonly GroupSort[] = ['name', 'name-desc', 'artist', 'songs', 'albums', 'added-new', 'added-old', 'most-played', 'recently-played', 'length', 'random']
 
-/** Home's sections, default order. */
-export const HOME_SECTIONS = ['quick', 'week', 'mixes', 'recent', 'playlists', 'youtube', 'releases', 'added'] as const
+/** Home's sections, default order. Your week off, it is in Stats (v13). `releases` is last since then too: the week put back
+ *  never makes the old default again, which the v13 step looks for. */
+export const HOME_SECTIONS = ['quick', 'week', 'mixes', 'recent', 'playlists', 'youtube', 'added', 'releases'] as const
+/** What Home was by default until v13, `-` = off. */
+const HOME_BEFORE_V13 = 'quick week mixes recent playlists youtube -releases added'
 /** Off until turned on: `releases` sends your top artists' names to MusicBrainz, so it waits for the user's own switch.
  *  (Your playlists, the banners carousel, was off too until v11, 2026-11-14.) */
 const HOME_OFF: readonly HomeSectionId[] = ['releases']
@@ -159,6 +161,7 @@ export function sanitizeSmart(raw: unknown): SmartList[] {
 
 export function sanitizeHome(raw: unknown): HomeSection[] {
   const saved = (Array.isArray(raw) ? raw : []).filter((x): x is HomeSection => !!x && typeof x === 'object' && HOME_SECTIONS.includes((x as HomeSection).id))
+  if (!saved.length) return DEFAULTS.homeSections
   const out: HomeSection[] = []
   for (const x of saved) if (!out.some((y) => y.id === x.id)) out.push({ id: x.id, on: x.on !== false })
   HOME_SECTIONS.forEach((id, i) => {
@@ -297,13 +300,15 @@ export interface DiscordSettings {
 }
 
 /** Bumped when defaults change for everyone (saved settings get the new ones once). */
-const DEFAULTS_VERSION = 12
+const DEFAULTS_VERSION = 13
 
 /** Glow levels (Settings › Appearance › Glow). */
 export const GLOW_LEVELS = ['off', 'soft', 'strong'] as const
 export type GlowLevel = (typeof GLOW_LEVELS)[number]
 
-/** Adaptive Sound targets, LUFS: Quiet, Normal (streaming services' usual level), Loud. */
+/** Volume levelling's choices, a setting before 2026-12-25 (normalisation.ts reads it). */
+export type Levelling = 'off' | 'track' | 'album'
+/** Volume normalisation's levels, LUFS: Quiet, Normal (streaming services' usual level), Loud. */
 export const ADAPTIVE_LEVELS = [-20, -14, -11] as const
 export type AdaptiveLevel = (typeof ADAPTIVE_LEVELS)[number]
 
@@ -574,7 +579,7 @@ export interface Settings {
   closeToTray: boolean
   /** YouTube Music's lists brought in again every 15 min while the app is open (features/sources/autosync.ts). Off: by hand. */
   autoSync: boolean
-  /** Adaptive Sound: loud and quiet songs evened out as they play (crates/dsp, live.js). Target in LUFS. */
+  /** Volume normalisation, with `levelling`: read and written through normalisation.ts only. The level in LUFS. */
   adaptiveSound: boolean
   adaptiveLevel: AdaptiveLevel
   /** Now Playing's cover moves with the music's loudness. */
@@ -612,7 +617,7 @@ export interface Settings {
   earlyEnds: boolean
   /** Songs start on the music and end where it ends: silence at the start and end skipped (local: measured; YouTube: learned). */
   skipSilence: boolean
-  /** Local files at the level streams play at (ReplayGain tags, or measured once): off by default, it changes how they sound. */
+  /** Volume levelling, a setting before 2026-12-25: on, it still turns Volume normalisation on (normalisation.ts). */
   levelling: Levelling
   /** Music videos: intros, skits and outros marked by SponsorBlock's community skipped (a hash prefix of each video id goes to sponsor.ajay.app). */
   skipNonMusic: boolean
@@ -647,6 +652,8 @@ export interface Settings {
   welcomed: boolean
   /** Recaps played or put away ("2027", "2026-11"), the last four: Home offers none of them again. */
   recapSeen: string[]
+  /** Volume normalisation was offered, once, to who has it off (features/player/normaliseOffer.ts). Synced: one PC asks for all. */
+  normaliseOffered: boolean
   defaultsVersion: number
 }
 
@@ -753,7 +760,7 @@ export const DEFAULTS: Settings = {
   keepOverMobileData: false,
   lyricsSync: {},
   playlistOrder: 'custom',
-  homeSections: HOME_SECTIONS.map((id) => ({ id, on: !HOME_OFF.includes(id) })),
+  homeSections: HOME_SECTIONS.map((id) => ({ id, on: id !== 'week' && !HOME_OFF.includes(id) })),
   smartLists: [],
   homeFilter: 'all',
   playlistCovers: {},
@@ -811,6 +818,7 @@ export const DEFAULTS: Settings = {
   shortcuts: {},
   welcomed: false,
   recapSeen: [],
+  normaliseOffered: false,
   defaultsVersion: DEFAULTS_VERSION,
 }
 
@@ -1027,6 +1035,20 @@ function sanitizeShortcuts(raw: unknown): Custom {
   return out
 }
 
+/** Home's saved sections, with what changed since they were saved at defaults version `saved`. */
+function savedHome(r: Record<string, unknown>, saved: number, customThemes: Theme[]): HomeSection[] {
+  let sections = sanitizeHome(r.homeSections)
+  // v6: the sections of HOME_OFF off once. v11 (2026-11-14): Your playlists on once; the v6 forced it off, so an explicit
+  // "off" is not told from the default: everyone saved before gets it on, and turning it off again sticks.
+  if (saved < 11) sections = sections.map((x) => (saved < 6 && HOME_OFF.includes(x.id) ? { ...x, on: false } : x.id === 'playlists' ? { ...x, on: true } : x))
+  // v13 (2026-12-25): Your week goes to Stats, once, and only off a Home nobody arranged. In doubt it stays: a theme that
+  // arranges Home is in use, or Stats is hidden from the sidebar.
+  if (saved >= 13 || sections.map((x) => (x.on ? x.id : `-${x.id}`)).join(' ') !== HOME_BEFORE_V13) return sections
+  const theme = [...PRESETS, ...customThemes].find((one) => one.id === r.theme)
+  const statsHidden = Array.isArray(r.hiddenNav) && r.hiddenNav.includes('stats')
+  return theme?.look?.homeSections || theme?.layout?.pages?.home || statsHidden ? sections : DEFAULTS.homeSections
+}
+
 export function sanitize(raw: unknown): Settings {
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const customThemes = (Array.isArray(r.customThemes) ? r.customThemes : []).slice(0, MAX_CUSTOM_THEMES).map(sanitizeTheme).filter((t): t is Theme => !!t)
@@ -1126,7 +1148,7 @@ export function sanitize(raw: unknown): Settings {
     djRated: typeof r.djRated === 'boolean' ? r.djRated : DEFAULTS.djRated,
     djGap: typeof r.djGap === 'number' && DJ_GAPS.includes(r.djGap) ? r.djGap : DEFAULTS.djGap,
     subtitles: typeof r.subtitles === 'boolean' ? r.subtitles : DEFAULTS.subtitles,
-    homeSections: sanitizeHome(r.homeSections),
+    homeSections: savedHome(r, saved, customThemes),
     smartLists: sanitizeSmart(r.smartLists),
     homeFilter: pick(r.homeFilter, HOME_FILTERS, DEFAULTS.homeFilter),
     playlistOrder: pick(r.playlistOrder, PLAYLIST_ORDERS, DEFAULTS.playlistOrder),
@@ -1192,6 +1214,7 @@ export function sanitize(raw: unknown): Settings {
     discord: sanitizeDiscord(r.discord),
     welcomed: r.welcomed === true,
     recapSeen: Array.isArray(r.recapSeen) ? r.recapSeen.filter((key): key is string => typeof key === 'string' && /^\d{4}(-\d{1,2})?$/.test(key)).slice(-4) : [],
+    normaliseOffered: r.normaliseOffered === true,
     defaultsVersion: DEFAULTS_VERSION,
     // Saved before the defaults changed: take the new ones once.
     ...(saved < 2 ? V2 : {}),
@@ -1206,9 +1229,6 @@ export function sanitize(raw: unknown): Settings {
     ...(saved < 9 && (r.visualizerStyle ?? 'bars') === 'bars' ? { visualizerStyle: 'led' as const } : {}),
     // v10 (glow and simplicity, 2026-11-06): the moon leaves the player bar (in its More; a running timer still shows).
     ...(saved < 10 ? { sleepButton: false } : {}),
-    // v6: the sections of HOME_OFF off once. v11 (2026-11-14): Your playlists (the banners carousel) on once; the v6 forced it off,
-    // so an explicit "off" is not told from the default: everyone saved before gets it on, and turning it off again sticks.
-    ...(saved < 11 ? { homeSections: sanitizeHome(r.homeSections).map((x) => (saved < 6 && HOME_OFF.includes(x.id) ? { ...x, on: false } : x.id === 'playlists' ? { ...x, on: true } : x)) } : {}),
     // v12 (2026-11-26): varied mix covers for who kept the grid, the old default; the other picks stay.
     ...(saved < 12 && (r.mixCovers ?? 'grid') === 'grid' ? { mixCovers: 'varied' as const } : {}),
   }

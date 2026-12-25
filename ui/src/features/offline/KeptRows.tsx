@@ -6,6 +6,7 @@ import { formatBytes } from '../../shared/format'
 import { msg, tr, trn } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
 import { VirtualList } from '../../shared/ui/VirtualList'
+import { grownRow, useTextZoom } from '../../shared/textZoom'
 import { Row } from '../settings/SettingsRows'
 import { readOffline, removeAllCopies, songsToKeep, stopKeeping, useOffline, type KeptTarget } from './offline'
 
@@ -17,6 +18,7 @@ export function KeptRows({ bytes, onChanged }: { bytes: number | undefined; onCh
   const playlists = useStore((state) => state.playlists)
   const status = useOffline((state) => state.status)
   const [busy, setBusy] = useState(false)
+  const entryHeight = grownRow(ENTRY_HEIGHT, useTextZoom())
   useEffect(() => void readOffline().catch(() => {}), [])
   const sizes = new Map(status?.kept.map((song) => [song.item, song.bytes]))
   const entry = (target: KeptTarget, name: string) => {
@@ -48,7 +50,7 @@ export function KeptRows({ bytes, onChanged }: { bytes: number | undefined; onCh
       </Row>
       <Row setting="keepOverMobileData" label={msg('Copy over mobile data')} sub={tr('Songs kept offline are copied on Wi-Fi only, unless this is on')} toggle />
       {entries.length > 0 && (
-        <div className="flex flex-col px-4 pb-2" style={{ height: Math.min(entries.length, 6) * ENTRY_HEIGHT + 8 }}>
+        <div className="flex flex-col px-4 pb-2" style={{ height: Math.min(entries.length, 6) * entryHeight + 8 }}>
           <VirtualList items={entries} rowHeight={ENTRY_HEIGHT}>
             {(kept) => (
               <div role="listitem" className="flex h-full items-center gap-3 text-sm">

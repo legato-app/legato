@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FadeSettings } from '../../shared/theme/theme'
-import { albumGoesOn, curvePath, demoGain, demoLength, effectiveFade, fadeGain, NO_FADE, overlapDue, shape, type Fade } from './fade'
+import { albumGoesOn, albumRun, curvePath, demoGain, demoLength, effectiveFade, fadeGain, NO_FADE, overlapDue, shape, type Fade } from './fade'
 
 const simple = (s: number): Fade => ({ ...NO_FADE, out: s, in: s })
 
@@ -102,5 +102,16 @@ describe('no fade within an album', () => {
     expect(albumGoesOn(t(null), t(null))).toBe(false)
     expect(albumGoesOn(t(' '), t(' '))).toBe(false)
     expect(albumGoesOn(undefined, t('Animals'))).toBe(false)
+  })
+  it('the album around a song is its neighbours in Up next, in order', () => {
+    const list = [t('Animals'), t('Meddle'), t('Meddle'), t('Meddle'), t(null)] as never[]
+    const at = (index: number, order = [0, 1, 2, 3, 4], shuffle = false) => albumRun({ list, order, index, shuffle })
+    expect(at(2)).toEqual([1, 2, 3])
+    expect(albumRun({ list, order: [0, 1, 2, 3, 4], index: 0, shuffle: false }, 3)).toEqual([1, 2, 3])
+    // One song of it, shuffled, or cut by another: no album is playing.
+    expect(at(0)).toEqual([])
+    expect(at(2, [0, 1, 2, 3, 4], true)).toEqual([])
+    expect(at(1, [1, 0, 2, 3, 4])).toEqual([])
+    expect(at(4)).toEqual([])
   })
 })

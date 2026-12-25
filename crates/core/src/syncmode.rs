@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 pub const FORMAT: u32 = 1;
+const NEWER_FORMAT: &str = "Sync file from a newer version of the app: update this PC";
 /// Settings that describe this PC, not the user: never synced (the update channel too: one PC can be the Beta one; the
 /// phone remote: a server on this PC's network).
 /// Also the window and tray, global keys, microphone and Discord: one device's own. And the animations: how much a PC can
@@ -141,6 +142,11 @@ impl Snapshot {
     pub fn is_of(&self, uid: &str) -> Result<()> {
         ensure!(self.profile_uid() == uid, OTHER_PROFILE);
         Ok(())
+    }
+
+    /// Its settings win over no other PC's: the one that sends it joins that PC (`Library::join`).
+    pub fn settings_give_way(&mut self) {
+        self.settings.values_mut().for_each(|setting| setting.at = 0);
     }
 
     /// Tracks (indexes) its made-up mixes hold, only YouTube can play and nothing of the user's names: no other list,
@@ -415,14 +421,17 @@ impl Library {
     }
 
     /// Interface settings saved: each top-level key that changed gets `now` (newest change wins on merge). A key the saved
-    /// settings didn't hold yet gets none: an update's new default never beats another PC's choice.
+    /// settings didn't hold yet gets none: an update's new default never beats another PC's choice. Nor does what an update
+    /// moves in the saved ones (`defaultsVersion` goes up, `sanitize` in theme.ts): it keeps the time it had.
     pub fn save_ui_settings(&self, new: &Value, now: i64) -> Result<()> {
         let old = self.setting("ui")?.unwrap_or(Value::Null);
         let mut times = self.times()?;
+        let version = |ui: &Value| ui.get("defaultsVersion").and_then(Value::as_i64);
+        let updated = version(&old).is_some_and(|before| version(new) > Some(before));
         if let Some(new) = new.as_object() {
             for (k, v) in new {
                 // The very first save stamps everything: nothing says which values the user picked.
-                if old.get(k) != Some(v) && (old.is_null() || old.get(k).is_some()) {
+                if old.get(k) != Some(v) && (old.is_null() || (old.get(k).is_some() && !updated)) {
                     times.insert(format!("ui.{k}"), now.into());
                 }
             }
@@ -694,8 +703,18 @@ impl Library {
 
     /// Takes another PC's snapshot in: newest change wins per item, deletions spread.
     pub fn merge(&self, s: &Snapshot) -> Result<Merged> {
-        ensure!(s.format == FORMAT, "Sync file from a newer version of the app: update this PC");
+        ensure!(s.format == FORMAT, NEWER_FORMAT);
         self.tx(|| self.merge_in(s))
+    }
+
+    /// `merge` for a PC that joins the one `s` is from (`take_others_settings`): its settings give way with the merge or
+    /// not at all. What it sent went through `Snapshot::settings_give_way`.
+    pub fn join(&self, s: &Snapshot) -> Result<Merged> {
+        ensure!(s.format == FORMAT, NEWER_FORMAT);
+        self.tx(|| {
+            self.take_others_settings()?;
+            self.merge_in(s)
+        })
     }
 
     fn merge_in(&self, s: &Snapshot) -> Result<Merged> {
@@ -2357,6 +2376,59 @@ mod tests {
         Ok(())
     }
 
+    /// Home's layout as v12 saved it by default, as v13 moves it (the week off), and as someone arranged it.
+    fn home(sections: &str) -> Value {
+        sections.split(' ').map(|section| serde_json::json!({ "id": section.trim_start_matches('-'), "on": !section.starts_with('-') })).collect()
+    }
+    const HOME_V12: &str = "quick week mixes recent playlists youtube -releases added";
+    const HOME_V13: &str = "quick -week mixes recent playlists youtube added -releases";
+    const HOME_WEEK_BACK: &str = "quick week mixes recent playlists youtube added -releases";
+    const HOME_ARRANGED: &str = "week quick mixes recent playlists youtube -releases added";
+
+    fn save_home(library: &Library, version: i64, sections: &str, at: i64) {
+        library.save_ui_settings(&serde_json::json!({ "homeSections": home(sections), "defaultsVersion": version }), at).unwrap();
+    }
+
+    fn home_of(library: &Library) -> Value {
+        library.setting("ui").unwrap().unwrap()["homeSections"].clone()
+    }
+
+    #[test]
+    fn an_updates_move_of_a_default_never_beats_what_another_pc_arranged() {
+        let (updated, older) = (Library::in_memory().unwrap(), Library::in_memory().unwrap());
+        save_home(&updated, 12, HOME_V12, 10);
+        save_home(&older, 12, HOME_V12, 10);
+        // Arranged on the PC still on v12, not synced yet; then the other one updates, later.
+        save_home(&older, 12, HOME_ARRANGED, 20);
+        save_home(&updated, 13, HOME_V13, 30);
+        older.merge(&snap(&updated)).unwrap();
+        assert_eq!(home_of(&older), home(HOME_ARRANGED));
+        updated.merge(&snap(&older)).unwrap();
+        assert_eq!(home_of(&updated), home(HOME_ARRANGED));
+    }
+
+    #[test]
+    fn two_synced_pcs_on_two_versions_keep_their_own_default_home_until_one_changes_it() {
+        let (updated, older) = (Library::in_memory().unwrap(), Library::in_memory().unwrap());
+        save_home(&older, 12, HOME_V12, 10);
+        save_home(&updated, 12, HOME_V12, 5);
+        updated.merge(&snap(&older)).unwrap();
+        save_home(&updated, 13, HOME_V13, 30);
+        for _ in 0..2 {
+            older.merge(&snap(&updated)).unwrap();
+            updated.merge(&snap(&older)).unwrap();
+        }
+        assert_eq!((home_of(&older), home_of(&updated)), (home(HOME_V12), home(HOME_V13)));
+        // The week put back on the updated PC: it travels, and the older version's next save (another key) leaves it.
+        save_home(&updated, 13, HOME_WEEK_BACK, 40);
+        older.merge(&snap(&updated)).unwrap();
+        older.save_ui_settings(&serde_json::json!({ "homeSections": home_of(&older), "defaultsVersion": 12, "theme": "dark" }), 50).unwrap();
+        updated.merge(&snap(&older)).unwrap();
+        assert_eq!((home_of(&older), home_of(&updated)), (home(HOME_WEEK_BACK), home(HOME_WEEK_BACK)));
+        // The version stays each PC's own: what comes from the older one never makes the step run again.
+        assert_eq!(updated.setting("ui").unwrap().unwrap()["defaultsVersion"], 13);
+    }
+
     #[test]
     fn a_new_lite_never_turns_a_full_apps_animations_off_nor_takes_them_back() -> Result<()> {
         let full = Library::in_memory()?;
@@ -2379,6 +2451,26 @@ mod tests {
         }
         full.merge(&older)?;
         assert_eq!(full.setting("ui")?.unwrap()["motion"], true);
+        Ok(())
+    }
+
+    #[test]
+    fn a_pc_that_joins_keeps_its_settings_times_until_the_merge_is_done() -> Result<()> {
+        let shown = Library::in_memory()?;
+        let joins = Library::in_memory()?;
+        shown.save_ui_settings(&serde_json::json!({ "theme": "dark" }), 10)?;
+        joins.save_ui_settings(&serde_json::json!({ "theme": "light" }), 20)?;
+        let mut sent = snap(&joins);
+        sent.settings_give_way();
+        assert_eq!(shown.merge(&sent)?.settings, 0, "nothing of it wins there");
+        // The connection cut now: nothing changed here. A snapshot that can't be merged neither.
+        let mut broken = snap(&shown);
+        broken.library.push(999);
+        assert!(joins.join(&broken).is_err());
+        assert!(joins.join(&Snapshot { format: FORMAT + 1, ..snap(&shown) }).is_err());
+        assert_eq!(snap(&joins).settings["ui.theme"], Stamped { value: "light".into(), at: 20 });
+        joins.join(&snap(&shown))?;
+        assert_eq!(snap(&joins).settings["ui.theme"], Stamped { value: "dark".into(), at: 10 });
         Ok(())
     }
 

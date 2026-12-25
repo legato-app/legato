@@ -2,6 +2,7 @@ import { useSettings } from '../../app/settings'
 import { ADAPTIVE_LEVELS, VIZ_BANDINGS, VIZ_COLORMAPS, VIZ_COLORS, VIZ_FACES, VIZ_GRADIENTS, VIZ_PRESET_COLORS, VIZ_WEIGHTINGS, type AdaptiveLevel } from '../../shared/theme/theme'
 import { Button } from '../../shared/ui/Button'
 import { Segmented, Toggle } from '../../shared/ui/controls'
+import { normalisation, normalise } from '../../shared/theme/normalisation'
 import { useLive } from '../player/live'
 import { VIZ_BANDING_LABELS, VIZ_COLOR_LABELS, VIZ_COLORMAP_LABELS, VIZ_FACE_LABELS, VIZ_GRADIENT_LABELS, VIZ_PRESET_COLOR_LABELS, VIZ_WEIGHTING_LABELS } from '../player/vizLooks'
 import { exportPreset, importPreset, removePreset } from '../player/presetFiles'
@@ -17,41 +18,27 @@ const levelLabels: Record<AdaptiveLevel, string> = { [-20]: msg('Quiet'), [-14]:
 export function SoundGroup() {
   const { settings: s, update } = useSettings()
   const youtubeError = useLive((l) => l.error)
-  const used = s.adaptiveSound || s.coverPulse || s.visualizer
+  const { on, level } = normalisation(s)
+  const used = on || s.coverPulse || s.visualizer
   return (
     <Group title={msg('Sound processing')}>
       <div className="rounded-xl border border-line bg-raised">
-        <Row setting="adaptiveSound" label={msg('Adaptive Sound')} sub={tr('Each song plays as it is, only its volume set to the level you pick: measured in its first seconds, then held, so its quiet and loud parts keep their place. Takes over from Volume levelling while on. Local files and YouTube.')} toggle />
-        {s.adaptiveSound && (
-          <Row label={msg('Adaptive Sound level')} sub={tr('Where songs are brought: {lufs} LUFS', { lufs: s.adaptiveLevel })}>
-            <Segmented
-              label={tr('Adaptive Sound level')}
-              value={String(s.adaptiveLevel)}
-              onChange={(v) => update({ adaptiveLevel: Number(v) as AdaptiveLevel })}
-              options={ADAPTIVE_LEVELS.map((l) => ({ value: String(l), label: tr(levelLabels[l]) }))}
-            />
-          </Row>
-        )}
-        <Row setting="levelling" label={msg('Volume levelling')} sub={`${tr('Your own files play as loud as streamed songs: from their ReplayGain tags, or measured the first time they play. Album keeps an album’s quiet songs quiet, when its tags have an album gain')}. ${tr('A quiet YouTube song is raised from its second play on, once it has been heard')}`}>
+        <Row label={msg('Volume normalisation')} sub={tr('Every song plays as loud as the others, wherever it comes from. Nothing changes inside a song, and an album played in order keeps its quiet songs quiet.')}>
           <Segmented
-            label={tr('Volume levelling')}
-            value={s.levelling}
-            onChange={(levelling) => update({ levelling })}
-            options={[
-              { value: 'off', label: tr('Off') },
-              { value: 'track', label: tr('Song') },
-              { value: 'album', label: tr('Album') },
-            ]}
+            label={tr('Volume normalisation')}
+            value={on ? String(level) : 'off'}
+            onChange={(picked) => update(normalise(picked === 'off' ? null : (Number(picked) as AdaptiveLevel)))}
+            options={[{ value: 'off', label: tr('Off') }, ...ADAPTIVE_LEVELS.map((l) => ({ value: String(l), label: tr(levelLabels[l]) }))]}
           />
         </Row>
         <Row
           label={msg("Process YouTube's sound")}
           sub={
             !s.liveYoutube
-              ? tr('Off: YouTube plays untouched; Adaptive Sound, the visualizer and the Live Editor work on local files only')
+              ? tr('Off: YouTube plays untouched; Volume normalisation, the visualizer and the Live Editor work on local files only')
               : used && youtubeError
                 ? tr('Not on this video: {error}. It plays as usual.', { error: youtubeError })
-                : tr('Only while Adaptive Sound, the visualizer or the Live Editor are in use; otherwise YouTube plays untouched. Nothing is recorded or saved, and the video plays as usual if this fails.')
+                : tr('Only while Volume normalisation, the visualizer or the Live Editor are in use; otherwise YouTube plays untouched. Nothing is recorded or saved, and the video plays as usual if this fails.')
           }
         >
           <Toggle label={tr("Process YouTube's sound")} checked={s.liveYoutube} onChange={(liveYoutube) => update({ liveYoutube })} />

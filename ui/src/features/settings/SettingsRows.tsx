@@ -120,7 +120,7 @@ export function Row({ label, sub, children, preview, setting, toggle }: RowProps
           <div className="flex flex-col gap-3">
             {preview && <div className="grid min-h-32 place-items-center rounded-lg border border-line-soft bg-panel *:scale-140">{preview}</div>}
             <h3 className="text-base font-semibold">{tr(labelOf(label))}</h3>
-            {sub && <p className="text-sm leading-5.5 text-ink-2">{sub}</p>}
+            {sub && <p className="text-sm leading-[max(22px,1.3em)] text-ink-2">{sub}</p>}
           </div>,
           box,
         )}

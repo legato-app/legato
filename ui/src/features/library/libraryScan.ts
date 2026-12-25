@@ -3,11 +3,11 @@ const BUSY = 15_000
 const IDLE = 30 * 60_000
 
 /**
- * Estimated tempo (Settings › Playback › Estimate tempo, off by default): while on, three local songs without a tempo
- * every 15 seconds (the work is Rust's, off this thread), then a look every half hour. The first one waits two minutes
- * after launch. Returns cleanup.
+ * Local files listened to by the app itself, little by little (tempo and key, loudness): while `on`, three files every 15
+ * seconds (the work is Rust's, off this thread) as long as `scan` answers more than 0, then a look every half hour. The
+ * first one waits two minutes after launch. Returns cleanup.
  */
-export function startTempoScan(on: () => boolean, scan: (limit: number) => Promise<number>): () => void {
+export function startLibraryScan(on: () => boolean, scan: (limit: number) => Promise<number>): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined
   let stopped = false
   const run = async () => {

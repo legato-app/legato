@@ -5,7 +5,7 @@
  */
 export type LiveSettings = { 
 /**
- * Adaptive Sound: every song brought to the same loudness, then the volume knob on top.
+ * Volume normalisation: every song brought to the same loudness, then the volume knob on top.
  */
 adaptive: boolean, 
 /**
@@ -13,6 +13,6 @@ adaptive: boolean,
  */
 targetLufs: number, 
 /**
- * The app fades the song out now: Adaptive Sound holds its gain (the fade is the app's).
+ * The app fades the song out now: a normalisation gain still settling holds (the fade is the app's).
  */
 ending: boolean, };

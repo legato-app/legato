@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest'
 import { api } from '../../shared/api'
 import { closeBlind, openBlind } from '../blind/blindOpen'
 import { playSource } from './fromLabel'
-import { endListen, onListenEnd, progress, session, startListen, toPlay } from './listens'
+import { endListen, loadPlaces, onListenEnd, progress, session, startListen, toPlay } from './listens'
 import { useSample } from './sample'
 
 vi.mock('@tauri-apps/api/core', () => ({ convertFileSrc: (p: string) => p, invoke: vi.fn(async () => undefined) }))
@@ -83,4 +83,23 @@ it('a catalog song (a radio pick) gives this session its verdict, never a stored
   expect(record).not.toHaveBeenCalled()
   expect(heard).not.toHaveBeenCalled()
   off()
+})
+
+it('an unfinished play keeps the place it stopped at, whatever was heard of it; only the last ones do', () => {
+  const kept = new Map<string, string>()
+  vi.stubGlobal('localStorage', { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) })
+  const listenTo = (trackId: number, ended = false) => {
+    startListen(trackId, 200_000)
+    progress(4000)
+    // A seek.
+    progress(150_000)
+    endListen(ended)
+  }
+  listenTo(41)
+  listenTo(42, true)
+  expect(Object.entries(loadPlaces())).toEqual([[expect.stringMatching(/^41:/), 150_000]])
+  for (let id = 100; id < 160; id++) listenTo(id)
+  expect(Object.keys(loadPlaces())).toHaveLength(50)
+  expect(Object.keys(loadPlaces()).at(-1)).toMatch(/^159:/)
+  vi.unstubAllGlobals()
 })

@@ -199,7 +199,7 @@ describe('resolveTheme', () => {
 
   it('settings saved before v2 get the new defaults once, later choices stay', () => {
     const old = sanitize({ volume: 'knob', tuner: true, clickToPlay: 'double', zoom: 110 })
-    expect(old).toMatchObject({ volume: 'bar', tuner: false, clickToPlay: 'single', stage: 'auto', zoom: 110, startView: 'home', defaultsVersion: 12 })
+    expect(old).toMatchObject({ volume: 'bar', tuner: false, clickToPlay: 'single', stage: 'auto', zoom: 110, startView: 'home', defaultsVersion: 13 })
     // Saved at v2: only v3's change applies.
     expect(sanitize({ volume: 'knob', stage: 'video', defaultsVersion: 2 })).toMatchObject({ volume: 'knob', stage: 'auto' })
     // Home opens first once (v4), then the user's pick stays.
@@ -287,10 +287,10 @@ describe('Home sections', () => {
     expect(sanitizeHome(undefined).find((x) => x.id === 'releases')?.on).toBe(false)
     const saved = [{ id: 'added', on: true }, { id: 'quick', on: false }, { id: 'nope', on: true }, { id: 'added', on: false }]
     const got = sanitizeHome(saved)
-    expect(got.slice(0, 2)).toEqual([{ id: 'added', on: true }, { id: 'quick', on: false }])
+    // releases comes right after added, week and mixes after quick: their neighbors in the default order.
+    expect(got.slice(0, 3)).toEqual([{ id: 'added', on: true }, { id: 'releases', on: false }, { id: 'quick', on: false }])
     expect(got.map((x) => x.id).sort()).toEqual([...HOME_SECTIONS].sort())
-    // week and mixes come right after quick, their neighbors in the default order.
-    expect(got.slice(2, 4).map((x) => x.id)).toEqual(['week', 'mixes'])
+    expect(got.slice(3, 5)).toEqual([{ id: 'week', on: true }, { id: 'mixes', on: true }])
   })
   it('moves a section up or down, not past the ends', () => {
     const l = sanitizeHome(undefined)
@@ -301,7 +301,7 @@ describe('Home sections', () => {
     expect(placeHome(l, l[3].id, 0)[0].id).toBe(l[3].id)
     expect(placeHome(l, 'quick', 1)).toBe(l)
     expect(placeHome(l, 'quick', l.length).at(-1)?.id).toBe('quick')
-    expect(moveHome(l, 'added', 1)).toBe(l)
+    expect(moveHome(l, 'releases', 1)).toBe(l)
   })
 })
 

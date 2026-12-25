@@ -1,11 +1,11 @@
 import { create } from 'zustand'
 import { useStore } from '../../app/store'
-import { api, type Chapter, type Levelling, type LibraryTrack, type PlayerCommand, type PlayerStatus, type Track } from '../../shared/api'
+import { api, type Chapter, type LibraryTrack, type PlayerCommand, type PlayerStatus, type Track } from '../../shared/api'
 import { markBroken } from '../library/broken'
 import type { Box } from '../../shared/artbox'
 import { fold, region } from '../../shared/format'
 import { endListen, onVerdict, progress, session, SKIP_MS, startListen } from './listens'
-import { albumGoesOn, demoGain, demoLength, fadeGain, NO_FADE, overlapDue, PICK_IN_S, type Fade } from './fade'
+import { albumGoesOn, albumRun, demoGain, demoLength, fadeGain, NO_FADE, overlapDue, PICK_IN_S, type Fade } from './fade'
 import { sweetFade } from './sweet'
 import { endsOf } from './sweetData'
 import { fitsList, insertAt, keepQueued, madeByHand, moveAfter, moveInOrder, nextIndex, placeIn, playOrder, queued, tooLong, type Repeat } from './queue'
@@ -46,6 +46,12 @@ export interface NowPlaying {
   path?: string
   /** Apple Music page of a preview (Apple terms: previews link to the store). */
   page?: string
+}
+
+/** Where a queue starts when it isn't at the first song's beginning, nor from the page on screen. */
+export interface QueueStart {
+  ms?: number
+  source?: Pick<PlayerState, 'from' | 'fromKind' | 'fromId'>
 }
 
 interface PlayerState {
@@ -90,10 +96,10 @@ interface PlayerState {
   earlyEnds: boolean
   /** Settings › Playback › Skip silence: songs start on the music and end where it ends (ends.ts, engine for local files). */
   skipSilence: boolean
-  /** Settings › Playback › Volume levelling: local files' gain (engine). */
-  levelling: Levelling
-  /** Adaptive Sound: local files' loudness wanted too, its head start (engine). */
-  adaptive: boolean
+  /** Settings › Playback › Volume normalisation: the engine is told how loud local and server songs are. */
+  normalise: boolean
+  /** Its album gain wherever a file's tags have one, not only in an album played in order (theme/normalisation.ts). */
+  albumGain: boolean
   /** Settings › Playback › Skip non-music parts: SponsorBlock's marked intros, skits, outros (sponsor.ts). */
   skipNonMusic: boolean
   /** Settings › Appearance › Progress bar › Song's shape: local songs' shapes asked for (Progress.tsx). */
@@ -136,7 +142,8 @@ interface PlayerState {
   setFull: (full: boolean) => void
   /** via = force a source for the first track (context menu "Play via"). */
   /** `shuffle`: turned on or off with it, else left as it is. */
-  playTracks: (list: LibraryTrack[], index: number, via?: Via, shuffle?: boolean) => void
+  /** `start`: where in the first song, and the list it is played from when that isn't the page shown. */
+  playTracks: (list: LibraryTrack[], index: number, via?: Via, shuffle?: boolean, start?: QueueStart) => void
   /** next = right after the current track, else after the songs already queued (`mine` = false: similar songs, at the end). Nothing playing: plays them. */
   enqueue: (tracks: LibraryTrack[], next: boolean, mine?: boolean) => void
   /** Drops songs (list indexes) from the play order, the current one aside. */
@@ -236,6 +243,8 @@ export const stopAfterSong = (f: (() => void) | null) => {
 // room's own moves pass through `roomMove`.
 let held: (() => void) | null = null
 export const holdControls = (f: (() => void) | null) => void (held = f)
+/** True, and said, when a room holds the controls: for what loads a queue without `playTracks`. */
+export const heldByRoom = () => !!held && (held(), true)
 export function roomMove<T>(f: () => T): T {
   const h = held
   held = null
@@ -503,22 +512,44 @@ let pausedAt = 0
 const PAUSE_HOLD_MS = 5000
 /** The current play was paused by hand, or restored paused: whatever it waited for (a file, a preview, another upload) loads without a sound. */
 const paused = () => usePlayer.getState().hold || pausedAt > 0
-// Play waits this long for a local file's silence scan and gain, then starts it as it is.
+// Play waits this long for a local file's silence scan and loudness, then starts it as it is.
 const SILENCE_WAIT_MS = 400
+// Songs the engine is told about at a time (`prepare.rs` NEAR).
+const PREPARED = 4
 
 const localPaths = (tracks: LibraryTrack[]) => tracks.flatMap((x) => (x.ids.local ? [x.ids.local] : x.ids.server ? [SERVER_PATH + x.ids.server] : []))
 
 /**
- * The engine learns what it needs of local files about to play (cached): their silences, their loudness (levelling's
- * gain, Adaptive Sound's head start).
+ * The engine learns what it needs of local files about to play (cached): their silences, their loudness (Volume
+ * normalisation), with the albums they play in order. `paths`: theirs, when the queue's copy may predate the file.
  */
-function prepareLocal(all: string[]): Promise<void> {
-  const { skipSilence, levelling, adaptive } = usePlayer.getState()
-  const loudness = levelling !== 'off' || adaptive
-  // Server songs: no file to scan; only the gains their server keeps (OpenSubsonic's ReplayGain), when wanted.
-  const paths = loudness ? all : all.filter((p) => !p.startsWith(SERVER_PATH))
-  if (!paths.length || (!skipSilence && !loudness)) return Promise.resolve()
-  return api.localPrepare(paths, skipSilence, loudness).catch(() => {})
+function prepareLocal(indexes: number[], paths?: string[]): Promise<void> {
+  const p = usePlayer.getState()
+  const { skipSilence, normalise, albumGain } = p
+  const near = indexes.slice(0, PREPARED)
+  const all = paths?.slice(0, PREPARED) ?? localPaths(near.map((i) => p.list[i]))
+  // Server songs: no file to scan; only how loud their server says they are, when wanted.
+  const wanted = normalise ? all : all.filter((path) => !path.startsWith(SERVER_PATH))
+  if (!wanted.length || (!skipSilence && !normalise)) return Promise.resolve()
+  const albums: string[][] = []
+  const seen = new Set<number>()
+  if (normalise)
+    for (const i of near) {
+      if (seen.has(i)) continue
+      const album = albumRun(p, i)
+      album.forEach((j) => seen.add(j))
+      // One of its songs plays from elsewhere: the album's loudness can't be known here.
+      const files = localPaths(album.map((j) => p.list[j]))
+      if (album.length && files.length === album.length) albums.push(files)
+    }
+  return api.localPrepare(wanted, skipSilence, normalise, albums, albumGain).catch(() => {})
+}
+/** The next songs of the queue that the engine will play, whatever plays now (a video, a shuffled queue: no run holds them):
+ *  measured ahead, so each starts on its gain. */
+function prepareNext() {
+  const { list, order, index } = usePlayer.getState()
+  const place = order.indexOf(index)
+  void prepareLocal(order.slice(place + 1, place + PREPARED).filter((i) => isNative(vias(list[i])[0])))
 }
 // Current song came by the queue moving on (song ended): Skip long songs applies once its length is known.
 let reachedAuto = false
@@ -920,8 +951,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   shuffleVariety: 'balanced',
   earlyEnds: true,
   skipSilence: false,
-  levelling: 'off',
-  adaptive: false,
+  normalise: false,
+  albumGain: false,
   skipNonMusic: false,
   songShape: false,
   fadeIn: 0,
@@ -938,14 +969,14 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   full: false,
   setFull: (full) => set({ full }),
 
-  playTracks(list, index, via, shuffle = get().shuffle) {
+  playTracks(list, index, via, shuffle = get().shuffle, start) {
     if (held) return held()
     const i = list.findIndex((t, j) => j >= index && canPlay(t))
     if (i < 0) return
     offerQueueBack()
     markPicks([])
-    set({ list, shuffle, order: shuffleOrder(get(), list, i, shuffle), added: [], arranged: [], ...contextName(), radio: false, dj: undefined })
-    void get().playAt(i, i === index ? via : undefined)
+    set({ list, shuffle, order: shuffleOrder(get(), list, i, shuffle), added: [], arranged: [], ...(start?.source ?? contextName()), radio: false, dj: undefined })
+    void get().playAt(i, i === index ? via : undefined, { from: i === index ? start?.ms : 0 })
   },
 
   enqueue(tracks, next, mine = true) {
@@ -1066,6 +1097,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       ytFresh = true
       holdForNewVideo()
       set({ now: { ...base, youtubeId: video } })
+      prepareNext()
       if (get().skipNonMusic && !isUndone(video)) loadParts(video, get().playId)
       // Fade in starts silent: volume set before the embed loads the next video (it keeps the last one).
       get().applyVolume(true)
@@ -1094,13 +1126,13 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       // Consecutive local and server tracks go to the engine as one run: gapless between them.
       // The first by its row as it is now: the queue's copy may predate the file.
       const pathsOf = (indexes: number[]) => indexes.map((i, k) => (k === 0 ? nativePath(t, how) : nativePath(list[i], vias(list[i])[0]))!)
-      // Skip silence, levelling, Adaptive Sound: the engine learns where the music starts and how loud each file is
-      // before the song plays (cached, or tags). An answer not there in time plays the song as it is: the engine seeks
-      // past the silence when it comes late, and takes a late gain or loudness in the first seconds only.
+      // Skip silence, Volume normalisation: the engine learns where the music starts and how loud each file is before
+      // the song plays (cached, or tags). An answer not there in time doesn't hold the song: the engine seeks past the
+      // silence when it comes late, and brings a late loudness in without a jump.
       // From here only its reports count: the last song's end, said again, is not this one's.
       expect = pathsOf(runFrom(get(), index))
-      if (get().skipSilence || get().levelling !== 'off' || get().adaptive) {
-        await Promise.race([prepareLocal(expect), new Promise((done) => setTimeout(done, SILENCE_WAIT_MS))])
+      if (get().skipSilence || get().normalise) {
+        await Promise.race([prepareLocal(runFrom(get(), index), expect), new Promise((done) => setTimeout(done, SILENCE_WAIT_MS))])
         if (mine !== seq) return
       }
       // Up next may have changed meanwhile.
@@ -1111,6 +1143,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       if (start) send({ type: 'seek', ms: start })
       if (paused()) pauseEngine()
       set({ now: { ...base, path: paths[0] } })
+      if (run.length < PREPARED) prepareNext()
       return get().applyVolume(true)
     }
     // Preview: silence while it downloads (Rust side, memory only).
@@ -1118,7 +1151,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     send({ type: 'stop' })
     set({ now: base, durationMs: 30_000 })
     try {
-      const page = await api.playPreview(t.ids.apple!, region())
+      const page = await api.playPreview(t.ids.apple!, region(), get().normalise)
       if (mine === seq) {
         // A preview starts as it lands.
         if (paused()) pauseEngine()
@@ -1460,8 +1493,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       run = run.slice(at)
       endListen(true)
       startListen(list[i].id, s.durationMs, false, queueSource)
-      // The run moved on: the engine learns the silences and gains of the songs now ahead of it.
-      void prepareLocal(localPaths(run.slice(0, 4).map((j) => list[j])))
+      // The run moved on: the engine learns the silences and loudness of the songs now ahead of it.
+      void prepareLocal(run)
     }
     // Skip silence: the engine says where the music of this file ends; from there it is a video with an early end.
     const skip = get().skipSilence
@@ -1507,7 +1540,7 @@ function overlap() {
   if (beforeNext?.()) return
   endListen(true)
   // Old embed plays on: commands meant for the new song go nowhere until its embed binds. Live settings too: the old
-  // one keeps its Adaptive Sound held through its fade out.
+  // one keeps its gain through its fade out.
   bindFrame(null)
   bindLiveFrame(null)
   void p.playAt(i, undefined, { auto: true })
@@ -1698,12 +1731,9 @@ usePlayer.subscribe((s, prev) => {
   if (s.skipSilence !== prev.skipSilence) send({ type: 'skipSilence', on: s.skipSilence })
 })
 
-// Volume levelling moved: the engine applies it at once, gliding (the playing song too). Turned on: the files of the run
-// learn their gains, never asked while it was off.
+// Volume normalisation turned on: the engine learns how loud the songs of its run are, never asked while it was off.
 usePlayer.subscribe((s, prev) => {
-  if (s.levelling === prev.levelling) return
-  send({ type: 'level', mode: s.levelling })
-  if (prev.levelling === 'off' && isNative(s.now?.via)) void prepareLocal(localPaths(run.slice(0, 4).map((j) => s.list[j])))
+  if (s.normalise && !prev.normalise && isNative(s.now?.via)) void prepareLocal(run)
 })
 
 // Late start heard (live.js: 2 s or more of silence from the start, then music): kept for the next plays of the video,

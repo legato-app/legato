@@ -53,7 +53,7 @@ struct Inner {
     heard: HashMap<String, (Heard, Vec<SocketAddr>)>,
     /// Last reached over TCP (unix ms), by id.
     reached: HashMap<String, i64>,
-    /// Last automatic try of a device mDNS doesn't hear (unix ms).
+    /// Last automatic try of a device mDNS doesn't hear, or that said no (unix ms).
     tried: HashMap<String, i64>,
     /// Since when a sync with a trusted device has been due here and the other was the one to start it (unix ms).
     due_since: HashMap<String, i64>,
@@ -393,7 +393,7 @@ async fn answer(app: &AppHandle, s: TcpStream) {
             match inc.pair(&code, &Intro { card, port, trust, files: crate::filesend::files_word() }).await {
                 Ok(p) => {
                     close_offer(app);
-                    let out = paired(app, p, trust).await;
+                    let out = paired(app, p, trust, false).await;
                     let _ = app.emit_to("main", "device-offer", syncmode::logged("offering", out));
                 }
                 Err(e) if e.is::<WrongCode>() => wrong_try(app),
@@ -407,7 +407,7 @@ async fn answer(app: &AppHandle, s: TcpStream) {
             let Some(key) = key_of(&state, &from) else { return inc.refuse().await };
             let id = card.id.clone();
             if let Ok((session, theirs)) = inc.sync(&id, &key, &Intro { card, port, trust: true, files: crate::filesend::files_word() }).await {
-                let _ = syncmode::logged("device", swap(app, session, &theirs).await);
+                let _ = syncmode::logged("device", swap(app, session, &theirs, false).await);
             }
         }
         Hello::Live { from, to } => {
@@ -440,7 +440,7 @@ async fn taken(app: &AppHandle, session: Session, theirs: &Intro) -> CmdResult<M
         anyhow::ensure!(s.device == from, "Another device");
         // Pushed on from here too (a third device), and back once: that one merges nothing and writes nothing. Never
         // skipped: a change made here meanwhile would go with it (2026-11-19, crossing changes).
-        syncmode::take(&a, &Snapshot { secrets: None, now: None, ..s })
+        syncmode::take(&a, &Snapshot { secrets: None, now: None, ..s }, false)
     })
     .await
     .map_err(err)?
@@ -507,8 +507,8 @@ async fn push_live(app: &AppHandle) {
     }
 }
 
-/// Pairing done, either side: the key kept when both trust, then the snapshots swapped.
-async fn paired(app: &AppHandle, p: Paired, trust: bool) -> CmdResult<Merged> {
+/// Pairing done, either side: the key kept when both trust, then the snapshots swapped. `joins`: see `swap`.
+async fn paired(app: &AppHandle, p: Paired, trust: bool, joins: bool) -> CmdResult<Merged> {
     if trust && p.theirs.trust {
         let state = app.state::<AppState>();
         state.store.save(&format!("{KEY}{}", p.theirs.card.id), &hex(&p.key)).map_err(err)?;
@@ -518,7 +518,7 @@ async fn paired(app: &AppHandle, p: Paired, trust: bool) -> CmdResult<Merged> {
             c.network = true;
         })?;
     }
-    let swapped = swap(app, p.session, &p.theirs).await;
+    let swapped = swap(app, p.session, &p.theirs, joins).await;
     // Another profile's device: not kept as paired, every round with it would be refused.
     if swapped.as_ref().is_err_and(|error| error == sm::OTHER_PROFILE) {
         forget(&app.state::<AppState>(), &p.theirs.card.id)?;
@@ -526,15 +526,19 @@ async fn paired(app: &AppHandle, p: Paired, trust: bool) -> CmdResult<Merged> {
     swapped
 }
 
-/// Both snapshots swapped and merged; the device's row brought up to date.
-async fn swap(app: &AppHandle, session: Session, theirs: &Intro) -> CmdResult<Merged> {
+/// Both snapshots swapped and merged; the device's row brought up to date. `joins`: this device's settings give way to
+/// the other's, once those are here: a swap cut before leaves them as they were.
+async fn swap(app: &AppHandle, session: Session, theirs: &Intro, joins: bool) -> CmdResult<Merged> {
     // Before anything of this library is sent.
     syncmode::network_profile(app)?;
     let addr = session.peer_addr();
     let a = app.clone();
     let (mine, sent, sent_at) = tauri::async_runtime::spawn_blocking(move || {
         let state = a.state::<AppState>();
-        let s = syncmode::snapshot(&state, &syncmode::config(&state).device, true)?;
+        let mut s = syncmode::snapshot(&state, &syncmode::config(&state).device, true)?;
+        if joins {
+            s.settings_give_way();
+        }
         anyhow::Ok((sm::pack(&s)?, stamp_of(&s), s.at))
     })
     .await
@@ -545,7 +549,7 @@ async fn swap(app: &AppHandle, session: Session, theirs: &Intro) -> CmdResult<Me
     let (merged, got) = tauri::async_runtime::spawn_blocking(move || {
         let s = sm::unpack(&bytes)?;
         let got = stamp_of(&s);
-        syncmode::take(&a, &s).map(|m| (m, got))
+        syncmode::take(&a, &s, joins).map(|m| (m, got))
     })
     .await
     .map_err(err)?
@@ -600,7 +604,7 @@ async fn sync_with(app: &AppHandle, peer: &Peer) -> CmdResult<Merged> {
     let port = devices.inner.lock().unwrap().port;
     let id = card.id.clone();
     match wire::sync(&addrs, &id, &peer.card.id, &key, &Intro { card, port, trust: true, files: crate::filesend::files_word() }).await {
-        Ok((session, theirs)) => swap(app, session, &theirs).await,
+        Ok((session, theirs)) => swap(app, session, &theirs, false).await,
         Err(e) if e.is::<Refused>() => {
             syncmode::change_config(&state, |c| c.peers.iter_mut().filter(|p| p.card.id == peer.card.id).for_each(|p| p.refused = true))?;
             emit(app);
@@ -655,8 +659,7 @@ pub async fn device_offer_stop(app: AppHandle, code: String) -> CmdResult<()> {
     Ok(())
 }
 
-/// Pairs with the device showing `code` (heard on the network), or the one a scanned QR code names (`link`). No new
-/// device showing it: an older Legato's code (the one-off swap).
+/// Pairs with the device showing `code` (heard on the network), or the one a scanned QR code names (`link`).
 #[tauri::command]
 pub async fn device_pair(app: AppHandle, state: State<'_, AppState>, code: String, link: Option<String>, trust: bool) -> CmdResult<Merged> {
     syncmode::logged("pairing", pair(app, &state, code, link, trust).await)
@@ -667,10 +670,10 @@ async fn pair(app: AppHandle, state: &AppState, code: String, link: Option<Strin
     syncmode::network_profile(&app)?;
     let was_on = !dev(&app).tasks.lock().unwrap().is_empty();
     on(&app).await?;
-    let (code, addrs) = match link.as_deref() {
+    let (code, showing) = match link.as_deref() {
         Some(text) => {
             let l = PairLink::parse(text).ok_or("This isn't a Legato pairing code")?;
-            (l.code, l.hosts.into_iter().map(SocketAddr::V4).collect::<Vec<_>>())
+            (l.code, vec![l.hosts.into_iter().map(SocketAddr::V4).collect()])
         }
         None => {
             let code = code.trim().to_string();
@@ -681,24 +684,18 @@ async fn pair(app: AppHandle, state: &AppState, code: String, link: Option<Strin
                 tokio::time::sleep(HEAR).await;
             }
             let inner = dev(&app).inner.lock().unwrap();
-            let addrs: Vec<SocketAddr> = inner.heard.values().filter(|(h, _)| h.offering).flat_map(|(_, a)| a.clone()).collect();
-            (code, addrs)
+            let showing: Vec<Vec<SocketAddr>> = inner.heard.values().filter(|(h, _)| h.offering).map(|(_, a)| a.clone()).collect();
+            (code, showing)
         }
     };
-    // This device joins the one showing the code: that one's settings win, unless this one syncs or did
-    // (`settings_by_code`). Before any snapshot leaves (an older Legato's swap included).
-    let config = syncmode::config(state);
-    if music_core::syncmode::settings_by_code(config.folder.is_some(), !config.peers.is_empty(), config.left_a_sync) == music_core::syncmode::OwnSettings::TakeOthers {
-        state.lib().take_others_settings().map_err(err)?;
-        crate::profile::take_others_settings(&app);
-    }
-    if addrs.is_empty() {
-        return syncmode::join(app, state, code).await.map_err(|_| "No device is showing a code on this network".to_string());
-    }
     let card = me(state);
     let port = dev(&app).inner.lock().unwrap().port;
-    let p = wire::pair(&addrs, &code, &Intro { card, port, trust, files: crate::filesend::files_word() }).await.map_err(err)?;
-    paired(&app, p, trust).await
+    let p = wire::pair(&showing, &code, &Intro { card, port, trust, files: crate::filesend::files_word() }).await.map_err(err)?;
+    // This device joins the one showing the code: that one's settings win, unless this one syncs or did
+    // (`settings_by_code`).
+    let config = syncmode::config(state);
+    let joins = sm::settings_by_code(config.folder.is_some(), !config.peers.is_empty(), config.left_a_sync) == sm::OwnSettings::TakeOthers;
+    paired(&app, p, trust, joins).await
 }
 
 /// "Sync now" with one trusted device.
@@ -861,13 +858,14 @@ async fn auto_round(app: &AppHandle) {
             }
             continue;
         }
-        // Not heard (mDNS quiet, or away): its last addresses, every 10 minutes at most.
-        if !heard {
+        {
             let mut inner = dev(app).inner.lock().unwrap();
-            if peer.addrs.is_empty() || inner.tried.get(&peer.card.id).is_some_and(|t| now - t < dv::PULL_EVERY) {
+            if !peer.tries(heard, inner.tried.get(&peer.card.id).copied(), now) {
                 continue;
             }
-            inner.tried.insert(peer.card.id.clone(), now);
+            if !heard || peer.refused {
+                inner.tried.insert(peer.card.id.clone(), now);
+            }
         }
         match sync_with(app, peer).await {
             Ok(merged) => drop(syncmode::logged("device", Ok(merged))),

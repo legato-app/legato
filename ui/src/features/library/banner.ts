@@ -1,8 +1,7 @@
-import { hueOf } from '../../shared/hue'
 import type { LibraryTrack } from '../../shared/api'
 import { trackArt } from '../../shared/art'
 
-/** Pure side of the playlist banners (Steam's "Browse by category" look: tilted strips of covers under a colour wash and the name). No `window`: imported by tests. */
+/** Pure side of the playlist banners (tilted strips of its covers). No `window`: imported by tests. */
 
 /** Distinct covers a wall is made of (a bigger playlist's first ones): enough to read as a wall, few enough to fetch. */
 export const WALL = 48
@@ -20,7 +19,7 @@ export function seedOf(id: string | number): number {
 
 const maps = new WeakMap<LibraryTrack[], Map<number, LibraryTrack>>()
 
-/** The library by id, made once per library list and shared by every tile (not one map of every song per tile). */
+/** The library by id, made once per library list and shared by every wall. */
 export function byIdOf(tracks: LibraryTrack[]): Map<number, LibraryTrack> {
   let m = maps.get(tracks)
   if (!m) maps.set(tracks, (m = new Map(tracks.map((t) => [t.id, t]))))
@@ -55,26 +54,6 @@ export function bannerCovers(ids: number[] | undefined, byId: Map<number, Librar
     if (out.length === n) break
   }
   return out
-}
-
-export { hueOf, initialOf } from '../../shared/hue'
-
-const clamp = (v: number) => Math.round(Math.max(0, Math.min(255, v)))
-
-/** The covers' colour taken down until white text on it reads (each channel at 40 %: 5.7:1 at the brightest, a bit deeper on dark themes). */
-export function deepOf(rgb: [number, number, number], dark: boolean): string {
-  return `rgb(${rgb.map((v) => clamp(v * (dark ? 0.34 : 0.4))).join(' ')})`
-}
-
-/**
- * The wash over a tile's wall, from the covers' average colour (or the name's hue without one): clear at the top, deep at the
- * bottom so the name's white text reads.
- */
-export function washOf(rgb: [number, number, number] | null, name: string, dark: boolean): string {
-  const hsl = (l: number) => `hsl(${hueOf(name)} 55% ${l}%)`
-  const deep = rgb ? deepOf(rgb, dark) : hsl(dark ? 20 : 26)
-  const light = rgb ? `rgb(${rgb.map((v) => clamp(v)).join(' ')} / 0.3)` : hsl(dark ? 36 : 42)
-  return `linear-gradient(to bottom, ${light}, ${deep})`
 }
 
 /**
@@ -130,11 +109,4 @@ export function wallSize(w: number, h: number): { w: number; h: number } {
   const need = { w: w * Math.cos(t) + h * Math.sin(t), h: w * Math.sin(t) + h * Math.cos(t) }
   const far = 1 + (need.h / 2) * Math.sin((TILT.lean * Math.PI) / 180) / TILT.depth
   return { w: Math.ceil(need.w * far * 1.04), h: Math.ceil((need.h * far * 1.04) / Math.cos((TILT.lean * Math.PI) / 180)) }
-}
-
-/** The page a scroller is on, from its position: `left` is `scrollLeft` (negative or inverted in right-to-left, the sign is dropped). Always within 0..pages-1. */
-export function pageOf(left: number, width: number, total: number): { page: number; pages: number } {
-  if (width <= 0 || total <= width) return { page: 0, pages: 1 }
-  const pages = Math.ceil(total / width)
-  return { page: Math.max(0, Math.min(pages - 1, Math.round(Math.abs(left) / width))), pages }
 }

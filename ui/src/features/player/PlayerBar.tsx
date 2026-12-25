@@ -167,7 +167,7 @@ function YouTubeFrame({ relay, frameKey, videoId, tail = false, idle = false, cu
         usePlayer.getState().applyVolume(true)
         // Commands sent before the page's script ran are lost: paused in the app = paused there too.
         if (!usePlayer.getState().playing) sendWatch('pauseVideo', [])
-        sendLive(undefined, true)
+        sendLive()
       }
       const box = useVideoSlot.getState().box
       if (box && !r.cropped && !useVideoSlot.getState().hidden) cropWatch(box)
@@ -227,7 +227,7 @@ function YouTubeFrame({ relay, frameKey, videoId, tail = false, idle = false, cu
     if (!ready.current || tail || (shown.current === videoId && !failed.current)) return
     shown.current = videoId
     usePlayer.getState().applyVolume(true)
-    sendLive(undefined, true)
+    sendLive()
     // Restored paused (hold): cued, as the first video of a new embed is.
     const { hold, startAt } = usePlayer.getState()
     const next = { start: startAt / 1000, autoplay: embedStarts(videoId, hold) }
@@ -274,7 +274,7 @@ function YouTubeFrame({ relay, frameKey, videoId, tail = false, idle = false, cu
           loadVideo(e.currentTarget, videoId, { start: startAt / 1000, autoplay: embedStarts(videoId, hold) })
         }
         usePlayer.getState().applyVolume(true)
-        sendLive(undefined, true)
+        sendLive()
       }}
       // Hidden (cover shown instead): YouTube's minimum size, so it streams a low resolution nobody sees.
       style={tail ? undefined : (crop ?? (rect ? { left: rect.left, top: rect.top, width: hidden ? 200 : rect.width, height: hidden ? 200 : rect.height } : undefined))}
@@ -452,7 +452,7 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
   const blocks: Record<string, ReactNode> = {
     // The phone: the whole song area opens Now Playing (a thumb's target, not two small ones).
     song: (
-      <div onClick={phone && now ? () => setFull(true) : undefined} className="flex w-85 min-w-0 items-center gap-3 phone:w-auto phone:flex-1 phone:self-stretch">
+      <div onClick={phone && now ? () => setFull(true) : undefined} className="@container/song flex w-85 min-w-0 items-center gap-3 phone:w-auto phone:flex-1 phone:self-stretch">
         <button disabled={!now} onClick={() => setFull(true)} title={now ? tr('Open Now Playing') : undefined} className="relative shrink-0">
           {/* New song: its cover fades in. */}
           <Cover key={now?.trackId ?? now?.title} className="fade-in" title={now?.title ?? ''} art={track && trackArt(track)} size={phone ? 44 : 56} />
@@ -463,12 +463,12 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
             {now?.title ?? tr('Nothing playing')}
           </button>
           {now ? (
-            // Mockup: artist · where it plays from (setting readout), details in the tooltip. The phone keeps the artist
-            // whole: Now Playing says the source.
+            // Mockup: artist · where it plays from (setting readout), details in the tooltip. The phone, and a bar too narrow
+            // for its text, keep the artist whole: Now Playing says the source.
             <span className="flex max-w-full min-w-0 items-center gap-1 text-[0.8125rem] text-ink-2">
               {phone ? <span className="min-w-0 truncate">{artistName(now.artist)}</span> : <ArtistLink now={now} className="min-w-0 truncate" />}
               {readout && !phone && (
-                <span title={viaTitle(now.via, now.path)} className="flex shrink-0 items-center gap-1">
+                <span title={viaTitle(now.via, now.path)} className="flex shrink-0 items-center gap-1 @max-[10rem]/song:hidden">
                   {now.artist && '· '}
                   <SourceIcon source={viaSource[now.via]} size={12} />
                   {now.via === 'local' ? tr('Local file') : sourceLabel[viaSource[now.via]]}
@@ -510,7 +510,7 @@ export function PlayerBar({ hidden, order }: { hidden: boolean; order?: number }
   return (
     // On the window's background, under the panels (docs/design.md).
     // Phone layout: a mini player (cover, song, like, previous / play / next, a progress line); Now Playing has the rest.
-    <footer dir="ltr" data-surface="playerBar" ref={volumeWheelRef} onContextMenu={onMenu(() => barEntries(true))} style={{ order }} className={`relative flex shrink-0 items-center justify-between gap-6 px-4 phone:h-16 phone:gap-2 phone:px-3 ${hidden ? 'h-0' : 'h-22'} ${codeClasses}`}>
+    <footer dir="ltr" data-surface="playerBar" ref={volumeWheelRef} onContextMenu={onMenu(() => barEntries(true))} style={{ order }} className={`relative flex shrink-0 items-center justify-between gap-6 px-4 phone:gap-2 phone:px-3 ${hidden ? 'h-0 phone:h-16' : 'min-h-22 py-1 phone:min-h-16'} ${codeClasses}`}>
       {/* In key order: each iframe keeps its place as the two swap roles (a moved iframe reloads). */}
       {now?.youtubeId &&
         relay !== undefined &&

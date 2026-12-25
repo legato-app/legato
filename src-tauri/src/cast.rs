@@ -26,6 +26,8 @@ const SEARCH: Duration = Duration::from_millis(2500);
 const IDLE: Duration = Duration::from_secs(300);
 /// Descriptions opened at once during a search, and the whole search's limit.
 const PARALLEL: usize = 8;
+/// Connections of the file server at once: a device opens a few.
+const MAX_OPEN: usize = 32;
 const SCAN_LIMIT: Duration = Duration::from_secs(8);
 
 #[derive(Serialize, ts_rs::TS)]
@@ -132,18 +134,8 @@ fn asked(head: &str, token: &str) -> Option<(bool, Option<String>)> {
 }
 
 fn answer(mut stream: TcpStream, served: &Served, mime: &str, token: &str) -> std::io::Result<()> {
-    stream.set_read_timeout(Some(Duration::from_secs(10)))?;
     stream.set_write_timeout(Some(Duration::from_secs(30)))?;
-    let mut head = Vec::new();
-    let mut buf = [0u8; 1024];
-    while !head.windows(4).any(|w| w == b"\r\n\r\n") && head.len() < 8192 {
-        let n = stream.read(&mut buf)?;
-        if n == 0 {
-            break;
-        }
-        head.extend_from_slice(&buf[..n]);
-    }
-    let text = String::from_utf8_lossy(&head);
+    let text = crate::remote::read_head(&mut stream, Duration::from_secs(10))?;
     let Some((is_head, range)) = asked(&text, token) else { return stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n") };
     match served {
         Served::File(path) => send_file(stream, path, mime, is_head, range.as_deref()),
@@ -236,7 +228,7 @@ fn serve(listener: TcpListener, served: Served, mime: &'static str, token: Strin
             break;
         }
         let Ok(stream) = conn else { continue };
-        if !stream.peer_addr().is_ok_and(|a| remote::private(a.ip())) {
+        if busy.open.load(Ordering::Relaxed) >= MAX_OPEN || !stream.peer_addr().is_ok_and(|a| remote::private(a.ip())) {
             continue;
         }
         let (served, token, busy) = (served.clone(), token.clone(), busy.clone());
@@ -477,6 +469,22 @@ mod tests {
         stop_serving();
         std::thread::sleep(Duration::from_millis(1000));
         assert!(TcpStream::connect_timeout(&SocketAddr::from((AT, port)), Duration::from_millis(500)).is_err(), "stopped");
+    }
+
+    #[test]
+    fn connections_past_the_most_are_closed_at_once() {
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let port = serve_song(AT, Served::File(PathBuf::from("a.mp3")), "audio/mpeg", Duration::from_secs(300), None).unwrap().port().unwrap();
+        let mut crowd: Vec<_> = (0..MAX_OPEN + 4).map(|_| TcpStream::connect((AT, port)).unwrap()).collect();
+        let last = crowd.last_mut().unwrap();
+        last.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+        // 0 bytes or a reset, not the wait a silent one is given.
+        let closed = match last.read(&mut [0u8; 1]) {
+            Ok(read) => read == 0,
+            Err(error) => error.kind() == std::io::ErrorKind::ConnectionReset,
+        };
+        stop_serving();
+        assert!(closed);
     }
 
     #[test]

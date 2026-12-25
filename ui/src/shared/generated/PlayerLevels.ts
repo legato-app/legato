@@ -21,6 +21,6 @@ short: number,
  */
 peak: number, 
 /**
- * Gain Adaptive Sound applies, dB (0 when off).
+ * Gain Volume normalisation applies, dB (off: 0, or what YouTube itself takes off its video).
  */
 gain: number, };
