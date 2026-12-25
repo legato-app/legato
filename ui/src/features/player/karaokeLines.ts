@@ -1,5 +1,3 @@
-import type { LyricsFix } from './lyricsAt'
-
 /** Where a line sits on the karaoke screen, from the line being sung (`at`, -1 before the first). */
 export type Seat = 'past' | 'now' | 'next' | 'later' | 'hidden'
 
@@ -21,14 +19,6 @@ export function plainShift(posMs: number, durationMs: number | null, contentH: n
   const room = Math.max(0, contentH - viewH)
   return 0 - Math.round(Math.min(1, Math.max(0, posMs / durationMs)) * room)
 }
-
-/** Arrow keys move the lyrics: ← → half a second, ↓ ↑ a tenth (earlier, later). */
-export function nudgeOf(code: string): number | null {
-  return { ArrowLeft: -500, ArrowRight: 500, ArrowDown: -100, ArrowUp: 100 }[code] ?? null
-}
-
-/** The fix moved by `ms`, the speed kept. */
-export const nudged = (fix: LyricsFix, ms: number): LyricsFix => ({ ...fix, offset: fix.offset + ms })
 
 /** Lines lead the audio by this much: a line moves just before it is sung, not after. One value for the panel and Karaoke. */
 export const LEAD_MS = 200

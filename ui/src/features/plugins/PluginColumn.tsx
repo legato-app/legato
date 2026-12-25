@@ -1,7 +1,7 @@
 import { useNarrow } from '../../shared/phone'
 import { onMenu } from '../../shared/ui/ContextMenu'
 import { pluginPanelMenu } from '../menus'
-import { usePlugins } from './host'
+import { usePlugins } from './pluginStore'
 import { PluginPanel } from './PluginPanel'
 
 /** A plugin's panel as a column of the app, where a theme's layout names it (`plugin:<id>`). */

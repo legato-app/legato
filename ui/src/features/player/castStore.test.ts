@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { CastDevice, LibraryTrack } from '../../shared/api'
-import { controlCast, setCastVolume, startCast, useCasting } from './castStore'
+import { controlCast, setCastVolume, startCast } from './castStore'
+import { useCasting } from './casting'
 
 const calls = vi.hoisted(() => ({ play: vi.fn(), control: vi.fn(), status: vi.fn(), volume: vi.fn() }))
 vi.mock('../../shared/api', () => ({ api: { castPlay: calls.play, castControl: calls.control, castStatus: calls.status, castVolume: calls.volume } }))

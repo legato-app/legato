@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { create } from 'zustand'
-import { usePlugins } from '../features/plugins/host'
+import { usePlugins } from '../features/plugins/pluginStore'
 import { useShallow } from 'zustand/react/shallow'
 import { tr } from '../shared/i18n/i18n'
 import { useNarrow, usePhone } from '../shared/phone'

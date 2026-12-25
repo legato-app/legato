@@ -6,16 +6,18 @@ import { useStore } from './store'
 import { isCutStarter } from '../shared/liteCuts'
 
 /**
- * What waits for the first screen (Rust side: src-tauri/src/deferred.rs): Last.fm, ListenBrainz, your music server's plays, Sync Mode's
+ * What waits for the first screen (Rust side: src-tauri/src/deferred.rs): the updates' notice and install, Last.fm, ListenBrainz, your music server's plays, Sync Mode's
  * messages, plugins, YouTube Music's 15-minute sync, the phone remote, a phone's songs scanned again, the local files' lyrics read once, the offline copies' list, the taskbar's Jump List, the songs' search forms, the alarm, listening rooms, then the other pages preloaded when idle. Loaded now, not at launch. Their listeners are in before the ready signal, so a plugin that starts
  * right after it misses no call. The signal goes whatever happens here: a broken module must not hold the update rounds
- * (Rust also starts them after a few seconds). Returns cleanup.
+ * (Rust also starts them after a few seconds). None of these modules may be imported by what draws the first screen, or it
+ * waits for nothing (`deferred.test.ts`): what the shell reads of one lives in a file of its own (`loopPoints.ts`). Returns cleanup.
  */
 export function startDeferred(): () => void {
   const offs: Array<() => void> = []
   let dead = false
   // Each module on its own: one chunk that fails to load or start leaves the others running. Reported, not silent.
   const starts: Array<[string, () => Promise<() => void>]> = [
+    ['Updates', () => import('../features/update/updates').then((m) => m.startUpdates())],
     ['Last.fm', () => import('../features/sources/lastfm').then((m) => m.startLastfm())],
     ['ListenBrainz', () => import('../features/sources/listenbrainz').then((m) => m.startListenbrainz())],
     ['Music server', () => import('../features/sources/servers').then((m) => m.startServers())],
@@ -35,7 +37,7 @@ export function startDeferred(): () => void {
     ['Lyrics backfill', () => import('../features/library/lyricsBackfill').then((m) => m.startLyricsBackfill(api.lyricsBackfill))],
     ['Files from your devices', () => import('../features/filesend/filesend').then((m) => m.startFileSend())],
     ['Scan progress', () => import('../features/library/scanProgress').then((m) => m.startScanProgress())],
-    ['Taste signals', () => import('../features/player/taste').then((m) => m.startTaste())],
+    ['Taste signals', () => import('../features/player/tasteLoad').then((m) => m.startTaste())],
     ['Metronome', () => import('../features/player/metronome').then((m) => m.followSong())],
     ['Resume long songs', () => import('../features/player/resumeLong').then((m) => m.startResume())],
     ['Book chapters', () => import('../features/player/chaptersLoad').then((m) => m.startChapters())],
