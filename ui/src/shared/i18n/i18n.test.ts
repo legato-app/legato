@@ -126,7 +126,7 @@ describe('i18n', () => {
   })
 
   it('counts with every plural form a language has, a missing one read as other', async () => {
-    const counts = async (lang: 'ar' | 'ru' | 'uk' | 'pl', numbers: number[]) => {
+    const counts = async (lang: 'ar' | 'he' | 'ru' | 'uk' | 'pl', numbers: number[]) => {
       await loadLang(lang)
       useLang.setState({ lang })
       return numbers.map((n) => trn(n, '{n} song', '{n} songs'))
@@ -137,6 +137,10 @@ describe('i18n', () => {
     // The mark keeps the number beside its word after a Latin name.
     const digits = (n: number) => `\u200f${n.toLocaleString('ar')}`
     expect(await counts('ar', [0, 1, 2, 3, 11, 100, 103])).toEqual([`${digits(0)} أغنية`, 'أغنية واحدة', 'أغنيتان', `${digits(3)} أغانٍ`, `${digits(11)} أغنية`, `${digits(100)} أغنية`, `${digits(103)} أغانٍ`])
+    const inHebrew = (n: number) => `\u200f${n.toLocaleString('he')}`
+    expect(await counts('he', [0, 1, 2, 11])).toEqual([`${inHebrew(0)} שירים`, 'שיר אחד', `${inHebrew(2)} שירים`, `${inHebrew(11)} שירים`])
+    // Hebrew counts a half as one: said with its number, never "one star".
+    expect(trn(0.5, '{n} star', '{n} stars')).toBe(`${inHebrew(0.5)} כוכב`)
     // Halves, the only fractions: "4.5 stars".
     await counts('ru', [])
     expect([2, 4.5, 5].map((n) => trn(n, '{n} star', '{n} stars'))).toEqual(['2 звезды', '4,5 звезды', '5 звёзд'])
