@@ -127,12 +127,17 @@ fn looks_like_place(s: &str) -> bool {
     s.contains("://") || s.starts_with('/') || s.starts_with("\\\\") || (b.len() > 2 && b[0].is_ascii_alphabetic() && b[1] == b':' && (b[2] == b'\\' || b[2] == b'/'))
 }
 
+/// "..\\Music\\a.mp3", "./a.mp3": from the list's own folder.
+fn from_its_folder(s: &str) -> bool {
+    ["../", "..\\", "./", ".\\"].iter().any(|dots| s.starts_with(dots))
+}
+
 /// The songs of an M3U / M3U8: `#EXTINF:secs,Artist - Title` before each location. Without `#EXTM3U`, only when every
 /// line is a location or a comment (a plain list of songs is not one).
 fn m3u(text: &str) -> Option<Vec<Entry>> {
     let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
     let tagged = lines.first().is_some_and(|l| l.starts_with("#EXTM3U"));
-    if !tagged && (lines.is_empty() || !lines.iter().all(|l| l.starts_with('#') || looks_like_place(l))) {
+    if !tagged && (lines.is_empty() || !lines.iter().all(|l| l.starts_with('#') || looks_like_place(l) || from_its_folder(l))) {
         return None;
     }
     let mut out = Vec::new();
@@ -402,9 +407,22 @@ pub fn cut_to_search(plans: &mut Vec<Plan>) -> usize {
     before - plans.len()
 }
 
-/// Windows paths: one spelling, to meet the library's own.
+/// One spelling for a path, to meet the library's own: Windows' separators, small letters, no `.` or `..` left. By its text
+/// alone: the disk isn't asked, a share or a link keeps its name, and `..` never climbs above the drive, the root or the share.
 pub fn path_key(p: &Path) -> String {
-    p.to_string_lossy().replace('/', "\\").to_lowercase()
+    let path = p.to_string_lossy().replace('/', "\\").to_lowercase();
+    let lead = path.bytes().take_while(|b| *b == b'\\').count().min(2);
+    // "\\server\share", "c:".
+    let fixed = if lead == 2 { 2 } else { usize::from(path.get(1..2) == Some(":")) };
+    let mut parts: Vec<&str> = Vec::new();
+    for part in path.split('\\').filter(|part| !part.is_empty() && *part != ".") {
+        if part != ".." {
+            parts.push(part);
+        } else if parts.len() > fixed {
+            parts.pop();
+        }
+    }
+    format!("{}{}", &path[..lead], parts.join("\\"))
 }
 
 /// "D:\Music\Justice - Genesis.mp3" → "Justice - Genesis", whichever OS wrote the path.
@@ -605,6 +623,30 @@ mod tests {
         assert_eq!(plan(&entry("", "", Some("D:\\Other\\Justice - Genesis.mp3")), None, &own, vid), w("Justice", "Genesis"));
         assert_eq!(plan(&entry("A", "B", Some("https://open.spotify.com/track/x")), None, &own, vid), w("A", "B"));
         assert_eq!(plan(&entry("", "", Some("https://open.spotify.com/track/x")), None, &own, vid), None);
+    }
+
+    #[test]
+    fn a_path_through_the_folder_above_is_the_library_s_own() {
+        let key = |path: &str| path_key(Path::new(path));
+        for (written, plain) in [
+            ("C:\\Lists\\..\\Music\\One.mp3", "c:\\music\\one.mp3"),
+            ("C:/Lists/.//sub/../../Music/One.mp3", "c:\\music\\one.mp3"),
+            ("/home/me/lists/../Music/One.mp3", "\\home\\me\\music\\one.mp3"),
+            // Never above the drive, the root or the share.
+            ("C:\\..\\..\\One.mp3", "c:\\one.mp3"),
+            ("/../One.mp3", "\\one.mp3"),
+            ("\\\\server\\share\\a\\..\\..\\..\\One.mp3", "\\\\server\\share\\one.mp3"),
+            // Dots in a name are the name's.
+            ("C:\\Music\\...\\..One.mp3", "c:\\music\\...\\..one.mp3"),
+        ] {
+            assert_eq!(key(written), plain, "{written}");
+        }
+        let own = HashMap::from([(key("C:\\Music\\Été one.mp3"), 7), (key("\\\\nas\\music\\Two.mp3"), 8)]);
+        // No #EXTM3U, a mark in front, both slashes, a URI, another case.
+        let lines = read("\u{feff}..\\Music\\Été one.mp3\n../music/Été One.mp3\nfile:///C:/Lists/../Music/%C3%89t%C3%A9%20one.mp3\n\\\\nas\\lists\\..\\Two.mp3\n").unwrap();
+        let plans: Vec<_> = lines.iter().map(|entry| plan(entry, Some(Path::new("C:\\Lists")), &own, |_| None)).collect();
+        assert_eq!(plans[..3], [Some(Plan::Own(7)), Some(Plan::Own(7)), Some(Plan::Own(7))]);
+        assert_eq!(plans[3], Some(Plan::Search(Wanted { artist: String::new(), title: "Two".into() })), "a share is never left");
     }
 
     #[test]
