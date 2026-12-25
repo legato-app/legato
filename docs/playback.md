@@ -170,7 +170,8 @@ Songs started in the last 24 h (play stats) come after all the others, spread th
   paused again; after that, one comes from YouTube's own controls (Settings) and counts. The watch page has none: always
   paused again. An embed not there yet when the pause came cues its video. A song that ends as it is paused leaves the
   next one waiting, paused. A pause of the app's own (a call, a count-in, the Music Detector) ends in `playOnLater`:
-  any Stop, pause or unplug meanwhile calls it off.
+  any Stop, pause or unplug meanwhile calls it off. A file's engine always obeys, a report later: while paused by hand its
+  "playing" is a word of before (`onLocal`), and nothing is toggled while the next file is still measured (`measuring`).
 - Watch page hardened (2026-10-23): it asks to play again while the app wants playing and YouTube leaves the video
   cued (autoplay off on the account), finds the player by class if `#movie_player` moves, gets the app's pause state when
   ready, and a page that hasn't started 15 s after opening counts as refused (cookie wall, sign-in page).
