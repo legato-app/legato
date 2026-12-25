@@ -59,15 +59,24 @@ pub fn estimate(samples: impl Iterator<Item = f32>, channels: usize, rate: u32) 
     let ch = channels.max(1);
     let down = (rate / WORK).max(1) as usize;
     let work = rate as f32 / down as f32;
-    let skip = rate as usize * ch * SKIP;
-    let take = rate as usize * ch * (SPAN + SKIP);
+    let rate = rate as usize;
     // Mono, brought down by averaging `down` samples; a file shorter than SKIP + MIN_SECS reads from its start.
     let mut mono = Vec::new();
     let (mut acc, mut n) = (0.0f32, 0usize);
-    let all: Vec<f32> = samples.take(take).collect();
-    let from = if all.len() >= skip + rate as usize * ch * MIN_SECS { skip } else { 0 };
-    for chunk in all[from..].chunks_exact(ch) {
-        acc += chunk.iter().sum::<f32>() / ch as f32;
+    // One value a frame: what is held doesn't grow with the channels.
+    let mut frames = Vec::new();
+    let (mut sum, mut heard) = (0.0f32, 0usize);
+    for x in samples.take(rate * ch * (SPAN + SKIP)) {
+        sum += x;
+        heard += 1;
+        if heard == ch {
+            frames.push(sum / ch as f32);
+            (sum, heard) = (0.0, 0);
+        }
+    }
+    let from = if frames.len() >= rate * (SKIP + MIN_SECS) { rate * SKIP } else { 0 };
+    for frame in &frames[from..] {
+        acc += frame;
         n += 1;
         if n == down {
             mono.push(acc / n as f32);

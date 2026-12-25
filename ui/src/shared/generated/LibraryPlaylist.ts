@@ -7,6 +7,10 @@ export type LibraryPlaylist = { id: number, source: Source, sourceId: string, na
  */
 custom: boolean, 
 /**
+ * Yours that holds the likes made here, sent to YouTube Music at the next sync (`Library::own_likes`).
+ */
+likes?: boolean, 
+/**
  * Service order = newest first (new songs on top).
  */
 newestFirst: boolean, 

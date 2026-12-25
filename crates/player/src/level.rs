@@ -6,7 +6,7 @@ use crate::shape::{self, Shape};
 use crate::silence::{self, Trim};
 use anyhow::Result;
 use music_dsp::loudness::Integrated;
-use rodio::{Decoder, Source};
+use rodio::Decoder;
 pub use music_dsp::Known;
 pub use music_dsp::loudness::Loudness;
 use std::collections::HashMap;
@@ -60,29 +60,27 @@ pub fn to_play(paths: &[PathBuf], albums: &[Vec<PathBuf>], album_gain: bool, fou
 /// How loud a preview held in memory is.
 pub fn loudness_of(bytes: Arc<[u8]>) -> Result<Loudness> {
     crate::contained(|| {
-        let src = Decoder::try_from(Cursor::new(bytes))?;
-        let mut meter = Integrated::new(src.sample_rate().get(), src.channels().get() as usize);
-        src.for_each(|x| meter.push(x));
-        Ok(meter.result())
+        crate::measure_whole(Decoder::try_from(Cursor::new(bytes))?, |samples, channels, rate| {
+            let mut meter = Integrated::new(rate, channels);
+            samples.for_each(|x| meter.push(x));
+            meter.result()
+        })
     })
 }
 
 /// One full decode of a local file: where its music is, how loud it is, and its shape for the seek bar.
 pub fn analyse(path: &Path) -> Result<(Trim, Loudness, Vec<u8>)> {
     crate::contained(|| {
-        let (src, channels, rate) = crate::decode_file(path)?;
-        let mut meter = Integrated::new(rate, channels);
-        let mut shape = Shape::new(rate, channels);
-        let trim = silence::scan(
-            src.inspect(|&x| {
+        crate::measure_whole(crate::decode_file(path)?.0, |samples, channels, rate| {
+            let mut meter = Integrated::new(rate, channels);
+            let mut shape = Shape::new(rate, channels);
+            let heard = samples.inspect(|&x| {
                 meter.push(x);
                 shape.push(x);
-            }),
-            channels,
-            rate,
-            false,
-        );
-        Ok((trim, meter.result(), shape.finish(shape::POINTS)))
+            });
+            let trim = silence::scan(heard, channels, rate, false);
+            (trim, meter.result(), shape.finish(shape::POINTS))
+        })
     })
 }
 

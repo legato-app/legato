@@ -2,6 +2,7 @@ import { useStore } from '../../app/store'
 import { api, type PluginCall } from '../../shared/api'
 import { setEffects, useEditor } from '../editor/editor'
 import { cleanEffects } from '../player/effects'
+import { ownLiked } from '../library/likedMusic'
 import { onListenEnd } from '../player/listens'
 import { seekListeners, usePlayer } from '../player/store'
 import { cleanLookName, cleanOps } from './drawList'
@@ -94,6 +95,8 @@ async function answer(c: PluginCall): Promise<unknown> {
     }
     case 'playlists.add': {
       const trackIds = Array.isArray(a.trackIds) ? a.trackIds.filter((x): x is number => Number.isInteger(x)) : []
+      // What goes in there is liked on the account.
+      if (ownLiked(useStore.getState().raw.playlists)?.id === Number(a.id)) throw new Error('Liked Music is the user’s own')
       await api.editPlaylist({ type: 'add', id: Number(a.id), trackIds })
       await useStore.getState().refreshChanged()
       return null

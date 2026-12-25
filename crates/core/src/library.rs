@@ -223,6 +223,10 @@ pub struct LibraryPlaylist {
     pub track_count: i64,
     /// Made in the app (editable). Imported ones mirror their service.
     pub custom: bool,
+    /// Yours that holds the likes made here, sent to YouTube Music at the next sync (`Library::own_likes`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[ts(optional, as = "Option<bool>")]
+    pub likes: bool,
     /// Service order = newest first (new songs on top).
     pub newest_first: bool,
     /// That order was set by hand (else learned from syncs).
@@ -242,6 +246,8 @@ pub enum PlaylistEdit {
     Rename { id: i64, name: String },
     Delete { id: i64 },
     Add { id: i64, track_ids: Vec<i64> },
+    /// Into the list that holds your likes, made when first needed.
+    Like { track_ids: Vec<i64> },
     /// Rows picked on screen, `(position, track_id)`: refused whole when one no longer holds that song (`ROWS_MOVED`).
     RemoveMany { id: i64, rows: Vec<(usize, i64)> },
     /// Their Undo: the same rows back, in ascending order; songs merged since come back as the one kept, those
@@ -589,6 +595,7 @@ impl Library {
         lib.db.execute_batch(CHANGE_LOG)?;
         // Statements on logged tables compile their triggers too: kept, not rebuilt per call.
         lib.db.set_prepared_statement_cache_capacity(64);
+        lib.recognise_own_likes()?;
         let v = lib.versions.clone();
         lib.db.update_hook(Some(move |_: rusqlite::hooks::Action, _: &str, table: &str, _: i64| v.touch(table)))?;
         Ok(lib)

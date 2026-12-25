@@ -8,7 +8,7 @@ import { isRemote, usePlayer } from './store'
 import { notifyError } from '../../app/notifyError'
 
 // Like button (user's request 2026-10-26): song into the library and Liked Music. Signed in to YouTube Music = the
-// account's own Liked Music (a real like there); else, or no YouTube version, a playlist of yours by that name.
+// account's own Liked Music (a real like there); else, or no YouTube version, your own list of likes.
 // Both lists as Rust has them (raw): pages show yours folded into the account's.
 const app = () => useStore.getState()
 
@@ -99,9 +99,7 @@ export async function toggleLike(t: LibraryTrack) {
         refused = e
       })
     if (!yt || refused) {
-      const own = ownLiked(app().raw.playlists)?.id ?? (await app().editPlaylist({ type: 'create', name: NAME }))
-      if (own === null) return
-      await app().editPlaylist({ type: 'add', id: own, trackIds: [id] })
+      if ((await app().editPlaylist({ type: 'like', trackIds: [id] })) === null) return
     }
     await app().refreshChanged()
     starOnServer(t, true)

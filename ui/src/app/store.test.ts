@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, type LibraryPlaylist, type LibraryTrack } from '../shared/api'
 import { playlistSongs, useStore } from './store'
 
-const list = (id: number, custom: boolean, sourceId: string): LibraryPlaylist => ({ id, source: custom ? 'local' : 'youtube', sourceId, name: 'Liked Music', trackCount: 2, custom, newestFirst: !custom, orderManual: false })
+const list = (id: number, custom: boolean, sourceId: string): LibraryPlaylist => ({ id, source: custom ? 'local' : 'youtube', sourceId, name: 'Liked Music', trackCount: 2, custom, likes: custom, newestFirst: !custom, orderManual: false })
 const song = (id: number): LibraryTrack => ({ id, added: id, addedAt: null, title: `Song ${id}`, artist: 'Artist', album: null, durationMs: null, isrc: null, ids: { youtube: `video${id}` } })
 
 describe('library read with both Liked Music lists', () => {

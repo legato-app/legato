@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { LibraryPlaylist } from '../../shared/api'
 import { fold, oneLiked, shownIds } from './likedMusic'
 
-const p = (id: number, name: string, custom: boolean, sourceId = `custom-${id}`): LibraryPlaylist => ({ id, source: custom ? 'local' : 'youtube', sourceId, name, trackCount: 0, custom, newestFirst: !custom, orderManual: false })
+const p = (id: number, name: string, custom: boolean, sourceId = `custom-${id}`): LibraryPlaylist => ({ id, source: custom ? 'local' : 'youtube', sourceId, name, trackCount: 0, custom, likes: custom && id === 2, newestFirst: !custom, orderManual: false })
 const account = p(1, 'Liked Music', false, 'LM')
 const own = p(2, 'Liked Music', true)
 const mix = p(3, 'Music', false, 'PL3')
@@ -21,6 +21,16 @@ describe('one Liked Music', () => {
     expect(oneLiked(raw)).toEqual({ playlists: [account], orders: raw.orders })
     const alone = { playlists: [own, mix], orders: { 2: [12] } }
     expect(oneLiked(alone)).toBe(alone)
+  })
+
+  it('leaves another list of the same name on its own', () => {
+    const theirs = p(4, 'Liked Music', true)
+    const raw = { playlists: [account, theirs, own], orders: { 1: [10], 2: [11], 4: [12] } }
+    const { playlists, orders } = oneLiked(raw)
+    expect(playlists).toEqual([{ ...account, trackCount: 2 }, theirs])
+    expect(orders[1]).toEqual([11, 10])
+    expect(shownIds(4, raw.playlists)).toEqual([4])
+    expect(oneLiked({ playlists: [account, theirs], orders: raw.orders }).playlists).toEqual([account, theirs])
   })
 
   it('opens both lists for the account’s page only', () => {

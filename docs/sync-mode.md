@@ -10,10 +10,15 @@ Everything the user made, from one PC to the others:
 
 - playlists made in the app and imported ones (name, songs, order, the songs added here to an imported one, kept
   through its imports on every PC), songs added by hand, songs removed from the library;
+- which of those lists holds the likes made in Legato and not sent yet (`own_likes`, its id; never its name), in a
+  protected folder or between paired devices only. A PC that has such a list keeps its own; a list that isn't said to be
+  the likes is an ordinary one, shown under its name and never sent as likes;
 - listening history, mix preferences (Less / Never) and star ratings (the latest one wins, a rating taken off too);
 - Live Editor versions and presets (songs found by their ids on the other side);
 - settings, key by key, except this PC's own: interface size, mini player spot and width, update channel, cover cache size, phone remote, streaming overlay and its visualizer, defaults version, sidebar width, mini player place, close to tray, automatic updates, keyboard shortcuts, the welcome, reopen, microphone choices, Discord, the alarm (both PCs would ring), picture-in-picture's place and opening it on minimize, keep the screen on, the Discord sign-in (its keychain is this PC's), scanning QR codes with the webcam (this PC's camera), asking this PC's media players first (its media session), the folders marked as audiobooks, the playlists and albums kept offline and whether they copy over mobile data, animations and background motion (what this PC draws; Legato Lite starts with them off);
-- the YouTube Music accounts picked for sync;
+- the YouTube Music accounts picked for sync, by address and channel: each PC numbers those of its own session. A list
+  that arrives waits (`ytm_accounts_received`) until this PC's session, asked once then each time Settings shows the
+  accounts, has them all; one missing, this PC's choice stays. The sync directions follow the account, not its number;
 - how playlist covers are arranged (the `cover_layouts` row: one time for the whole row, the latest wins);
 - the list of connected services ("Signed in there, not here", with a button to Accounts);
 - the song played last and where it stopped (2026-11-02, `now`: the saved session's current song and position, with its
@@ -69,7 +74,8 @@ pairs with the device that shows it, and no setting here gives way before that.
   port when taken) and lists the other Legato devices it hears. Off: nothing announced, nothing listening.
 - **Pairing**: one device shows a 6-digit code and its QR code (`legato://pair?c=<code>&h=<ip:port>,…&i=<id>`); the
   other types the code (offers found by mDNS, flag `c=1`) or scans the QR (a phone: no mDNS needed, the addresses are
-  in it). SPAKE2 from the code as before: 5 wrong codes or 10 minutes and the offer closes. Each side says whether it
+  in it). SPAKE2 from the code as before: an address has 5 wrong codes, the offer closes after 20 in all or 10 minutes.
+  The typing side asks each device showing a code, 5 wrong answers at most, one per computer before a second. Each side says whether it
   trusts the other ("Trust this device", on by default); when both do, both keep a pair key (SHA-256 of a label and the
   session key: 256 bits) in the keychain (`sync_peer_<id>`). Then the snapshots are swapped, secrets included (the
   channel is sealed).

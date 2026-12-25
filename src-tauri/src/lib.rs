@@ -243,7 +243,7 @@ impl AppState {
 
     /// Accounts picked in Settings › Accounts (empty = main account only).
     fn ytm_picked(&self) -> Vec<Account> {
-        self.lib().setting_as("ytm_accounts").unwrap_or_default()
+        self.lib().ytm_accounts()
     }
 
     /// YouTube Music, one connector per picked account. Empty = signed out. Async callers only (WebView2 cookies).

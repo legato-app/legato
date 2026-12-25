@@ -11,6 +11,12 @@ const ROWS_MOVED: &str = "This playlist has just changed: nothing was removed";
 /// Refusals after which a song is no longer sent (it stays in the playlist here).
 const PUSH_TRIES: i64 = 10;
 
+/// The name the list of your likes is made with, as YouTube Music calls its own.
+const LIKED: &str = "Liked Music";
+
+/// Library settings row, this device's own: which of your lists holds your likes, by its `source_id`. Null: none yet.
+const OWN_LIKES: &str = "own_likes";
+
 /// What `remove_from_imported` took out: each place the song held, and its "added here" mark as (when, sent).
 #[derive(Debug)]
 pub struct Removed {
@@ -30,7 +36,8 @@ impl Library {
         let filter = if only.is_some() { "WHERE p.id IN (SELECT value FROM json_each(?1))" } else { "" };
         let mut stmt = self.db.prepare_cached(&format!(
             "SELECT p.id, p.source, p.source_id, p.name, COUNT(pt.track_id), p.custom, p.newest_first, p.order_manual,
-               (SELECT group_concat(track_id) FROM (SELECT track_id FROM playlist_added WHERE playlist_id = p.id AND sent = 0 ORDER BY at, track_id))
+               (SELECT group_concat(track_id) FROM (SELECT track_id FROM playlist_added WHERE playlist_id = p.id AND sent = 0 ORDER BY at, track_id)),
+               p.custom = 1 AND p.name = '{LIKED}' AND p.source_id IS (SELECT json_extract(value, '$') FROM settings WHERE key = '{OWN_LIKES}')
              FROM playlists p LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id {filter}
              GROUP BY p.id ORDER BY p.name COLLATE NOCASE, p.id"
         ))?;
@@ -47,6 +54,7 @@ impl Library {
                 name: r.get(3)?,
                 track_count: r.get(4)?,
                 custom: r.get(5)?,
+                likes: r.get(9)?,
                 added: r.get::<_, Option<String>>(8)?.map(|s| s.split(',').filter_map(|t| t.parse().ok()).collect()),
             })
         })?;
@@ -214,6 +222,7 @@ impl Library {
                     }
                     None
                 }
+                PlaylistEdit::Like { track_ids } => Some(self.keep_in_own_likes(&track_ids)?),
                 PlaylistEdit::RemoveMany { id, rows } => {
                     self.ensure_custom(id)?;
                     let now = self.playlist_track_ids(id)?;
@@ -466,18 +475,50 @@ impl Library {
         Ok(())
     }
 
+    /// The list of yours that holds your likes: known by its id, so any other list keeps its own name and songs, "Liked
+    /// Music" or not. Renamed, it is a list like the others from then on, as in every earlier version.
+    pub fn own_likes(&self) -> Result<Option<i64>> {
+        Ok(self.playlists()?.into_iter().find(|p| p.likes).map(|p| p.id))
+    }
+
+    /// The likes list's `source_id`, as another PC finds it.
+    pub(crate) fn own_likes_key(&self) -> Result<Option<String>> {
+        Ok(self.playlists()?.into_iter().find(|p| p.likes).map(|p| p.source_id))
+    }
+
+    pub(crate) fn set_own_likes(&self, source_id: Option<&str>) -> Result<()> {
+        self.set_setting(OWN_LIKES, &source_id.into())
+    }
+
+    /// Once per library: versions before this row went by the name, always the oldest list that had it. Every like made
+    /// here is in that one. None: written too, so that a list of this name coming later is never taken for it.
+    pub(super) fn recognise_own_likes(&self) -> Result<()> {
+        if self.db.prepare("SELECT 1 FROM settings WHERE key = ?1")?.exists([OWN_LIKES])? {
+            return Ok(());
+        }
+        let oldest: Option<String> = self.db.query_row("SELECT source_id FROM playlists WHERE custom = 1 AND name = ?1 ORDER BY id LIMIT 1", [LIKED], |r| r.get(0)).optional()?;
+        self.set_own_likes(oldest.as_deref())
+    }
+
     /// Your own "Liked Music": what a like waits in, or all of them with no YouTube Music. Made when first needed.
     pub fn keep_in_own_likes(&self, ids: &[i64]) -> Result<i64> {
-        let own = match self.playlists()?.into_iter().find(|p| p.custom && p.name == "Liked Music") {
-            Some(p) => p.id,
-            None => self.edit_playlist(PlaylistEdit::Create { name: "Liked Music".into() })?.context("Liked Music not created")?,
-        };
-        let there: BTreeSet<i64> = self.playlist_track_ids(own)?.into_iter().collect();
-        let todo: Vec<i64> = ids.iter().copied().filter(|t| !there.contains(t)).collect();
-        if !todo.is_empty() {
-            self.edit_playlist(PlaylistEdit::Add { id: own, track_ids: todo })?;
-        }
-        Ok(own)
+        self.tx(|| {
+            let own = match self.own_likes()? {
+                Some(id) => id,
+                None => {
+                    let id = self.new_custom(LIKED)?;
+                    let source_id: String = self.db.query_row("SELECT source_id FROM playlists WHERE id = ?1", [id], |r| r.get(0))?;
+                    self.set_own_likes(Some(&source_id))?;
+                    id
+                }
+            };
+            let there: BTreeSet<i64> = self.playlist_track_ids(own)?.into_iter().collect();
+            let todo: Vec<i64> = ids.iter().copied().filter(|t| !there.contains(t)).collect();
+            if !todo.is_empty() {
+                self.edit_playlist(PlaylistEdit::Add { id: own, track_ids: todo })?;
+            }
+            Ok(own)
+        })
     }
 
     /// A service's likes into the one Liked Music (user's choice 2026-10-31). Not there yet on YouTube Music's: into your own,
