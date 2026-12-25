@@ -554,6 +554,23 @@ fn a_copy_that_is_not_the_original_but_for_its_tags_is_found_out() {
     }
 }
 
+/// Where the system lets this test make a link (Windows asks for a right).
+#[test]
+fn a_link_to_a_song_stays_a_link() {
+    let folder = tempfile::tempdir().unwrap();
+    let (song, link) = (written(folder.path(), "song.flac", &flac(OLD)), folder.path().join("link.flac"));
+    #[cfg(unix)]
+    let made = std::os::unix::fs::symlink(&song, &link);
+    #[cfg(windows)]
+    let made = std::os::windows::fs::symlink_file(&song, &link);
+    if made.is_err() {
+        return;
+    }
+    write_tags(&link, &TagEdit { title: Some("New".into()), ..Default::default() }).unwrap();
+    assert!(link.is_symlink());
+    assert_eq!(file_tags(&song).title.as_deref(), Some("New"));
+}
+
 /// One sample of each kind, for `fuzz`.
 pub(crate) fn samples() -> Vec<(FileType, Vec<u8>)> {
     let kinds = [FileType::Mpeg, FileType::Mpeg, FileType::Mpeg, FileType::Wav, FileType::Flac, FileType::Vorbis, FileType::Opus, FileType::Mp4];

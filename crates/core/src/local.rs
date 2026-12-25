@@ -735,10 +735,12 @@ fn fields_of(file: &TaggedFile) -> Vec<(Field, Option<String>)> {
 /// `write` fills a file next to `path`, which then takes its place: a failure leaves the original untouched and nothing
 /// beside it. Not an audio extension: the folder watcher ignores it.
 fn swapped(path: &Path, write: impl FnOnce(&Path) -> anyhow::Result<()>) -> anyhow::Result<()> {
+    // A link stays one: the file it leads to is replaced.
+    let path = if path.is_symlink() { path.canonicalize()? } else { path.to_path_buf() };
     let mut copy = path.as_os_str().to_owned();
     copy.push(".legato-tmp");
     let copy = PathBuf::from(copy);
-    write(&copy).and_then(|()| Ok(std::fs::rename(&copy, path)?)).inspect_err(|_| drop(std::fs::remove_file(&copy)))
+    write(&copy).and_then(|()| Ok(std::fs::rename(&copy, &path)?)).inspect_err(|_| drop(std::fs::remove_file(&copy)))
 }
 
 /// The one way into a song's own file: what is asked and not there yet goes in its main tag, every other byte as it was
