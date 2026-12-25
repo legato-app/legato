@@ -7,7 +7,6 @@ import { LITE } from '../edition'
 import { COLUMNS, sanitizeLayout, SIDEBAR_MAX, SIDEBAR_MIN, type Column, type Layout } from './layout'
 import { DEFAULT_MENU_LAYOUT, readLayout, type MenuLayout } from '../ui/menuShape'
 import type { GroupSort, Sort } from '../../features/library/filter'
-import type { Levelling } from '../generated/Levelling'
 import type { SystemAccent } from '../generated/SystemAccent'
 
 export const PALETTE_KEYS = ['bg', 'panel', 'raised', 'recess', 'line', 'lineSoft', 'ink', 'ink2', 'ink3', 'ink4', 'accent', 'onAccent', 'ledOff'] as const
@@ -307,7 +306,9 @@ const DEFAULTS_VERSION = 13
 export const GLOW_LEVELS = ['off', 'soft', 'strong'] as const
 export type GlowLevel = (typeof GLOW_LEVELS)[number]
 
-/** Adaptive Sound targets, LUFS: Quiet, Normal (streaming services' usual level), Loud. */
+/** Volume levelling's choices, a setting before 2026-12-25 (normalisation.ts reads it). */
+export type Levelling = 'off' | 'track' | 'album'
+/** Volume normalisation's levels, LUFS: Quiet, Normal (streaming services' usual level), Loud. */
 export const ADAPTIVE_LEVELS = [-20, -14, -11] as const
 export type AdaptiveLevel = (typeof ADAPTIVE_LEVELS)[number]
 
@@ -578,7 +579,7 @@ export interface Settings {
   closeToTray: boolean
   /** YouTube Music's lists brought in again every 15 min while the app is open (features/sources/autosync.ts). Off: by hand. */
   autoSync: boolean
-  /** Adaptive Sound: loud and quiet songs evened out as they play (crates/dsp, live.js). Target in LUFS. */
+  /** Volume normalisation, with `levelling`: read and written through normalisation.ts only. The level in LUFS. */
   adaptiveSound: boolean
   adaptiveLevel: AdaptiveLevel
   /** Now Playing's cover moves with the music's loudness. */
@@ -616,7 +617,7 @@ export interface Settings {
   earlyEnds: boolean
   /** Songs start on the music and end where it ends: silence at the start and end skipped (local: measured; YouTube: learned). */
   skipSilence: boolean
-  /** Local files at the level streams play at (ReplayGain tags, or measured once): off by default, it changes how they sound. */
+  /** Volume levelling, a setting before 2026-12-25: on, it still turns Volume normalisation on (normalisation.ts). */
   levelling: Levelling
   /** Music videos: intros, skits and outros marked by SponsorBlock's community skipped (a hash prefix of each video id goes to sponsor.ajay.app). */
   skipNonMusic: boolean
@@ -651,6 +652,8 @@ export interface Settings {
   welcomed: boolean
   /** Recaps played or put away ("2027", "2026-11"), the last four: Home offers none of them again. */
   recapSeen: string[]
+  /** Volume normalisation was offered, once, to who has it off (features/player/normaliseOffer.ts). Synced: one PC asks for all. */
+  normaliseOffered: boolean
   defaultsVersion: number
 }
 
@@ -815,6 +818,7 @@ export const DEFAULTS: Settings = {
   shortcuts: {},
   welcomed: false,
   recapSeen: [],
+  normaliseOffered: false,
   defaultsVersion: DEFAULTS_VERSION,
 }
 
@@ -1210,6 +1214,7 @@ export function sanitize(raw: unknown): Settings {
     discord: sanitizeDiscord(r.discord),
     welcomed: r.welcomed === true,
     recapSeen: Array.isArray(r.recapSeen) ? r.recapSeen.filter((key): key is string => typeof key === 'string' && /^\d{4}(-\d{1,2})?$/.test(key)).slice(-4) : [],
+    normaliseOffered: r.normaliseOffered === true,
     defaultsVersion: DEFAULTS_VERSION,
     // Saved before the defaults changed: take the new ones once.
     ...(saved < 2 ? V2 : {}),

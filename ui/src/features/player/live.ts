@@ -1,12 +1,12 @@
 import { create } from 'zustand'
-import { api, type Effects, type LiveLevels } from '../../shared/api'
+import { api, type Effects, type LiveLevels, type VideoLoudness } from '../../shared/api'
 import { NEUTRAL } from './effects'
 import { bindVizSource, viz } from './vizFrames'
 import { useWatch, watching } from './watch'
 import { YT_ORIGIN } from './youtube'
 
 /**
- * Live processing of what plays (Adaptive Sound, the moving cover, the Live Editor): settings to the native
+ * Live processing of what plays (Volume normalisation, the moving cover, the Live Editor): settings to the native
  * engine (local files, previews) and to the YouTube player (embed or watch page, crates/shield live.js), levels back
  * from whichever plays. The YouTube side runs only when a feature needs it and "Process YouTube's sound" is on; when it
  * can't (blocked, capture gives nothing) the video plays as usual and `error` says why. Spotify plays in its own app:
@@ -21,6 +21,7 @@ export interface LiveWish {
   ends: boolean
   /** Levels only (cover pulse, early ends): YouTube's sound stays its own, live.js only listens. */
   listen: boolean
+  /** Volume normalisation, to `targetLufs` (loudness.ts `normalisation`). */
   adaptive: boolean
   targetLufs: number
   /** A visualizer listens to the 60 Hz frames (vizFrames.ts): YouTube's side makes them only then. */
@@ -52,8 +53,9 @@ export function frameSettings(w: LiveWish) {
   return { on: (w.on || w.ends) && w.youtube, listen: w.listen, adaptive: w.adaptive, targetLufs: w.targetLufs, viz: w.viz, fine: w.fine, wave: w.wave }
 }
 
-/** end = the song ended there (s of the video), silence after it; lead = the music began there, silence before it (live.js, ends.ts). */
-type Report = { attached?: boolean | null; error?: string | null; levels?: LiveLevels | null; end?: number | null; lead?: number | null; viz?: string | null }
+/** end = the song ended there (s of the video), silence after it; lead = the music began there, silence before it (live.js, ends.ts);
+ *  loudness = YouTube's own figure for a video. */
+type Report = { attached?: boolean | null; error?: string | null; levels?: LiveLevels | null; end?: number | null; lead?: number | null; viz?: string | null; loudness?: VideoLoudness | null }
 
 /** A frame message from live.js, if it is one. */
 export function parseLive(origin: string, data: unknown): Report | null {
@@ -73,44 +75,33 @@ export const onEndHeard = (f: (end: number, tail: boolean) => void) => void (end
 // Late start heard (the store's): the music of the playing video began there.
 let led: ((lead: number) => void) | null = null
 export const onLeadHeard = (f: (lead: number) => void) => void (led = f)
+// YouTube's figure for a video heard of (loudness.ts keeps it).
+let figured: ((of: VideoLoudness) => void) | null = null
+export const onYoutubeLoudness = (f: ((of: VideoLoudness) => void) | null) => void (figured = f)
 let frame: HTMLIFrameElement | null = null
-// The app fades the song out: Adaptive Sound holds (its fades are never bent or brought up).
+// The app fades the song out: a normalisation gain still settling holds (its fades are never bent or brought up).
 let ending = false
-// Volume levelling's gain for the YouTube song playing, dB (ytLevel.ts); live.js leaves it to Adaptive Sound when that is on.
-let level = 0
-// The YouTube song playing's loudness measured on an earlier play, LUFS (ytLevel.ts): Adaptive Sound starts there.
-let knownLufs: number | undefined
+// How loud the YouTube song playing is known to be (loudness.ts).
+let known: VideoLoudness | null = null
+// How loud YouTube songs usually are here, for one that isn't known.
+let usualLufs: number | null = null
 
-type FrameSettings = ReturnType<typeof frameSettings> & { ending: boolean; gain: number | null; expected?: number | null; level: number }
+type FrameSettings = ReturnType<typeof frameSettings> & { ending: boolean; known: VideoLoudness | null; usualLufs: number | null }
 const post = (settings: FrameSettings, effects: Effects) => frame?.contentWindow?.postMessage(JSON.stringify({ legato: 'live', settings, effects }), YT_ORIGIN)
 
-/**
- * Sends the current wish (or a new one) everywhere: engine always (cheap); YouTube where it plays, off elsewhere.
- * newSong = a frame is about to play a new song: its Adaptive Sound starts from the last song's gain, which may have
- * played in the other embed (overlap) or the engine.
- */
-export function sendLive(next?: LiveWish, newSong = false) {
+/** Sends the current wish (or a new one) everywhere: engine always (cheap); YouTube where it plays, off elsewhere. */
+export function sendLive(next?: LiveWish) {
   if (next) wish = next
   void api.playerLive({ adaptive: wish.adaptive, targetLufs: wish.targetLufs, ending }).catch(() => {})
   void api.playerEffects(wish.effects).catch(() => {})
-  const s = { ...frameSettings(wish), ending, gain: newSong ? startGain() : null, level }
+  const s = { ...frameSettings(wish), ending, known, usualLufs }
   if (watching()) {
-    // The watch page has YouTube's own figure for the head start (live.js `youtubeLoudness`).
     void api.ytwatchCmd({ type: 'live', ...s, effects: wish.effects }).catch(() => {})
     // The embed stopped for the watch page: no second processing in the background.
     post({ ...s, on: false }, NEUTRAL)
-  } else post({ ...s, expected: newSong ? (knownLufs ?? null) : null }, wish.effects)
+  } else post(s, wish.effects)
   if (!s.on) useLive.setState({ attached: false, error: undefined })
 }
-
-/** Where a new YouTube song's Adaptive Sound gain starts, dB: from its known loudness, else the last song's gain. */
-function startGain(): number | null {
-  if (knownLufs !== undefined) return Math.min(9, Math.max(-12, wish.targetLufs - knownLufs))
-  return useLive.getState().levels?.gain ?? null
-}
-
-/** The YouTube song playing's loudness from an earlier play (LUFS), or undefined. */
-export const setKnownLoudness = (lufs: number | undefined) => void (knownLufs = lufs)
 
 /** The app's fade out began (true) or is over (false): sent once per change. */
 export function setEnding(on: boolean) {
@@ -119,10 +110,11 @@ export function setEnding(on: boolean) {
   sendLive()
 }
 
-/** Volume levelling's gain for the YouTube song playing, dB: sent once per change. */
-export function setLevel(db: number) {
-  if (db === level) return
-  level = db
+/** How loud the YouTube song playing is known to be, null when it isn't, and how loud they usually are: sent once per change. */
+export function setKnownLoudness(next: VideoLoudness | null, usual: number | null) {
+  if (next?.video === known?.video && next?.lufs === known?.lufs && usual === usualLufs) return
+  known = next
+  usualLufs = usual
   sendLive()
 }
 
@@ -138,6 +130,7 @@ export function startLive(playing: () => 'native' | 'youtube' | null): () => voi
     if (m.levels) useLive.setState({ levels: m.levels })
     if (m.attached != null) useLive.setState({ attached: m.attached, error: m.error ?? undefined })
     if (m.viz) viz.fromYoutube(m.viz)
+    if (m.loudness && typeof m.loudness.video === 'string' && Number.isFinite(m.loudness.lufs)) figured?.(m.loudness)
   }
   const onMessage = (e: MessageEvent) => {
     const m = parseLive(e.origin, e.data)

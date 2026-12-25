@@ -28,6 +28,10 @@ describe('settings search', () => {
     expect(labels('  ')).toEqual([])
   })
 
+  it('finds Volume normalisation by the names of the two settings it replaced', () => {
+    for (const old of ['adaptive sound', 'volume levelling', 'replaygain', 'normalize', 'agc', 'lufs']) expect(labels(old), old).toContain('Volume normalisation')
+  })
+
   it('ignores case and accents', () => {
     expect(labels('THÈME')).toContain('Theme')
   })
@@ -53,6 +57,8 @@ describe('settings search', () => {
       expect(labels('langue')).toContain('Language')
       expect(labels('micro')).toContain('Voice search')
       expect(labels('fade')[0]).toBe('Fade between songs')
+      // The names Volume normalisation's two older settings had.
+      for (const old of ['son adaptatif', 'nivellement du volume', 'normalisation', 'adaptive sound']) expect(labels(old), old).toContain('Volume normalisation')
     })
   })
 })

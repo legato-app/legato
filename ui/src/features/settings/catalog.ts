@@ -203,9 +203,8 @@ export const SETTINGS: SettingDef[] = [
   { id: msg('Fade in after a skip'), label: msg('Fade after skip'), in: 'Fades', keywords: msg('fade manual next pick') },
   { id: msg('Fade on pause and play'), label: msg('Fade on pause'), in: 'Fades', keywords: msg('fade pause unpause smooth glide') },
   { id: msg('Sound processing'), in: 'Sound processing', keywords: msg('audio live effects dsp') },
-  { id: msg('Adaptive Sound'), in: 'Sound processing', keywords: msg('loudness normalize normalization volume level even agc auto gain lufs') },
-  { id: msg('Adaptive Sound level'), in: 'Sound processing', keywords: msg('loudness target quiet normal loud lufs') },
-  { id: msg('Volume levelling'), in: 'Sound processing', keywords: msg('replaygain replay gain loudness normalize normalization volume level same lufs album track r128') },
+  // Took the place of Adaptive Sound and Volume levelling: their names still find it.
+  { id: msg('Volume normalisation'), in: 'Sound processing', keywords: msg('adaptive sound level volume levelling leveling normalize normalization loudness even same quiet normal loud target agc auto gain replaygain replay gain album track lufs r128') },
   { id: msg('Moving cover'), in: 'Visualizer', keywords: msg('animation pulse beat visualizer artwork react music'), was: 'Sound processing' },
   { id: msg('Visualizer'), in: 'Visualizer', keywords: msg('spectrum bars equalizer analyzer frequencies audio visualiser music moving'), was: 'Sound processing' },
   { id: msg('Visualizer style'), in: 'Visualizer', keywords: msg('bars mirror peaks wave curve radial circle particles vu needles meter spectrogram waterfall oscilloscope scope vectorscope goniometer stereo phase correlation loudness lufs look ppm programme terrain 3d landscape'), was: 'Sound processing' },
