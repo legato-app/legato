@@ -68,7 +68,7 @@ class MainActivity : TauriActivity() {
     Links.newPage()
     // Not an activity built again, nor a return from Recents: Android gives those the first intent once more.
     if (!comeback && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) Links.take(this, intent)
-    Links.forgetPicture(this)
+    Links.forgetPictures(this)
     Links.shortcuts(this)
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
