@@ -3,6 +3,7 @@
 //   POST /youtube/search     normal YouTube (InnerTube)       e2e/fixtures/youtube-search.json
 //   POST /ytmusic/search     YouTube Music, signed out        e2e/fixtures/ytmusic-search.json (its songs),
 //                            asked twice by a search          e2e/fixtures/ytmusic-search-all.json (every kind: no `params`)
+//   POST /ytmusic/browse     YouTube Music's Explore page      empty: Home has no new albums to show
 //   GET  /itunes/search      Apple's catalog                  e2e/fixtures/itunes-search.json
 //   GET  /itunes/lookup      Apple's lookup                   the album of a pasted Apple link, else no result
 //   GET  /suggest            YouTube's search suggestions     built from the typed text
@@ -66,6 +67,7 @@ const ytmusicFor = (body) => {
 const ROUTES = {
   'POST /youtube/search': (_query, body) => youtubeFor(body),
   'POST /ytmusic/search': (_query, body) => ytmusicFor(body),
+  'POST /ytmusic/browse': () => '{}',
   'GET /itunes/search': () => fixture('itunes-search.json'),
   'GET /itunes/lookup': (query) => (query.get('id') === '1440857781' ? fixture('itunes-lookup-album.json') : JSON.stringify({ resultCount: 0, results: [] })),
   'GET /deezer/playlist/2477790684': () => fixture('deezer-playlist.json'),

@@ -159,6 +159,7 @@ describe('mock network', () => {
     const body = (method: string, pathname: string, query = '') => JSON.parse(answer(method, pathname, new URLSearchParams(query)).body)
     expect(JSON.stringify(body('POST', '/youtube/search'))).toContain('videoRenderer')
     expect(JSON.stringify(body('POST', '/ytmusic/search'))).toContain('musicResponsiveListItemRenderer')
+    expect(body('POST', '/ytmusic/browse')).toEqual({})
     expect(body('GET', '/itunes/search').results).toHaveLength(2)
     expect(body('GET', '/itunes/lookup').results).toEqual([])
     expect(body('GET', '/itunes/lookup', 'id=1440857781').results).toHaveLength(3)
