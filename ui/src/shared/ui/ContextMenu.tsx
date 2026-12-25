@@ -22,13 +22,20 @@ export interface MenuItem {
 /** '-' = separator. Falsy entries are dropped (conditional items inline). */
 export type MenuEntry = MenuItem | '-' | false | '' | 0 | null | undefined
 
-/** anchor: what the menu was opened on; a scroll that doesn't move it (synced lyrics going on) leaves the menu open. */
-const useMenu = create<{ at: { x: number; y: number; up?: boolean } | null; items: MenuEntry[]; anchor?: Element }>(() => ({ at: null, items: [] }))
+/** anchor: what the menu was opened on; a scroll that doesn't move it (synced lyrics going on) leaves the menu open.
+ *  opener: what had the keyboard's focus then. */
+const useMenu = create<{ at: { x: number; y: number; up?: boolean } | null; items: MenuEntry[]; anchor?: Element; opener?: Element | null }>(() => ({ at: null, items: [] }))
 /** Bumped by each menu asked for and each close: a menu whose items come late opens only if still the last one asked. */
 let asked = 0
 export const closeMenu = () => {
   asked++
   useMenu.setState({ at: null })
+}
+/** Esc in the menu: closed, and the keyboard goes on from where it was, not from the page's start. */
+export const escapeMenu = () => {
+  const { opener } = useMenu.getState()
+  closeMenu()
+  if (opener?.isConnected) (opener as HTMLElement).focus()
 }
 export const menuOpen = () => useMenu.getState().at !== null
 
@@ -36,8 +43,9 @@ export const menuOpen = () => useMenu.getState().at !== null
 export type MenuItems = MenuEntry[] | Promise<MenuEntry[]>
 
 /** Opens once the items are there, unless another menu was asked for or the menu closed meanwhile. */
-function show(items: MenuItems, state: Omit<ReturnType<typeof useMenu.getState>, 'items'>) {
+function show(items: MenuItems, place: Omit<ReturnType<typeof useMenu.getState>, 'items' | 'opener'>) {
   const mine = ++asked
+  const state = { ...place, opener: document.activeElement }
   if (Array.isArray(items)) return useMenu.setState({ ...state, items })
   void items.then((list) => mine === asked && useMenu.setState({ ...state, items: list }))
 }
@@ -115,7 +123,7 @@ function Panel({ items, x, y, up, anchor, focusFirst, onBack }: { items: MenuEnt
         const key = e.key
         if (key === 'ArrowDown' || key === 'ArrowUp') move(key === 'ArrowDown' ? 1 : -1)
         else if (arrowStep(key, useLang.getState().lang) === 'back' && onBack) onBack()
-        else if (key === 'Escape') closeMenu()
+        else if (key === 'Escape') escapeMenu()
         else return
         e.preventDefault()
         e.stopPropagation()
@@ -203,7 +211,7 @@ function Sheet({ items }: { items: MenuEntry[] }) {
           const i = all.indexOf(document.activeElement as HTMLElement)
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') all[(i + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length]?.focus()
           else if (e.key === 'Escape' && at) setTrail(trail.slice(0, -1))
-          else if (e.key === 'Escape') closeMenu()
+          else if (e.key === 'Escape') escapeMenu()
           else return
           e.preventDefault()
           e.stopPropagation()

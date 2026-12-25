@@ -197,7 +197,6 @@ const pl: Record<string, string> = {
   'Hide up next': 'Ukryj kolejkę',
   'Nothing after this track.': 'Po tym utworze nic nie ma.',
   // Lyrics
-  'Show Up next instead': 'Pokaż zamiast tego kolejkę',
   'Looking for lyrics…': 'Szukanie tekstu…',
   'Lyrics can’t be loaded right now.': 'Nie można teraz wczytać tekstu.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'Nie znaleziono tekstu tego utworu (przeszukano LRCLIB i YouTube Music).',

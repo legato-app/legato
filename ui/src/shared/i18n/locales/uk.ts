@@ -197,7 +197,6 @@ const uk: Record<string, string> = {
   'Hide up next': 'Сховати чергу',
   'Nothing after this track.': 'Після цього треку нічого немає.',
   // Lyrics
-  'Show Up next instead': 'Показати чергу',
   'Looking for lyrics…': 'Шукаємо текст…',
   'Lyrics can’t be loaded right now.': 'Зараз не вдається завантажити текст.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'Текст цієї пісні не знайдено (шукали в LRCLIB і YouTube Music).',

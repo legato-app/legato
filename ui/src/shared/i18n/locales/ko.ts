@@ -197,7 +197,6 @@ const ko: Record<string, string> = {
   'Hide up next': '다음 곡 숨기기',
   'Nothing after this track.': '이 곡 다음에는 아무것도 없습니다.',
   // Lyrics
-  'Show Up next instead': '대신 다음 곡 표시',
   'Looking for lyrics…': '가사 찾는 중…',
   'Lyrics can’t be loaded right now.': '지금은 가사를 불러올 수 없습니다.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': '이 곡의 가사를 찾지 못했습니다 (LRCLIB와 YouTube Music을 검색함).',

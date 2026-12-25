@@ -68,7 +68,7 @@ export function SidePanel({ width = 300 }: { width?: number }) {
   const parked = what === 'parked' && <VideoSlot hidden className="fixed start-0 top-0 size-0" />
   if (!stage && panel === 'none') return parked || null
   const tabs = (
-    <span role="tablist" aria-label={tr('Show')} className="flex flex-wrap gap-1.5">
+    <span role="tablist" aria-label={tr('Show')} className="flex gap-1">
       <LedChip on={panel === 'upNext'} label={tr('Up next')} onClick={() => update({ sidePanel: 'upNext' })} />
       <LedChip on={panel === 'lyrics'} label={tr('Lyrics')} onClick={() => update({ sidePanel: 'lyrics' })} />
     </span>
@@ -81,7 +81,7 @@ export function SidePanel({ width = 300 }: { width?: number }) {
       {parked}
       {panel === 'lyrics' && (
         <PageBoundary fallback={null}>
-          <LyricsPanel heading={tabs} onHide={() => update({ sidePanel: 'none' })} onUpNext={() => update({ sidePanel: 'upNext' })} className={look} />
+          <LyricsPanel heading={tabs} onHide={() => update({ sidePanel: 'none' })} className={look} />
         </PageBoundary>
       )}
       {panel === 'upNext' && <UpNext heading={tabs} onHide={() => update({ sidePanel: 'none' })} className={look} />}

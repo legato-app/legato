@@ -197,7 +197,6 @@ const fr: Record<string, string> = {
   'Hide up next': 'Masquer la file',
   'Nothing after this track.': 'Rien après ce titre.',
   // Lyrics
-  'Show Up next instead': 'Afficher la file à la place',
   'Looking for lyrics…': 'Recherche des paroles…',
   'Lyrics can’t be loaded right now.': 'Impossible de charger les paroles pour le moment.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'Aucune parole trouvée pour ce titre (recherche dans LRCLIB et YouTube Music).',

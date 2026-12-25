@@ -197,7 +197,6 @@ const vi: Record<string, string> = {
   'Hide up next': 'Ẩn danh sách tiếp theo',
   'Nothing after this track.': 'Không có gì sau bài này.',
   // Lyrics
-  'Show Up next instead': 'Hiện Tiếp theo thay thế',
   'Looking for lyrics…': 'Đang tìm lời bài hát…',
   'Lyrics can’t be loaded right now.': 'Hiện không tải được lời bài hát.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'Không tìm thấy lời cho bài hát này (đã tìm trên LRCLIB và YouTube Music).',

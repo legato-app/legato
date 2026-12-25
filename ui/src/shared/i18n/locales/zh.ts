@@ -197,7 +197,6 @@ const zh: Record<string, string> = {
   'Hide up next': '隐藏接下来播放',
   'Nothing after this track.': '这首歌之后没有内容了。',
   // Lyrics
-  'Show Up next instead': '改为显示接下来播放',
   'Looking for lyrics…': '正在查找歌词…',
   'Lyrics can’t be loaded right now.': '暂时无法加载歌词。',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': '未找到这首歌的歌词（已搜索 LRCLIB 和 YouTube Music）。',

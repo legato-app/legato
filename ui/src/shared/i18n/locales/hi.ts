@@ -197,7 +197,6 @@ const hi: Record<string, string> = {
   'Hide up next': 'आगे आने वाले छिपाएं',
   'Nothing after this track.': 'इस गाने के बाद कुछ नहीं।',
   // Lyrics
-  'Show Up next instead': 'इसके बजाय आगे आने वाले दिखाएं',
   'Looking for lyrics…': 'बोल ढूंढे जा रहे हैं…',
   'Lyrics can’t be loaded right now.': 'अभी बोल लोड नहीं हो सकते।',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'इस गाने के बोल नहीं मिले (LRCLIB और YouTube Music में खोजा गया)।',

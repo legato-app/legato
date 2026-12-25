@@ -197,7 +197,6 @@ const sv: Record<string, string> = {
   'Hide up next': 'Dölj näst på tur',
   'Nothing after this track.': 'Inget efter den här låten.',
   // Lyrics
-  'Show Up next instead': 'Visa näst på tur i stället',
   'Looking for lyrics…': 'Letar efter låttext…',
   'Lyrics can’t be loaded right now.': 'Låttexten kan inte läsas in just nu.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'Ingen låttext hittades för den här låten (sökte i LRCLIB och YouTube Music).',

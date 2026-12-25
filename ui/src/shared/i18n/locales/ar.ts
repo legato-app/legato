@@ -178,7 +178,6 @@ const ar: Record<string, string> = {
   'Clear what’s next': 'مسح التالي',
   'Hide up next': 'إخفاء التالي',
   'Nothing after this track.': 'لا شيء بعد هذا المقطع.',
-  'Show Up next instead': 'إظهار «التالي» بدلًا من ذلك',
   'Looking for lyrics…': 'جارٍ البحث عن الكلمات…',
   'Lyrics can’t be loaded right now.': 'تعذّر تحميل الكلمات الآن.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'لم يتم العثور على كلمات لهذه الأغنية (تم البحث في LRCLIB وYouTube Music).',

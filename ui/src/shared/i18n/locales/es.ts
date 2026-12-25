@@ -197,7 +197,6 @@ const es: Record<string, string> = {
   'Hide up next': 'Ocultar la cola',
   'Nothing after this track.': 'Nada después de esta canción.',
   // Lyrics
-  'Show Up next instead': 'Mostrar la cola en su lugar',
   'Looking for lyrics…': 'Buscando la letra…',
   'Lyrics can’t be loaded right now.': 'No se puede cargar la letra ahora mismo.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'No se encontró letra para esta canción (buscado en LRCLIB y YouTube Music).',

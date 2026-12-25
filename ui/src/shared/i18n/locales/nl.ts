@@ -197,7 +197,6 @@ const nl: Record<string, string> = {
   'Hide up next': 'Wachtrij verbergen',
   'Nothing after this track.': 'Niets na dit nummer.',
   // Lyrics
-  'Show Up next instead': 'In plaats daarvan Hierna weergeven',
   'Looking for lyrics…': 'Songtekst zoeken…',
   'Lyrics can’t be loaded right now.': 'De songtekst kan nu niet worden geladen.',
   'No lyrics found for this song (searched LRCLIB and YouTube Music).': 'Geen songtekst gevonden voor dit nummer (gezocht in LRCLIB en YouTube Music).',

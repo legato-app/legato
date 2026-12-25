@@ -40,7 +40,8 @@ remote control was removed on 2026-11-25).
   replays on a natural end only (a manual Next still moves on). `truncate`: the engine keeps the current file and stops the
   preloaded next one before its first sample (stop flag per source).
 - Now Playing sizes the video (16:9) or cover (square) to the space left with container query units, so the controls stay on
-  screen at any window size. The background takes a flat tint from the cover (`ambient.ts`: canvas average weighted to
+  screen at any window size; a panel opens beside it and never changes its size, and its column is never under YouTube's 356 px
+  for a video. The background takes a flat tint from the cover (`ambient.ts`: canvas average weighted to
   colorful pixels; the tint is pushed darker or lighter until the theme's muted text keeps AA 4.5).
 - Mini player: on top of the right panel by default (`SidePanel.tsx`, user's pick 2026-10-29: the sidebar shows
   the library only; the docked card at the sidebar's foot was removed 2026-11-18, a stored "sidebar" reads as the panel) or a floating card above the bar
