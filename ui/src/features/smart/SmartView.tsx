@@ -157,11 +157,7 @@ export function SmartView({ id }: { id: string }) {
         tint={tint}
         kicker={tr('Smart playlist')}
         title={list.name || tr('Smart playlist')}
-        sub={
-          <span title={tr('Updates by itself as you add and play songs')}>
-            <Facts tracks={songs}>{`${trn(songs.length, '{n} song', '{n} songs')} · ${totalTime(songs)}`}</Facts>
-          </span>
-        }
+        sub={<Facts tracks={songs} note={tr('Updates by itself as you add and play songs')}>{`${trn(songs.length, '{n} song', '{n} songs')} · ${totalTime(songs)}`}</Facts>}
         actions={
           <>
             <PlayAll tracks={songs} />

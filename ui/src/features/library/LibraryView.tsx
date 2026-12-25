@@ -239,13 +239,13 @@ function FindVersions({ tracks }: { tracks: LibraryTrack[] }) {
   }
   return (
     <Button variant="ghost" className="ms-auto py-1! text-xs!" disabled={busy} onClick={run}>
-      <MagnifyingGlass size={13} /> {busy ? tr('Searching…') : tr('Find full versions ({n})', { n: formatCount(Math.min(tracks.length, 150)) })}
+      <MagnifyingGlass size={13} className="shrink-0" /> {busy ? tr('Searching…') : tr('Find full versions ({n})', { n: formatCount(Math.min(tracks.length, 150)) })}
     </Button>
   )
 }
 
 /** What plays in full, what only previews, what can't play: a pill after the facts, the detail on click. */
-function Playability({ tracks }: { tracks: LibraryTrack[] }) {
+function Playability({ tracks, note }: { tracks: LibraryTrack[]; note?: string }) {
   const [open, setOpen] = useState(false)
   // Android's Back closes it first (app/androidBack.ts).
   useEffect(() => (open ? holdLayer(() => setOpen(false)) : undefined), [open])
@@ -279,6 +279,7 @@ function Playability({ tracks }: { tracks: LibraryTrack[] }) {
               </span>
             ))}
             <span className="text-ink-2">{tr('Local file first, then the official YouTube player, then the Apple Music preview.')}</span>
+            {note && <span className="text-ink-2">{note}</span>}
             <FindVersions tracks={waiting} />
           </div>
         </>
@@ -287,12 +288,13 @@ function Playability({ tracks }: { tracks: LibraryTrack[] }) {
   )
 }
 
-/** A band's line of facts, then what plays in full of `tracks`; its detail opens under the line, as wide at most. */
-export function Facts({ tracks, children }: { tracks: LibraryTrack[]; children: ReactNode }) {
+/** A band's line of facts, then what plays in full of `tracks`; its detail opens under the line, as wide at most.
+ *  `note`: what else the page has to say of the list, in the detail (a phone has no tooltip). */
+export function Facts({ tracks, note, children }: { tracks: LibraryTrack[]; note?: string; children: ReactNode }) {
   return (
     <span className="relative flex min-w-0 items-center gap-2.5">
       <span className="min-w-0 truncate phone:whitespace-normal">{children}</span>
-      <Playability tracks={tracks} />
+      <Playability tracks={tracks} note={note} />
     </span>
   )
 }
