@@ -84,6 +84,9 @@ remote control was removed on 2026-11-25).
   picked in Legato that leaves is waited for 5 s, then the engine pauses, and Play goes on in the default one. On both, no output to be had is said once;
   the song keeps its place and looks for one every second while it isn't paused. A radio station starts again live, never
   sought.
+- Linux, no usual output while a sound server is there or was (PipeWire's or PulseAudio's socket): it is waited for, and the
+  card is never opened directly over it (`awaits_server`). Two exceptions, any other output rather than none: bare ALSA, and
+  a PC where the usual way has not worked once in 10 s.
 - An output that goes still without an error (Linux after underruns on a busy processor, Dec 2026) is opened again after
   5 s without a sample asked, the song where it was (`output::Pulse`, `Engine::revive`): never while paused, while a
   server is waited for, nor after the PC slept. A second in a row that takes no more than its

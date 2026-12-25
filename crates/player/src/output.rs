@@ -7,7 +7,8 @@ use anyhow::Result;
 use rodio::mixer::{Mixer, mixer};
 use rodio::{ChannelCount, DeviceSinkBuilder, DeviceSinkError, MixerDeviceSink, SampleRate, Source};
 use std::num::NonZero;
-use std::sync::Arc;
+use std::path::Path;
+use std::sync::{Arc, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
@@ -19,6 +20,12 @@ const ROUND_SAMPLES: usize = 882 * 2;
 
 /// An output opened the usual way since the start.
 static OPENED: AtomicBool = AtomicBool::new(false);
+/// Linux: a sound server was there (`sound_server`). Remembered: some take their socket away as they restart.
+static SERVED: AtomicBool = AtomicBool::new(false);
+/// When the usual way failed first.
+static FAILED: OnceLock<Instant> = OnceLock::new();
+/// A sound server is late by seconds as the session starts. Longer: the usual way never worked on this PC.
+const LATE: Duration = Duration::from_secs(10);
 
 /// The mixer the engine plays into.
 pub enum Output {
@@ -60,9 +67,9 @@ impl Output {
                 Ok(output)
             }
             Err(e) if name.is_some_and(|name| find(name).is_some()) => Err(e.into()),
-            // Linux, the sound server gone for a moment: waited for (`follow_output`). Dec 2026: the last resort below took the
-            // sound card itself, and no other app had sound until Legato quit.
-            Err(e) if cfg!(target_os = "linux") && OPENED.load(Ordering::Relaxed) => Err(e.into()),
+            // Linux, the sound server gone for a moment or not up yet: waited for (`follow_output`). Dec 2026: the last resort
+            // below took the sound card itself, and no other app had sound until Legato quit.
+            Err(e) if cfg!(target_os = "linux") && awaits_server(served(), OPENED.load(Ordering::Relaxed), FAILED.get_or_init(Instant::now).elapsed()) => Err(e.into()),
             // rodio's own last resorts: the default's other formats, then any other device. Not told when it goes.
             Err(_) => Ok(Self::Device(DeviceSinkBuilder::open_default_sink()?, Arc::default(), None)),
         }
@@ -265,6 +272,22 @@ impl Line {
     }
 }
 
+/// Is a sound server there, or was one?
+fn served() -> bool {
+    let there = std::env::var_os("PULSE_SERVER").is_some() || std::env::var_os("XDG_RUNTIME_DIR").is_some_and(|dir| sound_server(Path::new(&dir)));
+    SERVED.fetch_or(there, Ordering::Relaxed) || there
+}
+
+/// PipeWire's or PulseAudio's socket: systemd makes it before the server itself runs.
+fn sound_server(runtime: &Path) -> bool {
+    ["pipewire-0", "pulse/native"].iter().any(|socket| runtime.join(socket).exists())
+}
+
+/// No usual output: is the sound server only away? Bare ALSA has none to wait for.
+fn awaits_server(served: bool, opened: bool, failing: Duration) -> bool {
+    served && (opened || failing < LATE)
+}
+
 /// Does this stream error end it for good? Android ends the stream each time the sound moves (headphones, Bluetooth), and
 /// a device can leave anywhere. Windows says `DeviceNotAvailable` too for a device still there whose format changed or that
 /// another app took for itself, `HostUnavailable` when its audio service stops.
@@ -432,6 +455,24 @@ pub(crate) mod tests {
         // Waiting for a server's bytes, a sample half made: the output is well.
         pulse.count.fetch_add(1, Ordering::Relaxed);
         (0..100).for_each(|tenth| assert_eq!(pulse.still(at(36_020 + tenth)), Duration::ZERO));
+    }
+
+    #[test]
+    fn the_sound_card_itself_is_never_taken_from_a_sound_server_that_is_away() {
+        let runtime = std::env::temp_dir().join(format!("legato-runtime-{}", std::process::id()));
+        std::fs::create_dir_all(runtime.join("pulse")).unwrap();
+        assert!(!sound_server(&runtime), "bare ALSA");
+        std::fs::write(runtime.join("pulse/native"), "").unwrap();
+        assert!(sound_server(&runtime));
+        let _ = std::fs::remove_dir_all(runtime);
+
+        // Late as the session starts, then restarted an hour later.
+        assert!(awaits_server(true, false, Duration::from_secs(3)));
+        assert!(awaits_server(true, true, Duration::from_secs(3600)));
+        // There, but the usual way never leads to it: any sound rather than none.
+        assert!(!awaits_server(true, false, LATE));
+        // Bare ALSA, its card gone for good: another one.
+        assert!(!awaits_server(false, true, Duration::ZERO));
     }
 
     #[test]
