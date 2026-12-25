@@ -199,6 +199,22 @@ describe('what comes next changed while local songs play one after the other', (
   })
 })
 
+describe('a song clicked while another one of the list plays', () => {
+  it('songs added to the queue while it is measured: it plays all the same', async () => {
+    usePlayer.setState({ normalise: true })
+    await playing([1, 2])
+    let measured: () => void = () => {}
+    vi.spyOn(api, 'localPrepare').mockReturnValueOnce(new Promise((done) => (measured = done)))
+    p().playTracks([local(3)], 0)
+    p().enqueue([local(4)], false, false)
+    measured()
+    await settle()
+    usePlayer.setState({ normalise: false })
+    expect(engine.items).toEqual([pathOf(3), pathOf(4)])
+    expect(p().now).toMatchObject({ trackId: 3, path: pathOf(3) })
+  })
+})
+
 describe('the run given to the engine is Up next as it stands', () => {
   it('a song dragged up: each song once, then a stop with Repeat off', async () => {
     await playing([1, 2, 3, 4])
