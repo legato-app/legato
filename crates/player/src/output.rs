@@ -78,7 +78,8 @@ impl Output {
     /// only by `unplug.rs` (src-tauri), once the interface was told to pause.
     pub fn stays(&self) -> bool {
         match self {
-            Self::Device(_, _, on) => on.is_some(),
+            // Its id could not be read: it stays too, with nothing to go on in.
+            Self::Device(_, left, on) => on.is_some() || cfg!(windows) && left.load(Ordering::Relaxed),
             #[cfg(test)]
             Self::Null(null) => null.again.is_some(),
             #[cfg(not(test))]
