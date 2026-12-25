@@ -440,12 +440,15 @@ impl YouTubeMusic {
     /// A search with this session; refused as signed out (cookies gone stale, 401), the same search as a visitor: the public
     /// catalog needs no account, and a dead session must not take it away (2026-11-13). Any other refusal (a 429, a "Sorry"
     /// page) is Google's answer for this address and is not asked again another way.
-    async fn search_rows(&self, query: &str, params: &str) -> Result<Vec<Track>> {
-        let body = json!({ "query": query, "params": params });
+    async fn search(&self, body: Value) -> Result<Value> {
         match self.call("search", body.clone()).await {
-            Err(e) if self.sapisid.is_some() && e.to_string().starts_with(SIGNED_OUT) => Ok(rows(&Self::anonymous_with_api(&self.api).call("search", body).await?)),
-            r => Ok(rows(&r?)),
+            Err(e) if self.sapisid.is_some() && e.to_string().starts_with(SIGNED_OUT) => Self::anonymous_with_api(&self.api).call("search", body).await,
+            answer => answer,
         }
+    }
+
+    async fn search_rows(&self, query: &str, params: &str) -> Result<Vec<Track>> {
+        Ok(rows(&self.search(json!({ "query": query, "params": params })).await?))
     }
 
     /// Other uploads of a song whose video won't play, at most 5 video ids, the official song first. Never one of

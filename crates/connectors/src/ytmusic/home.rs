@@ -215,7 +215,7 @@ fn card(card: &Value) -> Option<HomeItem> {
 }
 
 /// Row in a shelf or a list (Quick picks, a chart, a search): a song, or the artist, album or playlist it opens.
-fn row_card(row: &Value) -> Option<HomeItem> {
+pub(super) fn row_card(row: &Value) -> Option<HomeItem> {
     let column = |at: usize| row.get("flexColumns")?.get(at)?.pointer("/musicResponsiveListItemFlexColumnRenderer/text");
     let line = column(1);
     if let Some(id) = row.pointer("/navigationEndpoint/browseEndpoint/browseId").and_then(Value::as_str) {
