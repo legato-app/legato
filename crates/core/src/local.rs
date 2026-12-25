@@ -9,6 +9,7 @@ use lofty::prelude::*;
 use lofty::probe::Probe;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
@@ -68,20 +69,24 @@ pub fn scan_with(roots: &[PathBuf], progress: &(dyn Fn(usize, usize) + Sync)) ->
 }
 
 /// What a scan found, and the folders it could not read (a root or any folder under it, any error): what lay there is not
-/// known to be gone (`Library::replace_local_keeping`).
+/// known to be gone (`Library::replace_local_keeping`). So are the files of known songs that did not read.
 pub struct Scanned {
     pub songs: Vec<LocalSong>,
     pub unread: Vec<PathBuf>,
+    /// Files there that refused to be read (held by another program, a share that dropped, a cloud out of reach).
+    refused: Vec<PathBuf>,
 }
 
 /// `scan_with`, also telling the folders it could not read.
 pub fn scan_read(roots: &[PathBuf], progress: &(dyn Fn(usize, usize) + Sync)) -> Scanned {
-    read_listed(list(roots), progress)
+    read_listed(list(roots), &HashSet::new(), progress)
 }
 
 /// The setting that keeps, for each folder and loose file, what the last scan written to the library found there (`print`).
 /// In the library, so that an older one restored is scanned again.
 const PRINTS: &str = "localPrints";
+/// In `PRINTS`, under a file's path: it refused to be read. Asked again at each launch, the folders only once it opens.
+const REFUSED: &str = "refused";
 
 /// One scan at a time: two at once would read every tag twice, and the slower one could write an older folder list last.
 static SCANNING: Mutex<()> = Mutex::new(());
@@ -120,10 +125,17 @@ fn follow(library: &Mutex<Library>, roots: &dyn Fn(&Library) -> Vec<PathBuf>, on
                 prints.insert(root, print.clone());
             }
         }
-        if only_changed && prints == last {
-            return Ok(None);
+        if only_changed {
+            let still_refused = last.iter().filter(|(file, print)| *print == REFUSED && !opens(Path::new(file)));
+            let mut now = prints.clone();
+            now.extend(still_refused.map(|(file, print)| (file.clone(), print.clone())));
+            if now == last {
+                return Ok(None);
+            }
         }
-        let scanned = read_listed(listed, progress);
+        let known = held(library).local_files()?.into_iter().map(|(_, file, _)| file).collect();
+        let scanned = read_listed(listed, &known, progress);
+        prints.extend(scanned.refused.iter().map(|file| (file.to_string_lossy().into_owned(), REFUSED.to_string())));
         let library = held(library);
         if roots(&library) != wanted {
             continue;
@@ -192,31 +204,65 @@ fn reads_empty(folder: &Path) -> bool {
     std::fs::read_dir(folder).is_ok_and(|mut entries| entries.next().is_none())
 }
 
-/// The tags of the listed files, from memory where size and date did not change.
-fn read_listed(Listed { mut files, unread, .. }: Listed, progress: &(dyn Fn(usize, usize) + Sync)) -> Scanned {
+/// Does a byte of the file read?
+fn opens(file: &Path) -> bool {
+    std::fs::File::open(file).and_then(|mut file| file.read(&mut [0])).is_ok()
+}
+
+/// A cloud file not on this disk: opening it downloads it.
+fn online_only(file: &Path) -> bool {
+    cfg!(windows) && std::fs::symlink_metadata(file).is_ok_and(|meta| crate::filesync::census::recalled_online(file, &meta))
+}
+
+/// The tags of the listed files, from memory where size and date did not change. A file of the library (`known`) that is
+/// only online, or refuses to be read, is `unread`: its song keeps what it has.
+fn read_listed(Listed { mut files, mut unread, .. }: Listed, known: &HashSet<String>, progress: &(dyn Fn(usize, usize) + Sync)) -> Scanned {
     // A dropped file a watched folder holds too.
     let mut seen = HashSet::new();
     files.retain(|(p, _)| seen.insert(p.clone()));
     let old = std::mem::take(&mut *KNOWN.lock().unwrap_or_else(PoisonError::into_inner));
     // No date known: read again.
     let kept = |path: &PathBuf, stamp: &Stamp| old.get(path).filter(|(s, _)| stamp.1.is_some() && s == stamp).map(|(_, t)| t.clone());
+    let known = |path: &Path| known.contains(path.to_string_lossy().as_ref());
+    files.retain(|(path, stamp)| {
+        let skipped = known(path) && kept(path, stamp).is_none() && online_only(path);
+        if skipped {
+            unread.push(path.clone());
+        }
+        !skipped
+    });
     let todo: Vec<&Path> = files.iter().filter(|(p, s)| kept(p, s).is_none()).map(|(p, _)| p.as_path()).collect();
     let mut fresh = read_all(&todo, progress).into_iter();
     let mut now = HashMap::with_capacity(files.len());
+    let mut refused = Vec::new();
     let songs = files
         .into_iter()
-        .map(|(path, stamp)| {
-            let song = kept(&path, &stamp).unwrap_or_else(|| fresh.next().expect("one read per new file"));
+        .filter_map(|(path, stamp)| {
+            let song = match kept(&path, &stamp) {
+                Some(song) => song,
+                None => match fresh.next().expect("one read per new file") {
+                    (song, true) => song,
+                    (song, false) => {
+                        refused.push(path.clone());
+                        if known(&path) {
+                            unread.push(path);
+                            return None;
+                        }
+                        // New: listed by its name until it reads.
+                        return Some(song);
+                    }
+                },
+            };
             // Lyrics are not remembered: handed out once, to be saved for the search.
             // shortcut: an LRC added or edited beside an unchanged file waits for the first scan
             // of a run that finds a change (or its showing).
             now.insert(path, (stamp, LocalSong { lyrics: None, ..song.clone() }));
-            song
+            Some(song)
         })
         .collect();
     // Files gone since are forgotten.
     *KNOWN.lock().unwrap_or_else(PoisonError::into_inner) = now;
-    Scanned { songs, unread }
+    Scanned { songs, unread, refused }
 }
 
 /// A folder offered before it is watched, with the audio files counted in it. `more`: the count stopped before the end.
@@ -343,12 +389,13 @@ pub fn take_drop(dropped: &[PathBuf], folders: &mut Vec<String>, loose: &mut Vec
     folders.len() - before
 }
 
-/// Tags of `paths`, in order, read on a few threads: one file's disk wait overlaps another's parsing.
-fn read_all(paths: &[&Path], progress: &(dyn Fn(usize, usize) + Sync)) -> Vec<LocalSong> {
+/// Tags of `paths`, in order, read on a few threads: one file's disk wait overlaps another's parsing. False: the file
+/// refused to be read, only its name speaks.
+fn read_all(paths: &[&Path], progress: &(dyn Fn(usize, usize) + Sync)) -> Vec<(LocalSong, bool)> {
     let next = AtomicUsize::new(0);
     let done = AtomicUsize::new(0);
     let workers = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8).min(paths.len());
-    let mut got: Vec<(usize, LocalSong)> = std::thread::scope(|s| {
+    let mut got: Vec<(usize, (LocalSong, bool))> = std::thread::scope(|s| {
         let handles: Vec<_> = (0..workers)
             .map(|_| {
                 s.spawn(|| {
@@ -356,7 +403,10 @@ fn read_all(paths: &[&Path], progress: &(dyn Fn(usize, usize) + Sync)) -> Vec<Lo
                     loop {
                         let i = next.fetch_add(1, Ordering::Relaxed);
                         let Some(p) = paths.get(i) else { return mine };
-                        mine.push((i, read_song(p)));
+                        let song = read_song(p);
+                        // No length: no audio in it, or the file never opened. The second is not the file's word.
+                        let reads = song.track.duration_ms.is_some() || opens(p);
+                        mine.push((i, (song, reads)));
                         progress(done.fetch_add(1, Ordering::Relaxed) + 1, paths.len());
                     }
                 })
@@ -1116,6 +1166,65 @@ pub(crate) mod tests {
         held(&library).set_setting_as("folders", &[""; 0]).unwrap();
         assert_eq!(mirror(&library, &watched, &|_, _| {}).unwrap(), 0);
         assert!(titles_in(&library).is_empty());
+    }
+
+    /// A folder with one song tagged Jazz, in a library that has it.
+    #[cfg(windows)]
+    fn jazz_library() -> (tempfile::TempDir, PathBuf, Mutex<Library>) {
+        let (dir, folders) = music_folders(&["Alpha"]);
+        let song = folders[0].join("Alpha.wav");
+        let mut tag = lofty::tag::Tag::new(lofty::tag::TagType::Id3v2);
+        tag.set_genre("Jazz".into());
+        tag.save_to_path(&song, lofty::config::WriteOptions::default()).unwrap();
+        let library = library_of(&[&folders[0]]);
+        assert_eq!(next_launch(&library), Some(1));
+        assert_eq!(genres_in(&library), [Some("Jazz".to_string())]);
+        (dir, song, library)
+    }
+
+    #[cfg(windows)]
+    fn next_launch(library: &Mutex<Library>) -> Option<usize> {
+        // A new run remembers no tag.
+        held(&KNOWN).clear();
+        mirror_changed(library, &watched, &|_, _| {}).unwrap()
+    }
+
+    #[cfg(windows)]
+    fn genres_in(library: &Mutex<Library>) -> Vec<Option<String>> {
+        held(library).tracks().unwrap().into_iter().map(|song| song.genre).collect()
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_file_that_refuses_to_be_read_keeps_what_its_song_has_and_is_asked_again() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let (_dir, song, library) = jazz_library();
+        let late = song.with_file_name("Late.wav");
+        std::fs::copy(&song, &late).unwrap();
+        // Both held by another program: listed, never opened.
+        let lock = |path: &Path| std::fs::OpenOptions::new().read(true).share_mode(0).open(path).unwrap();
+        let locks = (lock(&song), lock(&late));
+        next_launch(&library);
+        assert_eq!(titles_in(&library), ["Alpha", "Late"]);
+        assert_eq!(genres_in(&library), [Some("Jazz".to_string()), None]);
+        assert_eq!(next_launch(&library), None, "still held: nothing to read");
+        drop(locks);
+        assert!(next_launch(&library).is_some());
+        assert_eq!(genres_in(&library), [Some("Jazz".to_string()), Some("Jazz".to_string())]);
+        assert_eq!(next_launch(&library), None);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_known_song_whose_file_is_only_online_is_not_opened() {
+        let (_dir, song, library) = jazz_library();
+        // Another genre in the file, so that a read would show; then the mark of a file that is not on the disk.
+        write_tags(&song, &TagEdit { genre: Some("Read".into()), ..TagEdit::default() }).unwrap();
+        assert!(std::process::Command::new("attrib").arg("+O").arg(&song).status().unwrap().success());
+        wav(&song.with_file_name("New.wav"));
+        assert!(next_launch(&library).is_some());
+        assert_eq!(titles_in(&library), ["Alpha", "New"]);
+        assert_eq!(genres_in(&library)[0].as_deref(), Some("Jazz"));
     }
 
     #[test]
