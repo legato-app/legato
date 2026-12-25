@@ -1,11 +1,11 @@
 import { DiscordLogo, LinkSimple, ListPlus, MagnifyingGlass, QrCode, WarningCircle } from '@phosphor-icons/react'
-import { useId, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
+import { useId, useRef, useState, type DragEvent } from 'react'
 import { tr } from '../../shared/i18n/i18n'
 import { phoneApp } from '../../shared/platform'
 import { Button } from '../../shared/ui/Button'
 import { FIELD } from '../../shared/ui/Field'
 import { LinkBrand } from '../../shared/ui/SourceIcon'
-import { discordText } from '../library/discordDrop'
+import { droppedText, sendsAtEnter, withDropped } from './fieldInput'
 import { addUnderstood, isRefused, understand, wording, type Understood } from './understood'
 
 function KindIcon({ found }: { found: Understood }) {
@@ -22,41 +22,33 @@ const EMPTY = { text: '', name: '' }
  */
 export function AddField() {
   const [draft, setDraft] = useState(EMPTY)
-  const [lookingForSender, setLookingForSender] = useState(false)
+  // What it is busy with: these two have no other place that says it for as long as they last.
+  const [waiting, setWaiting] = useState<'code' | 'songs' | null>(null)
   const [dropping, setDropping] = useState(false)
   const ownText = useRef(false)
   const lineId = useId()
   const found = understand(draft.text)
   const words = found && wording(found)
-  const ready = !!found && !isRefused(found) && !lookingForSender
+  const ready = !!found && !isRefused(found) && !waiting
 
   const submit = async () => {
     if (!ready) return
-    const forCode = found.kind === 'code'
     setDraft(EMPTY)
-    if (forCode) setLookingForSender(true)
+    const waits = found.kind === 'code' || (found.kind === 'songs' && !found.spotify) ? found.kind : null
+    if (waits) setWaiting(waits)
     const added = await addUnderstood(found, draft.name)
-    if (forCode) setLookingForSender(false)
+    if (waits) setWaiting(null)
     // Back to try again, unless something else was typed meanwhile.
     if (!added) setDraft((now) => (now.text ? now : draft))
   }
 
-  // One line goes at Enter; a list goes on to its next line (Shift+Enter starts one). A phone's Enter has no Shift: always
-  // a new line there. Enter that ends a Japanese or Chinese word is the keyboard's.
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || phoneApp || draft.text.trim().includes('\n')) return
-    e.preventDefault()
-    void submit()
-  }
-
-  // Its own text dragged about inside the text box is the web view's. Files and Discord's links are the window's
-  // (windowDrop.ts). Any other text joins what is there, on its own line.
   const onDrop = (e: DragEvent) => {
     setDropping(false)
-    const text = (e.dataTransfer.getData('text/plain') || e.dataTransfer.getData('text/uri-list')).trim()
-    if (ownText.current || !text || e.dataTransfer.files.length || discordText(e.dataTransfer)) return
+    // Its own text dragged about inside the text box is the web view's.
+    const text = ownText.current ? null : droppedText(e.dataTransfer)
+    if (!text) return
     e.preventDefault()
-    setDraft((now) => ({ ...now, text: [now.text.trimEnd(), text].filter(Boolean).join('\n') }))
+    setDraft((now) => ({ ...now, text: withDropped(now.text, text) }))
   }
 
   return (
@@ -81,7 +73,11 @@ export function AddField() {
         // Its height: the text's, by `field-sizing`; by `rows` where the web view has none (Linux).
         rows={Math.min(8, draft.text.split('\n').length)}
         onChange={(e) => setDraft({ ...draft, text: e.target.value })}
-        onKeyDown={onKeyDown}
+        onKeyDown={(e) => {
+          if (!sendsAtEnter(e, draft.text, phoneApp)) return
+          e.preventDefault()
+          void submit()
+        }}
         placeholder={tr('A link, song titles, a friend’s code…')}
         aria-label={tr('Add music')}
         aria-describedby={lineId}
@@ -92,14 +88,16 @@ export function AddField() {
       />
       <div className="flex min-h-13 flex-wrap items-center gap-x-3 gap-y-2 ps-5 pe-2 pt-1 pb-2 text-[0.8125rem] phone:ps-4">
         <div className="flex min-w-0 flex-[1_1_14rem] items-center gap-2.5 phone:basis-full">
-          {found && !dropping && !lookingForSender && (
+          {found && !dropping && !waiting && (
             <span aria-hidden className="shrink-0 text-ink-2">
               <KindIcon found={found} />
             </span>
           )}
-          <p id={lineId} role="status" title={phoneApp || found ? undefined : tr('In Spotify’s app, Ctrl+A then Ctrl+C in a list copies its songs as links: they work here too, private lists and Liked Songs included.')} className={found || dropping || lookingForSender ? 'text-ink' : 'text-ink-2'}>
-            {lookingForSender
-              ? tr('Looking for the sender on this network…')
+          <p id={lineId} role="status" className={found || dropping || waiting ? 'text-ink' : 'text-ink-2'}>
+            {waiting
+              ? waiting === 'code'
+                ? tr('Looking for the sender on this network…')
+                : tr('Importing your list… (finding each song on YouTube)')
               : dropping
                 ? tr('Drop a link, songs, a folder, a list or a picture of a QR code')
                 : (words?.says ?? tr('From YouTube, Spotify, Apple Music, Deezer or SoundCloud. A list goes in whole, one title per line.'))}
