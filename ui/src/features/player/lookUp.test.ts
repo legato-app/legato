@@ -207,7 +207,7 @@ describe('the last song of the queue is not found and nothing follows', () => {
     libraryThen([file, missing(93)])
     p().playTracks([file, missing(93)], 0)
     await settle()
-    const status = { run: lastRun(), path: FILE as string | null, positionMs: 1000, durationMs: 200_000, paused: false, upcoming: [], error: null, ended: false, trimEndMs: null }
+    const status = { run: lastRun(), path: FILE as string | null, positionMs: 1000, durationMs: 200_000, paused: false, upcoming: [], error: null, refused: [], ended: false, trimEndMs: null }
     p().onLocal(status)
     p().onLocal({ ...status, path: null, ended: true })
     for (let n = 0; n < 4; n++) await settle()
@@ -244,7 +244,7 @@ it('a file that plays is still followed while a song is looked up, another file 
   vi.spyOn(api, 'findNow').mockReturnValue(new Promise(() => {}))
   p().playTracks([playing, song(98, { local: FILE }), song(99, { spotify: 's' })], 0)
   await settle()
-  const status = { run: lastRun(), path: 'C:/music/97.flac', positionMs: 1000, durationMs: 200_000, paused: false, upcoming: [FILE], error: null, ended: false, trimEndMs: null }
+  const status = { run: lastRun(), path: 'C:/music/97.flac', positionMs: 1000, durationMs: 200_000, paused: false, upcoming: [FILE], error: null, refused: [], ended: false, trimEndMs: null }
   p().onLocal(status)
   usePlayer.setState({ skipSilence: true })
   void p().playAt(1)

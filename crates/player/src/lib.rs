@@ -96,12 +96,23 @@ pub struct Status {
     pub paused: bool,
     /// Next files in queue (max 50).
     pub upcoming: Vec<PathBuf>,
-    /// Last error, cleared once read.
+    /// Last error that is no song's own (the output), cleared once read.
     pub error: Option<String>,
+    /// Songs of this run that can't play, in the order met, each told once: often in advance, as the one before plays.
+    pub refused: Vec<Refused>,
     /// Queue ran out on its own (not stopped): caller moves on.
     pub ended: bool,
     /// Skip silence on and the playing file's music ends here (ms), well before the file does: its early end.
     pub trim_end_ms: Option<u64>,
+}
+
+/// A song that can't play, or not to its end.
+#[derive(Debug, Clone, PartialEq, Serialize, ts_rs::TS)]
+#[ts(export)]
+pub struct Refused {
+    pub path: PathBuf,
+    /// For the user, a local file named first.
+    pub why: String,
 }
 
 /// Handle to engine thread. Thread exits when handle dropped.
@@ -141,9 +152,15 @@ impl Player {
                 }
                 e.tick();
                 let mut st = shared.lock().unwrap();
-                let unread = st.error.take();
+                let (run, error, mut refused) = (st.run, st.error.take(), std::mem::take(&mut st.refused));
                 *st = e.status();
-                st.error = e.error.take().or(unread);
+                st.error = e.error.take().or(error);
+                // Not read yet: kept, but not for another run's songs.
+                if run != st.run {
+                    refused.clear();
+                }
+                refused.append(&mut e.refused);
+                st.refused = refused;
             }
         });
         Self { tx, status, control }
@@ -177,6 +194,7 @@ impl Player {
         let mut st = self.status.lock().unwrap();
         let out = st.clone();
         st.error = None;
+        st.refused.clear();
         out
     }
 }
@@ -239,6 +257,7 @@ struct Engine {
     seek_to: Option<u64>,
     volume: f32,
     error: Option<String>,
+    refused: Vec<Refused>,
     /// In-memory item (preview), matched by label in queue.
     memory: Option<(PathBuf, Arc<[u8]>)>,
     control: Arc<music_dsp::Control>,
@@ -441,6 +460,8 @@ impl Engine {
         self.opening = None;
         self.asked = Some(Instant::now());
         self.seek_to = at;
+        // No output to be had: it waits for one (`follow_output`).
+        self.stranded = Some(paused);
         let output = match &mut self.device {
             Some(output) => output,
             none => none.insert(Output::open(self.device_name.as_deref())?),
@@ -561,7 +582,8 @@ impl Engine {
             self.queue.end_after(usize::from(local_next));
         }
         // A server's words alone (no key in front): `shared/errors.ts` knows them.
-        self.error = Some(if remote { format!("{e:#}") } else { unplayable(path, &format!("{e:#}")) });
+        let why = if remote { format!("{e:#}") } else { unplayable(path, &format!("{e:#}")) };
+        self.refused.push(Refused { path: path.to_path_buf(), why });
     }
 
     /// How long until the engine has something to look at by itself.
@@ -576,12 +598,14 @@ impl Engine {
             self.error = Some(format!("{e:#}"));
         }
         let Some(p) = &self.player else { return };
-        let done = self.queue.sync(p.len());
-        for song in &self.loaded {
-            if let Some(said) = song.failed.lock().unwrap().take() {
-                self.error = Some(said);
+        // Counted first: a song that ends meanwhile has said why by the time it is asked.
+        let left = p.len();
+        for (path, song) in self.queue.loaded().iter().zip(&self.loaded) {
+            if let Some(why) = song.failed.lock().unwrap().take() {
+                self.refused.push(Refused { path: path.clone(), why });
             }
         }
+        let done = self.queue.sync(left);
         self.loaded.drain(..done);
         // Gapless hand-over to the next file: it starts on its music too.
         if done > 0 && !self.loaded.is_empty() {
@@ -603,6 +627,7 @@ impl Engine {
             trim_end_ms: path.as_ref().filter(|_| self.skip_silence).and_then(|p| self.trims.get(p)).and_then(|t| t.end_ms),
             path,
             error: None,
+            refused: Vec::new(),
         }
     }
 }
@@ -819,6 +844,11 @@ mod tests {
             }
         }
         paths.iter().for_each(|path| drop(std::fs::remove_file(path)));
+    }
+
+    /// Why songs couldn't play, since last asked.
+    fn whys(e: &mut Engine) -> Vec<String> {
+        std::mem::take(&mut e.refused).into_iter().map(|song| song.why).collect()
     }
 
     /// The rate only the stuck output has: which one the engine holds.
@@ -1067,11 +1097,11 @@ mod tests {
         let (a, b) = (PathBuf::from("server:s1:a"), PathBuf::from("server:s1:b"));
         e.handle(Command::Play { paths: vec![a.clone()], run: 0 }).unwrap();
         settle(&mut e);
-        assert_eq!(e.error.take().as_deref(), Some("Your music server isn't signed in"));
+        assert_eq!(whys(&mut e), ["Your music server isn't signed in"]);
         e.handle(Command::Remote { fetch: http::Remote(Arc::new(http::tests::Plain(srv.port))) }).unwrap();
         e.handle(Command::Play { paths: vec![a.clone(), b.clone()], run: 0 }).unwrap();
         settle(&mut e);
-        assert!(e.error.is_none(), "{:?}", e.error);
+        assert!(e.error.is_none() && e.refused.is_empty(), "{:?} {:?}", e.error, e.refused);
         assert_eq!(e.status().duration_ms, Some(6_000));
         e.handle(Command::Seek { ms: 4_000 }).unwrap();
         std::thread::sleep(Duration::from_millis(300));
@@ -1102,14 +1132,14 @@ mod tests {
         let paths: Vec<PathBuf> = (0..50).map(|i| PathBuf::from(format!("server:s1:{i}"))).collect();
         e.handle(Command::Play { paths, run: 0 }).unwrap();
         settle(&mut e);
-        assert!(e.error.take().is_some_and(|s| s.starts_with("Your music server doesn't answer")));
+        assert!(whys(&mut e).concat().starts_with("Your music server doesn't answer"));
         for _ in 0..5 {
             e.tick();
         }
         // One request, not one per song: the run is over, said once.
         assert_eq!(off.0.load(Ordering::SeqCst), 1);
         assert!(e.status().ended);
-        assert!(e.error.is_none());
+        assert!(e.refused.is_empty());
         // A song the server lacks is that song's alone: the next one is tried.
         struct Lacks(std::sync::atomic::AtomicUsize);
         impl http::Fetch for Lacks {
@@ -1145,7 +1175,7 @@ mod tests {
         e.handle(Command::Remote { fetch: http::Remote(fetch.clone()) }).unwrap();
         e.handle(Command::Play { paths: vec![PathBuf::from("server:s1:odd")], run: 0 }).unwrap();
         settle(&mut e);
-        assert!(e.error.is_none(), "{:?}", e.error);
+        assert!(e.error.is_none() && e.refused.is_empty(), "{:?} {:?}", e.error, e.refused);
         assert_eq!(e.status().duration_ms, Some(2_000));
         assert_eq!(fetch.1.lock().unwrap()[..2], [false, true]);
         e.handle(Command::Stop).unwrap();
@@ -1168,7 +1198,7 @@ mod tests {
         e.handle(Command::Remote { fetch: http::Remote(fetch.clone()) }).unwrap();
         e.handle(Command::Play { paths: vec![PathBuf::from("server:radio:https://radio.example/live")], run: 0 }).unwrap();
         settle(&mut e);
-        assert!(e.error.is_none(), "{:?}", e.error);
+        assert!(e.error.is_none() && e.refused.is_empty(), "{:?} {:?}", e.error, e.refused);
         let asked = fetch.1.lock().unwrap();
         assert_eq!(asked[0], ("radio:https://radio.example/live".to_string(), 0, false));
         assert!(asked.iter().all(|a| !a.2), "never asked as the server's MP3");
@@ -1196,7 +1226,7 @@ mod tests {
         e.handle(Command::Remote { fetch: http::Remote(Arc::new(Station(adts_silence(200)))) }).unwrap();
         e.handle(Command::Play { paths: vec![PathBuf::from("server:radio:https://radio.example/aac")], run: 0 }).unwrap();
         settle(&mut e);
-        assert!(e.error.is_none(), "{:?}", e.error);
+        assert!(e.error.is_none() && e.refused.is_empty(), "{:?} {:?}", e.error, e.refused);
         e.handle(Command::Stop).unwrap();
     }
 
@@ -1426,7 +1456,7 @@ mod tests {
         player.send(Command::Stop);
         std::thread::sleep(Duration::from_millis(1_300));
         let status = player.status();
-        assert!(status.path.is_none() && !status.ended && status.error.is_none(), "{status:?}");
+        assert!(status.path.is_none() && !status.ended && status.refused.is_empty(), "{status:?}");
     }
 
     #[test]
@@ -1450,12 +1480,30 @@ mod tests {
         let server = slow("off", 2, |_, _| 0);
         let player = on(&server);
         player.send(Command::Play { paths: vec![song("a"), song("off"), song("b")], run: 0 });
-        assert_eq!(soon(&player, |s| s.error.is_some()).error.as_deref(), Some("Your music server doesn't answer"));
+        assert_eq!(soon(&player, |s| !s.refused.is_empty()).refused, [Refused { path: song("off"), why: "Your music server doesn't answer".into() }]);
         let playing = soon(&player, |s| s.position_ms > 600);
-        assert!(playing.path == Some(song("a")) && playing.error.is_none(), "{playing:?}");
+        assert!(playing.path == Some(song("a")) && playing.refused.is_empty(), "{playing:?}");
         // The run ends there.
         let over = soon(&player, |s| s.ended);
-        assert!(over.error.is_none() && !server.asked.lock().unwrap().contains(&"s1:b".into()), "{over:?}");
+        assert!(over.refused.is_empty() && !server.asked.lock().unwrap().contains(&"s1:b".into()), "{over:?}");
+    }
+
+    #[test]
+    fn songs_that_cant_be_read_are_all_said_and_never_in_another_run() {
+        let player = Player::spawn();
+        let bad = |name: &str| std::env::temp_dir().join(format!("legato-not-there-{name}.wav"));
+        let run = |run: u64, names: [&str; 3]| player.send(Command::Play { paths: names.map(bad).to_vec(), run });
+        run(1, ["a", "b", "c"]);
+        // Read seldom: several met since.
+        std::thread::sleep(Duration::from_millis(600));
+        let said = player.status();
+        assert_eq!(said.refused.iter().map(|song| song.path.clone()).collect::<Vec<_>>(), ["a", "b", "c"].map(bad), "{said:?}");
+        assert!(player.status().refused.is_empty(), "told once");
+        run(2, ["a", "b", "c"]);
+        std::thread::sleep(Duration::from_millis(600));
+        run(3, ["d", "e", "f"]);
+        std::thread::sleep(Duration::from_millis(600));
+        assert_eq!(player.status().refused.iter().map(|song| song.path.clone()).collect::<Vec<_>>(), ["d", "e", "f"].map(bad));
     }
 
     #[test]
@@ -1464,12 +1512,12 @@ mod tests {
         let bad = std::env::temp_dir().join("legato-not-there.wav");
         let mut e = Engine { volume: 1.0, ..Default::default() };
         e.handle(Command::Play { paths: vec![a.clone(), bad, c.clone()], run: 0 }).unwrap();
-        assert!(e.error.take().is_some_and(|said| said.contains("legato-not-there")));
+        assert!(whys(&mut e).concat().contains("legato-not-there"));
         settle(&mut e);
         let status = e.status();
         assert!(status.path.as_ref() == Some(&a) && status.duration_ms == Some(2_000) && status.upcoming == [c.clone()], "{status:?}");
         reach(&mut e, |s| s.path.as_ref() == Some(&c));
-        assert!(e.error.is_none());
+        assert!(e.refused.is_empty());
         let _ = (std::fs::remove_file(a), std::fs::remove_file(c));
     }
 
@@ -1514,9 +1562,9 @@ mod tests {
         assert_eq!(e.status().path, Some(PathBuf::from("broken.flac")));
         // The next one plays, on the same output.
         reach(&mut e, |s| s.path.as_ref() == Some(&good) && s.position_ms > 0);
-        assert_eq!(e.error.take().as_deref(), Some("broken.flac: the file is damaged"));
+        assert_eq!(whys(&mut e), ["broken.flac: the file is damaged"]);
         e.tick();
-        assert!(e.error.is_none(), "said once");
+        assert!(e.refused.is_empty(), "said once");
         let _ = std::fs::remove_file(good);
     }
 
@@ -1535,7 +1583,7 @@ mod tests {
         let player = Player::spawn();
         player.send(Command::Remote { fetch: http::Remote(Arc::new(Panics(slow("panics", 4, |_, _| 0)))) });
         player.send(Command::Play { paths: vec![song("bad"), song("a")], run: 0 });
-        assert!(soon(&player, |s| s.error.is_some()).error.unwrap().starts_with("Your music server failed"));
+        assert!(soon(&player, |s| !s.refused.is_empty()).refused[0].why.starts_with("Your music server failed"));
         soon(&player, |s| s.path == Some(song("a")) && s.position_ms > 0);
     }
 
@@ -1550,6 +1598,26 @@ mod tests {
         assert!(at >= 3_000);
         let status = reach(&mut e, |s| s.position_ms > at + 200);
         assert!(status.path.as_ref() == Some(&path) && status.position_ms < at + 2_000, "{status:?}");
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn a_song_played_without_any_output_starts_once_there_is_one() {
+        let path = wav("no-output", 0, 4, 0);
+        let mut e = Engine { volume: 1.0, device_name: Some(output::tests::NO_OUTPUT.into()), ..Default::default() };
+        assert!(e.handle(Command::Play { paths: vec![path.clone()], run: 0 }).is_err());
+        e.tick();
+        let status = e.status();
+        assert!(status.path.as_ref() == Some(&path) && !status.paused && e.error.is_none(), "{status:?}");
+        // Pause and Play answer; paused, it doesn't start by itself.
+        e.handle(Command::Toggle).unwrap();
+        assert!(e.status().paused);
+        e.device_name = None;
+        e.output_tried = None;
+        e.tick();
+        assert!(e.device.is_none());
+        e.handle(Command::Toggle).unwrap();
+        reach(&mut e, |s| s.position_ms > 200);
         let _ = std::fs::remove_file(path);
     }
 

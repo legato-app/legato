@@ -39,7 +39,7 @@ function obey(command: PlayerCommand) {
 }
 function publish() {
   const path = (engine.open && engine.items[engine.at]) || null
-  status = { run: engine.run, path, positionMs: engine.position, durationMs: path ? LENGTH : null, paused: !engine.open || engine.paused, upcoming: engine.items.slice(engine.at + 1), error: null, ended: engine.open && !path, trimEndMs: null }
+  status = { run: engine.run, path, positionMs: engine.position, durationMs: path ? LENGTH : null, paused: !engine.open || engine.paused, upcoming: engine.items.slice(engine.at + 1), error: null, refused: [], ended: engine.open && !path, trimEndMs: null }
 }
 function tick() {
   if (engine.open && !engine.paused && engine.items[engine.at]) {

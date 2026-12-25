@@ -118,7 +118,7 @@ describe('a song picked, looked up on YouTube first', () => {
 
   it('not found while a later file of yours plays: the queue goes on from the picked song', async () => {
     const file = (id: number): LibraryTrack => ({ ...song(id), ids: { local: `C:/music/${id}.flac` } })
-    const report = (id: number) => p().onLocal({ run: lastRun(), path: `C:/music/${id}.flac`, positionMs: 1000, durationMs: 200_000, paused: false, upcoming: [], error: null, ended: false, trimEndMs: null })
+    const report = (id: number) => p().onLocal({ run: lastRun(), path: `C:/music/${id}.flac`, positionMs: 1000, durationMs: 200_000, paused: false, upcoming: [], error: null, refused: [], ended: false, trimEndMs: null })
     const lookup = held<boolean>()
     vi.spyOn(api, 'findNow').mockReturnValue(lookup.promise)
     p().playTracks([{ ...song(1), ids: { spotify: '1' } }, file(2), file(3), file(4)], 2)

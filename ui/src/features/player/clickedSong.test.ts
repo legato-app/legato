@@ -16,7 +16,7 @@ const song = (id: number): LibraryTrack => ({ id, added: 0, addedAt: null, title
 const player = usePlayer.getState
 const settle = () => new Promise((resolve) => setTimeout(resolve))
 /** The engine's word: song `id` of run `run` is at `positionMs`. */
-const engineSays = (run: number, id: number, positionMs: number) => player().onLocal({ run, path: `C:/music/${id}.flac`, positionMs, durationMs: 200_000, paused: false, upcoming: [], error: null, ended: false, trimEndMs: null } satisfies PlayerStatus)
+const engineSays = (run: number, id: number, positionMs: number) => player().onLocal({ run, path: `C:/music/${id}.flac`, positionMs, durationMs: 200_000, paused: false, upcoming: [], error: null, refused: [], ended: false, trimEndMs: null } satisfies PlayerStatus)
 
 const rate = vi.fn(async () => {})
 const editPlaylist = vi.fn(async () => null)

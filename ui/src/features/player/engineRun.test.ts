@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '../../app/store'
-import { api, type LibraryTrack, type PlayerCommand, type PlayerStatus } from '../../shared/api'
+import { api, type LibraryTrack, type PlayerCommand, type PlayerStatus, type Refused } from '../../shared/api'
 import { lastRun } from './engineForTests'
 import { NO_FADE } from './fade'
 import { startSleep, stopSleep } from './sleep'
@@ -25,9 +25,9 @@ function command(cmd: PlayerCommand) {
   return Promise.resolve(undefined as never)
 }
 /** What PlayerBar's poll hands to the store. */
-function report(error: string | null = null) {
+function report(refused: Refused[] = []) {
   const path = engine.items[engine.at] ?? null
-  const status: PlayerStatus = { run: lastRun(), path, positionMs: engine.position, durationMs: 200_000, paused: path === null, upcoming: engine.items.slice(engine.at + 1), error, ended: path === null && engine.items.length > 0, trimEndMs: null }
+  const status: PlayerStatus = { run: lastRun(), path, positionMs: engine.position, durationMs: 200_000, paused: path === null, upcoming: engine.items.slice(engine.at + 1), error: null, refused, ended: path === null && engine.items.length > 0, trimEndMs: null }
   p().onLocal(status)
 }
 /** The song in the engine plays to its end; `seen`: the store hears of it (its next poll). */
@@ -207,7 +207,7 @@ describe('a song clicked while another one of the list plays', () => {
     const run = lastRun()
     void p().playAt(0)
     // Said before the engine was told: song 3, which is also in the run given now.
-    p().onLocal({ run, path: pathOf(3), positionMs: late, durationMs: 200_000, paused: false, upcoming: [], error: null, ended: false, trimEndMs: null })
+    p().onLocal({ run, path: pathOf(3), positionMs: late, durationMs: 200_000, paused: false, upcoming: [], error: null, refused: [], ended: false, trimEndMs: null })
     expect(p()).toMatchObject({ index: 0, playing: true, now: { trackId: 1 } })
     report()
     expect(p()).toMatchObject({ index: 0, now: { trackId: 1 } })
@@ -232,9 +232,9 @@ describe('a file that can’t be played', () => {
   const why = 'The format of the data has not been recognized.'
   const said = () => vi.mocked(useStore.getState().notify).mock.calls
   /** The engine can't open song `id`: out of its run, said once (player lib.rs `refuse`). */
-  function refused(id: number) {
-    engine.items = engine.items.filter((path) => path !== pathOf(id))
-    report(`${pathOf(id)}: ${why}`)
+  function refused(...ids: number[]) {
+    engine.items = engine.items.filter((path) => !ids.map(pathOf).includes(path))
+    report(ids.map((id) => ({ path: pathOf(id), why: `${pathOf(id)}: ${why}` })))
   }
   beforeEach(() => useStore.setState({ error: undefined }))
   afterEach(() => expect(useStore.getState().error).toBeUndefined())
@@ -285,11 +285,64 @@ describe('a file that can’t be played', () => {
     expect(p()).toMatchObject({ index: 1, playing: true, now: { trackId: 2 } })
   })
 
+  it('several in a row clicked: each said, and the song after them plays', async () => {
+    p().playTracks([local(1), local(2), local(3)], 0)
+    await settle()
+    refused(1, 2)
+    expect(said().map(([text]) => text)).toEqual([1, 2].map((id) => `${pathOf(id)}: ${why}`))
+    expect(p()).toMatchObject({ index: 2, playing: true, now: { trackId: 3 } })
+  })
+
+  it('one met as the song after another one starts: each at its own turn', async () => {
+    await playing([1, 2, 3, 4, 5])
+    refused(2)
+    engine.at++
+    // The engine is on 3, and has just met 4.
+    refused(4)
+    expect(said().map(([text]) => text)).toEqual([`${pathOf(2)}: ${why}`])
+    await songEnds()
+    expect(said().map(([text]) => text)).toEqual([2, 4].map((id) => `${pathOf(id)}: ${why}`))
+    expect(p().now?.trackId).toBe(5)
+  })
+
+  it('a music server’s song: at its turn too, no banner while another one plays', async () => {
+    const lacks = "Your music server doesn't have this item"
+    const path = 'server:s1:b'
+    p().playTracks([local(1), { ...local(2), ids: { server: 's1:b' } }, local(3)], 0)
+    await settle()
+    engine.items = engine.items.filter((item) => item !== path)
+    report([{ path, why: lacks }])
+    expect(said()).toEqual([])
+    expect(useStore.getState().error).toBeUndefined()
+    await songEnds()
+    expect(said()).toEqual([[lacks, { kind: 'error' }]])
+    expect(p().now?.trackId).toBe(3)
+  })
+
+  it('of a run left behind: never said', async () => {
+    await playing([1, 2, 3])
+    const before = lastRun()
+    p().playTracks([local(1), local(2), local(3)], 0)
+    await settle()
+    p().onLocal({ run: before, path: pathOf(1), positionMs: 0, durationMs: null, paused: false, upcoming: [], error: null, refused: [{ path: pathOf(1), why }], ended: false, trimEndMs: null })
+    expect(said()).toEqual([])
+  })
+
   it('is not a listen: neither in the history nor scrobbled', async () => {
     const recorded = vi.spyOn(api, 'recordPlay').mockResolvedValue(undefined as never)
     p().playTracks([local(1), local(2)], 0)
     recorded.mockClear()
     await settle()
+    refused(1)
+    expect(recorded.mock.calls).toEqual([])
+  })
+
+  it('nor is one gone since it was left midway, taken up there again', async () => {
+    const recorded = vi.spyOn(api, 'recordPlay').mockResolvedValue(undefined as never)
+    p().playTracks([local(1), local(2)], 0)
+    void p().playAt(0, undefined, { from: 90_000 })
+    await settle()
+    recorded.mockClear()
     refused(1)
     expect(recorded.mock.calls).toEqual([])
   })
@@ -409,4 +462,28 @@ describe('Volume normalisation measures ahead', () => {
     await settle()
     expect(prepared()).toEqual([])
   })
+})
+
+it('Previous once the last file opened from outside the library is over: it plays again, and is shown playing', async () => {
+  p().playFiles([pathOf(1)])
+  report()
+  await songEnds()
+  expect(p().playing).toBe(false)
+  p().step(-1)
+  report()
+  expect(p()).toMatchObject({ playing: true, now: { path: pathOf(1) } })
+  expect(engine.plays).toHaveLength(2)
+})
+
+it('a preview that could not be had: Play asks for it again', async () => {
+  const preview = vi.spyOn(api, 'playPreview').mockRejectedValueOnce('no network').mockResolvedValue('page')
+  p().playTracks([{ ...local(1), ids: { apple: '1' } }], 0)
+  void p().playAt(0, 'preview')
+  await settle()
+  expect(p().playing).toBe(false)
+  preview.mockClear()
+  p().toggle()
+  await settle()
+  expect(preview).toHaveBeenCalledOnce()
+  expect(p().playing).toBe(true)
 })
