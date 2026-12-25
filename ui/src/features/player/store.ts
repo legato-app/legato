@@ -424,16 +424,23 @@ let gainNow = 1
 // Last audible volume, for unmute.
 let audible = 0.5
 let rampTimer: ReturnType<typeof setInterval> | undefined
+// The ramp running is a pause's (toggle): the player still sounds, and is paused at its end only.
+let pauseFading = false
+function stopRamp() {
+  clearInterval(rampTimer)
+  gainNow = 1
+  pauseFading = false
+}
 function ramp(gain: (t: number) => number, ms: number, done?: () => void) {
   clearInterval(rampTimer)
+  pauseFading = false
   const start = performance.now()
   const tick = () => {
     const t = Math.min(1, (performance.now() - start) / ms)
     gainNow = gain(t)
     usePlayer.getState().applyVolume()
     if (t < 1) return
-    clearInterval(rampTimer)
-    gainNow = 1
+    stopRamp()
     done?.()
     usePlayer.getState().applyVolume(true)
   }
@@ -441,10 +448,16 @@ function ramp(gain: (t: number) => number, ms: number, done?: () => void) {
   tick()
 }
 
+// The number (`seq`) of the file still measured before the engine gets it, asked while nothing played: the engine holds the paused
+// song of before, which a toggle would play.
+let measuring = -1
+function toggleEngine() {
+  if (measuring !== seq) void send({ type: 'toggle' })
+}
+
 /** What the engine was just given starts paused. A pause still fading out would play it again at its end. */
 function pauseEngine() {
-  clearInterval(rampTimer)
-  gainNow = 1
+  stopRamp()
   void send({ type: 'toggle' })
 }
 
@@ -508,13 +521,25 @@ let heard = false
 // New video asked: the embed still reports the old one for a moment (late times, its duration). Ignored until a time
 // near the new start comes, else the fade in jumps to full volume (review 2026-10-23: skips started loud).
 let ytFresh = false
-// When the user last paused (0 = playing since, or a new song). YouTube ignores a pause while a video is still
-// starting, then plays it anyway: a "playing" that soon after is paused again (later, one from YouTube's own controls
-// counts).
+// When the user last paused (0 = playing since, or a new song).
 let pausedAt = 0
+// YouTube said, since then, that the video rests. It ignores a pause while a video loads, then plays it anyway, however
+// late: until it rests, a "playing" nobody asked for is paused again. Later, one comes from YouTube's own controls.
+let rested = false
+// A pause just sent: a word of before it may still come.
 const PAUSE_HOLD_MS = 5000
-/** The current play was paused by hand, or restored paused: whatever it waited for (a file, a preview, another upload) loads without a sound. */
-const paused = () => usePlayer.getState().hold || pausedAt > 0
+/** Paused by hand or restored paused, and the video that says it plays was not started from YouTube's own controls. */
+function playsByItself(): boolean {
+  const { hold, awaitedId, playId, now } = usePlayer.getState()
+  if (!hold && !pausedAt) return false
+  if (Date.now() - pausedAt < PAUSE_HOLD_MS) return true
+  // Its watch page has no controls of its own. Paused for the network only (pauseIfOffline): it may come back by itself.
+  return watching(now?.youtubeId) || (!rested && awaitedId !== playId)
+}
+/** The current play was paused by hand, or restored paused (not `playing`, which the last video's late word can turn off): whatever it waited for (a file, a preview, another upload) loads without a sound. */
+export const paused = () => usePlayer.getState().hold || pausedAt > 0
+/** The user, or unplugged headphones, paused after `at` (Date.now()). */
+export const pausedSince = (at: number) => pausedAt > at
 // Play waits this long for a local file's silence scan and loudness, then starts it as it is.
 const SILENCE_WAIT_MS = 400
 // Songs the engine is told about at a time (`prepare.rs` NEAR).
@@ -650,6 +675,16 @@ export function onItsWay(): (() => void) | undefined {
   if (asking === seq) return () => step(1, true)
 }
 
+/** The pause just made is the app's own (a call, a count-in, the Music Detector): what comes back plays the music on, unless
+ *  it was played, paused, unplugged or changed meanwhile (`callId`). `start`: instead of Play. */
+export function playOnLater(start?: () => void): () => void {
+  usePlayer.setState((s) => ({ callId: s.playId }))
+  return () => {
+    const p = usePlayer.getState()
+    if (!p.playing && p.callId === p.playId) (start ?? p.toggle)()
+  }
+}
+
 /** Nothing plays from the queue's place: it goes back to the song in the bar, the one Play starts again. */
 function placeBack() {
   const { now, list, order, index } = usePlayer.getState()
@@ -677,6 +712,20 @@ function moveOn(hold: boolean) {
   const next = nextUp(p, false)
   if (next !== null) void p.playAt(next, undefined, { hold })
 }
+
+/** The song is over: the queue goes on. Paused by hand as it ended (the pause fades, or is on its way to YouTube): the next one waits. */
+function songEnded() {
+  const p = usePlayer.getState()
+  // A room, or Stop after this song: `step` starts nothing.
+  if (!paused() || held || stopAtEnd) return p.step(1, true)
+  // The pause called off what was on its way.
+  if (lookingUp === seq || asking === seq) return
+  const next = nextUp(p)
+  if (next === null) return
+  void p.playAt(next, undefined, { auto: true, hold: true })
+  // Paused for a call: its end plays this one.
+  if (p.callId === p.playId) usePlayer.setState((s) => ({ callId: s.playId }))
+}
 // Length of the playing video, ms (0 = not known yet). YouTube sends it once, as the video loads: kept for the song.
 let videoMs = 0
 let stuckTimer: ReturnType<typeof setTimeout> | undefined
@@ -696,9 +745,9 @@ const holdForNewVideo = () => void api.holdPage().catch(() => {})
 let offlineFor = -1
 function waitForNetwork(playId: number) {
   clearTimeout(stuckTimer)
-  // Paused by hand, or restored paused: nothing to wait for. Paused mid-song for the same network (pauseIfOffline): still
+  // Paused already, by hand or on the video: nothing to wait for. Paused mid-song for the same network (pauseIfOffline): still
   // awaited.
-  usePlayer.setState((s) => ({ playing: false, awaitedId: s.hold || (pausedAt && s.awaitedId !== playId) ? -1 : playId }))
+  usePlayer.setState((s) => ({ playing: false, awaitedId: s.playing || s.awaitedId === playId ? playId : -1 }))
   const first = offlineFor < 0
   offlineFor = playId
   if (!first) return
@@ -1070,10 +1119,13 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     // It would have been looked up, but YouTube refused a lookup lately.
     if (!via && how === 'preview' && Date.now() < findOff && toFind(t, notFoundSet())) note('playback', 'youtube: lookups paused, preview played')
     const mine = ++seq
+    const resting = !get().playing && !pauseFading
     run = []
     reachedAuto = auto
     // The last song's pause isn't this one's.
     pausedAt = 0
+    rested = false
+    if (pauseFading) stopRamp()
     // Watch page belongs to one video: anything else plays elsewhere.
     if (how !== 'youtube') closeWatch()
     // A catalog song: no history (not in the library), only this session's verdict (its skip steers the picks).
@@ -1142,8 +1194,12 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       // From here only its reports count: the last song's end, said again, is not this one's.
       expect = pathsOf(runFrom(get(), index))
       if (get().skipSilence || get().normalise) {
+        if (resting) measuring = mine
+        // The first song of all: there at once, or a pause meanwhile finds nothing to pause.
+        if (!get().now) set({ now: base })
         await Promise.race([prepareLocal(runFrom(get(), index), expect), new Promise((done) => setTimeout(done, SILENCE_WAIT_MS))])
         if (mine !== seq) return
+        measuring = -1
       }
       // Up next may have changed meanwhile.
       run = runFrom(get(), index)
@@ -1184,13 +1240,15 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     offerQueueBack()
     seq++
     run = []
+    pausedAt = 0
+    if (pauseFading) stopRamp()
     closeWatch()
     startListen(undefined, null)
     expect = paths
     send({ type: 'play', paths, start: 0 })
     send({ type: 'volume', value: get().volume })
     // Clearing youtubeId unmounts embed.
-    set({ now: { title: fileTitle(paths[0]), artist: tr('Local file'), path: paths[0], via: 'local' }, playId: get().playId + 1, list: [], order: [], index: 0, playing: true, positionMs: 0, durationMs: null, fadeIn: 0, startAt: 0, fadeFrom: 0 })
+    set({ now: { title: fileTitle(paths[0]), artist: tr('Local file'), path: paths[0], via: 'local' }, playId: get().playId + 1, list: [], order: [], index: 0, playing: true, hold: false, positionMs: 0, durationMs: null, fadeIn: 0, startAt: 0, fadeFrom: 0 })
   },
 
   toggle() {
@@ -1208,10 +1266,11 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     set({ hold: false })
     const pause = () => {
       if (now.via === 'youtube') yt(playing ? 'pauseVideo' : 'playVideo')
-      else send({ type: 'toggle' })
+      else toggleEngine()
     }
     set({ playing: !playing, awaitedId: -1, callId: -1, ...(playing && { tail: stopTail(get().tail) }) })
     pausedAt = playing ? Date.now() : 0
+    rested = false
     // Played before its video started (restored paused, paused as it loaded): watched again. Refused by Google
     // meanwhile: loaded again now, the press asks for it.
     if (!playing && now.via === 'youtube' && get().positionMs <= get().startAt) {
@@ -1222,9 +1281,15 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     }
     // Fade on pause: down (from where a running fade, the sleep timer's, has got to), then pause. On play: play silent,
     // then up.
-    if (!fade.pause) return pause()
+    // Played while a pause fades: nothing was paused yet, the volume comes back up from where it got to.
     const from = gainNow
-    if (playing) return ramp((t) => from * (1 - t), fade.pause, pause)
+    if (!playing && pauseFading) return ramp((t) => from + (1 - from) * t, fade.pause)
+    if (!fade.pause) return pause()
+    if (playing) {
+      ramp((t) => from * (1 - t), fade.pause, pause)
+      pauseFading = true
+      return
+    }
     gainNow = 0
     get().applyVolume(true)
     pause()
@@ -1232,10 +1297,10 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   setPlaying(on) {
-    const { playing, awaitedId, playId } = get()
+    const { playing, awaitedId, callId, playId } = get()
     if (playing !== on) get().toggle()
-    // Stopped by hand while music is on its way (the next song looked up, the network): it doesn't start by itself.
-    else if (!on && awaitedId === playId) get().pauseNow()
+    // Stopped by hand while music is on its way (the next song looked up, the network, a call to end): it doesn't start by itself.
+    else if (!on && (awaitedId === playId || callId === playId)) get().pauseNow()
   },
 
   pauseNow() {
@@ -1245,18 +1310,19 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       seq++
       placeBack()
     }
-    if (!now || !playing) {
+    if (!now || !(playing || pauseFading)) {
       // A video that ended plays again when it is sent anywhere (the Stop shortcut, to its start): paused again.
       pausedAt = Date.now()
+      if (ytState !== 2) rested = false
       return set({ awaitedId: -1, callId: -1 })
     }
     // A fade running (play's, the sleep timer's) stops here.
-    clearInterval(rampTimer)
-    gainNow = 1
+    stopRamp()
     set({ hold: false, playing: false, awaitedId: -1, tail: stopTail(get().tail) })
     pausedAt = Date.now()
+    rested = false
     if (now.via === 'youtube') yt('pauseVideo')
-    else if (!enginePaused) send({ type: 'toggle' })
+    else toggleEngine()
     get().applyVolume(true)
   },
 
@@ -1279,6 +1345,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (held) return held()
     for (const heard of seekListeners) heard(ms)
     const via = get().now?.via
+    // YouTube starts a video sent elsewhere, unless it is paused midway (2).
+    if (ytState !== 2) rested = false
     if (via === 'youtube') yt('seekTo', ms / 1000, true)
     // Whole ms for the engine (a u64): a seek from the bar is a fraction (Dec 2026 log: "invalid type: floating point").
     else send({ type: 'seek', ms: Math.max(0, Math.round(ms)) })
@@ -1299,7 +1367,15 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (auto && delta > 0 && beforeNext?.()) return
     const { now, list, index, order, repeat } = get()
     // Dropped files: their run is all there is.
-    if (now && !now.trackId) return auto ? set({ playing: false }) : void send({ type: delta > 0 ? 'next' : 'prev' })
+    if (now && !now.trackId) {
+      if (auto) return set({ playing: false })
+      // The engine plays the file it goes to, paused before or not.
+      if (delta < 0 || get().upcoming.length) {
+        pausedAt = 0
+        if (pauseFading) stopRamp()
+      }
+      return void send({ type: delta > 0 ? 'next' : 'prev' })
+    }
     const i = nextIndex(order, index, delta, repeat, auto, (j) => passOver(list[j], get().skipLong))
     const { tail, frameKey } = get()
     // Next to the song cued in the other embed (cueNext): that one takes over, its video loaded; this one waits.
@@ -1415,11 +1491,10 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       // -1, 5: loading, nothing heard yet.
       followBuffering(u.state === 3 || u.state === -1 || u.state === 5)
     }
-    // Paused as its watch page loaded: its first "playing" is that late start, however long the page took (no controls of its own there).
-    if (u.state === 1 && !get().playing && pausedAt && get().positionMs <= get().startAt && watching(now?.youtubeId)) pausedAt = Date.now()
-    // Paused (or restored paused) while it was starting, and YouTube plays it anyway: paused again.
-    if (u.state === 1 && !get().playing && (get().hold || Date.now() - pausedAt < PAUSE_HOLD_MS)) {
-      yt('pauseVideo')
+    // 5: cued, restored paused.
+    if (u.state === 2 || (u.state === 5 && get().hold)) rested = true
+    if (u.state === 1 && !get().playing && playsByItself()) {
+      if (!pauseFading) yt('pauseVideo')
       u = { ...u, state: undefined }
     }
     if (u.time !== undefined && u.time >= 5) cueNext()
@@ -1433,13 +1508,16 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     const cut = get().skipNonMusic && now?.youtubeId && !isUndone(now.youtubeId) && videoMs ? endCut(partsOf(now.youtubeId), videoMs / 1000) : null
     if (now?.youtubeId) offerEnd(now.youtubeId, cut)
     const songMs = videoMs && (get().earlyEnds || cut) ? songEnd(now?.youtubeId, videoMs) : videoMs
+    // Played on the video itself: neither paused nor restored paused any more.
+    const played = u.state === 1 && !get().playing
+    if (played) pausedAt = 0
     set({
       // Only a video that plays, pauses or ends says so: one that loads (-1, 3, 5) is still asked to play.
       ...((u.state === 0 || u.state === 1 || u.state === 2) && { playing: u.state === 1 }),
-      // Played on the video itself: nothing is waited for any more, a pause there is a pause. Not a late word of a video that is over.
-      ...(u.state === 1 && !get().playing && { callId: -1, ...(overId !== get().playId && { awaitedId: -1 }) }),
-      // Paused on the video itself (not the silence after a song that is over, `songOver`): what is on its way is too.
-      ...(u.state === 2 && get().playing && overId !== get().playId && { awaitedId: -1 }),
+      // Nothing is waited for any more, a pause there is a pause. Not a late word of a video that is over.
+      ...(played && { hold: false, callId: -1, ...(overId !== get().playId && { awaitedId: -1 }) }),
+      // Paused on the video itself (not the silence after a song that is over, `songOver`): what is on its way is too, and the song still fading out.
+      ...(u.state === 2 && get().playing && overId !== get().playId && { awaitedId: -1, tail: stopTail(get().tail) }),
       ...(u.time !== undefined && { positionMs: u.time * 1000 }),
       ...((u.duration || cut) && { durationMs: songMs }),
     })
@@ -1469,7 +1547,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (u.state === 0 && overId !== get().playId) {
       overId = get().playId
       endListen(true)
-      get().step(1, true)
+      songEnded()
     }
   },
 
@@ -1494,7 +1572,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
         serverDownAt = 0
         return set({ playing: false })
       }
-      return get().step(1, true)
+      return songEnded()
     }
     const { list, index, now } = get()
     // Gapless run moved on: follow it in the queue.
@@ -1523,7 +1601,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     // (2026-11-05 profile: Up next's whole list on every report).
     const upcoming = now?.trackId ? [] : s.upcoming
     set({
-      playing: !!s.path && !s.paused,
+      // Paused by hand: the engine's word of before that may come after it.
+      playing: !!s.path && !s.paused && !paused(),
       positionMs: s.positionMs,
       ...(jumped && { fadeFrom: s.positionMs }),
       upcoming: sameList(upcoming, was.upcoming) ? was.upcoming : upcoming,
@@ -1655,11 +1734,12 @@ function songOver() {
   if (p.playId === overId) return
   overId = p.playId
   endListen(true)
-  p.step(1, true)
+  songEnded()
   // Nothing started (queue done, sleep timer, an update installing): the silence doesn't play on to end again.
   if (usePlayer.getState().playId === overId) {
     if (p.now?.via === 'youtube') yt('pauseVideo')
-    else if (!enginePaused) send({ type: 'toggle' })
+    // Paused by hand: done already, or at the end of its fade.
+    else if (!enginePaused && !paused()) send({ type: 'toggle' })
   }
 }
 
@@ -1772,7 +1852,7 @@ usePlayer.subscribe((s, prev) => {
   const known = { ...t, durationMs: s.durationMs }
   if (!passOver(known, s.skipLong)) return
   usePlayer.setState({ list: s.list.map((x, j) => (j === s.index ? known : x)) })
-  s.step(1, true)
+  songEnded()
 })
 
 /** Where the YouTube iframe should sit. Null = mini player. Moving the iframe in DOM would reload it. */

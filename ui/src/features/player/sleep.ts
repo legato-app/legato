@@ -76,7 +76,8 @@ export function startSleep(minutes: number | 'song' | 'album' | 'chapter') {
   const ms = minutes * 60_000
   timer = setTimeout(() => {
     usePlayer.getState().sleep(FADE_MS)
-    timer = setTimeout(() => useSleep.setState({ ends: null }), FADE_MS)
+    // Paused and played again meanwhile, the fade is gone: the end is still the end.
+    timer = setTimeout(() => (usePlayer.getState().pauseNow(), stopSleep()), FADE_MS)
   }, ms - FADE_MS)
   useSleep.setState({ ends: Date.now() + ms })
 }

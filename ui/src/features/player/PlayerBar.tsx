@@ -21,7 +21,7 @@ import { trackArt } from '../../shared/art'
 import { Cover } from '../../shared/ui/Cover'
 import { ArtistLink } from './ArtistLink'
 import { artistName } from '../../shared/artistName'
-import { answerTail, bindFrame, useNowTrack, usePlayer, useVideoSlot } from './store'
+import { answerTail, bindFrame, paused, useNowTrack, usePlayer, useVideoSlot } from './store'
 import { volumeWheelRef } from './volume'
 import { pop } from '../../shared/motion'
 import { embedUrl, loadVideo, parseYt, relayUrl, setRelay, ytPost } from './youtube'
@@ -29,7 +29,7 @@ import { DOWN_MS, retryWait } from './ytDown'
 import { useCoverFull } from './coverFull'
 import { useKaraoke } from './karaokeMode'
 import { useVizFull } from './vizFull'
-import { closeWatch, cropWatch, embedReport, embedStarts, placeWatch, sendWatch, useUnderOverlay, useWatch, watchUpdate, watchWish } from './watch'
+import { closeWatch, cropWatch, embedReport, embedStarts, missedCommand, placeWatch, sendWatch, useUnderOverlay, useWatch, watchUpdate, watchWish } from './watch'
 import { frameAround } from '../../shared/artbox'
 import { bindLiveFrame, sendLive } from './live'
 import { useLiveSync } from './liveSync'
@@ -121,9 +121,9 @@ function YouTubeFrame({ relay, frameKey, videoId, tail = false, idle = false, cu
     el.src = el.src
   }
   // First video and options at mount: changing src later would reload the embed.
-  // hold = restored paused (after an update): cued, not playing.
+  // Paused (restored so after an update, or before the embed was there): cued, not playing.
   // `page` counts the iframes: a new one is built only after a player error (an iframe of its own leaves no history).
-  const [src, setSrc] = useState(() => ({ page: 0, first: videoId, controls: useSettings.getState().settings.youtubeControls, start: usePlayer.getState().startAt / 1000, autoplay: !tail && embedStarts(videoId, usePlayer.getState().hold) }))
+  const [src, setSrc] = useState(() => ({ page: 0, first: videoId, controls: useSettings.getState().settings.youtubeControls, start: usePlayer.getState().startAt / 1000, autoplay: !tail && embedStarts(videoId, paused()) }))
   const shown = useRef(videoId)
   const captionsOff = useRef<string | null>(null)
   const isTail = useRef(tail)
@@ -228,9 +228,8 @@ function YouTubeFrame({ relay, frameKey, videoId, tail = false, idle = false, cu
     shown.current = videoId
     usePlayer.getState().applyVolume(true)
     sendLive()
-    // Restored paused (hold): cued, as the first video of a new embed is.
-    const { hold, startAt } = usePlayer.getState()
-    const next = { start: startAt / 1000, autoplay: embedStarts(videoId, hold) }
+    // Paused: cued, as the first video of a new embed is.
+    const next = { start: usePlayer.getState().startAt / 1000, autoplay: embedStarts(videoId, paused()) }
     if (loadVideo(frame.current, videoId, { ...next, failed: failed.current })) return
     ready.current = false
     setSrc((last) => ({ ...last, ...next, page: last.page + 1, first: videoId }))
@@ -267,11 +266,16 @@ function YouTubeFrame({ relay, frameKey, videoId, tail = false, idle = false, cu
         clearTimeout(stall.current)
         if (!tail) stall.current = setTimeout(() => !heard.current && markDown(true), DOWN_MS)
         ytPost(e.currentTarget, 'listening')
-        // Skipped ahead while the embed loaded: catch up. An embed made to cue the next song waits.
-        if (!tail && shown.current !== videoId) {
+        // An embed made to cue the next song waits.
+        if (!tail) {
+          const { playing, startAt } = usePlayer.getState()
+          // Waiting for the network too: its return starts the song, in an embed of its own.
+          const starts = embedStarts(videoId, !playing)
+          const missed = missedCommand(src.autoplay, starts)
+          // Skipped ahead while the embed loaded: catch up.
+          if (shown.current !== videoId) loadVideo(e.currentTarget, videoId, { start: startAt / 1000, autoplay: starts })
+          else if (missed) ytPost(e.currentTarget, 'command', missed)
           shown.current = videoId
-          const { hold, startAt } = usePlayer.getState()
-          loadVideo(e.currentTarget, videoId, { start: startAt / 1000, autoplay: embedStarts(videoId, hold) })
         }
         usePlayer.getState().applyVolume(true)
         sendLive()
