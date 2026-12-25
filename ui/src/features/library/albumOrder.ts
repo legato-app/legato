@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { api, type LibraryTrack } from '../../shared/api'
+import { region } from '../../shared/format'
 import { playWhenReady } from '../player/playWhenReady'
-import type { AlbumPage } from './albumPage'
+import { albumRows, type AlbumPage } from './albumPage'
+import { primaryArtist } from './filter'
 
 /** Where a song's file says it goes in its album. */
 export interface Place {
@@ -54,7 +56,16 @@ export function placedRows(ordered: LibraryTrack[], places: Places): AlbumPage |
   return { rows, extras: [], ordered, discs: new Set(rows.map((r) => r.disc)).size }
 }
 
-export const inAlbumOrder = async (tracks: LibraryTrack[]) => byPlace(tracks, await placesOf(tracks))
+/** The catalog's list if the album's page got it lately: nothing is asked of the network for a Play. */
+const knownList = ([first, ...others]: LibraryTrack[]) =>
+  first?.album && others.length ? api.albumInfo(primaryArtist(first.artist), first.album, [first, ...others].map((t) => t.id), region(), true).catch(() => null) : null
+
+/** An album's songs as its page lists them. */
+export async function inAlbumOrder(tracks: LibraryTrack[]) {
+  const [places, info] = await Promise.all([placesOf(tracks), knownList(tracks)])
+  const shown = byPlace(tracks, places)
+  return info?.slots.length ? albumRows(info, shown).ordered : shown
+}
 
 export const playAlbum = (tracks: LibraryTrack[], play?: (tracks: LibraryTrack[]) => void) => void playWhenReady(inAlbumOrder(tracks), play)
 

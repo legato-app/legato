@@ -270,7 +270,8 @@ export const api = {
   /** The server picked: its best address, its token in the keychain. */
   plexPick: (id: string) => invoke<ServerStatus>('plex_pick', { id }),
   /** Year and every song of an album from the Apple catalog, with which ones you have. Null = not in the store. */
-  albumInfo: (artist: string, album: string, trackIds: number[], country: string) => invoke<AlbumInfo | null>('album_info', { artist, album, trackIds, country }),
+  /** `keptOnly`: null rather than a request, when the answer isn't kept. */
+  albumInfo: (artist: string, album: string, trackIds: number[], country: string, keptOnly = false) => invoke<AlbumInfo | null>('album_info', { artist, album, trackIds, country, keptOnly }),
   /** YouTube versions for tracks with no full source (1 search each, daily budget). */
   findVersions: (ids: number[]) => invoke<FindReport>('find_versions', { ids }),
   /** Real covers for Apple tracks (1 batched lookup). Returns tracks updated. */
