@@ -23,7 +23,8 @@ import { moveHome, placeHome, type HomeFilter, type HomeSectionId } from '../../
 import { dragSource, useDrag, useDropTarget } from '../../shared/ui/drag'
 import { primaryArtist, type Sort } from '../library/filter'
 import { PlaylistCover } from '../library/PlaylistCover'
-import { playlistMenu, tracksMenu } from '../menus'
+import { albumMenu, playlistMenu, tracksMenu } from '../menus'
+import { playAlbum } from '../library/albumOrder'
 import { MixCard, mixSongs } from '../mixes/MixesView'
 import { useMixes } from '../mixes/useMixes'
 import { mixTitle } from '../mixes/words'
@@ -98,7 +99,7 @@ function Shortcuts({ tracks, mixes }: { tracks: LibraryTrack[]; mixes?: Mix[] })
   const left = useLeftOff()
   // Nothing ever played: nothing to wait for.
   const [played] = useState(() => everPlayed(stats))
-  const open = (extra: MenuEntry[], songs: LibraryTrack[]) => (): MenuEntry[] => tracksMenu(songs, ['-', ...extra])
+  const open = (extra: MenuEntry[], songs: LibraryTrack[], menu = tracksMenu) => (): MenuEntry[] => menu(songs, ['-', ...extra])
   const tile = (l: OpenedList) => {
     if (l.kind === 'playlist') {
       const p = playlists.find((x) => x.id === l.id)!
@@ -117,7 +118,7 @@ function Shortcuts({ tracks, mixes }: { tracks: LibraryTrack[]; mixes?: Mix[] })
     const songs = tracks.filter((t) => primaryArtist(t.artist) === l.artist && (l.kind === 'artist' || t.album === l.album))
     if (l.kind === 'album') {
       const openIt = () => go({ name: 'album', album: l.album, artist: l.artist })
-      return <JumpTile key={`a${l.album}\u0000${l.artist}`} art={<Cover title={l.album} art={trackArt(songs[0])} size={56} className="rounded-none! border-0!" />} title={l.album} onOpen={openIt} onPlay={() => play(songs, 0)} menu={open([{ label: tr('Open'), icon: <ArrowRight size={16} />, onSelect: openIt }], songs)} />
+      return <JumpTile key={`a${l.album}\u0000${l.artist}`} art={<Cover title={l.album} art={trackArt(songs[0])} size={56} className="rounded-none! border-0!" />} title={l.album} onOpen={openIt} onPlay={() => playAlbum(songs)} menu={open([{ label: tr('Open'), icon: <ArrowRight size={16} />, onSelect: openIt }], songs, albumMenu)} />
     }
     const cover = songs.find((t) => t.art) ?? songs[0]
     const openIt = () => go({ name: 'artist', artist: l.artist, channel: l.channel })

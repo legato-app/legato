@@ -8,7 +8,8 @@ import { onMenu } from '../../shared/ui/ContextMenu'
 import { Cover } from '../../shared/ui/Cover'
 import { MediaCard } from '../../shared/ui/Section'
 import { PlaylistCover } from '../library/PlaylistCover'
-import { hitMenu, playlistMenu, tracksMenu } from '../menus'
+import { albumMenu, hitMenu, playlistMenu, tracksMenu } from '../menus'
+import { playAlbum } from '../library/albumOrder'
 import { playWhenReady } from '../player/playWhenReady'
 import { usePlayer } from '../player/store'
 import { YouTubeCard } from '../ytm/YouTubeCard'
@@ -32,7 +33,7 @@ export function ResultCard({ card, sub = tr('In your library') }: { card: Card; 
   }
   if ('album' in card) {
     const { album, artist, tracks } = card.album
-    return <MediaCard fill title={album} sub={`${artistName(artist)} · ${sub}`} art={<Cover title={album} art={trackArt(tracks[0])} size={COVER} />} onOpen={() => go({ name: 'album', album, artist })} onPlay={() => play(tracks, 0)} menu={() => tracksMenu(tracks)} />
+    return <MediaCard fill title={album} sub={`${artistName(artist)} · ${sub}`} art={<Cover title={album} art={trackArt(tracks[0])} size={COVER} />} onOpen={() => go({ name: 'album', album, artist })} onPlay={() => playAlbum(tracks)} menu={() => albumMenu(tracks)} />
   }
   const { artist, tracks, cover } = card.artist
   return <MediaCard round fill title={artistName(artist)} sub={sub} art={<Cover artist title={artist} art={trackArt(cover)} size={COVER} className="rounded-full!" />} onOpen={() => go({ name: 'artist', artist })} onPlay={() => play(tracks, 0)} menu={() => tracksMenu(tracks)} />

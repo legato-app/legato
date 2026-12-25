@@ -19,7 +19,7 @@ import { Cover } from '../../shared/ui/Cover'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Section } from '../../shared/ui/Section'
 import { YourWeek } from '../home/YourWeek'
-import { trackMenu, tracksMenu } from '../menus'
+import { albumMenu, trackMenu } from '../menus'
 import { usePlayer } from '../player/store'
 import { markRecapSeen } from './HomeRecap'
 import type { RecapSpan } from './recap'
@@ -181,7 +181,7 @@ export function StatsView() {
             {s.topAlbums.map((r) => {
               const own = tracks.filter((t) => t.album === r.item.album)
               return (
-                <li key={`${r.item.album}\u0000${r.item.artist}`} onContextMenu={onMenu(() => tracksMenu(own))} className="w-37.5 shrink-0">
+                <li key={`${r.item.album}\u0000${r.item.artist}`} onContextMenu={onMenu(() => albumMenu(own))} className="w-37.5 shrink-0">
                   <button onClick={() => go({ name: 'album', album: r.item.album, artist: r.item.artist })} className="group flex w-full flex-col gap-2 text-start">
                     <Cover title={r.item.album} art={trackArt(r.item.cover)} size={150} className="lift" />
                     <span className="truncate text-[0.8125rem] font-semibold group-hover:underline">{r.item.album}</span>
