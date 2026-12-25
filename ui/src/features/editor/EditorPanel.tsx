@@ -251,6 +251,8 @@ export function EditorPanel({ onHide }: { onHide: () => void }) {
   const [naming, setNaming] = useState<'version' | 'preset' | null>(null)
   const [renaming, setRenaming] = useState<number | null>(null)
   const current = versions.find((v) => v.id === versionId)
+  // `on` is true from the start: it says the changes are heard, not that there are any.
+  const changed = !neutral({ ...e, on: true })
   const sub = <K extends 'reverb' | 'echo' | 'space'>(k: K, p: Partial<Effects[K]>) => setEffects({ [k]: { ...e[k], ...p } } as Partial<Effects>)
   const eq = (i: number, g: number) => setEffects({ eq: e.eq.map((x, j) => (j === i ? g : x)) as Effects['eq'] })
 
@@ -258,8 +260,8 @@ export function EditorPanel({ onHide }: { onHide: () => void }) {
     <aside aria-label={tr('Live Editor')} onContextMenu={onMenu(() => editorMenu(onHide))} className="flex min-h-0 flex-col gap-2 rounded-2xl border border-line-soft bg-[color-mix(in_srgb,var(--panel)_55%,transparent)] p-3">
       <div className="flex items-center gap-2 px-1">
         <span className="flex-1 text-[0.8125rem] font-semibold">{tr('Live Editor')}</span>
-        <span className="text-[0.6875rem] text-ink-3">{e.on ? tr('Edited') : tr('Original sound')}</span>
-        <Toggle label={tr('Hear the changes (off: the song as is)')} checked={e.on} onChange={bypass} />
+        <span className="text-[0.6875rem] text-ink-3">{e.on && changed ? tr('Edited') : tr('Original sound')}</span>
+        {changed && <Toggle label={tr('Hear the changes (off: the song as is)')} checked={e.on} onChange={bypass} />}
         <RoundButton label={tr('Reset all')} kind="plain" size="sm" onClick={reset}>
           <ArrowCounterClockwise size={14} />
         </RoundButton>
