@@ -1433,7 +1433,10 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   toggleMute() {
-    get().setVolume(get().volume > 0 ? 0 : audible)
+    const { volume } = get()
+    // Taken here too: the volume kept from the last launch was put back without `setVolume`.
+    if (volume > 0.02) audible = volume
+    get().setVolume(volume > 0 ? 0 : audible)
   },
 
   applyVolume(force = false) {
