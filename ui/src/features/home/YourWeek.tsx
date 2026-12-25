@@ -10,13 +10,8 @@ import { Cover } from '../../shared/ui/Cover'
 import { primaryArtist } from '../library/filter'
 import { trackMenu, tracksMenu } from '../menus'
 import { usePlayer } from '../player/store'
+import { hours } from '../stats/stats'
 import { weekOf } from './week'
-
-/** "2 hr 05 min", "40 min". */
-const hours = (ms: number) => {
-  const min = Math.round(ms / 60_000)
-  return min >= 60 ? tr('{h} hr {m} min', { h: Math.floor(min / 60), m: String(min % 60).padStart(2, '0') }) : tr('{m} min', { m: min })
-}
 
 /** Your week on Home: the plays it needs, read as it shows. */
 export function HomeWeek() {
