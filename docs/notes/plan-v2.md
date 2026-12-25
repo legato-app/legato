@@ -245,7 +245,7 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 - [ ] `M` **Right-to-left languages and community translations**: Arabic and Hebrew are in, mirrored,
   machine-translated. Left: native readers (does arrange mode's undo mirror?), Weblate (not set up), picture-in-picture
   and the installed app seen in both.
-- [ ] `S` **Settings labels**: read them in the app in every language, and the descriptions' length.
+- [x] `S` **Settings labels**: read them in the app in every language, and the descriptions' length.
 - [ ] `S` LOW, **Arrow keys in radio groups**: only the recap's take them (`Segmented` with `arrows`). In living-room
   mode the arrows move between controls, so each place needs its own look first.
 - [x] `M` **Counts in each language's own plural forms**: `trn` knows one and other only, so Arabic, Russian, Polish and
