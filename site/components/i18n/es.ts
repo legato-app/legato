@@ -90,8 +90,8 @@ export const es: Copy = {
     ],
     connect: [
       ['YouTube Music', 'Inicia sesión con Google, en la propia página de Google. Varias cuentas.'],
-      ['Spotify', 'Añadir música › Conectar Spotify, o la exportación de datos de Spotify, o pega enlaces de playlists públicas.'],
-      ['Apple Music', 'Búsqueda en el catálogo, avances de 30 segundos y enlaces de playlists o álbumes públicos, sin cuenta. Para tus propias playlists: Añadir música › Conectar Apple Music.'],
+      ['Spotify', 'Añadir música › Spotify, o la exportación de datos de Spotify, o pega enlaces de playlists públicas.'],
+      ['Apple Music', 'Búsqueda en el catálogo, avances de 30 segundos y enlaces de playlists o álbumes públicos, sin cuenta. Para tus propias playlists: Añadir música › Apple Music.'],
       ['Tus archivos', 'Añade tus carpetas de música, o suelta carpetas y canciones desde el Explorador sobre la ventana; sus cambios aparecen en cuanto ocurren.'],
       ['Tu servidor de música', 'Jellyfin, Plex, o Navidrome, Airsonic, Gonic, Ampache y otros servidores compatibles con Subsonic, en Ajustes › Cuentas: la dirección de un servidor Subsonic o Jellyfin, tu usuario y tu contraseña; Plex con Iniciar sesión con Plex, en la propia página de Plex. Sus canciones, álbumes y playlists se suman a tu biblioteca y suenan en la app.'],
       ['Deezer', 'Pega el enlace de una playlist o un álbum público: sus canciones llegan y suenan desde YouTube. Sin cuenta.'],

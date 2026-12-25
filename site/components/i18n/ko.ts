@@ -90,8 +90,8 @@ export const ko: Copy = {
     ],
     connect: [
       ['YouTube Music', 'Google 자체 페이지에서 Google로 로그인. 여러 계정 지원.'],
-      ['Spotify', '음악 추가 › Spotify 연결, 또는 Spotify 자체 데이터 내보내기, 또는 공개 재생목록 링크 붙여넣기.'],
-      ['Apple Music', '카탈로그 검색, 30초 미리 듣기, 공개 재생목록이나 앨범 링크, 계정 없이. 내 재생목록은: 음악 추가 › Apple Music 연결.'],
+      ['Spotify', '음악 추가 › Spotify, 또는 Spotify 자체 데이터 내보내기, 또는 공개 재생목록 링크 붙여넣기.'],
+      ['Apple Music', '카탈로그 검색, 30초 미리 듣기, 공개 재생목록이나 앨범 링크, 계정 없이. 내 재생목록은: 음악 추가 › Apple Music.'],
       ['내 파일', '음악 폴더를 추가하거나, 탐색기에서 폴더와 노래를 창으로 끌어다 놓으세요. 그 안의 변화는 바로 반영됩니다.'],
       ['내 음악 서버', 'Jellyfin, Plex, 또는 Navidrome, Airsonic, Gonic, Ampache 같은 Subsonic 호환 서버를 설정 › 계정에서: Subsonic이나 Jellyfin 서버의 주소, 사용자 이름과 비밀번호. Plex는 Plex로 로그인, Plex 자체 페이지에서. 서버의 노래, 앨범, 재생목록이 보관함에 합쳐지고 앱에서 재생됩니다.'],
       ['Deezer', '공개 재생목록이나 앨범 링크를 붙여넣으면 노래가 들어오고 YouTube에서 재생됩니다. 계정 없이.'],
