@@ -15,7 +15,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha1::{Digest, Sha1};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::sync::{LazyLock, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -206,7 +206,7 @@ pub struct Liked {
     pub stopped: Option<anyhow::Error>,
 }
 
-/// Refused this many times with nothing taken: not about the videos any more.
+/// Refused this many times in a row: maybe not about the videos any more.
 const LIKES_REFUSED_IN_A_ROW: usize = 5;
 
 enum Edit {
@@ -602,13 +602,22 @@ impl YouTubeMusic {
     /// and send them all once more, a like given twice is one like).
     pub async fn like(&self, video_ids: &[String]) -> Result<Liked> {
         let mut liked = Liked::default();
-        for (n, v) in video_ids.iter().enumerate() {
+        let mut waiting: VecDeque<&String> = video_ids.iter().collect();
+        // Refused since the last like taken: the videos' fault, or the account's? A like taken after them tells.
+        let mut unsure: Vec<(String, String)> = Vec::new();
+        let account_in_doubt = |unsure: &[(String, String)]| unsure.len() >= LIKES_REFUSED_IN_A_ROW || unsure.iter().any(|(_, said)| said.contains("→ 403"));
+        loop {
+            let in_doubt = account_in_doubt(&unsure);
+            // In doubt: one more, from anywhere, so that dead videos side by side don't hold back the rest at every sync.
+            let next = if in_doubt && !waiting.is_empty() { waiting.remove(rand::random_range(0..waiting.len())) } else { waiting.pop_front() };
+            let Some(video) = next else { break };
             // Hundreds at once from an import.
-            if n > 0 {
+            if waiting.len() + 1 < video_ids.len() {
                 tokio::time::sleep(PERSON_PACE).await;
             }
-            let Err(e) = self.call("like/like", json!({ "target": { "videoId": v } })).await else {
-                liked.taken.push(v.clone());
+            let Err(e) = self.call("like/like", json!({ "target": { "videoId": video } })).await else {
+                liked.taken.push(video.clone());
+                liked.refused.append(&mut unsure);
                 continue;
             };
             let said = e.to_string();
@@ -620,19 +629,17 @@ impl YouTubeMusic {
                 liked.stopped = Some(e);
                 break;
             }
-            let forbidden = said.contains("→ 403");
-            if !forbidden {
-                liked.refused.push((v.clone(), said));
-            }
-            // shortcut: five dead videos at the head of the list look the same and hold back the rest; send one from the
-            // other end before stopping if that ever shows.
-            if forbidden || (liked.taken.is_empty() && liked.refused.len() == LIKES_REFUSED_IN_A_ROW) {
-                if liked.taken.is_empty() {
-                    liked.refused.clear();
-                }
+            if in_doubt {
                 liked.stopped = Some(e.context(NO_LIKES));
-                break;
+                return Ok(liked);
             }
+            unsure.push((video.clone(), said));
+        }
+        // shortcut: likes all refused, none taken, are sent again at every sync; count their tries by day if that shows.
+        if !account_in_doubt(&unsure) || (liked.stopped.is_none() && !liked.taken.is_empty()) {
+            liked.refused.append(&mut unsure);
+        } else if liked.stopped.is_none() {
+            liked.stopped = unsure.pop().map(|(_, said)| anyhow!(said).context(NO_LIKES));
         }
         Ok(liked)
     }
@@ -977,12 +984,29 @@ mod tests {
         // Signed out: an error, for the session to be refreshed.
         assert!(likes(&[("a", 200), ("b", 401)]).await.unwrap_err().to_string().starts_with(SIGNED_OUT));
         // The account's fault, not the videos': none is named, so none loses a try.
-        let all = likes(&[("a", 400), ("b", 400), ("c", 400), ("d", 400), ("e", 400), ("f", 200)]).await.unwrap();
-        assert_eq!((all.taken.len(), all.refused.len()), (0, 0));
-        assert!(all.stopped.unwrap().to_string().starts_with(NO_LIKES));
-        let forbidden = likes(&[("a", 200), ("gone", 400), ("c", 403), ("d", 200)]).await.unwrap();
-        assert_eq!((forbidden.taken, forbidden.refused.len()), (vec!["a".to_string()], 1), "c isn't blamed, d isn't sent");
-        assert!(forbidden.stopped.unwrap().to_string().starts_with(NO_LIKES));
+        for status in [400, 403] {
+            let all = likes(&["a", "b", "c", "d", "e", "f", "g"].map(|video| (video, status))).await.unwrap();
+            assert_eq!((all.taken.len(), all.refused.len()), (0, 0));
+            assert!(all.stopped.unwrap().to_string().starts_with(NO_LIKES));
+        }
+        let midway = likes(&[("a", 200), ("b", 403), ("c", 403)]).await.unwrap();
+        assert_eq!((midway.taken, midway.refused.len()), (vec!["a".to_string()], 0));
+        assert!(midway.stopped.unwrap().to_string().starts_with(NO_LIKES));
+        let alone = likes(&[("a", 403)]).await.unwrap();
+        assert_eq!(alone.refused.len(), 0);
+        assert!(alone.stopped.unwrap().to_string().starts_with(NO_LIKES));
+    }
+
+    #[tokio::test]
+    async fn dead_videos_at_the_head_do_not_hold_back_the_others_for_good() {
+        // One more is sent before the account is blamed: taken, so the five are the videos' fault and the rest goes on.
+        let liked = likes(&[("1", 400), ("2", 404), ("3", 400), ("4", 400), ("5", 400), ("a", 200), ("b", 200)]).await.unwrap();
+        assert_eq!((liked.taken.iter().map(String::as_str).collect::<HashSet<_>>(), liked.refused.len()), (HashSet::from(["a", "b"]), 5));
+        assert!(liked.stopped.is_none());
+        // The same for a video that says 403 (its owner takes no ratings).
+        let liked = likes(&[("no-ratings", 403), ("a", 200), ("gone", 400), ("b", 200)]).await.unwrap();
+        assert_eq!((liked.taken.len(), liked.refused.len()), (2, 2));
+        assert!(liked.stopped.is_none());
     }
 
     #[test]
