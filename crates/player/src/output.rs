@@ -19,29 +19,63 @@ const ROUND_SAMPLES: usize = 882 * 2;
 
 /// The mixer the engine plays into.
 pub enum Output {
-    Device(MixerDeviceSink),
+    /// With the flag its stream raises once its device is gone.
+    Device(MixerDeviceSink, Arc<AtomicBool>),
     Null(Null),
 }
 
 impl Output {
-    /// The default output device; the silent one in the smoke test's build.
+    /// The default output device; the silent one in the smoke test's build and in this crate's tests.
     pub fn open(name: Option<&str>) -> Result<Self> {
-        if cfg!(feature = "null-output") {
+        if cfg!(any(feature = "null-output", test)) {
+            #[cfg(test)]
+            if name == Some(tests::NO_OUTPUT) {
+                anyhow::bail!("no output device");
+            }
             return Ok(Self::Null(Null::open()));
         }
         // A named device that is gone (unplugged since): the default one, as before.
-        if let Some(device) = name.and_then(find) {
-            return Ok(Self::Device(DeviceSinkBuilder::from_device(device)?.open_stream()?));
+        let builder = match name.and_then(find) {
+            Some(device) => DeviceSinkBuilder::from_device(device),
+            None => DeviceSinkBuilder::from_default_device(),
+        };
+        let lost = Arc::new(AtomicBool::new(false));
+        let flag = lost.clone();
+        let heard = move |error: rodio::cpal::Error| {
+            eprintln!("audio stream error: {error}");
+            if ends(error.kind()) {
+                flag.store(true, Ordering::Relaxed);
+            }
+        };
+        match builder.and_then(|b| b.with_error_callback(heard).open_stream()) {
+            Ok(sink) => Ok(Self::Device(sink, lost)),
+            Err(e) if name.is_some_and(|name| find(name).is_some()) => Err(e.into()),
+            // rodio's own last resorts: the default's other formats, then any other device. Not told when it goes.
+            Err(_) => Ok(Self::Device(DeviceSinkBuilder::open_default_sink()?, Arc::default())),
         }
-        Ok(Self::Device(DeviceSinkBuilder::open_default_sink()?))
+    }
+
+    /// Its device is gone: this stream plays nothing more, another must be opened.
+    pub fn lost(&self) -> bool {
+        match self {
+            Self::Device(_, lost) => lost.load(Ordering::Relaxed),
+            Self::Null(null) => null.stop.load(Ordering::Relaxed),
+        }
     }
 
     pub fn mixer(&self) -> &Mixer {
         match self {
-            Self::Device(device) => device.mixer(),
+            Self::Device(device, _) => device.mixer(),
             Self::Null(null) => &null.mixer,
         }
     }
+}
+
+/// Does this stream error end it for good? Android ends the stream each time the sound moves (headphones, Bluetooth), and
+/// a device can leave anywhere. Windows never says so here: `unplug.rs` (src-tauri) does, once the interface was told to pause.
+fn ends(error: rodio::cpal::ErrorKind) -> bool {
+    use rodio::cpal::ErrorKind::{DeviceNotAvailable, StreamInvalidated};
+    cfg!(not(windows)) && (error == DeviceNotAvailable || (cfg!(target_os = "android") && error == StreamInvalidated))
 }
 
 fn find(name: &str) -> Option<rodio::Device> {
@@ -91,6 +125,12 @@ impl Null {
         });
         Self { mixer, stop }
     }
+
+    /// As a device that leaves: no more sound is taken.
+    #[cfg(test)]
+    pub fn unplug(&self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
 }
 
 impl Drop for Null {
@@ -100,9 +140,12 @@ impl Drop for Null {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use rodio::buffer::SamplesBuffer;
+
+    /// The device name that fails to open in tests: a machine with no output left.
+    pub(crate) const NO_OUTPUT: &str = "no output";
 
     /// Half a second of audio takes half a second to drain: a song's position follows the clock, not the CPU.
     #[test]

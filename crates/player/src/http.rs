@@ -36,6 +36,11 @@ pub fn is_remote(path: &std::path::Path) -> bool {
     path.to_str().is_some_and(|p| p.starts_with(PREFIX))
 }
 
+/// Is this engine path a radio station's (endless, no seek)?
+pub fn is_radio(path: &std::path::Path) -> bool {
+    path.to_str().and_then(|p| p.strip_prefix(PREFIX)).is_some_and(|key| key.starts_with(RADIO))
+}
+
 /// One HTTP answer, as the fetcher got it. Status and headers are judged here (one place, tested).
 pub struct Reply {
     pub status: u16,
@@ -176,12 +181,32 @@ impl Stream {
         std::thread::Builder::new().name("http-stream".into()).spawn(move || work(&worker, Some(first)))?;
         Ok((Self { shared, pos: 0 }, Info { len, mime, ranged }))
     }
+
+    pub fn closer(&self) -> Closer {
+        Closer(self.shared.clone())
+    }
 }
 
 impl Drop for Stream {
     fn drop(&mut self) {
-        self.shared.state.lock().unwrap().closed = true;
-        self.shared.moved.notify_all();
+        self.shared.close();
+    }
+}
+
+impl Shared {
+    fn close(&self) {
+        self.state.lock().unwrap().closed = true;
+        self.moved.notify_all();
+    }
+}
+
+/// Kept by the engine while the song is wanted. Dropped: a read that waits for the server ends at once, or the sound
+/// thread would wait (`STALL`) for a song nobody wants any more, the next one silent meanwhile.
+pub struct Closer(Arc<Shared>);
+
+impl Drop for Closer {
+    fn drop(&mut self) {
+        self.0.close();
     }
 }
 
@@ -196,6 +221,9 @@ impl Read for Stream {
         }
         let mut st = self.shared.state.lock().unwrap();
         loop {
+            if st.closed {
+                return Err(io::Error::new(io::ErrorKind::ConnectionAborted, "closed"));
+            }
             let end = st.start + st.buf.len() as u64;
             if self.pos >= st.start && self.pos < end {
                 let at = (self.pos - st.start) as usize;
