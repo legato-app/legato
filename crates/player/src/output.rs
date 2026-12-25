@@ -63,6 +63,14 @@ impl Output {
         }
     }
 
+    /// What its mixer plays in.
+    pub fn format(&self) -> (ChannelCount, SampleRate) {
+        match self {
+            Self::Device(device, _) => (device.config().channel_count(), device.config().sample_rate()),
+            Self::Null(null) => null.format,
+        }
+    }
+
     pub fn mixer(&self) -> &Mixer {
         match self {
             Self::Device(device, _) => device.mixer(),
@@ -102,6 +110,7 @@ pub fn devices() -> Vec<String> {
 /// it stops the thread.
 pub struct Null {
     mixer: Mixer,
+    format: (ChannelCount, SampleRate),
     stop: Arc<AtomicBool>,
 }
 
@@ -123,7 +132,14 @@ impl Null {
                 std::thread::sleep((start + ROUND * rounds).saturating_duration_since(Instant::now()));
             }
         });
-        Self { mixer, stop }
+        Self { mixer, format: (CHANNELS, RATE), stop }
+    }
+
+    /// One the test drains itself, sample by sample, in the format it picks.
+    #[cfg(test)]
+    pub fn by_hand(channels: ChannelCount, rate: SampleRate) -> (Self, rodio::mixer::MixerSource) {
+        let (mixer, source) = mixer(channels, rate);
+        (Self { mixer, format: (channels, rate), stop: Arc::default() }, source)
     }
 
     /// As a device that leaves: no more sound is taken.
