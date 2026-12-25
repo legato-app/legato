@@ -146,6 +146,8 @@ describe('a video that plays later than its pause, however late, is paused again
     playing()
     player().toggle()
     says({ state: 2, time: 61 })
+    // Pressed again, a pause key or the sleep timer's end: it rests already.
+    player().pauseNow()
     await wait(9_000)
     says({ state: 1, time: 61 })
     expect(player().playing).toBe(true)

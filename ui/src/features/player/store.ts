@@ -1311,7 +1311,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (!now || !(playing || pauseFading)) {
       // A video that ended plays again when it is sent anywhere (the Stop shortcut, to its start): paused again.
       pausedAt = Date.now()
-      rested = false
+      if (ytState !== 2) rested = false
       return set({ awaitedId: -1, callId: -1 })
     }
     // A fade running (play's, the sleep timer's) stops here.
