@@ -1567,7 +1567,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
         continue
       }
       // Not a second of it heard: no listen.
-      if (!get().positionMs) endListen(false)
+      if ([0, get().startAt].includes(get().positionMs)) endListen(false)
       if (via === 'local') sayRefused(why)
       else useStore.setState({ error: why })
     }

@@ -337,6 +337,16 @@ describe('a file that can’t be played', () => {
     expect(recorded.mock.calls).toEqual([])
   })
 
+  it('nor is one gone since it was left midway, taken up there again', async () => {
+    const recorded = vi.spyOn(api, 'recordPlay').mockResolvedValue(undefined as never)
+    p().playTracks([local(1), local(2)], 0)
+    void p().playAt(0, undefined, { from: 90_000 })
+    await settle()
+    recorded.mockClear()
+    refused(1)
+    expect(recorded.mock.calls).toEqual([])
+  })
+
   it('among files opened from outside the library: said when its turn comes', () => {
     p().playFiles([pathOf(1), pathOf(2), pathOf(3)])
     report()
