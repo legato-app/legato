@@ -1542,7 +1542,6 @@ const ja: Record<string, string> = {
   'All {n} songs': '全{n}曲',
   'Discography': 'ディスコグラフィ',
   'Singles and EPs': 'シングルとEP',
-  'Sound': 'サウンド',
   'Remove from Up next': '次に再生から削除',
   'Back to the default': 'デフォルトに戻す',
   'A service needs you to sign in again': '再ログインが必要なサービスがあります',

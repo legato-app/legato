@@ -1542,7 +1542,6 @@ const hi: Record<string, string> = {
   'All {n} songs': 'सभी {n} गाने',
   'Discography': 'डिस्कोग्राफ़ी',
   'Singles and EPs': 'सिंगल और EP',
-  'Sound': 'साउंड',
   'Remove from Up next': 'आगे आने वाले से हटाएं',
   'Back to the default': 'डिफ़ॉल्ट पर वापस',
   'A service needs you to sign in again': 'किसी सेवा में आपको फिर से साइन इन करना होगा',

@@ -1542,7 +1542,6 @@ const de: Record<string, string> = {
   'All {n} songs': 'Alle {n} Songs',
   'Discography': 'Diskografie',
   'Singles and EPs': 'Singles und EPs',
-  'Sound': 'Sound',
   'Remove from Up next': 'Aus „Als Nächstes“ entfernen',
   'Back to the default': 'Zurück zum Standard',
   'A service needs you to sign in again': 'Ein Dienst möchte, dass du dich neu anmeldest',

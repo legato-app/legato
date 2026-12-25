@@ -193,11 +193,11 @@ function showPanel(id: PanelId | null) {
 }
 const hidePanel = () => showPanel(null)
 
-/** By their part in the theme's layout (`nowPlayingControls`), in the phone's order. Sound is the Live Editor. */
+/** By their part in the theme's layout (`nowPlayingControls`), in the phone's order. `sound`: the Live Editor's key in those layouts. */
 const PANELS: Record<string, { id: PanelId; label: string; icon: typeof Queue }> = {
   lyrics: { id: 'lyrics', label: msg('Lyrics'), icon: Quotes },
   upNext: { id: 'upNext', label: msg('Up next'), icon: Queue },
-  sound: { id: 'editor', label: msg('Sound'), icon: SlidersHorizontal },
+  sound: { id: 'editor', label: msg('Live Editor'), icon: SlidersHorizontal },
   related: { id: 'related', label: msg('Related'), icon: Graph },
 }
 const partOf = (panel: PanelId) => (panel === 'editor' ? 'sound' : panel)

@@ -1542,7 +1542,6 @@ const ko: Record<string, string> = {
   'All {n} songs': '전체 {n}곡',
   'Discography': '디스코그래피',
   'Singles and EPs': '싱글 및 EP',
-  'Sound': '사운드',
   'Remove from Up next': '다음 곡에서 삭제',
   'Back to the default': '기본값으로 되돌리기',
   'A service needs you to sign in again': '다시 로그인해야 하는 서비스가 있습니다',

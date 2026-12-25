@@ -1501,7 +1501,6 @@ const he: Record<string, string> = {
   'All {n} songs': 'כל {n} השירים',
   'Discography': 'דיסקוגרפיה',
   'Singles and EPs': 'סינגלים ו-EP',
-  'Sound': 'צליל',
   'Remove from Up next': 'הסרה מ״הבא בתור״',
   'Back to the default': 'חזרה לברירת המחדל',
   'A service needs you to sign in again': 'שירות מבקש שתתחברו שוב',

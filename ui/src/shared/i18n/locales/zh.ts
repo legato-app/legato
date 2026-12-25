@@ -1542,7 +1542,6 @@ const zh: Record<string, string> = {
   'All {n} songs': '全部 {n} 首歌',
   'Discography': '作品集',
   'Singles and EPs': '单曲和 EP',
-  'Sound': '声音',
   'Remove from Up next': '从接下来播放中移除',
   'Back to the default': '恢复默认',
   'A service needs you to sign in again': '有服务需要你重新登录',
