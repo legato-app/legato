@@ -211,7 +211,8 @@ pub fn unpack_bytes(bytes: &[u8]) -> Result<(Value, Option<Vec<u8>>)> {
 /// File text → theme JSON (still to be checked by the interface) and its picture, if any.
 pub fn unpack(text: &str) -> Result<(Value, Option<Vec<u8>>)> {
     ensure!(text.len() <= MAX_VIDEO * 4 / 3 + (1 << 20), "File too big for a theme");
-    let mut t: Value = serde_json::from_str(text).map_err(|_| anyhow::anyhow!("Not a theme file"))?;
+    // Notepad's mark, on a theme edited by hand.
+    let mut t: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|_| anyhow::anyhow!("Not a theme file"))?;
     let obj = t.as_object_mut().ok_or_else(|| anyhow::anyhow!("Not a theme file"))?;
     let picture = match obj.remove("backgroundData") {
         Some(Value::String(b)) => {
@@ -273,6 +274,7 @@ mod tests {
         assert!(unpack("{\"backgroundData\": \"TVqQ\"}").is_err());
         assert!(unpack("[1]").is_err());
         assert_eq!(unpack(&pack(&theme, None).unwrap()).unwrap().1, None);
+        assert_eq!(unpack_bytes(format!("\u{feff}{text}").as_bytes()).unwrap().0, theme);
     }
 
     #[test]
