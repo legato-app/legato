@@ -25,9 +25,8 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 
 ## YouTube Music and YouTube
 
-- [ ] `S` **bug, A refused video and the cued player.** A video refused before, reached by an overlap or by Next into
-  the cued embed with Now Playing closed: no embed is bound yet, so `videoRect()` finds no place and another upload
-  plays instead of its watch page (read in `playOnWatchPage`, not reproduced).
+- [x] `S` **bug, A refused video and the cued player.** Next and an overlap were fine (the parked slot gives a place); the first
+  video of a session, after a file or restored paused, had none and another upload played. Fixed in `playOnWatchPage`.
 - [ ] `S` **Signed-out YouTube search**: check it on the owner's PC; if it still fails, read the error under the search.
 - [ ] `S` **Three questions from an installed log (2026-12-09)**: some starts say the last run ended without closing (a
   crash, a shutdown?); WebView2's browser process exited once; YouTube Music answered 401 to a playlist change (signed
@@ -166,10 +165,10 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
     Wayland seat. Harmless so far: check on a real desktop.
   - [ ] `S` Global shortcuts: the plugin works under X11 only. The design wanted Settings to say so under Wayland;
     nothing in the code does (checked 2026-12-24).
-- [ ] `S` **Raw words in the interface**: the pairing dialog showed Rust's "unexpected end of file" in English (Linux,
-  French interface), where Windows said "The other device stopped answering". Also seen that day: "youtube: time to
-  sound, asked" counts from a song restored paused; pairing two PCs carried the language too (a synced setting): the
-  owner says whether two PCs may keep different languages.
+- [x] `S` **Raw words in the interface**: an error from Rust, a library or the system is said in the app's words, in every
+  language, with what to do (`shared/errors.ts`); its own words go to the diagnostics.
+- [ ] `S` **Two questions from the Linux trial**: "youtube: time to sound, asked" counts from a song restored paused; pairing
+  two PCs carried the language too (a synced setting): the owner says whether two PCs may keep different languages.
 
 ## macOS
 
@@ -249,7 +248,7 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 - [ ] `M` **Right-to-left languages and community translations**: Arabic and Hebrew are in, mirrored,
   machine-translated. Left: native readers (does arrange mode's undo mirror?), Weblate (not set up), picture-in-picture
   and the installed app seen in both.
-- [ ] `S` **Settings labels**: read them in the app in every language, and the descriptions' length.
+- [x] `S` **Settings labels**: read them in the app in every language, and the descriptions' length.
 - [ ] `S` LOW, **Arrow keys in radio groups**: only the recap's take them (`Segmented` with `arrows`). In living-room
   mode the arrows move between controls, so each place needs its own look first.
 - [x] `M` **Counts in each language's own plural forms**: `trn` knows one and other only, so Arabic, Russian, Polish and

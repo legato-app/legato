@@ -58,6 +58,18 @@ describe('settings catalog', () => {
     expect(new Set(rows).size).toBe(rows.length)
   })
 
+  it('a row is drawn in the group the table puts it in', () => {
+    const groupIds = new Set(GROUPS.map((g) => g.id))
+    let group = ''
+    for (const [, , title, , row] of view.matchAll(/<Group (?:key=\{[^}]*\} )?title=\{msg\((['"])(.*?)\1\)|<Row (?:setting="\w+" )?label=\{msg\((['"])(.*?)\3\)|^(?:export )?function /gm)) {
+      // A component with no group of its own is drawn wherever it's called: nothing to check.
+      group = title ?? (row ? group : '')
+      const place = SETTINGS.find((s) => s.id === row)?.in
+      // The immersive player's own switch opens the group of its name: it stands above it, in Player.
+      if (group && place && groupIds.has(place) && row !== 'Immersive player') expect(group, row).toBe(place)
+    }
+  })
+
   it('a link opens the page its setting is on, wherever the caller thought it was', () => {
     expect(pageShown('playback', 'Alarm')).toBe('features')
     expect(pageShown('about')).toBe('about')

@@ -32,8 +32,10 @@ describe('watch page (blocked embeds)', () => {
     expect(watchUpdate(report({ state: 1, time: 12, videoId: 'otherotherx' }), 'abcdefghijk')).toBeNull()
     // Cookie choice pending on the watch page: said plainly, never a silent pause.
     expect(watchUpdate(report({ error: 'CONSENT' }), 'abcdefghijk')).toEqual({ unplayable: expect.stringContaining('cookie choice') })
-    expect(watchUpdate(report({ error: 'UNPLAYABLE', reason: 'Not available in your country' }), 'abcdefghijk')).toEqual({ unplayable: 'Not available in your country', lost: true })
-    expect(watchUpdate(report({ error: 'LOGIN_REQUIRED' }), 'abcdefghijk')).toEqual({ unplayable: 'LOGIN_REQUIRED', lost: true })
+    expect(watchUpdate(report({ error: 'UNPLAYABLE', reason: 'Not available in your country' }), 'abcdefghijk')).toEqual({ unplayable: 'Not available in your country', lost: true, code: 'UNPLAYABLE' })
+    expect(watchUpdate(report({ error: 'LOGIN_REQUIRED' }), 'abcdefghijk')).toEqual({ unplayable: 'YouTube doesn’t say why', lost: true, code: 'LOGIN_REQUIRED' })
+    // The page's word, for the log: only a code of its own kind.
+    expect(watchUpdate(report({ error: 'Some words' }), 'abcdefghijk')).toEqual({ unplayable: 'YouTube doesn’t say why', lost: true })
   })
 
   it('never starts a video in the embed while its watch page plays it', () => {

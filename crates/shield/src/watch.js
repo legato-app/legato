@@ -41,15 +41,26 @@ ${AROUND}, ${OVERLAYS} { display: none !important; }
   let idleSince = 0
   const text = (t) => (t ? (t.simpleText ?? (t.runs ?? []).map((r) => r.text).join('')) : '')
   let failed = false
-  // Silent until the app sends its volume: the page must never play louder than the app.
-  let volumeSet = false
+  // Silent until the app sends its volume (never louder than the app), and until a pause asked before it has taken: YouTube
+  // ignores a pause while a video starts, and a song restored paused was heard for a moment.
+  let volume = null
+  let loud = false
+  const letSound = (p) => {
+    if (volume === null || !(loud || wanted || p.getPlayerState() === 2)) return
+    loud = true
+    if (p.isMuted()) p.unMute()
+    p.setVolume(volume)
+  }
   // Reports on every state change, else once a second (the app's clock runs smooth between reports).
   let last = ''
   let sent = 0
   setInterval(() => {
     const p = player()
     if (!p || failed) return
-    if (!volumeSet && !p.isMuted()) p.mute()
+    if (!loud) {
+      if (!p.isMuted()) p.mute()
+      letSound(p)
+    }
     // Cookie choice not made yet (new profile, EU): YouTube holds playback until it's answered, and its dialog is
     // hidden here. The user answers it on YouTube themselves; never clicked for them.
     if (document.querySelector('ytd-consent-bump-v2-lightbox tp-yt-paper-dialog')?.opened) {
@@ -74,11 +85,11 @@ ${AROUND}, ${OVERLAYS} { display: none !important; }
     } else idleSince = 0
     // ready = waiting for the app's volume and crop (commands sent before this script ran are lost).
     const cropped = !!document.documentElement.style.getPropertyValue('--w')
-    const key = `${state}|${volumeSet}|${cropped}`
+    const key = `${state}|${volume === null}|${cropped}`
     if (key === last && Date.now() - sent < 1000) return
     last = key
     sent = Date.now()
-    post({ state, time: p.getCurrentTime(), duration: p.getDuration(), videoId: p.getVideoData?.().video_id ?? '', ready: !volumeSet, cropped })
+    post({ state, time: p.getCurrentTime(), duration: p.getDuration(), videoId: p.getVideoData?.().video_id ?? '', ready: volume === null, cropped })
   }, 250)
 
   window.__legatoWatch = {
@@ -87,6 +98,7 @@ ${AROUND}, ${OVERLAYS} { display: none !important; }
       if (!p) return
       if (name === 'play') {
         wanted = true
+        letSound(p)
         p.playVideo()
       } else if (name === 'pause') {
         wanted = false
@@ -98,9 +110,8 @@ ${AROUND}, ${OVERLAYS} { display: none !important; }
         const root = document.documentElement.style
         Object.entries({ '--x': x, '--y': y, '--w': w, '--h': h, '--fit': 'fill' }).forEach(([k, v]) => root.setProperty(k, String(v)))
       } else if (name === 'volume') {
-        volumeSet = true
-        if (p.isMuted()) p.unMute()
-        p.setVolume(value)
+        volume = value
+        letSound(p)
       }
     },
   }

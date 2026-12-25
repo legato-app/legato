@@ -1,7 +1,7 @@
 import { SpeakerHigh } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { api, type CastDevice } from '../../shared/api'
-import { explain } from '../../shared/errors'
+import { inPlainWords } from '../../shared/diag'
 import { formatDuration } from '../../shared/format'
 import { tr } from '../../shared/i18n/i18n'
 import { Dialog } from '../../shared/ui/Dialog'
@@ -24,7 +24,7 @@ export function CastDialog({ onClose }: { onClose: () => void }) {
     let live = true
     api.castScan().then(
       (d) => live && setDevices(d),
-      (e) => live && (setDevices([]), setError(explain(e).text)),
+      (e) => live && (setDevices([]), setError(inPlainWords(e))),
     )
     return () => {
       live = false
@@ -32,7 +32,7 @@ export function CastDialog({ onClose }: { onClose: () => void }) {
   }, [])
   // Playing from your file or your server now, and a song a speaker can be given.
   const ready = !!track && isNative(now?.via) && castable(track)
-  const said = (e: unknown) => setError(explain(e).text)
+  const said = (e: unknown) => setError(inPlainWords(e))
   const start = (d: CastDevice) => {
     if (!track) return
     setError('')

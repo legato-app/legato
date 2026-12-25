@@ -45,6 +45,8 @@ export interface YtUpdate {
   unplayable?: string
   /** With `unplayable`: the video itself is to blame (not a cookie wall), so the library health page lists its song. */
   lost?: boolean
+  /** With `unplayable`: YouTube's own code for it (LOGIN_REQUIRED…), for the diagnostics log. */
+  code?: string
   /** Google refused the player's request ("Sorry…" page while it limits this network; crates/shield refused.js): status. */
   refused?: number
 }

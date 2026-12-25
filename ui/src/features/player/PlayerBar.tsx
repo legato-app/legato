@@ -164,9 +164,9 @@ function YouTubeFrame({ relay, frameKey, videoId, tail = false, idle = false, cu
       if (r.click) return usePlayer.getState().toggle()
       // Fresh page: commands sent while it loaded were lost. Volume (it stays muted until then) and crop again.
       if (r.ready) {
-        usePlayer.getState().applyVolume(true)
-        // Commands sent before the page's script ran are lost: paused in the app = paused there too.
+        // Commands sent before the page's script ran are lost: paused in the app = paused there too, before its sound is let out.
         if (!usePlayer.getState().playing) sendWatch('pauseVideo', [])
+        usePlayer.getState().applyVolume(true)
         sendLive()
       }
       const box = useVideoSlot.getState().box
