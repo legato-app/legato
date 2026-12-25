@@ -604,6 +604,13 @@ async function lookUp(index: number, t: LibraryTrack, opts: { auto?: boolean; fr
 /** Paused by hand (the button, a key, the video) since `awaitedId` was set: what was on its way doesn't start by itself. */
 const pausedMeanwhile = () => usePlayer.getState().awaitedId === -1 && !usePlayer.getState().playing
 
+/** Starts again, later, the song being looked up or the ask for similar songs, called off by a call (unplug.ts). */
+export function onItsWay(): (() => void) | undefined {
+  const { index, playAt, step } = usePlayer.getState()
+  if (lookingUp === seq) return () => void playAt(index)
+  if (asking === seq) return () => step(1, true)
+}
+
 /** Nothing plays from the queue's place: it goes back to the song in the bar, the one Play starts again. */
 function placeBack() {
   const { now, list, order, index } = usePlayer.getState()

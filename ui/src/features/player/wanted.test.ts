@@ -6,6 +6,7 @@ import { useCasting } from './castStore'
 import { NO_FADE } from './fade'
 import { startMedia } from './media'
 import { onQueueEnd, onSongEnd, stopAfterSong, usePlayer } from './store'
+import { startCallPause } from './unplug'
 
 // What Rust is told (`media_update`): the page is suspended in the tray only once music is not wanted (background.rs).
 const heard = vi.hoisted(() => new Map<string, (event: { payload: unknown }) => void>())
@@ -23,6 +24,7 @@ const foundThen = (t: LibraryTrack) => useStore.setState({ refreshChanged: () =>
 const told = () => api.mediaUpdate.mock.calls.map(([, , , wanted]) => wanted as boolean)
 const lastTold = () => told().at(-1)
 const press = (key: string) => heard.get('media-key')!({ payload: key })
+const call = (on: boolean) => heard.get('audio-call')!({ payload: on })
 const sent = () => api.player.mock.calls.map(([command]) => (command as { type: string }).type)
 /** An answer that comes when told to. */
 function later<Answer>() {
@@ -546,5 +548,44 @@ describe('paused while the song itself is being fetched: it loads, and waits', (
     player().toggle()
     await uploads.answer([])
     expect(player()).toMatchObject({ playing: false, hold: true, now: { trackId: 9 } })
+  })
+})
+
+describe('a call while the next song is on its way', () => {
+  it.each([
+    ['looked up as the last one ended', () => player().onYoutube({ state: 0 })],
+    ['picked while another plays', () => void player().playAt(1)],
+  ])('%s: it waits for the end of the call', async (_when, come) => {
+    startCallPause()
+    const lookup = later<boolean>()
+    api.findNow.mockReturnValue(lookup.promise)
+    const wanted = unfound()
+    foundThen(wanted)
+    playing(wanted)
+    come()
+    call(true)
+    await lookup.answer(true)
+    expect(player().playing).toBe(false)
+    expect(lastTold()).toBe(true)
+    call(false)
+    await wait()
+    expect(player()).toMatchObject({ playing: true, index: 1, now: { youtubeId: 'found' } })
+  })
+
+  it('similar songs asked for: they play after it', async () => {
+    startCallPause()
+    let similar = later<void>()
+    onQueueEnd(() => similar.promise)
+    player().playTracks([song(1)], 0)
+    player().onYoutube({ state: 1, time: 0 })
+    player().onYoutube({ state: 0 })
+    call(true)
+    await similar.answer()
+    expect(player().playing).toBe(false)
+    similar = later()
+    call(false)
+    player().enqueue([song(3)], false, false)
+    await similar.answer()
+    expect(player()).toMatchObject({ playing: true, now: { trackId: 3 } })
   })
 })
