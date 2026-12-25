@@ -12,6 +12,7 @@ mod output;
 mod queue;
 pub mod shape;
 pub mod silence;
+mod station;
 pub mod tempo;
 
 pub use level::{Known, SongLoudness};
@@ -701,12 +702,8 @@ fn open_remote(remote: Option<http::Remote>, path: &Path) -> Result<Opened> {
         let failed = Failed::default();
         let (stream, info) = http::Stream::open_live(fetch, key, failed.clone())?;
         let closer = stream.closer();
-        let mut b = Decoder::builder().with_data(stream);
-        if let Some(mime) = &info.mime {
-            b = b.with_mime_type(mime);
-        }
-        let decoder = contained(|| Ok(b.build()?)).map_err(|e| said(&failed).unwrap_or_else(|| anyhow::anyhow!("This radio station sends a format Legato can't play ({e})")))?;
-        return Ok(Opened { source: Box::new(decoder), failed, stream: Some(closer) });
+        let station = station::Station::open(stream, info.mime.as_deref(), failed.clone()).map_err(|e| said(&failed).unwrap_or(e))?;
+        return Ok(Opened { source: Box::new(station), failed, stream: Some(closer) });
     }
     let open = |transcode: bool| -> Result<Opened> {
         // Its own for each try: what the one given up says later reaches nobody.
@@ -796,7 +793,7 @@ pub(crate) fn decode_file(path: &std::path::Path) -> Result<(Decoder<std::io::Bu
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::sync::atomic::AtomicU32;
     use output::Null;
@@ -846,7 +843,7 @@ mod tests {
     }
 
     /// What `side` of the output sounds in `heard` (whole frames), Hz: its rises through zero.
-    fn pitch(heard: &[f32], side: usize, channels: usize, rate: u32) -> f32 {
+    pub(crate) fn pitch(heard: &[f32], side: usize, channels: usize, rate: u32) -> f32 {
         let level: Vec<f32> = heard.iter().skip(side).step_by(channels).copied().collect();
         level.windows(2).filter(|pair| pair[0] <= 0.0 && pair[1] > 0.0).count() as f32 * rate as f32 / level.len() as f32
     }
