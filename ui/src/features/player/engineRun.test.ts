@@ -242,3 +242,33 @@ describe('the run given to the engine is Up next as it stands', () => {
     expect(heard()).toEqual([1, 1, 2])
   })
 })
+
+describe('Volume normalisation measures ahead', () => {
+  const prepared = () => vi.mocked(api.localPrepare).mock.calls.map(([paths, , loudness, albums]) => ({ paths, loudness, albums }))
+  beforeEach(() => {
+    usePlayer.setState({ normalise: true, skipSilence: false })
+    vi.spyOn(api, 'localPrepare').mockResolvedValue(undefined as never)
+  })
+  afterEach(() => usePlayer.setState({ normalise: false }))
+
+  it('the songs of the run, with the album they play in', async () => {
+    const onAlbum = (id: number) => ({ ...local(id), artist: 'One Artist', album: 'One Album' })
+    p().playTracks([local(1), onAlbum(2), onAlbum(3)], 0)
+    await settle()
+    expect(prepared()[0]).toEqual({ paths: [1, 2, 3].map(pathOf), loudness: true, albums: [[2, 3].map(pathOf)] })
+  })
+
+  it('the files behind a YouTube song, shuffled or not', async () => {
+    const video = { ...local(1), ids: { youtube: 'abcdefghijk' } }
+    p().playTracks([video, local(2)], 0)
+    await settle()
+    expect(prepared().at(-1)).toEqual({ paths: [pathOf(2)], loudness: true, albums: [] })
+  })
+
+  it('nothing when off', async () => {
+    usePlayer.setState({ normalise: false })
+    p().playTracks([local(1), local(2)], 0)
+    await settle()
+    expect(prepared()).toEqual([])
+  })
+})

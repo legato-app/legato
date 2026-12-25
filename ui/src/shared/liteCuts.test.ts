@@ -54,7 +54,7 @@ describe('Legato Lite', () => {
       expect(found.has(id), id).toBe(false)
       expect(lite.cuts.isCutSetting(id), id).toBe(true)
     }
-    for (const kept of ['Equalizer per output device', 'Volume levelling', 'Adaptive Sound', 'Voice search', 'Cast to speakers']) expect(found.has(kept), kept).toBe(true)
+    for (const kept of ['Equalizer per output device', 'Volume normalisation', 'Voice search', 'Cast to speakers']) expect(found.has(kept), kept).toBe(true)
   })
 
   it('draws no cut right-click item, and keeps it in a saved layout', () => {

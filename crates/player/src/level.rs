@@ -1,72 +1,70 @@
-//! Same level for every local song (Settings › Playback › Volume levelling). Each file gets a gain to the level streaming
-//! services play at: from its ReplayGain tags when a scanner wrote them (foobar2000, MusicBee, rsgain…), otherwise from
-//! its loudness measured once (`music_dsp::loudness`, in the same decode as the silence scan, cached by the shell).
-//! Applied by `live` before the live chain, so its limiter sees the result. A boost stops before the peak passes -1 dBFS.
+//! How loud each song is, for Volume normalisation (docs/notes/ideas/volume.md): from its ReplayGain tags when a scanner wrote
+//! them (foobar2000, MusicBee, rsgain…), its server's figure, otherwise its loudness measured once (`music_dsp::loudness`,
+//! in the same decode as the silence scan, cached by the shell). The gain itself is `music_dsp::Processor`'s.
 
 use crate::shape::{self, Shape};
 use crate::silence::{self, Trim};
 use anyhow::Result;
 use music_dsp::loudness::Integrated;
+use rodio::{Decoder, Source};
+pub use music_dsp::Known;
 pub use music_dsp::loudness::Loudness;
-use serde::Deserialize;
-use std::path::Path;
+use std::collections::HashMap;
+use std::io::Cursor;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-/// Where songs land: -14 LUFS, what Spotify, YouTube and Tidal play at, so a local song sits with the streamed ones
-/// around it (ReplayGain's own -18 would leave it 4 dB quieter).
-pub const TARGET_LUFS: f32 = -14.0;
 /// ReplayGain 2.0's reference: a tag's gain brings its song to -18 LUFS.
 const REPLAYGAIN_LUFS: f32 = -18.0;
-/// -1 dBFS: a boost stops before the peak passes it.
-const CEILING: f32 = 0.891;
-const MAX_BOOST_DB: f32 = 12.0;
 
-/// Which gain plays: none, each song's own, or its album's (the album's songs keep their levels between them).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, rename = "Levelling")]
-pub enum Level {
-    #[default]
-    Off,
-    Track,
-    Album,
-}
-
-/// A file's gains to `TARGET_LUFS` (dB), each with the peak it applies to (1.0 = full scale).
+/// How loud a song is, and its album as a whole when a tag says.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Gain {
-    pub track_db: f32,
-    pub track_peak: f32,
-    pub album: Option<(f32, f32)>,
+pub struct SongLoudness {
+    pub song: Known,
+    pub album: Option<Known>,
 }
 
-impl Gain {
-    /// From a measure. None: silent throughout, nothing to level.
+impl SongLoudness {
+    /// From a measure. None: silent throughout, nothing to normalise.
     pub fn measured(l: Loudness) -> Option<Self> {
-        l.lufs.map(|lufs| Self { track_db: TARGET_LUFS - lufs, track_peak: l.peak, album: None })
+        l.lufs.map(|lufs| Self { song: Known { lufs, peak: Some(l.peak) }, album: None })
     }
 
-    /// From ReplayGain tags (gains to -18 LUFS). An unknown peak counts as full scale: no boost.
+    /// From ReplayGain tags (gains to -18 LUFS).
     pub fn tagged(track_db: f32, track_peak: Option<f32>, album: Option<(f32, Option<f32>)>) -> Self {
-        let shift = TARGET_LUFS - REPLAYGAIN_LUFS;
-        Self { track_db: track_db + shift, track_peak: track_peak.unwrap_or(1.0), album: album.map(|(db, peak)| (db + shift, peak.unwrap_or(1.0))) }
+        let known = |(db, peak): (f32, Option<f32>)| Known { lufs: REPLAYGAIN_LUFS - db, peak };
+        Self { song: known((track_db, track_peak)), album: album.map(known) }
     }
+}
 
-    /// The song's loudness once `level`'s multiplier is applied, LUFS: where Adaptive Sound starts (its head start).
-    pub fn loudness(&self, level: Level) -> f32 {
-        TARGET_LUFS - self.track_db + 20.0 * self.factor(level).log10()
-    }
+/// An album's loudness from its songs': the mean of their energy, and the highest peak (None if one isn't known).
+fn album_of(songs: &[Known]) -> Known {
+    let mean = songs.iter().map(|k| 10f64.powf(k.lufs as f64 / 10.0)).sum::<f64>() / songs.len().max(1) as f64;
+    Known { lufs: (10.0 * mean.log10()) as f32, peak: songs.iter().try_fold(0f32, |most, k| k.peak.map(|p| most.max(p))) }
+}
 
-    /// Multiplier for `level`. Album without an album gain (a measured file): the song's own.
-    pub fn factor(&self, level: Level) -> f32 {
-        let (db, peak) = match (level, self.album) {
-            (Level::Off, _) => return 1.0,
-            (Level::Album, Some(album)) => album,
-            _ => (self.track_db, self.track_peak),
-        };
-        let f = 10f32.powf(db.min(MAX_BOOST_DB) / 20.0);
-        // A boost stops at the ceiling, never turning into a cut: a hot master is only turned down by its own gain.
-        if f > 1.0 && peak > 0.0 { f.min((CEILING / peak).max(1.0)) } else { f }
-    }
+/// What each song of `paths` found so far is normalised by: its own loudness, or its album's when it plays among it.
+/// `albums`: the files of each album played in order; its loudness is the tags' (`album_gain`: wherever a file plays),
+/// else its songs' mean, once they are all known.
+pub fn to_play(paths: &[PathBuf], albums: &[Vec<PathBuf>], album_gain: bool, found: &HashMap<PathBuf, SongLoudness>) -> Vec<(PathBuf, Known)> {
+    let of = |path: &PathBuf| {
+        let own = found.get(path)?;
+        let album = albums.iter().find(|songs| songs.contains(path));
+        let tagged = own.album.filter(|_| album_gain || album.is_some());
+        let mean = || album.and_then(|songs| songs.iter().map(|p| found.get(p).map(|l| l.song)).collect::<Option<Vec<_>>>()).map(|songs| album_of(&songs));
+        Some((path.clone(), tagged.or_else(mean).unwrap_or(own.song)))
+    };
+    paths.iter().filter_map(of).collect()
+}
+
+/// How loud a preview held in memory is.
+pub fn loudness_of(bytes: Arc<[u8]>) -> Result<Loudness> {
+    crate::contained(|| {
+        let src = Decoder::try_from(Cursor::new(bytes))?;
+        let mut meter = Integrated::new(src.sample_rate().get(), src.channels().get() as usize);
+        src.for_each(|x| meter.push(x));
+        Ok(meter.result())
+    })
 }
 
 /// One full decode of a local file: where its music is, how loud it is, and its shape for the seek bar.
@@ -92,37 +90,47 @@ pub fn analyse(path: &Path) -> Result<(Trim, Loudness, Vec<u8>)> {
 mod tests {
     use super::*;
 
-    fn db(f: f32) -> f32 {
-        20.0 * f.log10()
+    fn songs(list: &[(&str, SongLoudness)]) -> HashMap<PathBuf, SongLoudness> {
+        list.iter().map(|(p, l)| (PathBuf::from(p), *l)).collect()
+    }
+
+    fn measured(lufs: f32) -> SongLoudness {
+        SongLoudness::measured(Loudness { lufs: Some(lufs), peak: 0.5 }).unwrap()
+    }
+
+    fn lufs(paths: &[&str], albums: &[&[&str]], album_gain: bool, found: &HashMap<PathBuf, SongLoudness>) -> Vec<f32> {
+        let files = |list: &[&str]| list.iter().map(PathBuf::from).collect::<Vec<_>>();
+        to_play(&files(paths), &albums.iter().map(|a| files(a)).collect::<Vec<_>>(), album_gain, found).into_iter().map(|(_, k)| k.lufs).collect()
     }
 
     #[test]
-    fn a_loud_master_is_turned_down_a_quiet_one_up_to_its_peak() {
-        let loud = Gain::measured(Loudness { lufs: Some(-8.0), peak: 1.0 }).unwrap();
-        assert!((db(loud.factor(Level::Track)) + 6.0).abs() < 0.01);
-        // -20 LUFS with room above its peak: the full +6 dB.
-        let quiet = Gain::measured(Loudness { lufs: Some(-20.0), peak: 0.25 }).unwrap();
-        assert!((db(quiet.factor(Level::Track)) - 6.0).abs() < 0.01);
-        // Peak at -3 dBFS: up 2 dB only, to -1 dBFS. Already at full scale: left as it is, never cut for it.
-        let near = Gain::measured(Loudness { lufs: Some(-20.0), peak: 0.708 }).unwrap();
-        assert!((db(near.factor(Level::Track)) - 2.0).abs() < 0.05, "{}", db(near.factor(Level::Track)));
-        assert_eq!(Gain::measured(Loudness { lufs: Some(-20.0), peak: 1.0 }).unwrap().factor(Level::Track), 1.0);
-        assert_eq!(quiet.factor(Level::Off), 1.0);
-        assert_eq!(Gain::measured(Loudness { lufs: None, peak: 0.0 }), None);
-        // Boosts stop at +12 dB.
-        let faint = Gain::measured(Loudness { lufs: Some(-40.0), peak: 0.01 }).unwrap();
-        assert!((db(faint.factor(Level::Track)) - 12.0).abs() < 0.01);
+    fn a_tag_and_a_measure_say_the_same_thing() {
+        // -6 dB to ReplayGain's -18 LUFS: a song at -12.
+        let tag = SongLoudness::tagged(-6.0, None, Some((-4.0, Some(1.0))));
+        assert_eq!((tag.song, tag.album), (Known { lufs: -12.0, peak: None }, Some(Known { lufs: -14.0, peak: Some(1.0) })));
+        assert_eq!(measured(-12.0).song.lufs, -12.0);
+        assert_eq!(SongLoudness::measured(Loudness { lufs: None, peak: 0.0 }), None);
     }
 
     #[test]
-    fn tags_are_moved_to_the_streaming_level_and_album_falls_back_on_track() {
-        // A ReplayGain tag of -6 dB (to -18 LUFS) plays at -2 here (to -14).
-        let g = Gain::tagged(-6.0, Some(1.0), Some((-4.0, Some(1.0))));
-        assert!((db(g.factor(Level::Track)) + 2.0).abs() < 0.01);
-        assert_eq!(g.factor(Level::Album), 1.0, "album -4 + 4 = 0 dB");
-        let no_album = Gain::tagged(-6.0, Some(1.0), None);
-        assert_eq!(no_album.factor(Level::Album), no_album.factor(Level::Track));
-        // No peak written: no boost.
-        assert_eq!(Gain::tagged(2.0, None, None).factor(Level::Track), 1.0);
+    fn an_album_played_in_order_shares_one_loudness() {
+        let found = songs(&[("a", measured(-10.0)), ("b", measured(-20.0)), ("c", measured(-14.0))]);
+        let shared = lufs(&["a", "b"], &[&["a", "b"]], false, &found);
+        assert_eq!(shared[0], shared[1]);
+        // The mean of the energy, not of the figures: near the loud one.
+        assert!((shared[0] + 12.6).abs() < 0.05, "{}", shared[0]);
+        // Out of its album, or before all of it is known: its own.
+        assert_eq!(lufs(&["a", "b", "c"], &[], false, &found), [-10.0, -20.0, -14.0]);
+        assert_eq!(lufs(&["a", "b"], &[&["a", "b", "not yet"]], false, &found), [-10.0, -20.0]);
+        assert!(lufs(&["not yet"], &[], false, &found).is_empty());
+    }
+
+    #[test]
+    fn a_tags_album_gain_counts_in_an_album_or_wherever_it_was_chosen() {
+        let found = songs(&[("a", SongLoudness::tagged(-8.0, None, Some((-5.0, None)))), ("b", measured(-20.0))]);
+        assert_eq!(lufs(&["a"], &[], false, &found), [-10.0]);
+        assert_eq!(lufs(&["a"], &[&["a", "b"]], false, &found), [-13.0]);
+        // "Album" picked in an older version: everywhere. A file without the tag: its own.
+        assert_eq!(lufs(&["a", "b"], &[], true, &found), [-13.0, -20.0]);
     }
 }

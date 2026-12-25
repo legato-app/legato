@@ -1813,6 +1813,18 @@ fn sponsor_cache_keeps_the_empty_answer_too() -> Result<()> {
 }
 
 #[test]
+fn the_usual_loudness_is_the_median_of_a_source_once_enough_is_measured() -> Result<()> {
+    let lib = Library::in_memory()?;
+    for i in 0..30 {
+        lib.save_loudness(&format!("C:\\Music\\{i}.mp3"), 1, Some(if i < 20 { -9.0 } else { -25.0 }), 1.0)?;
+        lib.save_loudness(&format!("C:\\Music\\silent-{i}.mp3"), 1, None, 0.0)?;
+    }
+    lib.save_loudness("server:s1:a", 0, Some(-14.0), 1.0)?;
+    assert_eq!((lib.usual_loudness(false)?, lib.usual_loudness(true)?), (Some(-9.0), None));
+    Ok(())
+}
+
+#[test]
 fn loudness_cache_is_by_path_and_modified_time() -> Result<()> {
     let lib = Library::in_memory()?;
     assert_eq!(lib.cached_loudness("a.flac", 5)?, None);
@@ -1822,6 +1834,23 @@ fn loudness_cache_is_by_path_and_modified_time() -> Result<()> {
     assert_eq!(lib.cached_loudness("a.flac", 6)?, None);
     lib.save_loudness("a.flac", 6, None, 0.0)?;
     assert_eq!(lib.cached_loudness("a.flac", 6)?, Some((None, 0.0)));
+    Ok(())
+}
+
+#[test]
+fn unmeasured_files_are_the_librarys_own_not_yet_in_the_cache() -> Result<()> {
+    let lib = Library::in_memory()?;
+    let file = |n: u32| LocalSong { track: Track { ids: [(Source::Local, format!("C:/Music/{n}.flac"))].into(), ..song(n) }, genre: None, year: None, bpm: None, key: None, chapters: 0, lyrics: None };
+    lib.replace_local(&[file(1), file(2), file(3)])?;
+    // Measured by an older version, silent or not: known.
+    lib.save_loudness("C:/Music/1.flac", 5, Some(-9.0), 1.0)?;
+    let mut todo = lib.unmeasured_local(10)?;
+    todo.sort();
+    assert_eq!(todo, ["C:/Music/2.flac", "C:/Music/3.flac"]);
+    assert_eq!(lib.unmeasured_local(1)?.len(), 1);
+    lib.save_loudness("C:/Music/2.flac", 5, None, 0.0)?;
+    lib.save_loudness("C:/Music/3.flac", 5, Some(-12.0), 1.0)?;
+    assert!(lib.unmeasured_local(10)?.is_empty());
     Ok(())
 }
 

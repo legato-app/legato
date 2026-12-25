@@ -5,6 +5,7 @@ import { api } from '../shared/api'
 import { coverImage } from '../shared/art'
 import { BRAND_GUARD } from '../shared/css'
 import { cssVars, DEFAULTS, isVideo, resolveTheme, sanitize, themeWithNewCode, withKeptScripts, type Settings, type SystemAccent, type Theme } from '../shared/theme/theme'
+import { normalisation } from '../shared/theme/normalisation'
 import { useCoverLayouts } from '../features/library/coverLayouts'
 import { effectiveFade } from '../features/player/fade'
 import { usePlayer } from '../features/player/store'
@@ -123,7 +124,7 @@ function apply(s: Settings) {
       () => {},
     )
   }
-  usePlayer.setState({ fade: effectiveFade(s), gaplessAlbums: s.gaplessAlbums, sweetFades: s.sweetFades, smartShuffle: s.smartShuffle, shuffleVariety: s.similarVariety, skipLong: s.skipLong, earlyEnds: s.earlyEnds, skipSilence: s.skipSilence, levelling: s.levelling, adaptive: s.adaptiveSound, skipNonMusic: s.skipNonMusic, songShape: s.progressStyle === 'shape' })
+  usePlayer.setState({ fade: effectiveFade(s), gaplessAlbums: s.gaplessAlbums, sweetFades: s.sweetFades, smartShuffle: s.smartShuffle, shuffleVariety: s.similarVariety, skipLong: s.skipLong, earlyEnds: s.earlyEnds, skipSilence: s.skipSilence, normalise: normalisation(s).on, albumGain: normalisation(s).album, skipNonMusic: s.skipNonMusic, songShape: s.progressStyle === 'shape' })
   useStore.setState({ toastPrefs: { important: s.toastShow === 'important', scale: { short: 0.5, normal: 1, long: 2 }[s.toastTime] } })
   const root = document.documentElement.style
   const theme = resolveTheme(s, systemDark.matches, systemAccent, coverAccent)

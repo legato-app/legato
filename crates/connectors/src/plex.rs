@@ -6,7 +6,7 @@
 //! own token is kept (keychain), the account's forgotten. Every request carries `X-Plex-Token` in a header, never in a
 //! URL anything shows or logs. Reads songs by pages (`X-Plex-Container-Start` / `-Size`), playlists, search; sends
 //! likes as ratings (5 stars, Plexamp's "loved") and plays (`:/scrobble`). Audio: the part's file as kept.
-//! Volume levelling: the loudness the server measured (`replay_gain`).
+//! Volume normalisation: the loudness the server measured (`replay_gain`).
 
 use crate::art::Signed;
 use crate::linklist::REQUEST_TIMEOUT;
@@ -507,7 +507,7 @@ impl Plex {
         c.get("Metadata").and_then(Value::as_array).and_then(|a| a.first()).cloned().ok_or_else(|| anyhow!("Your music server doesn't have this item"))
     }
 
-    /// A song's levelling gain, once the server has analysed its loudness.
+    /// A song's loudness, once the server has analysed it.
     pub async fn replay_gain(&self, item: &str) -> Result<Option<ReplayGain>> {
         Ok(measured_gain(&self.metadata(Self::item(item)?).await?))
     }
