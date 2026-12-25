@@ -6,6 +6,7 @@ import { artistName } from '../../shared/artistName'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useSettings } from '../../app/settings'
+import { notifyError } from '../../app/notifyError'
 import { useStore, type View } from '../../app/store'
 import { playlistKey, type LibraryPlaylist } from '../../shared/api'
 import { trackArt } from '../../shared/art'
@@ -22,6 +23,7 @@ import { byOpened, useOpenedLists } from '../home/recentLists'
 import { PlaylistCover } from '../library/PlaylistCover'
 import { folderMenu, navMenu, playlistMenu, playlistsMenu } from '../menusLater'
 import { newPlaylist } from '../library/newPlaylist'
+import { libraryRows } from '../library/libraryRows'
 import { canDropOn, dropOn } from '../library/playlistDrop'
 import { arrange, type PlaylistRow } from './arrange'
 import { newFolder, toggleFolder } from './folderActions'
@@ -73,8 +75,8 @@ function LibItem({ e }: { e: Entry }) {
       ? {
           accepts: (d) => d.kind === 'tracks' || d.kind === 'queue',
           drop: (d) => {
-            const ids = d.kind === 'tracks' ? d.ids : d.kind === 'queue' ? [usePlayer.getState().list[d.i]?.id].filter((x) => x !== undefined) : []
-            if (ids.length) dropOn(p, ids)
+            const songs = d.kind === 'tracks' ? d.songs : d.kind === 'queue' ? [usePlayer.getState().list[d.i] ?? []].flat() : []
+            if (songs.length) void libraryRows(songs).then((ids) => dropOn(p, ids), notifyError)
           },
         }
       : null,

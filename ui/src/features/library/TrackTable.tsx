@@ -22,13 +22,14 @@ import { SourceIcon } from '../../shared/ui/SourceIcon'
 import { Stars } from '../../shared/ui/Stars'
 import { useStore } from '../../app/store'
 import { isFull } from '../player/sources'
-import { canPlay, usePlayer } from '../player/store'
-import { toggleLike, useLikedIds } from '../player/like'
+import { canPlay, isRemote, usePlayer } from '../player/store'
+import { toggleLike, useIsLiked } from '../player/like'
 import { AddToPlaylist } from './AddToPlaylist'
 import { removeRows, removeTrackFromPlaylist } from './edits'
+import { libraryRows } from './libraryRows'
 import { rowsHolding } from './holding'
 import { dragSource, landing, useDrag, useDropTarget } from '../../shared/ui/drag'
-import { all, follow, NONE, pick, picked, pickedRows, step, type Selection } from './selection'
+import { all, follow, NONE, pick, picked, pickedRows, rowsTakeKey, step, type Selection } from './selection'
 import { tr, trn, dateLocale } from '../../shared/i18n/i18n'
 import { pop } from '../../shared/motion'
 import { usePhone, useShort } from '../../shared/phone'
@@ -85,7 +86,7 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
   const playingId = usePlayer((s) => s.now?.trackId)
   const stats = useStore((s) => s.stats)
   const rate = useStore((s) => s.rate)
-  const liked = useLikedIds()
+  const isLiked = useIsLiked()
   // Phone layout: the song, its artist under it and More, no header; one tap plays (no hover, no double click).
   const phone = usePhone()
   const short = useShort()
@@ -147,6 +148,7 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
     if (removable) void removeRows(playlistId!, rows).then((gone) => gone && choose(NONE))
   }
   const onKey = (e: React.KeyboardEvent) => {
+    if (!rowsTakeKey(e.key, e.target as Element, e.currentTarget)) return
     const at = sel.cursor ?? -1
     const page = Math.max(1, Math.floor((scroller.current?.clientHeight ?? row) / row) - 1)
     const to: Record<string, number> = { ArrowDown: at + 1, ArrowUp: Math.max(0, at - 1), Home: 0, End: tracks.length - 1, PageDown: at + page, PageUp: Math.max(0, at - page) }
@@ -191,9 +193,9 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
         {stats[t.id]?.[0] ? formatCount(stats[t.id][0]) : ''}
       </span>
     ) : c === 'rating' ? (
-      // Unrated: shown on hover, like the heart.
+      // Unrated: shown on hover, like the heart. A song outside the library has no rating to keep.
       <span key={c} role="gridcell" className="flex items-center">
-        <Stars value={stats[t.id]?.[2] ?? 0} onChange={(half) => void rate(t.id, half)} size={13} className={stats[t.id]?.[2] ? '' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'} />
+        {!isRemote(t) && <Stars value={stats[t.id]?.[2] ?? 0} onChange={(half) => void rate(t.id, half)} size={13} className={stats[t.id]?.[2] ? '' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'} />}
       </span>
     ) : c === 'added' ? (
       <span key={c} role="gridcell" className="text-end text-xs text-ink-3 tabular-nums">
@@ -231,7 +233,7 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
           <RoundButton label={tr('Add to queue')} kind="plain" size="sm" onClick={() => usePlayer.getState().enqueue(chosen, false)}>
             <ListPlus size={15} />
           </RoundButton>
-          <AddToPlaylist trackIds={chosen.map((t) => t.id)} label={tr('Add {n} songs to a playlist', { n: chosen.length })} />
+          <AddToPlaylist trackIds={() => libraryRows(chosen)} label={tr('Add {n} songs to a playlist', { n: chosen.length })} />
           {editId !== undefined && (
             <RoundButton label={tr('Remove from playlist')} kind="plain" size="sm" onClick={removeChosen}>
               <X size={14} />
@@ -304,7 +306,7 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
                   )}
                   data-slot={v.index}
                   onPointerDown={dragSource(
-                    () => ({ kind: 'tracks', ids: isPicked && chosen.length > 1 ? chosen.map((x) => x.id) : [t.id], from: editId !== undefined && !(isPicked && chosen.length > 1) ? { playlist: editId, row: v.index } : undefined }),
+                    () => ({ kind: 'tracks', songs: isPicked && chosen.length > 1 ? chosen : [t], from: editId !== undefined && !(isPicked && chosen.length > 1) ? { playlist: editId, row: v.index } : undefined }),
                     () => (isPicked && chosen.length > 1 ? trn(chosen.length, '{n} song', '{n} songs') : t.title),
                   )}
                   className={`group absolute inset-x-0 grid items-center gap-4 rounded-md px-2 phone:gap-2 phone:px-0 ${playable && single ? 'cursor-pointer' : ''} ${isPicked ? 'bg-line' : 'hover:bg-raised'} ${dropAt === v.index ? 'shadow-[inset_0_2px_0_var(--ink)]' : dropAt === v.index + 1 && v.index === tracks.length - 1 ? 'shadow-[inset_0_-2px_0_var(--ink)]' : ''} ${draggedRow === v.index ? 'opacity-40' : ''}`}
@@ -379,14 +381,14 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
                         </RoundButton>
                       )}
                       {rowActions?.(t)}
-                      <AddToPlaylist trackIds={[t.id]} label={tr('Add {title} to a playlist', { title: t.title })} />
+                      <AddToPlaylist trackIds={() => libraryRows([t])} label={tr('Add {title} to a playlist', { title: t.title })} />
                       <RoundButton label={tr('More')} kind="plain" size="xs" onClick={(e) => openMenu(e, trackMenu(t, { list: tracks, index: v.index, playlistId, position: editId === undefined ? undefined : v.index }))}>
                         <DotsThreeVertical size={14} weight="bold" />
                       </RoundButton>
                       </span>
                       {/* Saving a song stays one click, on the row (docs/design.md): shown when liked, else on hover. */}
-                      <RoundButton label={liked.has(t.id) ? tr('Remove from Liked Music') : tr('Add to Liked Music')} aria-pressed={liked.has(t.id)} kind="plain" size="xs" className={liked.has(t.id) ? 'text-ink!' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'} onClick={(e) => (void toggleLike(t), pop(e.currentTarget))}>
-                        <Heart size={15} weight={liked.has(t.id) ? 'fill' : 'regular'} />
+                      <RoundButton label={isLiked(t) ? tr('Remove from Liked Music') : tr('Add to Liked Music')} aria-pressed={isLiked(t)} kind="plain" size="xs" className={isLiked(t) ? 'text-ink!' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'} onClick={(e) => (void toggleLike(t), pop(e.currentTarget))}>
+                        <Heart size={15} weight={isLiked(t) ? 'fill' : 'regular'} />
                       </RoundButton>
                     </span>
                   )}

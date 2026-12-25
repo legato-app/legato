@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { all, follow, NONE, pick, picked, pickedRows, step } from './selection'
+import { all, follow, NONE, pick, picked, pickedRows, rowsTakeKey, step } from './selection'
 
 const list = [{ id: 10 }, { id: 11 }, { id: 12 }, { id: 13 }, { id: 14 }]
 const ids = (s: { ids: Set<number> }) => [...s.ids].sort()
@@ -55,4 +55,12 @@ describe('selection', () => {
     expect(picked(some, list).map((t) => t.id)).toEqual([10, 13])
     expect(pickedRows(some, list)).toEqual([[0, 10], [3, 13]])
   })
+})
+
+it('leaves a key to the button that has it: Enter on a card under the songs opens it, no song plays', () => {
+  const inside = (row: boolean) => ({ closest: () => (row ? {} : null) }) as unknown as Element
+  const [list, rowButton, card] = [inside(false), inside(true), inside(false)]
+  expect(['Enter', 'ArrowDown'].map((key) => rowsTakeKey(key, list, list))).toEqual([true, true])
+  expect(['Enter', 'ArrowDown'].map((key) => rowsTakeKey(key, rowButton, list))).toEqual([false, true])
+  expect(['Enter', 'ArrowDown'].map((key) => rowsTakeKey(key, card, list))).toEqual([false, false])
 })
