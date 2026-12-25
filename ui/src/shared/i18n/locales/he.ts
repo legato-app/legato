@@ -782,6 +782,7 @@ const he: Record<string, string> = {
   'Pause during calls': 'השהיה בזמן שיחות',
   'A Teams or Skype call starts: the music pauses, and plays on when the call ends. Off: Windows lowers it, as set in its sound settings': 'שיחת Teams או Skype מתחילה: המוזיקה מושהית, וממשיכה כשהשיחה נגמרת. כבוי: Windows מנמיך אותה, לפי הגדרות הסאונד שלו',
   'Paused for a call: the music plays on when it ends': 'הושהתה בגלל שיחה: המוזיקה תמשיך כשהיא תסתיים',
+  'Plays after the call': 'יתנגן אחרי השיחה',
   'call teams skype meeting communications ducking lower volume pause': 'שיחה teams skype פגישה תקשורת הנמכה הנמכת עוצמה השהיה',
   'Screen': 'מסך',
   'Keep the screen on': 'השארת המסך דלוק',

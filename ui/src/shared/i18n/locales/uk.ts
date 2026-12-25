@@ -829,6 +829,7 @@ const uk: Record<string, string> = {
   'Pause during calls': 'Пауза під час дзвінків',
   'A Teams or Skype call starts: the music pauses, and plays on when the call ends. Off: Windows lowers it, as set in its sound settings': 'Починається дзвінок у Teams чи Skype: музика стає на паузу й грає далі, коли дзвінок закінчиться. Вимкнено: Windows приглушує її за своїми налаштуваннями звуку',
   'Paused for a call: the music plays on when it ends': 'Пауза через дзвінок: музика гратиме далі, коли він закінчиться',
+  'Plays after the call': 'Заграє після дзвінка',
   'call teams skype meeting communications ducking lower volume pause': 'дзвінок виклик teams skype зустріч зв’язок приглушення гучність пауза',
   'Screen': 'Екран',
   'Keep the screen on': 'Не вимикати екран',

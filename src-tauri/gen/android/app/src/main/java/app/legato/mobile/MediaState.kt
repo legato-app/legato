@@ -15,8 +15,11 @@ class QueueRow(val index: Int, val title: String, val artist: String, val key: L
 object MediaState {
   @Volatile var title: String? = null
   @Volatile var artist: String? = null
+  // Said in the artist's place while a call lasts and the song waits for its end, in the app's language.
+  @Volatile var waiting: String? = null
+  val line get() = waiting ?: artist ?: ""
   @Volatile var playing = false
-  // Asked to play, its video still loading or waiting for data: no sound yet.
+  // Asked to play, its video still loading or waiting for data, or a call to end: no sound yet.
   @Volatile var loading = false
   // What a play / pause button shows and does: Pause.
   val asked get() = playing || loading
@@ -88,6 +91,7 @@ object MediaState {
         loading = o.optBoolean("loading", false)
         wanted = o.optBoolean("wanted", false)
         sound = o.optString("sound", "")
+        waiting = if (o.has("waiting")) o.getString("waiting") else null
         liked = o.optBoolean("liked", false)
         likeLabel = if (o.has("likeLabel")) o.getString("likeLabel") else null
         lastMusic = ServiceRules.lastMusic(lastMusic, SystemClock.elapsedRealtime(), wasPlaying, playing, wasWanted, wanted)

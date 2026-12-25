@@ -25,7 +25,7 @@ export async function runVoice(cmd: VoiceCommand, said: string) {
       p.setPlaying(false)
       return done(tr('Pause'))
     case 'play':
-      if (!p.playing && p.now) p.toggle()
+      p.setPlaying(true)
       return done(tr('Play'))
     case 'louder':
       nudgeVolume(0.1)
