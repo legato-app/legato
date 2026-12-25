@@ -165,7 +165,7 @@ function ThemeEditor({ id, onClose }: { id: string; onClose: () => void }) {
     const choice = await askChoice({ title: tr('Save the theme as a file'), ok: tr('Small file (.ltheme)'), other: tr('Plain file (.theme): the only one an older Legato opens') })
     if (!choice) return
     const extension = exportExtension(choice)
-    await saveFile({ defaultPath: `${t.name}.${extension}`, filters: [{ name: 'Legato theme', extensions: [extension] }] }, (path) => api.exportTheme(path, t)).then((name) => name && useStore.getState().notify(tr('Theme saved'), { kind: 'ok' }), notifyError)
+    await saveFile({ defaultPath: `${t.name}.${extension}`, filters: [{ name: tr('Legato theme'), extensions: [extension] }] }, (path) => api.exportTheme(path, t)).then((name) => name && useStore.getState().notify(tr('Theme saved'), { kind: 'ok' }), notifyError)
   }
   const report = contrastReport(t)
   return (
@@ -354,7 +354,7 @@ export function ThemeStudio() {
   }
   const fresh = (t: Partial<Theme>) => sanitizeTheme({ ...current(), ...t, id: undefined })
   const importFile = async () => {
-    const file = await pickFile({ filters: [{ name: 'Legato theme', extensions: ['theme', 'ltheme', 'json'] }] }).catch((e) => void notifyError(e))
+    const file = await pickFile({ filters: [{ name: tr('Legato theme'), extensions: ['theme', 'ltheme', 'json'] }] }).catch((e) => void notifyError(e))
     if (!file) return
     try {
       await addImported(importedTheme(await api.importTheme(file)))

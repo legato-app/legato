@@ -20,7 +20,7 @@ import { useCoverTint } from '../player/coverTint'
 import { onMenu, openMenu, type MenuEntry } from '../../shared/ui/ContextMenu'
 import { holdLayer } from '../../shared/ui/layers'
 import { Cover } from '../../shared/ui/Cover'
-import { playlistMenu, tracksMenu } from '../menus'
+import { albumMenu, playlistMenu, tracksMenu } from '../menus'
 import { shufflePlay } from '../player/shufflePlay'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { KeepButton, keepItem, KeptProgress } from '../offline/KeepOffline'
@@ -31,6 +31,7 @@ import { isFull, notSearched, vias } from '../player/sources'
 import { canPlay, usePlayer } from '../player/store'
 import { FIT_FIELD, SongsThatFit } from './SongsThatFit'
 import { PlaylistCover } from './PlaylistCover'
+import { playAlbum } from './albumOrder'
 import { albumKeyOf, artistKeyOf, countGroups, filterTracks, groupAlbums, groupArtists, groupStats, libraryStats, musicOnly, playlistShownCount, readsPlays, sortGroups as orderGroups, sortTracks, type Filter, type GroupSort, type Sort } from './filter'
 import { DuplicatesButton } from './DuplicatesButton'
 import { editPlaylistDetails } from './dialogs'
@@ -521,7 +522,7 @@ export function AlbumsView() {
           gapY={0}
           className="-mx-3 pb-6"
           render={(a) => (
-            <div onContextMenu={onMenu(() => tracksMenu(a.tracks, [keepItem(a, a.album), '-', { id: 'goToArtist', label: tr('Go to artist'), icon: <MicrophoneStage size={16} />, onSelect: () => go({ name: 'artist', artist: a.artist }) }]))} className="group relative rounded-lg p-3 transition-colors hover:bg-raised">
+            <div onContextMenu={onMenu(() => albumMenu(a.tracks, [keepItem(a, a.album), '-', { id: 'goToArtist', label: tr('Go to artist'), icon: <MicrophoneStage size={16} />, onSelect: () => go({ name: 'artist', artist: a.artist }) }]))} className="group relative rounded-lg p-3 transition-colors hover:bg-raised">
               <button onClick={() => go({ name: 'album', album: a.album, artist: a.artist })} className="flex w-full flex-col gap-2.5 text-start">
                 <span className="relative aspect-square w-full">
                   <Cover title={a.album} art={firstArt(a.tracks)} size={176} className="size-full! text-[1.75rem]!" />
@@ -535,7 +536,7 @@ export function AlbumsView() {
               </button>
               {/* Over the cover's bottom right, whatever the card's width. */}
               <span className="pointer-events-none absolute inset-x-3 top-3 aspect-square">
-                <RoundButton label={tr('Play {title}', { title: a.album })} kind="primary" size="md" className="pointer-events-auto absolute end-2.5 bottom-2.5 translate-y-2 opacity-0 shadow-[0_8px_16px_rgb(0_0_0/0.3)] group-hover:translate-y-0 group-hover:opacity-100 focus:translate-y-0 focus:opacity-100" onClick={() => usePlayer.getState().playTracks(a.tracks, 0)}>
+                <RoundButton label={tr('Play {title}', { title: a.album })} kind="primary" size="md" className="pointer-events-auto absolute end-2.5 bottom-2.5 translate-y-2 opacity-0 shadow-[0_8px_16px_rgb(0_0_0/0.3)] group-hover:translate-y-0 group-hover:opacity-100 focus:translate-y-0 focus:opacity-100" onClick={() => playAlbum(a.tracks)}>
                   <Play weight="fill" size={16} />
                 </RoundButton>
               </span>

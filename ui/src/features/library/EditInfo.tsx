@@ -9,6 +9,7 @@ import { tr, trn } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
 import { Cover } from '../../shared/ui/Cover'
 import { Dialog, DialogFoot } from '../../shared/ui/Dialog'
+import { useTagEdits } from './albumOrder'
 import { canSave, formOf, numberOk, startOf, tagsToWrite, type TagField, type TagForm, type TagStart, withRelease } from './tagForm'
 import { notifyError } from '../../app/notifyError'
 import { FIELD } from '../../shared/ui/Field'
@@ -73,6 +74,7 @@ export function EditInfo({ tracks, onClose }: { tracks: LibraryTrack[]; onClose:
       )
       if (cover !== undefined) for (const t of tracks) coverRewritten(t.id)
       await useStore.getState().refreshChanged()
+      useTagEdits.setState((s) => ({ edits: s.edits + 1 }))
       const { notify } = useStore.getState()
       if (r.saved) notify(one ? tr('Saved in the file') : trn(r.saved, 'Saved in {n} file', 'Saved in {n} files'), { kind: 'ok' })
       if (r.failed.length) {

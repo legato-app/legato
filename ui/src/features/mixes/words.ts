@@ -1,4 +1,5 @@
 import type { Mix } from '../../shared/api'
+import { artistName } from '../../shared/artistName'
 import { locale, msg, tr } from '../../shared/i18n/i18n'
 
 /**
@@ -50,7 +51,7 @@ export function mixTitle(m: Mix): string {
   if (m.id === 'weekday' && w.day !== undefined) return tr('Your {day}s', { day: weekdayName(w.day) })
   if (m.id === 'fixation' && w.month) return tr('Back to {month}', { month: monthName(w.month) })
   if (m.id.startsWith('daily-') && w.number) return tr('Daily Mix {n}', { n: w.number })
-  if (m.id.startsWith('artist-') && w.name) return tr('{name} Mix', { name: w.name })
+  if (m.id.startsWith('artist-') && w.name) return tr('{name} Mix', { name: artistName(w.name) })
   if (m.id.startsWith('like-') && w.name) return tr('Like {name}', { name: w.name })
   if (m.id === 'supermix') return tr('Supermix')
   if (m.id.startsWith('genre-') && w.name) return tr('Your {name} songs', { name: w.name })
@@ -60,13 +61,13 @@ export function mixTitle(m: Mix): string {
 
 export function mixReason(m: Mix): string {
   const w = m.words ?? {}
-  const names = w.names ?? []
+  const names = (w.names ?? []).map(artistName)
   if (m.id === 'now' && w.slot) return tr(SLOTS[w.slot].reason)
   if (m.id === 'daylist' && w.slot && w.day !== undefined) return tr(DAYLIST[w.slot].reason, { day: weekdayName(w.day) })
   if (m.id === 'weekday' && w.day !== undefined) return tr('What you play on {day}s', { day: weekdayName(w.day) })
   if (m.id === 'fixation' && w.month) return tr('Played a lot in {month}, hardly since', { month: monthName(w.month) })
   if (m.id.startsWith('daily-') && names.length) return tr('Because you listen to {names}', { names: listOf(names) })
-  if (m.id.startsWith('artist-') && w.name) return names.length ? tr('{name}, with {names}', { name: w.name, names: listOf(names) }) : tr('All {name}, your way', { name: w.name })
+  if (m.id.startsWith('artist-') && w.name) return names.length ? tr('{name}, with {names}', { name: artistName(w.name), names: listOf(names) }) : tr('All {name}, your way', { name: artistName(w.name) })
   if (m.id.startsWith('like-') && w.name && names.length) return tr('Because you love {name}, by {artist}', { name: w.name, artist: names[0] })
   if (m.id === 'supermix') return m.found?.length ? tr('Your favorites over the months, and new songs like them') : tr('Your favorites over the months')
   if ((m.id.startsWith('genre-') || m.id.startsWith('decade-')) && w.name) return tr('The {name} in your library, your way', { name: w.name })

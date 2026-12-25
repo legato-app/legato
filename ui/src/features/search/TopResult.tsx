@@ -11,7 +11,8 @@ import { onMenu, type MenuEntry } from '../../shared/ui/ContextMenu'
 import { RoundButton } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
 import { PlaylistCover } from '../library/PlaylistCover'
-import { hitMenu, playlistMenu, trackMenu, tracksMenu } from '../menus'
+import { albumMenu, hitMenu, playlistMenu, trackMenu, tracksMenu } from '../menus'
+import { playAlbum } from '../library/albumOrder'
 import { playWhenReady } from '../player/playWhenReady'
 import { shufflePlay } from '../player/shufflePlay'
 import { usePlayer } from '../player/store'
@@ -56,7 +57,7 @@ function shownOf(top: Top, playSong: (found: Found) => void, { add, busy }: Retu
   }
   if ('album' in top) {
     const { album, artist, tracks } = top.album
-    return { ...playing(tracks), name: album, line: `${tr('Album')} · ${artistName(artist)}`, art: <Cover title={album} art={trackArt(tracks[0])} size={ART} />, open: () => go({ name: 'album', album, artist }) }
+    return { ...playing(tracks), play: () => playAlbum(tracks), menu: () => albumMenu(tracks), name: album, line: `${tr('Album')} · ${artistName(artist)}`, art: <Cover title={album} art={trackArt(tracks[0])} size={ART} />, open: () => go({ name: 'album', album, artist }) }
   }
   if ('playlist' in top) {
     const { playlist } = top

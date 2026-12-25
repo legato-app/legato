@@ -1,6 +1,6 @@
 import type { SettingsSection } from '../../app/store'
 import { msg } from '../../shared/i18n/i18n'
-import { isCutSection } from '../../shared/liteCuts'
+import { isCutSection, isCutSetting } from '../../shared/liteCuts'
 
 /**
  * Where every setting lives (plan-v2 › Settings reorganised, structure 1): one table, read by the page, the search and
@@ -265,6 +265,12 @@ const CATEGORY_IDS = new Set<string>(CATEGORIES.map((c) => c.id))
 
 /** A group's place: its page, its rank on it, folded or not. Undefined: not in the table (the tests forbid it). */
 export const groupDef = (id: string) => GROUP.get(id)
+
+/** A group this build leaves out, or whose every row it does: a heading over nothing. */
+export const isCutGroup = (id: string) => {
+  const rows = SETTINGS.filter((setting) => setting.in === id)
+  return isCutSetting(id) || (rows.length > 0 && rows.every((setting) => isCutSetting(setting.id)))
+}
 
 /** The page a setting, a group or a category id is on. */
 export function categoryOf(id: string): Category | undefined {

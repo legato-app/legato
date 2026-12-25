@@ -7,4 +7,9 @@ describe('desktop-only settings', () => {
     const labels = new Set(SETTINGS_INDEX.map((e) => e.label))
     for (const id of DESKTOP_ONLY) expect(labels.has(id), id).toBe(true)
   })
+
+  // Dec 2026: the phone reopens the last screen too; with the switch hidden, "Open on" could never be used there.
+  it('keeps the switch "Open on" depends on', () => {
+    expect(DESKTOP_ONLY.has('Reopen where you left off')).toBe(false)
+  })
 })

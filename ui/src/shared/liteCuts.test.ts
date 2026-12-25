@@ -116,8 +116,16 @@ describe('Legato on Linux', () => {
     expect(found.some((entry) => entry.label === 'Podcasts')).toBe(true)
   })
 
+  it('leaves no heading over nothing', async () => {
+    const { isCutGroup, GROUPS } = linux.catalog
+    expect(GROUPS.filter((group) => isCutGroup(group.id)).map((group) => group.id)).toEqual(['Headphones and calls'])
+    const windows = await load(false)
+    expect(windows.catalog.GROUPS.filter((group) => windows.catalog.isCutGroup(group.id))).toEqual([])
+  })
+
   it('adds up with Lite', async () => {
     const both = await load(true, true)
+    expect(both.catalog.isCutGroup('Voice and recognition')).toBe(true)
     expect(both.cuts.offered('podcasts')).toBe(false)
     expect(both.cuts.offered('voiceSearch')).toBe(false)
   })

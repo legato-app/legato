@@ -206,7 +206,7 @@ function ExportCopy({ path, effects }: { path: string; effects: Effects }) {
   const start = async () => {
     const cut = path.lastIndexOf('.')
     const base = cut > Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/')) ? path.slice(0, cut) : path
-    const out = await save({ defaultPath: `${base} ${tr('(edited)')}.wav`, filters: [{ name: 'WAV', extensions: ['wav'] }] })
+    const out = await save({ title: tr('Export'), defaultPath: `${base} ${tr('(edited)')}.wav`, filters: [{ name: 'WAV', extensions: ['wav'] }] })
     if (!out) return
     setProgress(null)
     const off = api.onExport(setProgress)

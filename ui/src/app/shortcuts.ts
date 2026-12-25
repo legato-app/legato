@@ -7,7 +7,7 @@ import { toggleVizFull, useVizFull } from '../features/player/vizFull'
 import { nudgeVolume } from '../features/player/volume'
 import { isStation } from '../features/radio/station'
 import { api } from '../shared/api'
-import { accelerator, bindings, comboOf, OFFERED_ACTIONS, type ActionId, type Combo } from './keys'
+import { accelerator, actionOf, bindings, comboOf, OFFERED_ACTIONS, type ActionId, type Combo } from './keys'
 import { useSettings } from './settings'
 import { useStore } from './store'
 import { toggleFullscreen } from './fullscreen'
@@ -123,8 +123,8 @@ export function startShortcuts(): () => void {
     // Settings › Shortcuts is recording a binding.
     if (document.body.dataset.recording) return
     const combo = comboOf(e)
-    const id = combo && map.get(combo)
-    if (!id || inText(e.target)) return
+    const id = actionOf(e, map)
+    if (!combo || !id || inText(e.target)) return
     if (e.repeat && (id === 'playPause' || id === 'karaoke' || id === 'vizFull' || id === 'coverFull' || id === 'pip')) return
     if (/^(Shift\+)?Arrow/.test(combo) && ownsArrows(e.target)) return
     if (combo === 'Space' && ownsSpace(e.target)) return

@@ -2,11 +2,18 @@ import type { AlbumInfo, LibraryTrack, Track } from '../../shared/api'
 
 export type AlbumRow = { disc: number; number: number } & ({ mine: LibraryTrack } | { missing: Track })
 
+export interface AlbumPage {
+  rows: AlbumRow[]
+  extras: LibraryTrack[]
+  ordered: LibraryTrack[]
+  discs: number
+}
+
 /**
  * Album page in the catalog's order: your songs where they belong, the ones you don't have in between (to add), then
  * your songs the catalog doesn't list (bonus tracks, other versions). `ordered` = your songs in that order (Play all).
  */
-export function albumRows(info: AlbumInfo, shown: LibraryTrack[]): { rows: AlbumRow[]; extras: LibraryTrack[]; ordered: LibraryTrack[]; discs: number } {
+export function albumRows(info: AlbumInfo, shown: LibraryTrack[]): AlbumPage {
   const byId = new Map(shown.map((t) => [t.id, t]))
   const rows: AlbumRow[] = info.slots.map((s) => {
     const mine = s.libraryId === null ? undefined : byId.get(s.libraryId)

@@ -23,7 +23,7 @@ import { CardRow, MediaCard } from '../../shared/ui/Section'
 import { SourceIcon, sourceLabel } from '../../shared/ui/SourceIcon'
 import { PageBoundary } from '../../app/PageBoundary'
 import { YouTubeShelf } from '../../app/pages'
-import { neverArtistItem, trackMenu, tracksMenu } from '../menus'
+import { albumMenu, neverArtistItem, trackMenu, tracksMenu } from '../menus'
 import { KeepButton, keepItem, KeptMark, KeptProgress } from '../offline/KeepOffline'
 import { toggleLike, useLikedIds } from '../player/like'
 import { startRadioFrom } from '../player/radio'
@@ -31,6 +31,7 @@ import { inFull, playWhenReady } from '../player/playWhenReady'
 import { canPlay, remoteTrack, usePlayer } from '../player/store'
 import { AddToPlaylist } from './AddToPlaylist'
 import { ArtistAbout } from './ArtistAbout'
+import { byPlace, placedRows, playAlbum, useAlbumPlaces } from './albumOrder'
 import { albumRows } from './albumPage'
 import { discography } from './discography'
 import { albumKey, albumKeyOf, groupAlbums, primaryArtist, type AlbumGroup } from './filter'
@@ -69,10 +70,20 @@ function SideLink({ label, onClick }: { label: string; onClick: () => void }) {
   )
 }
 
+/**
+ * A page with a band (PageHeader): from the pane's edges (-mx-6 -mt-5), one scroll for the band and what follows. The padding
+ * is the inner box's: on the scroller, WebKitGTK counts it again after the band that covers it, a sideways scrollbar (Dec 2026).
+ */
+const BandPage = ({ children }: { children: ReactNode }) => (
+  <div className="relative -mx-6 -mt-5 min-h-0 flex-1 overflow-y-auto phone:-mx-4 phone:-mt-3">
+    <div className="flex min-h-full flex-col px-6 pt-5 pb-8 phone:px-4 phone:pt-3">{children}</div>
+  </div>
+)
+
 /** Album card (Media/Card): a click opens the album, its play button plays it. */
 function AlbumCard({ a, sub }: { a: AlbumGroup; sub: string }) {
   const go = useStore((s) => s.go)
-  return <MediaCard title={a.album} sub={sub} art={<Cover title={a.album} art={firstArt(a.tracks)} size={176} />} onOpen={() => go({ name: 'album', album: a.album, artist: a.artist })} onPlay={() => usePlayer.getState().playTracks(a.tracks, 0)} menu={() => tracksMenu(a.tracks, [keepItem(a, a.album)])} />
+  return <MediaCard title={a.album} sub={sub} art={<Cover title={a.album} art={firstArt(a.tracks)} size={176} />} onOpen={() => go({ name: 'album', album: a.album, artist: a.artist })} onPlay={() => playAlbum(a.tracks)} menu={() => albumMenu(a.tracks, [keepItem(a, a.album)])} />
 }
 
 // Album page columns, TrackTable's look (docs/design.md): #, title, artist, sources, plays, heart, time. The phone keeps
@@ -233,13 +244,16 @@ export function AlbumView({ album, artist }: { album: string; artist: string }) 
   const { tracks: every, go } = useStore(useShallow(({ tracks, go }) => ({ tracks, go })))
   const clean = useExplicit(every)
   const tracks = clean.kept
-  const shown = useMemo(() => tracks.filter((t) => albumKeyOf(t) === albumKey(album, artist)), [tracks, album, artist])
+  const mine = useMemo(() => tracks.filter((t) => albumKeyOf(t) === albumKey(album, artist)), [tracks, album, artist])
+  const places = useAlbumPlaces(mine)
+  const shown = useMemo(() => byPlace(mine, places), [mine, places])
   const hiddenHere = useMemo(() => clean.hidden.filter((t) => albumKeyOf(t) === albumKey(album, artist)), [clean, album, artist])
   const more = useMemo(() => groupAlbums(tracks.filter((t) => fold(primaryArtist(t.artist)) === fold(artist) && !(t.album && fold(t.album) === fold(album)))).slice(0, 6), [tracks, album, artist])
   const toArtist = () => go({ name: 'artist', artist })
-  const albumMenu = () => tracksMenu(shown, [keepItem({ album, artist }, album), '-', { id: 'goToArtist', label: tr('Go to artist'), icon: <MicrophoneStage size={16} />, onSelect: toArtist }])
-  const info = useAlbumInfo(album, artist, shown.map((t) => t.id))
-  const page = useMemo(() => (info && info.slots.length ? albumRows(info, shown) : null), [info, shown])
+  const menu = () => tracksMenu(ordered, [keepItem({ album, artist }, album), '-', { id: 'goToArtist', label: tr('Go to artist'), icon: <MicrophoneStage size={16} />, onSelect: toArtist }])
+  const info = useAlbumInfo(album, artist, mine.map((t) => t.id))
+  // The catalog's list, else the files' own numbers.
+  const page = useMemo(() => (info?.slots.length ? albumRows(info, shown) : placedRows(shown, places)), [info, shown, places])
   const missing = page ? page.rows.filter((r) => 'missing' in r).length : 0
   const ordered = page?.ordered ?? shown
   // Where its songs come from (the mockup's line under the title).
@@ -295,10 +309,9 @@ export function AlbumView({ album, artist }: { album: string; artist: string }) 
     ),
   }
   return (
-    // From the pane's edges (-mx-6 -mt-5): room for the band (PageHeader).
-    <div className="relative -mx-6 -mt-5 flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-5 pb-8 phone:-mx-4 phone:-mt-3 phone:px-4 phone:pt-3">
+    <BandPage>
       <PageHeader
-        onContextMenu={onMenu(albumMenu)}
+        onContextMenu={onMenu(menu)}
         art={(size) => <Cover title={album} art={firstArt(shown)} size={size} eager className="border-0" />}
         tint={tint}
         kicker={tr('Album')}
@@ -334,7 +347,7 @@ export function AlbumView({ album, artist }: { album: string; artist: string }) 
             <ShuffleRound tracks={ordered} />
             <AddToPlaylist trackIds={ordered.map((t) => t.id)} label={tr('Add {n} songs to a playlist', { n: shown.length })} size="md" />
             <KeepButton target={{ album, artist }} name={album} />
-            <RoundButton label={tr('More')} kind="plain" onClick={(e) => openMenu(e, albumMenu())}>
+            <RoundButton label={tr('More')} kind="plain" onClick={(e) => openMenu(e, menu())}>
               <DotsThree size={20} weight="bold" />
             </RoundButton>
           </>
@@ -345,7 +358,7 @@ export function AlbumView({ album, artist }: { album: string; artist: string }) 
           {blocks[part]}
         </ArrangePart>
       ))}
-    </div>
+    </BandPage>
   )
 }
 
@@ -525,7 +538,7 @@ function ArtistPage({ artist, channel }: { artist: string; channel?: string }) {
       </>
     )
   return (
-    <div className="relative -mx-6 -mt-5 flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-5 pb-8 phone:-mx-4 phone:-mt-3 phone:px-4 phone:pt-3">
+    <BandPage>
       {header}
       <div className="flex flex-1 flex-col gap-9 pt-3 phone:gap-7">
         <HiddenExplicit tracks={hiddenHere} />
@@ -539,7 +552,7 @@ function ArtistPage({ artist, channel }: { artist: string; channel?: string }) {
         {error && <NoAnswer error={error} retry={retry} />}
         {!playable.length && (yt === null || yt?.shelves.length === 0) && <EmptyState icon={MicrophoneStage} text={tr('No songs.')} />}
       </div>
-    </div>
+    </BandPage>
   )
 }
 

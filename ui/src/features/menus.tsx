@@ -41,7 +41,9 @@ import { mixSong } from './editor/mixSong'
 import { loadPlugins, pluginCommands, runCommand } from './plugins/host'
 import { canPlay, isRemote, nowTrack, remoteTrack, usePlayer } from './player/store'
 import { startAutoDj } from './player/autoDj'
+import { inAlbumOrder } from './library/albumOrder'
 import { playSong } from './player/playSong'
+import { playWhenReady } from './player/playWhenReady'
 import { startMix, startRadio, startRadioFrom } from './player/radio'
 import { chaptersMenu } from './player/chapters'
 import { sleepMenu } from './player/sleep'
@@ -632,17 +634,18 @@ function editAll(tracks: LibraryTrack[]): MenuEntry {
   return { label: own.length === 1 ? tr('Edit song info…') : trn(own.length, 'Edit info of {n} song…', 'Edit info of {n} songs…'), icon: <PencilSimple size={16} />, onSelect: () => editInfo(own) }
 }
 
-export function tracksMenu(tracks: LibraryTrack[], extra: MenuEntry[] = []): MenuEntry[] {
+export function tracksMenu(tracks: LibraryTrack[], extra: MenuEntry[] = [], ordered: () => Promise<LibraryTrack[]> = () => Promise.resolve(tracks)): MenuEntry[] {
   const playable = tracks.some((t) => canPlay(t))
+  const queue = (next: boolean) => void ordered().then((list) => player().enqueue(list, next))
   return shaped('tracks', [
-    { id: 'play', label: tr('Play'), icon: <Play size={16} />, disabled: !playable, onSelect: () => player().playTracks(tracks, 0) },
+    { id: 'play', label: tr('Play'), icon: <Play size={16} />, disabled: !playable, onSelect: () => void playWhenReady(ordered()) },
     { id: 'shuffle', label: tr('Shuffle play'), icon: <Shuffle size={16} />, disabled: !playable, onSelect: () => shufflePlay(tracks) },
-    { id: 'playNext', label: tr('Play next'), icon: <Queue size={16} />, disabled: !playable, onSelect: () => player().enqueue(tracks, true) },
-    { id: 'addToQueue', label: tr('Add to queue'), icon: <ListPlus size={16} />, disabled: !playable, onSelect: () => player().enqueue(tracks, false) },
+    { id: 'playNext', label: tr('Play next'), icon: <Queue size={16} />, disabled: !playable, onSelect: () => queue(true) },
+    { id: 'addToQueue', label: tr('Add to queue'), icon: <ListPlus size={16} />, disabled: !playable, onSelect: () => queue(false) },
     { id: 'startRadio', label: tr('Start radio'), icon: <Radio size={16} />, disabled: !playable, onSelect: () => void startRadioFrom(tracks) },
     { id: 'autoDj', label: tr('Auto-DJ'), icon: <VinylRecord size={16} />, disabled: !playable, onSelect: () => startAutoDj(tracks) },
     '-',
-    tag('addTo', addTo(() => tracks)),
+    tag('addTo', addTo(ordered)),
     tag('editAll', editAll(tracks)),
     tracks.some((t) => t.ids.local) && sendToDevice(() => tracks),
     ...extra,
@@ -650,6 +653,9 @@ export function tracksMenu(tracks: LibraryTrack[], extra: MenuEntry[] = []): Men
     ...listTools(tracks),
   ])
 }
+
+/** An album's songs: played, queued and added in its own order. */
+export const albumMenu = (tracks: LibraryTrack[], extra?: MenuEntry[]) => tracksMenu(tracks, extra, () => inAlbumOrder(tracks))
 
 /** A music server by its own name, else its address. */
 const serverName = (s: { name: string | null; address: string }) => s.name || s.address.replace(/^https?:\/\//, '').replace(/\/$/, '')
@@ -805,7 +811,7 @@ export function navMenu(to: View, tracks?: LibraryTrack[]): MenuEntry[] {
     { id: 'open', label: tr('Open'), icon: <ArrowSquareOut size={16} />, onSelect: () => go(to) },
     to.name === 'settings' && { id: 'goTo', label: tr('Go to'), icon: <Gear size={16} />, items: SETTINGS_SECTIONS.map(([section, label]) => ({ label: tr(label), onSelect: () => go({ name: 'settings', section }) })) },
     '-',
-    ...(tracks?.length ? tracksMenu(tracks) : []),
+    ...(tracks?.length ? (to.name === 'album' ? albumMenu : tracksMenu)(tracks) : []),
     '-',
     { id: 'counts', label: tr(labelOf('Counts in the sidebar')), checked: settings.sidebarCounts, onSelect: () => update({ sidebarCounts: !settings.sidebarCounts }) },
     // One of the sidebar's own entries: hidden from here, back in Settings › Appearance › Sidebar entries. The page stays reachable;

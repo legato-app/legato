@@ -6,7 +6,7 @@ import { DEFAULTS, type Settings } from '../../shared/theme/theme'
 import { onMenu } from '../../shared/ui/ContextMenu'
 import { SettingToggle, type SwitchSetting } from './SettingToggle'
 import { copyText } from '../../app/copyText'
-import { groupDef, labelOf, type Category } from './catalog'
+import { groupDef, isCutGroup, labelOf, type Category } from './catalog'
 import { tr } from '../../shared/i18n/i18n'
 import { phoneApp } from '../../shared/platform'
 import { DESKTOP_ONLY, PHONE_ONLY } from './desktopOnly'
@@ -28,7 +28,7 @@ export function Group({ title, count, hint, bare, children }: { title: string; c
   const phone = usePhone()
   const page = useContext(PageOf)
   const def = groupDef(title)
-  if ((phoneApp && DESKTOP_ONLY.has(title)) || isCutSetting(title)) return null
+  if ((phoneApp && DESKTOP_ONLY.has(title)) || isCutGroup(title)) return null
   // Not in the catalog (the tests forbid it): General, rather than nowhere.
   if (page && (def?.category ?? 'general') !== page) return null
   const rank = def?.index ?? 0

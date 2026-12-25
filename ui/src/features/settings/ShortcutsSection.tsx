@@ -1,6 +1,6 @@
 import { ArrowCounterClockwise } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
-import { ACTIONS, OFFERED_ACTIONS, bindings, comboLabel, comboOf, conflicts, hasModifier, type ActionId, type Combo } from '../../app/keys'
+import { ACTIONS, OFFERED_ACTIONS, bindings, canBeGlobal, comboLabel, comboOf, conflicts, hasModifier, type ActionId, type Combo } from '../../app/keys'
 import { useSettings } from '../../app/settings'
 import { useGlobalShortcuts } from '../../app/shortcuts'
 import { Button } from '../../shared/ui/Button'
@@ -37,6 +37,7 @@ function KeyButton({ combo, onChange, global, problem, label }: { combo: Combo |
       const c = comboOf(e)
       if (!c) return
       if (global && !hasModifier(c)) return setHint(tr('Add Ctrl, Alt or Shift'))
+      if (global && !canBeGlobal(e)) return setHint(tr('This key only works in the app'))
       change.current(c)
       setRecording(false)
     }

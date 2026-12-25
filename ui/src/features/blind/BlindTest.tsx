@@ -1,3 +1,4 @@
+import { artistName } from '../../shared/artistName'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../../app/store'
 import type { LibraryTrack } from '../../shared/api'
@@ -173,10 +174,10 @@ export function BlindTest() {
                   className={`w-full rounded-lg border px-4 py-3 text-start transition ${answer === null ? 'border-line bg-raised hover:border-ink-4' : i === right ? 'border-ink bg-raised' : i === answer ? 'border-line bg-recess text-ink-3 line-through' : 'border-line bg-bg text-ink-3'}`}
                 >
                   {artists ? (
-                    <span className="font-medium">{c.artist}</span>
+                    <span className="font-medium">{artistName(c.artist)}</span>
                   ) : (
                     <>
-                      <span className="font-medium">{c.title}</span> <span className="text-ink-2">· {c.artist}</span>
+                      <span className="font-medium">{c.title}</span> <span className="text-ink-2">· {artistName(c.artist)}</span>
                     </>
                   )}
                 </button>
