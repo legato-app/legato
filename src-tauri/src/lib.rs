@@ -1320,6 +1320,7 @@ pub fn run() {
             themes::read_preset,
             themes::write_preset,
             tags::edit_tags,
+            tags::picked_cover,
             tags::read_tags,
             tags::track_chapters,
             tags::youtube_chapters,

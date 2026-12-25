@@ -329,6 +329,8 @@ export const api = {
   lastfmDiscoveries: () => invoke<Track[]>('lastfm_discoveries'),
   /** Each local song's tags, for Edit song info to start from. */
   readTags: (trackIds: number[]) => invoke<FileTags[]>('read_tags', { trackIds }),
+  /** A picture file picked for a cover, small, as a `data:` address; null when it can't be drawn. */
+  pickedCover: (path: string) => invoke<string | null>('picked_cover', { path }),
   /** Edit song info › Look up on MusicBrainz: the releases a song is on (one request; its title and artist sent). */
   songReleases: (title: string, artist: string, album: string, durationMs: number | null) => invoke<SongRelease[]>('song_releases', { title, artist, album, durationMs }),
   /** A local song's lyrics (LRC or plain) saved into its file: the .lrc beside it, else its tags (tags.rs). */

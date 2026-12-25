@@ -70,6 +70,15 @@ pub fn thumbnail(bytes: &[u8], size: u32) -> Option<(Vec<u8>, &'static str)> {
     }
 }
 
+/// A picture file just picked, as an address the page can draw: its thumbnail, or itself when it is small already. None:
+/// not a picture, or too heavy to be sent whole.
+pub fn preview(bytes: &[u8]) -> Option<String> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let kind = image::guess_format(bytes).ok()?.to_mime_type();
+    let (bytes, kind) = thumbnail(bytes, 256).map_or((bytes.into(), kind), |(small, kind)| (std::borrow::Cow::from(small), kind));
+    (bytes.len() <= 1 << 20).then(|| format!("data:{kind};base64,{}", STANDARD.encode(bytes)))
+}
+
 /// Some pixel not fully opaque. A GIF decodes with an alpha channel even when it has no transparent colour.
 fn see_through(img: &DynamicImage) -> bool {
     img.color().has_alpha() && img.to_rgba8().pixels().any(|p| p.0[3] < u8::MAX)
@@ -269,6 +278,27 @@ mod tests {
         assert_eq!((kind, dims(&out)), ("image/jpeg", (64, 64)));
         let px = image::load_from_memory(&out).unwrap().to_rgb8().get_pixel(32, 32).0;
         assert!(px[0] > 180 && px[1] < 60, "first frame, red: {px:?}");
+    }
+
+    #[test]
+    fn a_picked_picture_is_shown_small() {
+        use base64::{Engine, engine::general_purpose::STANDARD};
+        let shown = |bytes: &[u8]| {
+            let url = preview(bytes)?;
+            let (kind, data) = url.strip_prefix("data:")?.split_once(";base64,")?;
+            Some((kind.to_string(), STANDARD.decode(data).ok()?))
+        };
+        let mut png = Cursor::new(Vec::new());
+        DynamicImage::new_rgb8(1200, 900).write_to(&mut png, ImageFormat::Png).unwrap();
+        let (kind, small) = shown(png.get_ref()).unwrap();
+        assert_eq!((kind.as_str(), dims(&small)), ("image/png", (341, 256)));
+        // Small already: as it is.
+        let mut png = Cursor::new(Vec::new());
+        DynamicImage::new_rgb8(40, 30).write_to(&mut png, ImageFormat::Png).unwrap();
+        assert_eq!(shown(png.get_ref()), Some(("image/png".into(), png.get_ref().clone())));
+        // Not a picture, and one that can't be made smaller but is too heavy for the page.
+        assert_eq!(preview(b"MZ, a program"), None);
+        assert_eq!(preview(&[&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a][..], &vec![1; 2 << 20]].concat()), None);
     }
 
     #[test]

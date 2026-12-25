@@ -4,7 +4,7 @@ import { useStore } from '../../app/store'
 import { api, type LibraryTrack, type SongRelease } from '../../shared/api'
 import { explain } from '../../shared/errors'
 import { coverRewritten, trackArt } from '../../shared/art'
-import { pickFile } from '../../shared/files'
+import { baseName, pickFile } from '../../shared/files'
 import { tr, trn } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
 import { Cover } from '../../shared/ui/Cover'
@@ -26,8 +26,8 @@ export function EditInfo({ tracks, onClose }: { tracks: LibraryTrack[]; onClose:
   const [start, setStart] = useState<TagStart | null>(null)
   const [form, setForm] = useState<TagForm | null>(null)
   const [number, setNumber] = useState(false)
-  // undefined = cover kept, null = taken off, string = picture file picked.
-  const [cover, setCover] = useState<string | null | undefined>(undefined)
+  // undefined = cover kept, null = taken off, else the picture file picked and what to draw of it.
+  const [cover, setCover] = useState<{ path: string; preview: string | null } | null | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   // MusicBrainz' releases of this song, once asked (one song only): null = not asked.
   const [releases, setReleases] = useState<SongRelease[] | null>(null)
@@ -50,7 +50,8 @@ export function EditInfo({ tracks, onClose }: { tracks: LibraryTrack[]; onClose:
   }, [tracks])
   const pick = async () => {
     const file = await pickFile({ filters: [{ name: tr('Pictures'), extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }] }).catch((e) => void useStore.setState({ error: String(e) }))
-    if (file) setCover(file)
+    // Too big or not readable: said now, not at Save.
+    if (file) await api.pickedCover(file).then((preview) => setCover({ path: file, preview }), notifyError)
   }
   const ok = !!form && !!start && canSave(form, start, one)
   const lookUp = async () => {
@@ -70,7 +71,7 @@ export function EditInfo({ tracks, onClose }: { tracks: LibraryTrack[]; onClose:
     try {
       const r = await api.editTags(
         tracks.map((t) => t.id),
-        { ...tagsToWrite(form, start, { one, number }), coverPath: cover ?? null, removeCover: cover === null },
+        { ...tagsToWrite(form, start, { one, number }), coverPath: cover?.path ?? null, removeCover: cover === null },
       )
       if (cover !== undefined) for (const t of tracks) coverRewritten(t.id)
       await useStore.getState().refreshChanged()
@@ -107,8 +108,8 @@ export function EditInfo({ tracks, onClose }: { tracks: LibraryTrack[]; onClose:
     <Dialog title={one ? tr('Edit song info') : trn(tracks.length, 'Edit info of {n} song', 'Edit info of {n} songs')} kicker={one ? first.ids.local?.split(/[\\/]/).pop() : undefined} onClose={onClose}>
       <div className="flex gap-4 phone:flex-col">
         <div className="flex w-28 shrink-0 flex-col gap-2 phone:w-full phone:flex-row phone:flex-wrap phone:items-center">
-          <Cover title={(one ? form?.title : form?.album) || first.title} art={cover === undefined ? trackArt(first) : []} size={112} />
-          {typeof cover === 'string' && <p className="truncate text-[0.6875rem] text-ink-2" title={cover}>{tr('New: {name}', { name: cover.split(/[\\/]/).pop() ?? '' })}</p>}
+          <Cover title={(one ? form?.title : form?.album) || first.title} art={cover === undefined ? trackArt(first) : cover?.preview ? [cover.preview] : []} size={112} />
+          {cover && <p className="truncate text-[0.6875rem] text-ink-2" title={cover.path}>{tr('New: {name}', { name: baseName(cover.path) })}</p>}
           <Button variant="ghost" onClick={() => void pick()}>
             <Image size={14} /> {tr('Cover…')}
           </Button>
