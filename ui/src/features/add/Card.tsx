@@ -39,12 +39,12 @@ export function Card({ icon: Glyph, title, sub, more, className = '', children }
     )
   return (
     <section aria-label={title} className={`flex flex-col gap-3 rounded-lg border border-line p-4 ${className}`}>
-      {/* The phone: the icon beside the title, not over it (a row of height saved on every card). */}
-      <div className="flex flex-col gap-3 phone:flex-row phone:items-start">
+      {/* The icon beside the title, not over it: the welcome's last button stays in sight in a window of the default size. */}
+      <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-raised">
           <Glyph size={20} />
         </span>
-        <div className="flex min-w-0 flex-col gap-1 phone:pt-0.5">
+        <div className="flex min-w-0 flex-col gap-1 pt-0.5">
           <h2 className="text-base font-medium">{title}</h2>
           {sub && <p className="text-[0.8125rem] text-ink-2">{sub}</p>}
         </div>

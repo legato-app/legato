@@ -112,9 +112,9 @@ export function ImportScreen() {
         </>
       ) : (
         <>
-          <div className="flex min-w-0 flex-col items-center text-center">
-            <p className="w-full truncate text-sm font-medium">{song?.title ?? '\u00a0'}</p>
-            <p className="w-full truncate text-[0.8125rem] text-ink-2">{song ? artistName(song.artist) : '\u00a0'}</p>
+          <div className="flex min-w-0 flex-col items-center">
+            <p className="w-full truncate text-center text-sm font-medium">{song?.title ?? '\u00a0'}</p>
+            <p className="w-full truncate text-center text-[0.8125rem] text-ink-2">{song ? artistName(song.artist) : '\u00a0'}</p>
           </div>
           <div className="flex flex-col gap-2">
             <div role="progressbar" aria-label={importing} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share(p) * 100)} className="h-1 overflow-hidden rounded-full bg-line">
