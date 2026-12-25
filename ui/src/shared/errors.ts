@@ -189,7 +189,7 @@ const KINDS: [RegExp, string][] = [
   [/^Updates (only run|install) /, msg('Updates only work in the installed app')],
   [/(no|any) output device/i, msg('No sound output: turn on a speaker or headphones, then play again')],
   // rodio's words, the system's own after them ("Permission denied" there is no file's).
-  [/error opening the stream|could not start playing the stream|failed to get the config for the given device|could not list supported configs/i, msg('This sound output can’t be opened: another app may be keeping it for itself. Close that app, or pick another output')],
+  [/error opening the stream|could not start playing the stream|failed to get the config for the given device|could not list supported configs|sound output doesn't answer/i, msg('This sound output can’t be opened: another app may be keeping it for itself. Close that app, or pick another output')],
   [/^That output device isn't there/, msg('That output device isn’t there any more: pick another one')],
   [/^an (import|export) is already running/, msg('Already under way: let it finish first')],
   [/^Last\.fm was already asked today/, msg('Already asked today: new suggestions tomorrow')],

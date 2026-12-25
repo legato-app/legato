@@ -20,7 +20,7 @@ pub use queue::Queue;
 pub use silence::Trim;
 
 use anyhow::Result;
-use output::Output;
+use output::{Output, Pulse};
 use rodio::source::{SeekError, Zero};
 use rodio::{Decoder, Source};
 use serde::{Deserialize, Serialize};
@@ -34,6 +34,8 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+/// An output that asks for no sound this long is stuck: a real one asks several times a second.
+const STILL: Duration = Duration::from_secs(5);
 /// A song without an output looks for one this often.
 const OUTPUT_RETRY: Duration = Duration::from_secs(1);
 /// A seek is answered within a block of sound; a server's bytes that take longer are not waited for.
@@ -210,6 +212,10 @@ struct Engine {
     stranded: Option<bool>,
     /// When an output was last looked for by this thread itself.
     output_tried: Option<Instant>,
+    /// Whether the output still asks `player` for sound.
+    pulse: Option<Pulse>,
+    /// Outputs opened again in a row because the one before asked for nothing (`revive`).
+    revived: u32,
     /// The output device the user picked (None: the system's default).
     device_name: Option<String>,
     player: Option<rodio::Player>,
@@ -374,6 +380,30 @@ impl Engine {
         self.stranded.map_or(Ok(()), |paused| self.start(self.seek_to, paused))
     }
 
+    /// An output that went still without a word (`Pulse`): opened again, the song where it was. One that never asks
+    /// for a sound either: said once, then tried less and less often.
+    fn revive(&mut self, now: Instant) -> Result<()> {
+        let (Some(pulse), Some(_)) = (&mut self.pulse, &self.player) else { return Ok(()) };
+        let still = pulse.still(now);
+        let never = pulse.never();
+        if !never {
+            self.revived = 0;
+        }
+        // Windows: headphones picked here that leave never hand their song to the speakers (`Output::lost`).
+        if self.device.as_ref().is_some_and(Output::left) {
+            return Ok(());
+        }
+        // Paused: nobody waits for it. Play finds it at once.
+        if still < STILL * 2u32.pow(self.revived.min(4)) || self.paused.load(Ordering::Relaxed) || self.queue.current().is_none() {
+            return Ok(());
+        }
+        eprintln!("audio output still for {} s: opened again", still.as_secs());
+        self.revived += 1;
+        self.handle(Command::Reopen)?;
+        anyhow::ensure!(self.revived != 2, "The sound output doesn't answer");
+        Ok(())
+    }
+
     /// The stream says its device is gone (`Output::lost`): what plays moves as for `Reopen`. No output to be had: said
     /// once, then looked for again while the song is not paused.
     fn follow_output(&mut self) {
@@ -411,7 +441,9 @@ impl Engine {
         let (p, sounds) = rodio::Player::new();
         // One silent frame first: the mixer takes the queue's format from it, an empty queue would say one channel at 48 kHz.
         p.append(Zero::new_samples(channels, rate, channels.get() as usize));
-        output.mixer().add(sounds);
+        let pulse = Pulse::new(Instant::now());
+        output.mixer().add(pulse.of(sounds));
+        self.pulse = Some(pulse);
         p.set_volume(self.volume);
         // A new one: the old player's songs keep theirs.
         self.paused = Arc::new(AtomicBool::new(paused));
@@ -531,6 +563,9 @@ impl Engine {
 
     fn tick(&mut self) {
         self.follow_output();
+        if let Err(e) = self.revive(Instant::now()) {
+            self.error = Some(format!("{e:#}"));
+        }
         let Some(p) = &self.player else { return };
         let done = self.queue.sync(p.len());
         for song in &self.loaded {
@@ -774,6 +809,61 @@ mod tests {
             }
         }
         paths.iter().for_each(|path| drop(std::fs::remove_file(path)));
+    }
+
+    /// The rate only the stuck output has: which one the engine holds.
+    const STUCK_RATE: u32 = 48_000;
+
+    fn on_the_stuck_one(e: &Engine) -> bool {
+        e.device.as_ref().is_some_and(|output| output.format().1.get() == STUCK_RATE)
+    }
+
+    /// An engine playing `path` into an output that takes `asked` samples, then nothing more, without an error.
+    fn stuck(path: &Path, asked: usize) -> Engine {
+        let mut e = Engine { volume: 1.0, ..Default::default() };
+        let (output, mut sound) = Null::by_hand(2.try_into().unwrap(), STUCK_RATE.try_into().unwrap());
+        e.device = Some(Output::Null(output));
+        e.handle(Command::Play { paths: vec![path.to_path_buf()], start: 0 }).unwrap();
+        assert_eq!(sound.by_ref().take(asked).count(), asked);
+        // Held on to: the stream is alive.
+        std::mem::forget(sound);
+        e
+    }
+
+    /// The engine's rounds over `seconds` from `from`, ten a second, none of them waited for.
+    fn rounds(e: &mut Engine, from: Instant, seconds: u32) -> Vec<String> {
+        (0..seconds * 10).filter_map(|round| e.revive(from + Duration::from_millis(100) * round).err()).map(|e| e.to_string()).collect()
+    }
+
+    #[test]
+    fn an_output_that_goes_still_without_an_error_is_opened_again_where_the_song_was() {
+        let path = wav("still", 0, 8, 0);
+        let now = Instant::now();
+        let mut e = stuck(&path, STUCK_RATE as usize * 2 * 2);
+        assert!(rounds(&mut e, now, 4).is_empty());
+        assert!(on_the_stuck_one(&e), "too early");
+        assert!(rounds(&mut e, now + Duration::from_secs(4), 2).is_empty());
+        assert!(!on_the_stuck_one(&e));
+        std::thread::sleep(Duration::from_millis(300));
+        e.tick();
+        let on = e.status();
+        assert!(!on.paused && (1_900..3_500).contains(&on.position_ms), "{on:?}");
+        assert!(!e.pulse.as_ref().unwrap().never(), "the new output plays");
+
+        // Paused, it stays as it is; Play opens another.
+        let mut e = stuck(&path, 1_000);
+        e.handle(Command::Toggle).unwrap();
+        rounds(&mut e, now, 30);
+        assert!(on_the_stuck_one(&e));
+        e.handle(Command::Toggle).unwrap();
+        rounds(&mut e, now + Duration::from_secs(30), 1);
+        assert!(!on_the_stuck_one(&e));
+
+        // The second in a row that never asks: said, once.
+        let mut e = stuck(&path, 0);
+        e.revived = 1;
+        assert_eq!(rounds(&mut e, now, 12), ["The sound output doesn't answer"]);
+        let _ = std::fs::remove_file(path);
     }
 
     #[test]

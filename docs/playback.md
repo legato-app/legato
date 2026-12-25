@@ -82,6 +82,9 @@ remote control was removed on 2026-11-25).
   (headphones, Bluetooth), and the engine then does what `Reopen` does. Windows keeps to `unplug.rs`: a device picked
   in Legato that leaves is not followed there. On both, no output to be had is said once; the song keeps its place and
   looks for one every second while it isn't paused. A radio station starts again live, never sought.
+- An output that goes still without an error (Linux after underruns on a busy processor, Dec 2026) is opened again after
+  5 s without a sample asked, the song where it was (`output::Pulse`, `Engine::revive`): never while paused, while a
+  server is waited for, nor after the PC slept. A second in a row that never asks is said once.
 - Calls: the same thread registers for the default output's ducking notifications (`IAudioVolumeDuckNotification`,
   every session's: none of ours changes) and moves them with the default. A communications stream opening (Teams,
   Skype) → `audio-call` true, closing → false. Setting `pauseOnCall` (off by default: Windows already lowers the
