@@ -23,8 +23,11 @@ export const errorOf = (errors: string[], o: Origin) => errors.find((e) => e.sta
 /** Whether every catalog looked in (`only`: that one) failed: nothing found is then no answer. */
 export const allFailed = (errors: string[], only: Origin | null) => (only ? [only] : (Object.keys(PREFIX) as Origin[])).every((o) => errorOf(errors, o) !== undefined)
 
-/** The song named apart (`found`: Music Detector's, or a pasted link's) as the catalogs have it. */
-export const hitOf = (found: SearchHit, hits: SearchHit[] = []) => hits.find((h) => (found.isrc && h.isrc === found.isrc) || (found.ids.apple && h.ids.apple === found.ids.apple))
+const isNamedAlike = (a: SearchHit, b: SearchHit) => searchForm(a.title) === searchForm(b.title) && searchForm(primaryArtist(a.artist)) === searchForm(primaryArtist(b.artist))
+
+/** The song named apart (`found`: Music Detector's, or a pasted link's) as the catalogs have it: by its recording, else by its names, as YouTube Music gives no code. */
+export const hitOf = (found: SearchHit, hits: SearchHit[] = []) =>
+  hits.find((h) => (found.isrc && h.isrc === found.isrc) || (found.ids.apple && h.ids.apple === found.ids.apple)) ?? hits.find((h) => isNamedAlike(h, found))
 
 export interface LibraryMatches {
   songs: LibraryTrack[]

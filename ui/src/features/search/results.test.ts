@@ -72,10 +72,16 @@ describe('catalog hits', () => {
     expect(isSong(hit(['apple']))).toBe(true)
   })
   it('finds the song named apart by its recording or its Apple Music id, never by a missing one', () => {
-    const [byRecording, byId, other] = [{ ...hit([]), isrc: 'X1' }, { ...hit([]), ids: { apple: '7' } }, hit([])]
+    const [byRecording, byId, other] = [{ ...hit([]), isrc: 'X1' }, { ...hit([]), ids: { apple: '7' } }, { ...hit([]), title: 'other' }]
     expect(hitOf({ ...hit([]), isrc: 'X1' }, [other, byId, byRecording])).toBe(byRecording)
     expect(hitOf({ ...hit([]), ids: { apple: '7' } }, [other, byRecording, byId])).toBe(byId)
     expect(hitOf(hit([]), [other])).toBeUndefined()
+  })
+  it('finds the song named apart by its names where a catalog gives no code: it would show twice', () => {
+    const named = { ...hit(['ytmusic']), title: 'Don’t Go', artist: 'Ines Vale, Juno' }
+    const found = { ...hit([]), title: "Don't go", artist: 'Ines Vale', isrc: 'X1' }
+    expect(hitOf(found, [hit(['ytmusic']), named])).toBe(named)
+    expect(hitOf(found, [{ ...named, title: 'Don’t Go (Live)' }, { ...named, artist: 'Glass' }])).toBeUndefined()
   })
   it('finds each source error', () => {
     const errors = ['YouTube Music: 401 Unauthorized', 'YouTube: timed out']
