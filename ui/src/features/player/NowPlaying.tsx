@@ -538,7 +538,7 @@ export function NowPlaying() {
                 <Heart size={22} weight={liked ? 'fill' : 'regular'} />
               </RoundButton>
             )}
-            {track && !isRemote(track) && <AddToPlaylist big trackIds={[track.id]} label={tr('Add {title} to a playlist', { title: track.title })} />}
+            {track && !isRemote(track) && <AddToPlaylist size="md" trackIds={[track.id]} label={tr('Add {title} to a playlist', { title: track.title })} />}
           </span>
           <span className="phone:justify-self-center">
             <Transport size="lg" />
