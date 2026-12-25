@@ -2756,7 +2756,7 @@ const nl: Record<string, string> = {
   'Metronome tempo (30 to 400 BPM)': 'Tempo van de metronoom (30 tot 400 BPM)',
   'Start': 'Starten',
   'Metronome at {bpm} BPM': 'Metronoom op {bpm} BPM',
-  'hide show menu left home mixes radio stats add music sections': 'verbergen tonen menu links start mixen radio statistieken muziek toevoegen secties',
+  'hide show menu left home explore mixes radio stats history add music sections': 'verbergen tonen menu links start mixen radio statistieken muziek toevoegen secties ontdekken geschiedenis',
   'Hide from the sidebar': 'Uit de zijbalk verbergen',
   'Sidebar entries': 'Items van de zijbalk',
   'Untick what you don’t use. A hidden page is still there: search, links and shortcuts open it': 'Vink uit wat je niet gebruikt. Een verborgen pagina blijft bestaan: zoeken, links en sneltoetsen openen haar',

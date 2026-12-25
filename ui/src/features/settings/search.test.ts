@@ -15,6 +15,10 @@ describe('settings search', () => {
     expect(startup(true)).not.toContain('Open at startup')
   })
 
+  it('finds the sidebar’s entries by each page’s name', () => {
+    for (const page of ['home', 'explore', 'mixes', 'radio', 'stats', 'history', 'add music']) expect(labels(page), page).toContain('Sidebar entries')
+  })
+
   it('finds by label or keyword, every word must match', () => {
     expect(labels('fade')[0]).toBe('Fade between songs')
     expect(labels('crossfade')).toContain('Fade between songs')

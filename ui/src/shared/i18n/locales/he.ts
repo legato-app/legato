@@ -2696,7 +2696,7 @@ const he: Record<string, string> = {
   'Metronome tempo (30 to 400 BPM)': 'קצב המטרונום (30 עד 400 BPM)',
   'Start': 'התחלה',
   'Metronome at {bpm} BPM': 'מטרונום ב-{bpm} BPM',
-  'hide show menu left home mixes radio stats add music sections': 'הסתרה הצגה תפריט שמאל בית מיקסים רדיו סטטיסטיקות הוספת מוזיקה חלקים',
+  'hide show menu left home explore mixes radio stats history add music sections': 'הסתרה הצגה תפריט שמאל בית מיקסים רדיו סטטיסטיקות הוספת מוזיקה חלקים גילוי היסטוריה',
   'Hide from the sidebar': 'הסתרה מסרגל הצד',
   'Sidebar entries': 'פריטי סרגל הצד',
   'Untick what you don’t use. A hidden page is still there: search, links and shortcuts open it': 'בטלו את הסימון ממה שאינכם משתמשים בו. עמוד מוסתר עדיין קיים: חיפוש, קישורים וקיצורי דרך פותחים אותו',
