@@ -1542,6 +1542,7 @@ const nl: Record<string, string> = {
   'All {n} songs': 'Alle {n} nummers',
   'Discography': 'Discografie',
   'Singles and EPs': 'Singles en ep\'s',
+  'Sound': 'Geluid',
   'Remove from Up next': 'Verwijderen uit Hierna',
   'Back to the default': 'Terug naar standaard',
   'A service needs you to sign in again': 'Een dienst wil dat je opnieuw inlogt',

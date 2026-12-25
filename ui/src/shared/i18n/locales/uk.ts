@@ -1542,6 +1542,7 @@ const uk: Record<string, string> = {
   'All {n} songs': 'Усі пісні ({n})',
   'Discography': 'Дискографія',
   'Singles and EPs': 'Сингли й EP',
+  'Sound': 'Звук',
   'Remove from Up next': 'Видалити з «Далі»',
   'Back to the default': 'Повернути за замовчуванням',
   'A service needs you to sign in again': 'Сервісу потрібен повторний вхід',

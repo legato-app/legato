@@ -1542,6 +1542,7 @@ const tr: Record<string, string> = {
   'All {n} songs': '{n} şarkının tümü',
   'Discography': 'Diskografi',
   'Singles and EPs': 'Single’lar ve EP’ler',
+  'Sound': 'Ses',
   'Remove from Up next': 'Sıradakilerden kaldır',
   'Back to the default': 'Varsayılana dön',
   'A service needs you to sign in again': 'Bir hizmet yeniden oturum açmanı istiyor',

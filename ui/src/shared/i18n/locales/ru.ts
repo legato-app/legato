@@ -1542,6 +1542,7 @@ const ru: Record<string, string> = {
   'All {n} songs': 'Все песни ({n})',
   'Discography': 'Дискография',
   'Singles and EPs': 'Синглы и EP',
+  'Sound': 'Звук',
   'Remove from Up next': 'Удалить из «Далее»',
   'Back to the default': 'Вернуть по умолчанию',
   'A service needs you to sign in again': 'Сервису нужен повторный вход',

@@ -55,7 +55,7 @@ room; nothing removed, every feature one menu away (no fake buttons). The phone'
   runs, or always with Settings › Appearance › Sleep timer button.
 - **Now Playing:** one block where nothing moves (the owner's pick, 2026-12-24). The cover on one side, as tall as the
   room or half the window; on the other the song's name, one line for the artists, the album and the source, then the
-  tabs Up next, Lyrics and Live Editor. A tab opens its panel right under it and pressed again closes it: the cover, the name,
+  tabs Up next, Lyrics and Sound. A tab opens its panel right under it and pressed again closes it: the cover, the name,
   the seek bar and the controls stay to the pixel, so nothing in their sizes may depend on the panel (`NowPlaying.tsx`).
   At rest the line being sung and the next song stand at the foot. Across the bottom the like and add-to-playlist, the
   transport, More and the volume; Less like this, Karaoke (K) and Cover display (C) are in More. The Show switch (Auto,
@@ -138,7 +138,7 @@ arranged for a thumb). Liner's calm is the spirit, never its look. The rules:
 - **Mini player:** cover, title and artist as one tap target opening Now Playing, then the heart, play and next.
 - **Now Playing** is a phone player: its own bar (close, where it plays from, More), the cover as big as the width
   allows, title and artist on the left with the heart beside them, the seek bar, the transport (shuffle, previous,
-  play, next, repeat), then Lyrics, Up next and the Live Editor spread under the thumb. An open panel takes the cover's place;
+  play, next, repeat), then Lyrics, Up next and Sound spread under the thumb. An open panel takes the cover's place;
   the title, the heart and the controls stay where they are.
   More holds the rest: Show (Auto, Video, Cover), Less like this, Karaoke, Cover display, share, the Live Editor,
   sleep timer, playlists, rating, bookmarks, go to album or artist.

@@ -1542,6 +1542,7 @@ const id: Record<string, string> = {
   'All {n} songs': 'Semua {n} lagu',
   'Discography': 'Diskografi',
   'Singles and EPs': 'Single dan EP',
+  'Sound': 'Suara',
   'Remove from Up next': 'Hapus dari Berikutnya',
   'Back to the default': 'Kembali ke default',
   'A service needs you to sign in again': 'Sebuah layanan memintamu masuk lagi',

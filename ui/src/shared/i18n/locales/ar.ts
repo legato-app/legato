@@ -1501,6 +1501,7 @@ const ar: Record<string, string> = {
   'All {n} songs': 'كل {n} أغنية',
   'Discography': 'الأعمال الكاملة',
   'Singles and EPs': 'الأغاني المنفردة وEPs',
+  'Sound': 'الصوت',
   'Remove from Up next': 'إزالة من «التالي»',
   'Back to the default': 'العودة إلى الافتراضي',
   'A service needs you to sign in again': 'تحتاج خدمة إلى تسجيل دخولك مجددًا',

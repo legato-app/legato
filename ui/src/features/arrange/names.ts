@@ -33,7 +33,7 @@ export const PART_NAMES: Record<PartOwner, Record<string, string>> = {
   home: { chips: msg('Filters'), sections: msg('Sections') },
   nowPlayingColumns: { cover: msg('Cover'), words: msg('Title and panels') },
   nowPlaying: { from: msg('Playing from'), title: msg('Title'), artists: msg('Artists'), album: msg('Album'), readout: msg('Source'), lyrics: msg('Lyrics'), next: msg('Up next') },
-  nowPlayingControls: { room: msg('Listening room'), lyrics: msg('Lyrics'), upNext: msg('Up next'), sound: msg('Live Editor'), more: msg('More'), volume: msg('Volume') },
+  nowPlayingControls: { room: msg('Listening room'), lyrics: msg('Lyrics'), upNext: msg('Up next'), sound: msg('Sound'), more: msg('More'), volume: msg('Volume') },
   columns: COLUMN_NAMES,
 }
 

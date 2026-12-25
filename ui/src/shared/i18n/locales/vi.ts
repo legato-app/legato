@@ -1542,6 +1542,7 @@ const vi: Record<string, string> = {
   'All {n} songs': 'Tất cả {n} bài hát',
   'Discography': 'Danh sách đĩa nhạc',
   'Singles and EPs': 'Đĩa đơn và EP',
+  'Sound': 'Âm thanh',
   'Remove from Up next': 'Xóa khỏi Tiếp theo',
   'Back to the default': 'Trở về mặc định',
   'A service needs you to sign in again': 'Một dịch vụ cần bạn đăng nhập lại',

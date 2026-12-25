@@ -1542,6 +1542,7 @@ const sv: Record<string, string> = {
   'All {n} songs': 'Alla {n} låtar',
   'Discography': 'Diskografi',
   'Singles and EPs': 'Singlar och EP-skivor',
+  'Sound': 'Ljud',
   'Remove from Up next': 'Ta bort från Näst på tur',
   'Back to the default': 'Tillbaka till standard',
   'A service needs you to sign in again': 'En tjänst behöver att du loggar in igen',
