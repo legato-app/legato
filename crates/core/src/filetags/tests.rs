@@ -424,6 +424,17 @@ fn a_damaged_ogg_page_stays_known_as_damaged() {
     assert_eq!(pages(&new).last().unwrap()[22..26], last[22..26]);
 }
 
+/// Boxes in boxes without end would fill the stack; zeros in the middle of a list would hide the places after them.
+#[test]
+fn an_m4a_whose_boxes_lie_does_not_bring_the_app_down() {
+    let moov = |trak: &[u8]| [boxed(b"ftyp", b"M4A \0\0\0\0M4A "), boxed(b"moov", &boxed(b"trak", trak))].concat();
+    // Each box holds the next one, as deep as the file is long.
+    let deep: Vec<u8> = (1..=200_000u32).rev().flat_map(|left| [&(left * 8).to_be_bytes()[..], b"trak"].concat()).collect();
+    assert!(retitled(FileType::Mp4, &moov(&deep)).is_some());
+    let hidden = [&[0; 8][..], &boxed(b"mdia", &[])].concat();
+    assert!(retitled(FileType::Mp4, &moov(&hidden)).is_none());
+}
+
 /// One sample of each kind, for `fuzz`.
 pub(crate) fn samples() -> Vec<(FileType, Vec<u8>)> {
     let kinds = [FileType::Mpeg, FileType::Mpeg, FileType::Mpeg, FileType::Wav, FileType::Flac, FileType::Vorbis, FileType::Opus, FileType::Mp4];

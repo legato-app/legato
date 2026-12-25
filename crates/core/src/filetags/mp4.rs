@@ -74,7 +74,7 @@ pub(super) fn plan<R: Read + Seek>(file: &mut R, size: u64, changes: &Changes, h
     if moved != 0 {
         // A file in fragments has its places written all over: only an edit that fits in the room it has.
         ensure!(atoms.iter().all(|a| a.name != *b"mvex"), "This file is made of fragments: its tags can't be edited safely");
-        move_places(&mut body, end, moved)?;
+        move_places(&mut body, &[b"trak", b"mdia", b"minf", b"stbl"], end, moved)?;
     }
     Ok(vec![Splice { at: start, length: moov.bytes.len() as u64, bytes: atom(*b"moov", &body)?.bytes }])
 }
@@ -133,38 +133,46 @@ fn with_meta(meta: &[u8], changes: &Changes, has_tag: bool) -> Result<Vec<u8>> {
 }
 
 /// The places of the sound (and of a book's chapter titles) after `end` in the file, moved by as much as the tags grew.
-fn move_places(body: &mut [u8], end: u64, moved: i64) -> Result<()> {
+/// `path`: the boxes that lead to them from here. No deeper: a made-up file could go down until the stack is full.
+fn move_places(body: &mut [u8], path: &[&Name], end: u64, moved: i64) -> Result<()> {
     let mut at = 0;
     while body.len() - at >= 8 {
         let length = u32::from_be_bytes([body[at], body[at + 1], body[at + 2], body[at + 3]]) as usize;
         if length == 0 {
+            // Zeros close a list. Anything else after them could hold places left behind.
+            ensure!(body[at..].iter().all(|&b| b == 0), DAMAGED);
             break;
         }
         // One with a long header could hold places we'd get wrong.
         ensure!(length >= 8 && length <= body.len() - at, DAMAGED);
         let name = [body[at + 4], body[at + 5], body[at + 6], body[at + 7]];
         let inner = &mut body[at + 8..at + length];
-        match &name {
-            b"trak" | b"mdia" | b"minf" | b"stbl" => move_places(inner, end, moved)?,
+        match (path.split_first(), &name) {
+            (Some((next, path)), name) if *next == name => move_places(inner, path, end, moved)?,
             // Protected sound: places of another kind.
-            b"saio" => bail!(DAMAGED),
-            b"stco" | b"co64" => {
-                let width = if &name == b"stco" { 4 } else { 8 };
-                ensure!(inner.len() >= 8, DAMAGED);
-                let count = u32::from_be_bytes([inner[4], inner[5], inner[6], inner[7]]) as usize;
-                ensure!(count <= (inner.len() - 8) / width, DAMAGED);
-                for entry in inner[8..8 + count * width].chunks_exact_mut(width) {
-                    let place = entry.iter().fold(0u64, |n, &b| n << 8 | u64::from(b));
-                    if place >= end {
-                        let place = place.checked_add_signed(moved).filter(|p| width == 8 || *p <= u64::from(u32::MAX));
-                        let place = place.ok_or_else(|| anyhow::anyhow!(DAMAGED))?;
-                        entry.copy_from_slice(&place.to_be_bytes()[8 - width..]);
-                    }
-                }
-            }
+            (None, b"saio") => bail!(DAMAGED),
+            (None, b"stco") => move_table(inner, 4, end, moved)?,
+            (None, b"co64") => move_table(inner, 8, end, moved)?,
             _ => {}
         }
         at += length;
+    }
+    Ok(())
+}
+
+/// A table of places, each `width` bytes long.
+fn move_table(table: &mut [u8], width: usize, end: u64, moved: i64) -> Result<()> {
+    ensure!(table.len() >= 8, DAMAGED);
+    let count = u32::from_be_bytes([table[4], table[5], table[6], table[7]]) as usize;
+    let places = &mut table[8..];
+    ensure!(count <= places.len() / width, DAMAGED);
+    for entry in places[..count * width].chunks_exact_mut(width) {
+        let place = entry.iter().fold(0u64, |n, &b| n << 8 | u64::from(b));
+        if place >= end {
+            let place = place.checked_add_signed(moved).filter(|p| width == 8 || *p <= u64::from(u32::MAX));
+            let place = place.ok_or_else(|| anyhow::anyhow!(DAMAGED))?;
+            entry.copy_from_slice(&place.to_be_bytes()[8 - width..]);
+        }
     }
     Ok(())
 }

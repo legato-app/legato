@@ -1,6 +1,6 @@
 //! Vorbis comments: `KEY=value` entries, in a FLAC's metadata blocks here, in an Ogg's second packet (`ogg`).
 
-use super::{Changes, Cover, DAMAGED, Field, ROOM, ROOM_KEPT, Splice, id3, numbered, read_at};
+use super::{Changes, Cover, DAMAGED, Field, ROOM, ROOM_KEPT, Splice, TAG_MAX, id3, numbered, read_at};
 use anyhow::{Result, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use lofty::picture::{MimeType, Picture, PictureInformation, PictureType};
@@ -198,6 +198,7 @@ pub(super) fn plan_flac<R: Read + Seek>(file: &mut R, size: u64, changes: &Chang
             blocks.push((kind, read_at(file, at + 4, length)?));
         }
         at += 4 + length;
+        ensure!(at - start <= TAG_MAX, DAMAGED);
         if head[0] & 0x80 != 0 {
             break;
         }
