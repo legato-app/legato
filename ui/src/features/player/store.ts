@@ -48,6 +48,12 @@ export interface NowPlaying {
   page?: string
 }
 
+/** Where a queue starts when it isn't at the first song's beginning, nor from the page on screen. */
+export interface QueueStart {
+  ms?: number
+  source?: Pick<PlayerState, 'from' | 'fromKind' | 'fromId'>
+}
+
 interface PlayerState {
   now?: NowPlaying
   playing: boolean
@@ -136,7 +142,8 @@ interface PlayerState {
   setFull: (full: boolean) => void
   /** via = force a source for the first track (context menu "Play via"). */
   /** `shuffle`: turned on or off with it, else left as it is. */
-  playTracks: (list: LibraryTrack[], index: number, via?: Via, shuffle?: boolean) => void
+  /** `start`: where in the first song, and the list it is played from when that isn't the page shown. */
+  playTracks: (list: LibraryTrack[], index: number, via?: Via, shuffle?: boolean, start?: QueueStart) => void
   /** next = right after the current track, else after the songs already queued (`mine` = false: similar songs, at the end). Nothing playing: plays them. */
   enqueue: (tracks: LibraryTrack[], next: boolean, mine?: boolean) => void
   /** Drops songs (list indexes) from the play order, the current one aside. */
@@ -937,14 +944,14 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   full: false,
   setFull: (full) => set({ full }),
 
-  playTracks(list, index, via, shuffle = get().shuffle) {
+  playTracks(list, index, via, shuffle = get().shuffle, start) {
     if (held) return held()
     const i = list.findIndex((t, j) => j >= index && canPlay(t))
     if (i < 0) return
     offerQueueBack()
     markPicks([])
-    set({ list, shuffle, order: shuffleOrder(get(), list, i, shuffle), added: [], arranged: [], ...contextName(), radio: false, dj: undefined })
-    void get().playAt(i, i === index ? via : undefined)
+    set({ list, shuffle, order: shuffleOrder(get(), list, i, shuffle), added: [], arranged: [], ...(start?.source ?? contextName()), radio: false, dj: undefined })
+    void get().playAt(i, i === index ? via : undefined, { from: i === index ? start?.ms : 0 })
   },
 
   enqueue(tracks, next, mine = true) {

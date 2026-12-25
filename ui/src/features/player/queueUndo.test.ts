@@ -154,3 +154,17 @@ describe('another queue played over one the user had made', () => {
     expect(notify).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('a queue that starts elsewhere than its first song’s beginning', () => {
+  it('starts at the place asked for, under the name of the list it came from', () => {
+    const source = { from: 'Road trip', fromKind: 'playlist' as const, fromId: 4 }
+    p().playTracks([song(5), song(6)], 1, undefined, undefined, { ms: 65_000, source })
+    expect(p()).toMatchObject({ index: 1, positionMs: 65_000, startAt: 65_000, playing: true, ...source })
+  })
+
+  it('from the beginning of the song after it, when that one can’t play', () => {
+    const lost = { ...song(5), title: '', artist: '', ids: {} }
+    p().playTracks([lost, song(6)], 0, undefined, undefined, { ms: 65_000 })
+    expect(p()).toMatchObject({ index: 1, positionMs: 0 })
+  })
+})
