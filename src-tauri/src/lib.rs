@@ -954,12 +954,10 @@ pub fn run() {
                 // WebKitGTK's views take the rules up front, the built-in ones at least.
                 #[cfg(target_os = "linux")]
                 shield::rules_changed(&shielded_app, &fresh, &lists, &cached);
-                if music_shield::lists_stale(&lists) {
-                    if let Ok(text) = music_shield::download_lists(&music_connectors::http(), &lists).await {
-                        fresh.reload(&text);
-                        #[cfg(target_os = "linux")]
-                        shield::rules_changed(&shielded_app, &fresh, &lists, &text);
-                    }
+                if music_shield::lists_stale(&lists) && let Ok(text) = music_shield::download_lists(&music_connectors::http(), &lists).await {
+                    fresh.reload(&text);
+                    #[cfg(target_os = "linux")]
+                    shield::rules_changed(&shielded_app, &fresh, &lists, &text);
                 }
             });
 
