@@ -178,14 +178,18 @@ const CHANNELS: &str = "ytChannels";
 /// its songs, on YouTube), the channel that song's byline links (an uploader such as a small producer's channel), kept for next time.
 /// Public pages, asked without the account. Same pacing as before: the callers' (`artist_picture`'s turn, its 6-hour miss, a refusal ends it).
 pub(crate) async fn artist_page_for(state: &AppState, name: &str, titles: &[String], video: Option<String>) -> anyhow::Result<Option<Artist>> {
-    let mut kept: std::collections::BTreeMap<String, String> = state.lib().setting_as(CHANNELS).unwrap_or_default();
-    let id = kept.get(&music_core::channels::key(name)).cloned();
+    let channels = |lib: &Library| lib.setting_as::<BTreeMap<String, String>>(CHANNELS).unwrap_or_default();
+    let id = channels(&state.lib()).remove(&music_core::channels::key(name));
     let (page, found) = public_ytm().artist_or_channel(name, titles, id.as_deref(), video.as_deref()).await?;
-    if let Some(found) = found
-        && music_core::channels::remember(&mut kept, name, &found)
-        && let Ok(v) = serde_json::to_value(&kept)
-    {
-        let _ = state.lib().set_setting(CHANNELS, &v);
+    if let Some(found) = found {
+        // Read again: another artist's may have been kept while this one was asked.
+        let lib = state.lib();
+        let mut kept = channels(&lib);
+        if music_core::channels::remember(&mut kept, name, &found)
+            && let Ok(v) = serde_json::to_value(&kept)
+        {
+            let _ = lib.set_setting(CHANNELS, &v);
+        }
     }
     Ok(page)
 }
