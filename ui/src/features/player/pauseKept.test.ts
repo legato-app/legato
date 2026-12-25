@@ -203,6 +203,47 @@ describe('while a pause fades out', () => {
   })
 })
 
+describe('two presses in a row, on a file', () => {
+  /** The engine's word of before the last press, late. */
+  const late = (paused: boolean) => player().onLocal({ path: engine.path, positionMs: 1_000, durationMs: 200_000, paused, upcoming: [], error: null, ended: false, trimEndMs: null } as PlayerStatus)
+  const fileOn = async (...queue: LibraryTrack[]) => {
+    player().playTracks(queue, 0)
+    await wait()
+    engineSays()
+  }
+
+  it('Pause then Play, a late word between them: it plays, and so does the song after it', async () => {
+    await fileOn(file(1), song(2))
+    player().toggle()
+    late(false)
+    expect(player().playing).toBe(false)
+    player().toggle()
+    engineSays()
+    expect(engine.paused).toBe(false)
+    expect(player().playing).toBe(true)
+    engineSays(true)
+    expect(player()).toMatchObject({ playing: true, now: { youtubeId: 'video2' } })
+  })
+
+  it('Pause then a pause key, a late word between them: still paused', async () => {
+    await fileOn(file(1))
+    player().toggle()
+    late(false)
+    press('pause')
+    pauseUnplugged()
+    expect(engine.paused).toBe(true)
+  })
+
+  it('Pause just before its early end, the last of the queue: the silence after it does not play', async () => {
+    await fileOn(file(1))
+    usePlayer.setState({ skipSilence: true })
+    player().toggle()
+    player().onLocal({ path: engine.path, positionMs: 100_000, durationMs: 200_000, paused: false, upcoming: [], error: null, ended: false, trimEndMs: 90_000 } as PlayerStatus)
+    usePlayer.setState({ skipSilence: false })
+    expect(engine.paused).toBe(true)
+  })
+})
+
 describe('a song that ends as it is paused', () => {
   it('a video: the next one waits', () => {
     playing()

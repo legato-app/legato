@@ -1581,7 +1581,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     // (2026-11-05 profile: Up next's whole list on every report).
     const upcoming = now?.trackId ? [] : s.upcoming
     set({
-      playing: !!s.path && !s.paused && !pauseFading,
+      // Paused by hand: the engine's word of before that may come after it.
+      playing: !!s.path && !s.paused && !paused(),
       positionMs: s.positionMs,
       ...(jumped && { fadeFrom: s.positionMs }),
       upcoming: sameList(upcoming, was.upcoming) ? was.upcoming : upcoming,
@@ -1717,7 +1718,8 @@ function songOver() {
   // Nothing started (queue done, sleep timer, an update installing): the silence doesn't play on to end again.
   if (usePlayer.getState().playId === overId) {
     if (p.now?.via === 'youtube') yt('pauseVideo')
-    else if (!enginePaused) send({ type: 'toggle' })
+    // Paused by hand: done already, or at the end of its fade.
+    else if (!enginePaused && !paused()) send({ type: 'toggle' })
   }
 }
 
