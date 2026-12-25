@@ -360,9 +360,12 @@ impl Engine {
         Ok(())
     }
 
-    /// Song time of the current song; one still being opened is where it will start.
+    /// Song time of the current song; one still being opened is where it will start, one whose output has not gone to
+    /// the place asked yet (stuck, just opened) is at that place.
     fn position_ms(&self) -> u64 {
-        if self.loaded.is_empty() { self.seek_to.unwrap_or(0) } else { self.control.position_ms() }
+        let Some(song) = self.loaded.front() else { return self.seek_to.unwrap_or(0) };
+        let asked = song.seek.lock().unwrap().as_ref().map(|(at, _)| at.as_millis() as u64);
+        asked.unwrap_or_else(|| self.control.position_ms())
     }
 
     /// The output goes (its player and stream first: one stream at a time). What was playing keeps its place, paused or
@@ -370,9 +373,7 @@ impl Engine {
     fn strand(&mut self) {
         if self.player.is_some() && self.queue.current().is_some() {
             self.stranded = Some(self.paused.load(Ordering::Relaxed));
-            // A seek the output left without taking says where, else the song's own time.
-            let asked = self.loaded.front().and_then(|song| song.seek.lock().unwrap().take()).map(|(at, _)| at.as_millis() as u64);
-            self.seek_to = Some(asked.unwrap_or_else(|| self.position_ms())).filter(|ms| *ms > 0);
+            self.seek_to = Some(self.position_ms()).filter(|ms| *ms > 0);
             self.player = None;
             self.loaded.clear();
             self.opening = None;
@@ -871,6 +872,15 @@ mod tests {
         let mut e = stuck(&path, 0);
         e.revived = 1;
         assert_eq!(rounds(&mut e, now, 12), ["The sound output doesn't answer"]);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn a_place_the_output_has_not_gone_to_yet_is_the_song_s() {
+        let path = wav("place", 0, 8, 0);
+        let mut e = stuck(&path, 1_000);
+        e.handle(Command::Seek { ms: 3_000 }).unwrap();
+        assert_eq!(e.status().position_ms, 3_000);
         let _ = std::fs::remove_file(path);
     }
 
