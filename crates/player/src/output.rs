@@ -41,8 +41,11 @@ impl Output {
         };
         let lost = Arc::new(AtomicBool::new(false));
         let flag = lost.clone();
+        let mut line = Line::default();
         let heard = move |error: rodio::cpal::Error| {
-            eprintln!("audio stream error: {error}");
+            if line.due(Instant::now()) {
+                eprintln!("audio stream error: {error}");
+            }
             if ends(error.kind()) {
                 flag.store(true, Ordering::Relaxed);
             }
@@ -142,9 +145,9 @@ impl Pulse {
         Asked { sound, count: self.count.clone() }
     }
 
-    /// Never asked for a sample since it was opened.
-    pub fn never(&self) -> bool {
-        self.count.load(Ordering::Relaxed) == 0
+    /// Samples asked since it was opened.
+    pub fn asked(&self) -> u64 {
+        self.count.load(Ordering::Relaxed) / 2
     }
 
     /// For how long nothing was asked, as far as the engine saw.
@@ -155,6 +158,21 @@ impl Pulse {
         }
         (self.seen, self.looked) = (count, now);
         now.duration_since(self.since)
+    }
+}
+
+/// A stream can say the same error without a pause (Dec 2026, Linux's sound server gone: 1.8 GB of lines in three
+/// minutes): one line a second is enough.
+#[derive(Default)]
+struct Line(Option<Instant>);
+
+impl Line {
+    fn due(&mut self, now: Instant) -> bool {
+        let due = self.0.is_none_or(|last| now.duration_since(last) >= Duration::from_secs(1));
+        if due {
+            self.0 = Some(now);
+        }
+        due
     }
 }
 
@@ -261,13 +279,13 @@ pub(crate) mod tests {
         let at = |tenths: u32| start + Duration::from_millis(100) * tenths;
         let mut pulse = Pulse::new(start);
         let mut sound = pulse.of(SamplesBuffer::new(CHANNELS, RATE, vec![0.0; 100]));
-        assert!(pulse.never());
+        assert_eq!(pulse.asked(), 0);
         // It asks.
         for tenth in 1..30 {
             sound.next();
             assert_eq!(pulse.still(at(tenth)), Duration::ZERO);
         }
-        assert!(!pulse.never());
+        assert_eq!(pulse.asked(), 29);
         // It no longer does.
         for tenth in 30..60 {
             pulse.still(at(tenth));
@@ -279,6 +297,14 @@ pub(crate) mod tests {
         // Waiting for a server's bytes, a sample half made: the output is well.
         pulse.count.fetch_add(1, Ordering::Relaxed);
         (0..100).for_each(|tenth| assert_eq!(pulse.still(at(36_020 + tenth)), Duration::ZERO));
+    }
+
+    #[test]
+    fn an_error_said_without_a_pause_is_one_line_a_second() {
+        let start = Instant::now();
+        let mut line = Line::default();
+        let written = (0..30_000).filter(|tenth| line.due(start + Duration::from_micros(100) * *tenth)).count();
+        assert_eq!(written, 3);
     }
 
     #[test]

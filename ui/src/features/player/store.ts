@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { useStore } from '../../app/store'
-import { api, type Chapter, type LibraryTrack, type PlayerCommand, type PlayerStatus, type Track } from '../../shared/api'
+import { api, type Chapter, type LibraryTrack, type PlayerCommand, type PlayerStatus, type Refused, type Track } from '../../shared/api'
 import { markBroken } from '../library/broken'
 import type { Box } from '../../shared/artbox'
 import { fold, region } from '../../shared/format'
@@ -1239,6 +1239,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     } catch (e) {
       if (mine !== seq) return
       useStore.setState({ error: String(e) })
+      // The engine holds nothing: Play asks again.
+      endedOn = get().playId
       set({ playing: false })
     }
   },
@@ -1377,6 +1379,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     // Dropped files: their run is all there is.
     if (now && !now.trackId) {
       if (auto) return set({ playing: false })
+      // All over (`toggle`): the last one again.
+      if (delta < 0 && endedOn === get().playId) return get().playFiles([now.path!])
       // The engine plays the file it goes to, paused before or not.
       if (delta < 0 || get().upcoming.length) {
         pausedAt = 0
@@ -1563,27 +1567,36 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   onLocal(s) {
-    if (s.error && /^([A-Za-z]:)?[\\/]/.test(s.error)) {
-      // A file met in advance, as another song plays: a word when its turn comes. One of a run left behind: none.
-      if (isAbout(s.error, get().now?.path)) {
-        // Not a second of it heard: no listen.
-        if (!get().positionMs) endListen(false)
-        sayRefused(s.error)
-      } else refusedAhead = { run: s.run, error: s.error }
-    } else if (s.error) useStore.setState({ error: s.error })
-    if (s.error && serverDown(s.error)) serverDownAt = Date.now()
+    if (s.error) useStore.setState({ error: s.error })
     const via = get().now?.via
-    // Not of this run, of the song a measured one replaces, or its end said again.
-    if (via === 'youtube' || s.run !== engineRun || measuring === seq || endedOn === get().playId) return
+    // A video plays, or a run left behind.
+    if (via === 'youtube' || s.run !== engineRun) return
+    const metBefore = refusedAhead.filter((song) => song.run === s.run)
+    refusedAhead = metBefore
+    for (const { path, why } of s.refused) {
+      if (serverDown(why)) serverDownAt = Date.now()
+      // Met in advance, as another song plays: a word when its turn comes. (A preview has no path here, and nothing after it.)
+      if (path !== get().now?.path && via !== 'preview') {
+        refusedAhead = [...refusedAhead, { run: s.run, path, why }]
+        continue
+      }
+      // Not a second of it heard: no listen.
+      if ([0, get().startAt].includes(get().positionMs)) endListen(false)
+      if (via === 'local') sayRefused(why)
+      else useStore.setState({ error: why })
+    }
+    // Of the song a measured one replaces, or its end said again.
+    if (measuring === seq || endedOn === get().playId) return
     enginePaused = s.paused
     if (s.ended) {
       endedOn = get().playId
       endListen(true)
+      const stops = via === 'server' && Date.now() - serverDownAt < SERVER_DOWN_MS
       // A song of the queue is tried again there, and said then.
-      if (!get().now?.trackId && refusedAhead?.run === engineRun) sayRefused(refusedAhead.error)
+      if (stops || !get().now?.trackId) sayPassed(refusedAhead)
       // Your music server off or refusing (the engine ended the run on it, said once): stopped here, not each next
       // song tried in turn. Play tries this one again.
-      if (via === 'server' && Date.now() - serverDownAt < SERVER_DOWN_MS) {
+      if (stops) {
         serverDownAt = 0
         return set({ playing: false })
       }
@@ -1591,13 +1604,14 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     }
     const { list, index, now } = get()
     // Gapless run moved on: follow it in the queue.
-    const at = s.path && now?.trackId && run[0] === index ? run.findIndex((j) => list[j]?.ids.local === s.path || (!!list[j]?.ids.server && SERVER_PATH + list[j].ids.server === s.path)) : -1
+    const at = s.path && now?.trackId && run[0] === index ? run.findIndex((j) => playsFrom(list[j], s.path!)) : -1
     const moved = at > 0
     const i = moved ? run[at] : index
     // Up next changed as the engine was already moving on: the song it plays is the one after the last, the change comes after it.
     const late = at === 1 && nextUp(get()) !== i
-    const passed = refusedAhead?.run === engineRun ? refusedAhead.error : undefined
-    if (passed && (moved ? run.slice(1, at).some((j) => isAbout(passed, list[j]?.ids.local)) : !now?.trackId && s.path && s.path !== now?.path)) sayRefused(passed)
+    if (moved) sayPassed(refusedAhead.filter((song) => run.slice(1, at + 1).some((j) => playsFrom(list[j], song.path))))
+    // Files from outside the library: one met as this file starts comes after it.
+    else if (!now?.trackId && s.path && s.path !== now?.path) sayPassed(metBefore)
     if (moved) {
       run = run.slice(at)
       endListen(true)
@@ -1738,14 +1752,16 @@ let enginePaused = false
 // Your music server off or refusing: when the engine said so (its run ends a report or two later).
 let serverDownAt = 0
 
-// The last file the engine refused in advance, and the run it was in.
-let refusedAhead: { run: number; error: string } | undefined
-/** The engine names the file first (player lib.rs `unplayable`). */
-const isAbout = (error: string, path: string | null | undefined) => !!path && error.startsWith(`${path}: `)
-function sayRefused(error: string) {
-  refusedAhead = undefined
-  useStore.getState().notify(error, { kind: 'error' })
+// The songs the engine refused in advance, and the run they were in.
+let refusedAhead: (Refused & { run: number })[] = []
+const sayRefused = (why: string) => useStore.getState().notify(why, { kind: 'error' })
+/** The turn of these came. */
+function sayPassed(songs: typeof refusedAhead) {
+  refusedAhead = refusedAhead.filter((song) => !songs.includes(song))
+  for (const { why } of songs) sayRefused(why)
 }
+/** Is `path` (the engine's) this song's, its file or your music server's? */
+const playsFrom = (song: LibraryTrack | undefined, path: string) => !!song && (song.ids.local === path || nativePath(song, 'server') === path)
 // Play whose run the engine ended: it holds nothing any more.
 let endedOn = -1
 const SERVER_DOWN_MS = 5_000

@@ -85,7 +85,8 @@ remote control was removed on 2026-11-25).
   looks for one every second while it isn't paused. A radio station starts again live, never sought.
 - An output that goes still without an error (Linux after underruns on a busy processor, Dec 2026) is opened again after
   5 s without a sample asked, the song where it was (`output::Pulse`, `Engine::revive`): never while paused, while a
-  server is waited for, nor after the PC slept. A second in a row that never asks is said once.
+  server is waited for, nor after the PC slept. A second in a row that takes no more than its
+  buffer is said once, then tried less and less often.
 - Calls: the same thread registers for the default output's ducking notifications (`IAudioVolumeDuckNotification`,
   every session's: none of ours changes) and moves them with the default. A communications stream opening (Teams,
   Skype) → `audio-call` true, closing → false. Setting `pauseOnCall` (off by default: Windows already lowers the
@@ -315,8 +316,9 @@ We still pin the policy on the iframe: a meta tag or header added later can't br
   stream (`http::Closer`), so the sound thread never waits for a server on its behalf.
 - Gapless: as soon as a track starts, the next one is appended to the rodio `Player`, which chains sources with no gap.
   The decoder strips encoder padding (gapless option on by default). The queue logic (`Queue`) has unit tests.
-- An unreadable file is skipped; the song playing before it goes on to its end. Met in advance, it is said once, in a
-  toast, as its turn comes (`refusedAhead`, store.ts).
+- An unreadable file is skipped; the song playing before it goes on to its end. Each status names
+  the ones met since the last (`refused`: path and why, this run's only). Met in advance, a file or a music server's song
+  is said once, in a toast, as its turn comes (`refusedAhead`, store.ts).
   A decoder that panics on a damaged file ends that song alone, at the opening (`contained`) or mid-song (`live::Guarded`,
   on the sound thread); the panic hook logs it as any other. The scans (silences, loudness) read such a file as unreadable.
 - IPC: `player` (`play`, `toggle`, `seek`, `next`, `prev`, `volume`, `stop`) and `player_status`, polled 4 times a second by the PlayerBar.

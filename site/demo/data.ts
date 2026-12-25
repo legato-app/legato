@@ -198,7 +198,7 @@ function player(cmd: PlayerCommand) {
 const status = (): PlayerStatus => {
   const durationMs = durationOf(engine.path)
   const positionMs = position()
-  return { run: engine.run, path: engine.path, positionMs, durationMs, paused: engine.paused, upcoming: [], error: null, ended: !!durationMs && positionMs >= durationMs, trimEndMs: null }
+  return { run: engine.run, path: engine.path, positionMs, durationMs, paused: engine.paused, upcoming: [], error: null, refused: [], ended: !!durationMs && positionMs >= durationMs, trimEndMs: null }
 }
 
 const shot = new URLSearchParams(location.search)

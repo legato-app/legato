@@ -448,7 +448,7 @@ describe('local reports', () => {
   it('keep the queue and a dropped file as they were when only the position moved', () => {
     vi.spyOn(api, 'player').mockResolvedValue(undefined as never)
     usePlayer.getState().playFiles(['C:/music/a.mp3', 'C:/music/b.mp3'])
-    const report = { run: lastRun(), path: 'C:/music/a.mp3', positionMs: 1000, durationMs: 200_000, paused: false, upcoming: ['C:/music/b.mp3'], error: null, ended: false, trimEndMs: null }
+    const report = { run: lastRun(), path: 'C:/music/a.mp3', positionMs: 1000, durationMs: 200_000, paused: false, upcoming: ['C:/music/b.mp3'], error: null, refused: [], ended: false, trimEndMs: null }
     usePlayer.getState().onLocal(report)
     const { now, upcoming, playId } = usePlayer.getState()
     expect(now).toMatchObject({ path: 'C:/music/a.mp3', via: 'local' })

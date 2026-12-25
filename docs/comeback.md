@@ -25,6 +25,7 @@ everything back. The measure slice (2026-11-30) logs which case happened ("back 
   launched anything.
 - **The queue comes back paused** on a comeback, even if it played: sound starting by itself when the user only looked
   back at the app would surprise more than one tap on Play. (An update's relaunch keeps playing, as before.)
+  The engine outlives the page: it is stopped first (`resumeSession`), also when there is no queue to bring back.
 - **The scroll comes back** with the screen: the current page's and those of the pages in the Back stack, saved in the
   same stored screen (localStorage) as the page is left, as the screen goes off and as the page unloads. It also comes
   back on a normal launch with "Reopen where you left off" on: same screen means the same place on it.
