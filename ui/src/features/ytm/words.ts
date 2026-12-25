@@ -54,6 +54,6 @@ const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 
 export function dayName(title: string) {
   const [word, year, ...more] = title.toLowerCase().split(' ')
   const month = MONTHS.indexOf(word)
-  if (month >= 0 && !more.length && (!year || /^\d{4}$/.test(year))) return new Date(Number(year ?? 2000), month).toLocaleDateString(dateLocale(), { month: 'long', year: year && 'numeric' })
+  if (month >= 0 && !more.length && (!year || /^\d{4}$/.test(year))) return new Date(Number(year ?? 2000), month).toLocaleDateString(dateLocale(), { month: 'long', year: year ? 'numeric' : undefined })
   return tr(DAYS[title.toLowerCase()] ?? title)
 }
