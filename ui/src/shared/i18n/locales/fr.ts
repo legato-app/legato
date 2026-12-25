@@ -3028,7 +3028,7 @@ const fr: Record<string, string> = {
   'This episode can’t be reached right now: try again later': 'Cet épisode est injoignable pour le moment : réessayez plus tard',
   'This song isn’t on Apple Music in your country': 'Ce titre n’est pas sur Apple Music dans votre pays',
   'This speaker’s volume can’t be set from here': 'Le volume de cette enceinte ne se règle pas d’ici',
-  'This station can’t be played right now: try again later, or pick another one': 'Cette station est illisible pour le moment : réessayez plus tard, ou choisissez-en une autre',
+  'This station can’t be played right now: try again later, or pick another one': 'Impossible de lire cette station pour le moment : réessayez plus tard, ou choisissez-en une autre',
   'This list is full: remove one first': 'Cette liste est pleine : retirez d’abord un élément',
   'No songs in it: write one per line, like “Artist - Title”, or pick an M3U, XSPF or CSV file': 'Aucun titre dedans : écrivez-en un par ligne, comme « Artiste - Titre », ou choisissez un fichier M3U, XSPF ou CSV',
   'Only your own music files can be changed, in a format that holds these details': 'Seuls vos propres fichiers musicaux peuvent être modifiés, dans un format qui garde ces détails',
