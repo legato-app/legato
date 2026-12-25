@@ -304,7 +304,7 @@ const de: Record<string, string> = {
   'Add to queue': 'Zur Warteschlange hinzufügen',
   'Copy link': 'Link kopieren',
   'Open this link in Legato?': 'Diesen Link in Legato öffnen?',
-  'It was made with Legato. A song may start playing right away.': 'Er wurde mit Legato erstellt. Ein Song kann sofort starten.',
+  'It was made with Legato. A song may start playing right away.': 'Er wurde mit Legato erstellt. Eventuell startet sofort ein Song.',
   'Import this playlist or album?': 'Diese Playlist oder dieses Album importieren?',
   'Add this song to your library?': 'Diesen Song zu deiner Bibliothek hinzufügen?',
   'There is no link here that Legato can open': 'Hier ist kein Link, den Legato öffnen kann',
@@ -2125,8 +2125,8 @@ const de: Record<string, string> = {
   'No internet connection: the song starts again when your phone is back online.': 'Keine Internetverbindung: Der Song startet neu, sobald dein Handy wieder online ist.',
   'Scan a QR code': 'QR-Code scannen',
   'Not a Legato pairing code': 'Kein Legato-Kopplungscode',
-  'No device is showing a code on this network. Is the other one on the same Wi-Fi, with its code still open?': 'Kein Gerät in diesem Netzwerk zeigt einen Code. Ist das andere im selben WLAN und sein Code noch offen?',
-  'The other device isn’t showing a code any more: open a new one there': 'Das andere Gerät zeigt keinen Code mehr: öffne dort einen neuen',
+  'No device is showing a code on this network. Is the other one on the same Wi-Fi, with its code still open?': 'Kein Gerät in diesem Netzwerk zeigt einen Code. Ist das andere im selben WLAN und zeigt es seinen Code noch an?',
+  'The other device isn’t showing a code any more: open a new one there': 'Das andere Gerät zeigt keinen Code mehr: lass dort einen neuen anzeigen',
   'Too many wrong codes: start again': 'Zu viele falsche Codes: fang von vorn an',
   'Code expired: start again': 'Code abgelaufen: fang von vorn an',
   'The other device stopped answering: check that Legato is still open there, then try again': 'Das andere Gerät antwortet nicht mehr: prüfe, ob Legato dort noch offen ist, und versuch es dann erneut',
@@ -2913,7 +2913,7 @@ const de: Record<string, string> = {
 
   // Send files to a device
   'Send to a device': 'An ein Gerät senden',
-  'Connecting to {device}…': 'Verbindung zu {device}…',
+  'Connecting to {device}…': 'Verbinde mit {device}…',
   'Waiting for {device} to say yes…': 'Warten auf die Zustimmung von {device}…',
   'Sending to {device}: {done} of {total}': 'Senden an {device}: {done} von {total}',
   'Receiving from {device}: {done} of {total}': 'Empfangen von {device}: {done} von {total}',

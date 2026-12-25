@@ -45,10 +45,10 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 
 ## Playback and sound
 
-- [ ] `M` **Adaptive Sound as the owner meant it** (2026-11-19: the song as it is, brought to the volume you want, no
-  swell, nothing else changed). Built (`docs/playback.md` › Adaptive Sound, and its head start of 2026-12-16): one
-  steady gain per song. Not ticked until heard: the tries are under "To try". Volume levelling stays its own setting;
-  Adaptive Sound takes over while on.
+- [ ] `L` **One volume normalisation that works** (the owner, 2026-12-25: what they want of Adaptive Sound is normalisation,
+  and Volume levelling isn't good enough). One setting in place of the two: each song as it is, at the same loudness as
+  the others from its first second and first play, whatever the source; no swell, nothing else changed. The two settings
+  users have today carry over.
 - [ ] `L` **Sonic analysis, ours and local**: energy, brightness and mood, from local files and from what plays live
   (measured, never extracted), stored per song, to feed similar songs, song radio and sweet fades. Built, off by default
   (Estimate tempo): tempo and key of local files, into empty fields only (`crates/player` `tempo`, `key`). Real songs
@@ -182,6 +182,8 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 
 ## Sync, devices and sharing
 
+- [ ] `M` **Paired devices found in seconds, in the background too** (the owner, 2026-12-25): listening starts 20 s after
+  launch, a device not heard is tried again after 10 minutes, and nothing reacts to a new network or a PC waking up.
 - [ ] `S` **bug, "Send to a device" never shows for a device that is here.** `trustedDevices`
   (`features/filesend/transferText.ts:6`) keeps `!row.here`, and `here` means "on this network now": the entry shows
   only for a paired device that is away, and its test locks that in. Keep `trusted && !refused`, with `here` if the
@@ -264,6 +266,8 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 - [ ] `S` **Settings labels**: read them in the app in every language, and the descriptions' length.
 - [ ] `S` LOW, **Arrow keys in radio groups**: only the recap's take them (`Segmented` with `arrows`). In living-room
   mode the arrows move between controls, so each place needs its own look first.
+- [ ] `M` **Counts in each language's own plural forms**: `trn` knows one and other only, so Arabic, Russian, Polish and
+  Ukrainian read wrong for some numbers (`Intl.PluralRules`, the other languages' texts unchanged).
 
 ## Website and reach
 

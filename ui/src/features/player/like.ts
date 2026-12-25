@@ -55,7 +55,12 @@ function starOnServer(t: LibraryTrack, on: boolean) {
   if (id && !id.startsWith('radio:')) api.serverStar(id, on).catch(notifyError)
 }
 
+// Songs whose like is on its way: a second tap meanwhile would undo or double it.
+const running = new Set<number>()
+
 export async function toggleLike(t: LibraryTrack) {
+  if (running.has(t.id)) return
+  running.add(t.id)
   try {
     const held = holding(t)
     if (held.length) {
@@ -90,5 +95,7 @@ export async function toggleLike(t: LibraryTrack) {
     if (refused) notifyError(refused)
   } catch (e) {
     notifyError(e)
+  } finally {
+    running.delete(t.id)
   }
 }

@@ -13,7 +13,7 @@ import { periodEntries, RECAP_LEDS, RECAP_MIN_MINUTES, recapOffer } from './reca
 import { spanLabel } from './recapCards'
 import { hours, statsOf } from './stats'
 
-const BANNER = 'flex shrink-0 flex-wrap items-center gap-4 rounded-xl border border-line bg-raised p-4'
+const BANNER = 'flex shrink-0 flex-wrap items-center gap-4 rounded-lg border border-line bg-raised p-4'
 const WORDS = 'flex min-w-0 flex-1 flex-col gap-1'
 // The picture and the words wrap away from the buttons together, never from each other.
 const LEAD = 'flex min-w-0 flex-1 basis-72 items-center gap-4'

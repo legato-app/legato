@@ -1,38 +1,29 @@
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
-import og from '@/assets/og.jpg'
 import { Motion } from './motion'
-import { COPIES } from './copies'
-import { LANGS } from './langs'
-import { roboto } from './page'
-import { pick, SAVED } from './pick'
+import { ALTERNATES, COPIES } from './copies'
+import { addressOf } from './langs'
+import { pictureOf, roboto } from './page'
+import { pickSource } from './pick'
 import '../app/globals.css'
 
 export { VIEWPORT } from './page'
 
-// Absolute: the pages of every language point at each other (hreflang).
-const SITE = '/legato/'
-
 /** A language's page metadata: its title and line, the others as alternates. */
 export function metadataOf(code: string): Metadata {
   const c = COPIES[code]
-  const path = code === 'en' ? SITE : `${SITE}${code}/`
-  const languages = Object.fromEntries([...LANGS.filter((l) => COPIES[l.code]).map((l) => [COPIES[l.code].lang, l.code === 'en' ? SITE : `${SITE}${l.code}/`]), ['x-default', SITE]])
   return {
     metadataBase: new URL('https://legato-app.github.io'),
     title: c.title,
     description: c.hero.lead,
-    alternates: { canonical: path, languages },
-    openGraph: { type: 'website', title: 'Legato', description: c.hero.lead, url: path, images: [{ url: og.src, width: og.width, height: og.height }] },
+    alternates: { canonical: addressOf(code), languages: ALTERNATES },
+    openGraph: { type: 'website', title: 'Legato', description: c.hero.lead, url: addressOf(code), images: pictureOf(c) },
     twitter: { card: 'summary_large_image' },
   }
 }
 
 /** The English root sends a visitor to their own language's page before the first paint (`pick`; nothing leaves the browser). */
-const toTheirs = (codes: string[]) =>
-  `(function(){var s=null;try{s=localStorage.getItem(${JSON.stringify(SAVED)})}catch(e){}` +
-  `var t=(${pick.toString()})(s,navigator.languages||[navigator.language],${JSON.stringify(codes)});` +
-  `if(t!=='en')location.replace(t+'/'+location.search+location.hash)})()`
+const toTheirs = (codes: string[]) => `(function(){var t=${pickSource(codes)};if(t!=='en')location.replace(t+'/'+location.search+location.hash)})()`
 
 /** html and body of a language's page (each language is its own root layout: its own html lang). `redirect` off: a page
  *  that exists in English only (a shared playlist's). */
