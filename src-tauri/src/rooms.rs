@@ -522,7 +522,7 @@ mod tests {
 
     #[test]
     fn songs_ahead_wait_a_minute_after_a_failure_and_the_one_playing_only_for_google() {
-        let (start, second) = (Instant::now(), |n: u64| Duration::from_secs(n));
+        let (start, second) = (Instant::now(), Duration::from_secs);
         let mut pace = Pace::default();
         assert!(!not_now(&pace, false, start) && !not_now(&pace, true, start));
         pace.started(start);
