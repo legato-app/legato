@@ -110,20 +110,17 @@ export function libraryMatches(tracks: LibraryTrack[], playlists: LibraryPlaylis
   return any(again) ? { ...again, corrected: fixed!.join(' ') } : found
 }
 
-/**
- * Top result: your artist when its name is the text or starts with it, as much as the best song's title does (a tie
- * goes to the artist); else the best song.
- */
-export function topOf(m: LibraryMatches, q: string): { artist: ArtistGroup } | { song: LibraryTrack } | null {
-  const phrase = searchForm(m.corrected ?? q)
-  const [a, s] = [m.artists[0], m.songs[0]]
-  const tier = a ? tierOf(searchForm(a.artist), phrase) : 0
-  if (a && (!s || (tier >= 2 && tier >= tierOf(searchForm(s.title), phrase)))) return { artist: a }
-  return s ? { song: s } : null
-}
-
 /** What tells one YouTube Music result from another: the id of its page or video. */
 export const itemKey = ({ channel, list, track, title }: HomeItem) => channel ?? (list?.type === 'browse' ? list.id : list?.playlistId) ?? track?.ids.youtube ?? title
+
+/** A card's line without YouTube Music's English words: an album's artists and year, who made a playlist, nothing for an artist. */
+export function lineOf({ subtitle, by, channel, list }: HomeItem): string {
+  if (channel) return ''
+  const [, maker = '', ...rest] = subtitle.split(' • ').map((part) => part.trim())
+  if (!list || !isAlbum(list)) return maker
+  const year = rest.find((part) => /^(19|20)\d\d$/.test(part))
+  return [by.map((artist) => artist.name).join(', ') || maker, year].filter(Boolean).join(' · ')
+}
 
 /** Each result once, the first one kept. */
 export function once(items: HomeItem[]): HomeItem[] {

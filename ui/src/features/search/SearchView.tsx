@@ -1,4 +1,4 @@
-import { FolderSimple, Play, Plus, Shuffle, SlidersHorizontal } from '@phosphor-icons/react'
+import { FolderSimple, Play, Plus, SlidersHorizontal } from '@phosphor-icons/react'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { ArrowLeft } from '../../shared/ui/directional'
 import { artistName } from '../../shared/artistName'
@@ -6,13 +6,13 @@ import { useShallow } from 'zustand/react/shallow'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSettings } from '../../app/settings'
 import { playlistSongs, useStore, type VersionPick } from '../../app/store'
-import { api, type HomeItem, type LibraryPlaylist, type LibraryTrack, type LyricHit, type Origin, type SearchHit, type Track } from '../../shared/api'
-import { remoteArt, trackArt } from '../../shared/art'
+import { api, type HomeItem, type LibraryPlaylist, type LibraryTrack, type LyricHit, type Origin, type SearchHit } from '../../shared/api'
+import { trackArt } from '../../shared/art'
 import { explain } from '../../shared/errors'
 import { formatCount, formatDuration } from '../../shared/format'
 import { msg, tr, trn } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
-import { onMenu, openMenu, type MenuEntry } from '../../shared/ui/ContextMenu'
+import { onMenu, openMenu } from '../../shared/ui/ContextMenu'
 import { usePhone } from '../../shared/phone'
 import { LedChip, RoundButton, Toggle } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
@@ -29,15 +29,16 @@ import { TrackTable } from '../library/TrackTable'
 import { hitMenu, playlistMenu, trackMenu, tracksMenu } from '../menus'
 import { playSong } from '../player/playSong'
 import { inFull, playWhenReady } from '../player/playWhenReady'
-import { shufflePlay } from '../player/shufflePlay'
 import { remoteTrack, usePlayer } from '../player/store'
 import { isTextQuery } from '../welcome/firstRun'
 import { NoAnswer } from '../ytm/answer'
-import { itemMenu, pageOf, songsOf, YouTubeCard } from '../ytm/YouTubeCard'
+import { YouTubeCard } from '../ytm/YouTubeCard'
 import { parseCriteria } from './criteria'
 import { EndlessGrid } from './EndlessGrid'
-import { allFailed, beyondLibrary, countBy, errorOf, isSong, isVideo, itemKey, libraryMatches, topOf, type Kind, type LibraryMatches } from './results'
-import { answerRequest, cardsOf, foundNothing, inYouTubeMusic, lookIn, markAdded, markFoundAdded, openKind, readMore, useSearchPage, type From } from './searchPage'
+import { certainTop, keyOf, rankSongs, topOfAll, type Found } from './rank'
+import { allFailed, beyondLibrary, countBy, errorOf, isSong, isVideo, itemKey, libraryMatches, type Kind, type LibraryMatches } from './results'
+import { addHit, answerRequest, cardsOf, foundNothing, inYouTubeMusic, lookIn, markAdded, markFoundAdded, openKind, readMore, trackOf, useSearchPage, type From } from './searchPage'
+import { TopResult } from './TopResult'
 import { Correction, KindEnd, YouTubeMusicRow } from './YouTubeMusicResults'
 import { withoutBooks } from '../books/books'
 
@@ -54,9 +55,6 @@ const MANY = 120
 function Badge({ children }: { children: string }) {
   return <span className="rounded-[3px] border border-line px-1.5 text-[0.625rem] text-ink-3">{children}</span>
 }
-
-/** The catalog track of a hit (no UI fields). */
-const trackOf = (h: SearchHit): Track => ({ title: h.title, artist: h.artist, album: h.album, durationMs: h.durationMs, isrc: h.isrc, ids: h.ids, art: h.art })
 
 /**
  * Media/SongRow (56 px, taller with larger text): cover that plays on a click, title over artist · album, where it comes from, time, then
@@ -109,16 +107,9 @@ function PickButton({ onPick, className = '' }: { onPick: () => Promise<void>; c
 function HitRow({ hit, onAdded, onPlay, extra, onPick }: { hit: SearchHit; onAdded: (id: number) => void; onPlay: () => void; extra?: ReactNode; onPick?: () => Promise<void> }) {
   const [busy, setBusy] = useState(false)
   const kind = hit.ids.youtube && !hit.ids.apple ? videoKind(hit.title) : null
-  const add = async () => {
+  const add = () => {
     setBusy(true)
-    try {
-      onAdded(await api.addTrack(trackOf(hit)))
-      await useStore.getState().refreshChanged()
-    } catch (e) {
-      useStore.setState({ error: String(e) })
-    } finally {
-      setBusy(false)
-    }
+    void addHit(hit, onAdded).finally(() => setBusy(false))
   }
   return (
     <ResultRow
@@ -174,13 +165,11 @@ function LibraryRow({ list, i, onPick, sub }: { list: LibraryTrack[]; i: number;
   )
 }
 
-const addHit = (hit: SearchHit, onAdded: (id: number) => void) => void api.addTrack(trackOf(hit)).then(async (id) => (onAdded(id), await useStore.getState().refreshChanged()), (e) => useStore.setState({ error: String(e) }))
-
 /** YouTube result as a 16:9 card (thumbnails are 4:3 with bars: the crop drops them); grey on hover like Media/Card. */
 function VideoCard({ hit, onPlay, onAdded, onPick }: { hit: SearchHit; onPlay: () => void; onAdded: (id: number) => void; onPick?: () => Promise<void> }) {
   const src = trackArt({ ...hit, id: hit.libraryId ?? undefined })[0]
   return (
-    <li onContextMenu={onMenu(() => hitMenu(hit, () => addHit(hit, onAdded), false, onPlay))} className="min-w-0">
+    <li onContextMenu={onMenu(() => hitMenu(hit, () => void addHit(hit, onAdded), false, onPlay))} className="min-w-0">
       <button onClick={onPlay} className="flex w-full flex-col gap-2.5 rounded-lg p-3 text-start transition-colors hover:bg-raised">
         <span className="relative block aspect-video overflow-hidden rounded-cover border border-line-soft bg-recess">
           {src && <img src={src} alt="" loading="lazy" crossOrigin="anonymous" className="size-full object-cover" />}
@@ -253,7 +242,7 @@ export function SearchView() {
     const byId = new Map(tracks.map((t) => [t.id, t]))
     return sung.hits.flatMap((h) => {
       const t = byId.get(h.trackId)
-      return t && !named.has(t.id) ? [{ t, line: h.line }] : []
+      return t && !named.has(t.id) ? [{ own: t, line: h.line }] : []
     })
   }, [sung, q, lib, tracks])
   const results = res?.q === q ? res.r : undefined
@@ -350,99 +339,21 @@ export function SearchView() {
       </button>
     )
 
-  // Top result (mockup): an artist or a song of yours, else YouTube Music's own, else the first song; cover, name in
-  // Display M, "In your library", play.
-  const best = topOf(mine, q)
-  const topArtist = best && 'artist' in best ? best.artist : undefined
-  const topSong = best && 'song' in best ? best.song : null
-  const remoteTop = best || (beyond?.topTaken && (songs.length || videos.length)) ? undefined : (beyond?.mixed?.top ?? undefined)
-  const topItem = remoteTop && !remoteTop.track ? remoteTop : undefined
-  const topVideo = remoteTop?.track?.ids.youtube
-  const topHit = best || topItem ? null : ((topVideo && [...songs, ...videos].find((h) => h.ids.youtube === topVideo)) || songs[0] || videos[0] || null)
   // YouTube Music may still name an artist or an album: the card keeps its place, empty, a moment (TOP_WAITS), rather than change under a click.
-  const topWaits = !best && !!beyond?.busy && !beyond.mixed && !beyond.topTaken
-  const display = 'truncate text-start text-[2rem] leading-[2.375rem] font-bold tracking-[-0.01em] phone:text-xl phone:leading-7'
-  const topCard = (cover: ReactNode, name: ReactNode, line: string, own: boolean, menu: () => MenuEntry[], buttons: ReactNode) => (
-    <Section title={tr('Top result')} className="w-[300px] shrink-0 phone:w-full">
-      {/* The phone: one row (cover, name, play), not a third of the screen. */}
-      <div aria-busy={topWaits} onContextMenu={topWaits ? undefined : onMenu(menu)} className={`flex flex-col gap-3.5 rounded-lg bg-raised p-5 phone:grid phone:grid-cols-[auto_minmax(0,1fr)_auto] phone:items-center phone:gap-3 phone:p-3 phone:*:first:size-16! ${topWaits ? '*:invisible' : ''}`}>
-        {cover}
-        <div className="flex min-w-0 flex-col gap-1">
-          {name}
-          <p className="truncate text-sm text-ink-2">{line}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {own && (
-            <span className="flex items-center gap-2 text-xs font-medium text-ink-2 phone:sr-only">
-              <FolderSimple size={16} /> {tr('In your library')}
-            </span>
-          )}
-          <span className="ms-auto flex items-center gap-2">{buttons}</span>
-        </div>
-      </div>
-    </Section>
-  )
-  const top = topArtist
-    ? topCard(
-        <Cover artist title={topArtist.artist} art={trackArt(topArtist.cover)} size={96} className="rounded-full!" />,
-        <button onClick={() => go({ name: 'artist', artist: topArtist.artist })} className={`${display} hover:underline`}>
-          {artistName(topArtist.artist)}
-        </button>,
-        `${tr('Artist')} · ${trn(topArtist.count, '{n} song', '{n} songs')}`,
-        true,
-        () => tracksMenu(topArtist.tracks),
-        <>
-          <RoundButton label={tr('Shuffle play')} onClick={() => shufflePlay(topArtist.tracks)}>
-            <Shuffle size={16} />
-          </RoundButton>
-          <RoundButton label={tr('Play {title}', { title: topArtist.artist })} kind="primary" size="lg" onClick={() => play(topArtist.tracks, 0)}>
-            <Play size={22} weight="fill" />
-          </RoundButton>
-        </>,
-      )
-    : topItem
-      ? topCard(
-          <Cover artist={!!topItem.channel} title={topItem.title} art={topItem.art ? [remoteArt(topItem.art)] : []} size={96} className={topItem.channel ? 'rounded-full!' : ''} />,
-          <button onClick={pageOf(topItem)} className={`${display} hover:underline`}>
-            {topItem.title}
-          </button>,
-          topItem.subtitle,
-          false,
-          () => itemMenu(topItem),
-          <RoundButton label={tr('Play {title}', { title: topItem.title })} kind="primary" size="lg" onClick={() => void playWhenReady(songsOf(topItem))}>
-            <Play size={22} weight="fill" />
-          </RoundButton>,
-        )
-    : (topSong || topHit) &&
-      (() => {
-        const t = (topSong ?? topHit)!
-        const start = () => (topSong ? void playSong(mine.songs, 0) : playHit(topHit!, songs.length ? songs : videos))
-        return topCard(
-          <Cover title={t.album ?? t.title} art={trackArt(topSong ?? { ...topHit!, id: topHit!.libraryId ?? undefined })} size={96} />,
-          <p className={display}>{t.title}</p>,
-          `${tr('Song')} · ${artistName(t.artist)}`,
-          !!topSong || !!topHit?.libraryId,
-          () => (topSong ? trackMenu(topSong, { list: mine.songs, index: 0 }) : hitMenu(topHit!, () => addHit(topHit!, (id) => markAdded(topHit!, id)), false, start)),
-          <RoundButton label={tr('Play {title}', { title: t.title })} kind="primary" size="lg" onClick={start}>
-            <Play size={22} weight="fill" />
-          </RoundButton>,
-        )
-      })()
+  const certain = certainTop(q, mine)
+  const topWaits = !certain && !!beyond?.busy && !beyond.mixed && !beyond.topTaken
+  const ranked = rankSongs(q, mine, everywhere ? songs : [])
+  const remoteTop = beyond?.topTaken && (songs.length || videos.length) ? null : beyond?.mixed?.top
+  const best = certain ?? topOfAll(q, mine, { sung: only ? [] : inLyrics, songs: ranked, videos: everywhere ? videos.map((hit) => ({ hit })) : [], remoteTop })
+  const playFound = ({ own, hit }: Found) => (own ? void playSong([own], 0) : playHit(hit, [hit]))
+  const top = best && <TopResult top={best} onPlay={playFound} waits={topWaits} />
 
   const sungMine = only ? [] : inLyrics
-  const sungList = sungMine.map((x) => x.t)
-  const sungRows = (n: number) => sungMine.slice(0, n).map((x, i) => <LibraryRow key={x.t.id} list={sungList} i={i} onPick={pickOwn} sub={`${tr('“{line}”', { line: x.line })} · ${artistName(x.t.artist)}`} />)
-  const libSongs = mine.songs.slice(0, everywhere ? 2 : FEW)
-  const songsList = (
-    <ul className="min-w-0">
-      {libSongs.map((t, i) => (
-        <LibraryRow key={t.id} list={mine.songs} i={i} onPick={pickOwn} />
-      ))}
-      {everywhere && hitRows(songs.slice(0, FEW - libSongs.length))}
-    </ul>
-  )
-  const anySongs = mine.songs.length > 0 || (everywhere && songs.length > 0)
-  const blank = adding !== q && !anySongs && !sungMine.length && !videos.length && !others.length && !mine.artists.length && !mine.albums.length && !mine.playlists.length && !identified && !explicit.length && !beyondArtists.length && !beyondAlbums.length && !beyondPlaylists.length && !(settled && topItem)
+  const sungList = sungMine.map((x) => x.own)
+  const sungRows = (n: number) => sungMine.slice(0, n).map((x, i) => <LibraryRow key={x.own.id} list={sungList} i={i} onPick={pickOwn} sub={`${tr('“{line}”', { line: x.line })} · ${artistName(x.own.artist)}`} />)
+  const songsList = <ul className="min-w-0">{ranked.slice(0, FEW).map((found) => (found.own ? <LibraryRow key={keyOf(found)} list={[found.own]} i={0} onPick={pickOwn} /> : hitRow(found.hit, songs)))}</ul>
+  const anySongs = ranked.length > 0
+  const blank = adding !== q && !anySongs && !sungMine.length && !videos.length && !others.length && !mine.artists.length && !mine.albums.length && !mine.playlists.length && !identified && !explicit.length && !beyondArtists.length && !beyondAlbums.length && !beyondPlaylists.length && !(settled && best)
   const nothing = !busy && !beyond?.busy && blank && foundNothing(q, scope, results)
   // Offline, or every catalog refused: "No results" would be a lie.
   const failure = nothing && everywhere && results && allFailed(results.errors, only) ? (beyond?.error ?? explain(errorOf(results.errors, only ?? 'ytmusic')!).text) : undefined

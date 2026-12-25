@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { notifyError } from '../../app/notifyError'
 import { useStore } from '../../app/store'
 import { api, type HomeItem, type Origin, type SearchHit, type SearchResults, type Track, type YtmSearch } from '../../shared/api'
 import { explain } from '../../shared/errors'
@@ -216,6 +217,19 @@ export function lookIn(from: From) {
 /** A catalog's result now in the library: its row says so. */
 export const markAdded = (hit: SearchHit, libraryId: number) =>
   show(({ results }) => ({ results: results && { ...results, r: { ...results.r, hits: results.r.hits.map((h) => (h === hit ? { ...h, libraryId } : h)) } } }))
+
+/** The catalog track of a hit (no UI fields). */
+export const trackOf = ({ title, artist, album, durationMs, isrc, ids, art }: SearchHit): Track => ({ title, artist, album, durationMs, isrc, ids, art })
+
+/** Adds a catalog's result to the library; `added` says it where it is shown. */
+export async function addHit(hit: SearchHit, added = (libraryId: number) => markAdded(hit, libraryId)) {
+  try {
+    added(await api.addTrack(trackOf(hit)))
+    await useStore.getState().refreshChanged()
+  } catch (error) {
+    notifyError(error)
+  }
+}
 
 /** The song shown apart, now in the library. */
 export const markFoundAdded = (libraryId: number) => show(({ found }) => ({ found: found && { ...found, libraryId } }))
