@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, CloudSlash } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, CloudSlash, type Icon } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { explain } from '../../shared/errors'
 import { tr } from '../../shared/i18n/i18n'
@@ -26,10 +26,10 @@ export function useAnswer<T>(key: string, ask: () => Promise<T>) {
   return { answer: now?.answer, error: now?.error, retry: () => setTries((n) => n + 1) }
 }
 
-/** No answer from YouTube Music: why, and asking again. */
-export function NoAnswer({ error, retry }: { error: string; retry: () => void }) {
+/** No answer from YouTube Music, or one with nothing in it (its own `icon`): why, and asking again. */
+export function NoAnswer({ error, retry, icon = CloudSlash }: { error: string; retry: () => void; icon?: Icon }) {
   return (
-    <EmptyState icon={CloudSlash} text={error}>
+    <EmptyState icon={icon} text={error}>
       <Button variant="ghost" onClick={retry}>
         <ArrowCounterClockwise size={14} /> {tr('Try again')}
       </Button>
