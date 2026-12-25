@@ -6,10 +6,11 @@ const update = vi.fn((changes: Partial<Settings>) => void (settings = { ...setti
 const notify = vi.fn()
 const question = vi.fn()
 const layoutQuestion = vi.fn()
+const importSongList = vi.fn()
 const PALETTE = ['bg', 'panel', 'raised', 'recess', 'line', 'lineSoft', 'ink', 'ink2', 'ink3', 'ink4', 'accent', 'onAccent', 'ledOff']
 let file: Record<string, unknown>
 vi.mock('../../app/settings', () => ({ useSettings: { getState: () => ({ settings, update }) } }))
-vi.mock('../../app/store', () => ({ useStore: { getState: () => ({ notify }) } }))
+vi.mock('../../app/store', () => ({ useStore: { getState: () => ({ notify, importSongList }) } }))
 vi.mock('../../shared/ui/Ask', () => ({ ask: () => question(), askChoice: () => layoutQuestion() }))
 vi.mock('../../shared/api', () => ({ api: { importTheme: async () => file } }))
 const { openDropped } = await import('./dropFiles')
@@ -23,6 +24,7 @@ beforeEach(() => {
   notify.mockClear()
   question.mockReset()
   layoutQuestion.mockReset()
+  importSongList.mockReset()
 })
 
 it('applies a dropped theme at once, with an Undo its CSS cannot hide', async () => {
@@ -47,4 +49,11 @@ it('asks first only when the theme rearranges the app, and a cancel changes noth
   layoutQuestion.mockResolvedValue('ok')
   await drop()
   expect(settings.customThemes).toHaveLength(1)
+})
+
+it('makes a playlist of each list dropped, a failed one skipped, until one is canceled', async () => {
+  importSongList.mockResolvedValueOnce(true).mockResolvedValueOnce(false).mockResolvedValueOnce('canceled')
+  const lists = ['a.m3u', 'b.csv', 'c.txt', 'd.m3u8']
+  await openDropped('songlist', 'a.m3u', ['cover.jpg', ...lists])
+  expect(importSongList.mock.calls.map(([name]) => name)).toEqual(['a', 'b', 'c'])
 })

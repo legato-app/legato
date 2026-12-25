@@ -192,7 +192,7 @@ interface State {
   showImport: () => void
   endImport: () => void
   /** Add music, a list of songs. True when a playlist came out of it. */
-  importSongList: (name: string, text: string | null, path: string | null) => Promise<boolean>
+  importSongList: (name: string, text: string | null, path: string | null) => Promise<boolean | 'canceled'>
   /** Settings › General › Notifications, set by app/settings: errors and toasts with a button only; time × scale. */
   toastPrefs: { important: boolean; scale: number }
   /** Toast for 4 s (with a button 6 s, error 8 s), times toastPrefs.scale. Returns its id (0: not shown). */
@@ -455,7 +455,8 @@ export const useStore = create<State>((set, get) => {
         (done, total, list = '') => tr('Importing “{name}”… {done} of {total}', { name: list, done, total }),
         () => api.importSongList(name, text, path),
       )
-      if (!r || r === 'canceled') return false
+      if (!r) return false
+      if (r === 'canceled') return r
       if (r.playlistId === null) {
         get().notify(r.unsearched ? leftUnsearched(r) : trn(r.songs, 'None of the {n} song was found on YouTube', 'None of the {n} songs were found on YouTube'), { kind: 'error' })
         return false

@@ -2,11 +2,13 @@
 // and folders otherwise. Only the extension decides here; each kind's reader checks the content (size, strict parser).
 export type DropKind = 'remix' | 'backup' | 'theme' | 'songlist'
 
+const SONG_LIST = /\.(m3u8?|xspf|csv|tsv|txt)$/i
+
 const KINDS: [DropKind, RegExp][] = [
   ['remix', /\.lmix$/i],
   ['backup', /\.legato$/i],
   ['theme', /\.l?theme$/i],
-  ['songlist', /\.(m3u8?|xspf|csv|tsv|txt)$/i],
+  ['songlist', SONG_LIST],
 ]
 
 /** The first of Legato's own files in a drop, in the order above; none = music, folders or a picture (the usual flow). */
@@ -17,6 +19,9 @@ export function ownFile(paths: string[]): { kind: DropKind; path: string } | nul
   }
   return null
 }
+
+/** Every song list in a drop. */
+export const songLists = (paths: string[]) => paths.filter((path) => SONG_LIST.test(path))
 
 /** A list's name from its file: "Road trip.m3u8" → "Road trip". */
 export const nameOfFile = (path: string) => (path.split(/[\\/]/).pop() ?? '').replace(/\.[^.]*$/, '').trim() || 'Playlist'

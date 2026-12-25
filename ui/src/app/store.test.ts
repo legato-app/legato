@@ -227,9 +227,9 @@ describe('an import the user cancels', () => {
   })
 
   it.each([
-    ['a list from a file or pasted', 'importSongList', () => useStore.getState().importSongList('', null, 'C:\\road.m3u'), 'Importing “Road”… 40 of 200', false],
-    ['a Spotify playlist’s link', 'importSpotifyLink', () => useStore.getState().importSpotify('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'), 'Importing from Spotify… 40 of 200', 'canceled'],
-  ] as const)('counts %s, and stops it with nothing made', async (_, command, start, counted, end) => {
+    ['a list from a file or pasted', 'importSongList', () => useStore.getState().importSongList('', null, 'C:\\road.m3u'), 'Importing “Road”… 40 of 200'],
+    ['a Spotify playlist’s link', 'importSpotifyLink', () => useStore.getState().importSpotify('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'), 'Importing from Spotify… 40 of 200'],
+  ] as const)('counts %s, and stops it with nothing made', async (_, command, start, counted) => {
     let fail: (why: string) => void = () => {}
     let count: Parameters<typeof api.onImportProgress>[0] = () => {}
     vi.spyOn(api, command).mockReturnValue(new Promise<never>((_, failed) => (fail = failed)))
@@ -241,8 +241,7 @@ describe('an import the user cancels', () => {
     count(40, 200, 'Road')
     expect(useStore.getState().toasts.map((toast) => toast.text)).toEqual([counted])
     useStore.getState().toasts[0].action!.run()
-    // A list's false: Add music gives the pasted titles back.
-    expect(await ended).toBe(end)
+    expect(await ended).toBe('canceled')
     expect(stop).toHaveBeenCalledOnce()
     expect(useStore.getState().toasts.map((toast) => toast.text)).toEqual(['Import canceled'])
   })
