@@ -1,6 +1,6 @@
 import { artistName } from '../../shared/artistName'
 import { DotsSixVertical, DotsThreeVertical, X } from '@phosphor-icons/react'
-import { CaretRight } from '../../shared/ui/directional'
+import { HidePanel } from './HidePanel'
 import { PlayingMark } from './PlayingMark'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react'
@@ -135,22 +135,20 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
         <span className={`flex min-w-0 flex-1 items-center font-semibold ${bare ? 'text-lg' : 'text-[0.8125rem]'}`}>{heading ?? tr('Up next')}</span>
         {/* Save, shuffle, clear what's next, copy: the panel's menu, as on a right-click (room for the tabs). */}
         <RoundButton label={tr('More')} kind="plain" size="sm" onClick={(e) => openMenu(e, queueMenu(onHide))}>
-          <DotsThreeVertical size={14} weight="bold" />
+          <DotsThreeVertical size={heading ? 20 : 14} weight="bold" />
         </RoundButton>
-        <RoundButton label={tr('Hide up next')} kind="plain" size="sm" onClick={onHide}>
-          <CaretRight size={14} />
-        </RoundButton>
+        <HidePanel label={tr('Hide up next')} underTabs={!!heading} onHide={onHide} />
       </div>
       {/* Where the queue stands: "38 / 1 292 played", bar below (user's request 2026-10-23: the old line was too small). */}
       {rows.length > 1 && (
         <div className={`flex flex-col gap-1.5 px-1 pb-1 ${bare ? LOW : ''}`}>
-          <div className="flex items-baseline justify-between gap-2 text-xs text-ink-2 tabular-nums">
+          <div className={`flex items-baseline justify-between gap-2 text-ink-2 tabular-nums ${bare ? 'text-sm' : 'text-xs'}`}>
             <span>
               <span className="font-semibold text-ink">{formatCount(played)}</span> / {formatCount(rows.length)} {tr('played')}
             </span>
             <span>{tr('{n} next', { n: formatCount(next) })}</span>
           </div>
-          <div className="h-1 overflow-hidden rounded-full bg-line-soft">
+          <div className="h-1 overflow-hidden rounded-full bg-track">
             <div className="h-full rounded-full bg-ink transition-[width] duration-300" style={{ width: `${(played / rows.length) * 100}%` }} />
           </div>
         </div>
@@ -213,8 +211,8 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
                   {movable && <DotsSixVertical size={12} className="absolute start-0 text-ink-3 opacity-0 group-hover:opacity-100" />}
                   <Cover title={title} art={art} size={44} className={bare ? 'border-0! shadow-[0_4px_14px_var(--shadow)]' : ''} />
                   <span className="min-w-0 flex-1">
-                    <span className={`block truncate ${bare && r.current ? 'text-base font-bold' : 'text-sm font-medium'}`}>{title}</span>
-                    <span className="block truncate text-xs text-ink-2">
+                    <span className={`block truncate ${bare && r.current ? 'text-base font-bold' : bare ? 'text-[0.9375rem] font-medium' : 'text-sm font-medium'}`}>{title}</span>
+                    <span className={`block truncate text-ink-2 ${bare ? 'text-[0.8125rem]' : 'text-xs'}`}>
                       {artist}
                       {dj && t && why[t.id] && <span className="text-ink-3"> · {whyText(why[t.id])}</span>}
                       {!dj && t && picked[t.id] && <span className="text-ink-3"> · {pickWhyText(picked[t.id])}</span>}
@@ -222,7 +220,7 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
                   </span>
                   {r.current ? (
                     <PlayingMark />
-                  ) : t && <span className={`shrink-0 text-xs text-ink-3 tabular-nums ${movable ? 'group-hover:invisible' : ''}`}>{formatDuration(t.durationMs)}</span>}
+                  ) : t && <span className={`shrink-0 text-ink-3 tabular-nums ${bare ? 'text-[0.8125rem]' : 'text-xs'} ${movable ? 'group-hover:invisible' : ''}`}>{formatDuration(t.durationMs)}</span>}
                 </button>
                 {movable && !r.current && (
                   <RoundButton label={tr('Remove from Up next')} kind="plain" size="xs" className="absolute end-1.5 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 focus:opacity-100" onClick={() => usePlayer.getState().dequeue(r.i)}>
@@ -251,7 +249,7 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
       ) : (
         // The right panel is too narrow for one line in most languages: the choices go under their name.
         <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-t border-line-soft px-1 pt-2.5 ${bare ? VERY_LOW : ''} ${zoom >= PHONE_ZOOM ? 'phone:hidden' : ''}`}>
-          <span className="text-[0.6875rem] text-ink-3">{tr('Variety')}</span>
+          <span className={bare ? 'text-[0.8125rem] font-medium' : 'text-[0.6875rem] text-ink-3'}>{tr('Variety')}</span>
           <Segmented
             label={tr('Variety')}
             quiet

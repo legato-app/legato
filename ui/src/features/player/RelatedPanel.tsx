@@ -4,8 +4,7 @@ import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
 import { api, type Shelf } from '../../shared/api'
 import { tr } from '../../shared/i18n/i18n'
-import { RoundButton } from '../../shared/ui/controls'
-import { CaretRight as HideCaret } from '../../shared/ui/directional'
+import { HidePanel } from './HidePanel'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { NoAnswer, useAnswer } from '../ytm/answer'
@@ -35,9 +34,7 @@ export function RelatedPanel({ heading, onHide, className = '' }: { heading?: Re
     <aside data-waits="" aria-label={tr('Related')} className={`@container flex min-h-0 flex-col gap-2 ${className}`}>
       <div className="flex items-center gap-1 px-1">
         <span className="flex min-w-0 flex-1 items-center text-[0.8125rem] font-semibold">{heading ?? tr('Related')}</span>
-        <RoundButton label={tr('Hide')} kind="plain" size="sm" onClick={onHide}>
-          <HideCaret size={14} />
-        </RoundButton>
+        <HidePanel label={tr('Hide')} underTabs={!!heading} onHide={onHide} />
       </div>
       <div className="scroll-quiet @max-xs:[&_h2]:text-base! -mx-1 flex min-h-0 flex-1 flex-col gap-7 overflow-x-hidden overflow-y-auto px-2 pt-1 pb-4">
         {!video ? (

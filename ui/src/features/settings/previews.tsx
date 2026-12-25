@@ -286,7 +286,7 @@ export function ProgressScene({ progressStyle }: Pick<Settings, 'progressStyle'>
         <span aria-hidden className="squiggle w-3/5">
           <span />
         </span>
-        <span className="h-[3px] w-full rounded-full" style={{ backgroundImage: `linear-gradient(to right, ${wave ? 'transparent' : 'var(--ink)'} 60%, var(--line) 60%)` }} />
+        <span className="h-[3px] w-full rounded-full" style={{ backgroundImage: `linear-gradient(to right, ${wave ? 'transparent' : 'var(--ink)'} 60%, var(--track) 60%)` }} />
       </span>
     </Frame>
   )

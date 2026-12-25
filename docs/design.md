@@ -53,15 +53,19 @@ room; nothing removed, every feature one menu away (no fake buttons). The phone'
   Up next, the volume, More, Now Playing; picture in picture, the sleep timer, Karaoke, Cover display, share, the Live
   Editor are in More (`playerMenu({ controls: false })`). The sleep timer's moon shows in the bar only while a timer
   runs, or always with Settings › Appearance › Sleep timer button.
-- **Now Playing:** one block where nothing moves (the owner's pick, 2026-12-24). The cover on one side, as tall as the
-  room or half the window; on the other the song's name, one line for the artists, the album and the source, then the
-  tabs Up next, Lyrics and Sound. A tab opens its panel right under it and pressed again closes it: the cover, the name,
-  the seek bar and the controls stay to the pixel, so nothing in their sizes may depend on the panel (`NowPlaying.tsx`).
-  At rest the line being sung and the next song stand at the foot. Across the bottom the like and add-to-playlist, the
-  transport, More and the volume; Less like this, Karaoke (K) and Cover display (C) are in More. The Show switch (Auto,
-  Video, Cover) shows only when there's a video to pick; it's in More too. In a low window (or with
-  a big text) the peeks, Up next's count, then Variety step aside. Over the immersive backdrop every text takes the
-  full ink, and the veil grows past the user's dimming until it reads at 4.5:1 (`useReadableDim`).
+- **Now Playing:** one block where nothing moves (the owner's pick, 2026-12-24), in the window's middle (their word,
+  2026-12-25). The cover on one side, as tall as the room or half the window, a video wider still where the words
+  leave it room; the Show switch over the picture's middle, one block with it. On the other the song's name with the
+  like and add-to-playlist beside it, one line for the artists, the album and the source, then the tabs Up next,
+  Lyrics and Sound. A tab opens its panel right under it and pressed again closes it: the cover, the name, the seek
+  bar and the controls stay to the pixel, so nothing in their sizes may depend on the panel (`NowPlaying.tsx`). At
+  rest the line being sung and the next song stand at the foot. Across the bottom the transport, More and the volume;
+  Less like this, Karaoke (K) and Cover display (C) are in More. The Show switch (Auto, Video, Cover, in words) shows
+  only when there's a video to pick and room for it over the video's 200 px; it's in More too. Chips, lines and the
+  empty part of the bars are a share of the text's own ink there, never the theme's greys (`ON_BACKDROP`, `ON_TINT` in
+  `immersive.ts`), a line never fainter than the theme's own (`seenLines`). In a low window (or with a big text) the
+  peeks, Up next's count, then Variety step aside. Over the immersive backdrop every text takes the full ink, and the
+  veil grows past the user's dimming until it reads at 4.5:1 (`useReadableDim`).
 - **Page headers:** every list (album, playlist, artist, mix, smart playlist, Songs) has the same band, one component
   (`shared/ui/PageHeader.tsx`): the art at 184 px (136 in a window 700 px tall or less), then the kind, the whole name
   (Display L, smaller by just enough to hold in two lines, never cut), one line of facts, and on the band's foot the
@@ -389,8 +393,12 @@ is inside the story and its cards only:
   `Section`. Extend it rather than draw a second one.
 - Heights: 28 in a row, 32 in a toolbar, 36 a text box, 40 a button or a search field, 52 the page's play. The phone:
   44 a text box or a search field; buttons and switches keep their size in a 44 px touch area.
-- Seen on any ground (3:1): a field's and an outlined button's edge is `edge` (ink3 at 80 %), a switch that is off an
-  ink3 outline. A focused field: ink edge and the keyboard's ring, so never `outline-none` on it. Never sky blue.
+- Bars (the song, the volume, sliders, progress): the filled part is ink, never sky blue (about 2:1 on a light theme), the
+  empty part `track`: the theme's line when it is seen enough, else a grey worked out from its background and ink
+  (`trackOf` in `theme.ts`), 3:1 on every surface and 3:1 under the ink in every preset. Users' themes get it as they are.
+- Seen on any ground (3:1): a field's (the search at the top too) and an outlined button's edge is `edge`
+  (ink3 at 80 %), a switch that is off an ink3 outline. A focused field: ink edge and the keyboard's ring, so never
+  `outline-none` on it. Never sky blue.
 - Titles: 40 the page, 56 a band (smaller when long, whole), 22 a block (`Section`), 14 semibold ink a group of settings. The
   small grey line over a title (`kicker`) names a band's kind or Settings, nothing else.
 - Flat. One shadow, for menus and dialogs over content; the glow above is light, not depth.

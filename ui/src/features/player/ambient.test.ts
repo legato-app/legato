@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { contrast, contrastReport, PRESETS } from '../../shared/theme/theme'
-import { tintPalette, vivid, type Rgb } from './ambient'
+import { tintPalette, tintVars, vivid, type Rgb } from './ambient'
 
 describe('tintPalette', () => {
   it('keeps every theme text readable on any cover tint', () => {
@@ -9,6 +9,8 @@ describe('tintPalette', () => {
       for (const rgb of covers) {
         const t = { ...theme, ...tintPalette(rgb, theme) }
         expect(contrastReport(t).filter((c) => !c.ok && c.label !== 'Icon on accent'), `${theme.id} ${rgb}`).toEqual([])
+        // The bars' empty part, seen on the tint as on the theme.
+        for (const ground of [t.bg, t.panel, t.raised, t.recess]) expect(contrast(tintVars(rgb, theme)['--track'], ground), `${theme.id} ${rgb} ${ground}`).toBeGreaterThanOrEqual(3)
       }
   })
 

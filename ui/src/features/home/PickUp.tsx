@@ -145,7 +145,7 @@ export function PickUp({ left }: { left: LeftOff }) {
           </RoundButton>
           {placed && (
             <>
-              <span aria-hidden className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-line">
+              <span aria-hidden className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-track">
                 <span className="block h-full rounded-full bg-ink" style={{ width: `${share * 100}%` }} />
               </span>
               <span className="text-xs text-ink-2 tabular-nums">{alone ? `${formatDuration(left.ms)} / ${formatDuration(song.durationMs)}` : `${formatCount(at + 1)} / ${formatCount(left.songs.length)}`}</span>

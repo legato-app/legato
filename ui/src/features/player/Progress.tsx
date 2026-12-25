@@ -97,14 +97,15 @@ export function usePosition(step = 1): number {
   return useSyncExternalStore(playing ? onFrame : still, () => quantize(extrapolate(base.ms, base.at, frameAt, playing && base.live && !buffering, durationMs), step))
 }
 
-/** Thin line of the song's progress along a card's edge (docked and phone mini players): ~500 steps a song, not 60 fps. */
+/** Thin line of the song's progress along a card's edge (docked and phone mini players): ~500 steps a song, not 60 fps. In ink,
+ *  the accent its light only: sky blue is about 2:1 on a light theme. */
 export function ProgressLine({ className = 'absolute inset-x-0 bottom-0' }: { className?: string }) {
   const durationMs = usePlayer((s) => s.durationMs)
   const pos = usePosition(durationMs ? durationMs / 500 : 1000)
   const k = durationMs ? Math.min(1, pos / durationMs) : 0
   return (
-    <span aria-hidden className={`h-0.5 bg-line-soft ${className}`}>
-      <span className="glow-bar absolute inset-0 origin-left bg-accent" style={{ transform: `scaleX(${k})` }} />
+    <span aria-hidden className={`h-0.5 bg-track ${className}`}>
+      <span className="glow-bar absolute inset-0 origin-left bg-ink" style={{ transform: `scaleX(${k})` }} />
     </span>
   )
 }
@@ -185,10 +186,10 @@ export function SeekBar({ className = '' }: { className?: string }) {
       <span aria-hidden className="squiggle" style={{ width: `${played}%` }}>
         <span data-moving={playing} />
       </span>
-      {/* Song's shape (a local song's, measured once): the unplayed bars in the line's colour, the played ones in ink. */}
+      {/* Song's shape (a local song's, measured once): the unplayed bars in the bar's own grey, the played ones in ink. */}
       {shape && (
         <svg aria-hidden className="song-shape" viewBox={`0 0 ${SHAPE_BARS} 16`} preserveAspectRatio="none">
-          <path d={shape} className="fill-line" />
+          <path d={shape} className="fill-track" />
           <path d={shape} className="fill-ink" style={{ clipPath: `inset(0 ${100 - played}% 0 0)` }} />
         </svg>
       )}

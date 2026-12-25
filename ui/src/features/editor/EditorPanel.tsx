@@ -1,5 +1,4 @@
 import { ArrowCounterClockwise, Export, FloppyDisk, Minus, Plus } from '@phosphor-icons/react'
-import { CaretRight } from '../../shared/ui/directional'
 import { save } from '@tauri-apps/plugin-dialog'
 import { revealItemInDir } from '@tauri-apps/plugin-opener'
 import { useRef, useState, type ReactNode } from 'react'
@@ -18,6 +17,7 @@ import { useLoop } from '../player/loopPoints'
 import { EQ_FREQS, EQ_PRESETS, NEUTRAL, neutral, PRESETS, songKey, withDeviceEq } from '../player/effects'
 import { useOutputPreset } from '../player/outputPreset'
 import { useLive } from '../player/live'
+import { HidePanel } from '../player/HidePanel'
 import { usePlayer } from '../player/store'
 import { applyPreset, bypass, playVersion, presetEffects, renameVersion, reset, savePreset, saveVersion, setEffects, updateVersion, useEditor } from './editor'
 import { notifyError } from '../../app/notifyError'
@@ -45,7 +45,7 @@ function Slider({ label, value, min, max, step, rest, center = false, physical =
         onChange={(e) => onChange(+e.target.value)}
         onDoubleClick={() => onChange(rest)}
         className="bar handle"
-        style={{ backgroundImage: `linear-gradient(to var(--bar-end, right), var(--line) ${a}%, var(--ink) ${a}%, var(--ink) ${b}%, var(--line) ${b}%)` }}
+        style={{ backgroundImage: `linear-gradient(to var(--bar-end, right), var(--track) ${a}%, var(--ink) ${a}%, var(--ink) ${b}%, var(--track) ${b}%)` }}
       />
       <span className={`text-end font-mono tabular-nums ${value === rest ? 'text-ink-3' : 'text-ink'}`}>{show(value)}</span>
     </div>
@@ -232,7 +232,7 @@ function ExportCopy({ path, effects }: { path: string; effects: Effects }) {
         </button>
       ) : (
         <div className="flex items-center gap-2 text-xs">
-          <div role="progressbar" aria-label={tr('Exporting')} aria-valuenow={progress === null ? undefined : Math.round(progress * 100)} className="h-1 flex-1 overflow-hidden rounded-full bg-line">
+          <div role="progressbar" aria-label={tr('Exporting')} aria-valuenow={progress === null ? undefined : Math.round(progress * 100)} className="h-1 flex-1 overflow-hidden rounded-full bg-track">
             <div className={`h-full bg-ink transition-[width] ${progress === null ? 'w-1/3 animate-pulse' : ''}`} style={progress === null ? undefined : { width: `${progress * 100}%` }} />
           </div>
           <span className="w-9 text-end font-mono text-ink-2 tabular-nums">{progress === null ? '…' : pct(progress)}</span>
@@ -274,9 +274,7 @@ export function EditorPanel({ onHide }: { onHide: () => void }) {
         <RoundButton label={tr('Reset all')} kind="plain" size="sm" onClick={reset}>
           <ArrowCounterClockwise size={14} />
         </RoundButton>
-        <RoundButton label={tr('Hide the Live Editor')} kind="plain" size="sm" onClick={onHide}>
-          <CaretRight size={14} />
-        </RoundButton>
+        <HidePanel label={tr('Hide the Live Editor')} underTabs onHide={onHide} />
       </div>
 
       <div className="scroll-quiet flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1 pb-2">

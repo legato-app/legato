@@ -96,7 +96,7 @@ function Range({ label, value, min, max, unit, onChange }: { label: string; valu
   return (
     <label className="flex items-center gap-3 text-xs">
       <span className="w-28 shrink-0 text-ink-2">{label}</span>
-      <input type="range" aria-label={label} min={min} max={max} value={value} onChange={(e) => onChange(+e.target.value)} className="bar flex-1" style={barFill(((value - min) / (max - min)) * 100)} />
+      <input type="range" aria-label={label} min={min} max={max} value={value} onChange={(e) => onChange(+e.target.value)} className="bar handle flex-1" style={barFill(((value - min) / (max - min)) * 100)} />
       <span className="w-12 text-end font-mono tabular-nums">
         {value}
         {unit}
