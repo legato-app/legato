@@ -386,16 +386,18 @@ export function NowPlaying() {
   )
   // The cover left (the app's way) or right, against the window's edge.
   const coverRight = columns[0] === 'words'
-  // The cover's side: half the window, or a square as tall as the row. The least: YouTube's 356 × 200 for its video
-  // (docs/playback.md). Nothing here depends on the panel.
-  const coverWidth = coverShown ? 'max(12.5rem, min(50cqw - 1.5rem, 100cqh))' : 'max(22.25rem, 50cqw - 1.5rem)'
+  // The cover's side: half the window (less half the gap), or a square as tall as the row. The least: YouTube's
+  // 356 × 200 for its video (docs/playback.md), in px: a bigger text takes no room from the words. Nothing here
+  // depends on the panel.
+  const coverWidth = coverShown ? 'max(200px, min(50cqw - 24px, 100cqh))' : 'max(356px, 50cqw - 24px)'
   const gridColumns = coverRight ? `minmax(0,1fr) ${coverWidth}` : `${coverWidth} minmax(0,1fr)`
 
   const stageColumn = (
     <section className={`flex min-h-0 min-w-0 flex-col items-center gap-4 ${coverRight ? 'sm:items-end' : 'sm:items-start'} ${panel ? 'phone:hidden' : ''}`}>
       {/* The phone: in More (one main thing on screen, the cover). The PC: only with a video to pick (a file with no
-          YouTube version has Auto and Cover alike); always in More too. */}
-      {!phone && (video || ytVersion) && <Segmented quiet className="glass" label={tr('Show')} value={show} onChange={pickShow} options={showOptions} />}
+          YouTube version has Auto and Cover alike); always in More too, alone there on a phone on its side: the video needs
+          its 200 px over the seek bar. */}
+      {!phone && (video || ytVersion) && <Segmented quiet className="glass short:hidden" label={tr('Show')} value={show} onChange={pickShow} options={showOptions} />}
       <Stage video={video} cover={showsCover(show, still)} track={track} title={now.title} youtubeId={now.youtubeId} pulse={coverPulse && offered('visualizer') && motion} wantRing={showVisualizer && motion && look === 'radial'} onRing={setRing} className={coverRight ? 'sm:items-start sm:justify-items-end' : 'sm:items-start sm:justify-items-start'} />
       {showVisualizer && motion && !ring && <Visualizer />}
       {now.via === 'preview' && (
