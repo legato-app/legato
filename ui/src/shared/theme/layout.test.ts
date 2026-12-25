@@ -111,6 +111,14 @@ describe('a page’s parts', () => {
     for (const page of Object.keys(PAGE_PARTS) as (keyof typeof PAGE_PARTS)[]) expect(arrangeParts(undefined, pagePartIds(page))).toEqual(PAGE_PARTS[page].map((part) => part.id))
   })
 
+  it('hides the fans with the shelves for a theme from before they were a block', () => {
+    const artist = (choice: unknown) => sanitizeLayout({ v: 1, pages: { artist: choice } })!.pages!.artist!.hidden
+    expect(artist({ hidden: ['shelves'] })).toEqual(['shelves', 'fans'])
+    expect(artist({ order: ['shelves', 'topSongs'], hidden: ['shelves', 'about'] })).toEqual(['shelves', 'about', 'fans'])
+    expect(artist({ order: ['shelves', 'fans'], hidden: ['shelves'] })).toEqual(['shelves'])
+    expect(artist({ hidden: ['about'] })).toEqual(['about'])
+  })
+
   it('says which pages change', () => {
     const summary = (pages: unknown) => layoutSummary(sanitizeLayout({ v: 1, pages }) ?? undefined)
     expect(summary({ album: { order: ['more', 'tracks'] }, artist: { hidden: ['shelves'] } })).toEqual(['Album pages arranged their own way', 'Artist pages arranged their own way'])

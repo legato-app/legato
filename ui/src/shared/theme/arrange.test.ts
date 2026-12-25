@@ -190,6 +190,12 @@ describe('a page’s parts and the lists’ columns', () => {
     expect(stepPart(moved, 'artist', 'topSongs', 1, ['mostPlayed', 'topSongs']).pages).toEqual({})
   })
 
+  it('keeps the fans shown when only the shelves are hidden', () => {
+    const hidden = toggleHidden(start, { owner: 'artist', part: 'shelves' })
+    expect(sameAgain(hidden).pages.artist?.hidden).toEqual(['shelves'])
+    expect(sameAgain(toggleHidden(hidden, { owner: 'artist', part: 'fans' })).pages.artist?.hidden).toEqual(['shelves', 'fans'])
+  })
+
   it('moves a column among those shown, and never moves or hides Time', () => {
     const moved = stepPart(start, 'columns', 'genre', -1, ['album', 'genre'])
     expect(moved.pages.lists?.columns?.slice(0, 3)).toEqual(['genre', 'album', 'year'])
