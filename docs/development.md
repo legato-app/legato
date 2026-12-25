@@ -30,7 +30,7 @@ content filter (its blocked count is not shown), and the sound mixer names Legat
 Mint, 2026-11-29 to 2026-12-16): some YouTube songs never start there (plan-v2 › Linux). What Linux still hides is one
 table, `MISSING_ON_LINUX` in `ui/src/shared/platform.ts`, which sits beside `liteCuts.ts`.
 
-**Trying on Linux.** `.github/workflows/linux-trial.yml` builds a debug AppImage and `.deb`, kept 7 days as one
+**Trying on Linux.** `.github/workflows/linux-trial.yml` builds an AppImage and `.deb` as a release does, kept 7 days as one
 artifact. Trigger: a push to `platforms` whose head commit message contains `[linux trial]` (the body counts too), or
 the workflow run by hand (`gh workflow run linux-trial.yml --ref platforms`). The job installs the packages above, plus `file`, `patchelf` and GStreamer's tools.
 

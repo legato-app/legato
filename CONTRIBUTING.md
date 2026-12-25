@@ -48,7 +48,7 @@ sudo apt install build-essential pkg-config libwebkit2gtk-4.1-dev libayatana-app
 ```
 
 To try a build on a real Linux desktop without building it: push to `platforms` with `[linux trial]` in the head commit
-message, and download the debug AppImage from that run's artifacts (kept 7 days). What Linux still hides is listed in
+message, and download the AppImage from that run's artifacts (kept 7 days). What Linux still hides is listed in
 `MISSING_ON_LINUX` (`ui/src/shared/platform.ts`). Without a tray icon, closing quits Legato; without a keyring, sign-ins
 last until it closes. An AppImage updates itself; a .deb or .rpm only says a new version is out. Details:
 [docs/development.md](docs/development.md).

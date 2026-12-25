@@ -1,4 +1,4 @@
-# Linux trial (plan-v2 "Linux for both versions", slice 0): a debug AppImage and .deb of the full app as an artifact,
+# Linux trial (plan-v2 "Linux for both versions", slice 0): an AppImage and .deb of the full app as an artifact,
 # to try on a real Linux (the embed, its codecs, `live.js`, the Google sign-in). Never released, never signed: no
 # secret here.
 # Run by a push to `platforms` whose last commit says `[linux trial]` in its message (the body is enough), or by hand
@@ -57,8 +57,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # A guest identifier (its own data, no update, nothing outside its folders: identity.rs).
-      - run: pnpm tauri build --debug --bundles appimage,deb --config src-tauri/tauri.linux-trial.conf.json
+      # A guest identifier (its own data, no update, nothing outside its folders: identity.rs). Built as a release is: Dec
+      # 2026, a debug one decoded a 192 kHz file at 1.7 times real time (a release: 50) and its choppy sound passed for a bug.
+      - run: pnpm tauri build --bundles appimage,deb --config src-tauri/tauri.linux-trial.conf.json
         env:
           APPIMAGE_EXTRACT_AND_RUN: 1
 
@@ -66,7 +67,7 @@ jobs:
         with:
           name: legato-linux-trial
           path: |
-            target/debug/bundle/appimage/*.AppImage
-            target/debug/bundle/deb/*.deb
+            target/release/bundle/appimage/*.AppImage
+            target/release/bundle/deb/*.deb
           if-no-files-found: error
           retention-days: 7
