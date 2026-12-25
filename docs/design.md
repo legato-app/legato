@@ -42,7 +42,7 @@ Each rule below answers one of these.
   (or long song) last left half-way, its song, what is left of it, Play and a thin ink bar; four lists opened lately
   under it, beside it when wide. Chosen as Home opens, never what the player already holds; nothing left half-way: Songs
   and five lists. Sections 32 px apart, their ⋮ unseen until the pointer or the keyboard is there (always shown on
-  touch). *Your week* is also in Stats, whatever the period.
+  touch). *Your week* is in Stats, whatever the period; its Home section is off by default (v13).
 
 ## Simplicity on the PC
 
