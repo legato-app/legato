@@ -1,4 +1,4 @@
-import { FolderSimple, Play, Plus, SlidersHorizontal } from '@phosphor-icons/react'
+import { SlidersHorizontal } from '@phosphor-icons/react'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { ArrowLeft } from '../../shared/ui/directional'
 import { artistName } from '../../shared/artistName'
@@ -18,15 +18,14 @@ import { LedChip, RoundButton, Toggle } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { CardRow, MediaCard, Section } from '../../shared/ui/Section'
-import { SourceIcon } from '../../shared/ui/SourceIcon'
-import { kindLabel, unofficial, videoKind } from '../add/kind'
+import { unofficial, videoKind } from '../add/kind'
 import { AddToPlaylist } from '../library/AddToPlaylist'
 import { filterTracks, groupAlbums, groupArtists, type AlbumGroup, type ArtistGroup } from '../library/filter'
 import { HiddenExplicit, HiddenFold } from '../library/HiddenVideos'
 import { useExplicit } from '../library/useExplicit'
 import { PlaylistCover } from '../library/PlaylistCover'
 import { TrackTable } from '../library/TrackTable'
-import { hitMenu, playlistMenu, trackMenu, tracksMenu } from '../menus'
+import { hitMenu, playlistMenu, tracksMenu } from '../menus'
 import { playSong } from '../player/playSong'
 import { inFull, playWhenReady } from '../player/playWhenReady'
 import { remoteTrack, usePlayer } from '../player/store'
@@ -37,12 +36,12 @@ import { parseCriteria } from './criteria'
 import { EndlessGrid } from './EndlessGrid'
 import { certainTop, keyOf, rankSongs, topOfAll, type Found } from './rank'
 import { allFailed, beyondLibrary, countBy, errorOf, isSong, isVideo, itemKey, libraryMatches, type Kind, type LibraryMatches } from './results'
-import { addHit, answerRequest, cardsOf, foundNothing, inYouTubeMusic, lookIn, markAdded, markFoundAdded, openKind, readMore, trackOf, useSearchPage, type From } from './searchPage'
+import { answerRequest, cardsOf, foundNothing, inYouTubeMusic, lookIn, markFoundAdded, openKind, readMore, trackOf, useSearchPage, type From } from './searchPage'
+import { PickButton, SongRow, useAdd } from './SongRow'
 import { TopResult } from './TopResult'
 import { Correction, KindEnd, YouTubeMusicRow } from './YouTubeMusicResults'
 import { withoutBooks } from '../books/books'
 
-const order = ['youtube', 'apple', 'spotify', 'local'] as const
 /** Rows and cards a section shows before its See all. */
 const FEW = 5
 const ROW = 6
@@ -52,124 +51,12 @@ const NEAR_END = 600
 /** Card grids (Albums, Artists, Playlists tabs): past this, the library page takes over. */
 const MANY = 120
 
-function Badge({ children }: { children: string }) {
-  return <span className="rounded-[3px] border border-line px-1.5 text-[0.625rem] text-ink-3">{children}</span>
-}
-
-/**
- * Media/SongRow (56 px, taller with larger text): cover that plays on a click, title over artist · album, where it comes from, time, then
- * `right` (add, or in your library). Double-click plays too. The phone keeps the title its room: no sources, no time.
- */
-function ResultRow({ title, sub, art, badges, sources, ms, onPlay, menu, right }: { title: string; sub: string; art: ReactNode; badges?: ReactNode; sources: ReactNode; ms: number | null; onPlay: () => void; menu: () => ReturnType<typeof tracksMenu>; right: ReactNode }) {
-  return (
-    <li onContextMenu={onMenu(menu)} onDoubleClick={onPlay} className="group flex min-h-14 items-center gap-4 rounded-md px-4 py-1 transition-colors hover:bg-raised phone:gap-3 phone:px-0">
-      <button aria-label={tr('Play {title}', { title })} title={tr('Play {title}', { title })} onClick={onPlay} className="relative shrink-0">
-        {art}
-        <span aria-hidden className="absolute inset-0 grid place-items-center rounded-cover bg-black/45 text-white opacity-0 group-hover:opacity-100">
-          <Play weight="fill" size={16} />
-        </span>
-      </button>
-      <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-2 text-sm font-medium">
-          <span className="truncate">{title}</span>
-          {badges}
-        </p>
-        <p className="truncate text-[0.8125rem] text-ink-2">{sub}</p>
-      </div>
-      <span className="flex items-center gap-2 text-ink-3 phone:hidden">{sources}</span>
-      <span className="w-11 text-end text-sm text-ink-3 tabular-nums phone:hidden">{formatDuration(ms)}</span>
-      {right}
-    </li>
-  )
-}
-
-/** Where the add button would be: the folder of the mockup's "In your library". */
-const InLibrary = () => (
-  <span role="img" aria-label={tr('Already in your library')} title={tr('Already in your library')} className="grid size-8 shrink-0 place-items-center text-ink-3">
-    <FolderSimple size={16} />
-  </span>
-)
-
-/** Songs not found › Find this song: what replaces Add on each result. */
-function PickButton({ onPick, className = '' }: { onPick: () => Promise<void>; className?: string }) {
-  const [busy, setBusy] = useState(false)
-  const pick = () => {
-    setBusy(true)
-    void onPick().finally(() => setBusy(false))
-  }
-  return (
-    <Button variant="ghost" className={`h-8 shrink-0 px-3 ${className}`} disabled={busy} onClick={pick}>
-      {tr('Use this version')}
-    </Button>
-  )
-}
-
-function HitRow({ hit, onAdded, onPlay, extra, onPick }: { hit: SearchHit; onAdded: (id: number) => void; onPlay: () => void; extra?: ReactNode; onPick?: () => Promise<void> }) {
-  const [busy, setBusy] = useState(false)
-  const kind = hit.ids.youtube && !hit.ids.apple ? videoKind(hit.title) : null
-  const add = () => {
-    setBusy(true)
-    void addHit(hit, onAdded).finally(() => setBusy(false))
-  }
-  return (
-    <ResultRow
-      title={hit.title}
-      sub={[hit.artist, hit.album].filter(Boolean).join(' · ')}
-      art={<Cover title={hit.album ?? hit.title} art={trackArt({ ...hit, id: hit.libraryId ?? undefined })} size={40} />}
-      badges={
-        <>
-          {kind && <Badge>{tr(kindLabel[kind])}</Badge>}
-          {hit.musicness === 'notMusic' && <Badge>{tr('NOT MUSIC?')}</Badge>}
-        </>
-      }
-      sources={order.filter((s) => hit.ids[s]).map((s) => (
-        <SourceIcon key={s} source={s} size={13} brand />
-      ))}
-      ms={hit.durationMs}
-      onPlay={onPlay}
-      menu={() => hitMenu(hit, add, busy, onPlay)}
-      right={
-        <>
-          {extra}
-          {onPick ? (
-            <PickButton onPick={onPick} />
-          ) : hit.libraryId ? (
-            <InLibrary />
-          ) : (
-            <RoundButton label={tr('Add {title}', { title: hit.title })} kind="soft" size="sm" disabled={busy} onClick={add}>
-              <Plus size={14} />
-            </RoundButton>
-          )}
-        </>
-      }
-    />
-  )
-}
-
-/** A library song among the results: plays the matching songs from there. `sub`: its second line instead of artist · album. */
-function LibraryRow({ list, i, onPick, sub }: { list: LibraryTrack[]; i: number; onPick?: (t: LibraryTrack) => Promise<void>; sub?: string }) {
-  const t = list[i]
-  return (
-    <ResultRow
-      title={t.title}
-      sub={sub ?? [t.artist, t.album].filter(Boolean).join(' · ')}
-      art={<Cover title={t.album ?? t.title} art={trackArt(t)} size={40} />}
-      sources={order.filter((s) => t.ids[s]).map((s) => (
-        <SourceIcon key={s} source={s} size={13} brand />
-      ))}
-      ms={t.durationMs}
-      onPlay={() => void playSong(list, i)}
-      menu={() => trackMenu(t, { list, index: i })}
-      right={onPick ? <PickButton onPick={() => onPick(t)} /> : <InLibrary />}
-    />
-  )
-}
-
 /** YouTube result as a 16:9 card (thumbnails are 4:3 with bars: the crop drops them); grey on hover like Media/Card. */
-function VideoCard({ hit, onPlay, onAdded, onPick }: { hit: SearchHit; onPlay: () => void; onAdded: (id: number) => void; onPick?: () => Promise<void> }) {
+function VideoCard({ hit, onPlay, onPick }: { hit: SearchHit; onPlay: () => void; onPick?: () => Promise<void> }) {
   const src = trackArt({ ...hit, id: hit.libraryId ?? undefined })[0]
+  const { add, busy } = useAdd(hit)
   return (
-    <li onContextMenu={onMenu(() => hitMenu(hit, () => void addHit(hit, onAdded), false, onPlay))} className="min-w-0">
+    <li onContextMenu={onMenu(() => hitMenu(hit, add, busy, onPlay))} className="min-w-0">
       <button onClick={onPlay} className="flex w-full flex-col gap-2.5 rounded-lg p-3 text-start transition-colors hover:bg-raised">
         <span className="relative block aspect-video overflow-hidden rounded-cover border border-line-soft bg-recess">
           {src && <img src={src} alt="" loading="lazy" crossOrigin="anonymous" className="size-full object-cover" />}
@@ -284,15 +171,16 @@ export function SearchView() {
     return [id]
   }
 
-  // Results play as a queue, added or not (session-only items, like Home's recommendations). A hit with no YouTube
-  // version gets one first (one search, nothing written) so it plays in full.
-  const playHit = (h: SearchHit, list: SearchHit[]) => {
-    const queue = list.map((x) => tracks.find((t) => t.id === x.libraryId) ?? remoteTrack(trackOf(x)))
-    const i = list.indexOf(h)
-    // The words as they are now: the page may be left while a version is looked up.
-    const start = (songs: LibraryTrack[]) => void playSong(songs, i, { text: q })
-    if (tracks.includes(queue[i]) || h.ids.youtube) return start(queue)
-    void playWhenReady(inFull(trackOf(h)).then((full) => queue.map((t, k) => (k === i ? full : t))), start)
+  // A song found by its words plays alone, songs like it after it; a search by criteria plays its list (playSong). A hit with
+  // no YouTube version gets one first (one search, nothing written) so it plays in full.
+  const playFound = (found: Found) => {
+    const own = found.own ?? tracks.find((t) => t.id === found.hit.libraryId)
+    const start = (song: LibraryTrack) => {
+      const list = own && !parseCriteria(q).words ? lib.songs : [song]
+      void playSong(list, list.indexOf(song), { text: q })
+    }
+    if (own || found.hit!.ids.youtube) return start(own ?? remoteTrack(trackOf(found.hit!)))
+    void playWhenReady(inFull(trackOf(found.hit!)).then((full) => [full]), ([full]) => start(full))
   }
   // Songs not found › Find this song: the picked result becomes that song's version (a library song merges into it).
   const pick = request?.pick
@@ -310,10 +198,9 @@ export function SearchView() {
       },
       (e) => useStore.setState({ error: String(e) }),
     )
-  const pickHit = pick ? (h: SearchHit) => () => picked(pick, api.pickVersion(pick.id, trackOf(h))) : undefined
-  const pickOwn = pick ? (t: LibraryTrack) => picked(pick, t.id === pick.id ? Promise.resolve() : api.mergeTracks(pick.id, [t.id])) : undefined
-  const hitRow = (h: SearchHit, list: SearchHit[]) => <HitRow key={Object.values(h.ids).join('|')} hit={h} onAdded={(id) => markAdded(h, id)} onPlay={() => playHit(h, list)} onPick={pickHit?.(h)} />
-  const hitRows = (list: SearchHit[]) => list.map((h) => hitRow(h, list))
+  const pickOf = pick ? ({ own, hit }: Found) => () => picked(pick, hit ? api.pickVersion(pick.id, trackOf(hit)) : own.id === pick.id ? Promise.resolve() : api.mergeTracks(pick.id, [own.id])) : undefined
+  const row = (found: Found, sub?: string) => <SongRow key={keyOf(found)} found={found} onPlay={() => playFound(found)} onPick={pickOf?.(found)} sub={sub} />
+  const hitRows = (list: SearchHit[]) => list.map((hit) => row({ hit }))
 
   // A catalog's chip shows that catalog alone: your library's matches step aside.
   const mine = only ? NONE : lib
@@ -345,13 +232,10 @@ export function SearchView() {
   const ranked = rankSongs(q, mine, everywhere ? songs : [])
   const remoteTop = beyond?.topTaken && (songs.length || videos.length) ? null : beyond?.mixed?.top
   const best = certain ?? topOfAll(q, mine, { sung: only ? [] : inLyrics, songs: ranked, videos: everywhere ? videos.map((hit) => ({ hit })) : [], remoteTop })
-  const playFound = ({ own, hit }: Found) => (own ? void playSong([own], 0) : playHit(hit, [hit]))
   const top = best && <TopResult top={best} onPlay={playFound} waits={topWaits} />
 
   const sungMine = only ? [] : inLyrics
-  const sungList = sungMine.map((x) => x.own)
-  const sungRows = (n: number) => sungMine.slice(0, n).map((x, i) => <LibraryRow key={x.own.id} list={sungList} i={i} onPick={pickOwn} sub={`${tr('“{line}”', { line: x.line })} · ${artistName(x.own.artist)}`} />)
-  const songsList = <ul className="min-w-0">{ranked.slice(0, FEW).map((found) => (found.own ? <LibraryRow key={keyOf(found)} list={[found.own]} i={0} onPick={pickOwn} /> : hitRow(found.hit, songs)))}</ul>
+  const sungRows = (n: number) => sungMine.slice(0, n).map(({ own, line }) => row({ own }, `${tr('“{line}”', { line })} · ${artistName(own.artist)}`))
   const anySongs = ranked.length > 0
   const blank = adding !== q && !anySongs && !sungMine.length && !videos.length && !others.length && !mine.artists.length && !mine.albums.length && !mine.playlists.length && !identified && !explicit.length && !beyondArtists.length && !beyondAlbums.length && !beyondPlaylists.length && !(settled && best)
   const nothing = !busy && !beyond?.busy && blank && foundNothing(q, scope, results)
@@ -369,7 +253,7 @@ export function SearchView() {
       {identified && (
         <Section title={request?.found ? tr('Identified by AudD') : tr('Songs')}>
           <ul>
-            <HitRow hit={identified} onAdded={markFoundAdded} onPlay={() => playHit(identified, [identified])} extra={<AddToPlaylist trackIds={identifiedIds} label={tr('Add {title} to a playlist', { title: identified.title })} />} />
+            <SongRow found={{ hit: identified }} onAdded={markFoundAdded} onPlay={() => playFound({ hit: identified })} extra={<AddToPlaylist trackIds={identifiedIds} label={tr('Add {title} to a playlist', { title: identified.title })} />} />
           </ul>
         </Section>
       )}
@@ -378,7 +262,7 @@ export function SearchView() {
           {top}
           {anySongs && (
             <Section title={tr('Songs')} onAll={() => openKind('songs')} className="min-w-0 flex-1 basis-[22rem]">
-              {songsList}
+              <ul className="-mx-2 min-w-0 phone:mx-0">{ranked.slice(0, FEW).map((found) => row(found))}</ul>
             </Section>
           )}
         </div>
@@ -393,7 +277,7 @@ export function SearchView() {
           {/* One row, as many cards as fit the width (the rest wait behind Show all); their padding is the gap. */}
           <ul className="-mx-3 -mt-2 grid auto-rows-[0] grid-cols-[repeat(auto-fill,minmax(220px,1fr))] grid-rows-[auto] overflow-hidden">
             {videos.slice(0, 8).map((h) => (
-              <VideoCard key={Object.values(h.ids).join('|')} hit={h} onPlay={() => playHit(h, videos)} onAdded={(id) => markAdded(h, id)} onPick={pickHit?.(h)} />
+              <VideoCard key={Object.values(h.ids).join('|')} hit={h} onPlay={() => playFound({ hit: h })} onPick={pickOf?.({ hit: h })} />
             ))}
           </ul>
         </Section>
@@ -426,7 +310,7 @@ export function SearchView() {
   )
 
   const shown = kind === 'videos' && !everywhere ? 'all' : kind
-  const songRows = (list: SearchHit[]) => scroller && <EndlessGrid scroller={scroller} items={list} render={(h) => hitRow(h, list)} />
+  const songRows = (list: SearchHit[]) => scroller && <EndlessGrid scroller={scroller} items={list} render={(hit) => row({ hit })} />
   // One kind of cards: yours, then YouTube Music's own, page after page.
   const cards = (own: ReactNode[], items: HomeItem[], rest?: ReactNode) => {
     const yours = own.length > 0 && (
@@ -533,9 +417,7 @@ export function SearchView() {
               {mine.songs.length > 0 && (
                 <Section title={tr('In your library')} onAll={mine.songs.length > 10 ? () => lookIn('library') : undefined}>
                   <ul>
-                    {mine.songs.slice(0, 10).map((t, i) => (
-                      <LibraryRow key={t.id} list={mine.songs} i={i} onPick={pickOwn} />
-                    ))}
+                    {mine.songs.slice(0, 10).map((own) => row({ own }))}
                   </ul>
                 </Section>
               )}
