@@ -34,6 +34,7 @@ import { playWhenReady } from '../player/playWhenReady'
 import { useNowTrack, usePlayer } from '../player/store'
 import { WaysIn } from '../welcome/WaysIn'
 import { BASE_DIM, homeVeil, parseColor } from './homeVeil'
+import { homeOrder } from './homeOrder'
 import { PickUp, PickUpWait, useLeftOff } from './PickUp'
 import { jumpLists, useOpenedLists, type OpenedList } from './recentLists'
 import { HomeWeek } from './YourWeek'
@@ -373,6 +374,9 @@ export function HomeView() {
   const moods = ytOn && ytSection ? yt.moods.filter((m) => m.title !== 'Podcasts') : []
   // YouTube Music picked, then signed out: everything again.
   const filter: HomeFilter = homeFilter === 'youtube' && !(ytOn && ytSection) ? 'all' : homeFilter
+  // As Home opened: the page doesn't rearrange itself at the end of a first song.
+  const [plays] = useState(() => everPlayed(stats))
+  const ordered = homeOrder(sections, { plays, signedIn: ytOn })
   const visible = (id: HomeSectionId) => (mood ? id === 'youtube' : filter === 'library' ? id !== 'youtube' : filter === 'youtube' ? id === 'youtube' : true)
   const music = useMemo(() => withoutBooks(tracks), [tracks])
   const recent = useMemo(() => music.filter((t) => stats[t.id]?.[1]).sort((a, b) => stats[b.id][1] - stats[a.id][1]).slice(0, ROW), [music, stats])
@@ -494,7 +498,7 @@ export function HomeView() {
             <WaysIn />
           </Section>
         )}
-        {sections
+        {ordered
           .filter((x) => (x.on || (mood && x.id === 'youtube')) && visible(x.id) && !(empty && (x.id === 'quick' || x.id === 'week')))
           .map((x) => (
             <Fragment key={x.id}>{sec[x.id]()}</Fragment>
