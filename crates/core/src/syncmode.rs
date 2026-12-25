@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 pub const FORMAT: u32 = 1;
+const NEWER_FORMAT: &str = "Sync file from a newer version of the app: update this PC";
 /// Settings that describe this PC, not the user: never synced (the update channel too: one PC can be the Beta one; the
 /// phone remote: a server on this PC's network).
 /// Also the window and tray, global keys, microphone and Discord: one device's own. And the animations: how much a PC can
@@ -141,6 +142,11 @@ impl Snapshot {
     pub fn is_of(&self, uid: &str) -> Result<()> {
         ensure!(self.profile_uid() == uid, OTHER_PROFILE);
         Ok(())
+    }
+
+    /// Its settings win over no other PC's: the one that sends it joins that PC (`Library::join`).
+    pub fn settings_give_way(&mut self) {
+        self.settings.values_mut().for_each(|setting| setting.at = 0);
     }
 
     /// Tracks (indexes) its made-up mixes hold, only YouTube can play and nothing of the user's names: no other list,
@@ -694,8 +700,18 @@ impl Library {
 
     /// Takes another PC's snapshot in: newest change wins per item, deletions spread.
     pub fn merge(&self, s: &Snapshot) -> Result<Merged> {
-        ensure!(s.format == FORMAT, "Sync file from a newer version of the app: update this PC");
+        ensure!(s.format == FORMAT, NEWER_FORMAT);
         self.tx(|| self.merge_in(s))
+    }
+
+    /// `merge` for a PC that joins the one `s` is from (`take_others_settings`): its settings give way with the merge or
+    /// not at all. What it sent went through `Snapshot::settings_give_way`.
+    pub fn join(&self, s: &Snapshot) -> Result<Merged> {
+        ensure!(s.format == FORMAT, NEWER_FORMAT);
+        self.tx(|| {
+            self.take_others_settings()?;
+            self.merge_in(s)
+        })
     }
 
     fn merge_in(&self, s: &Snapshot) -> Result<Merged> {
@@ -2379,6 +2395,26 @@ mod tests {
         }
         full.merge(&older)?;
         assert_eq!(full.setting("ui")?.unwrap()["motion"], true);
+        Ok(())
+    }
+
+    #[test]
+    fn a_pc_that_joins_keeps_its_settings_times_until_the_merge_is_done() -> Result<()> {
+        let shown = Library::in_memory()?;
+        let joins = Library::in_memory()?;
+        shown.save_ui_settings(&serde_json::json!({ "theme": "dark" }), 10)?;
+        joins.save_ui_settings(&serde_json::json!({ "theme": "light" }), 20)?;
+        let mut sent = snap(&joins);
+        sent.settings_give_way();
+        assert_eq!(shown.merge(&sent)?.settings, 0, "nothing of it wins there");
+        // The connection cut now: nothing changed here. A snapshot that can't be merged neither.
+        let mut broken = snap(&shown);
+        broken.library.push(999);
+        assert!(joins.join(&broken).is_err());
+        assert!(joins.join(&Snapshot { format: FORMAT + 1, ..snap(&shown) }).is_err());
+        assert_eq!(snap(&joins).settings["ui.theme"], Stamped { value: "light".into(), at: 20 });
+        joins.join(&snap(&shown))?;
+        assert_eq!(snap(&joins).settings["ui.theme"], Stamped { value: "dark".into(), at: 10 });
         Ok(())
     }
 
