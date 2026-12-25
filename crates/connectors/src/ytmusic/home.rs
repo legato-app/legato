@@ -252,7 +252,7 @@ pub(super) fn shelves(v: &Value) -> Vec<Shelf> {
 }
 
 /// A shelf's "More" link: its button's, else its title's.
-fn more_link(header: &Value) -> Option<More> {
+pub(super) fn more_link(header: &Value) -> Option<More> {
     let link = header.pointer("/moreContentButton/buttonRenderer/navigationEndpoint/browseEndpoint").or_else(|| header.pointer("/title/runs/0/navigationEndpoint/browseEndpoint"))?;
     let more = More { id: link.get("browseId")?.as_str()?.into(), params: link.get("params").and_then(Value::as_str).map(String::from) };
     more.valid().then_some(more)
