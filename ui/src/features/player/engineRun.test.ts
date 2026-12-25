@@ -228,6 +228,20 @@ describe('a song clicked while another one of the list plays', () => {
   })
 })
 
+it('Next on the last song while it is measured: it waits, and Next goes on from it', async () => {
+  await playing([1, 2])
+  usePlayer.setState({ normalise: true })
+  let measured: () => void = () => {}
+  vi.spyOn(api, 'localPrepare').mockReturnValueOnce(new Promise((done) => (measured = done)))
+  void p().playAt(1)
+  p().step(1)
+  await settle()
+  measured()
+  await settle()
+  usePlayer.setState({ normalise: false })
+  expect(p()).toMatchObject({ index: 1, playing: false, now: { trackId: 2 } })
+})
+
 describe('the run given to the engine is Up next as it stands', () => {
   it('a song dragged up: each song once, then a stop with Repeat off', async () => {
     await playing([1, 2, 3, 4])

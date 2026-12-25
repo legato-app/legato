@@ -108,8 +108,8 @@ it('random presses on a slow engine: the title is the song that sounds, from the
         await wait(upTo(400))
       }
       log.push(`${press} ${before}→${player().index}`)
-      // Next on the last song asks for more: whatever comes then plays.
-      if (press !== 'end' && !(press === 'next' && player().index === before)) wanted = player().list[player().index].id
+      // Next on the last song, Previous on the first: no song asked for, what plays or comes goes on.
+      if (press !== 'end' && !((press === 'next' || press === 'previous') && player().index === before)) wanted = player().list[player().index].id
       // Songs like it, once some are found: the queue grows while the engine is being told.
       if (upTo(3) === 0) player().enqueue(songs(run * 100 + 50 + n * 5, 1), false, false)
       if (upTo(4) === 0) await wait(upTo(300))

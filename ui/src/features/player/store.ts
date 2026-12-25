@@ -685,6 +685,8 @@ export function playOnLater(start?: () => void): () => void {
 
 /** Nothing plays from the queue's place: it goes back to the song in the bar, the one Play starts again. */
 function placeBack() {
+  // A file still measured: it is about to play from there.
+  if (measuring === seq) return
   const { now, list, order, index } = usePlayer.getState()
   const inBar = (i: number) => list[i].id === now?.trackId
   if (!list[index] || inBar(index)) return
