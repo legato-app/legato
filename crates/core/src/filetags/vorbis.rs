@@ -106,6 +106,12 @@ impl Comments {
                 }
             }
         }
+        // YEAR alone is not where players look, this app among them.
+        if let Some(Some(year)) = changes.of(Field::Year)
+            && !self.entries.iter().any(|e| is(e, "DATE"))
+        {
+            self.set(&["DATE"], Some(year));
+        }
         self.set_track(changes.of(Field::Track), changes.of(Field::TrackTotal));
         if let Some(value) = changes.of(Field::Lyrics) {
             // The one the app shows; another one (the plain text beside a timed one) stays.

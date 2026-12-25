@@ -477,6 +477,18 @@ fn an_m4a_whose_cover_has_a_name_takes_another_one() {
     assert!(!edited(None).windows(4).any(|w| w == b"covr"));
 }
 
+#[test]
+fn a_flac_that_only_says_year_shows_the_new_one() {
+    let entry = b"YEAR=2001";
+    let list = [&[0, 0, 0, 0, 1, 0, 0, 0, entry.len() as u8, 0, 0, 0][..], entry].concat();
+    let at = flac(OLD).windows(8).position(|w| w == b"APPLanot").unwrap() - 4;
+    let sound = [&[0xff, 0xf8][..], &[5; 500]].concat();
+    let folder = tempfile::tempdir().unwrap();
+    let path = written(folder.path(), "a.flac", &[&flac(OLD)[..at], &[0x84, 0, 0, list.len() as u8], &list, &sound].concat());
+    write_tags(&path, &TagEdit { year: Some(999), ..Default::default() }).unwrap();
+    assert_eq!(file_tags(&path).year, Some(999));
+}
+
 /// An Opus named .ogg, as some programs save it: its tags are read, and an edit shows.
 #[test]
 fn an_opus_named_ogg_shows_its_tags() {

@@ -699,6 +699,11 @@ pub struct TagEdit {
     pub remove_cover: bool,
 }
 
+/// A year as every format writes it: 0999 (fewer digits are not read back).
+fn four_digits(year: u32) -> String {
+    format!("{year:04}")
+}
+
 impl FileTags {
     /// The fields but the lyrics, as `rewrite` takes them.
     fn fields(&self) -> [(Field, Option<String>); 11] {
@@ -709,7 +714,7 @@ impl FileTags {
             (Field::Album, self.album.clone()),
             (Field::AlbumArtist, self.album_artist.clone()),
             (Field::Genre, self.genre.clone()),
-            (Field::Year, number(self.year)),
+            (Field::Year, self.year.map(four_digits)),
             (Field::Track, number(self.track)),
             (Field::TrackTotal, number(self.track_total)),
             (Field::Disc, number(self.disc)),
@@ -802,7 +807,8 @@ pub fn write_tags(path: &Path, edit: &TagEdit) -> anyhow::Result<()> {
         (Field::Genre, &edit.genre),
         (Field::Key, &edit.key),
     ];
-    let numbers = [(Field::Year, edit.year), (Field::Track, edit.track), (Field::TrackTotal, edit.track_total), (Field::Disc, edit.disc), (Field::Tempo, edit.bpm)];
+    let year = edit.year.map(|year| (Field::Year, Some(year).filter(|y| *y != 0).map(four_digits)));
+    let numbers = [(Field::Track, edit.track), (Field::TrackTotal, edit.track_total), (Field::Disc, edit.disc), (Field::Tempo, edit.bpm)];
     let texts = texts.into_iter().filter_map(|(field, value)| Some((field, Some(value.as_deref()?.trim().to_string()).filter(|v| !v.is_empty()))));
     let numbers = numbers.into_iter().filter_map(|(field, value)| Some((field, Some(value?).filter(|n| *n != 0).map(|n| n.to_string()))));
     let cover = match &edit.cover {
@@ -818,7 +824,7 @@ pub fn write_tags(path: &Path, edit: &TagEdit) -> anyhow::Result<()> {
             Some(Some(Cover { bytes: bytes.clone(), mime }))
         }
     };
-    rewrite(path, Changes { fields: texts.chain(numbers).collect(), cover })
+    rewrite(path, Changes { fields: texts.chain(numbers).chain(year).collect(), cover })
 }
 
 /// Saves the song's lyrics (LRC text, or plain) where it keeps them: the LRC file beside it when there is one, else its
