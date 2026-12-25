@@ -78,6 +78,26 @@ room; nothing removed, every feature one menu away (no fake buttons). The phone'
 - **Sidebar:** the library's Expand and Sort buttons show under the pointer or on keyboard focus (always when open
   wide, on a touch screen and on the phone); New playlist (+) stays.
 
+## Search
+
+The Search page (`features/search/`): the answer first, one list a kind, and nothing shown ever moves.
+
+- **Top result:** a band over the songs, a card at their left once the results have 896 px (container `results`: the side
+  panel changes it, not the window). After a search its play button has the focus, so Enter again plays; not on the phone,
+  not on Back, and neither a key still held nor one pressed as a slow answer comes plays it. Space still pauses there.
+- **One list a kind**, the library's and the catalogs' together, each song once: the top result, Songs, In the lyrics
+  (before Songs when the words are a line of a song), Artists, Albums, Playlists, Videos, then what is hidden (not music,
+  explicit). Where a song is stands in small icons. A row of cards shows as many as fit, none cut. The order: `rank.ts`.
+- **Nothing moves.** The library shows at once and grey places keep the rest. The order is decided once, when all is in
+  or 400 ms after the songs; what YouTube Music sends later goes to the page's end, a second title rather than a jump.
+- **Chips are kinds**, on one line, without counts. Where to look (everywhere, the library, one service) and hiding covers
+  and karaoke are in one menu at the line's end, which also says a service gave no answer.
+- **While typing,** the first line is what Enter does and it stays there; then the library's best matches; suggestions
+  come last, as they come late.
+- **Keyboard:** the arrows go to the nearest result on screen, and up from the first to the field.
+- **Nothing found, no connection, a refusal:** one sentence and one button. Before a search: the recent searches and the
+  artists played lately.
+
 ## Settings
 
 A space of its own on the PC (the owner, 2026-12-24; `features/settings/SettingsNav.tsx`, `SettingsView.tsx`): the
@@ -113,8 +133,8 @@ arranged for a thumb). Liner's calm is the spirit, never its look. The rules:
   less, whole) and one line of detail beside it. The tools row under them (play, shuffle, Auto-DJ, then sort and display
   as icons) is one row; chips are one row scrolled sideways, edge to edge.
 - **Top bar:** the logo or Back, never both (Home is a tab); the search field; Settings. Hidden under Now Playing.
-- **Search tab** opens the Search page with the field focused; the top result is one row (cover, name, play); the
-  filter switch sits in a ⋯ at the chips' end.
+- **Search tab** opens the Search page with the field focused; the list under the field takes the screen's width; the
+  place menu is an icon at the chips' end; a row of cards is swiped.
 - **Mini player:** cover, title and artist as one tap target opening Now Playing, then the heart, play and next.
 - **Now Playing** is a phone player: its own bar (close, where it plays from, More), the cover as big as the width
   allows, title and artist on the left with the heart beside them, the seek bar, the transport (shuffle, previous,

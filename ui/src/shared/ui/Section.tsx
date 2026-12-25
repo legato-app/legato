@@ -49,7 +49,7 @@ export function CardRow({ children }: { children: ReactNode }) {
 export function MediaCard({ title, sub, art, round, fill, onOpen, onPlay, menu, busy }: { title: string; sub: string; art: ReactNode; round?: boolean; fill?: boolean; onOpen: () => void; onPlay?: () => void; menu?: () => MenuEntry[]; busy?: boolean }) {
   return (
     <li onContextMenu={menu && onMenu(menu)} className={`group relative flex rounded-lg p-3 transition-colors hover:bg-raised ${fill ? 'min-w-0' : 'w-[200px] shrink-0 snap-start'}`}>
-      <button onClick={onOpen} className="flex min-w-0 flex-1 flex-col gap-2.5 text-start">
+      <button data-result onClick={onOpen} className="flex min-w-0 flex-1 flex-col gap-2.5 text-start">
         <span className={`grid overflow-hidden ${fill ? 'aspect-square w-full *:size-full!' : 'size-[176px]'} ${round ? 'rounded-full' : 'rounded-cover'}`}>{art}</span>
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="truncate text-base font-medium">{title}</span>

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { HomeItem, LibraryPlaylist, LibraryTrack, SearchHit } from '../../shared/api'
 import { groupAlbums, groupArtists, type PlayStats } from '../library/filter'
 import { MAX_RECENT, remember } from './recent'
-import { allFailed, beyondLibrary, countBy, errorOf, isSong, isVideo, libraryMatches, once, topOf } from './results'
+import { allFailed, beyondLibrary, errorOf, hitOf, isSong, isVideo, libraryMatches, lineOf, once } from './results'
 
 const t = (id: number, title: string, artist: string, album: string | null): LibraryTrack => ({ id, added: id, addedAt: null, title, artist, album, durationMs: null, isrc: null, ids: { youtube: `y${id}` } })
 const tracks = [t(1, 'Get Lucky', 'Daft Punk', 'Random Access Memories'), t(2, 'Instant Crush', 'Daft Punk', 'Random Access Memories'), t(3, 'Punk Rock Song', 'Bad Religion', 'The Gray Race'), t(4, 'Nightcall', 'Kavinsky', 'OutRun')]
@@ -63,17 +63,6 @@ describe('library songs ranked', () => {
     expect(libraryMatches(lib, [], 'hello', g).corrected).toBeUndefined()
     expect(libraryMatches(lib, [], 'zzzzzz', g)).toEqual({ songs: [], artists: [], albums: [], playlists: [] })
   })
-  it('tops with the artist named by the text, else the best song', () => {
-    const top = (q: string) => {
-      const r = topOf(libraryMatches(lib, [], q, g), q)
-      return r && ('artist' in r ? r.artist.artist : r.song.id)
-    }
-    expect(top('adele')).toBe('Adele')
-    expect(top('hello')).toBe(3)
-    // Daft Punk only holds "punk": the song named Punk Rock Song wins.
-    expect(topOf(libraryMatches(tracks, playlists, 'punk', groups), 'punk')).toEqual({ song: tracks[2] })
-    expect(top('nothing like it')).toBeNull()
-  })
 })
 
 describe('catalog hits', () => {
@@ -82,8 +71,19 @@ describe('catalog hits', () => {
     expect([isSong(hit(['youtube', 'ytmusic'])), isVideo(hit(['youtube', 'ytmusic']))]).toEqual([true, true])
     expect(isSong(hit(['apple']))).toBe(true)
   })
-  it('counts per source and finds each source error', () => {
-    expect(countBy([hit(['youtube', 'apple']), hit(['apple'])])).toEqual({ youtube: 1, ytmusic: 0, apple: 2 })
+  it('finds the song named apart by its recording or its Apple Music id, never by a missing one', () => {
+    const [byRecording, byId, other] = [{ ...hit([]), isrc: 'X1' }, { ...hit([]), ids: { apple: '7' } }, { ...hit([]), title: 'other' }]
+    expect(hitOf({ ...hit([]), isrc: 'X1' }, [other, byId, byRecording])).toBe(byRecording)
+    expect(hitOf({ ...hit([]), ids: { apple: '7' } }, [other, byRecording, byId])).toBe(byId)
+    expect(hitOf(hit([]), [other])).toBeUndefined()
+  })
+  it('finds the song named apart by its names where a catalog gives no code: it would show twice', () => {
+    const named = { ...hit(['ytmusic']), title: 'Don’t Go', artist: 'Ines Vale, Juno' }
+    const found = { ...hit([]), title: "Don't go", artist: 'Ines Vale', isrc: 'X1' }
+    expect(hitOf(found, [hit(['ytmusic']), named])).toBe(named)
+    expect(hitOf(found, [{ ...named, title: 'Don’t Go (Live)' }, { ...named, artist: 'Glass' }])).toBeUndefined()
+  })
+  it('finds each source error', () => {
     const errors = ['YouTube Music: 401 Unauthorized', 'YouTube: timed out']
     expect(errorOf(errors, 'youtube')).toBe('timed out')
     expect(errorOf(errors, 'ytmusic')).toBe('401 Unauthorized')
@@ -114,6 +114,12 @@ describe('YouTube Music beside the library', () => {
   it('keeps everything when the library shows nothing', () => {
     const items = [item('Daft Punk', { channel: 'UC1' }), album('Random Access Memories', '1', { by: daft })]
     expect(beyondLibrary(items, libraryMatches(tracks, [], 'zzz', groups))).toEqual(items)
+  })
+  it('says who made a card and when, without their English words', () => {
+    expect(lineOf(album('Low Tide', '1', { by: [{ name: 'Ines', channel: null }], subtitle: 'Album • Ines • 2021' }))).toBe('Ines · 2021')
+    expect(lineOf(album('Low Tide', '1', { subtitle: 'Single • Ines & Kaito • 2020' }))).toBe('Ines & Kaito · 2020')
+    expect(lineOf(item('Dusk', { list: { type: 'browse', id: 'VL1' }, subtitle: 'Playlist • Lamplight • 1.4M views' }))).toBe('Lamplight')
+    expect(lineOf(item('Ines', { channel: 'UC1', subtitle: 'Artist • 1.2M monthly audience' }))).toBe('')
   })
   it('shows a result found twice once', () => {
     expect(once([album('A', '1', {}), item('B', { channel: 'UC1' }), album('A again', '1', {})]).map((it) => it.title)).toEqual(['A', 'B'])

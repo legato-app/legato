@@ -83,9 +83,9 @@ const ownsArrows = (target: EventTarget | null) => target instanceof Element && 
 
 /**
  * Space presses a control reached by keyboard (:focus-visible), or anything in a dialog. Track lists ([data-list])
- * leave it to play / pause.
+ * and a search's results ([data-space-pauses]) leave it to play / pause.
  */
-const ownsSpace = (target: EventTarget | null) => target instanceof HTMLElement && target !== document.body && !target.matches('[data-list]') && (target.matches(':focus-visible') || !!target.closest('[role="dialog"]'))
+export const ownsSpace = (target: EventTarget | null) => target instanceof HTMLElement && target !== document.body && !target.matches('[data-list], [data-space-pauses]') && (target.matches(':focus-visible') || !!target.closest('[role="dialog"]'))
 
 /** Global shortcuts the OS refused (another app holds them), for Settings › Shortcuts. */
 export const useGlobalShortcuts = create<{ failed: ActionId[] }>(() => ({ failed: [] }))

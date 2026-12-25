@@ -1,33 +1,11 @@
 import { useStore } from '../../app/store'
-import type { HomeItem, YtmCorrected } from '../../shared/api'
+import type { YtmCorrected } from '../../shared/api'
 import { tr } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
-import { CardRow, Section } from '../../shared/ui/Section'
-import { SourceIcon } from '../../shared/ui/SourceIcon'
 import { NoAnswer } from '../ytm/answer'
-import { YouTubeCard } from '../ytm/YouTubeCard'
-import { itemKey, type Kind } from './results'
+import type { Kind } from './results'
 import { readMore, useSearchPage } from './searchPage'
-
-/** A few of one kind, after everything of the library's. */
-export function YouTubeMusicRow({ title, items, onAll }: { title: string; items: HomeItem[]; onAll: () => void }) {
-  if (!items.length) return null
-  const sub = (
-    <>
-      <SourceIcon source="youtube" size={12} /> {tr('From YouTube Music')}
-    </>
-  )
-  return (
-    <Section title={title} sub={sub} onAll={onAll}>
-      <CardRow>
-        {items.map((item) => (
-          <YouTubeCard key={itemKey(item)} item={item} />
-        ))}
-      </CardRow>
-    </Section>
-  )
-}
 
 /** YouTube Music read the words another way: a press searches for them. */
 export function Correction({ corrected: { query, applied } }: { corrected: YtmCorrected }) {

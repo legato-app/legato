@@ -1,19 +1,22 @@
 import { create } from 'zustand'
+import { notifyError } from '../../app/notifyError'
 import { useStore } from '../../app/store'
-import { api, type HomeItem, type Origin, type SearchHit, type SearchResults, type Track, type YtmSearch } from '../../shared/api'
+import { api, type HomeItem, type LyricHit, type Origin, type SearchHit, type SearchResults, type Track, type YtmSearch } from '../../shared/api'
 import { explain } from '../../shared/errors'
 import { region } from '../../shared/format'
 import { waitFailed } from '../../shared/loadTimes'
+import { readStored, writeStored } from '../../shared/stored'
 import { dropOn, editable } from '../library/playlistDrop'
 import { isTextQuery, linkKind, songLink } from '../welcome/firstRun'
 import { parseCriteria } from './criteria'
 import { addRecent } from './recent'
-import { once, type Kind, type Scope } from './results'
+import type { Found, Top } from './rank'
+import { once, type Kind, type LibraryMatches, type Scope } from './results'
 import { lookUpSong } from './spotifySong'
 
 type SearchRequest = NonNullable<ReturnType<typeof useStore.getState>['search']>
 
-/** Search page chips (mockup): everything, your library alone, or one catalog. */
+/** Where the page looks: everything, your library alone, or one catalog. */
 export type From = 'all' | 'library' | Origin
 
 /** One kind of YouTube Music's results, read page by page. */
@@ -30,10 +33,22 @@ interface YouTubeMusicFound {
   q: string
   busy: boolean
   mixed?: YtmSearch
-  /** Too slow for the top result: a song stands there, and must not change under a click. */
-  topTaken?: boolean
   error?: string
   lists: Partial<Record<Exclude<Kind, 'all'>, KindList>>
+}
+
+/** The order decided once the answers were in: kept, whatever comes after, so that nothing shown moves. */
+export interface Decision {
+  /** The request, and where it looks. */
+  key: string
+  top?: Top
+  songs: Found[]
+  /** Your library's cards then. */
+  mine: LibraryMatches
+  /** YouTube Music's own answer was still on its way. */
+  late: boolean
+  /** The top result was already shown as a row while waiting: the row stays. */
+  repeated: boolean
 }
 
 /** What the Search page shows, kept while another page is open: Back shows it again and asks nothing. */
@@ -54,14 +69,19 @@ interface SearchPage {
   added?: { q: string; id: number }
   /** The link still being added: "No results" would be early. */
   adding?: string
+  decision?: Decision
+  /** The lines of your lyrics that hold the text: kept with the rest, so that Back finds the page whole. */
+  lyrics?: { q: string; hits: LyricHit[] }
+  /** When a new search was sent (`performance.now()`), until its top result has taken the focus. */
+  toFocus?: number
 }
 
-export const useSearchPage = create<SearchPage>(() => ({ answered: 0, scope: 'everywhere', kind: 'all', only: null, hideCovers: true, busy: false, found: null }))
+/** Covers and karaoke hidden: this device's choice, kept. */
+const COVERS = 'searchHideCovers'
+
+export const useSearchPage = create<SearchPage>(() => ({ answered: 0, scope: 'everywhere', kind: 'all', only: null, hideCovers: readStored(COVERS, false, (value) => typeof value === 'boolean'), busy: false, found: null }))
 const page = useSearchPage.getState
 const show = useSearchPage.setState
-
-/** How long the top result waits for YouTube Music's once the songs are there, in ms. */
-export const TOP_WAITS = 1000
 
 // Latest ask only: a slow answer to the previous one must not land.
 let latest = 0
@@ -87,10 +107,7 @@ function searchCatalogs(q: string) {
   // Criteria (`in:`, `artist:`…) are for the library alone: the catalogs get the words left, none, no search.
   const words = parseCriteria(q).words
   if (!words) return
-  void ask(() => api.searchCatalogs(words, region()), (r) => {
-    show({ results: { q, r } })
-    setTimeout(() => keepFound(q, ({ busy, mixed }) => (busy && !mixed ? { topTaken: true } : {})), TOP_WAITS)
-  })
+  void ask(() => api.searchCatalogs(words, region()), (r) => show({ results: { q, r } }))
   void searchYouTubeMusic(q, words)
 }
 
@@ -180,18 +197,19 @@ export const foundNothing = (q: string, scope: Scope, results: SearchResults | u
 
 /**
  * Answers a request of the top bar, once: the page shown again for the same one (Back) runs nothing, a pasted link least of all.
- * `arriving`: from another page, so the chips start over; a search made on the page keeps where it looks.
+ * `arriving`: from another page, so it looks everywhere again; a search made on the page keeps where it looks.
  */
 export function answerRequest({ n, q, found, into }: SearchRequest, { arriving, remember }: { arriving: boolean; remember: boolean }) {
   if (n === page().answered) return forgetDeleted()
   latest++
   show({
     answered: n,
+    toFocus: performance.now(),
     kind: 'all',
     only: null,
     busy: false,
     found: found ? { ...found, libraryId: libraryIdOf((ids, isrc) => (found.isrc && isrc === found.isrc) || (found.ids.apple && ids.apple === found.ids.apple)), musicness: 'music', from: [] } : null,
-    ...(arriving && { scope: 'everywhere', hideCovers: true }),
+    ...(arriving && { scope: 'everywhere' }),
   })
   const link = linkKind(q)
   if (link === 'spotify') return void useStore.getState().importSpotify(q.trim())
@@ -204,7 +222,12 @@ export function answerRequest({ n, q, found, into }: SearchRequest, { arriving, 
   if (page().scope === 'everywhere') searchCatalogs(q)
 }
 
-/** A chip picked. Back to the catalogs after Your library: they are asked for this text, once. */
+export function setHideCovers(hideCovers: boolean) {
+  writeStored(COVERS, hideCovers)
+  show({ hideCovers })
+}
+
+/** A place picked. Back to the catalogs after Your library: they are asked for this text, once. */
 export function lookIn(from: From) {
   const { scope, busy, results } = page()
   show({ scope: from === 'library' ? 'library' : 'everywhere', only: from === 'all' || from === 'library' ? null : from })
@@ -216,6 +239,29 @@ export function lookIn(from: From) {
 /** A catalog's result now in the library: its row says so. */
 export const markAdded = (hit: SearchHit, libraryId: number) =>
   show(({ results }) => ({ results: results && { ...results, r: { ...results.r, hits: results.r.hits.map((h) => (h === hit ? { ...h, libraryId } : h)) } } }))
+
+export const keepDecision = (decision: Decision) => show({ decision })
+
+/** For the top result about to take the focus, once a search and never on Back: how long after the search it came, ms. */
+export function takeFocus(): number | undefined {
+  const { toFocus } = page()
+  if (toFocus === undefined) return
+  show({ toFocus: undefined })
+  return performance.now() - toFocus
+}
+
+/** The catalog track of a hit (no UI fields). */
+export const trackOf = ({ title, artist, album, durationMs, isrc, ids, art }: SearchHit): Track => ({ title, artist, album, durationMs, isrc, ids, art })
+
+/** Adds a catalog's result to the library; `added` says it where it is shown. */
+export async function addHit(hit: SearchHit, added = (libraryId: number) => markAdded(hit, libraryId)) {
+  try {
+    added(await api.addTrack(trackOf(hit)))
+    await useStore.getState().refreshChanged()
+  } catch (error) {
+    notifyError(error)
+  }
+}
 
 /** The song shown apart, now in the library. */
 export const markFoundAdded = (libraryId: number) => show(({ found }) => ({ found: found && { ...found, libraryId } }))
