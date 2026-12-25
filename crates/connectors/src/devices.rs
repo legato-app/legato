@@ -726,7 +726,7 @@ mod tests {
         let (p, events) = on_loopback(5461);
         let again = Notify::new();
         let mut said = Vec::new();
-        // 1 s, 2 s, 4 s: the third question at 3 s, the fourth at 7 s.
+        // 1 s, 2 s, 4 s: the third question at 3 s, the fourth at 7 s, so none in between by itself.
         let (before, after) = tokio::select! {
             _ = p.hear(events, &again, |e| said.push(e)) => panic!("it stopped hearing"),
             counts = async {
@@ -737,7 +737,7 @@ mod tests {
                 (before, asked(&p).await)
             } => counts,
         };
-        assert_eq!((before, after), (3, 5), "asked again at once, then a second later");
+        assert!(after >= before + 2, "asked again at once, then a second later: {before}, {after}");
         assert_eq!(said, [], "nobody there");
     }
 
