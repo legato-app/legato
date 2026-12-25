@@ -1,4 +1,6 @@
 import { djMore } from './autoDj'
+import { inPlayOrder } from './crowd'
+import { endListen } from './listens'
 import './shuffleRedraw'
 import { similarForQueue } from './radio'
 import { onQueueEnd, usePlayer } from './store'
@@ -13,8 +15,11 @@ const MORE = 15
  */
 export async function similarSongs(): Promise<void> {
   if (usePlayer.getState().dj) return void djMore()
-  const { list, index, enqueue } = usePlayer.getState()
-  const more = await similarForQueue(list, index, MORE)
+  // Next on the last song: its listen is over, and skipped early it asks for nothing like it.
+  endListen(false)
+  const { list, order, index, enqueue } = usePlayer.getState()
+  const { queue, at } = inPlayOrder(list, order, index)
+  const more = await similarForQueue(queue, at, MORE)
   const now = usePlayer.getState()
   // Something else played or queued while the answer came: these songs are not for that queue.
   if (!more.length || now.list !== list || now.index !== index) return
