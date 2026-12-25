@@ -82,7 +82,7 @@ pub async fn library_file_import(app: AppHandle, state: State<'_, AppState>, pat
         };
         let (mut slots, mut asked) = (Vec::with_capacity(total), Vec::new());
         for e in &list.songs {
-            let track = match playfile::plan(e, None, &own, youtube::video_id) {
+            let track = match playfile::plan(e, None, &own, youtube::video_id, |song| songlist::own_song(&state, song)) {
                 Some(Plan::Own(id)) => {
                     slots.push(Slot::Own(id));
                     continue;

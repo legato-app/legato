@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { holdFullscreen } from '../../app/fullscreen'
+import { dropFocus } from '../../shared/ui/dropFocus'
 import { usePlayer } from './store'
 import { vizFullKeys } from './vizFullKeys'
 
@@ -23,7 +24,7 @@ export function openVizFull() {
   if (useVizFull.getState().open || !canVizFull()) return
   useVizFull.setState({ open: true })
   // A field behind the screen (the search box) must not keep the keyboard.
-  if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  dropFocus()
   unkey = vizFullKeys(closeVizFull)
   void screen.enter()
 }
