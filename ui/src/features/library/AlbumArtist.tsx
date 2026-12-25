@@ -285,7 +285,7 @@ export function AlbumView({ album, artist }: { album: string; artist: string }) 
   }
   return (
     // From the pane's edges (-mx-6 -mt-5): room for the band (PageHeader).
-    <div className="-mx-6 -mt-5 flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-5 pb-8 phone:-mx-4 phone:-mt-3 phone:px-4 phone:pt-3">
+    <div className="relative -mx-6 -mt-5 flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-5 pb-8 phone:-mx-4 phone:-mt-3 phone:px-4 phone:pt-3">
       <PageHeader
         onContextMenu={onMenu(albumMenu)}
         art={(size) => <Cover title={album} art={firstArt(shown)} size={size} eager className="border-0" />}
@@ -514,7 +514,7 @@ function ArtistPage({ artist, channel }: { artist: string; channel?: string }) {
       </>
     )
   return (
-    <div className="-mx-6 -mt-5 flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-5 pb-8 phone:-mx-4 phone:-mt-3 phone:px-4 phone:pt-3">
+    <div className="relative -mx-6 -mt-5 flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-5 pb-8 phone:-mx-4 phone:-mt-3 phone:px-4 phone:pt-3">
       {header}
       <div className="flex flex-1 flex-col gap-9 pt-3 phone:gap-7">
         <HiddenExplicit tracks={hiddenHere} />
