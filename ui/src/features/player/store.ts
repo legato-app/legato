@@ -1553,7 +1553,11 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   onLocal(s) {
-    if (s.error) useStore.setState({ error: s.error })
+    if (s.error && /^([A-Za-z]:)?[\\/]/.test(s.error)) {
+      // A file met in advance, as another song plays: a word when its turn comes. One of a run left behind: none.
+      if (isAbout(s.error, get().now?.path)) sayRefused(s.error)
+      else refusedAhead = { run: s.run, error: s.error }
+    } else if (s.error) useStore.setState({ error: s.error })
     if (s.error && serverDown(s.error)) serverDownAt = Date.now()
     const via = get().now?.via
     // Not of this run, of the song a measured one replaces, or its end said again.
@@ -1562,6 +1566,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (s.ended) {
       endedOn = get().playId
       endListen(true)
+      // A song of the queue is tried again there, and said then.
+      if (!get().now?.trackId && refusedAhead?.run === engineRun) sayRefused(refusedAhead.error)
       // Your music server off or refusing (the engine ended the run on it, said once): stopped here, not each next
       // song tried in turn. Play tries this one again.
       if (via === 'server' && Date.now() - serverDownAt < SERVER_DOWN_MS) {
@@ -1577,6 +1583,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     const i = moved ? run[at] : index
     // Up next changed as the engine was already moving on: the song it plays is the one after the last, the change comes after it.
     const late = at === 1 && nextUp(get()) !== i
+    const passed = refusedAhead?.run === engineRun ? refusedAhead.error : undefined
+    if (passed && (moved ? run.slice(1, at).some((j) => isAbout(passed, list[j]?.ids.local)) : !now?.trackId && s.path && s.path !== now?.path)) sayRefused(passed)
     if (moved) {
       run = run.slice(at)
       endListen(true)
@@ -1716,6 +1724,15 @@ function skipPart(time: number, own = false) {
 let enginePaused = false
 // Your music server off or refusing: when the engine said so (its run ends a report or two later).
 let serverDownAt = 0
+
+// The last file the engine refused in advance, and the run it was in.
+let refusedAhead: { run: number; error: string } | undefined
+/** The engine names the file first (player lib.rs `unplayable`). */
+const isAbout = (error: string, path: string | null | undefined) => !!path && error.startsWith(`${path}: `)
+function sayRefused(error: string) {
+  refusedAhead = undefined
+  useStore.getState().notify(error, { kind: 'error' })
+}
 // Play whose run the engine ended: it holds nothing any more.
 let endedOn = -1
 const SERVER_DOWN_MS = 5_000

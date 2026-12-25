@@ -25,9 +25,9 @@ function command(cmd: PlayerCommand) {
   return Promise.resolve(undefined as never)
 }
 /** What PlayerBar's poll hands to the store. */
-function report() {
+function report(error: string | null = null) {
   const path = engine.items[engine.at] ?? null
-  const status: PlayerStatus = { run: lastRun(), path, positionMs: engine.position, durationMs: 200_000, paused: path === null, upcoming: engine.items.slice(engine.at + 1), error: null, ended: path === null && engine.items.length > 0, trimEndMs: null }
+  const status: PlayerStatus = { run: lastRun(), path, positionMs: engine.position, durationMs: 200_000, paused: path === null, upcoming: engine.items.slice(engine.at + 1), error, ended: path === null && engine.items.length > 0, trimEndMs: null }
   p().onLocal(status)
 }
 /** The song in the engine plays to its end; `seen`: the store hears of it (its next poll). */
@@ -225,6 +225,75 @@ describe('a song clicked while another one of the list plays', () => {
     usePlayer.setState({ normalise: false })
     expect(engine.items).toEqual([pathOf(3), pathOf(4)])
     expect(p().now).toMatchObject({ trackId: 3, path: pathOf(3) })
+  })
+})
+
+describe('a file that can’t be played', () => {
+  const why = 'The format of the data has not been recognized.'
+  const said = () => vi.mocked(useStore.getState().notify).mock.calls
+  /** The engine can't open song `id`: out of its run, said once (player lib.rs `refuse`). */
+  function refused(id: number) {
+    engine.items = engine.items.filter((path) => path !== pathOf(id))
+    report(`${pathOf(id)}: ${why}`)
+  }
+  beforeEach(() => useStore.setState({ error: undefined }))
+  afterEach(() => expect(useStore.getState().error).toBeUndefined())
+
+  it('met in advance: nothing until its turn, then a word, and the song after it plays', async () => {
+    await playing([1, 2, 3])
+    refused(2)
+    report()
+    expect(said()).toEqual([])
+    await songEnds()
+    expect(said()).toEqual([[`${pathOf(2)}: ${why}`, { kind: 'error' }]])
+    expect(p()).toMatchObject({ index: 2, playing: true, now: { trackId: 3 } })
+    await songEnds()
+    expect(said()).toHaveLength(1)
+  })
+
+  it('met in advance, then another song is clicked: never said', async () => {
+    await playing([1, 2, 3, 4])
+    refused(2)
+    void p().playAt(2)
+    await settle()
+    report()
+    await songEnds()
+    expect(p().now?.trackId).toBe(4)
+    expect(said()).toEqual([])
+  })
+
+  it('the last of the list: said as it is tried, once, then a stop', async () => {
+    await playing([1, 2])
+    refused(2)
+    await songEnds()
+    expect(said()).toEqual([])
+    expect(p().now?.trackId).toBe(2)
+    refused(2)
+    engine.items = [pathOf(2)]
+    engine.at = 1
+    report()
+    await settle()
+    expect(said()).toHaveLength(1)
+    expect(p().playing).toBe(false)
+  })
+
+  it('clicked: said at once, and the next one plays', async () => {
+    p().playTracks([local(1), local(2)], 0)
+    await settle()
+    refused(1)
+    expect(said()).toHaveLength(1)
+    expect(p()).toMatchObject({ index: 1, playing: true, now: { trackId: 2 } })
+  })
+
+  it('among files opened from outside the library: said when its turn comes', () => {
+    p().playFiles([pathOf(1), pathOf(2), pathOf(3)])
+    report()
+    refused(2)
+    expect(said()).toEqual([])
+    engine.at++
+    report()
+    expect(said()).toHaveLength(1)
+    expect(p().now?.path).toBe(pathOf(3))
   })
 })
 
