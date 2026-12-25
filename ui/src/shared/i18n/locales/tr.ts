@@ -2511,6 +2511,7 @@ const tr: Record<string, string> = {
   'Through Plex’s relay: your server didn’t answer directly, so the music may come slower.': 'Plex’in aktarıcısı üzerinden: sunucun doğrudan yanıt vermedi, bu yüzden müzik daha yavaş gelebilir.',
   'Your music server no longer accepts this sign-in: sign in again in Settings › Accounts': 'Müzik sunucun artık bu girişi kabul etmiyor: Ayarlar › Hesaplar içinde yeniden giriş yap',
   'Your music server says it has no songs any more: the ones here are kept. If that’s right, sign out of it in Settings › Accounts': 'Müzik sunucun artık hiç şarkısı olmadığını söylüyor: buradakiler korunuyor. Doğruysa Ayarlar › Hesaplar içinde oturumunu kapat',
+  'This file’s letters can’t be read for sure: save it as UTF-8, then import it again': 'Bu dosyanın harfleri kesin olarak okunamıyor: UTF-8 olarak kaydet, sonra yeniden içe aktar',
   'Your music server is too old for Legato: it needs Jellyfin 10.9 or newer': 'Müzik sunucun Legato için fazla eski: Jellyfin 10.9 veya üstü gerekiyor',
   'That address isn’t a Jellyfin server: check it (Jellyfin’s is like http://192.168.1.10:8096)': 'Bu adres bir Jellyfin sunucusu değil: kontrol et (Jellyfin’inki http://192.168.1.10:8096 gibidir)',
   'That address isn’t a Plex server': 'Bu adres bir Plex sunucusu değil',

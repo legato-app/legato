@@ -2511,6 +2511,7 @@ const ja: Record<string, string> = {
   'Through Plex’s relay: your server didn’t answer directly, so the music may come slower.': 'Plex のリレー経由：サーバーが直接応答しなかったため、音楽の届きが遅くなることがあります。',
   'Your music server no longer accepts this sign-in: sign in again in Settings › Accounts': '音楽サーバーがこのサインインを受け付けなくなりました：設定 › アカウント でもう一度サインインしてください',
   'Your music server says it has no songs any more: the ones here are kept. If that’s right, sign out of it in Settings › Accounts': '音楽サーバーに曲がもう 1 曲もないとのことです。ここにある曲は残しています。それで正しければ、設定 › アカウント でサインアウトしてください',
+  'This file’s letters can’t be read for sure: save it as UTF-8, then import it again': 'このファイルの文字を確実に読み取れません。UTF-8 で保存してから、もう一度取り込んでください',
   'Your music server is too old for Legato: it needs Jellyfin 10.9 or newer': '音楽サーバーが古すぎます：Jellyfin 10.9 以降が必要です',
   'That address isn’t a Jellyfin server: check it (Jellyfin’s is like http://192.168.1.10:8096)': 'このアドレスは Jellyfin サーバーではありません：確認してください（Jellyfin のアドレスは http://192.168.1.10:8096 のような形です）',
   'That address isn’t a Plex server': 'このアドレスは Plex サーバーではありません',

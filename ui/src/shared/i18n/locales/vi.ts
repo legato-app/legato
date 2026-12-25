@@ -2511,6 +2511,7 @@ const vi: Record<string, string> = {
   'Through Plex’s relay: your server didn’t answer directly, so the music may come slower.': 'Qua trạm chuyển tiếp của Plex: máy chủ của bạn không trả lời trực tiếp, nên nhạc có thể đến chậm hơn.',
   'Your music server no longer accepts this sign-in: sign in again in Settings › Accounts': 'Máy chủ nhạc không còn chấp nhận lần đăng nhập này: hãy đăng nhập lại trong Cài đặt › Tài khoản',
   'Your music server says it has no songs any more: the ones here are kept. If that’s right, sign out of it in Settings › Accounts': 'Máy chủ nhạc báo không còn bài hát nào: các bài ở đây vẫn được giữ. Nếu đúng vậy, hãy đăng xuất khỏi máy chủ trong Cài đặt › Tài khoản',
+  'This file’s letters can’t be read for sure: save it as UTF-8, then import it again': 'Không thể đọc chắc chắn các chữ trong tệp này: hãy lưu tệp dưới dạng UTF-8 rồi nhập lại',
   'Your music server is too old for Legato: it needs Jellyfin 10.9 or newer': 'Máy chủ nhạc quá cũ với Legato: cần Jellyfin 10.9 trở lên',
   'That address isn’t a Jellyfin server: check it (Jellyfin’s is like http://192.168.1.10:8096)': 'Địa chỉ đó không phải máy chủ Jellyfin: hãy kiểm tra (địa chỉ của Jellyfin giống http://192.168.1.10:8096)',
   'That address isn’t a Plex server': 'Địa chỉ đó không phải máy chủ Plex',

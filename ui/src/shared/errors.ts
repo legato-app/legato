@@ -162,6 +162,8 @@ const KINDS: [RegExp, string][] = [
   // Settings › General › Restore a backup (crates/core library.rs).
   [/^Not a Legato library backup/, msg('Not a Legato library backup')],
   [/^This library was made by a newer version of Legato/, msg('This backup was made by a newer version of Legato: update the app first')],
+  // Add music › a list of songs in a file (src-tauri songlist.rs).
+  [/^This file['’]s letters can['’]t be read for sure/, msg('This file’s letters can’t be read for sure: save it as UTF-8, then import it again')],
   // Add music › From iTunes or MusicBee (src-tauri libfile.rs).
   [/^Not a library file: pick iTunes Music Library\.xml/, msg('Not a library file: pick iTunes Music Library.xml (from iTunes, or the copy MusicBee writes for other apps)')],
   [/^No playlists in that library file/, msg('No playlists in that library file')],
