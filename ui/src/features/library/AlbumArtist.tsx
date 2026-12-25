@@ -38,6 +38,10 @@ import { photoOf, useArtistPicture } from './artistPicture'
 import { ArtistLinks } from './ArtistLinks'
 import { HiddenExplicit } from './HiddenVideos'
 import { useExplicit } from './useExplicit'
+import { isFollowed } from './followed'
+import { AccountToggle } from '../ytm/AccountToggle'
+import { NoAnswer, useAnswer } from '../ytm/answer'
+import { EmptyState } from '../../shared/ui/EmptyState'
 import { usePageParts } from '../../shared/ui/usePageParts'
 import { PlayAll, ShuffleRound, totalTime } from './LibraryView'
 import { TrackTable } from './TrackTable'
@@ -333,29 +337,29 @@ export function AlbumView({ album, artist }: { album: string; artist: string }) 
   )
 }
 
-/** The artist's YouTube Music page (public, signed in or not). undefined = loading, null = none there. */
-/** `titles`: songs of this artist you have: the page found by the name must show one of them (two artists can share a name). `video`: one of them on YouTube, for an uploader channel that has no catalogue page.
- *  `channel`: their page's id when the way here knew it: one request, no name to check. */
-function useYtmArtist(artist: string, titles: string[], video?: string, channel?: string) {
-  const [page, setPage] = useState<YtmArtist | null>()
+/** Followed on the account or not: only once the account has said so, so never signed out. */
+function FollowButton({ page, followId }: { page: YtmArtist; followId: string }) {
+  const signedIn = useStore((s) => s.status.youtube.connected)
+  const [followed, setFollowed] = useState<boolean>()
   useEffect(() => {
     let live = true
-    setPage(undefined)
-    const asked = channel ? api.ytmChannel(channel) : api.ytmArtist(artist, titles, video)
-    asked.then(
-      (p) => live && setPage(p),
-      () => (waitFailed('artist'), live && setPage(null)),
-    )
+    setFollowed(undefined)
+    if (signedIn) api.ytmFollowed().then((list) => live && setFollowed(isFollowed(list, page)), () => {})
     return () => void (live = false)
-  }, [artist, channel])
-  return page
+  }, [signedIn, page])
+  if (followed === undefined) return null
+  return <AccountToggle on={followed} yes={tr('Following')} no={tr('Follow')} change={(on) => api.ytmFollow(followId, on)} />
 }
+
+const NONE: LibraryTrack[] = []
 
 /**
  * An artist in sections: your most played, YouTube Music's top songs (every song on demand), the discography (albums,
- * singles and EPs), then the artist's YouTube Music shelves: albums, videos, playlists they're on, their own playlists.
+ * singles and EPs), then the artist's YouTube Music shelves: albums, videos, playlists they're on, their own playlists,
+ * and the artists their fans like. `channel`: their YouTube Music page's id when the way here knew it, asked with no
+ * search; a name alone is searched, and the page found must show one of the songs you have (two artists can share it).
  */
-export function ArtistView({ artist, channel }: { artist: string; channel?: string }) {
+function ArtistPage({ artist, channel }: { artist: string; channel?: string }) {
   const { tracks: every, stats } = useStore(useShallow(({ tracks, stats }) => ({ tracks, stats })))
   const clean = useExplicit(every)
   const tracks = clean.kept
@@ -365,13 +369,17 @@ export function ArtistView({ artist, channel }: { artist: string; channel?: stri
   const [kind, setKind] = useState<'albums' | 'singles'>('albums')
   const shown = useMemo(() => tracks.filter((t) => fold(primaryArtist(t.artist)) === fold(artist)), [tracks, artist])
   // The most played first: the songs most likely on the artist's own page.
-  const yt = useYtmArtist(
-    artist,
-    [...shown].sort((a, b) => (stats[b.id]?.[0] ?? 0) - (stats[a.id]?.[0] ?? 0)).slice(0, 12).map((t) => t.title),
-    shown.find((t) => t.ids.youtube)?.ids.youtube,
-    channel,
-  )
-  const ytSongs = useMemo(() => (yt?.songs ?? []).map(remoteTrack), [yt])
+  const byName = () =>
+    api.ytmArtist(
+      artist,
+      [...shown].sort((a, b) => (stats[b.id]?.[0] ?? 0) - (stats[a.id]?.[0] ?? 0)).slice(0, 12).map((t) => t.title),
+      // An uploader has no page to find by name: one of their songs leads to it.
+      shown.find((t) => t.ids.youtube)?.ids.youtube,
+    )
+  // undefined = loading, null = no page there.
+  const { answer: yt, error, retry } = useAnswer(channel ?? `name:${artist}`, () => (channel ? api.ytmChannel(channel) : byName()))
+  const { kept: ytSongs, hidden: ytHidden } = useExplicit(useMemo(() => (yt?.songs ?? []).map(remoteTrack), [yt]))
+  const { kept: everyKept } = useExplicit(everySong ?? NONE)
   const hiddenHere = useMemo(() => clean.hidden.filter((t) => fold(primaryArtist(t.artist)) === fold(artist)), [clean, artist])
   const top = useMemo(() => [...shown].sort((a, b) => (stats[b.id]?.[0] ?? 0) - (stats[a.id]?.[0] ?? 0)).slice(0, 5), [shown, stats])
   const disco = useMemo(() => discography(tracks, artist), [tracks, artist])
@@ -389,11 +397,18 @@ export function ArtistView({ artist, channel }: { artist: string; channel?: stri
   }
   // The same picture as the round one beside the name on the big title; else the first song's cover, or YouTube Music's own.
   const picture = useArtistPicture(artist, yt?.art)
-  const photo = photoOf(picture, shown.length || !yt?.art ? firstArt(shown) : [remoteArt(yt.art)])
+  const own = yt?.art ? [remoteArt(yt.art)] : []
+  // Opened by its channel: that page's picture, never the one kept for the name (a namesake's).
+  const photo = channel ? (own.length ? own : firstArt(shown)) : photoOf(picture, shown.length ? firstArt(shown) : own)
   const tint = useCoverTint(photo[0])
   const parts = usePageParts('artist')
   // Only an artist of the library has a walk (it follows what you listen to together).
   const walk: MenuEntry[] = shown.length ? ['-', { label: tr('Walk to another artist…'), icon: <MicrophoneStage size={16} />, onSelect: () => void import('./artistWalk').then((m) => m.walkFrom(artist)) }, neverArtistItem(artist)] : [neverArtistItem(artist)]
+  const facts = [
+    ...(shown.length ? [trn(shown.length, '{n} song', '{n} songs'), trn(disco.albums.length + disco.singles.length, '{n} album', '{n} albums'), totalTime(shown)] : []),
+    yt?.subscribers && tr('{n} subscribers', { n: yt.subscribers }),
+    ytHidden.length > 0 && trn(ytHidden.length, '{n} explicit song hidden', '{n} explicit songs hidden'),
+  ].filter(Boolean)
   const header = (
     <PageHeader
       onContextMenu={onMenu(() => tracksMenu(playable, walk))}
@@ -401,14 +416,25 @@ export function ArtistView({ artist, channel }: { artist: string; channel?: stri
       tint={tint}
       kicker={tr('Artist')}
       title={artistName(artist)}
-      sub={shown.length ? `${trn(shown.length, '{n} song', '{n} songs')} · ${trn(disco.albums.length + disco.singles.length, '{n} album', '{n} albums')} · ${totalTime(shown)}` : undefined}
+      // Each fact whole on its line, its dot after it.
+      sub={facts.map((fact, at) => (
+        <Fragment key={at}>
+          <span className="inline-block">
+            {fact}
+            {at < facts.length - 1 && ' ·'}
+          </span>{' '}
+        </Fragment>
+      ))}
       actions={
         <>
           <PlayAll tracks={playable} />
           <ShuffleRound tracks={playable} />
-          <RoundButton label={tr('Radio')} kind="plain" onClick={() => void startRadioFrom(playable, artistName(artist))}>
-            <Radio size={22} />
-          </RoundButton>
+          {playable.length > 0 && (
+            <RoundButton label={tr('Radio')} kind="plain" onClick={() => void startRadioFrom(playable, artistName(artist))}>
+              <Radio size={22} />
+            </RoundButton>
+          )}
+          {yt?.followId && <FollowButton key={yt.followId} page={yt} followId={yt.followId} />}
           <RoundButton label={tr('More')} kind="plain" onClick={(e) => openMenu(e, tracksMenu(playable, walk))}>
             <DotsThree size={20} weight="bold" />
           </RoundButton>
@@ -470,6 +496,11 @@ export function ArtistView({ artist, channel }: { artist: string; channel?: stri
     ),
     links: <ArtistLinks artist={artist} />,
     shelves: <PageBoundary fallback={null}>{yt?.shelves.map((s) => <YouTubeShelf key={s.title} shelf={s} />)}</PageBoundary>,
+    fans: yt && yt.fans.length > 0 && (
+      <PageBoundary fallback={null}>
+        <YouTubeShelf shelf={{ title: tr('Fans might also like'), items: yt.fans, more: null }} />
+      </PageBoundary>
+    ),
   }
   if (all)
     return (
@@ -478,7 +509,7 @@ export function ArtistView({ artist, channel }: { artist: string; channel?: stri
         <button onClick={() => setAll(null)} className="mb-2 flex w-fit items-center gap-1 text-xs font-semibold text-ink-2 hover:text-ink">
           <CaretLeft size={11} weight="bold" /> {tr('Back to {artist}', { artist: artistName(artist) })}
         </button>
-        {all === 'mine' ? <TrackTable tracks={shown} empty={tr('No songs.')} /> : <TrackTable tracks={everySong ?? []} empty={everySong ? tr('No songs.') : <LoadingMark kind="artistSongs" />} />}
+        {all === 'mine' ? <TrackTable tracks={shown} empty={tr('No songs.')} /> : <TrackTable tracks={everyKept} empty={everySong ? tr('No songs.') : <LoadingMark kind="artistSongs" />} />}
       </>
     )
   return (
@@ -492,8 +523,13 @@ export function ArtistView({ artist, channel }: { artist: string; channel?: stri
           </ArrangePart>
         ))}
         {/* None of their songs here: nothing under the name until YouTube Music's page is in. */}
-        {!shown.length && yt === undefined && <LoadingMark kind="artist" />}
+        {!shown.length && !error && yt === undefined && <LoadingMark kind="ytm" />}
+        {error && <NoAnswer error={error} retry={retry} />}
+        {!playable.length && (yt === null || yt?.shelves.length === 0) && <EmptyState icon={MicrophoneStage} text={tr('No songs.')} />}
       </div>
     </div>
   )
 }
+
+/** One artist's page leads to another's: a list opened on the last one doesn't stay under the new name. */
+export const ArtistView = (artist: { artist: string; channel?: string }) => <ArtistPage key={artist.channel ?? artist.artist} {...artist} />

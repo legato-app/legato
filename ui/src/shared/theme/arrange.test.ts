@@ -184,7 +184,7 @@ describe('a page’s parts and the lists’ columns', () => {
 
   it('moves a page’s block, the fixed ones too, and writes it where the layout format keeps it', () => {
     const moved = stepPart(start, 'artist', 'topSongs', -1, ['mostPlayed', 'topSongs', 'about'])
-    expect(moved.pages.artist?.order).toEqual(['topSongs', 'mostPlayed', 'discography', 'about', 'links', 'shelves'])
+    expect(moved.pages.artist?.order).toEqual(['topSongs', 'mostPlayed', 'discography', 'about', 'links', 'shelves', 'fans'])
     expect(sameAgain(moved).pages).toEqual(moved.pages)
     // Back as the app's own: nothing left to say.
     expect(stepPart(moved, 'artist', 'topSongs', 1, ['mostPlayed', 'topSongs']).pages).toEqual({})

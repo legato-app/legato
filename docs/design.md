@@ -171,7 +171,7 @@ handle: Settings, Add-ons, dialogs, and under Now Playing all but it and the top
   columns show stays the user's).
 - `pages.<page>.order` / `.hidden`:
   - `album`: `tracks more` (hideable: more).
-  - `artist`: `mostPlayed topSongs discography about links shelves` (hideable: discography, about, shelves).
+  - `artist`: `mostPlayed topSongs discography about links shelves fans` (hideable: discography, about, shelves, fans).
   - `songs`: `toolbar browser list`; `albums`, `artists`: `toolbar list`; `home`: `chips sections` (order only).
   - `nowPlayingColumns`: `cover words` (order only); `nowPlaying`: `from title artists album readout lyrics next`
     (hideable: from, album, readout, lyrics, next); `nowPlayingControls`: `room lyrics upNext sound more volume`

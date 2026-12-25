@@ -95,7 +95,7 @@ export interface HeaderChoice {
  *  no menu else reaches) moves but never hides. */
 export const PAGE_PARTS = {
   album: [{ id: 'tracks', fixed: true }, { id: 'more' }],
-  artist: [{ id: 'mostPlayed', fixed: true }, { id: 'topSongs', fixed: true }, { id: 'discography' }, { id: 'about' }, { id: 'links', fixed: true }, { id: 'shelves' }],
+  artist: [{ id: 'mostPlayed', fixed: true }, { id: 'topSongs', fixed: true }, { id: 'discography' }, { id: 'about' }, { id: 'links', fixed: true }, { id: 'shelves' }, { id: 'fans' }],
   songs: [{ id: 'toolbar', fixed: true }, { id: 'browser', fixed: true }, { id: 'list', fixed: true }],
   albums: [{ id: 'toolbar', fixed: true }, { id: 'list', fixed: true }],
   artists: [{ id: 'toolbar', fixed: true }, { id: 'list', fixed: true }],
