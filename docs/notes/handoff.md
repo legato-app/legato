@@ -8,8 +8,8 @@ changes; older versions are in git. Updated 2026-12-25.
 
 ## Where things stand
 
-- **Stable v1.3.113** (2026-12-21) is what most people have; points for the next Stable count from it. **Beta v1.3.909**
-  (2026-12-25, 180390ec) is the third of the day; points for the next Beta count from it.
+- **Stable v1.3.113** (2026-12-21) is what most people have; points for the next Stable count from it. **Beta v1.4.30**
+  (2026-12-25, c5aa04bc) is the fourth of the day; points for the next Beta count from it (after 1.3.999 comes 1.4.0).
 - **The push of 2026-12-24 is in Beta v1.3.646**, each branch reviewed by another session: YouTube Music (a page for
   every album, playlist and artist, Explore, Related, the account's playlists made and edited from here, the first
   import), a new search page, Home, Settings, Add music, Now Playing and one header for every list, Volume normalisation in
@@ -23,7 +23,7 @@ changes; older versions are in git. Updated 2026-12-25.
   wrong title after a click, a black window, a sound output gone without a word. Also: song info written by our own
   editors (`crates/core/src/filetags/`: an edited file keeps every field Legato doesn't know; lofty only reads), pauses and
   Plays that got lost, Apple Lossless, albums in track order, shortcuts by what a key types, errors in plain words.
-- **For the next one, in `platforms`** (each lot reviewed): a server's song that survives a short network cut, imports that
+- **Beta v1.4.30 adds** (each lot reviewed): a server's song that survives a short network cut, imports that
   tell "no network" from "not on YouTube", Windows outputs that come back, WAV's INFO, lyrics offline, the phone's calls
   and other players (tried on the emulator). Since then, never run for real: a version whose window keeps failing can
   still update, stations that change format, Android's widgets after the app was closed, "Plays after the call", shortcuts
@@ -53,7 +53,7 @@ changes; older versions are in git. Updated 2026-12-25.
 
 ## Next, in order
 
-1. **The next Beta** as soon as GitHub's check of `platforms` is green: the owner's word, 2026-12-25.
+1. **The owner's words on Beta v1.4.30**, Now Playing first (seen by them in pictures only).
 2. **The owner tries the app**: "New since v1.3.113" first, the music in the background before all.
 3. **The website**: the owner looks at `work/site2`, then it is merged.
 4. **Waiting on purpose**: `work/heard` (songs played outside the library count for what comes next; **schema 29**,
@@ -144,5 +144,5 @@ builder's work is reviewed by the other model before a push.
 ## History
 
 Rename to Legato (2026-10-29); Stable 1.2.10 (2026-11-14); organization moved to `legato-app` (2026-11-25); Stable
-v1.2.629 (2026-11-29); Beta v1.2.963 (2026-12-05); Stable v1.3.113 (2026-12-21); Betas v1.3.646, v1.3.780 and v1.3.909 (2026-12-25). The rest
+v1.2.629 (2026-11-29); Beta v1.2.963 (2026-12-05); Stable v1.3.113 (2026-12-21); Betas v1.3.646, v1.3.780, v1.3.909 and v1.4.30 (2026-12-25). The rest
 is in the release notes and `git log`.
