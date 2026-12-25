@@ -28,7 +28,7 @@ import { AddToPlaylist } from './AddToPlaylist'
 import { removeRows, removeTrackFromPlaylist } from './edits'
 import { rowsHolding } from './holding'
 import { dragSource, landing, useDrag, useDropTarget } from '../../shared/ui/drag'
-import { all, follow, NONE, pick, picked, pickedRows, step, type Selection } from './selection'
+import { all, follow, NONE, pick, picked, pickedRows, rowsTakeKey, step, type Selection } from './selection'
 import { tr, trn, dateLocale } from '../../shared/i18n/i18n'
 import { pop } from '../../shared/motion'
 import { usePhone, useShort } from '../../shared/phone'
@@ -147,6 +147,7 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
     if (removable) void removeRows(playlistId!, rows).then((gone) => gone && choose(NONE))
   }
   const onKey = (e: React.KeyboardEvent) => {
+    if (!rowsTakeKey(e.key, e.target as Element, e.currentTarget)) return
     const at = sel.cursor ?? -1
     const page = Math.max(1, Math.floor((scroller.current?.clientHeight ?? row) / row) - 1)
     const to: Record<string, number> = { ArrowDown: at + 1, ArrowUp: Math.max(0, at - 1), Home: 0, End: tracks.length - 1, PageDown: at + page, PageUp: Math.max(0, at - page) }
