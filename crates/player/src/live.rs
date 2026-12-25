@@ -395,4 +395,23 @@ mod tests {
         // All of one second of song played: position near 1000 ms, not 1250.
         assert!((control.position_ms() as i64 - 1_000).abs() < 30, "{}", control.position_ms());
     }
+
+    #[test]
+    fn a_song_shorter_than_what_the_converter_reads_ahead_ends_and_lets_the_next_one_in() {
+        let nz = |n: u16| ChannelCount::new(n).unwrap();
+        for (from, to) in [(8_000, 48_000), (44_100, 48_000), (96_000, 44_100), (48_000, 48_000)] {
+            for (song, output) in [(1, 2), (2, 2), (2, 6), (6, 2)] {
+                for frames in 0..5u16 {
+                    let samples = rodio::buffer::SamplesBuffer::new(nz(song), SampleRate::new(from).unwrap(), vec![0.5; (frames * song) as usize]);
+                    let mut fitted = Fitted::new(samples, (nz(output), SampleRate::new(to).unwrap()));
+                    let heard = fitted.by_ref().take(10_000).count();
+                    let case = format!("{frames} frames, {song} channels at {from} Hz to {output} at {to}: {heard}");
+                    assert_eq!(heard % output as usize, 0, "{case}");
+                    let whole = f32::from(frames) * to as f32 / from as f32;
+                    assert!((heard as f32 / f32::from(output) - whole).abs() <= (to as f32 / from as f32).max(1.0), "{case}");
+                    assert_eq!(fitted.next(), None, "{case}");
+                }
+            }
+        }
+    }
 }
