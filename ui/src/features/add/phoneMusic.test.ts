@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { folderList, phoneFolders, pickPhoneFolder, treeOf, withPhone } from './phoneMusic'
+import { describe, expect, it, vi } from 'vitest'
+import { installScreen } from '../../shared/screen'
+import { folderList, onceAllowed, phoneFolders, pickPhoneFolder, treeOf, withPhone } from './phoneMusic'
 import type { PhoneBridge } from './phoneMic'
 
 /** Android's side, answering each message. */
@@ -18,6 +19,28 @@ function phone(answer: string) {
 const FOLDERS = ['/storage/emulated/0/Music', '/storage/emulated/0/Download']
 
 describe('phone songs', () => {
+  it('refused, then allowed in Android’s settings: known as the user comes back, without a dialog', async () => {
+    const win: { legatoScreen?: (on?: boolean) => void } = {}
+    installScreen(win)
+    const allowed = vi.fn()
+    const still = phone('no')
+    onceAllowed(allowed, still.music)()
+    const stop = onceAllowed(allowed, still.music)
+    win.legatoScreen!(false)
+    expect(still.sent).toEqual([])
+    win.legatoScreen!(true)
+    await vi.waitFor(() => expect(still.sent).toEqual(['check']))
+    expect(allowed).not.toHaveBeenCalled()
+    stop()
+
+    const now = phone(JSON.stringify(FOLDERS))
+    const end = onceAllowed(allowed, now.music)
+    win.legatoScreen!(true)
+    await vi.waitFor(() => expect(allowed).toHaveBeenCalledTimes(1))
+    expect(now.sent).toEqual(['check'])
+    end()
+  })
+
   it('asks Android and takes its folders', async () => {
     const yes = phone(JSON.stringify(FOLDERS))
     expect(await phoneFolders('ask', yes.music)).toEqual(FOLDERS)

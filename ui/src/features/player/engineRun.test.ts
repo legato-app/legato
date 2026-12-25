@@ -283,6 +283,15 @@ describe('a file that can’t be played', () => {
     expect(said()).toHaveLength(1)
   })
 
+  it('met at launch, in the queue come back paused: nothing, launch after launch', async () => {
+    p().resume({ list: [1, 2, 3].map((id) => local(id)), index: 0, order: [0, 1, 2], shuffle: false, repeat: 'off', positionMs: 5_000, paused: true })
+    await settle()
+    refused(2)
+    report()
+    expect(said()).toEqual([])
+    expect(p()).toMatchObject({ index: 0, playing: false, now: { trackId: 1 } })
+  })
+
   it('met in advance, then another song is clicked: never said', async () => {
     await playing([1, 2, 3, 4])
     refused(2)

@@ -231,7 +231,8 @@ function Alerts() {
   return (
     <div role="alert" className="mx-6 mt-5 flex items-start gap-2.5 rounded-lg border border-line bg-recess px-3.5 py-3 text-xs">
       <Warning size={15} className="mt-px shrink-0 text-danger" />
-      <div className="flex-1">
+      {/* A path has no space to break at: it breaks anywhere, or the box runs off a phone with large text. */}
+      <div className="min-w-0 flex-1 break-words">
         {said && <p>{said.text}</p>}
         {said?.detail && (
           <details className="mt-1 text-ink-3">
@@ -253,7 +254,7 @@ function Alerts() {
         )}
       </div>
       {error && (
-        <button aria-label={tr('Dismiss')} onClick={dismissError} className="text-ink-3 hover:text-ink">
+        <button aria-label={tr('Dismiss')} onClick={dismissError} className="shrink-0 text-ink-3 hover:text-ink">
           <X size={14} />
         </button>
       )}

@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
+import android.view.ContextThemeWrapper
 import android.view.View
 import android.webkit.WebView
 import android.widget.FrameLayout
@@ -262,11 +263,15 @@ class MainActivity : TauriActivity() {
   }
 
   // Handled here (the manifest's configChanges), so the page and the song stay. Chromium reads the system's text size only
-  // as a WebView is made: given to it again. The status bar's icons follow light or dark, the shortcuts the language.
+  // as a WebView is made: given to it again. The status bar's icons and the window's colour behind both bars follow light or
+  // dark (its theme is read once, as the activity is made), the shortcuts the language.
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
     web?.settings?.textZoom = (newConfig.fontScale * 100).roundToInt()
     enableEdgeToEdge()
+    val themed = ContextThemeWrapper(createConfigurationContext(newConfig), R.style.Theme_legato).obtainStyledAttributes(intArrayOf(android.R.attr.windowBackground))
+    window.setBackgroundDrawable(themed.getDrawable(0))
+    themed.recycle()
     Links.shortcuts(this)
   }
 

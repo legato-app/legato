@@ -2,6 +2,7 @@ import { useStore } from '../../app/store'
 import { api } from '../../shared/api'
 import { reportError } from '../../shared/diag'
 import { oneAtATime } from '../../shared/bridge'
+import { onScreen } from '../../shared/screen'
 import { msg } from '../../shared/i18n/i18n'
 import type { PhoneBridge } from './phoneMic'
 
@@ -31,6 +32,9 @@ export function folderList(answer: unknown): string[] | null {
 export function phoneFolders(how: 'ask' | 'check' = 'ask', music = bridge()): Promise<string[] | null> {
   return music ? question(music, how, folderList) : Promise.resolve(null)
 }
+
+/** Refused, then allowed in Android's settings: `then` runs as the user comes back. Returns the way out. */
+export const onceAllowed = (then: () => void, music = bridge()) => onScreen((on) => on && void phoneFolders('check', music).then((folders) => folders && then()))
 
 /** Shown when the picked folder has no real path or doesn't read (Downloads, Drive, a folder Android hides). */
 export const FOLDER_UNREADABLE = msg('Legato can’t read this folder: pick one on the phone or its SD card.')

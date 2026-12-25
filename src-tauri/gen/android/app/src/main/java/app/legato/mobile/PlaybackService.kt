@@ -11,6 +11,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaSession
@@ -39,6 +41,29 @@ class PlaybackService : Service() {
     override fun onReceive(context: Context, intent: Intent) {
       if (intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) MediaState.toPage("unplugged")
     }
+  }
+  // Android's sound (audio focus) for our own engine: files, servers, stations, previews. YouTube's player is Chromium's,
+  // which asks for itself; Android sees two players, so ours gives it back before a video takes it (docs/playback.md).
+  private var soundNeed = ""
+  private var holdsSound = false
+  private val soundRequest by lazy {
+    AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+      .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+      .setAcceptsDelayedFocusGain(true)
+      .setOnAudioFocusChangeListener({ change ->
+        // A word of before it was given back says nothing any more.
+        if (holdsSound) when (change) {
+          AudioManager.AUDIOFOCUS_GAIN -> MediaState.toPage("sound:back")
+          AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> MediaState.toPage("sound:away")
+          // Android lowers most players by itself, never an AAudio one (ours).
+          AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> MediaState.toPage("sound:low")
+          AudioManager.AUDIOFOCUS_LOSS -> {
+            holdsSound = false
+            MediaState.toPage("sound:lost")
+          }
+        }
+      }, tick)
+      .build()
   }
   private val check = object : Runnable {
     override fun run() {
@@ -94,13 +119,39 @@ class PlaybackService : Service() {
       stopSelf()
       return START_NOT_STICKY
     }
+    // Started again while a song already plays: the page has nothing new to say of it.
+    followSound()
     tick.removeCallbacks(check)
     tick.postDelayed(check, 60_000)
     return START_NOT_STICKY
   }
 
+  private fun followSound(need: String = MediaState.sound) {
+    val audio = getSystemService(AudioManager::class.java)
+    if (ServiceRules.asksSound(need, soundNeed)) {
+      when (audio.requestAudioFocus(soundRequest)) {
+        AudioManager.AUDIOFOCUS_REQUEST_GRANTED -> {
+          holdsSound = true
+          MediaState.toPage("sound:back")
+        }
+        // Played during a call: Android gives it as the call ends.
+        AudioManager.AUDIOFOCUS_REQUEST_DELAYED -> {
+          holdsSound = true
+          MediaState.toPage("sound:away")
+        }
+        // Refused (Android 15 on: neither on screen nor in the foreground yet): asked again at the page's next word.
+        else -> return
+      }
+    } else if (need.isEmpty() && holdsSound) {
+      holdsSound = false
+      audio.abandonAudioFocusRequest(soundRequest)
+    }
+    soundNeed = need
+  }
+
   private fun refresh() {
     hold()
+    followSound()
     try {
       getSystemService(NotificationManager::class.java).notify(1, build())
     } catch (e: Exception) {
@@ -178,6 +229,7 @@ class PlaybackService : Service() {
     // The check, and a refresh still to come (it would take the locks again).
     tick.removeCallbacksAndMessages(null)
     hold(false)
+    followSound("")
     // Stopped: the widgets say nothing plays (their buttons would start nothing). The song stays: nulling it here lost
     // its cover once the page spoke again (a new title clears the cover, and the page sends it once per song).
     MediaState.running = false
