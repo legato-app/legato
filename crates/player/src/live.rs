@@ -270,7 +270,10 @@ impl<S: Source> Source for Live<S> {
     /// `pos` is song time.
     fn try_seek(&mut self, pos: Duration) -> Result<(), SeekError> {
         self.inner.try_seek(pos)?;
+        // Asked in the middle of a frame: silence for its other channels, or left and right would change sides.
+        let due = (self.buf.len() - self.pos) % self.proc.channels();
         self.buf.clear();
+        self.buf.resize(due, 0.0);
         self.pos = 0;
         self.read = (pos.as_secs_f64() * self.rate.get() as f64) as u64;
         self.stage = TimeStage::new(self.rate.get(), self.proc.channels());
@@ -325,6 +328,21 @@ mod tests {
         // No jump: the next 5 ms still near half; 0.8 s later, all the way.
         assert!(rest[..480].iter().zip(a).all(|(b, a)| (b - a * 0.5).abs() < 0.01));
         assert!(rest[rest.len() - 4_800..].iter().zip(&a[a.len() - 4_800..]).all(|(b, a)| (b - a).abs() < 1e-3));
+    }
+
+    #[test]
+    fn a_seek_between_the_left_and_the_right_sample_never_swaps_them() {
+        let data: Vec<f32> = (0..48_000).map(|i| if i % 2 == 0 { 0.5 } else { -0.5 }).collect();
+        let source = SamplesBuffer::new(NonZero::new(2).unwrap(), NonZero::new(44_100).unwrap(), data);
+        let mut live = Live::new(source, Arc::new(Control::default()));
+        // 5 ms of 44.1 kHz stereo, where the sound thread looks for a seek: an odd count.
+        assert_eq!(live.by_ref().take(441).count(), 441);
+        // Twice without a sample between them: two seeks of a paused song.
+        live.try_seek(Duration::from_millis(100)).unwrap();
+        live.try_seek(Duration::from_millis(200)).unwrap();
+        // The right side is due: never the left one's sound there.
+        let rest: Vec<f32> = live.take(1_000).collect();
+        assert!(rest.iter().enumerate().all(|(i, x)| if i % 2 == 0 { *x <= 0.0 } else { *x > 0.0 }), "{:?}", &rest[..4]);
     }
 
     #[test]
