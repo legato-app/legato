@@ -6,8 +6,8 @@
 use crate::matching::{best_match, normalize};
 use crate::model::Track;
 
-/// Songs read from one list, at most.
-pub const MAX_SONGS: usize = 2000;
+/// Songs of one list looked up on the web, at most.
+pub const MAX_SEARCHED: usize = 2000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Wanted {

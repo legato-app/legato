@@ -7,8 +7,8 @@ use std::collections::HashMap;
 
 /// Playlists kept, at most.
 pub const MAX_LISTS: usize = 500;
-/// Songs per playlist, at most.
-pub const MAX_LIST_SONGS: usize = 10_000;
+/// Songs per playlist, at most: a whole library in one list.
+pub const MAX_LIST_SONGS: usize = 100_000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct List {

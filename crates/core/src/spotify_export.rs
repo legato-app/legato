@@ -16,8 +16,8 @@ use std::time::Duration;
 
 /// Same id as Connect Spotify's Liked Songs: either route refreshes it.
 pub const LIKED: &str = "liked";
-/// Same as a link's import.
-const MAX_SONGS: usize = 3000;
+/// Songs of one list, at most: far past a playlist's 10,000, and Liked Songs have no limit.
+const MAX_SONGS: usize = 50_000;
 const MAX_LISTS: usize = 500;
 const MAX_TEXT: usize = 300;
 /// File, and CSV text unpacked from it (a ZIP can claim anything).
@@ -554,6 +554,12 @@ mod tests {
 {}
 ", row(ID, "A").replace("\"false\"", "\"true\""))).unwrap();
         assert!(marked.tracks[0].explicit);
+    }
+
+    #[test]
+    fn a_long_list_comes_in_whole() {
+        let rows: Vec<String> = (0..10_000).map(|n| row(&format!("{n:022}"), &format!("Song {n}"))).collect();
+        assert_eq!(list("liked.csv", &format!("{HEAD}\n{}", rows.join("\n"))).unwrap().tracks.len(), 10_000);
     }
 
     #[test]

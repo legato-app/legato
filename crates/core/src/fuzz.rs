@@ -135,7 +135,7 @@ fn playlist_files_never_panic_and_never_name_a_file_outside_the_library() {
 fn song_lists_and_library_exports_never_panic_and_stay_bounded() {
     let list: &[u8] = b"Daft Punk - One More Time\nKavinsky; Nightcall\n\"Air\",\"La femme d'argent\"\n";
     let plist: &[u8] = br#"<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Tracks</key><dict></dict><key>Playlists</key><array><dict><key>Name</key><string>Mine</string><key>Playlist ID</key><integer>1</integer></dict></array></dict></plist>"#;
-    hammer(&[list], 3_000, |b| assert!(songlist::parse(&text(b)).len() <= songlist::MAX_SONGS));
+    hammer(&[list], 3_000, |b| assert!(songlist::parse(&text(b)).len() <= text(b).lines().count()));
     hammer(&[plist], 3_000, |b| {
         if let Some(lists) = itunes_xml::read(&text(b)) {
             assert!(lists.len() <= itunes_xml::MAX_LISTS);

@@ -4,7 +4,7 @@
 
 use crate::local::from_name;
 use crate::model::{Source, Track, youtube_art};
-use crate::songlist::{MAX_SONGS, Wanted, cells};
+use crate::songlist::{MAX_SEARCHED, Wanted, cells};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
@@ -116,9 +116,6 @@ fn m3u(text: &str) -> Option<Vec<Entry>> {
             let (artist, title) = names(&name);
             out.push(Entry { artist, title, secs, location: place(l) });
         }
-        if out.len() >= MAX_SONGS {
-            break;
-        }
     }
     Some(out)
 }
@@ -185,9 +182,6 @@ fn xspf(text: &str) -> Option<Vec<Entry>> {
             secs: tag(block, "duration").and_then(|d| d.parse::<u64>().ok()).filter(|ms| *ms >= 1000).and_then(|ms| u32::try_from(ms.div_ceil(1000)).ok()),
             location,
         });
-        if out.len() >= MAX_SONGS {
-            break;
-        }
     }
     Some(out)
 }
@@ -340,7 +334,7 @@ pub fn csv_with_links(text: &str) -> Option<Vec<Entry>> {
     let (title, link) = (col(&["title", "name", "track name"])?, col(&["link", "url", "location", "path"])?);
     let (artist, secs) = (col(&["artist", "artists", "artist name"]), col(&["duration (s)", "seconds"]));
     let mut out = Vec::new();
-    for l in lines.take(MAX_SONGS) {
+    for l in lines {
         let row = cells(l, ',');
         let get = |n: Option<usize>| n.and_then(|n| row.get(n)).map(|s| s.trim().to_string()).unwrap_or_default();
         let entry = Entry { title: get(Some(title)), artist: get(artist), secs: get(secs).parse().ok().filter(|s| *s > 0), location: place(&get(Some(link))) };
@@ -362,6 +356,18 @@ pub enum Plan {
     Link(String),
     /// Searched by name.
     Search(Wanted),
+}
+
+/// A long list cut to what one import looks up on the web (`MAX_SEARCHED`), in its order; the library's own files and the
+/// videos already named cost nothing and all stay. How many were left out.
+pub fn cut_to_search(plans: &mut Vec<Plan>) -> usize {
+    let (before, mut searched) = (plans.len(), 0);
+    plans.retain(|plan| {
+        let asks = matches!(plan, Plan::Search(_) | Plan::Link(_));
+        searched += usize::from(asks);
+        !asks || searched <= MAX_SEARCHED
+    });
+    before - plans.len()
 }
 
 /// Windows paths: one spelling, to meet the library's own.
@@ -427,12 +433,6 @@ mod tests {
     }
 
     #[test]
-    fn entities_are_decoded_once() {
-        assert_eq!(unescape("Don&#39;t &amp; won&apos;t &quot;go&quot; &lt;3 &#x41;&#X42;&#67;"), "Don't & won't \"go\" <3 ABC");
-        assert_eq!(unescape("&amp;lt; &unknown; &#99999999; a & b &"), "&lt; &unknown; &#99999999; a & b &");
-    }
-
-    #[test]
     fn a_text_file_is_read_whatever_wrote_it() {
         let utf16 = |unit: fn(u16) -> [u8; 2]| "\u{feff}Name\tArtist\rDéjà\tÉlan\r".encode_utf16().flat_map(unit).collect::<Vec<u8>>();
         for file in [utf16(u16::to_le_bytes), utf16(u16::to_be_bytes)] {
@@ -444,6 +444,23 @@ mod tests {
         assert_eq!(decode("Déjà vu 日本".as_bytes()), "Déjà vu 日本");
         assert_eq!(decode(b"D\xc3\xa9j\xc3\xa0 \xe9"), "Déjà é");
         assert_eq!(decode(b""), "");
+    }
+
+    #[test]
+    fn a_long_list_keeps_every_song_that_needs_no_search() {
+        let text: String = (0..MAX_SEARCHED + 500).map(|n| format!("C:\\Music\\{n}.mp3\n")).collect();
+        assert_eq!(read(&text).unwrap().len(), MAX_SEARCHED + 500);
+        let search = Plan::Search(Wanted { artist: String::new(), title: "x".into() });
+        let mut plans = vec![search; MAX_SEARCHED + 3];
+        plans.extend((0..5000).map(Plan::Own));
+        assert_eq!(cut_to_search(&mut plans), 3);
+        assert_eq!((plans.len(), plans.last()), (MAX_SEARCHED + 5000, Some(&Plan::Own(4999))));
+    }
+
+    #[test]
+    fn entities_are_decoded_once() {
+        assert_eq!(unescape("Don&#39;t &amp; won&apos;t &quot;go&quot; &lt;3 &#x41;&#X42;&#67;"), "Don't & won't \"go\" <3 ABC");
+        assert_eq!(unescape("&amp;lt; &unknown; &#99999999; a & b &"), "&lt; &unknown; &#99999999; a & b &");
     }
 
     #[test]

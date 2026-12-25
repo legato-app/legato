@@ -91,6 +91,16 @@ describe('an import that ends', () => {
     return useStore.getState()
   }
 
+  it('says how many songs of a long list were left out', async () => {
+    vi.spyOn(api, 'importSongList').mockResolvedValue({ playlistId: 9, name: 'Road', songs: 2500, found: 2000, missing: [], unsearched: 0, leftOut: 500 })
+    vi.spyOn(api, 'library').mockResolvedValue({ tracks: [], playlists: [], orders: {}, merged: [] })
+    vi.spyOn(api, 'playStats').mockResolvedValue({})
+    vi.spyOn(api, 'notFound').mockResolvedValue([])
+    useStore.setState({ toasts: [] })
+    await useStore.getState().importSongList('', null, 'C:\\road.m3u')
+    expect(useStore.getState().toasts.map((toast) => toast.text)).toContain('Songs left out, too many to look up at once: 500')
+  })
+
   it('opens its playlist while the user waits for it, and says it last', async () => {
     const { view, toasts } = await importing(() => {}, true)
     expect(view).toEqual({ name: 'playlist', id: 9 })
