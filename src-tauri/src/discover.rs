@@ -1,9 +1,10 @@
 //! Home's "New from your artists" (a Home section, off until the user turns it on): albums, EPs and singles of the
 //! last two months by the ten artists listened to most, and ten of those followed on YouTube Music, others each day,
 //! from MusicBrainz. Only then does the app talk to musicbrainz.org: each artist's name and a date, one request a
-//! second (its rule), once a day; the answer kept in this PC's library. A refusal or a network error stops the round;
+//! second (its rule), once a day; the answer kept in this PC's library with the account it was found for. A refusal or a network error stops the round;
 //! the next try waits an hour.
 
+use crate::ytm_follow::{account_key, followed};
 use crate::{AppState, unix_now};
 use music_connectors::musicbrainz::{MusicBrainz, Release};
 use music_core::discover::{ARTISTS, DAYS, day, followed_today, top_artists};
@@ -23,7 +24,18 @@ const GAP: Duration = Duration::from_millis(1_100);
 #[derive(Serialize, Deserialize)]
 struct Saved {
     at: i64,
+    /// Whose followed artists were asked about (`account_key`); empty: nobody's, signed out or an older version.
+    #[serde(default)]
+    account: String,
     releases: Vec<Release>,
+}
+
+impl Saved {
+    /// What `account` may see: another one's finds only by the artists `played` here.
+    fn seen_by(self, account: &str, played: &HashSet<String>) -> Vec<Release> {
+        let theirs = self.account != account;
+        self.releases.into_iter().filter(|release| !theirs || played.contains(&primary_artist(&release.artist))).collect()
+    }
 }
 
 /// One round at a time: Home opened again while one runs would ask MusicBrainz twice a second.
@@ -64,23 +76,28 @@ pub async fn song_credits(title: String, artist: String, duration_ms: Option<u64
 #[tauri::command]
 pub async fn new_releases(state: State<'_, AppState>) -> Result<Vec<Release>, String> {
     let now = unix_now();
-    let (_round, mut artists, earlier) = {
+    let account = account_key(&state);
+    let (_round, mut artists, played, earlier) = {
         let lib = state.lib();
         let saved = lib.setting_as::<Saved>(KEY);
-        let fresh = saved.as_ref().is_some_and(|s| now - s.at < FRESH_S);
-        // Fresh, or a round under way: what is kept.
-        let Some(round) = (!fresh).then(Round::start).flatten() else { return Ok(saved.map(|s| s.releases).unwrap_or_default()) };
-        let earlier = saved.map(|s| s.releases).unwrap_or_default();
+        if let Some(saved) = saved.as_ref().filter(|saved| saved.account == account && now - saved.at < FRESH_S) {
+            return Ok(saved.releases.clone());
+        }
         let stats = lib.play_stats().map_err(|e| e.to_string())?;
         let tracks = lib.tracks().map_err(|e| e.to_string())?;
-        (round, top_artists(tracks.iter().map(|t| (t.track.artist.as_str(), stats.get(&t.id).map_or(0, |s| s.0))), ARTISTS), earlier)
+        let artists = top_artists(tracks.iter().map(|t| (t.track.artist.as_str(), stats.get(&t.id).map_or(0, |s| s.0))), ARTISTS);
+        let played: HashSet<String> = artists.iter().map(|name| primary_artist(name)).collect();
+        let earlier = saved.map(|saved| saved.seen_by(&account, &played)).unwrap_or_default();
+        // Nothing played: nobody is asked about, the followed artists neither. A round under way: what is kept.
+        let Some(round) = (!artists.is_empty()).then(Round::start).flatten() else { return Ok(earlier) };
+        (round, artists, played, earlier)
     };
     let since = day(now - DAYS * 86_400);
     // Signed out, or a list that can't be read: the artists you play, as before.
-    let read = crate::ytm_follow::followed(&state).await;
+    let read = followed(&state).await;
     let unreadable = read.is_err() && state.ytm().is_some();
     let followed: Vec<String> = read.unwrap_or_default().into_iter().map(|artist| artist.name).collect();
-    let yours: HashSet<String> = artists.iter().chain(&followed).map(|name| primary_artist(name)).collect();
+    let yours: HashSet<String> = followed.iter().map(|name| primary_artist(name)).chain(played.iter().cloned()).collect();
     let earlier = still_yours(earlier, &since, |artist| unreadable || yours.contains(&primary_artist(artist)));
     artists.extend(followed_today(followed, &artists, now.div_euclid(86_400), ARTISTS));
     let mb = MusicBrainz::default();
@@ -101,11 +118,12 @@ pub async fn new_releases(state: State<'_, AppState>) -> Result<Vec<Release>, St
         }
     }
     let releases = with_earlier(releases, earlier);
-    let saved = Saved { at: if complete { now } else { now - FRESH_S + RETRY_S }, releases };
+    let saved = Saved { at: if complete { now } else { now - FRESH_S + RETRY_S }, account, releases };
     if let Ok(json) = serde_json::to_value(&saved) {
         let _ = state.lib().set_setting(KEY, &json);
     }
-    Ok(saved.releases)
+    // The account may have changed during the round.
+    Ok(saved.seen_by(&account_key(&state), &played))
 }
 
 /// Of what earlier rounds found, what is still new and by an artist you play most or follow: another account's, or one no
@@ -141,6 +159,20 @@ mod tests {
         ];
         let kept = with_earlier(vec![release("a", "Tidewater", "2026-12-01")], still_yours(earlier, "2026-10-20", |artist| artist == "Tidewater"));
         assert_eq!(kept.iter().map(|release| release.id.as_str()).collect::<Vec<_>>(), ["b", "a"]);
+    }
+
+    #[test]
+    fn another_account_never_sees_the_artists_the_last_one_follows() {
+        let kept = r#"{"at":1,"account":"youtube:one","releases":[{"id":"a","title":"Salt Maps","artist":"Tidewater","kind":"Album","date":"2026-12-01"},{"id":"b","title":"Low Light","artist":"Undertow","kind":"Album","date":"2026-12-02"}]}"#;
+        let played = HashSet::from([primary_artist("Tidewater")]);
+        let seen = |json: &str, account: &str| {
+            let saved: Saved = serde_json::from_str(json).unwrap();
+            saved.seen_by(account, &played).into_iter().map(|release| release.id).collect::<Vec<_>>()
+        };
+        assert_eq!(seen(kept, "youtube:one"), ["a", "b"]);
+        assert_eq!([seen(kept, "youtube:two"), seen(kept, "")], [["a"], ["a"]]);
+        // Saved by an older version: the artists played, no account.
+        assert_eq!(seen(&kept.replace(r#""account":"youtube:one","#, ""), ""), ["a", "b"]);
     }
 
     #[test]

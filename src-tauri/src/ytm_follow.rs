@@ -27,7 +27,7 @@ fn after(mut kept: Vec<ArtistLink>, channel: &str, on: bool) -> Option<Vec<Artis
 }
 
 /// The account whose artists these are: another one's list is never taken for its own.
-fn account_key(state: &AppState) -> String {
+pub(crate) fn account_key(state: &AppState) -> String {
     state.ytm().map(|account| ytm_key(&account)).unwrap_or_default()
 }
 
