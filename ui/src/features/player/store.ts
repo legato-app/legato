@@ -431,6 +431,13 @@ function ramp(gain: (t: number) => number, ms: number, done?: () => void) {
   tick()
 }
 
+/** What the engine was just given starts paused. A pause still fading out would play it again at its end. */
+function pauseEngine() {
+  clearInterval(rampTimer)
+  gainNow = 1
+  void send({ type: 'toggle' })
+}
+
 // Videos the embed refuses (they play from their watch page; kept between launches, newest 500), videos that can't
 // play at all here, and the other uploads still to try for the current track.
 // Linux: the list kept before Dec 2026 mixed stalls with refusals, ids only, so it is dropped once: a video really refused
@@ -493,6 +500,8 @@ let ytFresh = false
 // counts).
 let pausedAt = 0
 const PAUSE_HOLD_MS = 5000
+/** The current play was paused by hand, or restored paused: whatever it waited for (a file, a preview, another upload) loads without a sound. */
+const paused = () => usePlayer.getState().hold || pausedAt > 0
 // Play waits this long for a local file's silence scan and gain, then starts it as it is.
 const SILENCE_WAIT_MS = 400
 
@@ -610,6 +619,11 @@ function passUnplayable(t: LibraryTrack, hold = false): void {
   const { notify } = useStore.getState()
   if (Date.now() < findOff && toFind(t, notFoundSet())) notify(`YouTube: ${tr('Too many requests for now: wait a few minutes, then try again.')}`, { kind: 'error' })
   else notify(tr('“{title}” wasn’t found on YouTube: skipped', { title: t.title }), { kind: 'info' })
+  moveOn(hold)
+}
+
+/** The next song, by hand (Repeat one would come back to the same); `hold`: it waits, paused. */
+function moveOn(hold: boolean) {
   const p = usePlayer.getState()
   if (!hold) return p.step(1)
   const next = nextUp(p, false)
@@ -798,7 +812,8 @@ async function tryOtherUpload(failed: string, why: string, cause: string) {
     notify(tr('{why}: playing another upload of the song', { why }))
     // Same embed: the frame loads the new id (loadVideoById).
     holdForNewVideo()
-    return usePlayer.setState((s) => (s.now ? { now: { ...s.now, youtubeId: next }, playId: s.playId + 1, positionMs: 0, playing: true } : {}))
+    // Paused during the search: it loads, and waits.
+    return usePlayer.setState((s) => (s.now ? { now: { ...s.now, youtubeId: next }, playId: s.playId + 1, positionMs: 0, playing: !paused(), hold: paused() } : {}))
   }
   // Nothing else plays this song: its stalled video (the original too, when its replacement failed) is tried again next time.
   stalled.delete(failed)
@@ -822,8 +837,7 @@ function skipFailed(trackId: number | undefined, why: string, cause: string) {
   }
   report('warn', 'playback', `youtube: ${cause}, no other upload found: skipped`)
   notify(tr('{why}, and no other upload was found: skipped', { why }), { kind: 'error' })
-  // Manual step: repeat one would replay the blocked video forever.
-  p.step(1)
+  moveOn(paused())
 }
 
 /** Where the queue now playing was started, for the play it records. */
@@ -1081,7 +1095,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       expect = paths
       send({ type: 'play', paths, start: 0 })
       if (start) send({ type: 'seek', ms: start })
-      if (hold) send({ type: 'toggle' })
+      if (paused()) pauseEngine()
       set({ now: { ...base, path: paths[0] } })
       return get().applyVolume(true)
     }
@@ -1092,8 +1106,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     try {
       const page = await api.playPreview(t.ids.apple!, region())
       if (mine === seq) {
-        // Restored paused, and not played since: a preview starts as it lands.
-        if (get().hold) send({ type: 'toggle' })
+        // A preview starts as it lands.
+        if (paused()) pauseEngine()
         return set({ now: { ...base, page } })
       }
       // User moved on meanwhile: our preview replaced their choice in the engine, so replay it.

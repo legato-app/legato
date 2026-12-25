@@ -493,3 +493,58 @@ it('Stop holds for the first song of all, still looked up', async () => {
   await lookup.answer(true)
   expect(player().playing).toBe(false)
 })
+
+describe('paused while the song itself is being fetched: it loads, and waits', () => {
+  it('a preview downloading', async () => {
+    vi.stubGlobal('navigator', { onLine: true, language: 'en-US' })
+    const preview = later<string>()
+    api.playPreview.mockReturnValue(preview.promise)
+    player().playTracks([song(4, { apple: '4' })], 0, 'preview')
+    player().pauseNow()
+    api.player.mockClear()
+    await preview.answer('https://music.apple.com/x')
+    expect(sent()).toEqual(['toggle'])
+  })
+
+  it('a preview that lands while the pause still fades out', async () => {
+    vi.stubGlobal('navigator', { onLine: true, language: 'en-US' })
+    const preview = later<string>()
+    api.playPreview.mockReturnValue(preview.promise)
+    usePlayer.setState({ fade: { ...NO_FADE, pause: 500 } })
+    player().playTracks([song(6, { apple: '6' })], 0, 'preview')
+    api.player.mockClear()
+    player().toggle()
+    await preview.answer('https://music.apple.com/x')
+    await wait(1_000)
+    expect(sent().filter((type) => type !== 'volume')).toEqual(['toggle'])
+  })
+
+  it('a file being measured', async () => {
+    const measured = later<void>()
+    api.localPrepare.mockReturnValue(measured.promise)
+    usePlayer.setState({ skipSilence: true })
+    player().playTracks([song(5, { local: 'C:/music/5.flac' })], 0)
+    player().pauseNow()
+    api.player.mockClear()
+    await measured.answer()
+    expect(sent().filter((type) => type !== 'volume')).toEqual(['play', 'toggle'])
+  })
+
+  it('another upload of a video that is gone, or the next song when there is none', async () => {
+    let uploads = later<string[]>()
+    api.alternativeVideos.mockImplementation(() => uploads.promise)
+    playing(song(7))
+    player().onYoutube({ error: 100 })
+    player().toggle()
+    await uploads.answer(['otherVideo'])
+    expect(player()).toMatchObject({ playing: false, hold: true, now: { youtubeId: 'otherVideo' } })
+
+    uploads = later()
+    player().playTracks([song(8), song(9)], 0)
+    player().onYoutube({ state: 1, time: 0 })
+    player().onYoutube({ error: 100 })
+    player().toggle()
+    await uploads.answer([])
+    expect(player()).toMatchObject({ playing: false, hold: true, now: { trackId: 9 } })
+  })
+})
