@@ -201,7 +201,7 @@ pub async fn share_import(app: tauri::AppHandle, state: State<'_, AppState>, cod
             .cloned()
             .map(|(i, v)| {
                 let artists = artists.clone();
-                tauri::async_runtime::spawn(async move { (i, youtube::track_from_link(&format!("https://youtu.be/{v}"), youtube::OEMBED, |key| artists.contains(key)).await) })
+                tauri::async_runtime::spawn(async move { (i, youtube::track_from_link(&format!("https://youtu.be/{v}"), hosts::get().youtube_oembed, |key| artists.contains(key)).await) })
             })
             .collect();
         for job in jobs {

@@ -70,7 +70,7 @@ pub async fn spotify_song(app: tauri::AppHandle, link: String) -> CmdResult<Trac
 pub async fn song_link(state: &AppState, url: &str) -> CmdResult<Option<Track>> {
     let h = hosts::get();
     let readings = if soundcloud::is_soundcloud(url) {
-        vec![soundcloud::song(soundcloud::OEMBED, soundcloud::SHORT, url).await.map_err(err)?]
+        vec![soundcloud::song(h.soundcloud_oembed, h.soundcloud_link, url).await.map_err(err)?]
     } else if deezer::is_deezer(url) {
         vec![deezer::Deezer::with_urls(h.deezer, h.deezer_link).song(url).await.map_err(err)?]
     } else if itunes::apple_target(url).is_some() {

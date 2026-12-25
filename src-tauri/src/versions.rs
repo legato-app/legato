@@ -191,7 +191,7 @@ pub async fn embed_refused(state: State<'_, AppState>, videos: Vec<String>) -> C
             Some(ok) => (v, None, *ok),
             None => {
                 let id = v.clone();
-                (v, Some(tauri::async_runtime::spawn(async move { music_connectors::youtube::embeddable(&id, music_connectors::youtube::OEMBED).await })), true)
+                (v, Some(tauri::async_runtime::spawn(async move { music_connectors::youtube::embeddable(&id, hosts::get().youtube_oembed).await })), true)
             }
         })
         .collect();
