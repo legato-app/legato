@@ -10,6 +10,7 @@ import { useSettings } from '../../app/settings'
 import { playlistSongs, useStore } from '../../app/store'
 import { api, playlistKey, type LibraryTrack, type Mix, type NewRelease, type Play as PlayRow, type Shelf, type YtmHome } from '../../shared/api'
 import { remoteArt, trackArt } from '../../shared/art'
+import { openRelease } from './openRelease'
 import { releaseCover } from './releaseCover'
 import { locale, msg, tr, trn, dateLocale } from '../../shared/i18n/i18n'
 import { onMenu, type MenuEntry } from '../../shared/ui/ContextMenu'
@@ -334,7 +335,7 @@ const sectionHints: Record<HomeSectionId, string> = {
   recent: msg('What you played lately'),
   playlists: msg('Your own and imported playlists'),
   youtube: msg('Shelves from YouTube Music, when signed in'),
-  releases: msg('Albums and singles of the last two months by the artists you play most; their names go to MusicBrainz'),
+  releases: msg('The last two months, by the artists you play most or follow; their names go to MusicBrainz'),
   added: msg('Newest songs in your library'),
 }
 
@@ -424,6 +425,12 @@ export function HomeView() {
   const ytSection = sections.some((x) => x.id === 'youtube' && x.on)
   const yt = useYtmHome(ytOn && ytSection, mood)
   const releases = useNewReleases(sections.some((x) => x.id === 'releases' && x.on))
+  const [opening, setOpening] = useState<string>()
+  const openIt = (release: NewRelease) => {
+    if (opening) return
+    setOpening(release.id)
+    void openRelease(release).finally(() => setOpening(undefined))
+  }
   const releaseCovers = useSettings((s) => s.settings.releaseCovers)
   const homeFlow = useSettings((s) => s.settings.homeFlow && s.settings.motion)
   const coverOf = (id: string) => {
@@ -495,14 +502,14 @@ export function HomeView() {
             </Suspense>
         </Section>
       ),
-    // A card looks the release up in the search (YouTube plays it): no search of ours until the user asks.
+    // A card opens the release's page on YouTube Music: no search of ours until the user asks.
     releases: () =>
       releases && (
         <Section title={tr('New from your artists')} sub={tr(sectionHints.releases)} menu={menuFor('releases')}>
           {releases.length ? (
             <CardRow>
               {releases.slice(0, ROW).map((r) => (
-                <MediaCard key={r.id} title={r.title} sub={`${r.artist} · ${new Date(`${r.date}T00:00:00`).toLocaleDateString(dateLocale())}`} art={<Cover title={r.title} art={coverOf(r.id)} size={176} />} onOpen={() => useStore.getState().searchFor(`${r.artist} ${r.title}`)} />
+                <MediaCard key={r.id} title={r.title} sub={`${r.artist} · ${new Date(`${r.date}T00:00:00`).toLocaleDateString(dateLocale())}`} art={<Cover title={r.title} art={coverOf(r.id)} size={176} className={opening === r.id ? 'animate-pulse' : ''} />} onOpen={() => openIt(r)} />
               ))}
             </CardRow>
           ) : (
