@@ -339,7 +339,7 @@ async fn resend(state: &AppState, a: &Account, conn: &Conn) -> anyhow::Result<()
         if items.is_empty() {
             continue;
         }
-        let sent = conn.playlist_add(remote, &items).await;
+        let sent = conn.playlist_add_again(remote, &items).await;
         let lib = state.lib();
         match sent {
             Ok(()) => {

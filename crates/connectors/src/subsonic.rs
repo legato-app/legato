@@ -322,6 +322,15 @@ impl Subsonic {
         Ok(())
     }
 
+    /// `playlist_add` after one that failed: some of its hundreds may have gone through (or all of them, the answer lost),
+    /// so only the songs the playlist lacks are sent.
+    pub async fn playlist_add_again(&self, id: &str, items: &[String]) -> Result<()> {
+        let r = self.call("getPlaylist", &[("id", id)], LIST_TIMEOUT).await?;
+        let there: HashSet<String> = list(r.get("playlist").and_then(|p| p.get("entry"))).iter().filter_map(|entry| text(entry, "id")).collect();
+        let lacking: Vec<String> = items.iter().filter(|item| !there.contains(*item)).cloned().collect();
+        self.playlist_add(id, &lacking).await
+    }
+
     /// A playlist made on the server (`createPlaylist`) with these songs (the first hundred; `playlist_add` takes the
     /// rest): its id there. Servers that answer the new playlist give its id; older ones answer nothing, so the id is
     /// the one playlist of that name that wasn't there before: never one the user had already (the rest would go in it).
@@ -617,6 +626,18 @@ mod tests {
         sub.playlist_remove("pl-1", "tr-7").await.unwrap();
         add.assert_async().await;
         remove.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn songs_sent_again_are_not_put_in_twice() {
+        let mut s = Server::new_async().await;
+        s.mock("GET", "/rest/getPlaylist.view").match_query(Matcher::Any).with_body(ok(r#","playlist":{"id":"pl-1","entry":[{"id":"tr-1"},{"id":"tr-2"}]}"#)).create_async().await;
+        let add = s.mock("GET", "/rest/updatePlaylist.view").match_query(Matcher::Regex("playlistId=pl-1&songIdToAdd=tr-3".into())).with_body(ok("")).expect(1).create_async().await;
+        let sub = Subsonic::new(&s.url(), "me", "pw");
+        sub.playlist_add_again("pl-1", &["tr-1".into(), "tr-2".into(), "tr-3".into()]).await.unwrap();
+        // All there already: nothing sent.
+        sub.playlist_add_again("pl-1", &["tr-2".into()]).await.unwrap();
+        add.assert_async().await;
     }
 
     #[tokio::test]

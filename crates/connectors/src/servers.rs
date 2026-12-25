@@ -307,6 +307,14 @@ impl Conn {
         }
     }
 
+    /// The same, tried again: only the songs the playlist lacks. Subsonic only for now.
+    pub async fn playlist_add_again(&self, id: &str, items: &[String]) -> Result<()> {
+        match self {
+            Self::Subsonic(s) => s.playlist_add_again(id, items).await,
+            _ => Err(anyhow::anyhow!(READ_ONLY)),
+        }
+    }
+
     /// A playlist made on the server with these songs: its id there. Subsonic only for now.
     pub async fn playlist_create(&self, name: &str, items: &[String]) -> Result<String> {
         match self {
