@@ -68,7 +68,8 @@ pairs with the device that shows it, and no setting here gives way before that.
   channel is sealed).
 - **Trusted devices**: later syncs need no code: SPAKE2 keyed by the pair key, its identity bound to both ids (nothing
   to guess, a fresh session key each time). "Forget" deletes the key here; the other side's next try fails and shows
-  "Pair again".
+  "Pair again"; it asks again every 10 minutes (`Peer::tries`), and a sync that works clears it. A connection cut midway
+  is not a refusal.
 - **Sync automatically** (per device, on by default): every minute, and seconds after a change here (a counter of
   library, history and shared settings writes (`sync_times`; not the session nor the sync config), looked at every 2 s; the round waits 2 s of quiet
   and runs 5 s after the last at the earliest, that gap doubling up to a minute while changes keep coming, back to 5 s

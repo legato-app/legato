@@ -341,8 +341,8 @@ async fn sync_at(addr: SocketAddr, me: &str, peer: &str, key: &[u8; 32], mine: &
     let done = timeout(STEP, async {
         let k = spake(&mut s, key, &sync_id(me, peer)).await?;
         let mut session = Session::new(s, &k, false)?;
-        // Its intro won't open: it kept another key (paired again elsewhere). As good as forgotten.
-        let theirs = checked(&session.recv(INTRO_MAX).await.map_err(|_| Refused)?)?;
+        // Its intro won't open: it kept another key (paired again elsewhere). As good as forgotten. Gone meanwhile isn't.
+        let theirs = checked(&session.recv(INTRO_MAX).await.map_err(|e| if e.is::<WrongCode>() { Refused.into() } else { e })?)?;
         ensure!(theirs.card.id == peer, "Another device");
         session.send(&serde_json::to_vec(mine)?).await?;
         Ok((session, theirs))
@@ -590,6 +590,19 @@ mod tests {
         let e = sync(&[addr], B, A, &[2u8; 32], &intro(B, "Phone", false)).await.err().unwrap();
         assert!(e.is::<Refused>(), "{e}");
         assert!(server.await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn a_trusted_device_gone_midway_has_not_forgotten() {
+        let (addr, server) = listen(|mut inc| async move {
+            inc.s.write_u8(GO).await.unwrap();
+            spake(&mut inc.s, &[7u8; 32], &sync_id(A, B)).await.unwrap();
+        })
+        .await;
+        let e = sync(&[addr], B, A, &[7u8; 32], &intro(B, "Phone", false)).await.err().unwrap();
+        assert!(!e.is::<Refused>(), "{e}");
+        assert_eq!(e.to_string(), "The other device stopped answering");
+        server.await.unwrap();
     }
 
     #[tokio::test]

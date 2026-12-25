@@ -53,7 +53,7 @@ struct Inner {
     heard: HashMap<String, (Heard, Vec<SocketAddr>)>,
     /// Last reached over TCP (unix ms), by id.
     reached: HashMap<String, i64>,
-    /// Last automatic try of a device mDNS doesn't hear (unix ms).
+    /// Last automatic try of a device mDNS doesn't hear, or that said no (unix ms).
     tried: HashMap<String, i64>,
     /// Since when a sync with a trusted device has been due here and the other was the one to start it (unix ms).
     due_since: HashMap<String, i64>,
@@ -858,13 +858,14 @@ async fn auto_round(app: &AppHandle) {
             }
             continue;
         }
-        // Not heard (mDNS quiet, or away): its last addresses, every 10 minutes at most.
-        if !heard {
+        {
             let mut inner = dev(app).inner.lock().unwrap();
-            if peer.addrs.is_empty() || inner.tried.get(&peer.card.id).is_some_and(|t| now - t < dv::PULL_EVERY) {
+            if !peer.tries(heard, inner.tried.get(&peer.card.id).copied(), now) {
                 continue;
             }
-            inner.tried.insert(peer.card.id.clone(), now);
+            if !heard || peer.refused {
+                inner.tried.insert(peer.card.id.clone(), now);
+            }
         }
         match sync_with(app, peer).await {
             Ok(merged) => drop(syncmode::logged("device", Ok(merged))),
