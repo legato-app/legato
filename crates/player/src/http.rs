@@ -139,6 +139,8 @@ struct State {
     generation: u64,
     eof: bool,
     error: Option<(io::ErrorKind, String)>,
+    /// The decoder had the error: no more tries until a seek.
+    told: bool,
     closed: bool,
 }
 
@@ -220,6 +222,7 @@ impl Read for Stream {
             return Ok(0);
         }
         let mut st = self.shared.state.lock().unwrap();
+        let mut waited = false;
         loop {
             if st.closed {
                 return Err(io::Error::new(io::ErrorKind::ConnectionAborted, "closed"));
@@ -241,8 +244,16 @@ impl Read for Stream {
             if st.eof && self.pos >= end {
                 return Ok(0);
             }
-            if let Some((kind, said)) = &st.error {
-                return Err(io::Error::new(*kind, said.clone()));
+            if let Some((kind, said)) = st.error.clone() {
+                if waited || st.told {
+                    st.told = true;
+                    return Err(io::Error::new(kind, said));
+                }
+                // Lost while there was still a minute or two to play: the network may be back by now, asked once more.
+                st.error = None;
+                *self.shared.failed.lock().unwrap() = None;
+                st.generation += 1;
+                self.shared.moved.notify_all();
             }
             let now = Instant::now();
             if now >= deadline {
@@ -250,6 +261,7 @@ impl Read for Stream {
                 *self.shared.failed.lock().unwrap() = Some(e.into());
                 return Err(io::Error::new(io::ErrorKind::TimedOut, e));
             }
+            waited = true;
             st = self.shared.moved.wait_timeout(st, deadline - now).unwrap().0;
         }
     }
@@ -279,6 +291,7 @@ impl Seek for Stream {
             st.buf.clear();
             st.eof = false;
             st.error = None;
+            st.told = false;
             *self.shared.failed.lock().unwrap() = None;
             st.generation += 1;
         }
@@ -616,6 +629,58 @@ pub(crate) mod tests {
         assert_eq!(all, data);
         assert!(srv.ranges.lock().unwrap().contains(&123_457), "{:?}", srv.ranges.lock().unwrap());
         assert!(failed.lock().unwrap().is_none());
+    }
+
+    /// A thousand bytes, then the connection is lost, for `lost` more tries.
+    struct Lost {
+        file: Vec<u8>,
+        asked: AtomicUsize,
+        lost: usize,
+    }
+
+    impl Fetch for Lost {
+        fn get(&self, _: &str, from: u64, _: bool) -> io::Result<Reply> {
+            let tries = self.asked.fetch_add(1, Ordering::SeqCst);
+            if (1..=self.lost).contains(&tries) {
+                return Err(refused(404));
+            }
+            let (from, len) = (from as usize, self.file.len());
+            let body = self.file[from..if tries == 0 { 1000 } else { len }].to_vec();
+            Ok(Reply { status: 206, content_length: None, content_range: Some(format!("bytes {from}-{}/{len}", len - 1)), content_type: None, body: Box::new(io::Cursor::new(body)) })
+        }
+    }
+
+    /// Opened, its connection lost before a byte is read.
+    fn lost(lost: usize) -> (Arc<Lost>, Stream, Arc<Mutex<Option<String>>>) {
+        let server = Arc::new(Lost { file: bytes(5000), asked: AtomicUsize::new(0), lost });
+        let failed = Arc::new(Mutex::new(None));
+        let (stream, _) = Stream::open(server.clone(), "k", false, failed.clone()).unwrap();
+        let start = Instant::now();
+        while failed.lock().unwrap().is_none() {
+            assert!(start.elapsed() < Duration::from_secs(10), "never lost");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        (server, stream, failed)
+    }
+
+    #[test]
+    fn a_network_back_before_the_music_runs_out_is_never_noticed() {
+        let (server, mut s, failed) = lost(1);
+        let mut all = Vec::new();
+        s.read_to_end(&mut all).unwrap();
+        assert_eq!(all, server.file);
+        assert!(failed.lock().unwrap().is_none());
+    }
+
+    #[test]
+    fn a_network_still_gone_as_the_music_runs_out_is_asked_once_more_only() {
+        let (server, mut s, failed) = lost(usize::MAX);
+        let mut all = Vec::new();
+        s.read_to_end(&mut all).unwrap_err();
+        assert_eq!(all, server.file[..1000]);
+        s.read(&mut [0; 10]).unwrap_err();
+        assert_eq!(server.asked.load(Ordering::SeqCst), 3, "the first, the one that lost it, one more");
+        assert!(failed.lock().unwrap().is_some());
     }
 
     #[test]

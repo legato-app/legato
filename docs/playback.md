@@ -312,7 +312,7 @@ We still pin the policy on the iframe: a meta tag or header added later can't br
 - An unreadable file is skipped; the song playing before it goes on to its end. Each status names
   the ones met since the last (`refused`: path and why, this run's only). Met in advance, a file or a music server's song
   is said once, in a toast, as its turn comes (`refusedAhead`, store.ts). A song cut midway is said once what came of it
-  has played, not as the connection drops: a seek may bring the rest. It counts as heard as far as it went.
+  has played, not as the connection drops: the server is asked once more there, and a seek may bring the rest. It counts as heard as far as it went.
   A decoder that panics on a damaged file ends that song alone, at the opening (`contained`) or mid-song (`live::Guarded`,
   on the sound thread); the panic hook logs it as any other. The scans (silences, loudness) read such a file as unreadable.
 - IPC: `player` (`play`, `toggle`, `seek`, `next`, `prev`, `volume`, `stop`) and `player_status`, polled 4 times a second by the PlayerBar.

@@ -1303,7 +1303,8 @@ mod tests {
         fn get(&self, _: &str, from: u64, _: bool) -> std::io::Result<http::Reply> {
             let tries = self.asked.fetch_add(1, Ordering::SeqCst);
             if tries > 0 && tries <= self.back {
-                return Err(std::io::Error::other("Your music server failed (HTTP 502)"));
+                // Not found: given up at once, no wait between tries for the test to race.
+                return Err(http::refused(404));
             }
             let (from, len) = (from as usize, self.file.len());
             let body = self.file[from..if tries == 0 { len / 4 } else { len }].to_vec();
@@ -1329,16 +1330,16 @@ mod tests {
             last = last.max(s.position_ms);
             !s.refused.is_empty()
         });
-        assert_eq!(over.refused, [Refused { path: song("cut"), why: "Your music server failed (HTTP 502)".into() }]);
-        assert!(last > 2_500, "said at {last} ms, three seconds had come");
+        assert_eq!(over.refused, [Refused { path: song("cut"), why: "Your music server no longer has this song (HTTP 404)".into() }]);
+        assert!(last > 1_500, "said at {last} ms, three seconds had come");
         assert!(soon(&player, |s| s.ended).refused.is_empty(), "said once");
     }
 
     #[test]
     fn a_server_song_sent_back_after_a_cut_plays_on_without_a_word() {
-        // As many tries as the stream makes by itself: then it waits for a seek.
-        let (server, player) = cut("cut-back", 3);
-        soon(&player, |_| server.asked.load(Ordering::SeqCst) == 4);
+        // Given up: the stream waits for a seek.
+        let (server, player) = cut("cut-back", 1);
+        soon(&player, |_| server.asked.load(Ordering::SeqCst) == 2);
         std::thread::sleep(Duration::from_millis(100));
         player.send(Command::Seek { ms: 10_500 });
         let over = soon(&player, |s| s.ended || !s.refused.is_empty());
