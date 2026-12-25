@@ -549,9 +549,9 @@ export function NowPlaying() {
 
       <div ref={volumeWheelRef} className="flex shrink-0 flex-col gap-3 pt-6 short:gap-1 short:pt-2">
         <div dir="ltr" className="flex items-center gap-3 text-xs text-ink-2">
-          <TimeText part="elapsed" className="w-10" />
+          <TimeText part="elapsed" className="min-w-10" />
           <div className="min-w-0 flex-1">{tuner ? <Tuner /> : <SeekBar />}</div>
-          <TimeText part="total" className="w-10 text-end" />
+          <TimeText part="total" className="min-w-10 text-end" />
         </div>
         {/* Side columns may shrink (small window): the volume bar narrows instead of running into the transport. */}
         {/* Phone layout: the transport on its own row first, the rest under it; no volume (the phone's buttons). */}
