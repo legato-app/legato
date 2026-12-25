@@ -1345,7 +1345,11 @@ pub fn run() {
         ]))
         .build(context)
         .expect("error while running tauri application")
-        .run(|_, _| {});
+        .run(|app, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                devices::leave(app);
+            }
+        });
 }
 
 #[cfg(test)]
