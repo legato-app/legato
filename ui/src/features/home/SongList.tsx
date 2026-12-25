@@ -4,16 +4,16 @@ import { artistName } from '../../shared/artistName'
 import { trackArt } from '../../shared/art'
 import { tr } from '../../shared/i18n/i18n'
 import { onMenu } from '../../shared/ui/ContextMenu'
+import { RoundButton } from '../../shared/ui/controls'
 import { Cover } from '../../shared/ui/Cover'
 import { trackMenu } from '../menus'
 import { usePlayer } from '../player/store'
 
 export function PlayAll({ tracks }: { tracks: LibraryTrack[] }) {
   return (
-    // The phone keeps the icon: the section's title needs the room.
-    <button onClick={() => usePlayer.getState().playTracks(tracks, 0)} className="flex items-center gap-1.5 rounded-full border border-line px-3.5 py-1.5 text-[0.8125rem] font-medium transition hover:bg-raised phone:p-2">
-      <Play size={12} weight="fill" /> <span className="phone:sr-only">{tr('Play all')}</span>
-    </button>
+    <RoundButton label={tr('Play all')} kind="plain" size="sm" onClick={() => usePlayer.getState().playTracks(tracks, 0)}>
+      <Play size={15} weight="fill" />
+    </RoundButton>
   )
 }
 
