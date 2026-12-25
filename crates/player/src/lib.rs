@@ -458,6 +458,8 @@ impl Engine {
         self.opening = None;
         self.asked = Some(Instant::now());
         self.seek_to = at;
+        // No output to be had: it waits for one (`follow_output`).
+        self.stranded = Some(paused);
         let output = match &mut self.device {
             Some(output) => output,
             none => none.insert(Output::open(self.device_name.as_deref())?),
@@ -1573,6 +1575,26 @@ mod tests {
         assert!(at >= 3_000);
         let status = reach(&mut e, |s| s.position_ms > at + 200);
         assert!(status.path.as_ref() == Some(&path) && status.position_ms < at + 2_000, "{status:?}");
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn a_song_played_without_any_output_starts_once_there_is_one() {
+        let path = wav("no-output", 0, 4, 0);
+        let mut e = Engine { volume: 1.0, device_name: Some(output::tests::NO_OUTPUT.into()), ..Default::default() };
+        assert!(e.handle(Command::Play { paths: vec![path.clone()], run: 0 }).is_err());
+        e.tick();
+        let status = e.status();
+        assert!(status.path.as_ref() == Some(&path) && !status.paused && e.error.is_none(), "{status:?}");
+        // Pause and Play answer; paused, it doesn't start by itself.
+        e.handle(Command::Toggle).unwrap();
+        assert!(e.status().paused);
+        e.device_name = None;
+        e.output_tried = None;
+        e.tick();
+        assert!(e.device.is_none());
+        e.handle(Command::Toggle).unwrap();
+        reach(&mut e, |s| s.position_ms > 200);
         let _ = std::fs::remove_file(path);
     }
 
