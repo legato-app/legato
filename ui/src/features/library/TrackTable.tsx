@@ -111,6 +111,7 @@ export function TrackTable({ tracks, headings, empty, editId, playlistId = editI
   const fit = fitColumns(columns, density === 'compact', listWidth && listWidth - 16, actionsWidth)
   // Compact: artist in its own column (what listeners ask, docs/design.md); taller rows keep it under the title.
   const artistCol = fit.artistCol && !phone
+  const tight = fit.tight && !phone
   // A finger's row on the phone: two lines with room between songs, whatever the density. Compact with the artist under
   // the title (a narrow list): comfort's height, room for both lines.
   const row = Math.round(zoom * (phone ? Math.max(ROW[density], PHONE_ROW) : density === 'compact' && !artistCol ? ROW.comfort : ROW[density]))
@@ -175,7 +176,7 @@ export function TrackTable({ tracks, headings, empty, editId, playlistId = editI
   const ordered = orderColumns(useContext(PageLayout).lists?.columns, fit.columns)
   const lead = phone ? [] : ordered.filter((c) => c !== 'duration')
   const tail = !phone && ordered.includes('duration') ? (['duration'] as const) : []
-  const grid = { gridTemplateColumns: phone ? '24px minmax(0,1fr) max-content' : ['32px', 'minmax(0,2fr)', ...(artistCol ? ['minmax(0,1fr)'] : []), ...lead.map((c) => width[c]), rowActions && !rowActionCount ? 'max-content' : `${actionsWidth}px`, ...tail.map((c) => width[c])].join(' ') }
+  const grid = { gridTemplateColumns: phone ? '24px minmax(0,1fr) max-content' : ['32px', 'minmax(0,2fr)', ...(artistCol ? ['minmax(0,1fr)'] : []), ...lead.map((c) => width[c]), tight ? '1.75rem' : rowActions && !rowActionCount ? 'max-content' : `${actionsWidth}px`, ...tail.map((c) => width[c])].join(' ') }
   // A compact row grown to two lines takes comfort's cover with its height.
   const cover = density === 'compact' && artistCol ? 28 : density === 'airy' ? 46 : 36
   const cell = (t: LibraryTrack, c: Column) =>
@@ -374,8 +375,9 @@ export function TrackTable({ tracks, headings, empty, editId, playlistId = editI
                       </RoundButton>
                     </span>
                   ) : (
-                    <span role="gridcell" className="flex items-center justify-end gap-0.5">
-                      <span className="flex gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+                    <span role="gridcell" className={`flex items-center justify-end gap-0.5 ${tight ? 'relative self-stretch' : ''}`}>
+                      {/* No room of its own: over the title's end, and out of a click's way until shown. */}
+                      <span className={`flex gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 ${tight ? `pointer-events-none absolute inset-y-0 end-full items-center ps-2 group-hover:pointer-events-auto focus-within:pointer-events-auto ${isPicked ? 'bg-line' : 'bg-raised'}` : ''}`}>
                       {editId !== undefined && (
                         <>
                           <RoundButton label={tr('Move up')} kind="plain" size="xs" disabled={v.index === 0} onClick={() => editPlaylist({ type: 'move', id: editId, from: v.index, to: v.index - 1 })}>

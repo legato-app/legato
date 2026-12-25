@@ -12,6 +12,7 @@ const DROP: (Column | 'artist')[] = ['added', 'plays', 'rating', 'key', 'bpm', '
 /**
  * The song list's columns that fit a list `width` px wide (a small window, a pane beside it): the least needed go first
  * until the rest fits. `actions` = the hover buttons' column. Width unknown (0, not measured yet): all of them.
+ * `tight`: nothing left to drop and still no room, the hover buttons then lie over the row's end instead of keeping theirs.
  */
 export function fitColumns(columns: readonly Column[], artist: boolean, width: number, actions: number) {
   let shown = [...columns]
@@ -25,5 +26,5 @@ export function fitColumns(columns: readonly Column[], artist: boolean, width: n
     if (c === 'artist') artistCol = false
     else shown = shown.filter((x) => x !== c)
   }
-  return { columns: shown, artistCol }
+  return { columns: shown, artistCol, tight: width > 0 && need() > width }
 }
