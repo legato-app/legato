@@ -699,20 +699,11 @@ async fn swap(app: &AppHandle, session: Session, theirs: &Intro, joins: bool) ->
     Ok(merged)
 }
 
-/// Where to reach a trusted device: where it last answered, what mDNS heard, then where it was last reached.
+/// Where to reach a trusted device (`Peer::addresses`).
 pub(crate) fn addresses(app: &AppHandle, peer: &Peer) -> Vec<SocketAddr> {
     let inner = dev(app).inner.lock().unwrap();
-    let mut out: Vec<SocketAddr> = inner.heard.get(&peer.card.id).map(|(_, a)| a.clone()).unwrap_or_default();
-    if let Some(at) = inner.answers_at.get(&peer.card.id) {
-        out.retain(|a| a != at);
-        out.insert(0, *at);
-    }
-    for a in peer.addrs.iter().filter_map(|a| a.parse::<SocketAddr>().ok()).filter(|a| private(a.ip())) {
-        if !out.contains(&a) {
-            out.push(a);
-        }
-    }
-    out
+    let heard = inner.heard.get(&peer.card.id).map_or(&[][..], |(_, addrs)| addrs);
+    peer.addresses(heard, inner.answers_at.get(&peer.card.id).copied())
 }
 
 /// Syncs with trusted `peer` now.

@@ -6,12 +6,14 @@ use crate::remote::private;
 use crate::syncmode::device_file;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::net::{IpAddr, SocketAddrV4};
+use std::net::{IpAddr, SocketAddr, SocketAddrV4};
 
 /// Longest name kept from another device.
 const NAME_MAX: usize = 60;
 /// Most addresses in a QR link, or kept per device.
 pub const ADDRS_MAX: usize = 4;
+/// Addresses taken from what mDNS says of one device: anyone on the network may announce a long list.
+const HEARD_MAX: usize = 12;
 /// Reached this recently (ms): here, whatever mDNS says.
 pub const HERE_FOR: i64 = 3 * 60_000;
 /// No stamp heard: an automatic sync anyway after this (ms).
@@ -378,6 +380,21 @@ impl Peer {
         (heard || !self.addrs.is_empty()) && ((heard && !self.refused) || last.is_none_or(|t| now - t >= PULL_EVERY))
     }
 
+    /// Where to try it, in order: where it last `answered`, where mDNS hears it, where it was last reached. Private ones.
+    /// Answered at an address mDNS no longer names, it has moved: the new ones first, a try at the old one waits for long.
+    pub fn addresses(&self, heard: &[SocketAddr], answered: Option<SocketAddr>) -> Vec<SocketAddr> {
+        let heard = &heard[..heard.len().min(HEARD_MAX)];
+        let first = answered.filter(|a| heard.is_empty() || heard.contains(a));
+        let reached = self.addrs.iter().filter_map(|a| a.parse().ok());
+        let mut out = Vec::new();
+        for addr in first.into_iter().chain(heard.iter().copied()).chain(answered).chain(reached) {
+            if private(addr.ip()) && !out.contains(&addr) {
+                out.push(addr);
+            }
+        }
+        out
+    }
+
     /// `addr` first, the oldest dropped past 4.
     pub fn reached_at(&mut self, addr: &str) {
         self.addrs.retain(|a| a != addr);
@@ -665,6 +682,20 @@ mod tests {
             assert!(!p.tries(heard, Some(1_000), 999 + PULL_EVERY));
             assert!(p.tries(heard, Some(1_000), 1_000 + PULL_EVERY));
         }
+    }
+
+    #[test]
+    fn a_device_is_tried_where_it_is_now_before_where_it_was() {
+        let at = |host: u8| SocketAddr::from(([192, 168, 1, host], 47822));
+        let mut p = peer(B, "Pixel");
+        p.reached_at("192.168.1.9:47822");
+        p.reached_at("8.8.8.8:47822");
+        assert_eq!(p.addresses(&[], None), [at(9)], "only this network's");
+        assert_eq!(p.addresses(&[], Some(at(7))), [at(7), at(9)], "mDNS hears nothing: where it answered");
+        assert_eq!(p.addresses(&[at(5), at(7)], Some(at(7))), [at(7), at(5), at(9)], "on two adapters: the one that answers");
+        assert_eq!(p.addresses(&[at(5)], Some(at(7))), [at(5), at(7), at(9)], "it moved");
+        let long: Vec<SocketAddr> = (20..220).map(at).collect();
+        assert_eq!(p.addresses(&long, None).len(), HEARD_MAX + 1);
     }
 
     #[test]
