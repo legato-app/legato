@@ -224,7 +224,7 @@ export function Appearance() {
           <Row setting="hideExplicit" label={msg('Hide explicit songs')} sub={tr('Songs marked explicit by YouTube Music, a Spotify export or an Apple Music album are hidden everywhere (lists, albums, artists, search, mixes, radios), with a count and a way to show one again. Songs already in your library are marked at their next sync')} toggle />
           <Row setting="releaseCovers" label={msg('Covers for new releases')} sub={tr('Home’s New from your artists shows each release’s cover from Cover Art Archive (coverartarchive.org, then archive.org). Off by default: those hosts then see which releases you look at')} toggle />
           <Row setting="hiddenNav" label={msg('Sidebar entries')} sub={tr('Untick what you don’t use. A hidden page is still there: search, links and shortcuts open it')}>
-            <div className="flex flex-wrap gap-x-4 gap-y-2">
+            <div className="flex flex-wrap gap-x-4 gap-y-2 @lg:max-w-2/3">
               {NAV_ITEMS.map((n) => (
                 <label key={n} className="flex items-center gap-2 text-[0.8125rem]">
                   <input type="checkbox" className="size-3.5 accent-ink" checked={!s.hiddenNav.includes(n)} onChange={(e) => update({ hiddenNav: withHidden(s.hiddenNav, n, !e.target.checked) })} />

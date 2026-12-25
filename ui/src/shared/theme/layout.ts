@@ -305,6 +305,14 @@ export function layoutRegions({ regions, hidden }: Pick<Placement, 'regions' | '
   }
 }
 
+/** The columns while Settings is open: its sections stand where the sidebar does (on the left when a theme hides it: they are
+ *  the way back), the right panel steps aside. */
+export function settingsColumns({ left, right }: Pick<ShellRegions['regions'], 'left' | 'right'>): { left: Surface[]; right: Surface[] } {
+  const without = (surfaces: Surface[]) => surfaces.filter((surface) => surface !== 'sidePanel')
+  const shown = left.includes('sidebar') || right.includes('sidebar')
+  return { left: [...(shown ? [] : ['sidebar' as const]), ...without(left)], right: without(right) }
+}
+
 /** The warning's list is read at a glance. */
 const MAX_SUMMARY_LINES = 6
 
