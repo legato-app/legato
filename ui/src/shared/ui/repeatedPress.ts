@@ -1,8 +1,8 @@
 const MOUSE = ['mousedown', 'mouseup', 'click', 'dblclick'] as const
 
 /**
- * A box just closed: the second click of a double click on its button falls on the page behind (a row's double click
- * plays, a button is pressed). The browser counts clicks at one spot (`detail`), so nothing is timed: what is over 1
+ * A box just opened or closed: the second click of a double click falls on what is there now (the box's own button, a row
+ * of the page behind that a double click plays). The browser counts clicks at one spot (`detail`), so nothing is timed: what is over 1
  * is dropped until the next press, and a click elsewhere, however fast, counts from 1.
  */
 export function dropRepeatedPress(from: EventTarget = window) {

@@ -36,6 +36,8 @@ export function Dialog({ title, kicker, onClose, wide = false, children }: { tit
       els[next].focus()
     }
     window.addEventListener('keydown', onKey)
+    // Opened by a double click: its second half would answer the box, or close it from outside.
+    dropRepeatedPress()
     // Android's Back closes the newest one (app/androidBack.ts).
     const leave = holdLayer(() => close.current())
     return () => {
