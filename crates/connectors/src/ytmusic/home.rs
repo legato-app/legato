@@ -544,6 +544,7 @@ pub async fn quietly<T>(quiet: &std::sync::Mutex<Quiet>, ask: impl std::future::
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ytmusic::testing::asks;
 
     fn run(t: &str, page: Option<(&str, &str)>) -> Value {
         match page {
@@ -749,7 +750,7 @@ mod tests {
         let row = json!({ "musicResponsiveListItemRenderer": { "navigationEndpoint": { "browseEndpoint": { "browseId": "UCgh" } }, "flexColumns": [{ "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Glass Harbour" }] } } }] } });
         let search = s.mock("POST", "/search").match_query(mockito::Matcher::Any).with_body(row.to_string()).expect(1).create_async().await;
         let page = json!({ "header": { "musicImmersiveHeaderRenderer": { "title": { "runs": [{ "text": "Glass Harbour" }] } } } });
-        s.mock("POST", "/browse").match_query(mockito::Matcher::Any).match_body(mockito::Matcher::PartialJson(json!({ "browseId": "UCgh" }))).with_body(page.to_string()).create_async().await;
+        asks(&mut s, "/browse", json!({ "browseId": "UCgh" })).with_body(page.to_string()).create_async().await;
         let yt = YouTubeMusic::anonymous_with_api(&s.url());
         assert_eq!(yt.artist("Glass Harbour", &[]).await.unwrap().unwrap().channel.as_deref(), Some("UCgh"));
         assert_eq!(yt.channel("UCgh").await.unwrap().unwrap().channel.as_deref(), Some("UCgh"));
@@ -815,10 +816,7 @@ mod tests {
         // The name search finds no artist; the song's own byline links the channel; the channel's page has the picture.
         let search = s.mock("POST", "/search").match_query(mockito::Matcher::Any).with_body(r#"{"contents":{}}"#).expect(1).create_async().await;
         let next = s.mock("POST", "/next").match_query(mockito::Matcher::Any).with_body(byline(vec![run("prodphanda", Some(("MUSIC_PAGE_TYPE_USER_CHANNEL", "UCchan0000000000000000aa")))]).to_string()).expect(1).create_async().await;
-        let browse = s
-            .mock("POST", "/browse")
-            .match_query(mockito::Matcher::Any)
-            .match_body(mockito::Matcher::PartialJson(json!({ "browseId": "UCchan0000000000000000aa" })))
+        let browse = asks(&mut s, "/browse", json!({ "browseId": "UCchan0000000000000000aa" }))
             .with_body(json!({ "header": { "musicVisualHeaderRenderer": { "title": { "runs": [{ "text": "prodphanda" }] }, "thumbnail": thumb("https://yt3.googleusercontent.com/avatar=w544-h544-p") } } }).to_string())
             .expect(2)
             .create_async()

@@ -161,7 +161,7 @@ impl YouTubeMusic {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mockito::Matcher;
+    use crate::ytmusic::testing::asks;
 
     fn title(said: &str) -> Value {
         json!({ "runs": [{ "text": said }] })
@@ -212,7 +212,7 @@ mod tests {
             carousel("Popular episodes", "FEmusic_top_non_music_audio_episodes", vec![album("A talk", "VLPLtalk")]),
             carousel("Trending", "VLPLtrend", vec![ranked("Tidewater", "UCtide", None)]),
         ]);
-        let asked = server.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(json!({ "browseId": "FEmusic_explore" }))).with_body(body.to_string()).expect(1).create_async().await;
+        let asked = asks(&mut server, "/browse", json!({ "browseId": "FEmusic_explore" })).with_body(body.to_string()).expect(1).create_async().await;
         let explore = YouTubeMusic::anonymous_with_api(&server.url()).explore().await.unwrap();
         assert_eq!(names(&explore.shelves), [("New albums & singles", vec!["Salt Maps"]), ("Trending", vec!["Tidewater"])]);
         assert_eq!(explore.shelves[0].more.as_ref().map(|more| more.id.as_str()), Some("FEmusic_new_releases_albums"));
@@ -254,7 +254,7 @@ mod tests {
         let third = json!({ "onResponseReceivedActions": [{ "appendContinuationItemsAction": { "continuationItems": [album("Undertow", "MPREunder"), { "continuationItemRenderer": { "continuationEndpoint": { "continuationCommand": { "token": "tok2" } } } }] } }] });
         let mut asked = Vec::new();
         for (wanted, answer) in [(json!({ "browseId": "MPADUCtide", "params": "ggMI" }), &first), (json!({ "continuation": "tok1" }), &second), (json!({ "continuation": "tok2" }), &third)] {
-            asked.push(server.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(wanted)).with_body(answer.to_string()).expect(1).create_async().await);
+            asked.push(asks(&mut server, "/browse", wanted).with_body(answer.to_string()).expect(1).create_async().await);
         }
         let yt = YouTubeMusic::anonymous_with_api(&server.url());
         let more = More { id: "MPADUCtide".into(), params: Some("ggMI".into()) };
@@ -296,7 +296,7 @@ mod tests {
         assert_eq!(charts(&chart_page(None), "AQ").country, "ZZ");
         let mut server = mockito::Server::new_async().await;
         let body = json!({ "browseId": "FEmusic_charts", "formData": { "selectedValues": ["AQ"] } });
-        let asked = server.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(body)).with_body(json!({}).to_string()).expect(1).create_async().await;
+        let asked = asks(&mut server, "/browse", body).with_body(json!({}).to_string()).expect(1).create_async().await;
         let read = YouTubeMusic::anonymous_with_api(&server.url()).charts("AQ").await.unwrap();
         assert_eq!(read, Charts { country: "AQ".into(), countries: vec![], shelves: vec![] });
         asked.assert_async().await;

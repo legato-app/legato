@@ -109,9 +109,8 @@ impl YouTubeMusic {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mockito::{Matcher, Server, ServerGuard};
-
-    const COOKIE: &str = "SAPISID=abc; other=1";
+    use crate::ytmusic::testing::{asks, signed_in};
+    use mockito::{Server, ServerGuard};
 
     fn link(name: &str, kind: &str, id: &str) -> Value {
         json!({ "text": name, "navigationEndpoint": { "browseEndpoint": { "browseId": id, "browseEndpointContextSupportedConfigs": { "browseEndpointContextMusicConfig": { "pageType": kind } } } } })
@@ -145,7 +144,7 @@ mod tests {
     }
 
     async fn browse(s: &mut ServerGuard, asked: Value, answer: &Value) {
-        s.mock("POST", "/browse").match_query(Matcher::Any).match_body(Matcher::PartialJson(asked)).with_body(answer.to_string()).create_async().await;
+        asks(s, "/browse", asked).with_body(answer.to_string()).create_async().await;
     }
 
     fn list(id: &str) -> ListRef {
@@ -156,7 +155,7 @@ mod tests {
     async fn an_album_page_has_its_header_songs_and_other_versions() {
         let mut s = Server::new_async().await;
         browse(&mut s, json!({ "browseId": "MPREb_1" }), &album(save_button("LIKE", false))).await;
-        let page = YouTubeMusic::with_api(&s.url(), COOKIE).unwrap().page(&list("MPREb_1")).await.unwrap();
+        let page = signed_in(&s).page(&list("MPREb_1")).await.unwrap();
         assert_eq!((page.title.as_str(), page.kind.as_deref(), page.year, page.about.as_deref()), ("Night Tide", Some("Album"), Some(2020), Some("Recorded by the sea.")));
         assert_eq!(page.by.iter().map(|by| (by.name.as_str(), by.channel.as_deref())).collect::<Vec<_>>(), [("Glass Harbour", Some("UC1")), ("Tidewater", Some("UC2"))]);
         assert_eq!(page.tracks.iter().map(|t| (t.title.as_str(), t.album.as_deref())).collect::<Vec<_>>(), [("Paper Lanterns", Some("Night Tide")), ("Low Water", Some("Night Tide"))]);
@@ -244,7 +243,7 @@ mod tests {
             for id in ["MPREb_1", "VLPL1"] {
                 let mut s = Server::new_async().await;
                 browse(&mut s, json!({ "browseId": id }), &odd).await;
-                assert_eq!(YouTubeMusic::with_api(&s.url(), COOKIE).unwrap().page(&list(id)).await.unwrap(), ListPage { account: Some("0".into()), ..Default::default() }, "{id}: {odd}");
+                assert_eq!(signed_in(&s).page(&list(id)).await.unwrap(), ListPage { account: Some("0".into()), ..Default::default() }, "{id}: {odd}");
             }
         }
     }
@@ -252,12 +251,12 @@ mod tests {
     #[tokio::test]
     async fn save_sends_the_list_and_a_refusal_is_an_error() {
         let mut s = Server::new_async().await;
-        let target = |id: &str| Matcher::PartialJson(json!({ "target": { "playlistId": id } }));
-        let like = s.mock("POST", "/like/like").match_query(Matcher::Any).match_body(target("OLAK5uy_1")).with_body("{}").create_async().await;
-        let unlike = s.mock("POST", "/like/removelike").match_query(Matcher::Any).match_body(target("OLAK5uy_1")).with_body("{}").create_async().await;
-        s.mock("POST", "/like/like").match_query(Matcher::Any).match_body(target("PLrefused")).with_body(json!({ "status": "STATUS_FAILED", "actions": [{ "addToToastAction": { "item": { "notificationActionRenderer": { "responseText": { "runs": [{ "text": "Your library is full" }] } } } } }] }).to_string()).create_async().await;
-        s.mock("POST", "/like/like").match_query(Matcher::Any).match_body(target("PLgone")).with_status(404).create_async().await;
-        let account = YouTubeMusic::with_api(&s.url(), COOKIE).unwrap();
+        let target = |id: &str| json!({ "target": { "playlistId": id } });
+        let like = asks(&mut s, "/like/like", target("OLAK5uy_1")).with_body("{}").create_async().await;
+        let unlike = asks(&mut s, "/like/removelike", target("OLAK5uy_1")).with_body("{}").create_async().await;
+        asks(&mut s, "/like/like", target("PLrefused")).with_body(json!({ "status": "STATUS_FAILED", "actions": [{ "addToToastAction": { "item": { "notificationActionRenderer": { "responseText": { "runs": [{ "text": "Your library is full" }] } } } } }] }).to_string()).create_async().await;
+        asks(&mut s, "/like/like", target("PLgone")).with_status(404).create_async().await;
+        let account = signed_in(&s);
         account.save_list("OLAK5uy_1", true).await.unwrap();
         account.save_list("OLAK5uy_1", false).await.unwrap();
         like.assert_async().await;

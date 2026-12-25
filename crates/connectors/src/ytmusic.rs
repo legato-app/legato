@@ -28,6 +28,8 @@ mod page;
 mod playlist_edit;
 mod related;
 mod search;
+#[cfg(test)]
+mod testing;
 pub use explore::{Charts, Explore, MoodGroup, MorePage, valid_country};
 pub use follow::TOO_MANY_FOLLOWED;
 pub use history::HistoryDay;

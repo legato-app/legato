@@ -164,11 +164,10 @@ impl YouTubeMusic {
 mod tests {
     use super::*;
     use crate::ytmusic::quietly;
+    use crate::ytmusic::testing::{asks, signed_in};
     use mockito::{Matcher, Server, ServerGuard};
     use music_core::searchpace::Quiet;
     use std::sync::Mutex;
-
-    const COOKIE: &str = "SAPISID=abc; other=1";
 
     fn page(id: &str, kind: &str) -> Value {
         json!({ "browseEndpoint": { "browseId": id, "browseEndpointContextSupportedConfigs": { "browseEndpointContextMusicConfig": { "pageType": kind } } } })
@@ -207,7 +206,7 @@ mod tests {
     }
 
     async fn asked(server: &mut ServerGuard, body: Value, page: &Value) -> mockito::Mock {
-        server.mock("POST", "/search").match_query(Matcher::Any).match_body(Matcher::PartialJson(body)).with_body(page.to_string()).expect(1).create_async().await
+        asks(server, "/search", body).with_body(page.to_string()).expect(1).create_async().await
     }
 
     async fn all_of(sections: Vec<Value>) -> YtmSearch {
@@ -333,7 +332,7 @@ mod tests {
     async fn a_refused_search_keeps_the_next_ones_quiet() {
         let mut server = Server::new_async().await;
         let refused = server.mock("POST", "/search").match_query(Matcher::Any).with_status(429).with_body("Sorry").expect(1).create_async().await;
-        let ytm = YouTubeMusic::with_api(&server.url(), COOKIE).unwrap();
+        let ytm = signed_in(&server);
         let quiet = Mutex::new(Quiet::new());
         assert!(quietly(&quiet, ytm.search_all("harbor")).await.unwrap_err().to_string().contains("429"));
         assert!(quietly(&quiet, ytm.search_scope("harbor", SearchScope::Albums, None)).await.is_err());
