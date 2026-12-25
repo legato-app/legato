@@ -16,11 +16,13 @@ import { PlaylistCover } from '../library/PlaylistCover'
 import { playlistMenu, trackMenu, tracksMenu } from '../menus'
 import { useCoverTint } from '../player/coverTint'
 import { FROM_PLAYLIST } from '../player/fromLabel'
+import { loadPlaces } from '../player/listens'
 import { load as loadPoints } from '../player/resumeLong'
-import { playLastSession, restore } from '../player/session'
+import { restore } from '../player/session'
 import { canPlay, usePlayer } from '../player/store'
 import { hours } from '../stats/stats'
 import { leftInSession, leftOff, type LeftOff, type Loaded } from './leftOff'
+import { playLeftOff, songInPlayer } from './playLeftOff'
 
 const DAYS = 14
 
@@ -46,7 +48,7 @@ async function find(): Promise<LeftOff | null> {
   const plays = await api.recentPlays(Math.floor(Date.now() / 1000) - DAYS * 86_400)
   const { tracks, playlists } = useStore.getState()
   const shown = playlists.filter((playlist) => !settings.hiddenPlaylists.includes(playlistKey(playlist)))
-  return leftOff(plays, { tracks, playlists: shown, songsOf: shownSongs, points: loadPoints(), canPlay }, loaded)
+  return leftOff(plays, { tracks, playlists: shown, songsOf: shownSongs, points: loadPoints(), places: loadPlaces(), canPlay }, loaded)
 }
 
 /**
@@ -84,11 +86,7 @@ export function PickUp({ left }: { left: LeftOff }) {
   const go = useStore((s) => s.go)
   const playlist = useStore((s) => s.playlists.find((one) => one.id === left.playlistId))
   const shuffle = usePlayer((s) => s.shuffle)
-  // In the player now: this list, or this song on its own.
-  const current = usePlayer((s) => {
-    const same = left.playlistId !== undefined ? s.fromKind === FROM_PLAYLIST && s.fromId === left.playlistId : s.now?.trackId === left.songs[left.at].id
-    return same ? s.now?.trackId : undefined
-  })
+  const current = usePlayer((s) => songInPlayer(left, s))
   const playing = usePlayer((s) => current !== undefined && s.playing)
   const on = left.songs.findIndex((song) => song.id === current)
   const at = on < 0 ? left.at : on
@@ -99,18 +97,15 @@ export function PickUp({ left }: { left: LeftOff }) {
   const size = phone ? 104 : 168
   const cover = playlist ? <PlaylistCover p={playlist} size={size} big /> : <Cover title={song.album ?? song.title} art={trackArt(song)} size={size} eager />
   const open = playlist && (() => go({ name: 'playlist', id: playlist.id }))
-  const play = () => {
-    if (current !== undefined) return usePlayer.getState().toggle()
-    if (left.saved) return void playLastSession()
-    const source = playlist && { from: playlist.name, fromKind: FROM_PLAYLIST, fromId: playlist.id }
-    usePlayer.getState().playTracks(left.songs, left.at, undefined, undefined, { ms: left.ms, source })
-  }
+  const play = () => (current !== undefined ? usePlayer.getState().toggle() : playLeftOff(left, playlist))
   const rest = left.songs.slice(at)
   const restMs = rest.reduce((ms, one) => ms + (one.durationMs ?? 0), 0)
   // Shuffled, the songs before this one may come too: no count, no place in the list.
   const counted = left.saved || !shuffle
+  // Playing, its place is the player bar's: the one kept here no longer moves.
+  const placed = alone ? current === undefined : counted
   const facts = alone
-    ? [artistName(song.artist), song.durationMs && tr('{time} left', { time: formatDuration(song.durationMs - left.ms) })]
+    ? [artistName(song.artist), placed && !!song.durationMs && tr('{time} left', { time: formatDuration(song.durationMs - left.ms) })]
     : [current === undefined ? tr('Stopped at {title}', { title: song.title }) : song.title, counted && [rest.length > 1 && trn(rest.length - 1, '{n} song left', '{n} songs left'), restMs > 0 && hours(restMs)].filter(Boolean).join(', ')]
   const [first, second] = facts
   const share = alone ? (song.durationMs ? left.ms / song.durationMs : 0) : at / left.songs.length
@@ -147,7 +142,7 @@ export function PickUp({ left }: { left: LeftOff }) {
           <RoundButton label={playing ? tr('Pause') : tr('Play {title}', { title })} kind="primary" size="lg" onClick={play}>
             {playing ? <Pause weight="fill" size={18} /> : <Play weight="fill" size={18} />}
           </RoundButton>
-          {(alone || counted) && (
+          {placed && (
             <>
               <span aria-hidden className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-line">
                 <span className="block h-full rounded-full bg-ink" style={{ width: `${share * 100}%` }} />

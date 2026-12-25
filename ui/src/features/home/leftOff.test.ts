@@ -12,6 +12,7 @@ const library = {
   playlists: [playlist(1), playlist(2)],
   songsOf: ({ id }: LibraryPlaylist) => lists[id].map((one) => tracks.find((track) => track.id === one)!),
   points: {},
+  places: {},
   canPlay: () => true,
 }
 const heard = (trackId: number, startedAt: number, fromId?: number, listenedMs = 200_000): Play => ({ trackId, startedAt, listenedMs, completed: listenedMs >= 180_000, ...(fromId !== undefined && { fromKind: 'playlist', fromId }) })
@@ -23,6 +24,13 @@ const found = (...args: Parameters<typeof leftOff>) => {
 describe('what was left half-way, from the history', () => {
   it('is the last playlist left before its end, at the song it stopped at and the time heard of it', () => {
     expect(found([heard(4, 10, 2, 50_000), heard(1, 20, 1), heard(2, 30, 1, 70_000)], library, {})).toEqual({ list: 1, song: 2, ms: 70_000 })
+  })
+
+  it('is at the place its song was left, not the time heard of it: they differ after a seek', () => {
+    const plays = [heard(2, 30, 1, 20_000)]
+    expect(found(plays, { ...library, places: { '2:30': 150_000 } }, {})).toEqual({ list: 1, song: 2, ms: 150_000 })
+    // Heard twice over by going back in it: still not at its end.
+    expect(found([{ ...heard(2, 30, 1, 190_000), completed: false }], { ...library, places: { '2:30': 40_000 } }, {})).toEqual({ list: 1, song: 2, ms: 40_000 })
   })
 
   it('goes on with the next song when the last one was heard whole', () => {
@@ -73,13 +81,17 @@ describe('what was left half-way, from the history', () => {
 })
 
 describe('what was left half-way, from the saved session', () => {
-  const queue = { list: [song(1), song(2), song(3)], index: 1, order: [2, 1, 0], positionMs: 60_000, from: 'List 1', fromKind: 'playlist' as const, fromId: 1 }
+  const queue = { list: [song(1), song(2), song(3)], index: 1, order: [2, 1, 0], shuffle: true, repeat: 'off' as const, positionMs: 60_000, from: 'List 1', fromKind: 'playlist' as const, fromId: 1 }
 
   it('is its queue in the order it plays, at its place', () => {
     const left = leftInSession(queue)!
     expect(left.songs.map(({ id }) => id)).toEqual([3, 2, 1])
-    expect(left).toMatchObject({ at: 1, ms: 60_000, playlistId: 1, name: 'List 1', saved: true })
+    expect(left).toMatchObject({ at: 1, ms: 60_000, playlistId: 1, name: 'List 1', saved: queue })
     expect(leftInSession({ ...queue, order: [], fromKind: 'album', fromId: undefined })).toMatchObject({ at: 1, playlistId: undefined })
+  })
+
+  it('an order that no longer fits its songs is passed over', () => {
+    expect(leftInSession({ ...queue, order: [1, 7, 0] })!.songs.map(({ id }) => id)).toEqual([1, 2, 3])
   })
 
   it('is nothing once its last song was heard', () => {

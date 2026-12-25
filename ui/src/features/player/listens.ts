@@ -1,4 +1,5 @@
 import { api, type Play } from '../../shared/api'
+import { isObject, readStored, writeStored } from '../../shared/stored'
 import type { PlaySource } from './fromLabel'
 import { usePickWhy } from './pickWhyStore'
 import { sampling } from './sample'
@@ -39,6 +40,12 @@ export const onListenEnd = (f: Listener) => {
   return () => void listeners.delete(f)
 }
 
+const PLACES = 'legato.leftAt'
+const MAX_PLACES = 50
+export const placeKey = ({ trackId, startedAt }: Pick<Play, 'trackId' | 'startedAt'>) => `${trackId}:${startedAt}`
+/** Where the last unfinished plays stopped in their song (ms, by `placeKey`), this PC only: the time heard isn't it after a seek. */
+export const loadPlaces = () => readStored<Record<string, number>>(PLACES, {}, isObject)
+
 /** Under this, not finished: an early skip (Rust's `mixes::SKIP_MS`). */
 export const SKIP_MS = 30_000
 
@@ -58,6 +65,7 @@ export function endListen(ended: boolean) {
   const durationMs = cur?.durationMs ?? null
   const remote = cur?.remote
   const quiz = cur?.quiz
+  const stoppedAt = cur?.lastMs ?? 0
   cur = null
   if (!play || quiz) return
   if (play.completed) session.last.set(play.trackId, 1)
@@ -75,6 +83,7 @@ export function endListen(ended: boolean) {
     else if (play.listenedMs < SKIP_MS) session.explored.misses++
   }
   if (remote) return
+  if (!play.completed) writeStored(PLACES, Object.fromEntries([...Object.entries(loadPlaces()), [placeKey(play), Math.round(stoppedAt)]].slice(-MAX_PLACES)))
   api.recordPlay(play).catch(() => {})
   for (const f of listeners) f(play, durationMs)
 }

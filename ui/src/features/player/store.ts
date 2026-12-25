@@ -243,6 +243,8 @@ export const stopAfterSong = (f: (() => void) | null) => {
 // room's own moves pass through `roomMove`.
 let held: (() => void) | null = null
 export const holdControls = (f: (() => void) | null) => void (held = f)
+/** True, and said, when a room holds the controls: for what loads a queue without `playTracks`. */
+export const heldByRoom = () => !!held && (held(), true)
 export function roomMove<T>(f: () => T): T {
   const h = held
   held = null
