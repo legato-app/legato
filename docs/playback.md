@@ -305,7 +305,8 @@ We still pin the policy on the iframe: a meta tag or header added later can't br
   stream (`http::Closer`), so the sound thread never waits for a server on its behalf.
 - Gapless: as soon as a track starts, the next one is appended to the rodio `Player`, which chains sources with no gap.
   The decoder strips encoder padding (gapless option on by default). The queue logic (`Queue`) has unit tests.
-- An unreadable file is skipped and the error is shown once; the song playing before it goes on to its end.
+- An unreadable file is skipped; the song playing before it goes on to its end. Met in advance, it is said once, in a
+  toast, as its turn comes (`refusedAhead`, store.ts).
   A decoder that panics on a damaged file ends that song alone, at the opening (`contained`) or mid-song (`live::Guarded`,
   on the sound thread); the panic hook logs it as any other. The scans (silences, loudness) read such a file as unreadable.
 - IPC: `player` (`play`, `toggle`, `seek`, `next`, `prev`, `volume`, `stop`) and `player_status`, polled 4 times a second by the PlayerBar.
