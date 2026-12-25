@@ -87,6 +87,12 @@ export function endListen(ended: boolean) {
   for (const f of listeners) f(play, durationMs)
 }
 
+/** Next on the last song: skipped early, it says "not this" at once. Its listen goes on: with nothing to follow, or paused meanwhile, that song plays again. */
+export function markSkip() {
+  const play = cur && !cur.quiz && toPlay(cur, false)
+  if (play && !play.completed && play.listenedMs < SKIP_MS) session.last.set(play.trackId, -1)
+}
+
 /** Ends the previous listen (not completed), starts one for `trackId` (none = dropped file, untracked; `remote`: a catalog song). */
 export function startListen(trackId: number | undefined, durationMs: number | null, remote = false, source?: () => PlaySource) {
   endListen(false)

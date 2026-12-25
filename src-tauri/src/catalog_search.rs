@@ -5,11 +5,6 @@ use music_connectors::ytmusic::catalog_artist;
 use music_connectors::ytweb::WebVideo;
 use std::sync::Arc;
 
-/// UTC day number (mix seed).
-pub fn today() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() / 86_400)
-}
-
 /// YouTube Music song search, cached for the session. Signed out: its public catalog (2026-10-30: imports and
 /// fallbacks found nothing without a Google sign-in).
 pub async fn yt_search(state: &AppState, query: &str) -> Result<Vec<Track>, String> {
