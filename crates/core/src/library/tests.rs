@@ -122,6 +122,14 @@ fn merging_duplicates_keeps_the_later_rating() -> Result<()> {
     lib.merge_tracks(keep, &[dupe, older])?;
     assert_eq!(lib.play_stats()?[&keep].2, 9);
     assert_eq!(lib.db.query_row("SELECT pref FROM track_prefs", [], |row| row.get::<_, String>(0))?, "less");
+    // Rated then unrated on a copy, later: the song's own stars stay, with the later time (Sync Mode compares it).
+    let copy = song("v4")?;
+    for (table, column, empty) in [("track_ratings", "stars", "0"), ("track_prefs", "pref", "'normal'")] {
+        lib.db.execute(&format!("INSERT INTO {table} (track_id, {column}, at) VALUES (?1, {empty}, 30)"), [copy])?;
+    }
+    lib.merge_tracks(keep, &[copy])?;
+    assert_eq!(lib.db.query_row("SELECT stars, at FROM track_ratings", [], |row| Ok((row.get(0)?, row.get(1)?)))?, (9, 30));
+    assert_eq!(lib.db.query_row("SELECT pref, at FROM track_prefs", [], |row| Ok((row.get::<_, String>(0)?, row.get(1)?)))?, ("less".to_string(), 30));
     Ok(())
 }
 
