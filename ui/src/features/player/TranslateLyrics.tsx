@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { api, type Lyrics } from '../../shared/api'
 import { explain } from '../../shared/errors'
 import { lang, LANGUAGES, tr } from '../../shared/i18n/i18n'
@@ -38,7 +39,7 @@ export function TranslateLyrics({ lyrics }: { lyrics: Lyrics }) {
       <button onClick={() => setOpen(true)} className="rounded-full border border-line px-1.5 py-px hover:text-ink">
         {tr('Translate…')}
       </button>
-      {open && (
+      {open && createPortal(
         <Dialog title={tr('Translate lyrics')} wide onClose={() => (setOpen(false), setState(null))}>
           {state === null && (
             <>
@@ -75,7 +76,8 @@ export function TranslateLyrics({ lyrics }: { lyrics: Lyrics }) {
               ))}
             </div>
           )}
-        </Dialog>
+        </Dialog>,
+        document.body,
       )}
     </>
   )

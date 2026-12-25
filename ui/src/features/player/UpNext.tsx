@@ -31,6 +31,10 @@ const HEAD = 36
 /** Panels beside Now Playing's cover: a see-through card. */
 export const CARD = 'rounded-2xl border border-line-soft bg-[color-mix(in_srgb,var(--panel)_55%,transparent)] p-3'
 
+/** In Now Playing, the room goes to the songs in a low window: the count steps aside, then Variety (also in Settings). */
+const LOW = 'sm:[@media(height<=700px)]:hidden'
+const VERY_LOW = 'sm:[@media(height<=560px)]:hidden'
+
 /** Rows of the queue panel: library queue in play order, or dropped files (current + engine queue). */
 function useRows(): QueueRow[] {
   const trackId = usePlayer((s) => s.now?.trackId)
@@ -152,13 +156,14 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
   )
   const dropAt = useDrag((s) => (s.target === 'queue' ? s.slot : null))
   const drag = useDrag((s) => (s.data?.kind === 'queue' ? s.data.i : null))
-  // New song: bring Now playing to the top, history above it within reach.
+  // New song: bring Now playing to the top, history above it within reach. In Now Playing, which names the song itself,
+  // what comes after it.
   useEffect(() => {
-    if (nowAt >= 0) v.scrollToIndex(nowAt, { align: 'start' })
-  }, [nowAt, v])
+    if (nowAt >= 0) v.scrollToIndex(bare ? nowAt + 2 : nowAt, { align: 'start' })
+  }, [nowAt, v, bare])
 
   return (
-    <aside onContextMenu={onMenu(() => queueMenu(onHide))} className={`flex min-h-0 flex-col gap-2 ${bare ? 'py-1' : className}`}>
+    <aside onContextMenu={onMenu(() => queueMenu(onHide))} className={`flex min-h-0 flex-col gap-2 ${bare ? 'flex-1 phone:py-1' : className}`}>
       <div className="flex items-center gap-1 px-1">
         <span className={`flex min-w-0 flex-1 items-center font-semibold ${bare ? 'text-lg' : 'text-[0.8125rem]'}`}>{heading ?? tr('Up next')}</span>
         {/* Save, shuffle, clear what's next, copy: the panel's menu, as on a right-click (room for the tabs). */}
@@ -171,7 +176,7 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
       </div>
       {/* Where the queue stands: "38 / 1 292 played", bar below (user's request 2026-10-23: the old line was too small). */}
       {rows.length > 1 && (
-        <div className="flex flex-col gap-1.5 px-1 pb-1">
+        <div className={`flex flex-col gap-1.5 px-1 pb-1 ${bare ? LOW : ''}`}>
           <div className="flex items-baseline justify-between gap-2 text-xs text-ink-2 tabular-nums">
             <span>
               <span className="font-semibold text-ink">{formatCount(played)}</span> / {formatCount(rows.length)} {tr('played')}
@@ -183,7 +188,7 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
           </div>
         </div>
       )}
-      <ol ref={scroller} data-list data-drop={queue ? 'queue' : undefined} className={`scroll-quiet relative -mx-1 min-h-0 flex-1 overflow-y-auto ${bare ? '[mask-image:linear-gradient(to_bottom,transparent,#000_1rem,#000_calc(100%-2.5rem),transparent)]' : ''}`}>
+      <ol ref={scroller} data-list data-drop={queue ? 'queue' : undefined} className={`scroll-quiet relative -mx-1 min-h-0 flex-1 overflow-y-auto ${bare ? '[mask-image:linear-gradient(to_bottom,transparent,#000_1rem,#000_calc(100%-2.5rem),transparent)] sm:[@media(height<=560px)]:[mask-image:none]' : ''}`}>
         <div style={{ height: v.getTotalSize() }} className="relative">
           {v.getVirtualItems().map((item) => {
             const it = items[item.index]
@@ -278,7 +283,7 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
         </div>
       ) : (
         // The right panel is too narrow for one line in most languages: the choices go under their name.
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-t border-line-soft px-1 pt-2.5">
+        <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-t border-line-soft px-1 pt-2.5 ${bare ? VERY_LOW : ''}`}>
           <span className="text-[0.6875rem] text-ink-3">{tr('Variety')}</span>
           <Segmented
             label={tr('Variety')}
