@@ -1,10 +1,15 @@
 import { sanitize, type Settings } from '../shared/theme/theme'
 
-/** The launch's read. A failed one gives the defaults and `read` false: what must never be taken for the user's own. */
+/**
+ * The launch's read. A failed one gives the defaults and `read` false: what must never be taken for the user's own.
+ * `updated`: saved by an older version, defaults of this one went into them (`sanitize`).
+ */
 export async function firstRead(load: () => Promise<unknown>) {
   let read = true
-  const settings = sanitize(await load().catch(() => ((read = false), null)))
-  return { settings, read }
+  const raw = await load().catch(() => ((read = false), null))
+  const settings = sanitize(raw)
+  const before = (raw as Partial<Settings> | null)?.defaultsVersion
+  return { settings, read, updated: before !== undefined && before < settings.defaultsVersion }
 }
 
 /**
