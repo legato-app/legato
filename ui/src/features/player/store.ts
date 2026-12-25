@@ -1381,7 +1381,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     // Watch page can't play it either (region, age, removed): another upload of the song, else the next song.
     if (u.unplayable !== undefined) {
       if (u.lost && now?.youtubeId) markBroken(now.youtubeId, u.unplayable)
-      if (now?.trackId && now.youtubeId) return void tryOtherUpload(now.youtubeId, tr('This video can’t play here ({reason})', { reason: u.unplayable }), 'unplayable on the watch page')
+      if (now?.trackId && now.youtubeId) return void tryOtherUpload(now.youtubeId, tr('This video can’t play here ({reason})', { reason: u.unplayable }), `unplayable on the watch page${u.code ? ` (${u.code})` : ''}`)
       useStore.getState().notify(tr('This video can’t play here ({reason}): skipped', { reason: u.unplayable }), { kind: 'error' })
       return get().step(1)
     }
