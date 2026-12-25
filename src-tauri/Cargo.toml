@@ -27,7 +27,7 @@ async-trait = "0.1.92"
 base64 = "0.23.1"
 sha2 = "0.11.1"
 # Already in the build (mdns-sd's): the phone remote's address when the default route has none.
-if-addrs = "0.15.0"
+if-addrs = "0.16.0"
 keyring = "4.2.0"
 music-connectors = { version = "1.2.0", path = "../crates/connectors", default-features = false }
 music-core = { version = "1.2.0", path = "../crates/core" }
@@ -66,7 +66,7 @@ ndk-context = "0.1"
 
 # The session bus (MPRIS: media.rs, session.rs), already built for the keychain.
 [target.'cfg(target_os = "linux")'.dependencies]
-zbus = "5"
+zbus = "6"
 # The shield's filter and request list (shield_linux.rs): the bindings wry builds its windows with.
 webkit2gtk = { version = "2.0", features = ["v2_24"] }
 

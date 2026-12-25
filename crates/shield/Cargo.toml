@@ -6,7 +6,7 @@ publish.workspace = true
 
 [dependencies]
 # No "single-thread": engine must be Sync (checked from WebView2 handler).
-adblock = { version = "0.13.3", default-features = false, features = ["content-blocking", "embedded-domain-resolver", "full-regex-handling"] }
+adblock = { version = "0.14.0", default-features = false, features = ["content-blocking", "embedded-domain-resolver", "full-regex-handling"] }
 anyhow = "1.0.104"
 serde_json = "1.0.154"
 
