@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '../../app/store'
 import { api, type LibraryTrack, type PlayerCommand, type PlayerStatus } from '../../shared/api'
+import { lastRun } from './engineForTests'
 import { NO_FADE } from './fade'
 import { startSleep, stopSleep } from './sleep'
 import { onQueueEnd, usePlayer } from './store'
@@ -26,7 +27,7 @@ function command(cmd: PlayerCommand) {
 /** What PlayerBar's poll hands to the store. */
 function report() {
   const path = engine.items[engine.at] ?? null
-  const status: PlayerStatus = { path, positionMs: engine.position, durationMs: 200_000, paused: path === null, upcoming: engine.items.slice(engine.at + 1), error: null, ended: path === null && engine.items.length > 0, trimEndMs: null }
+  const status: PlayerStatus = { run: lastRun(), path, positionMs: engine.position, durationMs: 200_000, paused: path === null, upcoming: engine.items.slice(engine.at + 1), error: null, ended: path === null && engine.items.length > 0, trimEndMs: null }
   p().onLocal(status)
 }
 /** The song in the engine plays to its end; `seen`: the store hears of it (its next poll). */
@@ -200,6 +201,18 @@ describe('what comes next changed while local songs play one after the other', (
 })
 
 describe('a song clicked while another one of the list plays', () => {
+  it('the late word of the one that played changes nothing: its title does not come back', async () => {
+    await playing([1, 2, 3], 2)
+    const late = engine.position
+    const run = lastRun()
+    void p().playAt(0)
+    // Said before the engine was told: song 3, which is also in the run given now.
+    p().onLocal({ run, path: pathOf(3), positionMs: late, durationMs: 200_000, paused: false, upcoming: [], error: null, ended: false, trimEndMs: null })
+    expect(p()).toMatchObject({ index: 0, playing: true, now: { trackId: 1 } })
+    report()
+    expect(p()).toMatchObject({ index: 0, now: { trackId: 1 } })
+  })
+
   it('songs added to the queue while it is measured: it plays all the same', async () => {
     usePlayer.setState({ normalise: true })
     await playing([1, 2])

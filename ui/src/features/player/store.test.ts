@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '../../app/store'
 import { api, type LibraryTrack } from '../../shared/api'
 import { rememberEnd } from './ends'
+import { lastRun } from './engineForTests'
 import { NO_FADE } from './fade'
 import { useSponsor } from './sponsor'
 import { answerTail, bindFrame, onQueueEnd, splitIntoParts, tailReport, usePlayer } from './store'
@@ -445,8 +446,9 @@ describe('skip non-music parts', () => {
 
 describe('local reports', () => {
   it('keep the queue and a dropped file as they were when only the position moved', () => {
-    const report = { path: 'C:/music/a.mp3', positionMs: 1000, durationMs: 200_000, paused: false, upcoming: ['C:/music/b.mp3'], error: null, ended: false, trimEndMs: null }
-    usePlayer.setState({ now: undefined, list: [], index: 0, upcoming: [] })
+    vi.spyOn(api, 'player').mockResolvedValue(undefined as never)
+    usePlayer.getState().playFiles(['C:/music/a.mp3', 'C:/music/b.mp3'])
+    const report = { run: lastRun(), path: 'C:/music/a.mp3', positionMs: 1000, durationMs: 200_000, paused: false, upcoming: ['C:/music/b.mp3'], error: null, ended: false, trimEndMs: null }
     usePlayer.getState().onLocal(report)
     const { now, upcoming, playId } = usePlayer.getState()
     expect(now).toMatchObject({ path: 'C:/music/a.mp3', via: 'local' })

@@ -229,9 +229,9 @@ pub async fn alternative_videos(state: State<'_, AppState>, song: Track, exclude
     state.ytm_or_public().other_uploads(&song, &exclude).await.map_err(err)
 }
 
-/// Apple 30 s preview into the local engine, measured first for Volume normalisation (`loudness`). Returns store page (shown as "Listen on Apple Music").
+/// Apple 30 s preview into the local engine, measured first for Volume normalisation (`loudness`). `run`: its number, as `Command::Play`'s. Returns store page (shown as "Listen on Apple Music").
 #[tauri::command]
-pub async fn play_preview(state: State<'_, AppState>, id: String, country: String, loudness: bool) -> CmdResult<String> {
+pub async fn play_preview(state: State<'_, AppState>, id: String, country: String, loudness: bool, run: u64) -> CmdResult<String> {
     let p = music_connectors::itunes::preview(hosts::get().itunes_lookup, &id, &store(&country)).await.map_err(err)?;
     let bytes = music_connectors::itunes::preview_audio(&p).await.map_err(err)?;
     let (label, bytes) = (std::path::PathBuf::from(format!("apple:{id}")), std::sync::Arc::<[u8]>::from(bytes));
@@ -242,7 +242,7 @@ pub async fn play_preview(state: State<'_, AppState>, id: String, country: Strin
             state.player.send(Command::Loudness { list: vec![(label.clone(), found.song)] });
         }
     }
-    state.player.send(Command::PlayMemory { label, bytes });
+    state.player.send(Command::PlayMemory { label, bytes, run });
     Ok(p.page)
 }
 
