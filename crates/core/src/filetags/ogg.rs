@@ -1,6 +1,6 @@
 //! Ogg (Vorbis, Opus, Speex): the comments are the stream's second packet, laid in pages of their own before the sound.
 
-use super::{Changes, DAMAGED, Splice, read_at, vorbis::Comments};
+use super::{Changes, DAMAGED, Splice, TAG_MAX, read_at, vorbis::Comments};
 use anyhow::{Result, bail, ensure};
 use std::io::{Read, Seek};
 
@@ -8,6 +8,8 @@ const HEAD: u64 = 27;
 /// Most segments of a page, most bytes of a segment.
 const SEGMENTS: usize = 255;
 const CONTINUED: u8 = 1;
+/// The page that opens a stream.
+const FIRST: u8 = 2;
 
 struct Page {
     /// Header, segment table and content.
@@ -44,9 +46,14 @@ const CHECKSUMS: [u32; 256] = {
 /// The page's number and its checksum written into its header.
 fn seal(page: &mut [u8], sequence: u32) {
     page[18..22].copy_from_slice(&sequence.to_le_bytes());
-    page[22..26].fill(0);
-    let sum = page.iter().fold(0u32, |sum, &byte| (sum << 8) ^ CHECKSUMS[usize::from((sum >> 24) as u8 ^ byte)]);
-    page[22..26].copy_from_slice(&sum.to_le_bytes());
+    let sum = checksum(page);
+    page[22..26].copy_from_slice(&sum);
+}
+
+/// Over the whole page, its own four bytes taken as zeros.
+fn checksum(page: &[u8]) -> [u8; 4] {
+    let bytes = page[..22].iter().chain(&[0; 4]).chain(&page[26..]);
+    bytes.fold(0u32, |sum, &byte| (sum << 8) ^ CHECKSUMS[usize::from((sum >> 24) as u8 ^ byte)]).to_le_bytes()
 }
 
 pub(super) fn plan<R: Read + Seek>(file: &mut R, size: u64, changes: &Changes) -> Result<Vec<Splice>> {
@@ -78,6 +85,7 @@ pub(super) fn plan<R: Read + Seek>(file: &mut R, size: u64, changes: &Changes) -
         }
         pages += 1;
         at += page.bytes.len() as u64;
+        ensure!(at - start <= TAG_MAX, DAMAGED);
     }
     // The sound starts on a page of its own.
     ensure!(headers.len() == packets && open.is_empty(), DAMAGED);
@@ -91,7 +99,7 @@ pub(super) fn plan<R: Read + Seek>(file: &mut R, size: u64, changes: &Changes) -
     if new_pages == pages {
         return Ok(splices);
     }
-    // Fewer or more pages: this stream's next ones are numbered again, another stream's (a chained file) are not.
+    // Fewer or more pages: this stream's next ones are numbered again.
     while at < size {
         // Cut in the middle of its last page: no player reads that one.
         if size - at < HEAD {
@@ -102,7 +110,12 @@ pub(super) fn plan<R: Read + Seek>(file: &mut R, size: u64, changes: &Changes) -
             Err(_) if read_at(file, at, 5)? == b"OggS\0" => break,
             Err(e) => return Err(e),
         };
-        if page.serial == first.serial {
+        // Another file joined to this one: its pages have their own numbers, even under the same serial.
+        if page.bytes[5] & FIRST != 0 {
+            break;
+        }
+        // A damaged page keeps its wrong checksum: players skip it, a right one would let its noise through.
+        if page.serial == first.serial && page.bytes[22..26] == checksum(&page.bytes) {
             seal(&mut page.bytes, page.sequence.wrapping_sub(pages).wrapping_add(new_pages));
             splices.push(Splice { at: at + 18, length: 8, bytes: page.bytes[18..26].to_vec() });
         }

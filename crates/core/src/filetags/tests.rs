@@ -384,6 +384,46 @@ fn an_mp3_with_an_old_tag_only_keeps_what_it_shows() {
     assert!(std::fs::read(&path).unwrap().ends_with(&old));
 }
 
+fn change(field: Field, value: &str) -> Changes {
+    Changes { fields: vec![(field, Some(value.to_string()))], cover: None }
+}
+
+/// The file with a new title, planned and applied in memory; None when refused.
+fn retitled(kind: FileType, bytes: &[u8]) -> Option<Vec<u8>> {
+    applied(bytes, &plan(&mut Cursor::new(bytes), kind, &change(Field::Title, &"A longer title ".repeat(9_000)), false).ok()?)
+}
+
+/// Each page of an Ogg.
+fn pages(mut bytes: &[u8]) -> Vec<Vec<u8>> {
+    let mut out = Vec::new();
+    while !bytes.is_empty() {
+        let segments = usize::from(bytes[26]);
+        let (page, rest) = bytes.split_at(27 + segments + bytes[27..27 + segments].iter().map(|&s| usize::from(s)).sum::<usize>());
+        out.push(page.to_vec());
+        bytes = rest;
+    }
+    out
+}
+
+/// Two files joined, even under the same serial: the second one's pages have their own numbers.
+#[test]
+fn an_ogg_joined_to_another_leaves_the_other_as_it_was() {
+    let second = ogg(true, OLD);
+    let new = retitled(FileType::Opus, &[ogg(true, OLD), second.clone()].concat()).unwrap();
+    assert!(new.ends_with(&second));
+}
+
+/// A page damaged on the disk is skipped by players: a right checksum would let its noise through.
+#[test]
+fn a_damaged_ogg_page_stays_known_as_damaged() {
+    let mut old = ogg(true, OLD);
+    let last = pages(&old).last().unwrap().clone();
+    let end = old.len() - 1;
+    old[end] ^= 0x55;
+    let new = retitled(FileType::Opus, &old).unwrap();
+    assert_eq!(pages(&new).last().unwrap()[22..26], last[22..26]);
+}
+
 /// One sample of each kind, for `fuzz`.
 pub(crate) fn samples() -> Vec<(FileType, Vec<u8>)> {
     let kinds = [FileType::Mpeg, FileType::Mpeg, FileType::Mpeg, FileType::Wav, FileType::Flac, FileType::Vorbis, FileType::Opus, FileType::Mp4];
@@ -394,12 +434,16 @@ pub(crate) fn samples() -> Vec<(FileType, Vec<u8>)> {
 pub(crate) fn edited(kind: FileType, bytes: &[u8]) -> Option<Vec<u8>> {
     let fields = [Field::Title, Field::Artist, Field::AlbumArtist, Field::Track, Field::TrackTotal, Field::Disc, Field::Tempo, Field::Key, Field::Lyrics];
     let changes = Changes { fields: fields.map(|f| (f, Some("120".to_string()))).to_vec(), cover: Some(Some(Cover { bytes: png(*b"new!"), mime: "image/png" })) };
-    let splices = plan(&mut Cursor::new(bytes), kind, &changes, false).ok()?;
+    let new = applied(bytes, &plan(&mut Cursor::new(bytes), kind, &changes, false).ok()?)?;
+    Some(new)
+}
+
+fn applied(bytes: &[u8], splices: &[Splice]) -> Option<Vec<u8>> {
     if splices.is_empty() {
         return Some(bytes.to_vec());
     }
     let mut copy = Cursor::new(bytes.to_vec());
-    apply(&mut Cursor::new(bytes), &mut copy, &splices).ok()?;
+    apply(&mut Cursor::new(bytes), &mut copy, splices).ok()?;
     let end = copy.position() as usize;
     let mut out = copy.into_inner();
     out.truncate(end);
