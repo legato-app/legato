@@ -569,7 +569,7 @@ body:has([data-recap-story]) :is([data-toasts], [data-menu]) {
 
 /* A block's title (`Section`). After `kicker`, for the ones that keep it for themes. */
 .block-title {
-  @apply text-[1.375rem] leading-7 font-bold text-inherit phone:text-xl;
+  @apply text-[1.375rem] leading-[1.25] font-bold text-inherit phone:text-xl;
 }
 
 /* Indicator light. data-on = lit. */

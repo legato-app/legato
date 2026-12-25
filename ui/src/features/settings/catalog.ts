@@ -13,17 +13,18 @@ import { isCutSection } from '../../shared/liteCuts'
 
 export type Category = SettingsSection
 
-export const CATEGORIES: { id: Category; label: string }[] = [
+/** `apart`: a little air before it in Settings' own column (the app, then its music, then the rest). */
+export const CATEGORIES: { id: Category; label: string; apart?: true }[] = [
   { id: 'general', label: msg('General') },
   { id: 'playback', label: msg('Playback') },
   { id: 'appearance', label: msg('Appearance') },
   { id: 'player', label: msg('Player') },
   { id: 'features', label: msg('Features') },
-  { id: 'devices', label: msg('Devices') },
+  { id: 'devices', label: msg('Devices'), apart: true },
   { id: 'library', label: msg('Library and storage') },
   { id: 'sources', label: msg('Accounts') },
   { id: 'sync', label: msg('Sync Mode') },
-  { id: 'privacy', label: msg('Privacy') },
+  { id: 'privacy', label: msg('Privacy'), apart: true },
   { id: 'shortcuts', label: msg('Shortcuts') },
   { id: 'about', label: msg('About') },
 ]
@@ -270,6 +271,13 @@ export function categoryOf(id: string): Category | undefined {
   const s = SETTINGS.find((e) => e.id === id)
   const where = s ? s.in : id
   return GROUP.get(where)?.category ?? (CATEGORY_IDS.has(where) ? (where as Category) : undefined)
+}
+
+/** The page shown for a section and the setting to bring into sight (`focus`): the setting's own, wherever the caller thought
+ *  it was. One this build leaves out (a screen saved elsewhere): General. */
+export function pageShown(section: Category, focus?: string): Category {
+  const page = (focus && categoryOf(focus)) || section
+  return isCutSection(page) ? 'general' : page
 }
 
 const LABEL = new Map<string, string>([...GROUPS, ...SETTINGS].filter((e) => e.label).map((e) => [e.id, e.label!]))

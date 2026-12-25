@@ -59,6 +59,20 @@ room; nothing removed, every feature one menu away (no fake buttons). The phone'
 - **Sidebar:** the library's Expand and Sort buttons show under the pointer or on keyboard focus (always when open
   wide, on a touch screen and on the phone); New playlist (+) stays.
 
+## Settings
+
+A space of its own on the PC (the owner, 2026-12-24; `features/settings/SettingsNav.tsx`, `SettingsView.tsx`): the
+sections stand in the sidebar's place and at its width, in three families, under a way back and the settings search; the
+right panel steps aside, as in a narrow window. Whatever a theme does with the sidebar (layout,
+CSS, class names), the sections show: a surface of their own, `settings`.
+
+- A row says its name and its control. What it does, and its preview, show once beside the page, for the row under the
+  pointer or the keyboard. No room beside (`@3xl/page`), or a phone: under each name. A screen reader reads it in the row.
+  A row with no control keeps its words, and a warning stands where it is seen without pointing (the group's hint).
+- Accounts, Sync Mode, Privacy, Shortcuts and About keep their own page: what they say is their content.
+- Back and Escape leave Settings for the page one came from, however many sections were seen. A section opens at its top.
+- While the app is arranged, its usual columns come back and the sections are chips over the page, as on the phone.
+
 ## Phone
 
 The layout under 640 px (`phone:` in `styles.css`, `usePhone()` in `shared/phone.ts`): the Android app, a narrow
@@ -331,7 +345,7 @@ is inside the story and its cards only:
 
 - Radius: 4 covers, 6 rows, tiles and text boxes, 8 panels and cards, 12 dialogs, menus and Settings' cards, pill for
   buttons, chips and search, round for the play button and artist photos.
-- One drawing each, in `ui/src/shared/ui`: `Button`, `RoundButton`, `Toggle`, `FIELD`, `SearchField`, `EmptyState`,
+- One drawing each, in `ui/src/shared/ui`: `Button`, `RoundButton`, `Toggle`, `FIELD`, `SearchField`, `EmptyState`, `LoadFailed`,
   `Section`. Extend it rather than draw a second one.
 - Heights: 28 in a row, 32 in a toolbar, 36 a text box, 40 a button or a search field, 52 the page's play. The phone:
   44 a text box or a search field; buttons and switches keep their size in a 44 px touch area.

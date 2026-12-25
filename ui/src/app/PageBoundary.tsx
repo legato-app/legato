@@ -1,8 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode, Suspense } from 'react'
-import { Button } from '../shared/ui/Button'
 import { describe, frames, report } from '../shared/diag'
-import { tr } from '../shared/i18n/i18n'
 import { waitFailed } from '../shared/loadTimes'
+import { LoadFailed } from '../shared/ui/LoadFailed'
 
 /**
  * Around a lazy page: waiting (Suspense) and a page chunk that failed to load. Only this spot shows the failure, the
@@ -28,13 +27,6 @@ export class PageBoundary extends Component<{ children: ReactNode; fallback?: Re
   render() {
     if (!this.state.failed) return <Suspense fallback={this.props.loading}>{this.props.children}</Suspense>
     if (this.props.fallback !== undefined) return this.props.fallback
-    return (
-      <div role="alert" className="flex flex-col items-start gap-3 p-6">
-        <p className="text-[0.8125rem] text-ink-2">{tr('Couldn’t load this page.')}</p>
-        <Button variant="ghost" onClick={this.retry}>
-          {tr('Try again')}
-        </Button>
-      </div>
-    )
+    return <LoadFailed onRetry={this.retry} />
   }
 }

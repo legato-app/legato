@@ -667,6 +667,8 @@ async function walk(o, dataDirs) {
 
     await step('search', async () => {
       const query = 'paper lanterns'
+      // The walk is in Settings, whose sections stand in the sidebar's place.
+      await page.press('Back to your music')
       await page.press('Home')
       await page.clickAt(SEARCH_BOX, 'search box')
       await app.cdp.send('Input.insertText', { text: query })
@@ -851,6 +853,8 @@ async function walk(o, dataDirs) {
 
     await step('relaunch', async () => {
       app = await launch(mock, errors)
+      // It reopens on Settings, where the walk quit: the sidebar comes back with the music.
+      await new Page(app.cdp).press('Back to your music')
       // The count fills in once the library is read: a first look says 0. 3 demo songs, the 2 the imports found, the pasted one.
       await app.cdp.waitFor(String.raw`/All your songs\s*·\s*6\b/.test(document.body.innerText)`, { timeout: 15000 }).catch(() => {
         throw new Error('the library lost its songs')
