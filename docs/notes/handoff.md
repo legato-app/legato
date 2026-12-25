@@ -4,52 +4,44 @@
 sections you need. Private notes are `docs/notes/report*.md`, on the PC that wrote them only; they are not in git.
 
 Where the work stands, for a session with no history here. Rewrite it, short, when a branch, a release or the next step
-changes; older versions are in git. Updated 2026-12-24.
+changes; older versions are in git. Updated 2026-12-25.
 
 ## Where things stand
 
-- **Stable v1.3.113** (2026-12-21) is `master` (`86a82ea4`), first a Beta, then promoted. Points for the next Beta and
-  the next Stable count from it.
-- **A big push is under way** (2026-12-24), YouTube Music first. Reviewed and merged into `platforms`: the plan and the
-  README, Home and Search, the website, Android's share-in links, share sheet and shortcuts, the shared interface
-  components, the noted bugs (devices, themes, Linux). Don't deploy the website before `work/reco` is merged: its words on radios without an account need it.
-- **Being finished on `work/<name>` branches** (worktrees in `.claude/worktrees/`), in the order to merge them:
-  `shell` (library, selection), `background` (the next song that didn't start with the window closed),
-  `queue` (Up next, Undo), `net` (refusals, every playlist of the account), `reco` (recommendations, a song played from
-  a search starts a radio), `localfiles`, `sync`, `engine`, then `ytm` (the foundation six slices build on). `proto`
-  holds five interface prototypes, accepted, to be rewritten and never merged as they are.
-- `queue` and `background` conflict in `step` (`player/store.ts`): keep queue's `goOn` and background's
-  `if (auto) set({ awaitedId: get().playId })` before `queueEnd()`.
-- **Shipped untried on purpose** (the owner's call): most of what landed since v1.2.629 was tested in code and CI only,
-  never run in the app or on a phone. The list to go through: [plan-v2](plan-v2.md) › To try in the real app.
-- **The plan was cleaned** (2026-12-24): open work only, by theme. The old one, with every shipped line:
-  `git show v1.3.113:docs/notes/plan-v2.md`.
+- **Stable v1.3.113** (2026-12-21) is what most people have. Points for the next Beta and the next Stable count from it.
+- **The push of 2026-12-24 is merged into `platforms`**, each branch reviewed by another session: YouTube Music (a page for
+  every album, playlist and artist, Explore, Related, the account's playlists made and edited from here, the first
+  import), a new search page, Home, Settings, Add music, Now Playing and one header for every list, Volume normalisation in
+  place of the two old settings, paired devices found in seconds, music in the background, a large text, a lighter launch.
+- **Not merged, on purpose**: `work/site2` (a new website, for the owner's eyes first) and `work/deps` (Vite, Next.js,
+  the release action: right after the Beta, never just before one, since it changes the tool that publishes).
+  `work/proto` and `work/search-design` hold prototypes, rewritten since: never merge them.
+- **Shipped untried on purpose** (the owner's call): all of it was tested in code, in the demo and on GitHub, never on real
+  accounts or a phone. The list to go through: [plan-v2](plan-v2.md) › To try in the real app, "New since v1.3.113" first.
 - **File sync**: sending picked files works end to end in code (`docs/file-send.md`). The automatic sync of every file
   has its names, census and state (`crates/core/src/filesync/`) and nothing that calls them.
-- **Linux playback**: some YouTube songs stay at state -1. The likely cause was fixed on 2026-12-16; a trial that day
-  still had 2 songs of 8 that never started. Next suspect: third-party cookies refused by WebKitGTK. Accepted as a known
-  problem for Betas (the owner, 2026-12-01).
-- **Dependencies**: Dependabot's #99 (actions), #100 (Rust), #101 (site) and #102 (app) are open. The Tauri npm packages
-  stay on 2.12, the minor of the Rust crate (`package.json`). zbus (5) and windows (0.62) move by hand. mdns-sd 0.22
-  fails at start when no network socket binds: the devices page shows it.
-- **Code scanning**: no open alert (2026-12-24). They return when lines move.
+- **Linux playback**: some YouTube songs stay at state -1; they are tried again on another upload, no longer skipped for
+  good. Next suspect: third-party cookies refused by WebKitGTK. Accepted as a known problem for Betas (the owner,
+  2026-12-01).
+- **Dependencies**: Dependabot's #99 to #102 are open; `work/deps` answers most of them. The Tauri npm packages stay on
+  2.12, the minor of the Rust crate (`package.json`). zbus (5) and windows (0.62) move by hand.
+- **Unbuilt on purpose**: `ytm_history` (the account's history) answers "Not built yet" and nothing in the interface
+  calls it.
 
 ## Next, in order
 
-1. **Merge what is ready**, each branch reviewed first, and read GitHub's checks on `platforms`.
-2. **YouTube Music**: the foundation, then a page for every album and playlist, a search that finds artists, albums and
-   playlists, the full artist page, the account's library, Explore, Related.
-3. **The five accepted designs**: one header for every list, Now Playing that doesn't move, Home that resumes, Settings
-   with the explanation beside, Add music as one field.
-4. Accepted too: remember on the device the songs played without being in the library (Clear history empties it; the next
-   schema migration), and offer the even volume once.
-5. **The owner tries the app**: the "To try" list, the music in the background first.
-6. **The next Beta**: `platforms` to `master` on the owner's word only (`release-check` skill first; workflow.md, Push).
+1. **The Beta** of this push, then `work/deps`, then its Rust updates one by one.
+2. **The owner tries the app**: "New since v1.3.113" first, the music in the background before all.
+3. **The website**: the owner looks at `work/site2`, then it is merged.
+4. **YouTube Music**: the account's history in Legato's, a lighter sync of the account.
+5. The next schema migration (29) carries what waits for one: songs played without being in the library remembered on the
+   device (Clear history empties it).
+6. **A Stable**, once the owner tried the Beta (`release-check` › Stable gate), then winget.
 7. **The phone**: the automatic file sync's Android half (MediaStore, service, switch, texts, privacy row) and every
    phone line wait for the owner's phone.
 8. **macOS**: the trial `.dmg` opened on a Mac; signing waits for an Apple Developer account.
 
-The code-quality line of plan-v2 stays open as the owner's standing ask: audit again after the next big feature.
+The code-quality line of plan-v2 stays open as the owner's standing ask: an audit is due after this push.
 
 ## Waiting on the owner
 
@@ -102,6 +94,10 @@ the choices:
   a loop.
 - **A log is not a count**: the diagnostics say a same line once a minute. Count failed songs on screen.
 - **A cause is a fact only once seen** (an error code, a reproduction): a brief says which of the two it has.
+- `scripts/release.mjs` knows one option, `--dry-run`: anything else runs it for real and writes the version into
+  `package.json` and `tauri.conf.json`.
+- The smoke test fails on any request its mock has no answer for: a page that asks a new address at launch or on Home
+  needs a route in `e2e/mock.mjs` in the same change.
 - **CRLF / LF**: an empty-diff `M` in `git status` is a line-ending artefact: never commit it.
 - `pnpm dev` needs pnpm 11.9.0 (`packageManager`); pnpm 9 stops with "packages field missing or empty".
 - `pnpm dev:lite` can't run beside `pnpm dev` (same port and exe).

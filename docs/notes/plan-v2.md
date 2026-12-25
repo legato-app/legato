@@ -239,6 +239,9 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 
 ## Interface
 
+- [ ] `S` **bug, the second click of a double click on a question box lands on the page behind it** (it opened a row's menu, or
+  started a song): the box closes on the first one. Seen in the demo on 2026-12-25, any box with buttons.
+- [ ] `S` **bug, a pasted link that can't be added leaves the search page empty**, with only a toast to say so.
 - [ ] `S` **Snap layouts on our maximize button** (Windows 11: `WM_NCHITTEST` → `HTMAXBUTTON`) and Windows' own minimize
   and maximize animations. Built together with the owner at the PC (their choice, 2026-11-11): WebView2's child windows
   cover the title bar, and a mistake breaks the window's buttons for everyone.
