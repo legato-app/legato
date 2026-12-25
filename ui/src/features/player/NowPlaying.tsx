@@ -231,7 +231,7 @@ function LyricsPeek() {
   if (!line.trim()) return null
   return (
     <button onClick={() => showPanel('lyrics')} title={tr('Lyrics')} className="-mx-2 w-fit max-w-full shrink-0 rounded-md p-2 text-start transition hover:bg-raised [@container(height<12.5rem)]:hidden">
-      <span className="line-clamp-2 text-[1.625rem] leading-9 font-bold text-ink-2">{line}</span>
+      <span className="line-clamp-2 text-[1.625rem] leading-[max(36px,1.18em)] font-bold text-ink-2">{line}</span>
     </button>
   )
 }

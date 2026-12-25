@@ -68,7 +68,7 @@ export function SidePanel({ width = 300 }: { width?: number }) {
   const parked = what === 'parked' && <VideoSlot hidden className="fixed start-0 top-0 size-0" />
   if (!stage && panel === 'none') return parked || null
   const tabs = (
-    <span role="tablist" aria-label={tr('Show')} className="flex gap-1">
+    <span role="tablist" aria-label={tr('Show')} className="no-scrollbar -my-2 -ms-2 flex min-w-0 gap-1 overflow-x-auto p-2">
       <LedChip on={panel === 'upNext'} label={tr('Up next')} onClick={() => update({ sidePanel: 'upNext' })} />
       <LedChip on={panel === 'lyrics'} label={tr('Lyrics')} onClick={() => update({ sidePanel: 'lyrics' })} />
     </span>
