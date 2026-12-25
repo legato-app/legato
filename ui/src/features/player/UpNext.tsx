@@ -18,11 +18,12 @@ import { pickWhyText } from './pickWhy'
 import { usePickWhy } from './pickWhyStore'
 import { fileFormat } from './PlayerBar'
 import { queueItems, queueRows, repeatsAhead, type QueueRow } from './queue'
-import { canPlay, fileTitle, isRemote, useNowTrack, usePlayer } from './store'
+import { canPlay, fileTitle, useNowTrack, usePlayer } from './store'
 import { tr, trn, dateLocale } from '../../shared/i18n/i18n'
 import { api } from '../../shared/api'
 import { askText } from '../../shared/ui/Ask'
 import { notifyError } from '../../app/notifyError'
+import { libraryRows } from '../library/libraryRows'
 import { copyText } from '../../app/copyText'
 
 const ROW = 60
@@ -52,11 +53,7 @@ async function saveQueue() {
   const name = await askText({ title: tr('Save the queue as a playlist'), ok: tr('Save'), value: tr('Queue of {date}', { date: new Date().toLocaleDateString(dateLocale()) }) })
   if (!name) return
   try {
-    const ids: number[] = []
-    for (const i of order) {
-      const t = list[i]
-      if (t) ids.push(isRemote(t) ? await api.addTrack(t) : t.id)
-    }
+    const ids = await libraryRows(order.flatMap((i) => list[i] ?? []))
     const id = await api.editPlaylist({ type: 'create', name })
     if (id === null) return
     await api.editPlaylist({ type: 'add', id, trackIds: ids })
@@ -142,10 +139,7 @@ export function UpNext({ onHide, className = CARD, heading, bare = false }: { on
             const { order, moveTo, enqueueAt } = usePlayer.getState()
             const at = slot === null || slot >= rows.length ? order.length : order.indexOf(rows[slot].i)
             if (d.kind === 'queue') moveTo(d.i, at)
-            else if (d.kind === 'tracks') {
-              const byId = new Map(useStore.getState().tracks.map((t) => [t.id, t]))
-              enqueueAt(d.ids.flatMap((id) => byId.get(id) ?? []), at)
-            }
+            else if (d.kind === 'tracks') enqueueAt(d.songs, at)
           },
         }
       : null,
