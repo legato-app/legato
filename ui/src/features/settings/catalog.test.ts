@@ -19,7 +19,7 @@ const BEFORE = [
   'Apple Music', 'Local files', 'Your music server', 'Block ads and trackers', 'The app', 'App windows', 'Automatic updates', 'App status', 'About', 'Third-party licenses',
   'Copy diagnostics', 'Smart shuffle', 'Variety', 'Songs heard lately', 'Your ratings count', 'Alarm', 'Same artist again', 'Pause during calls', 'Keep the screen on', 'Phone remote',
   'Streaming overlay', 'Visualizer on the overlay', 'Pause when headphones disconnect', 'No fade within an album', 'Advanced fade', 'Fade in after a skip', 'Fade on pause and play',
-  'Sound processing', 'Adaptive Sound', 'Adaptive Sound level', 'Volume levelling', 'Moving cover', 'Visualizer', 'Visualizer style', 'Meter face', 'Spectrogram colors',
+  'Sound processing', 'Volume normalisation', 'Moving cover', 'Visualizer', 'Visualizer style', 'Meter face', 'Spectrogram colors',
   'Visualizer preset', 'Preset colors', 'Visualizer weighting', 'Visualizer color', 'Visualizer gradient', 'Visualizer bands', 'Visualizer reflection',
   'Visualizer behind Now Playing', 'Visualizer in the mini player', "Process YouTube's sound", 'Background blur', 'Background dimming', 'Background motion',
   'Flowing background behind Home', 'Flowing background', 'Mix covers', 'Open at startup', 'Keep running in the notification area', 'Picture-in-picture on minimize',

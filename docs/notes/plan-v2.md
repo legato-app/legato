@@ -352,8 +352,9 @@ line when it was seen working; a failure becomes a line above. What only a perso
 
 ### On a PC: playing
 
-- [ ] **Adaptive Sound**, by ear: a quiet start and a loud chorus stay so, with no swell; a quiet song then a loud one
-  come out about as loud; Quiet and Loud move the whole song; a local song with a quiet intro played twice.
+- [ ] **Volume normalisation**, by ear: a loud video, a quiet file and a server's song in a row come out as loud, from the first
+  second; a quiet start and a loud chorus stay so, with no swell; Quiet and Loud move the whole song; an album played in order
+  keeps its quiet songs quiet, shuffled it doesn't.
 - [ ] **Shuffle and what follows**, by ear: a playlist of a few artists (none twice in a row, today's songs last);
   Shuffle on in a radio or a mix draws other songs, off brings back the old ones; mixes from a song, "New for you", the
   reason shown in Up next; Never play this artist again.
@@ -447,7 +448,7 @@ line when it was seen working; a failure becomes a line above. What only a perso
 - [ ] **Video**: a real video plays, a still upload shows its cover, the top bar's tap flips it; no video over the
   lists; a Wi-Fi without internet says so and the song starts once it is back.
 - [ ] **Resting**: screen off, extras rest; an update waits for the song's end; nothing plays by itself at launch;
-  Adaptive Sound as on a PC.
+  Volume normalisation as on a PC.
 
 ### Two devices
 
@@ -468,7 +469,7 @@ line when it was seen working; a failure becomes a line above. What only a perso
 - [ ] **Navidrome** ([development.md](../development.md) › Your music server): sign-in and its errors, the first sync's
   length, seek, gapless, a like as a star, a play counted past half, playlist edits and renames, Wi-Fi cut mid-song, an
   opus file, Sign out.
-- [ ] **Jellyfin**: the same; the device named in its Dashboard; a play counted once, not twice; volume levelling.
+- [ ] **Jellyfin**: the same; the device named in its Dashboard; a play counted once, not twice; Volume normalisation.
 - [ ] **Plex**: sign-in through the browser, several servers, the relay away from home and back; a like as 5 stars.
 - [ ] **Keep offline**: a playlist kept, the network cut, the copy plays; what a server removes leaves.
 - [ ] **Cast** on a real speaker or TV, a server's song too, and Windows' firewall prompt. **Stream Deck** with the real
