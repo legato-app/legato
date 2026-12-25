@@ -1,19 +1,38 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSettings } from '../../app/settings'
 import { useStore } from '../../app/store'
-import { api, type YtmAccount } from '../../shared/api'
+import { api, type SpotifyProgress, type YtmAccount } from '../../shared/api'
 import { tr } from '../../shared/i18n/i18n'
-import { ask } from '../../shared/ui/Ask'
+import { firstImport } from './firstImport'
 
-/** Asked at each sign-in while it's off (user's choice 2026-10-31); also in Settings › Accounts. */
-async function offerAutoSync() {
-  if (useSettings.getState().settings.autoSync) return
-  const yes = await ask({
-    title: tr('Keep YouTube Music up to date?'),
-    body: tr('Legato can bring in what changes in your YouTube Music playlists and Liked Music every 15 minutes while it’s open. You can change this in Settings › Accounts.'),
-    ok: tr('Every 15 minutes'),
-  })
-  if (yes) useSettings.getState().update({ autoSync: true })
+/** The 15-minute sync, offered at sign-in while it's off (user's choice 2026-10-31): on the import's finished screen, else, that one hidden, in a toast. */
+function offerAutoSync() {
+  const { settings, update } = useSettings.getState()
+  if (settings.autoSync) return
+  useStore.getState().notify(tr('Keep YouTube Music up to date?'), { kind: 'info', action: { label: tr('Every 15 minutes'), run: () => update({ autoSync: true }) } })
+}
+
+/** A new account's playlists come in right away: the first one's on the import screen, unless something runs already. */
+async function bringIn(first: boolean) {
+  const { sync, importSpotifyLists, busy, importRun } = useStore.getState()
+  if (!first || busy || importRun) await sync()
+  else if (!(await firstImport(importSpotifyLists))) return
+  if (!useStore.getState().importRun) offerAutoSync()
+}
+
+/** The list a sync of the accounts just brought in, while it runs. */
+export function useListRead() {
+  const syncing = useStore((s) => s.busy && (!s.importRun || s.importRun.kind === 'youtube'))
+  const [read, setRead] = useState<SpotifyProgress>()
+  useEffect(() => {
+    if (!syncing) return
+    const off = api.onSpotifyImport(setRead)
+    return () => {
+      void off.then((f) => f())
+      setRead(undefined)
+    }
+  }, [syncing])
+  return read
 }
 
 /**
@@ -21,7 +40,6 @@ async function offerAutoSync() {
  * itself once signed in); a new account brings its playlists in right away. Settings › Accounts and the welcome.
  */
 export function useGoogleAccounts() {
-  const sync = useStore((s) => s.sync)
   const [data, setData] = useState<{ signedIn: boolean; accounts: YtmAccount[]; picked: string[] }>()
   const [waiting, setWaiting] = useState(false)
   const load = useCallback(
@@ -47,13 +65,11 @@ export function useGoogleAccounts() {
       const d = await load()
       if (d?.signedIn && d.accounts.length > before) {
         setWaiting(false)
-        // Signed in: playlists come in right away, no extra step. Then the 15-minute sync is offered, off until said yes.
-        void sync()
-        void offerAutoSync()
+        void bringIn(before === 0)
       }
     }, 2000)
     return () => clearInterval(id)
-  }, [waiting, load, sync, data?.accounts.length])
+  }, [waiting, load, data?.accounts.length])
 
   const signIn = (add: boolean) => {
     setWaiting(true)

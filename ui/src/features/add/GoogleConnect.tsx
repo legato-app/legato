@@ -6,13 +6,13 @@ import { Led } from '../../shared/ui/controls'
 import { useGoogleAccounts } from '../sources/google'
 import { Card, useInRows } from './Card'
 
-/** YouTube Music: Google's own sign-in page, then the playlists come in on their own. */
+/** YouTube Music: Google's own sign-in page, then the playlists come in on their own. As a card (the welcome) it says where the password goes. */
 export function GoogleConnect() {
   const { data, waiting, signIn } = useGoogleAccounts()
   const busy = useStore((s) => s.busy)
   const inRows = useInRows()
   return (
-    <Card icon={YoutubeLogo} title="YouTube Music" sub={inRows ? tr('Your playlists and Liked Music') : tr('Sign in with Google to import your YouTube Music playlists and Liked Music. No keys.')}>
+    <Card icon={YoutubeLogo} title="YouTube Music" sub={inRows ? tr('Your playlists and Liked Music') : tr('Sign in with Google to import your YouTube Music playlists and Liked Music. No keys.')} more={!inRows && !data?.signedIn && <p className="text-xs text-ink-2">{tr('You type your password on Google’s own page, never in Legato. The session stays in the app’s browser storage on this PC, like in a browser.')}</p>}>
       {data?.signedIn ? (
         <p className="mt-auto flex items-center gap-2 text-xs text-ink-2">
           <Led on /> {busy ? tr('Importing…') : tr('Connected')}

@@ -1,7 +1,8 @@
 //! Sources: each one's status, the sync of all of them, our own likes pushed back, the old Spotify key's retirement.
 
 use super::*;
-use music_connectors::ytmusic::Liked;
+use music_connectors::ytmusic::{Liked, SIGNED_OUT};
+use music_core::sync::ListRead;
 
 #[derive(Serialize, Clone, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
@@ -58,37 +59,84 @@ pub async fn remove_spotify_imports(app: tauri::AppHandle, state: State<'_, AppS
     Ok(())
 }
 
-#[tauri::command]
-pub async fn sync_all(state: State<'_, AppState>) -> CmdResult<SyncReport> {
+/// The accounts' playlists, each told to `on_list` once saved.
+async fn read_accounts(state: &AppState, on_list: &(dyn Fn(ListRead) -> bool + Sync)) -> SyncReport {
     // Songs YouTube Music refused earlier, before its playlists are read again.
-    if let Err(e) = library_edits::resend_to_youtube(&state).await {
+    if let Err(e) = library_edits::resend_to_youtube(state).await {
         diag::warn("push", "Songs waiting for YouTube Music weren't sent", &format!("{e:#}"));
     }
-    let mut report = sync_once(&state).await;
+    let report = sync_once(state, on_list).await;
     // Stale Google session: refreshed, then the whole sync once more.
-    if report.errors.iter().any(|e| e.contains(music_connectors::ytmusic::SIGNED_OUT)) && ytm::refresh(&state.app).await {
-        report = sync_once(&state).await;
-    }
+    if report.errors.iter().any(|e| e.contains(SIGNED_OUT)) && ytm::refresh(&state.app).await { sync_once(state, on_list).await } else { report }
+}
+
+/// A list brought in, as every import tells its own (`spotify-import`). `songs`: those brought in so far.
+fn tell_list(app: &tauri::AppHandle, read: &ListRead, songs: usize) {
+    let total = read.tracks.len();
+    let song = read.tracks.iter().find(|track| track.art.is_some()).or(read.tracks.first()).map(SpotifySong::from);
+    let _ = app.emit_to("main", "spotify-import", SpotifyProgress { name: read.name.into(), list: read.list, lists: read.lists, matching: true, done: total, total, all_done: 0, all_total: 0, playable: songs, searched: 0, to_search: 0, wait_secs: 0, song });
+}
+
+#[tauri::command]
+pub async fn sync_all(state: State<'_, AppState>) -> CmdResult<SyncReport> {
+    // Settings › Accounts counts the lists; another import running has its own count.
+    let on_list = |read: ListRead| {
+        if !links::importing() {
+            tell_list(&state.app, &read, 0);
+        }
+        true
+    };
+    let mut report = read_accounts(&state, &on_list).await;
     // Your music servers, when not read for a while.
     let (lists, errors) = servers::sync_due(&state).await;
     report.playlists += lists;
     report.errors.extend(errors);
-    // Google just refused, and it was said: the likes wait for the next sync.
+    send_own_likes(&state, &mut report).await;
+    log_sync_errors(&report);
+    Ok(report)
+}
+
+/// `push_own_likes`, its failure into the report. Google just refused, and it was said: the likes wait for the next sync.
+async fn send_own_likes(state: &AppState, report: &mut SyncReport) {
     if !report.refused
-        && let Err(e) = push_own_likes(&state, &mut report).await
+        && let Err(e) = push_own_likes(state, report).await
     {
         let said = format!("Liked Music: {e:#}");
         report.refused = music_connectors::refused(&said);
         report.errors.push(said);
     }
-    log_sync_errors(&report);
-    Ok(report)
 }
 
 /// The first sign-in's import of the account's playlists, told list by list like every import (`spotify-import` events).
+/// The same reads as a sync. `import_link_stop` ends it with "canceled" after the list being read: those saved stay.
 #[tauri::command]
-pub async fn ytm_import() -> CmdResult<SpotifyLibraryImport> {
-    Err("Not built yet".into())
+pub async fn ytm_import(state: State<'_, AppState>) -> CmdResult<SpotifyLibraryImport> {
+    let _running = links::begin()?;
+    // Each list's row and its songs: a list read again after a refreshed session counts once.
+    let saved = Mutex::new(Vec::<(i64, usize)>::new());
+    let on_list = |read: ListRead| {
+        let mut saved = saved.lock().unwrap();
+        saved.retain(|(id, _)| *id != read.id);
+        saved.push((read.id, read.tracks.len()));
+        tell_list(&state.app, &read, saved.iter().map(|(_, songs)| songs).sum());
+        !links::stopped()
+    };
+    let mut report = read_accounts(&state, &on_list).await;
+    if links::stopped() {
+        return Err("canceled".into());
+    }
+    send_own_likes(&state, &mut report).await;
+    log_sync_errors(&report);
+    first_import(saved.into_inner().unwrap(), report)
+}
+
+/// What the import screen ends on. Nothing came in: why.
+fn first_import(saved: Vec<(i64, usize)>, report: SyncReport) -> CmdResult<SpotifyLibraryImport> {
+    if saved.is_empty() && !report.missed.is_empty() {
+        return Err(report.errors.into_iter().next().unwrap_or_default());
+    }
+    let songs = saved.iter().map(|(_, songs)| songs).sum();
+    Ok(SpotifyLibraryImport { playlist_id: saved.first().map(|(id, _)| *id), lists: saved.len(), songs, playable: songs, failed: report.missed, unsearched: 0 })
 }
 
 /// A sync's failures in the diagnostics log: the part that failed in the message, the text (it names playlists and
@@ -102,11 +150,11 @@ pub fn log_sync_errors(report: &SyncReport) {
     }
 }
 
-pub async fn sync_once(state: &AppState) -> SyncReport {
+async fn sync_once(state: &AppState, on_list: &(dyn Fn(ListRead) -> bool + Sync)) -> SyncReport {
     // Accounts set to send only (or off) bring nothing in.
     let youtube: Vec<_> = state.ytm_all().into_iter().filter(|y| state.direction(&ytm_key(y)).pulls()).collect();
     let all: Vec<&dyn Connector> = youtube.iter().map(|c| c as &dyn Connector).collect();
-    sync(&state.lib, &all).await
+    sync(&state.lib, &all, on_list).await
 }
 
 /// Likes made here while YouTube Music was out of reach wait in your own "Liked Music" (like.ts): liked on the account,
@@ -213,6 +261,16 @@ mod tests {
         fn set(&self, _: &str, _: Option<Value>) -> anyhow::Result<()> {
             anyhow::bail!("refused")
         }
+    }
+
+    #[test]
+    fn a_first_import_names_what_it_left_out_and_is_an_error_when_nothing_came_in() {
+        let report = |missed: &[&str]| SyncReport { errors: vec!["youtube: Google is refusing".into()], missed: missed.iter().map(|name| name.to_string()).collect(), ..Default::default() };
+        let part = first_import(vec![(4, 30), (5, 12)], report(&["Road trip"])).unwrap();
+        assert_eq!((part.playlist_id, part.lists, part.songs, part.playable, part.failed), (Some(4), 2, 42, 42, vec!["Road trip".to_string()]));
+        assert_eq!(first_import(vec![], report(&["Road trip"])).err().as_deref(), Some("youtube: Google is refusing"));
+        // Nothing on the account, or a like refused after it: no error of the import's.
+        assert_eq!(first_import(vec![], report(&[])).unwrap().lists, 0);
     }
 
     #[test]

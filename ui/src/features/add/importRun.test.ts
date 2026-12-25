@@ -102,6 +102,7 @@ describe('the import screen', () => {
     expect(summary({ playlistId: null, lists: 0, songs: 12, playable: 5, failed: [], unsearched: 0 })).toBe('5 of 12 songs found on YouTube')
     // Its songs come from YouTube: nothing to find.
     expect(summary({ playlistId: null, lists: 3, songs: 12, playable: 12, failed: [], unsearched: 0 }, 'youtube')).toBe('Imported “YouTube Music”: 12 songs')
+    expect(summary({ playlistId: 1, lists: 1, songs: 12, playable: 12, failed: ['Road trip'], unsearched: 0 }, 'youtube')).toBe('Imported “YouTube Music”: 12 songs. The lists that are missing come in at a later sync.')
   })
 
   it('ends by saying what YouTube left unsearched', () => {

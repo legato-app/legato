@@ -2,7 +2,7 @@
 // loopback mock, no audio device) and walks a new user's first minutes through its real window, over WebView2's
 // DevTools port (scripts/cdp.mjs):
 //   launch       fresh data: the welcome comes first
-//   welcome      Get started, Add folder (the demo songs this script writes), Start listening
+//   welcome      Add folder (the demo songs this script writes), Start listening
 //   songs        the library lists the three songs
 //   play         a local song plays 3 s: the engine's position moves, sound goes through the live chain
 //   viz          the visualizer's stream (viz_start): ~60 frames a second of 1/6-octave bands, the song's own band lit, quiet after viz_stop
@@ -458,9 +458,6 @@ async function walk(o, dataDirs) {
 
     await step('welcome', async () => {
       await page.answerFolderPicker(DEMO)
-      await page.press('Get started')
-      // Home behind it says the same: the dialog's own second page is what is waited for.
-      await page.waitDialog('Bring your music')
       await page.press('Add folder')
       await page.waitText(`${DEMO_SONGS.length} songs in your library`, 20000)
       const folders = await page.invoke('local_folders')
