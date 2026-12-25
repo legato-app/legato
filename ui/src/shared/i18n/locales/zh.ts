@@ -3012,6 +3012,7 @@ const zh: Record<string, string> = {
   'Open at startup isn’t available in this version of Legato': '此版本的 Legato 不支持“开机时打开”',
   'Updates only work in the installed app': '更新仅在已安装的应用中有效',
   'No sound output: turn on a speaker or headphones, then play again': '没有声音输出：请打开音箱或耳机，然后重新播放',
+  'This sound output can’t be opened: another app may be keeping it for itself. Close that app, or pick another output': '无法打开此声音输出：可能被其他应用独占。请关闭该应用，或选择其他输出',
   'That output device isn’t there any more: pick another one': '该输出设备已不存在：请选择其他设备',
   'Already under way: let it finish first': '正在进行中：请先等它完成',
   'Already asked today: new suggestions tomorrow': '今天已经请求过：明天会有新推荐',

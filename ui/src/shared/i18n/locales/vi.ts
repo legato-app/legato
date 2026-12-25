@@ -3012,6 +3012,7 @@ const vi: Record<string, string> = {
   'Open at startup isn’t available in this version of Legato': 'Mở khi khởi động không có trong phiên bản Legato này',
   'Updates only work in the installed app': 'Bản cập nhật chỉ hoạt động trong ứng dụng đã cài đặt',
   'No sound output: turn on a speaker or headphones, then play again': 'Không có đầu ra âm thanh: hãy bật loa hoặc tai nghe rồi phát lại',
+  'This sound output can’t be opened: another app may be keeping it for itself. Close that app, or pick another output': 'Không mở được đầu ra âm thanh này: có thể ứng dụng khác đang giữ riêng nó. Hãy đóng ứng dụng đó, hoặc chọn đầu ra khác',
   'That output device isn’t there any more: pick another one': 'Thiết bị đầu ra đó không còn nữa: hãy chọn thiết bị khác',
   'Already under way: let it finish first': 'Đang chạy rồi: hãy đợi xong đã',
   'Already asked today: new suggestions tomorrow': 'Hôm nay đã hỏi rồi: ngày mai có gợi ý mới',

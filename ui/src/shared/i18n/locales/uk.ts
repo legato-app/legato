@@ -3073,6 +3073,7 @@ const uk: Record<string, string> = {
   'Open at startup isn’t available in this version of Legato': 'Відкривання під час запуску недоступне в цій версії Legato',
   'Updates only work in the installed app': 'Оновлення працюють лише у встановленому застосунку',
   'No sound output: turn on a speaker or headphones, then play again': 'Немає пристрою виведення звуку: увімкніть колонку або навушники та запустіть відтворення знову',
+  'This sound output can’t be opened: another app may be keeping it for itself. Close that app, or pick another output': 'Не вдається відкрити цей вивід звуку: можливо, його займає інший застосунок. Закрийте його або виберіть інший вивід',
   'That output device isn’t there any more: pick another one': 'Цього пристрою виведення більше немає: виберіть інший',
   'Already under way: let it finish first': 'Уже виконується: спершу дочекайтеся завершення',
   'Already asked today: new suggestions tomorrow': 'Сьогодні вже запитували: нові рекомендації завтра',

@@ -3012,6 +3012,7 @@ const hi: Record<string, string> = {
   'Open at startup isn’t available in this version of Legato': 'स्टार्टअप पर खोलें Legato के इस वर्शन में उपलब्ध नहीं है',
   'Updates only work in the installed app': 'अपडेट सिर्फ़ इंस्टॉल किए गए ऐप में काम करते हैं',
   'No sound output: turn on a speaker or headphones, then play again': 'कोई साउंड आउटपुट नहीं है: स्पीकर या हेडफ़ोन चालू करें, फिर दोबारा चलाएँ',
+  'This sound output can’t be opened: another app may be keeping it for itself. Close that app, or pick another output': 'यह साउंड आउटपुट नहीं खुल सका: शायद कोई और ऐप इसे अकेले इस्तेमाल कर रहा है। वह ऐप बंद करें, या कोई और आउटपुट चुनें',
   'That output device isn’t there any more: pick another one': 'वह आउटपुट डिवाइस अब नहीं है: कोई और चुनें',
   'Already under way: let it finish first': 'पहले से चल रहा है: पहले इसे पूरा होने दें',
   'Already asked today: new suggestions tomorrow': 'आज पहले ही पूछा जा चुका है: नए सुझाव कल मिलेंगे',

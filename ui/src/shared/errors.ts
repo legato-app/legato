@@ -187,7 +187,9 @@ const KINDS: [RegExp, string][] = [
   [/^The sync folder (is gone|can't be read)|^This folder can't be found/, msg('This folder can’t be found: check that it is still there and that the app that syncs it is running')],
   [/^Open at startup /, msg('Open at startup isn’t available in this version of Legato')],
   [/^Updates (only run|install) /, msg('Updates only work in the installed app')],
-  [/no output device/i, msg('No sound output: turn on a speaker or headphones, then play again')],
+  [/(no|any) output device/i, msg('No sound output: turn on a speaker or headphones, then play again')],
+  // rodio's words, the system's own after them ("Permission denied" there is no file's).
+  [/error opening the stream|could not start playing the stream|failed to get the config for the given device|could not list supported configs/i, msg('This sound output can’t be opened: another app may be keeping it for itself. Close that app, or pick another output')],
   [/^That output device isn't there/, msg('That output device isn’t there any more: pick another one')],
   [/^an (import|export) is already running/, msg('Already under way: let it finish first')],
   [/^Last\.fm was already asked today/, msg('Already asked today: new suggestions tomorrow')],
@@ -217,13 +219,14 @@ const KINDS: [RegExp, string][] = [
   [/^No sound could be taken from this video/, msg('no sound could be taken from it')],
   [/^Sound processing stopped/, msg('sound processing stopped')],
   // The libraries' and the system's own words (io, reqwest, sqlite, symphonia, keyring). Windows says its errors in its own language: read by
-  // their number. 32 is a file in use there, a broken pipe elsewhere; 5 is a refusal there, a failing disk elsewhere.
-  [/broken pipe|connection (was )?(reset|refused|closed|aborted)|os error (103|104|111|113|10053|10054|10061)\b|unexpected (end of file|eof)|error sending request|error decoding response body|request or response body error|error following redirect/i, msg('Connection cut: check your network, then try again')],
+  // their number. 32 is a file in use there, a broken pipe elsewhere; 5 is a refusal there, a failing disk elsewhere;
+  // 112 is a full disk there, a host that is down elsewhere.
+  [/broken pipe|host is (down|unreachable)|connection (was )?(reset|refused|closed|aborted)|os error (103|104|111|113|10053|10054|10061)\b|unexpected (end of file|eof)|error sending request|error decoding response body|request or response body error|error following redirect/i, msg('Connection cut: check your network, then try again')],
   [/peer certificate|certificate (verify|has|is not|chain)|os error -2146\d+/i, msg('No secure connection: check this device’s date and time, then any VPN or antivirus')],
   [/os error (28|112)\b|no space left|disk is full/i, msg('The disk is full: free some space, then try again')],
   [/os error (32|33)\b/, msg('Another app is using this file: close it there, then try again')],
   [/os error (2|3|15|21)\b|input\/output error|no such file or directory/i, msg('This file or folder isn’t there any more: moved, renamed, or its drive is unplugged')],
-  [/os error (5|13|1314)\b|permission denied|access is denied|^The file could not be saved there/i, msg('Legato isn’t allowed to read or write there: pick another place, or change who may use it')],
+  [/os error (5|13|19|30|1314)\b|permission denied|readonly database|access is denied|^The file could not be saved there/i, msg('Legato isn’t allowed to read or write there: pick another place, or change who may use it')],
   [/the file is damaged|^this file can't be read|malformed stream|unsupported feature|format of the data has not been recognized|decoder needs to be reset|no suitable (format|codec)/i, msg('This file can’t be played: it is damaged, or in a format Legato doesn’t know')],
   [/database( table)? is locked/i, msg('The library is busy: try again in a moment')],
   [/database disk image is malformed|file is not a database/i, msg('The library’s file is damaged: restore a backup in Settings › General')],
@@ -233,7 +236,7 @@ const KINDS: [RegExp, string][] = [
 // What nobody can act on: the rest of the libraries' words (serde, sqlite, tauri, the browser's engine) and the shell's own checks. Said as one
 // sentence; the diagnostics log keeps the words.
 const TECHNICAL =
-  /^((Type|Reference|Range|Syntax|DOM|Eval|URI)Error|DOMException|\w+Error:)|cannot read propert|is not (a function|defined|iterable)|undefined is not|os error -?\d+|at line \d+ column \d+|^(missing|unknown|duplicate) (field|variant) |^invalid (type|value|length|args|utf-8|number)\b|failed to fill whole buffer|valid utf-8|(UNIQUE|FOREIGN KEY|NOT NULL|CHECK) constraint|no such (table|column)|^Query returned|^Command \S+ (not found|not allowed)|state not managed|not allowed by ACL|relative URL without a base|builder error|panicked|HRESULT|^Invalid (settings|session|artist|lists?|accounts|mood|album|channel|country|page|playlist details|video( id)?|search|play|title)$|^Too many (tracks|files)( \(|$)|^bad (song key|edit|request)|^Bad (key|token|release search)|^(Encrypt|Key derivation) failed|^No (2D )?canvas$|^No (picture|app data folder|home folder|main window|update downloaded)|^(download failed|(profiles|shared)\.json |PickedFile\.|Android's |A (title and an artist|tempo|code|rating|profile's) |Numbers go up|Lyrics are needed|The (first|open) profile is never|Token exchange|Port \d+ is busy)/i
+  /^((Type|Reference|Range|Syntax|DOM|Eval|URI)Error|DOMException|\w+Error:)|cannot read propert|is not (a function|defined|iterable)|undefined is not|os error -?\d+|at line \d+ column \d+|^(missing|unknown|duplicate) (field|variant) |^invalid (type|value|length|args|utf-8|number)\b|failed to fill whole buffer|valid utf-8|(UNIQUE|FOREIGN KEY|NOT NULL|CHECK) constraint|no such (table|column)|^Query returned|unable to open database|disk I\/O error|^Command \S+ (not found|not allowed)|state not managed|not allowed by ACL|relative URL without a base|builder error|panicked|HRESULT|^Invalid (settings|session|artist|lists?|accounts|mood|album|channel|country|page|playlist details|video( id)?|search|play|title)$|^Too many (tracks|files)( \(|$)|^bad (song key|edit|request)|^Bad (key|token|release search)|^(Encrypt|Key derivation) failed|^No (2D )?canvas$|^No (picture|app data folder|home folder|main window|update downloaded)|^(download failed|(profiles|shared)\.json |PickedFile\.|Android's |A (title and an artist|tempo|code|rating|profile's) |Numbers go up|Lyrics are needed|The (first|open) profile is never|Token exchange|Port \d+ is busy)/i
 export const UNEXPLAINED = msg('Something went wrong: try again. If it comes back, copy the diagnostics (Settings › About) into a bug report')
 
 /** A service named first, as Rust prefixes its errors ("YouTube Music: …"): it stays in front of the explanation. */

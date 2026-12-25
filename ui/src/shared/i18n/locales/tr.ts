@@ -3012,6 +3012,7 @@ const tr: Record<string, string> = {
   'Open at startup isn’t available in this version of Legato': 'Başlangıçta aç, Legato’nun bu sürümünde yok',
   'Updates only work in the installed app': 'Güncellemeler yalnızca yüklü uygulamada çalışır',
   'No sound output: turn on a speaker or headphones, then play again': 'Ses çıkışı yok: bir hoparlör veya kulaklık aç, sonra yeniden çal',
+  'This sound output can’t be opened: another app may be keeping it for itself. Close that app, or pick another output': 'Bu ses çıkışı açılamıyor: başka bir uygulama onu tek başına kullanıyor olabilir. O uygulamayı kapat veya başka bir çıkış seç',
   'That output device isn’t there any more: pick another one': 'O çıkış cihazı artık yok: başka birini seç',
   'Already under way: let it finish first': 'Zaten sürüyor: önce bitmesini bekle',
   'Already asked today: new suggestions tomorrow': 'Bugün zaten soruldu: yeni öneriler yarın',

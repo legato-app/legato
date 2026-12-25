@@ -3012,6 +3012,7 @@ const ja: Record<string, string> = {
   'Open at startup isn’t available in this version of Legato': '「スタートアップ時に開く」はこのバージョンの Legato では使えません',
   'Updates only work in the installed app': 'アップデートはインストールしたアプリでのみ使えます',
   'No sound output: turn on a speaker or headphones, then play again': '音声の出力先がありません：スピーカーかヘッドホンをオンにして、もう一度再生してください',
+  'This sound output can’t be opened: another app may be keeping it for itself. Close that app, or pick another output': 'この音声の出力先を開けません：別のアプリが占有している可能性があります。そのアプリを閉じるか、別の出力先を選んでください',
   'That output device isn’t there any more: pick another one': 'その出力デバイスはもうありません：別のものを選んでください',
   'Already under way: let it finish first': 'すでに実行中です：先に終わるまでお待ちください',
   'Already asked today: new suggestions tomorrow': '今日はもう問い合わせました：新しいおすすめは明日です',

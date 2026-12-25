@@ -3073,6 +3073,7 @@ const pl: Record<string, string> = {
   'Open at startup isn’t available in this version of Legato': 'Otwieranie przy starcie nie jest dostępne w tej wersji Legato',
   'Updates only work in the installed app': 'Aktualizacje działają tylko w zainstalowanej aplikacji',
   'No sound output: turn on a speaker or headphones, then play again': 'Brak wyjścia dźwięku: włącz głośnik lub słuchawki i odtwórz ponownie',
+  'This sound output can’t be opened: another app may be keeping it for itself. Close that app, or pick another output': 'Nie można otworzyć tego wyjścia dźwięku: być może inna aplikacja ma je na wyłączność. Zamknij ją lub wybierz inne wyjście',
   'That output device isn’t there any more: pick another one': 'Tego urządzenia wyjściowego już nie ma: wybierz inne',
   'Already under way: let it finish first': 'Już trwa: poczekaj najpierw na koniec',
   'Already asked today: new suggestions tomorrow': 'Dziś już zapytano: nowe propozycje jutro',

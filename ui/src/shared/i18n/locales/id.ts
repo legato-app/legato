@@ -3012,6 +3012,7 @@ const id: Record<string, string> = {
   'Open at startup isn’t available in this version of Legato': 'Buka saat startup tidak tersedia di versi Legato ini',
   'Updates only work in the installed app': 'Pembaruan hanya berfungsi di aplikasi yang terpasang',
   'No sound output: turn on a speaker or headphones, then play again': 'Tidak ada keluaran suara: nyalakan speaker atau headphone, lalu putar lagi',
+  'This sound output can’t be opened: another app may be keeping it for itself. Close that app, or pick another output': 'Keluaran suara ini tidak bisa dibuka: mungkin dipakai sendiri oleh aplikasi lain. Tutup aplikasi itu, atau pilih keluaran lain',
   'That output device isn’t there any more: pick another one': 'Perangkat keluaran itu tidak ada lagi: pilih yang lain',
   'Already under way: let it finish first': 'Sudah berjalan: biarkan selesai dulu',
   'Already asked today: new suggestions tomorrow': 'Sudah ditanyakan hari ini: saran baru besok',
