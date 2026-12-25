@@ -368,7 +368,8 @@ async fn sync_at(addr: SocketAddr, me: &str, peer: &str, key: &[u8; 32], mine: &
     answered(done.await)
 }
 
-/// Syncs with trusted `peer`, its addresses in turn. `Refused`: it forgot this device.
+/// Syncs with trusted `peer`, its addresses in turn. `Refused`: it forgot this device. Said at one address, the others are
+/// tried all the same: another device may answer at an old one.
 pub async fn sync(addrs: &[SocketAddr], me: &str, peer: &str, key: &[u8; 32], mine: &Intro) -> Result<(Session, Intro)> {
     reach(addrs, me, peer, key, mine, false).await
 }
@@ -383,8 +384,8 @@ async fn reach(addrs: &[SocketAddr], me: &str, peer: &str, key: &[u8; 32], mine:
     for addr in addrs {
         match sync_at(*addr, me, peer, key, mine, live).await {
             Ok(s) => return Ok(s),
-            Err(e) if e.is::<Refused>() => return Err(e),
-            Err(e) => last = e,
+            Err(e) if !last.is::<Refused>() => last = e,
+            Err(_) => {}
         }
     }
     Err(last)
@@ -723,6 +724,17 @@ mod tests {
         let mut s = TcpStream::connect(addr).await.unwrap();
         s.write_u32(64 << 20).await.unwrap();
         assert!(server.await.unwrap().to_string().contains("too big"));
+    }
+
+    #[tokio::test]
+    async fn a_no_at_one_address_does_not_hide_the_device_at_the_next() {
+        let key = [7u8; 32];
+        let (other, s1) = listen(|inc| inc.refuse()).await;
+        let (addr, s2) = listen(move |inc| async move { inc.sync(A, &key, &intro(A, "Tower", true)).await.map(|(_, theirs)| theirs.card.id) }).await;
+        let (_, theirs) = sync(&[other, addr], B, A, &key, &intro(B, "Phone", true)).await.unwrap();
+        assert_eq!(theirs.card.id, A);
+        s1.await.unwrap();
+        assert_eq!(s2.await.unwrap().unwrap(), B);
     }
 
     #[tokio::test]
