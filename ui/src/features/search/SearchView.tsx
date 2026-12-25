@@ -1,16 +1,10 @@
-import { SlidersHorizontal } from '@phosphor-icons/react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useSettings } from '../../app/settings'
 import { useStore, type VersionPick } from '../../app/store'
-import { api, type LibraryTrack, type Origin, type SearchHit } from '../../shared/api'
+import { api, type LibraryTrack, type SearchHit } from '../../shared/api'
 import { artistName } from '../../shared/artistName'
-import { formatCount } from '../../shared/format'
-import { msg, tr, trn } from '../../shared/i18n/i18n'
-import { usePhone } from '../../shared/phone'
+import { tr, trn } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
-import { openMenu } from '../../shared/ui/ContextMenu'
-import { LedChip, RoundButton, Toggle } from '../../shared/ui/controls'
-import { ArrowLeft } from '../../shared/ui/directional'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Section } from '../../shared/ui/Section'
@@ -26,16 +20,13 @@ import { parseCriteria } from './criteria'
 import { EndlessGrid } from './EndlessGrid'
 import { cardKey, type Found } from './rank'
 import { CARD, ResultCard, VIDEO } from './ResultCard'
-import { countBy, errorOf, type Kind } from './results'
-import { answerRequest, lookIn, openKind, readMore, trackOf, useSearchPage, type From } from './searchPage'
+import { SearchFilters } from './SearchFilters'
+import { answerRequest, readMore, trackOf, useSearchPage } from './searchPage'
 import { useAnswers, type Answers } from './useAnswers'
 import { Correction, KindEnd } from './YouTubeMusicResults'
 
 /** How far from its end a kind's list asks for its next page, in px. */
 const NEAR_END = 600
-
-/** Titles of the views behind each section's Show all. */
-const KINDS: Record<Exclude<Kind, 'all'>, string> = { songs: msg('Songs'), videos: msg('Videos'), albums: msg('Albums'), artists: msg('Artists'), playlists: msg('Playlists') }
 
 /**
  * Plays one result. Found by its words, it plays alone, songs like it after it; a search by criteria plays its list
@@ -75,10 +66,9 @@ const pickFor = (song: VersionPick) => ({ own, hit }: Found) => async () => {
 export function SearchView() {
   const request = useStore((s) => s.search)
   const rememberSearches = useSettings((s) => s.settings.rememberSearches)
-  const { scope, kind, only, hideCovers, busy, found } = useSearchPage()
+  const { scope, kind, found } = useSearchPage()
   const answers = useAnswers()
   const [scroller, setScroller] = useState<HTMLElement | null>(null)
-  const phone = usePhone()
   const everywhere = scope === 'everywhere'
 
   // Before the paint: the last search's results never show on a new one. The page stays as it was for a request already answered.
@@ -119,53 +109,15 @@ export function SearchView() {
   const theirs = beyond?.mixed?.corrected
   const said = !answers.waiting && (theirs ? <Correction corrected={theirs} /> : corrected && <p className="truncate">{tr('Showing results for “{q}”', { q: corrected })}</p>)
 
-  const from: From = !everywhere ? 'library' : (only ?? 'all')
-  const counts = countBy(results?.hits ?? [])
-  const setHideCovers = (hideCovers: boolean) => useSearchPage.setState({ hideCovers })
-  // A catalog's chip: its count, or why it's missing (tooltip).
-  const chip = (o: Origin, name: string) => {
-    const error = results && errorOf(results.errors, o)
-    return <LedChip key={o} on={from === o} label={name} title={error} count={error ? tr('Failed') : results ? formatCount(counts[o]) : busy ? '…' : undefined} onClick={() => lookIn(o)} />
-  }
-
   return (
     <>
-      {/* The phone: the chips in one row scrolled sideways, the switch in a menu at its end (they took four rows). */}
-      <div className="flex shrink-0 items-center justify-between gap-4 pb-4.5 phone:gap-1 phone:pb-3">
-        <div role="tablist" aria-label={tr('Search in')} className="no-scrollbar flex flex-wrap items-center gap-2 phone:min-w-0 phone:flex-1 phone:flex-nowrap phone:overflow-x-auto">
-          <LedChip on={from === 'all'} label={tr('All')} onClick={() => lookIn('all')} />
-          <LedChip on={from === 'library'} label={tr('Library')} count={formatCount(answers.library.songs.length)} onClick={() => lookIn('library')} />
-          {/* Signed out too: YouTube Music's public catalog (search_catalogs). */}
-          {chip('ytmusic', 'YouTube Music')}
-          {chip('youtube', 'YouTube')}
-          {chip('apple', 'Apple Music')}
-        </div>
-        {everywhere && !phone && (
-          <label className="flex shrink-0 items-center gap-2 text-xs text-ink-2">
-            {tr('Hide covers and karaoke')} <Toggle label={tr('Hide covers and karaoke')} checked={hideCovers} onChange={setHideCovers} />
-          </label>
-        )}
-        {everywhere && phone && (
-          <RoundButton label={tr('Display options')} kind="plain" size="sm" onClick={(e) => openMenu(e, [{ label: tr('Hide covers and karaoke'), checked: hideCovers, onSelect: () => setHideCovers(!hideCovers) }], { place: 'below' })}>
-            <SlidersHorizontal size={18} />
-          </RoundButton>
-        )}
-      </div>
+      <SearchFilters shown={shown} errors={results?.errors} />
       {pick && (
         <div className="mb-4 flex shrink-0 items-center justify-between gap-4 rounded-lg border border-line bg-raised px-4 py-3">
           <p className="min-w-0 text-[0.8125rem] text-ink-2">{tr('Pick the version of “{title}” by {artist}: the playlists that hold it will play it.', { title: pick.title, artist: artistName(pick.artist) })}</p>
           <Button variant="ghost" className="shrink-0" onClick={endPick}>
             {tr('Cancel')}
           </Button>
-        </div>
-      )}
-      {/* Behind a section's Show all: its title, and the way back. */}
-      {shown !== 'all' && (
-        <div className="flex shrink-0 items-center gap-2 pb-3">
-          <RoundButton label={tr('Search results')} kind="plain" size="sm" className="nudge-l" onClick={() => openKind('all')}>
-            <ArrowLeft size={18} />
-          </RoundButton>
-          <h2 className="text-[1.375rem] leading-7 font-bold">{tr(KINDS[shown])}</h2>
         </div>
       )}
       {said && !answers.late && !answers.nothing && (

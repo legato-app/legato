@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '../../app/store'
 import { api, type HomeItem, type SearchHit, type SearchResults, type YtmSearch } from '../../shared/api'
 import type { Kind } from './results'
-import { answerRequest, cardsOf, foundNothing, lookIn, markAdded, openKind, readMore, takeFocus, useSearchPage } from './searchPage'
+import { answerRequest, cardsOf, foundNothing, lookIn, markAdded, openKind, readMore, setHideCovers, takeFocus, useSearchPage } from './searchPage'
 
 const settle = () => new Promise((done) => setTimeout(done))
 const hit = (title: string): SearchHit => ({ title, artist: 'Artist', album: null, durationMs: null, isrc: null, ids: { youtube: title }, libraryId: null, from: ['youtube'] })
@@ -42,7 +42,7 @@ describe('Back to the Search page', () => {
     showPage()
     await settle()
     lookIn('youtube')
-    useSearchPage.setState({ kind: 'songs', hideCovers: false })
+    useSearchPage.setState({ kind: 'songs', hideCovers: true })
     const before = useSearchPage.getState()
     showPage()
     expect(search).toHaveBeenCalledTimes(1)
@@ -80,7 +80,7 @@ describe('Back to the Search page', () => {
     }
   })
 
-  it('starts the chips over for a new search from another page, keeps them for one made on the page', () => {
+  it('looks everywhere again for a new search from another page, keeps the place for one made on the page', () => {
     vi.spyOn(api, 'searchCatalogs').mockResolvedValue(answer('night'))
     searchFor('night')
     showPage()
@@ -90,6 +90,21 @@ describe('Back to the Search page', () => {
     searchFor('glass')
     showPage()
     expect(useSearchPage.getState().scope).toBe('everywhere')
+  })
+
+  it('keeps covers and karaoke hidden or shown as they were left', async () => {
+    const kept = new Map<string, string>()
+    vi.stubGlobal('localStorage', { setItem: (key: string, value: string) => void kept.set(key, value), getItem: (key: string) => kept.get(key) ?? null })
+    vi.spyOn(api, 'searchCatalogs').mockResolvedValue(answer('night'))
+    expect(useSearchPage.getState().hideCovers).toBe(false)
+    setHideCovers(true)
+    searchFor('night')
+    showPage()
+    expect(useSearchPage.getState().hideCovers).toBe(true)
+    // The app started again.
+    vi.resetModules()
+    expect((await import('./searchPage')).useSearchPage.getState().hideCovers).toBe(true)
+    vi.unstubAllGlobals()
   })
 })
 

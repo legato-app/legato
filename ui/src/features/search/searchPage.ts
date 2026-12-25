@@ -5,6 +5,7 @@ import { api, type HomeItem, type Origin, type SearchHit, type SearchResults, ty
 import { explain } from '../../shared/errors'
 import { region } from '../../shared/format'
 import { waitFailed } from '../../shared/loadTimes'
+import { readStored, writeStored } from '../../shared/stored'
 import { dropOn, editable } from '../library/playlistDrop'
 import { isTextQuery, linkKind, songLink } from '../welcome/firstRun'
 import { parseCriteria } from './criteria'
@@ -15,7 +16,7 @@ import { lookUpSong } from './spotifySong'
 
 type SearchRequest = NonNullable<ReturnType<typeof useStore.getState>['search']>
 
-/** Search page chips (mockup): everything, your library alone, or one catalog. */
+/** Where the page looks: everything, your library alone, or one catalog. */
 export type From = 'all' | 'library' | Origin
 
 /** One kind of YouTube Music's results, read page by page. */
@@ -73,7 +74,10 @@ interface SearchPage {
   toFocus?: boolean
 }
 
-export const useSearchPage = create<SearchPage>(() => ({ answered: 0, scope: 'everywhere', kind: 'all', only: null, hideCovers: true, busy: false, found: null }))
+/** Covers and karaoke hidden: this device's choice, kept. */
+const COVERS = 'searchHideCovers'
+
+export const useSearchPage = create<SearchPage>(() => ({ answered: 0, scope: 'everywhere', kind: 'all', only: null, hideCovers: readStored(COVERS, false, (value) => typeof value === 'boolean'), busy: false, found: null }))
 const page = useSearchPage.getState
 const show = useSearchPage.setState
 
@@ -191,7 +195,7 @@ export const foundNothing = (q: string, scope: Scope, results: SearchResults | u
 
 /**
  * Answers a request of the top bar, once: the page shown again for the same one (Back) runs nothing, a pasted link least of all.
- * `arriving`: from another page, so the chips start over; a search made on the page keeps where it looks.
+ * `arriving`: from another page, so it looks everywhere again; a search made on the page keeps where it looks.
  */
 export function answerRequest({ n, q, found, into }: SearchRequest, { arriving, remember }: { arriving: boolean; remember: boolean }) {
   if (n === page().answered) return forgetDeleted()
@@ -203,7 +207,7 @@ export function answerRequest({ n, q, found, into }: SearchRequest, { arriving, 
     only: null,
     busy: false,
     found: found ? { ...found, libraryId: libraryIdOf((ids, isrc) => (found.isrc && isrc === found.isrc) || (found.ids.apple && ids.apple === found.ids.apple)), musicness: 'music', from: [] } : null,
-    ...(arriving && { scope: 'everywhere', hideCovers: true }),
+    ...(arriving && { scope: 'everywhere' }),
   })
   const link = linkKind(q)
   if (link === 'spotify') return void useStore.getState().importSpotify(q.trim())
@@ -216,7 +220,12 @@ export function answerRequest({ n, q, found, into }: SearchRequest, { arriving, 
   if (page().scope === 'everywhere') searchCatalogs(q)
 }
 
-/** A chip picked. Back to the catalogs after Your library: they are asked for this text, once. */
+export function setHideCovers(hideCovers: boolean) {
+  writeStored(COVERS, hideCovers)
+  show({ hideCovers })
+}
+
+/** A place picked. Back to the catalogs after Your library: they are asked for this text, once. */
 export function lookIn(from: From) {
   const { scope, busy, results } = page()
   show({ scope: from === 'library' ? 'library' : 'everywhere', only: from === 'all' || from === 'library' ? null : from })

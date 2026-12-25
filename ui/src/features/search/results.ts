@@ -14,13 +14,6 @@ export type Scope = 'everywhere' | 'library'
 export const isSong = (h: SearchHit) => h.from.includes('ytmusic') || h.from.includes('apple')
 export const isVideo = (h: SearchHit) => h.from.includes('youtube')
 
-/** Hits per search that found them. */
-export function countBy(hits: SearchHit[]): Record<Origin, number> {
-  const out: Record<Origin, number> = { youtube: 0, ytmusic: 0, apple: 0 }
-  for (const h of hits) for (const o of h.from) out[o]++
-  return out
-}
-
 // search_catalogs names the source first: "YouTube Music: …".
 const PREFIX: Record<Origin, string> = { youtube: 'YouTube: ', ytmusic: 'YouTube Music: ', apple: 'Apple Music: ' }
 
