@@ -7,16 +7,15 @@ use crate::{AppState, CmdResult, err, ytm};
 use music_core::library::now_ms;
 use music_core::syncmode::{self as sm, Accounts, Key, Manifest, Merged, Secrets, Snapshot};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 /// Folder made inside the chosen one.
 const DIR: &str = "Legato Sync";
-const MANIFEST: &str = "sync.json";
 /// This PC's Sync Mode settings (library settings row, never synced).
 const CONFIG: &str = "sync";
 /// Keychain entry: the folder's file key (protected folders).
@@ -35,7 +34,7 @@ fn sync_dir(app: &AppHandle, folder: &Path) -> PathBuf {
     sm::profile_folder(&folder.join(DIR), &uid)
 }
 
-#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Config {
     #[serde(default)]
@@ -58,6 +57,38 @@ pub(crate) struct Config {
     /// Trusted devices (their pair keys: keychain).
     #[serde(default)]
     pub(crate) peers: Vec<music_core::devices::Peer>,
+    /// The other PCs' files met in the folder, by file name.
+    #[serde(default)]
+    files: BTreeMap<String, KnownFile>,
+}
+
+/// Another PC's file in the folder.
+#[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct KnownFile {
+    /// That PC's name, from the last time its file could be read (its name in the folder says nothing to anyone).
+    name: String,
+    /// The user was told it can't be read: not again until it can.
+    #[serde(default)]
+    told: bool,
+}
+
+/// One round's news of the folder's files: `read` (file, its PC's name, merged or not) and `unreadable`, remembered as
+/// told. Returns the names of the PCs whose file can't be read, and of those the ones to tell the user about now.
+fn note_files(files: &mut BTreeMap<String, KnownFile>, read: Vec<(String, String, bool)>, unreadable: &[sm::Unreadable]) -> (Vec<String>, Vec<String>) {
+    for (file, name, merged) in read {
+        let known = files.entry(file).or_default();
+        *known = KnownFile { name, told: known.told && !merged };
+    }
+    let (mut all, mut fresh) = (Vec::new(), Vec::new());
+    for u in unreadable {
+        let known = files.entry(u.file.clone()).or_insert_with(|| KnownFile { name: u.file.clone(), told: false });
+        all.push(known.name.clone());
+        if !std::mem::replace(&mut known.told, true) {
+            fresh.push(known.name.clone());
+        }
+    }
+    (all, fresh)
 }
 
 #[derive(Debug, Clone, Serialize, ts_rs::TS)]
@@ -78,12 +109,16 @@ pub struct Status {
     onedrive: Vec<String>,
     folder: Option<String>,
     protected: bool,
+    /// The folder had a password and has none now: nothing syncs until the user joins it again (`Manifest::round_key`).
+    password_gone: bool,
     asked: bool,
     device_name: String,
     /// Other PCs met (through the folder or the network).
     devices: Vec<Device>,
     last: Option<i64>,
     error: Option<String>,
+    /// PCs whose file in the folder can't be read (the others still sync).
+    unreadable: Vec<String>,
 }
 
 /// A folder before setting up: new, or another PC syncs there already (with a password or not).
@@ -99,19 +134,36 @@ pub struct Probe {
 #[derive(Default)]
 pub struct SyncMode {
     inner: Mutex<Inner>,
-    /// One round at a time (timer, button, network).
+    /// The other PCs' files, held by the round going on: one at a time (timer, button).
+    files: Mutex<sm::OtherFiles>,
     running: tokio::sync::Mutex<()>,
+}
+
+impl SyncMode {
+    fn files(&self) -> std::sync::MutexGuard<'_, sm::OtherFiles> {
+        self.files.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Another folder, or none: nothing known of the last one, once its round is over.
+    async fn forget_folder(&self) {
+        let _one = self.running.lock().await;
+        *self.files() = sm::OtherFiles::default();
+        let mut inner = self.inner.lock().unwrap();
+        inner.written = None;
+        inner.error = None;
+        inner.unreadable.clear();
+    }
 }
 
 #[derive(Default)]
 struct Inner {
-    /// Other PCs' files merged already: path → modified time.
-    seen: HashMap<PathBuf, SystemTime>,
-    /// Last snapshot written (hash without its time): unchanged = not written again.
-    written: Option<u64>,
+    /// Last snapshot written: its `mark` (the same = not even built again) and its hash without its time (the same = not
+    /// written again).
+    written: Option<(u64, u64)>,
     devices: HashMap<String, Device>,
     last: Option<i64>,
     error: Option<String>,
+    unreadable: Vec<String>,
     /// The newest last song another PC brought (pick up on another PC).
     pickup: Option<Pickup>,
 }
@@ -169,8 +221,7 @@ fn system_property(key: &str) -> Option<String> {
     (!value.is_empty()).then_some(value)
 }
 
-pub(crate) fn config(state: &AppState) -> Config {
-    let lib = state.lib();
+fn read_config(lib: &music_core::library::Library) -> Config {
     let mut c: Config = lib.setting_as(CONFIG).unwrap_or_default();
     if sm::device_file(&c.device).is_none() {
         c.device = sm::new_device_id();
@@ -179,12 +230,21 @@ pub(crate) fn config(state: &AppState) -> Config {
     c
 }
 
-pub(crate) fn save_config(state: &AppState, c: &Config) -> CmdResult<()> {
-    state.lib().set_setting(CONFIG, &serde_json::json!(c)).map_err(err)
+pub(crate) fn config(state: &AppState) -> Config {
+    read_config(&state.lib())
 }
 
-fn read_manifest(dir: &Path) -> Option<Manifest> {
-    serde_json::from_slice(&std::fs::read(dir.join(MANIFEST)).ok()?).ok()
+/// Changes the config as it is saved now, the library held meanwhile: of two changes at once, neither undoes the other.
+/// `change` must not lock the library.
+pub(crate) fn change_config<T>(state: &AppState, change: impl FnOnce(&mut Config) -> T) -> CmdResult<T> {
+    let lib = state.lib();
+    let mut c = read_config(&lib);
+    let before = c.clone();
+    let out = change(&mut c);
+    if c != before {
+        lib.set_setting(CONFIG, &serde_json::json!(c)).map_err(err)?;
+    }
+    Ok(out)
 }
 
 /// Keychain text ↔ key (hex).
@@ -194,26 +254,26 @@ fn file_key(state: &AppState) -> Option<Key> {
     bytes?.try_into().ok()
 }
 
-/// Other PCs' files in the folder.
-fn others(dir: &Path, me: &str) -> Vec<PathBuf> {
-    let mine = sm::device_file(me);
-    std::fs::read_dir(dir)
-        .map(|it| {
-            it.filter_map(Result::ok)
-                .map(|e| e.path())
-                .filter(|p| p.extension().is_some_and(|x| x == sm::FILE_EXT))
-                .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| Some(n) != mine.as_deref()))
-                .collect()
-        })
-        .unwrap_or_default()
+/// What a snapshot says from outside the library. Secrets only when `sealed`.
+fn outside_library(state: &AppState, sealed: bool) -> (Accounts, Option<Secrets>) {
+    // `spotify` and `spotify_client_id` stay in the format for older versions: there is no app key any more.
+    let accounts = Accounts { spotify: false, youtube: ytm::session(&state.app).is_some() };
+    let secrets = sealed.then(|| Secrets { spotify_client_id: None, audd_token: state.store.load(AUDD_TOKEN), servers: crate::servers::sealed() });
+    (accounts, secrets)
+}
+
+/// The same number as long as `snapshot` would say the same, without building it (an idle round). Taken before the snapshot
+/// it stands for: a change in between is then seen at the next round.
+pub(crate) fn mark(state: &AppState, device: &str, sealed: bool) -> anyhow::Result<u64> {
+    let outside = outside_library(state, sealed);
+    let library = state.lib().snapshot_mark()?;
+    Ok(hash(&serde_json::to_vec(&(library, outside, device, device_name(), crate::profile::uid(&state.app)))?))
 }
 
 /// This PC's snapshot. Secrets only when `sealed` (protected file, or the network's code-keyed channel).
 /// Never from a sync command: `ytm::session` needs the main thread free.
 pub(crate) fn snapshot(state: &AppState, device: &str, sealed: bool) -> anyhow::Result<Snapshot> {
-    // `spotify` and `spotify_client_id` stay in the format for older versions: there is no app key any more.
-    let accounts = Accounts { spotify: false, youtube: ytm::session(&state.app).is_some() };
-    let secrets = sealed.then(|| Secrets { spotify_client_id: None, audd_token: state.store.load(AUDD_TOKEN), servers: crate::servers::sealed() });
+    let (accounts, secrets) = outside_library(state, sealed);
     let mut mine = state.lib().snapshot(device, &device_name(), accounts, secrets)?;
     let uid = crate::profile::uid(&state.app);
     if uid != music_core::profiles::MAIN_UID {
@@ -265,13 +325,13 @@ pub(crate) fn take(app: &AppHandle, s: &Snapshot) -> anyhow::Result<Merged> {
 /// A snapshot without its time and a playing song's position (saved every few seconds): what says it changed. Written
 /// again for a new song or a pause, not every minute of music.
 pub(crate) fn stable_json(s: &Snapshot) -> Vec<u8> {
-    let now = s.now.clone().map(|n| if n.paused { n } else { sm::NowSnap { position_ms: 0, at: 0, ..n } });
+    let now = s.now.clone().map(sm::NowSnap::settled);
     serde_json::to_vec(&Snapshot { at: 0, now, ..s.clone() }).unwrap_or_default()
 }
 
-fn hash(s: &Snapshot) -> u64 {
+fn hash(bytes: &[u8]) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    stable_json(s).hash(&mut h);
+    bytes.hash(&mut h);
     h.finish()
 }
 
@@ -282,36 +342,38 @@ fn folder_round(app: &AppHandle) -> anyhow::Result<Merged> {
     let c = config(&state);
     let Some(folder) = c.folder else { return Ok(Merged::default()) };
     let dir = sync_dir(app, Path::new(&folder));
-    let manifest = read_manifest(&dir).ok_or_else(|| anyhow::anyhow!("The sync folder is gone (moved, or OneDrive is off)"))?;
-    let key = if manifest.protected { Some(file_key(&state).ok_or_else(|| anyhow::anyhow!("Enter the sync password on this PC"))?) } else { None };
-    let mut total = Merged::default();
-    for path in others(&dir, &c.device) {
-        let Ok(modified) = std::fs::metadata(&path).and_then(|m| m.modified()) else { continue };
-        if sync.inner.lock().unwrap().seen.get(&path) == Some(&modified) {
-            continue;
-        }
-        // OneDrive may still be writing it: next round.
-        let Ok(bytes) = std::fs::read(&path) else { continue };
-        let s = sm::decode(&bytes, key.as_ref())?;
+    let manifest = Manifest::read(&dir)?.ok_or_else(|| anyhow::anyhow!("The sync folder is gone (moved, or OneDrive is off)"))?;
+    let key = manifest.round_key(file_key(&state))?;
+    let mut read = Vec::new();
+    let (total, unreadable) = sync.files().round(&dir, &c.device, key.as_ref(), now_ms(), |s| {
         // A file of another profile put here by hand: passed over, this profile's own round goes on.
-        if let Err(error) = s.is_of(&crate::profile::uid(app)) {
+        let merged = if let Err(error) = s.is_of(&crate::profile::uid(app)) {
             crate::diag::warn("syncmode", "a sync file passed over", &error.to_string());
-            sync.inner.lock().unwrap().seen.insert(path, modified);
-            continue;
-        }
-        let m = take(app, &s)?;
-        total = Merged { playlists: total.playlists + m.playlists, deleted: total.deleted + m.deleted, songs: total.songs + m.songs, removed: total.removed + m.removed, plays: total.plays + m.plays, edits: total.edits + m.edits, settings: total.settings + m.settings };
-        sync.inner.lock().unwrap().seen.insert(path, modified);
+            Ok(Merged::default())
+        } else {
+            take(app, s)
+        };
+        read.extend(sm::device_file(&s.device).map(|file| (file, s.device_name.chars().take(60).collect(), merged.is_ok())));
+        merged
+    });
+    let (all, fresh) = change_config(&state, |c| note_files(&mut c.files, read, &unreadable)).map_err(anyhow::Error::msg)?;
+    sync.inner.lock().unwrap().unreadable = all;
+    if !fresh.is_empty() {
+        crate::diag::warn("syncmode", "a sync file can't be read", &unreadable.iter().map(|u| u.error.as_str()).collect::<Vec<_>>().join(", "));
+        let _ = app.emit_to("main", "sync-unreadable", &fresh);
+    }
+    let mark = mark(&state, &c.device, key.is_some())?;
+    let written = sync.inner.lock().unwrap().written;
+    if written.is_some_and(|(built, _)| built == mark) {
+        return Ok(total);
     }
     let mine = snapshot(&state, &c.device, key.is_some())?;
-    let h = hash(&mine);
-    if sync.inner.lock().unwrap().written != Some(h) {
+    let h = hash(&stable_json(&mine));
+    if written.is_none_or(|(_, last)| last != h) {
         let name = sm::device_file(&c.device).expect("checked id");
-        let tmp = dir.join(format!("{name}.tmp"));
-        std::fs::write(&tmp, sm::encode(&mine, key.as_ref())?)?;
-        std::fs::rename(&tmp, dir.join(name))?;
-        sync.inner.lock().unwrap().written = Some(h);
+        sm::replace_file(&dir.join(name), &sm::encode(&mine, key.as_ref())?)?;
     }
+    sync.inner.lock().unwrap().written = Some((mark, h));
     Ok(total)
 }
 
@@ -363,12 +425,14 @@ pub fn spawn(app: AppHandle) {
 #[tauri::command]
 pub async fn sync_status(state: State<'_, AppState>, sync: State<'_, SyncMode>) -> CmdResult<Status> {
     let c = config(&state);
-    let protected = c.folder.as_ref().and_then(|f| read_manifest(&sync_dir(&state.app, Path::new(f)))).is_some_and(|m| m.protected);
+    let manifest = c.folder.as_ref().and_then(|f| Manifest::read(&sync_dir(&state.app, Path::new(f))).ok().flatten());
+    let protected = manifest.as_ref().is_some_and(|m| m.protected);
+    let password_gone = manifest.is_some_and(|m| !m.protected) && file_key(&state).is_some();
     let onedrive = sm::onedrive_folders(|k| std::env::var(k).ok()).into_iter().filter(|p| p.is_dir()).map(|p| p.display().to_string()).collect();
     let inner = sync.inner.lock().unwrap();
     let mut devices: Vec<Device> = inner.devices.values().cloned().collect();
     devices.sort_by_key(|d| std::cmp::Reverse(d.at));
-    Ok(Status { onedrive, folder: c.folder, protected, asked: c.asked, device_name: device_name(), devices, last: inner.last, error: inner.error.clone() })
+    Ok(Status { onedrive, folder: c.folder, protected, password_gone, asked: c.asked, device_name: device_name(), devices, last: inner.last, error: inner.error.clone(), unreadable: inner.unreadable.clone() })
 }
 
 /// Before setting up `folder`: does another PC sync there already, with a password?
@@ -376,8 +440,8 @@ pub async fn sync_status(state: State<'_, AppState>, sync: State<'_, SyncMode>) 
 pub async fn sync_probe(state: State<'_, AppState>, folder: String) -> CmdResult<Probe> {
     let dir = sync_dir(&state.app, Path::new(&folder));
     let me = config(&state).device;
-    Ok(match read_manifest(&dir) {
-        Some(m) => Probe { exists: true, protected: m.protected, devices: others(&dir, &me).len() },
+    Ok(match Manifest::read(&dir).map_err(err)? {
+        Some(m) => Probe { exists: true, protected: m.protected, devices: sm::other_files(&dir, &me).len() },
         None => Probe { exists: false, protected: false, devices: 0 },
     })
 }
@@ -392,13 +456,13 @@ pub async fn sync_setup(app: AppHandle, state: State<'_, AppState>, folder: Stri
     }
     let dir = sync_dir(&app, &root);
     let password = password.filter(|p| !p.is_empty());
-    let (key, first) = match read_manifest(&dir) {
+    let (key, first) = match Manifest::read(&dir).map_err(err)? {
         Some(m) if m.protected => {
             let pw = password.ok_or("This sync folder has a password: enter it")?;
             let key = tauri::async_runtime::spawn_blocking(move || m.unlock(&pw)).await.map_err(err)?.map_err(err)?;
             (Some(key), false)
         }
-        Some(_) => (None, others(&dir, &config(&state).device).is_empty()),
+        Some(_) => (None, sm::other_files(&dir, &config(&state).device).is_empty()),
         None => {
             std::fs::create_dir_all(&dir).map_err(err)?;
             let (manifest, key) = match password {
@@ -408,7 +472,7 @@ pub async fn sync_setup(app: AppHandle, state: State<'_, AppState>, folder: Stri
                 }
                 None => (Manifest::plain(), None),
             };
-            std::fs::write(dir.join(MANIFEST), serde_json::to_vec_pretty(&manifest).map_err(err)?).map_err(err)?;
+            manifest.write(&dir).map_err(err)?;
             (key, true)
         }
     };
@@ -416,7 +480,7 @@ pub async fn sync_setup(app: AppHandle, state: State<'_, AppState>, folder: Stri
         Some(k) => state.store.save(KEY, &k.iter().map(|b| format!("{b:02x}")).collect::<String>()).map_err(err)?,
         None => state.store.set(KEY, None).map_err(err)?,
     }
-    let mut c = config(&state);
+    let c = config(&state);
     // The reference, joining others, or resuming this PC's own sync (`sm::settings_through_folder`).
     let configured = c.folder.as_deref() == Some(folder.as_str());
     let wrote_here = sm::device_file(&c.device).is_some_and(|name| dir.join(name).is_file());
@@ -428,30 +492,23 @@ pub async fn sync_setup(app: AppHandle, state: State<'_, AppState>, folder: Stri
         }
         sm::OwnSettings::Keep => {}
     }
-    c.folder = Some(folder);
-    c.asked = true;
-    save_config(&state, &c)?;
-    {
-        let sync = app.state::<SyncMode>();
-        let mut inner = sync.inner.lock().unwrap();
-        inner.seen.clear();
-        inner.written = None;
-    }
+    change_config(&state, |c| {
+        c.folder = Some(folder);
+        c.asked = true;
+    })?;
+    app.state::<SyncMode>().forget_folder().await;
     round(&app).await
 }
 
 /// Stops syncing here; files stay in the folder (other PCs keep going).
 #[tauri::command]
 pub async fn sync_stop(state: State<'_, AppState>, sync: State<'_, SyncMode>) -> CmdResult<()> {
-    let mut c = config(&state);
-    c.folder = None;
-    c.left_a_sync = true;
-    save_config(&state, &c)?;
+    change_config(&state, |c| {
+        c.folder = None;
+        c.left_a_sync = true;
+    })?;
     state.store.set(KEY, None).map_err(err)?;
-    let mut inner = sync.inner.lock().unwrap();
-    inner.error = None;
-    inner.seen.clear();
-    inner.written = None;
+    sync.forget_folder().await;
     Ok(())
 }
 
@@ -463,9 +520,7 @@ pub async fn sync_now(app: AppHandle) -> CmdResult<Merged> {
 /// "Not now" on the OneDrive question.
 #[tauri::command]
 pub async fn sync_dismiss(state: State<'_, AppState>) -> CmdResult<()> {
-    let mut c = config(&state);
-    c.asked = true;
-    save_config(&state, &c)
+    change_config(&state, |c| c.asked = true)
 }
 
 /// Over the network only the first profile pairs and syncs, until it is decided how a device joins a profile: an older
@@ -481,6 +536,28 @@ pub(crate) fn network_profile(app: &AppHandle) -> CmdResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_that_cannot_be_read_is_told_once_by_its_pcs_name() {
+        let mut files = BTreeMap::new();
+        let broken = |file: &str| sm::Unreadable { file: file.into(), error: "Damaged sync file".into() };
+        let study = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        assert_eq!(note_files(&mut files, vec![("a.legatosync".into(), "Study".into(), true)], &[]), (vec![], vec![]));
+        assert_eq!(note_files(&mut files, vec![], &[broken("a.legatosync")]), (study(&["Study"]), study(&["Study"])));
+        // The next rounds, a restart in between (the config row read again): Settings still says it, no message.
+        let saved = serde_json::to_string(&Config { files, ..Default::default() }).unwrap();
+        let mut files = serde_json::from_str::<Config>(&saved).unwrap().files;
+        assert_eq!(note_files(&mut files, vec![], &[broken("a.legatosync")]), (study(&["Study"]), vec![]));
+        // Its name can be read but a newer app wrote it, seconds after a start: still no message.
+        note_files(&mut files, vec![("a.legatosync".into(), "Study".into(), false)], &[]);
+        assert_eq!(note_files(&mut files, vec![], &[broken("a.legatosync")]).1, study(&[]));
+        // Merged again, then broken again: news. One never read has only its file's name.
+        note_files(&mut files, vec![("a.legatosync".into(), "Study".into(), true)], &[]);
+        let both = study(&["Study", "b.legatosync"]);
+        assert_eq!(note_files(&mut files, vec![], &[broken("a.legatosync"), broken("b.legatosync")]), (both.clone(), both));
+        // A config from before: no files known.
+        assert!(serde_json::from_str::<Config>(r#"{"device":"d","asked":true}"#).unwrap().files.is_empty());
+    }
 
     #[test]
     fn a_failure_that_repeats_is_logged_once() {

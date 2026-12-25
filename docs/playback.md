@@ -9,7 +9,26 @@ remote control was removed on 2026-11-25).
 - Each track plays through its best source (`sources.ts`): **local file, then full YouTube, then Apple Music 30 s preview**.
   Tracks with none of these are skipped.
 - "Play via" in Now Playing switches the current track to another of its sources.
-- Consecutive local files go to the engine as one run, so they stay gapless. When the run ends (`Status.ended`), the store moves on.
+- Consecutive local and server songs go to the engine as one run, in play order, so they stay gapless (not with Shuffle, Repeat
+  one or the sleep timer at the end of the song; a song too long for Skip long songs is left out). When the run ends
+  (`Status.ended`), the store moves on.
+- The queue decides what comes next, not the run: whenever the run's next song is no longer the queue's (`endStaleRun`, called on
+  any change of the order, the list, Repeat, Skip long songs or the sleep timer), it sends `truncate`. The engine keeps the song
+  that plays, uncut, and the store starts the next one: only that one change of song isn't gapless.
+- A newer choice wins over a slow answer: similar songs asked for as Up next ran out, a song being looked up on YouTube and a
+  preview being downloaded each note the store's `seq`, bumped by every play, and an answer to an older one is dropped. While a
+  picked song is looked up, the end of the song still playing starts nothing else.
+- A song found on YouTube plays only if its own row got the video (`findNow`): it may have been folded into another row, which
+  plays instead (`keptId`), or the video belongs to another song. Then its preview, else a word and the next song
+  (`passUnplayable`); it isn't looked up again this session. A play asked for on a source that is gone takes the best one left.
+  Nothing after it either: the queue's place goes back to the song in the bar, the one Play starts again. One search per song at a time.
+- A song's end counts once per play (`overId`): YouTube says it twice (`onStateChange`, `infoDelivery`). Played again by hand after
+  its end, the next one counts. While a file is being measured before it starts, the video before it is no longer listened to.
+- Once the engine's run has ended (the sleep timer, the end of the queue, a server that didn't answer), it holds nothing: Play gives
+  it the song again (`endedOn`), from its start if it had ended.
+- A play replaces the queue. If songs still to come had been queued by hand, or the queue moved or trimmed by hand (`madeByHand`,
+  kept in the session as `added` and `arranged`), a toast's Undo gives it back: order, Shuffle, song and place (`offerQueueBack`, one level, gone once
+  that new queue is itself replaced).
 - Engine status lags commands: the store ignores statuses until the engine reports one of the paths it was just given.
 - "Find full versions" (`find_versions`): for tracks that only preview (or don't play), one YouTube search each, within the daily
   budget of 100, cached for the session. Matching = ISRC, then title + artist + duration.
@@ -18,11 +37,11 @@ remote control was removed on 2026-11-25).
 
 - `Transport.tsx` (shuffle, previous, play, next, repeat) is the same in the bar, Now Playing and the mini player.
 - Play order lives in the store (`order`, `queue.ts`): shuffle = current track first, the rest Fisher–Yates; repeat one
-  replays on a natural end only (a manual Next still moves on). Gapless local runs are only built in list order without
-  repeat one; turning shuffle or repeat one on mid-run sends `truncate`: the engine keeps the current file and stops the
-  preloaded next one before its first sample (stop flag per source), then the store picks what's next.
+  replays on a natural end only (a manual Next still moves on). `truncate`: the engine keeps the current file and stops the
+  preloaded next one before its first sample (stop flag per source).
 - Now Playing sizes the video (16:9) or cover (square) to the space left with container query units, so the controls stay on
-  screen at any window size. The background takes a flat tint from the cover (`ambient.ts`: canvas average weighted to
+  screen at any window size; a panel opens beside it and never changes its size, and its column is never under YouTube's 356 px
+  for a video. The background takes a flat tint from the cover (`ambient.ts`: canvas average weighted to
   colorful pixels; the tint is pushed darker or lighter until the theme's muted text keeps AA 4.5).
 - Mini player: on top of the right panel by default (`SidePanel.tsx`, user's pick 2026-10-29: the sidebar shows
   the library only; the docked card at the sidebar's foot was removed 2026-11-18, a stored "sidebar" reads as the panel) or a floating card above the bar
@@ -54,10 +73,15 @@ remote control was removed on 2026-11-25).
   was the default up to 2 s before counts too. Told once per device until it comes back. Another device leaving, or a
   default picked by hand, pauses nothing.
 - `features/player/unplug.ts`: setting `pauseOnUnplug` (Settings › Playback › Headphones and calls, on by default) and
-  something playing → `pauseNow` (no pause fade: not a moment out of the speakers), notice with Play.
+  something playing → `pauseNow` (no pause fade: not a moment out of the speakers), notice with Play. The phone the same
+  (`PlaybackService.kt` hears `ACTION_AUDIO_BECOMING_NOISY` while it runs, and tells the page "unplugged").
 - A new default (picked by hand, or the speakers taking over) → engine `Command::Reopen`: the playing file reloaded
   on the new device at the same place, paused or not (nothing playing: the next play opens it). WebView2 follows the
   default on its own.
+- Elsewhere (2026-12-24) the engine follows its own stream (`Output::lost`): Android ends it each time the sound moves
+  (headphones, Bluetooth), and the engine then does what `Reopen` does. Windows keeps to `unplug.rs`: a device picked
+  in Legato that leaves is not followed there. On both, no output to be had is said once; the song keeps its place and
+  looks for one every second while it isn't paused. A radio station starts again live, never sought.
 - Calls: the same thread registers for the default output's ducking notifications (`IAudioVolumeDuckNotification`,
   every session's: none of ours changes) and moves them with the default. A communications stream opening (Teams,
   Skype) → `audio-call` true, closing → false. Setting `pauseOnCall` (off by default: Windows already lowers the
@@ -85,7 +109,8 @@ Songs started in the last 24 h (play stats) come after all the others, spread th
 
 ## Cover art
 
-- `tracks.art` holds an https URL; local files' covers are read from their tags on demand (`local::picture`).
+- `tracks.art` holds an https URL; local files' covers are read from their tags on demand (`local::picture`), their
+  thumbnails kept in `art/` too, by the picture's hash: an album's songs share one.
 - The UI loads `http://art.localhost/<encoded URL>` or `/local/<track id>` (Tauri `art` URI scheme, `src-tauri/src/art.rs`).
   Rust fetches only from i.ytimg.com, yt3.ggpht.com, *.googleusercontent.com, *.mzstatic.com (redirects too),
   keeps images in `art/` in the app data folder (500 MB by default, a setting; least recently used out first, on a
@@ -178,6 +203,20 @@ Songs started in the last 24 h (play stats) come after all the others, spread th
   Chromium never starts its video: the page is held `visible` until the music moves (`hold_page`).
   A stopped or cued embed that reports "playing" is stopped again (2026-11-27, `tailReport`): YouTube ignores a stop
   while a video starts. The watch page takes over mid-overlap: the tail finishes its fade out.
+- Asleep in the tray (`background.rs`): the page starts each next song, whatever plays it, so it is suspended only once
+  music is not wanted, never for a silence. `musicWanted` (`media.ts`, sent with each `media_update`): asked to play (a video
+  still loading included), more on its way by itself (`awaitedId`: the network to come back, the next song looked up,
+  similar songs asked for), a call to end, a listening room followed, or a cast. Not wanted for a minute and hidden long enough: it
+  sleeps. Stop, a pause key, the sleep timer or headphones unplugged call off what is on its way (`pauseNow`), and an answer that
+  lands while paused starts nothing (`pausedMeanwhile`; played again before it, it does). A preview, a file or another upload
+  still being fetched loads, paused. A call puts it off until it ends (`onItsWay`). A room's listener: the host's song loads, paused.
+  An update waits for the same quiet (`updates.ts`). The diagnostics log says "the hidden page is put to sleep" and "is woken", with how long, and "time to sound"
+  adds "page hidden" when a song started in a page Chromium counts as hidden. "The music has waited over a minute for"
+  the network, a video that is loading, or the next song with none loading: written by the page, so it was awake.
+  The phone's twin (`PlaybackService.kt`, its rules in `ServiceRules.kt`): off screen, the service stays until there has
+  been no music for 10 minutes (a pause, a call, a tunnel), and the CPU and Wi-Fi locks are held while music plays or is
+  wanted, 10 minutes at most without a sound. A video loading shows as playing at speed 0 on the lock screen. The
+  log says when the service stopped, and whether music was still wanted.
 - Early endings (2026-10-28, Settings › Playback › Fades, on by default): videos that run on after their song
   (silence, a silent end screen). `live.js` listens (levels only when nothing else needs the sound: the element keeps
   its own sound) and reports `end` once the sound stayed under −50 LUFS for 2 s within the video's last 25 s. The
@@ -243,13 +282,26 @@ We still pin the policy on the iframe: a meta tag or header added later can't br
 
 - rodio 0.23 (symphonia decoding): mp3, flac, wav, ogg/vorbis, m4a/m4b/aac.
 - The engine runs on a dedicated thread that owns the audio output (the cpal stream isn't `Send` on every platform).
-  It receives commands over a channel and checks for track ends every 100 ms.
+  It receives commands over a channel and checks for track ends every 100 ms while a song is loaded (asleep otherwise).
+- It never waits for a music server (2026-12-24): a server song is opened on a thread of its own, one at a time in the
+  queue's order, and put in the sink when it is ready. A skip, a stop, another song or a cut queue drops the receiver:
+  a late answer reaches nobody. Meanwhile the status already gives the new song, at 0 or where a seek asked it to start,
+  and a pause holds. Eight songs at most are being opened, given up ones included: skips on a stalled server wait there,
+  a second at most for the song they stop on.
+- A seek is an order left in its own song, done by the sound thread, no longer waited for after half a second. The pause
+  is ours for that (`land`): rodio's own seek has to be waited for, for ever on a dead output. A song given up closes its
+  stream (`http::Closer`), so the sound thread never waits for a server on its behalf.
 - Gapless: as soon as a track starts, the next one is appended to the rodio `Player`, which chains sources with no gap.
   The decoder strips encoder padding (gapless option on by default). The queue logic (`Queue`) has unit tests.
-- An unreadable file is skipped and the error is shown.
+- An unreadable file is skipped and the error is shown once; the song playing before it goes on to its end.
+  A decoder that panics on a damaged file ends that song alone, at the opening (`contained`) or mid-song (`live::Guarded`,
+  on the sound thread); the panic hook logs it as any other. The scans (silences, loudness) read such a file as unreadable.
 - IPC: `player` (`play`, `toggle`, `seek`, `next`, `prev`, `volume`, `stop`) and `player_status`, polled 4 times a second by the PlayerBar.
 - Input: music folders (Settings › Accounts › Local files, watched: `src-tauri/src/folders.rs`), or audio files dropped on
-  the window.
+  the window. One scan at a time (`music_core::local::mirror`), the newest folder list winning. At launch, after the first
+  screen, names, sizes and dates are compared with the last scan's (`mirror_changed`): no tag is read and the library is
+  not written when nothing changed. A folder that does not read, or an empty one at any depth (an unplugged drive), keeps
+  its songs; Rescan empties the ones inside a watched folder. A known song whose file refuses to be read or is only online (OneDrive) keeps what it has.
 - Live processing chain on every file: see Live processing below.
 - Limits: no opus; position obtained by polling, not events.
 - Skip silence (2026-10-31, Settings › Playback, off by default: hidden tracks and gapless albums mean their silence).

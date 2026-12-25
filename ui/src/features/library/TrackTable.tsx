@@ -3,7 +3,7 @@ import { PlayingMark } from '../player/PlayingMark'
 import { artistName } from '../../shared/artistName'
 import { useShallow } from 'zustand/react/shallow'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { PageLayout } from '../../shared/ui/pageLayout'
 import { orderColumns } from '../../shared/theme/layout'
 import { COLUMN_NAMES } from '../../shared/ui/columnNames'
@@ -22,13 +22,14 @@ import { SourceIcon } from '../../shared/ui/SourceIcon'
 import { Stars } from '../../shared/ui/Stars'
 import { useStore } from '../../app/store'
 import { isFull } from '../player/sources'
+import { playSong } from '../player/playSong'
 import { canPlay, usePlayer } from '../player/store'
 import { toggleLike, useLikedIds } from '../player/like'
 import { AddToPlaylist } from './AddToPlaylist'
-import { removeFromPlaylist, removePositions, removeTrackFromPlaylist } from './edits'
+import { removeRows, removeTrackFromPlaylist } from './edits'
 import { rowsHolding } from './holding'
 import { dragSource, landing, useDrag, useDropTarget } from '../../shared/ui/drag'
-import { all, NONE, pick, picked, pickedRows, step, type Selection } from './selection'
+import { all, follow, NONE, pick, picked, pickedRows, step, type Selection } from './selection'
 import { tr, trn, dateLocale } from '../../shared/i18n/i18n'
 import { pop } from '../../shared/motion'
 import { usePhone, useShort } from '../../shared/phone'
@@ -68,17 +69,20 @@ const headSorts: Partial<Record<Column | 'title', [Sort, Sort]>> = { title: ['ti
 
 /**
  * Virtualized: only visible rows hit the DOM, so 50k tracks stay smooth. editId = custom playlist shown unfiltered
- * (positions = indexes); playlistId = the playlist shown however it is sorted (removing songs from it, by song then). rowActions = extra hover buttons.
+ * (positions = indexes); playlistId = the playlist shown however it is sorted (removing songs from it, by song then). rowActions = extra hover buttons;
+ * rowActionCount = the most of them a row has when they are icons: a column as wide on every row and on the header.
  * Like a file list: Ctrl+click / Shift+click pick several songs (a bar offers what to do with them), the list is one
  * tab stop (↑ ↓ Home End Page↑ Page↓ move, Shift extends, Enter plays, Ctrl+A all, Esc clears, Delete removes from a
  * custom playlist). Songs drag to a playlist in the sidebar, or to another row of the custom playlist shown.
+ * askedFor = what the user asked the page to list (text, filter, sort…), as one string: while it stays the same, a
+ * refreshed list keeps its selection. Without it, any new list starts with none.
  */
-export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActions, sort, onSort, footer }: { tracks: LibraryTrack[]; empty: React.ReactNode; editId?: number; playlistId?: number; rowActions?: (t: LibraryTrack) => React.ReactNode; sort?: Sort; onSort?: (s: Sort) => void; footer?: React.ReactNode }) {
+export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActions, rowActionCount = 0, sort, onSort, askedFor, footer }: { tracks: LibraryTrack[]; empty: React.ReactNode; editId?: number; playlistId?: number; rowActions?: (t: LibraryTrack) => React.ReactNode; rowActionCount?: number; sort?: Sort; onSort?: (s: Sort) => void; askedFor?: string; footer?: React.ReactNode }) {
   const scroller = useRef<HTMLDivElement>(null)
   const { density, columns, listCovers, clickToPlay, textSize } = useSettings(useShallow((s) => ({ density: s.settings.density, columns: s.settings.columns, listCovers: s.settings.listCovers, clickToPlay: s.settings.clickToPlay, textSize: s.settings.textSize })))
   // Rows are laid out in px: they grow with a text made larger from outside (the system's), or its lines would run into the next row.
   const zoom = useTextZoom(TEXT_SCALES[textSize])
-  const play = usePlayer((s) => s.playTracks)
+  const play = playSong
   const editPlaylist = useStore((s) => s.editPlaylist)
   const playingId = usePlayer((s) => s.now?.trackId)
   const stats = useStore((s) => s.stats)
@@ -100,7 +104,8 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
     return () => seen.disconnect()
   }, [])
   // Rows' own padding (px-2) off; edit mode's buttons take more room.
-  const fit = fitColumns(columns, density === 'compact', listWidth && listWidth - 16, editId ? 188 : 96)
+  const actionsWidth = editId ? 188 : 96 + 30 * rowActionCount
+  const fit = fitColumns(columns, density === 'compact', listWidth && listWidth - 16, actionsWidth)
   // Compact: artist in its own column (what listeners ask, docs/design.md); taller rows keep it under the title.
   const artistCol = fit.artistCol && !phone
   // A finger's row on the phone: two lines with room between songs, whatever the density. Compact with the artist under
@@ -109,11 +114,13 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
   const virtual = useVirtualizer({ count: tracks.length, getScrollElement: () => scroller.current, estimateSize: () => row, overscan: 12 })
   // New row height (density, a list narrowed or widened): the rows are laid out again.
   useEffect(() => virtual.measure(), [row, virtual])
-  // Selection belongs to the list it was made in: a new list (filter, sort, other page) starts with none.
-  const [held, setHeld] = useState<{ list: LibraryTrack[]; sel: Selection }>({ list: tracks, sel: NONE })
-  const sel = held.list === tracks ? held.sel : NONE
+  // Selection belongs to the list it was made in: another list (filter, sort, other page) starts with none, the same
+  // one refreshed (a rating, a play, a sync) keeps the songs still in it.
+  const [held, setHeld] = useState<{ list: LibraryTrack[]; sel: Selection; askedFor?: string }>({ list: tracks, sel: NONE, askedFor })
+  if (held.askedFor !== askedFor) setHeld({ list: tracks, sel: NONE, askedFor })
+  const sel = useMemo(() => (held.list === tracks ? held.sel : askedFor !== undefined && held.askedFor === askedFor ? follow(held.sel, held.list, tracks) : NONE), [held, tracks, askedFor])
   const choose = (next: Selection) => {
-    setHeld({ list: tracks, sel: next })
+    setHeld({ list: tracks, sel: next, askedFor })
     if (next.cursor !== null) virtual.scrollToIndex(next.cursor, { align: 'auto' })
   }
   const chosen = sel.ids.size > 1 ? picked(sel, tracks) : []
@@ -138,8 +145,9 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
   const removable = useStore((s) => playlistId !== undefined && s.playlists.some((p) => p.id === playlistId && p.custom))
   // In the playlist's own order the rows picked; sorted or searched, every row holding a picked song.
   const removeChosen = () => {
-    if (editId !== undefined) return void removePositions(editId, pickedRows(sel, tracks)).then(() => choose(NONE))
-    if (removable) void removePositions(playlistId!, rowsHolding(useStore.getState().orders[playlistId!] ?? [], [...sel.ids])).then(() => choose(NONE))
+    const rows = editId !== undefined ? pickedRows(sel, tracks) : rowsHolding(useStore.getState().orders[playlistId!] ?? [], [...sel.ids])
+    // Refused: the songs stay picked for the next try.
+    if (removable) void removeRows(playlistId!, rows).then((gone) => gone && choose(NONE))
   }
   const onKey = (e: React.KeyboardEvent) => {
     const at = sel.cursor ?? -1
@@ -162,8 +170,9 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
   const ordered = orderColumns(useContext(PageLayout).lists?.columns, fit.columns)
   const lead = phone ? [] : ordered.filter((c) => c !== 'duration')
   const tail = !phone && ordered.includes('duration') ? (['duration'] as const) : []
-  const grid = { gridTemplateColumns: phone ? '24px minmax(0,1fr) max-content' : ['32px', 'minmax(0,2fr)', ...(artistCol ? ['minmax(0,1fr)'] : []), ...lead.map((c) => width[c]), editId ? '188px' : rowActions ? 'max-content' : '96px', ...tail.map((c) => width[c])].join(' ') }
-  const cover = density === 'compact' ? 28 : density === 'comfort' ? 36 : 46
+  const grid = { gridTemplateColumns: phone ? '24px minmax(0,1fr) max-content' : ['32px', 'minmax(0,2fr)', ...(artistCol ? ['minmax(0,1fr)'] : []), ...lead.map((c) => width[c]), rowActions && !rowActionCount ? 'max-content' : `${actionsWidth}px`, ...tail.map((c) => width[c])].join(' ') }
+  // A compact row grown to two lines takes comfort's cover with its height.
+  const cover = density === 'compact' && artistCol ? 28 : density === 'airy' ? 46 : 36
   const cell = (t: LibraryTrack, c: Column) =>
     c === 'album' ? (
       <span key={c} role="gridcell" className="truncate text-sm text-ink-2">
@@ -217,7 +226,7 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
       {chosen.length > 0 && (
         <div className="mb-2 flex shrink-0 flex-wrap items-center gap-1.5 rounded-xl border border-line bg-raised px-3 py-1.5">
           <span className="me-auto text-[0.8125rem] font-semibold">{trn(chosen.length, '{n} song selected', '{n} songs selected')}</span>
-          <RoundButton label={tr('Play')} kind="plain" size="sm" onClick={() => play(chosen, 0)}>
+          <RoundButton label={tr('Play')} kind="plain" size="sm" onClick={() => (chosen.length > 1 ? usePlayer.getState().playTracks(chosen, 0) : void play(chosen, 0))}>
             <Play size={14} weight="fill" />
           </RoundButton>
           <RoundButton label={tr('Play next')} kind="plain" size="sm" onClick={() => usePlayer.getState().enqueue(chosen, true)}>
@@ -363,7 +372,7 @@ export function TrackTable({ tracks, empty, editId, playlistId = editId, rowActi
                           <RoundButton label={tr('Move down')} kind="plain" size="xs" disabled={v.index === tracks.length - 1} onClick={() => editPlaylist({ type: 'move', id: editId, from: v.index, to: v.index + 1 })}>
                             <ArrowDown size={13} />
                           </RoundButton>
-                          <RoundButton label={tr('Remove from playlist')} kind="plain" size="xs" onClick={() => void removeFromPlaylist(editId, v.index)}>
+                          <RoundButton label={tr('Remove from playlist')} kind="plain" size="xs" onClick={() => void removeRows(editId, [[v.index, t.id]])}>
                             <X size={13} />
                           </RoundButton>
                         </>

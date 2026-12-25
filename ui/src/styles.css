@@ -11,6 +11,13 @@
   }
 }
 
+/* A low window, not a phone (the smallest one, a small laptop): a page's band is smaller. `useLow()` (shared/phone.ts). */
+@custom-variant low {
+  @media (width >= 640px) and (height <= 700px) {
+    @slot;
+  }
+}
+
 /* A low screen (a phone on its side): headers shrink so a list shows at once. Never a desktop window: 600 px tall at
    least, 480 CSS px at the biggest interface size. `useShort()` (shared/phone.ts) is the same height. */
 @custom-variant short {
@@ -569,7 +576,7 @@ body:has([data-recap-story]) :is([data-toasts], [data-menu]) {
 
 /* A block's title (`Section`). After `kicker`, for the ones that keep it for themes. */
 .block-title {
-  @apply text-[1.375rem] leading-7 font-bold text-inherit phone:text-xl;
+  @apply text-[1.375rem] leading-[1.25] font-bold text-inherit phone:text-xl;
 }
 
 /* Indicator light. data-on = lit. */

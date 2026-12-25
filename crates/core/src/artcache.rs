@@ -1,6 +1,6 @@
 //! Cover cache rules, pure: thumbnail sizes and look, file names, eviction by last use.
-//! The files and the fetching live in `music-connectors` `art.rs`; this folder holds only what can be downloaded again
-//! (the app's `covers/` folder, with the user's pictures and theme backgrounds, is another one and never goes through here).
+//! The files and the fetching live in `music-connectors` `art.rs`; this folder holds only what can be downloaded or
+//! cut again (the app's `covers/` folder, with the user's pictures and theme backgrounds, is another one and never goes through here).
 
 use image::{DynamicImage, ImageFormat, codecs::jpeg::JpegEncoder, imageops::FilterType};
 use std::io::Cursor;

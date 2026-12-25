@@ -6,8 +6,8 @@
 use music_dsp::{Chain, Control, Effects, Processor, TimeStage};
 use rodio::source::SeekError;
 use rodio::{ChannelCount, SampleRate, Source};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// Frames per block: ~5 ms at 48 kHz, small enough that settings feel instant.
@@ -42,6 +42,66 @@ impl FileLevel {
     pub fn set(&self, factor: f32, loudness: Option<f32>) {
         self.factor.store(factor.to_bits(), Ordering::Relaxed);
         self.loudness.store(loudness.unwrap_or(f32::NAN).to_bits(), Ordering::Relaxed);
+    }
+}
+
+/// A decoder that may panic on a broken file. It plays on the sound thread, which a panic would end (no sound until the
+/// app starts again): here it ends this song alone, `words` said where the engine looks.
+pub struct Guarded<S> {
+    inner: S,
+    broken: bool,
+    failed: Arc<Mutex<Option<String>>>,
+    words: String,
+}
+
+impl<S: Source> Guarded<S> {
+    pub fn new(inner: S, failed: Arc<Mutex<Option<String>>>, words: String) -> Self {
+        Self { inner, broken: false, failed, words }
+    }
+
+    /// `decode`'s answer, None once the decoder has panicked: it is never called again.
+    fn run<T>(&mut self, decode: impl FnOnce(&mut S) -> T) -> Option<T> {
+        if self.broken {
+            return None;
+        }
+        let done = crate::contained(|| Ok(decode(&mut self.inner))).ok();
+        if done.is_none() {
+            self.broken = true;
+            *self.failed.lock().unwrap() = Some(std::mem::take(&mut self.words));
+        }
+        done
+    }
+}
+
+impl<S: Source> Iterator for Guarded<S> {
+    type Item = f32;
+
+    #[inline]
+    fn next(&mut self) -> Option<f32> {
+        self.run(Iterator::next).flatten()
+    }
+}
+
+impl<S: Source> Source for Guarded<S> {
+    fn current_span_len(&self) -> Option<usize> {
+        self.inner.current_span_len()
+    }
+
+    fn channels(&self) -> ChannelCount {
+        self.inner.channels()
+    }
+
+    fn sample_rate(&self) -> SampleRate {
+        self.inner.sample_rate()
+    }
+
+    fn total_duration(&self) -> Option<Duration> {
+        self.inner.total_duration()
+    }
+
+    fn try_seek(&mut self, pos: Duration) -> Result<(), SeekError> {
+        // Broken: the song ends at its next sample, which says more than a failed seek.
+        self.run(|inner| inner.try_seek(pos)).unwrap_or(Ok(()))
     }
 }
 
@@ -210,7 +270,10 @@ impl<S: Source> Source for Live<S> {
     /// `pos` is song time.
     fn try_seek(&mut self, pos: Duration) -> Result<(), SeekError> {
         self.inner.try_seek(pos)?;
+        // Asked in the middle of a frame: silence for its other channels, or left and right would change sides.
+        let due = (self.buf.len() - self.pos) % self.proc.channels();
         self.buf.clear();
+        self.buf.resize(due, 0.0);
         self.pos = 0;
         self.read = (pos.as_secs_f64() * self.rate.get() as f64) as u64;
         self.stage = TimeStage::new(self.rate.get(), self.proc.channels());
@@ -265,6 +328,21 @@ mod tests {
         // No jump: the next 5 ms still near half; 0.8 s later, all the way.
         assert!(rest[..480].iter().zip(a).all(|(b, a)| (b - a * 0.5).abs() < 0.01));
         assert!(rest[rest.len() - 4_800..].iter().zip(&a[a.len() - 4_800..]).all(|(b, a)| (b - a).abs() < 1e-3));
+    }
+
+    #[test]
+    fn a_seek_between_the_left_and_the_right_sample_never_swaps_them() {
+        let data: Vec<f32> = (0..48_000).map(|i| if i % 2 == 0 { 0.5 } else { -0.5 }).collect();
+        let source = SamplesBuffer::new(NonZero::new(2).unwrap(), NonZero::new(44_100).unwrap(), data);
+        let mut live = Live::new(source, Arc::new(Control::default()));
+        // 5 ms of 44.1 kHz stereo, where the sound thread looks for a seek: an odd count.
+        assert_eq!(live.by_ref().take(441).count(), 441);
+        // Twice without a sample between them: two seeks of a paused song.
+        live.try_seek(Duration::from_millis(100)).unwrap();
+        live.try_seek(Duration::from_millis(200)).unwrap();
+        // The right side is due: never the left one's sound there.
+        let rest: Vec<f32> = live.take(1_000).collect();
+        assert!(rest.iter().enumerate().all(|(i, x)| if i % 2 == 0 { *x <= 0.0 } else { *x > 0.0 }), "{:?}", &rest[..4]);
     }
 
     #[test]

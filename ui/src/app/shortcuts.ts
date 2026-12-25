@@ -5,6 +5,7 @@ import { toggleKaraoke, useKaraoke } from '../features/player/karaokeMode'
 import { togglePip, usePip } from '../features/player/pipMode'
 import { toggleVizFull, useVizFull } from '../features/player/vizFull'
 import { nudgeVolume } from '../features/player/volume'
+import { isStation } from '../features/radio/station'
 import { api } from '../shared/api'
 import { accelerator, bindings, comboOf, OFFERED_ACTIONS, type ActionId, type Combo } from './keys'
 import { useSettings } from './settings'
@@ -38,7 +39,9 @@ export const RUN: Record<ActionId, () => void> = {
   previous: () => player().step(-1),
   stop: () => {
     player().setPlaying(false)
-    player().seek(0)
+    // A radio station is live: no start to go back to (the engine refuses the seek with an error).
+    const track = nowTrack()
+    if (!track || !isStation(track)) player().seek(0)
   },
   forward: () => seekBy(10_000),
   back10: () => seekBy(-10_000),
@@ -73,7 +76,7 @@ export const RUN: Record<ActionId, () => void> = {
 
 // Fields where keys type text. Range inputs and checkboxes are not: they must not swallow the app's shortcuts.
 const TEXT = 'input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=color]):not([type=button]), textarea, select, [contenteditable]'
-const inText = (target: EventTarget | null) => target instanceof Element && !!target.closest(TEXT)
+export const inText = (target: EventTarget | null) => target instanceof Element && !!target.closest(TEXT)
 // Sliders keep their arrows (no modifier); menus keep theirs.
 const ownsArrows = (target: EventTarget | null) => target instanceof Element && !!target.closest('input[type=range], [role="slider"], [role="menu"], [role="menuitem"]')
 

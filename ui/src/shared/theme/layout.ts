@@ -101,10 +101,11 @@ export const PAGE_PARTS = {
   artists: [{ id: 'toolbar', fixed: true }, { id: 'list', fixed: true }],
   // Home's sections have their own order (the theme's `look`, then the user's).
   home: [{ id: 'chips', fixed: true }, { id: 'sections', fixed: true }],
-  // Now Playing on the PC: the cover's side, the title block, the buttons right of the transport.
+  // Now Playing on the PC: the cover's side, the title block, then the panels' tabs under it (Up next, Lyrics, Sound)
+  // with the buttons right of the transport.
   nowPlayingColumns: [{ id: 'cover', fixed: true }, { id: 'words', fixed: true }],
   nowPlaying: [{ id: 'from' }, { id: 'title', fixed: true }, { id: 'artists', fixed: true }, { id: 'album' }, { id: 'readout' }, { id: 'lyrics' }, { id: 'next' }],
-  nowPlayingControls: [{ id: 'room', fixed: true }, { id: 'lyrics', fixed: true }, { id: 'upNext', fixed: true }, { id: 'sound', fixed: true }, { id: 'more', fixed: true }, { id: 'volume', fixed: true }],
+  nowPlayingControls: [{ id: 'room', fixed: true }, { id: 'upNext', fixed: true }, { id: 'lyrics', fixed: true }, { id: 'sound', fixed: true }, { id: 'more', fixed: true }, { id: 'volume', fixed: true }],
 } as const
 export type PartedPage = keyof typeof PAGE_PARTS
 export const pagePartIds = (page: PartedPage): string[] => PAGE_PARTS[page].map((part) => part.id)
@@ -303,6 +304,14 @@ export function layoutRegions({ regions, hidden }: Pick<Placement, 'regions' | '
     playerBarHidden,
     ...(!inPlace && { order: Object.fromEntries(column.map((block, index) => [block, index])) }),
   }
+}
+
+/** The columns while Settings is open: its sections stand where the sidebar does (on the left when a theme hides it: they are
+ *  the way back), the right panel steps aside. */
+export function settingsColumns({ left, right }: Pick<ShellRegions['regions'], 'left' | 'right'>): { left: Surface[]; right: Surface[] } {
+  const without = (surfaces: Surface[]) => surfaces.filter((surface) => surface !== 'sidePanel')
+  const shown = left.includes('sidebar') || right.includes('sidebar')
+  return { left: [...(shown ? [] : ['sidebar' as const]), ...without(left)], right: without(right) }
 }
 
 /** The warning's list is read at a glance. */

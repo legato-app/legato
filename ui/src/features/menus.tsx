@@ -23,20 +23,21 @@ import { clearLoop, markLoop, useLoop } from './player/abLoop'
 import { toggleMetronome, useMetronome } from './player/metronome'
 import { layoutOf, setCoverLayout, useCoverLayouts, type CoverLayout } from './library/coverLayouts'
 import { shownMode } from './library/covers'
-import { addToPlaylist, markMusic, markNotExplicit, removeFromPlaylist, removePositions, removeTrackFromPlaylist, songs } from './library/edits'
+import { addToPlaylist, markMusic, markNotExplicit, removeRows, removeTrackFromPlaylist, songs } from './library/edits'
 import { ownLiked, youtubeLiked } from './library/likedMusic'
 import { addsHere } from './library/addTo'
 import { editInfo, findDuplicates, openCast, showCredits } from './library/dialogs'
 import { repeatedRows } from './library/duplicates'
 import { PlaylistCover as PlaylistIcon } from './library/PlaylistCover'
 import { primaryArtist } from './library/filter'
-import { isFull, viaLabel, vias } from './player/sources'
+import { isFull, viaLabel, vias, type Via } from './player/sources'
 import { bypass, deletePreset, deleteVersion, playVersion, presetEffects, reset, setEffects, useEditor } from './editor/editor'
 import { PRACTICE, practiceNow, practicePatch } from './editor/practice'
 import { mixSong } from './editor/mixSong'
 import { loadPlugins, pluginCommands, runCommand } from './plugins/host'
 import { canPlay, isRemote, nowTrack, remoteTrack, usePlayer } from './player/store'
 import { startAutoDj } from './player/autoDj'
+import { playSong } from './player/playSong'
 import { startMix, startRadio, startRadioFrom } from './player/radio'
 import { chaptersMenu } from './player/chapters'
 import { sleepMenu } from './player/sleep'
@@ -69,6 +70,7 @@ import { sendableDevices } from './filesend/sendable'
 import { copyText } from '../app/copyText'
 import { canShareOut, shareOut } from '../shared/phoneShare'
 import { shufflePlay } from './player/shufflePlay'
+import { ownRow } from './library/ownRow'
 import { addToYoutubePlaylist, writable } from './library/playlistDrop'
 
 const app = () => useStore.getState()
@@ -298,17 +300,13 @@ export function playlistsMenu(): MenuEntry[] {
   ]
 }
 
-function playVia(t: LibraryTrack, list: LibraryTrack[], index: number): MenuEntry {
+function playVia(t: LibraryTrack, play: (via: Via) => void): MenuEntry {
   const ways = vias(t)
-  return ways.length > 1 && { label: tr('Play via'), icon: <SpeakerHigh size={16} />, items: ways.map((v) => ({ label: tr(viaLabel[v]), onSelect: () => player().playTracks(list, index, v) })) }
+  return ways.length > 1 && { label: tr('Play via'), icon: <SpeakerHigh size={16} />, items: ways.map((v) => ({ label: tr(viaLabel[v]), onSelect: () => play(v) })) }
 }
 
-/** Library row of a recommendation once added (same YouTube, Apple or Spotify id), else the song itself. */
-function ownOf(t: LibraryTrack): LibraryTrack {
-  if (!isRemote(t)) return t
-  const same = (x: LibraryTrack) => (['youtube', 'apple', 'spotify'] as const).some((s) => t.ids[s] && x.ids[s] === t.ids[s])
-  return app().tracks.find(same) ?? t
-}
+/** Library row of a recommendation once added, else the song itself. */
+const ownOf = (t: LibraryTrack) => ownRow(t, app().tracks)
 
 /** Recommendation → library (then it can go in playlists). */
 const addToLibraryItem = (t: LibraryTrack): MenuEntry => ({
@@ -342,9 +340,9 @@ function addRemoteTo(t: LibraryTrack): MenuEntry | false {
 }
 
 /** Song from a recommendation (not in the library): play, queue, add, links. */
-function remoteMenu(t: LibraryTrack, list: LibraryTrack[], index: number): MenuEntry[] {
+function remoteMenu(t: LibraryTrack, play: () => void): MenuEntry[] {
   return [
-    { label: tr('Play'), icon: <Play size={16} />, onSelect: () => player().playTracks(list, index) },
+    { label: tr('Play'), icon: <Play size={16} />, onSelect: () => play() },
     { label: tr('Play next'), icon: <Queue size={16} />, onSelect: () => player().enqueue([t], true) },
     { label: tr('Add to queue'), icon: <ListPlus size={16} />, onSelect: () => player().enqueue([t], false) },
     { label: tr('Start radio'), icon: <Radio size={16} />, onSelect: () => void startRadio(t) },
@@ -364,7 +362,7 @@ function remoteMenu(t: LibraryTrack, list: LibraryTrack[], index: number): MenuE
 function removeFromThisPlaylist(t: LibraryTrack, playlistId?: number, position?: number): MenuEntry {
   const here = removalHere(app().playlists.find((p) => p.id === playlistId), t.id, position)
   if (!here || playlistId === undefined) return false
-  return { label: tr('Remove from this playlist'), icon: <MinusCircle size={16} />, onSelect: () => void (here === 'song' ? removeTrackFromPlaylist(playlistId, t.id) : removeFromPlaylist(playlistId, here.row)) }
+  return { label: tr('Remove from this playlist'), icon: <MinusCircle size={16} />, onSelect: () => void (here === 'song' ? removeTrackFromPlaylist(playlistId, t.id) : removeRows(playlistId, [[here.row, t.id]])) }
 }
 
 /**
@@ -484,15 +482,17 @@ export function trackMenu(t: LibraryTrack, ctx: { list?: LibraryTrack[]; index?:
   const index = ctx.index ?? 0
   // Added since: library actions (playlists) from now on.
   t = ownOf(t)
-  if (isRemote(t)) return remoteMenu(t, list, index)
+  // A row of Up next plays on in the queue, whatever is typed on the page behind.
+  const play = (via?: Via) => (ctx.queueIndex === undefined ? void playSong(list, index, { via }) : player().playTracks(list, index, via))
+  if (isRemote(t)) return remoteMenu(t, play)
   const playable = canPlay(t)
   const go = app().go
   return shaped('track', [
-    { id: 'play', label: tr('Play'), icon: <Play size={16} />, disabled: !playable, onSelect: () => player().playTracks(list, index) },
+    { id: 'play', label: tr('Play'), icon: <Play size={16} />, disabled: !playable, onSelect: () => play() },
     { id: 'playNext', label: tr('Play next'), icon: <Queue size={16} />, disabled: !playable, onSelect: () => player().enqueue([t], true) },
     { id: 'addToQueue', label: tr('Add to queue'), icon: <ListPlus size={16} />, disabled: !playable, onSelect: () => player().enqueue([t], false) },
     ctx.queueIndex !== undefined && { id: 'removeFromQueue', label: tr('Remove from queue'), icon: <MinusCircle size={16} />, onSelect: () => player().dequeue(ctx.queueIndex!) },
-    tag('playVia', playVia(t, list, index)),
+    tag('playVia', playVia(t, play)),
     vias(t).length > 0 && { id: 'startRadio', label: tr('Start radio'), icon: <Radio size={16} />, onSelect: () => void startRadio(t) },
     vias(t).length > 0 && { id: 'startMix', label: tr('Start a mix from this song'), icon: <Sparkle size={16} />, onSelect: () => void startMix(t) },
     '-',
@@ -688,7 +688,7 @@ export function playlistMenu(p: LibraryPlaylist): MenuEntry[] {
         id: 'removeRepeated',
         label: tr('Remove repeated songs'),
         icon: <MinusCircle size={16} />,
-        onSelect: () => void removePositions(p.id, repeatedRows(app().orders[p.id] ?? [])),
+        onSelect: () => void removeRows(p.id, repeatedRows(app().orders[p.id] ?? [])),
       },
     { id: 'copyList', label: tr('Copy song list'), icon: <ClipboardText size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then(copyList, notifyError) },
     { id: 'saveFile', label: tr('Save as file…'), icon: <DownloadSimple size={16} />, disabled: !p.trackCount, onSelect: () => void savePlaylistFile(p).catch(notifyError) },
@@ -837,7 +837,7 @@ export function playerMenu({ controls = true }: { controls?: boolean } = {}): Me
     !phoneApp && { id: 'alarm', label: tr('Alarm…'), icon: <Alarm size={16} />, onSelect: () => (setFull(false), app().go({ name: 'settings', section: 'playback', focus: 'Alarm' })) },
     { id: 'miniPlayer', label: tr('Mini player'), icon: <PictureInPicture size={16} />, checked: mini || !!video, disabled: !!video, onSelect: () => useSettings.getState().update({ miniPlayer: !mini }) },
     '-',
-    t && tag('playVia', playVia(t, list, index)),
+    t && tag('playVia', playVia(t, (via) => player().playTracks(list, index, via))),
     t && tag('addTo', addTo(() => [t], t)),
     t && tag('removeFromPlaylist', removeFromPlayingList(t)),
     t && tag('rate', rateItem(t)),

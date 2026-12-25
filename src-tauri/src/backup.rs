@@ -4,7 +4,7 @@ use crate::{AppState, CmdResult, err};
 use std::path::Path;
 use tauri::{AppHandle, Emitter, Manager, State};
 use music_core::library::now_ms;
-use music_core::syncmode::Merged;
+use music_core::syncmode::{Merged, read_backup};
 
 /// Once, after the first screen: the mixes older versions synced leave the library (`library::cleanup`), after a
 /// copy of it next to it. No copy, no cleanup (tried again next start).
@@ -83,7 +83,15 @@ pub async fn library_backup(app: AppHandle, path: String) -> CmdResult<()> {
 /// (`Library::merge_backup`: nothing here goes).
 #[tauri::command]
 pub async fn library_merge_backup(app: AppHandle, path: String, settings: bool) -> CmdResult<Merged> {
-    tauri::async_runtime::spawn_blocking(move || app.state::<AppState>().lib().merge_backup(Path::new(&path), settings, now_ms())).await.map_err(err)?.map_err(err)
+    tauri::async_runtime::spawn_blocking(move || {
+        let now = now_ms();
+        // Read first, the library locked only for the merge: the app stays usable meanwhile.
+        let backup = read_backup(Path::new(&path), &crate::profile::dirs(&app).library, now)?;
+        app.state::<AppState>().lib().merge_backup(backup, settings, now)
+    })
+    .await
+    .map_err(err)?
+    .map_err(err)
 }
 
 /// The backup at `path` replaces the library, then the app restarts on it.

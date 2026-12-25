@@ -7,7 +7,7 @@ import { isCutStarter } from '../shared/liteCuts'
 
 /**
  * What waits for the first screen (Rust side: src-tauri/src/deferred.rs): Last.fm, ListenBrainz, your music server's plays, Sync Mode's
- * messages, plugins, YouTube Music's 15-minute sync, the phone remote, a phone's songs scanned again, the local files' lyrics read once, the offline copies' list, the taskbar's Jump List, the alarm, listening rooms, then the other pages preloaded when idle. Loaded now, not at launch. Their listeners are in before the ready signal, so a plugin that starts
+ * messages, plugins, YouTube Music's 15-minute sync, the phone remote, a phone's songs scanned again, the local files' lyrics read once, the offline copies' list, the taskbar's Jump List, the songs' search forms, the alarm, listening rooms, then the other pages preloaded when idle. Loaded now, not at launch. Their listeners are in before the ready signal, so a plugin that starts
  * right after it misses no call. The signal goes whatever happens here: a broken module must not hold the update rounds
  * (Rust also starts them after a few seconds). Returns cleanup.
  */
@@ -44,6 +44,7 @@ export function startDeferred(): () => void {
     ['Volume per device', () => import('../features/player/volumePerDevice').then((m) => m.startVolumePerDevice(() => useSettings.getState().settings.volumePerDevice))],
     ['Living room', () => import('../features/livingRoom/livingRoom').then((m) => m.startLivingRoom(() => useSettings.getState().settings.livingRoom, (f) => useSettings.subscribe(f)))],
     ['TV home', () => import('../features/livingRoom/tvEntry').then((m) => m.startTvHome(() => useSettings.getState().settings.livingRoom && useSettings.getState().settings.tvHome, (f) => useSettings.subscribe(f), () => useStore.getState().go({ name: 'tv' })))],
+    ['Search forms', () => import('../features/search/readyForms').then((m) => m.startReadyForms(() => useStore.getState().tracks, (f) => useStore.subscribe(f)))],
     ['Tempo estimate', () => import('../features/library/tempoScan').then((m) => m.startTempoScan(() => useSettings.getState().settings.tempoScan, api.tempoScan))],
     ['Podcast check', () => import('../features/podcasts/check').then((m) => m.startPodcastCheck(() => useSettings.getState().settings.podcasts && useSettings.getState().settings.podcastCheck))],
     ['A–B loop', () => import('../features/player/abLoop').then((m) => m.startLoop())],

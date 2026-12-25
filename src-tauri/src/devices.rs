@@ -60,6 +60,8 @@ struct Inner {
     offer: Option<Offer>,
     /// This device's stamp as announced.
     stamp: Option<String>,
+    /// The last stamp worked out, and the `syncmode::mark` it stands for: the same mark, no snapshot built.
+    stamped: Option<(u64, String)>,
     error: Option<String>,
     /// Failed automatic syncs, logged once each.
     failed: HashMap<String, String>,
@@ -204,9 +206,7 @@ fn view(id: &str, port: u16, o: &Offer) -> OfferView {
 /// Sync over the network on or off.
 #[tauri::command]
 pub async fn devices_network(app: AppHandle, state: State<'_, AppState>, on: bool) -> CmdResult<()> {
-    let mut c = syncmode::config(&state);
-    c.network = on;
-    syncmode::save_config(&state, &c)?;
+    syncmode::change_config(&state, |c| c.network = on)?;
     if on {
         start(&app).await?;
     } else {
@@ -219,9 +219,7 @@ pub async fn devices_network(app: AppHandle, state: State<'_, AppState>, on: boo
 /// Sync automatically with trusted devices, or on "Sync now" only.
 #[tauri::command]
 pub async fn devices_auto(app: AppHandle, state: State<'_, AppState>, on: bool) -> CmdResult<()> {
-    let mut c = syncmode::config(&state);
-    c.manual = !on;
-    syncmode::save_config(&state, &c)?;
+    syncmode::change_config(&state, |c| c.manual = !on)?;
     announce(&app);
     emit(&app);
     dev(&app).wake.notify_one();
@@ -231,11 +229,7 @@ pub async fn devices_auto(app: AppHandle, state: State<'_, AppState>, on: bool) 
 /// Network on (saved), listening and heard.
 async fn on(app: &AppHandle) -> CmdResult<()> {
     let state = app.state::<AppState>();
-    let mut c = syncmode::config(&state);
-    if !c.network {
-        c.network = true;
-        syncmode::save_config(&state, &c)?;
-    }
+    syncmode::change_config(&state, |c| c.network = true)?;
     start(app).await
 }
 
@@ -518,11 +512,11 @@ async fn paired(app: &AppHandle, p: Paired, trust: bool) -> CmdResult<Merged> {
     if trust && p.theirs.trust {
         let state = app.state::<AppState>();
         state.store.save(&format!("{KEY}{}", p.theirs.card.id), &hex(&p.key)).map_err(err)?;
-        let mut c = syncmode::config(&state);
-        c.peers.retain(|x| x.card.id != p.theirs.card.id);
-        c.peers.push(Peer { card: p.theirs.card.clone(), added: now_ms(), synced: None, addrs: vec![], merged: None, sent: None, refused: false, files: p.theirs.files });
-        c.network = true;
-        syncmode::save_config(&state, &c)?;
+        syncmode::change_config(&state, |c| {
+            c.peers.retain(|x| x.card.id != p.theirs.card.id);
+            c.peers.push(Peer { card: p.theirs.card.clone(), added: now_ms(), synced: None, addrs: vec![], merged: None, sent: None, refused: false, files: p.theirs.files });
+            c.network = true;
+        })?;
     }
     let swapped = swap(app, p.session, &p.theirs).await;
     // Another profile's device: not kept as paired, every round with it would be refused.
@@ -557,8 +551,8 @@ async fn swap(app: &AppHandle, session: Session, theirs: &Intro) -> CmdResult<Me
     .map_err(err)?
     .map_err(err)?;
     let state = app.state::<AppState>();
-    let mut c = syncmode::config(&state);
-    if let Some(p) = c.peers.iter_mut().find(|p| p.card.id == theirs.card.id) {
+    syncmode::change_config(&state, |c| {
+        let Some(p) = c.peers.iter_mut().find(|p| p.card.id == theirs.card.id) else { return };
         p.card = theirs.card.clone();
         p.synced = Some(now_ms());
         p.merged = Some(got);
@@ -568,8 +562,7 @@ async fn swap(app: &AppHandle, session: Session, theirs: &Intro) -> CmdResult<Me
         if let Some(a) = addr.filter(|_| theirs.port != 0) {
             p.reached_at(&SocketAddr::new(a.ip(), theirs.port).to_string());
         }
-        syncmode::save_config(&state, &c)?;
-    }
+    })?;
     {
         let mut inner = dev(app).inner.lock().unwrap();
         inner.reached.insert(theirs.card.id.clone(), now_ms());
@@ -609,11 +602,7 @@ async fn sync_with(app: &AppHandle, peer: &Peer) -> CmdResult<Merged> {
     match wire::sync(&addrs, &id, &peer.card.id, &key, &Intro { card, port, trust: true, files: crate::filesend::files_word() }).await {
         Ok((session, theirs)) => swap(app, session, &theirs).await,
         Err(e) if e.is::<Refused>() => {
-            let mut c = syncmode::config(&state);
-            if let Some(p) = c.peers.iter_mut().find(|p| p.card.id == peer.card.id) {
-                p.refused = true;
-                syncmode::save_config(&state, &c)?;
-            }
+            syncmode::change_config(&state, |c| c.peers.iter_mut().filter(|p| p.card.id == peer.card.id).for_each(|p| p.refused = true))?;
             emit(app);
             Err("That device no longer knows this one: pair them again".into())
         }
@@ -734,10 +723,10 @@ pub async fn device_forget(app: AppHandle, state: State<'_, AppState>, id: Strin
 
 /// A paired device no longer trusted: out of the list, its key gone.
 fn forget(state: &AppState, id: &str) -> CmdResult<()> {
-    let mut c = syncmode::config(state);
-    c.peers.retain(|p| p.card.id != id);
-    c.left_a_sync = true;
-    syncmode::save_config(state, &c)?;
+    syncmode::change_config(state, |c| {
+        c.peers.retain(|p| p.card.id != id);
+        c.left_a_sync = true;
+    })?;
     state.store.set(&format!("{KEY}{id}"), None).map_err(err)
 }
 
@@ -810,7 +799,17 @@ async fn auto_round(app: &AppHandle) {
     let a = app.clone();
     let Ok(Ok(mine)) = tauri::async_runtime::spawn_blocking(move || {
         let state = a.state::<AppState>();
-        syncmode::snapshot(&state, &syncmode::config(&state).device, true).map(|s| stamp_of(&s))
+        let device = syncmode::config(&state).device;
+        // A stamp leaves the secrets out: not even read.
+        let mark = syncmode::mark(&state, &device, false)?;
+        if let Some((built, stamp)) = &dev(&a).inner.lock().unwrap().stamped
+            && *built == mark
+        {
+            return Ok(stamp.clone());
+        }
+        let stamp = stamp_of(&syncmode::snapshot(&state, &device, false)?);
+        dev(&a).inner.lock().unwrap().stamped = Some((mark, stamp.clone()));
+        anyhow::Ok(stamp)
     })
     .await
     else {

@@ -20,7 +20,7 @@ export function AlarmGroup() {
   const next = nextAlarm(Date.now(), a)
   const when = next === null ? undefined : new Intl.DateTimeFormat(locale(), { weekday: 'long', hour: '2-digit', minute: '2-digit' }).format(next)
   return (
-    <Group title={msg('Alarm')} hint={when && tr('Next: {when}', { when })}>
+    <Group title={msg('Alarm')} hint={when ? tr('Next: {when}', { when }) : a.on && !a.days.length ? tr('No day picked: it won’t ring') : undefined}>
       <div className="rounded-xl border border-line bg-raised">
         <Row setting="alarm" label={msg('Alarm')} sub={tr('Wakes you up with music. Legato must be running: closed to the notification area is fine, but a PC asleep doesn’t wake for it')}>
           <Toggle label={tr('Alarm')} checked={a.on} onChange={(on) => set({ on })} />
@@ -30,7 +30,7 @@ export function AlarmGroup() {
             <Row label={msg('Alarm time')}>
               <input type="time" aria-label={tr('Alarm time')} value={a.time} onChange={(e) => e.target.value && set({ time: e.target.value })} className={FIELD} />
             </Row>
-            <Row label={msg('Alarm days')} sub={a.days.length ? undefined : tr('No day picked: it won’t ring')}>
+            <Row label={msg('Alarm days')}>
               <div role="group" aria-label={tr('Alarm days')} className="flex w-fit max-w-full flex-wrap gap-0.5 rounded-full border border-line p-[3px]">
                 {WEEK.map((d) => {
                   const on = a.days.includes(d)

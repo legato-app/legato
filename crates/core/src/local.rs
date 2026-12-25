@@ -1,15 +1,18 @@
 //! Local music folders: find audio files, read tags (lofty) into Tracks. Track id = file path.
 
+use crate::library::Library;
 use crate::model::{Source, Track};
 use lofty::config::ParseOptions;
 use lofty::file::TaggedFile;
 use lofty::picture::PictureType;
 use lofty::prelude::*;
 use lofty::probe::Probe;
+use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{LazyLock, Mutex, PoisonError};
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
 /// File size and date: same = same tags.
@@ -66,53 +69,223 @@ pub fn scan_with(roots: &[PathBuf], progress: &(dyn Fn(usize, usize) + Sync)) ->
 }
 
 /// What a scan found, and the folders it could not read (a root or any folder under it, any error): what lay there is not
-/// known to be gone (`Library::replace_local_keeping`).
+/// known to be gone (`Library::replace_local_keeping`). So are the files of known songs that did not read.
 pub struct Scanned {
     pub songs: Vec<LocalSong>,
     pub unread: Vec<PathBuf>,
+    /// Files there that refused to be read (held by another program, a share that dropped, a cloud out of reach).
+    refused: Vec<PathBuf>,
 }
 
 /// `scan_with`, also telling the folders it could not read.
 pub fn scan_read(roots: &[PathBuf], progress: &(dyn Fn(usize, usize) + Sync)) -> Scanned {
+    read_listed(list(roots), &HashSet::new(), progress)
+}
+
+/// The setting that keeps, for each folder and loose file, what the last scan written to the library found there (`print`).
+/// In the library, so that an older one restored is scanned again.
+const PRINTS: &str = "localPrints";
+/// In `PRINTS`, under a file's path: it refused to be read. Asked again at each launch, the folders only once it opens.
+const REFUSED: &str = "refused";
+
+/// One scan at a time: two at once would read every tag twice, and the slower one could write an older folder list last.
+static SCANNING: Mutex<()> = Mutex::new(());
+
+/// The library follows its folders and loose files (`roots`, read from it). A scan asked for while another runs waits for
+/// it, and a list changed while the scan ran is scanned again before anything is written: the newest list wins. A folder
+/// with nothing at all in it keeps its songs, at any depth: it may be a mount point whose drive is not there. Returns the
+/// files in the library. Blocking.
+pub fn mirror(library: &Mutex<Library>, roots: &dyn Fn(&Library) -> Vec<PathBuf>, progress: &(dyn Fn(usize, usize) + Sync)) -> anyhow::Result<usize> {
+    Ok(follow(library, roots, Scan::Noticed, progress)?.unwrap_or_default())
+}
+
+/// `mirror`, asked for by the user: a folder emptied under a watched one loses its songs.
+pub fn mirror_asked(library: &Mutex<Library>, roots: &dyn Fn(&Library) -> Vec<PathBuf>, progress: &(dyn Fn(usize, usize) + Sync)) -> anyhow::Result<usize> {
+    Ok(follow(library, roots, Scan::Asked, progress)?.unwrap_or_default())
+}
+
+/// `mirror`, only when a file came, went or changed since the last scan written (names, sizes and dates: no tag is read and
+/// the library is not written otherwise). None = nothing to do. What does not read (a drive not there yet) is no change, nor
+/// is an empty list: one the user emptied was scanned as it was saved, so this one did not read.
+pub fn mirror_changed(library: &Mutex<Library>, roots: &dyn Fn(&Library) -> Vec<PathBuf>, progress: &(dyn Fn(usize, usize) + Sync)) -> anyhow::Result<Option<usize>> {
+    follow(library, roots, Scan::AtLaunch, progress)
+}
+
+/// Why a scan runs.
+#[derive(Clone, Copy, PartialEq)]
+enum Scan {
+    AtLaunch,
+    /// The folders, or their list, changed.
+    Noticed,
+    /// The user's Rescan.
+    Asked,
+}
+
+fn follow(library: &Mutex<Library>, roots: &dyn Fn(&Library) -> Vec<PathBuf>, scan: Scan, progress: &(dyn Fn(usize, usize) + Sync)) -> anyhow::Result<Option<usize>> {
+    let _one_at_a_time = held(&SCANNING);
+    loop {
+        let (wanted, last) = {
+            let library = held(library);
+            (roots(&library), library.setting_as::<BTreeMap<String, String>>(PRINTS).unwrap_or_default())
+        };
+        if scan == Scan::AtLaunch && wanted.is_empty() {
+            return Ok(None);
+        }
+        let mut listed = list(&wanted);
+        let mut prints = listed.prints.clone();
+        for root in listed.unread.iter().map(|folder| folder.to_string_lossy().into_owned()) {
+            // Not read: what is known of it stays, with its songs.
+            if prints.remove(&root).is_some()
+                && let Some(print) = last.get(&root)
+            {
+                prints.insert(root, print.clone());
+            }
+        }
+        if scan == Scan::AtLaunch {
+            let still_refused = last.iter().filter(|(file, print)| *print == REFUSED && !opens(Path::new(file)));
+            let mut now = prints.clone();
+            now.extend(still_refused.map(|(file, print)| (file.clone(), print.clone())));
+            if now == last {
+                return Ok(None);
+            }
+        }
+        let known = held(library).local_files()?.into_iter().map(|(_, file, _)| file).collect();
+        let empty: HashSet<PathBuf> = if scan == Scan::Asked { HashSet::new() } else { std::mem::take(&mut listed.empty).into_iter().collect() };
+        let mut scanned = read_listed(listed, &known, progress);
+        scanned.unread.extend(empty.iter().cloned());
+        prints.extend(scanned.refused.iter().map(|file| (file.to_string_lossy().into_owned(), REFUSED.to_string())));
+        let library = held(library);
+        if roots(&library) != wanted {
+            continue;
+        }
+        let count = library.replace_local_keeping(&scanned.songs, &scanned.unread)?;
+        library.forget_moved_files(&empty)?;
+        // For the lyrics search; a failed write never fails the scan.
+        let _ = library.save_scanned_lyrics(&scanned.songs, crate::library::now_ms() / 1000);
+        library.set_setting_as(PRINTS, &prints)?;
+        return Ok(Some(count));
+    }
+}
+
+/// A root's files in one short text: their paths, sizes and dates, in any order.
+fn print(files: &[(PathBuf, Stamp)]) -> String {
+    let mut files: Vec<_> = files.iter().collect();
+    files.sort_unstable();
+    let mut hash = Sha256::new();
+    for (path, (size, date)) in files {
+        let date = date.and_then(|date| date.duration_since(SystemTime::UNIX_EPOCH).ok()).map_or(0, |since| since.as_nanos());
+        hash.update(path.as_os_str().as_encoded_bytes());
+        // No path holds a zero byte: it ends one.
+        hash.update([0]);
+        hash.update(size.to_le_bytes());
+        hash.update(date.to_le_bytes());
+    }
+    hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
+    lock.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The audio files under the roots by name, size and date, and the folders that did not read. No tag read yet.
+struct Listed {
+    files: Vec<(PathBuf, Stamp)>,
+    unread: Vec<PathBuf>,
+    /// The folders with nothing at all in them.
+    empty: Vec<PathBuf>,
+    /// Each root's `print`.
+    prints: BTreeMap<String, String>,
+}
+
+fn list(roots: &[PathBuf]) -> Listed {
     let mut files = Vec::new();
     let mut unread = Vec::new();
+    let mut empty = Vec::new();
+    let mut prints = BTreeMap::new();
     for r in roots {
+        let first = files.len();
         if is_audio(r) && r.is_file() {
             found(r.clone(), std::fs::metadata(r).ok(), &mut files);
-        } else if is_audio(r) && r.parent().is_none_or(|folder| folder.as_os_str().is_empty() || folder.is_dir()) {
+        } else if is_audio(r) && r.parent().is_none_or(|folder| folder.as_os_str().is_empty() || folder.is_dir() && !reads_empty(folder)) {
             // A file dropped on its own, gone from a folder that is still there: gone. A folder that is not there either
-            // (an unplugged drive) falls through to `walk` and counts as unread.
+            // (an unplugged drive), or empty as below, falls through to `walk` and counts as unread.
         } else {
             // A root that reads with nothing in it may be a mount point with nothing mounted: not known to be emptied on
             // purpose, so its songs stay until the folder is taken off the list.
-            if std::fs::read_dir(r).is_ok_and(|mut entries| entries.next().is_none()) {
+            if reads_empty(r) {
                 unread.push(r.clone());
+            } else {
+                walk(r, &mut files, &mut unread, &mut empty, &|_| false);
             }
-            walk(r, &mut files, &mut unread, &|_| false);
         }
+        prints.insert(r.to_string_lossy().into_owned(), print(&files[first..]));
     }
+    Listed { files, unread, empty, prints }
+}
+
+fn reads_empty(folder: &Path) -> bool {
+    std::fs::read_dir(folder).is_ok_and(|mut entries| entries.next().is_none())
+}
+
+/// Does a byte of the file read?
+fn opens(file: &Path) -> bool {
+    std::fs::File::open(file).and_then(|mut file| file.read(&mut [0])).is_ok()
+}
+
+/// A cloud file not on this disk: opening it downloads it.
+fn online_only(file: &Path) -> bool {
+    cfg!(windows) && std::fs::symlink_metadata(file).is_ok_and(|meta| crate::filesync::census::recalled_online(file, &meta))
+}
+
+/// The tags of the listed files, from memory where size and date did not change. A file of the library (`known`) that is
+/// only online, or refuses to be read, is `unread`: its song keeps what it has.
+fn read_listed(Listed { mut files, mut unread, .. }: Listed, known: &HashSet<String>, progress: &(dyn Fn(usize, usize) + Sync)) -> Scanned {
     // A dropped file a watched folder holds too.
     let mut seen = HashSet::new();
     files.retain(|(p, _)| seen.insert(p.clone()));
     let old = std::mem::take(&mut *KNOWN.lock().unwrap_or_else(PoisonError::into_inner));
     // No date known: read again.
     let kept = |path: &PathBuf, stamp: &Stamp| old.get(path).filter(|(s, _)| stamp.1.is_some() && s == stamp).map(|(_, t)| t.clone());
+    let known = |path: &Path| known.contains(path.to_string_lossy().as_ref());
+    files.retain(|(path, stamp)| {
+        let skipped = known(path) && kept(path, stamp).is_none() && online_only(path);
+        if skipped {
+            unread.push(path.clone());
+        }
+        !skipped
+    });
     let todo: Vec<&Path> = files.iter().filter(|(p, s)| kept(p, s).is_none()).map(|(p, _)| p.as_path()).collect();
     let mut fresh = read_all(&todo, progress).into_iter();
     let mut now = HashMap::with_capacity(files.len());
+    let mut refused = Vec::new();
     let songs = files
         .into_iter()
-        .map(|(path, stamp)| {
-            let song = kept(&path, &stamp).unwrap_or_else(|| fresh.next().expect("one read per new file"));
+        .filter_map(|(path, stamp)| {
+            let song = match kept(&path, &stamp) {
+                Some(song) => song,
+                None => match fresh.next().expect("one read per new file") {
+                    (song, true) => song,
+                    (song, false) => {
+                        refused.push(path.clone());
+                        if known(&path) {
+                            unread.push(path);
+                            return None;
+                        }
+                        // New: listed by its name until it reads.
+                        return Some(song);
+                    }
+                },
+            };
             // Lyrics are not remembered: handed out once, to be saved for the search.
-            // shortcut: an LRC added or edited beside an unchanged file waits for the next launch (or its showing).
+            // shortcut: an LRC added or edited beside an unchanged file waits for the first scan
+            // of a run that finds a change (or its showing).
             now.insert(path, (stamp, LocalSong { lyrics: None, ..song.clone() }));
-            song
+            Some(song)
         })
         .collect();
     // Files gone since are forgotten.
     *KNOWN.lock().unwrap_or_else(PoisonError::into_inner) = now;
-    Scanned { songs, unread }
+    Scanned { songs, unread, refused }
 }
 
 /// A folder offered before it is watched, with the audio files counted in it. `more`: the count stopped before the end.
@@ -133,17 +306,19 @@ pub const COUNT_TIME: Duration = Duration::from_secs(5);
 pub fn count_songs(folder: &Path, most: usize, time: Duration) -> CountedFolder {
     let until = Instant::now() + time;
     let mut files = Vec::new();
-    let more = walk(folder, &mut files, &mut Vec::new(), &|counted| counted >= most || Instant::now() >= until);
+    let more = walk(folder, &mut files, &mut Vec::new(), &mut Vec::new(), &|counted| counted >= most || Instant::now() >= until);
     CountedFolder { path: folder.to_string_lossy().into_owned(), songs: files.len() as u32, more }
 }
 
 /// `stop(files found so far)` is asked before each entry; true from here: it stopped the walk.
-fn walk(dir: &Path, out: &mut Vec<(PathBuf, Stamp)>, unread: &mut Vec<PathBuf>, stop: &dyn Fn(usize) -> bool) -> bool {
+fn walk(dir: &Path, out: &mut Vec<(PathBuf, Stamp)>, unread: &mut Vec<PathBuf>, empty: &mut Vec<PathBuf>, stop: &dyn Fn(usize) -> bool) -> bool {
     let Ok(entries) = std::fs::read_dir(dir) else {
         unread.push(dir.to_path_buf());
         return false;
     };
+    let mut holds_nothing = true;
     for entry in entries {
+        holds_nothing = false;
         if stop(out.len()) {
             return true;
         }
@@ -158,7 +333,7 @@ fn walk(dir: &Path, out: &mut Vec<(PathBuf, Stamp)>, unread: &mut Vec<PathBuf>, 
             continue;
         };
         if kind.is_dir() {
-            if walk(&path, out, unread, stop) {
+            if walk(&path, out, unread, empty, stop) {
                 return true;
             }
         } else if kind.is_file() && is_audio(&path) {
@@ -169,6 +344,9 @@ fn walk(dir: &Path, out: &mut Vec<(PathBuf, Stamp)>, unread: &mut Vec<PathBuf>, 
             }
             found(path, meta, out);
         }
+    }
+    if holds_nothing {
+        empty.push(dir.to_path_buf());
     }
     false
 }
@@ -239,12 +417,13 @@ pub fn take_drop(dropped: &[PathBuf], folders: &mut Vec<String>, loose: &mut Vec
     folders.len() - before
 }
 
-/// Tags of `paths`, in order, read on a few threads: one file's disk wait overlaps another's parsing.
-fn read_all(paths: &[&Path], progress: &(dyn Fn(usize, usize) + Sync)) -> Vec<LocalSong> {
+/// Tags of `paths`, in order, read on a few threads: one file's disk wait overlaps another's parsing. False: the file
+/// refused to be read, only its name speaks.
+fn read_all(paths: &[&Path], progress: &(dyn Fn(usize, usize) + Sync)) -> Vec<(LocalSong, bool)> {
     let next = AtomicUsize::new(0);
     let done = AtomicUsize::new(0);
     let workers = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8).min(paths.len());
-    let mut got: Vec<(usize, LocalSong)> = std::thread::scope(|s| {
+    let mut got: Vec<(usize, (LocalSong, bool))> = std::thread::scope(|s| {
         let handles: Vec<_> = (0..workers)
             .map(|_| {
                 s.spawn(|| {
@@ -252,7 +431,10 @@ fn read_all(paths: &[&Path], progress: &(dyn Fn(usize, usize) + Sync)) -> Vec<Lo
                     loop {
                         let i = next.fetch_add(1, Ordering::Relaxed);
                         let Some(p) = paths.get(i) else { return mine };
-                        mine.push((i, read_song(p)));
+                        let song = read_song(p);
+                        // No length: no audio in it, or the file never opened. The second is not the file's word.
+                        let reads = song.track.duration_ms.is_some() || opens(p);
+                        mine.push((i, (song, reads)));
                         progress(done.fetch_add(1, Ordering::Relaxed) + 1, paths.len());
                     }
                 })
@@ -767,9 +949,9 @@ pub(crate) mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut out = Vec::new();
         let mut unread = Vec::new();
-        walk(&dir.path().join("Album").join("Live"), &mut out, &mut unread, &|_| false);
+        walk(&dir.path().join("Album").join("Live"), &mut out, &mut unread, &mut Vec::new(), &|_| false);
         assert_eq!((out.len(), unread.len()), (0, 1));
-        walk(dir.path(), &mut out, &mut unread, &|_| false);
+        walk(dir.path(), &mut out, &mut unread, &mut Vec::new(), &|_| false);
         assert_eq!(unread.len(), 1, "a folder that reads is not unread");
     }
 
@@ -873,7 +1055,7 @@ pub(crate) mod tests {
         }
         let dirs = [dir.path().to_path_buf()];
         let mut files = Vec::new();
-        walk(dir.path(), &mut files, &mut Vec::new(), &|_| false);
+        walk(dir.path(), &mut files, &mut Vec::new(), &mut Vec::new(), &|_| false);
         let one_by_one: Vec<String> = files.iter().map(|(p, _)| read(p).title).collect();
         let titles = |s: &[LocalSong]| s.iter().map(|s| s.track.title.clone()).collect::<Vec<_>>();
         assert_eq!(titles(&scan(&dirs)), one_by_one);
@@ -887,6 +1069,246 @@ pub(crate) mod tests {
         assert_eq!(again.len(), 19);
         assert!(again.contains(&"Renamed".to_string()) && !again.contains(&"05".to_string()) && !again.contains(&"07".to_string()));
         assert!(again.contains(&"19".to_string()));
+    }
+
+    /// A library whose folders are the `folders` setting, as the shell keeps them, and its local songs' titles.
+    fn library_of(folders: &[&Path]) -> Mutex<Library> {
+        let library = Library::in_memory().unwrap();
+        library.set_setting_as("folders", &folders).unwrap();
+        Mutex::new(library)
+    }
+
+    fn watched(library: &Library) -> Vec<PathBuf> {
+        library.setting_as("folders").unwrap_or_default()
+    }
+
+    fn titles_in(library: &Mutex<Library>) -> Vec<String> {
+        held(library).tracks().unwrap().into_iter().map(|song| song.track.title).collect()
+    }
+
+    /// Folders `names` under a new directory, a song named after each in it.
+    fn music_folders(names: &[&str]) -> (tempfile::TempDir, Vec<PathBuf>) {
+        let dir = tempfile::tempdir().unwrap();
+        let folders: Vec<PathBuf> = names.iter().map(|name| dir.path().join(format!("{name} folder"))).collect();
+        for (folder, name) in folders.iter().zip(names) {
+            std::fs::create_dir(folder).unwrap();
+            wav(&folder.join(format!("{name}.wav")));
+        }
+        (dir, folders)
+    }
+
+    #[test]
+    fn a_folder_list_changed_while_a_scan_runs_wins() {
+        let (_dir, folders) = music_folders(&["Alpha", "Beta", "Gamma"]);
+        let library = library_of(&[&folders[0], &folders[1]]);
+        // While the first list is read, Beta is taken off and Gamma added.
+        let changed = |_, _| held(&library).set_setting_as("folders", &[&folders[0], &folders[2]]).unwrap();
+        assert_eq!(mirror(&library, &watched, &changed).unwrap(), 2);
+        assert_eq!(titles_in(&library), ["Alpha", "Gamma"]);
+    }
+
+    #[test]
+    fn two_scans_never_run_over_each_other() {
+        let (_dir, folders) = music_folders(&["Alpha"]);
+        let library = library_of(&[&folders[0]]);
+        let (asked, second_asked) = std::sync::mpsc::channel();
+        std::thread::scope(|threads| {
+            let second = |library: &Library| {
+                let _ = asked.send(());
+                watched(library)
+            };
+            let (library, second) = (&library, std::sync::Arc::new(Mutex::new(Some(second))));
+            let second_asked = Mutex::new(second_asked);
+            mirror(library, &watched, &|_, _| {
+                if let Some(second) = held(&second).take() {
+                    threads.spawn(move || mirror(library, &second, &|_, _| {}).unwrap());
+                    assert!(held(&second_asked).recv_timeout(Duration::from_millis(300)).is_err(), "the second scan started inside the first");
+                }
+            })
+            .unwrap();
+        });
+        assert_eq!(titles_in(&library), ["Alpha"]);
+    }
+
+    #[test]
+    fn the_launch_scan_sees_what_changed_while_closed_and_does_nothing_otherwise() {
+        let (_dir, folders) = music_folders(&["Alpha", "Beta"]);
+        let library = library_of(&[&folders[0], &folders[1]]);
+        let launch = || {
+            // A new run remembers no tag.
+            held(&KNOWN).clear();
+            mirror_changed(&library, &watched, &|_, _| {}).unwrap()
+        };
+        assert_eq!(launch(), Some(2), "never scanned");
+        assert_eq!(launch(), None);
+        wav(&folders[0].join("New.wav"));
+        assert_eq!(launch(), Some(3));
+        assert_eq!(launch(), None);
+        std::fs::remove_file(folders[0].join("Alpha.wav")).unwrap();
+        assert_eq!(launch(), Some(2));
+        assert_eq!(titles_in(&library), ["Beta", "New"]);
+        // A folder taken off the list, then back: its songs are read again.
+        held(&library).set_setting_as("folders", &[&folders[0]]).unwrap();
+        assert_eq!(launch(), Some(1));
+        held(&library).set_setting_as("folders", &folders).unwrap();
+        assert_eq!(launch(), Some(2));
+    }
+
+    #[test]
+    fn a_drive_not_there_yet_at_launch_keeps_its_songs() {
+        let (dir, folders) = music_folders(&["Alpha", "Drive"]);
+        let library = library_of(&[&folders[0], &folders[1]]);
+        let launch = || mirror_changed(&library, &watched, &|_, _| {}).unwrap();
+        assert_eq!(launch(), Some(2));
+        let away = dir.path().join("unplugged");
+        std::fs::rename(&folders[1], &away).unwrap();
+        // Nothing else changed: nothing to do. Something else did: the drive's songs stay through the write too.
+        assert_eq!(launch(), None);
+        assert_eq!(titles_in(&library), ["Alpha", "Drive"]);
+        wav(&folders[0].join("New.wav"));
+        assert_eq!(launch(), Some(2));
+        assert_eq!(titles_in(&library), ["Alpha", "Drive", "New"]);
+        // An empty mount point in its place, as a fixed one is before its drive.
+        std::fs::create_dir(&folders[1]).unwrap();
+        assert_eq!(launch(), None);
+        assert_eq!(titles_in(&library).len(), 3);
+        std::fs::remove_dir(&folders[1]).unwrap();
+        // Back, with a song gone from it meanwhile.
+        std::fs::remove_file(away.join("Drive.wav")).unwrap();
+        wav(&away.join("Other.wav"));
+        std::fs::rename(&away, &folders[1]).unwrap();
+        assert_eq!(launch(), Some(3));
+        assert_eq!(titles_in(&library), ["Alpha", "New", "Other"]);
+    }
+
+    #[test]
+    fn a_drive_mounted_inside_a_watched_folder_keeps_its_songs_until_a_rescan_is_asked() {
+        let (_dir, folders) = music_folders(&["Alpha"]);
+        let (usb, beside) = (folders[0].join("usb"), folders[0].join("Album"));
+        for (folder, song) in [(usb.join("Album"), "Drive.wav"), (beside.clone(), "Beside.wav")] {
+            std::fs::create_dir_all(&folder).unwrap();
+            wav(&folder.join(song));
+        }
+        let library = library_of(&[&folders[0]]);
+        let launch = || mirror_changed(&library, &watched, &|_, _| {}).unwrap();
+        assert_eq!(launch(), Some(3));
+        let song = held(&library).tracks().unwrap().into_iter().find(|song| song.track.title == "Drive").unwrap().id;
+        held(&library).record_play(&crate::history::Play { track_id: song, started_at: 1, listened_ms: 200_000, completed: true, ..Default::default() }).unwrap();
+        held(&library).set_rating(song, 8).unwrap();
+        // The drive is not there: its mount point is, with nothing in it. An album really deleted goes.
+        std::fs::remove_dir_all(usb.join("Album")).unwrap();
+        std::fs::remove_dir_all(&beside).unwrap();
+        assert!(launch().is_some());
+        assert_eq!(titles_in(&library), ["Alpha", "Drive"]);
+        assert_eq!(launch(), None);
+        // A change seen while Legato runs says nothing of the drive either.
+        wav(&folders[0].join("New.wav"));
+        mirror(&library, &watched, &|_, _| {}).unwrap();
+        assert_eq!(titles_in(&library), ["Alpha", "Drive", "New"]);
+        assert_eq!(held(&library).play_stats().unwrap().get(&song).map(|stats| (stats.0, stats.2)), Some((1, 8)));
+        mirror_asked(&library, &watched, &|_, _| {}).unwrap();
+        assert_eq!(titles_in(&library), ["Alpha", "New"]);
+    }
+
+    #[test]
+    fn a_song_moved_out_of_a_folder_left_empty_has_its_new_file_only() {
+        let (_dir, folders) = music_folders(&["Alpha"]);
+        let (old, new) = (folders[0].join("Old"), folders[0].join("New"));
+        std::fs::create_dir(&old).unwrap();
+        std::fs::create_dir(&new).unwrap();
+        wav(&old.join("Adele - Hello.wav"));
+        let library = library_of(&[&folders[0]]);
+        mirror(&library, &watched, &|_, _| {}).unwrap();
+        std::fs::rename(old.join("Adele - Hello.wav"), new.join("Adele - Hello.wav")).unwrap();
+        assert!(mirror_changed(&library, &watched, &|_, _| {}).unwrap().is_some());
+        let files: Vec<String> = held(&library).local_files().unwrap().into_iter().map(|(_, file, _)| file).filter(|file| file.contains("Adele")).collect();
+        assert_eq!(files, [new.join("Adele - Hello.wav").to_string_lossy()]);
+    }
+
+    #[test]
+    fn a_launch_with_no_folder_to_read_empties_nothing() {
+        let (_dir, folders) = music_folders(&["Alpha"]);
+        let library = library_of(&[&folders[0]]);
+        let launch = || mirror_changed(&library, &watched, &|_, _| {}).unwrap();
+        assert_eq!(launch(), Some(1));
+        // A list that does not read, not one the user emptied: that one is scanned as it is saved.
+        held(&library).set_setting("folders", &serde_json::json!("unreadable")).unwrap();
+        assert_eq!(launch(), None);
+        assert_eq!(titles_in(&library), ["Alpha"]);
+        held(&library).set_setting_as("folders", &[""; 0]).unwrap();
+        assert_eq!(mirror(&library, &watched, &|_, _| {}).unwrap(), 0);
+        assert!(titles_in(&library).is_empty());
+    }
+
+    /// A folder with one song tagged Jazz, in a library that has it.
+    #[cfg(windows)]
+    fn jazz_library() -> (tempfile::TempDir, PathBuf, Mutex<Library>) {
+        let (dir, folders) = music_folders(&["Alpha"]);
+        let song = folders[0].join("Alpha.wav");
+        let mut tag = lofty::tag::Tag::new(lofty::tag::TagType::Id3v2);
+        tag.set_genre("Jazz".into());
+        tag.save_to_path(&song, lofty::config::WriteOptions::default()).unwrap();
+        let library = library_of(&[&folders[0]]);
+        assert_eq!(next_launch(&library), Some(1));
+        assert_eq!(genres_in(&library), [Some("Jazz".to_string())]);
+        (dir, song, library)
+    }
+
+    #[cfg(windows)]
+    fn next_launch(library: &Mutex<Library>) -> Option<usize> {
+        // A new run remembers no tag.
+        held(&KNOWN).clear();
+        mirror_changed(library, &watched, &|_, _| {}).unwrap()
+    }
+
+    #[cfg(windows)]
+    fn genres_in(library: &Mutex<Library>) -> Vec<Option<String>> {
+        held(library).tracks().unwrap().into_iter().map(|song| song.genre).collect()
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_file_that_refuses_to_be_read_keeps_what_its_song_has_and_is_asked_again() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let (_dir, song, library) = jazz_library();
+        let late = song.with_file_name("Late.wav");
+        std::fs::copy(&song, &late).unwrap();
+        // Both held by another program: listed, never opened.
+        let lock = |path: &Path| std::fs::OpenOptions::new().read(true).share_mode(0).open(path).unwrap();
+        let locks = (lock(&song), lock(&late));
+        next_launch(&library);
+        assert_eq!(titles_in(&library), ["Alpha", "Late"]);
+        assert_eq!(genres_in(&library), [Some("Jazz".to_string()), None]);
+        assert_eq!(next_launch(&library), None, "still held: nothing to read");
+        drop(locks);
+        assert!(next_launch(&library).is_some());
+        assert_eq!(genres_in(&library), [Some("Jazz".to_string()), Some("Jazz".to_string())]);
+        assert_eq!(next_launch(&library), None);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_known_song_whose_file_is_only_online_is_not_opened() {
+        let (_dir, song, library) = jazz_library();
+        // Another genre in the file, so that a read would show; then the mark of a file that is not on the disk.
+        write_tags(&song, &TagEdit { genre: Some("Read".into()), ..TagEdit::default() }).unwrap();
+        assert!(std::process::Command::new("attrib").arg("+O").arg(&song).status().unwrap().success());
+        wav(&song.with_file_name("New.wav"));
+        assert!(next_launch(&library).is_some());
+        assert_eq!(titles_in(&library), ["Alpha", "New"]);
+        assert_eq!(genres_in(&library)[0].as_deref(), Some("Jazz"));
+    }
+
+    #[test]
+    fn a_file_dropped_alone_from_an_empty_mount_point_stays() {
+        let (_dir, folders) = music_folders(&["Drive"]);
+        let alone = folders[0].join("Drive.wav");
+        let library = library_of(&[&alone]);
+        assert_eq!(mirror(&library, &watched, &|_, _| {}).unwrap(), 1);
+        // The mount point is there, its drive is not.
+        std::fs::remove_file(&alone).unwrap();
+        mirror(&library, &watched, &|_, _| {}).unwrap();
+        assert_eq!(titles_in(&library), ["Drive"]);
     }
 
     #[test]
