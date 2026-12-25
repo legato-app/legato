@@ -74,6 +74,7 @@ import { sendableDevices } from './filesend/sendable'
 import { copyText } from '../app/copyText'
 import { canShareOut, shareOut } from '../shared/phoneShare'
 import { shufflePlay } from './player/shufflePlay'
+import { fromPlaylist } from './player/fromLabel'
 import { ownRow } from './library/ownRow'
 import { writable } from './library/playlistDrop'
 
@@ -672,8 +673,8 @@ export function playlistMenu(p: LibraryPlaylist): MenuEntry[] {
   const pinned = pinnedPlaylists.includes(key)
   const remote = ytImport && `https://music.youtube.com/playlist?list=${p.sourceId.split('~')[0]}`
   return shaped('playlist', [
-    { id: 'play', label: tr('Play'), icon: <Play size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then((t) => player().playTracks(t, 0), notifyError) },
-    { id: 'shuffle', label: tr('Shuffle play'), icon: <Shuffle size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then(shufflePlay, notifyError) },
+    { id: 'play', label: tr('Play'), icon: <Play size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then((t) => player().playTracks(t, 0, undefined, undefined, fromPlaylist(p)), notifyError) },
+    { id: 'shuffle', label: tr('Shuffle play'), icon: <Shuffle size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then((t) => shufflePlay(t, fromPlaylist(p)), notifyError) },
     { id: 'playNext', label: tr('Play next'), icon: <Queue size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then((t) => player().enqueue(t, true), notifyError) },
     { id: 'addToQueue', label: tr('Add to queue'), icon: <ListPlus size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then((t) => player().enqueue(t, false), notifyError) },
     { id: 'startRadio', label: tr('Start radio'), icon: <Radio size={16} />, disabled: !p.trackCount, onSelect: () => tracks().then((t) => startRadioFrom(t, p.name), notifyError) },

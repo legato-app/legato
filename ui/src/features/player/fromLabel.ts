@@ -20,6 +20,9 @@ export function contextOf(view: View, playlists: { id: number; name: string }[],
   return undefined
 }
 
+/** `playTracks`' start for a playlist played from elsewhere than its page: the player and the history know which one it is. */
+export const fromPlaylist = (p: { id: number; name: string }) => ({ source: { from: p.name, fromKind: FROM_PLAYLIST, fromId: p.id } })
+
 /** What a play keeps of where its queue was started. */
 export type PlaySource = Pick<Play, 'fromKind' | 'fromId' | 'fromName'>
 
