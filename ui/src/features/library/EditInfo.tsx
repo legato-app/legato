@@ -7,7 +7,7 @@ import { pickFile } from '../../shared/files'
 import { tr, trn } from '../../shared/i18n/i18n'
 import { Button } from '../../shared/ui/Button'
 import { Cover } from '../../shared/ui/Cover'
-import { Dialog } from '../../shared/ui/Dialog'
+import { Dialog, DialogFoot } from '../../shared/ui/Dialog'
 import { canSave, formOf, numberOk, startOf, tagsToWrite, type TagField, type TagForm, type TagStart, withRelease } from './tagForm'
 import { notifyError } from '../../app/notifyError'
 import { FIELD } from '../../shared/ui/Field'
@@ -173,14 +173,14 @@ export function EditInfo({ tracks, onClose }: { tracks: LibraryTrack[]; onClose:
           <p className="flex min-w-64 flex-1 items-center text-sm text-ink-2 phone:min-w-0">{tr('Reading the files…')}</p>
         )}
       </div>
-      <div className="flex justify-end gap-2">
+      <DialogFoot>
         <Button variant="ghost" onClick={onClose}>
           {tr('Cancel')}
         </Button>
         <Button data-default disabled={busy || !ok} onClick={() => void save()}>
           {tr('Save')}
         </Button>
-      </div>
+      </DialogFoot>
     </Dialog>
   )
 }

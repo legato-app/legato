@@ -12,7 +12,7 @@ import { ask } from '../../shared/ui/Ask'
 import { Button } from '../../shared/ui/Button'
 import { onMenu } from '../../shared/ui/ContextMenu'
 import { RoundButton, Toggle } from '../../shared/ui/controls'
-import { Dialog } from '../../shared/ui/Dialog'
+import { Dialog, DialogFoot } from '../../shared/ui/Dialog'
 import { pluginMenu } from '../menus'
 import { loadPlugins } from './host'
 import { usePlugins } from './pluginStore'
@@ -110,14 +110,14 @@ function Approve({ folder, onClose }: { folder: string; onClose: () => void }) {
         </>
       )}
       {error && <p className="text-sm text-[#F23F43]">{error}</p>}
-      <div className="flex justify-end gap-2">
+      <DialogFoot>
         <Button variant="ghost" onClick={onClose}>
           {tr('Cancel')}
         </Button>
         <Button disabled={!m || busy} onClick={() => void install()}>
           {info?.installed ? tr('Update') : tr('Install')}
         </Button>
-      </div>
+      </DialogFoot>
     </Dialog>
   )
 }

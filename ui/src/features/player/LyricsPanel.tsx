@@ -10,7 +10,7 @@ import { api, type Lyrics } from '../../shared/api'
 import { onMenu, openMenu, openMenuAt, type MenuEntry } from '../../shared/ui/ContextMenu'
 import { Button } from '../../shared/ui/Button'
 import { RoundButton } from '../../shared/ui/controls'
-import { Dialog } from '../../shared/ui/Dialog'
+import { Dialog, DialogFoot } from '../../shared/ui/Dialog'
 import { FIELD } from '../../shared/ui/Field'
 import { playerMenu } from '../menusLater'
 import { songKey } from './effects'
@@ -246,14 +246,14 @@ function LyricsEditor({ text: first, onSave, onClose }: { text: string; onSave: 
       <p className="text-[0.6875rem] text-ink-3">
         {tr('A line starting with a time like [01:02.50] is synced to it.')} {tr('Written into the file: other players see it too. The sound stays as it is.')}
       </p>
-      <div className="flex justify-end gap-2">
+      <DialogFoot>
         <Button variant="ghost" onClick={onClose}>
           {tr('Cancel')}
         </Button>
         <Button data-default disabled={busy || !text.trim()} onClick={() => void save()}>
           {tr('Save')}
         </Button>
-      </div>
+      </DialogFoot>
     </Dialog>
   )
 }
