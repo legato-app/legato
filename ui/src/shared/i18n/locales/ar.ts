@@ -1793,7 +1793,7 @@ const ar: Record<string, string> = {
   'Imported “{name}”: {found} of {n} songs found': 'تم استيراد «{name}»: العثور على {found} من {n} أغانٍ',
   'Only {n} of the {total} songs came in: the link shows no more.': 'دخلت {n} فقط من أصل {total} أغنية: لا يعرض الرابط أكثر.',
   'This playlist is private or doesn\'t exist': 'قائمة التشغيل هذه خاصة أو غير موجودة',
-  'This Spotify playlist is private or doesn\'t exist: private playlists and Liked Songs come in with Add music › Connect Spotify': 'قائمة Spotify هذه خاصة أو غير موجودة: تُستورد القوائم الخاصة وLiked Songs عبر إضافة موسيقى ‹ اتصال بـ Spotify',
+  'This Spotify playlist is private or doesn\'t exist: private playlists and Liked Songs come in with Add music › Spotify': 'قائمة Spotify هذه خاصة أو غير موجودة: تُستورد القوائم الخاصة وLiked Songs عبر إضافة موسيقى ‹ Spotify',
   'This Spotify album was removed, or isn\'t available in your country': 'أُزيل ألبوم Spotify هذا، أو غير متاح في بلدك',
   'This Spotify song was removed, or isn\'t available in your country': 'أُزيلت أغنية Spotify هذه، أو غير متاحة في بلدك',
   'This album was removed, or isn\'t available in its store': 'أُزيل هذا الألبوم، أو غير متاح في متجره',

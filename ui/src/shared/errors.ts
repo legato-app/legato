@@ -108,14 +108,14 @@ const KINDS: [RegExp, string][] = [
   // Pasted Deezer / Apple Music links (crates/connectors deezer.rs, itunes.rs): said by Rust in English, shown in the user's language.
   [/^This playlist is private or doesn't exist/, msg("This playlist is private or doesn't exist")],
   // Spotify's public embed (spotify_embed.rs) can't see a private list: what works instead.
-  [/^This Spotify playlist is private or doesn't exist/, msg("This Spotify playlist is private or doesn't exist: private playlists and Liked Songs come in with Add music › Connect Spotify")],
+  [/^This Spotify playlist is private or doesn't exist/, msg("This Spotify playlist is private or doesn't exist: private playlists and Liked Songs come in with Add music › Spotify")],
   [/^This Spotify album is private or doesn't exist/, msg("This Spotify album was removed, or isn't available in your country")],
   [/^This album was removed, or isn't available in its store/, msg("This album was removed, or isn't available in its store")],
   [/^That link is a single song: paste a playlist or album link/, msg('That link is a single song: paste a playlist or album link')],
   [/^This playlist has no songs/, msg('This playlist has no songs')],
   [/^This Deezer link doesn't lead to a playlist or an album/, msg("This Deezer link doesn't lead to a playlist or an album")],
   [/^Deezer is busy right now/, msg('Deezer is busy right now: try again in a minute')],
-  // Add music › Connect Spotify › Open Spotify's data export (crates/core spotify_export.rs).
+  // Add music › Spotify data export (crates/core spotify_export.rs).
   [/^No Spotify lists in that file/, msg("No Spotify lists in that file: it should come from Exportify or Spotify's data export")],
   // Spotify's copied song links (src-tauri spotify_paste.rs).
   [/^No Spotify song links in that text/, msg('No Spotify song links in that text')],

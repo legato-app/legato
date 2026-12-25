@@ -1851,7 +1851,7 @@ const tr: Record<string, string> = {
   'Imported “{name}”: {found} of {n} songs found': '“{name}” içe aktarıldı: {n} şarkıdan {found} tanesi bulundu',
   'Only {n} of the {total} songs came in: the link shows no more.': '{total} şarkıdan yalnızca {n} tanesi geldi: bağlantı daha fazlasını göstermiyor.',
   "This playlist is private or doesn't exist": 'Bu çalma listesi gizli veya mevcut değil',
-  "This Spotify playlist is private or doesn't exist: private playlists and Liked Songs come in with Add music › Connect Spotify": 'Bu Spotify çalma listesi gizli ya da yok: gizli listeler ve Beğenilen Şarkılar Müzik ekle › Spotify’ı bağla ile gelir',
+  "This Spotify playlist is private or doesn't exist: private playlists and Liked Songs come in with Add music › Spotify": 'Bu Spotify çalma listesi gizli ya da yok: gizli listeler ve Beğenilen Şarkılar Müzik ekle › Spotify ile gelir',
   "This Spotify album was removed, or isn't available in your country": 'Bu Spotify albümü kaldırılmış ya da ülkende kullanılamıyor',
   "This Spotify song was removed, or isn't available in your country": 'Bu Spotify şarkısı kaldırılmış ya da ülkende kullanılamıyor',
   "This album was removed, or isn't available in its store": 'Bu albüm kaldırılmış veya kendi mağazasında bulunmuyor',

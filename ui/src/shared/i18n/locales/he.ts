@@ -1793,7 +1793,7 @@ const he: Record<string, string> = {
   'Imported “{name}”: {found} of {n} songs found': '«{name}» יובאה: נמצאו {found} מתוך {n} שירים',
   'Only {n} of the {total} songs came in: the link shows no more.': 'רק {n} מתוך {total} שירים נכנסו: הקישור לא מציג יותר.',
   'This playlist is private or doesn\'t exist': 'רשימת ההשמעה הזו פרטית או לא קיימת',
-  'This Spotify playlist is private or doesn\'t exist: private playlists and Liked Songs come in with Add music › Connect Spotify': 'רשימת Spotify הזו פרטית או לא קיימת: רשימות פרטיות ו-Liked Songs נכנסות דרך הוספת מוזיקה ‹ התחברות ל-Spotify',
+  'This Spotify playlist is private or doesn\'t exist: private playlists and Liked Songs come in with Add music › Spotify': 'רשימת Spotify הזו פרטית או לא קיימת: רשימות פרטיות ו-Liked Songs נכנסות דרך הוספת מוזיקה ‹ Spotify',
   'This Spotify album was removed, or isn\'t available in your country': 'אלבום Spotify הזה הוסר, או שאינו זמין במדינה שלכם',
   'This Spotify song was removed, or isn\'t available in your country': 'שיר ה-Spotify הזה הוסר, או שאינו זמין במדינה שלכם',
   'This album was removed, or isn\'t available in its store': 'האלבום הזה הוסר, או שאינו זמין בחנות שלו',

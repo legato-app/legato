@@ -1851,7 +1851,7 @@ const de: Record<string, string> = {
   'Imported “{name}”: {found} of {n} songs found': '„{name}“ importiert: {found} von {n} Songs gefunden',
   'Only {n} of the {total} songs came in: the link shows no more.': 'Nur {n} von {total} Songs wurden übernommen: der Link zeigt nicht mehr.',
   "This playlist is private or doesn't exist": 'Diese Playlist ist privat oder existiert nicht',
-  "This Spotify playlist is private or doesn't exist: private playlists and Liked Songs come in with Add music › Connect Spotify": 'Diese Spotify-Playlist ist privat oder existiert nicht: Private Playlists und Lieblingssongs holst du mit Musik hinzufügen › Spotify verbinden',
+  "This Spotify playlist is private or doesn't exist: private playlists and Liked Songs come in with Add music › Spotify": 'Diese Spotify-Playlist ist privat oder existiert nicht: Private Playlists und Lieblingssongs holst du mit Musik hinzufügen › Spotify',
   "This Spotify album was removed, or isn't available in your country": 'Dieses Spotify-Album wurde entfernt oder ist in deinem Land nicht verfügbar',
   "This Spotify song was removed, or isn't available in your country": 'Dieser Spotify-Song wurde entfernt oder ist in deinem Land nicht verfügbar',
   "This album was removed, or isn't available in its store": 'Dieses Album wurde entfernt oder ist in seinem Store nicht verfügbar',

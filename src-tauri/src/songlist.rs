@@ -1,4 +1,4 @@
-//! Add › Import a list of songs: pasted text or a file (.txt / .csv from SoundCloud, Deezer, a friend…; a playlist file:
+//! Add music, a list of songs: pasted text or a file (.txt / .csv from SoundCloud, Deezer, a friend…; a playlist file:
 //! M3U / M3U8 / XSPF), each song found on YouTube (YouTube Music songs first), the ones found in a new playlist of yours.
 //! A playlist file's library files and YouTube links come as they are (`music_core::playfile`). No service's API involved.
 //! Out: a playlist of yours as such a file (`export_playlist_file`).
