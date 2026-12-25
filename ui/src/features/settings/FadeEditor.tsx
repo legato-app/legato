@@ -191,7 +191,7 @@ function Side({ side, fade, set }: { side: 'out' | 'in'; fade: FadeSettings; set
             aria-checked={c === curve}
             title={`${tr(curveLabels[c])} · ${tr(curveHints[c])}`}
             onClick={() => set(side === 'out' ? { outCurve: c } : { inCurve: c })}
-            className={`flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-[0.625rem] font-medium transition ${c === curve ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-bg hover:text-ink'}`}
+            className={`flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-[0.6875rem] font-medium transition ${c === curve ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-bg hover:text-ink'}`}
           >
             <CurveIcon curve={c} falling={side === 'out'} />
             <span className="leading-tight">{tr(curveLabels[c])}</span>

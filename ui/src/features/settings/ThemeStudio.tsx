@@ -61,7 +61,7 @@ function ThemeCard({ t, on, onClick, badge, peek }: { t: Theme; on: boolean; onC
       </span>
       <span className="flex items-center gap-1.5 text-xs font-medium">
         {on && <Led on />} <span className="flex-1 truncate">{t.name}</span>
-        <span dir="auto" className="font-mono text-[0.625rem] text-ink-3">{badge ?? t.accent}</span>
+        <span dir="auto" className="font-mono text-[0.6875rem] text-ink-3">{badge ?? t.accent}</span>
       </span>
       {t.layout && t.layout.v > LAYOUT_API && <span className="text-xs text-ink-3">{tr('Its layout needs a newer Legato')}</span>}
     </button>
@@ -85,7 +85,7 @@ function ColorSlot({ k, value, onChange }: { k: PaletteKey; value: string; onCha
           setDraft(e.target.value)
           if (/^#[0-9a-f]{6}$/i.test(e.target.value)) onChange(e.target.value.toUpperCase())
         }}
-        dir="ltr" className="w-20 rounded border border-line-soft bg-transparent px-1.5 py-0.5 font-mono text-[0.625rem] uppercase"
+        dir="ltr" className="w-20 rounded border border-line-soft bg-transparent px-1.5 py-0.5 font-mono text-[0.6875rem] uppercase"
       />
     </label>
   )
@@ -235,7 +235,7 @@ function ThemeEditor({ id, onClose }: { id: string; onClose: () => void }) {
                 <span key={c.label} className="flex items-center gap-2 text-xs">
                   {c.ok ? <CheckCircle size={14} className="text-ink-2" /> : <WarningCircle size={14} className="text-danger" />}
                   <span className="flex-1">{tr(c.label)}</span>
-                  <span className={`font-mono text-[0.625rem] ${c.ok ? 'text-ink-2' : 'text-danger'}`}>
+                  <span className={`font-mono text-[0.6875rem] ${c.ok ? 'text-ink-2' : 'text-danger'}`}>
                     {c.ratio.toFixed(1)}:1 {c.ok ? 'AA' : `< ${c.min}`}
                   </span>
                 </span>

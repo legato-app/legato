@@ -62,7 +62,7 @@ export default function MenuCustomize({ onClose }: { onClose: () => void }) {
             return (
               <li key={d.id} className="flex items-center gap-2 border-b border-line-soft px-3 py-1.5 last:border-b-0">
                 <label className={`flex min-w-0 flex-1 items-center gap-2 text-[0.8125rem] ${off ? 'text-ink-3' : ''}`}>
-                  <input type="checkbox" checked={!off} onChange={() => set(toggleItem(layout, kind, d.id))} className="size-4 shrink-0 accent-[var(--accent)]" />
+                  <input type="checkbox" checked={!off} onChange={() => set(toggleItem(layout, kind, d.id))} className="size-4 shrink-0 accent-ink" />
                   <span className="truncate">{tr(d.label)}</span>
                   {!off && foldedBy(layout.preset, d) && <span className="shrink-0 text-[0.6875rem] text-ink-3">{tr('Under More…')}</span>}
                 </label>

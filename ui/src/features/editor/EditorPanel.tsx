@@ -9,6 +9,7 @@ import { api, type Effects } from '../../shared/api'
 import { tr } from '../../shared/i18n/i18n'
 import { onMenu } from '../../shared/ui/ContextMenu'
 import { RoundButton, Toggle } from '../../shared/ui/controls'
+import { FIELD } from '../../shared/ui/Field'
 import { editPresetMenu, editVersionMenu, editorMenu } from '../menus'
 import { clearLoop, markLoop, nudgeLoop, pointTime } from '../player/abLoop'
 import { useLoop } from '../player/loopPoints'
@@ -117,7 +118,7 @@ function NameField({ initial, label, onSave, onCancel }: { initial: string; labe
         if (ok) onSave(name.trim())
       }}
     >
-      <input autoFocus aria-label={label} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), onCancel())} onFocus={(e) => e.target.select()} className="min-w-0 flex-1 rounded-md border border-line bg-bg px-2 py-1 text-xs outline-none focus:border-ink-3" />
+      <input autoFocus aria-label={label} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), onCancel())} onFocus={(e) => e.target.select()} className={`${FIELD} flex-1`} />
       <button type="submit" disabled={!ok} className="rounded-full bg-ink px-3 py-1 text-xs font-medium text-bg disabled:opacity-40">
         {tr('Save')}
       </button>
