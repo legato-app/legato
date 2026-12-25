@@ -172,7 +172,7 @@ interface State {
   hideImport: () => void
   showImport: () => void
   endImport: () => void
-  /** Add › Import a list of songs. True when a playlist came out of it. */
+  /** Add music, a list of songs. True when a playlist came out of it. */
   importSongList: (name: string, text: string | null, path: string | null) => Promise<boolean>
   /** Settings › General › Notifications, set by app/settings: errors and toasts with a button only; time × scale. */
   toastPrefs: { important: boolean; scale: number }

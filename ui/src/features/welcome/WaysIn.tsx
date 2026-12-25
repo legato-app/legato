@@ -1,38 +1,18 @@
-import { GoogleLogo, LinkSimple, MagnifyingGlass, YoutubeLogo } from '@phosphor-icons/react'
+import { LinkSimple, MagnifyingGlass } from '@phosphor-icons/react'
 import { ArrowRight } from '../../shared/ui/directional'
 import { useState } from 'react'
 import { useStore } from '../../app/store'
 import { tr } from '../../shared/i18n/i18n'
 import { phoneApp } from '../../shared/platform'
-import { Button } from '../../shared/ui/Button'
-import { Led, RoundButton } from '../../shared/ui/controls'
+import { RoundButton } from '../../shared/ui/controls'
 import { LinkBrand } from '../../shared/ui/SourceIcon'
 import { AddFolder, FromPc, PhoneMusic } from '../add/AddView'
 import { Card } from '../add/Card'
+import { GoogleConnect } from '../add/GoogleConnect'
 import { SpotifyConnect } from '../add/SpotifyConnect'
 import { openLink } from '../share/openLink'
-import { useGoogleAccounts } from '../sources/google'
 import { linkBrand, linkKind } from './firstRun'
 import { FIELD } from '../../shared/ui/Field'
-
-/** YouTube Music: Google's own sign-in page, then the playlists come in on their own. */
-function GoogleCard() {
-  const { data, waiting, signIn } = useGoogleAccounts()
-  const busy = useStore((s) => s.busy)
-  return (
-    <Card icon={YoutubeLogo} title="YouTube Music" sub={tr('Sign in with Google to import your YouTube Music playlists and Liked Music. No keys.')}>
-      {data?.signedIn ? (
-        <p className="mt-auto flex items-center gap-2 text-xs text-ink-2">
-          <Led on /> {busy ? tr('Importing…') : tr('Connected')}
-        </p>
-      ) : (
-        <Button onClick={() => signIn(false)} className="mt-auto self-start">
-          <GoogleLogo size={14} weight="bold" /> {waiting ? tr('Waiting for Google…') : tr('Sign in with Google')}
-        </Button>
-      )}
-    </Card>
-  )
-}
 
 /** A public Spotify, Deezer, Apple Music or YouTube playlist or album (imported whole, played from YouTube), or one song's link. */
 function LinkCard({ onLeave }: { onLeave?: () => void }) {
@@ -106,7 +86,7 @@ export function WaysIn({ onLeave }: { onLeave?: () => void }) {
         </>
       ) : (
         <>
-          <GoogleCard />
+          <GoogleConnect />
           <SpotifyConnect />
           <AddFolder />
         </>

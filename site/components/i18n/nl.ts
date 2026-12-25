@@ -90,8 +90,8 @@ export const nl: Copy = {
     ],
     connect: [
       ['YouTube Music', 'Inloggen met Google, op de eigen pagina van Google. Meerdere accounts.'],
-      ['Spotify', 'Muziek toevoegen › Spotify verbinden of de eigen data-export van Spotify, of plak links naar openbare playlists.'],
-      ['Apple Music', 'Zoeken in de catalogus, fragmenten van 30 seconden en links naar openbare playlists of albums, zonder account. Voor je eigen playlists: Muziek toevoegen › Apple Music koppelen.'],
+      ['Spotify', 'Muziek toevoegen › Spotify of de eigen data-export van Spotify, of plak links naar openbare playlists.'],
+      ['Apple Music', 'Zoeken in de catalogus, fragmenten van 30 seconden en links naar openbare playlists of albums, zonder account. Voor je eigen playlists: Muziek toevoegen › Apple Music.'],
       ['Je bestanden', 'Voeg je muziekmappen toe, of sleep mappen en nummers uit Verkenner naar het venster; wijzigingen erin verschijnen meteen.'],
       ['Je muziekserver', 'Jellyfin, Plex, of Navidrome, Airsonic, Gonic, Ampache en andere Subsonic-compatibele servers, in Instellingen › Accounts: het adres van een Subsonic- of Jellyfin-server, je gebruikersnaam en wachtwoord; Plex met Aanmelden met Plex, op de eigen pagina van Plex. De nummers, albums en playlists komen in je bibliotheek en spelen in de app.'],
       ['Deezer', 'Plak een link naar een openbare playlist of een album: de nummers komen binnen en spelen via YouTube. Zonder account.'],
