@@ -13,7 +13,8 @@ export const grownRow = (px: number, zoom: number) => Math.round(px * (1 + 0.6 *
 // written, a length in rem stays as it was.
 function listen(changed: () => void) {
   const probe = document.createElement('div')
-  probe.style.cssText = 'position:absolute;visibility:hidden;font-size:1rem;line-height:1'
+  // Fixed: absolute, it stood under the app and made the page a line taller, so a scroll to a setting moved the whole app.
+  probe.style.cssText = 'position:fixed;top:0;visibility:hidden;font-size:1rem;line-height:1'
   probe.textContent = '0'
   document.body.append(probe)
   const seen = new ResizeObserver(changed)
