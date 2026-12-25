@@ -2623,6 +2623,7 @@ const nl: Record<string, string> = {
   'The translation came back misshapen: try again': 'De vertaling kwam onvolledig terug: probeer het opnieuw',
   'This playlist has just changed: nothing was removed, try again': 'Deze playlist is net gewijzigd: er is niets verwijderd, probeer het opnieuw',
   'Cast to speakers…': 'Naar luidsprekers casten…',
+  'This playlist is too long to share: 10,000 songs at most': 'Deze playlist is te lang om te delen: maximaal 10.000 nummers',
   'Playing on {name}': 'Speelt op {name}',
   'Stop casting': 'Stoppen met casten',
   'Casting stopped: the queue is over': 'Casten gestopt: de wachtrij is afgelopen',

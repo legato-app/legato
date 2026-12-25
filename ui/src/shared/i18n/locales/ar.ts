@@ -2711,6 +2711,7 @@ const ar: Record<string, string> = {
   'The translation came back misshapen: try again': 'عادت الترجمة بشكل مشوّه: حاول مرة أخرى',
   'This playlist has just changed: nothing was removed, try again': 'تغيّرت قائمة التشغيل هذه للتو: لم تتم إزالة أي شيء، حاول مرة أخرى',
   'Cast to speakers…': 'البث إلى مكبّرات الصوت…',
+  'This playlist is too long to share: 10,000 songs at most': 'قائمة التشغيل هذه أطول من أن تُشارك: 10,000 أغنية كحد أقصى',
   'Playing on {name}': 'يُشغَّل على {name}',
   'Stop casting': 'إيقاف البث',
   'Casting stopped: the queue is over': 'توقف البث: انتهت قائمة الانتظار',

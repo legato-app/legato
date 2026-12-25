@@ -2623,6 +2623,7 @@ const zh: Record<string, string> = {
   'The translation came back misshapen: try again': '翻译返回的内容不完整：请重试',
   'This playlist has just changed: nothing was removed, try again': '此歌单刚刚发生变化：未移除任何内容，请重试',
   'Cast to speakers…': '投放到音箱…',
+  'This playlist is too long to share: 10,000 songs at most': '此歌单太长，无法分享：最多 10,000 首',
   'Playing on {name}': '正在 {name} 上播放',
   'Stop casting': '停止投放',
   'Casting stopped: the queue is over': '已停止投放：播放队列已结束',

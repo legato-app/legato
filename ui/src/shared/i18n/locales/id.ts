@@ -2623,6 +2623,7 @@ const id: Record<string, string> = {
   'The translation came back misshapen: try again': 'Terjemahan kembali tidak utuh: coba lagi',
   'This playlist has just changed: nothing was removed, try again': 'Playlist ini baru saja berubah: tidak ada yang dihapus, coba lagi',
   'Cast to speakers…': 'Cast ke speaker…',
+  'This playlist is too long to share: 10,000 songs at most': 'Playlist ini terlalu panjang untuk dibagikan: maksimal 10.000 lagu',
   'Playing on {name}': 'Diputar di {name}',
   'Stop casting': 'Hentikan cast',
   'Casting stopped: the queue is over': 'Cast dihentikan: antrean sudah habis',

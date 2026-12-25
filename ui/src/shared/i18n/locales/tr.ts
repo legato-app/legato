@@ -2623,6 +2623,7 @@ const tr: Record<string, string> = {
   'The translation came back misshapen: try again': 'Çeviri eksik döndü: tekrar dene',
   'This playlist has just changed: nothing was removed, try again': 'Bu çalma listesi az önce değişti: hiçbir şey kaldırılmadı, tekrar dene',
   'Cast to speakers…': 'Hoparlörlere yayınla…',
+  'This playlist is too long to share: 10,000 songs at most': 'Bu çalma listesi paylaşmak için çok uzun: en fazla 10.000 şarkı',
   'Playing on {name}': '{name} üzerinde çalıyor',
   'Stop casting': 'Yayını durdur',
   'Casting stopped: the queue is over': 'Yayın durduruldu: sıra bitti',

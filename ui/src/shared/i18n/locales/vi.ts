@@ -2623,6 +2623,7 @@ const vi: Record<string, string> = {
   'The translation came back misshapen: try again': 'Bản dịch trả về không đầy đủ: hãy thử lại',
   'This playlist has just changed: nothing was removed, try again': 'Danh sách phát này vừa thay đổi: chưa có gì bị xóa, hãy thử lại',
   'Cast to speakers…': 'Truyền đến loa…',
+  'This playlist is too long to share: 10,000 songs at most': 'Danh sách phát này quá dài để chia sẻ: tối đa 10.000 bài hát',
   'Playing on {name}': 'Đang phát trên {name}',
   'Stop casting': 'Dừng truyền',
   'Casting stopped: the queue is over': 'Đã dừng truyền: hết danh sách chờ',

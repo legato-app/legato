@@ -2564,6 +2564,7 @@ const he: Record<string, string> = {
   'The translation came back misshapen: try again': 'התרגום חזר משובש: נסו שוב',
   'This playlist has just changed: nothing was removed, try again': 'רשימת ההשמעה הזו השתנתה הרגע: שום דבר לא הוסר, נסו שוב',
   'Cast to speakers…': 'שליחה לרמקולים…',
+  'This playlist is too long to share: 10,000 songs at most': 'רשימת ההשמעה הזו ארוכה מדי לשיתוף: 10,000 שירים לכל היותר',
   'Playing on {name}': 'מתנגן על {name}',
   'Stop casting': 'הפסקת השליחה',
   'Casting stopped: the queue is over': 'השליחה הופסקה: התור הסתיים',

@@ -22,6 +22,8 @@ const KINDS: [RegExp, string][] = [
   [/^Changes made here aren't sent/, msg('Changes made here aren’t sent to this YouTube Music account (Settings › Accounts)')],
   [/^Done on YouTube Music, not here/, msg('Done on YouTube Music, but not here: the next sync brings it')],
   [/^A YouTube Music playlist holds/, msg('A YouTube Music playlist holds 5000 songs at most')],
+  // core share.rs `check_length`.
+  [/^This playlist is too long to share/, msg('This playlist is too long to share: 10,000 songs at most')],
   // A playlist's rows picked, then moved by another edit or a sync (crates/core playlists.rs ROWS_MOVED).
   [/^This playlist has just changed/, msg('This playlist has just changed: nothing was removed, try again')],
   // Pairing two devices, syncing with one and sending files to it (connectors devices.rs, files.rs, core syncmode.rs,

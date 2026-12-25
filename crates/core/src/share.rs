@@ -163,6 +163,12 @@ impl Item {
 }
 
 impl Shared {
+    /// Said before a link is made: one with more songs is refused by every reader.
+    pub fn check_length(&self) -> Result<()> {
+        ensure!(self.items.len() as u64 <= MAX_ITEMS, "This playlist is too long to share: {MAX_ITEMS} songs at most");
+        Ok(())
+    }
+
     /// Ids only, for a QR code.
     pub fn compact(&self) -> Shared {
         let bare = |i: &Item| match i {
@@ -726,6 +732,14 @@ mod tests {
         // Odd YouTube id (last char not packable) and Spotify-only fall back to text.
         assert_eq!(Item::from_track(&t(&[(Source::Youtube, "abcdefghijx")])), Item::Text { artist: "A".into(), title: "T".into() });
         assert_eq!(Item::from_track(&t(&[(Source::Spotify, "x")])), Item::Text { artist: "A".into(), title: "T".into() });
+    }
+
+    #[test]
+    fn a_playlist_no_reader_would_take_is_not_shared() {
+        let mut long = Shared { name: "All".into(), items: vec![yt("dQw4w9WgXcQ"); MAX_ITEMS as usize], by: None };
+        assert!(long.check_length().is_ok() && parse(&to_link(&long)).is_ok());
+        long.items.push(yt("dQw4w9WgXcQ"));
+        assert!(long.check_length().is_err() && parse(&to_link(&long)).is_err());
     }
 
     #[test]

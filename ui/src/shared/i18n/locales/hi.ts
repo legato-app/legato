@@ -2623,6 +2623,7 @@ const hi: Record<string, string> = {
   'The translation came back misshapen: try again': 'अनुवाद अधूरा लौटा: फिर कोशिश करें',
   'This playlist has just changed: nothing was removed, try again': 'यह प्लेलिस्ट अभी-अभी बदली है: कुछ नहीं हटाया गया, फिर कोशिश करें',
   'Cast to speakers…': 'स्पीकर पर कास्ट करें…',
+  'This playlist is too long to share: 10,000 songs at most': 'यह प्लेलिस्ट शेयर करने के लिए बहुत लंबी है: ज़्यादा से ज़्यादा 10,000 गाने',
   'Playing on {name}': '{name} पर चल रहा है',
   'Stop casting': 'कास्ट बंद करें',
   'Casting stopped: the queue is over': 'कास्ट बंद हुआ: कतार खत्म हो गई',

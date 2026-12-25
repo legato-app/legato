@@ -2671,6 +2671,7 @@ const uk: Record<string, string> = {
   'The translation came back misshapen: try again': 'Переклад повернувся неповним: спробуйте ще раз',
   'This playlist has just changed: nothing was removed, try again': 'Цей плейлист щойно змінився: нічого не видалено, спробуй ще раз',
   'Cast to speakers…': 'Транслювати на колонки…',
+  'This playlist is too long to share: 10,000 songs at most': 'Цей плейлист задовгий, щоб ним поділитися: щонайбільше 10 000 пісень',
   'Playing on {name}': 'Грає на: {name}',
   'Stop casting': 'Зупинити трансляцію',
   'Casting stopped: the queue is over': 'Трансляцію зупинено: черга закінчилася',

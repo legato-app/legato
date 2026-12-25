@@ -2623,6 +2623,7 @@ const ko: Record<string, string> = {
   'The translation came back misshapen: try again': '번역이 온전하지 않게 돌아왔습니다. 다시 시도하세요',
   'This playlist has just changed: nothing was removed, try again': '이 플레이리스트가 방금 변경되었습니다. 아무것도 삭제되지 않았습니다. 다시 시도하세요',
   'Cast to speakers…': '스피커로 캐스트…',
+  'This playlist is too long to share: 10,000 songs at most': '이 플레이리스트는 공유하기에 너무 깁니다: 최대 10,000곡',
   'Playing on {name}': '{name}에서 재생 중',
   'Stop casting': '캐스트 중지',
   'Casting stopped: the queue is over': '캐스트 중지됨: 대기열이 끝났습니다',

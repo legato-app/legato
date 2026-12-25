@@ -2623,6 +2623,7 @@ const sv: Record<string, string> = {
   'The translation came back misshapen: try again': 'Översättningen kom tillbaka ofullständig: försök igen',
   'This playlist has just changed: nothing was removed, try again': 'Den här spellistan har just ändrats: inget togs bort, försök igen',
   'Cast to speakers…': 'Casta till högtalare…',
+  'This playlist is too long to share: 10,000 songs at most': 'Den här spellistan är för lång för att dela: högst 10 000 låtar',
   'Playing on {name}': 'Spelar på {name}',
   'Stop casting': 'Sluta casta',
   'Casting stopped: the queue is over': 'Castningen stoppades: kön är slut',

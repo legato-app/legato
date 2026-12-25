@@ -2623,6 +2623,7 @@ const it: Record<string, string> = {
   'The translation came back misshapen: try again': 'La traduzione è tornata incompleta: riprova',
   'This playlist has just changed: nothing was removed, try again': 'Questa playlist è appena cambiata: non è stato rimosso nulla, riprova',
   'Cast to speakers…': 'Trasmetti agli altoparlanti…',
+  'This playlist is too long to share: 10,000 songs at most': 'Questa playlist è troppo lunga da condividere: al massimo 10.000 brani',
   'Playing on {name}': 'In riproduzione su {name}',
   'Stop casting': 'Interrompi la trasmissione',
   'Casting stopped: the queue is over': 'Trasmissione interrotta: la coda è finita',

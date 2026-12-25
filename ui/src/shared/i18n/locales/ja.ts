@@ -2623,6 +2623,7 @@ const ja: Record<string, string> = {
   'The translation came back misshapen: try again': '翻訳が不完全な形で返ってきました。もう一度お試しください',
   'This playlist has just changed: nothing was removed, try again': 'このプレイリストは変更されたばかりです。何も削除されていません。もう一度お試しください',
   'Cast to speakers…': 'スピーカーにキャスト…',
+  'This playlist is too long to share: 10,000 songs at most': 'このプレイリストは長すぎて共有できません：最大 10,000 曲',
   'Playing on {name}': '{name} で再生中',
   'Stop casting': 'キャストを停止',
   'Casting stopped: the queue is over': 'キャストを停止しました: キューが終わりました',
