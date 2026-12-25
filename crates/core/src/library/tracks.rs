@@ -470,6 +470,10 @@ impl Library {
         // A listen both rows hold (two synced PCs folded the same file) stays one.
         self.db.execute("DELETE FROM plays WHERE track_id = ?2 AND started_at IN (SELECT started_at FROM plays WHERE track_id = ?1)", [keep, dupe])?;
         self.db.execute("UPDATE plays SET track_id = ?1 WHERE track_id = ?2", [keep, dupe])?;
+        // Rated (or "Less of this") on both rows: the later word stays, as between two synced PCs.
+        for table in ["track_prefs", "track_ratings"] {
+            self.db.execute(&format!("DELETE FROM {table} WHERE track_id = ?1 AND at < (SELECT at FROM {table} WHERE track_id = ?2)"), [keep, dupe])?;
+        }
         self.db.execute("UPDATE OR IGNORE track_prefs SET track_id = ?1 WHERE track_id = ?2", [keep, dupe])?;
         self.db.execute("UPDATE OR IGNORE track_ratings SET track_id = ?1 WHERE track_id = ?2", [keep, dupe])?;
         self.db.execute("UPDATE OR IGNORE not_found SET track_id = ?1 WHERE track_id = ?2", [keep, dupe])?;

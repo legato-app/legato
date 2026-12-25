@@ -111,6 +111,21 @@ fn a_server_playlist_gone_from_it_goes_here() -> Result<()> {
 }
 
 #[test]
+fn merging_duplicates_keeps_the_later_rating() -> Result<()> {
+    let lib = Library::in_memory()?;
+    let song = |video: &str| lib.upsert_track(&Track { title: video.into(), artist: "Kavinsky".into(), ids: BTreeMap::from([(Source::Youtube, video.into())]), ..Default::default() });
+    let (keep, dupe, older) = (song("v1")?, song("v2")?, song("v3")?);
+    for (id, stars, at) in [(keep, 4, 10), (dupe, 9, 20), (older, 2, 5)] {
+        lib.db.execute("INSERT INTO track_ratings (track_id, stars, at) VALUES (?1, ?2, ?3)", params![id, stars, at])?;
+        lib.db.execute("INSERT INTO track_prefs (track_id, pref, at) VALUES (?1, ?2, ?3)", params![id, if id == dupe { "less" } else { "normal" }, at])?;
+    }
+    lib.merge_tracks(keep, &[dupe, older])?;
+    assert_eq!(lib.play_stats()?[&keep].2, 9);
+    assert_eq!(lib.db.query_row("SELECT pref FROM track_prefs", [], |row| row.get::<_, String>(0))?, "less");
+    Ok(())
+}
+
+#[test]
 fn merging_duplicates_keeps_everything_on_one_song() -> Result<()> {
     let lib = Library::in_memory()?;
     let mut video = Track { title: "Nightcall (Official Video)".into(), artist: "Kavinsky".into(), album: None, duration_ms: Some(300_000), isrc: None, ids: BTreeMap::from([(Source::Youtube, "v1".into())]), art: None, musicness: None, explicit: false };
