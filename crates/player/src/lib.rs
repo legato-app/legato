@@ -44,6 +44,8 @@ const OUTPUT_RETRY: Duration = Duration::from_secs(1);
 const SEEK_WAIT: Duration = Duration::from_millis(500);
 /// Server songs being opened at once, given up ones included: skips on a server that stalls don't pile up requests.
 const OPENINGS: usize = 8;
+/// Past `OPENINGS`, a song still wanted after this long opens all the same: it may not be on the server that stalls.
+const OPENING_WAIT: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Deserialize, ts_rs::TS)]
 #[serde(tag = "type", rename_all = "camelCase")]
@@ -223,6 +225,8 @@ struct Engine {
     opening: Option<Receiver<Result<Opened>>>,
     /// Held by each thread that opens a song, given up or not: counts them (`OPENINGS`).
     openings: Arc<()>,
+    /// When the current song was asked for (a play, a skip).
+    asked: Option<Instant>,
     /// Where the current song starts once it is open (a seek asked meanwhile, a new output); None: at its music.
     seek_to: Option<u64>,
     volume: f32,
@@ -376,7 +380,9 @@ impl Engine {
     fn strand(&mut self) {
         if self.player.is_some() && self.queue.current().is_some() {
             self.stranded = Some(self.paused.load(Ordering::Relaxed));
-            self.seek_to = Some(self.position_ms()).filter(|ms| *ms > 0);
+            // A seek the output left without taking says where, else the song's own time.
+            let asked = self.loaded.front().and_then(|song| song.seek.lock().unwrap().take()).map(|(at, _)| at.as_millis() as u64);
+            self.seek_to = Some(asked.unwrap_or_else(|| self.position_ms())).filter(|ms| *ms > 0);
             self.player = None;
             self.loaded.clear();
             self.opening = None;
@@ -417,6 +423,7 @@ impl Engine {
         self.player = None;
         self.loaded.clear();
         self.opening = None;
+        self.asked = Some(Instant::now());
         self.seek_to = at;
         if self.device.is_none() {
             self.device = Some(Output::open(self.device_name.as_deref())?);
@@ -465,8 +472,8 @@ impl Engine {
                 },
                 (None, Some((label, bytes))) if *label == path => contained(|| Ok(Opened { source: Box::new(Decoder::try_from(Cursor::new(bytes.clone()))?), failed: Failed::default(), stream: None })),
                 _ if http::is_remote(&path) => {
-                    // Too many still waiting for a server: a later round, once one has given up.
-                    if Arc::strong_count(&self.openings) <= OPENINGS {
+                    // Too many still waiting for a server: a later round, once one has given up or no skip came.
+                    if Arc::strong_count(&self.openings) <= OPENINGS || self.asked.is_some_and(|at| at.elapsed() >= OPENING_WAIT) {
                         self.opening = Some(open_aside(self.remote.clone(), path, self.openings.clone()));
                     }
                     return;
@@ -1057,6 +1064,34 @@ mod tests {
         e.openings = Arc::default();
         e.tick();
         assert!(e.opening.is_some());
+    }
+
+    #[test]
+    fn a_song_asked_while_a_server_stalls_is_heard() {
+        let server = slow("other", 8, |key, _| if key.ends_with("slow") { 20_000 } else { 0 });
+        let player = on(&server);
+        player.send(Command::Play { paths: vec![song("slow"); 20], start: 0 });
+        for _ in 0..15 {
+            player.send(Command::Next);
+        }
+        // Another server's, a station, a copy kept on this device: none of them waits for the one that stalls.
+        player.send(Command::Play { paths: vec![PathBuf::from("server:s2:b")], start: 0 });
+        soon(&player, |s| s.position_ms > 0);
+    }
+
+    #[test]
+    fn a_seek_on_an_output_that_died_holds_on_the_next_one() {
+        let path = wav("dead-seek", 0, 8, 0);
+        let mut e = Engine { volume: 1.0, ..Default::default() };
+        e.handle(Command::Play { paths: vec![path.clone()], start: 0 }).unwrap();
+        unplug(&e);
+        std::thread::sleep(Duration::from_millis(200));
+        e.handle(Command::Seek { ms: 5_000 }).unwrap();
+        e.handle(Command::Reopen).unwrap();
+        let status = reach(&mut e, |s| s.position_ms > 0);
+        assert!(status.position_ms >= 5_000, "{status:?}");
+        e.handle(Command::Stop).unwrap();
+        let _ = std::fs::remove_file(path);
     }
 
     #[test]

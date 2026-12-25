@@ -10,6 +10,7 @@ vi.mock('../../shared/platform', async (original) => ({ ...(await original<typeo
 vi.mock('../../shared/diag', () => ({ note: () => {} }))
 vi.mock('../../app/settings', () => ({ useSettings: { getState: () => ({ settings: { autoUpdate: true } }) } }))
 vi.mock('../../app/store', () => ({ useStore: { getState: () => ({ notify }) } }))
+vi.mock('../player/media', () => ({ musicWanted: () => false }))
 vi.mock('../player/session', () => ({ saveSessionNow: () => Promise.resolve(), saveSessionAtNext: () => Promise.resolve(), thawSession: () => {} }))
 vi.mock('../player/store', () => ({ usePlayer: { getState: () => ({ playing: true }) }, onSongEnd: (f: () => boolean) => void (hook = f) }))
 vi.mock('../../shared/api', () => ({

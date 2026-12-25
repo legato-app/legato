@@ -45,10 +45,10 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 
 ## Playback and sound
 
-- [ ] `M` **Adaptive Sound as the owner meant it** (2026-11-19: the song as it is, brought to the volume you want, no
-  swell, nothing else changed). Built (`docs/playback.md` › Adaptive Sound, and its head start of 2026-12-16): one
-  steady gain per song. Not ticked until heard: the tries are under "To try". Volume levelling stays its own setting;
-  Adaptive Sound takes over while on.
+- [ ] `L` **One volume normalisation that works** (the owner, 2026-12-25: what they want of Adaptive Sound is normalisation,
+  and Volume levelling isn't good enough). One setting in place of the two: each song as it is, at the same loudness as
+  the others from its first second and first play, whatever the source; no swell, nothing else changed. The two settings
+  users have today carry over.
 - [ ] `L` **Sonic analysis, ours and local**: energy, brightness and mood, from local files and from what plays live
   (measured, never extracted), stored per song, to feed similar songs, song radio and sweet fades. Built, off by default
   (Estimate tempo): tempo and key of local files, into empty fields only (`crates/player` `tempo`, `key`). Real songs

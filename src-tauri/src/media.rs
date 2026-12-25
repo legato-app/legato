@@ -12,12 +12,20 @@ pub struct NowPlaying {
     pub artist: String,
     pub album: Option<String>,
     pub playing: bool,
+    /// Asked to play, sound or not yet (a video loading): what a play / pause button shows and does.
+    #[serde(default)]
+    pub asked: bool,
     pub position_ms: u64,
     /// None = unknown yet: no seek bar.
     pub duration_ms: Option<u64>,
     /// YouTube plays it (the Discord presence's artist picture is asked of YouTube Music only then).
     #[serde(default)]
     pub youtube: bool,
+}
+
+/// An update of the page to act on, after the `last` one: a page that starts again counts from 1.
+pub fn newer(last: u32, turn: u32) -> bool {
+    turn == 1 || turn > last
 }
 
 /// ms → WinRT TimeSpan ticks (100 ns).
@@ -111,7 +119,7 @@ mod imp {
 
         /// Play state and timeline (Windows moves the bar on its own while playing).
         pub fn set_state(&self, now: &NowPlaying) -> Result<()> {
-            self.smtc.SetPlaybackStatus(if now.playing { MediaPlaybackStatus::Playing } else { MediaPlaybackStatus::Paused })?;
+            self.smtc.SetPlaybackStatus(if now.asked { MediaPlaybackStatus::Playing } else { MediaPlaybackStatus::Paused })?;
             let end = now.duration_ms.unwrap_or(0);
             let t = SystemMediaTransportControlsTimelineProperties::new()?;
             t.SetStartTime(TimeSpan::default())?;
@@ -165,7 +173,7 @@ pub fn toggle_key(playing: bool) -> &'static str {
 pub fn playback_status(now: Option<&NowPlaying>) -> &'static str {
     match now {
         None => "Stopped",
-        Some(now) if now.playing => "Playing",
+        Some(now) if now.asked => "Playing",
         Some(_) => "Paused",
     }
 }
@@ -246,7 +254,14 @@ mod tests {
     use super::*;
 
     fn song(playing: bool, position_ms: u64, duration_ms: Option<u64>) -> NowPlaying {
-        NowPlaying { title: "One More Time".into(), artist: "Daft Punk".into(), album: None, playing, position_ms, duration_ms, youtube: false }
+        NowPlaying { title: "One More Time".into(), artist: "Daft Punk".into(), album: None, playing, asked: playing, position_ms, duration_ms, youtube: false }
+    }
+
+    #[test]
+    fn an_update_a_newer_one_overtook_is_dropped() {
+        assert!(newer(0, 1) && newer(4, 5));
+        assert!(!newer(5, 4) && !newer(5, 5));
+        assert!(newer(900, 1), "the page loaded again");
     }
 
     #[test]

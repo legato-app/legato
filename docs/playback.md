@@ -72,7 +72,8 @@ remote control was removed on 2026-11-25).
   was the default up to 2 s before counts too. Told once per device until it comes back. Another device leaving, or a
   default picked by hand, pauses nothing.
 - `features/player/unplug.ts`: setting `pauseOnUnplug` (Settings › Playback › Headphones and calls, on by default) and
-  something playing → `pauseNow` (no pause fade: not a moment out of the speakers), notice with Play.
+  something playing → `pauseNow` (no pause fade: not a moment out of the speakers), notice with Play. The phone the same
+  (`PlaybackService.kt` hears `ACTION_AUDIO_BECOMING_NOISY` while it runs, and tells the page "unplugged").
 - A new default (picked by hand, or the speakers taking over) → engine `Command::Reopen`: the playing file reloaded
   on the new device at the same place, paused or not (nothing playing: the next play opens it). WebView2 follows the
   default on its own.
@@ -200,6 +201,20 @@ Songs started in the last 24 h (play stats) come after all the others, spread th
   Chromium never starts its video: the page is held `visible` until the music moves (`hold_page`).
   A stopped or cued embed that reports "playing" is stopped again (2026-11-27, `tailReport`): YouTube ignores a stop
   while a video starts. The watch page takes over mid-overlap: the tail finishes its fade out.
+- Asleep in the tray (`background.rs`): the page starts each next song, whatever plays it, so it is suspended only once
+  music is not wanted, never for a silence. `musicWanted` (`media.ts`, sent with each `media_update`): asked to play (a video
+  still loading included), more on its way by itself (`awaitedId`: the network to come back, the next song looked up,
+  similar songs asked for), a call to end, a listening room followed, or a cast. Not wanted for a minute and hidden long enough: it
+  sleeps. Stop, a pause key, the sleep timer or headphones unplugged call off what is on its way (`pauseNow`), and an answer that
+  lands while paused starts nothing (`pausedMeanwhile`; played again before it, it does). A preview, a file or another upload
+  still being fetched loads, paused. A call puts it off until it ends (`onItsWay`). A room's listener: the host's song loads, paused.
+  An update waits for the same quiet (`updates.ts`). The diagnostics log says "the hidden page is put to sleep" and "is woken", with how long, and "time to sound"
+  adds "page hidden" when a song started in a page Chromium counts as hidden. "The music has waited over a minute for"
+  the network, a video that is loading, or the next song with none loading: written by the page, so it was awake.
+  The phone's twin (`PlaybackService.kt`, its rules in `ServiceRules.kt`): off screen, the service stays until there has
+  been no music for 10 minutes (a pause, a call, a tunnel), and the CPU and Wi-Fi locks are held while music plays or is
+  wanted, 10 minutes at most without a sound. A video loading shows as playing at speed 0 on the lock screen. The
+  log says when the service stopped, and whether music was still wanted.
 - Early endings (2026-10-28, Settings › Playback › Fades, on by default): videos that run on after their song
   (silence, a silent end screen). `live.js` listens (levels only when nothing else needs the sound: the element keeps
   its own sound) and reports `end` once the sound stayed under −50 LUFS for 2 s within the video's last 25 s. The
@@ -269,7 +284,8 @@ We still pin the policy on the iframe: a meta tag or header added later can't br
 - It never waits for a music server (2026-12-24): a server song is opened on a thread of its own, one at a time in the
   queue's order, and put in the sink when it is ready. A skip, a stop, another song or a cut queue drops the receiver:
   a late answer reaches nobody. Meanwhile the status already gives the new song, at 0 or where a seek asked it to start,
-  and a pause holds. Eight songs at most are being opened, given up ones included: skips on a stalled server wait there.
+  and a pause holds. Eight songs at most are being opened, given up ones included: skips on a stalled server wait there,
+  a second at most for the song they stop on.
 - A seek is an order left in its own song, done by the sound thread, no longer waited for after half a second. The pause
   is ours for that (`land`): rodio's own seek has to be waited for, for ever on a dead output. A song given up closes its
   stream (`http::Closer`), so the sound thread never waits for a server on its behalf.
