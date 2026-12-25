@@ -95,8 +95,9 @@ export const ACTIONS: ActionInfo[] = [
  * saved binding of a cut action is kept. */
 export const OFFERED_ACTIONS: ActionInfo[] = ACTIONS.filter((a) => !isCutShortcut(a.id))
 
-/** What the user changed (settings `shortcuts`): null = removed, absent = default. */
-export type Custom = Partial<Record<string, { keys?: Combo | null; global?: Combo | null }>>
+/** What the user changed (settings `shortcuts`): null = removed, absent = default. `typed`: what `keys`, saved by its place,
+ *  types here (`byWhatTheyType`); an older version reads `keys`. */
+export type Custom = Partial<Record<string, { keys?: Combo | null; typed?: Combo; global?: Combo | null }>>
 
 export interface Binding {
   keys: Combo | null
@@ -108,7 +109,7 @@ export function bindings(custom: Custom): Record<ActionId, Binding> {
   return Object.fromEntries(
     ACTIONS.map((a) => {
       const c = custom[a.id] ?? {}
-      return [a.id, { keys: a.globalOnly ? null : c.keys !== undefined ? c.keys : a.keys, global: c.global !== undefined ? c.global : a.global }]
+      return [a.id, { keys: a.globalOnly ? null : (c.typed ?? (c.keys !== undefined ? c.keys : a.keys)), global: c.global !== undefined ? c.global : a.global }]
     }),
   ) as Record<ActionId, Binding>
 }
@@ -163,6 +164,35 @@ export function actionOf(e: Keys, bound: ReadonlyMap<Combo, ActionId>): ActionId
     (byPlace ? bound.get(withModifiers(e, e.code)) : undefined) ??
     // AZERTY with Caps Lock: its comma key types "?".
     (otherMark && e.keyCode === MARK_KEY_CODES.Comma ? bound.get(withModifiers(e, 'Comma')) : undefined)
+  )
+}
+
+/** Often a dead key's, which types nothing by itself: its shortcut goes by place (`keyName`). */
+const MAYBE_DEAD = /[\^`´¨~˜°ˇ˘¸˛˙˝]/
+
+/**
+ * Shortcuts for the app saved by their key's place (Stable up to v1.3.113), under what that key types on this keyboard: it was
+ * the key pressed. `layout`: the browser's KeyboardLayoutMap. `old`: they were all saved so; else only the names no key here
+ * types, which run by their place alone (`actionOf`). Those for everywhere work by the name shown, then as now: left alone.
+ */
+export function byWhatTheyType(custom: Custom, layout: ReadonlyMap<string, string>, old: boolean): Custom {
+  const names = new Map([...layout].map(([code, key]) => [code, keyName({ code, key })]))
+  const typedHere = new Set(names.values())
+  const typed = (combo: Combo): Combo | undefined => {
+    const cut = combo.lastIndexOf('+') + 1
+    const [mods, place] = [combo.slice(0, cut), combo.slice(cut)]
+    const name = names.get(place)
+    if (!name || name === place || MAYBE_DEAD.test(layout.get(place)!)) return undefined
+    if (!old && (typedHere.has(place) || !OTHER_MARK.test(name))) return undefined
+    // With Shift or AltGr the key types another mark, which the map doesn't say.
+    if (!name.startsWith('Key') && /Shift|Ctrl\+Alt/.test(mods)) return undefined
+    return mods + name
+  }
+  return Object.fromEntries(
+    Object.entries(custom).map(([id, binding]) => {
+      const now = binding?.keys && !binding.typed ? typed(binding.keys) : undefined
+      return [id, now ? { ...binding, typed: now } : binding]
+    }),
   )
 }
 
