@@ -1,5 +1,6 @@
 import type { HomeItem, LibraryPlaylist, LibraryTrack, SearchHit } from '../../shared/api'
 import type { AlbumGroup, ArtistGroup } from '../library/filter'
+import { parseCriteria } from './criteria'
 import { formOf, searchForm, wordsOf } from './match'
 import { itemKey, nameForm, type LibraryMatches } from './results'
 
@@ -55,16 +56,25 @@ export const same = (a: Found, b: Found) => idsOf(a).some((id) => idsOf(b).inclu
 /** Kept when the song joins your library: its row, and what has the focus in it, stay. */
 export const keyOf = (found: Found) => idsOf(found)[0]
 
+/** The words typed beside the criteria (`in:`, `year:`…). */
+const typedWords = (q: string) => wordsOf(parseCriteria(q).words)
 /** The words your library was searched for: as typed, or with their typos fixed. */
-const wordsIn = (q: string, lib: LibraryMatches) => wordsOf(lib.corrected ?? q)
+const wordsIn = (q: string, lib: LibraryMatches) => (lib.corrected ? wordsOf(lib.corrected) : typedWords(q))
 
-/** Your songs named by the words, the first few. They need no answer: shown at once, they stay first. */
+/** Whether the catalogs have a song named by the words as typed: they hold no typo then, whatever your library lacks ("live" is no "Line"). */
+export const knownAsTyped = (q: string, hits: SearchHit[]) => {
+  const words = typedWords(q)
+  return hits.some((hit) => covers(namesOf(hit), words))
+}
+
+/** Your songs named by the words, the first few; all of them with criteria, which only your library answers. They need no answer: shown at once, they stay first. */
 export function obviousSongs(q: string, lib: LibraryMatches): Found[] {
   const words = wordsIn(q, lib)
+  const most = parseCriteria(q).found ? Infinity : YOURS_FIRST
   const ahead: Found[] = []
   for (const own of lib.songs) {
     if (covers(ownNames(own), words) && !otherVersion(own.title, words)) ahead.push({ own })
-    if (ahead.length === YOURS_FIRST) break
+    if (ahead.length === most) break
   }
   return ahead
 }
@@ -140,7 +150,7 @@ export interface Sung {
 export function topOfAll(q: string, lib: LibraryMatches, { sung, songs, videos, remoteTop }: { sung: Sung[]; songs: Found[]; videos: Found[]; remoteTop?: HomeItem | null }): Top | undefined {
   const certain = certainTop(q, lib)
   if (certain) return certain
-  const words = wordsOf(q)
+  const words = typedWords(q)
   const nameHolds = songs.some((found) => covers(found.own ? ownNames(found.own) : namesOf(found.hit), words))
   if (sung.length && words.length >= LINE && !nameHolds) return { song: { own: sung[0].own }, line: sung[0].line }
   if (remoteTop && !remoteTop.track) return { item: remoteTop }

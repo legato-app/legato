@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { HomeItem, LibraryPlaylist, LibraryTrack, SearchHit } from '../../shared/api'
 import { groupAlbums, groupArtists } from '../library/filter'
-import { certainTop, keepOrder, keyOf, newIn, otherVersion, rankSongs, same, songOf, topOfAll, type Top } from './rank'
+import { certainTop, keepOrder, keyOf, knownAsTyped, newIn, otherVersion, rankSongs, same, songOf, topOfAll, type Top } from './rank'
 import { libraryMatches } from './results'
 
 const own = (id: number, title: string, artist: string, album: string | null = null): LibraryTrack => ({ id, title, artist, album, durationMs: 1, isrc: null, ids: { youtube: `v${id}` }, added: id, addedAt: null })
@@ -55,6 +55,16 @@ describe('the songs of a search', () => {
   })
   it('keeps YouTube Music’s order between songs that fit alike, the words first', () => {
     expect(order('zebra', [hit('Stripes', 'c'), hit('Zebra one', 'a'), hit('Zebra two', 'b')], ['Stripes c', 'Zebra two b'])).toEqual(['Zebra two', 'Zebra one', 'Stripes'])
+  })
+  it('with criteria, puts all of yours that the other words name first: only your library answers them', () => {
+    const tracks = [1, 2, 3, 4, 5].map((id) => own(id, `Harbour ${id}`, 'Glass'))
+    const q = 'artist:glass harbour'
+    expect(rankSongs(q, mine(q, tracks), [hit('Harbour', 'Juno')]).findIndex((found) => found.hit)).toBe(5)
+    expect(certain('artist:halden harbour')).toBe('song Harbour Master')
+  })
+  it('knows a word the catalogs have from a typo', () => {
+    const hits = [hit('Harbour Lights', 'Nils Arrow'), hit('Live Forever', 'The Quayside')]
+    expect([knownAsTyped('live', hits), knownAsTyped('harbor lihgts', hits), knownAsTyped('live', [])]).toEqual([true, false, false])
   })
   it('knows a song added from the results as the same one: its row stays', () => {
     const found = { hit: hit('Tide', 'Ines', { ids: { youtube: 'v9' } }) }

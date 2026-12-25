@@ -10,7 +10,7 @@ import { groupAlbums, groupArtists } from '../library/filter'
 import { useExplicit } from '../library/useExplicit'
 import { isTextQuery } from '../welcome/firstRun'
 import { parseCriteria } from './criteria'
-import { certainTop, keepOrder, newIn, obviousSongs, rankSongs, same, sameCard, topOfAll, type Card, type Found, type Sung } from './rank'
+import { certainTop, keepOrder, knownAsTyped, newIn, obviousSongs, rankSongs, same, sameCard, topOfAll, type Card, type Found, type Sung } from './rank'
 import { allFailed, beyondLibrary, errorOf, hitOf, isSong, isVideo, libraryMatches, type LibraryMatches } from './results'
 import { cardsOf, foundNothing, inYouTubeMusic, keepDecision, useSearchPage, type Decision } from './searchPage'
 
@@ -107,11 +107,14 @@ export function useAnswers() {
   const everywhere = scope === 'everywhere'
   const { tracks, artists, hidden, matches, sung } = useLibrarySide(q)
   const { results, beyond, music, notMusic, explicit, next } = useCatalogSide(q, hidden)
-  // A catalog alone: your library's matches step aside.
-  const mine = only ? NONE : matches
   const mixed = beyond?.mixed
 
   const landed = answered === request?.n && !busy && !!sung
+  // A typo fixed in your library is a guess: the catalogs tell first whether they know the words as typed.
+  const guess = everywhere && !!matches.corrected
+  const misread = useMemo(() => guess && knownAsTyped(q, music.filter(isSong)), [guess, q, music])
+  // A catalog alone: your library's matches step aside.
+  const mine = only || misread || (guess && !landed) ? NONE : matches
   const complete = landed && !beyond?.busy
   const lasted = useLasted(landed && !complete, TOGETHER, request?.n)
   const ready = complete || (landed && lasted)
