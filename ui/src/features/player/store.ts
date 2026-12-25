@@ -1293,6 +1293,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (held) return held()
     for (const heard of seekListeners) heard(ms)
     const via = get().now?.via
+    // YouTube starts a video sent elsewhere, unless it is paused midway (2).
+    if (ytState !== 2) rested = false
     if (via === 'youtube') yt('seekTo', ms / 1000, true)
     // Whole ms for the engine (a u64): a seek from the bar is a fraction (Dec 2026 log: "invalid type: floating point").
     else send({ type: 'seek', ms: Math.max(0, Math.round(ms)) })
@@ -1429,8 +1431,9 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       // -1, 5: loading, nothing heard yet.
       followBuffering(u.state === 3 || u.state === -1 || u.state === 5)
     }
-    if (u.state === 2) rested = true
-    if (u.state === 1 && !get().playing && (get().hold || playsByItself())) {
+    // 5: cued, restored paused.
+    if (u.state === 2 || (u.state === 5 && get().hold)) rested = true
+    if (u.state === 1 && !get().playing && playsByItself()) {
       yt('pauseVideo')
       u = { ...u, state: undefined }
     }
@@ -1445,11 +1448,14 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     const cut = get().skipNonMusic && now?.youtubeId && !isUndone(now.youtubeId) && videoMs ? endCut(partsOf(now.youtubeId), videoMs / 1000) : null
     if (now?.youtubeId) offerEnd(now.youtubeId, cut)
     const songMs = videoMs && (get().earlyEnds || cut) ? songEnd(now?.youtubeId, videoMs) : videoMs
+    // Played on the video itself: neither paused nor restored paused any more.
+    const played = u.state === 1 && !get().playing
+    if (played) pausedAt = 0
     set({
       // Only a video that plays, pauses or ends says so: one that loads (-1, 3, 5) is still asked to play.
       ...((u.state === 0 || u.state === 1 || u.state === 2) && { playing: u.state === 1 }),
-      // Played on the video itself: nothing is waited for any more, a pause there is a pause. Not a late word of a video that is over.
-      ...(u.state === 1 && !get().playing && { callId: -1, ...(overId !== get().playId && { awaitedId: -1 }) }),
+      // Nothing is waited for any more, a pause there is a pause. Not a late word of a video that is over.
+      ...(played && { hold: false, callId: -1, ...(overId !== get().playId && { awaitedId: -1 }) }),
       // Paused on the video itself (not the silence after a song that is over, `songOver`): what is on its way is too.
       ...(u.state === 2 && get().playing && overId !== get().playId && { awaitedId: -1 }),
       ...(u.time !== undefined && { positionMs: u.time * 1000 }),

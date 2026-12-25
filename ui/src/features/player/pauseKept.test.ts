@@ -106,3 +106,22 @@ describe('a video that plays later than its pause, however late, is paused again
     expect(player().playing).toBe(true)
   })
 })
+
+describe('a song restored paused', () => {
+  beforeEach(() => {
+    player().resume({ list: [song(1)], index: 0, order: [0], shuffle: false, repeat: 'off', positionMs: 30_000, paused: true })
+    says({ state: 5, time: 30 })
+  })
+
+  it('plays from YouTube’s own controls', () => {
+    says({ state: 1, time: 30 })
+    expect(player()).toMatchObject({ playing: true, hold: false })
+    expect(asked()).toEqual([])
+  })
+
+  it('stays paused when it is sent elsewhere: YouTube starts a cued video then', () => {
+    player().seek(90_000)
+    says({ state: 1, time: 90 })
+    expect(player().playing).toBe(false)
+  })
+})
