@@ -279,3 +279,31 @@ it('Shuffle play starts on a song that can play', () => {
   shufflePlay([song(101), song(102, {})])
   expect(p()).toMatchObject({ playing: true, shuffle: true, now: { trackId: 101 } })
 })
+
+// Last: it leaves the lookups stopped by a clock ahead of the real one.
+it('a queue where no lookup gets an answer stops after three, on Repeat all too', async () => {
+  const songs = Array.from({ length: 40 }, (_, n) => song(300 + n, { spotify: 's' }))
+  libraryThen(songs)
+  usePlayer.setState({ repeat: 'all' })
+  // Three seconds between two lookups, as Rust spaces them: the first songs' minute is over before the last one's turn.
+  let clock = Date.now()
+  vi.spyOn(Date, 'now').mockImplementation(() => clock)
+  vi.mocked(api.findNow).mockImplementation(async () => {
+    clock += 3_000
+    // Without a stop, the queue goes round for ever.
+    if (vi.mocked(api.findNow).mock.calls.length > 60) return new Promise(() => {})
+    throw 'YouTube search → 500 Internal Server Error'
+  })
+  p().playTracks(songs, 0)
+  for (let n = 0; n < 500; n++) await settle()
+  expect(api.findNow).toHaveBeenCalledTimes(3)
+  expect(p().playing).toBe(false)
+  expect(new Set(said())).toEqual(new Set(['YouTube: The service is having trouble right now: try again later.']))
+  // One that answers later: the queue is looked up again.
+  clock += 61_000
+  vi.mocked(api.findNow).mockClear()
+  vi.mocked(api.findNow).mockResolvedValue(false)
+  p().playTracks(songs.slice(0, 5), 0)
+  for (let n = 0; n < 30; n++) await settle()
+  expect(api.findNow).toHaveBeenCalledTimes(5)
+})

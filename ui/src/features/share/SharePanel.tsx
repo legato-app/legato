@@ -13,7 +13,7 @@ import { usePlayer } from '../player/store'
 import { inRoom, openRoom, useRoom } from '../rooms/room'
 import { CopyField } from '../../app/CopyField'
 import { offered } from '../../shared/liteCuts'
-import { linuxApp } from '../../shared/platform'
+import { linuxApp, phoneApp } from '../../shared/platform'
 import { latestOnly } from './latestOnly'
 import { FIELD } from '../../shared/ui/Field'
 
@@ -71,7 +71,7 @@ function Nearby({ id }: { id: number }) {
       </p>
       {!code || status?.state === 'failed' ? (
         <>
-          <p className="text-xs text-ink-2">{status?.state === 'failed' ? explain(status.error).text : linuxApp ? tr('Same Wi-Fi or network, a 6-digit code to read out.') : tr('Same Wi-Fi or network, a 6-digit code to read out. Windows may ask to allow Legato on private networks.')}</p>
+          <p className="text-xs text-ink-2">{status?.state === 'failed' ? explain(status.error).text : linuxApp || phoneApp ? tr('Same Wi-Fi or network, a 6-digit code to read out.') : tr('Same Wi-Fi or network, a 6-digit code to read out. Windows may ask to allow Legato on private networks.')}</p>
           <Button variant="ghost" className="w-fit" onClick={start}>
             {code ? tr('New code') : tr('Get a code')}
           </Button>
@@ -138,7 +138,7 @@ export function SharePanel({ id, name, onClose }: { id: number; name: string; on
                 <rect width="100%" height="100%" fill="#FFFFFF" />
                 <path d={qrPath(code.qr[0], code.qr[1], 4)} fill="#000000" />
               </svg>
-              <figcaption className="text-center text-xs text-ink-2">{tr('Scan it, or send a screenshot: Legato reads the code from the image (drop it on the window).')}</figcaption>
+              <figcaption className="text-center text-xs text-ink-2">{phoneApp ? tr('Scan it, or send a screenshot: Legato reads the code from the image.') : tr('Scan it, or send a screenshot: Legato reads the code from the image (drop it on the window).')}</figcaption>
             </figure>
           ) : (
             <p className="rounded-lg border border-line bg-recess px-3.5 py-3 text-xs">{tr('Too many tracks for a QR code: send the link instead.')}</p>
@@ -158,7 +158,7 @@ export function SharePanel({ id, name, onClose }: { id: number; name: string; on
           )}
           {link && (
             <div className="flex flex-col gap-1.5">
-              <span className="kicker">{tr('Link · opens in any browser, or paste it anywhere in Legato (Ctrl+V)')}</span>
+              <span className="kicker">{phoneApp ? tr('Link · opens in any browser, or paste it anywhere in Legato') : tr('Link · opens in any browser, or paste it anywhere in Legato (Ctrl+V)')}</span>
               <CopyField value={link} />
             </div>
           )}

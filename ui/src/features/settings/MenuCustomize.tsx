@@ -8,6 +8,7 @@ import { Dialog } from '../../shared/ui/Dialog'
 import { foldedBy, moveItem, orderedDefs, resetKind, toggleItem, type MenuKind } from '../../shared/ui/menuShape'
 import { isCutMenuItem, isCutMenuKind } from '../../shared/liteCuts'
 import { FIELD } from '../../shared/ui/Field'
+import { labelOf } from './catalog'
 
 /** The kinds of right-click menu that have items to choose (album and artist pages use the songs' menu). */
 const KINDS: [MenuKind, string][] = [
@@ -36,11 +37,11 @@ export default function MenuCustomize({ onClose }: { onClose: () => void }) {
   const hidden = layout.hidden[kind] ?? []
   const touched = hidden.length > 0 || (layout.order[kind]?.length ?? 0) > 0
   return (
-    <Dialog title={tr('Right-click menus')} onClose={onClose}>
+    <Dialog title={tr(labelOf('Right-click menus'))} onClose={onClose}>
       <div className="flex flex-col gap-3">
-        <p className="text-xs text-ink-2">{tr('Tick what each right-click menu shows and move items up or down. Items a menu leaves out stay in the app. If everything is hidden, the menu shows as built.')}</p>
+        <p className="text-xs text-ink-2">{tr('Tick what each menu shows and move items up or down. Items a menu leaves out stay in the app. If everything is hidden, the menu shows as built.')}</p>
         <Segmented
-          label={tr('Right-click menus')}
+          label={tr(labelOf('Right-click menus'))}
           value={layout.preset}
           onChange={(preset) => set({ ...layout, preset })}
           options={[

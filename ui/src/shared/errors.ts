@@ -81,7 +81,7 @@ const KINDS: [RegExp, string][] = [
   // Cast to speakers and lyrics translation (connectors dlna.rs, translate.rs, src-tauri cast.rs).
   [/^Only songs from your files or your music server can be cast/, msg('Only songs from your files or your music server can be cast.')],
   [/^This kind of file cannot be cast/, msg('This kind of file cannot be cast to a speaker')],
-  [/^This PC has no address on a local network/, msg('This PC has no address on a local network')],
+  [/^This PC has no address on a local network/, phoneApp ? msg('This phone has no address on a local network') : msg('This PC has no address on a local network')],
   [/^Not an address on this network|^A song is only handed out/, msg('The speaker’s address is not on your local network, so nothing was sent')],
   [/^This device cannot play from the network/, msg('This device cannot play from the network')],
   [/ refused (SetAVTransportURI|Play|Pause|Stop|Seek|SetVolume) \(/, msg('The speaker refused the command')],

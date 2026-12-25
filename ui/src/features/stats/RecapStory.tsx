@@ -33,6 +33,7 @@ import { shareParts } from './story/scenes'
 import { SlideFacts } from './story/SlideFacts'
 import { StoryScene } from './story/StoryScene'
 import { useStorySound } from './story/storySound'
+import { phoneApp } from '../../shared/platform'
 
 /** A touch shorter than this is a tap (move); longer, a hold (pause). */
 const TAP_MS = 300
@@ -307,8 +308,8 @@ export default function RecapStory({ history, tracks, span, onClose }: { history
               )}
             </div>
           </>
-        ) : short ? (
-          // A phone on its side has no keys: what a finger does, said once.
+        ) : short || phoneApp ? (
+          // A phone on its side, or a tablet, has no keys: what a finger does, said once.
           clock.at === 0 && <p>{tr('Tap to move, hold to pause')}</p>
         ) : (
           <p>{tr('← → to move · Click or Space to pause · Esc to close')}</p>

@@ -97,15 +97,13 @@ pub async fn library_file_import(app: AppHandle, state: State<'_, AppState>, pat
         }
         let (before, mine) = (report.playable, slots.len() - asked.len());
         tell(mine, before + mine, 0, None);
-        let Some(links::Found { tracks, unsearched, why_unsearched }) = links::find_on_youtube(&app, &asked, |step| tell(mine + step.done, before + mine + step.found, step.wait_secs, step.song)).await? else { break };
+        let Some(links::Found { tracks, unsearched, why_unsearched, not_found }) = links::find_on_youtube(&app, &asked, |step| tell(mine + step.done, before + mine + step.found, step.wait_secs, step.song)).await? else { break };
         let id = save(&state, &list.name, &slots, &tracks)?;
         report.unsearched += unsearched;
         report.why_unsearched = report.why_unsearched.or(why_unsearched);
-        // Saved only now, so remembered only now. Some left unsearched: can't tell which.
-        if unsearched == 0 {
-            for song in tracks.iter().filter(|t| !links::has_version(t) && !state.lib().not_found_lately(t).unwrap_or(true)) {
-                links::note_search(&state, song);
-            }
+        // Saved only now, so remembered only now.
+        for song in not_found {
+            links::note_search(&state, &tracks[song]);
         }
         report.playlist_id.get_or_insert(id);
         report.lists += 1;

@@ -9,6 +9,7 @@ import { usePlayer } from '../player/store'
 import { msg, tr, trn } from '../../shared/i18n/i18n'
 import { labelOf } from './catalog'
 import { Row } from './SettingsRows'
+import { phoneApp } from '../../shared/platform'
 
 // Graph geometry (viewBox units: pixels at a text size of 100 %, so the labels read the same at every width). One time
 // line, 0 = end of the song; the next one starts as the fade out does (X).
@@ -270,7 +271,7 @@ export function FadeEditor() {
           </Button>
         </div>
         <FadeGraph fade={fade} onChange={set} playhead={head} />
-        <p className="pb-1 text-xs text-ink-3">{tr('Drag the dots to change the lengths. Hover a curve to read the volume.')}</p>
+        <p className="pb-1 text-xs text-ink-3">{phoneApp ? tr('Drag the dots to change the lengths.') : tr('Drag the dots to change the lengths. Hover a curve to read the volume.')}</p>
       </div>
       <div className="grid grid-cols-2 gap-3 phone:grid-cols-1">
         <Side side="out" fade={f} set={set} />

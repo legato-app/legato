@@ -288,6 +288,14 @@ function coverMenu(p: LibraryPlaylist): MenuEntry {
   }
 }
 
+/** A phone shows no sidebar whose Playlists title brings it back: undone there, or from the playlist's own menu. */
+function hidePlaylist(playlist: LibraryPlaylist) {
+  const key = playlistKey(playlist)
+  setHidden(key, true)
+  if (phoneApp) app().notify(tr('{name} hidden', { name: playlist.name }), { action: { label: tr('Undo'), run: () => setHidden(key, false) } })
+  else app().notify(tr('{name} hidden · right-click Playlists to show it again', { name: playlist.name }))
+}
+
 /** Playlists title in the sidebar: new playlist, hidden ones back. */
 export function playlistsMenu(): MenuEntry[] {
   const off = hidden()
@@ -769,7 +777,7 @@ export function playlistMenu(p: LibraryPlaylist): MenuEntry[] {
     remote && { id: 'copyLink', label: tr('Copy link'), icon: <Link size={16} />, onSelect: () => copyText(remote, tr('Link copied')) },
     remote && { id: 'openYtm', label: tr('Open in YouTube Music'), icon: <ArrowSquareOut size={16} />, onSelect: () => openUrl(remote).catch(notifyError) },
     '-',
-    { id: 'hide', label: tr('Hide playlist'), icon: <EyeSlash size={16} />, onSelect: () => (setHidden(playlistKey(p), true), app().notify(tr('{name} hidden · right-click Playlists to show it again', { name: p.name }))) },
+    hidden().has(key) ? { id: 'hide', label: tr('Show playlist'), icon: <Eye size={16} />, onSelect: () => setHidden(key, false) } : { id: 'hide', label: tr('Hide playlist'), icon: <EyeSlash size={16} />, onSelect: () => hidePlaylist(p) },
     p.custom && {
       id: 'delete',
       label: tr('Delete…'),

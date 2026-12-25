@@ -268,7 +268,7 @@ function ThemeEditor({ id, onClose }: { id: string; onClose: () => void }) {
               <p className="text-[0.6875rem] text-ink-3">{(phoneApp ? tr('The picture stays on this phone (copied into the app); a .theme file carries it along. Sync Mode carries the theme but not its picture.') : tr('The picture stays on this PC (copied into the app); a .theme file carries it along. Sync Mode carries the theme but not its picture.'))}</p>
             </>
           ) : (
-            <p className="text-xs text-ink-2">{tr('A picture behind the whole window; panels let it show through.')}</p>
+            <p className="text-xs text-ink-2">{tr('A picture behind the whole app; panels let it show through.')}</p>
           )}
         </div>
       )}

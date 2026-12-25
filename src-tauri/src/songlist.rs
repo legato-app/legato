@@ -3,15 +3,18 @@
 //! A playlist file's library files and YouTube links come as they are (`music_core::playfile`). No service's API involved.
 //! Out: a playlist of yours as such a file (`export_playlist_file`).
 
+use crate::links::{clock, note_answer};
 use crate::versions::{REFUSED, music_videos, songs_then_videos};
 use crate::{AppState, CmdResult, err, youtube_link, yt_search};
 use music_connectors::youtube;
 use music_core::model::{Source, Track};
 use music_core::playfile::{self, Plan};
+use music_core::searchpace::Pace;
 use music_core::songlist::{self, Wanted};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use tauri::{Manager, State};
 
 /// Text read, at most (2,000 songs fit well under).
@@ -90,6 +93,29 @@ pub(crate) async fn six_at_a_time<T: Send + 'static>(looks: impl Iterator<Item =
     }
 }
 
+/// What the lookups of one list share: once none has been answered for a minute (`Pace::gave_up`), the songs left aren't asked
+/// for, each has the last one's error.
+#[derive(Clone, Default)]
+pub(crate) struct Together(Arc<Mutex<(Pace, String)>>);
+
+impl Together {
+    pub(crate) async fn look<T>(&self, look: impl Future<Output = CmdResult<T>>) -> CmdResult<T> {
+        {
+            let run = self.0.lock().unwrap();
+            if run.0.gave_up(clock()) {
+                return Err(run.1.clone());
+            }
+        }
+        let answer = look.await;
+        let mut run = self.0.lock().unwrap();
+        note_answer(&mut run.0, &answer);
+        if let Err(e) = &answer {
+            run.1.clone_from(e);
+        }
+        answer
+    }
+}
+
 /// The library's own files, by `playfile::path_key`.
 pub(crate) fn own_files(state: &AppState) -> CmdResult<HashMap<String, i64>> {
     let files = state.lib().local_files().map_err(err)?;
@@ -145,9 +171,14 @@ pub async fn import_song_list(app: tauri::AppHandle, state: State<'_, AppState>,
     let stem = file.as_deref().and_then(Path::file_stem).map(|s| s.to_string_lossy().into_owned());
     let name = Some(name.trim().to_string()).filter(|n| !n.is_empty()).or_else(|| playfile::title(&text)).or(stem).map_or_else(|| "Imported songs".to_string(), |n| n.chars().take(100).collect());
     let (mut found, mut unsearched, mut why_unsearched) = (Vec::new(), 0, None);
+    let together = Together::default();
     let looks = plans.iter().cloned().map(|plan| {
-        let app = app.clone();
-        async move { resolve(&app.state::<AppState>(), plan).await }
+        let (app, together) = (app.clone(), together.clone());
+        async move {
+            let state = app.state::<AppState>();
+            // The others ask nobody: no sign that the network answers.
+            if matches!(plan, Plan::Search(_) | Plan::Link(_)) { together.look(resolve(&state, plan)).await } else { resolve(&state, plan).await }
+        }
     });
     for got in six_at_a_time(looks).await? {
         match got {
@@ -198,7 +229,6 @@ pub async fn export_playlist_file(state: State<'_, AppState>, playlist_id: i64, 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     #[test]
@@ -217,4 +247,17 @@ mod tests {
         assert_eq!(most.load(Ordering::SeqCst), 6);
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn a_list_is_not_asked_for_to_its_end_when_nothing_answers() {
+        let (together, asked) = (Together::default(), AtomicUsize::new(0));
+        for _ in 0..2_000 {
+            let look = async {
+                asked.fetch_add(1, Ordering::SeqCst);
+                tokio::time::sleep(std::time::Duration::from_secs(20)).await;
+                Err::<(), _>("operation timed out".to_string())
+            };
+            assert_eq!(together.look(look).await, Err("operation timed out".into()));
+        }
+        assert_eq!(asked.load(Ordering::SeqCst), 4);
+    }
 }
