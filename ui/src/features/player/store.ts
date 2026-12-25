@@ -1195,6 +1195,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       expect = pathsOf(runFrom(get(), index))
       if (get().skipSilence || get().normalise) {
         if (resting) measuring = mine
+        // The first song of all: there at once, or a pause meanwhile finds nothing to pause.
+        if (!get().now) set({ now: base })
         await Promise.race([prepareLocal(runFrom(get(), index), expect), new Promise((done) => setTimeout(done, SILENCE_WAIT_MS))])
         if (mine !== seq) return
         measuring = -1

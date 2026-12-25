@@ -283,6 +283,21 @@ describe('two presses in a row, on a file', () => {
     }
   })
 
+  it('Pause as the first song of all is still measured, then Play: both are heard', async () => {
+    vi.spyOn(api, 'localPrepare').mockReturnValue(new Promise(() => {}))
+    for (const presses of [1, 2]) {
+      usePlayer.setState({ now: undefined, playing: false, normalise: true })
+      Object.assign(engine, { path: null, paused: true })
+      player().playTracks([file(1)], 0)
+      for (let press = 0; press < presses; press++) player().toggle()
+      await wait(1_000)
+      engineSays()
+      expect(engine.paused).toBe(presses === 1)
+      expect(player().playing).toBe(presses === 2)
+    }
+    usePlayer.setState({ normalise: false })
+  })
+
   it('Next then Pause, from a file that was paused: neither is heard', async () => {
     await fileOn(file(1), file(2))
     player().toggle()
