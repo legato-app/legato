@@ -20,7 +20,7 @@ pub struct Chapter {
 }
 
 /// A box header at the reader's position: (type, content size), or None at the end / on a size that cannot be right.
-fn header<R: Read>(r: &mut R, left: u64) -> Option<([u8; 4], u64)> {
+pub(crate) fn header<R: Read>(r: &mut R, left: u64) -> Option<([u8; 4], u64)> {
     let mut h = [0u8; 8];
     r.read_exact(&mut h).ok()?;
     let (size, kind) = (u32::from_be_bytes(h[..4].try_into().ok()?) as u64, [h[4], h[5], h[6], h[7]]);
@@ -170,12 +170,12 @@ fn quicktime_chapters<R: Read + Seek>(r: &mut R, moov: &[u8]) -> Vec<Chapter> {
 /// An ID3v2 tag larger than this is not read.
 const ID3_MAX: usize = 16 * 1024 * 1024;
 
-fn syncsafe(b: &[u8]) -> usize {
+pub(crate) fn syncsafe(b: &[u8]) -> usize {
     b.iter().fold(0, |n, &x| n << 7 | (x & 0x7f) as usize)
 }
 
 /// An ID3 text frame body: an encoding byte, then the text (Latin-1, UTF-16 with or without a byte order mark, UTF-8).
-fn id3_text(b: &[u8]) -> String {
+pub(crate) fn id3_text(b: &[u8]) -> String {
     let Some((&enc, text)) = b.split_first() else { return String::new() };
     let utf16 = |t: &[u8], big: bool| String::from_utf16_lossy(&t.as_chunks::<2>().0.iter().map(|c| if big { u16::from_be_bytes(*c) } else { u16::from_le_bytes(*c) }).collect::<Vec<_>>());
     let s = match enc {

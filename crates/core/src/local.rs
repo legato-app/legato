@@ -1,15 +1,17 @@
 //! Local music folders: find audio files, read tags (lofty) into Tracks. Track id = file path.
 
+use crate::filetags::{Changes, Cover, Field};
 use crate::library::Library;
 use crate::model::{Source, Track};
 use lofty::config::ParseOptions;
-use lofty::file::TaggedFile;
+use lofty::file::{FileType, TaggedFile};
+use lofty::mp4::{AtomData, AtomIdent, Mp4File};
 use lofty::picture::PictureType;
 use lofty::prelude::*;
 use lofty::probe::Probe;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::io::Read;
+use std::io::{Read, Seek};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
@@ -474,7 +476,28 @@ pub fn replay_gain(path: &Path) -> Option<ReplayGain> {
 
 /// The file's tags and properties, covers left out (read() never shows them; picture() reads them on demand).
 fn tagged(path: &Path) -> Option<TaggedFile> {
-    Probe::open(path).ok()?.options(ParseOptions::new().read_cover_art(false)).read().ok()
+    parsed(Probe::open(path).ok()?).ok()
+}
+
+fn parsed(probe: Probe<std::io::BufReader<std::fs::File>>) -> anyhow::Result<TaggedFile> {
+    let options = ParseOptions::new().read_cover_art(false);
+    if probe.file_type() != Some(FileType::Mp4) {
+        return Ok(probe.options(options).read()?);
+    }
+    // Dec 2026: lofty's common tag leaves out a tempo kept as a number, what iTunes and this app write.
+    let mp4 = Mp4File::read_from(&mut probe.into_inner(), options)?;
+    let tempo = mp4.ilst().and_then(|items| items.get(&AtomIdent::Fourcc(*b"tmpo"))).and_then(|item| {
+        item.data().find_map(|data| match data {
+            AtomData::SignedInteger(tempo) => Some(tempo.to_string()),
+            AtomData::UnsignedInteger(tempo) => Some(tempo.to_string()),
+            _ => None,
+        })
+    });
+    let mut file = TaggedFile::from(mp4);
+    if let (Some(tempo), Some(tag)) = (tempo, file.primary_tag_mut()) {
+        tag.insert_text(ItemKey::IntegerBpm, tempo);
+    }
+    Ok(file)
 }
 
 /// A track number opening a file name, tried in order: "1-01 " (disc-track), "01. " / "01_" / "01) ", "01 - ", "01-",
@@ -610,7 +633,10 @@ pub struct FileTags {
 
 /// The file's main tag, read for the editor (like `read`: its first tag when the main kind is absent).
 pub fn file_tags(path: &Path) -> FileTags {
-    let Some(file) = tagged(path) else { return FileTags::default() };
+    tagged(path).map_or_else(FileTags::default, |file| tags_of(&file))
+}
+
+fn tags_of(file: &TaggedFile) -> FileTags {
     let Some(tag) = file.primary_tag().or_else(|| file.first_tag()) else { return FileTags::default() };
     let text = |v: Option<&str>| v.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
     FileTags {
@@ -655,92 +681,113 @@ pub struct TagEdit {
     pub remove_cover: bool,
 }
 
-/// Rewrites the file's main tag in a copy next to it, then swaps the copy in: a failure leaves the original untouched.
-/// The audio itself is never rewritten.
-fn rewrite(path: &Path, change: impl FnOnce(&mut lofty::tag::Tag) -> anyhow::Result<()>) -> anyhow::Result<()> {
-    use lofty::config::WriteOptions;
-    use lofty::tag::Tag;
-    let mut tmp = path.as_os_str().to_owned();
-    // Not an audio extension: the folder watcher ignores it.
-    tmp.push(".legato-tmp");
-    let tmp = PathBuf::from(tmp);
-    std::fs::copy(path, &tmp)?;
-    let written = (|| -> anyhow::Result<()> {
-        let file = Probe::open(&tmp)?.guess_file_type()?.read()?;
-        let kind = file.primary_tag_type();
-        let mut tag = file.tag(kind).cloned().unwrap_or_else(|| Tag::new(kind));
-        change(&mut tag)?;
-        tag.save_to_path(&tmp, WriteOptions::default())?;
-        Ok(())
-    })();
-    match written {
-        Ok(()) => std::fs::rename(&tmp, path).inspect_err(|_| drop(std::fs::remove_file(&tmp)))?,
-        Err(e) => {
-            let _ = std::fs::remove_file(&tmp);
-            return Err(e);
+impl FileTags {
+    /// The fields but the lyrics, as `rewrite` takes them.
+    fn fields(&self) -> [(Field, Option<String>); 11] {
+        let number = |n: Option<u32>| n.map(|n| n.to_string());
+        [
+            (Field::Title, self.title.clone()),
+            (Field::Artist, self.artist.clone()),
+            (Field::Album, self.album.clone()),
+            (Field::AlbumArtist, self.album_artist.clone()),
+            (Field::Genre, self.genre.clone()),
+            (Field::Year, number(self.year)),
+            (Field::Track, number(self.track)),
+            (Field::TrackTotal, number(self.track_total)),
+            (Field::Disc, number(self.disc)),
+            (Field::Tempo, number(self.bpm)),
+            (Field::Key, self.key.clone()),
+        ]
+    }
+}
+
+/// `write` fills a file next to `path`, which then takes its place: a failure leaves the original untouched and nothing
+/// beside it. Not an audio extension: the folder watcher ignores it.
+fn swapped(path: &Path, write: impl FnOnce(&Path) -> anyhow::Result<()>) -> anyhow::Result<()> {
+    let mut copy = path.as_os_str().to_owned();
+    copy.push(".legato-tmp");
+    let copy = PathBuf::from(copy);
+    write(&copy).and_then(|()| Ok(std::fs::rename(&copy, path)?)).inspect_err(|_| drop(std::fs::remove_file(&copy)))
+}
+
+/// The one way into a song's own file: what is asked and not there yet goes in its main tag, every other byte as it was
+/// (`filetags`), the audio itself never touched. Nothing to change: nothing written.
+fn rewrite(path: &Path, mut changes: Changes) -> anyhow::Result<()> {
+    // One at a time: two edits of a song would share its copy.
+    static WRITING: Mutex<()> = Mutex::new(());
+    let _alone = held(&WRITING);
+    let file = parsed(Probe::open(path)?.guess_file_type()?)?;
+    let mut shown = tags_of(&file).fields().to_vec();
+    shown.push((Field::Lyrics, tag_lyrics(&file).map(|text| text.trim().to_string())));
+    changes.fields.retain(|asked| !shown.contains(asked));
+    if changes.fields.is_empty() && changes.cover.is_none() {
+        return Ok(());
+    }
+    let has_tag = file.primary_tag().is_some();
+    if !has_tag {
+        // No cover of ours to take off.
+        if changes.fields.is_empty() && matches!(changes.cover, Some(None)) {
+            return Ok(());
+        }
+        // The new main tag hides the old kind (ID3v1, APE, INFO) from the app: it opens with what that one says.
+        for (field, value) in shown {
+            if value.is_some() && field != Field::Lyrics && changes.of(field).is_none() {
+                changes.fields.push((field, value));
+            }
         }
     }
-    Ok(())
+    let mut original = std::io::BufReader::new(std::fs::File::open(path)?);
+    let splices = crate::filetags::plan(&mut original, file.file_type(), &changes, has_tag)?;
+    if splices.is_empty() {
+        return Ok(());
+    }
+    anyhow::ensure!(!std::fs::metadata(path)?.permissions().readonly(), "This file is read-only");
+    swapped(path, |copy| {
+        std::fs::copy(path, copy)?;
+        let mut written = std::fs::OpenOptions::new().write(true).open(copy)?;
+        crate::filetags::apply(&mut original, &mut written, &splices)?;
+        let end = written.stream_position()?;
+        written.set_len(end)?;
+        written.sync_all()?;
+        drop(written);
+        // Read back before it takes the original's place.
+        let after = tags_of(&parsed(Probe::open(copy)?.guess_file_type()?)?).fields();
+        let names = [Field::Title, Field::Artist, Field::Album, Field::AlbumArtist];
+        let kept = changes.fields.iter().filter(|(field, value)| value.is_some() && names.contains(field)).all(|asked| after.contains(asked));
+        anyhow::ensure!(kept, crate::filetags::DAMAGED);
+        // Not every disk lets a file held open be replaced.
+        drop(original);
+        Ok(())
+    })
 }
 
 /// What's asked into the file's main tag, the rest as it was (right-click › Edit song info).
 pub fn write_tags(path: &Path, edit: &TagEdit) -> anyhow::Result<()> {
-    use lofty::picture::{MimeType, Picture};
-    rewrite(path, |tag| {
-        let texts = [
-            (ItemKey::TrackTitle, edit.title.as_deref()),
-            (ItemKey::TrackArtist, edit.artist.as_deref()),
-            (ItemKey::AlbumTitle, edit.album.as_deref()),
-            (ItemKey::AlbumArtist, edit.album_artist.as_deref()),
-            (ItemKey::Genre, edit.genre.as_deref()),
-            (ItemKey::InitialKey, edit.key.as_deref()),
-        ];
-        for (key, value) in texts {
-            match value.map(str::trim) {
-                None => {}
-                Some("") => tag.remove_key(key),
-                Some(v) => drop(tag.insert_text(key, v.to_string())),
-            }
-        }
-        match edit.year {
-            None => {}
-            Some(0) => tag.remove_key(ItemKey::RecordingDate),
-            Some(y) => drop(tag.insert_text(ItemKey::RecordingDate, y.to_string())),
-        }
-        // Vorbis comments (FLAC, Ogg) have no integer tempo, only BPM: the one this format takes, both taken off.
-        if edit.bpm.is_some() {
-            tag.remove_key(ItemKey::IntegerBpm);
-            tag.remove_key(ItemKey::Bpm);
-        }
-        if let Some(b) = edit.bpm.filter(|b| *b != 0)
-            && !tag.insert_text(ItemKey::IntegerBpm, b.to_string())
-        {
-            tag.insert_text(ItemKey::Bpm, b.to_string());
-        }
-        use lofty::tag::Tag;
-        let number = |tag: &mut Tag, value: Option<u32>, set: fn(&mut Tag, u32), remove: fn(&mut Tag)| match value {
-            None => {}
-            Some(0) => remove(tag),
-            Some(n) => set(tag, n),
-        };
-        number(tag, edit.track, Tag::set_track, Tag::remove_track);
-        number(tag, edit.track_total, Tag::set_track_total, Tag::remove_track_total);
-        number(tag, edit.disc, Tag::set_disk, Tag::remove_disk);
-        if edit.remove_cover || edit.cover.is_some() {
-            tag.remove_picture_type(PictureType::CoverFront);
-        }
-        if let Some(bytes) = &edit.cover {
+    let texts = [
+        (Field::Title, &edit.title),
+        (Field::Artist, &edit.artist),
+        (Field::Album, &edit.album),
+        (Field::AlbumArtist, &edit.album_artist),
+        (Field::Genre, &edit.genre),
+        (Field::Key, &edit.key),
+    ];
+    let numbers = [(Field::Year, edit.year), (Field::Track, edit.track), (Field::TrackTotal, edit.track_total), (Field::Disc, edit.disc), (Field::Tempo, edit.bpm)];
+    let texts = texts.into_iter().filter_map(|(field, value)| Some((field, Some(value.as_deref()?.trim().to_string()).filter(|v| !v.is_empty()))));
+    let numbers = numbers.into_iter().filter_map(|(field, value)| Some((field, Some(value?).filter(|n| *n != 0).map(|n| n.to_string()))));
+    let cover = match &edit.cover {
+        None => edit.remove_cover.then_some(None),
+        Some(bytes) => {
             let mime = match crate::themefile::image_ext(bytes) {
-                Some("png") => MimeType::Png,
-                Some("jpg") => MimeType::Jpeg,
-                Some("gif") => MimeType::Gif,
-                Some("webp") => MimeType::Unknown("image/webp".into()),
+                Some("png") => "image/png",
+                Some("jpg") => "image/jpeg",
+                Some("gif") => "image/gif",
+                Some("webp") => "image/webp",
                 _ => anyhow::bail!("Not a PNG, JPEG, WebP or GIF picture"),
             };
-            tag.push_picture(Picture::unchecked(bytes.clone()).pic_type(PictureType::CoverFront).mime_type(mime).build());
+            Some(Some(Cover { bytes: bytes.clone(), mime }))
         }
-        Ok(())
-    })
+    };
+    rewrite(path, Changes { fields: texts.chain(numbers).collect(), cover })
 }
 
 /// Saves the song's lyrics (LRC text, or plain) where it keeps them: the LRC file beside it when there is one, else its
@@ -748,19 +795,12 @@ pub fn write_tags(path: &Path, edit: &TagEdit) -> anyhow::Result<()> {
 pub fn write_lyrics(path: &Path, text: &str) -> anyhow::Result<()> {
     let lrc = path.with_extension("lrc");
     if lrc.is_file() {
-        // A copy written, then swapped in.
-        let tmp = lrc.with_extension("lrc.legato-tmp");
-        std::fs::write(&tmp, text)?;
-        return Ok(std::fs::rename(&tmp, &lrc).inspect_err(|_| drop(std::fs::remove_file(&tmp)))?);
+        if lrc_beside(path).is_some_and(|there| there.trim() == text.trim()) {
+            return Ok(());
+        }
+        return swapped(&lrc, |copy| Ok(std::fs::write(copy, text)?));
     }
-    rewrite(path, |tag| {
-        // ID3 has no LYRICS item: USLT.
-        let key = if tag.tag_type() == lofty::tag::TagType::Id3v2 { ItemKey::UnsyncLyrics } else { ItemKey::Lyrics };
-        tag.remove_key(ItemKey::Lyrics);
-        tag.remove_key(ItemKey::UnsyncLyrics);
-        anyhow::ensure!(tag.insert_text(key, text.to_string()), "This kind of file can't hold lyrics");
-        Ok(())
-    })
+    rewrite(path, Changes { fields: vec![(Field::Lyrics, Some(text.trim().to_string()))], cover: None })
 }
 
 #[cfg(test)]
