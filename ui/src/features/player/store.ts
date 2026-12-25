@@ -1555,8 +1555,11 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   onLocal(s) {
     if (s.error && /^([A-Za-z]:)?[\\/]/.test(s.error)) {
       // A file met in advance, as another song plays: a word when its turn comes. One of a run left behind: none.
-      if (isAbout(s.error, get().now?.path)) sayRefused(s.error)
-      else refusedAhead = { run: s.run, error: s.error }
+      if (isAbout(s.error, get().now?.path)) {
+        // Not a second of it heard: no listen.
+        if (!get().positionMs) endListen(false)
+        sayRefused(s.error)
+      } else refusedAhead = { run: s.run, error: s.error }
     } else if (s.error) useStore.setState({ error: s.error })
     if (s.error && serverDown(s.error)) serverDownAt = Date.now()
     const via = get().now?.via
