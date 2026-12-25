@@ -1916,6 +1916,33 @@ mod tests {
     }
 
     #[test]
+    fn a_shared_list_of_likes_goes_on_through_an_open_folder_each_like_once() -> Result<()> {
+        let (a, b) = (Library::in_memory()?, Library::in_memory()?);
+        let like = |lib: &Library, title: &str| lib.keep_in_own_likes(&[lib.upsert_track(&song(title, title))?]);
+        let pause = || std::thread::sleep(std::time::Duration::from_millis(5));
+        like(&a, "One")?;
+        // Shared by an earlier version, which both PCs found in their library since.
+        arrives(&a, &b, true)?;
+        pause();
+        like(&a, "Two")?;
+        arrives(&a, &b, false)?;
+        let own = b.own_likes()?.unwrap();
+        let waiting = b.playlist_track_ids(own)?;
+        assert_eq!(waiting.len(), 2);
+        pause();
+        // Sent from there.
+        for track_id in waiting {
+            b.edit_playlist(PlaylistEdit::RemoveTrack { id: own, track_id })?;
+        }
+        arrives(&b, &a, false)?;
+        arrives(&a, &b, false)?;
+        for pc in [&a, &b] {
+            assert_eq!((pc.playlists()?.len(), pc.playlist_track_ids(pc.own_likes()?.unwrap())?.len()), (1, 0));
+        }
+        Ok(())
+    }
+
+    #[test]
     fn a_shared_list_of_likes_goes_on_with_a_pc_on_an_older_version() -> Result<()> {
         let (a, b) = (Library::in_memory()?, Library::in_memory()?);
         a.keep_in_own_likes(&[a.upsert_track(&song("One", "1"))?])?;
