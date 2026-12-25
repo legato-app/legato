@@ -489,10 +489,10 @@ pub async fn room_resolve(state: State<'_, AppState>, rooms: State<'_, Rooms>, s
     if !pace.wait_left(Instant::now()).is_zero() {
         return Ok(Find::Later);
     }
+    if !now && !pace.ready_ahead(Instant::now()) {
+        return Ok(Find::Later);
+    }
     if !pace.ready(Instant::now()) {
-        if !now {
-            return Ok(Find::Later);
-        }
         let until = Instant::now() + GAP_WAIT;
         while !pace.ready(Instant::now()) {
             if Instant::now() >= until {
