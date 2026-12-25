@@ -119,6 +119,9 @@ export function resumeAs<Q extends { paused: boolean }>(queue: Q | null, enabled
 }
 
 export async function resumeSession(enabled: boolean, start: Start = 'launch') {
+  // The page loaded again (its process died, a reload): the engine still plays, with no bar left to pause it, for as long as
+  // the queue is looked for, or for good when none was saved (files opened from outside the library).
+  if (!usePlayer.getState().now) void api.player({ type: 'stop' }).catch(() => {})
   const saved = restore(await api.loadSession().catch(() => null), useStore.getState().tracks)
   if (!saved) return
   usePlayer.setState({ volume: saved.volume })
