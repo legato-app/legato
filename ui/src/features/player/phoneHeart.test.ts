@@ -10,7 +10,6 @@ it('the lock screen’s heart follows Liked Music', async () => {
   const { useStore } = await import('../../app/store')
   const { usePlayer } = await import('./store')
   const { startMedia } = await import('./media')
-  const { LIKED } = await import('../library/likedMusic')
   const liked = () => phone.postMessage.mock.calls.map(([text]) => JSON.parse(text as string) as { liked?: boolean }).findLast((m) => m.liked !== undefined)?.liked
   const track = { id: 1, title: 'Song', artist: 'Artist', ids: { youtube: 'video1' } } as LibraryTrack
   useStore.setState({ tracks: [track] })
@@ -19,7 +18,7 @@ it('the lock screen’s heart follows Liked Music', async () => {
   await vi.dynamicImportSettled()
   expect(liked()).toBe(false)
   const { raw } = useStore.getState()
-  useStore.setState({ raw: { ...raw, playlists: [{ id: 5, name: LIKED, custom: true } as LibraryPlaylist], orders: { 5: [1] } } })
+  useStore.setState({ raw: { ...raw, playlists: [{ id: 5, custom: true, likes: true } as LibraryPlaylist], orders: { 5: [1] } } })
   expect(liked()).toBe(true)
   useStore.setState({ raw })
   expect(liked()).toBe(false)

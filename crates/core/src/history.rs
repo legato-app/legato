@@ -297,15 +297,15 @@ impl Library {
         self.playlist_lists(false)
     }
 
-    /// Track ids in Liked Music, newest like first: YouTube Music's (each account, newest on top) and yours of that name
+    /// Track ids in Liked Music, newest like first: YouTube Music's (each account, newest on top) and yours
     /// (heart button, newest at the end). Liked in several: its newest spot.
     pub fn liked_tracks(&self) -> Result<Vec<i64>> {
         let mut stmt = self.db.prepare_cached(
             "SELECT p.id, p.custom, pt.track_id FROM playlist_tracks pt JOIN playlists p ON p.id = pt.playlist_id
-             WHERE (p.source = 'youtube' AND p.custom = 0 AND (p.source_id = 'LM' OR p.source_id LIKE 'LM~%')) OR (p.custom = 1 AND p.name = 'Liked Music')
+             WHERE (p.source = 'youtube' AND p.custom = 0 AND (p.source_id = 'LM' OR p.source_id LIKE 'LM~%')) OR p.id = ?1
              ORDER BY p.id, pt.position",
         )?;
-        let rows: Vec<(i64, bool, i64)> = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<rusqlite::Result<_>>()?;
+        let rows: Vec<(i64, bool, i64)> = stmt.query_map([self.own_likes()?], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<rusqlite::Result<_>>()?;
         let mut rank: HashMap<i64, usize> = HashMap::new();
         for list in rows.chunk_by(|a, b| a.0 == b.0) {
             let n = list.len();
@@ -469,8 +469,7 @@ mod tests {
         }
         lib.set_pref(b, Some(Pref::Never))?;
         lib.set_pref(c, Some(Pref::Less))?;
-        let liked = lib.edit_playlist(PlaylistEdit::Create { name: "Liked Music".into() })?.unwrap();
-        lib.edit_playlist(PlaylistEdit::Add { id: liked, track_ids: vec![d] })?;
+        lib.keep_in_own_likes(&[d])?;
         let got = lib.taste_signals(now, 0)?;
         let by = |id| got.iter().find(|s| s.id == id).unwrap();
         let s = by(a);
@@ -614,11 +613,11 @@ mod tests {
         let ids = |t: i64| lib.tracks().unwrap().into_iter().find(|x| x.id == t).unwrap().track;
         lib.save_playlist(Source::Youtube, "LM~1", "Liked Music", &[ids(a)])?;
         lib.save_playlist(Source::Youtube, "PL", "Liked Music", &[ids(c)])?;
-        let p = lib.edit_playlist(PlaylistEdit::Create { name: "Liked Music".into() })?.unwrap();
-        lib.edit_playlist(PlaylistEdit::Add { id: p, track_ids: vec![b] })?;
-        lib.edit_playlist(PlaylistEdit::Add { id: p, track_ids: vec![a] })?;
+        lib.keep_in_own_likes(&[b])?;
+        lib.keep_in_own_likes(&[a])?;
+        lib.playlist_with("Liked Music", [Ok(c)].into_iter())?;
         // a: newest on YouTube (top) and here (end); b: second here.
-        assert_eq!(lib.liked_tracks()?, [a, b], "a YouTube playlist merely named so doesn't count");
+        assert_eq!(lib.liked_tracks()?, [a, b], "a playlist merely named so doesn't count");
         Ok(())
     }
 }
