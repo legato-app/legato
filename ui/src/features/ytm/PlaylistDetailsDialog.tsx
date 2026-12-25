@@ -83,7 +83,7 @@ function Details({ id, was, onClose }: { id: number; was: YtmPlaylistDetails; on
     <>
       <label className="flex flex-col gap-1 text-xs text-ink-2">
         {tr('Name')}
-        <input autoFocus value={form.name} aria-invalid={badName || undefined} onChange={(e) => setForm({ ...form, name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && save()} className={FIELD} />
+        <input autoFocus value={form.name} aria-invalid={badName || undefined} onChange={(e) => setForm({ ...form, name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && save()} className={FIELD} />
         {badName && <span role="alert">{tr('1 to 100 characters, without < or >')}</span>}
       </label>
       <label className="flex flex-col gap-1 text-xs text-ink-2">
