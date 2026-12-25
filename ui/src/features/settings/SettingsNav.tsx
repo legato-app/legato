@@ -47,7 +47,7 @@ export function SettingsSearch() {
     <>
       <SearchField className="mb-2 w-full shrink-0" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => (e.key === 'Enter' && hits[0] ? pick(hits[0]) : e.key === 'Escape' && setQ(''))} placeholder={tr('Search settings')} aria-label={tr('Search settings')} />
       {q.trim() && (
-        <div className="-m-1 flex min-h-0 shrink-0 flex-col gap-px p-1">
+        <div className="flex shrink-0 flex-col gap-px">
           {hits.length === 0 && <p className="px-2 py-2 text-xs text-ink-3">{tr('No setting matches.')}</p>}
           {hits.map((e) => (
             <button key={`${e.section}/${e.label}`} onClick={() => pick(e)} className="flex shrink-0 flex-col rounded-md px-2 py-1.5 text-start hover:bg-raised">

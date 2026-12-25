@@ -70,6 +70,16 @@ function SideLink({ label, onClick }: { label: string; onClick: () => void }) {
   )
 }
 
+/**
+ * A page with a band (PageHeader): from the pane's edges (-mx-6 -mt-5), one scroll for the band and what follows. The padding
+ * is the inner box's: on the scroller, WebKitGTK counts it again after the band that covers it, a sideways scrollbar (Dec 2026).
+ */
+const BandPage = ({ children }: { children: ReactNode }) => (
+  <div className="relative -mx-6 -mt-5 min-h-0 flex-1 overflow-y-auto phone:-mx-4 phone:-mt-3">
+    <div className="flex min-h-full flex-col px-6 pt-5 pb-8 phone:px-4 phone:pt-3">{children}</div>
+  </div>
+)
+
 /** Album card (Media/Card): a click opens the album, its play button plays it. */
 function AlbumCard({ a, sub }: { a: AlbumGroup; sub: string }) {
   const go = useStore((s) => s.go)
@@ -299,8 +309,7 @@ export function AlbumView({ album, artist }: { album: string; artist: string }) 
     ),
   }
   return (
-    // From the pane's edges (-mx-6 -mt-5): room for the band (PageHeader).
-    <div className="relative -mx-6 -mt-5 flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-5 pb-8 phone:-mx-4 phone:-mt-3 phone:px-4 phone:pt-3">
+    <BandPage>
       <PageHeader
         onContextMenu={onMenu(menu)}
         art={(size) => <Cover title={album} art={firstArt(shown)} size={size} eager className="border-0" />}
@@ -349,7 +358,7 @@ export function AlbumView({ album, artist }: { album: string; artist: string }) 
           {blocks[part]}
         </ArrangePart>
       ))}
-    </div>
+    </BandPage>
   )
 }
 
@@ -529,7 +538,7 @@ function ArtistPage({ artist, channel }: { artist: string; channel?: string }) {
       </>
     )
   return (
-    <div className="relative -mx-6 -mt-5 flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-5 pb-8 phone:-mx-4 phone:-mt-3 phone:px-4 phone:pt-3">
+    <BandPage>
       {header}
       <div className="flex flex-1 flex-col gap-9 pt-3 phone:gap-7">
         <HiddenExplicit tracks={hiddenHere} />
@@ -543,7 +552,7 @@ function ArtistPage({ artist, channel }: { artist: string; channel?: string }) {
         {error && <NoAnswer error={error} retry={retry} />}
         {!playable.length && (yt === null || yt?.shelves.length === 0) && <EmptyState icon={MicrophoneStage} text={tr('No songs.')} />}
       </div>
-    </div>
+    </BandPage>
   )
 }
 

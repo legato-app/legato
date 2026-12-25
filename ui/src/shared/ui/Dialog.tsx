@@ -70,8 +70,10 @@ export function Dialog({ title, kicker, onClose, wide = false, children }: { tit
 
 /**
  * The buttons a dialog ends with, its direct child: in a window too low for the whole box they stay in sight, over the
- * box's own bottom padding, while the rest scrolls and fades out above them.
+ * box's own bottom padding, while the rest scrolls and fades out above them. The padding around them is painted (a
+ * shadow), not covered with negative margins: WebKitGTK counts the box's padding again after such a child, a sideways
+ * scrollbar (Dec 2026).
  */
 export function DialogFoot({ children, className = 'justify-end gap-2' }: { children: ReactNode; className?: string }) {
-  return <div data-foot className={`sticky -bottom-6 z-1 -mx-6 -mb-6 flex bg-panel px-6 pb-6 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-5 before:bg-linear-to-t before:from-panel phone:-mx-5 phone:-bottom-[max(1.5rem,env(safe-area-inset-bottom))] phone:-mb-[max(1.5rem,env(safe-area-inset-bottom))] phone:px-5 phone:pb-[max(1.5rem,env(safe-area-inset-bottom))] ${className}`}>{children}</div>
+  return <div data-foot className={`sticky bottom-0 z-1 flex bg-panel shadow-[-1.5rem_0_var(--panel),1.5rem_0_var(--panel),0_1.5rem_var(--panel),-1.5rem_1.5rem_var(--panel),1.5rem_1.5rem_var(--panel)] after:absolute after:inset-x-0 after:top-full after:h-6 phone:shadow-none phone:after:hidden before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-5 before:bg-linear-to-t before:from-panel phone:-mx-5 phone:-bottom-[max(1.5rem,env(safe-area-inset-bottom))] phone:-mb-[max(1.5rem,env(safe-area-inset-bottom))] phone:px-5 phone:pb-[max(1.5rem,env(safe-area-inset-bottom))] ${className}`}>{children}</div>
 }
