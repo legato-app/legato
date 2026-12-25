@@ -481,8 +481,9 @@ export const api = {
   syncStop: () => invoke<void>('sync_stop'),
   syncNow: () => invoke<Merged>('sync_now'),
   syncDismiss: () => invoke<void>('sync_dismiss'),
-  /** Your devices (devices.rs): this one, trusted and nearby ones, the code shown. */
-  devicesStatus: () => invoke<DevicesStatus>('devices_status'),
+  /** Your devices (devices.rs): this one, trusted and nearby ones, the code shown.
+   *  `looking`: the list is on screen, so each device is asked every few seconds whether it is there. */
+  devicesStatus: (looking = false) => invoke<DevicesStatus>('devices_status', { looking }),
   devicesNetwork: (on: boolean) => (on ? withLocalNetwork(() => invoke<void>('devices_network', { on })) : invoke<void>('devices_network', { on })),
   devicesAuto: (on: boolean) => invoke<void>('devices_auto', { on }),
   /** A code and its QR code for another device; the pairing's end comes as a "device-offer" event. */
