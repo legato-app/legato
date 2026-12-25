@@ -1,6 +1,7 @@
 //! YouTube Music's pages in the app: home, an album, a list, an artist.
 
 use super::*;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// YouTube Music's home shelves (its recommendations for the first picked account) and its mood chips; `mood` = a
 /// chip's params, the home filtered to it. Empty when signed out.
@@ -68,9 +69,18 @@ pub async fn album_info(state: State<'_, AppState>, artist: String, album: Strin
 /// Mixes' radios and a mix's related artists included.
 pub(crate) static LISTS_QUIET: std::sync::Mutex<music_core::searchpace::Quiet> = std::sync::Mutex::new(music_core::searchpace::Quiet::new());
 
-/// One read or change on YouTube Music, behind the refusal rule every one of them shares.
+/// Moves when the YouTube Music account changes (`Caches::forget_account`).
+pub(crate) static ACCOUNT_CHANGES: AtomicU64 = AtomicU64::new(0);
+
+/// One read on YouTube Music, behind the refusal rule every read and change shares. An answer that lands after the
+/// account changed was the last one's: an error, so no cache keeps it.
 pub(crate) async fn ask_quietly<T>(ask: impl Future<Output = anyhow::Result<T>>) -> CmdResult<T> {
-    music_connectors::ytmusic::quietly(&LISTS_QUIET, ask).await.map_err(err)
+    let account = ACCOUNT_CHANGES.load(Ordering::Relaxed);
+    let answer = music_connectors::ytmusic::quietly(&LISTS_QUIET, ask).await.map_err(err)?;
+    if ACCOUNT_CHANGES.load(Ordering::Relaxed) != account {
+        return Err("The YouTube Music account changed: try again".into());
+    }
+    Ok(answer)
 }
 
 const SIGN_IN: &str = "Sign in to YouTube Music first (Settings › Accounts)";
@@ -81,14 +91,22 @@ where
     F: Fn(YouTubeMusic) -> Fut,
     Fut: Future<Output = anyhow::Result<T>>,
 {
+    ask_quietly(as_first(state, ask)).await
+}
+
+async fn as_first<T, F, Fut>(state: &AppState, ask: F) -> anyhow::Result<T>
+where
+    F: Fn(YouTubeMusic) -> Fut,
+    Fut: Future<Output = anyhow::Result<T>>,
+{
     let first = |accounts: Vec<YouTubeMusic>| {
         let asked = accounts.into_iter().next().map(&ask);
         async move { asked.context(SIGN_IN)?.await }
     };
-    ask_quietly(with_ytm(state, first)).await
+    with_ytm(state, first).await
 }
 
-/// `ask_account` for a change the user makes: refused when that account's direction (Settings › Accounts › Sync) sends nothing.
+/// The same for a change the user makes (done is done, whatever the account is by then): refused when that account's direction (Settings › Accounts › Sync) sends nothing.
 pub(crate) async fn change_account<T, F, Fut>(state: &AppState, change: F) -> CmdResult<T>
 where
     F: Fn(YouTubeMusic) -> Fut,
@@ -98,7 +116,7 @@ where
     if !state.direction(&ytm_key(&account)).pushes() {
         return Err(NOT_SENT.into());
     }
-    ask_account(state, change).await
+    music_connectors::ytmusic::quietly(&LISTS_QUIET, as_first(state, change)).await.map_err(err)
 }
 
 /// Songs of a home card's playlist, album or radio: played without importing it.
@@ -113,8 +131,7 @@ pub async fn ytm_list(state: State<'_, AppState>, list: ListRef) -> CmdResult<Ve
         return Ok((*hit).clone());
     }
     // Signed out: public lists (an artist's albums and playlists) still open.
-    let yt = state.ytm_or_public();
-    let tracks = yt.list_tracks_quiet(&list, &LISTS_QUIET).await.map_err(err)?;
+    let tracks = ask_quietly(state.ytm_or_public().list_tracks(&list)).await?;
     Ok((*state.cache.lists.put(&key, tracks)).clone())
 }
 
