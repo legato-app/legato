@@ -480,7 +480,8 @@ mod tests {
         let (_a, ra) = never();
         let (_b, rb) = never();
         let both = async { tokio::join!(send(rig.sender_control, rig.sender_flows, entries, source, ra, settings), receive(rig.receiver_control, rig.receiver_flows, ask, sink, rb, settings)) };
-        let (sent, received) = tokio::time::timeout(std::time::Duration::from_secs(30), both).await.expect("the transfer never ended");
+        // Dec 2026: two minutes, real files. A busy machine's disk can stand still for 20 s.
+        let (sent, received) = tokio::time::timeout(std::time::Duration::from_secs(120), both).await.expect("the transfer never ended");
         (sent.unwrap(), received.unwrap())
     }
 
