@@ -450,6 +450,22 @@ fn an_m4a_whose_boxes_lie_does_not_bring_the_app_down() {
     assert!(retitled(FileType::Mp4, &moov(&hidden)).is_none());
 }
 
+/// Some programs name the picture in front of it: taken off with it, and a new one is shown.
+#[test]
+fn an_m4a_whose_cover_has_a_name_takes_another_one() {
+    let old = m4a(OLD, 300, false);
+    let at = old.windows(4).position(|w| w == b"covr").unwrap();
+    let list = [&boxed(b"name", b"front.png")[..], &old[at + 4..at + 4 + 16 + 12]].concat();
+    let items = boxed(b"covr", &list);
+    let meta = [vec![0; 4], boxed(b"hdlr", b"\0\0\0\0\0\0\0\0mdirappl\0\0\0\0\0\0\0\0\0"), boxed(b"ilst", &items)].concat();
+    let bytes = [boxed(b"ftyp", b"M4A \0\0\0\0M4A "), boxed(b"moov", &boxed(b"udta", &boxed(b"meta", &meta)))].concat();
+    let edited = |cover| applied(&bytes, &plan(&mut Cursor::new(&bytes), FileType::Mp4, &Changes { fields: Vec::new(), cover: Some(cover) }, false).unwrap()).unwrap();
+    let new = edited(Some(Cover { bytes: png(*b"new!"), mime: "image/png" }));
+    let at = new.windows(4).position(|w| w == b"covr").unwrap();
+    assert_eq!(&new[at + 8..at + 12], b"data");
+    assert!(!edited(None).windows(4).any(|w| w == b"covr"));
+}
+
 /// An Opus named .ogg, as some programs save it: its tags are read, and an edit shows.
 #[test]
 fn an_opus_named_ogg_shows_its_tags() {

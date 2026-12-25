@@ -289,21 +289,13 @@ fn set_cover(items: &mut Vec<Atom>, cover: Option<&Cover>) -> Result<()> {
         return Ok(());
     };
     let (mut pictures, _) = split(items[at].body())?;
-    set_first(&mut pictures, picture);
+    // The name some programs put before a picture goes with it: players that expect a picture first show none.
+    pictures.retain(|a| a.name == *b"data");
+    drop(pictures.splice(..pictures.len().min(1), picture));
     if pictures.is_empty() {
         items.remove(at);
     } else {
         items[at] = atom(*b"covr", &joined(&pictures))?;
     }
     Ok(())
-}
-
-fn set_first(pictures: &mut Vec<Atom>, new: Option<Atom>) {
-    let at = pictures.iter().position(|a| a.name == *b"data");
-    match (at, new) {
-        (Some(at), Some(new)) => pictures[at] = new,
-        (Some(at), None) => drop(pictures.remove(at)),
-        (None, Some(new)) => pictures.push(new),
-        (None, None) => {}
-    }
 }
