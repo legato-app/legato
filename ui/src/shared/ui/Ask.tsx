@@ -20,6 +20,8 @@ type Request = {
   other?: string
   /** Text asked for (prompt); undefined = yes / no. */
   text?: string
+  /** Says what is wrong with the text typed: shown under it, and OK waits. */
+  wrong?: (text: string) => string | undefined
   done: (answer: string | boolean | null) => void
 }
 
@@ -48,8 +50,8 @@ export async function askChoice(o: { title: string; body?: string; ok: string; o
 }
 
 /** One line of text; resolves null when canceled or left empty. */
-export async function askText(o: { title: string; ok: string; value?: string }): Promise<string | null> {
-  const a = await show({ title: o.title, ok: o.ok, text: o.value ?? '' })
+export async function askText(o: { title: string; ok: string; value?: string; wrong?: Request['wrong'] }): Promise<string | null> {
+  const a = await show({ title: o.title, ok: o.ok, text: o.value ?? '', wrong: o.wrong })
   return typeof a === 'string' && a.trim() ? a.trim() : null
 }
 
@@ -66,7 +68,8 @@ function Question({ r }: { r: Request }) {
     r.done(answer)
   }
   const cancel = () => end(r.text === undefined ? false : null)
-  const ok = () => end(r.text === undefined ? true : text)
+  const wrong = text.trim() ? r.wrong?.(text) : undefined
+  const ok = () => !wrong && end(r.text === undefined ? true : text)
   return (
     <Dialog title={r.title} onClose={cancel}>
       {r.body && <p className="text-sm wrap-anywhere whitespace-pre-line text-ink-2">{r.body}</p>}
@@ -75,11 +78,17 @@ function Question({ r }: { r: Request }) {
           value={text}
           maxLength={100}
           aria-label={r.title}
+          aria-invalid={!!wrong || undefined}
           onChange={(e) => setText(e.target.value)}
           onFocus={(e) => e.target.select()}
-          onKeyDown={(e) => e.key === 'Enter' && ok()}
+          onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && ok()}
           className={FIELD}
         />
+      )}
+      {wrong && (
+        <p role="alert" className="text-xs text-ink-2">
+          {wrong}
+        </p>
       )}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" data-default={r.cancel ? true : undefined} onClick={cancel}>
@@ -90,7 +99,7 @@ function Question({ r }: { r: Request }) {
             {r.other}
           </Button>
         )}
-        <Button data-default={r.cancel ? undefined : true} onClick={ok} disabled={r.text !== undefined && !text.trim()}>
+        <Button data-default={r.cancel ? undefined : true} onClick={ok} disabled={!!wrong || (r.text !== undefined && !text.trim())}>
           {r.ok}
         </Button>
       </div>
