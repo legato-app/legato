@@ -335,6 +335,8 @@ export const api = {
   syncPickup: () => invoke<Pickup | null>('sync_pickup'),
   /** Another PC's changes were merged here: reload. */
   onSync: (cb: (m: Merged) => void) => listen<Merged>('sync', (e) => cb(e.payload)),
+  /** PCs whose file in the sync folder can't be read, once for each (their names). */
+  onSyncUnreadable: (cb: (names: string[]) => void) => listen<string[]>('sync-unreadable', (e) => cb(e.payload)),
   onDevices: (cb: () => void) => listen('devices', () => cb()),
   onDeviceOffer: (cb: (r: DeviceOfferEvent) => void) => listen<DeviceOfferEvent>('device-offer', (e) => cb(e.payload)),
   onSyncPickup: (cb: (p: Pickup) => void) => listen<Pickup>('sync-pickup', (e) => cb(e.payload)),

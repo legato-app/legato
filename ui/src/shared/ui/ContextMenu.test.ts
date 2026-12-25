@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { closeMenu, menuOpen, openMenu, tidy, type MenuEntry } from './ContextMenu'
+import { closeMenu, escapeMenu, menuOpen, openMenu, tidy, type MenuEntry } from './ContextMenu'
 
 describe('tidy', () => {
   it('drops falsy entries and stray separators', () => {
@@ -12,6 +12,7 @@ describe('tidy', () => {
 
 describe('openMenu with items still loading', () => {
   vi.stubGlobal('Element', class {})
+  vi.stubGlobal('document', { activeElement: null })
   const click = () => ({ preventDefault: vi.fn(), stopPropagation: vi.fn(), clientX: 10, clientY: 20, target: null }) as unknown as MouseEvent
   const later = () => {
     let give: (items: MenuEntry[]) => void = () => {}
@@ -37,5 +38,25 @@ describe('openMenu with items still loading', () => {
     give([{ label: 'A' }])
     await items
     expect(menuOpen()).toBe(false)
+  })
+})
+
+describe('Esc in a menu', () => {
+  const opened = (isConnected: boolean) => {
+    const focus = vi.fn()
+    vi.stubGlobal('Element', class {})
+    vi.stubGlobal('document', { activeElement: { isConnected, focus } })
+    openMenu({ preventDefault: vi.fn(), stopPropagation: vi.fn(), clientX: 10, clientY: 20, target: null } as unknown as MouseEvent, [{ label: 'A' }])
+    escapeMenu()
+    return focus
+  }
+
+  it('gives the focus back to what had it', () => {
+    expect(opened(true)).toHaveBeenCalledOnce()
+    expect(menuOpen()).toBe(false)
+  })
+
+  it('leaves it be when that is gone', () => {
+    expect(opened(false)).not.toHaveBeenCalled()
   })
 })

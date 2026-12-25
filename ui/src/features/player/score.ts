@@ -48,7 +48,7 @@ export const K = {
   perArtist: 2,
   perAlbum: 2,
   window: 10,
-  /** An explore pick: middle affinity (z between these), few plays. */
+  /** An explore pick: a radio's song you don't have (affinity z above `low`); no radio: middle affinity (z between these), few plays. */
   explore: { low: -0.5, high: 1.2, plays: 2 },
   /**
    * The explore slots learn (Thompson sampling, docs/recommendation.md slice 6): the dose times 2θ, θ drawn from Beta(prior + heard,
@@ -283,8 +283,26 @@ function exploreRate(e: Taste['explored'], rand: () => number): number {
 /** Songs kept for the picks: this many by score and as many explore candidates. */
 const KEEP = 300
 
-/** An explore candidate: middle affinity, few plays. */
+/** An explore candidate when no radio brings anything new: middle affinity, few plays. */
 const isMid = (x: Scored, taste: Taste) => x.za >= K.explore.low && x.za <= K.explore.high && taste.plays(x.c.track) <= K.explore.plays
+
+/** The library's songs (by id) and main artists: what a find must not be. */
+interface Held {
+  ids: ReadonlySet<number>
+  artists: ReadonlySet<string>
+}
+
+/**
+ * The songs an explore slot is drawn from: a radio's, not in the library, by an artist the library lacks; else a radio's not in the
+ * library; else (no radio: offline, a refusal) the middle of the library. Without tags every unrelated song of the library sits in
+ * that middle, so with a radio at hand it is never asked (Dec 2026: "Something new" was mostly library songs of another style).
+ */
+function explorable(open: Scored[], taste: Taste, held: Held): Scored[] {
+  const found = open.filter((x) => x.c.rank !== undefined && x.za >= K.explore.low && !held.ids.has(x.c.track.id))
+  const strangers = found.filter((x) => !held.artists.has(x.artist))
+  if (strangers.length) return strangers
+  return found.length ? found : open.filter((x) => isMid(x, taste))
+}
 
 /** Weighted draw: index into `weights` (all > 0). */
 function draw(weights: number[], rand: () => number): number {
@@ -326,8 +344,8 @@ export interface RankInput {
 
 /**
  * The next `max` songs: nothing already queued, nothing rated 1-2 or "Never in mixes"; the best by score, except the explore slots
- * (weighted draws among middle-affinity songs with few plays); each pick minus its similarity to the last four, with caps of
- * `perArtist` songs per artist and `perAlbum` per album in any `window` picks, and never the same artist twice in a row while
+ * (weighted draws among the radios' songs the library lacks, else middle-affinity songs with few plays); each pick minus its
+ * similarity to the last four, with caps of `perArtist` songs per artist and `perAlbum` per album in any `window` picks, and never the same artist twice in a row while
  * another is left (the caps give way last-first when nothing else is left).
  */
 export function rankPicks({ candidates, queue, index, taste, variety, max, rand, library, now = Date.now() / 1000, hour, perArtist, why }: RankInput): LibraryTrack[] {
@@ -345,6 +363,7 @@ export function rankPicks({ candidates, queue, index, taste, variety, max, rand,
   const slots = exploreSlots(variety, max, exploreRate(taste.explored, rand))
   // The explore slots are spread through the picks, never the first.
   const explore = new Set(Array.from({ length: slots }, (_, j) => Math.round(((j + 1) * max) / (slots + 1))))
+  const held: Held = { ids: new Set((library ?? []).map((t) => t.id)), artists: new Set((library ?? []).map(artistOf)) }
   const recent = queue.slice(Math.max(0, index - 1), index + 1)
   const out: LibraryTrack[] = []
   while (out.length < max && pool.length) {
@@ -365,10 +384,10 @@ export function rankPicks({ candidates, queue, index, taste, variety, max, rand,
       if (open.length) break
     }
     let chosen: Scored
-    const mid = explore.has(out.length) ? open.filter((x) => isMid(x, taste)) : []
-    const fromExplore = mid.length > 0
-    if (mid.length) {
-      chosen = mid[draw(mid.map((x) => Math.max(0.1, 1 + x.za)), rand)]
+    const finds = explore.has(out.length) ? explorable(open, taste, held) : []
+    const fromExplore = finds.length > 0
+    if (finds.length) {
+      chosen = finds[draw(finds.map((x) => Math.max(0.1, 1 + x.za)), rand)]
     } else {
       const tail = chosenTail.map((o) => new Set(featuresOf(o).map(([f]) => f)))
       const adj = (x: Scored) => x.z - K.mmr * tail.reduce((s, keys) => s + similarity(x.f, keys), 0)

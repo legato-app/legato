@@ -1,4 +1,4 @@
-import { MagnifyingGlass, PencilSimple, X } from '@phosphor-icons/react'
+import { CheckCircle, MagnifyingGlass, PencilSimple, X } from '@phosphor-icons/react'
 import { useEffect, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { pageQuery, useStore } from '../../app/store'
@@ -8,6 +8,7 @@ import { Button } from '../../shared/ui/Button'
 import { LoadingMark } from '../../shared/ui/LoadingMark'
 import { waitFailed } from '../../shared/loadTimes'
 import { LedChip, RoundButton } from '../../shared/ui/controls'
+import { EmptyState } from '../../shared/ui/EmptyState'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { brokenVideos, forgetBroken } from './broken'
 import { editInfo, findDuplicates } from './dialogs'
@@ -53,47 +54,54 @@ export function HealthView() {
     info: tr('Local files without an artist or an album: Edit song info fills them in, many at once.'),
   }
   const editing = group === 'cover' || group === 'info'
+  // Nothing in any group: no chips at zero, no table's header.
+  const clean = !!scan && !total
   const busy = !scan && tr('Looking through your library…')
   return (
     <>
-      <PageHeader title={tr('Library health')} sub={busy || (total ? trn(total, '{n} song to look at', '{n} songs to look at') : tr('Nothing to fix'))} />
-      <div role="tablist" aria-label={tr('Library health')} className="flex shrink-0 flex-wrap items-center gap-2 pb-3">
-        {ORDER.map((g) => (
-          <LedChip key={g} on={g === group} label={label[g]} count={String(groups[g].length)} onClick={() => setPick(g)} />
-        ))}
+      <PageHeader title={tr('Library health')} sub={busy || (total > 0 && trn(total, '{n} song to look at', '{n} songs to look at'))} />
+      <div role="tablist" aria-label={tr('Library health')} className="flex shrink-0 flex-wrap items-center gap-2 pb-3 empty:hidden">
+        {!clean && ORDER.map((g) => <LedChip key={g} on={g === group} label={label[g]} count={String(groups[g].length)} onClick={() => setPick(g)} />)}
         {notFound > 0 && <LedChip on={false} label={tr('Songs not found')} count={String(notFound)} onClick={() => go({ name: 'notFound' })} />}
         {dupes > 0 && <LedChip on={false} label={tr('Duplicates')} count={String(dupes)} onClick={() => findDuplicates()} />}
       </div>
-      <div className="flex shrink-0 items-center justify-between gap-4 pb-3">
-        <p className="min-w-0 text-[0.8125rem] text-ink-2">{about[group]}</p>
-        {editing && groups[group].length > 1 && (
-          <Button variant="ghost" className="shrink-0" onClick={() => editInfo(groups[group])}>
-            <PencilSimple size={16} /> {trn(groups[group].length, 'Edit info of {n} song', 'Edit info of {n} songs')}
-          </Button>
-        )}
-      </div>
-      <TrackTable
-        tracks={shown}
-        rowActions={(t) =>
-          editing ? (
-            <RoundButton label={tr('Edit song info')} kind="plain" size="xs" onClick={() => editInfo([t])}>
-              <PencilSimple size={14} />
-            </RoundButton>
-          ) : (
-            <>
-              <RoundButton label={group === 'broken' ? `${tr('Find another version')} (${why.get(t.ids.youtube ?? '') ?? ''})` : tr('Find this song')} kind="plain" size="xs" onClick={() => find(t)}>
-                <MagnifyingGlass size={14} />
-              </RoundButton>
-              {group === 'broken' && (
-                <RoundButton label={tr('It plays now')} kind="plain" size="xs" onClick={() => (forgetBroken([t.ids.youtube ?? '']), setBroken(brokenVideos()))}>
-                  <X size={14} />
+      {clean ? (
+        <EmptyState icon={CheckCircle} title={tr('Nothing to fix')} />
+      ) : (
+        <>
+          <div className="flex shrink-0 items-center justify-between gap-4 pb-3">
+            <p className="min-w-0 text-[0.8125rem] text-ink-2">{about[group]}</p>
+            {editing && groups[group].length > 1 && (
+              <Button variant="ghost" className="shrink-0" onClick={() => editInfo(groups[group])}>
+                <PencilSimple size={16} /> {trn(groups[group].length, 'Edit info of {n} song', 'Edit info of {n} songs')}
+              </Button>
+            )}
+          </div>
+          <TrackTable
+            tracks={shown}
+            rowActionCount={group === 'broken' ? 2 : 1}
+            rowActions={(t) =>
+              editing ? (
+                <RoundButton label={tr('Edit song info')} kind="plain" size="xs" onClick={() => editInfo([t])}>
+                  <PencilSimple size={14} />
                 </RoundButton>
-              )}
-            </>
-          )
-        }
-        empty={scan ? <p className="text-base text-ink">{tr('Nothing to fix')}</p> : <LoadingMark kind="health" />}
-      />
+              ) : (
+                <>
+                  <RoundButton label={group === 'broken' ? `${tr('Find another version')} (${why.get(t.ids.youtube ?? '') ?? ''})` : tr('Find this song')} kind="plain" size="xs" onClick={() => find(t)}>
+                    <MagnifyingGlass size={14} />
+                  </RoundButton>
+                  {group === 'broken' && (
+                    <RoundButton label={tr('It plays now')} kind="plain" size="xs" onClick={() => (forgetBroken([t.ids.youtube ?? '']), setBroken(brokenVideos()))}>
+                      <X size={14} />
+                    </RoundButton>
+                  )}
+                </>
+              )
+            }
+            empty={!scan ? <LoadingMark kind="health" /> : groups[group].length ? tr('No matching songs.') : tr('Nothing to fix')}
+          />
+        </>
+      )}
     </>
   )
 }
