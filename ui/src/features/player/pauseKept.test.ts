@@ -245,6 +245,18 @@ describe('a song that ends as it is paused', () => {
   })
 })
 
+it('headphones unplugged as a file starts, before the engine said it plays: it is paused', async () => {
+  Object.assign(engine, { path: null, paused: true })
+  engineSays()
+  player().playTracks([file(1)], 0)
+  await wait()
+  expect(engine.paused).toBe(false)
+  player().pauseNow()
+  expect(engine.paused).toBe(true)
+  engineSays()
+  expect(player().playing).toBe(false)
+})
+
 it('the sleep timer stops the music at its end, even paused and played again as it fades', async () => {
   usePlayer.setState({ fade: { ...NO_FADE, pause: 500 } })
   playing()

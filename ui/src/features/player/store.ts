@@ -1307,7 +1307,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     pausedAt = Date.now()
     rested = false
     if (now.via === 'youtube') yt('pauseVideo')
-    else if (!enginePaused) send({ type: 'toggle' })
+    else send({ type: 'toggle' })
     get().applyVolume(true)
   },
 
