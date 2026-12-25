@@ -201,7 +201,9 @@ Songs started in the last 24 h (play stats) come after all the others, spread th
   music is not wanted, never for a silence. `musicWanted` (`media.ts`, sent with each `media_update`): asked to play (a video
   still loading included), more on its way by itself (`awaitedId`: the network to come back, the next song looked up,
   similar songs asked for), a call to end, a listening room followed, or a cast. Not wanted for a minute and hidden long enough: it
-  sleeps. Stop, a pause key, the sleep timer or headphones unplugged call off what is on its way (`pauseNow`).
+  sleeps. Stop, a pause key, the sleep timer or headphones unplugged call off what is on its way (`pauseNow`), and an answer that
+  lands while paused starts nothing (`pausedMeanwhile`; played again before it, it does). A preview, a file or another upload
+  still being fetched loads, paused. A call puts it off until it ends (`onItsWay`). A room's listener: the host's song loads, paused.
   An update waits for the same quiet (`updates.ts`). The diagnostics log says "the hidden page is put to sleep" and "is woken", with how long, and "time to sound"
   adds "page hidden" when a song started in a page Chromium counts as hidden. "The music has waited over a minute for"
   the network, a video that is loading, or the next song with none loading: written by the page, so it was awake.
