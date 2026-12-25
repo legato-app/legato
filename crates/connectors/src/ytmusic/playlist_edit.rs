@@ -144,6 +144,7 @@ pub async fn details_of_owner(accounts: &[YouTubeMusic], playlist_id: &str) -> R
 
 #[cfg(test)]
 mod tests {
+    use super::super::MAYBE_MADE;
     use super::*;
     use mockito::{Matcher, Mock, Server, ServerGuard};
 
@@ -273,12 +274,20 @@ mod tests {
             made.assert_async().await;
             more.assert_async().await;
         }
-        // No id, a failed status, a server error (it may have been made): said, and not asked again.
-        for (status, answer) in [(200, json!({})), (200, json!({ "status": "STATUS_FAILED", "playlistId": "PLnew" })), (503, json!({}))] {
+        // Not asked again, whatever came back; `maybe`: it may have been made all the same, and that is what is said.
+        for (status, answer, maybe) in [(200, json!({}), true), (503, json!({}), true), (200, json!({ "status": "STATUS_FAILED", "playlistId": "PLnew" }), false), (400, json!({}), false), (429, json!({}), false)] {
             let mut s = Server::new_async().await;
             let made = answers(&mut s, "/playlist/create", "0", json!({}), status, &answer, 1).await;
-            assert!(signed_in(&s).create_playlist("Night drive", &[]).await.is_err());
+            let said = signed_in(&s).create_playlist("Night drive", &[]).await.unwrap_err();
+            assert_eq!(said.to_string() == MAYBE_MADE, maybe, "{status} {answer}: {said:#}");
             made.assert_async().await;
         }
+        // The answer cut after it was taken, then nobody there at all (nothing went out).
+        let mut s = Server::new_async().await;
+        let cut = s.mock("POST", "/playlist/create").match_query(Matcher::Any).with_body(r#"{"playlistId":"PL"#).expect(1).create_async().await;
+        assert_eq!(signed_in(&s).create_playlist("Night drive", &[]).await.unwrap_err().to_string(), MAYBE_MADE);
+        cut.assert_async().await;
+        let nobody = YouTubeMusic::with_api("http://127.0.0.1:1", COOKIE).unwrap();
+        assert_ne!(nobody.create_playlist("Night drive", &[]).await.unwrap_err().to_string(), MAYBE_MADE);
     }
 }

@@ -242,6 +242,14 @@ fn refusal(v: &Value) -> Option<String> {
     dialog.chain(toast).map(|t| t.trim().to_string()).find(|t| !t.is_empty()).map(|t| format!("YouTube Music: {t}"))
 }
 
+/// `create_playlist` without a clear answer: a second one could make two.
+pub const MAYBE_MADE: &str = "YouTube Music gave no clear answer: the playlist may have been made";
+
+/// The request went out and what came of it isn't known: a 5xx, an answer cut or never come. Offline, nothing went out.
+fn lost_answer(e: &anyhow::Error) -> bool {
+    e.downcast_ref::<reqwest::Error>().map_or_else(|| e.to_string().contains("→ 5"), |e| !e.is_connect())
+}
+
 /// A change's answer: HTTP 200 can still carry a refusal, in its `status`. `failed`: said when YouTube gives no words.
 fn accepted(answer: &Value, failed: &str) -> Result<()> {
     match answer.get("status").and_then(Value::as_str) {
@@ -565,13 +573,14 @@ impl YouTubeMusic {
         Ok(self.browse_rows(&format!("VL{playlist_id}")).await?.into_iter().filter_map(|t| t.ids.get(&Source::Youtube).cloned()).collect())
     }
 
-    /// Private playlist with these videos. Returns its id. HTTP 200 without one is a refusal.
+    /// Private playlist with these videos. Returns its id. `MAYBE_MADE`: the answer was lost, or says neither yes nor no.
     pub async fn create_playlist(&self, title: &str, video_ids: &[String]) -> Result<String> {
         const REFUSED: &str = "YouTube Music refused to make the playlist";
-        let v = self.call("playlist/create", json!({ "title": title, "privacyStatus": "PRIVATE", "videoIds": video_ids })).await?;
+        let asked = self.call("playlist/create", json!({ "title": title, "privacyStatus": "PRIVATE", "videoIds": video_ids })).await;
+        let v = asked.map_err(|e| if lost_answer(&e) { e.context(MAYBE_MADE) } else { e })?;
         accepted(&v, REFUSED)?;
         let id = v.get("playlistId").and_then(Value::as_str).filter(|id| valid_id(id)).map(String::from);
-        id.with_context(|| refusal(&v).unwrap_or_else(|| REFUSED.into()))
+        id.with_context(|| refusal(&v).unwrap_or_else(|| MAYBE_MADE.into()))
     }
 
     /// Append videos. No dedupeOption: "DEDUPE_OPTION_SKIP" would skip YouTube's duplicate check (= allow duplicates).
