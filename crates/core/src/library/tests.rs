@@ -341,19 +341,61 @@ fn a_song_added_here_to_an_imported_playlist_stays_through_its_imports_and_alone
 }
 
 #[test]
-fn a_song_added_here_keeps_the_newest_end_once_the_service_holds_it_too() -> Result<()> {
+fn a_song_added_here_takes_the_services_place_once_the_service_holds_it() -> Result<()> {
     for (source, newest_first) in [(Source::Youtube, true), (Source::Spotify, false)] {
         let lib = Library::in_memory()?;
         let list = lib.save_playlist(source, "p1", "Road trip", &[song(1), song(2)])?;
         assert_eq!(lib.order_of(list)?.0, newest_first);
         let mine = lib.upsert_track(&song(9))?;
         lib.edit_playlist(PlaylistEdit::Add { id: list, track_ids: vec![mine] })?;
-        let mut expected = lib.playlist_orders()?[&list].clone();
+        let order = lib.playlist_orders()?[&list].clone();
+        assert_eq!(if newest_first { order[0] } else { order[2] }, mine);
         lib.save_playlist(source, "p1", "Road trip", &[song(1), song(9), song(2)])?;
-        assert_eq!(lib.playlist_orders()?[&list], expected);
-        assert_eq!(expected.len(), 3);
-        assert_eq!(if newest_first { expected.remove(0) } else { expected.pop().unwrap() }, mine);
+        assert_eq!(lib.playlist_orders()?[&list][1], mine);
     }
+    Ok(())
+}
+
+/// Titles of an imported playlist, top to bottom.
+fn titles_in(lib: &Library, list: i64) -> Result<Vec<String>> {
+    Ok(lib.playlist_tracks(list)?.into_iter().map(|t| t.track.title).collect())
+}
+
+#[test]
+fn songs_new_on_the_service_come_above_those_sent_from_here_before() -> Result<()> {
+    let lib = Library::in_memory()?;
+    let sync = |songs: &[u32]| lib.save_playlist(Source::Youtube, "p1", "Road trip", &songs.iter().map(|n| song(*n)).collect::<Vec<_>>());
+    let list = sync(&[1, 2])?;
+    let sent = lib.upsert_track(&song(9))?;
+    lib.add_sent_songs(list, &[sent])?;
+    sync(&[9, 1, 2])?;
+    sync(&[5, 9, 1, 2])?;
+    assert_eq!(titles_in(&lib, list)?, ["Song 5", "Song 9", "Song 1", "Song 2"]);
+    Ok(())
+}
+
+#[test]
+fn a_sent_song_the_service_put_at_the_oldest_end_keeps_its_place_here() -> Result<()> {
+    let lib = Library::in_memory()?;
+    let sync = |songs: &[u32]| lib.save_playlist(Source::Youtube, "p1", "Road trip", &songs.iter().map(|n| song(*n)).collect::<Vec<_>>());
+    let list = sync(&[1, 2])?;
+    let sent = lib.upsert_track(&song(9))?;
+    lib.add_sent_songs(list, &[sent])?;
+    sync(&[1, 2, 9])?;
+    assert_eq!(titles_in(&lib, list)?, ["Song 9", "Song 1", "Song 2"]);
+    // A newer song goes above it, and stays there at the next sync.
+    for _ in 0..2 {
+        sync(&[5, 1, 2, 9])?;
+        assert_eq!(titles_in(&lib, list)?, ["Song 5", "Song 9", "Song 1", "Song 2"]);
+    }
+    // A list that grows at the bottom (Spotify): the same, the other way up.
+    let sync = |songs: &[u32]| lib.save_playlist(Source::Spotify, "p2", "Road trip", &songs.iter().map(|n| song(*n)).collect::<Vec<_>>());
+    let list = sync(&[1, 2])?;
+    lib.add_sent_songs(list, &[sent])?;
+    sync(&[9, 1, 2])?;
+    assert_eq!(titles_in(&lib, list)?, ["Song 1", "Song 2", "Song 9"]);
+    sync(&[9, 1, 2, 5])?;
+    assert_eq!(titles_in(&lib, list)?, ["Song 1", "Song 2", "Song 9", "Song 5"]);
     Ok(())
 }
 
@@ -380,18 +422,18 @@ fn a_refused_song_stays_through_syncs_and_is_sent_ten_times_at_most() -> Result<
 }
 
 #[test]
-fn a_song_sent_to_the_service_keeps_the_newest_end_until_removed_here_or_there() -> Result<()> {
+fn a_song_sent_to_the_service_stays_until_removed_here_or_there() -> Result<()> {
     let lib = Library::in_memory()?;
     let list = lib.save_playlist(Source::Youtube, "p1", "Road trip", &[song(1), song(2)])?;
     let sync = |songs: &[u32]| lib.save_playlist(Source::Youtube, "p1", "Road trip", &songs.iter().map(|n| song(*n)).collect::<Vec<_>>());
     let order = || -> Result<Vec<i64>> { Ok(lib.playlist_orders()?.remove(&list).unwrap_or_default()) };
     let mine = lib.upsert_track(&song(9))?;
     lib.add_sent_songs(list, &[mine])?;
-    // Not in the service's list yet: stays. Then held mid-list: still the newest here.
+    // Not in the service's list yet: stays, the newest. Then held mid-list: the service's place.
     sync(&[1, 2])?;
     assert_eq!(order()?[0], mine);
     sync(&[1, 9, 2])?;
-    assert_eq!(order()?[0], mine);
+    assert_eq!(order()?[1], mine);
     // The service's to remove: no "added here" mark for the interface.
     assert_eq!(lib.playlists()?.into_iter().find(|p| p.id == list).unwrap().added, None);
     // Removed here: where the service has it from now on.
@@ -402,7 +444,7 @@ fn a_song_sent_to_the_service_keeps_the_newest_end_until_removed_here_or_there()
     lib.remove_from_imported(list, mine)?;
     lib.add_sent_songs(list, &[mine])?;
     sync(&[1, 9, 2])?;
-    // One list without it may be one cut short: it stays, still the newest. Held again, the count starts over.
+    // One list without it may be one cut short: it stays, on top. Held again, the count starts over.
     sync(&[1, 2])?;
     assert_eq!(order()?[0], mine);
     sync(&[1, 9, 2])?;

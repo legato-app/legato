@@ -115,6 +115,29 @@ pub fn growth_side(was_there: &[bool]) -> Option<bool> {
     (top != bottom).then_some(top)
 }
 
+/// An imported list in its service's order, `held` being the songs added here that it holds too. Those the service put
+/// at the oldest end (some append, whatever the list's order) go back beside the song that followed them in `old`, the
+/// last mirror: newer songs come above them, and they don't drop out of sight.
+fn place_held(mut service: Vec<i64>, held: &[i64], old: &[i64], newest_first: bool) -> Vec<i64> {
+    if !newest_first {
+        service.reverse();
+    }
+    let old: Vec<i64> = if newest_first { old.to_vec() } else { old.iter().rev().copied().collect() };
+    let at_oldest_end = service.iter().rev().take_while(|t| held.contains(t)).count();
+    let appended = service.split_off(service.len() - at_oldest_end);
+    // Those the last mirror didn't have: where the service put them.
+    service.extend(appended.iter().filter(|t| !old.contains(t)));
+    // Oldest first, so the song each one goes above is already placed.
+    for (place, track_id) in old.iter().enumerate().rev().filter(|(_, t)| appended.contains(t)) {
+        let below = old[place + 1..].iter().find_map(|next| service.iter().position(|t| t == next));
+        service.insert(below.unwrap_or(service.len()), *track_id);
+    }
+    if !newest_first {
+        service.reverse();
+    }
+    service
+}
+
 /// v4: "date added" rank. Row ids follow import order, but Liked Music came in newest first: flip its tracks
 /// inside the slots they hold. New rows take max + 1.
 fn migrate_v4(db: &Connection) -> Result<()> {

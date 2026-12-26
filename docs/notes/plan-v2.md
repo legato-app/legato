@@ -79,6 +79,15 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 
 ## Library and imports
 
+- [x] `S` **bug, New songs of an imported playlist hidden far down** (the owner, 2026-12-26; mended 2026-12-27): they came in
+  under the songs once added from Legato (`playlist_added`), put back on top by every import. Now only a song the service
+  doesn't hold yet stays at the newest end; one it holds takes the service's place, unless that is the oldest end (then it
+  stays beside its neighbours: `place_held`). Tried on a copy of a real library, never by a real import. Left:
+  - [ ] At which end YouTube puts a song sent by Legato (`ytmusic.rs`, `ACTION_ADD_VIDEO`). If the oldest, a list already
+    in the wrong order stays so: a repair to think about.
+  - [ ] Two PCs on two versions: the older one puts its songs back on top at each import, until it updates (order only).
+  - [ ] Sync Mode doesn't carry `sent` (`syncmode.rs`, the insert into `playlist_added`): a song from another PC is marked
+    "not sent" here though YouTube has it, so the interface offers Remove for it. To check.
 - [x] `M` **A pasted YouTube video that is a list of songs** (the owner, 2026-12-26; landed 2026-12-27): a window lists its
   songs, from its chapters or its description, all ticked, 30 seconds of each to hear, the ticked ones imported
   (`docs/playback.md` › Deezer and Apple Music links). It also mends the chapters of long videos: YouTube sends each
@@ -429,6 +438,8 @@ line when it was seen working; a failure becomes a line above. What only a perso
 - [ ] **Pasted links**: Deezer and Apple playlists, a `link.deezer.com` one, a Spotify song, songs from other services
   (TIDAL, Qobuz, Amazon Music, Bandcamp…), a SoundCloud song and its `on.soundcloud.com` short link (a set says why it
   can't).
+- [ ] **Songs added from Legato to a YouTube playlist**: after the next import, the songs new on YouTube are on top and those
+  sent from Legato haven't dropped to the bottom; a copy of that playlist sorts by date the right way round.
 - [ ] **A long YouTube video of songs**: driven in the dev app on 2026-12-27, signed out, by Ctrl+V (chapters, then times in
   the description only; previews, the music paused and back, two songs of 13 imported, an ordinary song). Left: the
   previews by ear, the link given in Add music and the search bar, the light theme and a phone; a podcast or a tutorial

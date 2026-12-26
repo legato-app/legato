@@ -349,7 +349,8 @@ impl Library {
         })
     }
 
-    /// Songs added here and sent to the playlist's service: in it here at once, kept at the newest end.
+    /// Songs added here and sent to the playlist's service: in it here at once, at the newest end until the service
+    /// holds them (`place_held`).
     pub fn add_sent_songs(&self, id: i64, track_ids: &[i64]) -> Result<()> {
         self.tx(|| {
             let at = now_ms();

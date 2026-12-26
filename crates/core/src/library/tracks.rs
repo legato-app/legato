@@ -578,7 +578,6 @@ impl Library {
             if newest {
                 ids.reverse();
             }
-            // Songs added here (`add_here`) stay at the newest end as they were put in, even once the service holds them too.
             if complete {
                 self.settle_sent(id, &ids)?;
             }
@@ -586,6 +585,10 @@ impl Library {
             // Refused by the service (`pending_push`): not in its list, still in this one.
             let waiting = self.still_pending(id, &ids)?;
             mine.extend(waiting.into_iter().filter(|t| !mine.contains(t)).collect::<Vec<_>>());
+            // Dec 2026: only songs the service doesn't hold yet stay at the newest end. Kept there for good, they hid its
+            // new songs below them.
+            let (held, mine): (Vec<i64>, Vec<i64>) = mine.into_iter().partition(|t| ids.contains(t));
+            ids = place_held(ids, &held, &old_order, newest);
             if !complete {
                 let unread: Vec<i64> = old_order.iter().copied().filter(|t| !ids.contains(t)).collect();
                 ids.extend(unread);
