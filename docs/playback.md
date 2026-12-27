@@ -955,6 +955,14 @@ known. The remote control of the user's Spotify app (Spotify Connect) was remove
   - YouTube (2026-12-24): a playlist's link (`youtube::playlist_id`) is read by `YouTubeMusic::playlist`, as a visitor or with
     the session; its songs are YouTube's already, so nothing is searched. A `watch` link that names a video stays that song's
     link, and a mix (`RD…`) is refused, being made up again at each request.
+  - A YouTube video that is a list of songs (2026-12-27; a mix, a compilation, a whole album): `bringVideo`
+    (`ui/src/features/add/videoSongs.ts`) asks `video_songs`, one `next` call, 6 s at most, for any single video's link.
+    Its parts are the chapters, else the description's times (`ytweb::parse_chapters`); `music_core::videosongs` says if
+    they are songs: the last one starts at 10 minutes or later, three at least, 30 s to 10 min apart, and half of them
+    name an artist unless the title says music. A window (`VideoSongsDialog.tsx`) shows them all ticked; the ticked ones
+    go through `import_song_list` as typed titles, each found as its own song, into a playlist named after the video. Not
+    a list, no answer or a refusal: the video is added as one song. A preview is 30 s of the video itself in an embed of
+    the window (`SongPreview.tsx`), no search made; the player pauses for it and goes on when the window closes.
   - Deezer: `api.deezer.com/playlist|album/{id}` for the name, then `/tracks?index=&limit=100`, page by page, ISRC
     included. Quota (50 requests / 5 s) comes as HTTP 200 with an `error` object (code 4): wait and try again, 4 times.
     Private or removed lists answer code 800 or 200. `link.deezer.com/s/…` short links: one redirect, read in Rust and

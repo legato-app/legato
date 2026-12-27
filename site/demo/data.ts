@@ -392,6 +392,7 @@ const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   detector_status: () => false,
   spotify_web_status: () => false,
   spotify_key_retire: () => false,
+  video_songs: () => null,
 }
 
 // What needs an account, the network or the PC: said plainly, never faked.

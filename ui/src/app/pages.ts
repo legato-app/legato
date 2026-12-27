@@ -57,6 +57,7 @@ const load = {
   lyrics: () => import('../features/player/LyricsPanel').then((m) => ({ default: m.LyricsPanel })),
   blindTest: unlessCut('blindTest', () => import('../features/blind/BlindTest').then((m) => ({ default: m.BlindTest }))),
   importDialog: () => import('../features/share/ImportDialog').then((m) => ({ default: m.ImportDialog })),
+  videoSongsDialog: () => import('../features/add/VideoSongsDialog').then((m) => ({ default: m.VideoSongsDialog })),
   importScreen: () => import('../features/add/ImportScreen').then((m) => ({ default: m.ImportScreen })),
   duplicates: () => import('../features/library/DuplicatesDialog').then((m) => ({ default: m.DuplicatesDialog })),
   columnBrowser: () => import('../features/library/ColumnBrowser').then((m) => ({ default: m.ColumnBrowser })),
@@ -137,6 +138,7 @@ export const NowPlaying = page(load.nowPlaying)
 export const LyricsPanel = page(load.lyrics)
 export const ImportDialog = page(load.importDialog)
 export const BlindTest = page(load.blindTest)
+export const VideoSongsDialog = page(load.videoSongsDialog)
 export const ImportScreen = page(load.importScreen)
 export const DuplicatesDialog = page(load.duplicates)
 export const EditInfo = page(load.editInfo)

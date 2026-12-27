@@ -3087,6 +3087,14 @@ const nl: Record<string, string> = {
   'Optional. Sign in with Discord in Accounts, and what you share says who shared it (unverified). Discord gives your name, picture and id only; the sign-in stays in the system keychain': 'Optioneel. Log bij Accounts in met Discord, dan staat bij wat je deelt wie het deelde (ongecontroleerd). Discord geeft alleen je naam, foto en id; de aanmelding blijft in de sleutelhanger van het systeem',
   'Music Detector on “This PC” first asks the apps playing here (Spotify, a browser, VLC…) for the title, artist and album. No sound is listened to and nothing is sent anywhere': 'Muziekherkenning op “Deze pc”: vraagt eerst de apps die hier spelen (Spotify, een browser, VLC…) om titel, artiest en album. Er wordt geen geluid beluisterd en niets verstuurd',
   'Before AudD, Music Detector looks up a fingerprint of the clip, never its sound, at AcoustID and MusicBrainz (free). Best on the start of a studio recording, less so live or by microphone': 'Muziekherkenning, vóór AudD: een vingerafdruk van de clip, nooit het geluid, wordt opgezocht bij AcoustID en MusicBrainz (gratis). Het best aan het begin van een studio-opname, minder live of via de microfoon',
+  // Add music: a video that is a list of songs
+  'Songs in this video': 'Nummers in deze video',
+  'Untick the songs you don’t want. The others are found on YouTube and go in a new playlist.': 'Vink de nummers uit die je niet wilt. De rest wordt op YouTube gevonden en komt in een nieuwe playlist.',
+  'Play 30 seconds of {title}': '30 seconden van {title} afspelen',
+  'YouTube doesn’t let this video play here: no preview.': 'YouTube laat deze video hier niet afspelen: geen voorbeeld.',
+  'Add the whole video': 'Hele video toevoegen',
+  'Import {n} song': '{n} nummer importeren',
+  'Import {n} songs': '{n} nummers importeren',
 }
 
 export default nl

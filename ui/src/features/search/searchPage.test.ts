@@ -31,6 +31,7 @@ beforeEach(() => {
   useSearchPage.setState({ ...start, results: undefined, youtubeMusic: undefined, added: undefined, adding: undefined, failed: undefined }, true)
   useStore.setState({ search: null, error: undefined, importSpotify, importLink, addLink })
   vi.spyOn(api, 'ytmSearch').mockResolvedValue(albums([]))
+  vi.spyOn(api, 'videoSongs').mockResolvedValue(null)
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -79,6 +80,7 @@ describe('Back to the Search page', () => {
       await settle()
       expect(action, link).toHaveBeenCalledTimes(1)
       searchAgain(link)
+      await settle()
       expect(action, link).toHaveBeenCalledTimes(2)
     }
   })

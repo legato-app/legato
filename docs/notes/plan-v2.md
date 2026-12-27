@@ -79,6 +79,12 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 
 ## Library and imports
 
+- [x] `M` **A pasted YouTube video that is a list of songs** (the owner, 2026-12-26; landed 2026-12-27): a window lists its
+  songs, from its chapters or its description, all ticked, 30 seconds of each to hear, the ticked ones imported
+  (`docs/playback.md` › Deezer and Apple Music links). It also mends the chapters of long videos: YouTube sends each
+  twice, and they were refused. Decided alone (2026-12-27): each song is looked up as its own (`ideas/last-batch.md`),
+  never a slice of the video, and one not found is said as for a typed list; "long" is a last song starting at 10
+  minutes or later; the window also adds the whole video as one song; the player goes on once the window is closed.
 - [ ] `M` **Local files, two ways in on every device** (the owner, 2026-12-01): Legato finds the music by itself, or the
   user picks the folders. Built on both, none tried for real: a PC offers Music and Downloads with their number of
   songs, unticked (`FoundFolders.tsx`); a phone picks its own folders. Left:
@@ -423,6 +429,10 @@ line when it was seen working; a failure becomes a line above. What only a perso
 - [ ] **Pasted links**: Deezer and Apple playlists, a `link.deezer.com` one, a Spotify song, songs from other services
   (TIDAL, Qobuz, Amazon Music, Bandcamp…), a SoundCloud song and its `on.soundcloud.com` short link (a set says why it
   can't).
+- [ ] **A long YouTube video of songs**: driven in the dev app on 2026-12-27, signed out, by Ctrl+V (chapters, then times in
+  the description only; previews, the music paused and back, two songs of 13 imported, an ordinary song). Left: the
+  previews by ear, the link given in Add music and the search bar, the light theme and a phone; a podcast or a tutorial
+  with chapters stays one song.
 - [ ] **Connect Apple Music**: every playlist with its cover, a long one and Favorite Songs read to their end, a second
   import updating them. If it breaks, look at `apple.js`'s selectors first.
 - [ ] **Connect Spotify and Exportify**: real names on a real export, the guide's pictures; Disconnect asking to keep or

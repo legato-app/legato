@@ -10,6 +10,7 @@
 //   GET  /lrclib/...         lyrics                           not found
 //   GET  /sponsorblock/...   non-music parts (off by default)  none
 //   GET  /deezer/playlist/<id>[/tracks]  a pasted Deezer playlist   e2e/fixtures/deezer-playlist*.json
+//   POST /youtube/next       what a pasted YouTube link's page says: no list of songs
 //   GET  /youtube-oembed     the name of a pasted YouTube link's video
 // The song searches answer by the typed text. One song of the pasted Deezer playlist and one of the pasted Apple album
 // have a YouTube version (a second late, so the walk sees the import's progress toast), the other of each has none: "1 of 2
@@ -66,6 +67,7 @@ const ytmusicFor = (body) => {
 /** What each route answers: { body, delay? } from a function of the request's query and JSON body, or the body alone. */
 const ROUTES = {
   'POST /youtube/search': (_query, body) => youtubeFor(body),
+  'POST /youtube/next': () => '{}',
   'POST /ytmusic/search': (_query, body) => ytmusicFor(body),
   'POST /ytmusic/browse': () => '{}',
   'GET /itunes/search': () => fixture('itunes-search.json'),

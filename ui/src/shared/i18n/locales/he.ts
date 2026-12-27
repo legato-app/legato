@@ -3031,6 +3031,14 @@ const he: Record<string, string> = {
   'Optional. Sign in with Discord in Accounts, and what you share says who shared it (unverified). Discord gives your name, picture and id only; the sign-in stays in the system keychain': 'אופציונלי. התחברו עם Discord בחשבונות, ומה שתשתפו יציין מי שיתף (ללא אימות). Discord מוסר רק שם, תמונה ומזהה; ההתחברות נשארת בצרור המפתחות של המערכת',
   'Music Detector on “This PC” first asks the apps playing here (Spotify, a browser, VLC…) for the title, artist and album. No sound is listened to and nothing is sent anywhere': 'גלאי מוזיקה על ״המחשב הזה״: שואל קודם את האפליקציות שמנגנות כאן (Spotify, דפדפן, VLC…) מה השם, האמן והאלבום. לא מקשיבים לשום צליל ושום דבר לא נשלח',
   'Before AudD, Music Detector looks up a fingerprint of the clip, never its sound, at AcoustID and MusicBrainz (free). Best on the start of a studio recording, less so live or by microphone': 'גלאי מוזיקה, לפני AudD: טביעת אצבע של הקטע, לעולם לא הצליל, נבדקת ב-AcoustID וב-MusicBrainz (חינם). הכי טוב בתחילת הקלטת אולפן, פחות בהופעה או דרך המיקרופון',
+  // Add music: a video that is a list of songs
+  'Songs in this video': 'שירים בסרטון הזה',
+  'Untick the songs you don’t want. The others are found on YouTube and go in a new playlist.': 'בטלו את הסימון של שירים שאינכם רוצים. את השאר מוצאים ב-YouTube והם נכנסים לרשימת השמעה חדשה.',
+  'Play 30 seconds of {title}': 'ניגון 30 שניות של {title}',
+  'YouTube doesn’t let this video play here: no preview.': 'YouTube לא מאפשר להפעיל את הסרטון הזה כאן: אין תצוגה מקדימה.',
+  'Add the whole video': 'הוספת הסרטון כולו',
+  'Import {n} song': 'ייבוא שיר אחד',
+  'Import {n} songs': 'ייבוא {n} שירים',
 }
 
 export default he

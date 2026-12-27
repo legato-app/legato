@@ -84,20 +84,23 @@ fn noise(s: &str) -> bool {
     s.chars().count() < 2 || is_duration(s) || (!core.is_empty() && core.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ',' || c == ' '))
 }
 
-/// One plain line: numbering and durations taken off, then "Artist - Title" or "Title by Artist" or a title alone.
-fn line(raw: &str) -> Option<Wanted> {
-    let mut s = raw.trim();
-    // "12. ", "12) ", "12: ", "#12 " in front. "12 Title" and "1999 - Prince" stay: the number may be the song's.
+/// A list's own numbering taken off the front: "12. ", "12) ", "12: ", "#12 ". "12 Title" and "1999 - Prince" stay: the number
+/// may be the song's.
+pub(crate) fn without_number(raw: &str) -> &str {
+    let s = raw.trim();
     let hash = s.starts_with('#');
     let body = s.trim_start_matches('#');
     let digits = body.bytes().take_while(u8::is_ascii_digit).count();
-    if (1..=4).contains(&digits) {
-        let rest = &body[digits..];
-        let marked = rest.strip_prefix(['.', ')', ':']).filter(|r| r.starts_with(' ')).or_else(|| hash.then_some(rest).filter(|r| r.starts_with(' ')));
-        if let Some(r) = marked {
-            s = r.trim_start();
-        }
+    if !(1..=4).contains(&digits) {
+        return s;
     }
+    let rest = &body[digits..];
+    rest.strip_prefix(['.', ')', ':']).filter(|r| r.starts_with(' ')).or_else(|| hash.then_some(rest).filter(|r| r.starts_with(' '))).map_or(s, str::trim_start)
+}
+
+/// One plain line: numbering and durations taken off, then "Artist - Title" or "Title by Artist" or a title alone.
+pub(crate) fn line(raw: &str) -> Option<Wanted> {
+    let mut s = without_number(raw);
     // A duration at the end: "Title 3:45", "Title (3:45)".
     if let Some((head, tail)) = s.rsplit_once(char::is_whitespace)
         && is_duration(tail.trim_matches(['(', ')', '[', ']']))
@@ -156,6 +159,8 @@ mod tests {
         // A title that starts with a number keeps it.
         assert_eq!(parse("22 Acacia Avenue"), vec![w("", "22 Acacia Avenue")]);
         assert_eq!(parse("1999 - Prince"), vec![w("1999", "Prince")]);
+        // As the songs picked from a video come: numbered, a comma is no table then.
+        assert_eq!(parse("1. Name, Title\n2. night, slow river - paper boats"), vec![w("", "Name, Title"), w("night, slow river", "paper boats")]);
         // Names of signs alone are not one another.
         assert_eq!(parse("Élan - ÷×\nÉlan - ★★\nelan - ÷×"), vec![w("Élan", "÷×"), w("Élan", "★★")]);
     }

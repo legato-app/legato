@@ -21,6 +21,9 @@ export function relayUrl(origin: string, videoId: string, options: Parameters<ty
   return `${origin}/embed?${embedUrl(videoId, origin, options).slice(`${YT_ORIGIN}/embed/`.length)}`
 }
 
+/** The address of an embed beside the player's own (a song's preview). */
+export const embedAddress = (videoId: string, options: Parameters<typeof embedUrl>[2] = {}) => (relayOrigin ? relayUrl(relayOrigin, videoId, options) : embedUrl(videoId, location.origin, options))
+
 export function ytPost(frame: HTMLIFrameElement | null, event: 'listening' | 'command', func?: string, args: unknown[] = []) {
   frame?.contentWindow?.postMessage(JSON.stringify({ event, func, args, id: 1, channel: 'widget' }), relayOrigin ?? YT_ORIGIN)
 }

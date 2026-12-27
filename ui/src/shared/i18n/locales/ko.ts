@@ -3087,6 +3087,14 @@ const ko: Record<string, string> = {
   'Optional. Sign in with Discord in Accounts, and what you share says who shared it (unverified). Discord gives your name, picture and id only; the sign-in stays in the system keychain': '선택 사항. 계정에서 Discord로 로그인하면 공유한 항목에 공유한 사람이 표시됩니다(확인되지 않음). Discord는 이름, 사진, ID만 제공하며 로그인 정보는 시스템 키체인에 보관됩니다',
   'Music Detector on “This PC” first asks the apps playing here (Spotify, a browser, VLC…) for the title, artist and album. No sound is listened to and nothing is sent anywhere': '“이 PC”의 Music Detector: 먼저 여기서 재생 중인 앱(Spotify, 브라우저, VLC 등)에 제목, 아티스트, 앨범을 묻습니다. 소리는 듣지 않고 아무것도 전송하지 않습니다',
   'Before AudD, Music Detector looks up a fingerprint of the clip, never its sound, at AcoustID and MusicBrainz (free). Best on the start of a studio recording, less so live or by microphone': 'Music Detector: AudD 전에 소리가 아닌 클립의 지문만 AcoustID와 MusicBrainz(무료)에서 조회합니다. 스튜디오 녹음의 시작 부분에서 가장 정확하고 라이브나 마이크로는 덜 정확합니다',
+  // Add music: a video that is a list of songs
+  'Songs in this video': '이 동영상의 곡',
+  'Untick the songs you don’t want. The others are found on YouTube and go in a new playlist.': '원하지 않는 곡은 체크를 해제하세요. 나머지는 YouTube에서 찾아 새 플레이리스트에 담깁니다.',
+  'Play 30 seconds of {title}': '{title} 30초 재생',
+  'YouTube doesn’t let this video play here: no preview.': 'YouTube가 여기서 이 동영상을 재생하지 못하게 해서 미리 들을 수 없습니다.',
+  'Add the whole video': '전체 동영상 추가',
+  'Import {n} song': '{n}곡 가져오기',
+  'Import {n} songs': '{n}곡 가져오기',
 }
 
 export default ko

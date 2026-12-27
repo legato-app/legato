@@ -2,7 +2,7 @@ import { CaretDown, DotsThree, Gear, PuzzlePiece, Warning, WifiSlash, X } from '
 import { CaretLeft, CaretRight } from '../shared/ui/directional'
 import { lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { AccountLibrary, AddonsView, AddView, AlbumsView, AlbumView, ArtistsView, ArtistView, BlindTest, CoverScreen, ExploreView, HealthView, PipScreen, HistoryView, HomeView, ImportDialog, ImportScreen, Karaoke, ListView, MixesView, MixView, MoreView, BooksView, NotFoundView, OnScreenKeyboard, PodcastsView, TvHome, RadioView, NowPlaying, PlaylistView, PluginColumn, preloadHome, ThemeSlot, RoomDialog, SearchView, SettingsNav, SettingsView, ShareDialog, SmartView, SongsView, StatsView, VizScreen, Welcome } from './pages'
+import { AccountLibrary, AddonsView, AddView, AlbumsView, AlbumView, ArtistsView, ArtistView, BlindTest, CoverScreen, ExploreView, HealthView, PipScreen, HistoryView, HomeView, ImportDialog, ImportScreen, Karaoke, ListView, MixesView, MixView, MoreView, BooksView, NotFoundView, OnScreenKeyboard, PodcastsView, TvHome, RadioView, NowPlaying, PlaylistView, PluginColumn, preloadHome, ThemeSlot, RoomDialog, SearchView, SettingsNav, SettingsView, ShareDialog, SmartView, SongsView, StatsView, VideoSongsDialog, VizScreen, Welcome } from './pages'
 // Up next running out: similar songs (registers itself with the player).
 import '../features/player/autoplay'
 import { appMenu, navMenu } from '../features/menusLater'
@@ -266,7 +266,7 @@ function Alerts() {
 const pageKey = (v: View) => ('id' in v ? `${v.name}:${v.id}` : 'album' in v ? `album:${v.album}` : 'artist' in v ? `artist:${v.artist}` : v.name === 'settings' ? 'settings' : v.name)
 
 export function App() {
-  const { view, refresh, incoming } = useStore(useShallow((s) => ({ view: s.view, refresh: s.refresh, incoming: s.incoming })))
+  const { view, refresh, incoming, videoSongs } = useStore(useShallow((s) => ({ view: s.view, refresh: s.refresh, incoming: s.incoming, videoSongs: s.videoSongs })))
   const full = usePlayer((s) => s.full)
   const blind = useBlind((s) => s.open)
   const osk = useOsk((s) => !!s.target)
@@ -554,6 +554,11 @@ export function App() {
       {incoming && (
         <PageBoundary fallback={null}>
           <ImportDialog key={incoming} code={incoming} />
+        </PageBoundary>
+      )}
+      {videoSongs && (
+        <PageBoundary fallback={null}>
+          <VideoSongsDialog key={videoSongs.videoId} video={videoSongs} />
         </PageBoundary>
       )}
       {welcome && (

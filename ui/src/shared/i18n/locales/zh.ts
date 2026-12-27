@@ -3087,6 +3087,14 @@ const zh: Record<string, string> = {
   'Optional. Sign in with Discord in Accounts, and what you share says who shared it (unverified). Discord gives your name, picture and id only; the sign-in stays in the system keychain': '可选。在“账号”中登录 Discord 后，你分享的内容会注明分享者（未经验证）。Discord 只提供名字、头像和 ID；登录信息保存在系统钥匙串中',
   'Music Detector on “This PC” first asks the apps playing here (Spotify, a browser, VLC…) for the title, artist and album. No sound is listened to and nothing is sent anywhere': '“此电脑”上的Music Detector：先向这里正在播放的应用（Spotify、浏览器、VLC 等）询问标题、艺人和专辑。不会监听任何声音，也不会发送任何内容',
   'Before AudD, Music Detector looks up a fingerprint of the clip, never its sound, at AcoustID and MusicBrainz (free). Best on the start of a studio recording, less so live or by microphone': 'Music Detector：在 AudD 之前，先用片段的指纹（从不使用声音）在 AcoustID 和 MusicBrainz（免费）上查询。对录音室版本的开头效果最好，现场版或通过麦克风则较差',
+  // Add music: a video that is a list of songs
+  'Songs in this video': '此视频中的歌曲',
+  'Untick the songs you don’t want. The others are found on YouTube and go in a new playlist.': '取消勾选你不想要的歌曲。其余的会在 YouTube 上查找，并放入新歌单。',
+  'Play 30 seconds of {title}': '播放 {title} 的 30 秒',
+  'YouTube doesn’t let this video play here: no preview.': 'YouTube 不允许在这里播放此视频：无法试听。',
+  'Add the whole video': '添加整个视频',
+  'Import {n} song': '导入 {n} 首歌',
+  'Import {n} songs': '导入 {n} 首歌',
 }
 
 export default zh

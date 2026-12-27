@@ -3087,6 +3087,14 @@ const id: Record<string, string> = {
   'Optional. Sign in with Discord in Accounts, and what you share says who shared it (unverified). Discord gives your name, picture and id only; the sign-in stays in the system keychain': 'Opsional. Masuk dengan Discord di Akun, dan yang kamu bagikan menyebut siapa yang membagikannya (tanpa verifikasi). Discord hanya memberi nama, foto, dan id; login disimpan di keychain sistem',
   'Music Detector on “This PC” first asks the apps playing here (Spotify, a browser, VLC…) for the title, artist and album. No sound is listened to and nothing is sent anywhere': 'Detektor Musik pada “PC ini”: lebih dulu menanyakan judul, artis, dan album ke aplikasi yang memutar di sini (Spotify, peramban, VLC…). Tidak ada suara yang didengar dan tidak ada yang dikirim',
   'Before AudD, Music Detector looks up a fingerprint of the clip, never its sound, at AcoustID and MusicBrainz (free). Best on the start of a studio recording, less so live or by microphone': 'Detektor Musik, sebelum AudD: sidik jari klip, bukan suaranya, dicari di AcoustID dan MusicBrainz (gratis). Paling baik di awal rekaman studio, kurang untuk konser atau lewat mikrofon',
+  // Add music: a video that is a list of songs
+  'Songs in this video': 'Lagu dalam video ini',
+  'Untick the songs you don’t want. The others are found on YouTube and go in a new playlist.': 'Hapus centang lagu yang tidak Anda inginkan. Sisanya dicari di YouTube dan masuk ke playlist baru.',
+  'Play 30 seconds of {title}': 'Putar 30 detik {title}',
+  'YouTube doesn’t let this video play here: no preview.': 'YouTube tidak mengizinkan video ini diputar di sini: tidak ada pratinjau.',
+  'Add the whole video': 'Tambahkan seluruh video',
+  'Import {n} song': 'Impor {n} lagu',
+  'Import {n} songs': 'Impor {n} lagu',
 }
 
 export default id

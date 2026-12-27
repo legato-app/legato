@@ -127,6 +127,7 @@ import type {
   WatchCmd,
   WatchRect,
   WatchReport,
+  VideoSongs,
   YtmAccount,
   YtmAccounts,
   YtmArtist,
@@ -186,6 +187,8 @@ export const api = {
   mergeTracks: (keep: number, others: number[]) => invoke<void>('merge_duplicates', { keep, others }),
   /** Songs not found: a search hit becomes the version of row `trackId` (no row of its own). */
   pickVersion: (trackId: number, track: Track) => invoke<void>('pick_version', { trackId, track }),
+  /** The songs of the long video a pasted link names, when it is a list of them (a mix, a compilation). Null: one song, as any other. */
+  videoSongs: (url: string) => invoke<VideoSongs | null>('video_songs', { url }),
   /** Pasted YouTube link → library. Returns "Artist – Title". */
   addLink: (url: string) => invoke<[number, string]>('add_link', { url }),
   /** A pasted Spotify song link, found on YouTube; nothing is added. */

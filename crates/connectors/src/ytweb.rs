@@ -9,8 +9,9 @@ use anyhow::Result;
 use music_core::chapters::Chapter;
 use music_core::model::{Source, Track};
 use music_core::musicness::{Clues, Musicness, classify};
+use music_core::videosongs::{self, VideoSongs};
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const API: &str = "https://www.youtube.com/youtubei/v1";
@@ -83,10 +84,12 @@ pub fn parse_search(v: &Value) -> Vec<WebVideo> {
 /// The parts of a long video: YouTube's own chapter markers when it has them, else the timestamps its description lists
 /// (`music_core::chapters::from_text`). `next` answer in, parts out; none when it lists fewer than three.
 pub fn parse_chapters(v: &Value) -> Vec<Chapter> {
+    // Dec 2026: YouTube lists the same markers twice (the chapters panel, the description's cards): each start once.
+    let mut seen = HashSet::new();
     let own: Vec<Chapter> = all(v, "macroMarkersListItemRenderer")
         .into_iter()
         .filter_map(|m| {
-            let seconds = m.pointer("/onTap/watchEndpoint/startTimeSeconds").and_then(Value::as_u64)?;
+            let seconds = m.pointer("/onTap/watchEndpoint/startTimeSeconds").and_then(Value::as_u64).filter(|start| seen.insert(*start))?;
             Some(Chapter { start_ms: seconds.checked_mul(1000)?, title: m.get("title").and_then(text).unwrap_or_default().trim().chars().take(200).collect() })
         })
         // As many as a description may give (`chapters::from_text`).
@@ -97,6 +100,15 @@ pub fn parse_chapters(v: &Value) -> Vec<Chapter> {
     }
     let described = all(v, "attributedDescription").into_iter().find_map(|d| d.get("content").and_then(Value::as_str).map(String::from)).or_else(|| all(v, "videoSecondaryInfoRenderer").into_iter().find_map(|i| i.get("description").and_then(text)));
     described.map(|d| music_core::chapters::from_text(&d)).unwrap_or_default()
+}
+
+/// The songs of the long video `video_id` when it is a list of them (`music_core::videosongs`), from its `next` answer. None: any
+/// other video.
+pub fn parse_video_songs(v: &Value, video_id: &str) -> Option<VideoSongs> {
+    let said = |renderer: &str| all(v, renderer).into_iter().find_map(|r| r.get("title").and_then(text)).unwrap_or_default().trim().to_string();
+    let title = said("videoPrimaryInfoRenderer");
+    let songs = videosongs::songs_in(&title, &said("videoOwnerRenderer"), parse_chapters(v))?;
+    Some(VideoSongs { video_id: video_id.into(), title, songs })
 }
 
 pub struct YouTubeWeb {
@@ -140,6 +152,11 @@ impl YouTubeWeb {
     /// The chapters of a video (see `parse_chapters`), from the watch page's own `next` call.
     pub async fn chapters(&self, video_id: &str) -> Result<Vec<Chapter>> {
         Ok(parse_chapters(&self.call("next", json!({ "videoId": video_id })).await?))
+    }
+
+    /// The songs of a video that is a list of them (see `parse_video_songs`), from the same call.
+    pub async fn video_songs(&self, video_id: &str) -> Result<Option<VideoSongs>> {
+        Ok(parse_video_songs(&self.call("next", json!({ "videoId": video_id })).await?, video_id))
     }
 
     /// Videos for a query, YouTube's own ranking.
@@ -317,5 +334,44 @@ mod tests {
         let m = s.mock("POST", "/next").match_query(Matcher::Any).match_body(Matcher::Regex("abcdefghijk".into())).with_body(own.to_string()).expect(1).create_async().await;
         assert_eq!(YouTubeWeb::with_api(&s.url(), None).chapters("abcdefghijk").await.unwrap().len(), 3);
         m.assert_async().await;
+    }
+
+    /// A `next` answer with the shape of 2026-12-26: title, channel, description, and its chapters if YouTube has them,
+    /// written twice as it does.
+    fn watch_page(title: &str, description: &str, chapters: &[(&str, u64)]) -> Value {
+        let markers: Vec<Value> = chapters.iter().map(|(t, s)| json!({ "macroMarkersListItemRenderer": { "title": { "simpleText": t }, "onTap": { "watchEndpoint": { "startTimeSeconds": s } } } })).collect();
+        json!({
+            "contents": { "results": [
+                { "videoPrimaryInfoRenderer": { "title": { "runs": [{ "text": title }] } } },
+                { "videoSecondaryInfoRenderer": {
+                    "owner": { "videoOwnerRenderer": { "title": { "runs": [{ "text": "some uploads" }] } } },
+                    "attributedDescription": { "content": description }
+                } }
+            ] },
+            "engagementPanels": [{ "macroMarkersListRenderer": { "contents": markers } }, { "horizontalCardListRenderer": { "cards": markers } }]
+        })
+    }
+
+    #[tokio::test]
+    async fn the_songs_of_a_long_video_come_from_its_chapters_or_its_description() {
+        let named = |v: &Value| parse_video_songs(v, "abcdefghijk").map(|list| list.songs.into_iter().map(|c| (c.start_ms / 1000, c.title)).collect::<Vec<_>>());
+        let song = |s: u64, t: &str| (s, t.to_string());
+        // The description alone, titles before artists, one with no artist.
+        let described = watch_page("a quiet playlist", "hi.\n\n\n0:00 north light - lanterns\n1:44 night, slow river - paper boats\n4:43 HUM\n6:49 Oak St - lanterns\n12:01 far hills - the ferns", &[]);
+        assert_eq!(named(&described).unwrap(), [song(0, "north light - lanterns"), song(104, "night, slow river - paper boats"), song(283, "HUM"), song(409, "Oak St - lanterns"), song(721, "far hills - the ferns")]);
+        // YouTube's own chapters come first, each once.
+        let chaptered = watch_page("a loud playlist", "0:00 x - y\n5:00 z - y\n11:00 w - y", &[("lanterns - north light", 0), ("the ferns - far hills", 210), ("paper boats - slow river", 660)]);
+        assert_eq!(named(&chaptered).unwrap(), [song(0, "lanterns - north light"), song(210, "the ferns - far hills"), song(660, "paper boats - slow river")]);
+        // Chapters and nothing written about them.
+        assert_eq!(named(&watch_page("a playlist", "", &[("a - b", 0), ("c - d", 300), ("e - f", 700)])).unwrap().len(), 3);
+        // No list, or an answer of another shape: a video like any other.
+        assert_eq!(named(&watch_page("Lanterns - North Light", "Out now", &[])), None);
+        assert_eq!(named(&json!([null])), None);
+
+        let mut server = Server::new_async().await;
+        let asked = server.mock("POST", "/next").match_query(Matcher::Any).match_body(Matcher::Regex("abcdefghijk".into())).with_body(described.to_string()).expect(1).create_async().await;
+        let list = YouTubeWeb::with_api(&server.url(), None).video_songs("abcdefghijk").await.unwrap().unwrap();
+        assert_eq!((list.title.as_str(), list.songs.len()), ("a quiet playlist", 5));
+        asked.assert_async().await;
     }
 }

@@ -7,6 +7,7 @@ import { addsSong, isListLink, linkKind } from '../features/welcome/firstRun'
 import { waitFailed } from '../shared/loadTimes'
 import { tr, trn } from '../shared/i18n/i18n'
 import { noteList } from '../features/home/recentLists'
+import type { OfferedVideo } from '../features/add/videoSongs'
 import { advance, BEAT, leftUnsearched, newRun, notRead, summary, type ImportKind, type ImportRun } from '../features/add/importRun'
 import { patchLibrary } from './libraryPatch'
 import { followMergedSongs } from '../features/player/mergedSongs'
@@ -157,6 +158,8 @@ interface State {
   orders: Record<number, number[]>
   /** Share code waiting for the import dialog. */
   incoming?: string
+  /** A pasted video that is a list of songs, waiting for the user's choice (features/add/VideoSongsDialog). */
+  videoSongs?: OfferedVideo
   /** Playlist whose share panel is open. */
   sharing: number | null
   go: (view: View) => void
@@ -191,8 +194,8 @@ interface State {
   hideImport: () => void
   showImport: () => void
   endImport: () => void
-  /** Add music, a list of songs. True when a playlist came out of it. */
-  importSongList: (name: string, text: string | null, path: string | null) => Promise<boolean | 'canceled'>
+  /** Add music, a list of songs. True when a playlist came out of it. `link`: the pasted link the list was read from. */
+  importSongList: (name: string, text: string | null, path: string | null, link?: string) => Promise<boolean | 'canceled'>
   /** Settings › General › Notifications, set by app/settings: errors and toasts with a button only; time × scale. */
   toastPrefs: { important: boolean; scale: number }
   /** Toast for 4 s (with a button 6 s, error 8 s), times toastPrefs.scale. Returns its id (0: not shown). */
@@ -448,7 +451,7 @@ export const useStore = create<State>((set, get) => {
       get().notify(tr('Added: {title}', { title: added[1] }))
       return added[0]
     },
-    async importSongList(name, text, path) {
+    async importSongList(name, text, path, link) {
       const waited = samePlace()
       const r = await cancelable(
         tr('Importing your list… (finding each song on YouTube)'),
@@ -464,7 +467,7 @@ export const useStore = create<State>((set, get) => {
       if (r.leftOut) get().notify(tr('Songs left out, too many to look up at once: {n}', { n: formatCount(r.leftOut) }), { kind: 'info' })
       if (r.unsearched) get().notify(leftUnsearched(r), { kind: 'info' })
       else if (r.missing.length) get().notify(tr('Not found: {songs}', { songs: r.missing.slice(0, 3).join(', ') + (r.songs - r.found > 3 ? '…' : '') }), { kind: 'info' })
-      showImported(r.playlistId, tr('Imported “{name}”: {found} of {songs} songs', { name: r.name, found: r.found, songs: r.songs }), waited())
+      showImported(r.playlistId, tr('Imported “{name}”: {found} of {songs} songs', { name: r.name, found: r.found, songs: r.songs }), waited(), link)
       return true
     },
     async importSpotify(url) {

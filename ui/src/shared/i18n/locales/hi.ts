@@ -3087,6 +3087,14 @@ const hi: Record<string, string> = {
   'Optional. Sign in with Discord in Accounts, and what you share says who shared it (unverified). Discord gives your name, picture and id only; the sign-in stays in the system keychain': 'वैकल्पिक। अकाउंट में Discord से साइन इन करें, और आपकी साझा की गई चीज़ें बताएँगी कि किसने साझा किया (बिना सत्यापन)। Discord सिर्फ़ नाम, तस्वीर और आईडी देता है; साइन-इन सिस्टम कीचेन में रहता है',
   'Music Detector on “This PC” first asks the apps playing here (Spotify, a browser, VLC…) for the title, artist and album. No sound is listened to and nothing is sent anywhere': '“यह PC” पर Music Detector: पहले यहाँ चल रहे ऐप (Spotify, ब्राउज़र, VLC…) से शीर्षक, कलाकार और एल्बम पूछता है। कोई आवाज़ नहीं सुनी जाती और कुछ भी नहीं भेजा जाता',
   'Before AudD, Music Detector looks up a fingerprint of the clip, never its sound, at AcoustID and MusicBrainz (free). Best on the start of a studio recording, less so live or by microphone': 'Music Detector, AudD से पहले: क्लिप का फ़िंगरप्रिंट, आवाज़ कभी नहीं, AcoustID और MusicBrainz (मुफ़्त) पर खोजा जाता है। स्टूडियो रिकॉर्डिंग की शुरुआत पर सबसे अच्छा, लाइव या माइक्रोफ़ोन से कम',
+  // Add music: a video that is a list of songs
+  'Songs in this video': 'इस वीडियो के गाने',
+  'Untick the songs you don’t want. The others are found on YouTube and go in a new playlist.': 'जो गाने नहीं चाहिए, उनका निशान हटा दें। बाकी गाने YouTube पर खोजे जाते हैं और नई प्लेलिस्ट में जोड़ दिए जाते हैं।',
+  'Play 30 seconds of {title}': '{title} के 30 सेकंड चलाएं',
+  'YouTube doesn’t let this video play here: no preview.': 'YouTube इस वीडियो को यहाँ चलने नहीं देता: प्रीव्यू उपलब्ध नहीं।',
+  'Add the whole video': 'पूरा वीडियो जोड़ें',
+  'Import {n} song': '{n} गाना आयात करें',
+  'Import {n} songs': '{n} गाने आयात करें',
 }
 
 export default hi

@@ -3087,6 +3087,14 @@ const vi: Record<string, string> = {
   'Optional. Sign in with Discord in Accounts, and what you share says who shared it (unverified). Discord gives your name, picture and id only; the sign-in stays in the system keychain': 'Tùy chọn. Đăng nhập bằng Discord trong Tài khoản, và những gì bạn chia sẻ sẽ cho biết ai đã chia sẻ (chưa xác minh). Discord chỉ cung cấp tên, ảnh và id; thông tin đăng nhập nằm trong kho khóa của hệ thống',
   'Music Detector on “This PC” first asks the apps playing here (Spotify, a browser, VLC…) for the title, artist and album. No sound is listened to and nothing is sent anywhere': 'Music Detector trên “PC này”: trước hết hỏi các ứng dụng đang phát ở đây (Spotify, trình duyệt, VLC…) tên bài, nghệ sĩ và album. Không nghe âm thanh nào và không gửi gì đi',
   'Before AudD, Music Detector looks up a fingerprint of the clip, never its sound, at AcoustID and MusicBrainz (free). Best on the start of a studio recording, less so live or by microphone': 'Music Detector, trước AudD: dấu vân tay của đoạn ghi, không bao giờ là âm thanh, được tra tại AcoustID và MusicBrainz (miễn phí). Tốt nhất ở đầu bản thu phòng thu, kém hơn khi trực tiếp hoặc qua micro',
+  // Add music: a video that is a list of songs
+  'Songs in this video': 'Các bài hát trong video này',
+  'Untick the songs you don’t want. The others are found on YouTube and go in a new playlist.': 'Bỏ chọn những bài bạn không muốn. Các bài còn lại sẽ được tìm trên YouTube và đưa vào một danh sách phát mới.',
+  'Play 30 seconds of {title}': 'Phát 30 giây của {title}',
+  'YouTube doesn’t let this video play here: no preview.': 'YouTube không cho phép phát video này tại đây: không có bản nghe thử.',
+  'Add the whole video': 'Thêm cả video',
+  'Import {n} song': 'Nhập {n} bài hát',
+  'Import {n} songs': 'Nhập {n} bài hát',
 }
 
 export default vi

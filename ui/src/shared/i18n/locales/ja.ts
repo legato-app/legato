@@ -3087,6 +3087,14 @@ const ja: Record<string, string> = {
   'Optional. Sign in with Discord in Accounts, and what you share says who shared it (unverified). Discord gives your name, picture and id only; the sign-in stays in the system keychain': '任意。アカウントで Discord にログインすると、共有したものに共有者が表示されます（未確認）。Discord が渡すのは名前、写真、ID だけで、ログイン情報はシステムのキーチェーンに残ります',
   'Music Detector on “This PC” first asks the apps playing here (Spotify, a browser, VLC…) for the title, artist and album. No sound is listened to and nothing is sent anywhere': '「この PC」でのMusic Detector：まず、ここで再生中のアプリ（Spotify、ブラウザー、VLC など）に曲名、アーティスト、アルバムを尋ねます。音は聞かず、何も送信しません',
   'Before AudD, Music Detector looks up a fingerprint of the clip, never its sound, at AcoustID and MusicBrainz (free). Best on the start of a studio recording, less so live or by microphone': 'Music Detector：AudD の前に、クリップの指紋だけを（音は送らず）AcoustID と MusicBrainz（無料）で照会します。スタジオ録音の冒頭が得意で、ライブやマイク経由は苦手です',
+  // Add music: a video that is a list of songs
+  'Songs in this video': 'この動画の曲',
+  'Untick the songs you don’t want. The others are found on YouTube and go in a new playlist.': '不要な曲のチェックを外してください。残りの曲は YouTube で検索され、新しいプレイリストに入ります。',
+  'Play 30 seconds of {title}': '{title}を30秒再生',
+  'YouTube doesn’t let this video play here: no preview.': 'YouTube がこの動画のここでの再生を許可していないため、プレビューはありません。',
+  'Add the whole video': '動画全体を追加',
+  'Import {n} song': '{n} 曲を取り込む',
+  'Import {n} songs': '{n} 曲を取り込む',
 }
 
 export default ja

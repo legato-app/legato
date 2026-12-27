@@ -6,6 +6,7 @@ import { inPlainWords } from '../../shared/diag'
 import { region } from '../../shared/format'
 import { waitFailed } from '../../shared/loadTimes'
 import { readStored, writeStored } from '../../shared/stored'
+import { bringVideo } from '../add/videoSongs'
 import { dropOn, editable } from '../library/playlistDrop'
 import { isTextQuery, linkKind, songLink } from '../welcome/firstRun'
 import { parseCriteria } from './criteria'
@@ -196,7 +197,10 @@ async function bring(link: string, job: Promise<LinkEnd>) {
   if (search && search.n !== request && !search.found && [page().results?.q, page().added?.q].includes(search.q)) show({ answered: search.n })
 }
 
-async function addSong(link: string, into?: number): Promise<LinkEnd> {
+/** A long video of songs: the songs picked, in a playlist of their own. */
+const addSong = (link: string, into?: number) => bringVideo(link.trim(), () => addOneSong(link, into))
+
+async function addOneSong(link: string, into?: number): Promise<LinkEnd> {
   const id = await useStore.getState().addLink(link.trim())
   if (id === undefined) return 'lost'
   show({ added: { q: link, id } })

@@ -3148,6 +3148,15 @@ const ru: Record<string, string> = {
   'Optional. Sign in with Discord in Accounts, and what you share says who shared it (unverified). Discord gives your name, picture and id only; the sign-in stays in the system keychain': 'Необязательно. Войдите через Discord в разделе «Аккаунты», и то, чем вы делитесь, покажет, кто поделился (без проверки). Discord сообщает только имя, фото и идентификатор; вход хранится в связке ключей системы',
   'Music Detector on “This PC” first asks the apps playing here (Spotify, a browser, VLC…) for the title, artist and album. No sound is listened to and nothing is sent anywhere': 'Распознавание музыки на «Этом ПК»: сначала спрашивает у играющих здесь приложений (Spotify, браузер, VLC…) название, исполнителя и альбом. Звук не прослушивается, ничего не отправляется',
   'Before AudD, Music Detector looks up a fingerprint of the clip, never its sound, at AcoustID and MusicBrainz (free). Best on the start of a studio recording, less so live or by microphone': 'Распознавание музыки, перед AudD: отпечаток фрагмента, но не звук, ищется в AcoustID и MusicBrainz (бесплатно). Лучше всего в начале студийной записи, хуже на концерте или через микрофон',
+  // Add music: a video that is a list of songs
+  'Songs in this video': 'Песни в этом видео',
+  'Untick the songs you don’t want. The others are found on YouTube and go in a new playlist.': 'Снимите отметки с песен, которые вам не нужны. Остальные будут найдены на YouTube и попадут в новый плейлист.',
+  'Play 30 seconds of {title}': 'Воспроизвести 30 секунд {title}',
+  'YouTube doesn’t let this video play here: no preview.': 'YouTube не разрешает воспроизводить это видео здесь: фрагмента нет.',
+  'Add the whole video': 'Добавить всё видео',
+  'Import {n} song': 'Импортировать {n} песню',
+  'Import {n} songs': 'Импортировать {n} песен',
+  'Import {n} songs_few': 'Импортировать {n} песни',
 }
 
 export default ru

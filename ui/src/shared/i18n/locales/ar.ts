@@ -3217,6 +3217,17 @@ const ar: Record<string, string> = {
   'Optional. Sign in with Discord in Accounts, and what you share says who shared it (unverified). Discord gives your name, picture and id only; the sign-in stays in the system keychain': 'اختياري. سجّل الدخول عبر Discord في الحسابات، فيذكر ما تشاركه من شاركه (دون تحقق). لا يعطي Discord سوى اسمك وصورتك ومعرّفك؛ ويبقى تسجيل الدخول في سلسلة مفاتيح النظام',
   'Music Detector on “This PC” first asks the apps playing here (Spotify, a browser, VLC…) for the title, artist and album. No sound is listened to and nothing is sent anywhere': 'كاشف الموسيقى على «هذا الكمبيوتر»: يسأل أولًا التطبيقات التي تشغّل هنا (Spotify أو متصفح أو VLC…) عن العنوان والفنان والألبوم. لا يُستمع إلى أي صوت ولا يُرسَل شيء',
   'Before AudD, Music Detector looks up a fingerprint of the clip, never its sound, at AcoustID and MusicBrainz (free). Best on the start of a studio recording, less so live or by microphone': 'كاشف الموسيقى، قبل AudD: تُبحث بصمة المقطع، لا صوته أبدًا، في AcoustID وMusicBrainz (مجانًا). الأفضل في بداية تسجيل استوديو، وأقل دقة في الحفلات أو عبر الميكروفون',
+  // Add music: a video that is a list of songs
+  'Songs in this video': 'الأغاني في هذا الفيديو',
+  'Untick the songs you don’t want. The others are found on YouTube and go in a new playlist.': 'ألغِ تحديد الأغاني التي لا تريدها. يتم العثور على الباقي على YouTube وإضافته إلى قائمة تشغيل جديدة.',
+  'Play 30 seconds of {title}': 'تشغيل 30 ثانية من {title}',
+  'YouTube doesn’t let this video play here: no preview.': 'لا يسمح YouTube بتشغيل هذا الفيديو هنا: لا توجد معاينة.',
+  'Add the whole video': 'إضافة الفيديو كاملاً',
+  'Import {n} song': 'استيراد أغنية واحدة',
+  'Import {n} songs': 'استيراد {n} أغنية',
+  'Import {n} songs_two': 'استيراد أغنيتين',
+  'Import {n} songs_few': 'استيراد {n} أغانٍ',
+  'Import {n} songs_many': 'استيراد {n} أغنية',
 }
 
 export default ar

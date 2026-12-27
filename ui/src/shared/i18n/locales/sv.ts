@@ -3087,6 +3087,14 @@ const sv: Record<string, string> = {
   'Optional. Sign in with Discord in Accounts, and what you share says who shared it (unverified). Discord gives your name, picture and id only; the sign-in stays in the system keychain': 'Valfritt. Logga in med Discord under Konton, så visar det du delar vem som delade det (overifierat). Discord ger bara namn, bild och id; inloggningen ligger kvar i systemets nyckelring',
   'Music Detector on “This PC” first asks the apps playing here (Spotify, a browser, VLC…) for the title, artist and album. No sound is listened to and nothing is sent anywhere': 'Musikdetektor på ”Den här datorn”: frågar först apparna som spelar här (Spotify, en webbläsare, VLC …) om titel, artist och album. Inget ljud lyssnas på och inget skickas',
   'Before AudD, Music Detector looks up a fingerprint of the clip, never its sound, at AcoustID and MusicBrainz (free). Best on the start of a studio recording, less so live or by microphone': 'Musikdetektor, före AudD: ett fingeravtryck av klippet, aldrig ljudet, slås upp hos AcoustID och MusicBrainz (gratis). Bäst på början av en studioinspelning, sämre live eller via mikrofon',
+  // Add music: a video that is a list of songs
+  'Songs in this video': 'Låtar i den här videon',
+  'Untick the songs you don’t want. The others are found on YouTube and go in a new playlist.': 'Avmarkera låtarna du inte vill ha. Resten hittas på YouTube och hamnar i en ny spellista.',
+  'Play 30 seconds of {title}': 'Spela 30 sekunder av {title}',
+  'YouTube doesn’t let this video play here: no preview.': 'YouTube tillåter inte att den här videon spelas upp här: ingen förhandslyssning.',
+  'Add the whole video': 'Lägg till hela videon',
+  'Import {n} song': 'Importera {n} låt',
+  'Import {n} songs': 'Importera {n} låtar',
 }
 
 export default sv

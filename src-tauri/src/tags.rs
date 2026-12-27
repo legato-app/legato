@@ -72,8 +72,24 @@ pub async fn youtube_chapters(state: State<'_, AppState>, video_id: String) -> C
     if video_id.len() != 11 || !video_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
         return Err("Not a video id".into());
     }
-    let web = music_connectors::ytweb::YouTubeWeb::with_api(crate::hosts::get().youtube, crate::ytm::session(&state.app).as_deref());
-    web.chapters(&video_id).await.map_err(err)
+    youtube_web(&state).chapters(&video_id).await.map_err(err)
+}
+
+fn youtube_web(state: &AppState) -> music_connectors::ytweb::YouTubeWeb {
+    music_connectors::ytweb::YouTubeWeb::with_api(crate::hosts::get().youtube, crate::ytm::session(&state.app).as_deref())
+}
+
+/// A pasted link's song waits for this answer: past it, the video is added as one song.
+const VIDEO_SONGS_WAIT: std::time::Duration = std::time::Duration::from_secs(6);
+
+/// The songs of the long video a pasted link names, when it is a list of them (`music_core::videosongs`): the user picks
+/// which to import. None: a song like any other, or no answer in time. Only the video's id leaves the link (its radio and
+/// its start time stay).
+#[tauri::command]
+pub async fn video_songs(state: State<'_, AppState>, url: String) -> CmdResult<Option<music_core::videosongs::VideoSongs>> {
+    // Trust boundary: clipboard text, bounded as `add_link`'s.
+    let Some(video_id) = Some(url).filter(|url| url.len() <= 2048).and_then(|url| music_connectors::youtube::video_id(&url)) else { return Ok(None) };
+    tokio::time::timeout(VIDEO_SONGS_WAIT, youtube_web(&state).video_songs(&video_id)).await.map_or(Ok(None), |answer| answer.map_err(err))
 }
 
 /// What Edit song info starts from: each song's tags, in the order asked.

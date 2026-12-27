@@ -1339,6 +1339,7 @@ pub fn run() {
             tags::read_tags,
             tags::track_chapters,
             tags::youtube_chapters,
+            tags::video_songs,
             tags::write_lyrics,
             tags::song_releases,
             songlist::import_song_list,

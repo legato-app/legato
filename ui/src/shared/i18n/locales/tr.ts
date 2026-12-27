@@ -3087,6 +3087,14 @@ const tr: Record<string, string> = {
   'Optional. Sign in with Discord in Accounts, and what you share says who shared it (unverified). Discord gives your name, picture and id only; the sign-in stays in the system keychain': 'İsteğe bağlı. Hesaplar’da Discord ile giriş yap; paylaştıkların kimin paylaştığını söyler (doğrulanmaz). Discord yalnızca ad, fotoğraf ve kimlik verir; giriş sistemin anahtar zincirinde kalır',
   'Music Detector on “This PC” first asks the apps playing here (Spotify, a browser, VLC…) for the title, artist and album. No sound is listened to and nothing is sent anywhere': '“Bu bilgisayar” üzerinde Müzik Dedektörü: önce burada çalan uygulamalara (Spotify, bir tarayıcı, VLC…) başlığı, sanatçıyı ve albümü sorar. Hiçbir ses dinlenmez ve hiçbir şey gönderilmez',
   'Before AudD, Music Detector looks up a fingerprint of the clip, never its sound, at AcoustID and MusicBrainz (free). Best on the start of a studio recording, less so live or by microphone': 'Müzik Dedektörü, AudD’den önce: klibin sesi değil, yalnızca parmak izi AcoustID ve MusicBrainz’de (ücretsiz) aranır. En iyi sonuç stüdyo kaydının başında; canlı veya mikrofonla daha zayıf',
+  // Add music: a video that is a list of songs
+  'Songs in this video': 'Bu videodaki şarkılar',
+  'Untick the songs you don’t want. The others are found on YouTube and go in a new playlist.': 'İstemediğiniz şarkıların işaretini kaldırın. Diğerleri YouTube üzerinde bulunur ve yeni bir çalma listesine eklenir.',
+  'Play 30 seconds of {title}': '30 saniye çal: {title}',
+  'YouTube doesn’t let this video play here: no preview.': 'YouTube bu videonun burada oynatılmasına izin vermiyor: önizleme yok.',
+  'Add the whole video': 'Videonun tamamını ekle',
+  'Import {n} song': '{n} şarkıyı içe aktar',
+  'Import {n} songs': '{n} şarkıyı içe aktar',
 }
 
 export default tr

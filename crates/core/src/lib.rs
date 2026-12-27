@@ -41,6 +41,7 @@ pub mod pngmeta;
 pub mod remote;
 pub mod rooms;
 pub mod themefile;
+pub mod videosongs;
 pub mod ytm_accounts;
 #[cfg(test)]
 mod fuzz;

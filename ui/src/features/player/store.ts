@@ -1918,7 +1918,8 @@ onEndHeard((end, tail) => {
   const p = usePlayer.getState()
   if (!p.earlyEnds) return
   if (tail) {
-    if (!p.tail) return
+    // One stopped already: its frame has nothing more to say, a preview's frame (add/SongPreview) has.
+    if (!p.tail || p.tail.done) return
     rememberEnd(p.tail.videoId, end)
     return usePlayer.setState({ tail: stopTail(p.tail) })
   }

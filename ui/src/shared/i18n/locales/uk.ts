@@ -3148,6 +3148,15 @@ const uk: Record<string, string> = {
   'Optional. Sign in with Discord in Accounts, and what you share says who shared it (unverified). Discord gives your name, picture and id only; the sign-in stays in the system keychain': 'Необов’язково. Увійдіть через Discord у розділі «Облікові записи», і те, чим ви ділитеся, покаже, хто поділився (без перевірки). Discord повідомляє лише ім’я, фото та ідентифікатор; вхід зберігається в системній в’язці ключів',
   'Music Detector on “This PC” first asks the apps playing here (Spotify, a browser, VLC…) for the title, artist and album. No sound is listened to and nothing is sent anywhere': 'Розпізнавання музики на «Цьому ПК»: спершу питає в застосунків, що грають тут (Spotify, браузер, VLC…), назву, виконавця й альбом. Звук не прослуховується, нічого не надсилається',
   'Before AudD, Music Detector looks up a fingerprint of the clip, never its sound, at AcoustID and MusicBrainz (free). Best on the start of a studio recording, less so live or by microphone': 'Розпізнавання музики, перед AudD: відбиток уривка, але не звук, шукається в AcoustID і MusicBrainz (безкоштовно). Найкраще на початку студійного запису, гірше наживо чи через мікрофон',
+  // Add music: a video that is a list of songs
+  'Songs in this video': 'Пісні в цьому відео',
+  'Untick the songs you don’t want. The others are found on YouTube and go in a new playlist.': 'Зніміть позначки з пісень, які вам не потрібні. Решту буде знайдено на YouTube й додано в новий плейлист.',
+  'Play 30 seconds of {title}': 'Відтворити 30 секунд {title}',
+  'YouTube doesn’t let this video play here: no preview.': 'YouTube не дозволяє відтворювати це відео тут: фрагмента немає.',
+  'Add the whole video': 'Додати все відео',
+  'Import {n} song': 'Імпортувати {n} пісню',
+  'Import {n} songs': 'Імпортувати {n} пісень',
+  'Import {n} songs_few': 'Імпортувати {n} пісні',
 }
 
 export default uk

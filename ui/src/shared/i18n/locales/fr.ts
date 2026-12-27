@@ -3087,6 +3087,14 @@ const fr: Record<string, string> = {
   'Optional. Sign in with Discord in Accounts, and what you share says who shared it (unverified). Discord gives your name, picture and id only; the sign-in stays in the system keychain': 'Facultatif. Connectez Discord dans Comptes, et ce que vous partagez dit qui l’a partagé (sans vérification). Discord ne donne que pseudo, photo et identifiant ; la connexion reste dans le trousseau du système',
   'Music Detector on “This PC” first asks the apps playing here (Spotify, a browser, VLC…) for the title, artist and album. No sound is listened to and nothing is sent anywhere': 'Identification musicale sur « Ce PC » : demande d’abord aux applis qui jouent ici (Spotify, un navigateur, VLC…) le titre, l’artiste et l’album. Aucun son n’est écouté et rien n’est envoyé',
   'Before AudD, Music Detector looks up a fingerprint of the clip, never its sound, at AcoustID and MusicBrainz (free). Best on the start of a studio recording, less so live or by microphone': 'Identification musicale, avant AudD : une empreinte de l’extrait, jamais le son, est cherchée chez AcoustID et MusicBrainz (gratuits). Idéal au début d’un enregistrement studio, moins en concert ou au micro',
+  // Add music: a video that is a list of songs
+  'Songs in this video': 'Morceaux de cette vidéo',
+  'Untick the songs you don’t want. The others are found on YouTube and go in a new playlist.': 'Décochez les morceaux dont vous ne voulez pas. Les autres sont trouvés sur YouTube et placés dans une nouvelle playlist.',
+  'Play 30 seconds of {title}': 'Lire 30 secondes de {title}',
+  'YouTube doesn’t let this video play here: no preview.': 'YouTube ne permet pas la lecture de cette vidéo ici : pas d’extrait.',
+  'Add the whole video': 'Ajouter la vidéo entière',
+  'Import {n} song': 'Importer {n} morceau',
+  'Import {n} songs': 'Importer {n} morceaux',
 }
 
 export default fr
