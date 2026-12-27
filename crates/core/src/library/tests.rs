@@ -400,6 +400,22 @@ fn a_sent_song_the_service_put_at_the_oldest_end_keeps_its_place_here() -> Resul
 }
 
 #[test]
+fn a_copy_keeps_the_end_its_newest_songs_are_on() -> Result<()> {
+    let lib = Library::in_memory()?;
+    let added = lib.upsert_track(&song(9))?;
+    // YouTube shows the newest first, Spotify last: a song added to the copy joins the newest end too.
+    for (source, newest_first, expected) in [(Source::Youtube, true, ["Song 9", "Song 1", "Song 2"]), (Source::Spotify, false, ["Song 1", "Song 2", "Song 9"])] {
+        let list = lib.save_playlist(source, "p1", "Road trip", &[song(1), song(2)])?;
+        let copy = lib.edit_playlist(PlaylistEdit::Duplicate { id: list, name: "Copy".into() })?.unwrap();
+        assert_eq!(titles_in(&lib, copy)?, ["Song 1", "Song 2"]);
+        assert_eq!(lib.playlists()?.into_iter().find(|p| p.id == copy).unwrap().newest_first, newest_first);
+        lib.edit_playlist(PlaylistEdit::Add { id: copy, track_ids: vec![added] })?;
+        assert_eq!(titles_in(&lib, copy)?, expected);
+    }
+    Ok(())
+}
+
+#[test]
 fn a_refused_song_stays_through_syncs_and_is_sent_ten_times_at_most() -> Result<()> {
     let lib = Library::in_memory()?;
     let list = lib.save_playlist(Source::Youtube, "p1", "Road trip", &[song(1)])?;

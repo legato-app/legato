@@ -216,7 +216,7 @@ impl Library {
                 }
                 PlaylistEdit::Add { id, track_ids } => {
                     if self.is_custom(id)? {
-                        self.rewrite(id, |ids| ids.extend(track_ids))?;
+                        self.add_at_newest_end(id, &track_ids)?;
                     } else {
                         self.add_here(id, &track_ids)?;
                     }
@@ -287,7 +287,10 @@ impl Library {
                 }
                 PlaylistEdit::Duplicate { id, name } => {
                     let ids = self.playlist_track_ids(id)?;
+                    let newest_first = self.order_of(id)?.0;
                     let copy = self.new_custom(&name)?;
+                    // Dec 2026: the copy of a newest-first list sorted by date the wrong way round.
+                    self.db.execute("UPDATE playlists SET newest_first = ?1 WHERE id = ?2", params![newest_first, copy])?;
                     self.rewrite(copy, |v| *v = ids)?;
                     Some(copy)
                 }
@@ -445,16 +448,18 @@ impl Library {
 
     /// Imported playlist mirror after the service accepted new tracks (custom ones: `edit_playlist`).
     pub fn append_to_imported(&self, id: i64, track_ids: &[i64]) -> Result<()> {
-        // Newest-first lists (Liked Music, most YouTube playlists): on top, like the service shows it.
+        self.tx(|| self.add_at_newest_end(id, track_ids))
+    }
+
+    /// Newest-first lists (Liked Music, most YouTube playlists, their copies): on top, like the service shows it.
+    fn add_at_newest_end(&self, id: i64, track_ids: &[i64]) -> Result<()> {
         let top = self.order_of(id)?.0;
-        self.tx(|| {
-            self.rewrite(id, |ids| {
-                if top {
-                    ids.splice(0..0, track_ids.iter().rev().copied());
-                } else {
-                    ids.extend(track_ids)
-                }
-            })
+        self.rewrite(id, |ids| {
+            if top {
+                ids.splice(0..0, track_ids.iter().rev().copied());
+            } else {
+                ids.extend(track_ids)
+            }
         })
     }
 

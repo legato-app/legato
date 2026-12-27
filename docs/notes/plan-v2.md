@@ -88,6 +88,10 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
   - [ ] Two PCs on two versions: the older one puts its songs back on top at each import, until it updates (order only).
   - [ ] Sync Mode doesn't carry `sent` (`syncmode.rs`, the insert into `playlist_added`): a song from another PC is marked
     "not sent" here though YouTube has it, so the interface offers Remove for it. To check.
+- [x] `S` **bug, The copy of an imported playlist sorted by date the wrong way round** (the owner, 2026-12-26; mended
+  2026-12-27): it now keeps the end its newest songs are on, and a song added to it joins that end. Left:
+  - [ ] A copy made before stays the wrong way round (duplicate it again), and no menu changes it: "Date added order" shows
+    on imported playlists only (`menus.tsx`).
 - [x] `M` **A pasted YouTube video that is a list of songs** (the owner, 2026-12-26; landed 2026-12-27): a window lists its
   songs, from its chapters or its description, all ticked, 30 seconds of each to hear, the ticked ones imported
   (`docs/playback.md` › Deezer and Apple Music links). It also mends the chapters of long videos: YouTube sends each
