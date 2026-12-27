@@ -67,7 +67,7 @@ import { ProfileButton, ProfileDialogs } from '../features/profiles/ProfileViews
 import { phoneApp } from '../shared/platform'
 import { WindowButtons, winBtn } from './WindowButtons'
 import { Asker } from '../shared/ui/Ask'
-import { WebcamScan } from '../features/share/WebcamScan'
+import { WebcamHost } from '../features/share/WebcamHost'
 import { tr, trn, useLang } from '../shared/i18n/i18n'
 import { offered } from '../shared/liteCuts'
 
@@ -534,7 +534,7 @@ export function App() {
       <Toasts />
       <Asker />
       <ProfileDialogs />
-      <WebcamScan />
+      <WebcamHost />
       <EditInfoHost />
       <PlaylistDetailsHost />
       <CastHost />

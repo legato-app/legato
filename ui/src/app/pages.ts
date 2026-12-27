@@ -58,6 +58,8 @@ const load = {
   blindTest: unlessCut('blindTest', () => import('../features/blind/BlindTest').then((m) => ({ default: m.BlindTest }))),
   importDialog: () => import('../features/share/ImportDialog').then((m) => ({ default: m.ImportDialog })),
   videoSongsDialog: () => import('../features/add/VideoSongsDialog').then((m) => ({ default: m.VideoSongsDialog })),
+  webcamScan: () => import('../features/share/WebcamScan').then((m) => ({ default: m.WebcamScan })),
+  voiceDialog: () => import('../features/search/VoiceDialog').then((m) => ({ default: m.VoiceDialog })),
   importScreen: () => import('../features/add/ImportScreen').then((m) => ({ default: m.ImportScreen })),
   duplicates: () => import('../features/library/DuplicatesDialog').then((m) => ({ default: m.DuplicatesDialog })),
   columnBrowser: () => import('../features/library/ColumnBrowser').then((m) => ({ default: m.ColumnBrowser })),
@@ -139,6 +141,8 @@ export const LyricsPanel = page(load.lyrics)
 export const ImportDialog = page(load.importDialog)
 export const BlindTest = page(load.blindTest)
 export const VideoSongsDialog = page(load.videoSongsDialog)
+export const WebcamScan = page(load.webcamScan)
+export const VoiceDialog = page(load.voiceDialog)
 export const ImportScreen = page(load.importScreen)
 export const DuplicatesDialog = page(load.duplicates)
 export const EditInfo = page(load.editInfo)

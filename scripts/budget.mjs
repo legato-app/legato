@@ -11,6 +11,7 @@ import { gzipSync } from 'node:zlib'
 // purpose: the saved screen keeps a page older versions know (Settings › Player). The same day's merges came to 347;
 // then 320: the right-click menus load on the first right-click (features/menusLater.ts) and launch came to 307.
 // 2026-12-25: 322 with a night's merges, 304 once the deferred modules really waited (ui/src/app/deferred.test.ts).
+// 2026-12-27: 321, then 319: the voice search's window and the webcam's load when they open.
 export const BUDGET = { gzipKB: 320 }
 
 /** The page's own scripts and the chunks it preloads, in order, once. */

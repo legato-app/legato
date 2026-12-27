@@ -11,15 +11,10 @@ import { onScreen } from '../../shared/screen'
 const EVERY_MS = 150
 const WIDE = 480
 
-/** The window that holds the webcam (a phone's back camera) open until it reads one QR code (mounted once in App).
- *  Opened by `scanWebcam`: the camera is asked for here, when it opens (on Android the WebView asks for the permission),
+/** The window that holds the webcam (a phone's back camera) open until it reads one QR code (`WebcamHost`).
+ *  The camera is asked for here, when it opens (on Android the WebView asks for the permission),
  *  and let go of when it closes; nothing is recorded, nothing is sent. */
-export function WebcamScan() {
-  const open = useWebcam((s) => s.open)
-  return open && <Scanner key={open.id} done={open.done} />
-}
-
-function Scanner({ done }: { done: (text: string | null) => void }) {
+export function WebcamScan({ done }: { done: (text: string | null) => void }) {
   const video = useRef<HTMLVideoElement>(null)
   const [failed, setFailed] = useState(false)
   const end = (text: string | null) => {
