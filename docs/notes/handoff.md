@@ -8,8 +8,8 @@ changes; older versions are in git. Updated 2026-12-27.
 
 ## Where things stand
 
-- **Stable v1.3.113** (2026-12-21) is what most people have; points for the next Stable count from it. **Beta v1.4.30**
-  (2026-12-25, c5aa04bc) is the fourth of the day; points for the next Beta count from it (after 1.3.999 comes 1.4.0).
+- **Stable v1.3.113** (2026-12-21) is what most people have; points for the next Stable count from it. **Beta v1.4.37**
+  (2026-12-27, d7d9372f) is the last one; points for the next Beta count from it (after 1.3.999 comes 1.4.0).
 - **The push of 2026-12-24 is in Beta v1.3.646**, each branch reviewed by another session: YouTube Music (a page for
   every album, playlist and artist, Explore, Related, the account's playlists made and edited from here, the first
   import), a new search page, Home, Settings, Add music, Now Playing and one header for every list, Volume normalisation in
@@ -28,7 +28,7 @@ changes; older versions are in git. Updated 2026-12-27.
   and other players (tried on the emulator). Since then, never run for real: a version whose window keeps failing can
   still update, stations that change format, Android's widgets after the app was closed, "Plays after the call", shortcuts
   set before the update.
-- **For the next one, in `work/video-songs`** (2026-12-27, not reviewed by another session): the songs of a long YouTube
+- **Beta v1.4.37 adds** (not reviewed by another session): the songs of a long YouTube
   video picked from its pasted link; the new songs of an imported playlist no longer hidden under those added from Legato; a
   playlist's copy that keeps its date order. What is left of each: plan-v2 › Library and imports, and To try in the real app.
 - **Also in v1.4.30, on the owner's yes** (2026-12-25, from pictures of the demo): Now Playing redone, the heart and Add to a
@@ -56,8 +56,8 @@ changes; older versions are in git. Updated 2026-12-27.
 
 ## Next, in order
 
-1. **The next Beta**, `work/video-songs`, on the owner's word; then their words on v1.4.30, Now Playing first (seen by them
-   in pictures only).
+1. **The owner's words on Beta v1.4.37**: a real import of a YouTube playlist, the long video's window; then v1.4.30's Now
+   Playing (seen by them in pictures only).
 2. **The owner tries the app**: "New since v1.3.113" first, the music in the background before all.
 3. **The website**: the owner looks at `work/site2`, then it is merged.
 4. **Waiting on purpose**: `work/heard` (songs played outside the library count for what comes next; **schema 29**,
@@ -108,6 +108,8 @@ the choices:
 - **A debug build says nothing about sound or CPU**: it decodes a 192 kHz file at 1.7 times real time, a release at 50. The
   Linux trial package is built as a release for that reason.
 - **After a merge, check each expected commit** with `git merge-base --is-ancestor`: a branch has more than its last known one.
+- Before a push that touches `ui/`: `pnpm vite build`, then `node scripts/budget.mjs` (20 s). No test covers the launch size, and
+  going over it stops the Windows check before its tests (2026-12-27).
 - Light local checks: vitest per file with `--maxWorkers=1`; one cargo command at a time with `CARGO_BUILD_JOBS=2`.
   No bench, no `pnpm build`, no e2e while the machine is in use.
 - **Worktrees sharing one target folder give wrong Rust results**, green or red: cargo names their crates alike and
@@ -148,5 +150,5 @@ builder's work is reviewed by the other model before a push.
 ## History
 
 Rename to Legato (2026-10-29); Stable 1.2.10 (2026-11-14); organization moved to `legato-app` (2026-11-25); Stable
-v1.2.629 (2026-11-29); Beta v1.2.963 (2026-12-05); Stable v1.3.113 (2026-12-21); Betas v1.3.646, v1.3.780, v1.3.909 and v1.4.30 (2026-12-25). The rest
+v1.2.629 (2026-11-29); Beta v1.2.963 (2026-12-05); Stable v1.3.113 (2026-12-21); Betas v1.3.646, v1.3.780, v1.3.909 and v1.4.30 (2026-12-25), v1.4.37 (2026-12-27). The rest
 is in the release notes and `git log`.
