@@ -399,6 +399,102 @@ fn a_sent_song_the_service_put_at_the_oldest_end_keeps_its_place_here() -> Resul
     Ok(())
 }
 
+/// A YouTube playlist (or, `newest_first` off, one that grows at the bottom) with songs sent from here on the given days.
+/// Every other song of `service` came by an import, on `imported`'s day when it has one there.
+struct Dated {
+    lib: Library,
+    source: Source,
+}
+
+impl Dated {
+    const DAY_MS: i64 = 86_400_000;
+
+    fn new(source: Source, sent: &[(u32, i64)]) -> Result<Self> {
+        let dated = Self { lib: Library::in_memory()?, source };
+        let list = dated.sync(&[1])?;
+        for (n, day) in sent {
+            let id = dated.lib.upsert_track(&song(*n))?;
+            dated.lib.add_sent_songs(list, &[id])?;
+            dated.lib.db.execute("UPDATE playlist_added SET at = ?1 WHERE track_id = ?2", params![day * Self::DAY_MS, id])?;
+        }
+        Ok(dated)
+    }
+
+    /// Added here on `day`, not on the service.
+    fn add(&self, n: u32, day: i64) -> Result<()> {
+        let id = self.lib.upsert_track(&song(n))?;
+        let list = self.lib.playlists()?[0].id;
+        self.lib.edit_playlist(PlaylistEdit::Add { id: list, track_ids: vec![id] })?;
+        self.lib.db.execute("UPDATE playlist_added SET at = ?1 WHERE track_id = ?2", params![day * Self::DAY_MS, id])?;
+        Ok(())
+    }
+
+    fn imported(&self, n: u32, day: i64) -> Result<()> {
+        let id = self.lib.upsert_track(&song(n))?;
+        self.lib.db.execute("UPDATE tracks SET added_at = ?1 WHERE id = ?2", params![day * Self::DAY_MS / 1000, id])?;
+        Ok(())
+    }
+
+    /// `service`: newest first, whichever end the source grows at.
+    fn sync(&self, service: &[u32]) -> Result<i64> {
+        let mut songs: Vec<Track> = service.iter().map(|n| song(*n)).collect();
+        if self.source != Source::Youtube {
+            songs.reverse();
+        }
+        self.lib.save_playlist(self.source, "p1", "Road trip", &songs)
+    }
+
+    /// The list after this import, newest first, the same once imported again.
+    fn after(&self, service: &[u32]) -> Result<Vec<u32>> {
+        let read = |list| -> Result<Vec<u32>> {
+            let mut numbers: Vec<u32> = titles_in(&self.lib, list)?.iter().map(|title| title.trim_start_matches("Song ").parse().unwrap()).collect();
+            if self.source != Source::Youtube {
+                numbers.reverse();
+            }
+            Ok(numbers)
+        };
+        let first = read(self.sync(service)?)?;
+        assert_eq!(read(self.sync(service)?)?, first, "a second import moves nothing");
+        Ok(first)
+    }
+}
+
+#[test]
+fn a_song_only_here_goes_down_to_its_date() -> Result<()> {
+    for source in [Source::Youtube, Source::Spotify] {
+        let dated = Dated::new(source, &[(10, 10), (20, 20)])?;
+        dated.imported(50, 30)?;
+        // Song 7 was in the library long before: its place says nothing of when it joined the list.
+        dated.imported(7, 1)?;
+        for (n, day) in [(15, 15), (25, 25), (5, 5), (35, 35)] {
+            dated.add(n, day)?;
+        }
+        // Between two songs sent; under what came by an import since; older than all sent; the newest of all.
+        assert_eq!(dated.after(&[7, 50, 20, 10, 1])?, [35, 7, 50, 25, 20, 15, 10, 5, 1]);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_sent_song_the_service_shows_among_newer_ones_goes_down_to_its_date() -> Result<()> {
+    let dated = Dated::new(Source::Youtube, &[(10, 10), (11, 11), (20, 20), (21, 21), (22, 22), (23, 23), (24, 24), (25, 25), (26, 26)])?;
+    let rest = [26, 25, 24, 23, 22, 21, 20, 11, 1];
+    assert_eq!(dated.after(&[&[10, 50][..], &rest].concat())?, [50, 26, 25, 24, 23, 22, 21, 20, 11, 10, 1]);
+    // Not only on top: another song came above it on the service.
+    assert_eq!(dated.after(&[&[60, 10, 50][..], &rest].concat())?, [60, 50, 26, 25, 24, 23, 22, 21, 20, 11, 10, 1]);
+    Ok(())
+}
+
+#[test]
+fn a_list_in_an_order_of_the_users_own_is_left_as_the_service_shows_it() -> Result<()> {
+    let dated = Dated::new(Source::Youtube, &[(10, 10), (20, 20), (30, 30), (40, 40)])?;
+    assert_eq!(dated.after(&[10, 30, 20, 40, 1])?, [10, 30, 20, 40, 1]);
+    // Nothing tells where a song only here goes then: the newest end.
+    dated.add(15, 15)?;
+    assert_eq!(dated.after(&[10, 30, 20, 40, 1])?, [15, 10, 30, 20, 40, 1]);
+    Ok(())
+}
+
 #[test]
 fn a_copy_keeps_the_end_its_newest_songs_are_on() -> Result<()> {
     let lib = Library::in_memory()?;

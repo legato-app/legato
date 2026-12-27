@@ -138,6 +138,64 @@ fn place_held(mut service: Vec<i64>, held: &[i64], old: &[i64], newest_first: bo
     service
 }
 
+/// When the songs of an imported list joined it, in ms.
+struct JoinDates {
+    /// Those added from here: known.
+    added: HashMap<i64, i64>,
+    /// When each song's row was made: an import brought it at the latest then.
+    made: HashMap<i64, i64>,
+}
+
+/// Puts the songs added here where their date says, in a list newest first: `only_here` (not on the service, oldest
+/// first), and those the service shows among newer ones. Dec 2026: both stayed above songs added weeks later.
+fn place_by_date(list: &[i64], only_here: &[i64], dates: &JoinDates) -> Vec<i64> {
+    let on_service: Vec<(i64, i64)> = list.iter().filter(|t| !only_here.contains(t)).filter_map(|t| Some((*t, *dates.added.get(t)?))).collect();
+    let mut in_order: HashSet<i64> = longest_newest_first(&on_service).into_iter().collect();
+    let mut moved: Vec<i64> = only_here.to_vec();
+    let astray: Vec<i64> = on_service.iter().map(|(t, _)| *t).filter(|t| !in_order.contains(t)).collect();
+    if astray.len() * 4 <= on_service.len() {
+        moved.extend(astray);
+    } else {
+        // An order of the user's own, not by date: the service's stays, and says nothing of a date.
+        in_order.clear();
+    }
+    let mut placed: Vec<i64> = list.iter().copied().filter(|t| !moved.contains(t)).collect();
+    // Without a date (refused by the service, waiting): the newest.
+    let date_of = |t: &i64| dates.added.get(t).copied().unwrap_or(i64::MAX);
+    // Oldest first: each one goes above those placed before it.
+    moved.sort_by_key(date_of);
+    for track_id in moved {
+        let date = date_of(&track_id);
+        let known = |t: &i64| in_order.contains(t).then(|| date_of(t));
+        let older = placed.iter().position(|t| known(t).is_some_and(|at| at <= date));
+        // A row's date tells only above an older song: a first import makes a whole list's rows at once.
+        let newer = placed[..older.unwrap_or(placed.len())]
+            .iter()
+            .rposition(|t| known(t).is_some_and(|at| at > date) || (older.is_some() && !dates.added.contains_key(t) && dates.made.get(t).is_some_and(|at| *at > date)));
+        placed.insert(newer.map_or(0, |place| place + 1), track_id);
+    }
+    placed
+}
+
+/// The most songs of `dated` (song, date) that follow each other from the newest to the oldest.
+fn longest_newest_first(dated: &[(i64, i64)]) -> Vec<i64> {
+    // For each length, where the run of that length ending on the newest song ends; each song's previous one in its run.
+    let mut ends: Vec<usize> = Vec::new();
+    let mut previous: Vec<Option<usize>> = Vec::with_capacity(dated.len());
+    for (place, (_, date)) in dated.iter().enumerate() {
+        let length = ends.partition_point(|end| dated[*end].1 >= *date);
+        previous.push(length.checked_sub(1).map(|shorter| ends[shorter]));
+        if length == ends.len() {
+            ends.push(place);
+        } else {
+            ends[length] = place;
+        }
+    }
+    let mut run: Vec<i64> = std::iter::successors(ends.last().copied(), |place| previous[*place]).map(|place| dated[place].0).collect();
+    run.reverse();
+    run
+}
+
 /// v4: "date added" rank. Row ids follow import order, but Liked Music came in newest first: flip its tracks
 /// inside the slots they hold. New rows take max + 1.
 fn migrate_v4(db: &Connection) -> Result<()> {

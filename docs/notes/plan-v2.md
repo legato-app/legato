@@ -80,11 +80,11 @@ a Mac version. Later, with no line of their own yet: word-by-word lyrics (the ap
 ## Library and imports
 
 - [x] `S` **bug, New songs of an imported playlist hidden far down** (the owner, 2026-12-26; mended 2026-12-27): they came in
-  under the songs once added from Legato (`playlist_added`), put back on top by every import. Now only a song the service
-  doesn't hold yet stays at the newest end; one it holds takes the service's place, unless that is the oldest end (then it
-  stays beside its neighbours: `place_held`). Tried on a copy of a real library, never by a real import. Left:
-  - [ ] At which end YouTube puts a song sent by Legato (`ytmusic.rs`, `ACTION_ADD_VIDEO`). If the oldest, a list already
-    in the wrong order stays so: a repair to think about.
+  under the songs once added from Legato (`playlist_added`), put back on top by every import. Now each takes the service's
+  place, or its own date's when it isn't on the service, or when the service shows it among newer ones (`place_held`,
+  `place_by_date`). Tried by a real import (v1.4.37), whose last five went to their dates on a copy of that library. Left:
+  - [ ] A song only here, in a list where none was ever sent (Spotify's always): nothing tells its date's place, so it
+    stays at the newest end, songs new on the service below it.
   - [ ] Two PCs on two versions: the older one puts its songs back on top at each import, until it updates (order only).
   - [ ] Sync Mode doesn't carry `sent` (`syncmode.rs`, the insert into `playlist_added`): a song from another PC is marked
     "not sent" here though YouTube has it, so the interface offers Remove for it. To check.

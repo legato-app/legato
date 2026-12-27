@@ -585,8 +585,7 @@ impl Library {
             // Refused by the service (`pending_push`): not in its list, still in this one.
             let waiting = self.still_pending(id, &ids)?;
             mine.extend(waiting.into_iter().filter(|t| !mine.contains(t)).collect::<Vec<_>>());
-            // Dec 2026: only songs the service doesn't hold yet stay at the newest end. Kept there for good, they hid its
-            // new songs below them.
+            // Dec 2026: songs the service holds take its place. Kept at the newest end for good, they hid its new songs.
             let (held, mine): (Vec<i64>, Vec<i64>) = mine.into_iter().partition(|t| ids.contains(t));
             ids = place_held(ids, &held, &old_order, newest);
             if !complete {
@@ -594,10 +593,12 @@ impl Library {
                 ids.extend(unread);
             }
             ids.retain(|t| !mine.contains(t));
-            if newest {
-                ids.splice(0..0, mine.into_iter().rev());
-            } else {
-                ids.extend(mine);
+            if !newest {
+                ids.reverse();
+            }
+            ids = place_by_date(&ids, &mine, &self.join_dates(id)?);
+            if !newest {
+                ids.reverse();
             }
             if before.as_deref() != Some(name) || ids != old_order || flipped {
                 self.touch(id)?;

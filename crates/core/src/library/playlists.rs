@@ -669,6 +669,18 @@ impl Library {
         Ok(stmt.query_map([id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// What `place_by_date` goes by. No song added here, nothing to place: none read.
+    pub(super) fn join_dates(&self, id: i64) -> Result<JoinDates> {
+        let mut added = self.db.prepare_cached("SELECT track_id, at FROM playlist_added WHERE playlist_id = ?1")?;
+        let added: HashMap<i64, i64> = added.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+        if added.is_empty() {
+            return Ok(JoinDates { added, made: HashMap::new() });
+        }
+        let mut made = self.db.prepare_cached("SELECT id, added_at * 1000 FROM tracks WHERE added_at IS NOT NULL")?;
+        let made = made.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+        Ok(JoinDates { added, made })
+    }
+
     /// Those the service doesn't get from here, with when each was added (ms), for Sync Mode.
     pub(crate) fn added_rows(&self, id: i64) -> Result<Vec<(i64, i64)>> {
         let mut stmt = self.db.prepare_cached("SELECT track_id, at FROM playlist_added WHERE playlist_id = ?1 AND sent = 0 ORDER BY at, track_id")?;
