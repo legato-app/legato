@@ -4,7 +4,7 @@
 sections you need. Private notes are `docs/notes/report*.md`, on the PC that wrote them only; they are not in git.
 
 Where the work stands, for a session with no history here. Rewrite it, short, when a branch, a release or the next step
-changes; older versions are in git. Updated 2026-12-25.
+changes; older versions are in git. Updated 2026-12-27.
 
 ## Where things stand
 
@@ -28,7 +28,10 @@ changes; older versions are in git. Updated 2026-12-25.
   and other players (tried on the emulator). Since then, never run for real: a version whose window keeps failing can
   still update, stations that change format, Android's widgets after the app was closed, "Plays after the call", shortcuts
   set before the update.
-- **Also in it, on the owner's yes** (2026-12-25, from pictures of the demo): Now Playing redone, the heart and Add to a
+- **For the next one, in `work/video-songs`** (2026-12-27, not reviewed by another session): the songs of a long YouTube
+  video picked from its pasted link; the new songs of an imported playlist no longer hidden under those added from Legato; a
+  playlist's copy that keeps its date order. What is left of each: plan-v2 › Library and imports, and To try in the real app.
+- **Also in v1.4.30, on the owner's yes** (2026-12-25, from pictures of the demo): Now Playing redone, the heart and Add to a
   playlist beside the title; the empty part of every bar seen on any theme (`trackOf` in `theme.ts`); lists imported with
   a count and Cancel.
 - **An upgrade v1.3.113 → v1.3.909 was tried on Linux**: nothing lost. Not tried: through the app's own updater, and a big
@@ -53,7 +56,8 @@ changes; older versions are in git. Updated 2026-12-25.
 
 ## Next, in order
 
-1. **The owner's words on Beta v1.4.30**, Now Playing first (seen by them in pictures only).
+1. **The next Beta**, `work/video-songs`, on the owner's word; then their words on v1.4.30, Now Playing first (seen by them
+   in pictures only).
 2. **The owner tries the app**: "New since v1.3.113" first, the music in the background before all.
 3. **The website**: the owner looks at `work/site2`, then it is merged.
 4. **Waiting on purpose**: `work/heard` (songs played outside the library count for what comes next; **schema 29**,
